@@ -74,13 +74,38 @@ const VITEST_OWNED_FILE = /(^|\/)vitest\.[^/]+\.[cm]?[jt]s$/;
 const STORY_FILE = /\.stories\.[cm]?[jt]sx?$/;
 const TEST_FILE = /\.test\.[cm]?[jt]sx?$/;
 
+const excludeIgnored = (path) => IGNORED_DIRECTORIES.some((part) => path.split("/").includes(part));
+
+/** @type {Map<string, string[]> | undefined} */
+let filesByGlobCache;
+function filesByGlob() {
+  if (!filesByGlobCache) {
+    filesByGlobCache = new Map(
+      SOURCE_GLOBS.map((pattern) => [
+        pattern,
+        globSync(pattern, { cwd: repoRoot, exclude: excludeIgnored }),
+      ])
+    );
+  }
+  return filesByGlobCache;
+}
+
+/** @type {string[] | undefined} */
+let sourceFilesCache;
 function sourceFiles() {
-  return SOURCE_GLOBS.flatMap((pattern) =>
-    globSync(pattern, {
-      cwd: repoRoot,
-      exclude: (path) => IGNORED_DIRECTORIES.some((part) => path.split("/").includes(part)),
-    })
-  );
+  sourceFilesCache ??= Array.from(filesByGlob().values()).flat();
+  return sourceFilesCache;
+}
+
+/** @type {Array<{ relative: string, testOnly: boolean, imports: { helper: string[], vitestConfig: string[], story: string[] } }> | undefined} */
+let scannedFilesCache;
+function scannedFiles() {
+  scannedFilesCache ??= sourceFiles().map((relative) => ({
+    relative,
+    testOnly: isTestOnly(relative),
+    imports: forbiddenImports(readFileSync(join(repoRoot, relative), "utf8")),
+  }));
+  return scannedFilesCache;
 }
 
 /** A file that only vitest or Storybook ever loads, so importing a test/story helper from it is fine. */
@@ -152,16 +177,11 @@ describe("forbiddenImports", () => {
 
 describe("only vitest or Storybook reads the files the E2E gate now ignores", () => {
   it("no shipped module imports a test-helper, vitest file, or story module", () => {
-    const offenders = sourceFiles()
-      .filter((relative) => !isTestOnly(relative))
-      .flatMap((relative) => {
-        const { helper, vitestConfig, story } = forbiddenImports(
-          readFileSync(join(repoRoot, relative), "utf8")
-        );
-        return [...helper, ...vitestConfig, ...story].map(
-          (specifier) => `${relative} -> ${specifier}`
-        );
-      })
+    const offenders = scannedFiles()
+      .filter(({ testOnly }) => !testOnly)
+      .flatMap(({ relative, imports: { helper, vitestConfig, story } }) =>
+        [...helper, ...vitestConfig, ...story].map((specifier) => `${relative} -> ${specifier}`)
+      )
       .sort();
 
     expect(offenders).toEqual([]);
@@ -171,12 +191,7 @@ describe("only vitest or Storybook reads the files the E2E gate now ignores", ()
   // still return thousands of paths, and an offender in the silent glob's tree would go
   // unseen. Assert each glob separately, then the floor.
   it.each(SOURCE_GLOBS)("scans the files matched by %s", (pattern) => {
-    expect(
-      globSync(pattern, {
-        cwd: repoRoot,
-        exclude: (path) => IGNORED_DIRECTORIES.some((part) => path.split("/").includes(part)),
-      }).length
-    ).toBeGreaterThan(0);
+    expect((filesByGlob().get(pattern) ?? []).length).toBeGreaterThan(0);
   });
 
   it("finds the sources it is meant to scan", () => {
@@ -189,21 +204,16 @@ describe("only vitest or Storybook reads the files the E2E gate now ignores", ()
     const helpers = sourceFiles().filter((relative) => HELPER_MODULE.test(basename(relative)));
     expect(helpers.length).toBeGreaterThan(0);
 
-    const importers = sourceFiles().filter(
-      (relative) =>
-        isTestOnly(relative) &&
-        forbiddenImports(readFileSync(join(repoRoot, relative), "utf8")).helper.length > 0
+    const importers = scannedFiles().filter(
+      ({ testOnly, imports }) => testOnly && imports.helper.length > 0
     );
     expect(importers.length).toBeGreaterThan(0);
-    expect(importers.every((relative) => isTestOnly(relative))).toBe(true);
+    expect(importers.every(({ testOnly }) => testOnly)).toBe(true);
   });
 
   it("every file importing a vitest file is itself a vitest file or test", () => {
-    const importers = sourceFiles().filter(
-      (relative) =>
-        forbiddenImports(readFileSync(join(repoRoot, relative), "utf8")).vitestConfig.length > 0
-    );
+    const importers = scannedFiles().filter(({ imports }) => imports.vitestConfig.length > 0);
     expect(importers.length).toBeGreaterThan(0);
-    expect(importers.filter((relative) => !isTestOnly(relative))).toEqual([]);
+    expect(importers.filter(({ testOnly }) => !testOnly)).toEqual([]);
   });
 });

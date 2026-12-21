@@ -1,9 +1,12 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { spawnSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
@@ -113,84 +116,109 @@ const stored = (conclusion, ageMs = 1000, extra = {}) =>
     ...extra,
   });
 
-function run(site, bin, extraEnv = {}) {
-  const block = kvRunBlock(readFileSync(resolve(ROOT, site.file), "utf8"));
-  return spawnSync("bash", ["-e", "-c", block], {
-    env: {
-      PATH: `${bin}:${process.env.PATH}`,
-      CF_ACCOUNT_ID: "acct",
-      CF_API_TOKEN: TOKEN,
-      KV_NS_ID: "ns",
-      ...site.env,
-      ...extraEnv,
-    },
-    encoding: "utf8",
-  });
+const blockByFile = new Map();
+function siteBlock(site) {
+  let block = blockByFile.get(site.file);
+  if (block === undefined) {
+    block = kvRunBlock(readFileSync(resolve(ROOT, site.file), "utf8"));
+    blockByFile.set(site.file, block);
+  }
+  return block;
+}
+
+async function run(site, bin, extraEnv = {}) {
+  const block = siteBlock(site);
+  try {
+    const { stdout, stderr } = await execFileAsync("bash", ["-e", "-c", block], {
+      env: {
+        PATH: `${bin}:${process.env.PATH}`,
+        CF_ACCOUNT_ID: "acct",
+        CF_API_TOKEN: TOKEN,
+        KV_NS_ID: "ns",
+        ...site.env,
+        ...extraEnv,
+      },
+      encoding: "utf8",
+    });
+    return { status: 0, stdout, stderr };
+  } catch (error) {
+    return {
+      status: typeof error.code === "number" ? error.code : 1,
+      stdout: error.stdout ?? "",
+      stderr: error.stderr ?? "",
+    };
+  }
 }
 
 describe.each(SITES)("$name KV write diagnostics", (site) => {
-  it("prints status and Cloudflare error, exits non-zero, never leaks the token", () => {
-    const body = JSON.stringify({
-      success: false,
-      errors: [{ code: 10000, message: "Authentication error" }],
-    });
-    const res = run(site, stubCurl({ code: 403, body }));
-    const out = res.stdout + res.stderr;
-    expect(res.status).not.toBe(0);
-    expect(out).toContain("HTTP 403");
-    expect(out).toContain("10000");
-    expect(out).toContain("Authentication error");
-    expect(out).not.toContain(TOKEN);
-  });
+  it.concurrent(
+    "prints status and Cloudflare error, exits non-zero, never leaks the token",
+    async () => {
+      const body = JSON.stringify({
+        success: false,
+        errors: [{ code: 10000, message: "Authentication error" }],
+      });
+      const res = await run(site, stubCurl({ code: 403, body }));
+      const out = res.stdout + res.stderr;
+      expect(res.status).not.toBe(0);
+      expect(out).toContain("HTTP 403");
+      expect(out).toContain("10000");
+      expect(out).toContain("Authentication error");
+      expect(out).not.toContain(TOKEN);
+    }
+  );
 
-  it("exits non-zero and still reports the status when the body is not JSON", () => {
-    const res = run(site, stubCurl({ code: 502, body: "<html>bad gateway</html>" }));
-    expect(res.status).not.toBe(0);
-    expect(res.stdout + res.stderr).toContain("HTTP 502");
-  });
+  it.concurrent(
+    "exits non-zero and still reports the status when the body is not JSON",
+    async () => {
+      const res = await run(site, stubCurl({ code: 502, body: "<html>bad gateway</html>" }));
+      expect(res.status).not.toBe(0);
+      expect(res.stdout + res.stderr).toContain("HTTP 502");
+    }
+  );
 
-  it("exits zero on a 200", () => {
-    const res = run(site, stubCurl(ok()));
+  it.concurrent("exits zero on a 200", async () => {
+    const res = await run(site, stubCurl(ok()));
     expect(res.status).toBe(0);
     expect(res.stdout + res.stderr).not.toContain(TOKEN);
   });
 
-  it("skips the PUT when the stored conclusion is unchanged and fresh", () => {
+  it.concurrent("skips the PUT when the stored conclusion is unchanged and fresh", async () => {
     const bin = stubCurl(ok(), ok(stored("success")));
-    const res = run(site, bin);
+    const res = await run(site, bin);
     expect(res.status).toBe(0);
     expect(calls(bin)).toEqual(["GET"]);
     expect(res.stdout).toContain("unchanged");
     expect(res.stdout + res.stderr).not.toContain(TOKEN);
   });
 
-  it("PUTs when the conclusion changed", () => {
+  it.concurrent("PUTs when the conclusion changed", async () => {
     const bin = stubCurl(ok(), ok(stored("failure")));
-    expect(run(site, bin).status).toBe(0);
+    expect((await run(site, bin)).status).toBe(0);
     expect(calls(bin)).toEqual(["GET", "PUT"]);
   });
 
-  it("PUTs a daily refresh when the unchanged record is over 24h old", () => {
+  it.concurrent("PUTs a daily refresh when the unchanged record is over 24h old", async () => {
     const bin = stubCurl(ok(), ok(stored("success", 25 * 3600 * 1000)));
-    expect(run(site, bin).status).toBe(0);
+    expect((await run(site, bin)).status).toBe(0);
     expect(calls(bin)).toEqual(["GET", "PUT"]);
   });
 
-  it("PUTs when the key is absent (GET 404)", () => {
+  it.concurrent("PUTs when the key is absent (GET 404)", async () => {
     const bin = stubCurl(ok(), {
       code: 404,
       body: '{"success":false,"errors":[{"code":10009,"message":"key not found"}]}',
     });
-    expect(run(site, bin).status).toBe(0);
+    expect((await run(site, bin)).status).toBe(0);
     expect(calls(bin)).toEqual(["GET", "PUT"]);
   });
 
-  it("treats a 429/10048 on the PUT as a warning and exits 0", () => {
+  it.concurrent("treats a 429/10048 on the PUT as a warning and exits 0", async () => {
     const body = JSON.stringify({
       success: false,
       errors: [{ code: 10048, message: "free usage limit reached" }],
     });
-    const res = run(site, stubCurl({ code: 429, body }, { code: 404, body: "" }));
+    const res = await run(site, stubCurl({ code: 429, body }, { code: 404, body: "" }));
     const out = res.stdout + res.stderr;
     expect(res.status).toBe(0);
     expect(out).toContain("::warning::");
@@ -198,8 +226,8 @@ describe.each(SITES)("$name KV write diagnostics", (site) => {
     expect(out).not.toContain(TOKEN);
   });
 
-  it("still fails on a 403 PUT that follows a GET", () => {
-    const res = run(
+  it.concurrent("still fails on a 403 PUT that follows a GET", async () => {
+    const res = await run(
       site,
       stubCurl(
         { code: 403, body: '{"errors":[{"code":10000,"message":"Authentication error"}]}' },
@@ -211,9 +239,7 @@ describe.each(SITES)("$name KV write diagnostics", (site) => {
   });
 
   it("enables pipefail", () => {
-    expect(kvRunBlock(readFileSync(resolve(ROOT, site.file), "utf8"))).toMatch(
-      /^\s*set -o pipefail\s*$/m
-    );
+    expect(siteBlock(site)).toMatch(/^\s*set -o pipefail\s*$/m);
   });
 });
 
@@ -221,21 +247,21 @@ describe("report-deploy-health apps_deployed comparison", () => {
   const site = SITES[1];
   const apps = '{"marketing":"true","hospitality":"false"}';
 
-  it("skips the PUT when conclusion and apps_deployed both match", () => {
+  it.concurrent("skips the PUT when conclusion and apps_deployed both match", async () => {
     const bin = stubCurl(
       ok(),
       ok(stored("success", 1000, { apps_deployed: { hospitality: "false", marketing: "true" } }))
     );
-    expect(run(site, bin, { APPS_DEPLOYED: apps }).status).toBe(0);
+    expect((await run(site, bin, { APPS_DEPLOYED: apps })).status).toBe(0);
     expect(calls(bin)).toEqual(["GET"]);
   });
 
-  it("PUTs when apps_deployed differs even though the conclusion matches", () => {
+  it.concurrent("PUTs when apps_deployed differs even though the conclusion matches", async () => {
     const bin = stubCurl(
       ok(),
       ok(stored("success", 1000, { apps_deployed: { marketing: "false", hospitality: "false" } }))
     );
-    expect(run(site, bin, { APPS_DEPLOYED: apps }).status).toBe(0);
+    expect((await run(site, bin, { APPS_DEPLOYED: apps })).status).toBe(0);
     expect(calls(bin)).toEqual(["GET", "PUT"]);
   });
 });

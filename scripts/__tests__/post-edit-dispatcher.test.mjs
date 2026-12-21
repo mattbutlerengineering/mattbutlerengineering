@@ -253,13 +253,26 @@ describe("post-edit dispatcher behaviour", () => {
   it(
     "runs independent post-edit checks in parallel rather than serially",
     () => {
-      stub(hookPath("run-related-tests.sh"), "sleep 1.2");
-      stub(hookPath("regen-dep-graph.sh"), "sleep 1.2");
-      const started = Date.now();
+      // Deterministic rendezvous barrier instead of a wall-clock sleep threshold:
+      // each hook creates its own start marker and polls briefly for the sibling's
+      // marker while still running, proving live overlap without flaking under CI load.
+      const startedTests = join(sandbox, "started.tests");
+      const startedDep = join(sandbox, "started.dep");
+      const overlapped = join(sandbox, "overlapped");
+      const rendezvous = (mine, peer) =>
+        [
+          `touch "${mine}"`,
+          `for _ in $(seq 1 40); do`,
+          `  if [ -f "${peer}" ]; then echo "yes" >> "${overlapped}"; exit 0; fi`,
+          `  sleep 0.05`,
+          `done`,
+        ].join("\n");
+      stub(hookPath("run-related-tests.sh"), rendezvous(startedTests, startedDep));
+      stub(hookPath("regen-dep-graph.sh"), rendezvous(startedDep, startedTests));
+
       const result = dispatch(payloadFor(join(sandbox, "gone.ts")));
-      const elapsed = Date.now() - started;
       expect(result.status).toBe(0);
-      expect(elapsed).toBeLessThan(2_100);
+      expect(readFileSync(overlapped, "utf8").trim().split("\n")).toEqual(["yes", "yes"]);
     },
     SEAM_TIMEOUT_MS
   );
