@@ -71,9 +71,11 @@ if (!integrationRun) {
   config = {
     ...vite,
     test: {
+      ...projectBase,
       coverage,
       reporters,
       outputFile,
+      setupFiles: [SETUP_FILE],
       maxWorkers: 6,
       projects: [
         {
