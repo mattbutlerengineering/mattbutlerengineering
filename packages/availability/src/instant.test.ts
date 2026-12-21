@@ -39,6 +39,20 @@ const CASES: Case[] = [
   ["Europe/London", "2026-10-25", hm(1), "2026-10-25T00:00:00.000Z"],
   ["Europe/London", "2026-10-25", hm(1, 30), "2026-10-25T00:30:00.000Z"],
   ["Europe/London", "2026-10-25", hm(2), "2026-10-25T02:00:00.000Z"],
+  // 30-minute DST shift: Australia/Lord_Howe (+11:00 → +10:30 on 2026-04-05, +10:30 → +11:00 on 2026-10-04)
+  ["Australia/Lord_Howe", "2026-10-04", hm(1, 45), "2026-10-03T15:15:00.000Z"],
+  ["Australia/Lord_Howe", "2026-10-04", hm(2, 15), null],
+  ["Australia/Lord_Howe", "2026-10-04", hm(2, 30), "2026-10-03T15:30:00.000Z"],
+  ["Australia/Lord_Howe", "2026-04-05", hm(1, 45), "2026-04-04T14:45:00.000Z"],
+  ["Australia/Lord_Howe", "2026-04-05", hm(2, 15), "2026-04-04T15:45:00.000Z"],
+  // 30-minute base offset with 1-hour DST: America/St_Johns (-03:30 → -02:30 on 2026-03-08)
+  ["America/St_Johns", "2026-03-08", hm(1, 45), "2026-03-08T05:15:00.000Z"],
+  ["America/St_Johns", "2026-03-08", hm(2, 15), null],
+  ["America/St_Johns", "2026-03-08", hm(3), "2026-03-08T05:30:00.000Z"],
+  // 45-minute base offset with 1-hour DST: Pacific/Chatham (+12:45 → +13:45 on 2026-09-27)
+  ["Pacific/Chatham", "2026-09-27", hm(2, 30), "2026-09-26T13:45:00.000Z"],
+  ["Pacific/Chatham", "2026-09-27", hm(3), null],
+  ["Pacific/Chatham", "2026-09-27", hm(3, 45), "2026-09-26T14:00:00.000Z"],
 ];
 
 describe("serviceDayInstant", () => {

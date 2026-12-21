@@ -128,6 +128,16 @@ export function seatingMinutes(service: ResolvedService): number[] {
   return [...new Set(seating.fixed)].filter(bookable).sort((a, b) => a - b);
 }
 
+/** O(1) grid membership check matching `seatingMinutes(service).includes(minute)` without allocation. */
+export function isSeatingMinute(service: ResolvedService, minute: number): boolean {
+  const { opensAt, lastSeatingAt, closesAt, seating } = service;
+  if (minute < opensAt || minute > lastSeatingAt || minute >= closesAt) return false;
+  if ("interval" in seating) {
+    return (minute - opensAt) % seating.interval === 0;
+  }
+  return seating.fixed.includes(minute);
+}
+
 function inBand(band: ResolvedClosure, minute: number): boolean {
   return band.from <= minute && minute < band.to;
 }
@@ -152,12 +162,21 @@ export function closesSeating(
   }
 }
 
-function blockedTables(day: ResolvedDaySummary, minute: number): Set<string> {
-  return new Set(
-    day.closures
-      .filter((b) => b.targetKind === "tables" && inBand(b, minute))
-      .flatMap((b) => b.tableIds ?? [])
-  );
+const EMPTY_BLOCKED_SET: ReadonlySet<string> = new Set();
+
+function blockedTables(day: ResolvedDaySummary, minute: number): ReadonlySet<string> {
+  if (day.closures.length === 0) return EMPTY_BLOCKED_SET;
+  let blocked: Set<string> | undefined;
+  for (let i = 0; i < day.closures.length; i += 1) {
+    const b = day.closures[i]!;
+    if (b.targetKind === "tables" && inBand(b, minute) && b.tableIds) {
+      blocked ??= new Set();
+      for (let j = 0; j < b.tableIds.length; j += 1) {
+        blocked.add(b.tableIds[j]!);
+      }
+    }
+  }
+  return blocked ?? EMPTY_BLOCKED_SET;
 }
 
 /**
@@ -167,7 +186,7 @@ function blockedTables(day: ResolvedDaySummary, minute: number): Set<string> {
 export function blockedTableIdsAt(snapshot: AvailabilitySnapshot, start: Date): Set<string> {
   const owner = owningServiceDay(snapshot, start);
   if (!owner) return new Set();
-  return blockedTables(resolveDaySummary(snapshot, owner.serviceDate), owner.minute);
+  return new Set(blockedTables(resolveDaySummary(snapshot, owner.serviceDate), owner.minute));
 }
 
 /**
@@ -216,14 +235,20 @@ export function freeTables(
   skipBuffer = false,
   sectionId?: string | null
 ): EngineTable[] {
+  const suitable = filterSuitableTables(snapshot.tables, partySize, sectionId);
+  if (suitable.length === 0) return [];
+  const blocked = blockedTables(day, minute);
+  const hasBookings = snapshot.reservations.length > 0 || snapshot.holds.length > 0;
+  if (!hasBookings) {
+    return blocked.size === 0 ? suitable : suitable.filter((t) => !blocked.has(t.id));
+  }
   const end =
     requestedEnd ??
     new Date(start.getTime() + estimateDuration(partySize, snapshot.settings) * MS_PER_MINUTE);
-  const blocked = blockedTables(day, minute);
   const buffer = skipBuffer
     ? undefined
     : conflictBufferFor(snapshot, day.services.find(containing(minute)));
-  return filterSuitableTables(snapshot.tables, partySize, sectionId).filter(
+  return suitable.filter(
     (t) =>
       !blocked.has(t.id) &&
       !checkTableConflict(t.id, start, end, snapshot.reservations, snapshot.holds, now, buffer)
@@ -280,20 +305,24 @@ export function freeCombinations(
     sectionId
   );
   if (suitable.length === 0) return [];
-  const end =
-    requestedEnd ??
-    new Date(start.getTime() + estimateDuration(partySize, snapshot.settings) * MS_PER_MINUTE);
   const blocked = blockedTables(day, minute);
-  const buffer = skipBuffer
-    ? undefined
-    : conflictBufferFor(snapshot, day.services.find(containing(minute)));
+  const hasBookings = snapshot.reservations.length > 0 || snapshot.holds.length > 0;
+  const end = hasBookings
+    ? (requestedEnd ??
+      new Date(start.getTime() + estimateDuration(partySize, snapshot.settings) * MS_PER_MINUTE))
+    : start;
+  const buffer =
+    !hasBookings || skipBuffer
+      ? undefined
+      : conflictBufferFor(snapshot, day.services.find(containing(minute)));
   const matches: ResolvedCombinationMatch[] = [];
   for (const combo of suitable) {
     const tableIds = [...new Set(combo.tableIds)].sort();
     const allFree = tableIds.every(
       (id) =>
         !blocked.has(id) &&
-        !checkTableConflict(id, start, end, snapshot.reservations, snapshot.holds, now, buffer)
+        (!hasBookings ||
+          !checkTableConflict(id, start, end, snapshot.reservations, snapshot.holds, now, buffer))
     );
     if (allFree && tableIds[0]) {
       matches.push({
@@ -357,26 +386,34 @@ export function owningServiceDate(
   return owningServiceDay(snapshot, start)?.serviceDate;
 }
 
-export function tableVerdict(
+export interface SlotTableEvaluation {
+  issue: TableIssue | null;
+  tables: EngineTable[];
+  combinations: ResolvedCombinationMatch[];
+}
+
+export function evaluateSlotTables(
   snapshot: BookingSnapshot,
   day: ResolvedDaySummary,
   minute: number,
   request: BookingRequest,
   now: Date
-): TableIssue | null {
+): SlotTableEvaluation {
   const sectionId = request.sectionId ?? undefined;
   if (request.combinationId !== undefined) {
     const combo = snapshot.combinations?.find((c) => c.id === request.combinationId);
-    if (!combo) return "table_unavailable";
+    if (!combo) return { issue: "table_unavailable", tables: [], combinations: [] };
     const suitable = filterSuitableCombinations(
       [combo],
       snapshot.tables,
       request.partySize,
       sectionId
     );
-    if (suitable.length === 0) return "table_unavailable";
+    if (suitable.length === 0) return { issue: "table_unavailable", tables: [], combinations: [] };
     const blocked = blockedTables(day, minute);
-    if (combo.tableIds.some((id) => blocked.has(id))) return "table_blocked";
+    if (combo.tableIds.some((id) => blocked.has(id))) {
+      return { issue: "table_blocked", tables: [], combinations: [] };
+    }
     const freeCombos = freeCombinations(
       snapshot,
       day,
@@ -388,7 +425,11 @@ export function tableVerdict(
       request.ignoreBuffer,
       sectionId
     );
-    return freeCombos.some((c) => c.combinationId === request.combinationId) ? null : "conflict";
+    return {
+      issue: freeCombos.some((c) => c.combinationId === request.combinationId) ? null : "conflict",
+      tables: [],
+      combinations: freeCombos,
+    };
   }
   const free = freeTables(
     snapshot,
@@ -402,7 +443,7 @@ export function tableVerdict(
     sectionId
   );
   if (request.tableId === undefined) {
-    if (free.length > 0) return null;
+    if (free.length > 0) return { issue: null, tables: free, combinations: [] };
     const freeCombos = freeCombinations(
       snapshot,
       day,
@@ -414,14 +455,36 @@ export function tableVerdict(
       request.ignoreBuffer,
       sectionId
     );
-    return freeCombos.length > 0 ? null : "conflict";
+    return {
+      issue: freeCombos.length > 0 ? null : "conflict",
+      tables: [],
+      combinations: freeCombos,
+    };
   }
   // Blocked first: strand checks judge a bare snapshot with no tables and rely on this reason.
-  if (blockedTables(day, minute).has(request.tableId)) return "table_blocked";
+  if (blockedTables(day, minute).has(request.tableId)) {
+    return { issue: "table_blocked", tables: free, combinations: [] };
+  }
   // Not a clash with another booking: the table is inactive, unknown, outside the preferred section, or does not fit the party.
   const suitable = filterSuitableTables(snapshot.tables, request.partySize, sectionId);
-  if (!suitable.some((t) => t.id === request.tableId)) return "table_unavailable";
-  return free.some((t) => t.id === request.tableId) ? null : "conflict";
+  if (!suitable.some((t) => t.id === request.tableId)) {
+    return { issue: "table_unavailable", tables: free, combinations: [] };
+  }
+  return {
+    issue: free.some((t) => t.id === request.tableId) ? null : "conflict",
+    tables: free,
+    combinations: [],
+  };
+}
+
+export function tableVerdict(
+  snapshot: BookingSnapshot,
+  day: ResolvedDaySummary,
+  minute: number,
+  request: BookingRequest,
+  now: Date
+): TableIssue | null {
+  return evaluateSlotTables(snapshot, day, minute, request, now).issue;
 }
 
 export function keptThroughClosureWith(

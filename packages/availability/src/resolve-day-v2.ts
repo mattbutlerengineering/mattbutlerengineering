@@ -18,6 +18,7 @@ import type {
   GateStep,
   PipelineFacts,
   PipelineResult,
+  SlotPipelineEvaluation,
 } from "./pipeline/run-pipeline.js";
 import type { BookingOpen, ResolvedClosure, ResolvedDaySummary } from "./resolve-day.js";
 import {
@@ -34,9 +35,9 @@ import {
   closesSeating,
   containing,
   filterSuitableCombinations,
+  isSeatingMinute,
   keptThroughClosureWith,
   owningServiceDayWith,
-  seatingMinutes,
   selectBestCombination,
   type BookingRequest,
   type EngineTable,
@@ -725,18 +726,29 @@ export function owningServiceDateV2(
   return owningServiceDayV2(snapshot, start)?.serviceDate;
 }
 
-function blockedTablesFromDay(day: ResolvedDaySummary, minute: number): Set<string> {
-  return new Set(
-    day.closures
-      .filter((b) => b.targetKind === "tables" && b.from <= minute && minute < b.to)
-      .flatMap((b) => b.tableIds ?? [])
-  );
+const EMPTY_BLOCKED_V2: ReadonlySet<string> = new Set();
+
+function blockedTablesFromDay(day: ResolvedDaySummary, minute: number): ReadonlySet<string> {
+  if (day.closures.length === 0) return EMPTY_BLOCKED_V2;
+  let blocked: Set<string> | undefined;
+  for (let i = 0; i < day.closures.length; i += 1) {
+    const b = day.closures[i]!;
+    if (b.targetKind === "tables" && b.from <= minute && minute < b.to && b.tableIds) {
+      blocked ??= new Set();
+      for (let j = 0; j < b.tableIds.length; j += 1) {
+        blocked.add(b.tableIds[j]!);
+      }
+    }
+  }
+  return blocked ?? EMPTY_BLOCKED_V2;
 }
 
 export function blockedTableIdsAtV2(snapshot: AvailabilitySnapshotV2, start: Date): Set<string> {
   const owner = owningServiceDayV2(snapshot, start);
   if (!owner) return new Set();
-  return blockedTablesFromDay(resolveDaySummaryV2(snapshot, owner.serviceDate), owner.minute);
+  return new Set(
+    blockedTablesFromDay(resolveDaySummaryV2(snapshot, owner.serviceDate), owner.minute)
+  );
 }
 
 function hasAnyBufferV2(config: AvailabilityConfigV2WithExpandedBlocks): boolean {
@@ -787,14 +799,20 @@ export function freeTablesV2(
   skipBuffer = false,
   sectionId?: string | null
 ): EngineTable[] {
+  const suitable = filterSuitableTables(snapshot.tables, partySize, sectionId);
+  if (suitable.length === 0) return [];
+  const blocked = blockedTablesFromDay(day, minute);
+  const hasBookings = snapshot.reservations.length > 0 || snapshot.holds.length > 0;
+  if (!hasBookings) {
+    return blocked.size === 0 ? suitable : suitable.filter((t) => !blocked.has(t.id));
+  }
   const end =
     requestedEnd ??
     new Date(start.getTime() + estimateDuration(partySize, snapshot.settings) * MS_PER_MINUTE);
-  const blocked = blockedTablesFromDay(day, minute);
   const buffer = skipBuffer
     ? undefined
     : conflictBufferForV2(snapshot, day.services.find(containing(minute)));
-  return filterSuitableTables(snapshot.tables, partySize, sectionId).filter(
+  return suitable.filter(
     (t) =>
       !blocked.has(t.id) &&
       !checkTableConflict(t.id, start, end, snapshot.reservations, snapshot.holds, now, buffer)
@@ -819,20 +837,24 @@ export function freeCombinationsV2(
     sectionId
   );
   if (suitable.length === 0) return [];
-  const end =
-    requestedEnd ??
-    new Date(start.getTime() + estimateDuration(partySize, snapshot.settings) * MS_PER_MINUTE);
   const blocked = blockedTablesFromDay(day, minute);
-  const buffer = skipBuffer
-    ? undefined
-    : conflictBufferForV2(snapshot, day.services.find(containing(minute)));
+  const hasBookings = snapshot.reservations.length > 0 || snapshot.holds.length > 0;
+  const end = hasBookings
+    ? (requestedEnd ??
+      new Date(start.getTime() + estimateDuration(partySize, snapshot.settings) * MS_PER_MINUTE))
+    : start;
+  const buffer =
+    !hasBookings || skipBuffer
+      ? undefined
+      : conflictBufferForV2(snapshot, day.services.find(containing(minute)));
   const matches: ResolvedCombinationMatch[] = [];
   for (const combo of suitable) {
     const tableIds = [...new Set(combo.tableIds)].sort();
     const allFree = tableIds.every(
       (id) =>
         !blocked.has(id) &&
-        !checkTableConflict(id, start, end, snapshot.reservations, snapshot.holds, now, buffer)
+        (!hasBookings ||
+          !checkTableConflict(id, start, end, snapshot.reservations, snapshot.holds, now, buffer))
     );
     if (allFree && tableIds[0]) {
       matches.push({
@@ -848,25 +870,27 @@ export function freeCombinationsV2(
   return selectBestCombination(matches);
 }
 
-function tableIssueV2(
+function evaluateSlotTablesV2(
   snapshot: BookingSnapshotV2,
   day: ResolvedDaySummary,
   minute: number,
   request: BookingRequest,
   now: Date
-): string | null {
+): { issue: string | null; tables: EngineTable[]; combinations: ResolvedCombinationMatch[] } {
   const sectionId = request.sectionId ?? undefined;
   if (request.combinationId !== undefined) {
     const combo = snapshot.combinations?.find((c) => c.id === request.combinationId);
-    if (!combo) return "table_unavailable";
+    if (!combo) return { issue: "table_unavailable", tables: [], combinations: [] };
     if (
       filterSuitableCombinations([combo], snapshot.tables, request.partySize, sectionId).length ===
       0
     ) {
-      return "table_unavailable";
+      return { issue: "table_unavailable", tables: [], combinations: [] };
     }
     const blocked = blockedTablesFromDay(day, minute);
-    if (combo.tableIds.some((id) => blocked.has(id))) return "table_blocked";
+    if (combo.tableIds.some((id) => blocked.has(id))) {
+      return { issue: "table_blocked", tables: [], combinations: [] };
+    }
     const freeCombos = freeCombinationsV2(
       snapshot,
       day,
@@ -878,7 +902,11 @@ function tableIssueV2(
       request.ignoreBuffer,
       sectionId
     );
-    return freeCombos.some((c) => c.combinationId === request.combinationId) ? null : "conflict";
+    return {
+      issue: freeCombos.some((c) => c.combinationId === request.combinationId) ? null : "conflict",
+      tables: [],
+      combinations: freeCombos,
+    };
   }
 
   const free = freeTablesV2(
@@ -893,7 +921,7 @@ function tableIssueV2(
     sectionId
   );
   if (request.tableId === undefined) {
-    if (free.length > 0) return null;
+    if (free.length > 0) return { issue: null, tables: free, combinations: [] };
     const freeCombos = freeCombinationsV2(
       snapshot,
       day,
@@ -905,12 +933,24 @@ function tableIssueV2(
       request.ignoreBuffer,
       sectionId
     );
-    return freeCombos.length > 0 ? null : "conflict";
+    return {
+      issue: freeCombos.length > 0 ? null : "conflict",
+      tables: [],
+      combinations: freeCombos,
+    };
   }
-  if (blockedTablesFromDay(day, minute).has(request.tableId)) return "table_blocked";
+  if (blockedTablesFromDay(day, minute).has(request.tableId)) {
+    return { issue: "table_blocked", tables: free, combinations: [] };
+  }
   const suitable = filterSuitableTables(snapshot.tables, request.partySize, sectionId);
-  if (!suitable.some((t) => t.id === request.tableId)) return "table_unavailable";
-  return free.some((t) => t.id === request.tableId) ? null : "conflict";
+  if (!suitable.some((t) => t.id === request.tableId)) {
+    return { issue: "table_unavailable", tables: free, combinations: [] };
+  }
+  return {
+    issue: free.some((t) => t.id === request.tableId) ? null : "conflict",
+    tables: free,
+    combinations: [],
+  };
 }
 
 type GateOutcome = Omit<GateStep, "gate" | "index">;
@@ -926,6 +966,7 @@ interface PipelineContextV2 {
   kept: boolean;
   plannedServiceId: string | undefined;
   service: ResolvedService | undefined;
+  capacityTables?: { tables: EngineTable[]; combinations: ResolvedCombinationMatch[] };
 }
 
 const pass = (facts: GateFacts = {}): GateOutcome => ({ status: "pass", facts });
@@ -1010,7 +1051,7 @@ const RUN_V2: Record<GateId, (context: PipelineContextV2) => GateOutcome> = {
     if (!gridChecked) return pass(facts);
     const offered = serviceDayInstant(serviceDate, minute, snapshot.timezone);
     const onGrid =
-      seatingMinutes(service).includes(minute) && offered?.getTime() === request.start.getTime();
+      isSeatingMinute(service, minute) && offered?.getTime() === request.start.getTime();
     return onGrid ? pass(facts) : stop("outside_service", facts);
   },
   blocks({ day, kept, minute, plannedServiceId, request }) {
@@ -1028,10 +1069,17 @@ const RUN_V2: Record<GateId, (context: PipelineContextV2) => GateOutcome> = {
     if (!guest.audienceAllowed) return stop("members_only", { ...guest });
     return guest.underCap ? pass({ ...guest }) : stop("guest_cap", { ...guest });
   },
-  capacity({ snapshot, day, minute, request, now, service }) {
+  capacity(context) {
+    const { snapshot, day, minute, request, now, service } = context;
     const sectionFact: GateFacts = request.sectionId ? { sectionId: request.sectionId } : {};
-    const issue = tableIssueV2(snapshot, day, minute, request, now);
-    if (issue !== null) return stop("no_table", { tableIssue: issue, ...sectionFact });
+    const evaluation = evaluateSlotTablesV2(snapshot, day, minute, request, now);
+    if (evaluation.issue !== null) {
+      return stop("no_table", { tableIssue: evaluation.issue, ...sectionFact });
+    }
+    context.capacityTables = {
+      tables: evaluation.tables,
+      combinations: evaluation.combinations,
+    };
     const refusal = pacingRefusal(
       request.start,
       request.partySize,
@@ -1056,14 +1104,14 @@ const RUN_V2: Record<GateId, (context: PipelineContextV2) => GateOutcome> = {
 
 type DayResolverV2 = (serviceDate: ServiceDate) => ResolvedDaySummaryV2;
 
-function evaluatePipelineV2(
+function evaluatePipelineV2WithTables(
   snapshot: BookingSnapshotV2,
   request: BookingRequest,
   now: Date,
   facts: PipelineFacts,
   resolveResolved: DayResolverV2,
   resolvePlanned: DayResolverV2
-): PipelineResult {
+): SlotPipelineEvaluation {
   const local = localDateTimeOf(request.start, snapshot.timezone);
   const owner = owningServiceDayWith(snapshot.timezone, request.start, resolvePlanned, local);
   const serviceDate = owner?.serviceDate ?? local.date;
@@ -1126,6 +1174,8 @@ function evaluatePipelineV2(
     }
   }
 
+  const tables = context.capacityTables?.tables ?? [];
+  const combinations = context.capacityTables?.combinations ?? [];
   const base = {
     serviceDate: context.serviceDate,
     minute: context.minute,
@@ -1135,22 +1185,106 @@ function evaluatePipelineV2(
   };
   if (hardStop) {
     return {
-      ...base,
-      outcome: "unavailable",
-      softLimits,
-      ...(hardStop.code ? { code: hardStop.code } : {}),
-      stoppedAt: hardStop.index,
+      result: {
+        ...base,
+        outcome: "unavailable",
+        softLimits,
+        ...(hardStop.code ? { code: hardStop.code } : {}),
+        stoppedAt: hardStop.index,
+      },
+      tables,
+      combinations,
     };
   }
-  if (!firstSoft) return { ...base, outcome: "available", softLimits };
+  if (!firstSoft) {
+    return { result: { ...base, outcome: "available", softLimits }, tables, combinations };
+  }
   const staffReason = request.channel === "phone" && (request.override?.reason.trim() ?? "") !== "";
-  if (staffReason) return { ...base, outcome: "available", softLimits, overridden: softLimits };
+  if (staffReason) {
+    return {
+      result: { ...base, outcome: "available", softLimits, overridden: softLimits },
+      tables,
+      combinations,
+    };
+  }
   return {
-    ...base,
-    outcome: request.channel === "phone" ? "needs_override" : "unavailable",
-    softLimits,
-    code: firstSoft.code,
-    stoppedAt: firstSoft.index,
+    result: {
+      ...base,
+      outcome: request.channel === "phone" ? "needs_override" : "unavailable",
+      softLimits,
+      code: firstSoft.code,
+      stoppedAt: firstSoft.index,
+    },
+    tables,
+    combinations,
+  };
+}
+
+function evaluatePipelineV2(
+  snapshot: BookingSnapshotV2,
+  request: BookingRequest,
+  now: Date,
+  facts: PipelineFacts,
+  resolveResolved: DayResolverV2,
+  resolvePlanned: DayResolverV2
+): PipelineResult {
+  return evaluatePipelineV2WithTables(
+    snapshot,
+    request,
+    now,
+    facts,
+    resolveResolved,
+    resolvePlanned
+  ).result;
+}
+
+/**
+ * Snapshot-scoped V2 pipeline helper for slot listing: shares the resolved-day
+ * cache and returns Gate 8's free tables/combinations directly so `listSlotsV2`
+ * never recomputes them a second time.
+ */
+export function createSlotPipelineV2(snapshot: BookingSnapshotV2): {
+  resolveDay: DayResolverV2;
+  evaluate: (request: BookingRequest, now: Date, facts?: PipelineFacts) => SlotPipelineEvaluation;
+} {
+  const resolveRaw = createDayResolverV2(snapshot);
+  const resolvedCache = new Map<ServiceDate, ResolvedDaySummaryV2>();
+  const resolveResolved: DayResolverV2 = (d) => {
+    let hit = resolvedCache.get(d);
+    if (!hit) {
+      hit = resolveRaw(d);
+      resolvedCache.set(d, hit);
+    }
+    return hit;
+  };
+  const hasOverlayV2 =
+    snapshot.config.availabilityBlocks.length > 0 ||
+    snapshot.config.dateExceptions.some(
+      (e) =>
+        e.deletedAt != null ||
+        e.kind === "closed" ||
+        (e.kind === "different_hours" &&
+          ((e.services == null && e.source === "tonight") || e.pacingCap != null))
+    );
+  let resolvePlanned: DayResolverV2;
+  if (!hasOverlayV2) {
+    resolvePlanned = resolveResolved;
+  } else {
+    const plannedRaw = createDayResolverV2(plannedSnapshotV2(snapshot));
+    const plannedCache = new Map<ServiceDate, ResolvedDaySummaryV2>();
+    resolvePlanned = (d) => {
+      let hit = plannedCache.get(d);
+      if (!hit) {
+        hit = plannedRaw(d);
+        plannedCache.set(d, hit);
+      }
+      return hit;
+    };
+  }
+  return {
+    resolveDay: resolveResolved,
+    evaluate: (request, now, facts = {}) =>
+      evaluatePipelineV2WithTables(snapshot, request, now, facts, resolveResolved, resolvePlanned),
   };
 }
 
@@ -1162,28 +1296,8 @@ function evaluatePipelineV2(
 export function createPipelineV2(
   snapshot: BookingSnapshotV2
 ): (request: BookingRequest, now: Date, facts?: PipelineFacts) => PipelineResult {
-  const resolveRaw = createDayResolverV2(snapshot);
-  const plannedRaw = createDayResolverV2(plannedSnapshotV2(snapshot));
-  const resolvedCache = new Map<ServiceDate, ResolvedDaySummaryV2>();
-  const plannedCache = new Map<ServiceDate, ResolvedDaySummaryV2>();
-  const resolveResolved: DayResolverV2 = (d) => {
-    let hit = resolvedCache.get(d);
-    if (!hit) {
-      hit = resolveRaw(d);
-      resolvedCache.set(d, hit);
-    }
-    return hit;
-  };
-  const resolvePlanned: DayResolverV2 = (d) => {
-    let hit = plannedCache.get(d);
-    if (!hit) {
-      hit = plannedRaw(d);
-      plannedCache.set(d, hit);
-    }
-    return hit;
-  };
-  return (request, now, facts = {}) =>
-    evaluatePipelineV2(snapshot, request, now, facts, resolveResolved, resolvePlanned);
+  const { evaluate } = createSlotPipelineV2(snapshot);
+  return (request, now, facts = {}) => evaluate(request, now, facts).result;
 }
 
 /** Run one request through the eight ADR-037 gates against a V2 snapshot. */
