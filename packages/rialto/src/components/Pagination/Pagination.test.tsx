@@ -185,12 +185,13 @@ describe("Pagination", () => {
  * Visible page buttons and ellipsis markers, in order. Previous/Next are omitted.
  * Ellipsis items are aria-hidden, so this walks the list rather than the a11y tree.
  */
-function pageMarks(): string[] {
-  const nav = screen.getByRole("navigation", { name: /^pagination$/i });
-  const list = within(nav).getByRole("list");
+function pageMarks(listOverride?: Element): string[] {
+  const list =
+    listOverride ??
+    within(screen.getByRole("navigation", { name: /^pagination$/i })).getByRole("list");
   return [...list.children].flatMap((node) => {
     if (!(node instanceof HTMLElement)) return [];
-    const name = within(node).queryByRole("button")?.getAttribute("aria-label") ?? "";
+    const name = node.querySelector("button")?.getAttribute("aria-label") ?? "";
     const pageNumber = /^Page (\d+)$/.exec(name)?.[1];
     if (pageNumber) return [pageNumber];
     if (node.textContent?.includes("…")) return ["…"];
@@ -449,26 +450,30 @@ describe("Pagination page window", () => {
     const totals = [1, 2, 5, 7, 8, 9, 15, 20, 100];
     const siblingCounts = [0, 1, 2];
     const failures: string[] = [];
+    const onChange = vi.fn();
+    const { rerender } = render(<Pagination page={1} totalPages={1} onChange={onChange} />);
+    const list = within(screen.getByRole("navigation", { name: /^pagination$/i })).getByRole(
+      "list"
+    );
 
     for (const siblingCount of siblingCounts) {
       for (const totalPages of totals) {
         for (const page of pagesToCheck(totalPages)) {
-          const { unmount } = render(
+          rerender(
             <Pagination
               page={page}
               totalPages={totalPages}
               siblingCount={siblingCount}
-              onChange={vi.fn()}
+              onChange={onChange}
             />
           );
-          const marks = pageMarks();
+          const marks = pageMarks(list);
           const problems = windowProblems(marks, page, totalPages);
           if (problems.length > 0) {
             failures.push(
               `sibling ${siblingCount}, page ${page} of ${totalPages} [${marks.join(" ")}]: ${problems.join("; ")}`
             );
           }
-          unmount();
           if (failures.length >= 6) break;
         }
         if (failures.length >= 6) break;
