@@ -293,4 +293,33 @@ describe("owner purge", () => {
     expect(res.statusCode).toBe(204);
     await app.close();
   });
+
+  it("persists and returns recentEntities on a conversation, scoped by author and venue (#12945)", async () => {
+    const { app, repo } = await build();
+    const id = await create(app);
+
+    const putRes = await put(app, id, "k1", {
+      role: "assistant",
+      content: "Found Ada Lovelace.",
+      recentEntities: [
+        { kind: "guest", id: "g1", label: "Ada Lovelace" },
+        { kind: "reservation", id: "r1", label: "Ada Lovelace (19:30)" },
+      ],
+    });
+    expect(putRes.statusCode).toBe(200);
+
+    const read = await app.inject({
+      method: "GET",
+      url: `${BASE}/${id}?venueId=venue-1`,
+      headers: AUTH,
+    });
+    expect(read.json().data.recentEntities).toEqual([
+      { kind: "guest", id: "g1", label: "Ada Lovelace" },
+      { kind: "reservation", id: "r1", label: "Ada Lovelace (19:30)" },
+    ]);
+
+    // Another venue cannot read those entities from the repository.
+    expect(await repo.getRecentEntities({ id, userId: "user-1", venueId: "venue-2" })).toEqual([]);
+    await app.close();
+  });
 });

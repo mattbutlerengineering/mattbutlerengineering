@@ -3,6 +3,7 @@ import { render } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import { ToastProvider } from "@mattbutlerengineering/rialto";
 import { DashboardLayout } from "./DashboardLayout.js";
 
 // WCAG 2.5.3 Label in Name: the sidebar command-palette hint renders the visible text
@@ -52,13 +53,15 @@ function renderLayout() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={["/timeline"]}>
-        <Routes>
-          <Route path="/" element={<DashboardLayout />}>
-            <Route path="timeline" element={<div>Timeline Content</div>} />
-          </Route>
-        </Routes>
-      </MemoryRouter>
+      <ToastProvider>
+        <MemoryRouter initialEntries={["/timeline"]}>
+          <Routes>
+            <Route path="/" element={<DashboardLayout />}>
+              <Route path="timeline" element={<div>Timeline Content</div>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </ToastProvider>
     </QueryClientProvider>
   );
 }

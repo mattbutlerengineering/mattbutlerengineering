@@ -86,6 +86,29 @@ describe("prismaChatConversationRepository", () => {
     fakePrisma.chatConversationMessage.updateMany.mockResolvedValue({ count: 0 });
     expect(await repo.setProposal(scope, "k", "confirmed")).toBe("conflict");
   });
+
+  it("locks the conversation row FOR UPDATE inside mergeRecentEntities before reading and updating", async () => {
+    const queryRaw = vi.fn().mockResolvedValue([{ id: "c1" }]);
+    (tx as Record<string, unknown>).$queryRaw = queryRaw;
+    tx.chatConversation.findFirst.mockResolvedValue({
+      recentEntities: [{ kind: "guest", id: "g1", label: "Ada" }],
+    });
+    tx.chatConversation.update.mockResolvedValue({});
+    try {
+      const merged = await repo.mergeRecentEntities(scope, [
+        { kind: "reservation", id: "r1", label: "Ada (19:30)" },
+      ]);
+      expect(queryRaw).toHaveBeenCalledTimes(1);
+      const sqlStrings = queryRaw.mock.calls[0]![0] as TemplateStringsArray;
+      expect(sqlStrings.join(" ")).toMatch(/FOR UPDATE/i);
+      expect(merged).toEqual([
+        { kind: "reservation", id: "r1", label: "Ada (19:30)" },
+        { kind: "guest", id: "g1", label: "Ada" },
+      ]);
+    } finally {
+      delete (tx as Record<string, unknown>).$queryRaw;
+    }
+  });
 });
 
 describe("canMoveProposal", () => {

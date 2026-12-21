@@ -5,6 +5,8 @@ import type { FastifyBaseLogger } from "fastify";
 import {
   NO_VENUE,
   failureLog,
+  localDateTimeIn,
+  localTimeIn,
   notExecuted,
   readFailure,
   writeFailure,
@@ -20,6 +22,96 @@ import { runWrite } from "./gen-write-outcome.js";
  */
 
 type Guest = Awaited<ReturnType<ApiClient["guests"]["get"]>>;
+type GuestReservation = Awaited<ReturnType<ApiClient["reservations"]["list"]>>["data"][number];
+
+const DOSSIER_RESERVATIONS_LIMIT = 25;
+const DOSSIER_LIST_CAP = 5;
+const CANCELLED_STATUSES: ReadonlySet<string> = new Set(["CANCELLED", "NO_SHOW"]);
+
+function dossierGuest(guest: Guest) {
+  return {
+    id: guest.id,
+    name: guest.name,
+    tags: guest.tags ?? [],
+    dietaryRestrictions: guest.dietaryRestrictions ?? [],
+    ...(guest.notes ? { notes: guest.notes } : {}),
+    staffNotes: (guest.staffNotes ?? []).map((n) => n.text),
+    stats: {
+      visitCount: guest.visitCount,
+      ...(typeof guest.noShowCount === "number" ? { noShowCount: guest.noShowCount } : {}),
+      ...(guest.riskScore ? { riskScore: guest.riskScore } : {}),
+      ...(guest.lastVisit ? { lastVisit: guest.lastVisit } : {}),
+    },
+  };
+}
+
+function summarizeDossierReservation(
+  row: GuestReservation,
+  timeZone: string | undefined,
+  locale: string | undefined
+) {
+  const localTime = localTimeIn(row.startTime, timeZone);
+  const localDateTime = localDateTimeIn(row.startTime, timeZone, locale);
+  const tableName = (row as { table?: { name?: string | null } | null }).table?.name;
+  return {
+    id: row.id,
+    ...(row.date ? { date: row.date } : {}),
+    ...(localTime ? { localTime } : {}),
+    ...(localDateTime ? { localDateTime } : {}),
+    partySize: row.partySize,
+    status: row.status,
+    ...(tableName ? { table: tableName } : {}),
+    ...(row.occasion ? { occasion: row.occasion } : {}),
+    ...(row.notes ? { notes: row.notes } : {}),
+  };
+}
+
+function splitGuestReservations(
+  rows: readonly GuestReservation[],
+  timeZone: string | undefined,
+  locale: string | undefined
+) {
+  const nowMs = Date.now();
+  const upcoming: GuestReservation[] = [];
+  const recent: GuestReservation[] = [];
+  for (const row of rows) {
+    const startMs = Date.parse(row.startTime);
+    if (!Number.isNaN(startMs) && startMs >= nowMs && !CANCELLED_STATUSES.has(row.status)) {
+      upcoming.push(row);
+    } else {
+      recent.push(row);
+    }
+  }
+  upcoming.sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));
+  recent.sort((a, b) => Date.parse(b.startTime) - Date.parse(a.startTime));
+  return {
+    upcomingReservations: upcoming
+      .slice(0, DOSSIER_LIST_CAP)
+      .map((r) => summarizeDossierReservation(r, timeZone, locale)),
+    recentReservations: recent
+      .slice(0, DOSSIER_LIST_CAP)
+      .map((r) => summarizeDossierReservation(r, timeZone, locale)),
+  };
+}
+
+const GuestDossierInputSchema = z
+  .object({
+    guestId: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe("Guest ID when already known (e.g. from recent entities)"),
+    guestName: z.string().min(1).optional().describe("Guest name to look up"),
+    contact: z
+      .string()
+      .min(1)
+      .optional()
+      .describe("Only when two guests share a name: phone or email"),
+  })
+  .refine((input) => Boolean(input.guestId || input.guestName), {
+    message: "Provide guestId or guestName.",
+  });
 
 const GuestRefSchema = {
   guest: z.string().min(1).describe("The guest's name, as on their profile"),
@@ -124,10 +216,74 @@ const UpdateGuestInputSchema = z
 export function createGuestTools(
   log: FastifyBaseLogger,
   api: ApiClient,
-  { venueId }: { readonly venueId?: string | undefined }
+  {
+    venueId,
+    timeZone,
+    locale,
+  }: {
+    readonly venueId?: string | undefined;
+    readonly timeZone?: string | undefined;
+    readonly locale?: string | undefined;
+  }
 ): ToolSet {
   return {
     // ── Read ───────────────────────────────────────────────
+    get_guest_dossier: tool({
+      description:
+        "Get a guest's full dossier in one call: profile, tags, dietary restrictions, notes, visit/risk stats, and upcoming/recent reservations. Prefer guestId when known.",
+      inputSchema: GuestDossierInputSchema,
+      execute: async ({ guestId, guestName, contact }) => {
+        if (!venueId) return NO_VENUE;
+        log.info({ venueId, hasGuestId: Boolean(guestId) }, "get_guest_dossier tool called");
+        try {
+          let resolvedId = guestId;
+          let fallbackGuest: Guest | undefined;
+          if (!resolvedId) {
+            const found = await findGuest(api, venueId, guestName!, contact);
+            if ("error" in found) return found;
+            resolvedId = found.guest.id;
+            fallbackGuest = found.guest;
+          }
+          const [guestRes, reservationsRes] = await Promise.allSettled([
+            api.guests.get(resolvedId),
+            api.reservations.list({
+              venueId,
+              guestId: resolvedId,
+              limit: DOSSIER_RESERVATIONS_LIMIT,
+            }),
+          ]);
+          const loadedGuest = guestRes.status === "fulfilled" ? guestRes.value : fallbackGuest;
+          if (!loadedGuest) {
+            const err = guestRes.status === "rejected" ? guestRes.reason : new Error("not found");
+            log.error({ ...failureLog(err), venueId }, "get_guest_dossier failed");
+            return readFailure(err, "the guest dossier");
+          }
+          // Enforce strict venue isolation: cross-venue guestId answers same not-found as missing.
+          if (loadedGuest.venueId !== venueId) {
+            return { error: "No guest was found." };
+          }
+          if (reservationsRes.status === "rejected") {
+            log.error(
+              { ...failureLog(reservationsRes.reason), venueId },
+              "get_guest_dossier reservations partial failure"
+            );
+            return {
+              guest: dossierGuest(loadedGuest),
+              unavailable: ["reservations"],
+            };
+          }
+          const venueRows = reservationsRes.value.data.filter((r) => r.venueId === venueId);
+          return {
+            guest: dossierGuest(loadedGuest),
+            ...splitGuestReservations(venueRows, timeZone, locale),
+          };
+        } catch (err) {
+          log.error({ ...failureLog(err), venueId }, "get_guest_dossier failed");
+          return readFailure(err, "the guest dossier");
+        }
+      },
+    }),
+
     list_lapsing_guests: tool({
       description:
         "List regular guests who are overdue for a visit (win-back candidates), most overdue first, with lastWinBackAt (the last win-back the email provider confirmed, null = none) and winBackAttemptedAt (an attempt never confirmed, which may not have gone out, null = none).",

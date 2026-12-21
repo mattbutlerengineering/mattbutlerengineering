@@ -40,6 +40,8 @@ export interface CommandItem {
   icon?: ReactNode;
   /** Called when the item is selected */
   onSelect?: () => void;
+  /** Always surface this item at top rank when a query is entered (e.g. parsed quick commands). */
+  alwaysShow?: boolean;
 }
 
 /**
@@ -139,6 +141,7 @@ export const CommandPalette = forwardRef<HTMLDivElement, CommandPaletteProps>(
       return (
         items
           .flatMap((item) => {
+            if (item.alwaysShow) return [{ item, rank: 0 as CommandMatchRank }];
             const rank = rankCommandMatch(item.label, trimmedQuery);
             return rank === null ? [] : [{ item, rank }];
           })

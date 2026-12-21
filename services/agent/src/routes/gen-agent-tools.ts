@@ -934,7 +934,7 @@ export function createAgentTools(
     ...createPauseTools(log, api, { venueId, timeZone }),
     ...createSettingsTools(log, api, { venueId }),
     ...createScheduleTools(log, api, { venueId, timeZone }),
-    ...createGuestTools(log, api, { venueId }),
+    ...createGuestTools(log, api, { venueId, timeZone, locale }),
     ...createWaitlistTools(log, api, { venueId, timeZone }),
     ...createMenuTools(log, api, { venueId }),
     ...createMenuStructureTools(log, api, { venueId }),

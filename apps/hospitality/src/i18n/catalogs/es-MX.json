@@ -6180,5 +6180,33 @@
       "bestFit_other": "Menor exceso (+{{count}} lugares)",
       "tightTurn": "Rotación justa — siguiente reserva en {{minutes}} min"
     }
+  },
+  "commandPalette": {
+    "quickGroup": "Comandos rápidos",
+    "tonightLabel": "Tonight — ver resumen del servicio",
+    "pauseOnlineLabel": "Pause online {{minutes}} min — pausar reservas en línea",
+    "cleanTableLabel": "Clean {{table}} — marcar mesa lista",
+    "eightySixLabel": "86 {{item}} — marcar agotado",
+    "noVenue": "Selecciona un local primero.",
+    "tonightTitle": "Servicio de esta noche",
+    "covers": "Comensales",
+    "bookings": "Reservas",
+    "openTables": "Mesas libres",
+    "waiting": "En espera",
+    "openBriefing": "Abrir resumen",
+    "close": "Cerrar",
+    "pauseConfirmTitle": "Pausar reservas en línea",
+    "pauseConfirmBody": "¿Detener nuevas reservas en línea durante los próximos {{minutes}} minutos?",
+    "confirm": "Confirmar",
+    "cancel": "Cancelar",
+    "pausedStatus": "Reservas en línea pausadas por {{minutes}} min.",
+    "tableCleanedStatus": "Mesa {{table}} marcada lista.",
+    "tableNotFound": "No se encontró la mesa {{table}}. Revisa Planos o escribe su nombre o número exacto.",
+    "tableAmbiguous": "Varias mesas coinciden con {{table}}. Escribe su nombre o número exacto o revisa Planos.",
+    "item86Status": "{{item}} marcado como agotado.",
+    "itemNotFound": "No se encontró {{item}} en tus menús. Revisa Menús o escribe el nombre exacto del platillo.",
+    "itemHidden": "{{item}} está oculto en Menús y no se modificó. Hazlo visible en Menús primero si quieres marcarlo como agotado.",
+    "itemAmbiguous": "Varios platillos coinciden con {{item}}. Actualiza el correcto en Menús.",
+    "commandFailed": "No se pudo ejecutar ese comando. Intenta de nuevo."
   }
 }
