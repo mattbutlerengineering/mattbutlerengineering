@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { RialtoProvider, ToastProvider } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigV2State, ClosureImpact } from "@mbe/types";
@@ -17,8 +17,10 @@ vi.mock("../hooks/useAvailabilityV2.js", () => ({
   useReopenClosureV2: () => ({ mutateAsync: reopenClosure, isPending: false }),
 }));
 
+const useClosureSummariesMock = vi.fn();
+
 vi.mock("../hooks/useClosures.js", () => ({
-  useClosureSummaries: () => ({ data: [], isLoading: false, error: null }),
+  useClosureSummaries: () => useClosureSummariesMock(),
   useRetryClosureRefunds: () => ({ mutateAsync: retryRefunds, isPending: false }),
   useClosureCallList: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
   useClosureNoticePreview: () => ({ data: null, isLoading: false, error: null }),
@@ -99,6 +101,7 @@ function renderPage() {
 describe("AvailabilityExceptionsPage", () => {
   beforeEach(() => {
     useConfigV2.mockReturnValue({ data: BASE_V2, isLoading: false, error: null, refetch: vi.fn() });
+    useClosureSummariesMock.mockReturnValue({ data: [], isLoading: false, error: null });
     previewImpact.mockReset().mockResolvedValue({
       reservations: 0,
       covers: 0,
@@ -200,5 +203,112 @@ describe("AvailabilityExceptionsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save exception" }));
 
     expect(await screen.findByRole("checkbox", { name: /3/ })).toBeInTheDocument();
+  });
+
+  it("renders ErrorRetryBanner on load error and calls refetch when retrying", () => {
+    const refetch = vi.fn();
+    useConfigV2.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: { problemDetails: { detail: "Cannot reach service." } },
+      refetch,
+    });
+    renderPage();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Could not load availability configuration."
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Cannot reach service.");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps date input mounted and disables Confirm when clearing single-date reopen", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Reopen one date" }));
+    const dateInput = screen.getByLabelText("Date to reopen");
+    fireEvent.change(dateInput, { target: { value: "" } });
+    expect(screen.getByLabelText("Date to reopen")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(reopenClosure).not.toHaveBeenCalled();
+  });
+
+  it("shows reopen errors inside the open reopen Dialog", async () => {
+    reopenClosure.mockRejectedValue({
+      problemDetails: { detail: "Could not reopen this date." },
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Reopen one date" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+    const dialog = screen.getByRole("dialog");
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert).toHaveTextContent("Could not reopen this date.");
+    expect(alert).toHaveTextContent("Couldn't save");
+  });
+
+  it("shows conflictRefresh and a Reload button on server-side 422 exception_conflict with unknown id", async () => {
+    const refetch = vi.fn();
+    useConfigV2.mockReturnValue({ data: BASE_V2, isLoading: false, error: null, refetch });
+    createClosure.mockRejectedValue({
+      problemDetails: {
+        status: 422,
+        code: "invalid-config",
+        issues: [
+          {
+            code: "exception_conflict",
+            message: "Overlaps a newer exception.",
+            exceptionIds: ["ex-new", "ex-remote-unknown"],
+          },
+        ],
+      },
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Add date exception" }));
+    fireEvent.change(screen.getByLabelText("Starts on"), { target: { value: "2027-08-01" } });
+    fireEvent.change(screen.getByLabelText("Ends on"), { target: { value: "2027-08-02" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save exception" }));
+
+    expect(
+      await screen.findByText(
+        "Another change conflicts with these dates. Refresh to review and resolve it."
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByText("Date exception conflict")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses a non-conflict title for non-422 drawer errors", async () => {
+    createClosure.mockRejectedValue({
+      problemDetails: { detail: "Unexpected server error." },
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Add date exception" }));
+    fireEvent.change(screen.getByLabelText("Starts on"), { target: { value: "2027-08-01" } });
+    fireEvent.change(screen.getByLabelText("Ends on"), { target: { value: "2027-08-02" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save exception" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't save");
+    expect(alert).toHaveTextContent("Unexpected server error.");
+    expect(alert).not.toHaveTextContent("Date exception conflict");
+  });
+
+  it("catches retryRefunds rejections and surfaces an error alert", async () => {
+    useClosureSummariesMock.mockReturnValue({
+      data: [{ ruleId: "ex-jul4", unreachable: 0, refundPending: 1, refundFailed: 0 }],
+      isLoading: false,
+      error: null,
+    });
+    retryRefunds.mockRejectedValue({
+      problemDetails: { detail: "Refund queue unavailable." },
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Retry refunds" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't save");
+    expect(alert).toHaveTextContent("Refund queue unavailable.");
   });
 });

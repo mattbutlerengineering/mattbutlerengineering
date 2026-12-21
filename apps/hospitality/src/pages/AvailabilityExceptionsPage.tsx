@@ -160,8 +160,10 @@ export function AvailabilityExceptionsPage() {
   const [choices, setChoices] = useState<ChoiceMap>({});
   const [tellGivenBack, setTellGivenBack] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorKind, setErrorKind] = useState<"conflict" | "refresh" | "save" | null>(null);
   const [reopening, setReopening] = useState<{
     exception: DateException;
+    mode: "single" | "all";
     singleDate: string;
     tellCancelled: boolean;
   } | null>(null);
@@ -177,8 +179,13 @@ export function AvailabilityExceptionsPage() {
     [v2]
   );
 
-  const openNew = (preset?: Partial<ExceptionDraft>) => {
+  const clearError = () => {
     setError(null);
+    setErrorKind(null);
+  };
+
+  const openNew = (preset?: Partial<ExceptionDraft>) => {
+    clearError();
     setConflictWith(null);
     setAlongside(undefined);
     setImpact(null);
@@ -198,7 +205,7 @@ export function AvailabilityExceptionsPage() {
   };
 
   const openEdit = (ex: DateException) => {
-    setError(null);
+    clearError();
     setConflictWith(null);
     setAlongside(undefined);
     setImpact(null);
@@ -223,7 +230,7 @@ export function AvailabilityExceptionsPage() {
     decisions: ClosureDecision[]
   ) => {
     if (!scope.venueId || !v2) return;
-    setError(null);
+    clearError();
     try {
       await createClosure.mutateAsync({
         venueId: scope.venueId,
@@ -248,14 +255,16 @@ export function AvailabilityExceptionsPage() {
         const otherId = conflict.exceptionIds.find((id) => id !== exception.id);
         const found = liveExceptions.find((e) => e.id === otherId) ?? null;
         setConflictWith(found);
+        setErrorKind(found ? "conflict" : "refresh");
         setError(
           found
-            ? describeV2Refusal(err, t("availabilityV2.common.loadError"))
+            ? describeV2Refusal(err, t("alertTitle.saveFailed"))
             : t("availabilityV2.common.conflictRefresh")
         );
         return;
       }
-      setError(describeV2Refusal(err, t("availabilityV2.common.loadError")));
+      setErrorKind("save");
+      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
     }
   };
 
@@ -271,12 +280,13 @@ export function AvailabilityExceptionsPage() {
           localConflict.endsOn && localConflict.endsOn !== localConflict.startsOn
             ? `${localConflict.startsOn} – ${localConflict.endsOn}`
             : localConflict.startsOn;
+        setErrorKind("conflict");
         setError(t("availabilityV2.common.overlaps", { span }));
         return;
       }
     }
     setConflictWith(null);
-    setError(null);
+    clearError();
     try {
       const preview = await previewImpact.mutateAsync({
         venueId: scope.venueId,
@@ -296,14 +306,16 @@ export function AvailabilityExceptionsPage() {
         const otherId = conflict.exceptionIds.find((id) => id !== candidate.id);
         const found = liveExceptions.find((e) => e.id === otherId) ?? null;
         setConflictWith(found);
+        setErrorKind(found ? "conflict" : "refresh");
         setError(
           found
-            ? describeV2Refusal(err, t("availabilityV2.common.loadError"))
+            ? describeV2Refusal(err, t("alertTitle.saveFailed"))
             : t("availabilityV2.common.conflictRefresh")
         );
         return;
       }
-      setError(describeV2Refusal(err, t("availabilityV2.common.loadError")));
+      setErrorKind("save");
+      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
     }
   };
 
@@ -313,20 +325,34 @@ export function AvailabilityExceptionsPage() {
     await commitException(candidate, alongside, toDecisions(impact.groups, choices));
   };
 
+  const handleRetryRefunds = async (ruleId: string) => {
+    if (!scope.venueId) return;
+    clearError();
+    try {
+      await retryRefunds.mutateAsync({ venueId: scope.venueId, ruleId });
+    } catch (err) {
+      setErrorKind("save");
+      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
+    }
+  };
+
   const handleReopenConfirm = async () => {
     if (!scope.venueId || !reopening) return;
+    if (reopening.mode === "single" && !reopening.singleDate) return;
+    clearError();
     try {
       await reopenClosure.mutateAsync({
         venueId: scope.venueId,
         ruleId: reopening.exception.id,
         tellCancelledGuests: reopening.tellCancelled,
         seen: { kind: "exception", exception: reopening.exception },
-        ...(reopening.singleDate ? { date: reopening.singleDate } : {}),
+        ...(reopening.mode === "single" ? { date: reopening.singleDate } : {}),
       });
       setReopening(null);
       toast({ title: t("availabilityV2.exceptions.saved"), variant: "success" });
     } catch (err) {
-      setError(describeV2Refusal(err, t("availabilityV2.common.loadError")));
+      setErrorKind("save");
+      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
     }
   };
 
@@ -383,8 +409,8 @@ export function AvailabilityExceptionsPage() {
         asideBesideTitle
       />
 
-      {error && !draft && (
-        <Alert variant="error" title={t("availabilityV2.common.loadError")}>
+      {error && !draft && !reopening && (
+        <Alert variant="error" title={t("alertTitle.saveFailed")}>
           {error}
         </Alert>
       )}
@@ -435,9 +461,7 @@ export function AvailabilityExceptionsPage() {
                       <Button
                         variant="secondary"
                         size="sm"
-                        onClick={() =>
-                          void retryRefunds.mutateAsync({ venueId: scope.venueId!, ruleId: ex.id })
-                        }
+                        onClick={() => void handleRetryRefunds(ex.id)}
                       >
                         {t("availabilityV2.common.retryRefunds")}
                       </Button>
@@ -451,13 +475,15 @@ export function AvailabilityExceptionsPage() {
                         <Button
                           variant="secondary"
                           size="sm"
-                          onClick={() =>
+                          onClick={() => {
+                            clearError();
                             setReopening({
                               exception: ex,
+                              mode: "single",
                               singleDate: ex.startsOn,
                               tellCancelled: false,
-                            })
-                          }
+                            });
+                          }}
                         >
                           {t("availabilityV2.exceptions.reopenOneDate")}
                         </Button>
@@ -465,9 +491,15 @@ export function AvailabilityExceptionsPage() {
                       <Button
                         variant="secondary"
                         size="sm"
-                        onClick={() =>
-                          setReopening({ exception: ex, singleDate: "", tellCancelled: false })
-                        }
+                        onClick={() => {
+                          clearError();
+                          setReopening({
+                            exception: ex,
+                            mode: "all",
+                            singleDate: "",
+                            tellCancelled: false,
+                          });
+                        }}
                       >
                         {t("availabilityV2.exceptions.reopen")}
                       </Button>
@@ -498,7 +530,10 @@ export function AvailabilityExceptionsPage() {
           }}
           onReopen={(ruleId, then) => {
             const match = liveExceptions.find((e) => e.id === ruleId);
-            if (match) setReopening({ exception: match, singleDate: "", tellCancelled: false });
+            if (match) {
+              clearError();
+              setReopening({ exception: match, mode: "all", singleDate: "", tellCancelled: false });
+            }
             then();
           }}
           onEditHours={(date) => {
@@ -550,9 +585,27 @@ export function AvailabilityExceptionsPage() {
         >
           <Stack gap="md">
             {error && (
-              <Alert variant="error" title={t("availabilityV2.exceptions.conflictTitle")}>
+              <Alert
+                variant="error"
+                title={
+                  errorKind === "conflict" || errorKind === "refresh"
+                    ? t("availabilityV2.exceptions.conflictTitle")
+                    : t("alertTitle.saveFailed")
+                }
+              >
                 <Stack gap="sm">
                   <Text>{error}</Text>
+                  {errorKind === "refresh" && (
+                    <div className={styles.rowActions}>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => void configQuery.refetch()}
+                      >
+                        {t("errorPage.broken.action")}
+                      </Button>
+                    </div>
+                  )}
                   {conflictWith && (
                     <div className={styles.rowActions}>
                       <Button
@@ -578,7 +631,7 @@ export function AvailabilityExceptionsPage() {
                         size="sm"
                         onClick={() => {
                           setConflictWith(null);
-                          setError(null);
+                          clearError();
                         }}
                       >
                         {t("availabilityV2.exceptions.adjustDates")}
@@ -691,25 +744,43 @@ export function AvailabilityExceptionsPage() {
       {reopening && (
         <Dialog
           open
-          onClose={() => setReopening(null)}
+          onClose={() => {
+            setReopening(null);
+            clearError();
+          }}
           title={
-            reopening.singleDate
+            reopening.mode === "single"
               ? t("availabilityV2.exceptions.reopenOneDate")
               : t("availabilityV2.exceptions.reopen")
           }
           footer={
             <div className={styles.drawerFooter}>
-              <Button variant="secondary" onClick={() => setReopening(null)}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setReopening(null);
+                  clearError();
+                }}
+              >
                 {t("availabilityV2.common.cancel")}
               </Button>
-              <Button variant="primary" onClick={() => void handleReopenConfirm()}>
+              <Button
+                variant="primary"
+                disabled={reopening.mode === "single" && !reopening.singleDate}
+                onClick={() => void handleReopenConfirm()}
+              >
                 {t("availabilityV2.common.confirm")}
               </Button>
             </div>
           }
         >
           <Stack gap="md">
-            {reopening.singleDate && (
+            {error && (
+              <Alert variant="error" title={t("alertTitle.saveFailed")}>
+                {error}
+              </Alert>
+            )}
+            {reopening.mode === "single" && (
               <Input
                 label={t("availabilityV2.exceptions.reopenDateLabel")}
                 type="date"

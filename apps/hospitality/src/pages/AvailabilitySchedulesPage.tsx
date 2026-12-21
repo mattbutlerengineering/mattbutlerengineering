@@ -239,7 +239,7 @@ export function AvailabilitySchedulesPage() {
       setDraftServices(null);
       toast({ title: t("availabilityV2.schedules.saved"), variant: "success" });
     } catch (err) {
-      setError(describeV2Refusal(err, t("availabilityV2.common.loadError")));
+      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
     }
   };
 
@@ -282,7 +282,7 @@ export function AvailabilitySchedulesPage() {
       setFutureName("");
       toast({ title: t("availabilityV2.schedules.saved"), variant: "success" });
     } catch (err) {
-      setError(describeV2Refusal(err, t("availabilityV2.common.loadError")));
+      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
     }
   };
 
@@ -314,7 +314,7 @@ export function AvailabilitySchedulesPage() {
       setNewAltName("");
       toast({ title: t("availabilityV2.schedules.saved"), variant: "success" });
     } catch (err) {
-      setError(describeV2Refusal(err, t("availabilityV2.common.loadError")));
+      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
     }
   };
 
@@ -343,7 +343,7 @@ export function AvailabilitySchedulesPage() {
       });
       toast({ title: t("availabilityV2.schedules.saved"), variant: "success" });
     } catch (err) {
-      setError(describeV2Refusal(err, t("availabilityV2.common.loadError")));
+      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
     }
   };
 
@@ -359,7 +359,7 @@ export function AvailabilitySchedulesPage() {
       });
       toast({ title: t("availabilityV2.schedules.saved"), variant: "success" });
     } catch (err) {
-      setError(describeV2Refusal(err, t("availabilityV2.common.loadError")));
+      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
     }
   };
 
@@ -432,7 +432,7 @@ export function AvailabilitySchedulesPage() {
       />
 
       {error && (
-        <Alert variant="error" title={t("availabilityV2.common.loadError")}>
+        <Alert variant="error" title={t("alertTitle.saveFailed")}>
           {error}
         </Alert>
       )}

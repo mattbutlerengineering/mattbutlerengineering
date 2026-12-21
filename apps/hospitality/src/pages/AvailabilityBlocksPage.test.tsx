@@ -9,6 +9,8 @@ const saveConfig = vi.fn();
 const previewImpact = vi.fn();
 const createClosure = vi.fn();
 const reopenClosure = vi.fn();
+const retryRefunds = vi.fn();
+const useClosureSummariesMock = vi.fn();
 
 vi.mock("../hooks/useAvailabilityV2.js", () => ({
   useAvailabilityConfigV2: () => useConfigV2(),
@@ -19,8 +21,8 @@ vi.mock("../hooks/useAvailabilityV2.js", () => ({
 }));
 
 vi.mock("../hooks/useClosures.js", () => ({
-  useClosureSummaries: () => ({ data: [], isLoading: false, error: null }),
-  useRetryClosureRefunds: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useClosureSummaries: () => useClosureSummariesMock(),
+  useRetryClosureRefunds: () => ({ mutateAsync: retryRefunds, isPending: false }),
   useClosureCallList: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
   useClosureNoticePreview: () => ({ data: null, isLoading: false, error: null }),
 }));
@@ -118,7 +120,9 @@ describe("AvailabilityBlocksPage", () => {
   });
   beforeEach(() => {
     useConfigV2.mockReturnValue({ data: BASE_V2, isLoading: false, error: null, refetch: vi.fn() });
+    useClosureSummariesMock.mockReturnValue({ data: [], isLoading: false, error: null });
     saveConfig.mockReset().mockResolvedValue({ version: 8, changeId: "chg-1" });
+    retryRefunds.mockReset().mockResolvedValue({ enqueued: 0 });
     previewImpact.mockReset().mockResolvedValue({
       reservations: 0,
       covers: 0,
@@ -240,5 +244,87 @@ describe("AvailabilityBlocksPage", () => {
         reservationIds: ["res-2"],
       },
     ]);
+  });
+
+  it("renders ErrorRetryBanner on load error and calls refetch when retrying", () => {
+    const refetch = vi.fn();
+    useConfigV2.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: { problemDetails: { detail: "Blocks service unavailable." } },
+      refetch,
+    });
+    renderPage();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Could not load availability configuration."
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Blocks service unavailable.");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows conflictRefresh and a Reload button on server-side 422 block_conflict with unknown id", async () => {
+    const refetch = vi.fn();
+    useConfigV2.mockReturnValue({ data: BASE_V2, isLoading: false, error: null, refetch });
+    createClosure.mockRejectedValue({
+      problemDetails: {
+        status: 422,
+        code: "invalid-config",
+        issues: [
+          {
+            code: "block_conflict",
+            message: "Overlaps a newer block.",
+            blockIds: ["blk-new", "blk-remote-unknown"],
+          },
+        ],
+      },
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Add block" }));
+    fireEvent.change(screen.getByLabelText("Starts on"), { target: { value: "2027-07-10" } });
+    fireEvent.change(screen.getByLabelText("Ends on"), { target: { value: "2027-07-12" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save block" }));
+
+    expect(
+      await screen.findByText(
+        "Another change conflicts with these dates. Refresh to review and resolve it."
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByText("Block conflict")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses a non-conflict title for non-422 drawer errors", async () => {
+    createClosure.mockRejectedValue({
+      problemDetails: { detail: "Unexpected block save error." },
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Add block" }));
+    fireEvent.change(screen.getByLabelText("Starts on"), { target: { value: "2027-07-10" } });
+    fireEvent.change(screen.getByLabelText("Ends on"), { target: { value: "2027-07-12" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save block" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't save");
+    expect(alert).toHaveTextContent("Unexpected block save error.");
+    expect(alert).not.toHaveTextContent("Block conflict");
+  });
+
+  it("catches retryRefunds rejections and surfaces an error alert", async () => {
+    useClosureSummariesMock.mockReturnValue({
+      data: [{ ruleId: "blk-patio", unreachable: 0, refundPending: 1, refundFailed: 0 }],
+      isLoading: false,
+      error: null,
+    });
+    retryRefunds.mockRejectedValue({
+      problemDetails: { detail: "Refund retry failed." },
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Retry refunds" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't save");
+    expect(alert).toHaveTextContent("Refund retry failed.");
   });
 });

@@ -45,5 +45,7 @@ useDefault = true
     # — vite-hashed classnames, not credentials (generic-api-key FP on PR #4784)
     '''_[a-zA-Z][a-zA-Z0-9-]*_[a-z0-9]{4,8}_\d{1,4}''',
     # i18n catalog keys in availability-rail.ts (#12840) — generic-api-key FP on historical commits
-    '''label:\s*\{\s*key:\s*(?:"availabilityV2\.[a-zA-Z0-9.]+"|V2_ROUTE_LABELS\.[a-zA-Z0-9]+)\s*\}''',
+    # (regexTarget = "match" sees `key: "..."`, not the surrounding `label: { ... }`)
+    '''\bkey:\s*"?availabilityV2\.routes\.(?:schedules|exceptions|blocks)\b"?''',
+    '''\bkey:\s*V2_ROUTE_LABELS\.(?:schedules|exceptions|blocks)\b''',
   ]

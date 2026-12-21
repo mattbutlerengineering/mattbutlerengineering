@@ -155,4 +155,33 @@ describe("AvailabilitySchedulesPage", () => {
       ])
     );
   });
+
+  it("renders ErrorRetryBanner on load error and calls refetch when retrying", () => {
+    const refetch = vi.fn();
+    useConfigV2.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: { problemDetails: { detail: "Backend unavailable." } },
+      refetch,
+    });
+    renderPage();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Could not load availability configuration."
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Backend unavailable.");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("titles mutation errors as save failures, not load errors", async () => {
+    saveMutate.mockRejectedValue({
+      problemDetails: { detail: "Version mismatch on save." },
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't save");
+    expect(alert).toHaveTextContent("Version mismatch on save.");
+    expect(alert).not.toHaveTextContent("Could not load availability configuration.");
+  });
 });
