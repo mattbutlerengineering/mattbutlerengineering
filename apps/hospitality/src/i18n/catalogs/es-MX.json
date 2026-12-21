@@ -6328,7 +6328,9 @@
       "retryRefunds": "Reintentar reembolsos",
       "loadError": "No se pudo cargar la configuración de disponibilidad.",
       "noVenue": "Selecciona un local para administrar la disponibilidad.",
-      "loading": "Cargando disponibilidad…"
+      "loading": "Cargando disponibilidad…",
+      "overlaps": "Se solapa con {{span}}.",
+      "conflictRefresh": "Otro cambio entra en conflicto con estas fechas. Actualiza para revisarlo."
     }
   }
 }

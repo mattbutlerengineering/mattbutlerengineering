@@ -33,6 +33,8 @@ import {
 import { useClosureSummaries, useRetryClosureRefunds } from "../hooks/useClosures.js";
 import { useAvailabilityScope } from "../hooks/useAvailabilityScope.js";
 import { useFocusAfter } from "../hooks/useFocusAfter.js";
+import { useNow } from "../hooks/useNow.js";
+import { minutesOfDayIn } from "../utils/service-day.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { CallListDialog } from "../components/availability/CallListDialog.js";
@@ -40,7 +42,13 @@ import { CloseStepTwo } from "../components/availability/CloseStepTwo.js";
 import { GivenBackChoice } from "../components/availability/GivenBackChoice.js";
 import { UpcomingHolidays } from "../components/availability/UpcomingHolidays.js";
 import { availabilityPath } from "../components/availability/availability-address.js";
-import { decisionsReady, type ChoiceMap } from "../components/availability/close-draft.js";
+import {
+  decisionsReady,
+  isUrgent,
+  toDecisions,
+  willHaveStepTwo,
+  type ChoiceMap,
+} from "../components/availability/close-draft.js";
 import {
   buildReplaceExceptionAlongside,
   buildTrimExceptionAlongside,
@@ -118,6 +126,7 @@ export function AvailabilityExceptionsPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { toast } = useToast();
+  const now = useNow();
   const { focusAfter } = useFocusAfter();
   useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
 
@@ -239,6 +248,12 @@ export function AvailabilityExceptionsPage() {
         const otherId = conflict.exceptionIds.find((id) => id !== exception.id);
         const found = liveExceptions.find((e) => e.id === otherId) ?? null;
         setConflictWith(found);
+        setError(
+          found
+            ? describeV2Refusal(err, t("availabilityV2.common.loadError"))
+            : t("availabilityV2.common.conflictRefresh")
+        );
+        return;
       }
       setError(describeV2Refusal(err, t("availabilityV2.common.loadError")));
     }
@@ -256,7 +271,7 @@ export function AvailabilityExceptionsPage() {
           localConflict.endsOn && localConflict.endsOn !== localConflict.startsOn
             ? `${localConflict.startsOn} – ${localConflict.endsOn}`
             : localConflict.startsOn;
-        setError(`Overlaps ${span}.`);
+        setError(t("availabilityV2.common.overlaps", { span }));
         return;
       }
     }
@@ -268,7 +283,7 @@ export function AvailabilityExceptionsPage() {
         target: { kind: "exception", exception: candidate },
         ...(activeAlongside ? { alongside: activeAlongside } : {}),
       });
-      if (preview.groups.length > 0) {
+      if (willHaveStepTwo(preview.groups, preview.givenBack)) {
         setAlongside(activeAlongside);
         setImpact(preview);
         setChoices({});
@@ -279,7 +294,14 @@ export function AvailabilityExceptionsPage() {
       const conflict = parseV2Conflict(err);
       if (conflict?.kind === "exception_conflict") {
         const otherId = conflict.exceptionIds.find((id) => id !== candidate.id);
-        setConflictWith(liveExceptions.find((e) => e.id === otherId) ?? null);
+        const found = liveExceptions.find((e) => e.id === otherId) ?? null;
+        setConflictWith(found);
+        setError(
+          found
+            ? describeV2Refusal(err, t("availabilityV2.common.loadError"))
+            : t("availabilityV2.common.conflictRefresh")
+        );
+        return;
       }
       setError(describeV2Refusal(err, t("availabilityV2.common.loadError")));
     }
@@ -288,12 +310,7 @@ export function AvailabilityExceptionsPage() {
   const handleConfirmStepTwo = async () => {
     if (!draft || !impact) return;
     const candidate = toException(draft);
-    const decisions: ClosureDecision[] = impact.groups.map((group) => ({
-      groupKey: group.groupKey,
-      action: choices[group.groupKey]?.action ?? "keep_notify",
-      reservationIds: group.reservations.map((r) => r.id),
-    }));
-    await commitException(candidate, alongside, decisions);
+    await commitException(candidate, alongside, toDecisions(impact.groups, choices));
   };
 
   const handleReopenConfirm = async () => {
@@ -520,7 +537,11 @@ export function AvailabilityExceptionsPage() {
                   {t("availabilityV2.common.confirm")}
                 </Button>
               ) : (
-                <Button variant="primary" onClick={() => void handleReviewOrSave()}>
+                <Button
+                  variant="primary"
+                  disabled={draft.kind === "use_schedule" && !draft.scheduleId}
+                  onClick={() => void handleReviewOrSave()}
+                >
                   {t("availabilityV2.exceptions.save")}
                 </Button>
               )}
@@ -570,21 +591,27 @@ export function AvailabilityExceptionsPage() {
 
             {impact ? (
               <Stack gap="md">
-                {draft.original?.kind === "closed" &&
-                  draft.kind === "closed" &&
-                  draft.endsOn < draft.original.endsOn && (
-                    <GivenBackChoice
-                      guests={impact.reservations}
-                      tell={tellGivenBack}
-                      onChange={setTellGivenBack}
-                    />
-                  )}
+                {impact.givenBack && (
+                  <GivenBackChoice
+                    guests={impact.givenBack.guests}
+                    tell={tellGivenBack}
+                    onChange={setTellGivenBack}
+                  />
+                )}
                 <CloseStepTwo
                   venueId={scope.venueId}
                   impact={impact}
                   choices={choices}
                   onChoose={(key, choice) => setChoices((prev) => ({ ...prev, [key]: choice }))}
-                  urgent={false}
+                  urgent={isUrgent(
+                    {
+                      startsOn: draft.startsOn,
+                      endsOn: draft.openEnded ? null : draft.endsOn || draft.startsOn,
+                      fromMinute: null,
+                    },
+                    scope.today,
+                    minutesOfDayIn(now, scope.timezone)
+                  )}
                   guestMessage={draft.guestMessage}
                 />
               </Stack>

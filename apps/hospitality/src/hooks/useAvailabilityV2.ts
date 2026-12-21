@@ -4,10 +4,8 @@ import type {
   ClosureAlongsideV2,
   ClosureImpact,
   ClosureResult,
-  ClosuresResult,
   ClosureTargetV2,
   CreateClosureV2Body,
-  CreateClosuresV2Body,
   PreviewAvailabilityV2Body,
   PreviewResult,
   PutAvailabilityConfigV2Body,
@@ -25,9 +23,8 @@ import { createMutationHook } from "./create-mutation-hook.js";
 import { createQueryHook } from "./create-query-hook.js";
 import { VENUES_QUERY_KEY } from "./useVenues.js";
 
-export const AVAILABILITY_CONFIG_V2_QUERY_KEY = "availabilityConfigV2" as const;
+const AVAILABILITY_CONFIG_V2_QUERY_KEY = "availabilityConfigV2" as const;
 const AVAILABILITY_CHANGES_QUERY_KEY = "availabilityChanges" as const;
-const CLOSURE_IMPACT_V2_QUERY_KEY = "closureImpactV2" as const;
 
 const INVALIDATE_CONFIG = [
   AVAILABILITY_CONFIG_V2_QUERY_KEY,
@@ -75,23 +72,6 @@ export const usePreviewAvailabilityV2 = createMutationHook<
   mutationFn: (api, { venueId, body }) => api.availability.previewConfigV2(venueId, body),
 });
 
-/** Read-only impact preview for a draft V2 DateException or AvailabilityBlock. */
-export const useClosureImpactV2 = createQueryHook<
-  ClosureImpact | null,
-  {
-    venueId: string | null;
-    target: ClosureTargetV2 | null;
-    alongside?: ClosureAlongsideV2 | undefined;
-  }
->({
-  key: CLOSURE_IMPACT_V2_QUERY_KEY,
-  fetcher: async (params, api) =>
-    params?.venueId && params.target
-      ? api.availability.getClosureImpactV2(params.venueId, params.target, params.alongside)
-      : null,
-  getEnabled: (params) => !!params?.venueId && !!params.target && params.enabled !== false,
-});
-
 /** Imperative impact preview for Step 1 → Step 2 transition checks. */
 export const usePreviewClosureImpactV2 = createMutationHook<
   { venueId: string; target: ClosureTargetV2; alongside?: ClosureAlongsideV2 | undefined },
@@ -113,19 +93,6 @@ export const useCreateClosureV2 = createMutationHook<CreateClosureV2Variables, C
   invalidateKeys: INVALIDATE_CONFIG,
   mutationFn: (api, { venueId, body, idempotencyKey }) =>
     trackOwnSave(venueId, () => api.availability.createClosureV2(venueId, body, idempotencyKey)),
-});
-
-export type CreateClosuresV2Variables = {
-  venueId: string;
-  body: CreateClosuresV2Body;
-  idempotencyKey: string;
-};
-
-/** Saves multiple V2 date exceptions or blocks atomically. */
-export const useCreateClosuresV2 = createMutationHook<CreateClosuresV2Variables, ClosuresResult>({
-  invalidateKeys: INVALIDATE_CONFIG,
-  mutationFn: (api, { venueId, body, idempotencyKey }) =>
-    trackOwnSave(venueId, () => api.availability.createClosuresV2(venueId, body, idempotencyKey)),
 });
 
 export type ReopenClosureV2Variables = {

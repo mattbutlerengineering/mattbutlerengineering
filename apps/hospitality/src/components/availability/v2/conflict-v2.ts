@@ -47,7 +47,7 @@ export function parseV2Conflict(error: unknown): V2Conflict | null {
         kind: "exception_conflict",
         exceptionIds: issue.exceptionIds,
         ...(issue.firstConflictDate ? { firstConflictDate: issue.firstConflictDate } : {}),
-        message: issue.message ?? "These dates overlap an existing exception.",
+        message: issue.message ?? "",
       };
     }
     if (issue.code === "block_conflict" && Array.isArray(issue.blockIds)) {
@@ -57,13 +57,13 @@ export function parseV2Conflict(error: unknown): V2Conflict | null {
         ...(issue.sharedTarget ? { sharedTarget: issue.sharedTarget } : {}),
         ...(issue.firstConflictDate ? { firstConflictDate: issue.firstConflictDate } : {}),
         ...(issue.overlapWindow ? { overlapWindow: issue.overlapWindow } : {}),
-        message: issue.message ?? "This block overlaps an existing block on the same target.",
+        message: issue.message ?? "",
       };
     }
     if (issue.code === "cannot_modify_closed_date") {
       return {
         kind: "cannot_modify_closed_date",
-        message: issue.message ?? "Cannot modify hours on a closed date.",
+        message: issue.message ?? "",
       };
     }
   }

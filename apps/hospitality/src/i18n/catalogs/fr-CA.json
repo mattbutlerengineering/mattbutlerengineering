@@ -6328,7 +6328,9 @@
       "retryRefunds": "Réessayer les remboursements",
       "loadError": "Impossible de charger la disponibilité.",
       "noVenue": "Sélectionnez un établissement.",
-      "loading": "Chargement de la disponibilité…"
+      "loading": "Chargement de la disponibilité…",
+      "overlaps": "Chevauche {{span}}.",
+      "conflictRefresh": "Un autre changement entre en conflit avec ces dates. Actualisez pour le résoudre."
     }
   }
 }

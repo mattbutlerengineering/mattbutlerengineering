@@ -33,11 +33,19 @@ import { useVenueFloorPlanSections } from "../hooks/useFloorPlans.js";
 import { useTables } from "../hooks/useTables.js";
 import { useAvailabilityScope } from "../hooks/useAvailabilityScope.js";
 import { useFocusAfter } from "../hooks/useFocusAfter.js";
+import { useNow } from "../hooks/useNow.js";
+import { useVenueFormat } from "../hooks/useVenueFormat.js";
+import { minutesOfDayIn } from "../utils/service-day.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { CallListDialog } from "../components/availability/CallListDialog.js";
 import { CloseStepTwo } from "../components/availability/CloseStepTwo.js";
-import { decisionsReady, type ChoiceMap } from "../components/availability/close-draft.js";
+import {
+  decisionsReady,
+  isUrgent,
+  toDecisions,
+  type ChoiceMap,
+} from "../components/availability/close-draft.js";
 import {
   blocksAffectingReservations,
   countSectionTables,
@@ -124,6 +132,8 @@ export function AvailabilityBlocksPage() {
   const { t } = useTranslation();
   const scope = useAvailabilityScope();
   const { toast } = useToast();
+  const format = useVenueFormat();
+  const now = useNow();
   const { focusAfter } = useFocusAfter();
   useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
 
@@ -241,7 +251,14 @@ export function AvailabilityBlocksPage() {
       const conflict = parseV2Conflict(err);
       if (conflict?.kind === "block_conflict") {
         const otherId = conflict.blockIds.find((id) => id !== block.id);
-        setConflictBlock(liveBlocks.find((b) => b.id === otherId) ?? null);
+        const found = liveBlocks.find((b) => b.id === otherId) ?? null;
+        setConflictBlock(found);
+        setError(
+          found
+            ? describeV2Refusal(err, t("availabilityV2.common.loadError"))
+            : t("availabilityV2.common.conflictRefresh")
+        );
+        return;
       }
       setError(describeV2Refusal(err, t("availabilityV2.common.loadError")));
     }
@@ -257,7 +274,7 @@ export function AvailabilityBlocksPage() {
         localConflict.endsOn && localConflict.endsOn !== localConflict.startsOn
           ? `${localConflict.startsOn} – ${localConflict.endsOn}`
           : localConflict.startsOn;
-      setError(`Overlaps ${span}.`);
+      setError(t("availabilityV2.common.overlaps", { span }));
       return;
     }
     setConflictBlock(null);
@@ -281,7 +298,14 @@ export function AvailabilityBlocksPage() {
       const conflict = parseV2Conflict(err);
       if (conflict?.kind === "block_conflict") {
         const otherId = conflict.blockIds.find((id) => id !== candidate.id);
-        setConflictBlock(liveBlocks.find((b) => b.id === otherId) ?? null);
+        const found = liveBlocks.find((b) => b.id === otherId) ?? null;
+        setConflictBlock(found);
+        setError(
+          found
+            ? describeV2Refusal(err, t("availabilityV2.common.loadError"))
+            : t("availabilityV2.common.conflictRefresh")
+        );
+        return;
       }
       setError(describeV2Refusal(err, t("availabilityV2.common.loadError")));
     }
@@ -290,12 +314,7 @@ export function AvailabilityBlocksPage() {
   const handleConfirmStepTwo = async () => {
     if (!draft || !impact) return;
     const candidate = toBlock(draft);
-    const decisions: ClosureDecision[] = impact.groups.map((group) => ({
-      groupKey: group.groupKey,
-      action: choices[group.groupKey]?.action ?? "keep_notify",
-      reservationIds: group.reservations.map((r) => r.id),
-    }));
-    await commitBlock(candidate, decisions);
+    await commitBlock(candidate, toDecisions(impact.groups, choices));
   };
 
   const handleToggleExcludedDate = async (block: AvailabilityBlock, date: string) => {
@@ -380,7 +399,7 @@ export function AvailabilityBlocksPage() {
           t("availabilityV2.blocks.targetService")
         );
       case "channel":
-        return block.channels.join(", ");
+        return block.channels.map((ch) => t(`availability.close.what.channel.${ch}`)).join(", ");
       case "section": {
         const name =
           sections.find((s) => s.id === block.sectionId)?.name ??
@@ -634,7 +653,17 @@ export function AvailabilityBlocksPage() {
                 impact={impact}
                 choices={choices}
                 onChoose={(key, choice) => setChoices((prev) => ({ ...prev, [key]: choice }))}
-                urgent={false}
+                urgent={isUrgent(
+                  {
+                    startsOn: draft.startsOn,
+                    endsOn: draft.untilReopen ? null : draft.endsOn || draft.startsOn,
+                    repeat:
+                      draft.repeatWeekdays.length > 0 ? { weekdays: draft.repeatWeekdays } : null,
+                    fromMinute: draft.allDay ? null : parseTimeMinutes(draft.fromTime, 1020),
+                  },
+                  scope.today,
+                  minutesOfDayIn(now, scope.timezone)
+                )}
                 guestMessage={draft.guestMessage}
               />
             ) : (
@@ -668,7 +697,7 @@ export function AvailabilityBlocksPage() {
                     {(["online", "phone", "waitlist"] as const).map((ch) => (
                       <Checkbox
                         key={ch}
-                        label={ch}
+                        label={t(`availability.close.what.channel.${ch}`)}
                         checked={draft.channels.includes(ch)}
                         onCheckedChange={(checked) =>
                           setDraft({
@@ -767,11 +796,14 @@ export function AvailabilityBlocksPage() {
 
                 <div className={styles.weekdayChips}>
                   {WEEKDAY_ORDER.map((d) => {
-                    const labels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+                    const label = new Intl.DateTimeFormat(format.locale, {
+                      weekday: "short",
+                      timeZone: "UTC",
+                    }).format(new Date(Date.UTC(2027, 0, 3 + d)));
                     return (
                       <Checkbox
                         key={d}
-                        label={labels[d] ?? String(d)}
+                        label={label}
                         checked={draft.repeatWeekdays.includes(d)}
                         onCheckedChange={(checked) =>
                           setDraft({

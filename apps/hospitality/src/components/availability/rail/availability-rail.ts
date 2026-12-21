@@ -61,6 +61,12 @@ export interface RailInput {
 /** The "How availability works" guide (#10034); not an Availability address, so no address builder. */
 const GUIDE_PATH = "/help/availability";
 
+const V2_ROUTE_LABELS = {
+  schedules: "availabilityV2.routes.schedules",
+  exceptions: "availabilityV2.routes.exceptions",
+  blocks: "availabilityV2.routes.blocks",
+} as const;
+
 const withResource = (node: RailNode): RailNode => {
   const resource = resourceForAddress(node.to);
   const children = node.children?.map(withResource);
@@ -81,7 +87,7 @@ function railGroups(input: RailInput): RailGroup[] {
     ? [
         {
           id: "schedules",
-          label: { key: "availabilityV2.routes.schedules" },
+          label: { key: V2_ROUTE_LABELS.schedules },
           to: availabilityPath({ view: "schedules" }),
         },
       ]
@@ -104,12 +110,12 @@ function railGroups(input: RailInput): RailGroup[] {
         ...managerOnly,
         {
           id: "exceptions",
-          label: { key: "availabilityV2.routes.exceptions" },
+          label: { key: V2_ROUTE_LABELS.exceptions },
           to: availabilityPath({ view: "exceptions" }),
         },
         {
           id: "blocks",
-          label: { key: "availabilityV2.routes.blocks" },
+          label: { key: V2_ROUTE_LABELS.blocks },
           to: availabilityPath({ view: "blocks" }),
         },
         {

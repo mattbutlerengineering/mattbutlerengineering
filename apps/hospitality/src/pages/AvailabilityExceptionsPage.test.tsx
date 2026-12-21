@@ -170,5 +170,35 @@ describe("AvailabilityExceptionsPage", () => {
 
     expect(await screen.findByText(/Ada/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("radio", { name: /Keep, don't tell guests/i }));
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
+    expect(createClosure.mock.calls[0]?.[0]?.body.decisions).toEqual([
+      {
+        groupKey: "2027-07-10:closed",
+        action: "keep_silent",
+        acknowledged: true,
+        reservationIds: ["res-1"],
+      },
+    ]);
+  });
+
+  it("opens Step 2 with GivenBackChoice when groups is empty but givenBack is present", async () => {
+    previewImpact.mockResolvedValue({
+      reservations: 0,
+      covers: 0,
+      depositsHeld: 0,
+      groups: [],
+      givenBack: { guests: 3 },
+    } satisfies ClosureImpact);
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Ends on"), { target: { value: "2027-07-05" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save exception" }));
+
+    expect(await screen.findByRole("checkbox", { name: /3/ })).toBeInTheDocument();
   });
 });

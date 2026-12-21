@@ -22,7 +22,7 @@
 .matrixScroll {
   overflow-x: auto;
   border: 1px solid var(--rialto-border);
-  border-radius: var(--rialto-radius-md);
+  border-radius: var(--rialto-radius-default);
   background: var(--rialto-surface);
 }
 
@@ -42,9 +42,9 @@
 }
 
 .matrix th {
-  font-weight: var(--rialto-font-semibold);
+  font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-secondary);
-  background: var(--rialto-surface-subtle);
+  background: var(--rialto-surface-recessed);
 }
 
 .dayCell {
@@ -70,7 +70,7 @@
   gap: var(--rialto-space-md);
   padding: var(--rialto-space-md);
   border: 1px solid var(--rialto-border);
-  border-radius: var(--rialto-radius-md);
+  border-radius: var(--rialto-radius-default);
   background: var(--rialto-surface);
 }
 

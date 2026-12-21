@@ -6190,7 +6190,9 @@
       "retryRefunds": "Retry refunds",
       "loadError": "Could not load availability configuration.",
       "noVenue": "Select a venue to manage availability.",
-      "loading": "Loading availability…"
+      "loading": "Loading availability…",
+      "overlaps": "Overlaps {{span}}.",
+      "conflictRefresh": "Another change conflicts with these dates. Refresh to review and resolve it."
     }
   }
 }

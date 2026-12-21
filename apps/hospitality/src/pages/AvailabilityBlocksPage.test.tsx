@@ -193,4 +193,52 @@ describe("AvailabilityBlocksPage", () => {
     expect(screen.getByText("Online booking paused")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Resume online" })).toBeInTheDocument();
   });
+
+  it("sends acknowledged: true when confirming keep_silent in Step 2", async () => {
+    previewImpact.mockResolvedValue({
+      reservations: 1,
+      covers: 2,
+      depositsHeld: 0,
+      groups: [
+        {
+          groupKey: "2027-06-15:closed",
+          date: "2027-06-15",
+          kind: "closed",
+          covers: 2,
+          depositsHeld: 0,
+          reservations: [
+            {
+              id: "res-2",
+              startTime: "2027-06-15T23:00:00Z",
+              endTime: "2027-06-16T00:30:00Z",
+              partySize: 2,
+              guestName: "Grace",
+              deposit: null,
+              runsIntoClosure: false,
+            },
+          ],
+        },
+      ],
+    } satisfies ClosureImpact);
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Add block" }));
+    fireEvent.change(screen.getByLabelText("Starts on"), { target: { value: "2027-06-15" } });
+    fireEvent.change(screen.getByLabelText("Ends on"), { target: { value: "2027-06-15" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save block" }));
+
+    expect(await screen.findByText(/Grace/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: /Keep, don't tell guests/i }));
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
+    expect(createClosure.mock.calls[0]?.[0]?.body.decisions).toEqual([
+      {
+        groupKey: "2027-06-15:closed",
+        action: "keep_silent",
+        acknowledged: true,
+        reservationIds: ["res-2"],
+      },
+    ]);
+  });
 });
