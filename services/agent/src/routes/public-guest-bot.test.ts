@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import Fastify, { type FastifyInstance } from "fastify";
 import rateLimit from "@fastify/rate-limit";
-import { PUBLIC_GUEST_BOT_ALLERGEN_DISCLAIMER, problemDetailsJsonSchema } from "@mbe/types";
+import { PUBLIC_GUEST_BOT_ALLERGEN_DISCLAIMER } from "@mbe/types";
 import type * as SpendCeiling from "../services/gen-spend-ceiling.js";
 import { createMemoryVenueKnowledgeRepository } from "../services/venue-knowledge.js";
 import { registerSchemas } from "../schemas/index.js";
@@ -163,7 +163,6 @@ describe("POST /api/gen/public/venues/:slug/bot (#12949)", () => {
 
     app = Fastify({ logger: false });
     registerSchemas(app);
-    app.addSchema({ ...problemDetailsJsonSchema, $id: "Error" });
     app.setErrorHandler((err: { statusCode?: number; message?: string }, req, reply) => {
       const status = err.statusCode ?? 500;
       return reply.code(status).send({
