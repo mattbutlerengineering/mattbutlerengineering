@@ -26,6 +26,7 @@
 import * as ts from "typescript";
 import * as path from "path";
 import * as fs from "fs";
+import { fileURLToPath } from "node:url";
 import {
   literalValues,
   parseKeyboardTags,
@@ -33,6 +34,15 @@ import {
   type KeyBinding,
   type LiteralValue,
 } from "./component-docs.js";
+
+/**
+ * Env var set exclusively by `packages/rialto/vitest.global-setup.ts` to share
+ * one un-instrumented `introspectComponents(RIALTO_ROOT)` snapshot across all
+ * Vitest workers during a single test run.
+ */
+export const RIALTO_INTROSPECT_CACHE_ENV = "RIALTO_INTROSPECT_CACHE_FILE";
+
+const RIALTO_PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 /* ── Character limits (canonical definition) ─────────── */
 
@@ -648,6 +658,11 @@ function extractComponents(
  * @param rootDir - Absolute path to the `packages/rialto` directory.
  */
 export function introspectComponents(rootDir: string): ComponentMetadata[] {
+  const cacheFile = process.env[RIALTO_INTROSPECT_CACHE_ENV];
+  if (cacheFile && path.resolve(rootDir) === RIALTO_PACKAGE_ROOT && fs.existsSync(cacheFile)) {
+    return JSON.parse(fs.readFileSync(cacheFile, "utf-8")) as ComponentMetadata[];
+  }
+
   const entryFile = path.join(rootDir, "src/components/index.ts");
   const tsconfigPath = path.join(rootDir, "tsconfig.json");
   // Subpath derivation keys off the components dir (immediate child = subpath).
