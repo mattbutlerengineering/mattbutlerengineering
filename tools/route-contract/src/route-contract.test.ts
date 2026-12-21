@@ -12,6 +12,7 @@
  */
 import { describe, it, expect, beforeAll } from "vitest";
 
+import { acquireSharedFastifyOwners } from "./fastify-owners.js";
 import {
   buildRouteContractReport,
   unownedVerdicts,
@@ -36,7 +37,8 @@ let report: RouteContractReport;
 const BOOT_BUDGET_MS = 120_000;
 
 beforeAll(async () => {
-  report = await buildRouteContractReport();
+  const fastify = await acquireSharedFastifyOwners();
+  report = await buildRouteContractReport({ fastify });
 }, BOOT_BUDGET_MS);
 
 describe("route contract", () => {
