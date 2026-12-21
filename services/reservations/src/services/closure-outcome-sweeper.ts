@@ -1,5 +1,5 @@
 import type { FastifyBaseLogger } from "fastify";
-import { JOB_TYPES } from "../jobs/index.js";
+import { JOB_TYPES } from "../jobs/job-types.js";
 import type { JobScheduler } from "../jobs/index.js";
 import { closureNoticeJobId, type ClosureNoticeService } from "./closure-notice-service.js";
 import { closureRefundJobId } from "./closure-refund.js";

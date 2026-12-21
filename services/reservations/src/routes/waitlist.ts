@@ -4,7 +4,11 @@ import type { WaitlistEntry } from "@mbe/types";
 import { requireAuth } from "@mbe/auth/fastify";
 import { registerEndpoint } from "@mbe/service-bootstrap";
 import type { OnPositionsImproved, WaitlistEntryData } from "../services/waitlist.js";
-import { validatePhone } from "../services/waitlist-notifier.js";
+import {
+  SmsDeliveryFailedError,
+  SmsNotConfiguredError,
+  validatePhone,
+} from "../services/waitlist-notifier.js";
 import { venueScoped } from "./venue-scope.js";
 
 /** 404 `detail` for a waitlist entry addressed by `:id`. */
@@ -124,12 +128,36 @@ export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
     handler: venueScoped(
       { venue: { ...entryVenue, load: (id) => waitlistService.getById(id) } },
       async (_request, reply, { entity: entry }) => {
-        const notified = await fastify.waitlistNotifier.notifyTableReady({
-          id: entry.id,
-          guestPhone: entry.guestPhone,
-          guestName: entry.guestName,
-          venueId: entry.venueId,
-        });
+        let notified: boolean;
+        try {
+          notified = await fastify.waitlistNotifier.notifyTableReady({
+            id: entry.id,
+            guestPhone: entry.guestPhone,
+            guestName: entry.guestName,
+            venueId: entry.venueId,
+          });
+        } catch (err) {
+          if (err instanceof SmsNotConfiguredError) {
+            return reply.code(503).send({
+              type: "about:blank",
+              title: "Service Unavailable",
+              status: 503,
+              detail:
+                "SMS notifications are not configured for this environment; the guest was not texted.",
+              code: "sms-not-configured",
+            });
+          }
+          if (err instanceof SmsDeliveryFailedError) {
+            return reply.code(502).send({
+              type: "about:blank",
+              title: "Bad Gateway",
+              status: 502,
+              detail: "Could not deliver the table-ready SMS; the guest was not texted.",
+              code: "sms-delivery-failed",
+            });
+          }
+          throw err;
+        }
 
         // Re-read so the response carries the persisted notified state.
         const current = await waitlistService.getById(entry.id);

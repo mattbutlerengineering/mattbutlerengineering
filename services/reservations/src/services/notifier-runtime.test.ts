@@ -64,6 +64,38 @@ describe("createNotifierRuntime", () => {
     expect(jobSchedulerCtor).toHaveBeenCalledOnce();
   });
 
+  it("constructs JobScheduler exactly once under concurrent first calls", async () => {
+    const runtime = createNotifierRuntime();
+
+    await Promise.all([
+      runtime.scheduler.schedule(JOB_TYPES.WAITLIST_EXPIRY, { waitlistEntryId: "e1" }, 1000, "j1"),
+      runtime.scheduler.cancel("j1"),
+    ]);
+
+    expect(jobSchedulerCtor).toHaveBeenCalledOnce();
+  });
+
+  it("clears the cached scheduler promise on rejection so subsequent calls retry", async () => {
+    const runtime = createNotifierRuntime();
+    jobSchedulerCtor.mockImplementationOnce(() => {
+      throw new Error("transient scheduler init failure");
+    });
+
+    await expect(
+      runtime.scheduler.schedule(JOB_TYPES.WAITLIST_EXPIRY, { waitlistEntryId: "e1" }, 1000, "j1")
+    ).rejects.toThrow("transient scheduler init failure");
+
+    await runtime.scheduler.schedule(
+      JOB_TYPES.WAITLIST_EXPIRY,
+      { waitlistEntryId: "e1" },
+      1000,
+      "j2"
+    );
+
+    expect(jobSchedulerCtor).toHaveBeenCalledTimes(2);
+    expect(scheduleSpy).toHaveBeenCalledOnce();
+  });
+
   it("forwards schedule() with the exact typed payload, delay and jobId", async () => {
     const runtime = createNotifierRuntime();
     const payload: ReminderPayload = {

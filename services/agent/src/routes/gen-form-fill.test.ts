@@ -62,9 +62,6 @@ vi.mock("@mbe/agent-core", () => ({
   resolveBudget: vi.fn(),
   resolveModel: vi.fn(),
   routeModelWithReason: vi.fn(),
-  createSanitizedStream: vi.fn((stream: unknown) => stream),
-  GEN_BLOCKED_TOOLS: new Set<string>(),
-  genIsBashCommandBlocked: vi.fn(() => null),
 }));
 
 import { streamText } from "ai";

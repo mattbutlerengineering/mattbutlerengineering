@@ -91,6 +91,7 @@ export const SHIPPED_SLUGS = [
   "the-marquee-12541",
   "timeline-keyboard-accessibility-4390",
   "tracking-auth-handshake-flows-handshake-on-every-remaining-auth-transition-4731",
+  "tracking-availability-pipeline-adrs-and-the-passage-walkthrough-10486",
   "tracking-cut-ci-wall-time-from-45-min-to-under-15-min-10009",
   "tracking-failing-fetches-in-production-maintenance-run-failing-fetches-8262",
   "tracking-hospitality-animations-neon-open-sign-in-the-hospitality-dashboard-header-4746",

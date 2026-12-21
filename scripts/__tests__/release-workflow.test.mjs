@@ -19,8 +19,8 @@
  * This sidesteps the branch-protection question entirely: nothing but a
  * human-reviewed PR merge lands a version bump on `main`.
  *
- * Round 3 (#5721 re-review): the pinned changesets/action is v2.1.2
- * (ae32849d), not v1 — verified directly against its real action.yml,
+ * Round 3 (#5721 re-review): the pinned changesets/action is v2.2.0
+ * (8e7ff653), not v1 — verified directly against its real action.yml,
  * src/index.ts and src/run.ts (`gh api repos/changesets/action/contents/...`),
  * not from memory. v2 renames every input used here (`version`->
  * `version-script`, `publish`->`publish-script`, `commit`->`commit-message`,
@@ -45,14 +45,14 @@ const ROOT = resolve(__dirname, "../..");
 const WORKFLOW_PATH = resolve(ROOT, ".github/workflows/release.yml");
 const WORKFLOW = readFileSync(WORKFLOW_PATH, "utf8");
 
-// Vendored snapshot of changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51
-// (tagged v2.1.2)'s real action.yml `inputs:`/`outputs:` keys, fetched via
-// `gh api repos/changesets/action/contents/action.yml?ref=ae32849d...` and
+// Vendored snapshot of changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a
+// (tagged v2.2.0)'s real action.yml `inputs:`/`outputs:` keys, fetched via
+// `gh api repos/changesets/action/contents/action.yml?ref=8e7ff653...` and
 // cross-checked against src/index.ts's `throwOnRenamedInputs()` and its
 // `core.setOutput(...)` calls. Keyed to the exact pinned SHA below: if the
 // workflow's pin ever moves, this snapshot must be re-fetched and re-pinned
 // too, not just copied forward.
-const CHANGESETS_ACTION_SHA = "ae32849d5ba541f9ae29e40e22a623bc13562f51";
+const CHANGESETS_ACTION_SHA = "8e7ff653316c02f4d48119ea3c54515d9625d65a";
 const CHANGESETS_ACTION_INPUTS = [
   "github-token",
   "publish-script",

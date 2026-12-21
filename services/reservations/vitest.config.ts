@@ -9,6 +9,8 @@ const integrationRun = process.argv.some((arg) => arg.endsWith(".integration.tes
 const ROOT_DIR = dirname(fileURLToPath(import.meta.url));
 const SETUP_FILE = fileURLToPath(new URL("./vitest.setup.ts", import.meta.url));
 
+const EXTERNAL_WORKSPACE_DEPS = [/^@mbe\/types($|\/)/, /\/packages\/types\/dist\//];
+
 const base = defineVitestConfig({
   include: ["src/**/*.test.ts"],
   coverage: {
@@ -26,6 +28,7 @@ const base = defineVitestConfig({
       // Absolute: Stryker runs vitest from a sandbox copy and would resolve a
       // relative path against the wrong root (#9616).
       setupFiles: [SETUP_FILE],
+      server: { deps: { external: EXTERNAL_WORKSPACE_DEPS } },
       // Vitest's default worker budget is `availableParallelism() - 1` = 3 on the
       // 4-vCPU runner, and at 3 this pool waits rather than computes: `import` is
       // 48% of its tracked time (814 modules evaluated 1,712 times across 362

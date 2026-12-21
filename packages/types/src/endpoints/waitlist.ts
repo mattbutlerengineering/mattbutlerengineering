@@ -48,6 +48,21 @@ const notifyConflictBody = z.object({
   code: z.enum(["already-notified", "not-waiting"]),
 });
 
+/**
+ * notify's 502 / 503 RFC 7807 problem bodies (#12989): distinguish missing SMS
+ * configuration (nothing mutated or sent) from a provider delivery failure
+ * (entry reverted to `waiting`).
+ */
+const notifySmsErrorBody = <Code extends string>(code: Code) =>
+  z.object({
+    type: z.string(),
+    title: z.string(),
+    status: z.number().int(),
+    detail: z.string(),
+    instance: z.string().optional(),
+    code: z.literal(code),
+  });
+
 export const waitlistEndpoints = {
   create: defineEndpoint({
     method: "POST",
@@ -89,6 +104,14 @@ export const waitlistEndpoints = {
       409: {
         description: "Entry is no longer waiting; nothing was sent",
         body: notifyConflictBody,
+      },
+      502: {
+        description: "SMS delivery failed; entry reverted to waiting",
+        body: notifySmsErrorBody("sms-delivery-failed"),
+      },
+      503: {
+        description: "SMS notifications are not configured; nothing was sent",
+        body: notifySmsErrorBody("sms-not-configured"),
       },
     },
   }),

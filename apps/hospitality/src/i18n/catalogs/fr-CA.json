@@ -2364,7 +2364,35 @@
       "availability": "Avons-nous une table pour 4 à 19 h ce soir?",
       "walkIn": "Deux personnes viennent d’arriver sans réservation. Où les placer?",
       "tonightChanges": "Qu'avons-nous changé pour ce soir?",
-      "stopOnline": "Arrêter les réservations en ligne pour le reste de la soirée"
+      "stopOnline": "Arrêter les réservations en ligne pour le reste de la soirée",
+      "waitlistNext": "Qui est le prochain sur la liste d’attente?",
+      "hostMoves": "Devrais-je déplacer des tables en salle ce soir?",
+      "timelineGaps": "Où sont les créneaux les plus serrés ce soir?",
+      "reservationsUpcoming": "Quelles réservations arrivent dans la prochaine heure?",
+      "reservationsDeposits": "Des réservations à venir manquent-elles un dépôt?",
+      "guestsVips": "Quels clients VIP viennent ce soir?",
+      "guestsLapsing": "Quels habitués ne sont pas venus récemment?",
+      "guestsNotes": "Afficher les notes alimentaires et de placement pour ce soir",
+      "menusSoldOut": "Quels plats sont épuisés en ce moment?",
+      "menusMarkSoldOut": "Marquer un plat comme épuisé au menu de ce soir",
+      "menusList": "Afficher nos menus actifs et leurs sections",
+      "menusUpdatePrice": "Mettre à jour le prix ou la description d’un plat",
+      "floorPlansActive": "Quel plan de salle est actif en ce moment?",
+      "floorPlansCapacity": "Combien de places compte ce plan de salle?",
+      "briefingOverview": "Donne-moi l’aperçu d’avant-service de ce soir"
+    },
+    "context": {
+      "pages": {
+        "host": "Poste d'accueil"
+      },
+      "tableLabel": "Table {{name}}",
+      "focus": {
+        "reservation": "Réservation {{id}}",
+        "floorPlan": "Plan de salle {{id}}",
+        "menu": "Menu {{id}}",
+        "table": "Table {{id}}",
+        "waitlistEntry": "Liste d'attente {{id}}"
+      }
     },
     "actions": {
       "create_reservation": "Créer une réservation",
@@ -4887,7 +4915,16 @@
         "eighty_sixed_items_one": "{{count}} plat du menu est épuisé",
         "eighty_sixed_items_many": "{{count}} de plats du menu sont épuisés",
         "eighty_sixed_items_other": "{{count}} plats du menu sont épuisés"
-      }
+      },
+      "action": {
+        "pause_online_booking": "Suspendre les réservations en ligne",
+        "view_vip_arrivals": "Voir les arrivées VIP",
+        "open_menu_items": "Voir les plats épuisés"
+      },
+      "indicatorRegion": "Rappel avant le service",
+      "indicatorBadge_one": "Avant le service · {{count}}",
+      "indicatorBadge_many": "Avant le service · {{count}}",
+      "indicatorBadge_other": "Avant le service · {{count}}"
     },
     "guest": "Client",
     "covers_one": "{{count}} couvert",
@@ -6102,6 +6139,8 @@
       "alreadyTexted": "Texto déjà envoyé",
       "gone": "{{name}} n'est plus en attente.",
       "failed": "Le texto à {{name}} n'a pas été envoyé. {{detail}}",
+      "smsNotConfigured": "L'envoi de textos n'est pas configuré pour le moment. Prévenez-les en personne.",
+      "smsDeliveryFailed": "Le texto n'a pas pu être envoyé.",
       "texted": "Texto envoyé",
       "textedAt": "Texto envoyé à {{time}}",
       "countdown": "{{time}} pour la réclamer",

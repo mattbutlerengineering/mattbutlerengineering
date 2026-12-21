@@ -5,6 +5,7 @@ import {
   type AvailabilityConfig,
   type NudgeSignal,
   type PreServiceNudge,
+  type PreServiceNudgeAction,
 } from "@mbe/types";
 
 /**
@@ -18,6 +19,7 @@ const INACTIVE_STATUSES: ReadonlySet<string> = new Set(["CANCELLED", "NO_SHOW"])
 const VIP_TAG = "vip";
 
 export interface NudgeReservation {
+  readonly id?: string;
   readonly startTime: string;
   readonly partySize: number;
   readonly status: string;
@@ -32,6 +34,8 @@ export interface NudgeInputs {
   readonly reservations: readonly NudgeReservation[];
   /** Menu items currently marked sold out. */
   readonly soldOutItemCount: number;
+  /** First active menu containing a sold-out item, when known, for direct 1-tap navigation. */
+  readonly soldOutMenuId?: string | null;
   /** Signal types the venue stopped seeing after three dismissals in a row. */
   readonly suppressed: ReadonlySet<NudgeSignal>;
   /** Signal types already dismissed for this service. */
@@ -80,21 +84,49 @@ function coversOverPacing(service: Service, booked: readonly NudgeReservation[],
 const isVip = (r: NudgeReservation) =>
   (r.guest?.tags ?? []).some((t) => t.toLowerCase() === VIP_TAG);
 
+function actionFor(
+  signal: NudgeSignal,
+  firstVipId: string | undefined,
+  soldOutMenuId: string | null | undefined
+): PreServiceNudgeAction {
+  switch (signal) {
+    case "overbooking":
+      return { kind: "pause_online_booking", path: "/availability?pause=1" };
+    case "vip_arrivals":
+      return {
+        kind: "view_vip_arrivals",
+        path: firstVipId ? `/timeline?selected=${encodeURIComponent(firstVipId)}` : "/briefing",
+      };
+    case "eighty_sixed_items":
+      return {
+        kind: "open_menu_items",
+        path: soldOutMenuId ? `/menus/${encodeURIComponent(soldOutMenuId)}` : "/menus",
+      };
+  }
+}
+
 export function computePreServiceNudges(inputs: NudgeInputs): NudgeResult {
   const upcoming = upcomingService(inputs);
   if (!upcoming) return NONE;
   const serviceKey = `${upcoming.date}:${upcoming.service.venueServiceId}`;
   const booked = inputs.reservations.filter((r) => !INACTIVE_STATUSES.has(r.status));
+  const vips = booked.filter(isVip);
   const counts: Record<NudgeSignal, number> = {
     overbooking: coversOverPacing(upcoming.service, booked, inputs.timezone),
-    vip_arrivals: booked.filter(isVip).length,
+    vip_arrivals: vips.length,
     eighty_sixed_items: inputs.soldOutItemCount,
   };
+  const firstVipId = vips.find((r) => Boolean(r.id))?.id;
   const nudges = NUDGE_SIGNALS.filter(
     (signal) =>
       counts[signal] > 0 && !inputs.suppressed.has(signal) && !inputs.dismissed.has(signal)
   )
-    .map((signal) => ({ signal, serviceKey, count: counts[signal] }))
+    .map((signal) => ({
+      signal,
+      serviceKey,
+      count: counts[signal],
+      action: actionFor(signal, firstVipId, inputs.soldOutMenuId),
+    }))
     .slice(0, MAX_NUDGES_PER_SERVICE);
   return { serviceKey, nudges };
 }

@@ -18,14 +18,16 @@ const VENUE = { id: "v1", name: "Bar Uno", slug: "bar-uno", ianaTimezone: "Ameri
 const pat = (name: string) => `mbe_pat_${name.padEnd(43, "x")}`;
 const WRITER = pat("writer");
 const READER = pat("reader");
-const PAUSE_RULE = {
+const PAUSE_BLOCK = {
   id: "rule-1",
-  kind: "closure",
-  targetKind: "tables",
+  targetKind: "table",
   tableIds: ["t1"],
   startsOn: "2026-01-01",
   endsOn: null,
+  repeatWeekdays: [],
+  excludedDates: [],
   window: null,
+  source: "pause",
 };
 
 function createMockApi() {
@@ -39,10 +41,20 @@ function createMockApi() {
       }),
     },
     availability: {
-      getConfig: vi.fn(async () => ({ version: 3, config: { dateRules: [PAUSE_RULE] } })),
-      getClosureImpact: vi.fn(async () => ({ reservations: 0, groups: [] })),
-      createClosure: vi.fn(async () => ({})),
-      reopenClosure: vi.fn(async () => ({})),
+      getConfigV2: vi.fn(async () => ({
+        version: 3,
+        config: {
+          venueServices: [],
+          weeklySchedules: [],
+          weeklyScheduleServices: [],
+          dateExceptions: [],
+          availabilityBlocks: [PAUSE_BLOCK],
+          availabilityBlockTables: [],
+        },
+      })),
+      getClosureImpactV2: vi.fn(async () => ({ reservations: 0, groups: [] })),
+      createClosureV2: vi.fn(async () => ({})),
+      reopenClosureV2: vi.fn(async () => ({})),
     },
     tables: {
       list: vi.fn(async () => ({ data: [{ id: "t1", name: "Patio 1", tableNumber: "1" }] })),
@@ -211,7 +223,7 @@ describe("MCP write tools (#9781)", () => {
       });
       expect(pause.isError).toBe(true);
       expect(api.reservations.update).not.toHaveBeenCalled();
-      expect(api.availability.getClosureImpact).not.toHaveBeenCalled();
+      expect(api.availability.getClosureImpactV2).not.toHaveBeenCalled();
       await client.close();
     });
   });
@@ -285,7 +297,7 @@ describe("MCP write tools (#9781)", () => {
       });
       expect(wrongVenue.isError).toBe(true);
       expect(api.reservations.update).not.toHaveBeenCalled();
-      expect(api.availability.createClosure).not.toHaveBeenCalled();
+      expect(api.availability.createClosureV2).not.toHaveBeenCalled();
       await client.close();
     });
 
@@ -363,8 +375,8 @@ describe("MCP write tools (#9781)", () => {
       const client = await connect(WRITER);
       const first = await call(client, "pause_tables", pauseArgs);
       expect(first.isError).toBe(false);
-      expect(api.availability.getClosureImpact).toHaveBeenCalledTimes(1);
-      expect(api.availability.createClosure).not.toHaveBeenCalled();
+      expect(api.availability.getClosureImpactV2).toHaveBeenCalledTimes(1);
+      expect(api.availability.createClosureV2).not.toHaveBeenCalled();
       expect(first.json?.preview).toMatchObject({ tables: ["Patio 1"], bookingsAffected: 0 });
 
       const second = await call(client, "pause_tables", {
@@ -374,14 +386,20 @@ describe("MCP write tools (#9781)", () => {
         confirmToken: first.json?.confirmToken,
       });
       expect(second.isError).toBe(false);
-      expect(api.availability.createClosure).toHaveBeenCalledTimes(1);
-      const [venue, body] = api.availability.createClosure.mock.calls[0] as unknown as [
+      expect(api.availability.createClosureV2).toHaveBeenCalledTimes(1);
+      const [venue, body] = api.availability.createClosureV2.mock.calls[0] as unknown as [
         string,
-        { decisions: unknown[]; rule: { tableIds: string[]; targetKind: string } },
+        {
+          decisions: unknown[];
+          target: { kind: string; block: { tableIds: string[]; targetKind: string } };
+        },
       ];
       expect(venue).toBe("v1");
       expect(body.decisions).toEqual([]);
-      expect(body.rule).toMatchObject({ targetKind: "tables", tableIds: ["t1"] });
+      expect(body.target).toMatchObject({
+        kind: "block",
+        block: { targetKind: "table", tableIds: ["t1"] },
+      });
       await client.close();
     });
 
@@ -400,7 +418,7 @@ describe("MCP write tools (#9781)", () => {
     });
 
     it("refuses on the preview when bookings sit on the tables, and offers no token", async () => {
-      api.availability.getClosureImpact.mockResolvedValueOnce({
+      api.availability.getClosureImpactV2.mockResolvedValueOnce({
         reservations: 2,
         covers: 6,
         groups: [{ date: "2026-12-01" }],
@@ -409,7 +427,7 @@ describe("MCP write tools (#9781)", () => {
       const first = await call(client, "pause_tables", pauseArgs);
       expect(first.isError).toBe(true);
       expect(first.json?.confirmToken).toBeUndefined();
-      expect(api.availability.createClosure).not.toHaveBeenCalled();
+      expect(api.availability.createClosureV2).not.toHaveBeenCalled();
       await client.close();
     });
   });
@@ -421,7 +439,7 @@ describe("MCP write tools (#9781)", () => {
       const client = await connect(WRITER);
       const first = await call(client, "resume_tables", resumeArgs);
       expect(first.isError).toBe(false);
-      expect(api.availability.reopenClosure).not.toHaveBeenCalled();
+      expect(api.availability.reopenClosureV2).not.toHaveBeenCalled();
       expect(first.json?.preview).toMatchObject({ tables: ["Patio 1"] });
 
       const second = await call(client, "resume_tables", {
@@ -429,8 +447,8 @@ describe("MCP write tools (#9781)", () => {
         confirmToken: first.json?.confirmToken,
       });
       expect(second.isError).toBe(false);
-      expect(api.availability.reopenClosure).toHaveBeenCalledTimes(1);
-      expect(api.availability.reopenClosure.mock.calls[0]?.slice(0, 3)).toEqual([
+      expect(api.availability.reopenClosureV2).toHaveBeenCalledTimes(1);
+      expect(api.availability.reopenClosureV2.mock.calls[0]?.slice(0, 3)).toEqual([
         "v1",
         "rule-1",
         false,
@@ -441,9 +459,16 @@ describe("MCP write tools (#9781)", () => {
     });
 
     it("reports tables that are not paused, with no token", async () => {
-      api.availability.getConfig.mockResolvedValueOnce({
+      api.availability.getConfigV2.mockResolvedValueOnce({
         version: 1,
-        config: { dateRules: [] },
+        config: {
+          venueServices: [],
+          weeklySchedules: [],
+          weeklyScheduleServices: [],
+          dateExceptions: [],
+          availabilityBlocks: [],
+          availabilityBlockTables: [],
+        },
       } as never);
       const client = await connect(WRITER);
       const first = await call(client, "resume_tables", resumeArgs);
