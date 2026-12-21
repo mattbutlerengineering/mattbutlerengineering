@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
 import { buildAvailabilityConfigV2Fixture } from "./api-mocks.js";
+import { chooseRadio, setCheckbox } from "./helpers/choose-radio.js";
 import { localDay } from "./local-day.js";
 
 /**
@@ -276,9 +277,17 @@ test.describe("Availability V2 (ADR-041)", () => {
 
     const adaGroup = page.getByRole("region").filter({ hasText: /Ada/ });
     const graceGroup = page.getByRole("region").filter({ hasText: /Grace/ });
-    await adaGroup.getByRole("radio", { name: /Keep, don't tell guests/i }).click();
-    await adaGroup.getByRole("checkbox").click();
-    await graceGroup.getByRole("radio", { name: /Move/i }).click();
+    await chooseRadio(
+      adaGroup,
+      adaGroup.getByRole("radio", { name: /Keep, don't tell guests/i }),
+      "Keep, don't tell guests"
+    );
+    await setCheckbox(adaGroup, adaGroup.getByRole("checkbox"), /^I understand /, true);
+    await chooseRadio(
+      graceGroup,
+      graceGroup.getByRole("radio", { name: /Move/i }),
+      "Move to the nearest open time and notify"
+    );
     await page.getByRole("button", { name: "Confirm" }).click();
 
     await expect.poll(() => postedClosures.length).toBe(1);
@@ -398,8 +407,16 @@ test.describe("Availability V2 (ADR-041)", () => {
     await expect(page.getByText(/Linus/)).toBeVisible();
     const linusGroup = page.getByRole("region").filter({ hasText: /Linus/ });
     const margaretGroup = page.getByRole("region").filter({ hasText: /Margaret/ });
-    await linusGroup.getByRole("radio", { name: /Cancel/i }).click();
-    await margaretGroup.getByRole("radio", { name: /Keep them and notify/i }).click();
+    await chooseRadio(
+      linusGroup,
+      linusGroup.getByRole("radio", { name: /Cancel/i }),
+      "Cancel, notify & refund"
+    );
+    await chooseRadio(
+      margaretGroup,
+      margaretGroup.getByRole("radio", { name: /Keep them and notify/i }),
+      "Keep them and notify"
+    );
     await page.getByRole("button", { name: "Confirm" }).click();
 
     await expect.poll(() => postedClosures.length).toBe(1);
