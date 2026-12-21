@@ -3,8 +3,12 @@ import type { UndoReport } from "./gen-undo-window.js";
 import { createDeadEndConfirmGuard, NOTHING_PROPOSED_NOTICE } from "./gen-dead-end-confirm.js";
 import type { ActionRequestEvent, FloorPlanProposalEvent, ResourceCardEvent } from "@mbe/types";
 import { genLanguageModel, genProviderOptions, type GenProviderId } from "./gen-provider.js";
-// Permission policy sourced from agent-core — not duplicated here (security requirement)
-import { GEN_BLOCKED_TOOLS, genIsBashCommandBlocked } from "@mbe/agent-core";
+// Permission policy sourced from agent-core — not duplicated here (security requirement).
+// Import the dedicated subpath so gen-agent route tests do not pull in the full agent runtime.
+import {
+  BLOCKED_TOOLS as GEN_BLOCKED_TOOLS,
+  isBashCommandBlocked as genIsBashCommandBlocked,
+} from "@mbe/agent-core/gen-permissions";
 import {
   flattenSystemPrompt,
   genSystemInstructions,

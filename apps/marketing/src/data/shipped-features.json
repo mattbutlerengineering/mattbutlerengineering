@@ -1,6 +1,174 @@
 {
-  "generatedAt": "2026-12-20T04:04:14.000Z",
+  "generatedAt": "2026-12-21T00:56:04.000Z",
   "features": [
+    {
+      "slug": "tracking-availability-pipeline-adrs-and-the-passage-walkthrough-10486",
+      "title": "tracking: availability pipeline, ADRs and the Passage walkthrough",
+      "trackingIssue": 10486,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-11-29T01:04:03.000Z",
+      "lastMergedAt": "2026-12-21T00:56:04.000Z",
+      "wallClockHours": 530.8,
+      "liveUrl": "/hospitality/booking-widget",
+      "children": [
+        {
+          "issue": 10471,
+          "title": "docs(adr): ADR-037 to ADR-043 for the availability pipeline",
+          "prs": [
+            {
+              "number": 10487,
+              "title": "docs(adr): record the availability pipeline decisions as ADR-037 to ADR-043",
+              "mergedAt": "2026-11-29T01:04:03.000Z",
+              "mergeCommit": "3cc946675f69fee71cde2cd30cda4338d6750c4d",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10472,
+          "title": "feat(availability): eight-gate pipeline module with reason codes, behind shadow mode",
+          "prs": [
+            {
+              "number": 10561,
+              "title": "feat(availability): wire the listSlots shadow into the guest listing (mbe-feature-drain #10472)",
+              "mergedAt": "2026-11-29T06:51:45.000Z",
+              "mergeCommit": "3e07700eb83595ef8eab5c7f0a6bf9b30b41d91f",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10473,
+          "title": "feat(reservations): booking window and guest facts in the pipeline, behaviour fixes, walk endpoint",
+          "prs": [
+            {
+              "number": 10565,
+              "title": "feat(reservations): booking window at confirm, behaviour fixes and walk endpoint",
+              "mergedAt": "2026-11-29T07:30:10.000Z",
+              "mergeCommit": "fac9f38f67f4dcfdb27bd9e95ae0f9626f882e51",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10474,
+          "title": "feat(hospitality): availability walkthrough page (stepper, summary, gate panel, fallback)",
+          "prs": [
+            {
+              "number": 10573,
+              "title": "feat(hospitality): availability walkthrough page (stepper, summary, gate panel, fallback)",
+              "mergedAt": "2026-11-29T08:30:18.000Z",
+              "mergeCommit": "de47ee37c126d104047d451f93ccb1935794c8da",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10476,
+          "title": "refactor(availability): switch callers to the pipeline and delete the legacy orderings",
+          "prs": [
+            {
+              "number": 12943,
+              "title": "refactor(availability): switch callers to 8-gate pipeline and delete legacy orderings (#10476)",
+              "mergedAt": "2026-12-21T00:56:04.000Z",
+              "mergeCommit": "1b810402bc6ed41490342d947e59e0d478894520",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10478,
+          "title": "feat(availability): fold venue config into weekly schedule, date exception and block (ADR-041)",
+          "prs": [
+            {
+              "number": 12845,
+              "title": "docs(availability): ADR-041 venue config fold architecture and child issues (#10478)",
+              "mergedAt": "2026-12-19T19:02:52.000Z",
+              "mergeCommit": "8255fcdb8f97a411b0ac89a63544536fa128904c",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10479,
+          "title": "feat(reservations): take the deposit before a booking confirms, hold extended once (ADR-040)",
+          "prs": [
+            {
+              "number": 12778,
+              "title": "feat(reservations): take the deposit before a booking confirms (mbe-feature-drain #10479)",
+              "mergedAt": "2026-12-19T06:51:44.000Z",
+              "mergeCommit": "a188bcda35696328aaafaa90dbddf8593bc9d522",
+              "reviewVerdict": "flag",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10480,
+          "title": "feat(reservations): time-based waitlist that opens on no_table or pacing and re-runs the check (ADR-042)",
+          "prs": [
+            {
+              "number": 12811,
+              "title": "feat(reservations): time-based waitlist on no_table or pacing (ADR-042)",
+              "mergedAt": "2026-12-19T09:27:54.000Z",
+              "mergeCommit": "ea29767b8c830186f23c4291241e8a0082aa7378",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10482,
+          "title": "feat(availability): buffer between seatings, per service",
+          "prs": [
+            {
+              "number": 12627,
+              "title": "feat(availability): buffer between seatings, per service",
+              "mergedAt": "2026-12-17T04:29:50.000Z",
+              "mergeCommit": "34a670340fd159803a919ffaa844479914a7a30f",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10483,
+          "title": "feat(availability): table combinations (joinable table groups)",
+          "prs": [
+            {
+              "number": 12898,
+              "title": "feat(reservations,availability,hospitality): joinable table combinations (#10483)",
+              "mergedAt": "2026-12-20T05:38:17.000Z",
+              "mergeCommit": "e0c2696462c9f2b27529292c2e677fc831577659",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10485,
+          "title": "feat(availability): section preference in table fit",
+          "prs": [
+            {
+              "number": 12924,
+              "title": "feat(availability): section preference in table fit (#10485)",
+              "mergedAt": "2026-12-20T19:20:35.000Z",
+              "mergeCommit": "df18a844124c1c0f44a6fb45f936c74d6ae204ec",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
     {
       "slug": "high-margin-revenue-suite-paid-table-upgrades-cancellation-backfill-big-table-v2-experiences-tracking-12875",
       "title": "High-Margin Revenue Suite: Paid Table Upgrades, Cancellation Backfill, Big Table v2 & Experiences (Tracking)",

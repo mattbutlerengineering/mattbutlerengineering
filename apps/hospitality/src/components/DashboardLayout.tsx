@@ -16,7 +16,7 @@ import type { BreadcrumbItem } from "@mattbutlerengineering/rialto";
 import { registry } from "@mbe/rialto-catalog";
 import {
   HOSPITALITY_DOMAIN_CONTEXT,
-  useChatRequestContext,
+  useChatScreenContext,
   useChatSuggestions,
   useDescribeChatAction,
 } from "../constants/copilotContext.js";
@@ -56,6 +56,7 @@ import { SystemHealthBadge } from "./SystemHealthBadge.js";
 import { availabilityPath } from "./availability/availability-address.js";
 import { OnlinePausedPill } from "./availability/OnlinePausedPill.js";
 import { OpenHandoffsIndicator } from "./chat/OpenHandoffsBanner.js";
+import { PreServiceNudgesIndicator } from "./PreServiceNudges.js";
 import { RecordCrumbContext, type RecordCrumb } from "./availability/record-crumb.js";
 import { SubnavSlotContext, type SubnavSlot } from "./availability/rail/subnav-slot.js";
 import { VenueSwitcher } from "./VenueSwitcher.js";
@@ -196,7 +197,11 @@ function DashboardLayoutInner() {
     () => (canSeeEvents ? { events: { newCount: newEventCount } } : {}),
     [canSeeEvents, newEventCount]
   );
-  const chatRequestContext = useChatRequestContext();
+  const {
+    baseContext: chatBaseContext,
+    contextLabel: chatContextLabel,
+    screenContext: chatScreenContext,
+  } = useChatScreenContext();
   const chatSuggestions = useChatSuggestions();
   const describeChatAction = useDescribeChatAction();
   const describeChatTool = useDescribeChatTool();
@@ -565,6 +570,7 @@ function DashboardLayoutInner() {
                 </Button>
               </div>
               <OpenHandoffsIndicator />
+              {selectedVenue && <PreServiceNudgesIndicator venueId={selectedVenue.id} />}
               <ErrorBoundary fallback={<BrokenPage />}>
                 <PageIdentityScope
                   resource={pageResource}
@@ -593,7 +599,9 @@ function DashboardLayoutInner() {
                 domainContext={HOSPITALITY_DOMAIN_CONTEXT}
                 getAccessToken={getAccessToken}
                 registry={registry}
-                requestContext={chatRequestContext}
+                requestContext={chatBaseContext}
+                contextLabel={chatContextLabel}
+                screenContext={chatScreenContext}
                 suggestions={chatSuggestions}
                 describeAction={describeChatAction}
                 describeTool={describeChatTool}

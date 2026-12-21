@@ -37,6 +37,8 @@ describe("activeToolNames", () => {
   it("offers the page's group from step 1", () => {
     expect(activeToolNames({ page: "menus" }, [])).toContain("update_menu_item");
     expect(activeToolNames({ page: "menus" }, [])).not.toContain("list_waitlist");
+    expect(activeToolNames({ page: "host" }, [])).toContain("list_waitlist");
+    expect(activeToolNames({ page: "host" }, [])).toContain("seat_waitlist_party");
   });
 
   it("adds the groups loaded in earlier steps", () => {

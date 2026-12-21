@@ -2375,7 +2375,35 @@
       "availability": "¿Tenemos mesa para 4 a las 7 esta noche?",
       "walkIn": "Llegaron 2 personas sin reserva. ¿Dónde las siento?",
       "tonightChanges": "¿Qué cambiamos para esta noche?",
-      "stopOnline": "Detener las reservas en línea por el resto de la noche"
+      "stopOnline": "Detener las reservas en línea por el resto de la noche",
+      "waitlistNext": "¿Quién sigue en la lista de espera?",
+      "hostMoves": "¿Hay alguna mesa que convenga mover esta noche?",
+      "timelineGaps": "¿Dónde están los huecos más ajustados en el horario de hoy?",
+      "reservationsUpcoming": "¿Qué reservas llegan en la próxima hora?",
+      "reservationsDeposits": "¿Alguna reserva próxima falta de depósito?",
+      "guestsVips": "¿Qué invitados VIP vienen esta noche?",
+      "guestsLapsing": "¿Qué invitados frecuentes no nos han visitado últimamente?",
+      "guestsNotes": "Mostrar notas dietéticas y de mesa para esta noche",
+      "menusSoldOut": "¿Qué platillos están agotados en este momento?",
+      "menusMarkSoldOut": "Marcar un platillo como agotado en el menú de hoy",
+      "menusList": "Mostrar nuestros menús activos y secciones",
+      "menusUpdatePrice": "Actualizar el precio o la descripción de un platillo",
+      "floorPlansActive": "¿Qué plano de sala está activo ahora?",
+      "floorPlansCapacity": "¿Cuántos asientos en total tiene este plano?",
+      "briefingOverview": "Dame el resumen del servicio de esta noche"
+    },
+    "context": {
+      "pages": {
+        "host": "Puesto de anfitrión"
+      },
+      "tableLabel": "Mesa {{name}}",
+      "focus": {
+        "reservation": "Reserva {{id}}",
+        "floorPlan": "Plano {{id}}",
+        "menu": "Menú {{id}}",
+        "table": "Mesa {{id}}",
+        "waitlistEntry": "Lista de espera {{id}}"
+      }
     },
     "actions": {
       "create_reservation": "Crear una reserva",
@@ -4898,7 +4926,16 @@
         "eighty_sixed_items_one": "{{count}} platillo del menú está agotado",
         "eighty_sixed_items_many": "{{count}} de platillos del menú están agotados",
         "eighty_sixed_items_other": "{{count}} platillos del menú están agotados"
-      }
+      },
+      "action": {
+        "pause_online_booking": "Pausar reservas en línea",
+        "view_vip_arrivals": "Ver llegadas VIP",
+        "open_menu_items": "Revisar platillos agotados"
+      },
+      "indicatorRegion": "Aviso antes del servicio",
+      "indicatorBadge_one": "Antes del servicio · {{count}}",
+      "indicatorBadge_many": "Antes del servicio · {{count}}",
+      "indicatorBadge_other": "Antes del servicio · {{count}}"
     },
     "guest": "Invitado",
     "covers_one": "{{count}} cubierto",

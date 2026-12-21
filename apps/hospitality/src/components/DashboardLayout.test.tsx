@@ -107,11 +107,15 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     open?: boolean;
     onUndo?: (actionId: string) => Promise<void>;
     resourceIcon?: (action: { toolName: string }) => React.ReactNode;
+    contextLabel?: string;
+    screenContext?: Readonly<Record<string, unknown>>;
   }) => (
     <div
       data-testid="chat-panel"
       data-open={String(props.open)}
       data-has-undo={String(typeof props.onUndo === "function")}
+      data-context-label={props.contextLabel ?? ""}
+      data-screen-context={props.screenContext ? JSON.stringify(props.screenContext) : ""}
     >
       {props.resourceIcon?.({ toolName: "create_reservation" })}
       <button onClick={props.onClose}>Close chat</button>
@@ -896,6 +900,23 @@ describe("DashboardLayout", () => {
     await user.click(screen.getByText("Chat"));
 
     expect(screen.getByTestId("chat-panel")).toHaveAttribute("data-open", "true");
+  });
+
+  it("passes contextLabel and screenContext to ChatPanel on /host for ContextChip (#12944)", async () => {
+    vi.mocked(useVenueReadiness).mockReturnValue({
+      status: "operational",
+      completedSteps: ["onboarding", "operating-hours", "floor-plan"],
+      nextStep: null,
+      progress: 100,
+    });
+    renderLayout("/host");
+
+    const user = userEvent.setup();
+    await user.click(screen.getByText("Chat"));
+
+    const panel = screen.getByTestId("chat-panel");
+    expect(panel).toHaveAttribute("data-context-label", "Host Stand");
+    expect(panel).toHaveAttribute("data-screen-context", JSON.stringify({ page: "host" }));
   });
 });
 

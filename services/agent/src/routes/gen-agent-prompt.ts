@@ -18,7 +18,13 @@ export { CHAT_PAGE_NAMES } from "./gen-agent-pages.js";
 export type { ChatPage } from "./gen-agent-pages.js";
 
 /** The record the page has open; ids come from the app's URL, never from the model. */
-export const CHAT_FOCUS_KINDS = ["reservation", "floorPlan", "menu"] as const;
+export const CHAT_FOCUS_KINDS = [
+  "reservation",
+  "floorPlan",
+  "menu",
+  "table",
+  "waitlistEntry",
+] as const;
 export interface ChatFocus {
   readonly kind: (typeof CHAT_FOCUS_KINDS)[number];
   readonly id: string;
@@ -28,6 +34,8 @@ const FOCUS_WORDS: Record<ChatFocus["kind"], string> = {
   reservation: "reservation",
   floorPlan: "floor plan",
   menu: "menu",
+  table: "table",
+  waitlistEntry: "waitlist entry",
 };
 
 /** What the user is looking at, so "this one" and "this day" resolve without asking. */

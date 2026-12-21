@@ -1,4 +1,7 @@
+import { fileURLToPath } from "node:url";
 import { defineVitestConfig } from "@mbe/config/vitest/node";
+
+const SETUP_FILE = fileURLToPath(new URL("./vitest.setup.ts", import.meta.url));
 
 export default defineVitestConfig({
   include: ["src/**/*.test.ts"],
@@ -14,6 +17,8 @@ export default defineVitestConfig({
   },
   extend: {
     test: {
+      setupFiles: [SETUP_FILE],
+      server: { deps: { external: [/^@mbe\/types($|\/)/, /\/packages\/types\/dist\//] } },
       // buildApp() Fastify cold-start (plugins, Prisma, JSON schema compilation)
       // can exceed the 5s vitest default under CI's ~40-task concurrent run,
       // which any pnpm-lock.yaml change triggers by cache-busting every turbo

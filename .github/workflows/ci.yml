@@ -791,7 +791,7 @@ jobs:
       - name: Upload Trivy SARIF (users)
         if: always()
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: users-trivy-results.sarif
           category: trivy-users
@@ -813,7 +813,7 @@ jobs:
       - name: Upload Trivy SARIF (reservations)
         if: always()
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: reservations-trivy-results.sarif
           category: trivy-reservations
@@ -835,7 +835,7 @@ jobs:
       - name: Upload Trivy SARIF (agent)
         if: always()
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: agent-trivy-results.sarif
           category: trivy-agent
@@ -857,7 +857,7 @@ jobs:
       - name: Upload Trivy SARIF (migrate)
         if: always()
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: migrate-trivy-results.sarif
           category: trivy-migrate
@@ -1050,12 +1050,17 @@ jobs:
         # Single manifest-driven staleness check (scripts/regen-manifest.mjs is
         # the source of truth), replacing five separate regenerate+git-diff
         # stanzas: registry.json, dep-graph.json, generated-schemas.ts,
-        # and dependency-graph.md. `pnpm regen` regenerates every committed
-        # artifact; `pnpm regen --check` then fails if any drifted, naming the
-        # stale artifact and the exact fix command. Add new artifacts to the
-        # manifest, not here.
+        # and dependency-graph.md. On pull requests, scope regeneration to
+        # families whose inputs or outputs changed since origin/main (failing
+        # closed to all families if git diff errors), saving ~10s of untouched
+        # rialto-registry TS introspection; push to main still regenerates all
+        # families. `pnpm regen --check` always verifies every committed output.
         run: |
-          pnpm regen
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            pnpm regen --changed-since origin/main
+          else
+            pnpm regen
+          fi
           pnpm regen --check
 
       - name: Check bundle size budgets

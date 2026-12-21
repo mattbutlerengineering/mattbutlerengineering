@@ -47,10 +47,13 @@ vi.mock("@mbe/auth/fastify", () => ({
   }),
 }));
 
-vi.mock("@mbe/agent-core", () => ({
+vi.mock("@mbe/agent-core/sanitize-output", () => ({
   createSanitizedStream: vi.fn((stream: unknown) => stream),
-  GEN_BLOCKED_TOOLS: new Set<string>(),
-  genIsBashCommandBlocked: vi.fn(() => null),
+}));
+
+vi.mock("@mbe/agent-core/gen-permissions", () => ({
+  BLOCKED_TOOLS: new Set<string>(),
+  isBashCommandBlocked: vi.fn(() => null),
 }));
 
 import { streamText } from "ai";

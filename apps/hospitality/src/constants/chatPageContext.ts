@@ -10,6 +10,7 @@
  * chatPageContext.pages-sync.test.ts — keep this list in step with that one.
  */
 export const CHAT_PAGES = new Set([
+  "host",
   "timeline",
   "dashboard",
   "reservations",
@@ -31,8 +32,10 @@ const RECORD_ID = /^[\w-]{1,64}$/;
 const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export interface ChatFocus {
-  readonly kind: "reservation" | "floorPlan" | "menu";
+  readonly kind: "reservation" | "floorPlan" | "menu" | "table" | "waitlistEntry";
   readonly id: string;
+  /** UI-only human-readable label for ContextChip; never sent on the wire. */
+  readonly label?: string;
 }
 
 export interface ChatPageContext {
@@ -79,6 +82,48 @@ const GENERAL_SUGGESTIONS = [
 ] as const;
 
 const PAGE_SUGGESTIONS = {
+  host: [
+    "chat.suggestions.openTables",
+    "chat.suggestions.waitlistNext",
+    "chat.suggestions.walkIn",
+    "chat.suggestions.hostMoves",
+  ],
+  timeline: [
+    "chat.suggestions.tonight",
+    "chat.suggestions.openTables",
+    "chat.suggestions.timelineGaps",
+    "chat.suggestions.walkIn",
+  ],
+  reservations: [
+    "chat.suggestions.availability",
+    "chat.suggestions.reservationsUpcoming",
+    "chat.suggestions.reservationsDeposits",
+    "chat.suggestions.tonight",
+  ],
+  guests: [
+    "chat.suggestions.guestsVips",
+    "chat.suggestions.guestsLapsing",
+    "chat.suggestions.guestsNotes",
+    "chat.suggestions.tonight",
+  ],
+  menus: [
+    "chat.suggestions.menusSoldOut",
+    "chat.suggestions.menusMarkSoldOut",
+    "chat.suggestions.menusList",
+    "chat.suggestions.menusUpdatePrice",
+  ],
+  "floor-plans": [
+    "chat.suggestions.floorPlansActive",
+    "chat.suggestions.floorPlansCapacity",
+    "chat.suggestions.openTables",
+    "chat.suggestions.tonight",
+  ],
+  briefing: [
+    "chat.suggestions.briefingOverview",
+    "chat.suggestions.guestsVips",
+    "chat.suggestions.menusSoldOut",
+    "chat.suggestions.tonightChanges",
+  ],
   availability: [
     "chat.suggestions.tonightChanges",
     "chat.suggestions.stopOnline",
