@@ -404,7 +404,7 @@ jobs:
           SPEC_MODE: ${{ needs.changes.outputs.hospitality_mode }}
           SPEC_FILES: ${{ needs.changes.outputs.hospitality_specs }}
           # Test-count share of each shard, in shard order (#10014, #12752).
-          # Full runs use the 8-shard weights (`10:10:14:15:15:13:12:11`, #12958)
+          # Full runs use the 8-shard weights (`8:10:11:12:16:17:14:12`)
           # exported by `scripts/e2e-select-specs.mjs`; subset runs scale to
           # 1, 2, or 4 shards with empty weights so Playwright slices them
           # evenly. Pinned against the real unsharded Playwright inventory by
