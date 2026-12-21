@@ -5,7 +5,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { AcmmPage } from "./AcmmPage.js";
 
-vi.mock("@mattbutlerengineering/rialto", () => ({
+vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   Badge: ({ children, variant }: any) => <span data-variant={variant}>{children}</span>,
   Button: ({ children, onClick, "aria-expanded": expanded, "aria-label": label }: any) => (
     <button type="button" onClick={onClick} aria-expanded={expanded} aria-label={label}>

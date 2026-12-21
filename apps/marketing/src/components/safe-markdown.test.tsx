@@ -4,7 +4,8 @@ import { render, screen } from "@testing-library/react";
 import snapshot from "../data/shipped-features.json";
 import { SafeMarkdown } from "./safe-markdown.js";
 
-vi.mock("@mattbutlerengineering/rialto", () => ({
+vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   Text: ({ children }: { children: ReactNode }) => <p>{children}</p>,
 }));
 
