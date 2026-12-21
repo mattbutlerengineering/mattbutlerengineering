@@ -34,14 +34,14 @@ Stop at the first step that doesn't clear — never fall through to the merge
 step on anything but a clean pass.
 
 1. **Precondition.** Confirm the PR is open and read its draft state and
-   labels: `gh pr view <N> --json state,isDraft,labels,headRefOid,body`. If
+   labels: `gh api repos/mattbutlerengineering/mattbutlerengineering/pulls/<N> --jq '{state, isDraft: .draft, labels: [.labels[].name], headRefOid: .head.sha, body}'`. If
    it's a draft and `--ready` was not passed, stop and report "draft PR — pass
    `--ready` to proceed."
 
    Then check holds. The linked issues are the ones a GitHub closing keyword
    in the PR body names (`Closes` / `Fixes` / `Resolves #M`, any tense or
    case; none → only the PR's own labels count); read each one's labels with
-   `gh issue view <M> --json labels`. If the PR or a linked issue carries any
+   `gh api repos/mattbutlerengineering/mattbutlerengineering/issues/<M> --jq '{labels: [.labels[].name]}'`. If the PR or a linked issue carries any
    label in the profile's `hold_labels` (`.claude/implement-queue.md`
    frontmatter), stop here and report `held — <label>`: nothing is written to
    the PR, no review is dispatched, and nothing is merged.
@@ -106,7 +106,7 @@ step on anything but a clean pass.
 
 5. **Merge.** On an all-pass verdict (or a fast-path skip), first re-read
    holds, since a label can land while review runs:
-   `gh pr view <N> --json labels` (plus the linked issues', as in step 1).
+   `gh api repos/mattbutlerengineering/mattbutlerengineering/pulls/<N> --jq '{labels: [.labels[].name]}'` (plus the linked issues', as in step 1).
    Two things hold the PR for a human merge, and either one means the merge
    command below is not run:
 

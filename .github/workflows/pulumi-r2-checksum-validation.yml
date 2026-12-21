@@ -2,22 +2,22 @@ name: Pulumi R2 Checksum Validation
 
 # workflow_dispatch ONLY - never push, pull_request, or schedule. This
 # workflow exists to empirically answer #4119: does Pulumi CLI 3.256.0+
-# write to this R2 state backend cleanly once
-# AWS_REQUEST_CHECKSUM_CALCULATION / AWS_RESPONSE_CHECKSUM_VALIDATION are
-# set to `when_required`? It performs a REAL Pulumi state write (that's the
-# only way to reproduce the InvalidDigest bug from #4117/#4118), so it must
-# be triggered deliberately by a maintainer, and it must NEVER touch
-# production Pulumi state - see the "Resolve + Guard Scratch Bucket" job,
-# which hard-fails if the resolved bucket is blank or is the production
-# bucket, and only then creates that scratch bucket if it does not exist
-# yet.
+# write to this R2 state backend cleanly? Note that 3.256.0 failed both arms at
+# `pulumi login` due to upstream pulumi/pulumi#24219 (fixed in v3.257.0 via PR
+# #24292), so the default below targets 3.257.0. It performs a REAL Pulumi state
+# write (that's the only way to reproduce the InvalidDigest bug from
+# #4117/#4118), so it must be triggered deliberately by a maintainer, and it
+# must NEVER touch production Pulumi state - see the "Resolve + Guard Scratch
+# Bucket" job, which hard-fails if the resolved bucket is blank or is the
+# production bucket, and only then creates that scratch bucket if it does not
+# exist yet.
 on:
   workflow_dispatch:
     inputs:
       pulumi_version:
         description: "Pulumi CLI version to validate (must be >= 3.256.0)"
         required: false
-        default: "3.256.0"
+        default: "3.257.0"
         type: string
       scratch_bucket:
         description: >-
@@ -240,6 +240,7 @@ jobs:
         env:
           WITH_OUTCOME: ${{ needs.validate-with-fix.outputs.outcome }}
           WITHOUT_OUTCOME: ${{ needs.validate-without-fix.outputs.outcome }}
+          PULUMI_VERSION_INPUT: ${{ inputs.pulumi_version }}
         run: |
           {
             echo "## Pulumi/R2 checksum validation (#4119)"
@@ -249,14 +250,12 @@ jobs:
             echo "| With fix | \`when_required\` | ${WITH_OUTCOME:-unknown} |"
             echo "| Without fix (control) | runner default | ${WITHOUT_OUTCOME:-unknown} |"
             echo ""
-            if [ "$WITH_OUTCOME" = "pass" ]; then
-              echo "**Verdict: the checksum env vars fix the R2 InvalidDigest failure on this Pulumi version.** Raising/removing the pulumi-up.yml 3.253.0 pin is a safe follow-up."
+            if [ "$WITH_OUTCOME" = "pass" ] && [ "$WITHOUT_OUTCOME" = "pass" ]; then
+              echo "**Verdict: both arms passed without InvalidDigest on v${PULUMI_VERSION_INPUT}.** The upstream fix (pulumi/pulumi#24292) works without extra checksum env vars; raising the 3.253.0 pin in pulumi-up.yml and pulumi-preview.yml to ${PULUMI_VERSION_INPUT} is safe."
+            elif [ "$WITH_OUTCOME" = "pass" ]; then
+              echo "**Verdict: the checksum env vars fix the R2 InvalidDigest failure on v${PULUMI_VERSION_INPUT}.** Raising/removing the pulumi-up.yml 3.253.0 pin is a safe follow-up."
             else
-              echo "**Verdict: the checksum env vars did NOT confirm-fix the R2 InvalidDigest failure (or the run errored before producing a result).** Keep the pulumi-up.yml 3.253.0 pin; investigate further before retrying."
-            fi
-            if [ "$WITHOUT_OUTCOME" = "pass" ]; then
-              echo ""
-              echo "_Note: the control arm (no env vars) also passed - the InvalidDigest failure was not reproduced on this Pulumi version/runner image combination. Treat the comparison as inconclusive rather than as confirming causation._"
+              echo "**Verdict: v${PULUMI_VERSION_INPUT} did NOT pass validation (or the run errored before producing a result).** Keep the pulumi-up.yml 3.253.0 pin; investigate further before retrying."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 

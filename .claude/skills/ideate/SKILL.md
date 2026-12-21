@@ -40,7 +40,8 @@ local sessions must see the same state).
 ### 1. Find the current batch
 
 ```bash
-gh issue list --label ideation-batch --state open --json number,title,body,createdAt
+gh api "repos/mattbutlerengineering/mattbutlerengineering/issues?labels=ideation-batch&state=open&per_page=100" \
+  --jq '[.[] | select(.pull_request == null) | {number, title, body, createdAt: .created_at}]'
 ```
 
 - **None open** → previous batch is complete (or this is the first run) → go
@@ -60,7 +61,7 @@ timeout wins, and the batch is force-completed and closed.
 1. Add a line for each open `feature-proposal` issue the list is missing.
 2. Still short → run Phase 2 steps 2-4 for the missing number only and add
    those lines.
-3. Update the batch body (`gh issue edit <B> --body-file <path>`) and comment
+3. Update the batch body (`gh api -X PATCH repos/mattbutlerengineering/mattbutlerengineering/issues/<B> -F body=@<path>`) and comment
    `partial batch: had N of 4, now M`, followed by the URL of each proposal
    added to the list and its veto window (close it or label it `vetoed` before
    `createdAt` + 66h; give that time in UTC). For one already older than 66h,
@@ -72,7 +73,7 @@ timeout wins, and the batch is force-completed and closed.
 For each proposal issue:
 
 - **Closed by a human without the `vetoed` label** → add `vetoed`
-  retroactively (`gh issue edit N --add-label vetoed`) so dedup memory stays
+  retroactively (`gh api -X POST repos/mattbutlerengineering/mattbutlerengineering/issues/N/labels -f "labels[]=vetoed"`) so dedup memory stays
   complete. Closing IS vetoing.
 - **Open with the `vetoed` label** → close it as not-planned with a comment
   ("Vetoed — will never be re-proposed."). Check the box in the batch
@@ -103,7 +104,7 @@ For each eligible proposal, oldest first, **at most `2 - count` per run**
 2. Run `/decompose` with the proposal body as the feature description (its
    _Suggested decomposition_ section is the seed). Decompose creates 3-10
    `feature`+`ready` child issues plus one `tracking` issue.
-3. **Verify the tracking issue exists** (`gh issue list --label tracking`
+3. **Verify the tracking issue exists** (`gh api "repos/mattbutlerengineering/mattbutlerengineering/issues?labels=tracking&state=open&per_page=100" --jq '[.[] | select(.pull_request == null) | {number, title}]'`
    filtered to the new title) before touching the proposal.
 4. Append ` → tracking #T` to the proposal's line in the batch task-list and
    check its box; close the proposal with a comment linking the tracking
@@ -177,8 +178,10 @@ the charter, and stop.
 ### 3. Dedup (hard rule)
 
 ```bash
-gh issue list --label feature-proposal --state all --limit 200 --json title,body,labels
-gh issue list --label tracking --state all --limit 100 --json title,state
+gh api "repos/mattbutlerengineering/mattbutlerengineering/issues?labels=feature-proposal&state=all&per_page=100" --paginate \
+  --jq '[.[] | select(.pull_request == null) | {title, body, labels: [.labels[].name]}]'
+gh api "repos/mattbutlerengineering/mattbutlerengineering/issues?labels=tracking&state=all&per_page=100" --paginate \
+  --jq '[.[] | select(.pull_request == null) | {title, state}]'
 ```
 
 Skip any candidate that semantically matches a **vetoed** proposal (permanent)

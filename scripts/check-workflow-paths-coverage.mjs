@@ -99,6 +99,11 @@ export const ALLOWLIST = {
         "deploy gate helper, same shape as deploy-ci-precondition.mjs above; adding it to the filter would make editing a script trigger a production deploy, which is not how a script change should be validated. Recorded in docs/fixes/backend-observability-blackout/breakdown.md (session:2026-09-02)",
       guardedBy: "scripts/__tests__/require-deploy-secrets.test.mjs",
     },
+    "scripts/diagnose-do-deployment.mjs": {
+      reason:
+        "best-effort failure-diagnostics helper; editing it must not trigger a production service deploy",
+      guardedBy: "scripts/__tests__/diagnose-do-deployment.test.mjs",
+    },
   },
   "preview-deploy.yml": {
     "scripts/preview-comment.mjs": {

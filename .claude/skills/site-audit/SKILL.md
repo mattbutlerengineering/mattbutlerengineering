@@ -118,14 +118,14 @@ HTTP_STATUS=$(curl -o /dev/null -w "%{http_code}" "${AUDIT_CURL_OPTS[@]}" "$URL"
 2. `pnpm outdated | head -30`
 3. `grep -r "TODO\|FIXME" apps/ services/ packages/ --include="*.ts" --include="*.tsx" -l | head -20`
 4. `ls -lh apps/*/dist/assets/*.js`
-5. `gh issue list --state closed --limit 20 --json title,labels,closedAt`
+5. `gh api "repos/mattbutlerengineering/mattbutlerengineering/issues?state=closed&per_page=20" --jq '[.[] | select(.pull_request == null) | {title, labels: [.labels[].name], closedAt: .closed_at}]'`
 6. Max 3 issues: `feature` or `meta-improvement` with evidence.
 
 ## Issue Creation
 
-**Dedup:** `gh issue list --label audit --state open --search "<phrase>" --json number,title` → skip if exists.
+**Dedup:** `gh api "search/issues?q=repo:mattbutlerengineering/mattbutlerengineering+is:issue+is:open+label:audit+<phrase>&per_page=100" --jq '[.items[] | {number, title}]'` → skip if exists.
 
-**Closed-fix dedup (#9047):** also run `gh issue list --label audit --state closed --search "<phrase>" --json number,title,closedAt` and compare against the finding. On a match closed in the last 14 days, do NOT file a new "follow-up to #N" issue. Comment on the closed issue with the live evidence (command output, which acceptance bullets still fail), and reopen it (`gh issue reopen N`) if the defect is still present. If the closed issue's PR merged <24h ago, first check that the deploy and any data refresh (snapshots, dashboards, caches) have landed; if not, skip and re-check next run. File a new issue only when nothing matches or the match is older than 14 days, and then link the closed one.
+**Closed-fix dedup (#9047):** also run `gh api "search/issues?q=repo:mattbutlerengineering/mattbutlerengineering+is:issue+is:closed+label:audit+<phrase>&per_page=100" --jq '[.items[] | {number, title, closedAt: .closed_at}]'` and compare against the finding. On a match closed in the last 14 days, do NOT file a new "follow-up to #N" issue. Comment on the closed issue with the live evidence (command output, which acceptance bullets still fail), and reopen it (`gh issue reopen N`) if the defect is still present. If the closed issue's PR merged <24h ago, first check that the deploy and any data refresh (snapshots, dashboards, caches) have landed; if not, skip and re-check next run. File a new issue only when nothing matches or the match is older than 14 days, and then link the closed one.
 
 **Filing rules (#10425)** — `.github/workflows/audit-intake.yml` runs `scripts/audit-intake.mjs` on every issue carrying `Found by the daily site audit` and holds failures as `needs-evidence`. Pass the same four checks before filing:
 
