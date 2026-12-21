@@ -5,6 +5,9 @@ import type { CaseScore, ChatEvalCase, ModelOutput } from "./types.js";
 const outputSchema = z.object({
   calls: z.array(z.object({ name: z.string(), args: z.record(z.string(), z.unknown()) })),
   text: z.string(),
+  steps: z.number().int().nonnegative().optional(),
+  tokens: z.number().nonnegative().optional(),
+  latencyMs: z.number().nonnegative().optional(),
 });
 
 /** Scores recorded model outputs (`{ [caseId]: ModelOutput }`) against the cases, offline. */

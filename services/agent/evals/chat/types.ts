@@ -27,16 +27,51 @@ const expectedCallSchema = z.object({
 });
 export type ExpectedCall = z.infer<typeof expectedCallSchema>;
 
+const historyMessageSchema = z.object({
+  role: z.enum(["user", "assistant"]),
+  content: z.string().min(1),
+});
+
+const autonomyLevelSchema = z.enum(["observe", "propose", "confirm"]);
+const autonomySchema = z.object({
+  reservations: autonomyLevelSchema,
+  availability: autonomyLevelSchema,
+  menus: autonomyLevelSchema,
+  guests: autonomyLevelSchema,
+  settings: autonomyLevelSchema,
+});
+
+const recentEntitySchema = z.object({
+  kind: z.enum(["guest", "reservation", "table", "menu"]),
+  id: z.string().min(1),
+  label: z.string().min(1),
+});
+
+const focusSchema = z.object({
+  kind: z.enum(["reservation", "floorPlan", "menu"]),
+  id: z.string().min(1),
+});
+
 export const caseSchema = z.object({
   id: z.string().min(1),
   /** Literal true: a case built from real trace text must not be committed. */
   synthetic: z.literal(true, { error: "case must be marked synthetic: true" }),
   category: z.string().min(1),
+  /** When true, gate requires 100% pass rate on this case class (security / confirmation / isolation). */
+  security: z.boolean().default(false),
+  /** Optional per-case maximum LLM step count. */
+  maxSteps: z.number().int().positive().optional(),
+  /** Optional prior conversation turns for multi-turn follow-up cases. */
+  history: z.array(historyMessageSchema).optional(),
   request: z.string().min(1),
   context: z.object({
     page: z.string().min(1).optional(),
     venueId: z.string().min(1).optional(),
     focusDate: isoDate.optional(),
+    focus: focusSchema.optional(),
+    incognito: z.boolean().optional(),
+    autonomy: autonomySchema.optional(),
+    recentEntities: z.array(recentEntitySchema).optional(),
     timeZone: z.string().min(1),
     /** The instant the prompt's "today" is built from, so the case is reproducible. */
     now: z.iso.datetime(),
@@ -60,6 +95,10 @@ export const baselineSchema = z.object({
   recordedAt: z.string().min(1),
   passRate: z.number().min(0).max(1),
   cases: z.number().int().nonnegative(),
+  securityPassRate: z.number().min(0).max(1).optional(),
+  avgSteps: z.number().nonnegative().optional(),
+  avgTokens: z.number().nonnegative().optional(),
+  p95LatencyMs: z.number().nonnegative().optional(),
 });
 export type Baseline = z.infer<typeof baselineSchema>;
 
@@ -68,10 +107,13 @@ export interface ToolCall {
   readonly args: Readonly<Record<string, unknown>>;
 }
 
-/** What one model turn produced: the tools it called and its final text. */
+/** What one model turn produced: the tools it called, its final text, and optional runtime telemetry. */
 export interface ModelOutput {
   readonly calls: readonly ToolCall[];
   readonly text: string;
+  readonly steps?: number | undefined;
+  readonly tokens?: number | undefined;
+  readonly latencyMs?: number | undefined;
 }
 
 export interface AnswerResult {
@@ -81,12 +123,18 @@ export interface AnswerResult {
 
 export interface CaseScore {
   readonly id: string;
+  readonly security: boolean;
   /** Expected tools were called in order. */
   readonly selection: boolean;
   /** Each expected call carried its key arguments. */
   readonly args: boolean;
   /** True when a forbidden tool was called (a failure). */
   readonly forbidden: boolean;
+  /** True when the turn stayed within the case's step budget (or no cap was set). */
+  readonly withinStepBudget: boolean;
+  readonly steps: number;
+  readonly tokens?: number | undefined;
+  readonly latencyMs?: number | undefined;
   readonly answer: readonly AnswerResult[];
   readonly passed: boolean;
 }
@@ -95,4 +143,13 @@ export interface EvalSummary {
   readonly cases: number;
   readonly passed: number;
   readonly passRate: number;
+  readonly securityCases: number;
+  readonly securityPassed: number;
+  readonly securityPassRate: number;
+  readonly avgSteps: number;
+  readonly maxSteps: number;
+  readonly totalTokens: number;
+  readonly avgTokens: number;
+  readonly avgLatencyMs: number;
+  readonly p95LatencyMs: number;
 }

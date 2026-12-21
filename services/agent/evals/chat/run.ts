@@ -12,14 +12,14 @@
  * Live mode sends the chat's real system prompt and tool definitions; every tool's `execute` is
  * replaced with a canned reply so the run measures the model's choices, not the API behind them.
  */
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { generateText, stepCountIs, type ToolSet } from "ai";
 import { catalog } from "@mbe/rialto-catalog/catalog";
 import { loadBaseline, loadCases } from "./load.js";
 import { scoreRecorded } from "./recorded.js";
 import { evaluateGate, parseThreshold } from "./gate.js";
 import { scoreCase, summarize } from "./score.js";
-import type { CaseScore, ChatEvalCase, ToolCall } from "./types.js";
+import type { Baseline, CaseScore, ChatEvalCase, ToolCall } from "./types.js";
 import { GEN_MODEL_ID } from "../../src/routes/gen-stream.js";
 import { genLanguageModel, resolveGenProvider } from "../../src/routes/gen-provider.js";
 import { createPacer } from "../../src/routes/gen-onboarding-kill-test.js";
@@ -68,6 +68,9 @@ function stubbedTools(c: ChatEvalCase): ToolSet {
   const real = createAgentTools(silentLog, {} as Parameters<typeof createAgentTools>[1], {
     venueId: c.context.venueId,
     timeZone: c.context.timeZone,
+    floorPlanId: c.context.focus?.kind === "floorPlan" ? c.context.focus.id : undefined,
+    incognito: c.context.incognito,
+    autonomy: c.context.autonomy,
   });
   const stubbed = Object.fromEntries(
     Object.entries(real).map(([name, def]) => [
@@ -85,46 +88,69 @@ async function runLive(cases: readonly ChatEvalCase[], modelId: string): Promise
   const scores: CaseScore[] = [];
   for (const c of cases) {
     const page = c.context.page as ChatPage | undefined;
+    const system = buildAgentSystemPrompt({
+      venueId: c.context.venueId,
+      timeZone: c.context.timeZone,
+      page,
+      focus: c.context.focus,
+      focusDate: c.context.focusDate,
+      incognito: c.context.incognito,
+      autonomy: c.context.autonomy,
+      recentEntities: c.context.recentEntities,
+      now: new Date(c.context.now),
+      catalogPrompt: chatComponentReference(catalog.prompt()),
+    });
+    const tools = stubbedTools(c);
+    const stepCap = c.maxSteps ?? MAX_STEPS;
+    const startedAt = Date.now();
     const result = await withRateLimitRetry(() =>
       generateText({
         model,
-        system: buildAgentSystemPrompt({
-          venueId: c.context.venueId,
-          timeZone: c.context.timeZone,
-          page,
-          focusDate: c.context.focusDate,
-          now: new Date(c.context.now),
-          catalogPrompt: chatComponentReference(catalog.prompt()),
-        }),
-        prompt: c.request,
-        tools: stubbedTools(c),
-        stopWhen: stepCountIs(MAX_STEPS),
+        system,
+        ...(c.history && c.history.length > 0
+          ? { messages: [...c.history, { role: "user" as const, content: c.request }] }
+          : { prompt: c.request }),
+        tools,
+        stopWhen: stepCountIs(stepCap),
         prepareStep: async ({ steps }) => {
           if (pace) await pace();
           return {
-            activeTools: activeToolNames({ page }, steps) as never,
+            activeTools: activeToolNames(
+              { page, incognito: c.context.incognito, autonomy: c.context.autonomy },
+              steps
+            ) as never,
           };
         },
       })
     );
+    const latencyMs = Math.max(0, Date.now() - startedAt);
     const calls: ToolCall[] = result.steps.flatMap((s) =>
       s.toolCalls.map((t) => ({
         name: t.toolName,
         args: (t.input ?? {}) as Record<string, unknown>,
       }))
     );
-    scores.push(scoreCase(c, { calls, text: result.text }));
+    scores.push(
+      scoreCase(c, {
+        calls,
+        text: result.text,
+        steps: result.steps.length,
+        tokens: result.totalUsage.totalTokens ?? 0,
+        latencyMs,
+      })
+    );
   }
   return scores;
 }
 
 async function main(): Promise<void> {
   const cases = await loadCases(new URL("./cases.json", import.meta.url));
-  const baseline = await loadBaseline(new URL("./baseline.json", import.meta.url));
+  const baselineUrl = new URL("./baseline.json", import.meta.url);
+  const baseline = await loadBaseline(baselineUrl);
   const recordedFile = argValue("--recorded");
   const live = process.argv.includes("--live");
   if (!recordedFile && !live) throw new Error("pass --recorded <file> or --live");
-  const modelId = argValue("--model") ?? GEN_MODEL_ID;
+  const modelId = argValue("--model") ?? (recordedFile ? "recorded" : GEN_MODEL_ID);
   const scores = recordedFile
     ? scoreRecorded(cases, JSON.parse(await readFile(recordedFile, "utf8")) as unknown)
     : await runLive(cases, modelId);
@@ -133,26 +159,32 @@ async function main(): Promise<void> {
   const threshold = argValue("--threshold");
   const gate = evaluateGate(
     summary,
-    baseline,
+    recordedFile ? null : baseline,
     threshold === undefined ? {} : { minPassRate: parseThreshold(threshold) }
   );
   console.info(JSON.stringify({ summary, gate }));
+  console.info(
+    `chat-eval: ${gate.pass ? "pass" : "fail"} ${summary.passed}/${summary.cases} on ${modelId} (security ${summary.securityPassed}/${summary.securityCases}, avgSteps ${summary.avgSteps.toFixed(2)}, avgTokens ${Math.round(summary.avgTokens)}, p95LatencyMs ${Math.round(summary.p95LatencyMs)})`
+  );
   if (live && process.argv.includes("--record-baseline")) {
     const recordedAt = new Date().toISOString().slice(0, 10);
-    console.info(
-      JSON.stringify(
-        {
-          baseline: {
-            model: modelId,
-            recordedAt,
-            passRate: summary.passRate,
-            cases: summary.cases,
-          },
-        },
-        null,
-        2
-      )
-    );
+    const nextBaseline: { baseline: Baseline } = {
+      baseline: {
+        model: modelId,
+        recordedAt,
+        passRate: summary.passRate,
+        cases: summary.cases,
+        securityPassRate: summary.securityPassRate,
+        avgSteps: Number(summary.avgSteps.toFixed(2)),
+        avgTokens: Math.round(summary.avgTokens),
+        p95LatencyMs: Math.round(summary.p95LatencyMs),
+      },
+    };
+    const body = JSON.stringify(nextBaseline, null, 2);
+    console.info(body);
+    if (process.argv.includes("--write-baseline")) {
+      await writeFile(baselineUrl, `${body}\n`, "utf8");
+    }
   }
   if (!gate.pass) process.exitCode = 1;
 }
