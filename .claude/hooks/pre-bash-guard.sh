@@ -62,12 +62,25 @@
 #   - $SKIP_BASH_GUARD=1 → bypass all checks entirely.
 set -uo pipefail
 
-# Read the payload once — stdin can only be consumed once, and the adapter is
-# asked for two fields: the command now, the tree it ran in further down.
-payload=$(cat)
-cmd=$(printf '%s' "$payload" | node "$CLAUDE_PROJECT_DIR/.claude/hooks/hook-input.mjs" command)
-[ -n "$cmd" ] || exit 0
 [[ "${SKIP_BASH_GUARD:-}" == "1" ]] && exit 0
+
+# Fast-path exit in pure bash when the payload matches none of Checks 1-6
+# (avoids spawning Node on everyday commands like `git status`, `git diff`,
+# `ls`, `grep`). Keep `\u` on the slow path so JSON unicode escapes still parse.
+payload=$(cat)
+case "$payload" in
+  *regen*|*pack*|*graph*|*test*|*build*|*typecheck*|*commit*|*push*|*gh*|*cat*|*\\u*) ;;
+  *) exit 0 ;;
+esac
+
+# Parse both `command` and `cwd` in a single Node invocation (NUL-delimited so
+# multiline commands survive intact under bash 3.2 and 5.x).
+cmd=""
+tree=""
+{ IFS= read -r -d '' cmd; IFS= read -r -d '' tree; } < <(
+  printf '%s' "$payload" | node "$CLAUDE_PROJECT_DIR/.claude/hooks/hook-input.mjs" --nul command cwd
+)
+[ -n "$cmd" ] || exit 0
 
 # Warnings for the model and user, joined by blank lines and emitted once at
 # the end. A string, not an array: bash 3.2 (macOS) errors on expanding an
@@ -102,7 +115,6 @@ case "$cmd" in
     # $CLAUDE_PROJECT_DIR (the main checkout, whose node_modules exist — which
     # is why a bare worktree's `pnpm test` used to pass this check). The
     # project dir is only the fallback for a payload that names no usable cwd.
-    tree=$(printf '%s' "$payload" | node "$CLAUDE_PROJECT_DIR/.claude/hooks/hook-input.mjs" cwd)
     root=""
     [[ -n "$tree" && -d "$tree" ]] && root=$(git -C "$tree" rev-parse --show-toplevel 2>/dev/null)
     [[ -n "$root" ]] || root="${CLAUDE_PROJECT_DIR:-$(pwd)}"
@@ -129,7 +141,6 @@ esac
 # ---------------------------------------------------------------------------
 case "$cmd" in
   *"git commit"*|*"git push"*)
-    tree=$(printf '%s' "$payload" | node "$CLAUDE_PROJECT_DIR/.claude/hooks/hook-input.mjs" cwd)
     if [[ -n "$tree" && -d "$tree" ]]; then
       hooks_json=$(node "$CLAUDE_PROJECT_DIR/scripts/check-hooks-active.mjs" --hook-json --cwd "$tree")
     else
@@ -156,7 +167,6 @@ esac
 # ---------------------------------------------------------------------------
 case "$cmd" in
   *"cat "*)
-    tree=$(printf '%s' "$payload" | node "$CLAUDE_PROJECT_DIR/.claude/hooks/hook-input.mjs" cwd)
     node "$CLAUDE_PROJECT_DIR/scripts/cat-output-guard.mjs" --command "$cmd" --cwd "$tree"
     # Only 2 means "blocked"; a crashed or missing guard must not stop Bash.
     [[ $? -eq 2 ]] && exit 2

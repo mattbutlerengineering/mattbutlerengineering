@@ -1,17 +1,21 @@
 import { render, screen, act } from "@testing-library/react";
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { FlipDot } from "./FlipDot";
-import { stubMatchMedia } from "../../test/match-media";
+import { PREFERS_REDUCED_MOTION, setMatchingMedia, stubMatchMedia } from "../../test/match-media";
 
 // Full motion: no device preference matches (see test/match-media.ts).
 stubMatchMedia([]);
 
+const motionDivSpy = vi.hoisted(() =>
+  vi.fn(({ children, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
+    <div {...props}>{children}</div>
+  ))
+);
+
 // Mock framer-motion to avoid animation complexity in tests
 vi.mock("framer-motion", () => ({
   motion: {
-    div: ({ children, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-      <div {...props}>{children}</div>
-    ),
+    div: motionDivSpy,
   },
 }));
 
@@ -123,6 +127,37 @@ describe("FlipDot", () => {
       render(<FlipDot matrix={simple3x3} cols={6} aria-label="cols-override" />);
       const panel = screen.getByRole("img");
       expect(panel.style.gridTemplateColumns).toContain("6");
+    });
+  });
+
+  describe("reduced motion", () => {
+    afterEach(() => {
+      act(() => {
+        setMatchingMedia([]);
+      });
+    });
+
+    it("renders plain static dots without motion.div when prefers-reduced-motion matches", () => {
+      setMatchingMedia([PREFERS_REDUCED_MOTION]);
+      motionDivSpy.mockClear();
+
+      const { container } = render(<FlipDot matrix={simple3x3} aria-label="reduced-motion" />);
+
+      expect(motionDivSpy).not.toHaveBeenCalled();
+      const inners = container.querySelectorAll<HTMLDivElement>("[class*='dotInner']");
+      expect(inners).toHaveLength(9);
+      const transforms = Array.from(inners, (el) => el.style.transform);
+      expect(transforms).toEqual([
+        "rotateX(180deg)",
+        "",
+        "rotateX(180deg)",
+        "",
+        "rotateX(180deg)",
+        "",
+        "rotateX(180deg)",
+        "",
+        "rotateX(180deg)",
+      ]);
     });
   });
 });

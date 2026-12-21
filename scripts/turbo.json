@@ -26,6 +26,7 @@
         "!**/playwright-report/**",
         "!**/.turbo/**",
         "!**/src/generated/**",
+        "!**/src/data/generated/**",
         "!**/storybook-static/**"
       ]
     },
@@ -65,6 +66,7 @@
         "!$TURBO_ROOT$/**/playwright-report/**",
         "!$TURBO_ROOT$/**/.turbo/**",
         "!$TURBO_ROOT$/**/src/generated/**",
+        "!$TURBO_ROOT$/**/src/data/generated/**",
         "!$TURBO_ROOT$/**/storybook-static/**"
       ]
     },
@@ -104,6 +106,7 @@
         "!$TURBO_ROOT$/**/playwright-report/**",
         "!$TURBO_ROOT$/**/.turbo/**",
         "!$TURBO_ROOT$/**/src/generated/**",
+        "!$TURBO_ROOT$/**/src/data/generated/**",
         "!$TURBO_ROOT$/**/storybook-static/**"
       ]
     }

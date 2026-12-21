@@ -17,6 +17,7 @@
     "@mbe/config": "workspace:*",
     "@mbe/edge-worker": "workspace:*",
     "@mbe/reservations-service": "workspace:*",
+    "@mbe/service-bootstrap": "workspace:*",
     "@mbe/types": "workspace:*",
     "@mbe/users-service": "workspace:*",
     "@types/node": "catalog:",

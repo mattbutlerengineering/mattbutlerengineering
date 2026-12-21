@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
 import Fastify, { type FastifyInstance } from "fastify";
 import rateLimit from "@fastify/rate-limit";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -69,9 +69,7 @@ describe("remote MCP endpoint", () => {
   let seenTokens: string[];
   let url: string;
 
-  beforeEach(async () => {
-    api = createMockApi();
-    seenTokens = [];
+  beforeAll(async () => {
     const factory: McpApiFactory = (token) => {
       seenTokens.push(token);
       if (new Set([pat("revoked")]).has(token)) {
@@ -93,8 +91,13 @@ describe("remote MCP endpoint", () => {
     url = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}/api/gen/mcp`;
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     await app.close();
+  });
+
+  beforeEach(() => {
+    api = createMockApi();
+    seenTokens = [];
   });
 
   async function connect(token: string): Promise<Client> {
@@ -309,38 +312,41 @@ describe("remote MCP endpoint", () => {
   });
 
   it("rate limits per token", async () => {
-    await app.close();
-    app = Fastify({ logger: false });
-    await app.register(rateLimit, { global: false });
-    await app.register(mcpRoutes, {
+    const limitedApp = Fastify({ logger: false });
+    await limitedApp.register(rateLimit, { global: false });
+    await limitedApp.register(mcpRoutes, {
       createApi: () => api as never,
       rateLimit: { max: 1, timeWindow: "1 minute" },
     });
-    const init = (token: string) =>
-      app.inject({
-        method: "POST",
-        url: "/api/gen/mcp",
-        headers: {
-          "content-type": "application/json",
-          accept: "application/json, text/event-stream",
-          authorization: `Bearer ${token}`,
-        },
-        payload: { jsonrpc: "2.0", id: 1, method: "tools/list" },
-      });
-    await init(pat("a"));
-    expect((await init(pat("a"))).statusCode).toBe(429);
-    expect((await init(pat("b"))).statusCode).not.toBe(429);
+    try {
+      const init = (token: string) =>
+        limitedApp.inject({
+          method: "POST",
+          url: "/api/gen/mcp",
+          headers: {
+            "content-type": "application/json",
+            accept: "application/json, text/event-stream",
+            authorization: `Bearer ${token}`,
+          },
+          payload: { jsonrpc: "2.0", id: 1, method: "tools/list" },
+        });
+      await init(pat("a"));
+      expect((await init(pat("a"))).statusCode).toBe(429);
+      expect((await init(pat("b"))).statusCode).not.toBe(429);
+    } finally {
+      await limitedApp.close();
+    }
   });
 
   describe("failed tokens", () => {
+    let failedApp: FastifyInstance;
     let forwarded: string[];
 
     beforeEach(async () => {
-      await app.close();
       forwarded = [];
-      app = Fastify({ logger: false });
-      await app.register(rateLimit, { global: false });
-      await app.register(mcpRoutes, {
+      failedApp = Fastify({ logger: false });
+      await failedApp.register(rateLimit, { global: false });
+      await failedApp.register(mcpRoutes, {
         createApi: (token) => {
           forwarded.push(token);
           if (!token.startsWith("mbe_pat_made_up")) return api as never;
@@ -354,8 +360,12 @@ describe("remote MCP endpoint", () => {
       });
     });
 
+    afterEach(async () => {
+      await failedApp.close();
+    });
+
     const post = (token: string, remoteAddress = "10.0.0.1") =>
-      app.inject({
+      failedApp.inject({
         method: "POST",
         url: "/api/gen/mcp",
         remoteAddress,
