@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { ProjectCard } from "./ProjectCard.js";
 
-vi.mock("@mattbutlerengineering/rialto", () => ({
+vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   Card: ({ children }: any) => <div>{children}</div>,
   Stack: ({ children }: any) => <div>{children}</div>,
   Text: ({ children }: any) => <span>{children}</span>,

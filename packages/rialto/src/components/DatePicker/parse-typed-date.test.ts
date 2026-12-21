@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { parseTypedDate } from "./parse-typed-date";
 
 const TODAY = "2024-06-10";
@@ -82,5 +82,18 @@ describe("parseTypedDate", () => {
 
   it("returns null instead of throwing on a locale Intl rejects", () => {
     expect(parseTypedDate("Jun 20, 2024", "not a locale", TODAY)).toBeNull();
+  });
+
+  it("reuses cached Intl month tables and day-order lookups per locale", () => {
+    expect(parseTypedDate("Jun 20, 2027", "en-US", TODAY)).toBe("2027-06-20");
+    expect(parseTypedDate("6/20/2027", "en-US", TODAY)).toBe("2027-06-20");
+    const spy = vi.spyOn(Intl, "DateTimeFormat");
+    try {
+      expect(parseTypedDate("December 5, 2027", "en-US", TODAY)).toBe("2027-12-05");
+      expect(parseTypedDate("12/5/2027", "en-US", TODAY)).toBe("2027-12-05");
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });

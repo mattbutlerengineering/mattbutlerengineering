@@ -6,7 +6,8 @@ import { act, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
 import type { ShippedFeature } from "../data/shipped-features.js";
 
-vi.mock("@mattbutlerengineering/rialto", () => ({
+vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   Heading: ({ level, children }: { level: number; children: ReactNode }) => {
     const Tag = `h${level}` as "h1";
     return <Tag>{children}</Tag>;

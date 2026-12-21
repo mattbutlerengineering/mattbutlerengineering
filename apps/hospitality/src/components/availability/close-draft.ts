@@ -1,9 +1,10 @@
 import type { TFunction } from "i18next";
 import {
   activeRules,
+  createDayResolver,
   expandSectionRules,
   firstOccurrenceOnOrAfter,
-  resolveDay,
+  resolveDaySummary,
   weekdayIndexOf,
 } from "@mbe/availability";
 import {
@@ -305,9 +306,10 @@ const floorToHalfHour = (minute: number): number => minute - (minute % HALF_HOUR
 
 /** The services open on these dates: the hours a start time is chosen against. */
 function servicesOn(config: AvailabilityConfig, timezone: string, dates: readonly string[]) {
-  return distinctDays(config, dates).flatMap(
-    (date) => resolveDay({ timezone, config }, date).services
-  );
+  const sample = distinctDays(config, dates);
+  if (sample.length === 0) return [];
+  const resolve = createDayResolver({ timezone, config });
+  return sample.flatMap((date) => resolve(date).services);
 }
 
 /**
@@ -592,7 +594,8 @@ export function isPauseInForce(
   if (
     rule.startsOn < today &&
     rule.window.from <= yesterdayMinute &&
-    yesterdayMinute < lastCloseOf(resolveDay({ timezone, config }, addDays(today, -1)).services)
+    yesterdayMinute <
+      lastCloseOf(resolveDaySummary({ timezone, config }, addDays(today, -1)).services)
   ) {
     return true;
   }

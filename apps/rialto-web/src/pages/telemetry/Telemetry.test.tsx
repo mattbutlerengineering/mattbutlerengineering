@@ -1,23 +1,38 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { RialtoProvider } from "@mattbutlerengineering/rialto";
 import { Telemetry } from "./Telemetry";
 
-// jsdom has no matchMedia; rialto's device context and framer-motion both read it.
-Object.defineProperty(window, "matchMedia", {
-  writable: true,
-  value: vi.fn().mockImplementation((query: string) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    dispatchEvent: vi.fn(),
-  })),
+// Telemetry explicitly asserts non-reduced-motion vibe durations (e.g. 0.09s), so
+// override setupTests' reduced-motion matchMedia for this file only and restore it
+// in afterAll so sibling files sharing a vmThreads worker keep reduced motion.
+let originalMatchMedia: typeof window.matchMedia;
+beforeAll(() => {
+  originalMatchMedia = window.matchMedia;
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    configurable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
+});
+
+afterAll(() => {
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    configurable: true,
+    value: originalMatchMedia,
+  });
 });
 
 // The route always renders inside DemoLayout's provider in production, and it

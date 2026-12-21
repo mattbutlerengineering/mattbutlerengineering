@@ -68,8 +68,12 @@ describe("prerendered files audited by name (#11642)", () => {
     installShell("index, follow");
     const router = renderAt(url);
 
-    await waitFor(() => expect(router.state.location.pathname).toBe(pathname));
-    expect((await screen.findAllByRole("heading", { level: 1 })).length).toBeGreaterThan(0);
+    const LAZY_ROUTE_WAIT = { timeout: 10_000 };
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(pathname), LAZY_ROUTE_WAIT);
+    expect(
+      (await screen.findAllByRole("heading", { level: 1 }, LAZY_ROUTE_WAIT)).length
+    ).toBeGreaterThan(0);
     expect(screen.queryByText("Page not found")).toBeNull();
     expect(canonical()).toBe(href);
     expect(robots()).toBe("index, follow");
@@ -79,7 +83,9 @@ describe("prerendered files audited by name (#11642)", () => {
     installShell("noindex");
     const router = renderAt("/rialto/visual-test.html");
 
-    await waitFor(() => expect(router.state.location.pathname).toBe("/rialto/visual-test"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/rialto/visual-test"), {
+      timeout: 10_000,
+    });
     expect(robots()).toBe("noindex");
   });
 
@@ -87,7 +93,9 @@ describe("prerendered files audited by name (#11642)", () => {
     installShell("index, follow");
     const router = renderAt("/rialto/privacy.html?from=audit#contact");
 
-    await waitFor(() => expect(router.state.location.pathname).toBe("/rialto/privacy"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/rialto/privacy"), {
+      timeout: 10_000,
+    });
     expect(router.state.location.search).toBe("?from=audit");
     expect(router.state.location.hash).toBe("#contact");
   });
@@ -96,7 +104,9 @@ describe("prerendered files audited by name (#11642)", () => {
     installShell("index, follow");
     const router = renderAt("/rialto/no-such-page.html");
 
-    await waitFor(() => expect(router.state.location.pathname).toBe("/rialto/no-such-page"));
-    await waitFor(() => expect(robots()).toBe("noindex, nofollow"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/rialto/no-such-page"), {
+      timeout: 10_000,
+    });
+    await waitFor(() => expect(robots()).toBe("noindex, nofollow"), { timeout: 10_000 });
   });
 });
