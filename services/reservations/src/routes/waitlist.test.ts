@@ -22,15 +22,19 @@ const waitlistService = {
 } as unknown as DomainServices["waitlistService"];
 
 // Mock the waitlist notifier
-vi.mock("../services/waitlist-notifier.js", () => ({
-  createDefaultWaitlistNotifier: vi.fn(() => ({
-    notifyAdded: vi.fn().mockResolvedValue(undefined),
-    notifyPositionUpdate: vi.fn().mockResolvedValue(undefined),
-    notifyTableReady: vi.fn().mockResolvedValue(true),
-    handleExpiry: vi.fn().mockResolvedValue(undefined),
-  })),
-  validatePhone: vi.fn().mockReturnValue(true),
-}));
+vi.mock("../services/waitlist-notifier.js", async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    createDefaultWaitlistNotifier: vi.fn(() => ({
+      notifyAdded: vi.fn().mockResolvedValue(undefined),
+      notifyPositionUpdate: vi.fn().mockResolvedValue(undefined),
+      notifyTableReady: vi.fn().mockResolvedValue(true),
+      handleExpiry: vi.fn().mockResolvedValue(undefined),
+    })),
+    validatePhone: vi.fn().mockReturnValue(true),
+  };
+});
 
 // Mock the database
 vi.mock("../services/database.js", async () => {
@@ -661,6 +665,53 @@ describe("Waitlist Routes", () => {
       expect(response.statusCode).toBe(409);
       const body = JSON.parse(response.body);
       expect(body.code).toBe("not-waiting");
+    });
+
+    it("returns 503 coded sms-not-configured when SMS adapter is missing (#12989)", async () => {
+      const { SmsNotConfiguredError } = await import("../services/waitlist-notifier.js");
+      vi.mocked(waitlistService.getById).mockResolvedValue(mockEntry as never);
+      vi.mocked(app.waitlistNotifier.notifyTableReady).mockRejectedValueOnce(
+        new SmsNotConfiguredError()
+      );
+
+      const response = await app.inject({
+        method: "PUT",
+        url: `${WAITLIST_URL}/entry-1/notify`,
+        headers: AUTH_HEADERS,
+      });
+
+      expect(response.statusCode).toBe(503);
+      expect(response.json()).toEqual({
+        type: "about:blank",
+        title: "Service Unavailable",
+        status: 503,
+        detail:
+          "SMS notifications are not configured for this environment; the guest was not texted.",
+        code: "sms-not-configured",
+      });
+    });
+
+    it("returns 502 coded sms-delivery-failed when SMS delivery throws (#12989)", async () => {
+      const { SmsDeliveryFailedError } = await import("../services/waitlist-notifier.js");
+      vi.mocked(waitlistService.getById).mockResolvedValue(mockEntry as never);
+      vi.mocked(app.waitlistNotifier.notifyTableReady).mockRejectedValueOnce(
+        new SmsDeliveryFailedError()
+      );
+
+      const response = await app.inject({
+        method: "PUT",
+        url: `${WAITLIST_URL}/entry-1/notify`,
+        headers: AUTH_HEADERS,
+      });
+
+      expect(response.statusCode).toBe(502);
+      expect(response.json()).toEqual({
+        type: "about:blank",
+        title: "Bad Gateway",
+        status: 502,
+        detail: "Could not deliver the table-ready SMS; the guest was not texted.",
+        code: "sms-delivery-failed",
+      });
     });
   });
 

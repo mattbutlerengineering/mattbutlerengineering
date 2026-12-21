@@ -1,23 +1,10 @@
-// eslint-disable-next-line no-restricted-imports -- agent tools call reservation API on behalf of user
-import type { createApiClient } from "@mbe/api-client";
+export { todayIn, type ApiClient } from "../lib/gen-tool-helpers.js";
 
 /** Helpers the chat's tool modules share. */
-
-export type ApiClient = ReturnType<typeof createApiClient>;
 
 export const NO_VENUE = {
   error: "No venue is selected. Ask the user to pick a venue in the app, then try again.",
 } as const;
-
-/** YYYY-MM-DD for `now` in `timeZone` (UTC when absent). */
-export function todayIn(timeZone: string | undefined, now: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: timeZone ?? "UTC",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
-}
 
 /**
  * Venue-local 24-hour `HH:mm` for an ISO time in `timeZone` (UTC when absent),

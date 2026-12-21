@@ -1,14 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { FastifyBaseLogger } from "fastify";
-import type { DateRule } from "@mbe/types";
+import type { ClosureTargetV2, DateException } from "@mbe/types";
 import { createAgentTools } from "./gen-agent-tools.js";
 import { closureReadToken } from "./gen-agent-closure-support.js";
-
-/**
- * #8128: `reopen_closure` binds the reopen to the closure as the Host's conversation read it.
- * `list_closures` gives each closure a `readAs` token; the confirmed call carries it back; the
- * tool sends `seen` only when the closure still matches, and the server guards the gap after.
- */
 
 const log = {
   info: vi.fn(),
@@ -18,26 +12,27 @@ const log = {
 } as unknown as FastifyBaseLogger;
 
 const NOW = new Date("2026-10-28T20:00:00Z");
-const CLOSURE: DateRule = {
+const CLOSURE: DateException = {
   id: "c1",
-  kind: "closure",
-  targetKind: "venue",
+  kind: "closed",
   startsOn: "2026-12-24",
   endsOn: "2026-12-26",
+  source: "manual",
 };
-// Same span, so the reopen still names it; only what the Host read of it has changed.
-const EXTENDED = { ...CLOSURE, staffNote: "kitchen fire, closed longer" };
+const EXTENDED: DateException = { ...CLOSURE, staffNote: "kitchen fire, closed longer" };
+const TARGET: ClosureTargetV2 = { kind: "exception", exception: CLOSURE };
 
-function configState(dateRules: unknown[]) {
+function configState(dateExceptions: unknown[], availabilityBlocks: unknown[] = []) {
   return {
     version: 7,
     source: "rows",
     config: {
-      schedules: [],
       venueServices: [],
-      scheduleServices: [],
-      assignments: [],
-      dateRules,
+      weeklySchedules: [],
+      weeklyScheduleServices: [],
+      dateExceptions,
+      availabilityBlocks,
+      availabilityBlockTables: [],
     },
   };
 }
@@ -49,15 +44,15 @@ const toolCtx = {
   context: undefined as never,
 };
 
-describe("reopen_closure sends what the Host's conversation read (#8128)", () => {
+describe("reopen_closure sends what the Host's conversation read (ADR-041 V2)", () => {
   const api = {
     availability: {
-      getConfig: vi.fn(),
+      getConfigV2: vi.fn(),
       listClosures: vi.fn(),
-      reopenClosure: vi.fn(),
+      reopenClosureV2: vi.fn(),
     },
   };
-  const readAs = closureReadToken(CLOSURE, []);
+  const readAs = closureReadToken(TARGET);
   const input = {
     from: "2026-12-24",
     to: "2026-12-26",
@@ -66,7 +61,6 @@ describe("reopen_closure sends what the Host's conversation read (#8128)", () =>
     readAs,
   };
 
-  // The gate runs the confirmed input, never the one passed to execute.
   function tools(confirmed: boolean, toolInput: Record<string, unknown> = input) {
     return createAgentTools(log, api as never, {
       venueId: "v1",
@@ -79,9 +73,9 @@ describe("reopen_closure sends what the Host's conversation read (#8128)", () =>
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"], now: NOW });
     vi.clearAllMocks();
-    api.availability.getConfig.mockResolvedValue(configState([CLOSURE]));
+    api.availability.getConfigV2.mockResolvedValue(configState([CLOSURE]));
     api.availability.listClosures.mockResolvedValue([]);
-    api.availability.reopenClosure.mockResolvedValue({ version: 9, changeId: "ch2" });
+    api.availability.reopenClosureV2.mockResolvedValue({ version: 9, changeId: "ch2" });
   });
 
   afterEach(() => {
@@ -97,57 +91,28 @@ describe("reopen_closure sends what the Host's conversation read (#8128)", () =>
   });
 
   it("changes the token when the closure changes", () => {
-    expect(closureReadToken(EXTENDED, [])).not.toBe(readAs);
-    expect(
-      closureReadToken(CLOSURE, [{ ...CLOSURE, id: "skip", seriesId: "c1" }] as never)
-    ).not.toBe(readAs);
+    expect(closureReadToken({ kind: "exception", exception: EXTENDED })).not.toBe(readAs);
   });
 
-  it("reopens with the closure it read as `seen`, when it is still what the Host read", async () => {
+  it("reopens with the ClosureTargetV2 it read as `seen`, when it is still what the Host read", async () => {
     const result = await tools(true).reopen_closure!.execute!(input as never, toolCtx);
 
-    expect(api.availability.reopenClosure).toHaveBeenCalledWith(
+    expect(api.availability.reopenClosureV2).toHaveBeenCalledWith(
       "v1",
       "c1",
       false,
       { maxRetries: 0 },
-      { rule: CLOSURE, children: [] }
+      TARGET
     );
     expect(result).toMatchObject({ reopened: true });
   });
 
-  it("sends the closure's skips and one-date edits as `seen.children`", async () => {
-    const child = { ...CLOSURE, id: "skip-1", kind: "skip", seriesId: "c1" } as DateRule;
-    const withChild = { ...input, readAs: closureReadToken(CLOSURE, [child]) };
-    api.availability.getConfig.mockResolvedValue(configState([CLOSURE, child]));
-
-    await tools(true, withChild).reopen_closure!.execute!(withChild as never, toolCtx);
-
-    expect(api.availability.reopenClosure).toHaveBeenCalledWith(
-      "v1",
-      "c1",
-      false,
-      { maxRetries: 0 },
-      { rule: CLOSURE, children: [child] }
-    );
-  });
-
-  it("does not reopen when a skip was added since the Host read the closure", async () => {
-    const child = { ...CLOSURE, id: "skip-1", kind: "skip", seriesId: "c1" } as DateRule;
-    api.availability.getConfig.mockResolvedValue(configState([CLOSURE, child]));
-
-    const result = await tools(true).reopen_closure!.execute!(input as never, toolCtx);
-
-    expect(api.availability.reopenClosure).not.toHaveBeenCalled();
-    expect(result).toMatchObject({ refused: true, changed: true });
-  });
-
   it("does not reopen a closure changed after the Host read it", async () => {
-    api.availability.getConfig.mockResolvedValue(configState([EXTENDED]));
+    api.availability.getConfigV2.mockResolvedValue(configState([EXTENDED]));
 
     const result = await tools(true).reopen_closure!.execute!(input as never, toolCtx);
 
-    expect(api.availability.reopenClosure).not.toHaveBeenCalled();
+    expect(api.availability.reopenClosureV2).not.toHaveBeenCalled();
     expect(result).toMatchObject({
       refused: true,
       changed: true,
@@ -156,7 +121,7 @@ describe("reopen_closure sends what the Host's conversation read (#8128)", () =>
   });
 
   it("reports a version-conflict refusal as recoverable, and does not retry", async () => {
-    api.availability.reopenClosure.mockRejectedValue(
+    api.availability.reopenClosureV2.mockRejectedValue(
       Object.assign(new Error("409"), {
         problemDetails: {
           type: "about:blank",
@@ -170,7 +135,7 @@ describe("reopen_closure sends what the Host's conversation read (#8128)", () =>
 
     const result = await tools(true).reopen_closure!.execute!(input as never, toolCtx);
 
-    expect(api.availability.reopenClosure).toHaveBeenCalledTimes(1);
+    expect(api.availability.reopenClosureV2).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({
       refused: true,
       changed: true,

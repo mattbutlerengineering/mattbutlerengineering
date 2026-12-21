@@ -1,6 +1,6 @@
 import { forwardRef, type ButtonHTMLAttributes } from "react";
 import { motion, type HTMLMotionProps } from "framer-motion";
-import { useMotionPreset } from "../../providers/useMotionPreset";
+import { useMotionPreset, useStaticReducedMotion } from "../../providers/useMotionPreset";
 import { Loader2 } from "lucide-react";
 import { cn, variantClass } from "../../utils/class-composer";
 import styles from "./Button.module.css";
@@ -55,6 +55,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ) => {
     const motionPreset = useMotionPreset();
     const shouldReduceMotion = motionPreset.reduced;
+    const useStatic = useStaticReducedMotion(shouldReduceMotion);
 
     const classes = cn(
       styles.button,
@@ -66,6 +67,37 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
 
     const isDisabled = disabled || isLoading;
     const isAriaDisabled = props["aria-disabled"] === true || props["aria-disabled"] === "true";
+
+    const content = (
+      <>
+        {isLoading && (
+          <Loader2 className={styles.spinner} size={size === "sm" ? 14 : 18} aria-hidden />
+        )}
+        <span
+          className={isLoading ? styles.contentHidden : undefined}
+          aria-live={announce ? "polite" : undefined}
+          aria-atomic={announce ? true : undefined}
+        >
+          {isLoading && loadingText ? loadingText : children}
+        </span>
+      </>
+    );
+
+    if (useStatic) {
+      return (
+        <button
+          ref={ref}
+          type={type}
+          className={classes}
+          disabled={isDisabled}
+          aria-busy={isLoading || undefined}
+          onClick={onClick}
+          {...props}
+        >
+          {content}
+        </button>
+      );
+    }
 
     return (
       <motion.button
@@ -85,16 +117,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         transition={motionPreset.precision}
         {...(props as MotionButtonProps)}
       >
-        {isLoading && (
-          <Loader2 className={styles.spinner} size={size === "sm" ? 14 : 18} aria-hidden />
-        )}
-        <span
-          className={isLoading ? styles.contentHidden : undefined}
-          aria-live={announce ? "polite" : undefined}
-          aria-atomic={announce ? true : undefined}
-        >
-          {isLoading && loadingText ? loadingText : children}
-        </span>
+        {content}
       </motion.button>
     );
   }

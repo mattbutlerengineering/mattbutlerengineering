@@ -1,31 +1,30 @@
 import { describe, it, expect } from "vitest";
-import type { WeekChange } from "@mbe/availability";
-import type { AvailabilityConfig } from "@mbe/types";
-import { describeWeekChanges, sectionIdsOf } from "./gen-agent-week-changes.js";
+import type { AvailabilityConfigV2 } from "@mbe/types";
+import {
+  describeWeekChanges,
+  sectionIdsOf,
+  weekChangesV2,
+  type WeekChangeV2,
+} from "./gen-agent-week-changes.js";
 
-/**
- * `describeWeekChanges` and `sectionIdsOf` back `list_upcoming_changes` (#9480), but have no
- * dedicated test: the tool-level tests in gen-agent-availability-tools.test.ts never exercise a
- * `seasonalEnds` or `regularHours` row, both of which `weekChanges()` can produce
- * (packages/availability/src/week-changes.ts, assignmentChanges).
- */
-
-function config(dateRules: AvailabilityConfig["dateRules"] = []): AvailabilityConfig {
+function config(overrides: Partial<AvailabilityConfigV2> = {}): AvailabilityConfigV2 {
   return {
-    schedules: [
-      { id: "winter", name: "Winter Hours", kind: "alternate", isRegular: false },
-      { id: "regular", name: "Regular Hours", kind: "regular", isRegular: true },
-    ],
     venueServices: [],
-    scheduleServices: [],
-    assignments: [],
-    dateRules,
+    weeklySchedules: [
+      { id: "winter", name: "Winter Hours", isDefault: false },
+      { id: "regular", name: "Regular Hours", isDefault: true },
+    ],
+    weeklyScheduleServices: [],
+    dateExceptions: [],
+    availabilityBlocks: [],
+    availabilityBlockTables: [],
+    ...overrides,
   };
 }
 
-describe("describeWeekChanges", () => {
+describe("describeWeekChanges (ADR-041 V2)", () => {
   it("names a seasonal schedule that ends, by the day regular hours take back over", () => {
-    const change: WeekChange = { kind: "seasonalEnds", scheduleId: "winter", date: "2026-12-07" };
+    const change: WeekChangeV2 = { kind: "seasonalEnds", scheduleId: "winter", date: "2026-12-07" };
 
     const result = describeWeekChanges([change], config(), new Map());
 
@@ -35,7 +34,11 @@ describe("describeWeekChanges", () => {
   });
 
   it("names regular hours resuming", () => {
-    const change: WeekChange = { kind: "regularHours", scheduleId: "regular", date: "2026-12-10" };
+    const change: WeekChangeV2 = {
+      kind: "regularHours",
+      scheduleId: "regular",
+      date: "2026-12-10",
+    };
 
     const result = describeWeekChanges([change], config(), new Map());
 
@@ -45,46 +48,126 @@ describe("describeWeekChanges", () => {
   });
 
   it("falls back to the raw id for a schedule no longer in the config", () => {
-    const change: WeekChange = { kind: "seasonalEnds", scheduleId: "gone", date: "2026-12-07" };
+    const change: WeekChangeV2 = { kind: "seasonalEnds", scheduleId: "gone", date: "2026-12-07" };
 
     const result = describeWeekChanges([change], config(), new Map());
 
     expect(result).toEqual([{ change: "schedule_ends", date: "2026-12-07", schedule: "gone" }]);
   });
+
+  it("describes date exceptions, blocks, and deduplicates reopens on the same day", () => {
+    const cfg = config({
+      venueServices: [{ id: "svc-d", name: "Dinner", position: 0 }],
+      dateExceptions: [
+        {
+          id: "e-closed",
+          kind: "closed",
+          startsOn: "2026-12-02",
+          endsOn: "2026-12-02",
+          source: "manual",
+        },
+        {
+          id: "e-hours",
+          kind: "different_hours",
+          startsOn: "2026-12-04",
+          endsOn: "2026-12-04",
+          services: {
+            version: 1,
+            services: [
+              {
+                venueServiceId: "svc-d",
+                opensAt: 1080,
+                lastSeatingAt: 1260,
+                closesAt: 1320,
+                seating: { version: 1, interval: 15 },
+                bookingTypes: ["online"],
+              },
+            ],
+          },
+          source: "manual",
+        },
+      ],
+      availabilityBlocks: [
+        {
+          id: "b-sec",
+          targetKind: "section",
+          sectionId: "sec-1",
+          startsOn: "2026-12-03",
+          endsOn: "2026-12-03",
+          repeatWeekdays: [],
+          excludedDates: [],
+          window: { version: 1, from: 1080, to: 1200 },
+          source: "manual",
+        },
+      ],
+    });
+    const rows = weekChangesV2(cfg, "2026-12-01");
+    expect(describeWeekChanges(rows, cfg, new Map([["sec-1", "Patio"]]))).toEqual([
+      { change: "closure", dates: ["2026-12-02"], scope: "whole_venue" },
+      {
+        change: "closure",
+        dates: ["2026-12-03"],
+        scope: "section",
+        section: "Patio",
+        from: "18:00",
+        to: "20:00",
+      },
+      { change: "reopen", date: "2026-12-03" },
+      {
+        change: "special_hours",
+        dates: ["2026-12-04"],
+        services: [{ service: "Dinner", opens: "18:00", closes: "22:00" }],
+      },
+    ]);
+  });
 });
 
-describe("sectionIdsOf", () => {
-  const closureRule = (id: string, sectionId: string) =>
+describe("sectionIdsOf (ADR-041 V2)", () => {
+  const sectionBlock = (id: string, sectionId: string) =>
     ({
       id,
-      kind: "closure",
-      targetKind: "tables",
+      targetKind: "section",
       sectionId,
       startsOn: "2026-12-01",
-    }) as AvailabilityConfig["dateRules"][number];
+      endsOn: "2026-12-01",
+      repeatWeekdays: [],
+      excludedDates: [],
+      window: null,
+      source: "manual",
+    }) as AvailabilityConfigV2["availabilityBlocks"][number];
 
-  it("dedupes a section named by more than one closure", () => {
-    const changes: WeekChange[] = [
-      { kind: "closure", ruleId: "c1", dates: ["2026-12-01"] },
-      { kind: "closure", ruleId: "c2", dates: ["2026-12-02"] },
+  it("dedupes a section named by more than one block", () => {
+    const changes: WeekChangeV2[] = [
+      { kind: "closure", ruleId: "c1", dates: ["2026-12-01"], source: "block" },
+      { kind: "closure", ruleId: "c2", dates: ["2026-12-02"], source: "block" },
     ];
-    const cfg = config([closureRule("c1", "sec1"), closureRule("c2", "sec1")]);
+    const cfg = config({
+      availabilityBlocks: [sectionBlock("c1", "sec1"), sectionBlock("c2", "sec1")],
+    });
 
     expect(sectionIdsOf(changes, cfg)).toEqual(["sec1"]);
   });
 
-  it("ignores changes that are not closures and closures with no section", () => {
-    const changes: WeekChange[] = [
-      { kind: "reopen", ruleId: "c1", date: "2026-12-03" },
-      { kind: "closure", ruleId: "c2", dates: ["2026-12-04"] },
+  it("ignores exceptions, reopens, and non-section blocks", () => {
+    const changes: WeekChangeV2[] = [
+      { kind: "reopen", ruleId: "c1", date: "2026-12-03", source: "exception" },
+      { kind: "closure", ruleId: "c2", dates: ["2026-12-04"], source: "block" },
     ];
-    const venueClosure = {
-      id: "c2",
-      kind: "closure",
-      targetKind: "venue",
-      startsOn: "2026-12-04",
-    } as AvailabilityConfig["dateRules"][number];
+    const cfg = config({
+      availabilityBlocks: [
+        {
+          id: "c2",
+          targetKind: "venue",
+          startsOn: "2026-12-04",
+          endsOn: "2026-12-04",
+          repeatWeekdays: [],
+          excludedDates: [],
+          window: null,
+          source: "manual",
+        },
+      ],
+    });
 
-    expect(sectionIdsOf(changes, config([venueClosure]))).toEqual([]);
+    expect(sectionIdsOf(changes, cfg)).toEqual([]);
   });
 });

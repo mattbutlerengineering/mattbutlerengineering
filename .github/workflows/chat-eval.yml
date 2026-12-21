@@ -23,6 +23,7 @@ on:
       - "services/agent/src/routes/gen-agent-floor-plan-proposal.ts"
       - "services/agent/src/routes/gen-agent-week-changes.ts"
       - "services/agent/src/routes/gen-agent-explain-availability-tool.ts"
+      - "services/agent/src/routes/gen-agent-code-mode.ts"
       - "services/agent/src/routes/gen-form-fill-tools.ts"
       - "services/agent/src/routes/gen-field-descriptors.ts"
       - "services/agent/src/routes/gen-stream.ts"

@@ -5970,6 +5970,8 @@
       "alreadyTexted": "Already texted",
       "gone": "{{name}} is no longer waiting.",
       "failed": "{{name}} was not texted. {{detail}}",
+      "smsNotConfigured": "Text messaging is not set up right now. Let them know in person.",
+      "smsDeliveryFailed": "The text message could not be sent.",
       "texted": "Texted",
       "textedAt": "Texted at {{time}}",
       "countdown": "{{time}} left to claim",

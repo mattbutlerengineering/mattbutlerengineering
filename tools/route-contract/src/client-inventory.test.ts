@@ -40,7 +40,8 @@ describe("driveClient", () => {
   it("records the client method that produced each pair", () => {
     for (const pair of inventory.pairs) {
       expect(pair.producedBy.length).toBeGreaterThan(0);
-      for (const producer of pair.producedBy) expect(producer).toMatch(/^[a-zA-Z]+\.[a-zA-Z]+$/);
+      for (const producer of pair.producedBy)
+        expect(producer).toMatch(/^[a-zA-Z][a-zA-Z0-9]*\.[a-zA-Z][a-zA-Z0-9]*$/);
     }
   });
 
