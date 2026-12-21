@@ -9,10 +9,12 @@
 import { defineConfig } from "vitest/config";
 import baseConfig from "./vitest.config.ts";
 
+const { projects: _projects, ...baseTest } = baseConfig.test ?? {};
+
 export default defineConfig({
   ...baseConfig,
   test: {
-    ...baseConfig.test,
+    ...baseTest,
     include: [
       "src/transitions/**/*.test.ts",
       "src/services/deposit.test.ts",

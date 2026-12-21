@@ -5,3 +5,15 @@ export type { CoverageThresholds, VitestCoverageOptions, VitestPresetOptions } f
 
 /** Node-environment vitest preset. Environment defaults to "node". */
 export declare function defineVitestConfig(options: VitestPresetOptions): ViteUserConfig;
+
+/** Returns true when a test file's source requires per-file worker isolation. */
+export declare function requiresTestIsolation(fileName: string, source: string): boolean;
+
+/**
+ * Walks `roots` (relative to `rootDir`) and partitions `*.test.ts` files into
+ * `shared` (`isolate: false`) and `isolated` (`isolate: true`).
+ */
+export declare function partitionPureVitestFiles(
+  rootDir: string,
+  roots: readonly string[]
+): { shared: string[]; isolated: string[] };
