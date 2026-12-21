@@ -70,7 +70,8 @@
         "*.ts",
         "package.json",
         "tsconfig*.json",
-        "$TURBO_ROOT$/packages/config/typescript/**"
+        "$TURBO_ROOT$/packages/config/typescript/**",
+        "$TURBO_ROOT$/scripts/run-typecheck.mjs"
       ],
       "outputs": []
     },

@@ -544,7 +544,7 @@
   ],
   "scripts": {
     "build": "vite build --config vite.config.lib.ts && pnpm exec tsx scripts/generate-all.ts",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p tsconfig.showcase.json",
+    "typecheck": "node ../../scripts/run-typecheck.mjs tsconfig.json tsconfig.test.json tsconfig.showcase.json",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
