@@ -101,7 +101,7 @@ test.describe("Gate walkthrough", () => {
     ).toBeVisible();
     await expect(mockedPage.getByRole("link", { name: "Edit closures" })).toHaveAttribute(
       "href",
-      /\/availability\/closures$/
+      /\/availability\/blocks$/
     );
     expect(urls.some((url) => url.includes(`date=${DATE}`) && url.includes("time=19%3A00"))).toBe(
       true

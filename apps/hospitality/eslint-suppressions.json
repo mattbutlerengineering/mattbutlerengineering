@@ -9,11 +9,6 @@
       "count": 3
     }
   },
-  "e2e/availability-calm-week.spec.ts": {
-    "playwright/no-networkidle": {
-      "count": 1
-    }
-  },
   "e2e/create-reservation.spec.ts": {
     "playwright/no-useless-not": {
       "count": 3

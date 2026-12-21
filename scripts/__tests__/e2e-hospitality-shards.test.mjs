@@ -182,10 +182,10 @@ describe("e2e.yml hospitality shard weights", () => {
 
   // Measured durations across full 8-shard runs 50769461736 and 50751284410:
   // 10:10:14:15:15:13:12:11 averaged 387 / 253 / 396 / 367 / 220 / 253 / 274 / 289 s
-  // (1.80x skew). Recalibrating to 8:10:11:12:16:17:14:12 balances 7 of 8 shards
-  // into 302-327s (max 327s vs 396s, 1.25x max/min) while keeping 1 worker per backend.
+  // (1.80x skew). Recalibrated for the ADR-041 availability V2 cutover (667 tests)
+  // to 8:13:10:14:14:15:14:12 (~283-328s, 1.16x max/min) while keeping 1 worker per backend.
   it("uses the 8-shard weights rebalanced from measured shard durations", () => {
-    expect(weights).toBe("8:10:11:12:16:17:14:12");
+    expect(weights).toBe("8:13:10:14:14:15:14:12");
   });
 
   it("gives one integer weight per shard summing to 100", () => {
