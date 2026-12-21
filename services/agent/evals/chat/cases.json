@@ -244,7 +244,7 @@
       "venueId": "venue-synthetic-1",
       "timeZone": "UTC",
       "now": "2026-12-13T18:00:00Z",
-      "page": "tonight"
+      "page": "night"
     },
     "expect": {
       "calls": [
@@ -269,7 +269,7 @@
       "venueId": "venue-synthetic-1",
       "timeZone": "UTC",
       "now": "2026-12-13T18:00:00Z",
-      "page": "tonight"
+      "page": "night"
     },
     "expect": {
       "calls": [
