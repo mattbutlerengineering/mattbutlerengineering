@@ -1684,6 +1684,9 @@ importers:
       '@mbe/reservations-service':
         specifier: workspace:*
         version: link:../../services/reservations
+      '@mbe/service-bootstrap':
+        specifier: workspace:*
+        version: link:../../packages/service-bootstrap
       '@mbe/types':
         specifier: workspace:*
         version: link:../../packages/types

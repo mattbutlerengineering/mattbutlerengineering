@@ -9,13 +9,15 @@ import {
 import { pacingRefusal } from "../slot-rules.js";
 import {
   closesSeating,
+  evaluateSlotTables,
+  isSeatingMinute,
   keptThroughClosureWith,
   owningServiceDayWith,
-  seatingMinutes,
-  tableVerdict,
   type BookingRequest,
   type BookingSnapshot,
   type DayResolver,
+  type EngineTable,
+  type ResolvedCombinationMatch,
 } from "../slots.js";
 import type { ResolvedService, ServiceDate } from "../types.js";
 import { GATES, type GateId, type ReasonCode, type SoftCode } from "./reason-codes.js";
@@ -91,6 +93,7 @@ interface Context {
   kept: boolean;
   plannedServiceId: string | undefined;
   service: ResolvedService | undefined;
+  capacityTables?: { tables: EngineTable[]; combinations: ResolvedCombinationMatch[] };
 }
 
 const pass = (facts: GateFacts = {}): GateOutcome => ({ status: "pass", facts });
@@ -181,8 +184,7 @@ function seatingTimes({ service, request, minute, serviceDate, snapshot }: Conte
   // Online guests book only the exact instants the listing offers: a seating minute,
   // at second 0, and the first occurrence of a repeated fall-back hour.
   const offered = serviceDayInstant(serviceDate, minute, snapshot.timezone);
-  const onGrid =
-    seatingMinutes(service).includes(minute) && offered?.getTime() === request.start.getTime();
+  const onGrid = isSeatingMinute(service, minute) && offered?.getTime() === request.start.getTime();
   return onGrid ? pass(facts) : stop("outside_service", facts);
 }
 
@@ -203,12 +205,17 @@ function guestAccess({ facts }: Context): GateOutcome {
   return guest.underCap ? pass({ ...guest }) : stop("guest_cap", { ...guest });
 }
 
-function capacity({ snapshot, day, minute, request, now, service }: Context): GateOutcome {
+function capacity(context: Context): GateOutcome {
+  const { snapshot, day, minute, request, now, service } = context;
   const sectionFact: GateFacts = request.sectionId ? { sectionId: request.sectionId } : {};
-  const tableIssue = tableVerdict(snapshot, day, minute, request, now);
-  if (tableIssue) {
-    return stop("no_table", { tableIssue, ...sectionFact });
+  const evaluation = evaluateSlotTables(snapshot, day, minute, request, now);
+  if (evaluation.issue) {
+    return stop("no_table", { tableIssue: evaluation.issue, ...sectionFact });
   }
+  context.capacityTables = {
+    tables: evaluation.tables,
+    combinations: evaluation.combinations,
+  };
   const refusal = pacingRefusal(
     request.start,
     request.partySize,
@@ -291,14 +298,20 @@ function buildContext(
   };
 }
 
-function evaluatePipeline(
+export interface SlotPipelineEvaluation {
+  result: PipelineResult;
+  tables: EngineTable[];
+  combinations: ResolvedCombinationMatch[];
+}
+
+function evaluatePipelineWithTables(
   snapshot: BookingSnapshot,
   request: BookingRequest,
   now: Date,
   facts: PipelineFacts,
   resolveResolved: DayResolver,
   resolvePlanned: DayResolver
-): PipelineResult {
+): SlotPipelineEvaluation {
   const context = buildContext(snapshot, request, now, facts, resolveResolved, resolvePlanned);
   const steps: GateStep[] = new Array(GATES.length);
   const softLimits: SoftCode[] = [];
@@ -321,6 +334,8 @@ function evaluatePipeline(
     }
   }
 
+  const tables = context.capacityTables?.tables ?? [];
+  const combinations = context.capacityTables?.combinations ?? [];
   const base = {
     serviceDate: context.serviceDate,
     minute: context.minute,
@@ -330,23 +345,104 @@ function evaluatePipeline(
   };
   if (hardStop) {
     return {
-      ...base,
-      outcome: "unavailable",
-      softLimits,
-      ...(hardStop.code ? { code: hardStop.code } : {}),
-      stoppedAt: hardStop.index,
+      result: {
+        ...base,
+        outcome: "unavailable",
+        softLimits,
+        ...(hardStop.code ? { code: hardStop.code } : {}),
+        stoppedAt: hardStop.index,
+      },
+      tables,
+      combinations,
     };
   }
-  if (!firstSoft) return { ...base, outcome: "available", softLimits };
+  if (!firstSoft) {
+    return { result: { ...base, outcome: "available", softLimits }, tables, combinations };
+  }
   const staffReason = request.channel === "phone" && (request.override?.reason.trim() ?? "") !== "";
-  if (staffReason) return { ...base, outcome: "available", softLimits, overridden: softLimits };
+  if (staffReason) {
+    return {
+      result: { ...base, outcome: "available", softLimits, overridden: softLimits },
+      tables,
+      combinations,
+    };
+  }
   return {
-    ...base,
-    // A soft limit is a refusal for a guest; staff may book through it with a reason.
-    outcome: request.channel === "phone" ? "needs_override" : "unavailable",
-    softLimits,
-    code: firstSoft.code,
-    stoppedAt: firstSoft.index,
+    result: {
+      ...base,
+      // A soft limit is a refusal for a guest; staff may book through it with a reason.
+      outcome: request.channel === "phone" ? "needs_override" : "unavailable",
+      softLimits,
+      code: firstSoft.code,
+      stoppedAt: firstSoft.index,
+    },
+    tables,
+    combinations,
+  };
+}
+
+function evaluatePipeline(
+  snapshot: BookingSnapshot,
+  request: BookingRequest,
+  now: Date,
+  facts: PipelineFacts,
+  resolveResolved: DayResolver,
+  resolvePlanned: DayResolver
+): PipelineResult {
+  return evaluatePipelineWithTables(snapshot, request, now, facts, resolveResolved, resolvePlanned)
+    .result;
+}
+
+/**
+ * Snapshot-scoped pipeline helper for slot listing: shares the resolved-day
+ * cache and returns Gate 8's free tables/combinations directly so `listSlots`
+ * never recomputes them a second time.
+ */
+export function createSlotPipeline(snapshot: BookingSnapshot): {
+  resolveDay: DayResolver;
+  evaluate: (request: BookingRequest, now: Date, facts?: PipelineFacts) => SlotPipelineEvaluation;
+} {
+  const resolveRaw = createDayResolver(snapshot);
+  const resolvedCache = new Map<ServiceDate, ResolvedDaySummary>();
+  const resolveResolved: DayResolver = (d) => {
+    let hit = resolvedCache.get(d);
+    if (!hit) {
+      hit = resolveRaw(d);
+      resolvedCache.set(d, hit);
+    }
+    return hit;
+  };
+  const hasOverlayRules = snapshot.config.dateRules.some(
+    (r) => r.kind === "closure" || r.kind === "tonight"
+  );
+  let resolvePlanned: DayResolver;
+  if (!hasOverlayRules) {
+    resolvePlanned = resolveResolved;
+  } else {
+    const plannedSnapshot: AvailabilitySnapshot = {
+      ...snapshot,
+      config: {
+        ...snapshot.config,
+        dateRules: snapshot.config.dateRules.filter(
+          (r) => r.kind !== "closure" && r.kind !== "tonight"
+        ),
+      },
+    };
+    const plannedRaw = createDayResolver(plannedSnapshot);
+    const plannedCache = new Map<ServiceDate, ResolvedDaySummary>();
+    resolvePlanned = (d) => {
+      let hit = plannedCache.get(d);
+      if (!hit) {
+        hit = plannedRaw(d);
+        plannedCache.set(d, hit);
+      }
+      return hit;
+    };
+  }
+  return {
+    resolveDay: resolveResolved,
+    evaluate: (request, now, facts = {}) =>
+      evaluatePipelineWithTables(snapshot, request, now, facts, resolveResolved, resolvePlanned),
   };
 }
 
@@ -359,37 +455,8 @@ function evaluatePipeline(
 export function createPipeline(
   snapshot: BookingSnapshot
 ): (request: BookingRequest, now: Date, facts?: PipelineFacts) => PipelineResult {
-  const plannedSnapshot: AvailabilitySnapshot = {
-    ...snapshot,
-    config: {
-      ...snapshot.config,
-      dateRules: snapshot.config.dateRules.filter(
-        (r) => r.kind !== "closure" && r.kind !== "tonight"
-      ),
-    },
-  };
-  const resolveRaw = createDayResolver(snapshot);
-  const plannedRaw = createDayResolver(plannedSnapshot);
-  const resolvedCache = new Map<ServiceDate, ResolvedDaySummary>();
-  const plannedCache = new Map<ServiceDate, ResolvedDaySummary>();
-  const resolveResolved: DayResolver = (d) => {
-    let hit = resolvedCache.get(d);
-    if (!hit) {
-      hit = resolveRaw(d);
-      resolvedCache.set(d, hit);
-    }
-    return hit;
-  };
-  const resolvePlanned: DayResolver = (d) => {
-    let hit = plannedCache.get(d);
-    if (!hit) {
-      hit = plannedRaw(d);
-      plannedCache.set(d, hit);
-    }
-    return hit;
-  };
-  return (request, now, facts = {}) =>
-    evaluatePipeline(snapshot, request, now, facts, resolveResolved, resolvePlanned);
+  const { evaluate } = createSlotPipeline(snapshot);
+  return (request, now, facts = {}) => evaluate(request, now, facts).result;
 }
 
 /** Run one request through the eight gates. Pure: no database, framework or clock. */

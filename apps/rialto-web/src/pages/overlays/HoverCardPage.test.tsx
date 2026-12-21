@@ -1,7 +1,9 @@
-import { describe, it, expect } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, it, expect, vi } from "vitest";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HoverCardPage } from "./HoverCardPage";
+
+const HOVER_CARD_OPEN_DELAY_MS = 400;
 
 describe("HoverCardPage contrast", () => {
   it("does not use --rialto-accent as a text colour (3.15:1 on surface in light theme)", () => {
@@ -12,8 +14,13 @@ describe("HoverCardPage contrast", () => {
 });
 
 describe("HoverCardPage keyboard", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("tabs to the profile and lap-time triggers and opens each card on focus", async () => {
-    const user = userEvent.setup();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     render(<HoverCardPage />);
 
     const profile = screen.getAllByText("Charles Leclerc")[0]!;
@@ -22,19 +29,27 @@ describe("HoverCardPage keyboard", () => {
     expect(profile.tabIndex).toBe(0);
     expect(lap.tabIndex).toBe(0);
 
-    profile.focus();
+    act(() => {
+      profile.focus();
+    });
     expect(profile).toHaveFocus();
-    await waitFor(() => expect(screen.getByRole("dialog")).toBeInTheDocument());
+    act(() => {
+      vi.advanceTimersByTime(HOVER_CARD_OPEN_DELAY_MS);
+    });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
 
     await user.tab();
     expect(top).toHaveFocus();
 
-    lap.focus();
-    await waitFor(() => expect(screen.getByText("Lap 14 — Sector Breakdown")).toBeInTheDocument());
+    act(() => {
+      lap.focus();
+    });
+    act(() => {
+      vi.advanceTimersByTime(HOVER_CARD_OPEN_DELAY_MS);
+    });
+    expect(screen.getByText("Lap 14 — Sector Breakdown")).toBeInTheDocument();
     await user.keyboard("{Escape}");
-    await waitFor(() =>
-      expect(screen.queryByText("Lap 14 — Sector Breakdown")).not.toBeInTheDocument()
-    );
+    expect(screen.queryByText("Lap 14 — Sector Breakdown")).not.toBeInTheDocument();
     expect(lap).toHaveFocus();
   });
 });

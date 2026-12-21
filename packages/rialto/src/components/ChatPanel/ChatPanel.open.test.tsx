@@ -34,6 +34,16 @@ function Host() {
 const input = () => screen.getByRole("textbox", { name: /chat input/i });
 const opener = () => screen.getByRole("button", { name: "Open chat" });
 
+async function fill(user: ReturnType<typeof userEvent.setup>, el: HTMLElement, value: string) {
+  await user.click(el);
+  await user.paste(value);
+}
+
+async function sendText(user: ReturnType<typeof userEvent.setup>, el: HTMLElement, value: string) {
+  await fill(user, el, value);
+  await user.keyboard("{Enter}");
+}
+
 async function openPanel(user: ReturnType<typeof userEvent.setup>) {
   await user.click(opener());
   await screen.findByRole("dialog");
@@ -75,9 +85,9 @@ describe("ChatPanel open prop", () => {
     const user = userEvent.setup();
     render(<Host />);
     await openPanel(user);
-    await user.type(input(), "any tables?{Enter}");
+    await sendText(user, input(), "any tables?");
     await screen.findByText("Table 4 is free.");
-    await user.type(input(), "book it for");
+    await fill(user, input(), "book it for");
 
     await closePanel(user);
     await openPanel(user);
@@ -100,10 +110,10 @@ describe("ChatPanel open prop", () => {
     const user = userEvent.setup();
     render(<Host />);
     await openPanel(user);
-    await user.type(input(), "book Ada{Enter}");
+    await sendText(user, input(), "book Ada");
     const guest = await screen.findByRole("textbox", { name: "Guest" });
     await user.clear(guest);
-    await user.type(guest, "Grace");
+    await user.paste("Grace");
 
     await closePanel(user);
     await openPanel(user);
@@ -124,9 +134,9 @@ describe("ChatPanel open prop", () => {
     const user = userEvent.setup();
     render(<Host />);
     await openPanel(user);
-    await user.type(input(), "update Ada{Enter}");
+    await sendText(user, input(), "update Ada");
     const tags = await screen.findByRole("textbox", { name: "Dietary notes" });
-    await user.type(tags, "nut al");
+    await fill(user, tags, "nut al");
 
     await closePanel(user);
     await openPanel(user);

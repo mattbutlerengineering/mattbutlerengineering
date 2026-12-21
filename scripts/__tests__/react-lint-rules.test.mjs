@@ -57,8 +57,6 @@ describe("react lint rule levels (ADR-060)", () => {
 
 describe("a new violation fails lint in a real app", () => {
   const cwd = join(import.meta.dirname, "../../apps/hospitality");
-  // eslint is a dependency of the app, not of the repo root.
-  const { ESLint } = createRequire(join(cwd, "package.json"))("eslint");
   const effect = (n) => `useEffect(() => { setN(${n}); }, []);`;
   const source = (effects) => `import { useEffect, useState } from "react";
 export function Fixture() {
@@ -67,63 +65,74 @@ export function Fixture() {
   return <div>{n}</div>;
 }
 `;
-  const errorsFor = async (filePath, text) => {
-    const [result] = await new ESLint({ cwd }).lintText(text, { filePath: join(cwd, filePath) });
-    return result.messages.filter(
-      (m) => m.ruleId === "react-hooks/set-state-in-effect" && m.severity === 2
-    );
-  };
 
-  it("flags setState in an effect at a fresh path", async () => {
-    expect(await errorsFor("src/__react-rule-fixture__.tsx", source(effect(1)))).toHaveLength(1);
-  }, 60000);
-
-  // Under the turbo probe lock for the whole window the fixture exists: `rel`
-  // lives in `apps/hospitality/src`, which `scripts/turbo.json` hashes through
-  // `$TURBO_ROOT$/apps/**` and which turbo also folds into `@mbe/hospitality#test`.
-  // See the sibling note in `typescript-lint-rules.test.mjs` (#12229).
-  it("flags a violation beyond the recorded count in a suppressed file", () => {
-    // The Node API does not apply bulk suppressions; the CLI does, from a real file.
+  // Lint all three states (fresh, suppressed at-count, and suppressed exceeded)
+  // in ONE ESLint CLI + TypeScript project-service startup under the turbo probe
+  // lock, matching `typescript-lint-rules.test.mjs` (#12229).
+  let lintCounts;
+  function readLintCounts() {
+    if (lintCounts) return lintCounts;
     const dir = mkdtempSync(join(tmpdir(), "react-rule-"));
-    const rel = "src/__react-rule-suppressed__.tsx";
+    const rel = "src/__react-rule-fixture__.tsx";
+    const relSuppressed = "src/__react-rule-suppressed__.tsx";
     const relExceeded = "src/__react-rule-exceeded__.tsx";
     const file = join(cwd, rel);
+    const suppressedFile = join(cwd, relSuppressed);
     const exceededFile = join(cwd, relExceeded);
     const suppressions = join(dir, "eslint-suppressions.json");
-    withTurboProbeLock(() => {
+    lintCounts = withTurboProbeLock(() => {
       try {
-        // Lint both states (at-count and exceeded) in one ESLint CLI startup
-        // instead of paying cold startup twice while holding the probe lock.
         writeFileSync(file, source(effect(1)));
+        writeFileSync(suppressedFile, source(effect(1)));
         writeFileSync(exceededFile, source(effect(1) + effect(2)));
         writeFileSync(
           suppressions,
           JSON.stringify({
-            [rel]: { "react-hooks/set-state-in-effect": { count: 1 } },
+            [relSuppressed]: { "react-hooks/set-state-in-effect": { count: 1 } },
             [relExceeded]: { "react-hooks/set-state-in-effect": { count: 1 } },
           })
         );
 
         const result = spawnSync(
           resolveWorkspaceBin("eslint", cwd),
-          [rel, relExceeded, "--suppressions-location", suppressions, "-f", "json"],
+          [rel, relSuppressed, relExceeded, "--suppressions-location", suppressions, "-f", "json"],
           { cwd, encoding: "utf8" }
         );
         const reports = JSON.parse(result.stdout);
-        const errorCountFor = (targetPath) => {
+        const errorCountFor = (targetPath, ruleId) => {
           const entry = reports.find((r) => r.filePath === targetPath);
           if (!entry) throw new Error(`ESLint returned no report for ${targetPath}`);
-          return entry.messages.filter((m) => m.severity === 2).length;
+          return entry.messages.filter((m) => m.severity === 2 && (!ruleId || m.ruleId === ruleId))
+            .length;
         };
 
-        expect(errorCountFor(file)).toBe(0);
-        // ESLint reports every violation of the rule once the count is exceeded.
-        expect(errorCountFor(exceededFile)).toBeGreaterThan(0);
+        return {
+          fresh: errorCountFor(file, "react-hooks/set-state-in-effect"),
+          suppressed: errorCountFor(suppressedFile),
+          exceeded: errorCountFor(exceededFile),
+        };
       } finally {
         rmSync(file, { force: true });
+        rmSync(suppressedFile, { force: true });
         rmSync(exceededFile, { force: true });
         rmSync(dir, { recursive: true, force: true });
       }
     });
+    return lintCounts;
+  }
+
+  it("flags setState in an effect at a fresh path", () => {
+    expect(readLintCounts().fresh).toBe(1);
+  }, 120000);
+
+  // Under the turbo probe lock for the whole window the fixtures exist: `rel`
+  // lives in `apps/hospitality/src`, which `scripts/turbo.json` hashes through
+  // `$TURBO_ROOT$/apps/**` and which turbo also folds into `@mbe/hospitality#test`.
+  // See the sibling note in `typescript-lint-rules.test.mjs` (#12229).
+  it("flags a violation beyond the recorded count in a suppressed file", () => {
+    const counts = readLintCounts();
+    expect(counts.suppressed).toBe(0);
+    // ESLint reports every violation of the rule once the count is exceeded.
+    expect(counts.exceeded).toBeGreaterThan(0);
   }, 120000);
 });

@@ -90,8 +90,9 @@ describe("PaperNightArt caption scrim contrast (#12887)", () => {
       ["facade", PAL.fac[0]],
     ] as const;
 
-    // Top, headline (~18%), and subtitle (~32%) positions must all clear WCAG AA 4.5:1.
-    for (const position of [0, 0.18, 0.32]) {
+    // Top, headline (~18%), and the full subtitle band (~32%-44% on 1536x743 desktop and
+    // 2-line captions) must all clear WCAG AA 4.5:1 across the entire pale facade (#12955).
+    for (const position of [0, 0.18, 0.32, 0.4, 0.44]) {
       const alpha = opacityAt(stops, position);
       for (const [label, backdrop] of paleAfternoonBackdrops) {
         const composited = blendOver(ART.vignette, alpha, backdrop);
@@ -109,9 +110,14 @@ describe("PaperNightArt caption scrim contrast (#12887)", () => {
     expect(lastStop.offset).toBeLessThanOrEqual(0.75);
   });
 
-  it("layers a localized soft backdrop gradient behind .copy in paper-night.module.css", () => {
+  it("layers a wide localized soft backdrop gradient behind .copy covering the full subheading", () => {
     const css = readFileSync(join(DIR, "paper-night.module.css"), "utf8");
     const copyRule = /\.copy\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
     expect(copyRule).toMatch(/background\s*:\s*radial-gradient\(/);
+    const ellipseMatch = /ellipse\s+(\d+)%\s+(\d+)%\s+at\s+50%\s+(\d+)%/.exec(copyRule);
+    expect(ellipseMatch).not.toBeNull();
+    expect(Number(ellipseMatch![1])).toBeGreaterThanOrEqual(90);
+    expect(Number(ellipseMatch![2])).toBeGreaterThanOrEqual(58);
+    expect(Number(ellipseMatch![3])).toBeGreaterThanOrEqual(22);
   });
 });

@@ -76,12 +76,13 @@ describe("E2E-irrelevant paths do not un-skip a suite", () => {
     ).toBe(true);
   });
 
-  it("ignores only test files, vitest configs, test-helper modules and markdown", () => {
-    expect(E2E_IRRELEVANT_PATTERNS).toHaveLength(5);
+  it("ignores only test files, vitest files, test-helper modules, stories and markdown", () => {
+    expect(E2E_IRRELEVANT_PATTERNS).toHaveLength(6);
     expect(isE2eIrrelevant("apps/hospitality/src/testing.ts")).toBe(false);
     expect(isE2eIrrelevant("apps/hospitality/src/a.test.ts.bak")).toBe(false);
     expect(isE2eIrrelevant("apps/hospitality/src/markdown.tsx")).toBe(false);
-    // Playwright's config DOES decide what the suites execute, and only `vitest.config`
+    expect(isE2eIrrelevant("packages/rialto/src/components/Button/stories.ts")).toBe(false);
+    // Playwright's config DOES decide what the suites execute, and only `vitest.*`
     // is carved out -- not `vite.config`, which builds the app the suites drive.
     expect(isE2eIrrelevant("apps/hospitality/playwright.config.ts")).toBe(false);
     expect(isE2eIrrelevant("apps/hospitality/vite.config.ts")).toBe(false);
@@ -92,18 +93,24 @@ describe("E2E-irrelevant paths do not un-skip a suite", () => {
   });
 
   /**
-   * The two classes added here (#10009, measured 2026-12-09): 6 of the 166
-   * hospitality-selecting PRs in the 400 newest (7.7 d) were decided by nothing
-   * but one of these files, at 3 shards x ~19 min each.
+   * The classes added here (#10009, measured 2026-12-09 and extended for vitest
+   * setup/sequencer helpers, `.test.mjs`, and Storybook stories): none is bundled
+   * into production apps or services, so a diff holding only these skips E2E.
    */
   it.each([
     "apps/hospitality/vitest.config.ts",
+    "apps/hospitality/vitest.shard-sequencer.ts",
     "packages/rialto/vitest.config.ts",
+    "packages/rialto/vitest.global-setup.ts",
     "services/reservations/vitest.config.mts",
+    "services/reservations/vitest.stryker.config.ts",
+    "services/agent/vitest.setup.ts",
+    "apps/hospitality/scripts/check.test.mjs",
     "apps/hospitality/src/components/availability/closure-api-test-helpers.tsx",
     "apps/hospitality/src/components/availability/close-dialog-test-helpers.ts",
     "apps/hospitality/src/components/availability/walk-test-fixtures.ts",
-  ])("%s alone runs no suite: only vitest reads it", (path) => {
+    "packages/rialto/src/components/Button/Button.stories.tsx",
+  ])("%s alone runs no suite: only vitest or Storybook reads it", (path) => {
     expect(isE2eIrrelevant(path)).toBe(true);
     expect(Object.values(suitesForPaths([path])).some(Boolean)).toBe(false);
   });
