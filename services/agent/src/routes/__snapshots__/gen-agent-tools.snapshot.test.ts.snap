@@ -1863,7 +1863,7 @@ deposits: A booking's deposit status",
     ],
   },
   {
-    "description": "Change one service's regular opening hours, for every day it runs or for chosen weekdays only. Requires confirmation. It saves only when no existing booking is affected; otherwise it refuses and the user finishes it on the Availability page. A service that already has different hours on some days, adding or removing a service, and the seating pattern are changed on the Availability page. For one date use set_special_hours; for tonight use change_tonight_availability.",
+    "description": "Change one service's regular opening hours, for every day it runs or for chosen weekdays only (including services whose hours already differ across weekdays). Requires confirmation. It saves only when no existing booking is affected; otherwise it refuses and the user finishes it on the Availability page. Adding or removing a service and changing the seating pattern stay on the Availability page. For one date use set_special_hours; for tonight use change_tonight_availability.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false,

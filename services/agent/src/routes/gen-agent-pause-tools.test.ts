@@ -2,32 +2,26 @@ import { describe, it, expect, vi } from "vitest";
 import {
   checkUntil,
   namedTableIds,
-  tablePauseRule,
+  tablePauseTarget,
   findTablePause,
 } from "./gen-agent-pause-tools.js";
 import { UNTIL_REOPENED } from "./gen-agent-closure-support.js";
 
-/**
- * `checkUntil`, `namedTableIds`, `tablePauseRule` and `findTablePause` had no
- * direct tests: the only guard on whether a table pause ends up with a correct
- * date, resolves staff's table names right, or resumes the one pause that
- * actually holds the named tables was manual review.
- */
-
 function createMockApiClient() {
-  return { tables: { list: vi.fn() }, availability: { getConfig: vi.fn() } };
+  return { tables: { list: vi.fn() }, availability: { getConfigV2: vi.fn() } };
 }
 
-function configState(dateRules: unknown[] = []) {
+function configState(availabilityBlocks: unknown[] = []) {
   return {
     version: 7,
     source: "rows",
     config: {
-      schedules: [],
       venueServices: [],
-      scheduleServices: [],
-      assignments: [],
-      dateRules,
+      weeklySchedules: [],
+      weeklyScheduleServices: [],
+      dateExceptions: [],
+      availabilityBlocks,
+      availabilityBlockTables: [],
     },
   };
 }
@@ -85,38 +79,66 @@ describe("namedTableIds", () => {
   });
 });
 
-describe("tablePauseRule", () => {
-  it("builds a tables closure from today with no section scope", () => {
-    const rule = tablePauseRule(["t-1", "t-2"], "2026-01-15", "2026-02-01");
-    expect(rule).toMatchObject({
-      kind: "closure",
-      targetKind: "tables",
+describe("tablePauseTarget (ADR-041 V2)", () => {
+  it("builds a PAT-allowlisted AvailabilityBlock(targetKind: table) from today", () => {
+    const target = tablePauseTarget(["t-1", "t-2"], "2026-01-15", "2026-02-01");
+    expect(target.kind).toBe("block");
+    if (target.kind !== "block") return;
+    expect(target.block).toMatchObject({
+      targetKind: "table",
       tableIds: ["t-1", "t-2"],
       startsOn: "2026-01-15",
       endsOn: "2026-02-01",
+      repeatWeekdays: [],
+      excludedDates: [],
       window: null,
+      source: "pause",
     });
-    expect(typeof rule.id).toBe("string");
-    expect(rule.id).not.toHaveLength(0);
+    expect(typeof target.block.id).toBe("string");
+    expect(target.block.id).not.toHaveLength(0);
+    // Exact key allowlist matching services/reservations/src/middleware/pat-write-scope.ts
+    expect(Object.keys(target.block).sort()).toEqual([
+      "endsOn",
+      "excludedDates",
+      "id",
+      "repeatWeekdays",
+      "source",
+      "startsOn",
+      "tableIds",
+      "targetKind",
+      "window",
+    ]);
   });
 });
 
-describe("findTablePause", () => {
-  it("finds the one table pause that holds exactly the named tables", async () => {
+describe("findTablePause (ADR-041 V2)", () => {
+  it("finds the one table pause block that holds exactly the named tables", async () => {
     const api = createMockApiClient();
     api.tables.list.mockResolvedValue({ data: [{ id: "t-1", tableNumber: "12" }] });
-    api.availability.getConfig.mockResolvedValue(
-      configState([{ id: "c1", kind: "closure", targetKind: "tables", tableIds: ["t-1"] }])
+    api.availability.getConfigV2.mockResolvedValue(
+      configState([
+        {
+          id: "b1",
+          targetKind: "table",
+          tableIds: ["t-1"],
+          startsOn: "2026-01-15",
+          endsOn: null,
+          repeatWeekdays: [],
+          excludedDates: [],
+          window: null,
+          source: "pause",
+        },
+      ])
     );
 
     const found = await findTablePause(api as never, "venue-1", ["12"], undefined);
-    expect(found).toMatchObject({ rule: { id: "c1" } });
+    expect(found).toMatchObject({ block: { id: "b1" } });
   });
 
   it("errors when no table pause matches those tables", async () => {
     const api = createMockApiClient();
     api.tables.list.mockResolvedValue({ data: [{ id: "t-1", tableNumber: "12" }] });
-    api.availability.getConfig.mockResolvedValue(configState([]));
+    api.availability.getConfigV2.mockResolvedValue(configState([]));
 
     await expect(findTablePause(api as never, "venue-1", ["12"], undefined)).resolves.toEqual({
       error: expect.stringContaining("aren't paused together"),
@@ -126,10 +148,30 @@ describe("findTablePause", () => {
   it("errors when more than one table pause holds those tables", async () => {
     const api = createMockApiClient();
     api.tables.list.mockResolvedValue({ data: [{ id: "t-1", tableNumber: "12" }] });
-    api.availability.getConfig.mockResolvedValue(
+    api.availability.getConfigV2.mockResolvedValue(
       configState([
-        { id: "c1", kind: "closure", targetKind: "tables", tableIds: ["t-1"] },
-        { id: "c2", kind: "closure", targetKind: "tables", tableIds: ["t-1"] },
+        {
+          id: "b1",
+          targetKind: "table",
+          tableIds: ["t-1"],
+          startsOn: "2026-01-15",
+          endsOn: null,
+          repeatWeekdays: [],
+          excludedDates: [],
+          window: null,
+          source: "pause",
+        },
+        {
+          id: "b2",
+          targetKind: "table",
+          tableIds: ["t-1"],
+          startsOn: "2026-01-16",
+          endsOn: null,
+          repeatWeekdays: [],
+          excludedDates: [],
+          window: null,
+          source: "manual",
+        },
       ])
     );
 
@@ -138,17 +180,32 @@ describe("findTablePause", () => {
     });
   });
 
-  it("ignores section-scoped table closures when matching by table ids", async () => {
+  it("ignores section blocks and Tonight table blocks", async () => {
     const api = createMockApiClient();
     api.tables.list.mockResolvedValue({ data: [{ id: "t-1", tableNumber: "12" }] });
-    api.availability.getConfig.mockResolvedValue(
+    api.availability.getConfigV2.mockResolvedValue(
       configState([
         {
-          id: "c1",
-          kind: "closure",
-          targetKind: "tables",
-          tableIds: ["t-1"],
+          id: "b-sec",
+          targetKind: "section",
           sectionId: "sec-1",
+          startsOn: "2026-01-15",
+          endsOn: null,
+          repeatWeekdays: [],
+          excludedDates: [],
+          window: null,
+          source: "manual",
+        },
+        {
+          id: "b-tonight",
+          targetKind: "table",
+          tableIds: ["t-1"],
+          startsOn: "2026-01-15",
+          endsOn: "2026-01-15",
+          repeatWeekdays: [],
+          excludedDates: [],
+          window: null,
+          source: "tonight",
         },
       ])
     );

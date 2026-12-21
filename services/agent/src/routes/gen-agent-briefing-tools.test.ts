@@ -62,31 +62,29 @@ function entry(fields: Record<string, unknown> = {}) {
 
 // Every day: one Dinner service 22:00 to 02:00 (past midnight).
 const lateConfig = {
-  schedules: [{ id: "s1", name: "Regular", kind: "regular", isRegular: true }],
   venueServices: [{ id: "v1", name: "Dinner", position: 0 }],
-  scheduleServices: [
-    {
-      id: "ss1",
-      scheduleId: "s1",
-      venueServiceId: "v1",
-      opensAt: 1320,
-      lastSeatingAt: 1500,
-      closesAt: 1560,
-      seating: { version: 1, interval: 15 },
-      bookingTypes: ["online", "phone"],
-      weekdays: [],
-      dayHours: { version: 1, sets: [] },
-    },
-  ],
-  assignments: [{ id: "a1", scheduleId: "s1", weekdays: [0, 1, 2, 3, 4, 5, 6], precedence: 0 }],
-  dateRules: [],
+  weeklySchedules: [{ id: "ws1", name: "Default", isDefault: true }],
+  weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+    id: `wss-${weekday}`,
+    weeklyScheduleId: "ws1",
+    venueServiceId: "v1",
+    weekday,
+    opensAt: 1320,
+    lastSeatingAt: 1500,
+    closesAt: 1560,
+    seating: { version: 1, interval: 15 },
+    bookingTypes: ["online", "phone"],
+  })),
+  dateExceptions: [],
+  availabilityBlocks: [],
+  availabilityBlockTables: [],
 };
 
 describe("get_night_summary chat tool", () => {
   let log: FastifyBaseLogger;
   let api: {
     reservations: { getEndOfServiceSummary: ReturnType<typeof vi.fn> };
-    availability: { getConfig: ReturnType<typeof vi.fn> };
+    availability: { getConfigV2: ReturnType<typeof vi.fn> };
   };
 
   beforeEach(() => {
@@ -95,7 +93,7 @@ describe("get_night_summary chat tool", () => {
     vi.setSystemTime(new Date("2026-11-02T07:00:00.000Z"));
     log = createMockLogger();
     api = {
-      availability: { getConfig: vi.fn().mockResolvedValue({ config: lateConfig, version: 1 }) },
+      availability: { getConfigV2: vi.fn().mockResolvedValue({ config: lateConfig, version: 1 }) },
       reservations: {
         getEndOfServiceSummary: vi.fn().mockResolvedValue({
           date: "2026-11-01",
@@ -148,7 +146,7 @@ describe("get_night_summary chat tool", () => {
   });
 
   it("never guesses the calendar day when the hours can't be read", async () => {
-    api.availability.getConfig.mockRejectedValue(new Error("boom"));
+    api.availability.getConfigV2.mockRejectedValue(new Error("boom"));
 
     const result = await run({}, { venueId: "v1", timeZone: "America/Los_Angeles" });
 
@@ -159,7 +157,7 @@ describe("get_night_summary chat tool", () => {
   it("does not read the hours when the user names the date", async () => {
     await run({ date: "2026-10-30" }, { venueId: "v1", timeZone: "America/Los_Angeles" });
 
-    expect(api.availability.getConfig).not.toHaveBeenCalled();
+    expect(api.availability.getConfigV2).not.toHaveBeenCalled();
   });
 
   it("reads the venue's own service day and returns the figures", async () => {
@@ -529,7 +527,7 @@ describe("get_tonight_overview chat tool (#12945)", () => {
     reservations: { list: ReturnType<typeof vi.fn> };
     tables: { list: ReturnType<typeof vi.fn> };
     waitlist: { list: ReturnType<typeof vi.fn> };
-    availability: { getConfig: ReturnType<typeof vi.fn> };
+    availability: { getConfigV2: ReturnType<typeof vi.fn> };
   };
 
   beforeEach(() => {
@@ -607,17 +605,21 @@ describe("get_tonight_overview chat tool (#12945)", () => {
         ]),
       },
       availability: {
-        getConfig: vi.fn().mockResolvedValue({
+        getConfigV2: vi.fn().mockResolvedValue({
           version: 1,
           config: {
             ...lateConfig,
-            dateRules: [
+            availabilityBlocks: [
               {
-                id: "rule-1",
-                kind: "tonight",
+                id: "blk-1",
+                targetKind: "channel",
+                channels: ["online"],
                 startsOn: "2026-11-01",
-                targetKind: "booking",
-                payload: { stop: { from: 0, to: 2880 } },
+                endsOn: "2026-11-01",
+                repeatWeekdays: [],
+                excludedDates: [],
+                window: null,
+                source: "tonight",
               },
             ],
           },
@@ -652,7 +654,7 @@ describe("get_tonight_overview chat tool (#12945)", () => {
     });
     expect(api.tables.list).toHaveBeenCalledWith({ venueId: "v1", limit: 100, activeOnly: true });
     expect(api.waitlist.list).toHaveBeenCalledWith("v1");
-    expect(api.availability.getConfig).toHaveBeenCalledWith("v1");
+    expect(api.availability.getConfigV2).toHaveBeenCalledWith("v1");
 
     expect(result).toMatchObject({
       date: "2026-11-01",
@@ -681,7 +683,7 @@ describe("get_tonight_overview chat tool (#12945)", () => {
 
   it("handles partial upstream failures gracefully without fabricating zeros", async () => {
     api.waitlist.list.mockRejectedValue(new Error("waitlist down"));
-    api.availability.getConfig.mockRejectedValue(new Error("avail down"));
+    api.availability.getConfigV2.mockRejectedValue(new Error("avail down"));
 
     const result = (await run({})) as Record<string, unknown>;
 
@@ -700,7 +702,7 @@ describe("get_tonight_overview chat tool (#12945)", () => {
     api.reservations.list.mockRejectedValue(new Error("down"));
     api.tables.list.mockRejectedValue(new Error("down"));
     api.waitlist.list.mockRejectedValue(new Error("down"));
-    api.availability.getConfig.mockRejectedValue(new Error("down"));
+    api.availability.getConfigV2.mockRejectedValue(new Error("down"));
 
     const result = await run({});
 

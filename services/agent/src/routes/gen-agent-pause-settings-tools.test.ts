@@ -19,10 +19,10 @@ function createMockLogger(): FastifyBaseLogger {
 function createMockApiClient() {
   return {
     availability: {
-      getConfig: vi.fn(),
-      getClosureImpact: vi.fn(),
-      createClosure: vi.fn(),
-      reopenClosure: vi.fn(),
+      getConfigV2: vi.fn(),
+      getClosureImpactV2: vi.fn(),
+      createClosureV2: vi.fn(),
+      reopenClosureV2: vi.fn(),
     },
     tables: { list: vi.fn() },
     venues: { get: vi.fn(), update: vi.fn() },
@@ -43,36 +43,40 @@ const toolCtx = {
 };
 
 const TODAY = todayIn("UTC");
-const PAUSE_RULE = {
+const PAUSE_BLOCK = {
   id: "r-pause",
-  kind: "closure",
-  targetKind: "booking",
-  bookingTypes: ["online"],
-  origin: "pause",
+  targetKind: "channel" as const,
+  channels: ["online" as const],
+  source: "pause" as const,
   startsOn: TODAY,
   endsOn: null,
+  repeatWeekdays: [] as number[],
+  excludedDates: [] as string[],
   window: null,
   guestMessage: "Back soon",
 };
-const TABLES_RULE = {
+const TABLES_BLOCK = {
   id: "r-tables",
-  kind: "closure",
-  targetKind: "tables",
+  targetKind: "table" as const,
   tableIds: ["t1", "t2"],
+  source: "pause" as const,
   startsOn: TODAY,
   endsOn: null,
+  repeatWeekdays: [] as number[],
+  excludedDates: [] as string[],
   window: null,
 };
 
-function configWith(...dateRules: object[]) {
+function configWith(...availabilityBlocks: object[]) {
   return {
     version: 3,
     config: {
-      schedules: [],
       venueServices: [],
-      scheduleServices: [],
-      assignments: [],
-      dateRules,
+      weeklySchedules: [],
+      weeklyScheduleServices: [],
+      dateExceptions: [],
+      availabilityBlocks,
+      availabilityBlockTables: [],
     },
   };
 }
@@ -103,10 +107,14 @@ describe("pause and settings chat tools", () => {
   beforeEach(() => {
     log = createMockLogger();
     api = createMockApiClient();
-    api.availability.getConfig.mockResolvedValue(configWith());
-    api.availability.getClosureImpact.mockResolvedValue({ reservations: 0, covers: 0, groups: [] });
-    api.availability.createClosure.mockResolvedValue({ version: 4 });
-    api.availability.reopenClosure.mockResolvedValue({ version: 4 });
+    api.availability.getConfigV2.mockResolvedValue(configWith());
+    api.availability.getClosureImpactV2.mockResolvedValue({
+      reservations: 0,
+      covers: 0,
+      groups: [],
+    });
+    api.availability.createClosureV2.mockResolvedValue({ version: 4 });
+    api.availability.reopenClosureV2.mockResolvedValue({ version: 4 });
     api.tables.list.mockResolvedValue(TABLES);
     api.venues.get.mockResolvedValue(VENUE);
     api.venues.update.mockResolvedValue(VENUE);
@@ -127,8 +135,8 @@ describe("pause and settings chat tools", () => {
   }
 
   function noWrites() {
-    expect(api.availability.createClosure).not.toHaveBeenCalled();
-    expect(api.availability.reopenClosure).not.toHaveBeenCalled();
+    expect(api.availability.createClosureV2).not.toHaveBeenCalled();
+    expect(api.availability.reopenClosureV2).not.toHaveBeenCalled();
     expect(api.venues.update).not.toHaveBeenCalled();
   }
 
@@ -144,33 +152,37 @@ describe("pause and settings chat tools", () => {
       const result = await held(name, input);
 
       expect(result).toMatchObject({ pendingConfirmation: true });
-      expect(api.availability.getConfig).not.toHaveBeenCalled();
+      expect(api.availability.getConfigV2).not.toHaveBeenCalled();
       noWrites();
     });
   });
 
   describe("pause_online_booking", () => {
-    it("saves an online-only booking closure from today, marked as a pause", async () => {
+    it("saves an online-only channel AvailabilityBlock from today, marked as a pause", async () => {
       const result = await run("pause_online_booking", {
         until: "until reopened",
         message: "Back soon",
       });
 
-      expect(api.availability.createClosure).toHaveBeenCalledWith(
+      expect(api.availability.createClosureV2).toHaveBeenCalledWith(
         "v1",
         {
           expectedVersion: 3,
           decisions: [],
-          rule: expect.objectContaining({
-            kind: "closure",
-            targetKind: "booking",
-            bookingTypes: ["online"],
-            origin: "pause",
-            startsOn: TODAY,
-            endsOn: null,
-            window: null,
-            guestMessage: "Back soon",
-          }),
+          target: {
+            kind: "block",
+            block: expect.objectContaining({
+              targetKind: "channel",
+              channels: ["online"],
+              source: "pause",
+              startsOn: TODAY,
+              endsOn: null,
+              repeatWeekdays: [],
+              excludedDates: [],
+              window: null,
+              guestMessage: "Back soon",
+            }),
+          },
         },
         expect.any(String)
       );
@@ -180,7 +192,7 @@ describe("pause and settings chat tools", () => {
     it("pauses through a later date", async () => {
       await run("pause_online_booking", { until: "2099-01-05" });
 
-      expect(api.availability.createClosure.mock.calls[0]![1].rule).toMatchObject({
+      expect(api.availability.createClosureV2.mock.calls[0]![1].target.block).toMatchObject({
         endsOn: "2099-01-05",
       });
     });
@@ -193,7 +205,7 @@ describe("pause and settings chat tools", () => {
     });
 
     it("refuses when online booking is already paused", async () => {
-      api.availability.getConfig.mockResolvedValue(configWith(PAUSE_RULE));
+      api.availability.getConfigV2.mockResolvedValue(configWith(PAUSE_BLOCK));
 
       const result = await run("pause_online_booking", { until: "until reopened" });
 
@@ -202,7 +214,7 @@ describe("pause and settings chat tools", () => {
     });
 
     it("says it may have saved when the server never answered", async () => {
-      api.availability.createClosure.mockRejectedValue(new TypeError("fetch failed"));
+      api.availability.createClosureV2.mockRejectedValue(new TypeError("fetch failed"));
 
       const result = await run("pause_online_booking", { until: "until reopened" });
 
@@ -211,17 +223,17 @@ describe("pause and settings chat tools", () => {
   });
 
   describe("resume_online_booking (undo of a pause)", () => {
-    it("reopens the paused closure so online booking returns", async () => {
-      api.availability.getConfig.mockResolvedValue(configWith(PAUSE_RULE));
+    it("reopens the paused block so online booking returns", async () => {
+      api.availability.getConfigV2.mockResolvedValue(configWith(PAUSE_BLOCK));
 
       const result = await run("resume_online_booking", {});
 
-      expect(api.availability.reopenClosure).toHaveBeenCalledWith(
+      expect(api.availability.reopenClosureV2).toHaveBeenCalledWith(
         "v1",
         "r-pause",
         false,
         expect.anything(),
-        { rule: PAUSE_RULE, children: [] }
+        { kind: "block", block: PAUSE_BLOCK }
       );
       expect(result).toMatchObject({ resumed: true });
     });
@@ -233,9 +245,11 @@ describe("pause and settings chat tools", () => {
       noWrites();
     });
 
-    it("refuses when a pause conflict leaves the closure changed", async () => {
-      api.availability.getConfig.mockResolvedValue(configWith(PAUSE_RULE));
-      api.availability.reopenClosure.mockRejectedValue(problem(409, { code: "version-conflict" }));
+    it("refuses when a pause conflict leaves the block changed", async () => {
+      api.availability.getConfigV2.mockResolvedValue(configWith(PAUSE_BLOCK));
+      api.availability.reopenClosureV2.mockRejectedValue(
+        problem(409, { code: "version-conflict" })
+      );
 
       const result = await run("resume_online_booking", {});
 
@@ -244,18 +258,19 @@ describe("pause and settings chat tools", () => {
   });
 
   describe("pause_tables", () => {
-    it("saves a table closure for the named tables when no booking is affected", async () => {
+    it("saves a table block for the named tables when no booking is affected", async () => {
       const result = await run("pause_tables", {
         tables: ["Patio 1", "2"],
         until: "until reopened",
       });
 
-      expect(api.availability.createClosure.mock.calls[0]![1].rule).toMatchObject({
-        kind: "closure",
-        targetKind: "tables",
+      expect(api.availability.createClosureV2.mock.calls[0]![1].target.block).toMatchObject({
+        targetKind: "table",
         tableIds: ["t1", "t2"],
         startsOn: TODAY,
         endsOn: null,
+        window: null,
+        repeatWeekdays: [],
       });
       expect(result).toMatchObject({ saved: true, tables: ["Patio 1", "Patio 2"] });
     });
@@ -278,7 +293,7 @@ describe("pause and settings chat tools", () => {
     });
 
     it("refuses when bookings sit on those tables", async () => {
-      api.availability.getClosureImpact.mockResolvedValue({
+      api.availability.getClosureImpactV2.mockResolvedValue({
         reservations: 2,
         covers: 6,
         groups: [{ date: TODAY }],
@@ -292,23 +307,23 @@ describe("pause and settings chat tools", () => {
   });
 
   describe("resume_tables (undo of a table pause)", () => {
-    it("reopens the closure holding exactly those tables", async () => {
-      api.availability.getConfig.mockResolvedValue(configWith(TABLES_RULE));
+    it("reopens the block holding exactly those tables", async () => {
+      api.availability.getConfigV2.mockResolvedValue(configWith(TABLES_BLOCK));
 
       const result = await run("resume_tables", { tables: ["Patio 2", "Patio 1"] });
 
-      expect(api.availability.reopenClosure).toHaveBeenCalledWith(
+      expect(api.availability.reopenClosureV2).toHaveBeenCalledWith(
         "v1",
         "r-tables",
         false,
         expect.anything(),
-        { rule: TABLES_RULE, children: [] }
+        { kind: "block", block: TABLES_BLOCK }
       );
       expect(result).toMatchObject({ resumed: true });
     });
 
     it("refuses tables that are not paused together and writes nothing", async () => {
-      api.availability.getConfig.mockResolvedValue(configWith(TABLES_RULE));
+      api.availability.getConfigV2.mockResolvedValue(configWith(TABLES_BLOCK));
 
       const result = await run("resume_tables", { tables: ["Patio 1"] });
 

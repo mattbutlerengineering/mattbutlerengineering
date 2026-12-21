@@ -37,7 +37,6 @@ export default defineVitestConfig({
       alias: {
         "@": resolve(__dirname, "./src"),
         "@gen": resolve(__dirname, "../gen/src"),
-        "@mbe/types": resolve(__dirname, "../../packages/types/src/index.ts"),
       },
     },
     test: {
@@ -52,6 +51,7 @@ export default defineVitestConfig({
       // 15s is the repo's established tier for this failure class.
       testTimeout: 15000,
       maxWorkers: 6,
+      server: { deps: { external: [/^@mbe\/types($|\/)/, /\/packages\/types\/dist\//] } },
       css: {
         modules: {
           classNameStrategy: "non-scoped",

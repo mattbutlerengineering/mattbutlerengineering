@@ -664,6 +664,82 @@ describe("check-ai-antipatterns", () => {
     });
   });
 
+  // ── handRegisteredRoutes ────────────────────────────────────────────────────
+
+  describe("handRegisteredRoutes", () => {
+    test("counts hand-registered fastify routes with or without generic type parameters", async () => {
+      const routesDir = path.join(tmpDir, "services", "demo", "src", "routes");
+      fs.mkdirSync(routesDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(routesDir, "items.ts"),
+        [
+          "export const routes = async (fastify) => {",
+          '  fastify.get("/items", async () => []);',
+          '  fastify.post<{ Body: { name: string } }>("/items", async () => ({}));',
+          '  app.patch("/items/:id", async () => ({}));',
+          "  // fastify.delete('/ignored-comment', async () => ({}));",
+          "  registerEndpoint(fastify, itemsEndpoints.list, { handler: async () => ({ data: [] }) });",
+          "};",
+        ].join("\n")
+      );
+      const { scanForPattern } = await import("../check-ai-antipatterns.mjs");
+      expect(scanForPattern(tmpDir, "handRegisteredRoutes")).toBe(3);
+    });
+
+    test("excludes documented raw/transport exception files and test files", async () => {
+      const resRoutes = path.join(tmpDir, "services", "reservations", "src", "routes");
+      const agentRoutes = path.join(tmpDir, "services", "agent", "src", "routes");
+      fs.mkdirSync(resRoutes, { recursive: true });
+      fs.mkdirSync(agentRoutes, { recursive: true });
+      fs.writeFileSync(
+        path.join(resRoutes, "stripe-webhook.ts"),
+        'fastify.post("/api/v1/stripe/webhook", async () => ({}));\n'
+      );
+      fs.writeFileSync(
+        path.join(agentRoutes, "webhooks.ts"),
+        'fastify.post("/github", async () => ({}));\n'
+      );
+      fs.writeFileSync(
+        path.join(agentRoutes, "remediation.ts"),
+        'fastify.post("/remediation", async () => ({}));\n'
+      );
+      fs.writeFileSync(
+        path.join(agentRoutes, "mcp.ts"),
+        'fastify.post("/mcp", async () => ({}));\nfastify.get("/mcp", notAllowed);\n'
+      );
+      fs.writeFileSync(
+        path.join(agentRoutes, "session-events.ts"),
+        'fastify.get("/:id/events", async () => ({}));\n'
+      );
+      fs.writeFileSync(
+        path.join(resRoutes, "items.test.ts"),
+        'fastify.get("/test", async () => ({}));\n'
+      );
+      // Outside services/ should not count
+      fs.writeFileSync(path.join(tmpDir, "src", "client.ts"), 'app.get("/api/v1/items");\n');
+      const { scanForPattern } = await import("../check-ai-antipatterns.mjs");
+      expect(scanForPattern(tmpDir, "handRegisteredRoutes")).toBe(0);
+    });
+
+    test("ignores block comments and trailing comments with fastify route calls", async () => {
+      const routesDir = path.join(tmpDir, "services", "demo", "src", "routes");
+      fs.mkdirSync(routesDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(routesDir, "docs.ts"),
+        [
+          "/*",
+          ' * fastify.get("/in-block", handler)',
+          " */",
+          "registerEndpoint(fastify, def, {",
+          '  handler: async () => ({}), // replaces fastify.post("/old", handler)',
+          "});",
+        ].join("\n")
+      );
+      const { scanForPattern } = await import("../check-ai-antipatterns.mjs");
+      expect(scanForPattern(tmpDir, "handRegisteredRoutes")).toBe(0);
+    });
+  });
+
   // ── compareWithBaseline ──────────────────────────────────────────────────────
   // Adapter-specific assertions only — compareWithBaseline delegates to the
   // shared `lib/ratchet.mjs` compare() core, whose comparator edge cases

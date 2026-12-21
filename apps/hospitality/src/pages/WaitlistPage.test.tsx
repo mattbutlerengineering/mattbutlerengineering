@@ -1157,6 +1157,71 @@ describe("WaitlistPage", () => {
       expect(screen.queryByText(/failed: 500/)).toBeNull();
     });
 
+    it("a 503 sms-not-configured on notify shows the honest SMS unconfigured message and never announces notified (#12989)", async () => {
+      const notifyMutateAsync = vi.fn().mockRejectedValue(
+        new ApiClientError(
+          {
+            type: "about:blank",
+            title: "Service Unavailable",
+            status: 503,
+            detail:
+              "SMS notifications are not configured for this environment; the guest was not texted.",
+            code: "sms-not-configured",
+          },
+          "PUT",
+          "/api/v1/waitlist/wl-1/notify"
+        )
+      );
+      mockMutationHooks({ notify: { mutateAsync: notifyMutateAsync } });
+      vi.mocked(useWaitlist).mockReturnValue({
+        data: [makeEntry({ id: "wl-1", guestName: "Jordan Lee" })],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: "Notify" }));
+
+      const banner = await screen.findByRole("alert");
+      expect(banner).toHaveTextContent("Not notified.");
+      expect(banner).toHaveTextContent(
+        "Text messaging is not set up right now. Let them know in person."
+      );
+      expect(pageStatus()).not.toHaveTextContent(/Notified Jordan Lee/);
+    });
+
+    it("a 502 sms-delivery-failed on notify shows the honest SMS delivery failed message and never announces notified (#12989)", async () => {
+      const notifyMutateAsync = vi.fn().mockRejectedValue(
+        new ApiClientError(
+          {
+            type: "about:blank",
+            title: "Bad Gateway",
+            status: 502,
+            detail: "Could not deliver the table-ready SMS; the guest was not texted.",
+            code: "sms-delivery-failed",
+          },
+          "PUT",
+          "/api/v1/waitlist/wl-1/notify"
+        )
+      );
+      mockMutationHooks({ notify: { mutateAsync: notifyMutateAsync } });
+      vi.mocked(useWaitlist).mockReturnValue({
+        data: [makeEntry({ id: "wl-1", guestName: "Jordan Lee" })],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: "Notify" }));
+
+      const banner = await screen.findByRole("alert");
+      expect(banner).toHaveTextContent("Not notified.");
+      expect(banner).toHaveTextContent("The text message could not be sent.");
+      expect(pageStatus()).not.toHaveTextContent(/Notified Jordan Lee/);
+    });
+
     it("a 409 on notify (another host's tap already sent it) is treated as success, not a failure (#12443)", async () => {
       const notifyMutateAsync = vi.fn().mockRejectedValue(
         new ApiClientError(

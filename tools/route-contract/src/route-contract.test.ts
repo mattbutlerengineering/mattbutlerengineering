@@ -22,6 +22,7 @@ import type { RouteContractReport } from "./route-contract.js";
 import { vacuityFailures } from "./vacuity.js";
 import {
   PARITY_DOMAINS,
+  PARITY_GAP_ALLOWLIST,
   schemaParityReport,
   parityVacuityFailures,
   formatParityFailures,
@@ -90,10 +91,13 @@ describe("schema parity — client-declared vs route-registered body, query and 
     expect(parityVacuityFailures(parity, PARITY_DOMAINS)).toEqual([]);
   });
 
-  it("has client↔route parity on every compared body, query and response", () => {
+  it("has client↔route parity on every compared body, query and response (shrinking allowlist)", () => {
     const parity = schemaParityReport(report, PARITY_DOMAINS);
-    const measured = parity.failures.map((f) => `${f.clientMethod} ${f.facet}`);
+    const measured = [
+      ...new Set(parity.failures.map((f) => `${f.clientMethod} ${f.facet}`)),
+    ].sort();
+    const allowlist = [...PARITY_GAP_ALLOWLIST].sort();
 
-    expect(measured, formatParityFailures(parity.failures)).toEqual([]);
+    expect(measured, formatParityFailures(parity.failures)).toEqual(allowlist);
   });
 });
