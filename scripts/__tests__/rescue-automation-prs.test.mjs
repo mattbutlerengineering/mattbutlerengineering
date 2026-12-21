@@ -25,6 +25,7 @@ import {
   TIER_PR_JSON_FIELDS,
   runTierLabelPass,
   MAX_TIER_LABEL_DISPATCHES,
+  TIER_LABEL_GRACE_MS,
   selectedPasses,
   ALL_PASSES,
 } from "../rescue-automation-prs.mjs";
@@ -816,14 +817,87 @@ describe("selectPrsNeedingTierLabel", () => {
     expect(selectPrsNeedingTierLabel(failed).map((pr) => pr.number)).toEqual([12997, 12998, 12999]);
   });
 
-  it("requests statusCheckRollup in TIER_PR_JSON_FIELDS so in-flight classifier runs are visible", () => {
-    for (const field of ["number", "isDraft", "labels", "statusCheckRollup"]) {
+  it("skips a PR created less than TIER_LABEL_GRACE_MS before nowMs", () => {
+    const nowMs = Date.parse("2026-12-21T15:10:00Z");
+    const freshPr = untieredPr({
+      createdAt: new Date(nowMs - TIER_LABEL_GRACE_MS + 1).toISOString(),
+    });
+    expect(selectPrsNeedingTierLabel([freshPr], nowMs)).toEqual([]);
+  });
+
+  it("still selects a fresh PR inside TIER_LABEL_GRACE_MS when classify already completed with STARTUP_FAILURE", () => {
+    const nowMs = Date.parse("2026-12-21T15:10:00Z");
+    const failedFreshPr = untieredPr({
+      number: 13000,
+      createdAt: new Date(nowMs - 10_000).toISOString(),
+      statusCheckRollup: [
+        {
+          name: "classify",
+          workflowName: "tier-classifier",
+          status: "COMPLETED",
+          conclusion: "STARTUP_FAILURE",
+        },
+      ],
+    });
+    expect(selectPrsNeedingTierLabel([failedFreshPr], nowMs).map((pr) => pr.number)).toEqual([
+      13000,
+    ]);
+  });
+
+  it("selects a PR created at or before nowMs - TIER_LABEL_GRACE_MS", () => {
+    const nowMs = Date.parse("2026-12-21T15:10:00Z");
+    const exactPr = untieredPr({
+      number: 11030,
+      createdAt: new Date(nowMs - TIER_LABEL_GRACE_MS).toISOString(),
+    });
+    const olderPr = untieredPr({
+      number: 11031,
+      createdAt: new Date(nowMs - TIER_LABEL_GRACE_MS - 60_000).toISOString(),
+    });
+    expect(selectPrsNeedingTierLabel([exactPr, olderPr], nowMs).map((pr) => pr.number)).toEqual([
+      11030, 11031,
+    ]);
+  });
+
+  it("still selects a PR with a missing or unparseable createdAt (fails open)", () => {
+    const nowMs = Date.parse("2026-12-21T15:10:00Z");
+    const missing = untieredPr({ number: 11032, createdAt: undefined });
+    const invalid = untieredPr({ number: 11033, createdAt: "not-a-timestamp" });
+    expect(selectPrsNeedingTierLabel([missing, invalid], nowMs).map((pr) => pr.number)).toEqual([
+      11032, 11033,
+    ]);
+  });
+
+  it("requests statusCheckRollup and createdAt in TIER_PR_JSON_FIELDS", () => {
+    for (const field of ["number", "isDraft", "labels", "statusCheckRollup", "createdAt"]) {
       expect(TIER_PR_JSON_FIELDS.split(",")).toContain(field);
     }
   });
 });
 
 describe("runTierLabelPass", () => {
+  it("forwards nowMs so a PR inside TIER_LABEL_GRACE_MS is skipped while an older one is dispatched", async () => {
+    const nowMs = Date.parse("2026-12-21T15:10:00Z");
+    const dispatchTierClassifier = vi.fn().mockResolvedValue(undefined);
+    const result = await runTierLabelPass({
+      listPrs: async () => [
+        untieredPr({
+          number: 11040,
+          createdAt: new Date(nowMs - TIER_LABEL_GRACE_MS + 1000).toISOString(),
+        }),
+        untieredPr({
+          number: 11041,
+          createdAt: new Date(nowMs - TIER_LABEL_GRACE_MS).toISOString(),
+        }),
+      ],
+      dispatchTierClassifier,
+      nowMs,
+    });
+
+    expect(result.dispatched).toEqual([11041]);
+    expect(dispatchTierClassifier.mock.calls).toEqual([[11041]]);
+  });
+
   it("dispatches tier-classifier.yml once per unlabelled PR", async () => {
     const dispatchTierClassifier = vi.fn().mockResolvedValue(undefined);
     const result = await runTierLabelPass({
@@ -956,6 +1030,19 @@ describe("pass-selection CLI wiring", () => {
     );
     expect(workflow).toContain(
       "if: github.event_name != 'workflow_run' || github.event.workflow_run.event != 'push'"
+    );
+  });
+
+  it("triggers workflow_run on completed (not requested) to avoid racing pull_request_target", () => {
+    const workflow = readFileSync(
+      resolve(__dirname, "../../.github/workflows/automation-pr-rescue.yml"),
+      "utf8"
+    );
+    expect(workflow).toMatch(
+      /workflow_run:\s*\n\s*workflows:\s*\["CI"\]\s*\n\s*types:\s*\[completed\]/
+    );
+    expect(workflow).not.toMatch(
+      /workflow_run:\s*\n\s*workflows:\s*\["CI"\]\s*\n\s*types:\s*\[requested\]/
     );
   });
 });

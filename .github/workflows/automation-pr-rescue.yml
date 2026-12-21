@@ -36,24 +36,24 @@ on:
     # one, which is why that pass also rides `workflow_run`.
     - cron: "*/30 * * * *"
   # #10950: `tier-classifier.yml`'s only automatic producer is
-  # `pull_request_target`, which has been 100% `startup_failure` since
-  # 2026-12-02T23:24Z, so the tier-label fallback added in #11032 is the only
-  # thing labelling PRs — and `reviewed-merge.mjs`'s merge guard fails closed
-  # without a `tier:*` label. On the dropped cron alone that fallback has hours
-  # of latency, which is hours in which no PR can merge. `workflow_run` is one
-  # of the event types still starting normally, and every PR produces a CI run,
-  # so this trigger gives the fallback a per-PR cadence. Only the tier-label
-  # pass runs here (`--only=tier-labels`): the other three each spend a CI run
-  # per PR they touch, and running those per CI completion would add CI load
-  # rather than remove it.
-  # `requested`, not `completed`: the event fires when the CI run is created
-  # rather than when it finishes, so the label is dispatched while CI is still
-  # running and is in place by the time the merge guard reads it, instead of a
-  # CI-length wait after it. A draft push also creates a CI run (only its jobs
-  # skip); the pass itself skips drafts. Pushes to main are filtered out below.
+  # `pull_request_target`, which suffered a 100% `startup_failure` outage
+  # starting 2026-12-02T23:24Z; the tier-label fallback added in #11032
+  # keeps `reviewed-merge.mjs`'s fail-closed merge guard supplied with a
+  # `tier:*` label on `GITHUB_TOKEN`-authored PRs or during any future
+  # `pull_request_target` outage. On the dropped cron alone that fallback has
+  # hours of latency. `workflow_run` gives it a per-PR cadence, and only the
+  # tier-label pass runs here (`--only=tier-labels`): the other three each
+  # spend a CI run per PR they touch.
+  # `completed`, not `requested`: `pull_request_target` is healthy again, and
+  # firing on `requested` raced `tier-classifier.yml`'s native run (~30-45s),
+  # cancelling it via the shared `tier-classifier-<PR>` `cancel-in-progress:
+  # true` concurrency group. Waiting for CI `completed` (plus
+  # `TIER_LABEL_GRACE_MS` in `rescue-automation-prs.mjs`) preserves the per-PR
+  # fallback without cancelling in-flight native runs. Pushes to main are
+  # filtered out below.
   workflow_run:
     workflows: ["CI"]
-    types: [requested]
+    types: [completed]
   workflow_dispatch:
 
 # A dropped cron and a burst of CI completions can otherwise overlap, and two

@@ -67,10 +67,9 @@ describe("jobs needing repository secrets skip Dependabot PRs", () => {
       // A bare condition reads like an oversight and invites someone to delete
       // it, or to copy the credentials into the Dependabot scope — which is the
       // supply-chain-exposing repair this guard exists to avoid.
+      const guardIf = jobOf(workflow, job).if;
       const lines = read(workflow).split("\n");
-      const guardIdx = lines.findIndex(
-        (l) => l.includes(jobOf(workflow, job).if) && /^\s*if:/.test(l)
-      );
+      const guardIdx = lines.findIndex((l) => l.includes(guardIf) && /^\s*if:/.test(l));
       expect(guardIdx, `${workflow}::${job} guard line`).toBeGreaterThan(-1);
       const above = lines.slice(Math.max(0, guardIdx - COMMENT_WINDOW_LINES), guardIdx);
       expect(above.join("\n")).toContain("Dependabot secret scope");
