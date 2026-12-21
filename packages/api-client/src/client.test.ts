@@ -18,12 +18,15 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 describe("ApiClient", () => {
   beforeEach(() => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.spyOn(globalThis, "setTimeout").mockImplementation((fn) => {
+      queueMicrotask(fn as () => void);
+      return 0 as unknown as ReturnType<typeof setTimeout>;
+    });
     mockFetch.mockReset();
   });
 
   afterEach(() => {
-    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   describe("basic request functionality", () => {
@@ -1041,12 +1044,15 @@ describe("ApiClient.call — execute an endpoint definition", () => {
   const item = { id: "clx1a2b3c4d5e6f7g8h9", name: "Widget" };
 
   beforeEach(() => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.spyOn(globalThis, "setTimeout").mockImplementation((fn) => {
+      queueMicrotask(fn as () => void);
+      return 0 as unknown as ReturnType<typeof setTimeout>;
+    });
     mockFetch.mockReset();
   });
 
   afterEach(() => {
-    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   const client = (onError?: (e: ApiClientError | ApiValidationError) => void) =>

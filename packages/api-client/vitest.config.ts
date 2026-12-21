@@ -12,4 +12,11 @@ export default defineVitestConfig({
       statements: 87,
     },
   },
+  // Zero vi.mock calls across all 40 test files; each file binds its own fetch stub
+  // and restores spies in afterEach, so sharing workers eliminates per-file startup overhead.
+  extend: {
+    test: {
+      isolate: false,
+    },
+  },
 });

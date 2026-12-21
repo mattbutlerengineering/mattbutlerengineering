@@ -477,15 +477,23 @@ describe("AvailabilityClient config API", () => {
   });
 
   it("previewConfig retries a gateway failure, since a preview writes nothing", async () => {
-    mockFetch
-      .mockResolvedValueOnce(jsonResponse({ title: "Bad Gateway", status: 502 }, 502))
-      .mockResolvedValueOnce(jsonResponse({ data: PREVIEW_RESULT }));
-    const retrying = new AvailabilityClient(
-      new ApiClient({ baseUrl: "https://api.test.com", maxRetries: 1 })
-    );
+    const setTimeoutSpy = vi.spyOn(globalThis, "setTimeout").mockImplementation((fn) => {
+      queueMicrotask(fn as () => void);
+      return 0 as unknown as ReturnType<typeof setTimeout>;
+    });
+    try {
+      mockFetch
+        .mockResolvedValueOnce(jsonResponse({ title: "Bad Gateway", status: 502 }, 502))
+        .mockResolvedValueOnce(jsonResponse({ data: PREVIEW_RESULT }));
+      const retrying = new AvailabilityClient(
+        new ApiClient({ baseUrl: "https://api.test.com", maxRetries: 1 })
+      );
 
-    await retrying.previewConfig("v1", {} as never);
+      await retrying.previewConfig("v1", {} as never);
 
-    expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    } finally {
+      setTimeoutSpy.mockRestore();
+    }
   });
 });

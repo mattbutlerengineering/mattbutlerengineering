@@ -504,8 +504,13 @@ describe("PageRegistry — load factories", () => {
 
   it("non-comingSoon entries resolve to an object with a default export", async () => {
     const real = PAGE_REGISTRY.filter((e) => !e.comingSoon);
-    for (const entry of real) {
-      const mod = (await entry.load()) as Record<string, unknown>;
+    const loaded = await Promise.all(
+      real.map(async (entry) => ({
+        entry,
+        mod: (await entry.load()) as Record<string, unknown>,
+      }))
+    );
+    for (const { entry, mod } of loaded) {
       expect(mod, `${entry.id} load() resolved to non-object: ${JSON.stringify(mod)}`).toBeTruthy();
       expect("default" in mod, `${entry.id} load() did not produce a {default} shape`).toBe(true);
     }
