@@ -55,6 +55,7 @@ interface PaymentFormProps {
   onProcessingChange: (processing: boolean) => void;
   onCancel?: () => void;
   finalizing: boolean;
+  cardAuthorized: boolean;
 }
 
 function PaymentForm({
@@ -66,15 +67,25 @@ function PaymentForm({
   onProcessingChange,
   onCancel,
   finalizing,
+  cardAuthorized,
 }: PaymentFormProps) {
   const stripe = useStripe();
   const elements = useElements();
   const [isProcessing, setIsProcessing] = useState(false);
+  const submittingRef = useRef(false);
+  const authorizedIntentIdRef = useRef<string | null>(null);
   const { t } = useTranslation();
 
   const handleSubmit = useCallback(async () => {
+    if (submittingRef.current) return;
+    if (authorizedIntentIdRef.current) {
+      onError(null);
+      onSuccess(authorizedIntentIdRef.current);
+      return;
+    }
     if (!stripe || !elements) return;
 
+    submittingRef.current = true;
     setIsProcessing(true);
     onProcessingChange(true);
     onError(null);
@@ -89,6 +100,7 @@ function PaymentForm({
         if (result.error) {
           onError(result.error.message ?? t("bookingWidget.payment.failed"));
         } else if (result.setupIntent) {
+          authorizedIntentIdRef.current = result.setupIntent.id;
           onAuthorized();
           onSuccess(result.setupIntent.id);
         }
@@ -101,6 +113,7 @@ function PaymentForm({
         if (result.error) {
           onError(result.error.message ?? t("bookingWidget.payment.failed"));
         } else if (result.paymentIntent) {
+          authorizedIntentIdRef.current = result.paymentIntent.id;
           onAuthorized();
           onSuccess(result.paymentIntent.id);
         }
@@ -108,12 +121,14 @@ function PaymentForm({
     } catch (err) {
       onError(describeApiError(err, t).detail);
     } finally {
+      submittingRef.current = false;
       setIsProcessing(false);
       onProcessingChange(false);
     }
   }, [stripe, elements, intentType, onAuthorized, onError, onProcessingChange, onSuccess, t]);
 
   const busy = isProcessing || finalizing;
+  const cancelLocked = busy || cardAuthorized;
 
   return (
     <>
@@ -143,7 +158,7 @@ function PaymentForm({
               : t("bookingWidget.payment.authorize", { amount: displayAmount })}
         </Button>
         {onCancel && (
-          <Button variant="secondary" type="button" onClick={onCancel} disabled={busy}>
+          <Button variant="secondary" type="button" onClick={onCancel} disabled={cancelLocked}>
             {t("bookingWidget.payment.cancel")}
           </Button>
         )}
@@ -348,6 +363,7 @@ export function PaymentStep({
             onProcessingChange={setIsProcessing}
             onCancel={onCancel}
             finalizing={finalizing}
+            cardAuthorized={cardAuthorized || Boolean(finalizeError)}
           />
         </Elements>
       ) : (
