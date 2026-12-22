@@ -26,7 +26,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const require_ = createRequire(import.meta.url);
 
 const CONFIGS = [
-  "apps/rialto-web/playwright.config.ts",
+  "apps/rialto-web/playwright.visual.config.ts",
   "apps/marketing/playwright.visual.config.ts",
   "apps/hospitality/playwright.visual.config.ts",
 ];

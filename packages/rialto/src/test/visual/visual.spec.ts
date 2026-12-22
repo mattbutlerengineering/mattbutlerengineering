@@ -7,16 +7,12 @@
  * Story IDs follow Storybook's naming convention:
  *   kebab-case(meta.title).replace("/", "-") + "--" + kebab-case(exportName)
  *
- * Update baselines after intentional visual changes:
- *   pnpm --dir packages/rialto test:visual:update
- *
- * NOTE: Rendering is hermetic — the Storybook preview loads vendored woff2
- * fonts (.storybook/fonts/), never the network or OS fallback fonts. Baselines
- * are Linux CI renders; macOS renders differ (antialiasing) and must never be
- * committed. To regenerate after an intentional visual change: push, let the
- * rialto-visual workflow fail, download its `visual-regression-diffs`
- * artifact, and copy the `*-actual.png` files over the failing baselines
- * (see #3303/#3305 for the sanctioned flow).
+ * Baselines are not tracked: CI captures them on main and plants them in
+ * __screenshots__/ on a PR (scripts/visual-baselines.mjs). Rendering is
+ * hermetic — the Storybook preview loads vendored woff2 fonts
+ * (.storybook/fonts/), never the network or OS fallback fonts. Merging an
+ * intentional change approves the new baseline; for a local before/after,
+ * run `pnpm --dir packages/rialto test:visual:update` on the base branch first.
  *
  * NOTE: This harness does NOT rely on Storybook's play() autorun (broke in
  * Storybook 10.5.0 — see #3518). Stories whose interacted state is part of
@@ -246,10 +242,14 @@ async function loadStory(page: Page, storyId: string): Promise<void> {
   });
   // Tell framer-motion to skip all motion
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto(buildStoryUrl(storyId));
-  // Wait for lazy images/network to settle, then for the vendored webfonts —
-  // a screenshot taken before fonts.ready would capture fallback glyphs.
-  await page.waitForLoadState("networkidle");
+  await page.goto(buildStoryUrl(storyId), { waitUntil: "load" });
+  // Wait for Storybook to mount the story and for vendored webfonts — a
+  // screenshot taken before fonts.ready would capture fallback glyphs.
+  await page.waitForFunction(
+    () =>
+      (document.getElementById("storybook-root")?.childElementCount ?? 0) > 0 ||
+      document.querySelector("[role='dialog']") !== null
+  );
   await page.evaluate(() => document.fonts.ready);
 }
 

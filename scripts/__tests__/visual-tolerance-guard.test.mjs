@@ -16,18 +16,18 @@ const ROOT = resolve(__dirname, "../..");
 const SUITES = [
   {
     app: "rialto-web",
-    configPath: "apps/rialto-web/playwright.config.ts",
-    specPath: "apps/rialto-web/e2e/visual.spec.ts",
+    configPath: "apps/rialto-web/playwright.visual.config.ts",
+    specPaths: ["apps/rialto-web/e2e/visual.spec.ts"],
   },
   {
     app: "marketing",
     configPath: "apps/marketing/playwright.visual.config.ts",
-    specPath: "apps/marketing/e2e/visual.spec.ts",
+    specPaths: ["apps/marketing/e2e/visual.spec.ts"],
   },
   {
     app: "hospitality",
     configPath: "apps/hospitality/playwright.visual.config.ts",
-    specPath: "apps/hospitality/e2e/visual.spec.ts",
+    specPaths: ["apps/hospitality/e2e/visual.spec.ts", "apps/hospitality/e2e/chat-visual.spec.ts"],
   },
 ];
 
@@ -74,10 +74,9 @@ const PROVENANCE_RUN =
 const PROVENANCE_VALUES =
   /^\s*\/\/\s*noise-floor-values:\s*threshold=(\d[\d_]*(?:\.[\d_]+)?)\s+maxDiffPixels=(\d[\d_]*(?:\.[\d_]+)?)\s*$/m;
 
-describe.each(SUITES)("$app visual tolerance — the drift guard", ({ configPath, specPath }) => {
+describe.each(SUITES)("$app visual tolerance — the drift guard", ({ configPath, specPaths }) => {
   const CONFIG_PATH = configPath;
   const CONFIG = readFileSync(resolve(ROOT, configPath), "utf8");
-  const SPEC = readFileSync(resolve(ROOT, specPath), "utf8");
   const directives = readToleranceDirectives(CONFIG);
 
   it("declares `threshold` explicitly instead of inheriting Playwright's default", () => {
@@ -111,15 +110,17 @@ describe.each(SUITES)("$app visual tolerance — the drift guard", ({ configPath
   it("lets no `toHaveScreenshot` call site override the suite-wide tolerance", () => {
     // 49 per-snapshot knobs are 49 places to loosen the suite quietly. One
     // suite-wide declaration is the only surface this guard has to watch, so the
-    // spec's call sites must pass none of the three directives. Today all four
-    // pass only `timeout`.
-    const callSites = [...SPEC.matchAll(/toHaveScreenshot\s*\(([\s\S]*?)\)\s*;/g)];
-    expect(callSites.length).toBeGreaterThan(0);
+    // spec's call sites must pass none of the three directives.
+    for (const specPath of specPaths) {
+      const spec = readFileSync(resolve(ROOT, specPath), "utf8");
+      const callSites = [...spec.matchAll(/toHaveScreenshot\s*\(([\s\S]*?)\)\s*;/g)];
+      expect(callSites.length, specPath).toBeGreaterThan(0);
 
-    for (const [, args] of callSites) {
-      expect(args).not.toMatch(/\bthreshold\s*:/);
-      expect(args).not.toMatch(/\bmaxDiffPixels\s*:/);
-      expect(args).not.toMatch(/\bmaxDiffPixelRatio\s*:/);
+      for (const [, args] of callSites) {
+        expect(args, specPath).not.toMatch(/\bthreshold\s*:/);
+        expect(args, specPath).not.toMatch(/\bmaxDiffPixels\s*:/);
+        expect(args, specPath).not.toMatch(/\bmaxDiffPixelRatio\s*:/);
+      }
     }
   });
 

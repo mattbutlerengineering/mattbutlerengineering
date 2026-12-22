@@ -79,16 +79,17 @@ describe("rialto-web e2e workflow coverage", () => {
 
   it("each excluded spec is run by its own job/step", () => {
     expect(workflow).toMatch(
-      /pnpm exec playwright test [^\n]*--config apps\/rialto-web\/playwright\.config\.ts apps\/rialto-web\/e2e\/visual\.spec\.ts/
+      /pnpm exec playwright test [^\n]*--config apps\/rialto-web\/playwright\.visual\.config\.ts apps\/rialto-web\/e2e\/visual\.spec\.ts/
     );
     expect(workflow).toMatch(
       /pnpm exec playwright test --config apps\/rialto-web\/playwright\.csp\.config\.ts apps\/rialto-web\/e2e\/csp\.spec\.ts/
     );
     // The base config must keep ignoring csp.spec.ts (it would prove nothing
-    // under the dev server), or the functional glob above would be wrong.
-    expect(readFileSync(PLAYWRIGHT_CONFIG_PATH, "utf8")).toMatch(
-      /testIgnore:\s*"\*\*\/csp\.spec\.ts"/
-    );
+    // under the dev server) and visual.spec.ts (which belongs to
+    // playwright.visual.config.ts), or the functional glob above would be wrong.
+    const baseConfig = readFileSync(PLAYWRIGHT_CONFIG_PATH, "utf8");
+    expect(baseConfig).toContain('"**/csp.spec.ts"');
+    expect(baseConfig).toContain('"**/visual.spec.ts"');
   });
 
   it.each([

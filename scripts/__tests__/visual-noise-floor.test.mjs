@@ -399,28 +399,35 @@ describe("per-app path resolution — the `app` dispatch input (ui-quality-loop 
     expect(APPS).toEqual(["rialto-web", "marketing", "hospitality"]);
   });
 
-  it("keeps rialto-web on its production config — the one its visual job runs", () => {
+  it("resolves rialto-web to its playwright.visual.config.ts and its own perturbed config", () => {
     expect(appPaths("rialto-web")).toEqual({
       spec: "apps/rialto-web/e2e/visual.spec.ts",
       screenshots: "apps/rialto-web/e2e/screenshots",
-      config: "apps/rialto-web/playwright.config.ts",
+      config: "apps/rialto-web/playwright.visual.config.ts",
       perturbedConfig: "apps/rialto-web/playwright.noise-floor.config.ts",
       packageJson: "apps/rialto-web/package.json",
     });
   });
 
-  it.each(["marketing", "hospitality"])(
-    "resolves %s to its playwright.visual.config.ts and its own perturbed config",
-    (app) => {
-      expect(appPaths(app)).toEqual({
-        spec: `apps/${app}/e2e/visual.spec.ts`,
-        screenshots: `apps/${app}/e2e/screenshots`,
-        config: `apps/${app}/playwright.visual.config.ts`,
-        perturbedConfig: `apps/${app}/playwright.noise-floor.config.ts`,
-        packageJson: `apps/${app}/package.json`,
-      });
-    }
-  );
+  it("resolves marketing to its playwright.visual.config.ts and its own perturbed config", () => {
+    expect(appPaths("marketing")).toEqual({
+      spec: "apps/marketing/e2e/visual.spec.ts",
+      screenshots: "apps/marketing/e2e/screenshots",
+      config: "apps/marketing/playwright.visual.config.ts",
+      perturbedConfig: "apps/marketing/playwright.noise-floor.config.ts",
+      packageJson: "apps/marketing/package.json",
+    });
+  });
+
+  it("resolves hospitality to both visual specs and its playwright.visual.config.ts", () => {
+    expect(appPaths("hospitality")).toEqual({
+      spec: "apps/hospitality/e2e/visual.spec.ts apps/hospitality/e2e/chat-visual.spec.ts",
+      screenshots: "apps/hospitality/e2e/screenshots",
+      config: "apps/hospitality/playwright.visual.config.ts",
+      perturbedConfig: "apps/hospitality/playwright.noise-floor.config.ts",
+      packageJson: "apps/hospitality/package.json",
+    });
+  });
 
   it("refuses an unknown app rather than defaulting", () => {
     expect(() => appPaths("gen")).toThrow(/unknown app "gen"/);
@@ -450,7 +457,7 @@ describe("per-app path resolution — the `app` dispatch input (ui-quality-loop 
     );
     expect(out.trim().split("\n")).toEqual([
       "config=apps/hospitality/playwright.noise-floor.config.ts",
-      "spec=apps/hospitality/e2e/visual.spec.ts",
+      "spec=apps/hospitality/e2e/visual.spec.ts apps/hospitality/e2e/chat-visual.spec.ts",
       "screenshots=apps/hospitality/e2e/screenshots",
       "package_json=apps/hospitality/package.json",
     ]);

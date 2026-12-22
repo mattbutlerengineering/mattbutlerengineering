@@ -17,11 +17,88 @@ import { loadRecording, routeChatStream } from "./fixtures/chat-stream/harness.j
  */
 
 const FIXED_NOW = new Date("2026-06-15T17:30:00Z");
+const DAY = FIXED_NOW.toISOString().slice(0, 10);
+const at = (hhmm: string) => `${DAY}T${hhmm}:00.000Z`;
+const VENUE = { id: "ven_e2e_001", name: "E2E Test Bistro", slug: "e2e-test-bistro" } as const;
 
-// Pin time before mockedPage's initial navigation, including the resized drawer.
-const test = base.extend({
-  page: async ({ page }, use) => {
+const isAppApi = (url: URL) =>
+  url.hostname === "localhost" && /^\/(api|public)\//.test(url.pathname);
+
+const RESERVATIONS_LIST = new URL("fixtures/reservations-list.json", import.meta.url);
+const FLOOR_PLAN_DETAIL = (
+  JSON.parse(
+    readFileSync(new URL("fixtures/floor-plan-detail-visual.json", import.meta.url), "utf8")
+  ) as { data: unknown }
+).data;
+
+function reservationsOnFixedDay(): object {
+  const fixture = JSON.parse(readFileSync(RESERVATIONS_LIST, "utf8")) as {
+    data: Array<Record<string, unknown>>;
+  };
+  const wallClock = (iso: unknown) => at(String(iso).slice(11, 16));
+  return {
+    ...fixture,
+    data: fixture.data.map((r) => ({
+      ...r,
+      date: DAY,
+      startTime: wallClock(r.startTime),
+      endTime: wallClock(r.endTime),
+    })),
+  };
+}
+
+// Pin time, fail closed on unmocked APIs/missing fonts, rebase OIDC expiry, and
+// hold SSE open before mockedPage's initial navigation, including the drawer.
+const test = base.extend<{ unmockedApi: string[] }>({
+  // eslint-disable-next-line no-empty-pattern -- Playwright's fixture signature
+  unmockedApi: async ({}, use) => {
+    await use([]);
+  },
+  page: async ({ page, unmockedApi }, use) => {
     await pinClock(page, FIXED_NOW);
+    await page.route(isAppApi, (route) => {
+      const url = new URL(route.request().url());
+      unmockedApi.push(`${route.request().method()} ${url.pathname}${url.search}`);
+      return route.fulfill({ status: 599, contentType: "text/plain", body: "unmocked" });
+    });
+    await page.route(isFontRequest, (route) => {
+      const url = new URL(route.request().url());
+      if (url.hostname === "fonts.googleapis.com") {
+        return route.fulfill({ status: 200, contentType: "text/css", body: FONT_CSS });
+      }
+      const font = FONT_FILES[url.pathname.split("/").pop() ?? ""];
+      if (font !== undefined) {
+        return route.fulfill({ status: 200, contentType: "font/woff2", body: font });
+      }
+      unmockedApi.push(`${route.request().method()} ${url.host}${url.pathname}`);
+      return route.fulfill({ status: 599, contentType: "text/plain", body: "unmocked" });
+    });
+    await page.addInitScript(
+      (iat) => {
+        const exp = iat + 3600;
+        for (const key of Object.keys(localStorage)) {
+          if (!key.startsWith("oidc.user:")) continue;
+          const user = JSON.parse(localStorage.getItem(key) ?? "{}") as Record<string, unknown>;
+          const profile = { ...(user.profile as object), iat, exp };
+          localStorage.setItem(key, JSON.stringify({ ...user, expires_at: exp, profile }));
+        }
+      },
+      Math.floor(FIXED_NOW.getTime() / 1000)
+    );
+    await page.addInitScript(() => {
+      const realFetch = window.fetch.bind(window);
+      window.fetch = (input, init) => {
+        const url = input instanceof Request ? input.url : String(input);
+        if (!/\/api\/v1\/events\/stream(\?|$)/.test(url)) return realFetch(input, init);
+        const frame = 'event: connected\ndata: {"message":"Connected to event stream"}\n\n';
+        const body = new ReadableStream<Uint8Array>({
+          start: (controller) => controller.enqueue(new TextEncoder().encode(frame)),
+        });
+        return Promise.resolve(
+          new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } })
+        );
+      };
+    });
     await use(page);
   },
 });
@@ -77,24 +154,10 @@ const FONT_FILES: Record<string, Buffer> = Object.fromEntries(
 const isFontRequest = (url: URL) =>
   url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com";
 
-async function routeFrozenFonts(page: Page) {
-  await page.route(isFontRequest, (route) => {
-    const url = new URL(route.request().url());
-    if (url.hostname === "fonts.googleapis.com") {
-      return route.fulfill({ status: 200, contentType: "text/css", body: FONT_CSS });
-    }
-    const font = FONT_FILES[url.pathname.split("/").pop() ?? ""];
-    return font === undefined
-      ? route.abort()
-      : route.fulfill({ status: 200, contentType: "font/woff2", body: font });
-  });
-}
-
 test.describe("Chat scripted turns, visual", () => {
   for (const { recording, settled } of TURNS) {
     for (const { width, height } of VIEWPORTS) {
-      test(`${recording} @ ${width}x${height}`, async ({ mockedPage: page }) => {
-        await routeFrozenFonts(page);
+      test(`${recording} @ ${width}x${height}`, async ({ mockedPage: page, unmockedApi }) => {
         await routeChatStream(page, [loadRecording(recording)]);
         await page.setViewportSize({ width, height });
         await page.emulateMedia({ reducedMotion: "reduce" });
@@ -104,6 +167,7 @@ test.describe("Chat scripted turns, visual", () => {
         await input.press("Enter");
         await settled(page);
         await prepareVisualScroll(page);
+        expect(unmockedApi, `${recording} reached API requests no mock answered`).toEqual([]);
         await expect(page).toHaveScreenshot(`chat-${recording}@${width}x${height}.png`, {
           fullPage: true,
           timeout: 15_000,
@@ -113,8 +177,20 @@ test.describe("Chat scripted turns, visual", () => {
   }
 });
 
-test("resized staff chat drawer and resize handle", async ({ mockedPage: page }) => {
-  await routeFrozenFonts(page);
+test("resized staff chat drawer and resize handle", async ({ mockedPage: page, unmockedApi }) => {
+  const reservations = reservationsOnFixedDay();
+  await page.route(/\/api\/v1\/reservations\?/, (r) =>
+    r.fulfill({ status: 200, json: reservations })
+  );
+  await page.route(/\/api\/v1\/reservations\/metrics\/autopilot-proposals\?/, (r) =>
+    r.fulfill({ status: 200, json: { data: { date: DAY, venueId: VENUE.id, moves: [] } } })
+  );
+  await page.route(/\/api\/v1\/venues\/[^/?]+\/table-statuses$/, (r) =>
+    r.fulfill({ status: 200, json: { data: [{ tableId: "tbl_e2e_001", status: "available" }] } })
+  );
+  await page.route(/\/api\/v1\/floor-plans\/fp_e2e_001$/, (r) =>
+    r.fulfill({ status: 200, json: { data: FLOOR_PLAN_DETAIL } })
+  );
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("timeline");
@@ -123,5 +199,6 @@ test("resized staff chat drawer and resize handle", async ({ mockedPage: page })
   await drawer.getByRole("separator", { name: "Resize chat" }).press("End");
   await expect(drawer).toHaveCSS("width", "720px");
   await prepareVisualScroll(page);
+  expect(unmockedApi, "chat drawer reached API requests no mock answered").toEqual([]);
   await expect(drawer).toHaveScreenshot("chat-drawer-resized@1280x720.png");
 });

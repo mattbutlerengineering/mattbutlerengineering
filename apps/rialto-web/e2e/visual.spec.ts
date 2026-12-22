@@ -6,29 +6,9 @@
  * e2e/screenshots/ on a PR (scripts/visual-baselines.mjs).
  */
 
+import type { BrowserContext, Page } from "@playwright/test";
 import { test, expect } from "@playwright/test";
 import { routeFrozenFonts } from "./support/frozen-fonts";
-
-/* ── Shared setup ──────────────────────────────── */
-
-// Fonts come from the repo, never from Google (#11434). Registered first, so it
-// is in place before any navigation below.
-let missingFonts: readonly string[] = [];
-
-test.beforeEach(async ({ page }) => {
-  missingFonts = await routeFrozenFonts(page);
-});
-
-test.afterEach(() => {
-  expect(missingFonts, "font requests with no frozen copy").toEqual([]);
-});
-
-test.beforeEach(async ({ page }) => {
-  // Force reduced motion BEFORE navigation so animations never start
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("visual-test");
-  await page.waitForLoadState("networkidle");
-});
 
 /* ── Light mode sections ───────────────────────── */
 
@@ -71,15 +51,6 @@ const lightSections = [
   "tape-chart-overlaps",
 ] as const;
 
-for (const id of lightSections) {
-  test(`light / ${id}`, async ({ page }) => {
-    const section = page.getByTestId(id);
-    await expect(section).toHaveScreenshot(`light-${id}.png`, {
-      timeout: 15_000,
-    });
-  });
-}
-
 /* ── Dark mode sections ────────────────────────── */
 
 const darkSections = [
@@ -94,14 +65,50 @@ const darkSections = [
   "dark-tape-chart",
 ] as const;
 
-for (const id of darkSections) {
-  test(`dark / ${id}`, async ({ page }) => {
-    const section = page.getByTestId(id);
-    await expect(section).toHaveScreenshot(`dark-${id}.png`, {
-      timeout: 15_000,
+/* ── Shared /visual-test harness (loaded once, ADR-074) ── */
+
+test.describe("visual-test harness", () => {
+  let context: BrowserContext;
+  let sharedPage: Page;
+
+  test.beforeAll(async ({ browser, baseURL }) => {
+    context = await browser.newContext({
+      baseURL,
+      viewport: { width: 1280, height: 720 },
+      reducedMotion: "reduce",
+      timezoneId: "UTC",
     });
+    sharedPage = await context.newPage();
+    // Fonts come from the repo, never from Google (#11434).
+    const missingFonts = await routeFrozenFonts(sharedPage);
+    await sharedPage.goto("visual-test", { waitUntil: "domcontentloaded" });
+    await expect(sharedPage.getByTestId(lightSections[0])).toBeVisible();
+    await sharedPage.evaluate(() => document.fonts.ready);
+    expect(missingFonts, "font requests with no frozen copy").toEqual([]);
   });
-}
+
+  test.afterAll(async () => {
+    await context?.close();
+  });
+
+  for (const id of lightSections) {
+    test(`light / ${id}`, async () => {
+      const section = sharedPage.getByTestId(id);
+      await expect(section).toHaveScreenshot(`light-${id}.png`, {
+        timeout: 15_000,
+      });
+    });
+  }
+
+  for (const id of darkSections) {
+    test(`dark / ${id}`, async () => {
+      const section = sharedPage.getByTestId(id);
+      await expect(section).toHaveScreenshot(`dark-${id}.png`, {
+        timeout: 15_000,
+      });
+    });
+  }
+});
 
 /* ── Neon Sign shape gallery (own route) ───────── */
 
@@ -121,6 +128,16 @@ test.describe("neon sign shapes", () => {
   // captions) so the element is never scrolled or clipped by the viewport.
   test.use({ viewport: { width: 1280, height: 2400 } });
 
+  let missingFonts: readonly string[] = [];
+
+  test.beforeEach(async ({ page }) => {
+    missingFonts = await routeFrozenFonts(page);
+  });
+
+  test.afterEach(() => {
+    expect(missingFonts, "font requests with no frozen copy").toEqual([]);
+  });
+
   for (const scheme of ["light", "dark"] as const) {
     test(`${scheme} / neon-sign-shapes`, async ({ page }) => {
       await page.addInitScript(() => {
@@ -133,9 +150,9 @@ test.describe("neon sign shapes", () => {
         );
       });
       await page.emulateMedia({ reducedMotion: "reduce", colorScheme: scheme });
-      await page.goto("components/neon-sign");
-      await page.waitForLoadState("networkidle");
+      await page.goto("components/neon-sign", { waitUntil: "domcontentloaded" });
       await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
+      await expect(page.getByTestId("neon-sign-shapes")).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
 
       // Hide fixed/sticky chrome (GlobalNav, floating controls). The viewport
@@ -176,7 +193,11 @@ test.describe("telemetry HUD", () => {
   // removes that scroll.
   test.use({ viewport: { width: 1280, height: 1000 } });
 
+  let missingFonts: readonly string[] = [];
+
   test.beforeEach(async ({ page }) => {
+    missingFonts = await routeFrozenFonts(page);
+    await page.emulateMedia({ reducedMotion: "reduce" });
     // Pre-consent: the cookie banner is `position: fixed` and paints over the
     // bottom of the HUD, so without this the baselines capture the banner
     // instead of the event ticker — and any future change to its copy would
@@ -191,8 +212,13 @@ test.describe("telemetry HUD", () => {
         })
       );
     });
-    await page.goto("demos/telemetry?frozen=1");
-    await page.waitForLoadState("networkidle");
+    await page.goto("demos/telemetry?frozen=1", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("[data-feed-state]")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+  });
+
+  test.afterEach(() => {
+    expect(missingFonts, "font requests with no frozen copy").toEqual([]);
   });
 
   test("game vibe", async ({ page }) => {
@@ -203,6 +229,7 @@ test.describe("telemetry HUD", () => {
 
   test("default vibe", async ({ page }) => {
     await page.getByRole("radio", { name: "Default" }).click();
+    await page.evaluate(() => document.fonts.ready);
 
     await expect(page.locator("[data-feed-state]")).toHaveScreenshot("telemetry-default.png", {
       timeout: 15_000,
