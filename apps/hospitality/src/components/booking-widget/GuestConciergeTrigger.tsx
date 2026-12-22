@@ -39,13 +39,13 @@ export function readBookingPrefill(searchParams: URLSearchParams): BookingPrefil
   const party = Number(searchParams.get("partySize"));
   const partySize =
     Number.isInteger(party) && party >= 1 ? Math.min(MAX_PREFILL_PARTY_SIZE, party) : 2;
-  const sectionId = searchParams.get("sectionId");
-  const tableId = searchParams.get("tableId");
+  const sectionId = searchParams.get("sectionId") || null;
+  const tableId = searchParams.get("tableId") || null;
   return {
     key: `${date}:${partySize}`,
     date,
     partySize,
-    timeSlot: searchParams.get("timeSlot") ?? undefined,
+    timeSlot: searchParams.get("timeSlot") || undefined,
     ...(sectionId !== null ? { sectionId } : {}),
     ...(tableId !== null ? { tableId } : {}),
   };
