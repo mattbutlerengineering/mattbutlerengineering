@@ -718,39 +718,49 @@ export const venueService = {
       }
       if (data.noShowFeePercent !== undefined) updateData.noShowFeePercent = data.noShowFeePercent;
 
-      // Safe top-level flag merges (autoWinBackEnabled #12879, guestBotEnabled #12949):
-      // read-modify-write inside a venue-scoped transaction so toggling either flag never
-      // clobbers concurrent edits to settings.theme, settings.profile, settings.experiences,
-      // or settings.tonightNote.
+      // Safe atomic settings merges (settingsPatch, autoWinBackEnabled #12879,
+      // guestBotEnabled #12949): lock the venue row FOR UPDATE inside a
+      // venue-scoped transaction so concurrent writes to sibling keys never
+      // overwrite each other.
       if (
-        (data.autoWinBackEnabled !== undefined || data.guestBotEnabled !== undefined) &&
-        data.settings === undefined
+        data.settingsPatch !== undefined ||
+        ((data.autoWinBackEnabled !== undefined || data.guestBotEnabled !== undefined) &&
+          data.settings === undefined)
       ) {
         const mergedVenue = await inVenueTransaction(prisma, id, async (tx) => {
+          await tx.$queryRaw`SELECT id FROM venues WHERE id = ${id} FOR UPDATE`;
           const existing = await tx.venue.findUnique({
             where: { id },
             select: { settings: true },
           });
           if (!existing) return null;
-          const stored: Prisma.JsonObject =
+          const stored: Record<string, unknown> =
             existing.settings &&
             typeof existing.settings === "object" &&
             !Array.isArray(existing.settings)
-              ? existing.settings
+              ? { ...existing.settings }
               : {};
+          if (data.settingsPatch !== undefined) {
+            for (const [key, value] of Object.entries(data.settingsPatch)) {
+              if (key === "__proto__" || key === "constructor" || key === "prototype") continue;
+              if (value === null) {
+                delete stored[key];
+              } else if (value !== undefined) {
+                stored[key] = value;
+              }
+            }
+          }
+          if (data.autoWinBackEnabled !== undefined) {
+            stored.autoWinBackEnabled = data.autoWinBackEnabled;
+          }
+          if (data.guestBotEnabled !== undefined) {
+            stored.guestBotEnabled = data.guestBotEnabled;
+          }
           return tx.venue.update({
             where: { id },
             data: {
               ...updateData,
-              settings: {
-                ...stored,
-                ...(data.autoWinBackEnabled !== undefined
-                  ? { autoWinBackEnabled: data.autoWinBackEnabled }
-                  : {}),
-                ...(data.guestBotEnabled !== undefined
-                  ? { guestBotEnabled: data.guestBotEnabled }
-                  : {}),
-              },
+              settings: stored as Prisma.InputJsonValue,
             },
             include: { venueGroup: true },
           });

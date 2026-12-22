@@ -173,6 +173,10 @@ export interface CreateVenueRequest {
   settings?: VenueSettings;
 }
 
+export type VenueSettingsPatch = {
+  [K in keyof VenueSettings]?: VenueSettings[K] | null;
+} & Record<string, unknown>;
+
 export interface UpdateVenueRequest {
   venueGroupId?: string | null;
   name?: string;
@@ -181,6 +185,8 @@ export interface UpdateVenueRequest {
   currencyCode?: string;
   operatingHours?: OperatingHours | null;
   settings?: VenueSettings | null;
+  /** Atomic key-level merge into `Venue.settings`; explicit `null` removes that key. */
+  settingsPatch?: VenueSettingsPatch;
   guestTableChoice?: boolean;
   /** Safe top-level toggle merged into `settings.autoWinBackEnabled` without clobbering sibling settings (#12879). */
   autoWinBackEnabled?: boolean;

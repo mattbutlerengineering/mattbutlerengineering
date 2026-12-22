@@ -13,7 +13,6 @@ import {
   TextArea,
   useToast,
 } from "@mattbutlerengineering/rialto";
-import type { VenueSettings } from "@mbe/types";
 import { VENUE_DESCRIPTION_MAX_LENGTH } from "@mbe/types/schemas";
 import { useVenue } from "../../contexts/VenueContext.js";
 import { useUpdateVenue } from "../../hooks/useVenues.js";
@@ -47,19 +46,6 @@ const ERROR_KEYS = {
 type SavePhase = "idle" | "saving" | "invalid" | "failed";
 
 /* ── Helpers ────────────────────────────────── */
-
-/**
- * Rebuilds `settings` with the new profile, leaving every other operational
- * key untouched. The profile key is dropped entirely when the operator
- * cleared every field, so an empty object never lands in the row.
- */
-function withProfile(
-  settings: VenueSettings | null,
-  profile: VenueSettings["profile"]
-): VenueSettings {
-  const { profile: _replaced, ...rest } = settings ?? {};
-  return Object.keys(profile ?? {}).length > 0 ? { ...rest, profile } : { ...rest };
-}
 
 /* ── Fields ─────────────────────────────────── */
 
@@ -172,7 +158,11 @@ export function VenueProfileCard() {
     try {
       await updateVenueMutation.mutateAsync({
         venueId: selectedVenueId,
-        data: { settings: withProfile(selectedVenue?.settings ?? null, result.profile) },
+        data: {
+          settingsPatch: {
+            profile: Object.keys(result.profile ?? {}).length > 0 ? result.profile : null,
+          },
+        },
       });
       setPhase("idle");
       toast({ title: t("settings.profile.saved"), variant: "success" });

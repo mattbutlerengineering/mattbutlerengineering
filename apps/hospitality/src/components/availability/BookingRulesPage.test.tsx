@@ -96,10 +96,11 @@ describe("BookingRulesPage", () => {
     expect(mutateAsync).toHaveBeenCalledWith({
       venueId: "venue-1",
       data: {
-        settings: {
+        settingsPatch: {
+          maxAdvanceBooking: null,
           minAdvanceBooking: 2,
           maxPartySize: 10,
-          profile: { website: "https://oak.example.com" },
+          pacingRules: null,
         },
       },
     });
@@ -108,10 +109,11 @@ describe("BookingRulesPage", () => {
     // Undo puts back the three values this save replaced: 60 days, no notice, parties up to 10.
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2));
-    expect(mutateAsync.mock.calls[1]?.[0].data.settings).toEqual({
+    expect(mutateAsync.mock.calls[1]?.[0].data.settingsPatch).toEqual({
       maxAdvanceBooking: 60,
+      minAdvanceBooking: null,
       maxPartySize: 10,
-      profile: { website: "https://oak.example.com" },
+      pacingRules: null,
     });
   });
 
@@ -144,7 +146,12 @@ describe("BookingRulesPage", () => {
     fireEvent.change(windowMin, { target: { value: "" } });
     fireEvent.click(save());
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
-    expect(mutateAsync.mock.calls[0]?.[0].data.settings).toEqual({ maxPartySize: 10 });
+    expect(mutateAsync.mock.calls[0]?.[0].data.settingsPatch).toEqual({
+      maxAdvanceBooking: null,
+      minAdvanceBooking: null,
+      maxPartySize: 10,
+      pacingRules: null,
+    });
   });
 
   it("refuses a pacing window without a cap", () => {

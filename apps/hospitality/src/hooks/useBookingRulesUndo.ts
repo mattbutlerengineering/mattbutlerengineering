@@ -4,7 +4,7 @@ import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useToast } from "@mattbutlerengineering/rialto";
 import type { Venue } from "@mbe/types";
 import {
-  withBookingRules,
+  bookingRulesPatch,
   type BookingRulesForm,
 } from "../components/availability/booking-rules.js";
 import { describeApiError } from "../lib/describe-api-error.js";
@@ -55,7 +55,7 @@ export function useBookingRulesUndo() {
         });
       const undo = async () => {
         const venue = venueInCache(queryClient, venueId);
-        // Writing three values onto settings nobody can read would erase every other key.
+        // Require the cached venue so bookingRulesPatch preserves pacingRules.slice(1).
         if (!venue) {
           failed();
           return;
@@ -63,7 +63,7 @@ export function useBookingRulesUndo() {
         try {
           await mutateAsync({
             venueId,
-            data: { settings: withBookingRules(venue.settings, previous) },
+            data: { settingsPatch: bookingRulesPatch(venue.settings, previous) },
           });
         } catch (error) {
           failed(describeApiError(error).detail);

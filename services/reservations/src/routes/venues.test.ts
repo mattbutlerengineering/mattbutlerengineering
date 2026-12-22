@@ -2191,6 +2191,106 @@ describe("Venue Routes — settings.tonightNote is owner-only (#8652)", () => {
     expect(res.body).toContain("200");
     expect(venueService.update).not.toHaveBeenCalled();
   });
+
+  it("lets a manager save settingsPatch without tonightNote even when a note is stored", async () => {
+    vi.mocked(venueService.getById).mockResolvedValue({
+      ...mockVenue,
+      settings: { tonightNote: "Park on Elm St" },
+    });
+    vi.mocked(venueService.update).mockResolvedValue(mockVenue);
+    buildAppAs("manager");
+    const res = await app.inject({
+      method: "PATCH",
+      url: NOTE_URL,
+      headers: { authorization: "Bearer t" },
+      payload: {
+        settingsPatch: {
+          theme: { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" },
+        },
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(venueService.update).toHaveBeenCalledWith("venue-123", {
+      settingsPatch: {
+        theme: { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" },
+      },
+    });
+  });
+
+  it("rejects a manager whose settingsPatch sets or clears tonightNote", async () => {
+    vi.mocked(venueService.getById).mockResolvedValue({
+      ...mockVenue,
+      settings: { tonightNote: "Park on Elm St" },
+    });
+    vi.mocked(venueService.update).mockResolvedValue(mockVenue);
+    buildAppAs("manager");
+    for (const settingsPatch of [{ tonightNote: "New note" }, { tonightNote: null }]) {
+      const res = await app.inject({
+        method: "PATCH",
+        url: NOTE_URL,
+        headers: { authorization: "Bearer t" },
+        payload: { settingsPatch },
+      });
+      expect(res.statusCode).toBe(403);
+    }
+    expect(venueService.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects payloads providing both settings and settingsPatch with 400", async () => {
+    buildAppAs("owner");
+    for (const settings of [{ maxPartySize: 8 }, null]) {
+      const res = await app.inject({
+        method: "PATCH",
+        url: NOTE_URL,
+        headers: { authorization: "Bearer t" },
+        payload: { settings, settingsPatch: { tonightNote: "Hi" } },
+      });
+      expect(res.statusCode).toBe(400);
+    }
+    expect(venueService.update).not.toHaveBeenCalled();
+  });
+
+  it("lets an owner set and clear tonightNote via settingsPatch and rejects over-limit notes", async () => {
+    vi.mocked(venueService.update).mockResolvedValue(mockVenue);
+    buildAppAs("owner");
+    const setRes = await app.inject({
+      method: "PATCH",
+      url: NOTE_URL,
+      headers: { authorization: "Bearer t" },
+      payload: { settingsPatch: { tonightNote: "Open patio" } },
+    });
+    expect(setRes.statusCode).toBe(200);
+    const clearRes = await app.inject({
+      method: "PATCH",
+      url: NOTE_URL,
+      headers: { authorization: "Bearer t" },
+      payload: { settingsPatch: { tonightNote: null } },
+    });
+    expect(clearRes.statusCode).toBe(200);
+    const badRes = await app.inject({
+      method: "PATCH",
+      url: NOTE_URL,
+      headers: { authorization: "Bearer t" },
+      payload: { settingsPatch: { tonightNote: "x".repeat(201) } },
+    });
+    expect(badRes.statusCode).toBe(400);
+  });
+
+  it("lets a manager pass settingsPatch when tonightNote matches the stored note", async () => {
+    vi.mocked(venueService.getById).mockResolvedValue({
+      ...mockVenue,
+      settings: { tonightNote: "Park on Elm St" },
+    });
+    vi.mocked(venueService.update).mockResolvedValue(mockVenue);
+    buildAppAs("manager");
+    const res = await app.inject({
+      method: "PATCH",
+      url: NOTE_URL,
+      headers: { authorization: "Bearer t" },
+      payload: { settingsPatch: { tonightNote: "Park on Elm St" } },
+    });
+    expect(res.statusCode).toBe(200);
+  });
 });
 
 /**

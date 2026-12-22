@@ -150,7 +150,7 @@ function VenueThemeEditor({ venue }: { venue: Venue }) {
     try {
       await update.mutateAsync({
         venueId: venue.id,
-        data: { settings: { ...venue.settings, theme } },
+        data: { settingsPatch: { theme } },
       });
     } catch (err) {
       setError(describeApiError(err).detail);

@@ -131,8 +131,7 @@ describe("VenueProfileCard", () => {
       expect(mutateAsync).toHaveBeenCalledWith({
         venueId: "venue-1",
         data: {
-          settings: {
-            maxPartySize: 12,
+          settingsPatch: {
             profile: { ...PROFILE, website: "https://new.example.com" },
           },
         },
@@ -152,7 +151,7 @@ describe("VenueProfileCard", () => {
     await waitFor(() => {
       expect(mutateAsync).toHaveBeenCalledWith({
         venueId: "venue-1",
-        data: { settings: { maxPartySize: 12 } },
+        data: { settingsPatch: { profile: null } },
       });
     });
   });

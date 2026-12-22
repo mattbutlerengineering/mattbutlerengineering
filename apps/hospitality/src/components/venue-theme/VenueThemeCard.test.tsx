@@ -93,8 +93,7 @@ describe("VenueThemeCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save theme" }));
     await waitFor(() => expect(update).toHaveBeenCalled());
     expect(update).toHaveBeenCalledWith("v1", {
-      settings: {
-        maxPartySize: 8,
+      settingsPatch: {
         theme: { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" },
       },
     });
@@ -135,8 +134,7 @@ describe("VenueThemeCard — palette from a logo", () => {
     fireEvent.click(save());
     await waitFor(() => expect(update).toHaveBeenCalled());
     expect(update).toHaveBeenCalledWith("v1", {
-      settings: {
-        maxPartySize: 8,
+      settingsPatch: {
         theme: { accent: "#7a1f3d", accentHover: "#8a3a54", source: "extracted" },
       },
     });
@@ -151,8 +149,7 @@ describe("VenueThemeCard — palette from a logo", () => {
     fireEvent.click(save());
     await waitFor(() => expect(update).toHaveBeenCalled());
     expect(update).toHaveBeenCalledWith("v1", {
-      settings: {
-        maxPartySize: 8,
+      settingsPatch: {
         theme: { accent: "#10203a", accentHover: "#8a3a54", source: "manual" },
       },
     });
@@ -211,8 +208,7 @@ describe("VenueThemeCard — match my website", () => {
     fireEvent.click(save());
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
     expect(update).toHaveBeenCalledWith("v1", {
-      settings: {
-        maxPartySize: 8,
+      settingsPatch: {
         theme: expect.objectContaining({ accent: "#7a1f3d", source: "extracted" }),
       },
     });

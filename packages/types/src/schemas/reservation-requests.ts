@@ -68,6 +68,23 @@ const VenueSettingsBodySchema = z.looseObject({
     .optional(),
 });
 
+const VenueSettingsPatchBodySchema = z.looseObject({
+  goldenHourExperiences: experiencesSchema.nullable().optional(),
+  profile: VenueProfileSchema.nullable().optional(),
+  theme: VenueThemeSchema.nullable().optional(),
+  autoWinBackEnabled: z.boolean().nullable().optional(),
+  guestBotEnabled: z.boolean().nullable().optional(),
+  experiences: BookingExperiencesSchema.nullable().optional(),
+  tonightNote: z
+    .string()
+    .max(
+      TONIGHT_NOTE_MAX_LENGTH,
+      `Tonight note must be at most ${TONIGHT_NOTE_MAX_LENGTH} characters`
+    )
+    .nullable()
+    .optional(),
+});
+
 // ── Reservations (routes/reservations.ts) ─────────────────────
 export const ListReservationsQuerySchema = z.object({
   page: z.string().default("1").describe("Page number (1-indexed)"),
@@ -547,6 +564,7 @@ export const UpdateVenueBodySchema = z
       .optional(),
     operatingHours: JsonObjectSchema.nullable().optional(),
     settings: VenueSettingsBodySchema.nullable().optional(),
+    settingsPatch: VenueSettingsPatchBodySchema.optional(),
     guestTableChoice: z.boolean().optional(),
     autoWinBackEnabled: z.boolean().optional(),
     guestBotEnabled: z.boolean().optional(),
@@ -558,6 +576,13 @@ export const UpdateVenueBodySchema = z
     noShowFeePercent: z.number().int().min(0).max(100).nullable().optional(),
   })
   .superRefine((data, ctx) => {
+    if (data.settings !== undefined && data.settingsPatch !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["settingsPatch"],
+        message: "Provide either settings or settingsPatch, not both",
+      });
+    }
     if (data.depositEnabled === true && data.depositType === null) {
       ctx.addIssue({
         code: "custom",
