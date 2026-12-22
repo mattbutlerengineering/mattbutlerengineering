@@ -1,20 +1,20 @@
 {
   "schema": "acmm-report/v2",
-  "generatedAt": "2026-12-21T11:39:13.880Z",
+  "generatedAt": "2026-12-22T11:07:32.825Z",
   "repo": {
     "currentLevel": 6,
     "levelName": "Fully Autonomous",
     "role": "Strategist",
-    "lastRun": "2026-12-21T11:39:11.442Z",
+    "lastRun": "2026-12-22T11:07:31.683Z",
     "summary": {
-      "detected": 81,
+      "detected": 83,
       "total": 83,
-      "coverage": 0.9759036144578314
+      "coverage": 1
     },
     "behavioral": {
-      "ciFlakeRate": 0.047,
-      "agentPrAcceptanceRate": 0.9487554904831625,
-      "agentPrRevertRate": 0.0030864197530864196,
+      "ciFlakeRate": 0.05305305305305305,
+      "agentPrAcceptanceRate": 0.9474474474474475,
+      "agentPrRevertRate": 0.003169572107765452,
       "evalPassRate": 0.8,
       "evalsStale": false,
       "evalsLastRun": "2026-11-28T05:41:11.853Z"
@@ -69,7 +69,7 @@
         "passed": true
       },
       "acmm:positive-reinforcement": {
-        "passed": false
+        "passed": true
       },
       "acmm:pr-acceptance-metric": {
         "passed": true
@@ -165,7 +165,7 @@
         "passed": true
       },
       "acmm:multi-agent-orchestration": {
-        "passed": false
+        "passed": true
       },
       "acmm:merge-queue": {
         "passed": true
@@ -275,7 +275,7 @@
         "level": 3,
         "name": "ci-flake-rate",
         "passed": true,
-        "value": 0.047,
+        "value": 0.05305305305305305,
         "threshold": 0.2,
         "unverifiable": false
       },
@@ -283,7 +283,7 @@
         "level": 4,
         "name": "agent-pr-acceptance",
         "passed": true,
-        "value": 0.9487554904831625,
+        "value": 0.9474474474474475,
         "threshold": 0.5,
         "unverifiable": false
       },
@@ -299,7 +299,7 @@
         "level": 6,
         "name": "agent-pr-revert-rate",
         "passed": true,
-        "value": 0.0030864197530864196,
+        "value": 0.003169572107765452,
         "threshold": 0.1,
         "unverifiable": false
       },
@@ -307,7 +307,7 @@
         "level": 6,
         "name": "human-touch-ratio",
         "passed": true,
-        "value": 0.047839506172839504,
+        "value": 0.05229793977812995,
         "threshold": 0.5,
         "unverifiable": false
       }

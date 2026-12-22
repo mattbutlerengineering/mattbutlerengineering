@@ -1,5 +1,5 @@
 {
-  "lastRun": "2026-12-21T11:39:11.442Z",
+  "lastRun": "2026-12-22T11:07:31.683Z",
   "currentLevel": 6,
   "checks": {
     "acmm:prereq-test-suite": {
@@ -115,11 +115,11 @@
       "substanceEvidence": null
     },
     "acmm:positive-reinforcement": {
-      "passed": false,
+      "passed": true,
       "evidence": "detected at: .claude/memory/",
-      "verdict": "hollow",
-      "substantive": false,
-      "substanceEvidence": "newest entry 2026-09-22 is 90 days old (window: 90 days)"
+      "verdict": "pass",
+      "substantive": true,
+      "substanceEvidence": null
     },
     "acmm:pr-acceptance-metric": {
       "passed": true,
@@ -333,17 +333,17 @@
     },
     "acmm:auto-issue-gen": {
       "passed": true,
-      "evidence": "142 automation-labeled issue(s) created in the last 30 days",
+      "evidence": "141 automation-labeled issue(s) created in the last 30 days",
       "verdict": "pass",
       "substantive": null,
       "substanceEvidence": null
     },
     "acmm:multi-agent-orchestration": {
-      "passed": false,
+      "passed": true,
       "evidence": "detected at: scripts/orchestrate.mjs",
-      "verdict": "hollow",
-      "substantive": false,
-      "substanceEvidence": "no recent completed multi-agent review on the PR head"
+      "verdict": "pass",
+      "substantive": true,
+      "substanceEvidence": null
     },
     "acmm:merge-queue": {
       "passed": true,
@@ -543,7 +543,7 @@
     },
     "meta:threshold-tuning": {
       "passed": true,
-      "evidence": "22 threshold adjustment(s) in last 30 days",
+      "evidence": "21 threshold adjustment(s) in last 30 days",
       "verdict": "pass",
       "substantive": null,
       "substanceEvidence": null
@@ -578,7 +578,7 @@
     },
     "meta:audit-freshness": {
       "passed": true,
-      "evidence": "last audit was 1 day(s) ago (within 7-day window)",
+      "evidence": "last audit was 0 day(s) ago (within 7-day window)",
       "verdict": "pass",
       "substantive": null,
       "substanceEvidence": null
@@ -1448,6 +1448,12 @@
       "level": 6,
       "detected": 81,
       "total": 83
+    },
+    {
+      "date": "2026-12-22",
+      "level": 6,
+      "detected": 83,
+      "total": 83
     }
   ],
   "issuesCreated": {
@@ -1488,6 +1494,7 @@
     "acmm:editor-config",
     "acmm:simple-skills",
     "acmm:correction-capture",
+    "acmm:positive-reinforcement",
     "acmm:pr-acceptance-metric",
     "acmm:pr-review-rubric",
     "acmm:quality-dashboard",
@@ -1519,6 +1526,7 @@
     "acmm:periodic-reflection",
     "acmm:audit-trail",
     "acmm:auto-issue-gen",
+    "acmm:multi-agent-orchestration",
     "acmm:merge-queue",
     "acmm:strategic-dashboard",
     "acmm:risk-assessment-config",
@@ -1565,7 +1573,7 @@
       "3": 5,
       "4": 7,
       "5": 7,
-      "6": 6
+      "6": 7
     },
     "requiredByLevel": {
       "2": 3,
@@ -1579,7 +1587,7 @@
       "3": 1,
       "4": 2,
       "5": 2,
-      "6": 1
+      "6": 2
     },
     "missingForNextLevel": [],
     "nextTransitionTrigger": null,
@@ -1604,26 +1612,26 @@
         "name": "ci-flake-rate",
         "description": "CI flake rate must be below 20%",
         "passed": true,
-        "value": 0.047,
+        "value": 0.05305305305305305,
         "threshold": 0.2,
         "direction": "below",
         "strict": true,
         "dataAvailable": true,
         "unverifiable": false,
-        "sampleSize": 1000
+        "sampleSize": 999
       },
       {
         "level": 4,
         "name": "agent-pr-acceptance",
         "description": "Agent PR acceptance rate must exceed 50%",
         "passed": true,
-        "value": 0.9487554904831625,
+        "value": 0.9474474474474475,
         "threshold": 0.5,
         "direction": "above",
         "strict": true,
         "dataAvailable": true,
         "unverifiable": false,
-        "sampleSize": 684
+        "sampleSize": 666
       },
       {
         "level": 5,
@@ -1643,38 +1651,39 @@
         "name": "agent-pr-revert-rate",
         "description": "Agent PR revert rate must be below 10%",
         "passed": true,
-        "value": 0.0030864197530864196,
+        "value": 0.003169572107765452,
         "threshold": 0.1,
         "direction": "below",
         "strict": true,
         "dataAvailable": true,
         "unverifiable": false,
-        "sampleSize": 684
+        "sampleSize": 666
       },
       {
         "level": 6,
         "name": "human-touch-ratio",
         "description": "Human-touch ratio must be below 50% (merged agent PRs requiring non-author commits, 30-day window)",
         "passed": true,
-        "value": 0.047839506172839504,
+        "value": 0.05229793977812995,
         "threshold": 0.5,
         "direction": "below",
         "strict": true,
         "dataAvailable": true,
         "unverifiable": false,
-        "sampleSize": 684
+        "sampleSize": 666
       }
     ],
     "capped": false
   },
   "behavioral": {
     "flake": {
-      "rate_30d": 0.047,
-      "sample_size": 1000,
+      "rate_30d": 0.05305305305305305,
+      "sample_size": 999,
       "flaky_shas": [
         "0688dc31d9727dba9ef594903df5d1267112981c",
         "080a082c6896bb7cbe3a357ffd552459525967ae",
         "080a14500a04ccd6b3896bd19c8df388eeaf4876",
+        "10bd96891dc1f1b5a3f66f539a288bdd4ebe7e56",
         "193bf3adf196e89e88e2d986314df088b3d08717",
         "1b810402bc6ed41490342d947e59e0d478894520",
         "2018a9760a57c4852e6d919e8cb7af27bc0b0f4e",
@@ -1686,6 +1695,7 @@
         "480261ee576a97dae5fc638215af52c2c57a7905",
         "4d50d3ec398bfc5e98d27dc148ee7e722fdf889b",
         "4f9fa6ce9857002c991792b45867196adace72f0",
+        "506da70ff7fd6782f462571f9489a0159670d2e7",
         "569b026bd02158b40f388d390159dd2827716e31",
         "5f7385979e8b04d3abbcc76f5817a73a6a72e630",
         "66f3b09765d912858320a683dd463e3106d20d1c",
@@ -1696,12 +1706,14 @@
         "6eabc197e56e614a7b0e9b4e498c25a546a4203c",
         "728c1d96f1674a398730a5bb01d5e5a0b9fb1d1c",
         "869fcf5123c3c1d817bf16844b1af512dc32e19d",
+        "88b92d11382ce321a387503bfd3dc764098b0391",
         "8c9a4eeff8dff9a5407e2009738c1894e0a781f5",
         "8ea39a329f6bd69830e3e2d773d07fd2873cf7f2",
         "9178bf7719112b31ccf47cff05865c3d13cafd82",
         "95d6b489b2c08d9a150a7de19936f7f804a8bae4",
         "9bea22c1bcd163e77a36a6a91258ffa50002bf52",
         "9f83ab2052a2ad8388254ffd6dfb4f324522c3a6",
+        "ab5a193146f2414b4a70e9a44676af2f393850b0",
         "abde0c3cbb021d1154d91a028e65a759fa9e8589",
         "b0279bf1d976d9ed85002d9686cf8118a41cb41f",
         "b7e9f022a80ac61d7dbb2cd01f039997daceff60",
@@ -1710,10 +1722,12 @@
         "c06dc7e42f66f881dad0a559605e4a367152d3cc",
         "c19bcaea62b942df3efc43c227d8d3affce4822f",
         "c4ac6b09231d5798fa5cbdcbee13c188ab2c2b3d",
+        "c8064bec4e75449e67016983062c1dd5af76a1a2",
         "cad14c5f35241547a1c65a69ac0bcc4a74fb4a8d",
         "d40306d78aea369f8e1a293e0dcdb06abdd0cdec",
         "d7ab7b4eeba1444052a4738ad82c7ccdfb66107c",
         "d7d9d1ba6eee6cc429c1058093aa351195efa1c6",
+        "e3b6e40db35950093db3a7fa1a9dab086125262c",
         "e76e4802a7a91653406917e82d01f4014fdf4376",
         "eb7a260ad832c6302a8e8eb5942cc7e17502e9cf",
         "f16029a601b1fc3dec38ed7e75ede50432f03ebf",
@@ -1721,22 +1735,34 @@
         "facf8db16303a7502d423660067785b6beb41559"
       ],
       "insufficient_data": false,
-      "oldest_record_at": "2026-12-07T01:04:37.000Z",
-      "measured_at": "2026-12-21T11:39:11.441Z"
+      "oldest_record_at": "2026-12-07T09:36:28.000Z",
+      "measured_at": "2026-12-22T11:07:31.682Z"
     },
     "agent_pr": {
-      "sample_size": 684,
-      "merged_count": 648,
+      "sample_size": 666,
+      "merged_count": 631,
       "closed_unmerged_count": 35,
-      "open_count": 1,
-      "acceptance_rate_30d": 0.9487554904831625,
-      "revert_rate_30d": 0.0030864197530864196,
+      "open_count": 0,
+      "acceptance_rate_30d": 0.9474474474474475,
+      "revert_rate_30d": 0.003169572107765452,
       "revert_detection_unavailable_reason": null,
-      "median_time_to_merge_hours": 0.4156944444444445,
-      "human_touch_ratio": 0.047839506172839504,
+      "median_time_to_merge_hours": 0.4216666666666667,
+      "human_touch_ratio": 0.05229793977812995,
       "insufficient_data": false,
-      "oldest_record_at": "2026-12-07T18:53:39.000Z",
+      "oldest_record_at": "2026-12-08T06:07:28.000Z",
       "recent_changes": [
+        {
+          "number": 13009,
+          "title": "feat(hospitality): add Host Stand bot awareness, visible ContextChip, and actionable PreServiceNudges (#12944)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13009",
+          "mergedAt": "2026-12-21T20:48:20Z"
+        },
+        {
+          "number": 12991,
+          "title": "fix(hospitality): extend hero scrim across full subheading band over pale facade (#12955)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12991",
+          "mergedAt": "2026-12-21T14:38:19Z"
+        },
         {
           "number": 12990,
           "title": "fix(hospitality): wire Host Stand seating presence and clear sticky touch focus (#12988)",
@@ -1844,21 +1870,9 @@
           "title": "feat: pre-service nudges for overbooking, VIP arrivals and 86'd items (mbe-feature-drain #12054)",
           "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12859",
           "mergedAt": "2026-12-19T20:54:52Z"
-        },
-        {
-          "number": 12852,
-          "title": "perf(ci): skip the E2E dispatch a diff with no app change cannot use (mbe-dev-speed)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12852",
-          "mergedAt": "2026-12-19T20:43:12Z"
-        },
-        {
-          "number": 12854,
-          "title": "fix(agent-core): let claude-cli adapter run as root and close child stdin (mbe-feature-drain #11776)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12854",
-          "mergedAt": "2026-12-19T20:12:38Z"
         }
       ],
-      "measured_at": "2026-12-21T11:39:11.441Z"
+      "measured_at": "2026-12-22T11:07:31.682Z"
     },
     "evals": {
       "n": 15,
@@ -1877,11 +1891,11 @@
       },
       "status": "green",
       "freshness": "current",
-      "measured_at": "2026-12-21T11:39:11.441Z"
+      "measured_at": "2026-12-22T11:07:31.682Z"
     },
     "auto_qa_tuning": {
       "history_count": 77,
-      "measured_at": "2026-12-21T11:39:11.441Z"
+      "measured_at": "2026-12-22T11:07:31.682Z"
     }
   },
   "honestAuditNote": "Verified 2026-05-23: Level cap removed. All 3 original concerns addressed: (1) Strategic Dashboard updated with real autonomous activity audit log (PR #1688). (2) Auto-rollback drill mechanism implemented (PR #1678) — trigger with `gh workflow run auto-rollback.yml -f drill=true`. (3) llms.txt integrity fixed — root cause was Node version mismatch + stale api-versioning refs. Substance checks 5/5, behavioral gates all pass (91% acceptance, 0% reverts). Computed level 6."
