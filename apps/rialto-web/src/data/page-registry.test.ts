@@ -28,7 +28,6 @@ vi.mock("../pages/forms/CheckboxRadioPage.js", () => ({ CheckboxRadioPage: () =>
 vi.mock("../pages/forms/TogglePage.js", () => ({ TogglePage: () => null }));
 vi.mock("../pages/forms/ListboxPage.js", () => ({ ListboxPage: () => null }));
 vi.mock("../pages/forms/FileUploadPage.js", () => ({ FileUploadPage: () => null }));
-vi.mock("../pages/forms/MasterOverridePage.js", () => ({ MasterOverridePage: () => null }));
 vi.mock("../pages/forms/SliderPage.js", () => ({ SliderPage: () => null }));
 vi.mock("../pages/forms/SelectPage.js", () => ({ SelectPage: () => null }));
 vi.mock("../pages/forms/PinInputPage.js", () => ({ PinInputPage: () => null }));

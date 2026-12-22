@@ -305,12 +305,6 @@ export const catalogMeta: Record<string, CatalogMeta> = {
     description:
       "Always-visible list for picking one option, or several with multiple=true. Use for short choices staff scan at a glance, such as a section, shift or table list. Give an aria-label and an options array of value and label.",
   },
-  MasterOverride: {
-    name: "MasterOverride",
-    description:
-      "Guarded master switch with a lift-to-arm safety cover. Use for high-stakes venue-wide toggles such as pausing all online bookings or closing the kitchen. Always give a label; the optional description explains the consequence, and variant danger signals the highest severity.",
-    charLimits: { label: 40, idleLabel: 20, activeLabel: 20, coverLabel: 30 },
-  },
   Meter: {
     name: "Meter",
     description:

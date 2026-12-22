@@ -11,17 +11,64 @@
   min-inline-size: 0;
 }
 
-/* Strip border-radius from all children */
+/* Direct children baseline: explicit stacking context and shrink safety */
 .group > * {
-  border-radius: 0;
+  position: relative;
+  z-index: 0;
   min-inline-size: 0;
   max-inline-size: 100%;
+}
+
+/* Strip border-radius on direct children and marked painted control surfaces.
+   (0,2,0) specificity beats component rules regardless of stylesheet order. */
+.group > *,
+.group > :global([data-rialto-group-control]),
+.group > * :global([data-rialto-group-control]) {
+  border-radius: 0;
+}
+
+/* Restore outer start-radius on first child (0,3,0) */
+.group > *:first-child,
+.group > :global([data-rialto-group-control]):first-child,
+.group > *:first-child :global([data-rialto-group-control]) {
+  border-start-start-radius: var(--rialto-radius-default);
+  border-end-start-radius: var(--rialto-radius-default);
+}
+
+/* Restore outer end-radius on last child (0,3,0) */
+.group > *:last-child,
+.group > :global([data-rialto-group-control]):last-child,
+.group > *:last-child :global([data-rialto-group-control]) {
+  border-start-end-radius: var(--rialto-radius-default);
+  border-end-end-radius: var(--rialto-radius-default);
+}
+
+/* Cross-axis stretch through wrappers so Select, Input, Button, and IconButton
+   share one exact height in a joined row (ADR-073). */
+.group > *:has(:global([data-rialto-group-control])),
+.group > * :global(*):has(:global([data-rialto-group-control])) {
+  display: flex;
+  flex-direction: column;
+}
+
+.group > * :global(*):has(:global([data-rialto-group-control])) {
+  flex: 1 1 auto;
+}
+
+.group > * :global([data-rialto-group-control]) {
+  flex: 1 1 auto;
+  block-size: 100%;
+}
+
+.group > :global([data-rialto-group-control]) {
+  block-size: auto;
 }
 
 /* Text fields stay content-sized and shrink when the row is tight.
    min-inline-size 0 lets the native input drop its intrinsic minimum.
    They do not grow: an explicit group width keeps the field at its text,
    which is what the input-with-button story records. */
+.group > *:has(:global([data-rialto-group-control="input"])),
 .group > :global(div):has(:global(input)) {
   flex: 0 1 auto;
   min-inline-size: 0;
@@ -36,6 +83,7 @@
    cannot shrink, reduces the field to a stub and pushes the button out of
    the column. Prefer 200px, but shrink ahead of the field (8× vs 1×) down
    to the label so a narrow row keeps the field usable. */
+.group > *:has(:global([data-rialto-group-control="select"])),
 .group > :global(div):has(:global(button[role="combobox"])) {
   flex: 0 8 200px;
   /* Specified size, not only a flex basis: a shrink-wrapped row sizes to
@@ -46,6 +94,7 @@
   max-inline-size: min(200px, 100%);
 }
 
+.group :global([data-rialto-group-control="select"]),
 .group :global(button[role="combobox"]) {
   min-inline-size: 0;
   inline-size: 100%;
@@ -53,21 +102,37 @@
 }
 
 /* The action keeps its label. */
-.group > :global(button) {
+.group > :global(button),
+.group > :global([data-rialto-group-control^="button"]) {
   flex: 0 0 auto;
   min-inline-size: max-content;
 }
 
-/* Restore start-radius on first child */
-.group > *:first-child {
-  border-start-start-radius: var(--rialto-radius-default);
-  border-end-start-radius: var(--rialto-radius-default);
+/* Unified elevation: suppress resting and hover outer drop shadows on joined
+   selects and buttons so shadows do not bleed across the seam. */
+.group :global([data-rialto-group-control="select"]),
+.group :global([data-rialto-group-control="select"]):hover,
+.group :global([data-rialto-group-control^="button"]),
+.group :global([data-rialto-group-control^="button"]):hover {
+  box-shadow: none;
 }
 
-/* Restore end-radius on last child */
-.group > *:last-child {
-  border-start-end-radius: var(--rialto-radius-default);
-  border-end-end-radius: var(--rialto-radius-default);
+/* Restore focus and open rings with a forced-colors outline (ADR-073). */
+.group :global([data-rialto-group-control="select"]):focus-visible,
+.group :global([data-rialto-group-control="select"])[data-open="true"],
+.group :global([data-rialto-group-control^="button"]):focus-visible {
+  outline: var(--rialto-focus-ring-width) solid transparent;
+  box-shadow: var(--rialto-shadow-focus);
+}
+
+/* Ghost buttons gain a border so the outer group edge closes cleanly. */
+.group :global([data-rialto-group-control="button-ghost"]) {
+  border-color: var(--rialto-border);
+}
+
+/* Keep pressed buttons aligned with the joined seam. */
+.group :global([data-rialto-group-control^="button"]):active {
+  transform: none;
 }
 
 /* Collapse double borders between siblings */
@@ -75,8 +140,16 @@
   margin-inline-start: -1px;
 }
 
-/* Focused child renders on top */
-.group > *:focus-within {
+/* 4-tier seam stacking order: rest (0) < error (1) < hover (2) < focus/open (3) */
+.group > *:has([aria-invalid="true"]) {
   z-index: 1;
-  position: relative;
+}
+
+.group > *:hover {
+  z-index: 2;
+}
+
+.group > *:focus-within,
+.group > *:has([data-open="true"]) {
+  z-index: 3;
 }

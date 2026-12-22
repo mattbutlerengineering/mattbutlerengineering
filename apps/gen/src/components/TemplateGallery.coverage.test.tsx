@@ -97,7 +97,6 @@ const REACHED: Readonly<Record<string, readonly Claim[]>> = {
   InputGroup: [["checkout-form", "shipping, payment"]],
   Kbd: [["keyboard-shortcuts", "physical keyboard key"]],
   Listbox: [["host-stand-sections", "Listbox"]],
-  MasterOverride: [["feature-flags-panel", "a master override toggle"]],
   Meter: [["capacity-monitor", "as meters"]],
   Navbar: [["app-shell", "a Navbar pinned to the bottom"]],
   NavigationMenu: [["app-shell", "NavigationMenu"]],
@@ -211,7 +210,7 @@ describe("TEMPLATES coverage of the offered catalog", () => {
       templates: TEMPLATES.length,
       covered: Object.keys(REACHED).length + IMPLIED.length,
       unreached: UNREACHED.length,
-    }).toEqual({ catalog: 78, templates: 45, covered: 78, unreached: 0 });
+    }).toEqual({ catalog: 77, templates: 45, covered: 77, unreached: 0 });
   });
 
   it("keeps the audit doc on the same numbers and the same unreached list", () => {

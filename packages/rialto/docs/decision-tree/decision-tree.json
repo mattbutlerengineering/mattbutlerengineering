@@ -77,11 +77,6 @@
           "need": "Run a command by name or shortcut",
           "use": ["CommandPalette"],
           "notThis": "DropdownMenu: it cannot search."
-        },
-        {
-          "need": "Transfer control to another staff member",
-          "use": ["MasterOverride"],
-          "notThis": "Dialog: MasterOverride carries the override semantics."
         }
       ]
     },

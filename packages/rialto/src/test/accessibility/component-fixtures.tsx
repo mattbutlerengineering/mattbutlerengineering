@@ -97,7 +97,6 @@ import { InputGroup } from "../../components/InputGroup/InputGroup";
 import { Kbd } from "../../components/Kbd/Kbd";
 import { SourceChip } from "../../components/SourceChip/SourceChip";
 import { Letterboard } from "../../components/Letterboard/Letterboard";
-import { MasterOverride } from "../../components/MasterOverride/MasterOverride";
 import { Meter } from "../../components/Meter/Meter";
 import { Navbar } from "../../components/Navbar/Navbar";
 import { NavigationMenu } from "../../components/NavigationMenu/NavigationMenu";
@@ -233,7 +232,6 @@ export type BarrelExportName =
   | "Kbd"
   | "SourceChip"
   | "Letterboard"
-  | "MasterOverride"
   | "Meter"
   | "Navbar"
   | "NavigationMenu"
@@ -829,10 +827,6 @@ export const COMPONENT_FIXTURES: Record<string, ComponentFixture> = {
     element: (
       <Letterboard lines={["TODAY ONLY", [{ text: "OYSTERS " }, { text: "$1", accent: true }]]} />
     ),
-  },
-
-  MasterOverride: {
-    element: <MasterOverride label="Launch" on={false} onChange={noop} />,
   },
 
   Meter: {

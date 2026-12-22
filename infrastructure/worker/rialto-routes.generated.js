@@ -63,7 +63,6 @@ export const RIALTO_ROUTES = [
   "/components/kitchen-timer-loader",
   "/components/letterboard",
   "/components/listbox",
-  "/components/master-override",
   "/components/meter",
   "/components/motion",
   "/components/navbar",

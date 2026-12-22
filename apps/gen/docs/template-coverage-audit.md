@@ -10,7 +10,7 @@ are in `git log`; none of their numbers carry over.
 ## Result
 
 `apps/gen/src/components/TemplateGallery.tsx` ships **45** templates. They reach
-**78 of 78** catalog components.
+**77 of 77** catalog components.
 
 Unreached (0): none.
 
@@ -61,12 +61,12 @@ is a separate decision; do not widen that guard to dodge it.
 The generator can only use `catalog.componentNames` from `@mbe/rialto-catalog/catalog`.
 Counted from source for this pass:
 
-- `packages/rialto/src/components/` has **103** component directories (`_ambient` is a
+- `packages/rialto/src/components/` has **102** component directories (`_ambient` is a
   shared utility directory, not a component).
-- **86** of them have a co-located `*.catalog.ts`.
+- **85** of them have a co-located `*.catalog.ts`.
 - **8** of those are marked `include: false` and are kept out of the catalog: Calendar,
   ChatPanel, DatePicker, DateRange, Form, FormField, TimePicker, Toast.
-- That leaves **78** components on offer.
+- That leaves **77** components on offer.
 
 The 18 directories with no catalog metadata are Chalkboard, Champagne, Constellation,
 Contour, DustMotes, Ember, FeedbackDialog, Fireflies, FlipDot, Letterboard, NeonSign,
@@ -83,7 +83,7 @@ The usage column is one signal: occurrences of `\b<ComponentName>\b` across
 this pass. It shows which components are proven in shipping product surfaces, and it is
 what ranks the unreached list.
 
-## Coverage table (all 78 catalog components)
+## Coverage table (all 77 catalog components)
 
 | Component        | Reached?     | Template and the phrase the claim rests on                                                                                     | Usage |
 | ---------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------ | ----- |
@@ -130,7 +130,6 @@ what ranks the unreached list.
 | InputGroup       | Yes          | checkout-form ("shipping, payment"), _semantic_                                                                                | 22    |
 | Kbd              | Yes          | keyboard-shortcuts ("physical keyboard key")                                                                                   | 67    |
 | Listbox          | Yes          | host-stand-sections ("Listbox")                                                                                                | 7     |
-| MasterOverride   | Yes          | feature-flags-panel ("a master override toggle")                                                                               | 27    |
 | Meter            | Yes (#9655)  | capacity-monitor ("as meters")                                                                                                 | 54    |
 | Navbar           | Yes (#12579) | app-shell ("a Navbar pinned to the bottom")                                                                                    | 5     |
 | NavigationMenu   | Yes          | app-shell ("NavigationMenu")                                                                                                   | 6     |
@@ -166,7 +165,7 @@ what ranks the unreached list.
 | Tooltip          | Yes          | help-center-page ("help Tooltips")                                                                                             | 54    |
 | Tree             | Yes (#9655)  | floor-plan-browser ("as a tree")                                                                                               | 12    |
 
-Reached: 75 by a claim, plus 3 implied primitives, makes 78. Unreached: 0.
+Reached: 74 by a claim, plus 3 implied primitives, makes 77. Unreached: 0.
 
 ## The unreached one
 

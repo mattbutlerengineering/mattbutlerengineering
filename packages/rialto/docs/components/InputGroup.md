@@ -22,7 +22,7 @@ None of its own. Each child keeps its own default, focus, disabled and error sta
 
 ## Consistency
 
-Children share a height through the size tokens (ADR-054), so mix only controls of the same size. The row is as wide as its controls and never wider than its container; a Select's 200px minimum width is handled in its CSS.
+Children share a height through the size tokens and the joined-control surface contract (ADR-054, ADR-073), so mix only controls of the same size. The row is as wide as its controls and never wider than its container; a Select's 200px minimum width is handled in its CSS.
 
 ## Do and don't
 

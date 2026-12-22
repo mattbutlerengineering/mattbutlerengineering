@@ -68,7 +68,6 @@ import {
   Listbox,
   Input,
   Kbd,
-  MasterOverride,
   Meter,
   Navbar,
   NavigationMenu,
@@ -337,23 +336,6 @@ interface SegmentedControlSpecProps {
   segments: { id: string; label: string; disabled?: boolean }[];
   value?: string;
   size?: "sm" | "md";
-}
-
-type MasterOverrideSpecProps = Omit<ComponentProps<typeof MasterOverride>, "onChange">;
-
-/** MasterOverride is fully controlled; hold `on` here or the switch never moves. */
-function MasterOverrideAdapter({ props, emit }: AdapterArgs<MasterOverrideSpecProps>) {
-  const [on, setOn] = useState<boolean>(props.on);
-  return (
-    <MasterOverride
-      {...props}
-      on={on}
-      onChange={(next) => {
-        setOn(next);
-        emit("change");
-      }}
-    />
-  );
 }
 
 type ImageUploadSpecProps = Omit<
@@ -1133,10 +1115,6 @@ export const { registry, handlers, executeAction } = defineRegistry(catalog, {
           size?: "sm" | "md" | "lg";
         }>) => <Progress {...props} />
       ),
-
-      MasterOverride: typed(({ props, emit }: AdapterArgs<MasterOverrideSpecProps>) => (
-        <MasterOverrideAdapter props={props} emit={emit} />
-      )),
 
       TagsInput: typed(
         ({ props, emit }: AdapterArgs<Omit<ComponentProps<typeof TagsInput>, "onValueChange">>) => (

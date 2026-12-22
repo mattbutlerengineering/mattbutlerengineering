@@ -28,7 +28,6 @@ const FORMS_COMPONENTS = [
   "SegmentedControl",
   "Autocomplete",
   "InputGroup",
-  "MasterOverride",
   "Calendar",
   "DatePicker",
 ] as const;
