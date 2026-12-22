@@ -1337,6 +1337,7 @@ jobs:
             src/services/availability-snapshot.integration.test.ts \
             src/services/venue-share-lock.integration.test.ts \
             src/services/time-upgrade-authorization.integration.test.ts \
+            src/services/time-upgrade-matcher.integration.test.ts \
             src/services/availability-conflict.integration.test.ts \
             src/services/availability-conflict-series.integration.test.ts \
             src/services/closure-impact.integration.test.ts \

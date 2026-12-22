@@ -79,6 +79,23 @@ export interface ReservationTransitionsDeps {
   onCancelledBackfill?: (reservation: Reservation) => Promise<unknown>;
   /** Called best-effort after a hold is confirmed into a reservation (#12877). */
   onHoldConfirmed?: (info: { venueId: string; holdId: string }) => Promise<unknown>;
+  /**
+   * Called best-effort after a cancellation or manual move frees an existing slot,
+   * so time-upgrade matching (#13121) can evaluate the opening without blocking or
+   * failing the committed transition. Upgrade-originated moves are never emitted.
+   */
+  onOpeningFreed?: (event: {
+    eventKey: string;
+    venueId: string;
+    source: "cancellation" | "move";
+    serviceDate: string;
+    slotStartTime: Date;
+    slotEndTime: Date;
+    tableId: string;
+    sourceReservationId: string;
+    occurredAt: Date;
+    originIsTimeUpgrade?: boolean;
+  }) => Promise<unknown>;
 }
 
 export interface CancelOptions {
@@ -154,7 +171,26 @@ export function createReservationTransitions(
     onSlotFreed,
     onCancelledBackfill,
     onHoldConfirmed,
+    onOpeningFreed,
   } = deps;
+
+  function isTimeUpgradeActor(actor: ReservationEventActor | undefined): boolean {
+    return actor?.type === "system" && actor.id === "time-upgrade";
+  }
+
+  async function emitOpeningFreed(
+    event: Parameters<NonNullable<ReservationTransitionsDeps["onOpeningFreed"]>>[0]
+  ): Promise<void> {
+    if (!onOpeningFreed || event.originIsTimeUpgrade) return;
+    try {
+      await onOpeningFreed(event);
+    } catch (err) {
+      logger.error(
+        { err, venueId: event.venueId, source: event.source, eventKey: event.eventKey },
+        "Time-upgrade opening evaluation failed"
+      );
+    }
+  }
 
   /** Plans and runs a committed transition's effects. */
   async function settle(fact: TransitionFact, venueId: string | null | undefined): Promise<void> {
@@ -211,6 +247,19 @@ export function createReservationTransitions(
             );
           }
         }
+        if (reservation.venueId) {
+          await emitOpeningFreed({
+            eventKey: `cancel:${reservation.id}`,
+            venueId: reservation.venueId,
+            source: "cancellation",
+            serviceDate: reservation.date,
+            slotStartTime: new Date(reservation.startTime),
+            slotEndTime: new Date(reservation.endTime),
+            tableId: reservation.tableId,
+            sourceReservationId: reservation.id,
+            occurredAt: now(),
+          });
+        }
       }
       return result;
     },
@@ -230,6 +279,25 @@ export function createReservationTransitions(
           { kind: "staff-updated", before, after: result.reservation, patch },
           before.venueId
         );
+        const slotMoved =
+          before.date !== result.reservation.date ||
+          before.startTime !== result.reservation.startTime ||
+          before.endTime !== result.reservation.endTime ||
+          before.tableId !== result.reservation.tableId;
+        if (before.venueId && slotMoved) {
+          await emitOpeningFreed({
+            eventKey: `move:${before.id}:${before.startTime}:${before.tableId}:${result.reservation.startTime}:${result.reservation.tableId}`,
+            venueId: before.venueId,
+            source: "move",
+            serviceDate: before.date,
+            slotStartTime: new Date(before.startTime),
+            slotEndTime: new Date(before.endTime),
+            tableId: before.tableId,
+            sourceReservationId: before.id,
+            occurredAt: now(),
+            originIsTimeUpgrade: isTimeUpgradeActor(actor),
+          });
+        }
       }
       return result;
     },
@@ -237,16 +305,36 @@ export function createReservationTransitions(
     async modifyByGuest(reservation, changes, manageToken, hold, actor) {
       const result = await modifyReservation(reservation, changes, deposits, hold, actor);
       if (result.success) {
+        const timeChanged = hold !== undefined || isTimeChange(changes);
         await settle(
           {
             kind: "guest-modified",
             before: reservation,
             after: result.reservation,
             manageToken,
-            timeChanged: hold !== undefined || isTimeChange(changes),
+            timeChanged,
           },
           reservation.venueId
         );
+        const slotMoved =
+          reservation.date !== result.reservation.date ||
+          reservation.startTime !== result.reservation.startTime ||
+          reservation.endTime !== result.reservation.endTime ||
+          reservation.tableId !== result.reservation.tableId;
+        if (reservation.venueId && slotMoved) {
+          await emitOpeningFreed({
+            eventKey: `move:${reservation.id}:${reservation.startTime}:${reservation.tableId}:${result.reservation.startTime}:${result.reservation.tableId}`,
+            venueId: reservation.venueId,
+            source: "move",
+            serviceDate: reservation.date,
+            slotStartTime: new Date(reservation.startTime),
+            slotEndTime: new Date(reservation.endTime),
+            tableId: reservation.tableId,
+            sourceReservationId: reservation.id,
+            occurredAt: now(),
+            originIsTimeUpgrade: isTimeUpgradeActor(actor),
+          });
+        }
       }
       return result;
     },
