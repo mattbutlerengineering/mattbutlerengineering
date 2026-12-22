@@ -152,6 +152,7 @@ export const HOSPITALITY_SPEC_REGISTRY = Object.freeze({
   "timeline-stale-focus.spec.ts": { domains: ["timeline"], tests: 11 },
   "timeline.spec.ts": { domains: ["timeline"], tests: 12 },
   "venue-setup-hub.spec.ts": { domains: ["availability"], tests: 7 },
+  "visual-scroll.spec.ts": { domains: ["availability"], tests: 1 },
   "waitlist.spec.ts": { domains: ["waitlist"], tests: 5 },
   "walkin.spec.ts": { domains: ["timeline"], tests: 6 },
 });
