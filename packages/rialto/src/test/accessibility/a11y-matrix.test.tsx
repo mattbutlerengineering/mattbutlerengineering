@@ -83,6 +83,7 @@ const BARREL_COMPONENT_NAMES: readonly BarrelExportName[] = [
   "GlobalNav",
   "GuestCards",
   "Handshake",
+  "HospitalityScene",
   "PaperFold",
   "PaperTicket",
   "PaperStamp",

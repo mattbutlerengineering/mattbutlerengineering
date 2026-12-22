@@ -262,6 +262,10 @@
       "types": "./dist/lib/components/Hero/index.d.ts",
       "import": "./dist/lib/components/Hero/index.js"
     },
+    "./HospitalityScene": {
+      "types": "./dist/lib/components/HospitalityScene/index.d.ts",
+      "import": "./dist/lib/components/HospitalityScene/index.js"
+    },
     "./HoverCard": {
       "types": "./dist/lib/components/HoverCard/index.d.ts",
       "import": "./dist/lib/components/HoverCard/index.js"

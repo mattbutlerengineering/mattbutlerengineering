@@ -62,6 +62,8 @@ vi.mock("@mattbutlerengineering/rialto", () => {
     Meter: () => null,
     StatusLED: () => null,
     Handshake: () => null,
+    HospitalityScene: () => null,
+    HOSPITALITY_SCENES: ["door", "chair", "candle", "pour", "cloche"],
     PaperFold: () => null,
     PaperTicket: () => null,
     PaperStamp: () => null,

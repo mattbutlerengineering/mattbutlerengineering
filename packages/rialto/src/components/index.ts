@@ -138,3 +138,4 @@ export * from "./PaperLoader";
 export * from "./KitchenTimerLoader";
 export * from "./PaperReceipt";
 export * from "./PaperTear";
+export * from "./HospitalityScene";

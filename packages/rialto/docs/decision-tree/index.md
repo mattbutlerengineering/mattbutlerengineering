@@ -303,8 +303,9 @@ flowchart TD
   D -- no --> F[Ambient or paper component, paused offscreen]
 ```
 
-| I need to...                                             | Use                                                                                                                | Not this, because...                                                 |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
-| A quiet ambient backdrop on a guest or marketing surface | `Fireflies`, `DustMotes`, `Constellation`, `Steam`, `Ember`, `SilkFlow`, `Contour`                                 | Staff screens, or beside a field being filled in.                    |
-| A paper-craft moment such as a receipt, ticket or stamp  | `PaperEnvelope`, `PaperFold`, `PaperReceipt`, `PaperStamp`, `PaperTear`, `PaperTicket`, `StickerPeel`, `Handshake` | Routine actions done 100 times a day.                                |
-| A venue sign or board look                               | `NeonSign`, `Chalkboard`, `Champagne`, `Letterboard`, `SplitFlap`, `FlipDot`, `SplitScreenExit`                    | Body content: decoration never carries the only copy of information. |
+| I need to...                                                                  | Use                                                                                                                | Not this, because...                                                 |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| A quiet ambient backdrop on a guest or marketing surface                      | `Fireflies`, `DustMotes`, `Constellation`, `Steam`, `Ember`, `SilkFlow`, `Contour`                                 | Staff screens, or beside a field being filled in.                    |
+| A paper-craft moment such as a receipt, ticket or stamp                       | `PaperEnvelope`, `PaperFold`, `PaperReceipt`, `PaperStamp`, `PaperTear`, `PaperTicket`, `StickerPeel`, `Handshake` | Routine actions done 100 times a day.                                |
+| A venue sign or board look                                                    | `NeonSign`, `Chalkboard`, `Champagne`, `Letterboard`, `SplitFlap`, `FlipDot`, `SplitScreenExit`                    | Body content: decoration never carries the only copy of information. |
+| A low-fidelity hospitality vignette for a guest welcome, wait or confirmation | `HospitalityScene`                                                                                                 | Dense staff tables or beside a field being filled in.                |

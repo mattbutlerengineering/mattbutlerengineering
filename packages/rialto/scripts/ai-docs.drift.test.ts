@@ -40,6 +40,7 @@ const NON_INTERACTIVE = new Set([
   "GuestCards",
   "Handshake",
   "Heading",
+  "HospitalityScene",
   "InputGroup",
   "Hero",
   "Kbd",

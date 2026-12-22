@@ -1,0 +1,800 @@
+/* ── HospitalityScene ────────────────────────────────────────────────────
+   Five low-fidelity vector vignettes (door, chair, candle, pour, cloche).
+   Compositor-only keyframes (transform + opacity) timed from
+   --rialto-duration-ambient and coloured exclusively with Rialto tokens.
+   ─────────────────────────────────────────────────────────────────────── */
+
+.hospitalityScene {
+  --hospitalityscene-size: 5rem;
+  --hospitalityscene-cycle: calc(var(--rialto-duration-ambient) / 2);
+
+  display: inline-block;
+  inline-size: var(--hospitalityscene-size);
+  block-size: var(--hospitalityscene-size);
+}
+
+.sizeSm {
+  --hospitalityscene-size: 3rem;
+}
+
+.sizeMd {
+  /* Defaults live on .hospitalityScene; the class exists so consumers can target it. */
+  --hospitalityscene-size: 5rem;
+}
+
+.sizeLg {
+  --hospitalityscene-size: 7.5rem;
+}
+
+.drawing {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+}
+
+/* ── Shared strokes & fills ───────────────────── */
+.ground {
+  stroke: var(--rialto-border);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.strokeStrong {
+  stroke: var(--rialto-text-primary);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.strokeMuted {
+  stroke: var(--rialto-text-secondary);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.surfaceFill {
+  fill: var(--rialto-surface-elevated);
+  stroke: var(--rialto-text-primary);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.inkFill {
+  fill: var(--rialto-text-primary);
+}
+
+/* ── Door scene ───────────────────────────────── */
+.doorOpening {
+  fill: var(--rialto-surface-recessed);
+}
+
+.lightBeamOuter {
+  fill: var(--rialto-accent-muted);
+}
+
+.lightBeamInner {
+  fill: var(--rialto-accent-glow);
+}
+
+.doorPanel {
+  fill: var(--rialto-surface-elevated);
+  stroke: var(--rialto-text-primary);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.doorInset {
+  fill: none;
+  stroke: var(--rialto-border-strong);
+  stroke-width: 1.2;
+}
+
+.doorHandle {
+  fill: var(--rialto-text-primary);
+}
+
+.figureBody {
+  fill: var(--rialto-text-secondary);
+}
+
+.doorLeaf,
+.hostArm {
+  transform-box: view-box;
+}
+
+.doorLeaf {
+  transform-origin: 16px 34px;
+  animation: door-swing var(--hospitalityscene-cycle) var(--rialto-ease-smooth) infinite;
+}
+
+.doorLight {
+  animation: door-light var(--hospitalityscene-cycle) var(--rialto-ease-smooth) infinite;
+}
+
+.hostArm {
+  transform-origin: 43.5px 33px;
+  animation: host-gesture var(--hospitalityscene-cycle) var(--rialto-ease-smooth) infinite;
+}
+
+@keyframes door-swing {
+  0%,
+  12%,
+  100% {
+    transform: scaleX(1) skewY(0deg);
+  }
+  38%,
+  72% {
+    transform: scaleX(0.38) skewY(-8deg);
+  }
+}
+
+@keyframes door-swing-once {
+  0% {
+    transform: scaleX(1) skewY(0deg);
+  }
+  100% {
+    transform: scaleX(0.38) skewY(-8deg);
+  }
+}
+
+@keyframes door-light {
+  0%,
+  14%,
+  100% {
+    opacity: 0;
+  }
+  38%,
+  72% {
+    opacity: 1;
+  }
+}
+
+@keyframes door-light-once {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes host-gesture {
+  0%,
+  18%,
+  100% {
+    transform: rotate(16deg);
+  }
+  44%,
+  72% {
+    transform: rotate(-10deg);
+  }
+}
+
+@keyframes host-gesture-once {
+  0% {
+    transform: rotate(16deg);
+  }
+  100% {
+    transform: rotate(-10deg);
+  }
+}
+
+/* ── Chair scene ──────────────────────────────── */
+.tableGlint {
+  fill: var(--rialto-accent-muted);
+  animation: chair-glint var(--hospitalityscene-cycle) var(--rialto-ease-smooth) infinite;
+}
+
+.chair {
+  transform-box: view-box;
+  transform-origin: 45px 54px;
+  animation: chair-glide var(--hospitalityscene-cycle) var(--rialto-ease-smooth) infinite;
+}
+
+@keyframes chair-glide {
+  0%,
+  12%,
+  100% {
+    transform: translateX(0) rotate(0deg);
+  }
+  36%,
+  66% {
+    transform: translateX(7px) rotate(3deg);
+  }
+}
+
+@keyframes chair-glide-once {
+  0% {
+    transform: translateX(0) rotate(0deg);
+  }
+  100% {
+    transform: translateX(7px) rotate(3deg);
+  }
+}
+
+@keyframes chair-glint {
+  0%,
+  18%,
+  100% {
+    opacity: 0.25;
+  }
+  42%,
+  66% {
+    opacity: 1;
+  }
+}
+
+@keyframes chair-glint-once {
+  0% {
+    opacity: 0.25;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+/* ── Candle scene ─────────────────────────────── */
+.haloOuter {
+  fill: var(--rialto-accent-muted);
+}
+
+.haloInner {
+  fill: var(--rialto-accent-glow);
+}
+
+.flameOuter {
+  fill: var(--rialto-warning);
+}
+
+.flameCore {
+  fill: var(--rialto-surface-elevated);
+}
+
+.sparkLine {
+  stroke: var(--rialto-warning);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.matchTip {
+  fill: var(--rialto-warning);
+}
+
+.candleHalo,
+.flame,
+.spark,
+.match {
+  transform-box: view-box;
+}
+
+.candleHalo {
+  transform-origin: 32px 22px;
+  animation: candle-halo var(--hospitalityscene-cycle) var(--rialto-ease-smooth) infinite;
+}
+
+.flame {
+  transform-origin: 32px 27px;
+  animation: candle-flame var(--hospitalityscene-cycle) var(--rialto-ease-smooth) infinite;
+}
+
+.spark {
+  transform-origin: 32px 25px;
+  animation: candle-spark var(--hospitalityscene-cycle) var(--rialto-ease-precision) infinite;
+}
+
+.match {
+  transform-origin: 48px 15px;
+  animation: candle-match var(--hospitalityscene-cycle) var(--rialto-ease-smooth) infinite;
+}
+
+@keyframes candle-match {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translate(8px, -6px) rotate(-10deg);
+  }
+  18%,
+  36% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  58% {
+    opacity: 0;
+    transform: translate(8px, -6px) rotate(-10deg);
+  }
+}
+
+@keyframes candle-match-once {
+  0% {
+    opacity: 0;
+    transform: translate(8px, -6px) rotate(-10deg);
+  }
+  30%,
+  55% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(8px, -6px) rotate(-10deg);
+  }
+}
+
+@keyframes candle-spark {
+  0%,
+  22%,
+  44%,
+  100% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes candle-spark-once {
+  0%,
+  40%,
+  100% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  52% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes candle-flame {
+  0%,
+  26%,
+  100% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  40%,
+  84% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  62% {
+    opacity: 0.94;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes candle-flame-once {
+  0%,
+  35% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes candle-halo {
+  0%,
+  26%,
+  100% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  46%,
+  84% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+  65% {
+    opacity: 0.72;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes candle-halo-once {
+  0%,
+  35% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+}
+
+/* ── Pour scene ───────────────────────────────── */
+.wineLevel {
+  fill: var(--rialto-plum);
+  animation: wine-fill var(--hospitalityscene-cycle) var(--rialto-ease-smooth) infinite;
+}
+
+.pourStream {
+  stroke: var(--rialto-plum);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  animation: pour-stream var(--hospitalityscene-cycle) var(--rialto-ease-precision) infinite;
+}
+
+.bottleBody {
+  fill: var(--rialto-surface-elevated);
+  stroke: var(--rialto-text-primary);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.bottleLabel {
+  fill: var(--rialto-surface-recessed);
+  stroke: var(--rialto-border);
+  stroke-width: 0.8;
+}
+
+.bottle {
+  transform-box: view-box;
+  transform-origin: 40px 24px;
+  animation: bottle-tilt var(--hospitalityscene-cycle) var(--rialto-ease-smooth) infinite;
+}
+
+@keyframes bottle-tilt {
+  0%,
+  10%,
+  100% {
+    transform: translate(3px, 4px) rotate(-8deg);
+  }
+  30%,
+  66% {
+    transform: translate(0, 0) rotate(-72deg);
+  }
+  78% {
+    transform: translate(2px, 2px) rotate(-42deg);
+  }
+}
+
+@keyframes bottle-tilt-once {
+  0% {
+    transform: translate(3px, 4px) rotate(-8deg);
+  }
+  35%,
+  75% {
+    transform: translate(0, 0) rotate(-72deg);
+  }
+  100% {
+    transform: translate(3px, 4px) rotate(-8deg);
+  }
+}
+
+@keyframes pour-stream {
+  0%,
+  26%,
+  68%,
+  100% {
+    opacity: 0;
+  }
+  32%,
+  64% {
+    opacity: 1;
+  }
+}
+
+@keyframes pour-stream-once {
+  0%,
+  30%,
+  76%,
+  100% {
+    opacity: 0;
+  }
+  38%,
+  70% {
+    opacity: 1;
+  }
+}
+
+@keyframes wine-fill {
+  0%,
+  24%,
+  100% {
+    transform: translateY(15px);
+  }
+  66%,
+  88% {
+    transform: translateY(5px);
+  }
+}
+
+@keyframes wine-fill-once {
+  0%,
+  26% {
+    transform: translateY(15px);
+  }
+  100% {
+    transform: translateY(5px);
+  }
+}
+
+/* ── Cloche scene ─────────────────────────────── */
+.dishFill {
+  fill: var(--rialto-text-tertiary);
+}
+
+.clocheDome {
+  fill: var(--rialto-surface-elevated);
+  stroke: var(--rialto-text-primary);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.domeGlint {
+  stroke: var(--rialto-border-strong);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.steamLeft,
+.steamRight {
+  stroke: var(--rialto-text-tertiary);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  transform-box: view-box;
+}
+
+.steamLeft {
+  animation: cloche-steam var(--hospitalityscene-cycle) var(--rialto-ease-smooth) infinite;
+}
+
+.steamRight {
+  animation: cloche-steam-alt var(--hospitalityscene-cycle) var(--rialto-ease-smooth) infinite;
+}
+
+.cloche {
+  transform-box: view-box;
+  transform-origin: 32px 48px;
+  animation: cloche-lift var(--hospitalityscene-cycle) var(--rialto-ease-smooth) infinite;
+}
+
+@keyframes cloche-lift {
+  0%,
+  16%,
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg);
+  }
+  44%,
+  76% {
+    opacity: 0.92;
+    transform: translateY(-13px) rotate(-4deg);
+  }
+}
+
+@keyframes cloche-lift-once {
+  0% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg);
+  }
+  100% {
+    opacity: 0.92;
+    transform: translateY(-13px) rotate(-4deg);
+  }
+}
+
+@keyframes cloche-steam {
+  0%,
+  26%,
+  100% {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  50% {
+    opacity: 0.9;
+    transform: translateY(0);
+  }
+  82% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes cloche-steam-alt {
+  0%,
+  34%,
+  100% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  58% {
+    opacity: 0.85;
+    transform: translateY(-1px);
+  }
+  88% {
+    opacity: 0;
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes cloche-steam-once {
+  0%,
+  30% {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  100% {
+    opacity: 0.8;
+    transform: translateY(-2px);
+  }
+}
+
+/* ── Play once ────────────────────────────────── */
+.once .doorLeaf {
+  animation: door-swing-once var(--hospitalityscene-cycle) var(--rialto-ease-smooth) 1 forwards;
+}
+.once .doorLight {
+  animation: door-light-once var(--hospitalityscene-cycle) var(--rialto-ease-smooth) 1 forwards;
+}
+.once .hostArm {
+  animation: host-gesture-once var(--hospitalityscene-cycle) var(--rialto-ease-smooth) 1 forwards;
+}
+.once .chair {
+  animation: chair-glide-once var(--hospitalityscene-cycle) var(--rialto-ease-smooth) 1 forwards;
+}
+.once .tableGlint {
+  animation: chair-glint-once var(--hospitalityscene-cycle) var(--rialto-ease-smooth) 1 forwards;
+}
+.once .match {
+  animation: candle-match-once var(--hospitalityscene-cycle) var(--rialto-ease-smooth) 1 forwards;
+}
+.once .spark {
+  animation: candle-spark-once var(--hospitalityscene-cycle) var(--rialto-ease-precision) 1 forwards;
+}
+.once .flame {
+  animation: candle-flame-once var(--hospitalityscene-cycle) var(--rialto-ease-smooth) 1 forwards;
+}
+.once .candleHalo {
+  animation: candle-halo-once var(--hospitalityscene-cycle) var(--rialto-ease-smooth) 1 forwards;
+}
+.once .bottle {
+  animation: bottle-tilt-once var(--hospitalityscene-cycle) var(--rialto-ease-smooth) 1 forwards;
+}
+.once .pourStream {
+  animation: pour-stream-once var(--hospitalityscene-cycle) var(--rialto-ease-precision) 1 forwards;
+}
+.once .wineLevel {
+  animation: wine-fill-once var(--hospitalityscene-cycle) var(--rialto-ease-smooth) 1 forwards;
+}
+.once .cloche {
+  animation: cloche-lift-once var(--hospitalityscene-cycle) var(--rialto-ease-smooth) 1 forwards;
+}
+.once .steamLeft,
+.once .steamRight {
+  animation: cloche-steam-once var(--hospitalityscene-cycle) var(--rialto-ease-smooth) 1 forwards;
+}
+
+/* ── Paused (on demand or offscreen) ──────────── */
+.paused * {
+  animation-play-state: paused;
+}
+
+/* ── Reduced motion: static hospitality poses ─── */
+.reduced .doorLeaf,
+.reduced .doorLight,
+.reduced .hostArm,
+.reduced .chair,
+.reduced .tableGlint,
+.reduced .candleHalo,
+.reduced .flame,
+.reduced .spark,
+.reduced .match,
+.reduced .wineLevel,
+.reduced .pourStream,
+.reduced .bottle,
+.reduced .cloche,
+.reduced .steamLeft,
+.reduced .steamRight {
+  animation: none;
+}
+
+.reduced .doorLeaf {
+  transform: scaleX(0.38) skewY(-8deg);
+}
+.reduced .doorLight {
+  opacity: 1;
+}
+.reduced .hostArm {
+  transform: rotate(-10deg);
+}
+.reduced .chair {
+  transform: translateX(7px) rotate(3deg);
+}
+.reduced .tableGlint {
+  opacity: 1;
+}
+.reduced .match,
+.reduced .spark,
+.reduced .pourStream {
+  opacity: 0;
+}
+.reduced .flame,
+.reduced .candleHalo {
+  opacity: 1;
+  transform: scale(1);
+}
+.reduced .wineLevel {
+  transform: translateY(5px);
+}
+.reduced .bottle {
+  transform: translate(3px, 4px) rotate(-8deg);
+}
+.reduced .cloche {
+  opacity: 0.92;
+  transform: translateY(-13px) rotate(-4deg);
+}
+.reduced .steamLeft,
+.reduced .steamRight {
+  opacity: 0.75;
+  transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hospitalityScene .doorLeaf,
+  .hospitalityScene .doorLight,
+  .hospitalityScene .hostArm,
+  .hospitalityScene .chair,
+  .hospitalityScene .tableGlint,
+  .hospitalityScene .candleHalo,
+  .hospitalityScene .flame,
+  .hospitalityScene .spark,
+  .hospitalityScene .match,
+  .hospitalityScene .wineLevel,
+  .hospitalityScene .pourStream,
+  .hospitalityScene .bottle,
+  .hospitalityScene .cloche,
+  .hospitalityScene .steamLeft,
+  .hospitalityScene .steamRight {
+    animation: none;
+  }
+
+  .hospitalityScene .doorLeaf {
+    transform: scaleX(0.38) skewY(-8deg);
+  }
+  .hospitalityScene .doorLight {
+    opacity: 1;
+  }
+  .hospitalityScene .hostArm {
+    transform: rotate(-10deg);
+  }
+  .hospitalityScene .chair {
+    transform: translateX(7px) rotate(3deg);
+  }
+  .hospitalityScene .tableGlint {
+    opacity: 1;
+  }
+  .hospitalityScene .match,
+  .hospitalityScene .spark,
+  .hospitalityScene .pourStream {
+    opacity: 0;
+  }
+  .hospitalityScene .flame,
+  .hospitalityScene .candleHalo {
+    opacity: 1;
+    transform: scale(1);
+  }
+  .hospitalityScene .wineLevel {
+    transform: translateY(5px);
+  }
+  .hospitalityScene .bottle {
+    transform: translate(3px, 4px) rotate(-8deg);
+  }
+  .hospitalityScene .cloche {
+    opacity: 0.92;
+    transform: translateY(-13px) rotate(-4deg);
+  }
+  .hospitalityScene .steamLeft,
+  .hospitalityScene .steamRight {
+    opacity: 0.75;
+    transform: translateY(-2px);
+  }
+}
