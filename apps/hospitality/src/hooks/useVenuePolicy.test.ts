@@ -172,6 +172,7 @@ describe("useVenuePolicy", () => {
     });
 
     expect(result.current.policy).toBeNull();
+    expect(result.current.depositType).toBeNull();
   });
 
   it("does not fetch when slug is undefined", () => {

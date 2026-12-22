@@ -399,6 +399,65 @@ describe("ManageReservationPage", () => {
       const body = JSON.parse((cancelCall![1] as RequestInit).body as string);
       expect(body.cancellationNote).toContain(expectedQuote!.label);
     });
+
+    it("multiplies per_person deposit amounts by partySize when no deposit row is present", async () => {
+      const perPersonPolicy = { ...policy, depositAmountCents: 2500 };
+      mockUseVenuePolicy.mockReturnValue({
+        policy: perPersonPolicy,
+        depositType: "per_person",
+        currencyCode: "USD",
+        isLoading: false,
+      });
+      mockSearchParams.set("token", "valid-token-pp");
+      mockFetch.mockResolvedValueOnce(
+        makeOkResponse(
+          makeManagedPayload({
+            reservation: { startTime: reservationStart.toISOString(), partySize: 4 },
+          })
+        )
+      );
+
+      renderPage();
+      await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
+      fireEvent.click(screen.getByRole("button", { name: /cancel reservation/i }));
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByTestId("cancellation-fee-banner").textContent).toContain("$50.00");
+    });
+
+    it("prefers stored data.deposit.amountCents over venue config (including 0)", async () => {
+      const perPersonPolicy = { ...policy, depositAmountCents: 2500 };
+      mockUseVenuePolicy.mockReturnValue({
+        policy: perPersonPolicy,
+        depositType: "per_person",
+        currencyCode: "USD",
+        isLoading: false,
+      });
+      mockSearchParams.set("token", "valid-token-dep");
+      const payload = makeManagedPayload({
+        reservation: { startTime: reservationStart.toISOString(), partySize: 4 },
+      });
+      mockFetch.mockResolvedValueOnce(
+        makeOkResponse({
+          data: {
+            ...payload.data,
+            deposit: {
+              id: "dep-1",
+              amountCents: 12000,
+              currency: "USD",
+              status: "held",
+              refundedAmountCents: 0,
+              createdAt: new Date().toISOString(),
+            },
+          },
+        })
+      );
+
+      renderPage();
+      await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
+      fireEvent.click(screen.getByRole("button", { name: /cancel reservation/i }));
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByTestId("cancellation-fee-banner").textContent).toContain("$60.00");
+    });
   });
 
   describe("link-expired state (#4980)", () => {

@@ -8,7 +8,7 @@
  * interface explicit — one quote (policy + timing → fee + label) that both the
  * dialog and the cancel mutation consume, so a single evaluation drives both.
  */
-import { evaluateCancellationFee } from "@mbe/cancellation-policy";
+import { evaluateCancellationFee, quoteDeposit } from "@mbe/cancellation-policy";
 import type { CancellationPolicy, CancellationFeeResult } from "@mbe/cancellation-policy";
 import { defaultT } from "../i18n/default-t.js";
 import { localeRuntime } from "../i18n/runtime.js";
@@ -107,7 +107,7 @@ export interface UseCancellationQuoteParams {
   /** Party size used to multiply per-person deposit amounts when no actual deposit is supplied. */
   partySize?: number;
   /** Actual stored deposit amount in cents when known (overrides venue config calculation). */
-  depositAmountCents?: number;
+  depositAmountCents?: number | null;
   /** ISO currency code (e.g. "usd"). Defaults to "usd". */
   currency?: string;
 }
@@ -135,14 +135,17 @@ export function useCancellationQuote({
   const effectivePolicy =
     policy === null
       ? null
-      : {
-          ...policy,
-          depositAmountCents:
-            depositAmountCents ??
-            (depositType === "per_person" && partySize != null
-              ? policy.depositAmountCents * partySize
-              : policy.depositAmountCents),
-        };
+      : depositAmountCents != null
+        ? { ...policy, depositAmountCents }
+        : depositType === "per_person" && (partySize == null || partySize <= 0)
+          ? null
+          : {
+              ...policy,
+              depositAmountCents: quoteDeposit(
+                { depositType: depositType ?? null, amountCents: policy.depositAmountCents },
+                partySize ?? 0
+              ),
+            };
   const quote = reservationTime
     ? evaluateCancellationQuote(
         effectivePolicy,
