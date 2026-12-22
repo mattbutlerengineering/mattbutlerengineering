@@ -90,6 +90,8 @@ function parseTimeMinutes(value: string): number | null {
 }
 
 function isBlockDraftValid(draft: BlockDraft): boolean {
+  if (!draft.startsOn) return false;
+  if (!draft.untilReopen && draft.endsOn && draft.endsOn < draft.startsOn) return false;
   if (!draft.allDay) {
     const from = parseTimeMinutes(draft.fromTime);
     const to = parseTimeMinutes(draft.toTime);

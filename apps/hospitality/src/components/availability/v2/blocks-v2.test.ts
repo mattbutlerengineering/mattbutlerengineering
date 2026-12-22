@@ -40,4 +40,13 @@ describe("findActiveOnlinePauseBlock", () => {
     });
     expect(findActiveOnlinePauseBlock([repeating], "2026-12-22")).toBeNull();
   });
+
+  it("ignores edited pause blocks that have repeatWeekdays or an end date", () => {
+    const edited = makeBlock({
+      source: "pause",
+      endsOn: null,
+      repeatWeekdays: [1],
+    });
+    expect(findActiveOnlinePauseBlock([edited], "2026-12-22")).toBeNull();
+  });
 });

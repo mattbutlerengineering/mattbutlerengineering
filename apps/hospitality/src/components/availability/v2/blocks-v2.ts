@@ -59,7 +59,8 @@ export function findActiveOnlinePauseBlock(
         b.channels.length === 1 &&
         b.channels[0] === "online" &&
         (b.window === null || b.window === undefined) &&
-        (b.source === "pause" || (!b.endsOn && b.repeatWeekdays.length === 0)) &&
+        !b.endsOn &&
+        b.repeatWeekdays.length === 0 &&
         blockCoversDate(b, today)
     ) ?? null
   );

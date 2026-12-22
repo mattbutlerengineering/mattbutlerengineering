@@ -381,6 +381,7 @@ export function AvailabilityExceptionsPage() {
         setAlongside(activeAlongside);
         setImpact(preview);
         setChoices({});
+        setTellGivenBack(false);
         return;
       }
       await commitException(candidate, activeAlongside, []);
@@ -627,12 +628,18 @@ export function AvailabilityExceptionsPage() {
             }
           }}
           onEditHours={(date) => {
-            const match = liveExceptions.find(
+            const matches = liveExceptions.filter(
               (e) =>
                 e.kind === "different_hours" &&
                 e.startsOn <= date &&
                 (e.endsOn ?? e.startsOn) >= date
             );
+            const spanDays = (e: DateException) =>
+              (Date.parse(e.endsOn ?? e.startsOn) - Date.parse(e.startsOn)) / 86_400_000;
+            const match = matches.sort((a, b) => {
+              const diff = spanDays(a) - spanDays(b);
+              return diff !== 0 ? diff : b.startsOn.localeCompare(a.startsOn);
+            })[0];
             if (match) openEdit(match);
           }}
         />
@@ -651,6 +658,8 @@ export function AvailabilityExceptionsPage() {
                   if (impact) {
                     setImpact(null);
                     setAlongside(undefined);
+                    setChoices({});
+                    setTellGivenBack(false);
                   } else closeDrawer();
                 }}
               >
@@ -716,6 +725,7 @@ export function AvailabilityExceptionsPage() {
                       <Button
                         variant="secondary"
                         size="sm"
+                        disabled={previewImpact.isPending || createClosure.isPending}
                         onClick={() =>
                           void handleReviewOrSave(buildReplaceExceptionAlongside(conflictWith))
                         }
@@ -726,6 +736,7 @@ export function AvailabilityExceptionsPage() {
                         <Button
                           variant="secondary"
                           size="sm"
+                          disabled={previewImpact.isPending || createClosure.isPending}
                           onClick={() => void handleReviewOrSave(trimAlongside)}
                         >
                           {t("availabilityV2.exceptions.trimExisting")}
