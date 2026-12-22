@@ -1,13 +1,15 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync, readFileSync, mkdirSync } from "node:fs";
 import { join, resolve, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import {
   findRequiredProductionSecrets,
   isSecretProvisioned,
+  isFailClosedProvisioned,
   findUnprovisionedSecrets,
   SERVICE_BOOTSTRAP_REQUIRED_SECRETS,
+  SERVICE_SRC_DIRS,
 } from "../check-deploy-secret-provisioning.mjs";
 import { REPO_AUDIT_CHECKS } from "../run-repo-audit.mjs";
 
@@ -30,6 +32,23 @@ const PROVISIONED_WORKFLOW_SNIPPET = `
 const PROVISIONED_PULUMI_SNIPPET = `
 const manageTokenSecret = config.getSecret("manageTokenSecret");
 ...(manageTokenSecret ? [secretEnv("MANAGE_TOKEN_SECRET", manageTokenSecret)] : []),
+`;
+
+const FAIL_CLOSED_WORKFLOW_SNIPPET = `
+      - name: Require deploy secrets
+        env:
+          MANAGE_TOKEN_SECRET: \${{ secrets.MANAGE_TOKEN_SECRET }}
+        run: |
+          set -euo pipefail
+          node scripts/require-deploy-secrets.mjs MANAGE_TOKEN_SECRET
+
+      - name: Inject deploy metadata into app spec
+        env:
+          MANAGE_TOKEN_SECRET: \${{ secrets.MANAGE_TOKEN_SECRET }}
+        run: |
+          yq -i '(.services[] | select(.name == "reservations-api").envs) |=
+            (map(select(.key != "MANAGE_TOKEN_SECRET")) +
+            [{"key":"MANAGE_TOKEN_SECRET","value":strenv(MANAGE_TOKEN_SECRET),"type":"SECRET"}])' /tmp/spec.yaml
 `;
 
 describe("findRequiredProductionSecrets", () => {
@@ -65,6 +84,26 @@ describe("findRequiredProductionSecrets", () => {
     );
 
     expect(findRequiredProductionSecrets(tmpDir)).toEqual([]);
+  });
+
+  it("scans subdirectories recursively while skipping generated/ and __tests__/", () => {
+    mkdirSync(join(tmpDir, "config"), { recursive: true });
+    mkdirSync(join(tmpDir, "generated"), { recursive: true });
+    mkdirSync(join(tmpDir, "__tests__"), { recursive: true });
+    writeFileSync(
+      join(tmpDir, "config", "nested.ts"),
+      `if (process.env.NODE_ENV === "production" && !process.env.NESTED_API_SECRET) { throw new Error("NESTED_API_SECRET required"); }`
+    );
+    writeFileSync(
+      join(tmpDir, "generated", "skip.ts"),
+      `throw new Error("GENERATED_SECRET is required in production.");`
+    );
+    writeFileSync(
+      join(tmpDir, "__tests__", "skip.ts"),
+      `throw new Error("TEST_HELPER_SECRET is required in production.");`
+    );
+
+    expect(findRequiredProductionSecrets(tmpDir)).toEqual(["NESTED_API_SECRET"]);
   });
 
   it("ignores *.test.ts files", () => {
@@ -196,6 +235,25 @@ describe("isSecretProvisioned", () => {
       isSecretProvisioned("MANAGE_TOKEN_SECRET", interpolated, PROVISIONED_PULUMI_SNIPPET)
     ).toBe(false);
   });
+
+  it("returns true when the secret is fail-closed via require-deploy-secrets.mjs and upserted unconditionally", () => {
+    expect(isFailClosedProvisioned("MANAGE_TOKEN_SECRET", FAIL_CLOSED_WORKFLOW_SNIPPET)).toBe(true);
+    expect(
+      isSecretProvisioned(
+        "MANAGE_TOKEN_SECRET",
+        FAIL_CLOSED_WORKFLOW_SNIPPET,
+        PROVISIONED_PULUMI_SNIPPET
+      )
+    ).toBe(true);
+  });
+
+  it("returns false for fail-closed check when silent if [ -n ... ] skip remains", () => {
+    const withSilentSkip = FAIL_CLOSED_WORKFLOW_SNIPPET.replace(
+      "yq -i",
+      'if [ -n "${MANAGE_TOKEN_SECRET}" ]; then\n          yq -i'
+    );
+    expect(isFailClosedProvisioned("MANAGE_TOKEN_SECRET", withSilentSkip)).toBe(false);
+  });
 });
 
 describe("isSecretProvisioned: per-service secrets mapped to one app-spec key (SENTRY_DSN)", () => {
@@ -238,28 +296,43 @@ describe("findUnprovisionedSecrets", () => {
 });
 
 // ── Regression guard: the real repo ─────────────────────────────────────────
-// This is the actual CI gate acceptance criterion #3 asks for: every
-// required-in-production secret declared under
-// services/reservations/src/config/*.ts must be provisioned in BOTH
-// deploy-services.yml and infrastructure/pulumi/index.ts. Without this test,
-// the next config of this shape repeats #4064 (UNSUBSCRIBE_TOKEN_SECRET
-// shipped in code with no deploy-side wiring, breaking every deploy).
+// Every required-in-production secret declared across all three services
+// (services/users/src, services/reservations/src, services/agent/src) must be
+// provisioned in BOTH deploy-services.yml and infrastructure/pulumi/index.ts.
 describe("deploy-secret provisioning (real repo)", () => {
-  it("every required-in-production reservations secret is provisioned in both deploy-services.yml and pulumi/index.ts", () => {
-    const configDir = join(ROOT, "services/reservations/src/config");
+  it("scans users, reservations, and agent service source trees", () => {
+    expect(SERVICE_SRC_DIRS).toEqual([
+      "services/users/src",
+      "services/reservations/src",
+      "services/agent/src",
+    ]);
+  });
+
+  it("every required-in-production secret across all three services is provisioned in both deploy-services.yml and pulumi/index.ts", () => {
     const workflowSource = readFileSync(
       join(ROOT, ".github/workflows/deploy-services.yml"),
       "utf8"
     );
     const pulumiSource = readFileSync(join(ROOT, "infrastructure/pulumi/index.ts"), "utf8");
 
-    const names = findRequiredProductionSecrets(configDir);
+    const names = [
+      ...new Set(SERVICE_SRC_DIRS.flatMap((dir) => findRequiredProductionSecrets(join(ROOT, dir)))),
+    ];
     // Sanity check the scan actually found something — an empty result here
     // would make this test vacuously pass and provide zero protection.
     expect(names.length).toBeGreaterThan(0);
 
     const unprovisioned = findUnprovisionedSecrets({ names, workflowSource, pulumiSource });
     expect(unprovisioned).toEqual([]);
+  });
+
+  it("MANAGE_TOKEN_SECRET and UNSUBSCRIBE_TOKEN_SECRET fail closed in deploy-services.yml", () => {
+    const workflowSource = readFileSync(
+      join(ROOT, ".github/workflows/deploy-services.yml"),
+      "utf8"
+    );
+    expect(isFailClosedProvisioned("MANAGE_TOKEN_SECRET", workflowSource)).toBe(true);
+    expect(isFailClosedProvisioned("UNSUBSCRIBE_TOKEN_SECRET", workflowSource)).toBe(true);
   });
 });
 
