@@ -5817,7 +5817,8 @@
     "groups": {
       "availability": "Disponibilidad",
       "venueSetup": "Tu local",
-      "reservations": "Reservaciones y clientes"
+      "reservations": "Reservaciones y clientes",
+      "hospitalityLingo": "Jerga de restaurante y hospitalidad"
     },
     "terms": {
       "regularHours": "Horario habitual",
@@ -5850,7 +5851,20 @@
       "walkIn": "Cliente sin reservación",
       "waitlist": "Lista de espera",
       "venue": "Local",
-      "venueGroup": "Grupo de locales"
+      "venueGroup": "Grupo de locales",
+      "cover": "Cubierto (cover)",
+      "turnTime": "Rotación / Tiempo de rotación",
+      "top": "Mesa de N (top)",
+      "foh": "FOH (Frente de sala)",
+      "boh": "BOH (Cocina / Tras bastidores)",
+      "pacing": "Ritmo de llegadas (pacing)",
+      "eightySix": "86 / Agotado",
+      "comp": "Cortesía (comp)",
+      "buyout": "Renta total / Salón privado (PDR)",
+      "hostStand": "Estación del host",
+      "seatingWave": "Turno / Ola de asientos",
+      "checkAverage": "Cheque promedio",
+      "vipRegular": "VIP / Cliente frecuente"
     },
     "definitions": {
       "regularHours": "El patrón semanal de días y horas en que tu local está abierto. Rige en toda fecha que no cubran un horario de temporada ni una fecha especial.",
@@ -5883,7 +5897,20 @@
       "walkIn": "Un cliente que llega sin reservación; se sienta cuando hay una mesa libre o se agrega a la lista de espera.",
       "waitlist": "La fila de clientes sin reservación que esperan una mesa cuando el local está lleno.",
       "venue": "Un restaurante o ubicación. Sus reservaciones, mesas, clientes y planos de sala le pertenecen.",
-      "venueGroup": "Un grupo opcional de locales bajo una misma marca u operador. Un local también puede estar solo."
+      "venueGroup": "Un grupo opcional de locales bajo una misma marca u operador. Un local también puede estar solo.",
+      "cover": "Un cliente sentado durante un servicio. En sala se cuenta por cubiertos; en el panel, la cantidad de clientes de una reservación o sin reservación se registra como Tamaño del grupo.",
+      "turnTime": "Cuando una mesa termina un servicio y queda lista para el siguiente grupo. El tiempo de rotación es cuánto permanece ocupada antes de liberarse.",
+      "top": "Expresión de piso para indicar cuántas personas caben en una mesa, como una mesa de dos (two-top) o de cuatro (four-top).",
+      "foh": "Las áreas y el equipo que atienden al público: hosts, meseros, bartenders, garroteros y gerentes de piso.",
+      "boh": "La cocina y las áreas de preparación internas: chefs, cocineros de línea, repostería y lavado.",
+      "pacing": "Limitar cuántas reservaciones o clientes llegan en un periodo corto para no saturar a la cocina ni a la sala.",
+      "eightySix": "Sin existencia de un platillo, ingrediente o bebida por el resto del servicio. Marcar un artículo como agotado (86) avisa al equipo que no lo venda.",
+      "comp": "Alimento, bebida o cuenta que se ofrece sin costo, generalmente para compensar un error o agradecer a un cliente frecuente.",
+      "buyout": "Reservar todo el local (renta total) o un salón privado (PDR) para un solo grupo o evento.",
+      "hostStand": "El mostrador de bienvenida en la entrada donde se recibe a los clientes, se gestiona la lista de espera, se sigue el estado de las mesas y se asignan asientos.",
+      "seatingWave": "Un grupo concentrado de llegadas durante un servicio, como un primer turno a las 6:00 p. m. seguido de una segunda ola a las 8:00 p. m.",
+      "checkAverage": "El total de ventas de alimentos y bebidas dividido entre el número de cubiertos atendidos, útil para medir el ingreso por cliente.",
+      "vipRegular": "Un cliente frecuente o prioritario marcado para recibir atención especial, mesas preferidas o hospitalidad personalizada."
     },
     "relations": {
       "hasMany": "tiene varios",

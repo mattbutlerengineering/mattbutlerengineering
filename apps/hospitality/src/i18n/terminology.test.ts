@@ -3,6 +3,7 @@ import enUS from "./catalogs/en-US.json";
 import esMX from "./catalogs/es-MX.json";
 import frCA from "./catalogs/fr-CA.json";
 import { AVAILABILITY_GLOSSARY } from "./availability-glossary.js";
+import { HOSPITALITY_LINGO_GLOSSARY } from "./hospitality-lingo-glossary.js";
 import { VENUE_SETUP_GLOSSARY } from "./venue-setup-glossary.js";
 import {
   GLOSSARY_TERM_IDS,
@@ -46,6 +47,22 @@ describe("glossary conflict (#10031)", () => {
     const retired = AVAILABILITY_GLOSSARY.flatMap((e) => e.retired).map((w) => w.toLowerCase());
     const terms = VENUE_SETUP_GLOSSARY.map((e) => e.term["en-US"].toLowerCase());
     expect(terms.filter((t) => retired.includes(t))).toEqual([]);
+  });
+
+  it("uses no word the Availability glossary retires as a Hospitality lingo term", () => {
+    const retired = AVAILABILITY_GLOSSARY.flatMap((e) => e.retired).map((w) => w.toLowerCase());
+    const terms = HOSPITALITY_LINGO_GLOSSARY.map((e) => e.term.toLowerCase());
+    expect(terms.filter((t) => retired.includes(t))).toEqual([]);
+  });
+});
+
+describe("cover definition bridges to party size (#13077)", () => {
+  it.each([
+    ["en-US", enUS, "Party size"],
+    ["es-MX", esMX, "Tamaño del grupo"],
+    ["fr-CA", frCA, "Taille du groupe"],
+  ] as const)("references the canonical dashboard term (%s)", (_l, catalog, expectedTerm) => {
+    expect(section(catalog, "definitions").cover).toContain(expectedTerm);
   });
 });
 
@@ -100,13 +117,17 @@ describe("Terminology terms track the glossaries", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("covers every Availability and Venue Setup glossary entry", () => {
+  it("covers every Availability, Venue Setup, and Hospitality lingo glossary entry", () => {
     const listed = new Set(TERM_GROUPS.flatMap((g) => g.terms).map(({ id }) => id));
     const entries = [
       ...AVAILABILITY_GLOSSARY.map((e) => termId(e.term)),
       ...VENUE_SETUP_GLOSSARY.map((e) => e.id),
+      ...HOSPITALITY_LINGO_GLOSSARY.map((e) => e.id),
     ];
     expect(entries.filter((id) => !listed.has(id))).toEqual([]);
+    expect(
+      HOSPITALITY_LINGO_GLOSSARY.map((e) => e.id).filter((id) => !GLOSSARY_TERM_IDS.includes(id))
+    ).toEqual([]);
   });
 });
 

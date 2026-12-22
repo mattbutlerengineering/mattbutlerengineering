@@ -5688,7 +5688,8 @@
     "groups": {
       "availability": "Availability",
       "venueSetup": "Your venue",
-      "reservations": "Reservations and guests"
+      "reservations": "Reservations and guests",
+      "hospitalityLingo": "Restaurant & hospitality lingo"
     },
     "terms": {
       "regularHours": "Regular hours",
@@ -5721,7 +5722,20 @@
       "walkIn": "Walk-in",
       "waitlist": "Waitlist",
       "venue": "Venue",
-      "venueGroup": "Venue group"
+      "venueGroup": "Venue group",
+      "cover": "Cover",
+      "turnTime": "Turn / Turn time",
+      "top": "Top",
+      "foh": "FOH (Front of house)",
+      "boh": "BOH (Back of house)",
+      "pacing": "Pacing",
+      "eightySix": "86 / 86'd",
+      "comp": "Comp",
+      "buyout": "Buyout / Private dining (PDR)",
+      "hostStand": "Host stand",
+      "seatingWave": "Seating / Wave",
+      "checkAverage": "Check average",
+      "vipRegular": "VIP / Regular"
     },
     "definitions": {
       "regularHours": "The weekly pattern of days and hours your venue is open. It applies on every date that no seasonal hours or special date covers.",
@@ -5754,7 +5768,20 @@
       "walkIn": "A guest who arrives without a reservation; seated when a table is free, or added to the waitlist.",
       "waitlist": "The queue of walk-in guests waiting for a table when the venue is full.",
       "venue": "One restaurant or location. Its reservations, tables, guests and floor plans all belong to it.",
-      "venueGroup": "An optional group of venues under one brand or operator. A venue can also stand alone."
+      "venueGroup": "An optional group of venues under one brand or operator. A venue can also stand alone.",
+      "cover": "One seated guest during a service. On the floor, staff count guests as covers; in the dashboard, the number of guests on a reservation or walk-in is tracked as Party size.",
+      "turnTime": "A table completing one seating and becoming ready for the next party. Turn time is how long a table stays occupied before resetting.",
+      "top": "Floor shorthand for how many guests a table seats, such as a two-top for 2 guests or a four-top for 4 guests.",
+      "foh": "The guest-facing areas and team, including hosts, servers, bartenders, bussers and floor managers.",
+      "boh": "The kitchen and prep areas behind the scenes, including line cooks, chefs, pastry staff and dishwashers.",
+      "pacing": "Limiting how many reservations or guests arrive in a short time window so the kitchen and floor team do not get overwhelmed.",
+      "eightySix": "Out of an item, ingredient or dish for the rest of the service. Marking a menu item 86'd alerts staff not to sell it.",
+      "comp": "Short for complimentary: food, drink or a bill given to a guest at no charge, usually to make up for a mistake or reward a regular.",
+      "buyout": "Reserving the entire venue (buyout) or a dedicated private dining room (PDR) for one group or event.",
+      "hostStand": "The welcome desk at the entrance where hosts greet guests, manage the waitlist, track table status and assign seating.",
+      "seatingWave": "A grouped burst of arrivals during a service, such as a first seating at 6:00 PM followed by a second wave at 8:00 PM.",
+      "checkAverage": "Total food and drink sales divided by the number of guests (covers) served, used to gauge revenue per guest.",
+      "vipRegular": "A frequent guest or high-priority guest flagged for extra attention, preferred tables or personalized hospitality."
     },
     "relations": {
       "hasMany": "has many",

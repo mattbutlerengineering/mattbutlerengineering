@@ -38,6 +38,7 @@ describe("TerminologyPage", () => {
       "Availability",
       "Your venue",
       "Reservations and guests",
+      "Restaurant & hospitality lingo",
       "How the terms fit together",
     ]);
   });
