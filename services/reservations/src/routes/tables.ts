@@ -49,7 +49,8 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
         "Retrieve a paginated list of all tables. Optionally filter to only active tables.",
       tags: ["Tables"],
     },
-    preHandler: [requireAuth, requireVenueAccess(fastify.venueMembershipLookup, queryVenueId)],
+    preValidation: requireAuth,
+    preHandler: requireVenueAccess(fastify.venueMembershipLookup, queryVenueId),
     handler: async (request) => {
       const { page, limit } = parsePaginationQuery(request.query);
       const activeOnly = request.query.activeOnly === "true";
@@ -66,7 +67,7 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
       description: "Retrieve a single table by its unique identifier.",
       tags: ["Tables"],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(tableVenue, async (request) => {
       const table = await tableService.getById(request.params.id);
       if (!table) throw tableNotFound();
@@ -82,7 +83,8 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Tables"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: [requireAuth, requireVenueAccess(fastify.venueMembershipLookup, bodyVenueId)],
+    preValidation: requireAuth,
+    preHandler: requireVenueAccess(fastify.venueMembershipLookup, bodyVenueId),
     handler: async (request, reply) =>
       inNamedVenueContext(request.body.venueId, async () => {
         // `floorPlanId` is written as a raw foreign key, which Postgres checks
@@ -128,7 +130,7 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Tables"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(tableVenue, async (request, reply) => {
       const { floorPlanId, sectionId } = request.body;
 
@@ -209,7 +211,7 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Tables"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(tableVenue, async (request) => {
       try {
         const { status, reservationId } = request.body;
@@ -243,7 +245,7 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Tables"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(tableVenue, async (request, reply) => {
       const deleted = await tableService.delete(request.params.id);
       if (!deleted) throw tableNotFound();

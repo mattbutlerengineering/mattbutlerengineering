@@ -18,7 +18,7 @@ export const currentAccessTokenRoutes: FastifyPluginAsync = async (fastify) => {
       summary: "Whether the presented personal access token carries the write scope",
       tags: ["Access tokens"],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: async (request, reply) => {
       if (!isPatRequest(request)) {
         return reply
@@ -46,7 +46,7 @@ export const accessTokenRoutes: FastifyPluginAsync = async (fastify) => {
       summary: "Mint a personal access token (the plaintext is returned once)",
       tags: ["Access tokens"],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: async (request, reply) => {
       try {
         const data = await accessTokenService.mint(subOf(request), request.body);
@@ -65,7 +65,7 @@ export const accessTokenRoutes: FastifyPluginAsync = async (fastify) => {
       summary: "List the caller's personal access tokens",
       tags: ["Access tokens"],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: async (request) => ({ data: await accessTokenService.list(subOf(request)) }),
   });
 
@@ -74,7 +74,7 @@ export const accessTokenRoutes: FastifyPluginAsync = async (fastify) => {
       summary: "Revoke a personal access token",
       tags: ["Access tokens"],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: async (request, reply) => {
       if (!(await accessTokenService.revoke(subOf(request), request.params.id))) {
         return reply.code(404).send(createProblemDetails(404, "Not Found", "Token not found"));

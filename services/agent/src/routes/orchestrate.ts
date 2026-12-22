@@ -31,7 +31,7 @@ export const orchestrateRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/",
     {
-      preHandler: [requireAuth],
+      preValidation: requireAuth,
       schema: {
         summary: "Orchestrate a complex task",
         operationId: "orchestrateTask",

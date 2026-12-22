@@ -129,10 +129,8 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
         "Retrieve a paginated list of reservations. Can filter by date, status, table, or venue.",
       tags: ["Reservations"],
     },
-    preHandler: [
-      requireAuth,
-      requireVenueAccess(fastify.venueMembershipLookup, reservationsListVenueId),
-    ],
+    preValidation: requireAuth,
+    preHandler: requireVenueAccess(fastify.venueMembershipLookup, reservationsListVenueId),
     handler: async (request, _reply) => {
       const { page, limit } = parsePaginationQuery(request.query);
       const { guestId } = request.query;
@@ -168,7 +166,7 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Reservations"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: async (request, reply) => {
       const authUser = request.user;
       if (!authUser) {
@@ -192,7 +190,7 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Reservations"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "body" }, async (request, reply) => {
       const userId = request.user?.id;
       // A picked guest must belong to this venue; unknown and foreign ids get
@@ -245,7 +243,7 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
       description: "Retrieve a single reservation by its unique identifier.",
       tags: ["Reservations"],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(ownerScope, async (_request, _reply, { entity: reservation }) => ({
       data: reservation,
     })),
@@ -264,7 +262,8 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
     // route-level limiter keeps the default `onRequest` hook, so it runs
     // before requireAuth and the 401 surface stays bounded
     // (gotchas § Fastify / rate limiting).
-    preHandler: [requireAuth, requireVenueAccess(fastify.venueMembershipLookup, bodyVenueId)],
+    preValidation: requireAuth,
+    preHandler: requireVenueAccess(fastify.venueMembershipLookup, bodyVenueId),
     config: {
       rateLimit: {
         max: 20,
@@ -328,7 +327,7 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
         "Update an existing reservation. Only provided fields will be updated. Venue staff and admins may change any field; the reservation's guest may only cancel it (status CANCELLED), and any other change by a guest answers 403.",
       tags: ["Reservations"],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(
       ownerScope,
       async (request, reply, { entity: reservation, isStaff: isAdmin, venueId }) => {
@@ -465,7 +464,7 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
       description: "Cancel a reservation. The reservation is marked as cancelled but not deleted.",
       tags: ["Reservations"],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(
       ownerScope,
       async (request, reply, { entity: reservation, isStaff: isAdmin }) => {

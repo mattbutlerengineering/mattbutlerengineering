@@ -58,7 +58,7 @@ export const sessionRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/",
     {
-      preHandler: [requireAuth],
+      preValidation: requireAuth,
       schema: {
         summary: "Create a new agent session (disabled)",
         operationId: "createSession",
@@ -91,7 +91,7 @@ export const sessionRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/",
     {
-      preHandler: [requireAuth],
+      preValidation: requireAuth,
       schema: {
         summary: "List agent sessions",
         operationId: "listSessions",
@@ -137,7 +137,8 @@ export const sessionRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/:id",
     {
-      preHandler: [requireAuth, ...requireSessionAccess],
+      preValidation: requireAuth,
+      preHandler: requireSessionAccess,
       schema: {
         summary: "Get session by ID",
         operationId: "getSession",
@@ -172,7 +173,8 @@ export const sessionRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/:id/cancel",
     {
-      preHandler: [requireAuth, ...requireSessionAccess],
+      preValidation: requireAuth,
+      preHandler: requireSessionAccess,
       schema: {
         summary: "Cancel a running session",
         operationId: "cancelSession",
@@ -223,7 +225,8 @@ export const sessionRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/:id",
     {
-      preHandler: [requireAuth, ...requireSessionAccess],
+      preValidation: requireAuth,
+      preHandler: requireSessionAccess,
       schema: {
         summary: "Delete a session",
         operationId: "deleteSession",

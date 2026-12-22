@@ -124,13 +124,26 @@ jobs:
           fi
 
       - name: Dispatch tier-classifier on the automation branch
-        # Same anti-recursion gap; the eligibility gate below fails closed
-        # without a tier:* label (#4070).
+        # Same anti-recursion fallback as ci.yml (#4070), guarded per PR so
+        # AUTOMATION_PAT-authored PRs whose native pull_request_target run is
+        # already running or finished do not fire a duplicate workflow_dispatch.
+        # tier-dispatch-needed.mjs exits 42 only when a tier:* label or healthy
+        # pull_request_target run covers the PR; every other exit dispatches.
         if: steps.create-pr.outputs.pull-request-number
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ steps.create-pr.outputs.pull-request-number }}
-        run: gh workflow run tier-classifier.yml -f pr="$PR_NUMBER"
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if node scripts/tier-dispatch-needed.mjs --repo "$REPO" --pr "$PR_NUMBER"; then
+            rc=0
+          else
+            rc=$?
+          fi
+          if [ "$rc" -ne 42 ]; then
+            gh workflow run tier-classifier.yml -f pr="$PR_NUMBER"
+          fi
 
       - name: Approve pending automation workflow runs
         # #3684/#3982: pull_request runs on this PR park at action_required.

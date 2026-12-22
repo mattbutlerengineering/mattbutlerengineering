@@ -171,4 +171,17 @@ describe("Table combination routes", () => {
     });
     expect(missing.statusCode).toBe(404);
   });
+
+  it("returns 400 problem+json when Zod refinements fail after schema validation", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: `${URL_}${Q}`,
+      headers: ADMIN,
+      payload: { name: "Bad", tableIds: ["t1", "t1"], minSeats: 6, maxSeats: 4 },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.headers["content-type"]).toContain("application/problem+json");
+    expect(res.json()).toMatchObject({ status: 400, title: "Bad Request" });
+    expect(svc.create).not.toHaveBeenCalled();
+  });
 });

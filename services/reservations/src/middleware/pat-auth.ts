@@ -41,11 +41,11 @@ const PAT_WRITE_ROUTES: ReadonlyMap<string, BodyCheck> = new Map<string, BodyChe
 
 /** True when the request was authenticated by a personal access token. */
 export const isPatRequest = (request: FastifyRequest): boolean =>
-  request.user?.raw[PAT_CLAIM] === true;
+  request.user?.raw?.[PAT_CLAIM] === true;
 
 /** True when the request's personal access token carries the write scope (#9778). */
 export const isWriteScopedPatRequest = (request: FastifyRequest): boolean =>
-  isPatRequest(request) && request.user?.raw[PAT_WRITE_CLAIM] === true;
+  isPatRequest(request) && request.user?.raw?.[PAT_WRITE_CLAIM] === true;
 
 type Authenticate = (token: string) => Promise<AuthenticatedAccessToken | null>;
 
@@ -83,7 +83,7 @@ export function registerPatReadOnlyGuard(fastify: FastifyInstance): void {
   const writeRouteOf = (request: FastifyRequest) =>
     PAT_WRITE_ROUTES.get(routeKey(request.method, request.routeOptions.url ?? ""));
   const mayWrite = (request: FastifyRequest): boolean =>
-    request.user?.raw[PAT_WRITE_CLAIM] === true && writeRouteOf(request) !== undefined;
+    request.user?.raw?.[PAT_WRITE_CLAIM] === true && writeRouteOf(request) !== undefined;
   const forbid = forbidTokenChange;
 
   // The route's own pattern (`routeOptions.url`), never the raw URL: a

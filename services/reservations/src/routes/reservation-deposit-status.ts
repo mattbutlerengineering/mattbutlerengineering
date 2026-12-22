@@ -44,7 +44,7 @@ export const reservationDepositStatusRoutes: FastifyPluginAsync = async (fastify
       tags: ["Reservations"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     // An unknown id and another venue's id are indistinguishable to a non-admin.
     handler: venueScoped(
       {

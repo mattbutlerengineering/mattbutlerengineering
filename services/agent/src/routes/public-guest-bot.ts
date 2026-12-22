@@ -202,8 +202,10 @@ function formatSlotLabel(
   timeZone: string,
   locale: string | undefined
 ): string {
-  const match = /T(\d{2}):(\d{2})/.exec(time);
-  if (match) {
+  // Only treat floating local ISO strings (no Z or numeric offset) as already venue-local.
+  const match = /^\d{4}-\d{2}-\d{2}T(\d{2}):(\d{2})/.exec(time);
+  const hasExplicitOffset = /Z$|[+-]\d{2}:?\d{2}$/i.test(time);
+  if (match && !hasExplicitOffset) {
     const hour = Number(match[1]);
     const minute = Number(match[2]);
     const suffix = hour >= 12 ? "PM" : "AM";
@@ -211,20 +213,29 @@ function formatSlotLabel(
     const clock = `${h12}:${String(minute).padStart(2, "0")} ${suffix}`;
     return sectionName ? `${clock} · ${sectionName} · ${partySize}` : `${clock} · ${partySize}`;
   }
-  try {
-    const parsed = new Date(time);
-    if (!Number.isNaN(parsed.getTime())) {
-      const formatted = new Intl.DateTimeFormat(locale ?? "en-US", {
+  const parsed = new Date(time);
+  if (!Number.isNaN(parsed.getTime())) {
+    const formatWithLocale = (loc: string) =>
+      new Intl.DateTimeFormat(loc, {
         timeZone,
         hour: "numeric",
         minute: "2-digit",
       }).format(parsed);
+    try {
+      const formatted = formatWithLocale(locale ?? "en-US");
       return sectionName
         ? `${formatted} · ${sectionName} · ${partySize}`
         : `${formatted} · ${partySize}`;
+    } catch {
+      try {
+        const formatted = formatWithLocale("en-US");
+        return sectionName
+          ? `${formatted} · ${sectionName} · ${partySize}`
+          : `${formatted} · ${partySize}`;
+      } catch {
+        return `${time.slice(0, 16)} · ${partySize}`;
+      }
     }
-  } catch {
-    return `${time.slice(0, 16)} · ${partySize}`;
   }
   return `${time.slice(0, 16)} · ${partySize}`;
 }
@@ -538,6 +549,7 @@ export const publicGuestBotRoutes: FastifyPluginAsync<PublicGuestBotDeps> = asyn
       }
 
       const slotChips: PublicGuestBotSlotChip[] = [];
+      const seenSlotChips = new Set<string>();
       const citations: PublicGuestBotCitation[] = [];
       const seenCitations = new Set<string>();
       const recordCitation = (citation: PublicGuestBotCitation) => {
@@ -567,13 +579,14 @@ export const publicGuestBotRoutes: FastifyPluginAsync<PublicGuestBotDeps> = asyn
               return fenced.content[0]?.text ?? "";
             }
             const avail = await fetchPublicAvailability(rawSlug, { date, partySize, sectionId });
-            const openSlots = avail.slots
-              .filter((s) => s.available !== false)
-              .slice(0, MAX_SLOT_CHIPS);
+            const openSlots = avail.slots.filter((s) => s.available !== false);
             const openOffers = (avail.offers ?? []).filter((s) => s.available !== false);
 
             for (const slot of [...openSlots, ...openOffers]) {
               if (slotChips.length >= MAX_SLOT_CHIPS) break;
+              const chipKey = `${date}:${partySize}:${slot.time}:${slot.sectionId ?? ""}:${slot.tableId ?? ""}`;
+              if (seenSlotChips.has(chipKey)) continue;
+              seenSlotChips.add(chipKey);
               slotChips.push({
                 date,
                 timeSlot: slot.time,

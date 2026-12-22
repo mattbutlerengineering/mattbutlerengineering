@@ -46,7 +46,7 @@ export const bookingMetricsRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Metrics"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(
       {
         venue: {
@@ -79,7 +79,7 @@ export const bookingMetricsRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Metrics"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(
       {
         venue: {
@@ -122,7 +122,7 @@ export const bookingMetricsRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Metrics"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(
       {
         venue: {
@@ -155,7 +155,7 @@ export const bookingMetricsRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Metrics"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(
       {
         venue: {
@@ -206,7 +206,7 @@ export const bookingMetricsRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/daily",
     {
-      preHandler: requireAuth,
+      preValidation: requireAuth,
       schema: {
         summary: "Get daily booking-funnel counts",
         operationId: "getDailyBookingMetrics",

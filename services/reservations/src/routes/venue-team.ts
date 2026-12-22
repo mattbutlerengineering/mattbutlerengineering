@@ -22,7 +22,7 @@ export const venueTeamRoutes: FastifyPluginAsync = async (fastify) => {
 
   registerEndpoint(fastify, venueTeamEndpoints.get, {
     docs: { summary: "List a venue's team with each member's role", tags: ["Venues"] },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(venueFromRouteId, async (request, reply, { venueId, isAdmin }) => {
       const team = await venueTeamService.get(venueId, request.user?.raw.sub ?? "", isAdmin);
       if (!team) {
@@ -34,7 +34,7 @@ export const venueTeamRoutes: FastifyPluginAsync = async (fastify) => {
 
   registerEndpoint(fastify, venueTeamEndpoints.setHostEmergencyClose, {
     docs: { summary: "Set whether Hosts can close the venue in an emergency", tags: ["Venues"] },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(venueManagerFromRouteId, async (request, reply, { venueId }) => {
       const { hostEmergencyClose } = request.body;
       if (!(await venueTeamService.setHostEmergencyClose(venueId, hostEmergencyClose))) {
@@ -51,7 +51,7 @@ export const venueTeamRoutes: FastifyPluginAsync = async (fastify) => {
         "Refuses with 403 when a non-owner changes an owner's role, and with 409 when the change would leave the venue without an owner or manager.",
       tags: ["Venues"],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(venueManagerFromRouteId, async (request, reply, { venueId, isAdmin }) => {
       // The caller's own role decides whether they may touch an owner's row;
       // an admin passes without a lookup, as in `requireVenueRole`.

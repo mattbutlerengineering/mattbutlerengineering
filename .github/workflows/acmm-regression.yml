@@ -269,12 +269,24 @@ jobs:
         # PR fires no `pull_request(_target)` event (the anti-recursion gap ci.yml has, #3684),
         # so no tier:* label would land and the gate below would fail closed (#4070). The
         # dispatch runs from the default branch: never pass `--ref` (the classifier fails
-        # closed off the default branch and treats the PR head as data).
+        # closed off the default branch and treats the PR head as data). Guarded per PR so
+        # AUTOMATION_PAT-authored PRs whose native pull_request_target run is already
+        # running or finished do not fire a duplicate workflow_dispatch.
         if: steps.create-pr.outputs.pull-request-number
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ steps.create-pr.outputs.pull-request-number }}
-        run: gh workflow run tier-classifier.yml -f pr="$PR_NUMBER"
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if node scripts/tier-dispatch-needed.mjs --repo "$REPO" --pr "$PR_NUMBER"; then
+            rc=0
+          else
+            rc=$?
+          fi
+          if [ "$rc" -ne 42 ]; then
+            gh workflow run tier-classifier.yml -f pr="$PR_NUMBER"
+          fi
 
       - name: Approve pending automation workflow runs
         # #3684/#3982: the dispatch step above produces a workflow_dispatch

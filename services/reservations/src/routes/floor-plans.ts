@@ -72,7 +72,7 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
         "for every venue; other callers are scoped to venues they are a member of. " +
         "Optionally filter by venueId.",
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: async (request, reply) => {
       const { page, limit } = parsePaginationQuery(request.query);
       const user = request.user;
@@ -99,7 +99,7 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
 
   registerEndpoint(fastify, floorPlanEndpoints.getActiveForVenue, {
     docs: { summary: "Get active floor plan for venue" },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "params" }, async (_request, reply, { venueId }) => {
       const floorPlan = await floorPlanService.getActiveByVenueId(venueId);
       if (!floorPlan) {
@@ -113,7 +113,7 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
 
   registerEndpoint(fastify, floorPlanEndpoints.get, {
     docs: { summary: "Get floor plan by ID" },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(
       { venue: { ...floorPlanVenue, load: (id) => floorPlanService.getById(id) } },
       async (_request, _reply, { entity: floorPlan }) => ({ data: floorPlan })
@@ -122,7 +122,7 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
 
   registerEndpoint(fastify, floorPlanEndpoints.create, {
     docs: { summary: "Create floor plan" },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "body" }, async (request, reply) => {
       // The write schema leaves `layoutJson` open (saved plans may predate the layout
       // schema); the service stores it as given, as it did when the body was typed by hand.
@@ -138,7 +138,7 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
       summary: "Clone floor plan",
       description: "Creates a copy of the floor plan and all its tables.",
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: floorPlanVenue }, async (request, reply) => {
       const cloned = await floorPlanService.clone(request.params.id);
       if (!cloned) {
@@ -151,7 +151,7 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
 
   registerEndpoint(fastify, floorPlanEndpoints.update, {
     docs: { summary: "Update floor plan" },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: floorPlanVenue }, async (request, reply) => {
       const floorPlan = await floorPlanService.update(
         request.params.id,
@@ -169,7 +169,7 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
       summary: "Set floor plan as active",
       description: "Activates this floor plan and deactivates all others for the same venue.",
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(
       { venue: { ...floorPlanVenue, load: (id) => floorPlanService.getById(id) } },
       async (_request, reply, { entity: floorPlan }) => {
@@ -187,7 +187,7 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
       summary: "Bulk update table positions",
       description: "Updates the position and metadata for multiple tables in a floor plan.",
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(
       {
         venue: {
@@ -244,7 +244,7 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
     // legitimately belong to the caller's own venue while :tableId belongs
     // to someone else's; authorizing on the body let a caller re-point
     // another venue's table onto their own floor plan.
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: tableParamVenue }, async (request, reply) => {
       const table = await floorPlanService.assignTableToFloorPlan(
         request.params.tableId,
@@ -260,7 +260,7 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
 
   registerEndpoint(fastify, floorPlanEndpoints.removeTable, {
     docs: { summary: "Remove table from floor plan" },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: tableParamVenue }, async (request, reply) => {
       const table = await floorPlanService.removeTableFromFloorPlan(request.params.tableId);
       if (!table) {
@@ -277,7 +277,7 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
         "Checks table adds, changes and removals against upcoming reservations. With " +
         "`dryRun` nothing is written; otherwise every row is written in one transaction, or none.",
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: floorPlanVenue }, async (request, reply) => {
       // The route's JSON schema drops most constraints; the Zod schema holds them all.
       const body = FloorPlanProposalBodySchema.safeParse(request.body);
@@ -325,7 +325,7 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
         "Deletes a floor plan that is not active. A plan whose tables have any " +
         "reservation or hold is archived instead, so booking history keeps its table.",
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: floorPlanVenue }, async (request, reply) => {
       const outcome = await floorPlanService.delete(request.params.id, {
         actorId: request.user?.id ?? "unknown",

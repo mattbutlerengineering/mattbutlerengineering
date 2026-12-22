@@ -33,7 +33,8 @@ export const sessionEventsRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/:id/events",
     {
-      preHandler: [requireAuth, ...requireSessionAccess],
+      preValidation: requireAuth,
+      preHandler: requireSessionAccess,
       schema: {
         summary: "Stream session events (SSE)",
         operationId: "streamSessionEvents",
