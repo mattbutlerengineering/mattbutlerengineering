@@ -13,6 +13,7 @@ import { bookableTableWhere } from "./bookable-tables.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
 import { recordTableEvent, staffTableActor } from "./table-events.js";
+import { expireActiveTimeUpgradeAuthorizations } from "./time-upgrade-authorization.js";
 import type { ActedVia } from "./reservation-events.js";
 import { toTable } from "./serializers.js";
 import { transitionTable, TableTransitionError } from "./table-state-machine.js";
@@ -256,6 +257,13 @@ export const tableService = {
         reservationId,
         actor: staffTableActor(userId, actedVia),
       });
+      if (status === "OCCUPIED" && reservationId) {
+        await expireActiveTimeUpgradeAuthorizations(tx, {
+          venueId: current.venueId,
+          reservationId,
+          reason: "seated",
+        });
+      }
       const table = await tx.table.findUnique({ where: { id } });
       return table ? toTable(table) : null;
     });

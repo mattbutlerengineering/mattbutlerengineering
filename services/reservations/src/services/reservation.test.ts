@@ -22,6 +22,9 @@ vi.mock("./database.js", async () => {
         updateMany: vi.fn(),
         count: vi.fn(),
       },
+      reservationTimeUpgradeAuthorization: {
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+      },
       $transaction: vi.fn(),
       $queryRaw: vi.fn(),
     },
@@ -134,6 +137,7 @@ function useSlotTxOnce(reservationRow: unknown = makePrismaReservation()) {
     $executeRaw: vi.fn().mockResolvedValue(0),
     $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
     reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
+    reservationTimeUpgradeAuthorization: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
     venue: { findUnique: vi.fn().mockResolvedValue({ settings: null }) },
     reservation: {
       findFirst: vi.fn().mockResolvedValue(null),
@@ -164,6 +168,7 @@ const defaultTx = {
   $executeRaw: vi.fn().mockResolvedValue(0),
   $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
   reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
+  reservationTimeUpgradeAuthorization: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
 };
 
 const detailOf = (result: object) =>
@@ -1163,6 +1168,9 @@ describe("reservationService", () => {
           $executeRaw: vi.fn().mockResolvedValue(0),
           $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
           reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
+          reservationTimeUpgradeAuthorization: {
+            updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+          },
           $executeRawUnsafe: vi.fn().mockResolvedValue(0),
           reservation: {
             updateMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -1212,6 +1220,9 @@ describe("reservationService", () => {
           $executeRaw: vi.fn().mockResolvedValue(0),
           $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
           reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
+          reservationTimeUpgradeAuthorization: {
+            updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+          },
           $executeRawUnsafe: vi.fn().mockResolvedValue(0),
           reservation: {
             updateMany: txUpdateMany,
@@ -1268,6 +1279,9 @@ describe("reservationService", () => {
           $executeRaw: vi.fn().mockResolvedValue(0),
           $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
           reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
+          reservationTimeUpgradeAuthorization: {
+            updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+          },
           $executeRawUnsafe: vi.fn().mockResolvedValue(0),
           reservation: {
             updateMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -1298,6 +1312,9 @@ describe("reservationService", () => {
           $executeRaw: vi.fn().mockResolvedValue(0),
           $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
           reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
+          reservationTimeUpgradeAuthorization: {
+            updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+          },
           $executeRawUnsafe: vi.fn().mockResolvedValue(0),
           reservation: { updateMany: vi.fn().mockResolvedValue({ count: 0 }), findUnique: vi.fn() },
           guest: { update: guestUpdate },
@@ -2792,6 +2809,87 @@ describe("reservationService", () => {
         where: { id: "table-1" },
         select: { venueId: true },
       });
+    });
+  });
+
+  describe("time-upgrade authorization expiry on manual edits (#13118)", () => {
+    it("expires active authorizations on party-size decrease (non-status update path)", async () => {
+      vi.mocked(prisma.reservation.findUnique).mockResolvedValueOnce(
+        makePrismaReservation({ partySize: 4 }) as never
+      );
+      vi.mocked(prisma.reservation.update).mockResolvedValueOnce(
+        makePrismaReservation({ partySize: 2 }) as never
+      );
+      defaultTx.reservationTimeUpgradeAuthorization.updateMany.mockClear();
+
+      const result = await reservationService.updateWithConflictCheck("res-1", { partySize: 2 });
+
+      expect(result.success).toBe(true);
+      expect(defaultTx.reservationTimeUpgradeAuthorization.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { venueId: "venue-1", reservationId: "res-1", status: "ACTIVE" },
+          data: expect.objectContaining({ status: "EXPIRED", expiredReason: "manual_edit" }),
+        })
+      );
+    });
+
+    it("expires active authorizations on seatingPreference edit in non-status update path", async () => {
+      vi.mocked(prisma.reservation.findUnique).mockResolvedValueOnce(
+        makePrismaReservation({ seatingPreference: null }) as never
+      );
+      vi.mocked(prisma.reservation.update).mockResolvedValueOnce(
+        makePrismaReservation({ seatingPreference: "booth" }) as never
+      );
+      defaultTx.reservationTimeUpgradeAuthorization.updateMany.mockClear();
+
+      const result = await reservationService.updateWithConflictCheck("res-1", {
+        seatingPreference: "booth",
+      });
+
+      expect(result.success).toBe(true);
+      expect(defaultTx.reservationTimeUpgradeAuthorization.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { venueId: "venue-1", reservationId: "res-1", status: "ACTIVE" },
+          data: expect.objectContaining({ status: "EXPIRED", expiredReason: "manual_edit" }),
+        })
+      );
+    });
+
+    it("expires active authorizations on seatingPreference edit in gated update path", async () => {
+      vi.mocked(prisma.reservation.findUnique).mockResolvedValueOnce(
+        makePrismaReservation({ partySize: 2, seatingPreference: null }) as never
+      );
+      const tx = useSlotTxOnce(makePrismaReservation({ partySize: 4, seatingPreference: "booth" }));
+
+      const result = await reservationService.updateWithConflictCheck("res-1", {
+        partySize: 4,
+        seatingPreference: "booth",
+      });
+
+      expect(result.success).toBe(true);
+      expect(tx.reservationTimeUpgradeAuthorization.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { venueId: "venue-1", reservationId: "res-1", status: "ACTIVE" },
+          data: expect.objectContaining({ status: "EXPIRED", expiredReason: "manual_edit" }),
+        })
+      );
+    });
+
+    it("does not expire active authorizations on notes-only edits", async () => {
+      vi.mocked(prisma.reservation.findUnique).mockResolvedValueOnce(
+        makePrismaReservation({ notes: null }) as never
+      );
+      vi.mocked(prisma.reservation.update).mockResolvedValueOnce(
+        makePrismaReservation({ notes: "Birthday dessert" }) as never
+      );
+      defaultTx.reservationTimeUpgradeAuthorization.updateMany.mockClear();
+
+      const result = await reservationService.updateWithConflictCheck("res-1", {
+        notes: "Birthday dessert",
+      });
+
+      expect(result.success).toBe(true);
+      expect(defaultTx.reservationTimeUpgradeAuthorization.updateMany).not.toHaveBeenCalled();
     });
   });
 });

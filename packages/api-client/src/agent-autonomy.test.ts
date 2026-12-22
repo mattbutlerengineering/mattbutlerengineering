@@ -14,7 +14,7 @@ describe("AgentAutonomyClient", () => {
   it("delegates get and update with venueId scoping", async () => {
     const mockClient = {
       getOne: vi.fn().mockResolvedValue(SETTINGS),
-      put: vi.fn().mockResolvedValue(SETTINGS),
+      putOne: vi.fn().mockResolvedValue(SETTINGS),
     } as unknown as ApiClient;
 
     const client = new AgentAutonomyClient(mockClient);
@@ -22,7 +22,7 @@ describe("AgentAutonomyClient", () => {
     expect(mockClient.getOne).toHaveBeenCalledWith("/api/gen/autonomy", { venueId: "v1" });
 
     expect(await client.update("v1", { menus: "observe" })).toEqual(SETTINGS);
-    expect(mockClient.put).toHaveBeenCalledWith("/api/gen/autonomy", {
+    expect(mockClient.putOne).toHaveBeenCalledWith("/api/gen/autonomy", {
       venueId: "v1",
       settings: { menus: "observe" },
     });

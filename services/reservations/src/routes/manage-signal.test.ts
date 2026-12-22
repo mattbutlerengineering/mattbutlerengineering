@@ -42,12 +42,15 @@ vi.mock("../services/resolve-venue.js", () => ({
 }));
 
 import { reservationService } from "../services/reservation.js";
+import { canSignal } from "../services/can-signal.js";
+const priorSignals = { late: 0, arrived: 0 };
 vi.mock("../services/guest-signal.js", () => ({
   countGuestSignals: vi.fn(),
   recordGuestSignal: vi.fn(),
+  recordGuestSignalIfAllowed: vi.fn(),
 }));
 
-import { countGuestSignals, recordGuestSignal } from "../services/guest-signal.js";
+import { recordGuestSignalIfAllowed } from "../services/guest-signal.js";
 import { venueService } from "../services/venue.js";
 import type { SseEvent } from "@mbe/types";
 import type { DepositService } from "../services/deposit.js";
@@ -153,8 +156,18 @@ describe("POST /public/v1/reservations/manage/signal", () => {
     vi.setSystemTime(new Date("2026-07-10T21:00:00Z"));
     vi.mocked(reservationService.getById).mockResolvedValue(mockReservation as never);
     vi.mocked(venueService.getById).mockResolvedValue(mockVenue as never);
-    vi.mocked(countGuestSignals).mockResolvedValue({ late: 0, arrived: 0 });
-    vi.mocked(recordGuestSignal).mockResolvedValue(undefined);
+    priorSignals.late = 0;
+    priorSignals.arrived = 0;
+    vi.mocked(recordGuestSignalIfAllowed).mockImplementation(async (input) =>
+      canSignal({
+        status: input.status,
+        startTime: input.startTime,
+        timezone: input.timezone,
+        now: input.now,
+        kind: input.kind,
+        priorSignals: { ...priorSignals },
+      })
+    );
   });
 
   afterEach(() => {
@@ -173,7 +186,7 @@ describe("POST /public/v1/reservations/manage/signal", () => {
   };
 
   it("emits nothing when persisting the signal fails", async () => {
-    vi.mocked(recordGuestSignal).mockRejectedValue(new Error("db down"));
+    vi.mocked(recordGuestSignalIfAllowed).mockRejectedValue(new Error("db down"));
     const events = captureEvents();
     const res = await post({ kind: "arrived" });
     expect(res.statusCode).toBe(500);
@@ -195,7 +208,7 @@ describe("POST /public/v1/reservations/manage/signal", () => {
         eta: "2026-07-10T22:15:00.000Z",
       },
     });
-    expect(recordGuestSignal).toHaveBeenCalledWith(
+    expect(recordGuestSignalIfAllowed).toHaveBeenCalledWith(
       expect.objectContaining({ reservationId: "res_1", kind: "running-late", minutes: 15 })
     );
     expect(reservationService.update).not.toHaveBeenCalled();
@@ -207,14 +220,16 @@ describe("POST /public/v1/reservations/manage/signal", () => {
     expect(res.statusCode).toBe(200);
     expect(events).toHaveLength(1);
     expect(events[0]?.data).toEqual({ reservationId: "res_1", kind: "arrived" });
-    expect(recordGuestSignal).toHaveBeenCalledWith(expect.objectContaining({ kind: "arrived" }));
+    expect(recordGuestSignalIfAllowed).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "arrived" })
+    );
   });
 
   it("401s on a malformed token", async () => {
     const events = captureEvents();
     const res = await post({ kind: "arrived" }, "garbage");
     expect(res.statusCode).toBe(401);
-    expect(recordGuestSignal).not.toHaveBeenCalled();
+    expect(recordGuestSignalIfAllowed).not.toHaveBeenCalled();
     expect(events).toEqual([]);
   });
 
@@ -230,7 +245,6 @@ describe("POST /public/v1/reservations/manage/signal", () => {
     const events = captureEvents();
     const res = await post({ kind: "arrived" });
     expect(res.statusCode).toBe(409);
-    expect(recordGuestSignal).not.toHaveBeenCalled();
     expect(events).toEqual([]);
   });
 
@@ -242,16 +256,14 @@ describe("POST /public/v1/reservations/manage/signal", () => {
     const events = captureEvents();
     const res = await post({ kind: "arrived" });
     expect(res.statusCode).toBe(409);
-    expect(recordGuestSignal).not.toHaveBeenCalled();
     expect(events).toEqual([]);
   });
 
   it("429s once the late-signal cap is reached", async () => {
-    vi.mocked(countGuestSignals).mockResolvedValue({ late: 3, arrived: 0 });
+    priorSignals.late = 3;
     const events = captureEvents();
     const res = await post({ kind: "running-late", minutes: 5 });
     expect(res.statusCode).toBe(429);
-    expect(recordGuestSignal).not.toHaveBeenCalled();
     expect(events).toEqual([]);
   });
 });

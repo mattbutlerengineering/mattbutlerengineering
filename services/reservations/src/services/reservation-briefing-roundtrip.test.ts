@@ -50,6 +50,9 @@ vi.mock("./database.js", async () => {
     $executeRaw: vi.fn().mockResolvedValue(0),
     $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(prisma),
     reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
+    reservationTimeUpgradeAuthorization: {
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+    },
     reservation: {
       create: vi.fn(async ({ data }: { data: Record<string, any> }) => {
         const row = hydrate(data);

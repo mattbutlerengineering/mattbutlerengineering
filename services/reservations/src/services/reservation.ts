@@ -34,6 +34,7 @@ import {
   type ReservationEventActor,
 } from "./reservation-events.js";
 import { isTableInVenue, loadTableFit } from "./table-venue.js";
+import { expireActiveTimeUpgradeAuthorizations } from "./time-upgrade-authorization.js";
 import { tableCombinationService } from "./table-combination.js";
 import { refused, type Refused } from "./booking-refusal.js";
 
@@ -87,6 +88,11 @@ function isSlotMove(data: UpdateReservationRequest): boolean {
     data.tableId !== undefined ||
     data.combinationId !== undefined
   );
+}
+
+/** True when a patch alters terms covered by a time-upgrade authorization. */
+function expiresTimeUpgradeOnPatch(data: UpdateReservationRequest): boolean {
+  return isSlotMove(data) || data.partySize !== undefined || data.seatingPreference !== undefined;
 }
 
 export type UpdateReservationResult = { success: true; reservation: Reservation } | Refused;
@@ -536,6 +542,23 @@ export const reservationService = {
             await guestService.recordVisit(existing.guestId, existing.startTime, undefined, client);
           }
 
+          if (
+            data.status === "CANCELLED" ||
+            data.status === "COMPLETED" ||
+            data.status === "NO_SHOW"
+          ) {
+            await expireActiveTimeUpgradeAuthorizations(client, {
+              venueId: existing.venueId,
+              reservationId: id,
+              reason:
+                data.status === "CANCELLED"
+                  ? "cancelled"
+                  : data.status === "COMPLETED"
+                    ? "completed"
+                    : "no_show",
+            });
+          }
+
           const after = await client.reservation.findUnique({
             where: { id },
             include: { table: true },
@@ -597,6 +620,13 @@ export const reservationService = {
           from: toEventState(before),
           to: toEventState(after),
         });
+        if (expiresTimeUpgradeOnPatch(data)) {
+          await expireActiveTimeUpgradeAuthorizations(tx, {
+            venueId: before.venueId,
+            reservationId: id,
+            reason: "manual_edit",
+          });
+        }
         return after;
       });
       return reservation ? toReservation(reservation) : null;
@@ -844,6 +874,13 @@ export const reservationService = {
             from: toEventState(existing),
             to: toEventState(moved),
           });
+          if (expiresTimeUpgradeOnPatch(data)) {
+            await expireActiveTimeUpgradeAuthorizations(tx, {
+              venueId: existing.venueId,
+              reservationId: id,
+              reason: "manual_edit",
+            });
+          }
           return moved;
         } catch (err: unknown) {
           if (isPrismaNotFound(err)) return null;

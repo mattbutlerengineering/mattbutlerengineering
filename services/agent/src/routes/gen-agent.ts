@@ -330,7 +330,7 @@ function loadRequestVenueAccess(
   const existing = venueAccessPerRequest.get(request);
   if (existing) return existing;
   const promise = readsVenue(token, venueId).catch((err: unknown) => {
-    request.log.warn({ err, venueId }, "failed to verify venue access for recent entities");
+    request.log.warn({ err, venueId }, "failed to verify venue access for scoped agent context");
     return false;
   });
   venueAccessPerRequest.set(request, promise);
@@ -677,20 +677,23 @@ export const genAgentRoutes = createGenRoute({
     let memoryNotes: readonly { readonly content: string }[] | undefined;
     let recentEntities: readonly RecentEntity[] | undefined;
     if (!parsed.incognito && parsed.venueId && request?.user?.id) {
-      try {
-        memoryNotes = await prismaAgentMemoryRepository.list(request.user.id, parsed.venueId);
-      } catch (err) {
-        request.log.warn({ err }, "failed to load agent memory notes");
-      }
-      if (parsed.conversationId && (await loadRequestVenueAccess(request, parsed.venueId))) {
+      const hasVenueAccess = await loadRequestVenueAccess(request, parsed.venueId);
+      if (hasVenueAccess) {
         try {
-          recentEntities = await prismaChatConversationRepository.getRecentEntities({
-            id: parsed.conversationId,
-            userId: request.user.id,
-            venueId: parsed.venueId,
-          });
+          memoryNotes = await prismaAgentMemoryRepository.list(request.user.id, parsed.venueId);
         } catch (err) {
-          request.log.warn({ err }, "failed to load conversation recent entities");
+          request.log.warn({ err }, "failed to load agent memory notes");
+        }
+        if (parsed.conversationId) {
+          try {
+            recentEntities = await prismaChatConversationRepository.getRecentEntities({
+              id: parsed.conversationId,
+              userId: request.user.id,
+              venueId: parsed.venueId,
+            });
+          } catch (err) {
+            request.log.warn({ err }, "failed to load conversation recent entities");
+          }
         }
       }
     }
@@ -742,6 +745,8 @@ export const genAgentRoutes = createGenRoute({
     const token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
     const api = createAgentApiClient(token);
     const confirmed = parsed.actionConfirm;
+    const hasVenueAccess =
+      Boolean(parsed.venueId) && (await loadRequestVenueAccess(request, parsed.venueId));
     const tools = createAgentTools(request.log, api, {
       confirmedAction: confirmed,
       // A resent Confirm must not write twice (#11494).
@@ -751,6 +756,7 @@ export const genAgentRoutes = createGenRoute({
           JSON.stringify([request.user?.id, parsed.venueId, confirmed.toolName, confirmed.actionId])
         ),
       venueId: parsed.venueId,
+      hasVenueAccess,
       userId: request.user?.id,
       timeZone: parsed.timeZone,
       locale: parsed.locale,
@@ -761,7 +767,7 @@ export const genAgentRoutes = createGenRoute({
     const canUseEntityLedger =
       !parsed.incognito &&
       Boolean(parsed.conversationId && parsed.venueId && request.user?.id) &&
-      (await loadRequestVenueAccess(request, parsed.venueId));
+      hasVenueAccess;
     const scopedTools = canUseEntityLedger
       ? withEntityLedger(tools, async (entities) => {
           try {
