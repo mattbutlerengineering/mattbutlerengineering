@@ -94,6 +94,17 @@ export const HEARTBEAT_ISSUE_NUMBER = 6211;
  *                                        is `pending`, not `dark` (routine-liveness.mjs)
  */
 
+/**
+ * Shared pause metadata for all claude.ai RemoteTrigger routines while the
+ * Owner does not have Claude this month (2026-12-20+). Remove `paused` from
+ * `BUILTIN_ROUTINES` and `scripts/routines/*.json` to resume liveness checks.
+ */
+export const CLAUDE_SUBSCRIPTION_PAUSED = {
+  since: "2026-12-20",
+  reason:
+    "Owner does not have Claude this month; re-enable by removing `paused` when Claude resumes",
+};
+
 /** @type {RoutineManifestEntry[]} */
 const BUILTIN_ROUTINES = [
   {
@@ -132,6 +143,7 @@ const BUILTIN_ROUTINES = [
     // activatedAt: grace until the live prompt gains the heartbeat step.
     activatedAt: "2026-12-19",
     signature: { type: "heartbeat" },
+    paused: CLAUDE_SUBSCRIPTION_PAUSED,
   },
   {
     name: "mbe-auditor",
@@ -143,6 +155,7 @@ const BUILTIN_ROUTINES = [
     // activatedAt: grace until the live prompt gains the heartbeat step.
     activatedAt: "2026-10-10",
     signature: { type: "heartbeat" },
+    paused: CLAUDE_SUBSCRIPTION_PAUSED,
   },
   {
     name: "mbe-daily-issue",
@@ -160,6 +173,7 @@ const BUILTIN_ROUTINES = [
     // heartbeat step (docs/scheduled-tasks.md's edit-then-apply process).
     activatedAt: "2026-10-19",
     signature: { type: "heartbeat" },
+    paused: CLAUDE_SUBSCRIPTION_PAUSED,
   },
   {
     name: "mbe-morning",
@@ -171,6 +185,7 @@ const BUILTIN_ROUTINES = [
     // activatedAt: grace until the live prompt gains the heartbeat step.
     activatedAt: "2026-10-10",
     signature: { type: "heartbeat" },
+    paused: CLAUDE_SUBSCRIPTION_PAUSED,
   },
   {
     name: "mbe-learning-loop",
@@ -181,6 +196,7 @@ const BUILTIN_ROUTINES = [
       pattern: String.raw`chore\(metrics\): learning-loop \d{4}-\d{2}-\d{2}`,
       searchTerm: "learning-loop",
     },
+    paused: CLAUDE_SUBSCRIPTION_PAUSED,
   },
   {
     name: "mbe-weekly-improve",
@@ -191,6 +207,7 @@ const BUILTIN_ROUTINES = [
       pattern: String.raw`weekly improve \d{4}-\d{2}-\d{2}`,
       searchTerm: "weekly improve",
     },
+    paused: CLAUDE_SUBSCRIPTION_PAUSED,
   },
   {
     name: "mbe-doc-rot",
@@ -200,6 +217,7 @@ const BUILTIN_ROUTINES = [
     // activatedAt: grace until the live prompt gains the heartbeat step.
     activatedAt: "2026-12-16",
     signature: { type: "heartbeat" },
+    paused: CLAUDE_SUBSCRIPTION_PAUSED,
   },
   {
     name: "mbe-weekly-retro",
@@ -210,6 +228,7 @@ const BUILTIN_ROUTINES = [
       pattern: String.raw`docs: weekly process retro \d{4}-\d{2}-\d{2}`,
       searchTerm: "weekly process retro",
     },
+    paused: CLAUDE_SUBSCRIPTION_PAUSED,
   },
   {
     name: "mbe-monthly-meta-audit",
@@ -225,6 +244,7 @@ const BUILTIN_ROUTINES = [
       pattern: String.raw`chore\(meta\): monthly meta-audit \d{4}-\d{2}-\d{2}`,
       searchTerm: "monthly meta-audit",
     },
+    paused: CLAUDE_SUBSCRIPTION_PAUSED,
   },
   {
     name: "mbe-ui-quality",
@@ -239,6 +259,7 @@ const BUILTIN_ROUTINES = [
     activatedAt: "2026-10-10",
     periodDays: 1,
     signature: { type: "heartbeat" },
+    paused: CLAUDE_SUBSCRIPTION_PAUSED,
   },
   {
     name: "mbe-feature-drain",
@@ -252,6 +273,7 @@ const BUILTIN_ROUTINES = [
     periodDays: 1,
     activatedAt: "2026-10-16",
     signature: { type: "heartbeat" },
+    paused: CLAUDE_SUBSCRIPTION_PAUSED,
   },
 ];
 
