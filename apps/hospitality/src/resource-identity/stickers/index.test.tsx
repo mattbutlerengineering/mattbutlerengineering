@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CONCEPT_IDS, RESOURCE_IDS, STICKER_IDS } from "../registry.js";
-import { STICKERS, STICKER_GRID } from "./index.js";
+import { STICKERS, STICKER_GRID, tone } from "./index.js";
 
 describe("resource and concept stickers", () => {
   const markup = STICKER_IDS.map((id) => renderToStaticMarkup(<svg>{STICKERS[id]()}</svg>));
@@ -31,5 +31,27 @@ describe("resource and concept stickers", () => {
       for (const paint of paints) expect(paint).toBe("none");
       expect(svg).not.toMatch(/#[0-9a-f]{3,8}\b/i);
     }
+  });
+
+  it("draws timeline as a distinct tape chart with booking bars and a red now-marker", () => {
+    const render = (id: (typeof STICKER_IDS)[number]) =>
+      renderToStaticMarkup(<svg>{STICKERS[id]()}</svg>);
+    const timeline = render("timeline");
+
+    for (const other of ["availability", "reservation", "waitlist"] as const) {
+      expect(timeline).not.toBe(render(other));
+    }
+
+    // Time-header strip (own) and table-lane gutter (pale)
+    expect(timeline).toContain(`class="${tone("own", "thin")}"`);
+    expect(timeline).toContain(`class="${tone("pale", "thin")}"`);
+    // Three staggered neon booking bars
+    for (const barTone of ["green", "blue", "orange"] as const) {
+      expect(timeline).toContain(`class="${tone(barTone, "bare")}"`);
+    }
+    // Red live "now" marker
+    expect(timeline).toContain(`class="${tone("red", "thin")}"`);
+    // Wide landscape chart body
+    expect(timeline).toMatch(/<rect[^>]*width="41"[^>]*height="30"/);
   });
 });

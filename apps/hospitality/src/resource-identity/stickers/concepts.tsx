@@ -45,20 +45,38 @@ export function BriefingSticker(): ReactElement {
   );
 }
 
-/** A ruler strip with booking bars above and below it and a red pennant marking now. */
+/** A live landscape tape chart: time header, table-lane gutter, staggered booking bars and a red now playhead. */
 export function TimelineSticker(): ReactElement {
   return (
     <>
-      <rect className={tone("green", "thin")} x="5" y="8" width="14" height="6.500" rx="3.250" />
-      <rect className={tone("blue", "thin")} x="22" y="8" width="9" height="6.500" rx="3.250" />
-      <rect x="3.500" y="17.500" width="41" height="14" rx="3" />
+      <rect x="3.5" y="11" width="41" height="30" rx="3.5" />
       <path
-        className={tone("line", "thin")}
-        d="M9 17.500v6M15 17.500v4M21 17.500v6M27 17.500v4M33 17.500v6M39 17.500v4"
+        className={tone("own", "thin")}
+        d="M3.5 14.5a3.5 3.5 0 0 1 3.5-3.5h34a3.5 3.5 0 0 1 3.5 3.5V18.5h-41z"
       />
-      <rect className={tone("orange", "thin")} x="8" y="35" width="11" height="6.500" rx="3.250" />
-      <path className={tone("line")} d="M33 5v37" />
-      <path className={tone("red")} d="M33 5l9 4-9 4z" />
+      <path className={tone("pale", "thin")} d="M3.5 18.5h8V41H7a3.5 3.5 0 0 1-3.5-3.5z" />
+      <rect className={tone("line")} x="3.5" y="11" width="41" height="30" rx="3.5" />
+      <path className={tone("line", "thin")} d="M16 11v7.5M26 11v7.5M36 11v7.5" />
+      <path className={tone("line", "thin")} d="M3.5 26h41M3.5 33.5h41" />
+      <rect
+        className={tone("green", "bare")}
+        x="14"
+        y="20.25"
+        width="14"
+        height="4.25"
+        rx="2.125"
+      />
+      <rect
+        className={tone("blue", "bare")}
+        x="21"
+        y="27.625"
+        width="19"
+        height="4.25"
+        rx="2.125"
+      />
+      <rect className={tone("orange", "bare")} x="14" y="35" width="12" height="4.25" rx="2.125" />
+      <path className={tone("line")} d="M29 9.5v34.5" />
+      <path className={tone("red", "thin")} d="M23 3.5h12l-6 8z" />
     </>
   );
 }
