@@ -55,6 +55,9 @@ export const UNBUDGETED_CHUNK_ALLOWLIST = [
   "dist/assets/booking-widget-*.js",
   "dist/assets/cancellation-policy-*.js",
   "dist/assets/create-query-hook-*.js",
+  // Hoisted from @mbe/cancellation-policy once ManageReservationPage and
+  // useCancellationQuote both imported quoteDeposit directly.
+  "dist/assets/deposit-quote-*.js",
   "dist/assets/onboarding-steps-*.js",
   "dist/assets/room-templates-*.js",
   "dist/assets/useSSESync-*.js",
