@@ -299,9 +299,11 @@ describe.skipIf(!DATABASE_URL)("time-upgrade matching & atomic move (real Postgr
   });
 
   it("defaults venues.time_upgrade_mode to DISABLED and enforces RLS + least-privilege grants", async () => {
-    const modeRes = await client.query<{ time_upgrade_mode: string }>(
-      `SELECT time_upgrade_mode::text FROM venues WHERE id = $1`,
-      [venueA]
+    const modeRes = await asVenue(client, venueA, () =>
+      client.query<{ time_upgrade_mode: string }>(
+        `SELECT time_upgrade_mode::text FROM venues WHERE id = $1`,
+        [venueA]
+      )
     );
     expect(modeRes.rows[0]?.time_upgrade_mode).toBe("DISABLED");
 
@@ -372,11 +374,15 @@ describe.skipIf(!DATABASE_URL)("time-upgrade matching & atomic move (real Postgr
     expect(outcome).toBe("paused");
 
     // Clean up seeded rows for next test
-    await client.query(`DELETE FROM reservations WHERE id = $1`, [disabledCase.resId]);
+    await asVenue(client, venueA, () =>
+      client.query(`DELETE FROM reservations WHERE id = $1`, [disabledCase.resId])
+    );
   });
 
   it("serializes two competing parties so one wins, duplicate events are idempotent, and old slot becomes bookable exactly once", async () => {
-    await client.query(`UPDATE venues SET time_upgrade_mode = 'ACTIVE' WHERE id = $1`, [venueA]);
+    await asVenue(client, venueA, () =>
+      client.query(`UPDATE venues SET time_upgrade_mode = 'ACTIVE' WHERE id = $1`, [venueA])
+    );
 
     const partyA = await seedReservationWithAuth("compA", {
       tableId: tableOrig1,
@@ -483,11 +489,15 @@ describe.skipIf(!DATABASE_URL)("time-upgrade matching & atomic move (real Postgr
     });
     expect(notifCount).toBe(1);
 
-    await client.query(`DELETE FROM reservations WHERE venue_id = $1`, [venueA]);
+    await asVenue(client, venueA, () =>
+      client.query(`DELETE FROM reservations WHERE venue_id = $1`, [venueA])
+    );
   });
 
   it("rolls back move, event, consent consumption, and notification together on failure", async () => {
-    await client.query(`UPDATE venues SET time_upgrade_mode = 'ACTIVE' WHERE id = $1`, [venueA]);
+    await asVenue(client, venueA, () =>
+      client.query(`UPDATE venues SET time_upgrade_mode = 'ACTIVE' WHERE id = $1`, [venueA])
+    );
     const rb = await seedReservationWithAuth("rollback", {
       tableId: tableOrig1,
       origStart: "2026-07-12T23:00:00Z",
@@ -544,11 +554,15 @@ describe.skipIf(!DATABASE_URL)("time-upgrade matching & atomic move (real Postgr
       notifications: 0,
     });
 
-    await client.query(`DELETE FROM reservations WHERE id = $1`, [rb.resId]);
+    await asVenue(client, venueA, () =>
+      client.query(`DELETE FROM reservations WHERE id = $1`, [rb.resId])
+    );
   });
 
   it("handles concurrent withdrawal, manual edit, and venue pause safely", async () => {
-    await client.query(`UPDATE venues SET time_upgrade_mode = 'ACTIVE' WHERE id = $1`, [venueA]);
+    await asVenue(client, venueA, () =>
+      client.query(`UPDATE venues SET time_upgrade_mode = 'ACTIVE' WHERE id = $1`, [venueA])
+    );
 
     // 1. Withdrawal vs upgrade
     const wd = await seedReservationWithAuth("wd", {
@@ -634,7 +648,9 @@ describe.skipIf(!DATABASE_URL)("time-upgrade matching & atomic move (real Postgr
       targetEnd: "2026-07-15T23:30:00Z",
       authorizedAt: "2026-07-10T14:00:00Z",
     });
-    await client.query(`UPDATE venues SET time_upgrade_mode = 'DISABLED' WHERE id = $1`, [venueA]);
+    await asVenue(client, venueA, () =>
+      client.query(`UPDATE venues SET time_upgrade_mode = 'DISABLED' WHERE id = $1`, [venueA])
+    );
     const pausedUpgrade = await withPoolClient((c) =>
       attemptAtomicUpgrade(c, {
         venueId: venueA,
@@ -658,6 +674,8 @@ describe.skipIf(!DATABASE_URL)("time-upgrade matching & atomic move (real Postgr
       );
     });
 
-    await client.query(`DELETE FROM reservations WHERE venue_id = $1`, [venueA]);
+    await asVenue(client, venueA, () =>
+      client.query(`DELETE FROM reservations WHERE venue_id = $1`, [venueA])
+    );
   });
 });

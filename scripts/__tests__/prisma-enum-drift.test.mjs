@@ -159,6 +159,9 @@ describe("real sources", () => {
     // routes (#9625, #9626) define a client contract; pair them then.
     // EventRequestStatus/EventProposalStatus (#11809) stay server-internal until the
     // public event-request and proposal routes (#11810, #11813) define a client contract.
+    // TimeUpgradeMode/TimeUpgradeNotificationStatus/TimeUpgradeOpeningEventOutcome (#13121)
+    // stay server-internal: no client endpoints or packages/types schemas expose the venue
+    // pilot switch, durable notification outbox status, or opening-event audit log yet.
     const { unpaired } = findEnumDrift(realPrismaEnums(), realZodEnums(), CROSS_NAME_PAIRS);
     expect(unpaired.sort()).toEqual([
       "EmailStatus",
@@ -167,6 +170,9 @@ describe("real sources", () => {
       "MembershipStatus",
       "MembershipTier",
       "RsvpStatus",
+      "TimeUpgradeMode",
+      "TimeUpgradeNotificationStatus",
+      "TimeUpgradeOpeningEventOutcome",
       "VenueRole",
     ]);
   });
