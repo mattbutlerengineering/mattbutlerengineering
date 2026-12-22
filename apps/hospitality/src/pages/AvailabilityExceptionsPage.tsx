@@ -247,6 +247,7 @@ export function AvailabilityExceptionsPage() {
     setAlongside(undefined);
     setImpact(null);
     setChoices({});
+    setTellGivenBack(false);
     setHolidayRequest(request ?? null);
     setDraft({
       id: crypto.randomUUID(),
@@ -269,6 +270,7 @@ export function AvailabilityExceptionsPage() {
     setAlongside(undefined);
     setImpact(null);
     setChoices({});
+    setTellGivenBack(false);
     setHolidayRequest(null);
     setDraft({
       id: ex.id,
@@ -289,7 +291,9 @@ export function AvailabilityExceptionsPage() {
   const closeDrawer = () => {
     setDraft(null);
     setImpact(null);
+    setAlongside(undefined);
     setConflictWith(null);
+    setTellGivenBack(false);
     clearError();
     const pending = holidayRequest;
     setHolidayRequest(null);
@@ -322,6 +326,7 @@ export function AvailabilityExceptionsPage() {
       setAlongside(undefined);
       setConflictWith(null);
       setChoices({});
+      setTellGivenBack(false);
       toast({ title: t("availabilityV2.exceptions.saved"), variant: "success" });
       if (pending) {
         void Promise.resolve(pending.afterSaved?.())
@@ -376,6 +381,7 @@ export function AvailabilityExceptionsPage() {
         setAlongside(activeAlongside);
         setImpact(preview);
         setChoices({});
+        setTellGivenBack(false);
         return;
       }
       await commitException(candidate, activeAlongside, []);
@@ -622,7 +628,18 @@ export function AvailabilityExceptionsPage() {
             }
           }}
           onEditHours={(date) => {
-            const match = liveExceptions.find((e) => e.startsOn === date);
+            const matches = liveExceptions.filter(
+              (e) =>
+                e.kind === "different_hours" &&
+                e.startsOn <= date &&
+                (e.endsOn ?? e.startsOn) >= date
+            );
+            const spanDays = (e: DateException) =>
+              (Date.parse(e.endsOn ?? e.startsOn) - Date.parse(e.startsOn)) / 86_400_000;
+            const match = matches.sort((a, b) => {
+              const diff = spanDays(a) - spanDays(b);
+              return diff !== 0 ? diff : b.startsOn.localeCompare(a.startsOn);
+            })[0];
             if (match) openEdit(match);
           }}
         />
@@ -638,8 +655,12 @@ export function AvailabilityExceptionsPage() {
               <Button
                 variant="secondary"
                 onClick={() => {
-                  if (impact) setImpact(null);
-                  else closeDrawer();
+                  if (impact) {
+                    setImpact(null);
+                    setAlongside(undefined);
+                    setChoices({});
+                    setTellGivenBack(false);
+                  } else closeDrawer();
                 }}
               >
                 {t("availabilityV2.common.cancel")}
@@ -647,7 +668,7 @@ export function AvailabilityExceptionsPage() {
               {impact ? (
                 <Button
                   variant="primary"
-                  disabled={!canConfirmStepTwo}
+                  disabled={!canConfirmStepTwo || createClosure.isPending}
                   onClick={() => void handleConfirmStepTwo()}
                 >
                   {t("availabilityV2.common.confirm")}
@@ -656,6 +677,8 @@ export function AvailabilityExceptionsPage() {
                 <Button
                   variant="primary"
                   disabled={
+                    previewImpact.isPending ||
+                    createClosure.isPending ||
                     (draft.kind === "use_schedule" && !draft.scheduleId) ||
                     (draft.kind === "different_hours" &&
                       draft.services !== null &&
@@ -702,6 +725,7 @@ export function AvailabilityExceptionsPage() {
                       <Button
                         variant="secondary"
                         size="sm"
+                        disabled={previewImpact.isPending || createClosure.isPending}
                         onClick={() =>
                           void handleReviewOrSave(buildReplaceExceptionAlongside(conflictWith))
                         }
@@ -712,6 +736,7 @@ export function AvailabilityExceptionsPage() {
                         <Button
                           variant="secondary"
                           size="sm"
+                          disabled={previewImpact.isPending || createClosure.isPending}
                           onClick={() => void handleReviewOrSave(trimAlongside)}
                         >
                           {t("availabilityV2.exceptions.trimExisting")}
