@@ -427,6 +427,15 @@ jobs:
           fi
           echo "Reservations API health OK (HTTP $STATUS)"
 
+      - name: Verify agent API health
+        run: |
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 https://api.mattbutlerengineering.com/api/gen/health)
+          if [ "$STATUS" != "200" ]; then
+            echo "::error::Agent API health check returned HTTP $STATUS (expected 200)"
+            exit 1
+          fi
+          echo "Agent API health OK (HTTP $STATUS)"
+
   report-health:
     name: Report Deploy Health
     needs: [deploy, verify]

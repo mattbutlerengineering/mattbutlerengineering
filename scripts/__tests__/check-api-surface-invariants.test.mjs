@@ -9,6 +9,8 @@ import {
   isRetryable,
   resolveBase,
   API_SURFACE_PROBES,
+  SURFACE_ROUTING_AND_CORS_PROBES,
+  ALL_PROBES,
   PROBE_STATES,
 } from "../check-api-surface-invariants.mjs";
 
@@ -16,6 +18,10 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
 const POST_DEPLOY_WORKFLOW = readFileSync(
   resolve(ROOT, ".github/workflows/post-deploy-check.yml"),
+  "utf8"
+);
+const DEPLOY_SERVICES_WORKFLOW = readFileSync(
+  resolve(ROOT, ".github/workflows/deploy-services.yml"),
   "utf8"
 );
 
@@ -284,6 +290,185 @@ describe("API_SURFACE_PROBES", () => {
       expect(rendered).toContain(probe.expectBodyIncludes);
     }
   });
+
+  it("covers users-api /api/v1/users/me unauthenticated with rate-limit header (#13108)", () => {
+    const probe = API_SURFACE_PROBES.find((p) => p.path === "/api/v1/users/me");
+    expect(probe).toBeDefined();
+    expect(probe.method).toBe("GET");
+    expect(probe.expectStatus).toBe(401);
+    expect(probe.requireHeaders).toContain("x-ratelimit-limit");
+  });
+
+  it("covers agent-api unauthenticated POST /api/gen/agent with rate-limit header (#13108)", () => {
+    const probe = API_SURFACE_PROBES.find(
+      (p) => p.method === "POST" && p.path === "/api/gen/agent"
+    );
+    expect(probe).toBeDefined();
+    expect(probe.expectStatus).toBe(401);
+    expect(probe.requireHeaders).toContain("x-ratelimit-limit");
+  });
+});
+
+describe("SURFACE_ROUTING_AND_CORS_PROBES (#13108)", () => {
+  it("keeps unique probe names across all manifests", () => {
+    const names = ALL_PROBES.map((p) => p.name);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it("never sends Authorization headers or credentials on any probe", () => {
+    for (const probe of ALL_PROBES) {
+      const headerKeys = Object.keys(probe.headers ?? {}).map((k) => k.toLowerCase());
+      expect(headerKeys).not.toContain("authorization");
+      expect(headerKeys).not.toContain("cookie");
+    }
+  });
+
+  it("probes agent-api health reachability", () => {
+    const probe = SURFACE_ROUTING_AND_CORS_PROBES.find((p) => p.path === "/api/gen/health");
+    expect(probe).toBeDefined();
+    expect(probe.method).toBe("GET");
+    expect(probe.origin).toBe("https://api.mattbutlerengineering.com");
+    expect(probe.expectStatus).toBe(200);
+    expect(probe.expectBodyIncludes).toBe("status");
+  });
+
+  it("probes eat-sheet.com host routing HTML and CSP connect-src", () => {
+    const probe = SURFACE_ROUTING_AND_CORS_PROBES.find(
+      (p) => p.origin === "https://eat-sheet.com" && p.path === "/"
+    );
+    expect(probe).toBeDefined();
+    expect(probe.method).toBe("GET");
+    expect(probe.expectStatus).toBe(200);
+    expect(probe.expectBodyIncludes).toBe("<html");
+    expect(probe.requireHeaders).toContain("content-security-policy");
+    expect(probe.expectCspConnectSrc).toEqual(
+      expect.arrayContaining([
+        "https://api.mattbutlerengineering.com",
+        "https://mattbutlerengineering.com",
+      ])
+    );
+  });
+
+  it("probes www.eat-sheet.com 301 redirect to apex without following redirects", () => {
+    const probe = SURFACE_ROUTING_AND_CORS_PROBES.find(
+      (p) => p.origin === "https://www.eat-sheet.com" && p.path === "/"
+    );
+    expect(probe).toBeDefined();
+    expect(probe.method).toBe("GET");
+    expect(probe.redirect).toBe("manual");
+    expect(probe.expectStatus).toBe(301);
+    expect(probe.requireHeaders).toContain("location");
+    expect(probe.expectHeaderValues?.location).toBe("https://eat-sheet.com/");
+  });
+
+  it("probes live OPTIONS CORS preflight on the API origin for apex, hospitality, and eat-sheet", () => {
+    const corsProbes = SURFACE_ROUTING_AND_CORS_PROBES.filter((p) => p.method === "OPTIONS");
+    expect(corsProbes.length).toBeGreaterThanOrEqual(3);
+    const origins = corsProbes.map((p) => p.headers?.Origin);
+    expect(origins).toEqual(
+      expect.arrayContaining([
+        "https://mattbutlerengineering.com",
+        "https://hospitality.mattbutlerengineering.com",
+        "https://eat-sheet.com",
+      ])
+    );
+    for (const probe of corsProbes) {
+      expect(probe.origin).toBe("https://api.mattbutlerengineering.com");
+      expect(probe.expectStatus).toBe(204);
+      expect(probe.requireHeaders).toContain("access-control-allow-origin");
+      expect(probe.expectHeaderValues?.["access-control-allow-origin"]).toBe(probe.headers.Origin);
+    }
+  });
+});
+
+describe("classifyProbe — header values and CSP connect-src", () => {
+  it("passes when expectHeaderValues matches case-insensitively", () => {
+    const probe = {
+      expectStatus: 204,
+      requireHeaders: ["access-control-allow-origin"],
+      expectHeaderValues: { "access-control-allow-origin": "https://eat-sheet.com" },
+    };
+    expect(
+      classifyProbe(probe, {
+        httpCode: 204,
+        headers: { "Access-Control-Allow-Origin": "https://eat-sheet.com" },
+      })
+    ).toBe("ok");
+  });
+
+  it("reports guard-missing when an expected header value differs", () => {
+    const probe = {
+      expectStatus: 301,
+      requireHeaders: ["location"],
+      expectHeaderValues: { location: "https://eat-sheet.com/" },
+    };
+    expect(
+      classifyProbe(probe, {
+        httpCode: 301,
+        headers: { location: "https://wrong.example.com/" },
+      })
+    ).toBe("guard-missing");
+  });
+
+  it("passes when CSP connect-src permits every required origin as a token", () => {
+    const probe = {
+      expectStatus: 200,
+      expectBodyIncludes: "<html",
+      requireHeaders: ["content-security-policy"],
+      expectCspConnectSrc: [
+        "https://api.mattbutlerengineering.com",
+        "https://mattbutlerengineering.com",
+      ],
+    };
+    expect(
+      classifyProbe(probe, {
+        httpCode: 200,
+        headers: {
+          "content-security-policy":
+            "default-src 'self'; connect-src 'self' https://api.mattbutlerengineering.com https://mattbutlerengineering.com",
+        },
+        body: "<!doctype html><html></html>",
+      })
+    ).toBe("ok");
+  });
+
+  it("reports guard-missing when CSP connect-src lacks an origin or only matches a prefix", () => {
+    const probe = {
+      expectStatus: 200,
+      expectBodyIncludes: "<html",
+      requireHeaders: ["content-security-policy"],
+      expectCspConnectSrc: [
+        "https://api.mattbutlerengineering.com",
+        "https://mattbutlerengineering.com",
+      ],
+    };
+    expect(
+      classifyProbe(probe, {
+        httpCode: 200,
+        headers: {
+          "content-security-policy":
+            "default-src 'self'; connect-src 'self' https://mattbutlerengineering.com.evil.example",
+        },
+        body: "<!doctype html><html></html>",
+      })
+    ).toBe("guard-missing");
+    expect(
+      classifyProbe(probe, {
+        httpCode: 200,
+        headers: { "content-security-policy": "default-src 'self'" },
+        body: "<!doctype html><html></html>",
+      })
+    ).toBe("guard-missing");
+  });
+});
+
+describe("deploy-services workflow verification wiring (#13108)", () => {
+  it("verifies agent-api /api/gen/health alongside users-api and reservations-api", () => {
+    const code = stripComments(DEPLOY_SERVICES_WORKFLOW);
+    expect(code).toContain("https://api.mattbutlerengineering.com/health");
+    expect(code).toContain("https://api.mattbutlerengineering.com/api/health");
+    expect(code).toContain("https://api.mattbutlerengineering.com/api/gen/health");
+  });
 });
 
 /** A workflow with whole-line `#` comments removed. */
@@ -421,32 +606,43 @@ describe("runner exit codes", () => {
       // Compare pathnames on both sides: a probe's `path` may carry a query
       // string (the unsubscribe probe needs a token to reach its handler), and
       // production routes on the pathname alone.
-      const matches = API_SURFACE_PROBES.filter(
+      const matches = ALL_PROBES.filter(
         (p) => new URL(p.path, "http://x").pathname === path && p.method === req.method
       );
-      // POST /api/v1/venues has two probes on one path/method, split by whether
-      // the body is schema-valid; both now expect 401 because requireAuth runs
-      // in preValidation before Ajv (#13093).
       let body = "";
       req.on("data", (c) => (body += c));
       req.on("end", () => {
-        // Two probes can share a path+method for two different reasons: they
-        // split on the request body (venue-create's invalid vs valid body),
-        // or they split on the ORIGIN (the reachability pair, identical except
-        // for which host they ask). Only the first is distinguishable from
-        // inside one fixture server, and the second does not need to be --
-        // those probes expect the same answer, so either one serves both.
+        const origin = req.headers.origin;
+        // Probes can share a path+method for three reasons: they split on the
+        // request body (venue-create's invalid vs valid body), on the request
+        // Origin header (CORS preflights), or on the target host origin
+        // (reachability pair and eat-sheet host routes).
         const probe =
           matches.length > 1
-            ? (matches.find((p) =>
-                body.includes("ianaTimezone")
-                  ? p.name === "venue-create:auth-stage"
-                  : p.name === "venue-create:validation-stage"
-              ) ?? matches[0])
+            ? (matches.find((p) => {
+                if (req.method === "OPTIONS") return p.headers?.Origin === origin;
+                if (path === "/api/v1/venues" && req.method === "POST") {
+                  return body.includes("ianaTimezone")
+                    ? p.name === "venue-create:auth-stage"
+                    : p.name === "venue-create:validation-stage";
+                }
+                return false;
+              }) ?? matches[0])
             : matches[0];
         if (!probe) return res.writeHead(404).end();
         if (withHeaders(probe)) {
-          for (const h of probe.requireHeaders) res.setHeader(h, "100");
+          for (const h of probe.requireHeaders ?? []) {
+            if (h === "content-security-policy") {
+              res.setHeader(
+                h,
+                `default-src 'self'; connect-src 'self' ${(probe.expectCspConnectSrc ?? []).join(" ")}`
+              );
+            } else if (probe.expectHeaderValues?.[h]) {
+              res.setHeader(h, probe.expectHeaderValues[h]);
+            } else {
+              res.setHeader(h, "100");
+            }
+          }
         }
         // A probe that discriminates on the body needs a body that satisfies
         // it, or "every invariant holds" could never be represented here.

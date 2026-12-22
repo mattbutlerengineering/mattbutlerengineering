@@ -121,9 +121,13 @@ jobs:
             --url "https://mattbutlerengineering.com" --expect "<html" \
             --url "https://mattbutlerengineering.com/shipped" --expect "<html" \
             --url "https://mattbutlerengineering.com/hospitality/" --expect "<html" \
+            --url "https://mattbutlerengineering.com/gen/" --expect "<html" \
+            --url "https://mattbutlerengineering.com/rialto/" --expect "<html" \
+            --url "https://eat-sheet.com/" --expect "<html" \
             --url "https://mattbutlerengineering.github.io/mattbutlerengineering/" --expect "<html" \
             --url "https://api.mattbutlerengineering.com/api/v1/users/health" --expect "status" \
             --url "https://api.mattbutlerengineering.com/health" --expect "ok" \
+            --url "https://api.mattbutlerengineering.com/api/gen/health" --expect "status" \
             --max-wait-secs 30 \
             --interval-secs 3
 
@@ -172,9 +176,13 @@ jobs:
           smoke_check "Marketing Homepage" "https://mattbutlerengineering.com" "<html"
           smoke_check "Marketing /shipped" "https://mattbutlerengineering.com/shipped" "<html"
           smoke_check "Hospitality Homepage" "https://mattbutlerengineering.com/hospitality/" "<html"
+          smoke_check "Gen App" "https://mattbutlerengineering.com/gen/" "<html"
+          smoke_check "Rialto Web" "https://mattbutlerengineering.com/rialto/" "<html"
+          smoke_check "Eat Sheet Apex" "https://eat-sheet.com/" "<html"
           smoke_check "Rialto Storybook" "https://mattbutlerengineering.github.io/mattbutlerengineering/" "<html"
           smoke_check "Users Health API" "https://api.mattbutlerengineering.com/api/v1/users/health" "status"
           smoke_check "Users Liveness" "https://api.mattbutlerengineering.com/health" "ok"
+          smoke_check "Agent Health API" "https://api.mattbutlerengineering.com/api/gen/health" "status"
 
           {
             echo "timestamp=$TIMESTAMP"

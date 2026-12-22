@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isKnownMarketingPath } from "../../infrastructure/worker/marketing-routes.js";
+import { isKnownGenPath } from "../../infrastructure/worker/gen-routes.js";
+import { isKnownRialtoPath } from "../../infrastructure/worker/rialto-routes.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
@@ -43,7 +45,7 @@ describe("post-deploy-check.yml 'Poll for deploy to land' step", () => {
 });
 
 describe("post-deploy-check.yml smoke checks", () => {
-  it("only smoke-checks marketing pages the edge router serves (#9985)", () => {
+  it("only smoke-checks known edge-routed pages (#9985, #13108)", () => {
     // #9985 made unknown marketing paths 404; a stale "/about" check then failed
     // every post-deploy run and auto-rollback reverted an unrelated commit (#10080).
     const marketingPaths = [
@@ -52,10 +54,26 @@ describe("post-deploy-check.yml smoke checks", () => {
       ),
     ].map((m) => m[1] ?? "/");
     expect(marketingPaths.length).toBeGreaterThan(0);
-    const unknown = marketingPaths.filter(
-      (path) => !path.startsWith("/hospitality") && !isKnownMarketingPath(path)
-    );
+    const unknown = marketingPaths.filter((path) => {
+      if (path.startsWith("/hospitality")) return false;
+      if (path === "/gen" || path.startsWith("/gen/")) return !isKnownGenPath(path);
+      if (path === "/rialto" || path.startsWith("/rialto/")) return !isKnownRialtoPath(path);
+      return !isKnownMarketingPath(path);
+    });
     expect(unknown).toEqual([]);
+  });
+
+  it("smoke-checks /gen, /rialto, eat-sheet.com, and agent-api health (#13108)", () => {
+    expect(WORKFLOW).toContain(
+      'smoke_check "Gen App" "https://mattbutlerengineering.com/gen/" "<html"'
+    );
+    expect(WORKFLOW).toContain(
+      'smoke_check "Rialto Web" "https://mattbutlerengineering.com/rialto/" "<html"'
+    );
+    expect(WORKFLOW).toContain('smoke_check "Eat Sheet Apex" "https://eat-sheet.com/" "<html"');
+    expect(WORKFLOW).toContain(
+      'smoke_check "Agent Health API" "https://api.mattbutlerengineering.com/api/gen/health" "status"'
+    );
   });
 });
 
