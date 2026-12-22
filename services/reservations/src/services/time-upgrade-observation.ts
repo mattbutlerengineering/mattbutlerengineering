@@ -27,7 +27,7 @@ export type UnmatchedReason =
   | "lost_tie_break"
   | AvailabilityRejectionReason;
 
-export const UNMATCHED_REASONS: readonly UnmatchedReason[] = [
+const UNMATCHED_REASONS: readonly UnmatchedReason[] = [
   "no_opening_in_period",
   "outside_preference_window",
   "already_filled_directly",
