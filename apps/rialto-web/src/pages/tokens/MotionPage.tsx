@@ -1,4 +1,12 @@
-import { Text } from "@mattbutlerengineering/rialto";
+import { useState } from "react";
+import {
+  AnimatedNumber,
+  Button,
+  ContentReveal,
+  IconSwap,
+  Steps,
+  Text,
+} from "@mattbutlerengineering/rialto";
 import { ComponentPageLayout, Section } from "../components/ComponentPageLayout";
 import {
   MOTION_FREQUENCY_BUDGET,
@@ -21,6 +29,10 @@ import styles from "./MotionPage.module.css";
  */
 export function MotionPage() {
   const values = useLiveTokenValues(MOTION_TOKEN_NAMES);
+  const [revealKey, setRevealKey] = useState(0);
+  const [coverCount, setCoverCount] = useState(42);
+  const [copied, setCopied] = useState(false);
+  const [step, setStep] = useState(1);
 
   return (
     <ComponentPageLayout
@@ -111,6 +123,73 @@ export function MotionPage() {
             </li>
           ))}
         </ul>
+      </Section>
+      <Section title="Transition primitives (ADR-073, ADR-074)">
+        <Text variant="body" color="secondary">
+          Clean-room, zero-blur transitions split across CSS{" "}
+          <Text as="span" mono>
+            @starting-style
+          </Text>{" "}
+          reveals, asymmetric{" "}
+          <Text as="span" mono>
+            precisionExit
+          </Text>{" "}
+          (100ms standard, 60ms game, 0ms reduced), and progressive View Transitions for public and
+          showcase navigation.
+        </Text>
+        <div className={styles.interactiveGrid}>
+          <div className={styles.interactiveCard}>
+            <Text variant="caption" mono>
+              ContentReveal
+            </Text>
+            <ContentReveal key={revealKey} variant="subtle">
+              <Text variant="body">Ready for tonight&apos;s service</Text>
+            </ContentReveal>
+            <Button size="sm" onClick={() => setRevealKey((k) => k + 1)}>
+              Replay reveal
+            </Button>
+          </div>
+          <div className={styles.interactiveCard}>
+            <Text variant="caption" mono>
+              AnimatedNumber
+            </Text>
+            <Text variant="display" as="div">
+              <AnimatedNumber value={coverCount} format={(v) => `${v} covers`} />
+            </Text>
+            <div className={styles.controlsRow}>
+              <Button size="sm" onClick={() => setCoverCount((c) => Math.max(0, c - 2))}>
+                −2
+              </Button>
+              <Button size="sm" onClick={() => setCoverCount((c) => c + 2)}>
+                +2
+              </Button>
+            </div>
+          </div>
+          <div className={styles.interactiveCard}>
+            <Text variant="caption" mono>
+              IconSwap
+            </Text>
+            <Button size="sm" onClick={() => setCopied((c) => !c)}>
+              <IconSwap stateKey={copied ? "copied" : "copy"}>
+                <Text as="span" aria-hidden="true">
+                  {copied ? "✓" : "⧉"}
+                </Text>
+              </IconSwap>{" "}
+              {copied ? "Copied" : "Copy snippet"}
+            </Button>
+          </div>
+          <div className={styles.interactiveCard}>
+            <Text variant="caption" mono>
+              Steps (pathLength + scaleX)
+            </Text>
+            <Steps
+              compact
+              currentStep={step}
+              onStepClick={setStep}
+              steps={[{ label: "Details" }, { label: "Table" }, { label: "Confirm" }]}
+            />
+          </div>
+        </div>
       </Section>
       <Section title="Reduced motion">
         <Text variant="body" color="secondary">
