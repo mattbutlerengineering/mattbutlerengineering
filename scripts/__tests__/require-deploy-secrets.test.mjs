@@ -22,6 +22,12 @@ const SERVICE_DSN_BY_NAME = {
   "agent-api": "SENTRY_DSN_AGENT_API",
 };
 const SERVICE_DSN_SECRETS = Object.values(SERVICE_DSN_BY_NAME);
+/** Required fail-closed secrets checked before patching the app spec. */
+const FAIL_CLOSED_SECRETS = [
+  ...SERVICE_DSN_SECRETS,
+  "MANAGE_TOKEN_SECRET",
+  "UNSUBSCRIBE_TOKEN_SECRET",
+];
 
 describe("classifyRequiredSecret", () => {
   it("accepts a well-formed DSN", () => {
@@ -124,21 +130,20 @@ describe("deploy-services.yml wiring", () => {
     expect(guardAt).toBeLessThan(patchAt);
   });
 
-  it("passes all three per-service DSNs into the guard step's environment", () => {
+  it("passes all required secrets into the guard step's environment", () => {
     const guardAt = DEPLOY_WORKFLOW.indexOf("require-deploy-secrets.mjs");
     const stepStart = DEPLOY_WORKFLOW.lastIndexOf("- name:", guardAt);
     const step = DEPLOY_WORKFLOW.slice(stepStart, guardAt);
-    for (const name of SERVICE_DSN_SECRETS) {
+    for (const name of FAIL_CLOSED_SECRETS) {
       expect(step).toContain(`${name}: \${{ secrets.${name} }}`);
     }
   });
 
-  it("requires all three DSNs, not just one", () => {
-    // A guard that checks one of three would let two services deploy blind --
-    // the same partial-coverage failure, just narrower.
+  it("requires all three DSNs and both token secrets, not just a subset", () => {
+    // A guard that checks a subset would let the unchecked secrets silently skip.
     const guardAt = DEPLOY_WORKFLOW.indexOf("require-deploy-secrets.mjs");
     const invocation = DEPLOY_WORKFLOW.slice(guardAt, DEPLOY_WORKFLOW.indexOf("\n", guardAt));
-    for (const name of SERVICE_DSN_SECRETS) {
+    for (const name of FAIL_CLOSED_SECRETS) {
       expect(invocation).toContain(name);
     }
   });
@@ -151,12 +156,11 @@ describe("deploy-services.yml wiring", () => {
     expect(DEPLOY_WORKFLOW.slice(stepStart, guardAt)).toContain("set -euo pipefail");
   });
 
-  it("upserts each service's own DSN, unconditionally", () => {
-    // No `if [ -n ... ]` skip like MANAGE_TOKEN_SECRET has: the guard above
-    // already proved every value is present, so a silent skip here would only
-    // re-create the blackout one layer down.
+  it("upserts each service's own DSN and both token secrets unconditionally", () => {
+    // No `if [ -n ... ]` skip: the guard above already proved every value is
+    // present, so a silent skip here would only re-create the blackout one layer down.
     expect(DEPLOY_WORKFLOW).toContain('{"key":"SENTRY_DSN"');
-    for (const name of SERVICE_DSN_SECRETS) {
+    for (const name of FAIL_CLOSED_SECRETS) {
       expect(DEPLOY_WORKFLOW).toContain(`strenv(${name})`);
       expect(DEPLOY_WORKFLOW).not.toMatch(new RegExp(`if \\[ -n "\\$\\{${name}\\}" \\]`));
     }

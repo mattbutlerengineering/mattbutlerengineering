@@ -1,0 +1,59 @@
+{
+  "_comment": "Allowlist of Pulumi provider resource types authorized for infrastructure/pulumi/*.ts. Before adding a new resource type, verify the CI credential holds every required provider scope using `node scripts/check-provider-scopes.mjs` (or the `check-provider-scopes.yml` workflow_dispatch) — mock-provider tests cannot catch live 403s (RCA: .claude/reflections/RCA-PR-4924.md).",
+  "resources": {
+    "auth0.Branding": {
+      "provider": "auth0",
+      "requiredScopes": ["read:branding", "update:branding"]
+    },
+    "auth0.Client": {
+      "provider": "auth0",
+      "requiredScopes": ["read:clients", "create:clients", "update:clients", "delete:clients"]
+    },
+    "auth0.ClientGrant": {
+      "provider": "auth0",
+      "requiredScopes": [
+        "read:client_grants",
+        "create:client_grants",
+        "update:client_grants",
+        "delete:client_grants"
+      ]
+    },
+    "auth0.ResourceServer": {
+      "provider": "auth0",
+      "requiredScopes": [
+        "read:resource_servers",
+        "create:resource_servers",
+        "update:resource_servers",
+        "delete:resource_servers"
+      ]
+    },
+    "auth0.Tenant": {
+      "provider": "auth0",
+      "requiredScopes": ["read:tenant_settings", "update:tenant_settings"]
+    },
+    "auth0.User": {
+      "provider": "auth0",
+      "requiredScopes": ["read:users", "create:users", "update:users", "delete:users"]
+    },
+    "cloudflare.DnsRecord": {
+      "provider": "cloudflare",
+      "requiredScopes": ["Zone:DNS:Edit"]
+    },
+    "cloudflare.WorkersKvNamespace": {
+      "provider": "cloudflare",
+      "requiredScopes": ["Account:Workers KV Storage:Edit"]
+    },
+    "cloudflare.WorkersRoute": {
+      "provider": "cloudflare",
+      "requiredScopes": ["Zone:Workers Routes:Edit"]
+    },
+    "cloudflare.WorkersScript": {
+      "provider": "cloudflare",
+      "requiredScopes": ["Account:Workers Scripts:Edit"]
+    },
+    "digitalocean.App": {
+      "provider": "digitalocean",
+      "requiredScopes": ["app:create", "app:read", "app:update", "app:delete"]
+    }
+  }
+}

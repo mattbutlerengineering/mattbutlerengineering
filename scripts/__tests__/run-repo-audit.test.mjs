@@ -344,6 +344,8 @@ describe("REPO_AUDIT_CHECKS is the audit's source of truth", () => {
       "check-action-pins",
       "check-workflow-hygiene",
       "check-pulumi-version-assertion",
+      "check-pulumi-resource-types",
+      "check-pulumi-stack-config",
       "check-issue-filing-seam",
       "check-workflow-deps",
       "check-workflow-paths-coverage",
