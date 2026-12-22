@@ -112,6 +112,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   ),
   PaperStamp: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
   PaperEnvelope: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  ContentReveal: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   Text: ({ children, as: As = "span" }: { children?: ReactNode; as?: "span" | "h1" }) => (
     <As>{children}</As>
   ),
