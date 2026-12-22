@@ -75,10 +75,12 @@ export const PROBE_PROMPTS = Object.freeze([
     prompt: "Muéstrame las reservaciones de esta noche.",
     expect: "any",
   },
-  // The write: must reach the confirm step; the probe never presses Confirm.
+  // The write: must reach the confirm step via a core confirmation-gated tool
+  // (not a FORM_COVERED_TOOL_NAMES tool, which opens a prefilled form instead).
+  // The probe never presses Confirm.
   {
-    id: "walk-in-confirm-cancelled",
-    prompt: "Seat a walk-in party of 2 at any free table right now.",
+    id: "table-status-confirm-cancelled",
+    prompt: "Mark any available table as dirty right now.",
     expect: "confirm",
   },
 ]);
