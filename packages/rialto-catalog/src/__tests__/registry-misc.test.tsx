@@ -1,8 +1,8 @@
 /**
  * registry-misc.test.tsx
  *
- * MasterOverride, ImageUpload, FileUpload and Tree render from a JSON spec. The spec seeds the
- * initial state (switch position, image URL); the adapters hold it after user
+ * ImageUpload, FileUpload and Tree render from a JSON spec. The spec seeds the
+ * initial state (image URL); the adapters hold it after user
  * actions, which are also emitted as events.
  * ChatPanel needs a host-injected transport, so it is excluded from the AI catalog.
  */
@@ -20,30 +20,6 @@ function renderSpec(spec: Parameters<typeof Renderer>[0]["spec"]) {
     </JSONUIProvider>
   );
 }
-
-describe("MasterOverride", () => {
-  it("renders its label from the spec", () => {
-    const { getAllByText } = renderSpec({
-      root: "m",
-      elements: {
-        m: { type: "MasterOverride", props: { on: false, label: "Pause bookings" } },
-      },
-    });
-    expect(getAllByText("Pause bookings").length).toBeGreaterThan(0);
-  });
-
-  it("flips the switch once the cover is lifted (adapter holds the controlled value)", () => {
-    const { getByRole } = renderSpec({
-      root: "m",
-      elements: {
-        m: { type: "MasterOverride", props: { on: false, label: "Pause bookings" } },
-      },
-    });
-    fireEvent.click(getByRole("button", { name: /lift safety cover/i }));
-    fireEvent.click(getByRole("switch"));
-    expect(getByRole("switch").getAttribute("aria-checked")).toBe("true");
-  });
-});
 
 describe("TagsInput", () => {
   it("renders its label and seeded tags from the spec", () => {

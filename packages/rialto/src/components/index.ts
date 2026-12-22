@@ -104,7 +104,6 @@ export * from "./ImageUpload";
 export * from "./TagsInput";
 
 // ── Specialty interaction ──────────────────────
-export * from "./MasterOverride";
 export * from "./SplitFlap";
 export * from "./DepartureBoard";
 export * from "./Chalkboard";

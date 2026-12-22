@@ -4760,169 +4760,6 @@
       "slots": []
     },
     {
-      "name": "MasterOverride",
-      "description": "A safety-cover toggle: a hinged protective cover flips up to reveal a\nlatching push button beneath. Designed for destructive or irreversible actions\nthat warrant a deliberate, tactile commitment — the digital equivalent of a\nmissile-silo arming switch.",
-      "importPath": "@mattbutlerengineering/rialto",
-      "props": [
-        {
-          "name": "on",
-          "type": "boolean",
-          "required": true,
-          "description": "Current switch position — true = engaged"
-        },
-        {
-          "name": "onChange",
-          "type": "(on: boolean) => void",
-          "required": true
-        },
-        {
-          "name": "label",
-          "type": "string",
-          "required": true,
-          "description": "Accessible name for the switch (also shown below the bezel)"
-        },
-        {
-          "name": "description",
-          "type": "ReactNode",
-          "required": false,
-          "description": "Optional supporting context shown beneath the bezel"
-        },
-        {
-          "name": "idleLabel",
-          "type": "string | undefined",
-          "required": false,
-          "description": "Text rendered on the switch face when off (default: \"STANDBY\")"
-        },
-        {
-          "name": "activeLabel",
-          "type": "string | undefined",
-          "required": false,
-          "description": "Text rendered on the switch face when on (default: \"ENGAGED\")"
-        },
-        {
-          "name": "coverLabel",
-          "type": "string | undefined",
-          "required": false,
-          "description": "Text on the safety cover — identifies its purpose (default: \"LIFT TO ARM\")"
-        },
-        {
-          "name": "size",
-          "type": "\"sm\" | \"md\" | \"lg\" | undefined",
-          "required": false,
-          "default": "\"md\"",
-          "values": [
-            "lg",
-            "md",
-            "sm"
-          ]
-        },
-        {
-          "name": "variant",
-          "type": "\"warning\" | \"default\" | \"danger\" | undefined",
-          "required": false,
-          "description": "Visual severity — colors the warning stripe (default: \"warning\")",
-          "default": "\"warning\"",
-          "values": [
-            "danger",
-            "default",
-            "warning"
-          ]
-        },
-        {
-          "name": "disabled",
-          "type": "boolean | undefined",
-          "required": false,
-          "default": "false"
-        },
-        {
-          "name": "className",
-          "type": "string | undefined",
-          "required": false
-        },
-        {
-          "name": "requireHold",
-          "type": "number | boolean | undefined",
-          "required": false,
-          "description": "Require the user to hold the switch for N milliseconds before it engages.\nThreshold is clamped to [250, 5000] ms.",
-          "default": "false"
-        },
-        {
-          "name": "labelTransition",
-          "type": "\"fade\" | \"splitflap\" | undefined",
-          "required": false,
-          "description": "How the state label (idleLabel / activeLabel) transitions between states.",
-          "default": "\"fade\"",
-          "values": [
-            "fade",
-            "splitflap"
-          ]
-        },
-        {
-          "name": "labelLength",
-          "type": "number | undefined",
-          "required": false,
-          "description": "When `labelTransition=\"splitflap\"`, the fixed cell count for the display. More cells than\nthe bezel can show legibly (7 at sm, 10 at md, 12 at lg) falls back to the fade label."
-        },
-        {
-          "name": "feedback",
-          "type": "\"none\" | \"both\" | \"click\" | \"haptic\" | undefined",
-          "required": false,
-          "description": "Optional audio/haptic feedback when the switch engages.",
-          "default": "\"none\"",
-          "values": [
-            "both",
-            "click",
-            "haptic",
-            "none"
-          ]
-        },
-        {
-          "name": "autoReclose",
-          "type": "boolean | undefined",
-          "required": false,
-          "description": "Automatically close the safety cover after engaging the switch.",
-          "default": "false"
-        },
-        {
-          "name": "autoRecloseMs",
-          "type": "number | undefined",
-          "required": false,
-          "description": "Delay in milliseconds before auto-closing the cover.",
-          "default": "800"
-        }
-      ],
-      "slots": [],
-      "characterLimits": [
-        {
-          "prop": "activeLabel",
-          "max": 20
-        },
-        {
-          "prop": "coverLabel",
-          "max": 30
-        },
-        {
-          "prop": "idleLabel",
-          "max": 20
-        },
-        {
-          "prop": "label",
-          "max": 40
-        }
-      ],
-      "keyboard": [
-        {
-          "press": "Enter / Space",
-          "action": "Opens or closes the cover, then flips the switch"
-        },
-        {
-          "press": "Enter / Space (held)",
-          "action": "Turns the switch on when requireHold is set"
-        }
-      ],
-      "focus": "Moves to the switch when the cover opens, back to the cover when it closes"
-    },
-    {
       "name": "Meter",
       "description": "A horizontal gauge bar that visualizes a value within a min/max range.\nThe fill animates to the current fraction using precision easing and respects reduced motion.\n\nPass `value={null}` for \"no data\". `role=\"meter\"` requires `aria-valuenow`\nand has no ARIA spelling of \"unknown\", so the indeterminate case renders as\n`role=\"progressbar\"` with `aria-valuenow` omitted — the one role whose\ncontract defines an omitted value as indeterminate. Reporting\n`aria-valuenow=\"0\"` instead would announce a definite zero, and a zeroed\ngauge and a gauge with no signal are different statements.",
       "importPath": "@mattbutlerengineering/rialto",
@@ -5320,27 +5157,6 @@
           "press": "ArrowUp / ArrowDown",
           "action": "Steps the value; the step buttons are not tab stops"
         }
-      ]
-    },
-    {
-      "name": "OverridePanel",
-      "description": "A horizontal rack that groups multiple MasterOverrides with a shared\nbezel and power-rail aesthetic. Ideal for building complex control panels\nor \"launch consoles\".",
-      "importPath": "@mattbutlerengineering/rialto",
-      "props": [
-        {
-          "name": "title",
-          "type": "string | undefined",
-          "required": false,
-          "description": "Optional title for the entire panel"
-        },
-        {
-          "name": "className",
-          "type": "string | undefined",
-          "required": false
-        }
-      ],
-      "slots": [
-        "children"
       ]
     },
     {
@@ -7229,7 +7045,7 @@
     },
     {
       "name": "StatusLED",
-      "description": "A reusable, recessed LED indicator that glows and breathes.\nUsed for status indicators in Avatars, MasterOverrides, and dashboard telltales.",
+      "description": "A reusable, recessed LED indicator that glows and breathes.\nUsed for status indicators in Avatars and dashboard telltales.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
