@@ -1204,16 +1204,16 @@ describe("Venue Routes", () => {
       });
 
       it("bounds an unauthenticated request whose body fails schema validation", async () => {
-        // Validation runs before every preHandler, so a garbage body is the
-        // cheapest way to reach the service anonymously — it must be bounded by
-        // the same onRequest limiter, not left ungoverned.
+        // requireAuth now runs in preValidation (before Ajv), so a garbage body
+        // answers 401 without leaking schema errors and remains bounded by the
+        // same onRequest limiter.
         const response = await app.inject({
           method: "POST",
           url: "/api/v1/venues",
           payload: { nope: true },
         });
 
-        expect(response.statusCode).toBe(400);
+        expect(response.statusCode).toBe(401);
         expect(response.headers["x-ratelimit-limit"]).toBeDefined();
       });
     });

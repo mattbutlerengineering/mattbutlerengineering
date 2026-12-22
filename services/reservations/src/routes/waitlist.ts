@@ -60,7 +60,7 @@ export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
   // POST / — create waitlist entry
   registerEndpoint(fastify, waitlistEndpoints.create, {
     docs: { summary: "Add to waitlist", operationId: "createWaitlistEntry", tags: ["Waitlist"] },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "body" }, async (request, reply) => {
       const { guestPhone } = request.body;
       if (!validatePhone(guestPhone)) {
@@ -95,7 +95,7 @@ export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
       operationId: "listWaitlistEntries",
       tags: ["Waitlist"],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (_request, _reply, { venueId }) => {
       const entries = await waitlistService.withLiveEstimates(
         await waitlistService.listActive(venueId)
@@ -107,7 +107,7 @@ export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
   // GET /:id — get single entry
   registerEndpoint(fastify, waitlistEndpoints.get, {
     docs: { summary: "Get waitlist entry", operationId: "getWaitlistEntry", tags: ["Waitlist"] },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(
       { venue: { ...entryVenue, load: (id) => waitlistService.getById(id) } },
       async (_request, _reply, { entity }) => {
@@ -124,7 +124,7 @@ export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
       operationId: "notifyWaitlistEntry",
       tags: ["Waitlist"],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(
       { venue: { ...entryVenue, load: (id) => waitlistService.getById(id) } },
       async (_request, reply, { entity: entry }) => {
@@ -183,7 +183,7 @@ export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
   // PUT /:id/seat — mark seated, recalculate remaining
   registerEndpoint(fastify, waitlistEndpoints.seat, {
     docs: { summary: "Mark guest as seated", operationId: "seatWaitlistEntry", tags: ["Waitlist"] },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: entryVenue }, async (request, reply) => {
       const entry = await waitlistService.seat(request.params.id, notifyImproved);
       if (!entry) {
@@ -200,7 +200,7 @@ export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
       operationId: "cancelWaitlistEntry",
       tags: ["Waitlist"],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: entryVenue }, async (request, reply) => {
       const entry = await waitlistService.cancel(request.params.id, notifyImproved);
       if (!entry) {
@@ -217,7 +217,7 @@ export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
       operationId: "expireWaitlistEntry",
       tags: ["Waitlist"],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: entryVenue }, async (request, reply) => {
       const entry = await waitlistService.expire(request.params.id);
       if (!entry) {
