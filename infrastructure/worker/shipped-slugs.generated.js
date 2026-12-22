@@ -95,6 +95,7 @@ export const SHIPPED_SLUGS = [
   "tracking-cut-ci-wall-time-from-45-min-to-under-15-min-10009",
   "tracking-failing-fetches-in-production-maintenance-run-failing-fetches-8262",
   "tracking-hospitality-animations-neon-open-sign-in-the-hospitality-dashboard-header-4746",
+  "tracking-hospitality-bot-agent-to-bot-architecture-retrieval-and-ux-improvement-plan-12950",
   "tracking-hospitality-roadmap-every-hospitality-concept-live-chat-first-9497",
   "tracking-test-coverage-gaps-target-80-across-all-packages-1123",
   "tracking-venue-onboarding-floor-plan-a-floor-plan-the-manager-lays-out-inside-the-new-venue-wizard-4751",
