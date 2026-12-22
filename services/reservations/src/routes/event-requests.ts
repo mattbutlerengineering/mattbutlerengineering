@@ -104,7 +104,7 @@ export const eventRequestRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get<{ Querystring: { venueId: string } }>(
     "/",
     {
-      preHandler: requireAuth,
+      preValidation: requireAuth,
       schema: {
         summary: "List the venue's event requests, newest first",
         tags: ["Event requests"],
@@ -124,7 +124,7 @@ export const eventRequestRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post<{ Querystring: { venueId: string } }>(
     "/",
     {
-      preHandler: requireAuth,
+      preValidation: requireAuth,
       schema: {
         summary: "Create a staff-entered event inquiry (phone/email lead)",
         tags: ["Event requests"],
@@ -151,7 +151,7 @@ export const eventRequestRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get<{ Querystring: { venueId: string } }>(
     "/new-count",
     {
-      preHandler: requireAuth,
+      preValidation: requireAuth,
       schema: { summary: "Count the venue's NEW event requests", tags: ["Event requests"] },
     },
     venueScoped(ownerScope, async (_request, _reply, { venueId }) => ({
@@ -162,7 +162,7 @@ export const eventRequestRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get<{ Querystring: { venueId: string } }>(
     "/pipeline",
     {
-      preHandler: requireAuth,
+      preValidation: requireAuth,
       schema: {
         summary: "Summarize the venue's Big Table pipeline revenue by status",
         tags: ["Event requests"],
@@ -181,7 +181,7 @@ export const eventRequestRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get<{ Params: { id: string }; Querystring: { venueId: string } }>(
     "/:id",
     {
-      preHandler: requireAuth,
+      preValidation: requireAuth,
       schema: { summary: "Get one event request", tags: ["Event requests"] },
     },
     venueScoped(ownerScope, async (request, reply, { venueId }) => {
@@ -198,7 +198,7 @@ export const eventRequestRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post<{ Params: { id: string }; Querystring: { venueId: string } }>(
     "/:id/decline",
     {
-      preHandler: requireAuth,
+      preValidation: requireAuth,
       schema: {
         summary: "Decline an event request and any open proposals attached to it",
         tags: ["Event requests"],
@@ -228,7 +228,7 @@ export const eventRequestRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get<{ Params: { id: string }; Querystring: { venueId: string } }>(
     "/:id/proposals",
     {
-      preHandler: requireAuth,
+      preValidation: requireAuth,
       schema: {
         summary: "List proposals created for an event request, newest first",
         tags: ["Event requests"],
@@ -258,7 +258,7 @@ export const eventRequestRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post<{ Params: { id: string }; Querystring: { venueId: string } }>(
     "/:id/proposals",
     {
-      preHandler: requireAuth,
+      preValidation: requireAuth,
       schema: {
         summary: "Create or revise the proposal for an event request",
         description:
@@ -293,7 +293,7 @@ export const eventRequestRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/:id/proposals/:proposalId/send",
     {
-      preHandler: requireAuth,
+      preValidation: requireAuth,
       schema: {
         summary:
           "Send a proposal: mint its public link (returned once) and mark the request PROPOSED",
@@ -320,7 +320,7 @@ export const eventRequestRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/:id/proposals/:proposalId/reissue-link",
     {
-      preHandler: requireAuth,
+      preValidation: requireAuth,
       schema: {
         summary: "Rotate and return a fresh shareable link for a SENT proposal",
         tags: ["Event requests"],

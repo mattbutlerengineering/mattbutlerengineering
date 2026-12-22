@@ -74,7 +74,8 @@ export const depositRoutes: FastifyPluginAsync = async (fastify) => {
       description: "Create a new deposit in pending state for a reservation.",
       tags: ["Deposits"],
     },
-    preHandler: [requireAuth, requireAdmin],
+    preValidation: requireAuth,
+    preHandler: requireAdmin,
     handler: venueScoped(
       {
         venue: {
@@ -138,7 +139,8 @@ export const depositRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Deposits"],
     },
     // Read: venue membership (venueScoped, access "member"), not platform admin (#9942).
-    preHandler: [requireAuth, requireDepositSelector],
+    preValidation: requireAuth,
+    preHandler: requireDepositSelector,
     handler: venueScoped(
       {
         venue: {
@@ -173,7 +175,7 @@ export const depositRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Deposits"],
     },
     // Read: venue membership (venueScoped, access "member"), not platform admin (#9942).
-    preHandler: [requireAuth],
+    preValidation: requireAuth,
     // ADR-026 §3.3 item 6 / #5369 PR 7: the venue resolves straight through
     // the `SECURITY DEFINER` `app_resolve_venue_id('deposit', id)` — a join to
     // the deposit's own reservation done INSIDE the resolver, not via a prior
@@ -205,7 +207,8 @@ export const depositRoutes: FastifyPluginAsync = async (fastify) => {
         "Capture a held deposit — transitions state from held → applied and charges the card.",
       tags: ["Deposits"],
     },
-    preHandler: [requireAuth, requireAdmin],
+    preValidation: requireAuth,
+    preHandler: requireAdmin,
     handler: depositTransitionHandler(depositService, (id) => depositService.apply(id)),
   });
 
@@ -217,7 +220,8 @@ export const depositRoutes: FastifyPluginAsync = async (fastify) => {
         "Refund a held deposit — transitions state from held → refunded and releases the authorization.",
       tags: ["Deposits"],
     },
-    preHandler: [requireAuth, requireAdmin],
+    preValidation: requireAuth,
+    preHandler: requireAdmin,
     handler: depositTransitionHandler(depositService, (id) => depositService.refund(id)),
   });
 
@@ -229,7 +233,8 @@ export const depositRoutes: FastifyPluginAsync = async (fastify) => {
         "Forfeit a held deposit (no-show) — transitions state from held → forfeited and charges the card.",
       tags: ["Deposits"],
     },
-    preHandler: [requireAuth, requireAdmin],
+    preValidation: requireAuth,
+    preHandler: requireAdmin,
     handler: depositTransitionHandler(depositService, (id) => depositService.forfeit(id, "staff")),
   });
 };
