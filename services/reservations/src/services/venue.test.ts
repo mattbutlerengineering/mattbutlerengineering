@@ -1416,6 +1416,9 @@ describe("venueService", () => {
       });
 
       expect(callOrder).toEqual(["lock", "read", "update"]);
+      const rawArgs = txQueryRaw.mock.calls[0] as [TemplateStringsArray, ...unknown[]];
+      expect(rawArgs[0].join("?")).toContain("FOR UPDATE");
+      expect(rawArgs[1]).toBe("venue-1");
       expect(txUpdate).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: "venue-1" },
@@ -1423,6 +1426,52 @@ describe("venueService", () => {
         })
       );
       expect(result?.settings).toEqual(expectedSettings);
+    });
+
+    it("ignores undefined values and prototype-pollution keys and handles null stored settings", async () => {
+      const txFindUnique = vi.fn().mockResolvedValue({ settings: null });
+      const txUpdate = vi
+        .fn()
+        .mockResolvedValue(makePrismaVenue({ settings: { maxPartySize: 6 } }));
+      vi.mocked(prisma.$transaction).mockImplementationOnce((async (
+        fn: (tx: unknown) => Promise<unknown>
+      ) =>
+        fn({
+          venue: { findUnique: txFindUnique, update: txUpdate },
+          $queryRaw: vi.fn().mockResolvedValue([{ id: "venue-1" }]),
+          $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+          $executeRaw: makeTxExecuteRaw(),
+        })) as never);
+
+      const patch = JSON.parse(
+        '{"maxPartySize":6,"__proto__":{"polluted":true},"constructor":{"bad":1},"prototype":{"bad":1}}'
+      ) as Record<string, unknown>;
+      patch.ignoredKey = undefined;
+
+      await venueService.update("venue-1", { settingsPatch: patch });
+      const savedSettings = txUpdate.mock.calls[0]?.[0].data.settings as Record<string, unknown>;
+      expect(savedSettings).toEqual({ maxPartySize: 6 });
+      expect(Object.getPrototypeOf(savedSettings)).toBe(Object.prototype);
+      expect(Object.prototype.hasOwnProperty.call(savedSettings, "constructor")).toBe(false);
+      expect(Object.prototype.hasOwnProperty.call(savedSettings, "prototype")).toBe(false);
+    });
+
+    it("returns null when the venue disappears before the settingsPatch update", async () => {
+      const txUpdate = vi.fn();
+      vi.mocked(prisma.$transaction).mockImplementationOnce((async (
+        fn: (tx: unknown) => Promise<unknown>
+      ) =>
+        fn({
+          venue: { findUnique: vi.fn().mockResolvedValue(null), update: txUpdate },
+          $queryRaw: vi.fn().mockResolvedValue([]),
+          $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+          $executeRaw: makeTxExecuteRaw(),
+        })) as never);
+
+      expect(await venueService.update("venue-1", { settingsPatch: { maxPartySize: 6 } })).toBe(
+        null
+      );
+      expect(txUpdate).not.toHaveBeenCalled();
     });
 
     it("persists and maps deposit & cancellation policy fields (#12867)", async () => {

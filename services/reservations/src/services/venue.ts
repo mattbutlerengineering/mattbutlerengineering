@@ -742,6 +742,7 @@ export const venueService = {
               : {};
           if (data.settingsPatch !== undefined) {
             for (const [key, value] of Object.entries(data.settingsPatch)) {
+              if (key === "__proto__" || key === "constructor" || key === "prototype") continue;
               if (value === null) {
                 delete stored[key];
               } else if (value !== undefined) {

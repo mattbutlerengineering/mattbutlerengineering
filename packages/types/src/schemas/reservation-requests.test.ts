@@ -8,6 +8,8 @@ import {
   PublicHoldConfirmBodySchema,
   PublicReservationBodySchema,
   PublicWaitlistBodySchema,
+  TONIGHT_NOTE_MAX_LENGTH,
+  UpdateVenueBodySchema,
 } from "./reservation-requests.js";
 import {
   publicDepositBodyJsonSchema,
@@ -256,5 +258,47 @@ describe("every public body JSON schema caps its guest contact fields", () => {
       }
     }
     expect(unbounded).toEqual([]);
+  });
+});
+
+describe("UpdateVenueBodySchema.settingsPatch", () => {
+  it("accepts partial patches, explicit nulls, and unknown passthrough keys", () => {
+    const parsed = UpdateVenueBodySchema.safeParse({
+      settingsPatch: {
+        tonightNote: null,
+        maxPartySize: 8,
+        pacingRules: null,
+      },
+    });
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.settingsPatch).toEqual({
+      tonightNote: null,
+      maxPartySize: 8,
+      pacingRules: null,
+    });
+  });
+
+  it("enforces tonightNote max length and rejects settingsPatch: null", () => {
+    expect(
+      UpdateVenueBodySchema.safeParse({
+        settingsPatch: { tonightNote: "x".repeat(TONIGHT_NOTE_MAX_LENGTH + 1) },
+      }).success
+    ).toBe(false);
+    expect(UpdateVenueBodySchema.safeParse({ settingsPatch: null }).success).toBe(false);
+  });
+
+  it("rejects providing both settings (object or null) and settingsPatch", () => {
+    expect(
+      UpdateVenueBodySchema.safeParse({
+        settings: { maxPartySize: 8 },
+        settingsPatch: { tonightNote: "Hi" },
+      }).success
+    ).toBe(false);
+    expect(
+      UpdateVenueBodySchema.safeParse({
+        settings: null,
+        settingsPatch: { tonightNote: "Hi" },
+      }).success
+    ).toBe(false);
   });
 });

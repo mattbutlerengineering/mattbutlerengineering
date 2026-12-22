@@ -55,7 +55,7 @@ export function useBookingRulesUndo() {
         });
       const undo = async () => {
         const venue = venueInCache(queryClient, venueId);
-        // Writing three values onto settings nobody can read would erase every other key.
+        // Require the cached venue so bookingRulesPatch preserves pacingRules.slice(1).
         if (!venue) {
           failed();
           return;
