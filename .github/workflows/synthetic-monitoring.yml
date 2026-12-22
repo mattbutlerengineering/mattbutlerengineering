@@ -451,3 +451,107 @@ jobs:
         run: |
           set -o pipefail
           node scripts/guest-path-issue.mjs "$RUNNER_TEMP/guest-path.json"
+
+  # TLS certificate expiry (>14d remaining) and Cloudflare DNS proxy invariant
+  # (api.mattbutlerengineering.com must remain proxied: false CNAME to
+  # *.ondigitalocean.app so DigitalOcean can verify the domain and renew TLS).
+  tls-dns-invariants:
+    name: TLS & DNS Invariants
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      issues: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/check-tls-dns-invariants.mjs
+            scripts/lib/file-issue-cli.mjs
+            scripts/lib/issue-filing.mjs
+          sparse-checkout-cone-mode: false
+
+      - name: Check TLS certificate expiry and DNS invariants
+        id: check
+        run: |
+          set -o pipefail
+          node scripts/check-tls-dns-invariants.mjs | tee "$RUNNER_TEMP/tls-dns.json"
+
+      - name: Summarize TLS & DNS invariant results
+        if: always()
+        run: |
+          {
+            echo "### TLS & DNS Invariants"
+            echo
+            echo '```json'
+            jq '.' "$RUNNER_TEMP/tls-dns.json" 2>/dev/null || echo '{"ok":false,"error":"no check output"}'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: File or update TLS & DNS invariant alert issue
+        if: always() && steps.check.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          DETECTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          TARGETS=$(jq -r '(.failures // []) | map("\(.check):\(.target)") | join(", ")' "$RUNNER_TEMP/tls-dns.json" 2>/dev/null || echo "unknown")
+          if [ -z "$TARGETS" ]; then
+            TARGETS="unknown"
+          fi
+          TITLE="TLS & DNS invariant breach: ${TARGETS}"
+
+          {
+            echo "## TLS & DNS Invariant Alert"
+            echo
+            echo "**Detected:** ${DETECTED}"
+            echo "**Source:** Synthetic monitoring (twice daily)"
+            echo "**Run:** ${RUN_URL}"
+            echo
+            echo "### Check output"
+            echo '```json'
+            jq '.' "$RUNNER_TEMP/tls-dns.json" 2>/dev/null || echo '{"ok":false,"error":"no check output"}'
+            echo '```'
+            echo
+            echo "### Remediation notes"
+            echo "- For \`dns-cname:api.mattbutlerengineering.com\`: ensure Cloudflare DNS record stays \`proxied: false\` (CNAME to \`*.ondigitalocean.app\`) per \`infrastructure/CLAUDE.md\` and \`infrastructure/pulumi/index.ts\`."
+            echo "- For \`tls:*\`: verify certificate renewal on DigitalOcean App Platform or Cloudflare edge."
+            echo
+            echo "---"
+            echo "*Auto-created by synthetic monitoring. Auto-closes when a later run passes.*"
+          } > "$RUNNER_TEMP/tls-dns-body.md"
+
+          {
+            echo "Still failing at ${DETECTED}."
+            echo
+            echo "**Failing checks:** ${TARGETS}"
+            echo "**Run:** ${RUN_URL}"
+          } > "$RUNNER_TEMP/tls-dns-comment.md"
+
+          node scripts/lib/file-issue-cli.mjs \
+            --title "$TITLE" \
+            --body-file "$RUNNER_TEMP/tls-dns-body.md" \
+            --label "ci-fix" \
+            --label "auto-health" \
+            --label "ready" \
+            --dedupe-key "synthetic-monitoring-tls-dns-invariants" \
+            --search-label "ci-fix" \
+            --search-label "auto-health" \
+            --search-state open \
+            --contains "TLS & DNS invariant breach" \
+            --comment-body-file "$RUNNER_TEMP/tls-dns-comment.md"
+
+      - name: Auto-close resolved TLS & DNS invariant issues
+        if: steps.check.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ISSUES=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label "auto-health" --json number,body --jq '.[] | select((.body // "") | contains("## TLS & DNS Invariant Alert")) | .number')
+          for ISSUE_NUM in $ISSUES; do
+            gh issue close "$ISSUE_NUM" \
+              --repo "$GITHUB_REPOSITORY" \
+              --comment "Auto-closed: TLS certificate expiry and DNS invariants passed at $(date -u +%Y-%m-%dT%H:%M:%SZ)."
+            echo "Closed issue #$ISSUE_NUM"
+          done
