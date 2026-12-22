@@ -270,6 +270,45 @@ describe("useBookingFlow", () => {
       expect(result.current.data.slotsLoading).toBe(false);
     });
 
+    it("forwards preferred time and acceptable window while keeping all fallback slots visible (#13119)", async () => {
+      const fakeApi = makeFakeApi();
+      const fourPmFallback = { time: "2026-05-20T16:00:00", available: true };
+      fakeApi.availability.getPublicAvailability.mockResolvedValue({ data: [fourPmFallback] });
+      const { result } = renderBookingFlow(fakeApi);
+
+      act(() => {
+        result.current.actions.setSelectedDate("2026-05-20");
+        result.current.actions.setPreferredTime("19:00");
+        result.current.actions.setAcceptableWindowMinutes(30);
+      });
+      await act(async () => result.current.actions.goToTimeSlot());
+
+      expect(fakeApi.availability.getPublicAvailability).toHaveBeenCalledWith(DEFAULT_SLUG, {
+        date: "2026-05-20",
+        partySize: 2,
+        time: "19:00",
+        windowMinutes: 30,
+      });
+      // Fallback slot outside the preferred window stays visible.
+      expect(result.current.data.slots).toEqual([fourPmFallback]);
+    });
+
+    it("clears preferred time and resets acceptable window on resetFlow (#13119)", () => {
+      const fakeApi = makeFakeApi();
+      const { result } = renderBookingFlow(fakeApi);
+
+      act(() => {
+        result.current.actions.setPreferredTime("19:00");
+        result.current.actions.setAcceptableWindowMinutes(60);
+      });
+      expect(result.current.data.preferredTime).toBe("19:00");
+      expect(result.current.data.acceptableWindowMinutes).toBe(60);
+
+      act(() => result.current.actions.resetFlow());
+      expect(result.current.data.preferredTime).toBeNull();
+      expect(result.current.data.acceptableWindowMinutes).toBe(30);
+    });
+
     it("goToTimeSlot sets slotsLoading true while the fetch is pending", () => {
       const fakeApi = makeFakeApi();
       fakeApi.availability.getPublicAvailability.mockReturnValue(new Promise(() => {}));

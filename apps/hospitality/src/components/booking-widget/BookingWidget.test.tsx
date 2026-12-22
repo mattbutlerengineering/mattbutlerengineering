@@ -1618,4 +1618,28 @@ describe("BookingWidget", () => {
       expect(screen.queryByText(/\$40\.00/)).toBeNull();
     });
   });
+
+  describe("preferred time and fallback visibility (#13119)", () => {
+    it("sends optional preferred time and window while keeping 4 PM fallback selectable", async () => {
+      mockApi.availability.getPublicAvailability.mockResolvedValue({
+        data: [{ time: "2026-05-20T16:00:00", available: true }],
+      });
+      renderWidget();
+
+      fireEvent.change(screen.getByLabelText("Date"), { target: { value: FUTURE_DATE } });
+      fireEvent.change(screen.getByLabelText(/preferred time/i), { target: { value: "19:00" } });
+      fireEvent.change(screen.getByLabelText(/how close is good/i), { target: { value: "15" } });
+      fireEvent.click(screen.getByText("Find Available Times"));
+
+      await waitFor(() =>
+        expect(mockApi.availability.getPublicAvailability).toHaveBeenCalledWith("the-oak-table", {
+          date: FUTURE_DATE,
+          partySize: 2,
+          time: "19:00",
+          windowMinutes: 15,
+        })
+      );
+      expect(await screen.findByText(/4:00 PM/i)).toBeDefined();
+    });
+  });
 });

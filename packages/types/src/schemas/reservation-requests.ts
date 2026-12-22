@@ -592,15 +592,27 @@ export const ListWaitlistQuerySchema = z.object({
   venueId: z.string(),
 });
 
+/** Upper bound for the acceptable preferred-time window sent on public availability searches (#13119). */
+export const PUBLIC_AVAILABILITY_MAX_WINDOW_MINUTES = 240;
+
 // ── Public booking widget (routes/public-*.ts) ────────────────
 export const PublicAvailabilityQuerySchema = z.object({
   experienceId: z.string().min(1).max(64).optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   partySize: z.string(),
-  /** The wall-clock time the guest asked for (HH:mm). Only the no-slot ledger reads it. */
+  /** The venue-local wall-clock time the guest prefers (HH:mm). Only the lost-demand ledger reads it. */
   time: z
     .string()
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .optional(),
+  /**
+   * Symmetric acceptable window around `time` in minutes (0–240, venue-local).
+   * Never filters returned fallback times; distinguishes exact misses with an
+   * acceptable alternative inside the window from complete misses (#13119).
+   */
+  windowMinutes: z
+    .string()
+    .regex(/^(?:0|[1-9]\d?|1\d{2}|2[0-3]\d|240)$/)
     .optional(),
   /** Preferred guest-selectable section on the active floor plan (#10485). */
   sectionId: z.string().min(1).optional(),
