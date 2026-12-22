@@ -308,8 +308,18 @@ jobs:
           # event (#3684), so no tier:* label would land and merge-guard.mjs
           # would fail closed forever (#4070) on the one PR the green-main
           # policy depends on. Never pass --ref: the classifier fails closed
-          # off the default branch.
-          gh workflow run tier-classifier.yml -f "pr=$(basename "$PR_URL")"
+          # off the default branch. Guarded per PR so PAT-authored PRs whose
+          # native pull_request_target run is already running or finished do not
+          # fire a duplicate dispatch.
+          TIER_PR="$(basename "$PR_URL")"
+          if node scripts/tier-dispatch-needed.mjs --repo "$GITHUB_REPOSITORY" --pr "$TIER_PR"; then
+            tier_rc=0
+          else
+            tier_rc=$?
+          fi
+          if [ "$tier_rc" -ne 42 ]; then
+            gh workflow run tier-classifier.yml -f "pr=$(basename "$PR_URL")"
+          fi
 
           # No "Trigger RCA" step here (#3613): seconds after this PR is
           # opened, the RCA trigger script can only ever resolve to

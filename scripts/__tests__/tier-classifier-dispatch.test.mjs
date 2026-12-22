@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { loadWorkflow } from "../lib/workflow.mjs";
+import { evaluateTemplate } from "../lib/workflow-expression.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
@@ -38,6 +40,34 @@ describe("tier-classifier.yml workflow_dispatch", () => {
     expect(TIER_CLASSIFIER_WORKFLOW).toMatch(
       /pull_request_target:\s*\n\s*types:\s*\[opened, synchronize, reopened\]/
     );
+  });
+});
+
+describe("tier-classifier.yml concurrency isolation", () => {
+  const workflow = loadWorkflow(resolve(ROOT, ".github/workflows/tier-classifier.yml"));
+  const group = (github) => evaluateTemplate(String(workflow.concurrency?.group ?? ""), github);
+  const prEvent = (number) => ({
+    event_name: "pull_request_target",
+    event: { pull_request: { number } },
+  });
+  const dispatchEvent = (pr) => ({
+    event_name: "workflow_dispatch",
+    event: { inputs: { pr } },
+  });
+
+  it("isolates workflow_dispatch from pull_request_target for the same PR", () => {
+    expect(group(dispatchEvent("13090"))).not.toBe(group(prEvent(13090)));
+  });
+
+  it("cancels stale pull_request_target runs on the same PR", () => {
+    expect(workflow.concurrency?.["cancel-in-progress"]).toBe(true);
+    expect(group(prEvent(13090))).toBe(group(prEvent(13090)));
+    expect(group(prEvent(13090))).not.toBe(group(prEvent(13091)));
+  });
+
+  it("dedupes workflow_dispatch runs on the same PR without affecting other PRs", () => {
+    expect(group(dispatchEvent("13090"))).toBe(group(dispatchEvent("13090")));
+    expect(group(dispatchEvent("13090"))).not.toBe(group(dispatchEvent("13091")));
   });
 });
 
