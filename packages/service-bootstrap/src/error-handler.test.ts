@@ -1,6 +1,11 @@
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, vi } from "vitest";
 import Fastify, { type FastifyInstance } from "fastify";
+import { captureRequestError } from "@mbe/sentry/node";
 import { errorHandlerPlugin } from "./error-handler.js";
+
+vi.mock("@mbe/sentry/node", () => ({
+  captureRequestError: vi.fn(),
+}));
 
 interface TestError extends Error {
   statusCode?: number;
@@ -202,5 +207,18 @@ describe("errorHandlerPlugin", () => {
       title: "Internal Server Error",
       detail: "An unexpected error occurred",
     });
+  });
+
+  it("only calls captureRequestError for classified 5xx errors, not Prisma 4xx", async () => {
+    vi.mocked(captureRequestError).mockClear();
+
+    await app.inject({ method: "GET", url: "/prisma-404" });
+    await app.inject({ method: "GET", url: "/prisma-409-unique" });
+    await app.inject({ method: "GET", url: "/prisma-409-foreign" });
+    await app.inject({ method: "GET", url: "/error" });
+    expect(captureRequestError).not.toHaveBeenCalled();
+
+    await app.inject({ method: "GET", url: "/uncaught" });
+    expect(captureRequestError).toHaveBeenCalledTimes(1);
   });
 });
