@@ -16,7 +16,7 @@ export const briefingRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Briefing"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     // Venue authorization (ADR-020) and RLS context (ADR-026) come from
     // venueScoped: by the time the handler runs the caller is a platform admin
     // or a member of `venueId`. The schema requires both params, so the admin

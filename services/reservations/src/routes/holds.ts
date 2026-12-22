@@ -82,7 +82,7 @@ export const holdRoutes: FastifyPluginAsync = async (fastify) => {
         "Pass a session ID via the x-session-id header to track your holds.",
       tags: ["Holds"],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
     handler: venueScoped({ venue: "body" }, async (request, reply) => {
       const sessionId = getSessionId(request);
@@ -109,7 +109,7 @@ export const holdRoutes: FastifyPluginAsync = async (fastify) => {
     // 100/min onRequest limiter. Deliberately NOT a route-level
     // config.rateLimit — that would replace the global limiter and (#4492)
     // leave stages before the preHandler with no bound at all.
-    preHandler: [publicRateLimitHook, requireAuth],
+    preValidation: [publicRateLimitHook, requireAuth],
     handler: venueScoped(
       { venue: holdVenue(holdService, "Hold not found or expired") },
       async (request, reply) => {
@@ -136,7 +136,7 @@ export const holdRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Holds"],
     },
     // See the GET /:id comment — per-IP cap, then auth, on top of the global limiter.
-    preHandler: [publicRateLimitHook, requireAuth],
+    preValidation: [publicRateLimitHook, requireAuth],
     handler: venueScoped(
       { venue: holdVenue(holdService, "Hold not found or not owned by this session") },
       async (request, reply) => {
@@ -191,7 +191,7 @@ export const holdRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Holds"],
     },
     // See the GET /:id comment — per-IP cap, then auth, on top of the global limiter.
-    preHandler: [publicRateLimitHook, requireAuth],
+    preValidation: [publicRateLimitHook, requireAuth],
     handler: venueScoped(
       { venue: holdVenue(holdService, "Hold not found") },
       async (request, reply, { venueId }) => {

@@ -33,7 +33,7 @@ export const holidayDecisionRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId }) => {
       if (!isHolidayDecisionsRange(request.query)) {
         return reply.code(400).send(createProblemDetails(400, "Bad Request", BAD_RANGE));
@@ -55,7 +55,7 @@ export const holidayDecisionRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(
       { ...VENUE_FROM_ID, access: "manager" },
       async (request, reply, { venueId }) => {
@@ -85,7 +85,7 @@ export const holidayDecisionRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(
       { ...VENUE_FROM_ID, access: "manager" },
       async (request, reply, { venueId }) => {

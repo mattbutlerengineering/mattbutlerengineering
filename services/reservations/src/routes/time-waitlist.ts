@@ -39,7 +39,7 @@ export const timeWaitlistRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/",
     {
-      preHandler: requireAuth,
+      preValidation: requireAuth,
       schema: {
         summary: "List time-based waitlist entries for a venue",
         operationId: "listTimeWaitlistEntries",
