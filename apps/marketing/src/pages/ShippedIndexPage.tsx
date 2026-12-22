@@ -16,7 +16,7 @@ function FeatureCard({ feature }: { readonly feature: ShippedFeature }) {
   return (
     <Card className={styles.card}>
       <div className={styles.cardHeader}>
-        <Link to={`/shipped/${feature.slug}`} className={styles.link}>
+        <Link to={`/shipped/${feature.slug}`} className={styles.link} viewTransition>
           <Heading level={2} className={styles.title}>
             {feature.title}
           </Heading>
@@ -63,7 +63,7 @@ export function ShippedIndexPage() {
         <section className={styles.latest}>
           <Heading level={2}>Latest release</Heading>
           <ShippedVideo video={latestVideo} />
-          <Link to={`/shipped/${latestVideo.slug}`} className={styles.link}>
+          <Link to={`/shipped/${latestVideo.slug}`} className={styles.link} viewTransition>
             {latestVideo.title}
           </Link>
         </section>

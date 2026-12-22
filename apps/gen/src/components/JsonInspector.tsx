@@ -1,5 +1,5 @@
 import { useRef, useEffect, useCallback, useState, useMemo, memo, type ReactNode } from "react";
-import { Button, Input, Text } from "@mattbutlerengineering/rialto";
+import { Button, IconSwap, Input, Text } from "@mattbutlerengineering/rialto";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard.js";
 import { downloadJson } from "../utils/downloadJson.js";
 import styles from "./JsonInspector.module.css";
@@ -255,6 +255,11 @@ export function JsonInspector({ rawLines, isStreaming, error = null }: JsonInspe
           disabled={isStreaming || rawLines.length === 0}
           onClick={handleCopy}
         >
+          <IconSwap stateKey={copied ? "copied" : "copy"}>
+            <Text as="span" aria-hidden="true">
+              {copied ? "✓" : "⧉"}
+            </Text>
+          </IconSwap>{" "}
           {copied ? "Copied!" : "Copy"}
         </Button>
         <Button
