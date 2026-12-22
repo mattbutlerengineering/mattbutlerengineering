@@ -153,14 +153,14 @@ function ManageReservationPageContent() {
     ianaTimezone: data?.venue?.ianaTimezone ?? "",
     currencyCode: (data?.deposit?.currency ?? currencyCode ?? "USD").toUpperCase(),
   });
+  const terms = cancellationPolicy ?? cancellationTerms;
   const effectiveCancellationPolicy = data?.reservation
-    ? data.deposit?.amountCents != null && (cancellationPolicy ?? cancellationTerms)
+    ? data.deposit?.amountCents != null && terms
       ? {
           depositAmountCents: data.deposit.amountCents,
-          freeCancellationHours: (cancellationPolicy ?? cancellationTerms)!.freeCancellationHours,
-          lateCancellationFeePercent: (cancellationPolicy ?? cancellationTerms)!
-            .lateCancellationFeePercent,
-          noShowFeePercent: (cancellationPolicy ?? cancellationTerms)!.noShowFeePercent,
+          freeCancellationHours: terms.freeCancellationHours,
+          lateCancellationFeePercent: terms.lateCancellationFeePercent,
+          noShowFeePercent: terms.noShowFeePercent,
         }
       : cancellationPolicy
         ? depositType === "per_person" && data.reservation.partySize <= 0

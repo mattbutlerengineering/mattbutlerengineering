@@ -43,7 +43,8 @@ const NO_POLICY: VenuePolicyResult = {
 
 /**
  * Returns the cancellation policy for a venue by slug.
- * Returns `null` when no deposit is enabled or policy fields are absent.
+ * Returns `policy: null` when no deposit is enabled or policy fields are absent;
+ * `cancellationTerms` is still returned for already-paid bookings.
  */
 export function useVenuePolicy(slug: string | undefined): VenuePolicyResult & {
   isLoading: boolean;

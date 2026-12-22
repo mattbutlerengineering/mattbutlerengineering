@@ -498,6 +498,19 @@ describe("PaymentStep", () => {
     expect((screen.getByTestId("cancel-button") as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("locks the fallback Cancel button when intent is absent and finalizeError is set", async () => {
+    render(
+      <PaymentStep
+        {...defaultProps}
+        sessionId={null}
+        onCancel={vi.fn()}
+        finalizeError="Hold confirm failed"
+      />
+    );
+    await waitFor(() => expect(screen.getByTestId("cancel-button")).toBeDefined());
+    expect((screen.getByTestId("cancel-button") as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("ignores synchronous double-clicks before isProcessing renders", async () => {
     let finish: () => void = () => {};
     const confirmPayment = vi.fn(
