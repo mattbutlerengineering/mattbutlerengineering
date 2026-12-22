@@ -1735,7 +1735,12 @@ export function useBookingFlow({
     const capturedHold = flowState.data.hold;
 
     const interval = setInterval(() => {
-      if (new Date() >= new Date(capturedHold.expiresAt)) endExpiredHold();
+      if (
+        paymentConfirmInFlightRef.current !== capturedHold.id &&
+        new Date() >= new Date(capturedHold.expiresAt)
+      ) {
+        endExpiredHold();
+      }
     }, 1000);
 
     return () => clearInterval(interval);

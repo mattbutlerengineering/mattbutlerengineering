@@ -5,6 +5,7 @@ import { prisma } from "./database.js";
 import { bookSlot } from "./book-slot.js";
 import type { GateRejection } from "./assert-bookable.js";
 import { toReservation } from "./serializers.js";
+import { expireActiveTimeUpgradeAuthorizations } from "./time-upgrade-authorization.js";
 import {
   SYSTEM_ACTOR,
   recordReservationEvent,
@@ -128,6 +129,11 @@ export async function moveReservationToHold(input: MoveToHoldInput): Promise<Mov
         to: toEventState(updated),
       });
       await tx.reservationHold.delete({ where: { id: holdId } });
+      await expireActiveTimeUpgradeAuthorizations(tx, {
+        venueId: reservation.venueId,
+        reservationId: reservation.id,
+        reason: "manual_edit",
+      });
       return updated;
     },
   });

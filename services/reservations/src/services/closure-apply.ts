@@ -23,6 +23,7 @@ import {
   overlapWindow,
   serviceDayConflictWindow,
 } from "./slot-rules.js";
+import { expireActiveTimeUpgradeAuthorizations } from "./time-upgrade-authorization.js";
 
 /**
  * The reservation transitions of a closure, applied inside the closure's own
@@ -36,7 +37,11 @@ import {
 
 type Tx = Pick<
   PrismaClient,
-  "reservation" | "reservationEvent" | "reservationHold" | "$executeRaw"
+  | "reservation"
+  | "reservationEvent"
+  | "reservationHold"
+  | "reservationTimeUpgradeAuthorization"
+  | "$executeRaw"
 >;
 
 export interface PlannedTransition {
@@ -112,6 +117,11 @@ async function cancelInTx(
   if (count === 0) {
     return { kind: "cannot_cancel", reservationId: r.id, detail: "Reservation changed meanwhile" };
   }
+  await expireActiveTimeUpgradeAuthorizations(tx, {
+    venueId,
+    reservationId: r.id,
+    reason: "cancelled",
+  });
   await recordReservationEvent(collectInto(events) as never, {
     reservationId: r.id,
     venueId,
@@ -212,6 +222,11 @@ async function moveInTx(
     data: { startTime, endTime },
   });
   if (count === 0) return false;
+  await expireActiveTimeUpgradeAuthorizations(tx, {
+    venueId,
+    reservationId: r.id,
+    reason: "manual_edit",
+  });
   await recordReservationEvent(collectInto(events) as never, {
     reservationId: r.id,
     venueId,

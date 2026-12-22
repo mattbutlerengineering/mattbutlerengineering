@@ -2,9 +2,10 @@ FROM node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf
 
 WORKDIR /app
 
-# Install Prisma CLI v7 — must match @prisma/client major used by services.
+# Install exact Prisma CLI v7 version matching the workspace lockfile/services.
 # Prisma 7 dropped the schema-level `url` field; URL now comes from prisma.config.ts.
-RUN npm install -g prisma@7
+# Pinned by scripts/__tests__/migrate-dockerfile-parity.test.mjs (#13103).
+RUN npm install -g prisma@7.10.1
 
 # prisma.config.ts imports `from "prisma/config"`, which Node resolves only if
 # the global node_modules dir is on NODE_PATH. Without this, the config loader

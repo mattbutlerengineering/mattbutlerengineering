@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -92,6 +92,7 @@ export function FloorPlansPage() {
 
   const cloneMutation = useCloneFloorPlan();
   const deleteMutation = useDeleteFloorPlan();
+  const cloningRef = useRef(false);
 
   // Blank creates the plan and stops; a template goes on to add its sections
   // and tables — all through the ordinary floor-plan, section and table routes.
@@ -102,6 +103,8 @@ export function FloorPlansPage() {
 
   const handleClone = useCallback(
     async (id: string) => {
+      if (cloningRef.current) return;
+      cloningRef.current = true;
       setActionFailure(null);
       try {
         const cloned = await cloneMutation.mutateAsync(id);
@@ -109,6 +112,8 @@ export function FloorPlansPage() {
         navigate(availabilityPath({ view: "floorPlans", floorPlanId: cloned.id }));
       } catch (err) {
         setActionFailure(cloneFailureFrom(err, t));
+      } finally {
+        cloningRef.current = false;
       }
     },
     [cloneMutation, navigate, t]
@@ -304,6 +309,7 @@ export function FloorPlansPage() {
                   <Button
                     variant="ghost"
                     size="sm"
+                    disabled={cloneMutation.isPending}
                     onClick={() => handleClone(floorPlan.id)}
                     aria-label={t("floorPlan.list.cloneAria", { name: floorPlan.name })}
                   >

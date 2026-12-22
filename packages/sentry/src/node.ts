@@ -156,7 +156,7 @@ export function captureRequestError(
   reply: FastifyReply
 ): void {
   const { statusCode } = error as { statusCode?: number };
-  if ((statusCode ?? 500) < 500) return;
+  if (typeof statusCode === "number" && statusCode >= 400 && statusCode < 500) return;
 
   Sentry.withScope((scope) => {
     setSentryContext(scope, request);

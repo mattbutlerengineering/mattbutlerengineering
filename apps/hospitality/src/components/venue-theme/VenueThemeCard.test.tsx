@@ -279,6 +279,44 @@ describe("VenueThemeCard — match my website", () => {
     expect(screen.queryByRole("group", { name: "Colours from your website" })).toBeNull();
   });
 
+  it("resets draft theme state when switching venues", () => {
+    const venue2: Venue = {
+      ...venue,
+      id: "v2",
+      name: "V2",
+      slug: "v2",
+      settings: {
+        theme: { accent: "#123456", accentHover: "#234567", source: "manual" },
+      },
+    };
+    const qc = new QueryClient();
+    const { rerender } = render(
+      <main>
+        <QueryClientProvider client={qc}>
+          <VenueContext.Provider value={ctx}>
+            <VenueThemeCard />
+          </VenueContext.Provider>
+        </QueryClientProvider>
+      </main>
+    );
+
+    fireEvent.change(accent(), { target: { value: "#abcdef" } });
+    fireEvent.change(urlInput(), { target: { value: "https://v1.example" } });
+
+    rerender(
+      <main>
+        <QueryClientProvider client={qc}>
+          <VenueContext.Provider value={{ ...ctx, selectedVenueId: "v2", selectedVenue: venue2 }}>
+            <VenueThemeCard />
+          </VenueContext.Provider>
+        </QueryClientProvider>
+      </main>
+    );
+
+    expect(accent()).toHaveValue("#123456");
+    expect(urlInput()).toHaveValue("");
+  });
+
   it("has no axe violations with candidates showing", async () => {
     const { container } = setup();
     await extractFromSite();

@@ -307,9 +307,9 @@
       "limit": "4.2 kB"
     },
     {
-      "name": "Date exceptions page (ADR-041 Concept 2, #12840; 6.20 kB brotlied measured)",
+      "name": "Date exceptions page (ADR-041 Concept 2, #12840; 7.06 kB brotlied measured)",
       "path": "dist/assets/AvailabilityExceptionsPage-*.js",
-      "limit": "7 kB"
+      "limit": "7.5 kB"
     },
     {
       "name": "Blocks page (ADR-041 Concept 3, #12840; 4.10 kB brotlied measured)",

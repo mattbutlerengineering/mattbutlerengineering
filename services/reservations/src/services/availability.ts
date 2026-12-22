@@ -18,11 +18,12 @@ import {
   conflictBufferAtV2,
   filterSuitableCombinations,
   freeCombinations,
+  freeCombinationsV2,
   listSlots,
   listSlotsV2,
   localDateTimeOf,
-  resolveDay,
-  resolveDayV2,
+  resolveDaySummary,
+  resolveDaySummaryV2,
   serviceDayInstant,
   type BookingSnapshot,
   type BookingSnapshotV2,
@@ -566,20 +567,29 @@ async function findBestCombination(
   const isOvernight = local.date > date;
   const serviceDate = isOvernight ? date : local.date;
   const serviceMinute = isOvernight ? local.minute + 1440 : local.minute;
-  const day = loaded.snapshotV2
-    ? resolveDayV2(loaded.snapshotV2, serviceDate)
-    : resolveDay(loaded.snapshot, serviceDate);
-  const matches = freeCombinations(
-    loaded.snapshot,
-    day,
-    serviceMinute,
-    partySize,
-    startTime,
-    now,
-    endTime,
-    false,
-    sectionId
-  );
+  const matches = loaded.snapshotV2
+    ? freeCombinationsV2(
+        loaded.snapshotV2,
+        resolveDaySummaryV2(loaded.snapshotV2, serviceDate),
+        serviceMinute,
+        partySize,
+        startTime,
+        now,
+        endTime,
+        false,
+        sectionId
+      )
+    : freeCombinations(
+        loaded.snapshot,
+        resolveDaySummary(loaded.snapshot, serviceDate),
+        serviceMinute,
+        partySize,
+        startTime,
+        now,
+        endTime,
+        false,
+        sectionId
+      );
   return matches[0] ?? null;
 }
 

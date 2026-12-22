@@ -1207,6 +1207,42 @@ describe("useBookingFlow", () => {
       expect(result.current.data.slots).toEqual([mockSlot2]);
     });
 
+    it("does not expire the hold on the client timer while paid confirmation is in flight", async () => {
+      const fakeApi = makeFakeApi();
+      const shortHold: ReservationHold = {
+        ...mockHold,
+        expiresAt: new Date(Date.now() + 1_000).toISOString(),
+      };
+      fakeApi.holds.createForVenue.mockResolvedValue({ hold: shortHold, sessionId: "s1" });
+      let resolveConfirm!: (value: { reservation: Reservation }) => void;
+      fakeApi.holds.confirmForVenue.mockImplementation(
+        () =>
+          new Promise<{ reservation: Reservation }>((resolve) => {
+            resolveConfirm = resolve;
+          })
+      );
+      const result = await toPayment(fakeApi);
+
+      let confirmPromise!: Promise<void>;
+      act(() => {
+        confirmPromise = result.current.actions.handleDepositSuccess("pi_inflight");
+      });
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2_500);
+      });
+      // Still waiting on the server — client timer must not abort an in-flight paid confirm.
+      expect(result.current.state).toBe("payment");
+      expect(result.current.data.hold?.id).toBe(shortHold.id);
+
+      await act(async () => {
+        resolveConfirm({ reservation: mockReservation });
+        await confirmPromise;
+      });
+      expect(fakeApi.holds.confirmForVenue).toHaveBeenCalledTimes(1);
+      expect(result.current.state).toBe("confirmation");
+    });
+
     it("an extension keeps the hold alive past its original expiry", async () => {
       const fakeApi = makeFakeApi();
       const shortHold: ReservationHold = {

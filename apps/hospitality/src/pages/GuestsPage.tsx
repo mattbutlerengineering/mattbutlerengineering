@@ -96,6 +96,7 @@ function AddGuestDialog({ open, onClose, onSubmit }: AddGuestDialogProps) {
   );
 
   const handleClose = () => {
+    if (isPending) return;
     reset();
     onClose();
   };
@@ -357,11 +358,9 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
         isLoadingHistory={historyLoading}
       />
 
-      <AddGuestDialog
-        open={addDialogOpen}
-        onClose={() => setAddDialogOpen(false)}
-        onSubmit={handleAddGuest}
-      />
+      {addDialogOpen && (
+        <AddGuestDialog open onClose={() => setAddDialogOpen(false)} onSubmit={handleAddGuest} />
+      )}
     </div>
   );
 }
