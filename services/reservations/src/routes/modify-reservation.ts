@@ -55,6 +55,20 @@ export const modifyReservationRoutes: FastifyPluginAsync = async (fastify) => {
 
         const { holdId, ...changes } = request.body ?? {};
         const sessionId = request.headers[SESSION_ID_HEADER];
+        if (holdId && (typeof sessionId !== "string" || sessionId.length === 0)) {
+          return reply
+            .status(400)
+            .send(
+              createProblemDetails(
+                400,
+                "Bad Request",
+                `Pass the booking session ID via the ${SESSION_ID_HEADER} header to modify using a hold.`,
+                "about:blank",
+                undefined,
+                { code: "HOLD_REQUIRED" }
+              )
+            );
+        }
         const hold =
           holdId && typeof sessionId === "string" && sessionId.length > 0
             ? { holdId, sessionId }

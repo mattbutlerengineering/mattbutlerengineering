@@ -512,4 +512,33 @@ describe("per-person deposit guard on partySize change (#2931 — decision: Bloc
     expect(venueService.getPolicyById).not.toHaveBeenCalled();
     expect(depositService.getByReservationId).not.toHaveBeenCalled();
   });
+
+  it("blocks moving to a hold that carries an upgrade fee with 409 UPGRADE_FEE_REQUIRED", async () => {
+    const reservation = makeReservation({ partySize: 4 });
+
+    const result = await modifyHeld(reservation, { startTime: iso0() }, { upgradeFeeCents: 1500 });
+
+    expect(result).toMatchObject({
+      success: false,
+      status: 409,
+      code: "UPGRADE_FEE_REQUIRED",
+    });
+    expect(moveReservationToHold).not.toHaveBeenCalled();
+  });
+
+  it.each([0, null])(
+    "allows moving to a hold when upgradeFeeCents is %s",
+    async (upgradeFeeCents) => {
+      const reservation = makeReservation({ partySize: 4 });
+      vi.mocked(moveReservationToHold).mockResolvedValueOnce({
+        success: true,
+        reservation,
+      } as never);
+
+      const result = await modifyHeld(reservation, { startTime: iso0() }, { upgradeFeeCents });
+
+      expect(result.success).toBe(true);
+      expect(moveReservationToHold).toHaveBeenCalled();
+    }
+  );
 });
