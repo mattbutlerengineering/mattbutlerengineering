@@ -42,7 +42,8 @@ export const venueThemeRoutes: FastifyPluginAsync = async (fastify) => {
 
   registerEndpoint(fastify, venueThemeEndpoints.extract, {
     docs: { summary: "Read brand colours, fonts and logos off a website", tags: ["Venues"] },
-    preHandler: [requireAuth, enforceLimit],
+    preValidation: requireAuth,
+    preHandler: enforceLimit,
     handler: venueScoped(venueFromRouteId, async (request, reply) => {
       try {
         const page = await safeFetchPage(request.body.url);

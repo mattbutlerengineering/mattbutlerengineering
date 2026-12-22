@@ -168,7 +168,8 @@ export async function eventRoutes(fastify: FastifyInstance): Promise<void> {
   }>(
     "/stream",
     {
-      preHandler: [requireAuth, requireVenueAccess(fastify.venueMembershipLookup, queryVenueId)],
+      preValidation: requireAuth,
+      preHandler: requireVenueAccess(fastify.venueMembershipLookup, queryVenueId),
       schema: {
         summary: "Subscribe to real-time reservation events",
         operationId: "streamEvents",

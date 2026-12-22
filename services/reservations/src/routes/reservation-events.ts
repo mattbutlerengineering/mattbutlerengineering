@@ -21,7 +21,7 @@ export const reservationEventRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Reservations"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     // Venue members only (not the guest owner: the log carries staff actor ids).
     // An unknown id and another venue's id are indistinguishable to a non-admin.
     handler: venueScoped(
