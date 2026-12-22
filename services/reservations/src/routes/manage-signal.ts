@@ -2,8 +2,8 @@ import type { FastifyPluginAsync } from "fastify";
 import { createProblemDetails } from "@mbe/types";
 import { reservationNotFoundProblem } from "./load-reservation-for-manage.js";
 import { manageTokenScoped } from "./manage-token-scope.js";
-import { canSignal, type GuestSignalKind } from "../services/can-signal.js";
-import { countGuestSignals, recordGuestSignal } from "../services/guest-signal.js";
+import { type GuestSignalKind } from "../services/can-signal.js";
+import { recordGuestSignalIfAllowed } from "../services/guest-signal.js";
 
 type SignalBody = { kind: GuestSignalKind; minutes?: 5 | 15 | 30 };
 
@@ -60,26 +60,22 @@ export const manageSignalRoutes: FastifyPluginAsync = async (fastify) => {
         if (!venue) return reply.status(404).send(reservationNotFoundProblem());
 
         const { kind, minutes } = request.body;
-        const verdict = canSignal({
+        const verdict = await recordGuestSignalIfAllowed({
+          reservationId: reservation.id,
+          venueId,
+          guestId: reservation.guestId,
           status: reservation.status,
           startTime: reservation.startTime,
           timezone: venue.ianaTimezone,
           now: new Date(),
           kind,
-          priorSignals: await countGuestSignals(reservation.id),
+          minutes,
         });
         if (!verdict.ok) {
           const r = REFUSALS[verdict.reason];
           return reply.status(r.status).send(createProblemDetails(r.status, r.title, r.detail));
         }
 
-        await recordGuestSignal({
-          reservationId: reservation.id,
-          venueId,
-          guestId: reservation.guestId,
-          kind,
-          minutes,
-        });
         // Only after the signal has persisted; every refusal above returns first.
         reservationEvents.emitGuestSignal(venueId, {
           reservationId: reservation.id,
