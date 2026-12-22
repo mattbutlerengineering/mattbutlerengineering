@@ -25,6 +25,7 @@ import { Constellation } from "../../components/Constellation/Constellation";
 import { Contour } from "../../components/Contour/Contour";
 import { Ember } from "../../components/Ember/Ember";
 import { Handshake } from "../../components/Handshake/Handshake";
+import { HospitalityScene } from "../../components/HospitalityScene/HospitalityScene";
 import { NeonSign } from "../../components/NeonSign/NeonSign";
 import { PaperFold } from "../../components/PaperFold/PaperFold";
 import { PaperTicket } from "../../components/PaperTicket/PaperTicket";
@@ -55,6 +56,7 @@ const RENDERS: ReadonlyArray<readonly [string, () => void]> = [
   ["Contour", () => render(<Contour />)],
   ["Ember", () => render(<Ember />)],
   ["Handshake", () => render(<Handshake aria-label="x" stations={["A", "B"]} />)],
+  ["HospitalityScene", () => render(<HospitalityScene scene="door" aria-label="x" />)],
   ["NeonSign", () => render(<NeonSign state="open" aria-label="x" />)],
   [
     "PaperFold",

@@ -76,6 +76,7 @@ import { FormField } from "../../components/FormField/FormField";
 import { GlobalNav } from "../../components/GlobalNav/GlobalNav";
 import { GuestCards } from "../../components/GuestCards/GuestCards";
 import { Handshake } from "../../components/Handshake/Handshake";
+import { HospitalityScene } from "../../components/HospitalityScene/HospitalityScene";
 import { PaperFold } from "../../components/PaperFold/PaperFold";
 import { PaperTicket } from "../../components/PaperTicket/PaperTicket";
 import { PaperStamp } from "../../components/PaperStamp/PaperStamp";
@@ -211,6 +212,7 @@ export type BarrelExportName =
   | "GlobalNav"
   | "GuestCards"
   | "Handshake"
+  | "HospitalityScene"
   | "PaperFold"
   | "PaperTicket"
   | "PaperStamp"
@@ -743,6 +745,9 @@ export const COMPONENT_FIXTURES: Record<string, ComponentFixture> = {
   },
   KitchenTimerLoader: {
     element: <KitchenTimerLoader aria-label="Loading" />,
+  },
+  HospitalityScene: {
+    element: <HospitalityScene scene="door" aria-label="Welcoming you inside" />,
   },
   PaperReceipt: {
     element: <PaperReceipt>84 covers</PaperReceipt>,

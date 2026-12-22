@@ -3886,6 +3886,13 @@
       ]
     },
     {
+      "name": "HOSPITALITY_SCENES",
+      "description": "Supported low-fidelity hospitality animation scenes.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
       "name": "HandoffCard",
       "description": "Shows exactly what a teammate or manager will receive, then the wait once it is sent.",
       "importPath": "@mattbutlerengineering/rialto",
@@ -4170,6 +4177,68 @@
           "max": 200
         }
       ]
+    },
+    {
+      "name": "HospitalityScene",
+      "description": "Low-fidelity vector vignette depicting a classic act of hospitality —\nholding the door open, pulling out a chair, lighting a table candle,\npouring a glass, or lifting a cloche. Designed for guest-facing welcomes,\nwaits, and confirmation moments using Rialto tokens and compositor-only\ntransforms and opacity.\n\nRenders as a single `role=\"img\"` — the drawing is decorative and assistive\ntech hears only the required `aria-label`. Automatically pauses when\noffscreen (via `IntersectionObserver`) and supports an explicit `paused`\nprop for WCAG 2.2.2 compliance. Under reduced motion each scene rests in\nits clearest still hospitality pose.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "aria-label",
+          "type": "string",
+          "required": true,
+          "description": "Accessible name — required because the component renders as role=\"img\"."
+        },
+        {
+          "name": "scene",
+          "type": "\"door\" | \"chair\" | \"candle\" | \"pour\" | \"cloche\"",
+          "required": true,
+          "description": "Which hospitality action vignette to render.",
+          "values": [
+            "candle",
+            "chair",
+            "cloche",
+            "door",
+            "pour"
+          ]
+        },
+        {
+          "name": "size",
+          "type": "\"sm\" | \"md\" | \"lg\" | undefined",
+          "required": false,
+          "description": "Vignette size preset (`sm` = 3rem, `md` = 5rem, `lg` = 7.5rem).",
+          "default": "\"md\"",
+          "values": [
+            "lg",
+            "md",
+            "sm"
+          ]
+        },
+        {
+          "name": "loop",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Repeat continuously when true, or play once and hold the final pose.",
+          "default": "true"
+        },
+        {
+          "name": "paused",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Pause animation playback on demand (WCAG 2.2.2).",
+          "default": "false"
+        }
+      ],
+      "slots": [
+        "children"
+      ]
+    },
+    {
+      "name": "HospitalitySceneName",
+      "description": "Name of a low-fidelity hospitality animation scene.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
     },
     {
       "name": "HoverCard",

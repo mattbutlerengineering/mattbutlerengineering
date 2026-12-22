@@ -64,6 +64,7 @@ vi.mock("../pages/data/FirefliesPage.js", () => ({ FirefliesPage: () => null }))
 vi.mock("../pages/data/SteamPage.js", () => ({ SteamPage: () => null }));
 vi.mock("../pages/data/ConstellationPage.js", () => ({ ConstellationPage: () => null }));
 vi.mock("../pages/data/HandshakePage.js", () => ({ HandshakePage: () => null }));
+vi.mock("../pages/data/HospitalityScenePage.js", () => ({ HospitalityScenePage: () => null }));
 vi.mock("../pages/data/PaperFoldPage.js", () => ({ PaperFoldPage: () => null }));
 vi.mock("../pages/data/PaperTicketPage.js", () => ({ PaperTicketPage: () => null }));
 vi.mock("../pages/data/PaperStampPage.js", () => ({ PaperStampPage: () => null }));

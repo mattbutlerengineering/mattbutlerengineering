@@ -53,6 +53,7 @@ export const RIALTO_ROUTES = [
   "/components/generative-ui",
   "/components/handshake",
   "/components/hero",
+  "/components/hospitality-scene",
   "/components/hover-card",
   "/components/icon-button",
   "/components/icon-vocabulary",
