@@ -489,11 +489,34 @@ describe("AiHealthPage", () => {
         }),
       });
       renderPage();
-      expect(await screen.findByText("Not instrumented yet (#5627)")).toBeInTheDocument();
+      expect(await screen.findByText("No PR cost rows recorded yet")).toBeInTheDocument();
       const row = screen.getByText("Agent cost").closest(".sensorRow");
       expect(row).not.toBeNull();
-      expect(row).toHaveTextContent("No spend rows matched yet (#5627).");
+      expect(row).toHaveTextContent(
+        "No PR cost rows matched this window (queue workers record tokens without dollar cost; local agent runs write spend separately)."
+      );
+      expect(row).not.toHaveTextContent("#5627");
       expect(row).not.toHaveTextContent("Available");
+    });
+
+    it("surfaces a reason for Claude Code usage cost when unavailable without one (#13094)", async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          ...MOCK_REPORT,
+          sensors: {
+            ...MOCK_REPORT.sensors,
+            ccusageCost: { available: false },
+          },
+        }),
+      });
+      renderPage();
+      const row = (await screen.findByText("Claude Code usage cost")).closest(".sensorRow");
+      expect(row).not.toBeNull();
+      expect(row).toHaveTextContent("Unavailable");
+      expect(row).toHaveTextContent(
+        "Needs local Claude Code session logs via ccusage; scheduled CI runs do not have them."
+      );
     });
 
     // #9016: the live site audit still flagged this card even after #8632 —
@@ -527,7 +550,7 @@ describe("AiHealthPage", () => {
       ).toBeInTheDocument();
     });
 
-    it("says Cost / Issue is not instrumented yet when cost coverage is 0 (#9814)", async () => {
+    it("says Cost / Issue has no PR cost rows recorded yet when cost coverage is 0 (#9814, #13094)", async () => {
       mockFetch.mockResolvedValue({
         ok: true,
         json: async () => ({
@@ -548,7 +571,8 @@ describe("AiHealthPage", () => {
       renderPage();
       const costLabel = await screen.findByText("Cost / Issue");
       const costCard = costLabel.closest(".statCard") as HTMLElement;
-      expect(within(costCard).getByText("Not instrumented yet (#5627)")).toBeInTheDocument();
+      expect(within(costCard).getByText("No PR cost rows recorded yet")).toBeInTheDocument();
+      expect(within(costCard).queryByText(/#5627/)).not.toBeInTheDocument();
       expect(within(costCard).queryByText(/no PR cost data matched/i)).not.toBeInTheDocument();
     });
 

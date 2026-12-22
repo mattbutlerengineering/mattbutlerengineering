@@ -52,18 +52,22 @@ function defaultReadCcusage() {
  *
  * @param {() => object|null} readCcusage - Injected reader (defaults to spawning ccusage).
  * @param {Date} [now] - Reference timestamp (defaults to current time; injectable for tests).
- * @returns {object} Aggregated spend metrics or { available: false } when ccusage is unavailable.
+ * @returns {object} Aggregated spend metrics or { available: false, reason } when ccusage is unavailable.
  */
 export function collectCcusageSensor(readCcusage = defaultReadCcusage, now = new Date()) {
   let data;
   try {
     data = readCcusage();
   } catch {
-    return { available: false };
+    return { available: false, reason: "ccusage_unavailable" };
   }
 
-  if (!data || !Array.isArray(data.daily) || data.daily.length === 0) {
-    return { available: false };
+  if (!data || !Array.isArray(data.daily)) {
+    return { available: false, reason: "ccusage_unavailable" };
+  }
+
+  if (data.daily.length === 0) {
+    return { available: false, reason: "no_ccusage_data" };
   }
 
   const todayStr = now.toISOString().slice(0, 10);
