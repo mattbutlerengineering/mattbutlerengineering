@@ -312,7 +312,7 @@ export function DashboardSidebar({
       <nav ref={sidebarRef} className={rootClassName} aria-label={t("nav.label")}>
         {headerSlot}
         {drilledIn && hostItem ? (
-          <div data-sidebar-scroll="" className={styles.sections}>
+          <div data-sidebar-scroll="rail" className={styles.sections}>
             <button
               className={styles.backButton}
               onClick={showMainMenu}
@@ -330,7 +330,7 @@ export function DashboardSidebar({
             <SubnavPanel />
           </div>
         ) : (
-          <div data-sidebar-scroll="" className={styles.sections}>
+          <div data-sidebar-scroll="menu" className={styles.sections}>
             {orderSections(sections).map((section, orderedIndex, ordered) => {
               const sectionKey = sectionKeyOf(section, sections.indexOf(section));
               const isEnd = section.placement === "end";

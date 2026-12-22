@@ -11,8 +11,9 @@ export async function prepareVisualScroll(page: Page): Promise<void> {
         const root = document.scrollingElement;
         // The smallest offset that shows the active rail link is independent of prior scroll.
         const target = () => {
-          const link = sidebar?.querySelector('[aria-current="page"]');
-          if (!sidebar || !link || !sidebar.clientHeight) return 0;
+          if (sidebar?.dataset.sidebarScroll !== "rail") return 0;
+          const link = sidebar.querySelector('[aria-current="page"]');
+          if (!link || !sidebar.clientHeight) return 0;
           const bottom = link.getBoundingClientRect().bottom - sidebar.getBoundingClientRect().top;
           return Math.max(0, Math.round(sidebar.scrollTop + bottom - sidebar.clientHeight));
         };

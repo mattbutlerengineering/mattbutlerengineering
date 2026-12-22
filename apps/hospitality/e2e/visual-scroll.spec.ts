@@ -11,7 +11,7 @@ test("different document, content and sidebar offsets produce the same capture",
       div { height: 200px }
       a { display: block; height: 20px }
     </style>
-    <nav data-sidebar-scroll><div></div><a aria-current="page">Calendar</a><div></div></nav>
+    <nav data-sidebar-scroll="rail"><div></div><a aria-current="page">Calendar</a><div></div></nav>
     <main id="main-content"><section><div></div></section><div></div></main>
   `);
   const capture = async (offset: number) => {
@@ -35,4 +35,12 @@ test("different document, content and sidebar offsets produce the same capture",
   const first = await capture(0);
   const second = await capture(160);
   expect(second.equals(first)).toBe(true);
+
+  // The main menu opens at the top, even on a lower route.
+  await page.getByRole("navigation").evaluate((nav) => {
+    nav.setAttribute("data-sidebar-scroll", "menu");
+    nav.scrollTop = 160;
+  });
+  await prepareVisualScroll(page);
+  expect(await page.getByRole("navigation").evaluate((nav) => nav.scrollTop)).toBe(0);
 });
