@@ -46,16 +46,24 @@
  * e2e/screenshots/ on a PR (scripts/visual-baselines.mjs).
  * Run only through playwright.visual.config.ts.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { test as base, expect, type Page } from "@playwright/test";
 import {
   buildAvailabilityConfigFixture,
   buildBriefingTableFixture,
   buildDepositsFixture,
   buildSlotsBody,
+  mockApi,
   mockWalk,
 } from "./api-mocks.js";
-import { test as base, expect } from "./fixtures.js";
-import { prepareVisualScroll } from "./helpers/visual-scroll.js";
+import { pinClock } from "./helpers/pin-clock.js";
+import {
+  VISUAL_FIXED_NOW,
+  VISUAL_TIME_ZONE,
+  atScenarioTime,
+  scenarioDay,
+} from "./helpers/scenario-clock.js";
+import { prepareVisualCapture, routeFrozenFonts } from "./helpers/visual-capture.js";
 
 const APP = "hospitality";
 
@@ -82,31 +90,15 @@ const EXTRA_VIEWPORTS: Record<string, readonly { width: number; height: number }
  * 17:30 UTC: just before the fixture's 18:00 first seating. The timeline
  * scrolls its grid to "now", so a morning instant leaves every block off-screen.
  */
-const FIXED_NOW = new Date("2026-06-15T17:30:00Z");
+const FIXED_NOW = VISUAL_FIXED_NOW;
 
 /** Same-origin API traffic: what the preview server would otherwise 404/502. */
 const isAppApi = (url: URL) =>
   url.hostname === "localhost" && /^\/(api|public)\//.test(url.pathname);
 
-/**
- * Frozen copy of the Google Fonts stylesheet and of the latin font files the
- * app's routes request from it. Refresh them with the baselines, and only then.
- */
-const FONT_DIR = new URL("fixtures/visual/fonts/", import.meta.url);
-const FONT_CSS = readFileSync(new URL("fonts.css", FONT_DIR), "utf8");
-const FONT_FILES: Record<string, Buffer> = Object.fromEntries(
-  readdirSync(FONT_DIR)
-    .filter((name) => name.endsWith(".woff2"))
-    .map((name) => [name, readFileSync(new URL(name, FONT_DIR))])
-);
-
-/** Google Fonts' stylesheet host and font-file host. */
-const isFontRequest = (url: URL) =>
-  url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com";
-
 /** FIXED_NOW's calendar day, in the pinned UTC zone. */
-const DAY = FIXED_NOW.toISOString().slice(0, 10);
-const at = (hhmm: string) => `${DAY}T${hhmm}:00.000Z`;
+const DAY = scenarioDay(FIXED_NOW, VISUAL_TIME_ZONE);
+const at = (hhmm: string) => atScenarioTime(hhmm, DAY, VISUAL_TIME_ZONE);
 
 /**
  * The manage page swaps its details and calendar cards for the night-of card on the booking's
@@ -457,7 +449,7 @@ function specialDatesConfigFixture() {
 /** A route whose populated state needs a query string the ledger path lacks. */
 const QUERY: Record<string, string> = { "reservations/manage": "?token=vr-manage-token" };
 
-const test = base.extend<{ unmockedApi: string[] }>({
+const test = base.extend<{ unmockedApi: string[]; mockedPage: Page }>({
   // eslint-disable-next-line no-empty-pattern -- Playwright's fixture signature
   unmockedApi: async ({}, use) => {
     await use([]);
@@ -471,37 +463,16 @@ const test = base.extend<{ unmockedApi: string[] }>({
     // expires_at an hour after FIXED_NOW, and a wall clock months later makes
     // the session look more than a day stale. The gate then shows the signed-out
     // landing and drops the stored user, so every staff page screenshots Sign In.
-    await page.clock.setFixedTime(FIXED_NOW);
+    await pinClock(page, FIXED_NOW);
     await page.route(isAppApi, (route) => {
       const url = new URL(route.request().url());
       unmockedApi.push(`${route.request().method()} ${url.pathname}${url.search}`);
       return route.fulfill({ status: 599, contentType: "text/plain", body: "unmocked" });
     });
-    await page.route(isFontRequest, (route) => {
-      const url = new URL(route.request().url());
-      if (url.hostname === "fonts.googleapis.com") {
-        return route.fulfill({ status: 200, contentType: "text/css", body: FONT_CSS });
-      }
-      const font = FONT_FILES[url.pathname.split("/").pop() ?? ""];
-      if (font !== undefined) {
-        return route.fulfill({ status: 200, contentType: "font/woff2", body: font });
-      }
+    await routeFrozenFonts(page, (route, url) => {
       unmockedApi.push(`${route.request().method()} ${url.host}${url.pathname}`);
       return route.fulfill({ status: 599, contentType: "text/plain", body: "unmocked" });
     });
-    // The claims too: ProfilePage counts the session down from `profile.exp`.
-    await page.addInitScript(
-      (iat) => {
-        const exp = iat + 3600;
-        for (const key of Object.keys(localStorage)) {
-          if (!key.startsWith("oidc.user:")) continue;
-          const user = JSON.parse(localStorage.getItem(key) ?? "{}") as Record<string, unknown>;
-          const profile = { ...(user.profile as object), iat, exp };
-          localStorage.setItem(key, JSON.stringify({ ...user, expires_at: exp, profile }));
-        }
-      },
-      Math.floor(FIXED_NOW.getTime() / 1000)
-    );
     await page.addInitScript(() => {
       const realFetch = window.fetch.bind(window);
       window.fetch = (input, init) => {
@@ -518,6 +489,13 @@ const test = base.extend<{ unmockedApi: string[] }>({
       };
     });
     await use(page);
+  },
+  // Pin Node-side mockApi fixtures to the same scenario clock as the browser.
+  mockedPage: async ({ page }, use) => {
+    await mockApi(page, { now: FIXED_NOW, timeZone: VISUAL_TIME_ZONE });
+    await page.goto("");
+    await use(page);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
   },
 });
 
@@ -656,7 +634,12 @@ for (const { route } of pages) {
         clipped,
         `${route} is taller than the viewport but the document cannot scroll: the bottom of a fullPage capture is blank`
       ).toBeNull();
-      await prepareVisualScroll(page);
+      await prepareVisualCapture(page, {
+        route,
+        viewport: { width, height },
+        // AvailabilityRail intentionally scrolls its `[aria-current="page"]` link into view.
+        preserveActiveNavItem: route === "availability" || route.startsWith("availability/"),
+      });
       await expect(page).toHaveScreenshot(`${slug(route)}@${width}x${height}.png`, {
         fullPage: true,
         timeout: 15_000,

@@ -1,9 +1,9 @@
-import { readdirSync, readFileSync } from "node:fs";
-import type { Page } from "@playwright/test";
-import { test as base, expect } from "./fixtures.js";
-import { pinClock } from "./helpers/pin-clock.js";
-import { prepareVisualScroll } from "./helpers/visual-scroll.js";
+import { test as base, expect, type Page } from "@playwright/test";
+import { mockApi } from "./api-mocks.js";
 import { loadRecording, routeChatStream } from "./fixtures/chat-stream/harness.js";
+import { pinClock } from "./helpers/pin-clock.js";
+import { VISUAL_FIXED_NOW, VISUAL_TIME_ZONE } from "./helpers/scenario-clock.js";
+import { prepareVisualCapture, routeFrozenFonts } from "./helpers/visual-capture.js";
 
 /**
  * Visual baselines for the scripted chat turns (#11916): the six recordings of the
@@ -16,20 +16,28 @@ import { loadRecording, routeChatStream } from "./fixtures/chat-stream/harness.j
  * e2e/fixtures/chat-stream/chat-stream.test.tsx.
  */
 
-const FIXED_NOW = new Date("2026-06-15T17:30:00Z");
-
-// Pin time before mockedPage's initial navigation, including the resized drawer.
-const test = base.extend({
-  page: async ({ page }, use) => {
-    await pinClock(page, FIXED_NOW);
-    await use(page);
-  },
-});
+const FIXED_NOW = VISUAL_FIXED_NOW;
 
 const VIEWPORTS = [
   { width: 375, height: 812 },
   { width: 1280, height: 720 },
 ] as const;
+
+// Pin browser and Node-side mockApi clocks before mockedPage's initial navigation,
+// including the resized chat drawer test.
+const test = base.extend<{ mockedPage: Page }>({
+  page: async ({ page }, use) => {
+    await pinClock(page, FIXED_NOW);
+    await routeFrozenFonts(page);
+    await use(page);
+  },
+  mockedPage: async ({ page }, use) => {
+    await mockApi(page, { now: FIXED_NOW, timeZone: VISUAL_TIME_ZONE });
+    await page.goto("");
+    await use(page);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  },
+});
 
 /** One turn per recording, and what must be on screen before the capture. */
 const TURNS: ReadonlyArray<{
@@ -66,35 +74,10 @@ const TURNS: ReadonlyArray<{
   },
 ];
 
-/** Frozen copy of the Google Fonts stylesheet and files, shared with visual.spec.ts. */
-const FONT_DIR = new URL("fixtures/visual/fonts/", import.meta.url);
-const FONT_CSS = readFileSync(new URL("fonts.css", FONT_DIR), "utf8");
-const FONT_FILES: Record<string, Buffer> = Object.fromEntries(
-  readdirSync(FONT_DIR)
-    .filter((name) => name.endsWith(".woff2"))
-    .map((name) => [name, readFileSync(new URL(name, FONT_DIR))])
-);
-const isFontRequest = (url: URL) =>
-  url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com";
-
-async function routeFrozenFonts(page: Page) {
-  await page.route(isFontRequest, (route) => {
-    const url = new URL(route.request().url());
-    if (url.hostname === "fonts.googleapis.com") {
-      return route.fulfill({ status: 200, contentType: "text/css", body: FONT_CSS });
-    }
-    const font = FONT_FILES[url.pathname.split("/").pop() ?? ""];
-    return font === undefined
-      ? route.abort()
-      : route.fulfill({ status: 200, contentType: "font/woff2", body: font });
-  });
-}
-
 test.describe("Chat scripted turns, visual", () => {
   for (const { recording, settled } of TURNS) {
     for (const { width, height } of VIEWPORTS) {
       test(`${recording} @ ${width}x${height}`, async ({ mockedPage: page }) => {
-        await routeFrozenFonts(page);
         await routeChatStream(page, [loadRecording(recording)]);
         await page.setViewportSize({ width, height });
         await page.emulateMedia({ reducedMotion: "reduce" });
@@ -103,7 +86,8 @@ test.describe("Chat scripted turns, visual", () => {
         await input.fill("How is tonight?");
         await input.press("Enter");
         await settled(page);
-        await prepareVisualScroll(page);
+        await page.evaluate(() => document.fonts.ready);
+        await prepareVisualCapture(page, { route: "chat", viewport: { width, height } });
         await expect(page).toHaveScreenshot(`chat-${recording}@${width}x${height}.png`, {
           fullPage: true,
           timeout: 15_000,
@@ -114,7 +98,6 @@ test.describe("Chat scripted turns, visual", () => {
 });
 
 test("resized staff chat drawer and resize handle", async ({ mockedPage: page }) => {
-  await routeFrozenFonts(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("timeline");
@@ -122,6 +105,7 @@ test("resized staff chat drawer and resize handle", async ({ mockedPage: page })
   const drawer = page.getByRole("dialog", { name: "Chat" });
   await drawer.getByRole("separator", { name: "Resize chat" }).press("End");
   await expect(drawer).toHaveCSS("width", "720px");
-  await prepareVisualScroll(page);
+  await page.evaluate(() => document.fonts.ready);
+  await prepareVisualCapture(page, { route: "timeline", viewport: { width: 1280, height: 720 } });
   await expect(drawer).toHaveScreenshot("chat-drawer-resized@1280x720.png");
 });

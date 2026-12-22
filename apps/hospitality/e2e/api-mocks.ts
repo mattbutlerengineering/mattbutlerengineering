@@ -21,7 +21,46 @@ import {
   toPublicVenueTheme,
 } from "@mbe/types/schemas";
 import { localDay, onLocalDay } from "./local-day.js";
+import { onScenarioDay, scenarioDay, type ScenarioClock } from "./helpers/scenario-clock.js";
 import { createProblemDetails } from "@mbe/types";
+
+/** Optional scenario clock override for Node-side fixtures/mocks. */
+export type MockApiOptions = Partial<ScenarioClock>;
+
+interface ResolvedMockClock {
+  readonly now: () => Date;
+  readonly timeZone: () => string;
+  readonly day: (offsetDays?: number) => string;
+  readonly iso: () => string;
+  readonly ms: () => number;
+  readonly redateRows: <T extends { readonly startTime: unknown; readonly endTime: unknown }>(
+    rows: readonly T[],
+    day?: string
+  ) => Array<
+    Omit<T, "date" | "startTime" | "endTime"> & {
+      date: string;
+      startTime: string;
+      endTime: string;
+    }
+  >;
+}
+
+function resolveMockClock(options?: MockApiOptions): ResolvedMockClock {
+  const isPinned = options?.now !== undefined || options?.timeZone !== undefined;
+  const now = (): Date => options?.now ?? new Date();
+  const timeZone = (): string =>
+    options?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return {
+    now,
+    timeZone,
+    day: (offsetDays = 0) =>
+      isPinned ? scenarioDay(now(), timeZone(), offsetDays) : localDay(offsetDays),
+    iso: () => now().toISOString(),
+    ms: () => now().getTime(),
+    redateRows: (rows, day) =>
+      isPinned ? onScenarioDay(rows, now(), timeZone(), day) : onLocalDay(rows, day),
+  };
+}
 
 const FIXTURES_DIR = join(import.meta.dirname, "fixtures");
 
@@ -38,7 +77,7 @@ export function loadFixture(name: string): string {
  * UTC, which put 20:00 local at 4:00 PM on the venue clock (#6956). The public-venue fixtures keep
  * the fixture's zone: the booking widget specs assert its DST offset.
  */
-function loadStaffVenues(): {
+function loadStaffVenues(ianaTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone): {
   data: Array<Record<string, unknown>>;
   pagination: Record<string, unknown>;
 } {
@@ -46,7 +85,6 @@ function loadStaffVenues(): {
     data: Array<Record<string, unknown>>;
     pagination: Record<string, unknown>;
   };
-  const ianaTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return { ...venues, data: venues.data.map((venue) => ({ ...venue, ianaTimezone })) };
 }
 
@@ -96,11 +134,11 @@ export function buildSlotsBody(now: Date, day: string = nextSeventeenthOfMay(now
   return JSON.stringify({ ...fixture, data });
 }
 
-function slotsResponse(route: Route): Promise<void> {
+function slotsResponse(route: Route, clock: ResolvedMockClock): Promise<void> {
   return route.fulfill({
     status: 200,
     contentType: "application/json",
-    body: buildSlotsBody(new Date()),
+    body: buildSlotsBody(clock.now()),
   });
 }
 
@@ -109,13 +147,13 @@ function slotsResponse(route: Route): Promise<void> {
  * same-day list renders, not just the after-midnight one. The staff route keeps
  * `slotsResponse`'s fixed day.
  */
-function publicSlotsResponse(route: Route): Promise<void> {
+function publicSlotsResponse(route: Route, clock: ResolvedMockClock): Promise<void> {
   const requested = new URL(route.request().url()).searchParams.get("date");
-  const day = requested && ISO_DAY.test(requested) ? requested : localDay();
+  const day = requested && ISO_DAY.test(requested) ? requested : clock.day();
   return route.fulfill({
     status: 200,
     contentType: "application/json",
-    body: buildSlotsBody(new Date(), day),
+    body: buildSlotsBody(clock.now(), day),
   });
 }
 
@@ -439,11 +477,12 @@ export async function mockPublicMenu(page: Page): Promise<void> {
 }
 
 /** Serve a confirmed party invite for the guest invite route (`/i/:token`); call after `mockApi`. */
-export async function mockPublicInvite(page: Page): Promise<void> {
+export async function mockPublicInvite(page: Page, options?: MockApiOptions): Promise<void> {
+  const clock = resolveMockClock(options);
   await page.route(/\/public\/v1\/invites\/[^/?]+(\?.*)?$/, (route) =>
     jsonOk(route, {
       venue: { name: "E2E Test Bistro", slug: "e2e-test-bistro" },
-      date: localDay(3),
+      date: clock.day(3),
       time: "19:00",
       partySize: 4,
       rsvps: [{ firstName: "Sam", status: "IN" }],
@@ -453,11 +492,12 @@ export async function mockPublicInvite(page: Page): Promise<void> {
 }
 
 /** Serve a sent Big Table proposal for the guest proposal route (`/p/:token`); call after `mockApi`. */
-export async function mockPublicProposal(page: Page): Promise<void> {
+export async function mockPublicProposal(page: Page, options?: MockApiOptions): Promise<void> {
+  const clock = resolveMockClock(options);
   await page.route(/\/public\/v1\/proposals\/[^/?]+(\?.*)?$/, (route) =>
     jsonOk(route, {
       venue: { name: "E2E Test Bistro", slug: "e2e-test-bistro", currencyCode: "USD" },
-      date: localDay(14),
+      date: clock.day(14),
       startTime: null,
       endTime: null,
       status: "SENT",
@@ -480,7 +520,7 @@ export async function mockPublicProposal(page: Page): Promise<void> {
  * sold-out toggle in one request is what the next GET returns — the operator → guest loop the
  * real API gives. Only the routes the Menus E2E drives are implemented; anything else falls back.
  */
-async function mockMenus(page: Page): Promise<void> {
+async function mockMenus(page: Page, clock: ResolvedMockClock): Promise<void> {
   const venues = JSON.parse(loadFixture("venues-list")) as { data: Array<{ id: string }> };
   const venueId = venues.data[0]?.id ?? "";
   const menus: StoredMenu[] = [];
@@ -511,7 +551,7 @@ async function mockMenus(page: Page): Promise<void> {
       .split("/")
       .filter(Boolean);
     const body = bodyOf(route);
-    const now = new Date().toISOString();
+    const now = clock.iso();
 
     if (menuId === undefined) {
       if (method === "GET") return jsonOk(route, menus.map(summary));
@@ -682,7 +722,8 @@ async function keepEventStreamOpen(page: Page): Promise<void> {
   });
 }
 
-export async function mockApi(page: Page): Promise<SseMock> {
+export async function mockApi(page: Page, options?: MockApiOptions): Promise<SseMock> {
+  const clock = resolveMockClock(options);
   await keepEventStreamOpen(page);
 
   // Signal to QueryProvider to disable react-query retries so error states
@@ -801,7 +842,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
   let createdVenue: Record<string, unknown> | null = null;
   route("**/api/v1/venues", (route) => {
     if (route.request().method() !== "POST") return route.fallback();
-    const venues = loadStaffVenues();
+    const venues = loadStaffVenues(clock.timeZone());
     let body: Record<string, unknown> = {};
     try {
       const parsed = route.request().postDataJSON();
@@ -811,7 +852,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
     } catch {
       // no body — leave empty
     }
-    const now = new Date().toISOString();
+    const now = clock.iso();
     createdVenue = {
       ...venues.data[0],
       ...body,
@@ -826,7 +867,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
     });
   });
   route("**/api/v1/venues?*", (route) => {
-    const venues = loadStaffVenues();
+    const venues = loadStaffVenues(clock.timeZone());
     const allData = createdVenue ? [...venues.data, createdVenue] : venues.data;
     return route.fulfill({
       status: 200,
@@ -841,9 +882,9 @@ export async function mockApi(page: Page): Promise<SseMock> {
   route("**/api/v1/venues/by-slug/*", (route) => jsonOk(route, buildPublicVenueFixture()));
   route(/\/api\/v1\/venues\/[^/?]+$/, (route) => {
     const method = route.request().method();
-    const venues = loadStaffVenues();
+    const venues = loadStaffVenues(clock.timeZone());
     if (method === "POST" || method === "PATCH") {
-      return jsonOk(route, { ...venues.data[0], updatedAt: new Date().toISOString() });
+      return jsonOk(route, { ...venues.data[0], updatedAt: clock.iso() });
     }
     return jsonOk(route, venues.data[0]);
   });
@@ -890,7 +931,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
         id: `tok_e2e_${accessTokens.length + 2}`,
         name: body.name ?? "token",
         prefix: "mbe_pat_e2e9",
-        createdAt: new Date().toISOString(),
+        createdAt: clock.iso(),
         lastUsedAt: null,
         expiresAt: null,
         write: body.write === true,
@@ -956,7 +997,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
   route(/\/api\/v1\/venues\/[^/?]+\/availability\/v2\/preview$/, (route) =>
     route.request().method() === "POST"
       ? jsonOk(route, {
-          focusDate: localDay(),
+          focusDate: clock.day(),
           days: [],
           stranded: [],
           strandedTotal: 0,
@@ -1040,7 +1081,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
     } catch {
       // no body — leave empty
     }
-    const now = new Date().toISOString();
+    const now = clock.iso();
     const newTable = {
       ...tables.data[0],
       ...body,
@@ -1092,7 +1133,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
       // no body — leave empty
     }
     if (typeof body.status === "string") {
-      tableUpdates.set(id, { status: body.status, updatedAt: new Date().toISOString() });
+      tableUpdates.set(id, { status: body.status, updatedAt: clock.iso() });
     }
     const tables = allTables();
     return jsonOk(route, tables.find((table) => table.id === id) ?? { ...tables[0], id });
@@ -1127,7 +1168,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
       data: Array<Record<string, unknown> & { startTime: unknown; endTime: unknown }>;
       pagination: unknown;
     };
-    return JSON.stringify({ ...fixture, data: onLocalDay(fixture.data) });
+    return JSON.stringify({ ...fixture, data: clock.redateRows(fixture.data) });
   }
 
   // Embed the store's view of a reservation's table once a PATCH has touched it (#5023).
@@ -1190,7 +1231,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
       const existing = reservationUpdates.get(id) ?? {};
       const merged = { ...existing, ...body };
       reservationUpdates.set(id, merged);
-      return jsonOk(route, { ...baseItem, ...merged, updatedAt: new Date().toISOString() });
+      return jsonOk(route, { ...baseItem, ...merged, updatedAt: clock.iso() });
     }
     return jsonOk(route, { ...baseItem, ...(reservationUpdates.get(id) ?? {}) });
   });
@@ -1240,7 +1281,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
     const newRes: Record<string, unknown> = {
       ...first,
       ...body,
-      id: `res_e2e_walkin_${Date.now()}`,
+      id: `res_e2e_walkin_${clock.ms()}`,
       status: "CONFIRMED",
       notes: "Walk-in",
       tableId,
@@ -1263,7 +1304,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
   // (useDashboardStatsQuery's DEPOSITS_QUERY_KEY). Two pending/held deposits
   // (depositAtRiskCount) plus one forfeited (noShowExposureCents), matching
   // the shape computeDepositStats expects.
-  route("**/api/v1/deposits?*", (route) => jsonOk(route, buildDepositsFixture(new Date())));
+  route("**/api/v1/deposits?*", (route) => jsonOk(route, buildDepositsFixture(clock.now())));
   // The details surface's single-deposit lookup (getStatusByReservation, #9558)
   // expects one deposit status or null: these reservations have none.
   route("**/api/v1/reservations/*/deposit-status", (route) => jsonOk(route, null));
@@ -1285,9 +1326,9 @@ export async function mockApi(page: Page): Promise<SseMock> {
   }
 
   function buildWaitlistEntry(body: Record<string, unknown>): Record<string, unknown> {
-    const now = new Date().toISOString();
+    const now = clock.iso();
     return {
-      id: `wl_e2e_${Date.now()}`,
+      id: `wl_e2e_${clock.ms()}`,
       venueId: body.venueId ?? "ven_e2e_001",
       partySize: body.partySize ?? 2,
       guestName: body.guestName ?? "Guest",
@@ -1305,7 +1346,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
   function updateWaitlistEntry(id: string, patch: Record<string, unknown>): unknown {
     const index = waitlistEntries.findIndex((e) => e.id === id);
     if (index === -1) return null;
-    const updated = { ...waitlistEntries[index], ...patch, updatedAt: new Date().toISOString() };
+    const updated = { ...waitlistEntries[index], ...patch, updatedAt: clock.iso() };
     waitlistEntries[index] = updated;
     return updated;
   }
@@ -1392,10 +1433,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
   });
   route(/\/api\/v1\/waitlist\/[^/?]+\/notify$/, (route) => {
     const id = waitlistIdFromUrl(route.request().url(), "notify");
-    return jsonOk(
-      route,
-      updateWaitlistEntry(id, { status: "notified", notifiedAt: new Date().toISOString() })
-    );
+    return jsonOk(route, updateWaitlistEntry(id, { status: "notified", notifiedAt: clock.iso() }));
   });
   route(/\/api\/v1\/waitlist\/[^/?]+\/cancel$/, (route) => {
     const id = waitlistIdFromUrl(route.request().url(), "cancel");
@@ -1447,8 +1485,8 @@ export async function mockApi(page: Page): Promise<SseMock> {
   route("**/api/v1/reservations/metrics/lost-demand?*", (route) =>
     jsonOk(route, {
       venueId: "venue_e2e",
-      from: localDay(-27),
-      to: localDay(),
+      from: clock.day(-27),
+      to: clock.day(),
       total: 0,
       cells: [],
       anyTime: [],
@@ -1478,7 +1516,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
   // The Timeline's Autopilot panel (#9492): no suggestions by default, so it renders nothing.
   route("**/api/v1/reservations/metrics/autopilot-proposals?*", (route) =>
     // A real service date: AutopilotProposalsSchema rejects "", and the panel hides read errors.
-    jsonOk(route, { date: localDay(), venueId: "ven_e2e_001", moves: [] })
+    jsonOk(route, { date: clock.day(), venueId: "ven_e2e_001", moves: [] })
   );
   route("**/api/v1/guests/find-or-create", (route) => {
     const guests = JSON.parse(loadFixture("guests-list"));
@@ -1493,7 +1531,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
     };
     const guest = guests.data.find((g) => g.id === id) ?? guests.data[0];
     if (method === "PATCH" || method === "PUT") {
-      return jsonOk(route, { ...guest, updatedAt: new Date().toISOString() });
+      return jsonOk(route, { ...guest, updatedAt: clock.iso() });
     }
     return jsonOk(route, guest);
   });
@@ -1520,7 +1558,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
         guestEmail: body.email,
         tier: "REGULAR",
         status: "ACTIVE",
-        invitedAt: new Date().toISOString(),
+        invitedAt: clock.iso(),
         revokedAt: null,
       };
       members.unshift(created);
@@ -1539,7 +1577,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
       members[index] = {
         ...members[index],
         status: "REVOKED",
-        revokedAt: new Date().toISOString(),
+        revokedAt: clock.iso(),
       };
     }
     return jsonOk(route, { revoked: true });
@@ -1565,7 +1603,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
     } catch {
       // no body — leave empty
     }
-    const now = new Date().toISOString();
+    const now = clock.iso();
     createdFloorPlan = {
       ...floorPlans.data[0],
       ...body,
@@ -1634,7 +1672,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
           ...createdFloorPlan,
           ...postBody(route),
           id,
-          updatedAt: new Date().toISOString(),
+          updatedAt: clock.iso(),
         };
       }
       const planTables = createdTables.filter((table) => table.floorPlanId === id);
@@ -1656,7 +1694,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
     if (method !== "POST") return route.fallback();
 
     const body = postBody(route);
-    const now = new Date().toISOString();
+    const now = clock.iso();
     const section = {
       id: `sec_e2e_${createdSections.length + 1}`,
       venueId: "venue_e2e",
@@ -1698,12 +1736,12 @@ export async function mockApi(page: Page): Promise<SseMock> {
       }),
     });
   });
-  route("**/api/v1/availability/*", slotsResponse);
+  route("**/api/v1/availability/*", (route) => slotsResponse(route, clock));
   // Public (slug-scoped) availability — the booking widget's api client is
   // tokenless, so it fetches slots from `/public/v1/venues/:slug/availability`
   // (the staff route above 401s for guests). The `**/public/v1/venues/*`
   // config glob below never reaches it (`*` never crosses `/`).
-  route("**/public/v1/venues/*/availability*", publicSlotsResponse);
+  route("**/public/v1/venues/*/availability*", (route) => publicSlotsResponse(route, clock));
   // Closed dates for the calendar. The glob above never reaches this path
   // (`*` does not cross `/`); no closures by default.
   route("**/public/v1/venues/*/availability/dates*", (route) =>
@@ -1828,7 +1866,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
   // Public endpoints
   route("**/public/v1/venues/*", (route) => jsonOk(route, buildPublicVenueConfigFixture()));
 
-  await mockMenus(page);
+  await mockMenus(page, clock);
   await Promise.all(registrations);
 
   return {
@@ -1982,17 +2020,19 @@ export interface NightOfMock {
 export async function mockNightOfManage(
   page: Page,
   bus: LiveEventBus,
-  reservation: NightOfReservation
+  reservation: NightOfReservation,
+  options?: MockApiOptions
 ): Promise<NightOfMock> {
+  const clock = resolveMockClock(options);
   const posted: NightOfSignal[] = [];
   const counts = { late: 0, arrived: 0 };
-  const ianaTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const ianaTimezone = clock.timeZone();
 
   await page.route(/\/public\/v1\/reservations\/manage(\?.*)?$/, (route) =>
     jsonOk(route, {
       reservation: {
         ...reservation,
-        date: localDay(),
+        date: clock.day(),
         guestEmail: null,
         status: "CONFIRMED",
         notes: null,
@@ -2023,7 +2063,7 @@ export async function mockNightOfManage(
       data: {
         type: "reservation:guest-signal",
         venueId: "ven_e2e_001",
-        timestamp: new Date().toISOString(),
+        timestamp: clock.iso(),
         data,
       },
     });
