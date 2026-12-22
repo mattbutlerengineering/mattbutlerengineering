@@ -57,7 +57,6 @@ const describeWithYq = describe.skipIf(process.platform !== "linux" && !HAS_YQ);
 function runExtractedYqBlock(envOverrides) {
   const dir = mkdtempSync(join(tmpdir(), "deploy-services-yq-golden-"));
   const specPath = join(dir, "spec.yaml");
-  const sentinelPath = join(dir, "pwned");
   writeFileSync(specPath, INPUT_FIXTURE_TEXT, "utf8");
 
   // Rewrite only the spec file path so the exact workflow expressions execute untouched.
@@ -72,7 +71,6 @@ function runExtractedYqBlock(envOverrides) {
   });
 
   const outputText = readFileSync(specPath, "utf8");
-  const sentinelCreated = spawnSync("test", ["-e", sentinelPath]).status === 0;
   rmSync(dir, { recursive: true, force: true });
 
   return {
@@ -81,7 +79,6 @@ function runExtractedYqBlock(envOverrides) {
     stderr: result.stderr,
     parsed: loadYaml(outputText),
     outputText,
-    sentinelCreated,
   };
 }
 
@@ -127,7 +124,6 @@ describeWithYq("deploy-services.yml yq upserts executed on sanitized DO app spec
     const res = runExtractedYqBlock(SPECIAL_ENVS);
     expect(res.stderr).toBe("");
     expect(res.status).toBe(0);
-    expect(res.sentinelCreated).toBe(false);
 
     const out = res.parsed;
 

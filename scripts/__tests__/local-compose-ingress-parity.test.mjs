@@ -233,18 +233,23 @@ describe("local Traefik routing parity with production DO ingress", () => {
     }
   });
 
-  it("validates infrastructure/docker-compose.yml via docker compose config when installed", () => {
-    const composePath = join(ROOT, "infrastructure/docker-compose.yml");
-    const hasStandalone =
-      spawnSync("docker-compose", ["version"], { encoding: "utf8" }).status === 0;
-    const hasPlugin =
-      spawnSync("docker", ["compose", "version"], { encoding: "utf8" }).status === 0;
-    if (!hasStandalone && !hasPlugin) {
-      return;
+  const HAS_STANDALONE_COMPOSE =
+    spawnSync("docker-compose", ["version"], { encoding: "utf8" }).status === 0;
+  const HAS_COMPOSE_PLUGIN =
+    spawnSync("docker", ["compose", "version"], { encoding: "utf8" }).status === 0;
+  const HAS_COMPOSE = HAS_STANDALONE_COMPOSE || HAS_COMPOSE_PLUGIN;
+
+  // Skip only on non-Linux dev machines lacking docker compose; Linux CI runners must execute this (#13106).
+  it.skipIf(process.platform !== "linux" && !HAS_COMPOSE)(
+    "validates infrastructure/docker-compose.yml via docker compose config",
+    () => {
+      const composePath = join(ROOT, "infrastructure/docker-compose.yml");
+      const result = HAS_STANDALONE_COMPOSE
+        ? spawnSync("docker-compose", ["-f", composePath, "config", "-q"], { encoding: "utf8" })
+        : spawnSync("docker", ["compose", "-f", composePath, "config", "-q"], {
+            encoding: "utf8",
+          });
+      expect(result.status, result.stderr).toBe(0);
     }
-    const result = hasStandalone
-      ? spawnSync("docker-compose", ["-f", composePath, "config", "-q"], { encoding: "utf8" })
-      : spawnSync("docker", ["compose", "-f", composePath, "config", "-q"], { encoding: "utf8" });
-    expect(result.status, result.stderr).toBe(0);
-  });
+  );
 });

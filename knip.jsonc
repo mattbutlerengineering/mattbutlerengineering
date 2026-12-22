@@ -30,8 +30,8 @@
     // apps/hospitality/CLAUDE.md); it is referenced by docs/fixes/floor-plan-cache-keys.
     "apps/hospitality/src/hooks/useGuests.ts": ["exports"],
   },
-  // CLIs provided by the toolchain / invoked via pnpm exec or CI workflows (doctl via digitalocean/action-doctl), not declared per package.
-  "ignoreBinaries": ["doctl", "eslint", "prettier", "prisma"],
+  // CLIs provided by the toolchain / invoked via pnpm exec or CI workflows (doctl via digitalocean/action-doctl; docker-compose, yq preinstalled on runners / dev machines), not declared per package.
+  "ignoreBinaries": ["docker-compose", "doctl", "eslint", "prettier", "prisma", "yq"],
   "workspaces": {
     ".": {
       "entry": [
