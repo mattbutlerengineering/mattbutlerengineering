@@ -694,5 +694,13 @@ describe("Menu routes", () => {
         }
       `);
     });
+
+    it("returns 401 without auth even when venueId and body are missing", async () => {
+      expect((await app.inject({ method: "GET", url: MENUS_URL })).statusCode).toBe(401);
+      expect((await app.inject({ method: "POST", url: MENUS_URL })).statusCode).toBe(401);
+      expect((await app.inject({ method: "GET", url: `${MENUS_URL}/m1` })).statusCode).toBe(401);
+      expect(menuService.list).not.toHaveBeenCalled();
+      expect(menuService.create).not.toHaveBeenCalled();
+    });
   });
 });

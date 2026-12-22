@@ -1856,4 +1856,13 @@ describe("Floor Plan Routes — venue authorization pins (ADR-020)", () => {
     expect(allowed.statusCode).toBe(200);
     expect(floorPlanService.getActiveByVenueId).toHaveBeenCalledWith("venue-1");
   });
+
+  it("returns 401 without auth even when body is missing", async () => {
+    expect((await app.inject({ method: "POST", url: FLOOR_PLANS_URL })).statusCode).toBe(401);
+    expect((await app.inject({ method: "PATCH", url: `${FLOOR_PLANS_URL}/fp-1` })).statusCode).toBe(
+      401
+    );
+    expect(floorPlanService.create).not.toHaveBeenCalled();
+    expect(floorPlanService.update).not.toHaveBeenCalled();
+  });
 });
