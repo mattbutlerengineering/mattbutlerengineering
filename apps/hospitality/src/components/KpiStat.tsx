@@ -12,7 +12,7 @@ export interface KpiStatProps {
  * A KPI that is honest about not knowing (ux.md decision (f)): while loading or after a failed
  * load it shows "—" and its accessible name becomes "<label>, unavailable". With a value it is
  * rialto's `Stat` untouched — the `aria-label` is only spread when nullish, because an explicit
- * `undefined` would erase `Stat`'s own label. Numeric values transition smoothly via `AnimatedNumber` (ADR-073).
+ * `undefined` would erase `Stat`'s own label. Numeric values transition smoothly via `AnimatedNumber` (ADR-074).
  */
 export function KpiStat({ label, value, size = "sm" }: KpiStatProps) {
   const { t } = useTranslation();

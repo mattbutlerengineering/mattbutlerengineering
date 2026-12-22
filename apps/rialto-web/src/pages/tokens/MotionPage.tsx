@@ -124,7 +124,7 @@ export function MotionPage() {
           ))}
         </ul>
       </Section>
-      <Section title="Transition primitives (ADR-073, ADR-074)">
+      <Section title="Transition primitives (ADR-074, ADR-075)">
         <Text variant="body" color="secondary">
           Clean-room, zero-blur transitions split across CSS{" "}
           <Text as="span" mono>

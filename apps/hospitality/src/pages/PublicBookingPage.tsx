@@ -2,12 +2,8 @@ import { useRef, useEffect } from "react";
 import { useParams, useSearchParams, Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-<<<<<<< HEAD
 import { PublicReservationSourceSchema, type ReservationSource } from "@mbe/types";
-import { EmptyState, Button, Text } from "@mattbutlerengineering/rialto";
-=======
 import { EmptyState, Button, ContentReveal, Text } from "@mattbutlerengineering/rialto";
->>>>>>> 0e3d2e7e7 (feat(hospitality): integrate subtle transition primitives across guest booking and operator KPIs)
 import {
   BookingWidget,
   WidgetLocaleScope,

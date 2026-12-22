@@ -123,7 +123,7 @@ describe("MotionPage", () => {
     expect(screen.getByText("0.1s")).toBeInTheDocument();
   });
 
-  it("showcases interactive transition primitives (ADR-073, ADR-074)", () => {
+  it("showcases interactive transition primitives (ADR-074, ADR-075)", () => {
     render(<MotionPage />);
     expect(screen.getByRole("heading", { name: /transition primitives/i })).toBeInTheDocument();
     expect(screen.getByText("42 covers")).toBeInTheDocument();
