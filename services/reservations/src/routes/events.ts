@@ -128,8 +128,8 @@ export async function eventRoutes(fastify: FastifyInstance): Promise<void> {
   }>(
     "/presence",
     {
+      preValidation: requireAuth,
       preHandler: [
-        requireAuth,
         requireVenueAccess(fastify.venueMembershipLookup, bodyVenueId),
         enforcePresenceLimit,
       ],

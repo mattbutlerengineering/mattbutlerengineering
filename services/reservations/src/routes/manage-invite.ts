@@ -19,11 +19,19 @@ export const manageInviteRoutes: FastifyPluginAsync = async (fastify) => {
     "/public/v1/reservations/manage/invite",
     { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     manageTokenScoped(missing, async (_request, reply, { venueId, reservation }) => {
-      if (reservation.status === "CANCELLED") {
+      if (
+        reservation.status === "CANCELLED" ||
+        reservation.status === "COMPLETED" ||
+        reservation.status === "NO_SHOW"
+      ) {
         return reply
           .status(409)
           .send(
-            createProblemDetails(409, "Cannot Invite", "A cancelled reservation cannot be shared")
+            createProblemDetails(
+              409,
+              "Cannot Invite",
+              "A cancelled, completed, or no-show reservation cannot be shared"
+            )
           );
       }
       const { token } = await createInvite({ venueId, reservationId: reservation.id });

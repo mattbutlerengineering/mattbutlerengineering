@@ -138,15 +138,18 @@ describe("manage-token party invite routes", () => {
       expect(createInvite).not.toHaveBeenCalled();
     });
 
-    it("refuses to invite to a cancelled reservation", async () => {
-      vi.mocked(reservationService.getById).mockResolvedValue({
-        ...mockReservation,
-        status: "CANCELLED",
-      } as never);
-      const res = await post(token());
-      expect(res.statusCode).toBe(409);
-      expect(createInvite).not.toHaveBeenCalled();
-    });
+    it.each(["CANCELLED", "COMPLETED", "NO_SHOW"] as const)(
+      "refuses to invite to a %s reservation",
+      async (status) => {
+        vi.mocked(reservationService.getById).mockResolvedValue({
+          ...mockReservation,
+          status,
+        } as never);
+        const res = await post(token());
+        expect(res.statusCode).toBe(409);
+        expect(createInvite).not.toHaveBeenCalled();
+      }
+    );
   });
 
   describe("GET /public/v1/reservations/manage/invite", () => {

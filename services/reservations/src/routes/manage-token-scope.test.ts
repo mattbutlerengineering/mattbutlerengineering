@@ -110,6 +110,13 @@ describe("manageTokenScoped", () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
+  it("matches token email case-insensitively", async () => {
+    getByIdMock.mockResolvedValue({ ...reservation, guestEmail: "Jane@Example.COM" } as never);
+    const response = await get(goodToken());
+    expect(response.statusCode).toBe(200);
+    expect(handler).toHaveBeenCalledOnce();
+  });
+
   it("admits a phone-only guest: a token signed with '' matches a reservation with no email", async () => {
     getByIdMock.mockResolvedValue({ ...reservation, guestEmail: null } as never);
     const response = await get(generateManageToken("res_1", ""));
