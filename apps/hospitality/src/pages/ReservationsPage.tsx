@@ -36,6 +36,7 @@ import {
 } from "../utils/timeline-intent.js";
 import { ordinalVisitLabel } from "../i18n/ordinal-visit.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
+import { OfflineBanner } from "../components/OfflineBanner.js";
 import { KpiStat } from "../components/KpiStat.js";
 import { LiveStatus } from "../components/LiveStatus.js";
 import { PageHeader } from "../components/PageHeader";
@@ -47,14 +48,9 @@ import styles from "./ReservationsPage.module.css";
 /* ── URL filter schema ──────────────────────── */
 
 const reservationsFilterSchema = z.object({
-  date: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .default(deviceDate(new Date())),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   status: z.enum(["all", "CONFIRMED", "PENDING", "CANCELLED"]).default("all"),
 });
-
-const RESERVATIONS_DEFAULTS = reservationsFilterSchema.parse({});
 
 /* ── Status filter segments ────────────────── */
 
@@ -142,7 +138,9 @@ export function ReservationsPage() {
   const navigate = useNavigate();
   const fmt = useVenueFormat();
   const { selectedVenueId } = useVenue();
-  const { params, setParam } = useUrlParams(reservationsFilterSchema, RESERVATIONS_DEFAULTS);
+  const [defaultDate] = useState(() => deviceDate(new Date()));
+  const defaults = useMemo(() => ({ date: defaultDate, status: "all" as const }), [defaultDate]);
+  const { params, setParam } = useUrlParams(reservationsFilterSchema, defaults);
   const selectedDate = params.date;
   const statusFilter = params.status;
   const [searchQuery, setSearchQuery] = useState("");
@@ -168,6 +166,7 @@ export function ReservationsPage() {
     isLoading,
     error: queryError,
     refetch,
+    isFromCache,
     lastSyncedAt,
   } = useReservationDisplay({
     date: selectedDate,
@@ -247,6 +246,7 @@ export function ReservationsPage() {
       <LiveStatus status={status} />
 
       <div data-testid="primary-content">
+        {isFromCache && <OfflineBanner lastSyncedAt={lastSyncedAt} />}
         {lastUpdated && <UpdatedAgo lastUpdated={lastUpdated} />}
 
         <div className={styles.statsRow}>
