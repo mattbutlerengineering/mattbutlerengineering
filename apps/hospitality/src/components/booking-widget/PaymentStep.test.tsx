@@ -499,15 +499,13 @@ describe("PaymentStep", () => {
   });
 
   it("locks the fallback Cancel button when intent is absent and finalizeError is set", async () => {
+    mockApi.holds.getSessionId.mockReturnValue(null);
     render(
-      <PaymentStep
-        {...defaultProps}
-        sessionId={null}
-        onCancel={vi.fn()}
-        finalizeError="Hold confirm failed"
-      />
+      <PaymentStep {...defaultProps} onCancel={vi.fn()} finalizeError="Hold confirm failed" />
     );
     await waitFor(() => expect(screen.getByTestId("cancel-button")).toBeDefined());
+    expect(screen.queryByTestId("payment-element")).toBeNull();
+    expect(mockApi.publicVenue.depositIntent).not.toHaveBeenCalled();
     expect((screen.getByTestId("cancel-button") as HTMLButtonElement).disabled).toBe(true);
   });
 

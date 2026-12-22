@@ -267,7 +267,6 @@ describe("AvailabilityBlocksPage", () => {
     expect(firstKey.length).toBeGreaterThan(0);
     expect(createClosure.mock.calls[1]?.[0]?.idempotencyKey).toBe(firstKey);
 
-    createClosure.mockRejectedValueOnce(new Error("timeout"));
     fireEvent.change(screen.getByLabelText("Ends on"), { target: { value: "2027-06-21" } });
     fireEvent.click(screen.getByRole("button", { name: "Save block" }));
     await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(3));
