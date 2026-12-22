@@ -26,26 +26,26 @@ function makeEntry(daysAgo, totalCost, opts = {}) {
 }
 
 describe("collectCcusageSensor", () => {
-  it("returns available:false when readCcusage returns null", () => {
+  it("returns available:false with reason ccusage_unavailable when readCcusage returns null", () => {
     const result = collectCcusageSensor(() => null);
-    expect(result.available).toBe(false);
+    expect(result).toEqual({ available: false, reason: "ccusage_unavailable" });
   });
 
-  it("returns available:false when readCcusage throws", () => {
+  it("returns available:false with reason ccusage_unavailable when readCcusage throws", () => {
     const result = collectCcusageSensor(() => {
       throw new Error("ccusage not found");
     });
-    expect(result.available).toBe(false);
+    expect(result).toEqual({ available: false, reason: "ccusage_unavailable" });
   });
 
-  it("returns available:false when daily array is empty", () => {
+  it("returns available:false with reason no_ccusage_data when daily array is empty", () => {
     const result = collectCcusageSensor(() => ({ daily: [] }));
-    expect(result.available).toBe(false);
+    expect(result).toEqual({ available: false, reason: "no_ccusage_data" });
   });
 
-  it("returns available:false when JSON has no daily key", () => {
+  it("returns available:false with reason ccusage_unavailable when JSON has no daily key", () => {
     const result = collectCcusageSensor(() => ({}));
-    expect(result.available).toBe(false);
+    expect(result).toEqual({ available: false, reason: "ccusage_unavailable" });
   });
 
   it("aggregates spend for today, 7d, and 30d windows", () => {

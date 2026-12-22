@@ -562,7 +562,12 @@ function normalizeAcmm(sensors: Record<string, unknown>): AcmmMetrics {
 
 /** Owner-readable causes for the stable reason/state codes collectors write (#7581). */
 const SENSOR_GAP_EXPLANATIONS: Readonly<Record<string, string>> = {
-  no_spend_matched: "No spend rows matched yet (#5627).",
+  no_spend_matched:
+    "No PR cost rows matched this window (queue workers record tokens without dollar cost; local agent runs write spend separately).",
+  ccusage_unavailable:
+    "Needs local Claude Code session logs via ccusage; scheduled CI runs do not have them.",
+  no_ccusage_data:
+    "ccusage ran, but returned no Claude Code session usage rows for this environment.",
   inventory_missing:
     "Needs .audit-state/inventory.json, which only a local /site-audit run writes; scheduled runs never have it.",
   "report-missing":
@@ -587,17 +592,23 @@ export function describeSensorGap(sensor: Record<string, unknown>): string | nul
 
 /**
  * The agent cost sensor reports Available once it ran, but the Cost / Issue card
- * says "Not instrumented" when no spend rows matched (cost_coverage_n === 0).
- * Surface the same gap on the sensor row so the two never contradict (#12037).
+ * reports no PR cost rows when none matched (cost_coverage_n === 0). Surface the
+ * same gap on the sensor row so the two never contradict (#12037). Also backfill
+ * a reason when an unavailable ccusageCost entry predates reason codes (#13094).
  */
 function reconcileSensor(
   key: string,
   sensor: Record<string, unknown>,
   sensors: Record<string, unknown>
 ): Record<string, unknown> {
-  if (key !== "agentCost" || sensor.available !== true) return sensor;
-  const coverage = normalizeQueueEfficiency(sensors).costCoverage;
-  return coverage === 0 ? { ...sensor, available: false, reason: "no_spend_matched" } : sensor;
+  if (key === "agentCost" && sensor.available === true) {
+    const coverage = normalizeQueueEfficiency(sensors).costCoverage;
+    return coverage === 0 ? { ...sensor, available: false, reason: "no_spend_matched" } : sensor;
+  }
+  if (key === "ccusageCost" && sensor.available === false && describeSensorGap(sensor) == null) {
+    return { ...sensor, reason: "ccusage_unavailable" };
+  }
+  return sensor;
 }
 
 /** Normalizes a fetched sensor report (buildReport() shape) into safe display values. */

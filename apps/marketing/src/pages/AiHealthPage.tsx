@@ -106,7 +106,7 @@ function QueueEfficiencyPanel({ queueEfficiency }: { queueEfficiency: QueueEffic
           >
             {queueEfficiency.costPerIssue == null
               ? queueEfficiency.costCoverage === 0
-                ? "Not instrumented yet (#5627)"
+                ? "No PR cost rows recorded yet"
                 : "No PR cost data matched this window"
               : formatUsd(queueEfficiency.costPerIssue)}
           </Text>

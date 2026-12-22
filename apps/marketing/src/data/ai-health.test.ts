@@ -721,10 +721,14 @@ describe("agentCost sensor agrees with Cost / Issue card (#12037)", () => {
   const agentCost = (metrics: ReturnType<typeof normalizeSensorReport>) =>
     metrics.sensorEntries.find(([key]) => key === "agentCost")?.[1] ?? {};
 
-  it("is not plain Available and carries a gap note when coverage is 0", () => {
+  it("is not plain Available and carries a current gap note without stale #5627 when coverage is 0", () => {
     const sensor = agentCost(normalizeSensorReport(report(0, null)));
     expect(sensor.available).toBe(false);
-    expect(describeSensorGap(sensor)).toBe("No spend rows matched yet (#5627).");
+    const gap = describeSensorGap(sensor);
+    expect(gap).toBe(
+      "No PR cost rows matched this window (queue workers record tokens without dollar cost; local agent runs write spend separately)."
+    );
+    expect(gap).not.toContain("#5627");
   });
 
   it("stays Available with no gap note when coverage is above 0", () => {
@@ -737,5 +741,43 @@ describe("agentCost sensor agrees with Cost / Issue card (#12037)", () => {
     const summary = { sensors_available: 2, sensors_total: 2 };
     expect(normalizeSensorReport({ ...report(0, null), summary }).sensorsAvailable).toBe(1);
     expect(normalizeSensorReport({ ...report(4, 1.2), summary }).sensorsAvailable).toBe(2);
+  });
+});
+
+describe("ccusageCost sensor explains unavailable state (#13094)", () => {
+  const ccusageCost = (metrics: ReturnType<typeof normalizeSensorReport>) =>
+    metrics.sensorEntries.find(([key]) => key === "ccusageCost")?.[1] ?? {};
+
+  it("explains ccusage_unavailable and no_ccusage_data reason codes", () => {
+    expect(describeSensorGap({ available: false, reason: "ccusage_unavailable" })).toBe(
+      "Needs local Claude Code session logs via ccusage; scheduled CI runs do not have them."
+    );
+    expect(describeSensorGap({ available: false, reason: "no_ccusage_data" })).toBe(
+      "ccusage ran, but returned no Claude Code session usage rows for this environment."
+    );
+  });
+
+  it("adds a ccusage_unavailable reason when an unavailable ccusageCost report omits one", () => {
+    const metrics = normalizeSensorReport({
+      sensors: { ccusageCost: { available: false } },
+      summary: { sensors_available: 0, sensors_total: 1 },
+    });
+    const sensor = ccusageCost(metrics);
+    expect(sensor.available).toBe(false);
+    expect(describeSensorGap(sensor)).toBe(
+      "Needs local Claude Code session logs via ccusage; scheduled CI runs do not have them."
+    );
+    expect(metrics.sensorsAvailable).toBe(0);
+  });
+
+  it("preserves an explicit reason emitted by collect-ccusage.mjs", () => {
+    const sensor = ccusageCost(
+      normalizeSensorReport({
+        sensors: { ccusageCost: { available: false, reason: "no_ccusage_data" } },
+      })
+    );
+    expect(describeSensorGap(sensor)).toBe(
+      "ccusage ran, but returned no Claude Code session usage rows for this environment."
+    );
   });
 });
