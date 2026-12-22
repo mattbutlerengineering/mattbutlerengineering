@@ -16,13 +16,17 @@ const TABLES_NOT_FOUND = "Section or table not found in this floor plan";
  * another venue resolves to 404. v1 authorization is any venue member, as for
  * floor plans. Each route registers from its `floorPlanSectionEndpoints`
  * definition (#9657).
+ *
+ * `requireAuth` runs in `preValidation` (after `authPlugin`'s `onRequest` hook
+ * populates `request.user`) so unauthenticated requests get 401 before Ajv
+ * validates the query/body and leaks schema errors or triggers 400s (#13041).
  */
 export const floorPlanSectionRoutes: FastifyPluginAsync = async (fastify) => {
   const { floorPlanSectionService } = fastify.services;
 
   registerEndpoint(fastify, floorPlanSectionEndpoints.list, {
     docs: { summary: "List a venue's floor-plan sections" },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (request, _reply, { venueId }) => ({
       data: await floorPlanSectionService.list(venueId, request.query.floorPlanId),
     })),
@@ -30,7 +34,7 @@ export const floorPlanSectionRoutes: FastifyPluginAsync = async (fastify) => {
 
   registerEndpoint(fastify, floorPlanSectionEndpoints.create, {
     docs: { summary: "Create a floor-plan section" },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (request, reply, { venueId }) => {
       const section = await floorPlanSectionService.create(venueId, request.body);
       if (!section) {
@@ -45,7 +49,7 @@ export const floorPlanSectionRoutes: FastifyPluginAsync = async (fastify) => {
       summary: "Reorder a floor plan's sections",
       description: "`ids` lists every section to place; its index becomes `displayOrder`.",
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (request, reply, { venueId }) => {
       const { floorPlanId, ids } = request.body;
       const sections = await floorPlanSectionService.reorder(venueId, floorPlanId, ids);
@@ -58,7 +62,7 @@ export const floorPlanSectionRoutes: FastifyPluginAsync = async (fastify) => {
 
   registerEndpoint(fastify, floorPlanSectionEndpoints.update, {
     docs: { summary: "Rename or recolour a floor-plan section" },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (request, reply, { venueId }) => {
       const section = await floorPlanSectionService.update(
         venueId,
@@ -74,7 +78,7 @@ export const floorPlanSectionRoutes: FastifyPluginAsync = async (fastify) => {
 
   registerEndpoint(fastify, floorPlanSectionEndpoints.delete, {
     docs: { summary: "Delete a floor-plan section (its tables are kept, unassigned)" },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (request, reply, { venueId }) => {
       const actor = {
         actorId: request.user?.id ?? "unknown",
@@ -94,7 +98,7 @@ export const floorPlanSectionRoutes: FastifyPluginAsync = async (fastify) => {
         "`tableIds` becomes the section's exact membership; other tables leave it. " +
         "Every table must belong to the section's floor plan.",
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (request, reply, { venueId }) => {
       const tables = await floorPlanSectionService.assignTables(
         venueId,
