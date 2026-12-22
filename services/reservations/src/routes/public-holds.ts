@@ -157,10 +157,11 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
         const ip = request.ip;
         const sessionId = randomUUID();
         // Holds that ran out release the card authorisation their guests made (ADR-040) before the
-        // table is offered again. Best effort: the hold taken now must not hang on another guest's
-        // Stripe call, and an intent left behind lapses on its own and was never captured.
+        // table is offered again. Scoped to this venue so one venue's Stripe calls never block or
+        // couple another. Best effort: the hold taken now must not hang on another guest's Stripe
+        // call, and an intent left behind lapses on its own and was never captured.
         try {
-          await holdService.cleanupExpired();
+          await holdService.cleanupExpired(venueId);
         } catch (error) {
           request.log.warn({ err: error }, "could not release expired holds before a new hold");
         }
@@ -214,6 +215,13 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
         const { holdId } = request.params;
         const ip = request.ip;
         const sessionId = sessionIdOf(request);
+
+        // Check venue ownership side-effect-free BEFORE peekSlot/getById so a mismatched
+        // slug can never trigger expired-hold Stripe void/deletion on another venue's hold.
+        const ownerVenueId = await holdService.getVenueId(holdId);
+        if (ownerVenueId !== venueId) {
+          return reply.status(204).send();
+        }
 
         const slot =
           typeof holdService.peekSlot === "function"
@@ -284,6 +292,12 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
       async (request, reply, { venueId }) => {
         const { holdId } = request.params;
         const sessionId = sessionIdOf(request);
+        const ownerVenueId = await holdService.getVenueId(holdId);
+        if (ownerVenueId !== venueId) {
+          return reply
+            .status(404)
+            .send(createProblemDetails(404, "Not Found", "Hold not found or expired."));
+        }
         const hold = await holdService.getById(holdId);
         // A hold from another venue, or one this session does not own, is
         // reported as absent — never as a distinct status that would confirm it
