@@ -1,7 +1,9 @@
 import { forwardRef, useCallback, useEffect, useRef, useState, type HTMLAttributes } from "react";
+import { motion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { useDirection } from "../../hooks/useDirection";
+import { useMotionPreset } from "../../providers/useMotionPreset";
 import { cn } from "../../utils/class-composer";
 import {
   addDays,
@@ -112,6 +114,7 @@ export const Calendar = forwardRef<HTMLDivElement, CalendarProps>(function Calen
   const gridRef = useRef<HTMLDivElement>(null);
   const pendingFocusRef = useRef(false);
   const dir = useDirection(gridRef);
+  const motionPreset = useMotionPreset();
   const today = localToday();
 
   const { locale: contextLocale, messages } = useRialtoLocale();
@@ -143,6 +146,7 @@ export const Calendar = forwardRef<HTMLDivElement, CalendarProps>(function Calen
   const [focusedDate, setFocusedDate] = useState<string>(() =>
     initialFocus(opening, monthOfIso(opening ?? today), today)
   );
+  const [monthDirection, setMonthDirection] = useState<1 | -1>(1);
 
   const isDisabled = useCallback(
     (iso: string): boolean => {
@@ -182,6 +186,7 @@ export const Calendar = forwardRef<HTMLDivElement, CalendarProps>(function Calen
       // Keep the roving day inside the new month, and inside the range, without
       // stealing DOM focus.
       const landed = clampIsoToBounds(toIsoDate(next.year, next.month, day), rangeMin, rangeMax);
+      setMonthDirection(delta >= 0 ? 1 : -1);
       setVisibleMonth(monthOfIso(landed));
       setFocusedDate(landed);
     },
@@ -317,41 +322,53 @@ export const Calendar = forwardRef<HTMLDivElement, CalendarProps>(function Calen
           ))}
         </div>
 
-        {weeks.map((week) => (
-          <div role="row" key={week[0]} className={styles.week}>
-            {week.map((iso) => {
-              const inMonth = monthOfIso(iso).month === visibleMonth.month;
-              const selected = value === iso;
-              const disabled = isDisabled(iso);
-              const isToday = iso === today;
-              const dayNumber = parseIsoDate(iso)?.day ?? 0;
+        <motion.div
+          role="rowgroup"
+          key={`${visibleMonth.year}-${visibleMonth.month}`}
+          initial={
+            motionPreset.reduced
+              ? false
+              : { opacity: 0.7, x: monthDirection * (dir === "rtl" ? -10 : 10) }
+          }
+          animate={{ opacity: 1, x: 0 }}
+          transition={motionPreset.precision}
+        >
+          {weeks.map((week) => (
+            <div role="row" key={week[0]} className={styles.week}>
+              {week.map((iso) => {
+                const inMonth = monthOfIso(iso).month === visibleMonth.month;
+                const selected = value === iso;
+                const disabled = isDisabled(iso);
+                const isToday = iso === today;
+                const dayNumber = parseIsoDate(iso)?.day ?? 0;
 
-              return (
-                <button
-                  key={iso}
-                  type="button"
-                  role="gridcell"
-                  data-date={iso}
-                  aria-label={getDateLabel?.(iso)}
-                  aria-selected={selected}
-                  aria-disabled={disabled || undefined}
-                  aria-current={isToday ? "date" : undefined}
-                  tabIndex={iso === focusedDate ? 0 : -1}
-                  className={cn(
-                    styles.day,
-                    !inMonth && styles.dayOutside,
-                    selected && styles.daySelected,
-                    disabled && styles.dayDisabled,
-                    isToday && styles.dayToday
-                  )}
-                  onClick={() => selectDay(iso)}
-                >
-                  {dayNumber}
-                </button>
-              );
-            })}
-          </div>
-        ))}
+                return (
+                  <button
+                    key={iso}
+                    type="button"
+                    role="gridcell"
+                    data-date={iso}
+                    aria-label={getDateLabel?.(iso)}
+                    aria-selected={selected}
+                    aria-disabled={disabled || undefined}
+                    aria-current={isToday ? "date" : undefined}
+                    tabIndex={iso === focusedDate ? 0 : -1}
+                    className={cn(
+                      styles.day,
+                      !inMonth && styles.dayOutside,
+                      selected && styles.daySelected,
+                      disabled && styles.dayDisabled,
+                      isToday && styles.dayToday
+                    )}
+                    onClick={() => selectDay(iso)}
+                  >
+                    {dayNumber}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </motion.div>
       </div>
     </div>
   );

@@ -119,7 +119,7 @@ function ItemElement({ item, collapsed }: { item: SidebarItem; collapsed: boolea
         className={styles.itemLabel}
         layout={layoutMode}
         animate={{ opacity: collapsed ? 0 : 1 }}
-        transition={motionPreset.precision}
+        transition={collapsed ? motionPreset.precisionExit : motionPreset.precision}
       >
         {item.label}
       </motion.span>

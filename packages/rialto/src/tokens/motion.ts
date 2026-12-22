@@ -30,6 +30,12 @@ export const precision = {
   ease: [0.2, 0, 0, 1] as const,
 };
 
+/** Precision exit — asymmetric faster exit (50ms shorter than precision, ADR-074) */
+export const precisionExit = {
+  duration: 0.1,
+  ease: [0.25, 0.1, 0.25, 1] as const,
+};
+
 /** Spring physics — toggles, AI elements, high-interaction components */
 export const spring = {
   type: "spring" as const,

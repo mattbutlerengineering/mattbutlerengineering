@@ -1,0 +1,19 @@
+/* ── Progressive View Transitions (ADR-075) ─────────────────────────────────── */
+/* Root opacity cross-fade using Rialto duration/easing tokens only.
+   No blur, no directional slide, instant under prefers-reduced-motion. */
+
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: var(--rialto-duration-standard);
+    animation-timing-function: var(--rialto-ease-precision);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0s !important;
+  }
+}

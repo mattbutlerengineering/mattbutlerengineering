@@ -1,6 +1,8 @@
 import { forwardRef, useId, useState, type HTMLAttributes } from "react";
+import { motion } from "framer-motion";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { useMotionPreset } from "../../providers/useMotionPreset";
+import { ContentReveal } from "../../motion/ContentReveal";
 import { cn } from "../../utils/class-composer";
 import styles from "./AgentActivity.module.css";
 
@@ -27,11 +29,19 @@ export interface AgentActivityProps extends Omit<HTMLAttributes<HTMLDivElement>,
 }
 
 function StepIcon({ status }: { status: AgentActivityStatus }) {
+  const motionPreset = useMotionPreset();
   return (
     <span className={cn(styles.icon, styles[status])} aria-hidden="true">
       {status === "done" && (
         <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor">
-          <path d="M2.5 6.5l2.5 2.5 4.5-5.5" strokeWidth="1.5" strokeLinecap="round" />
+          <motion.path
+            d="M2.5 6.5l2.5 2.5 4.5-5.5"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            initial={motionPreset.reduced ? { pathLength: 1 } : { pathLength: 0 }}
+            animate={{ pathLength: 1 }}
+            transition={motionPreset.precision}
+          />
         </svg>
       )}
       {status === "failed" && (
@@ -55,7 +65,9 @@ function StepRow({ step }: { step: AgentActivityStep }) {
   const content = (
     <>
       <StepIcon status={step.status} />
-      <span className={styles.label}>{step.label}</span>
+      <span className={cn(styles.label, step.status === "running" && styles.labelRunning)}>
+        {step.label}
+      </span>
       <span className={styles.status}>{word}</span>
     </>
   );
@@ -75,9 +87,11 @@ function StepRow({ step }: { step: AgentActivityStep }) {
         <div className={styles.row}>{content}</div>
       )}
       {step.detail && open && (
-        <p id={detailId} className={styles.detail}>
-          {step.detail}
-        </p>
+        <ContentReveal>
+          <p id={detailId} className={styles.detail}>
+            {step.detail}
+          </p>
+        </ContentReveal>
       )}
     </li>
   );

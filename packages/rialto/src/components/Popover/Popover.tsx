@@ -194,7 +194,11 @@ export const Popover = forwardRef<HTMLDivElement, PopoverProps>(function Popover
           aria-label={title ?? messages.popover}
           initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, ...origin }}
           animate={{ opacity: 1, y: 0, x: 0, scale: 1 }}
-          exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, ...origin }}
+          exit={
+            shouldReduceMotion
+              ? { opacity: 0, transition: motionPreset.precisionExit }
+              : { opacity: 0, ...origin, transition: motionPreset.precisionExit }
+          }
           transition={motionPreset.springGentle}
         >
           {title && (

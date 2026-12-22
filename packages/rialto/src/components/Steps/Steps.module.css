@@ -17,6 +17,7 @@
 }
 
 /* Connector line — horizontal */
+.horizontal .step:not(:last-child)::before,
 .horizontal .step:not(:last-child)::after {
   content: "";
   position: absolute;
@@ -24,12 +25,25 @@
   inset-inline-start: calc(50% + 18px);
   inset-inline-end: calc(-50% + 18px);
   height: 2px;
+}
+
+.horizontal .step:not(:last-child)::before {
   background: var(--rialto-border);
-  transition: background var(--rialto-duration-slow) var(--rialto-ease-precision);
+}
+
+.horizontal .step:not(:last-child)::after {
+  background: var(--rialto-accent);
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform var(--rialto-duration-standard) var(--rialto-ease-precision);
+}
+
+[dir="rtl"] .horizontal .step:not(:last-child)::after {
+  transform-origin: right center;
 }
 
 .horizontal .step.completed:not(:last-child)::after {
-  background: var(--rialto-accent);
+  transform: scaleX(1);
 }
 
 /* ── Vertical layout ────────────────────────── */
@@ -47,6 +61,7 @@
 }
 
 /* Connector line — vertical */
+.vertical .step:not(:last-child)::before,
 .vertical .step:not(:last-child)::after {
   content: "";
   position: absolute;
@@ -54,12 +69,21 @@
   inset-inline-start: 13px;
   bottom: 0;
   width: 2px;
+}
+
+.vertical .step:not(:last-child)::before {
   background: var(--rialto-border);
-  transition: background var(--rialto-duration-slow) var(--rialto-ease-precision);
+}
+
+.vertical .step:not(:last-child)::after {
+  background: var(--rialto-accent);
+  transform-origin: top center;
+  transform: scaleY(0);
+  transition: transform var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .vertical .step.completed:not(:last-child)::after {
-  background: var(--rialto-accent);
+  transform: scaleY(1);
 }
 
 /* ── Node (the circle) ───────────────────────── */

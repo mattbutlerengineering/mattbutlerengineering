@@ -214,7 +214,7 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(
             data-rialto-dialog-overlay=""
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            exit={{ opacity: 0, transition: motionPreset.precisionExit }}
             transition={motionPreset.precision}
             onClick={(e) => {
               if (e.target === e.currentTarget) onClose();
@@ -231,7 +231,11 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(
               transition={motionPreset.springGentle}
               initial={shouldReduceMotion ? undefined : { opacity: 0, y: 12, scale: 0.97 }}
               animate={shouldReduceMotion ? undefined : { opacity: 1, y: 0, scale: 1 }}
-              exit={shouldReduceMotion ? undefined : { opacity: 0, y: 8, scale: 0.98 }}
+              exit={
+                shouldReduceMotion
+                  ? undefined
+                  : { opacity: 0, y: 8, scale: 0.98, transition: motionPreset.precisionExit }
+              }
             >
               {panelContent}
             </motion.div>

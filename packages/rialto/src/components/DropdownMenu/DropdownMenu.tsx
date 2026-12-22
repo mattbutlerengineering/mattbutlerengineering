@@ -254,7 +254,11 @@ export const DropdownMenu = forwardRef<HTMLDivElement, DropdownMenuProps>(functi
           onKeyDown={handleKeyDown}
           initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: slide }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: slide }}
+          exit={
+            shouldReduceMotion
+              ? { opacity: 0, transition: motionPreset.precisionExit }
+              : { opacity: 0, scale: 0.95, y: slide, transition: motionPreset.precisionExit }
+          }
           transition={motionPreset.springGentle}
         >
           {items.map((entry, i) => {

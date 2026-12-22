@@ -67,6 +67,21 @@
   color: var(--rialto-text-primary);
 }
 
+.labelRunning {
+  color: var(--rialto-text-secondary);
+  animation: pulseLabel var(--rialto-duration-cinematic) var(--rialto-ease-smooth) infinite
+    alternate;
+}
+
+@keyframes pulseLabel {
+  from {
+    opacity: 0.65;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .status {
   flex-shrink: 0;
   font-size: var(--rialto-text-sm);
@@ -113,12 +128,16 @@
 }
 
 /* Under reduced motion the ring sits still; the status word carries the state. */
-.root[data-reduced-motion="true"] .running {
+.root[data-reduced-motion="true"] .running,
+.root[data-reduced-motion="true"] .labelRunning {
   animation: none;
+  opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .running {
+  .running,
+  .labelRunning {
     animation: none;
+    opacity: 1;
   }
 }

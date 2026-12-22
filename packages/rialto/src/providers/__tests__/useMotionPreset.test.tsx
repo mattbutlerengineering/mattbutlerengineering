@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { RialtoProvider } from "../RialtoProvider";
 import { useMotionPreset, useStaticReducedMotion } from "../useMotionPreset";
 import { useDeviceContext, type DeviceContext } from "../useDeviceContext";
-import { boop, precision, spring, springGentle } from "../../tokens/motion";
+import { boop, precision, precisionExit, spring, springGentle } from "../../tokens/motion";
 import { vibes } from "../vibes";
 
 vi.mock("../useDeviceContext", () => ({
@@ -34,6 +34,7 @@ describe("useMotionPreset — the JS motion channel", () => {
   it("returns the static token presets under the default vibe", () => {
     const { result } = renderHook(() => useMotionPreset(), { wrapper: withProvider });
     expect(result.current.precision).toEqual(precision);
+    expect(result.current.precisionExit).toEqual(precisionExit);
     expect(result.current.spring).toEqual(spring);
     expect(result.current.springGentle).toEqual(springGentle);
   });
@@ -46,6 +47,7 @@ describe("useMotionPreset — the JS motion channel", () => {
     expect(() => renderHook(() => useMotionPreset())).not.toThrow();
     const { result } = renderHook(() => useMotionPreset());
     expect(result.current.precision).toEqual(precision);
+    expect(result.current.precisionExit).toEqual(precisionExit);
     expect(result.current.spring).toEqual(spring);
     expect(result.current.springGentle).toEqual(springGentle);
   });
@@ -54,6 +56,7 @@ describe("useMotionPreset — the JS motion channel", () => {
     setDevice({ reducedMotion: true });
     const { result } = renderHook(() => useMotionPreset(), { wrapper: withProvider });
     expect(result.current.precision).toEqual({ duration: 0 });
+    expect(result.current.precisionExit).toEqual({ duration: 0 });
     expect(result.current.spring).toEqual({ duration: 0 });
     expect(result.current.springGentle).toEqual({ duration: 0 });
   });
@@ -84,7 +87,9 @@ describe("useMotionPreset — the JS motion channel", () => {
       wrapper: ({ children }) => <RialtoProvider vibe="game">{children}</RialtoProvider>,
     });
     const cssStandard = Number(String(vibes.game["--rialto-duration-standard"]).replace("s", ""));
+    const cssFast = Number(String(vibes.game["--rialto-duration-fast"]).replace("s", ""));
     expect(result.current.precision).toMatchObject({ duration: cssStandard });
+    expect(result.current.precisionExit).toMatchObject({ duration: cssFast });
   });
 
   it("lets reduced motion win over the game vibe", () => {

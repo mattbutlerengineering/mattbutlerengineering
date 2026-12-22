@@ -10,6 +10,7 @@
     "src/components",
     "src/providers",
     "src/tokens",
+    "src/motion",
     "src/styles",
     "src/hooks",
     "src/i18n",
