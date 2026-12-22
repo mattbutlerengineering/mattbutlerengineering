@@ -10,7 +10,7 @@ const mockApi = {
   briefing: { list: vi.fn() },
   tables: { list: vi.fn(), updateStatus: vi.fn() },
   waitlist: { list: vi.fn() },
-  availability: { getConfig: vi.fn(), setTonight: vi.fn() },
+  availability: { getConfigV2: vi.fn(), setTonight: vi.fn() },
   menus: { list: vi.fn(), getById: vi.fn(), updateItem: vi.fn() },
 };
 
@@ -111,14 +111,15 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     mockApi.waitlist.list.mockResolvedValue([
       { id: "w1", guestName: "Grace", partySize: 3, status: "waiting", position: 1 },
     ]);
-    mockApi.availability.getConfig.mockResolvedValue({
+    mockApi.availability.getConfigV2.mockResolvedValue({
       version: 7,
       config: {
-        schedules: [],
         venueServices: [],
-        scheduleServices: [],
-        assignments: [],
-        dateRules: [],
+        weeklySchedules: [],
+        weeklyScheduleServices: [],
+        dateExceptions: [],
+        availabilityBlocks: [],
+        availabilityBlockTables: [],
       },
     });
     mockApi.availability.setTonight.mockResolvedValue({ serviceDate: "2026-12-20" });
@@ -261,34 +262,25 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     try {
       // 2026-12-21 00:30 America/New_York (EST, UTC-5) -> 05:30 UTC
       vi.setSystemTime(new Date("2026-12-21T05:30:00.000Z"));
-      mockApi.availability.getConfig.mockResolvedValue({
+      mockApi.availability.getConfigV2.mockResolvedValue({
         version: 7,
         config: {
-          schedules: [{ id: "sch-1", name: "Regular", kind: "regular", isRegular: true }],
           venueServices: [{ id: "svc-dinner", name: "Dinner", position: 0 }],
-          scheduleServices: [
-            {
-              id: "ss-1",
-              scheduleId: "sch-1",
-              venueServiceId: "svc-dinner",
-              opensAt: 1020,
-              lastSeatingAt: 1500,
-              closesAt: 1560, // 02:00 next day
-              seating: { version: 1, interval: 15 },
-              bookingTypes: ["online", "phone"],
-              weekdays: [],
-              dayHours: { version: 1, sets: [] },
-            },
-          ],
-          assignments: [
-            {
-              id: "a-1",
-              scheduleId: "sch-1",
-              weekdays: [0, 1, 2, 3, 4, 5, 6],
-              precedence: 0,
-            },
-          ],
-          dateRules: [],
+          weeklySchedules: [{ id: "sch-1", name: "Regular", isDefault: true }],
+          weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+            id: `ss-${weekday}`,
+            weeklyScheduleId: "sch-1",
+            venueServiceId: "svc-dinner",
+            weekday,
+            opensAt: 1020,
+            lastSeatingAt: 1500,
+            closesAt: 1560, // 02:00 next day
+            seating: { version: 1, interval: 15 },
+            bookingTypes: ["online", "phone"],
+          })),
+          dateExceptions: [],
+          availabilityBlocks: [],
+          availabilityBlockTables: [],
         },
       });
 

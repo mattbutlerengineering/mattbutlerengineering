@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
-import type { AvailabilityConfigState } from "@mbe/types";
+import type { AvailabilityConfigV2State } from "@mbe/types";
 
 const auth = { isAuthenticated: true, accessToken: "tok", user: { id: "auth0|me" } };
 vi.mock("@mbe/auth/react", () => ({ useAuth: () => auth }));
@@ -18,11 +18,15 @@ vi.mock("../../hooks/useApiClient.js", async () => {
 });
 
 import { CloseDialog } from "./CloseDialog.js";
-import { fixtureConfig } from "./resolved-day-fixtures.js";
+import { fixtureConfigV2 } from "./test-fixture-v2.js";
 import { apiWrapper, fakeApi, resetFakeApi, flushPending } from "./closure-api-test-helpers.js";
 
 function renderDialog(extra: Partial<React.ComponentProps<typeof CloseDialog>> = {}) {
-  const state: AvailabilityConfigState = { config: fixtureConfig(), version: 7, source: "rows" };
+  const state: AvailabilityConfigV2State = {
+    config: fixtureConfigV2(),
+    version: 7,
+    source: "rows",
+  };
   render(
     <ToastProvider>
       <main>
@@ -103,8 +107,8 @@ describe("CloseDialog chat", () => {
     expect(body).toContain('"from":"2026-12-24"');
     expect(body).toContain('"to":"2026-12-26"');
     await flushPending();
-    expect(fakeApi.availability.createClosure).not.toHaveBeenCalled();
-    expect(fakeApi.availability.createClosures).not.toHaveBeenCalled();
+    expect(fakeApi.availability.createClosureV2).not.toHaveBeenCalled();
+    expect(fakeApi.availability.createClosuresV2).not.toHaveBeenCalled();
   });
 
   it("refuses a service the venue does not have, and a date in the past", async () => {
@@ -118,6 +122,6 @@ describe("CloseDialog chat", () => {
     await sendToChat("close yesterday");
     expect(await screen.findByText(/is in the past/)).toBeInTheDocument();
     await flushPending();
-    expect(fakeApi.availability.createClosure).not.toHaveBeenCalled();
+    expect(fakeApi.availability.createClosureV2).not.toHaveBeenCalled();
   });
 });

@@ -50,7 +50,7 @@ export interface ClosureRefundRow {
   id: string;
   venueId: string;
   reservationId: string;
-  dateRuleId: string;
+  ownerId: string;
   refund: ClosureRefundStatus;
   reservation: { status: string; cancellationReason: string | null } | null;
 }

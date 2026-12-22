@@ -10,10 +10,10 @@ import {
   Text,
   useToast,
 } from "@mattbutlerengineering/rialto";
-import { stillClosedAfterReopen } from "@mbe/availability";
+import { stillClosedAfterReopenV2 } from "@mbe/availability";
 import {
+  type AvailabilityBlock,
   type ClosureOverlap,
-  type DateRule,
   type StrandedReservation,
   type VenueService,
 } from "@mbe/types";
@@ -56,9 +56,9 @@ export interface ReopenClosureDialogProps {
   readonly subjectIsSpan?: boolean;
   /** A Manager may reopen one date of this bounded range and keep the rest closed. */
   readonly canPickDate?: boolean;
-  /** The venue's date rules, and the one being reopened, to say what stays closed without it. */
-  readonly rules: readonly DateRule[];
-  readonly rule: DateRule;
+  /** The venue's availability blocks, and the one being reopened, to say what stays closed without it. */
+  readonly rules: readonly AvailabilityBlock[];
+  readonly rule: AvailabilityBlock;
   /** Today on the venue clock. */
   readonly today: string;
   readonly services: readonly VenueService[];
@@ -107,7 +107,7 @@ function doneKey(props: ReopenClosureDialogProps): "doneSeriesEdit" | "doneSpan"
 }
 
 /** The dates of a bounded range a Manager can still reopen: today on, up to its last day. */
-function reopenableDates(rule: DateRule, today: string): string[] {
+function reopenableDates(rule: AvailabilityBlock, today: string): string[] {
   const dates: string[] = [];
   for (let d = rule.startsOn < today ? today : rule.startsOn; rule.endsOn && d <= rule.endsOn;) {
     dates.push(d);
@@ -198,10 +198,13 @@ export function ReopenClosureDialog(props: ReopenClosureDialogProps) {
   const subject = one ? dateText(date) : props.subject;
   // What stays closed is judged for what is being reopened: the one date, or the whole rule.
   const reopening = one ? { ...props.rule, startsOn: date, endsOn: date } : props.rule;
-  // A series edit has its own wording: the date goes back to the series, closed or not.
   const stays = isSeriesEdit
     ? NOTHING_STAYS
-    : stillClosedAfterReopen(props.rules, reopening, props.today);
+    : stillClosedAfterReopenV2(
+        { dateExceptions: [], availabilityBlocks: [...props.rules] },
+        { kind: "block", block: reopening },
+        props.today
+      );
   const words = kindWords(props, t);
   const staysLines = (overlap: ClosureOverlap) =>
     overlapLines(overlap, "stays", props.services, t, format);
@@ -210,17 +213,12 @@ export function ReopenClosureDialog(props: ReopenClosureDialogProps) {
     if (cancelled === null) return;
     setFailure(null);
     try {
-      // A date handed back to the series, or shut by another closure, stays closed: its guests
-      // are never told to rebook.
       const told = !isSeriesEdit && !stays.everyDate && reachable > 0 && tell;
-      // What this screen read of the rule and its skips and edits: if a teammate changed them since,
-      // the server refuses rather than delete their work.
-      const seen = { rule: props.rule, children: props.rules.filter((r) => r.seriesId === ruleId) };
       const saved = await mutateAsync({
         venueId,
         ruleId,
         tellCancelledGuests: told,
-        seen,
+        seen: { kind: "block", block: props.rule },
         ...(one ? { date } : {}),
       });
       // The server read the rules as it committed; the page's copy may be older.

@@ -4,8 +4,10 @@ import { renderHook } from "@testing-library/react";
 const reads = vi.hoisted(() => ({ config: {} as unknown, days: {} as unknown }));
 
 vi.mock("./useAvailability.js", () => ({
-  useAvailabilityConfig: () => reads.config,
   useAvailabilityDays: () => reads.days,
+}));
+vi.mock("./useAvailabilityV2.js", () => ({
+  useAvailabilityConfigV2: () => reads.config,
 }));
 vi.mock("./useNow.js", () => ({ useNow: () => new Date("2026-11-08T20:00:00Z") }));
 vi.mock("./useVenueFormat.js", () => ({
@@ -23,7 +25,15 @@ const read = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const RULE = { id: "r1", kind: "tonight", startsOn: "2026-11-08" };
+const BLOCK = {
+  id: "r1",
+  targetKind: "venue",
+  startsOn: "2026-11-08",
+  endsOn: "2026-11-08",
+  repeatWeekdays: [],
+  excludedDates: [],
+  source: "tonight",
+};
 const SUMMARY = {
   serviceDate: "2026-11-08",
   label: "Regular week",
@@ -35,7 +45,7 @@ const SUMMARY = {
 
 describe("useStaffTonight", () => {
   beforeEach(() => {
-    reads.config = read({ data: { config: { dateRules: [RULE] } } });
+    reads.config = read({ data: { config: { availabilityBlocks: [BLOCK] } } });
     reads.days = read({ data: [SUMMARY] });
   });
 
@@ -43,7 +53,7 @@ describe("useStaffTonight", () => {
     const { result } = renderHook(() => useStaffTonight("v1"));
     expect(result.current).toMatchObject({
       serviceDate: "2026-11-08",
-      rules: [RULE],
+      blocks: [BLOCK],
       waitlistClosed: true,
       summary: SUMMARY,
       readStatus: "ready",
@@ -53,7 +63,7 @@ describe("useStaffTonight", () => {
   it("is loading until the config and the day have arrived", () => {
     reads.config = read({ isLoading: true });
     expect(renderHook(() => useStaffTonight("v1")).result.current.readStatus).toBe("loading");
-    reads.config = read({ data: { config: { dateRules: [] } } });
+    reads.config = read({ data: { config: { availabilityBlocks: [] } } });
     reads.days = read({ isLoading: true });
     const { result } = renderHook(() => useStaffTonight("v1"));
     expect(result.current.readStatus).toBe("loading");

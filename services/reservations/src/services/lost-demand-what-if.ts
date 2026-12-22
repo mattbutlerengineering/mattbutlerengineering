@@ -1,66 +1,36 @@
-import {
-  addDays,
-  expandSectionBlocks,
-  resolveDay,
-  resolveDayV2,
-  weekdayIndexOf,
-} from "@mbe/availability";
+import { addDays, expandSectionBlocks, resolveDayV2, weekdayIndexOf } from "@mbe/availability";
 import { PREVIEW_PARTY_DEFAULT, PREVIEW_PARTY_MAX, countWeekday } from "@mbe/types";
 import type {
-  AvailabilityConfig,
-  AvailabilityConfigChanges,
   AvailabilityConfigV2,
   AvailabilityConfigV2Changes,
   DateExceptionServiceV2,
   LostDemandWhatIf,
-  PreviewAvailabilityParsed,
   PreviewAvailabilityV2Parsed,
   Seating,
-  SpecialHoursService,
 } from "@mbe/types";
 import { prisma } from "./database.js";
-import { getAvailabilityConfig, previewAvailabilityConfig } from "./availability-config.js";
-import type { PreviewOutcome } from "./availability-config.js";
 import {
   getAvailabilityConfigV2,
   previewAvailabilityConfigV2,
   type PreviewOutcomeV2,
 } from "./availability-config-v2.js";
-import { isV2ReadEnabled } from "./availability-snapshot-shared.js";
 import { ANY_TIME_MINUTE } from "./lost-demand.js";
 import { defaultWindowStart, lostDemandReportService } from "./lost-demand-report.js";
 
 /**
  * "Add a seating at X" what-if on the Lost Demand Ledger (#9486). Read-only: the
- * candidate seating is an UNSAVED special-hours draft run through the same
- * availability preview the hours editor uses, so it never changes availability.
- *
- * Method, in plain words: take the weekday's current service that is nearest the
- * time, add the candidate time to its listed seatings, preview that draft for each
- * party size searched, and count the recorded no-slot searches on that weekday that
- * asked for a time within SEATING_WINDOW_MINUTES of the candidate, for parties the
- * preview says a table fits. It is an upper-ish guess: a turned-away guest might
- * not have booked, and a search is not a booking. Whole-day misses (no time named)
- * are returned separately and never added to the count.
+ * candidate seating is an UNSAVED `different_hours` draft run through the V2
+ * availability preview, so it never changes availability.
  */
 
-/** A search counts when it asked for a time this close to the candidate seating. */
 export const SEATING_WINDOW_MINUTES = 30;
-/** The kitchen stays open at least this long after a candidate last seating. */
 const SEATING_TAIL_MINUTES = 60;
 const MINUTES_PER_DAY = 24 * 60;
 const MAX_DATE_SEARCH_DAYS = 7;
-/**
- * Preview cost bound: one preview run per distinct party size searched, and at most
- * this many sizes (the ones with the most searches; ties go to the smaller party).
- * Searches from a size beyond the cap are not counted, so the estimate errs low.
- */
 export const MAX_PREVIEWED_PARTY_SIZES = 8;
-/** The id of the unsaved rule; it is never stored. */
 const DRAFT_RULE_ID = "what-if-seating";
 
 export interface SearchRow {
-  /** Venue-local service date, YYYY-MM-DD. */
   date: string;
   requestedMinute: number;
   partySize: number;
@@ -68,13 +38,10 @@ export interface SearchRow {
 }
 
 export interface WhatIfDeps {
-  getConfig(venueId: string, now: Date): Promise<{ config: AvailabilityConfig } | null>;
-  getConfigV2?(venueId: string, now: Date): Promise<{ config: AvailabilityConfigV2 } | null>;
-  /** Today's service date at the venue. */
+  getConfigV2(venueId: string, now: Date): Promise<{ config: AvailabilityConfigV2 } | null>;
   today(venueId: string, now: Date): Promise<string>;
   readSearches(params: { venueId: string; from: string; to: string }): Promise<SearchRow[]>;
-  preview(venueId: string, body: PreviewAvailabilityParsed, now: Date): Promise<PreviewOutcome>;
-  previewV2?(
+  previewV2(
     venueId: string,
     body: PreviewAvailabilityV2Parsed,
     now: Date
@@ -92,9 +59,6 @@ export interface EstimateParams {
   now: Date;
 }
 
-export type SeatingDraft =
-  { kind: "closed" } | { kind: "draft"; changes: AvailabilityConfigChanges; focusDate: string };
-
 const listedMinutes = (opensAt: number, lastSeatingAt: number, seating: Seating): number[] =>
   "interval" in seating
     ? Array.from(
@@ -106,60 +70,7 @@ const listedMinutes = (opensAt: number, lastSeatingAt: number, seating: Seating)
 const distanceTo = (s: { opensAt: number; closesAt: number }, minute: number): number =>
   Math.max(s.opensAt - minute, minute - s.closesAt, 0);
 
-/** The weekday's current services with the candidate time added to the nearest one. */
-export function buildSeatingDraft(
-  config: AvailabilityConfig,
-  focusDate: string,
-  minute: number
-): SeatingDraft {
-  // resolveDay reads the config and the date only; the zone is not consulted.
-  const { services } = resolveDay({ timezone: "UTC", config }, focusDate);
-  if (services.length === 0) return { kind: "closed" };
-  const target = services.reduce((best, s) =>
-    distanceTo(s, minute) < distanceTo(best, minute) ? s : best
-  );
-  const resolved: SpecialHoursService[] = services.map((s) => {
-    const base = {
-      venueServiceId: s.venueServiceId,
-      opensAt: s.opensAt,
-      lastSeatingAt: s.lastSeatingAt,
-      closesAt: s.closesAt,
-      seating: s.seating,
-      bookingTypes: s.bookingTypes,
-    };
-    if (s !== target) return base;
-    const times = new Set([...listedMinutes(s.opensAt, s.lastSeatingAt, s.seating), minute]);
-    return {
-      ...base,
-      opensAt: Math.min(s.opensAt, minute),
-      lastSeatingAt: Math.max(s.lastSeatingAt, minute),
-      closesAt: Math.max(s.closesAt, minute + SEATING_TAIL_MINUTES),
-      seating: { version: 1, fixed: [...times].sort((a, b) => a - b) },
-    };
-  });
-  return {
-    kind: "draft",
-    focusDate,
-    changes: {
-      upsert: {
-        dateRules: [
-          {
-            id: DRAFT_RULE_ID,
-            kind: "special_hours",
-            targetKind: "venue",
-            startsOn: focusDate,
-            endsOn: null,
-            repeat: { version: 1, weekdays: [weekdayIndexOf(focusDate)] },
-            payload: { version: 1, services: resolved },
-          },
-        ],
-      },
-      remove: {},
-    },
-  };
-}
-
-/** V2 counterpart of {@link buildSeatingDraft}: builds a one-date `different_hours` exception draft. */
+/** Builds a one-date `different_hours` exception draft adding `minute` to the nearest service. */
 export function buildSeatingDraftV2(
   config: AvailabilityConfigV2,
   focusDate: string,
@@ -207,7 +118,6 @@ export function buildSeatingDraftV2(
       seating: { version: 1, fixed: [...times].sort((a, b) => a - b) },
     };
   });
-  // Remove any existing single-date exception on focusDate in the unsaved draft so laminar check passes.
   const replacedIds = config.dateExceptions
     .filter((e) => !e.deletedAt && e.startsOn === focusDate && e.endsOn === focusDate)
     .map((e) => e.id);
@@ -232,7 +142,6 @@ export function buildSeatingDraftV2(
   };
 }
 
-/** First date strictly after `today` that falls on `weekday`. */
 function nextOccurrence(today: string, weekday: number): string {
   for (let i = 1; i <= MAX_DATE_SEARCH_DAYS; i++) {
     const date = addDays(today, i);
@@ -243,7 +152,6 @@ function nextOccurrence(today: string, weekday: number): string {
 
 const clampParty = (n: number): number => Math.min(Math.max(n, 1), PREVIEW_PARTY_MAX);
 
-/** The party sizes worth previewing: seatable by the preview, most-searched first, capped. */
 function busiestPartySizes(rows: readonly SearchRow[]): number[] {
   const bySize = new Map<number, number>();
   for (const r of rows) {
@@ -257,37 +165,8 @@ function busiestPartySizes(rows: readonly SearchRow[]): number[] {
     .map(([size]) => size);
 }
 
-async function servedParties(
-  deps: WhatIfDeps,
-  venueId: string,
-  draft: Extract<SeatingDraft, { kind: "draft" }>,
-  minute: number,
-  sizes: readonly number[],
-  now: Date
-): Promise<{ blocked: boolean; served: Set<number> }> {
-  const served = new Set<number>();
-  for (const partySize of sizes) {
-    const outcome = await deps.preview(
-      venueId,
-      {
-        draft: { changes: draft.changes, scopeConflicts: "keep" },
-        scope: { from: draft.focusDate },
-        focusDate: draft.focusDate,
-        strandedOffset: 0,
-        compareWith: "saved",
-        partySize,
-      },
-      now
-    );
-    if (outcome.kind !== "ok") return { blocked: true, served: new Set() };
-    const day = outcome.result.days.find((d) => d.serviceDate === draft.focusDate);
-    if (day?.added.includes(minute)) served.add(partySize);
-  }
-  return { blocked: false, served };
-}
-
 async function servedPartiesV2(
-  deps: Required<Pick<WhatIfDeps, "previewV2">>,
+  deps: Pick<WhatIfDeps, "previewV2">,
   venueId: string,
   draft: { changes: AvailabilityConfigV2Changes; focusDate: string },
   minute: number,
@@ -362,36 +241,13 @@ export async function estimateNewSeating(
   const searched = busiestPartySizes(inWindow);
   const sizes = searched.length > 0 ? searched : [clampParty(minParty ?? PREVIEW_PARTY_DEFAULT)];
 
-  if (isV2ReadEnabled() && deps.getConfigV2 && deps.previewV2) {
-    const loadedV2 = await deps.getConfigV2(venueId, now);
-    if (!loadedV2) return result("closed", 0);
-    const draftV2 = buildSeatingDraftV2(loadedV2.config, focusDate, minute);
-    if (draftV2.kind === "closed") return result("closed", 0);
-    const { blocked, served } = await servedPartiesV2(
-      { previewV2: deps.previewV2 },
-      venueId,
-      draftV2,
-      minute,
-      sizes,
-      now
-    );
-    if (blocked) return result("blocked", 0);
-    if (served.size === 0) return result("already_offered", 0);
-    const searches = inWindow
-      .filter((r) => served.has(r.partySize))
-      .reduce((sum, r) => sum + r.searches, 0);
-    return result("estimated", searches);
-  }
-
-  const loaded = await deps.getConfig(venueId, now);
-  if (!loaded) return result("closed", 0);
-  const draft = buildSeatingDraft(loaded.config, focusDate, minute);
-  if (draft.kind === "closed") return result("closed", 0);
-
-  const { blocked, served } = await servedParties(deps, venueId, draft, minute, sizes, now);
+  const loadedV2 = await deps.getConfigV2(venueId, now);
+  if (!loadedV2) return result("closed", 0);
+  const draftV2 = buildSeatingDraftV2(loadedV2.config, focusDate, minute);
+  if (draftV2.kind === "closed") return result("closed", 0);
+  const { blocked, served } = await servedPartiesV2(deps, venueId, draftV2, minute, sizes, now);
   if (blocked) return result("blocked", 0);
   if (served.size === 0) return result("already_offered", 0);
-
   const searches = inWindow
     .filter((r) => served.has(r.partySize))
     .reduce((sum, r) => sum + r.searches, 0);
@@ -423,10 +279,6 @@ async function readSearches(params: {
 }
 
 const liveDeps: WhatIfDeps = {
-  async getConfig(venueId, now) {
-    const stored = await getAvailabilityConfig(venueId, now);
-    return stored ? { config: stored.config } : null;
-  },
   async getConfigV2(venueId, now) {
     const stored = await getAvailabilityConfigV2(venueId, now);
     return stored ? { config: stored.config } : null;
@@ -435,7 +287,6 @@ const liveDeps: WhatIfDeps = {
     return (await lostDemandReportService.defaultWindow(venueId, now)).to;
   },
   readSearches,
-  preview: (venueId, body, now) => previewAvailabilityConfig({ venueId, body, now }),
   previewV2: (venueId, body, now) => previewAvailabilityConfigV2({ venueId, body, now }),
 };
 

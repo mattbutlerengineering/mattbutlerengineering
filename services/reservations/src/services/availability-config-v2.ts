@@ -2,7 +2,6 @@ import {
   addDays,
   diffDaysV2,
   expandSectionBlocks,
-  foldV1ToV2,
   projectLegacyOperatingHoursV2,
   resolveDayV2,
   validateConfigV2,
@@ -34,6 +33,7 @@ import {
   touchedIssuesV2,
   type ConfigDiffV2,
   type ConfigInverseV2,
+  type ReferenceIssue,
 } from "./availability-config-plan-v2.js";
 import {
   ConfigRowConflictV2,
@@ -45,7 +45,6 @@ import {
   summarizeDayV2,
   type BookedReservation,
 } from "./availability-config-checks.js";
-import type { ReferenceIssue } from "./availability-config-plan.js";
 import { createStepTrace, type StepTrace } from "./availability-config-timing.js";
 import type { LegacyNotes } from "./availability-config-state.js";
 import {
@@ -61,7 +60,6 @@ import {
   type StoreDb,
 } from "./availability-config-shared.js";
 import { civilDateIn, planVenueMigration } from "./availability-migration.js";
-import { scopeIncludes } from "./availability-preview.js";
 import {
   inAvailabilityTransaction,
   refuse,
@@ -198,18 +196,12 @@ export async function loadConfigStateV2(
   const genId = legacyIdsV2(venueId);
   const plan = planVenueMigration(venue, now, () => genId(), { lenient: true });
   if (plan.kind === "migrate") {
-    const today = civilDateIn(now, venue.ianaTimezone);
-    const folded = foldV1ToV2(plan.config, {
-      today,
-      horizonEnd: addDays(today, 366),
-      newId: (prefix) => genId(prefix),
-      nowIso: now.toISOString(),
-    }).config;
+    const migrated = plan.config;
     const { unreadableDays = [], coercions = [] } = plan.notes;
     const notes = unreadableDays.length + coercions.length > 0;
     return {
       ...base,
-      effective: mergeWithStoredV2(folded, storedConfig),
+      effective: mergeWithStoredV2(migrated, storedConfig),
       source: "legacy",
       ...(notes ? { legacyNotes: { unreadableDays, coercions } } : {}),
     };
@@ -621,6 +613,11 @@ export async function saveAvailabilityConfigV2(
 // ── Preview V2 ──────────────────────────────────────────────────────────────
 
 const toServiceDate = (d: Date): string => d.toISOString().slice(0, 10);
+
+function scopeIncludes(scope: PreviewAvailabilityV2Parsed["scope"], serviceDate: string): boolean {
+  if (Array.isArray(scope)) return scope.includes(serviceDate);
+  return serviceDate >= scope.from && (scope.to === undefined || serviceDate <= scope.to);
+}
 
 const structuralV2 = (
   timezone: string,

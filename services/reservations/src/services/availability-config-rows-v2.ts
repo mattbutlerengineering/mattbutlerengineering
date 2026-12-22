@@ -1,8 +1,6 @@
-import { randomUUID } from "node:crypto";
-import { addDays, foldV1ToV2 } from "@mbe/availability";
 import type {
   AvailabilityBlock,
-  AvailabilityConfig,
+  AvailabilityConfigV2,
   DateException,
   VenueService,
   WeeklySchedule,
@@ -260,32 +258,26 @@ export async function writeConfigDiffV2(
 
 /**
  * Seeds a brand-new venue's V2 availability tables (`venue_services`,
- * `weekly_schedules`, `weekly_schedule_services`) from a legacy migration plan.
- * Used by `prisma/seed.ts` and `services/demo-venue.ts` (ADR-041 Stage 4).
+ * `weekly_schedules`, `weekly_schedule_services`, `date_exceptions`,
+ * `availability_blocks`) from a legacy migration plan.
+ * Used by `prisma/seed.ts` and `services/demo-venue.ts` (ADR-041).
  */
 export async function writeInitialV2Config(
   db: ConfigRowV2WriteDb,
   venueId: string,
-  v1Config: AvailabilityConfig,
+  config: AvailabilityConfigV2,
   now: Date = new Date()
 ): Promise<void> {
-  const today = now.toISOString().slice(0, 10);
-  const folded = foldV1ToV2(v1Config, {
-    today,
-    horizonEnd: addDays(today, 366),
-    newId: (prefix) => `${prefix}_${randomUUID()}`,
-    nowIso: now.toISOString(),
-  }).config;
   await writeConfigDiffV2(
     db,
     venueId,
     {
       create: {
-        venueServices: folded.venueServices,
-        weeklySchedules: folded.weeklySchedules,
-        weeklyScheduleServices: folded.weeklyScheduleServices,
-        dateExceptions: folded.dateExceptions,
-        availabilityBlocks: folded.availabilityBlocks,
+        venueServices: config.venueServices,
+        weeklySchedules: config.weeklySchedules,
+        weeklyScheduleServices: config.weeklyScheduleServices,
+        dateExceptions: config.dateExceptions,
+        availabilityBlocks: config.availabilityBlocks,
       },
       update: {
         venueServices: [],

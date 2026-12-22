@@ -1,14 +1,8 @@
 import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Text } from "@mattbutlerengineering/rialto";
-import {
-  addDays,
-  localDateTimeOf,
-  regularWeekView,
-  weekdayIndexOf,
-  weekSpans,
-} from "@mbe/availability";
-import type { AvailabilityConfig } from "@mbe/types";
+import { addDays, localDateTimeOf, resolveDaySummaryV2, weekdayIndexOf } from "@mbe/availability";
+import type { AvailabilityConfigV2 } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { minuteText } from "./closure-band.js";
 import { serviceCloseChangeText, serviceHoursText } from "./service-hours.js";
@@ -23,20 +17,15 @@ import { WEEK_DISPLAY_ORDER } from "./quick-setup-draft.js";
 import { useWeekdaySummary } from "./ScheduleFormParts.js";
 import styles from "./RegularWeekLine.module.css";
 
-/** The party the saved week is read for; with no tables there is nothing to check a party against. */
-const PARTY = 2;
-const NO_TABLES: never[] = [];
-
 export interface RegularWeekLineProps {
-  readonly config: AvailabilityConfig;
+  readonly config: AvailabilityConfigV2;
   readonly timeZone: string;
   readonly now: Date;
 }
 
 /**
- * ux.md F-CAL: the saved regular week as one line under the week summary, with a Details
- * disclosure of the seven weekdays as a guest would book them (the same `weekSpans` the strip
- * and the guest preview read). Read-only, so a Host sees it too. A uniform week has no Details.
+ * ux.md F-CAL: the saved default weekly schedule as one line under the week summary, with a
+ * Details disclosure of the seven weekdays. Read-only, so a Host sees it too.
  */
 export function RegularWeekLine({ config, timeZone, now }: RegularWeekLineProps) {
   const { t } = useTranslation();
@@ -53,22 +42,26 @@ export function RegularWeekLine({ config, timeZone, now }: RegularWeekLineProps)
     if (!open) return [];
     const today = localDateTimeOf(now, timeZone).date;
     const from = addDays(today, -((weekdayIndexOf(today) + 6) % 7));
-    const days = weekSpans(regularWeekView(config), {
-      timezone: timeZone,
-      from,
-      partySize: PARTY,
-      tables: NO_TABLES,
-      now,
-    });
-    const names = new Map(config.venueServices.map((vs) => [vs.id, vs.name]));
-    const byWeekday = new Map(days.map((d) => [weekdayIndexOf(d.serviceDate), d.services]));
+    const weeklyOnly: AvailabilityConfigV2 = {
+      ...config,
+      dateExceptions: [],
+      availabilityBlocks: [],
+      availabilityBlockTables: [],
+    };
+    const byWeekday = new Map(
+      Array.from({ length: 7 }, (_, i) => {
+        const d = addDays(from, i);
+        const day = resolveDaySummaryV2({ timezone: timeZone, config: weeklyOnly }, d);
+        return [weekdayIndexOf(d), day.services] as const;
+      })
+    );
     return WEEK_DISPLAY_ORDER.map((weekday) => ({
       weekday,
       lines: (byWeekday.get(weekday) ?? []).map((s) =>
         t("availability.quickSetup.strip.span", {
-          name: names.get(s.venueServiceId) ?? "",
-          first: minuteText(s.firstAt, t, format),
-          last: minuteText(s.lastAt, t, format),
+          name: s.name,
+          first: minuteText(s.opensAt, t, format),
+          last: minuteText(s.lastSeatingAt, t, format),
         })
       ),
     }));

@@ -15,9 +15,9 @@ import {
   useToast,
 } from "@mattbutlerengineering/rialto";
 import {
-  type AvailabilityConfigState,
+  type AvailabilityBlock,
+  type AvailabilityConfigV2State,
   type ClosureDecision,
-  type DateRule,
   type FloorPlanSection,
   type Table,
 } from "@mbe/types";
@@ -44,7 +44,7 @@ import styles from "./TonightControl.module.css";
 
 export interface TonightControlProps {
   readonly venueId: string;
-  readonly state: AvailabilityConfigState;
+  readonly state: AvailabilityConfigV2State;
   readonly timezone: string;
   readonly now: Date;
   readonly viewerRole: "manager" | "host";
@@ -74,15 +74,17 @@ function isForbidden(error: unknown): boolean {
   );
 }
 
-/** The Tonight rule the server builds for a close-early, for the impact preview. */
-function closeEarlyRule(id: string, today: string, closeAt: number): DateRule {
+/** The Tonight block the server builds for a close-early, for the impact preview. */
+function closeEarlyBlock(id: string, today: string, closeAt: number): AvailabilityBlock {
   return {
     id,
-    kind: "tonight",
     targetKind: "venue",
     startsOn: today,
     endsOn: today,
-    payload: { version: 1, closeAt },
+    repeatWeekdays: [],
+    excludedDates: [],
+    window: { version: 1, from: closeAt, to: 2880 },
+    source: "tonight",
   };
 }
 
@@ -174,12 +176,21 @@ export function TonightControl(props: TonightControlProps) {
   // result. A different change (its fingerprint) is a new attempt with a new id.
   const attemptIdsRef = useRef<Record<string, { fingerprint: string; id: string }>>({});
 
-  const rules = state.config.dateRules;
-  const changes = activeTonightChanges(rules, today, now);
+  const blocks = state.config.availabilityBlocks;
+  const exceptions = state.config.dateExceptions;
+  const changes = activeTonightChanges(state.config, today, now);
   const pauseChange = changes.find((c) => c.kind === "pause_online");
-  const endsAt = rules.flatMap((r) =>
-    r.kind === "tonight" && r.startsOn === today && r.expiresAt ? [r.expiresAt] : []
-  )[0];
+  const endsAt =
+    blocks.flatMap((b) =>
+      b.deletedAt == null && b.source === "tonight" && b.startsOn === today && b.expiresAt
+        ? [b.expiresAt]
+        : []
+    )[0] ??
+    exceptions.flatMap((ex) =>
+      ex.deletedAt == null && ex.source === "tonight" && ex.startsOn === today && ex.expiresAt
+        ? [ex.expiresAt]
+        : []
+    )[0];
   const canEmergencyClose = viewerRole === "manager" || hostEmergencyClose;
   const isSheet = viewport === "phone";
   const dateParts: Intl.DateTimeFormatOptions = {
@@ -571,8 +582,12 @@ export function TonightControl(props: TonightControlProps) {
       {needsDecisions && (
         <TonightDecisionsDialog
           venueId={venueId}
-          rule={closeEarlyRule(needsDecisions.ruleId, today, needsDecisions.closeAt)}
-          rules={rules}
+          target={{
+            kind: "block",
+            block: closeEarlyBlock(needsDecisions.ruleId, today, needsDecisions.closeAt),
+          }}
+          ruleId={needsDecisions.ruleId}
+          existingRules={[...blocks, ...exceptions]}
           today={today}
           closeAt={needsDecisions.closeAt}
           nowMinute={nowServiceMinute}

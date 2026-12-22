@@ -43,9 +43,9 @@ import type {
   CreateFloorPlanRequest,
   UpdateFloorPlanRequest,
   FloorPlanLayout,
-  AvailabilityConfigState,
+  AvailabilityConfigV2State,
   AvailabilityConfigSaveResult,
-  PutAvailabilityConfigBody,
+  PutAvailabilityConfigV2Body,
 } from "@mbe/types";
 import { ApiClientError } from "@mbe/api-client";
 import { localeRuntime } from "../../i18n/runtime.js";
@@ -218,10 +218,10 @@ export function isAlreadyCreatedError(err: unknown): boolean {
 export interface LaunchApi {
   venues: { create(data: CreateVenueRequest): Promise<Venue> };
   availability: {
-    getConfig(venueId: string): Promise<AvailabilityConfigState>;
-    saveConfig(
+    getConfigV2(venueId: string): Promise<AvailabilityConfigV2State>;
+    saveConfigV2(
       venueId: string,
-      body: Pick<PutAvailabilityConfigBody, "expectedVersion" | "changes">
+      body: Pick<PutAvailabilityConfigV2Body, "expectedVersion" | "changes">
     ): Promise<AvailabilityConfigSaveResult>;
   };
   floorPlans: {
@@ -297,8 +297,8 @@ async function runHoursStage(
   }
 
   try {
-    const state = await api.availability.getConfig(venueId);
-    await api.availability.saveConfig(venueId, {
+    const state = await api.availability.getConfigV2(venueId);
+    await api.availability.saveConfigV2(venueId, {
       expectedVersion: state.version,
       changes: launchHoursChanges(hours, state.config, () => crypto.randomUUID()),
     });

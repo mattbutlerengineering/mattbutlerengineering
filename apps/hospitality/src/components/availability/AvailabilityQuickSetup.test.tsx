@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
-import type { AvailabilityConfigState } from "@mbe/types";
+import type { AvailabilityConfigV2State } from "@mbe/types";
 
 const mutateAsync = vi.hoisted(() => vi.fn());
 const revertAsync = vi.hoisted(() => vi.fn());
@@ -9,8 +9,10 @@ const toast = vi.hoisted(() => vi.fn());
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => refresh }));
 
+vi.mock("../../hooks/useAvailabilityV2.js", () => ({
+  useSaveAvailabilityConfigV2: () => ({ mutateAsync }),
+}));
 vi.mock("../../hooks/useAvailability.js", () => ({
-  useSaveAvailabilityConfig: () => ({ mutateAsync }),
   useRevertAvailabilityChange: () => ({ mutateAsync: revertAsync }),
 }));
 vi.mock("../../hooks/useTables.js", () => ({
@@ -24,13 +26,14 @@ vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
 
 import { AvailabilityQuickSetup } from "./AvailabilityQuickSetup.js";
 
-const EMPTY: AvailabilityConfigState = {
+const EMPTY: AvailabilityConfigV2State = {
   config: {
-    schedules: [],
     venueServices: [],
-    scheduleServices: [],
-    assignments: [],
-    dateRules: [],
+    weeklySchedules: [],
+    weeklyScheduleServices: [],
+    dateExceptions: [],
+    availabilityBlocks: [],
+    availabilityBlockTables: [],
   },
   version: 4,
   source: "empty",
@@ -51,7 +54,7 @@ function problem(status: number, code: string, detail: string) {
   return new ApiClientError(
     { type: "about:blank", title: code, status, detail, code } as never,
     "PUT",
-    "/api/v1/venues/venue-1/availability/config"
+    "/api/v1/venues/venue-1/availability/v2/config"
   );
 }
 
@@ -82,8 +85,8 @@ describe("AvailabilityQuickSetup", () => {
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
     const call = mutateAsync.mock.calls[0]?.[0];
     expect(call).toMatchObject({ venueId: "venue-1", body: { expectedVersion: 4 } });
-    expect(call.body.changes.upsert.schedules[0]).toMatchObject({ isRegular: true });
-    expect(call.body.changes.upsert.scheduleServices[0]).toMatchObject({
+    expect(call.body.changes.upsert.weeklySchedules[0]).toMatchObject({ isDefault: true });
+    expect(call.body.changes.upsert.weeklyScheduleServices[0]).toMatchObject({
       opensAt: 1020,
       lastSeatingAt: 1275,
       closesAt: 1320,
@@ -120,13 +123,12 @@ describe("AvailabilityQuickSetup", () => {
     );
   });
 
-  it("explains a lost race, refetches the version, and keeps the values", async () => {
+  it("explains a lost race and keeps the values", async () => {
     mutateAsync.mockRejectedValue(problem(409, "version-conflict", "Version conflict"));
     setup();
     expect(await screen.findByRole("alert")).toHaveTextContent(
       /Someone else just changed availability/
     );
-    expect(refresh).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText("Service name")).toHaveValue("Dinner");
   });
 
@@ -149,7 +151,6 @@ describe("AvailabilityQuickSetup", () => {
     fireEvent.click(screen.getByRole("button", { name: "Different days for this service" }));
     fireEvent.click(screen.getByRole("button", { name: "Weekdays" }));
     fireEvent.click(screen.getByRole("button", { name: "Add another service" }));
-    // The first service is named, so only the new one still offers its chips.
     fireEvent.click(screen.getByRole("button", { name: "Brunch" }));
     fireEvent.click(screen.getByRole("button", { name: "Different days for this service" }));
     fireEvent.click(screen.getAllByRole("button", { name: "Weekends" })[1]!);

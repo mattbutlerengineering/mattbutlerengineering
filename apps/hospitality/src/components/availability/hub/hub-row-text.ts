@@ -1,7 +1,7 @@
 import { bookingRulesText } from "../booking-rules.js";
 import { scheduleNameText } from "../day-summary.js";
 import type { RegularWeekLineService } from "../regular-week-line.js";
-import type { ScheduleUsage } from "../rule-summaries.js";
+import type { ScheduleUsage } from "./hub-rows.js";
 import { serviceCloseChangeText, serviceHoursText } from "../service-hours.js";
 import { weekdaySummary } from "../weekday-summary.js";
 import { closuresLines } from "./hub-closures-text.js";

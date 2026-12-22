@@ -1,12 +1,6 @@
 import { addDays } from "./civil-date.js";
 import { localDateTimeOf } from "./instant.js";
 import {
-  resolveDaySummary,
-  type AvailabilitySnapshot,
-  type ResolvedClosure,
-  type ResolvedDaySummary,
-} from "./resolve-day.js";
-import {
   checkTableConflict,
   type ConflictBuffer,
   estimateDurationForService,
@@ -16,11 +10,17 @@ import {
   type ReservationSlim,
   type TableFilter,
 } from "./slot-rules.js";
-import { MINUTES_PER_DAY, type ResolvedService, type ServiceDate } from "./types.js";
+import {
+  MINUTES_PER_DAY,
+  type ResolvedClosure,
+  type ResolvedDaySummary,
+  type ResolvedService,
+  type ServiceDate,
+} from "./types.js";
 
 /**
  * Capacity, service-day ownership, and booking-request primitives shared by the
- * eight-gate availability pipeline (ADR-037).
+ * eight-gate V2 availability pipeline (ADR-037, ADR-041).
  */
 
 const MS_PER_MINUTE = 60_000;
@@ -51,17 +51,6 @@ export interface ResolvedCombinationMatch {
   tableIds: readonly string[];
   minSeats: number;
   maxSeats: number;
-}
-
-/** A configuration snapshot plus the inventory and bookings slots are judged against. */
-export interface BookingSnapshot extends AvailabilitySnapshot {
-  tables: EngineTable[];
-  /** Active joinable table combinations configured for the venue (#10483). */
-  combinations?: readonly EngineTableCombination[];
-  /** Non-cancelled reservations for the range, ±1 day. */
-  reservations: ReservationSlim[];
-  holds: HoldSlim[];
-  settings: EngineSettings | null;
 }
 
 export interface Slot {
@@ -104,17 +93,11 @@ export interface BookingRequest {
   /** The booking's real end; without it the estimated duration for the party size is used. */
   end?: Date;
   override?: { reason: string };
-  /**
-   * Where the booking being moved starts now. A booking the Manager kept through a
-   * closure (keep_notify) sits inside it; staff may move it within that same service
-   * date, so the closure no longer refuses the move. Table blocks and limits still apply.
-   */
   movingFrom?: Date;
-  /** Walk-ins and unchanged bookings keep their table inside the buffer; only overlap refuses. */
   ignoreBuffer?: boolean;
 }
 
-/** Seatings from opening to last seating — never at or after close, so judge accepts every one. */
+/** Seatings from opening to last seating — never at or after close. */
 export function seatingMinutes(service: ResolvedService): number[] {
   const { opensAt, lastSeatingAt, closesAt, seating } = service;
   const bookable = (m: number) => m >= opensAt && m <= lastSeatingAt && m < closesAt;
@@ -162,101 +145,6 @@ export function closesSeating(
   }
 }
 
-const EMPTY_BLOCKED_SET: ReadonlySet<string> = new Set();
-
-function blockedTables(day: ResolvedDaySummary, minute: number): ReadonlySet<string> {
-  if (day.closures.length === 0) return EMPTY_BLOCKED_SET;
-  let blocked: Set<string> | undefined;
-  for (let i = 0; i < day.closures.length; i += 1) {
-    const b = day.closures[i]!;
-    if (b.targetKind === "tables" && inBand(b, minute) && b.tableIds) {
-      blocked ??= new Set();
-      for (let j = 0; j < b.tableIds.length; j += 1) {
-        blocked.add(b.tableIds[j]!);
-      }
-    }
-  }
-  return blocked ?? EMPTY_BLOCKED_SET;
-}
-
-/**
- * The tables a block covers at an instant, on the service day that owns it. A hold
- * that picks its own table must skip these, or the gate refuses a table that was never free.
- */
-export function blockedTableIdsAt(snapshot: AvailabilitySnapshot, start: Date): Set<string> {
-  const owner = owningServiceDay(snapshot, start);
-  if (!owner) return new Set();
-  return new Set(blockedTables(resolveDaySummary(snapshot, owner.serviceDate), owner.minute));
-}
-
-/**
- * The buffer rule for a new booking in `service`: its own buffer when it ends first, and for
- * an existing booking the buffer of the service that owns its start today (ADR-029). A booking
- * outside every service has none. Null when no service sets a buffer, so the plain overlap
- * check runs unchanged.
- */
-function conflictBufferFor(
-  snapshot: AvailabilitySnapshot,
-  service: ResolvedService | undefined
-): ConflictBuffer | undefined {
-  if (!snapshot.config.scheduleServices.some((s) => (s.rules?.bufferMinutes ?? 0) > 0)) {
-    return undefined;
-  }
-  const cache = new Map<number, number>();
-  return {
-    forNew: service?.bufferMinutes ?? 0,
-    forExisting: (startTime) => {
-      const key = startTime.getTime();
-      const hit = cache.get(key);
-      if (hit !== undefined) return hit;
-      const minutes = owningServiceDay(snapshot, startTime)?.planned.bufferMinutes ?? 0;
-      cache.set(key, minutes);
-      return minutes;
-    },
-  };
-}
-
-/** The buffer rule for a new booking starting at `start`: its owning service's buffer when it ends first. */
-export function conflictBufferAt(
-  snapshot: AvailabilitySnapshot,
-  start: Date
-): ConflictBuffer | undefined {
-  return conflictBufferFor(snapshot, owningServiceDay(snapshot, start)?.planned);
-}
-
-function freeTables(
-  snapshot: BookingSnapshot,
-  day: ResolvedDaySummary,
-  minute: number,
-  partySize: number,
-  start: Date,
-  now: Date,
-  requestedEnd?: Date,
-  skipBuffer = false,
-  sectionId?: string | null
-): EngineTable[] {
-  const suitable = filterSuitableTables(snapshot.tables, partySize, sectionId);
-  if (suitable.length === 0) return [];
-  const blocked = blockedTables(day, minute);
-  const hasBookings = snapshot.reservations.length > 0 || snapshot.holds.length > 0;
-  if (!hasBookings) {
-    return blocked.size === 0 ? suitable : suitable.filter((t) => !blocked.has(t.id));
-  }
-  const service = day.services.find(containing(minute));
-  const end =
-    requestedEnd ??
-    new Date(
-      start.getTime() +
-        estimateDurationForService(partySize, snapshot.settings, service) * MS_PER_MINUTE
-    );
-  const buffer = skipBuffer ? undefined : conflictBufferFor(snapshot, service);
-  return suitable.filter(
-    (t) =>
-      !blocked.has(t.id) &&
-      !checkTableConflict(t.id, start, end, snapshot.reservations, snapshot.holds, now, buffer)
-  );
-}
-
 export function filterSuitableCombinations(
   combinations: readonly EngineTableCombination[] | undefined,
   tables: readonly TableFilter[],
@@ -289,68 +177,8 @@ export function selectBestCombination(
   );
 }
 
-export function freeCombinations(
-  snapshot: BookingSnapshot,
-  day: ResolvedDaySummary,
-  minute: number,
-  partySize: number,
-  start: Date,
-  now: Date,
-  requestedEnd?: Date,
-  skipBuffer = false,
-  sectionId?: string | null
-): ResolvedCombinationMatch[] {
-  const suitable = filterSuitableCombinations(
-    snapshot.combinations,
-    snapshot.tables,
-    partySize,
-    sectionId
-  );
-  if (suitable.length === 0) return [];
-  const blocked = blockedTables(day, minute);
-  const hasBookings = snapshot.reservations.length > 0 || snapshot.holds.length > 0;
-  const service = hasBookings ? day.services.find(containing(minute)) : undefined;
-  const end = hasBookings
-    ? (requestedEnd ??
-      new Date(
-        start.getTime() +
-          estimateDurationForService(partySize, snapshot.settings, service) * MS_PER_MINUTE
-      ))
-    : start;
-  const buffer = !hasBookings || skipBuffer ? undefined : conflictBufferFor(snapshot, service);
-  const matches: ResolvedCombinationMatch[] = [];
-  for (const combo of suitable) {
-    const tableIds = [...new Set(combo.tableIds)].sort();
-    const allFree = tableIds.every(
-      (id) =>
-        !blocked.has(id) &&
-        (!hasBookings ||
-          !checkTableConflict(id, start, end, snapshot.reservations, snapshot.holds, now, buffer))
-    );
-    if (allFree && tableIds[0]) {
-      matches.push({
-        combinationId: combo.id,
-        name: combo.name,
-        tableId: tableIds[0],
-        tableIds,
-        minSeats: combo.minSeats,
-        maxSeats: combo.maxSeats,
-      });
-    }
-  }
-  return selectBestCombination(matches);
-}
-
 export const containing = (minute: number) => (s: ResolvedService) =>
   s.opensAt <= minute && minute < s.closesAt;
-
-/** The day as planned, before closures and Tonight changes. */
-function plannedDay(snapshot: AvailabilitySnapshot, serviceDate: ServiceDate) {
-  const dateRules = snapshot.config.dateRules.filter(
-    (r) => r.kind !== "closure" && r.kind !== "tonight"
-  );
-  return resolveDaySummary({ ...snapshot, config: { ...snapshot.config, dateRules } }, serviceDate);
-}
 
 export type DayResolver = (serviceDate: ServiceDate) => ResolvedDaySummary;
 
@@ -373,113 +201,6 @@ export function owningServiceDayWith(
     : undefined;
 }
 
-/**
- * The service day that owns an instant: its own calendar date, or the day
- * before when a past-midnight service is running (ADR-029).
- */
-function owningServiceDay(snapshot: AvailabilitySnapshot, start: Date) {
-  return owningServiceDayWith(snapshot.timezone, start, (d) => plannedDay(snapshot, d));
-}
-
-/** The service date that owns an instant, or undefined when no planned service covers it. */
-export function owningServiceDate(
-  snapshot: AvailabilitySnapshot,
-  start: Date
-): ServiceDate | undefined {
-  return owningServiceDay(snapshot, start)?.serviceDate;
-}
-
-export interface SlotTableEvaluation {
-  issue: TableIssue | null;
-  tables: EngineTable[];
-  combinations: ResolvedCombinationMatch[];
-}
-
-export function evaluateSlotTables(
-  snapshot: BookingSnapshot,
-  day: ResolvedDaySummary,
-  minute: number,
-  request: BookingRequest,
-  now: Date
-): SlotTableEvaluation {
-  const sectionId = request.sectionId ?? undefined;
-  if (request.combinationId !== undefined) {
-    const combo = snapshot.combinations?.find((c) => c.id === request.combinationId);
-    if (!combo) return { issue: "table_unavailable", tables: [], combinations: [] };
-    const suitable = filterSuitableCombinations(
-      [combo],
-      snapshot.tables,
-      request.partySize,
-      sectionId
-    );
-    if (suitable.length === 0) return { issue: "table_unavailable", tables: [], combinations: [] };
-    const blocked = blockedTables(day, minute);
-    if (combo.tableIds.some((id) => blocked.has(id))) {
-      return { issue: "table_blocked", tables: [], combinations: [] };
-    }
-    const freeCombos = freeCombinations(
-      snapshot,
-      day,
-      minute,
-      request.partySize,
-      request.start,
-      now,
-      request.end,
-      request.ignoreBuffer,
-      sectionId
-    );
-    return {
-      issue: freeCombos.some((c) => c.combinationId === request.combinationId) ? null : "conflict",
-      tables: [],
-      combinations: freeCombos,
-    };
-  }
-  const free = freeTables(
-    snapshot,
-    day,
-    minute,
-    request.partySize,
-    request.start,
-    now,
-    request.end,
-    request.ignoreBuffer,
-    sectionId
-  );
-  if (request.tableId === undefined) {
-    if (free.length > 0) return { issue: null, tables: free, combinations: [] };
-    const freeCombos = freeCombinations(
-      snapshot,
-      day,
-      minute,
-      request.partySize,
-      request.start,
-      now,
-      request.end,
-      request.ignoreBuffer,
-      sectionId
-    );
-    return {
-      issue: freeCombos.length > 0 ? null : "conflict",
-      tables: [],
-      combinations: freeCombos,
-    };
-  }
-  // Blocked first: strand checks judge a bare snapshot with no tables and rely on this reason.
-  if (blockedTables(day, minute).has(request.tableId)) {
-    return { issue: "table_blocked", tables: free, combinations: [] };
-  }
-  // Not a clash with another booking: the table is inactive, unknown, outside the preferred section, or does not fit the party.
-  const suitable = filterSuitableTables(snapshot.tables, request.partySize, sectionId);
-  if (!suitable.some((t) => t.id === request.tableId)) {
-    return { issue: "table_unavailable", tables: free, combinations: [] };
-  }
-  return {
-    issue: free.some((t) => t.id === request.tableId) ? null : "conflict",
-    tables: free,
-    combinations: [],
-  };
-}
-
 export function keptThroughClosureWith(
   timezone: string,
   request: BookingRequest,
@@ -494,3 +215,14 @@ export function keptThroughClosureWith(
     closesSeating(b, from.minute, from.planned.venueServiceId, request.channel)
   );
 }
+
+export {
+  checkTableConflict,
+  estimateDurationForService,
+  filterSuitableTables,
+  type ConflictBuffer,
+  type EngineSettings,
+  type HoldSlim,
+  type ReservationSlim,
+};
+export { MS_PER_MINUTE };

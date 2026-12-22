@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import type { AvailabilityConfig } from "@mbe/types";
+import type { AvailabilityConfigV2 } from "@mbe/types";
 import { expect } from "../fixtures.js";
 import { localDay } from "../local-day.js";
 import { plusDays } from "./week-dates.js";
@@ -14,28 +14,24 @@ import { plusDays } from "./week-dates.js";
 const SEATING = { version: 1, interval: 15 } as const;
 
 /** F-dinner: the regular week with Dinner alone (5:00 PM, last seating 9:00 PM, close 10:00 PM), every day. */
-export function dinnerOnlyConfig(): AvailabilityConfig {
+export function dinnerOnlyConfig(): AvailabilityConfigV2 {
   return {
-    schedules: [{ id: "regular", name: "Regular week", kind: "regular", isRegular: true }],
     venueServices: [{ id: "vs-dinner", name: "Dinner", position: 0 }],
-    scheduleServices: [
-      {
-        id: "ss-dinner",
-        scheduleId: "regular",
-        venueServiceId: "vs-dinner",
-        opensAt: 1020,
-        lastSeatingAt: 1260,
-        closesAt: 1320,
-        seating: SEATING,
-        bookingTypes: ["online", "phone"],
-        weekdays: [],
-        dayHours: { version: 1, sets: [] },
-      },
-    ],
-    assignments: [
-      { id: "as-regular", scheduleId: "regular", weekdays: [0, 1, 2, 3, 4, 5, 6], precedence: 0 },
-    ],
-    dateRules: [],
+    weeklySchedules: [{ id: "regular", name: "Regular week", isDefault: true }],
+    weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+      id: `wss-dinner-${weekday}`,
+      weeklyScheduleId: "regular",
+      venueServiceId: "vs-dinner",
+      weekday,
+      opensAt: 1020,
+      lastSeatingAt: 1260,
+      closesAt: 1320,
+      seating: SEATING,
+      bookingTypes: ["online", "phone"],
+    })),
+    dateExceptions: [],
+    availabilityBlocks: [],
+    availabilityBlockTables: [],
   };
 }
 
@@ -100,34 +96,29 @@ export interface ConfigPutBody {
   readonly changes: {
     readonly upsert: {
       readonly venueServices?: ReadonlyArray<{ id: string; name: string }>;
-      readonly schedules?: ReadonlyArray<{ id: string; name: string }>;
-      readonly scheduleServices?: ReadonlyArray<{
+      readonly weeklySchedules?: ReadonlyArray<{ id: string; name: string; isDefault?: boolean }>;
+      readonly weeklyScheduleServices?: ReadonlyArray<{
         id: string;
-        scheduleId: string;
+        weeklyScheduleId: string;
         venueServiceId: string;
+        weekday: number;
         opensAt: number;
         lastSeatingAt: number;
         closesAt: number;
-        weekdays: readonly number[];
       }>;
-      readonly assignments?: ReadonlyArray<{
-        scheduleId: string;
-        weekdays: readonly number[];
-        startsOn?: string;
-        endsOn?: string;
-      }>;
-      readonly dateRules?: ReadonlyArray<{ startsOn?: string }>;
+      readonly dateExceptions?: ReadonlyArray<{ startsOn?: string }>;
+      readonly availabilityBlocks?: ReadonlyArray<{ startsOn?: string }>;
     };
   };
 }
 
 /**
- * Records every `PUT …/availability/config` body and lets it fall through to whichever mock
+ * Records every `PUT …/availability/v2/config` body and lets it fall through to whichever mock
  * answers it (`mockApi`'s always-lands save, or `mockEmptyVenue`'s stateful one).
  */
 export async function captureConfigPuts(page: Page): Promise<CapturedConfigPuts> {
   const bodies: ConfigPutBody[] = [];
-  await page.route(/\/api\/v1\/venues\/[^/?]+\/availability\/config$/, (route) => {
+  await page.route(/\/api\/v1\/venues\/[^/?]+\/availability\/v2\/config$/, (route) => {
     if (route.request().method() === "PUT") bodies.push(route.request().postDataJSON());
     return route.fallback();
   });
@@ -142,13 +133,13 @@ export async function captureConfigPuts(page: Page): Promise<CapturedConfigPuts>
 }
 
 /**
- * The stranded-bookings check (`POST …/availability/preview`) answered as a no-op diff: nothing
+ * The stranded-bookings check (`POST …/availability/v2/preview`) answered as a no-op diff: nothing
  * added, removed or stranded. Counts the requests, so a spec can assert the check ran before a save.
  * `mockApi` serves no preview, and the draft preview asks for one whenever a draft differs.
  */
 export async function mockNoopPreview(page: Page): Promise<{ readonly requests: () => number }> {
   let requests = 0;
-  await page.route(/\/api\/v1\/venues\/[^/?]+\/availability\/preview/, (route) => {
+  await page.route(/\/api\/v1\/venues\/[^/?]+\/availability\/v2\/preview/, (route) => {
     requests += 1;
     const { focusDate } = route.request().postDataJSON() as { focusDate: string };
     const days = Array.from({ length: 30 }, (_, i) => ({
@@ -166,7 +157,7 @@ export async function mockNoopPreview(page: Page): Promise<{ readonly requests: 
           focusDay: {
             serviceDate: focusDate,
             label: "Regular",
-            scheduleId: "sch-regular",
+            scheduleId: "ws-default",
             serviceCount: 2,
             closures: [],
             bookingOpen: { online: true, phone: true, waitlist: true },

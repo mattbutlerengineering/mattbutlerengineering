@@ -8,7 +8,7 @@ const mockSave = vi.fn();
 const mockGet = vi.fn();
 
 vi.mock("./useApiClient.js", () => ({
-  useApiClient: () => ({ availability: { saveConfig: mockSave, getConfig: mockGet } }),
+  useApiClient: () => ({ availability: { saveConfigV2: mockSave, getConfigV2: mockGet } }),
 }));
 
 const BODY = {

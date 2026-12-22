@@ -4,8 +4,7 @@ import pg from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { CONFLICT_CHANGES_MAX } from "@mbe/types";
 import { PrismaClient } from "../generated/prisma/index.js";
-import { getAvailabilityConfig } from "./availability-config.js";
-import { saveAvailabilityConfig } from "./availability-commit.js";
+import { getAvailabilityConfig, saveAvailabilityConfig } from "./availability-config.js";
 
 /**
  * Real-Postgres proof for #8093: a version-conflict names every change between the draft's version
@@ -34,19 +33,18 @@ describe.skipIf(!DATABASE_URL)(
       });
     }
 
-    /** A save that renames the regular schedule, from whatever version `expectedVersion` says. */
+    /** A save that renames the default weekly schedule, from whatever version `expectedVersion` says. */
     async function rename(name: string, expectedVersion: number, minutes: number) {
       const state = await getAvailabilityConfig(venueId, NOW, client);
       const { config } = state!;
-      const schedule = config.schedules.find((s) => s.isRegular)!;
+      const schedule = config.weeklySchedules.find((s) => s.isDefault)!;
       return saveAvailabilityConfig(
         {
           venueId,
           actorId: `auth0|${name}`,
           body: {
             expectedVersion,
-            changes: { upsert: { schedules: [{ ...schedule, name }] }, remove: {} },
-            scopeConflicts: "keep",
+            changes: { upsert: { weeklySchedules: [{ ...schedule, name }] }, remove: {} },
           },
           now: new Date(NOW.getTime() + minutes * 60_000),
         },

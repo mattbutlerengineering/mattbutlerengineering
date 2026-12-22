@@ -1,6 +1,0 @@
-/* Regular hours: the header with its way back, then the form. */
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--rialto-space-md);
-}

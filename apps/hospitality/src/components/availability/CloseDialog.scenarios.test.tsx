@@ -24,9 +24,9 @@ import {
   whenIs,
 } from "./close-dialog-api-test-helpers.js";
 import { fakeApi } from "./closure-api-test-helpers.js";
-import type { DateRule } from "@mbe/types";
+import type { AvailabilityBlock } from "@mbe/types";
 
-const create = fakeApi.availability.createClosure;
+const create = fakeApi.availability.createClosureV2;
 
 describe("CloseDialog: dates, times, steps, title and toasts (availability-scenario-ux)", () => {
   const NOV_8 = "2026-11-08";
@@ -76,7 +76,7 @@ describe("CloseDialog: dates, times, steps, title and toasts (availability-scena
       expect(within(dialog).getByRole("combobox", { name: "When" })).toHaveTextContent("One date");
       fireEvent.click(within(dialog).getByRole("button", { name: "Close Thu, Dec 24" }));
       await waitFor(() => expect(create).toHaveBeenCalled());
-      expect(sent(create)[0]!.body.rule).toMatchObject({
+      expect(sent(create)[0]!.body.target.block).toMatchObject({
         startsOn: "2026-12-24",
         endsOn: "2026-12-24",
       });
@@ -280,15 +280,16 @@ describe("CloseDialog: dates, times, steps, title and toasts (availability-scena
 
 describe("CloseDialog: date first (#8689)", () => {
   /** A weekly dinner-only closure from 10:00 PM, edited on one date. */
-  const DINNER_SERIES: DateRule = {
+  const DINNER_SERIES: AvailabilityBlock = {
     id: "series-1",
-    kind: "closure",
     targetKind: "service",
     venueServiceId: "vs-dinner",
     startsOn: "2026-10-01",
     endsOn: "2027-03-31",
-    repeat: { version: 1, weekdays: [4] },
+    repeatWeekdays: [4],
+    excludedDates: [],
     window: { version: 1, from: 1320, to: 2880 },
+    source: "manual",
   };
 
   beforeAll(() => {
@@ -318,7 +319,7 @@ describe("CloseDialog: date first (#8689)", () => {
     expect(primary).toBeDisabled();
     expect(within(dialog).queryByRole("combobox", { name: "Time" })).toBeNull();
     // Nothing was asked of the server for a closure that is not one yet.
-    expect(fakeApi.availability.getClosureImpact).not.toHaveBeenCalled();
+    expect(fakeApi.availability.getClosureImpactV2).not.toHaveBeenCalled();
     expect(within(dialog).queryByText(/reservations?/)).toBeNull();
   });
 
@@ -373,7 +374,7 @@ describe("CloseDialog: date first (#8689)", () => {
         id: "edit-1",
         startsOn: DATE,
         endsOn: DATE,
-        repeat: null,
+        repeatWeekdays: [],
         staffNote: "Private party",
       },
     });
@@ -413,7 +414,7 @@ describe("CloseDialog: date first (#8689)", () => {
     );
     fireEvent.click(within(dialog).getByTestId("close-primary"));
     await waitFor(() => expect(create).toHaveBeenCalled());
-    expect(sent(create)[0]!.body.rule).toMatchObject({
+    expect(sent(create)[0]!.body.target.block).toMatchObject({
       startsOn: "2026-12-24",
       endsOn: "2026-12-31",
     });

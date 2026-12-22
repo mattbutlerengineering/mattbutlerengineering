@@ -1,80 +1,48 @@
-import type { AvailabilityConfig } from "@mbe/types";
+import type { AvailabilityConfigV2, WeeklyScheduleService } from "@mbe/types";
 
 /**
- * Test fixture: the PRD demo week as one regular schedule. Lunch Mon-Fri, Dinner Tue-Sun
- * closing later Fri-Sat, Brunch Sat-Sun. Rows are in the canonical form `encodeWeek` produces,
- * so Dinner's base hours are the ones most of its days share (Tue, Wed, Thu, Sun) and Fri-Sat is
- * one set.
+ * Test fixture: the PRD demo week as one default weekly schedule. Lunch Mon-Fri, Dinner Tue-Sun
+ * closing later Fri-Sat, Brunch Sat-Sun.
  */
 const SEATING = { version: 1, interval: 15 } as const;
 const BOOKING_TYPES = ["online", "phone"] as const;
 
-export const DEMO_WEEK_CONFIG: AvailabilityConfig = {
-  schedules: [{ id: "demo-regular", name: "Regular week", kind: "regular", isRegular: true }],
+const rows = (
+  prefix: string,
+  venueServiceId: string,
+  weekdays: readonly number[],
+  opensAt: number,
+  lastSeatingAt: number,
+  closesAt: number
+): WeeklyScheduleService[] =>
+  weekdays.map((weekday) => ({
+    id: `${prefix}-${weekday}`,
+    weeklyScheduleId: "demo-regular",
+    venueServiceId,
+    weekday,
+    opensAt,
+    lastSeatingAt,
+    closesAt,
+    seating: SEATING,
+    bookingTypes: [...BOOKING_TYPES],
+  }));
+
+export const DEMO_WEEK_CONFIG: AvailabilityConfigV2 = {
   venueServices: [
     { id: "demo-lunch", name: "Lunch", position: 0 },
     { id: "demo-dinner", name: "Dinner", position: 1 },
     { id: "demo-brunch", name: "Brunch", position: 2 },
   ],
-  scheduleServices: [
-    {
-      id: "demo-ss-lunch",
-      scheduleId: "demo-regular",
-      venueServiceId: "demo-lunch",
-      opensAt: 690,
-      lastSeatingAt: 840,
-      closesAt: 900,
-      seating: SEATING,
-      bookingTypes: [...BOOKING_TYPES],
-      weekdays: [1, 2, 3, 4, 5],
-      dayHours: { version: 1, sets: [] },
-    },
-    {
-      id: "demo-ss-dinner",
-      scheduleId: "demo-regular",
-      venueServiceId: "demo-dinner",
-      opensAt: 1020,
-      lastSeatingAt: 1260,
-      closesAt: 1380,
-      seating: SEATING,
-      bookingTypes: [...BOOKING_TYPES],
-      weekdays: [2, 3, 4, 0],
-      dayHours: {
-        version: 1,
-        sets: [
-          {
-            weekdays: [5, 6],
-            opensAt: 1020,
-            lastSeatingAt: 1320,
-            closesAt: 1440,
-            seating: SEATING,
-            bookingTypes: [...BOOKING_TYPES],
-          },
-        ],
-      },
-    },
-    {
-      id: "demo-ss-brunch",
-      scheduleId: "demo-regular",
-      venueServiceId: "demo-brunch",
-      opensAt: 600,
-      lastSeatingAt: 780,
-      closesAt: 840,
-      seating: SEATING,
-      bookingTypes: [...BOOKING_TYPES],
-      weekdays: [6, 0],
-      dayHours: { version: 1, sets: [] },
-    },
+  weeklySchedules: [{ id: "demo-regular", name: "Regular week", isDefault: true }],
+  weeklyScheduleServices: [
+    ...rows("demo-ss-lunch", "demo-lunch", [1, 2, 3, 4, 5], 690, 840, 900),
+    ...rows("demo-ss-dinner", "demo-dinner", [2, 3, 4, 0], 1020, 1260, 1380),
+    ...rows("demo-ss-dinner", "demo-dinner", [5, 6], 1020, 1320, 1440),
+    ...rows("demo-ss-brunch", "demo-brunch", [6, 0], 600, 780, 840),
   ],
-  assignments: [
-    {
-      id: "demo-as-regular",
-      scheduleId: "demo-regular",
-      weekdays: [0, 1, 2, 3, 4, 5, 6],
-      precedence: 0,
-    },
-  ],
-  dateRules: [],
+  dateExceptions: [],
+  availabilityBlocks: [],
+  availabilityBlockTables: [],
 };
 
 export const DEMO_WEEK_TZ = "America/Los_Angeles";

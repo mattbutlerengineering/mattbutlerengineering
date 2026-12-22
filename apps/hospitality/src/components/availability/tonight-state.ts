@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
-import { resolveDaySummary } from "@mbe/availability";
-import type { AvailabilityConfig, DateRule } from "@mbe/types";
+import { plannedDayV2 } from "@mbe/availability";
+import type { AvailabilityBlock, AvailabilityConfigV2, DateException } from "@mbe/types";
 import type { VenueFormat } from "../../hooks/useVenueFormat.js";
 import { minuteText } from "./closure-band.js";
 
@@ -23,26 +23,6 @@ export type TonightChange =
     }
   | { readonly ruleId: string; readonly kind: "pacing"; readonly covers: number };
 
-type TonightRule = Extract<DateRule, { kind: "tonight" }>;
-
-function describe(rule: TonightRule): TonightChange | null {
-  const ruleId = rule.id;
-  const { payload } = rule;
-  if ("closeAt" in payload) return { ruleId, kind: "close_early", closeAt: payload.closeAt };
-  if ("pacing" in payload) return { ruleId, kind: "pacing", covers: payload.pacing.covers };
-  if (rule.targetKind === "booking") return { ruleId, kind: "pause_online" };
-  if (rule.targetKind === "tables") {
-    return {
-      ruleId,
-      kind: "block_tables",
-      tableCount: rule.tableIds?.length ?? 0,
-      from: payload.stop.from,
-      to: payload.stop.to,
-    };
-  }
-  return { ruleId, kind: "stop_window", from: payload.stop.from, to: payload.stop.to };
-}
-
 const STEP_MINUTES = 30;
 /** With no service to read, offer the evening up to 11:30 PM. */
 const FALLBACK_LAST_MINUTE = 23 * 60 + STEP_MINUTES;
@@ -55,17 +35,11 @@ const MAX_MINUTE = 2880;
  * changes are left out so applying one does not shrink the choices.
  */
 export function tonightTimeMinutes(
-  config: AvailabilityConfig,
+  config: AvailabilityConfigV2,
   timezone: string,
   serviceDate: string
 ): readonly number[] {
-  const { services } = resolveDaySummary(
-    {
-      timezone,
-      config: { ...config, dateRules: config.dateRules.filter((r) => r.kind !== "tonight") },
-    },
-    serviceDate
-  );
+  const { services } = plannedDayV2({ timezone, config }, serviceDate);
   const first = services.length ? Math.min(...services.map((s) => s.opensAt)) : 0;
   const last = services.length
     ? Math.max(...services.map((s) => s.closesAt))
@@ -108,18 +82,62 @@ export function tonightDefaults(options: readonly number[]): TonightDefaults {
   return { closeAt, stopFrom, stopTo };
 }
 
-/** The Tonight rules for `today` that have not yet reached their service-day boundary. */
+function describeBlock(block: AvailabilityBlock): TonightChange | null {
+  if (block.targetKind === "channel") return { ruleId: block.id, kind: "pause_online" };
+  const from = block.window?.from ?? 0;
+  const to = block.window?.to ?? MAX_MINUTE;
+  if (block.targetKind === "table") {
+    return {
+      ruleId: block.id,
+      kind: "block_tables",
+      tableCount: block.tableIds.length,
+      from,
+      to,
+    };
+  }
+  if (block.targetKind === "venue") {
+    return to >= MAX_MINUTE
+      ? { ruleId: block.id, kind: "close_early", closeAt: from }
+      : { ruleId: block.id, kind: "stop_window", from, to };
+  }
+  if (block.targetKind === "service" && to >= MAX_MINUTE) {
+    return { ruleId: block.id, kind: "close_early", closeAt: from };
+  }
+  return { ruleId: block.id, kind: "stop_window", from, to };
+}
+
+function describeException(ex: DateException): TonightChange | null {
+  if (ex.kind === "different_hours" && ex.pacingCap != null) {
+    return { ruleId: ex.id, kind: "pacing", covers: ex.pacingCap };
+  }
+  if (ex.kind === "different_hours" && ex.services?.services.length) {
+    const closeAt = Math.max(...ex.services.services.map((s) => s.closesAt));
+    return { ruleId: ex.id, kind: "close_early", closeAt };
+  }
+  return null;
+}
+
+/** The Tonight changes for `today` that have not yet reached their service-day boundary. */
 export function activeTonightChanges(
-  rules: readonly DateRule[],
+  config: Pick<AvailabilityConfigV2, "availabilityBlocks" | "dateExceptions">,
   today: string,
   now: Date
 ): readonly TonightChange[] {
-  return rules.flatMap((rule) => {
-    if (rule.kind !== "tonight" || rule.startsOn !== today) return [];
-    if (rule.expiresAt && new Date(rule.expiresAt).getTime() <= now.getTime()) return [];
-    const change = describe(rule);
+  const fromBlocks = config.availabilityBlocks.flatMap((block) => {
+    if (block.deletedAt != null || block.source !== "tonight" || block.startsOn !== today) {
+      return [];
+    }
+    if (block.expiresAt && new Date(block.expiresAt).getTime() <= now.getTime()) return [];
+    const change = describeBlock(block);
     return change ? [change] : [];
   });
+  const fromExceptions = config.dateExceptions.flatMap((ex) => {
+    if (ex.deletedAt != null || ex.source !== "tonight" || ex.startsOn !== today) return [];
+    if (ex.expiresAt && new Date(ex.expiresAt).getTime() <= now.getTime()) return [];
+    const change = describeException(ex);
+    return change ? [change] : [];
+  });
+  return [...fromExceptions, ...fromBlocks];
 }
 
 /** The chip's words, shared by the Timeline's Tonight control and the Today line on Availability. */

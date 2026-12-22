@@ -1,7 +1,7 @@
-import type { ResolvedDay } from "@mbe/availability";
+import type { ResolvedDaySummary } from "@mbe/availability";
 
 /** What a guest could book that day: two days with the same signature have the same hours. */
-function hoursSignature(day: ResolvedDay): string {
+function hoursSignature(day: ResolvedDaySummary): string {
   return JSON.stringify(
     day.services.map((s) => [
       s.venueServiceId,
@@ -21,7 +21,7 @@ function hoursSignature(day: ResolvedDay): string {
  */
 export function pickHoursSource(
   dates: readonly string[],
-  resolve: (date: string) => ResolvedDay
+  resolve: (date: string) => ResolvedDaySummary
 ): { readonly date: string | null; readonly differs: boolean } {
   const days = dates.map((date) => ({ date, day: resolve(date) }));
   const source = days.find((d) => d.day.services.length > 0) ?? days[0];

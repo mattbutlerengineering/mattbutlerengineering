@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { listSlots, resolveDay } from "@mbe/availability";
+import { listSlotsV2, resolveDayV2 } from "@mbe/availability";
 import type { LoadSnapshotOptions } from "./availability-snapshot.js";
 import { SNAPSHOT_QUERY_CONCURRENCY, loadAvailabilitySnapshot } from "./availability-snapshot.js";
 
@@ -9,11 +9,12 @@ type Db = NonNullable<LoadSnapshotOptions["db"]>;
 
 const d = (s: string) => new Date(`${s}T00:00:00.000Z`);
 
-const goodScheduleService = {
-  id: "ss-ok",
+const goodWeeklyScheduleService = {
+  id: "wss-ok",
   venueId: "v1",
-  scheduleId: "sch1",
+  weeklyScheduleId: "ws1",
   venueServiceId: "vs1",
+  weekday: 4, // Thursday 2026-11-05
   opensAt: 1020,
   lastSeatingAt: 1260,
   closesAt: 1320,
@@ -22,40 +23,57 @@ const goodScheduleService = {
   rules: {},
 };
 
-const baseRule = {
-  kind: "closure",
-  targetKind: "venue",
-  venueServiceId: null,
-  bookingTypes: [],
+const baseException = {
+  kind: "closed",
   startsOn: d("2026-11-05"),
-  endsOn: null,
-  repeat: null,
-  window: null,
-  payload: {},
-  useScheduleId: null,
-  seriesId: null,
+  endsOn: d("2026-11-05"),
+  scheduleId: null,
+  services: null,
+  pacingCap: null,
+  bookingOpensAt: null,
+  source: "manual",
+  holidayKey: null,
   guestMessage: null,
   staffNote: null,
   expiresAt: null,
+  deletedAt: null,
+};
+
+const baseBlock = {
+  targetKind: "venue",
+  venueServiceId: null,
+  channels: [],
+  sectionId: null,
+  startsOn: d("2026-11-05"),
+  endsOn: null,
+  repeatWeekdays: [],
+  excludedDates: [],
+  window: null,
+  source: "manual",
+  guestMessage: null,
+  staffNote: null,
+  expiresAt: null,
+  deletedAt: null,
   tables: [],
 };
 
 interface FakeRows {
   venue?: Record<string, unknown>;
-  schedules?: unknown[];
   venueServices?: unknown[];
-  scheduleServices?: unknown[];
-  assignments?: unknown[];
-  dateRules?: unknown[];
+  weeklySchedules?: unknown[];
+  weeklyScheduleServices?: unknown[];
+  dateExceptions?: unknown[];
+  availabilityBlocks?: unknown[];
 }
 
-/** A venue the backfill has not reached: legacy hours only, no availability rows. */
+/** A venue the backfill has not reached: legacy hours only, no V2 availability rows. */
 const unmigrated = (operatingHours: unknown): FakeRows => ({
   venue: { operatingHours },
-  schedules: [],
   venueServices: [],
-  scheduleServices: [],
-  assignments: [],
+  weeklySchedules: [],
+  weeklyScheduleServices: [],
+  dateExceptions: [],
+  availabilityBlocks: [],
 });
 
 const LEGACY_WEEK = {
@@ -88,41 +106,30 @@ function fakeDb(rows: FakeRows = {}) {
       operatingHours: null,
       ...rows.venue,
     }),
-    schedule: delegate(
-      "schedule",
-      rows.schedules ?? [
-        {
-          id: "sch1",
-          venueId: "v1",
-          name: "Regular",
-          kind: "regular",
-          isRegular: true,
-          archivedAt: null,
-        },
-      ]
-    ),
     venueService: delegate(
       "venueService",
       rows.venueServices ?? [
         { id: "vs1", venueId: "v1", name: "Dinner", position: 0, archivedAt: null },
       ]
     ),
-    scheduleService: delegate("scheduleService", rows.scheduleServices ?? [goodScheduleService]),
-    scheduleAssignment: delegate(
-      "scheduleAssignment",
-      rows.assignments ?? [
+    weeklySchedule: delegate(
+      "weeklySchedule",
+      rows.weeklySchedules ?? [
         {
-          id: "a1",
+          id: "ws1",
           venueId: "v1",
-          scheduleId: "sch1",
-          weekdays: [0, 1, 2, 3, 4, 5, 6],
-          startsOn: null,
-          endsOn: null,
-          precedence: 0,
+          name: "Regular",
+          isDefault: true,
+          archivedAt: null,
         },
       ]
     ),
-    dateRule: delegate("dateRule", rows.dateRules ?? []),
+    weeklyScheduleService: delegate(
+      "weeklyScheduleService",
+      rows.weeklyScheduleServices ?? [goodWeeklyScheduleService]
+    ),
+    dateException: delegate("dateException", rows.dateExceptions ?? []),
+    availabilityBlock: delegate("availabilityBlock", rows.availabilityBlocks ?? []),
     table: delegate("table", [
       {
         id: "t1",
@@ -152,6 +159,12 @@ describe("loadAvailabilitySnapshot", () => {
     expect(long.calls).toHaveLength(9);
   });
 
+  it("returns snapshot === snapshotV2 from V2 tables", async () => {
+    const { db } = fakeDb();
+    const loaded = await loadAvailabilitySnapshot("v1", "2026-11-05", "2026-11-05", now, { db });
+    expect(loaded.snapshot).toBe(loaded.snapshotV2);
+  });
+
   it("never runs more queries at once than the pool cap, and returns the same snapshot", async () => {
     const baseline = await loadAvailabilitySnapshot("v1", "2026-11-05", "2026-11-05", now, {
       db: fakeDb().db,
@@ -179,10 +192,6 @@ describe("loadAvailabilitySnapshot", () => {
       ])
     ) as unknown as Db;
 
-    // Fake timers (same pattern as services/agent/src/services/database.test.ts)
-    // avoid a real multi-wave 5ms-per-query wait on every run without changing
-    // what's under test: `peak` is tracked synchronously as each wrapped call
-    // starts, independent of the clock.
     vi.useFakeTimers();
     let result: Awaited<ReturnType<typeof loadAvailabilitySnapshot>>;
     try {
@@ -200,7 +209,7 @@ describe("loadAvailabilitySnapshot", () => {
     expect(result).toEqual(baseline);
   });
 
-  it("maps rows into a snapshot with version and engine settings", async () => {
+  it("maps rows into a V2 snapshot with version and engine settings", async () => {
     const { db } = fakeDb();
     const { snapshot, version, warnings } = await loadAvailabilitySnapshot(
       "v1",
@@ -214,77 +223,41 @@ describe("loadAvailabilitySnapshot", () => {
     expect(snapshot.timezone).toBe("America/Los_Angeles");
     expect(snapshot.settings?.slotIntervalMinutes).toBe(30);
     expect(snapshot.settings).not.toHaveProperty("unrelated");
-    expect(snapshot.config.scheduleServices).toHaveLength(1);
+    expect(snapshot.config.weeklyScheduleServices).toHaveLength(1);
     expect(snapshot.tables.map((t) => t.id)).toEqual(["t1"]);
   });
 
   it("reads the column's `{}` default as no rules, and keeps a service's pacing", async () => {
     const pacing = { version: 1, pacing: { covers: 8, windowMinutes: 30 } };
     const { db } = fakeDb({
-      scheduleServices: [
-        { ...goodScheduleService, id: "plain", rules: {} },
-        { ...goodScheduleService, id: "paced", rules: pacing },
+      weeklyScheduleServices: [
+        { ...goodWeeklyScheduleService, id: "plain", rules: {} },
+        { ...goodWeeklyScheduleService, id: "paced", rules: pacing },
       ],
     });
     const { snapshot } = await loadAvailabilitySnapshot("v1", "2026-11-05", "2026-11-05", now, {
       db,
     });
-    const [plain, paced] = snapshot.config.scheduleServices;
+    const [plain, paced] = snapshot.config.weeklyScheduleServices;
     expect(plain).not.toHaveProperty("rules");
     expect(paced?.rules).toEqual(pacing);
   });
 
   it("keeps a service's bufferMinutes when the snapshot is read back", async () => {
     const rules = { version: 1, bufferMinutes: 20 };
-    const { db } = fakeDb({ scheduleServices: [{ ...goodScheduleService, rules }] });
+    const { db } = fakeDb({
+      weeklyScheduleServices: [{ ...goodWeeklyScheduleService, rules }],
+    });
     const { snapshot } = await loadAvailabilitySnapshot("v1", "2026-11-05", "2026-11-05", now, {
       db,
     });
-    expect(snapshot.config.scheduleServices[0]?.rules).toEqual(rules);
+    expect(snapshot.config.weeklyScheduleServices[0]?.rules).toEqual(rules);
   });
 
-  it("loads a schedule service with an unknown seating version as closed, with a warning", async () => {
+  it("loads a weekly schedule service with an unknown seating version as closed, with a warning", async () => {
     const { db } = fakeDb({
-      scheduleServices: [{ ...goodScheduleService, seating: { version: 2, interval: 15 } }],
-    });
-    const logger = { warn: vi.fn() };
-    const { snapshot, warnings } = await loadAvailabilitySnapshot(
-      "v1",
-      "2026-11-05",
-      "2026-11-05",
-      now,
-      { db, logger }
-    );
-    expect(snapshot.config.scheduleServices).toEqual([]);
-    expect(warnings).toEqual([
-      expect.objectContaining({ table: "schedule_services", id: "ss-ok" }),
-    ]);
-    expect(logger.warn).toHaveBeenCalledOnce();
-    expect(resolveDay(snapshot, "2026-11-05").services).toEqual([]);
-    expect(listSlots(snapshot, "2026-11-05", 2, "online", now)).toEqual([]);
-  });
-
-  it("reads a stored row without the day-scope columns as no scope", async () => {
-    const { db } = fakeDb();
-    const { snapshot, warnings } = await loadAvailabilitySnapshot(
-      "v1",
-      "2026-11-05",
-      "2026-11-05",
-      now,
-      { db }
-    );
-    expect(warnings).toEqual([]);
-    expect(snapshot.config.scheduleServices[0]).toMatchObject({
-      weekdays: [],
-      dayHours: { version: 1, sets: [] },
-    });
-  });
-
-  it("drops a row with an unknown dayHours version with a warning and serves the rows left", async () => {
-    const { db } = fakeDb({
-      scheduleServices: [
-        { ...goodScheduleService, id: "ss-bad", dayHours: { version: 2, sets: [] } },
-        { ...goodScheduleService, id: "ss-fine", weekdays: [], dayHours: { version: 1, sets: [] } },
+      weeklyScheduleServices: [
+        { ...goodWeeklyScheduleService, seating: { version: 2, interval: 15 } },
       ],
     });
     const logger = { warn: vi.fn() };
@@ -295,24 +268,23 @@ describe("loadAvailabilitySnapshot", () => {
       now,
       { db, logger }
     );
-    expect(snapshot.config.scheduleServices.map((r) => r.id)).toEqual(["ss-fine"]);
+    expect(snapshot.config.weeklyScheduleServices).toEqual([]);
     expect(warnings).toEqual([
-      expect.objectContaining({ table: "schedule_services", id: "ss-bad" }),
+      expect.objectContaining({ table: "weekly_schedule_services", id: "wss-ok" }),
     ]);
     expect(logger.warn).toHaveBeenCalledOnce();
+    expect(resolveDayV2(snapshot, "2026-11-05").services).toEqual([]);
+    expect(listSlotsV2(snapshot, "2026-11-05", 2, "online", now)).toEqual([]);
   });
 
-  it("fails closed on a tonight rule with an unknown payload version", async () => {
+  it("fails closed on a date exception with an unknown kind", async () => {
     const { db } = fakeDb({
-      dateRules: [
+      dateExceptions: [
         {
-          ...baseRule,
-          id: "r-tonight",
-          kind: "tonight",
-          payload: { version: 9 },
+          ...baseException,
+          id: "exc-bad",
+          kind: "unknown_kind",
           guestMessage: "Back soon",
-          startsOn: d("2026-11-05"),
-          endsOn: d("2026-11-05"),
         },
       ],
     });
@@ -323,68 +295,30 @@ describe("loadAvailabilitySnapshot", () => {
       now,
       { db }
     );
-    expect(snapshot.config.dateRules).toEqual([
+    expect(snapshot.config.dateExceptions).toEqual([
       expect.objectContaining({
-        kind: "closure",
-        id: "r-tonight",
-        targetKind: "venue",
+        id: "exc-bad",
+        kind: "closed",
         startsOn: "2026-11-05",
         endsOn: "2026-11-05",
         guestMessage: "Back soon",
       }),
     ]);
-    expect(warnings).toEqual([expect.objectContaining({ table: "date_rules", id: "r-tonight" })]);
-    expect(resolveDay(snapshot, "2026-11-05").services).toEqual([]);
+    expect(warnings).toEqual([
+      expect.objectContaining({ table: "date_exceptions", id: "exc-bad" }),
+    ]);
+    expect(resolveDayV2(snapshot, "2026-11-05").services).toEqual([]);
   });
 
-  it("reads a row stored with source pause as a closure with origin pause", async () => {
+  it("fails closed on an availability block with an unknown targetKind", async () => {
     const { db } = fakeDb({
-      dateRules: [
+      availabilityBlocks: [
         {
-          ...baseRule,
-          id: "r-pause",
-          targetKind: "booking",
-          bookingTypes: ["online"],
-          source: "pause",
-        },
-        {
-          ...baseRule,
-          id: "r-manual",
-          targetKind: "booking",
-          bookingTypes: ["online"],
-          source: "manual",
-        },
-      ],
-    });
-    const { snapshot } = await loadAvailabilitySnapshot("v1", "2026-11-05", "2026-11-05", now, {
-      db,
-    });
-    const byId = new Map(snapshot.config.dateRules.map((r) => [r.id, r]));
-    expect(byId.get("r-pause")).toMatchObject({ origin: "pause" });
-    expect(byId.get("r-manual")).not.toHaveProperty("origin");
-  });
-
-  it("treats a booking closure with no channels listed as closing every channel", async () => {
-    const { db } = fakeDb({
-      dateRules: [{ ...baseRule, id: "r-booking", targetKind: "booking" }],
-    });
-    const { snapshot } = await loadAvailabilitySnapshot("v1", "2026-11-05", "2026-11-05", now, {
-      db,
-    });
-    expect(snapshot.config.dateRules[0]).toMatchObject({
-      bookingTypes: ["online", "phone", "waitlist"],
-    });
-  });
-
-  it("expands empty booking types on a Tonight stop too", async () => {
-    const { db } = fakeDb({
-      dateRules: [
-        {
-          ...baseRule,
-          id: "r-stop",
-          kind: "tonight",
-          targetKind: "booking",
-          payload: { version: 1, stop: { from: 1140, to: 1200 } },
+          ...baseBlock,
+          id: "blk-bad",
+          targetKind: "unknown_target",
+          endsOn: d("2026-11-05"),
+          guestMessage: "Closed",
         },
       ],
     });
@@ -395,10 +329,29 @@ describe("loadAvailabilitySnapshot", () => {
       now,
       { db }
     );
-    expect(warnings).toEqual([]);
-    expect(snapshot.config.dateRules[0]).toMatchObject({
-      kind: "tonight",
-      bookingTypes: ["online", "phone", "waitlist"],
+    expect(snapshot.config.availabilityBlocks).toEqual([
+      expect.objectContaining({
+        id: "blk-bad",
+        targetKind: "venue",
+        startsOn: "2026-11-05",
+        endsOn: "2026-11-05",
+        guestMessage: "Closed",
+      }),
+    ]);
+    expect(warnings).toEqual([
+      expect.objectContaining({ table: "availability_blocks", id: "blk-bad" }),
+    ]);
+  });
+
+  it("treats a channel block with no channels listed as closing every channel", async () => {
+    const { db } = fakeDb({
+      availabilityBlocks: [{ ...baseBlock, id: "blk-channel", targetKind: "channel" }],
+    });
+    const { snapshot } = await loadAvailabilitySnapshot("v1", "2026-11-05", "2026-11-05", now, {
+      db,
+    });
+    expect(snapshot.config.availabilityBlocks[0]).toMatchObject({
+      channels: ["online", "phone", "waitlist"],
     });
   });
 
@@ -410,7 +363,7 @@ describe("loadAvailabilitySnapshot", () => {
     ).rejects.toThrow(/not found/);
   });
 
-  it("reads the rows, not the legacy column, once a regular schedule exists", async () => {
+  it("reads the rows, not the legacy column, once a default weekly schedule exists", async () => {
     const { db } = fakeDb({ venue: { operatingHours: LEGACY_WEEK } });
     const { snapshot, source } = await loadAvailabilitySnapshot(
       "v1",
@@ -420,10 +373,10 @@ describe("loadAvailabilitySnapshot", () => {
       { db }
     );
     expect(source).toBe("rows");
-    expect(snapshot.config.schedules.map((s) => s.id)).toEqual(["sch1"]);
+    expect(snapshot.config.weeklySchedules.map((s) => s.id)).toEqual(["ws1"]);
   });
 
-  describe("venue the backfill has not reached (no regular schedule row)", () => {
+  describe("venue the backfill has not reached (no default weekly schedule row)", () => {
     it("builds the config in memory from the legacy operatingHours", async () => {
       const { db } = fakeDb(unmigrated(LEGACY_WEEK));
       const { snapshot, source, warnings } = await loadAvailabilitySnapshot(
@@ -435,26 +388,26 @@ describe("loadAvailabilitySnapshot", () => {
       );
       expect(source).toBe("legacy");
       expect(warnings).toEqual([]);
-      expect(snapshot.config.schedules.filter((s) => s.isRegular)).toHaveLength(1);
+      expect(snapshot.config.weeklySchedules.filter((s) => s.isDefault)).toHaveLength(1);
       // Thursday 17:00-22:00 at the venue's 30-minute interval, last seating 20:30.
-      const thursday = listSlots(snapshot, "2026-11-05", 2, "online", now);
+      const thursday = listSlotsV2(snapshot, "2026-11-05", 2, "online", now);
       expect(thursday.map((s) => s.minute)).toEqual([
         1020, 1050, 1080, 1110, 1140, 1170, 1200, 1230,
       ]);
       // Sunday is closed in the legacy column.
-      expect(listSlots(snapshot, "2026-11-08", 2, "online", now)).toEqual([]);
+      expect(listSlotsV2(snapshot, "2026-11-08", 2, "online", now)).toEqual([]);
     });
 
-    it("still applies date rule rows on top of the legacy-derived week", async () => {
+    it("still applies availability blocks on top of the legacy-derived week", async () => {
       const { db } = fakeDb({
         ...unmigrated(LEGACY_WEEK),
-        dateRules: [{ ...baseRule, id: "r-closed", endsOn: d("2026-11-05") }],
+        availabilityBlocks: [{ ...baseBlock, id: "blk-closed", endsOn: d("2026-11-05") }],
       });
       const { snapshot } = await loadAvailabilitySnapshot("v1", "2026-11-05", "2026-11-06", now, {
         db,
       });
-      expect(listSlots(snapshot, "2026-11-05", 2, "online", now)).toEqual([]);
-      expect(listSlots(snapshot, "2026-11-06", 2, "online", now).length).toBeGreaterThan(0);
+      expect(listSlotsV2(snapshot, "2026-11-05", 2, "online", now)).toEqual([]);
+      expect(listSlotsV2(snapshot, "2026-11-06", 2, "online", now).length).toBeGreaterThan(0);
     });
 
     it("closes only an unreadable or implausible day, one warning each, as legacy did", async () => {
@@ -480,17 +433,15 @@ describe("loadAvailabilitySnapshot", () => {
         expect.objectContaining({ table: "venues", reason: expect.stringContaining("tuesday") }),
       ]);
       expect(logger.warn).toHaveBeenCalledTimes(2);
-      expect(listSlots(snapshot, "2026-11-02", 2, "online", now)).toEqual([]); // Monday
-      expect(listSlots(snapshot, "2026-11-03", 2, "online", now)).toEqual([]); // Tuesday
-      const wednesday = listSlots(snapshot, "2026-11-04", 2, "online", now);
-      const thursday = listSlots(snapshot, "2026-11-05", 2, "online", now);
+      expect(listSlotsV2(snapshot, "2026-11-02", 2, "online", now)).toEqual([]); // Monday
+      expect(listSlotsV2(snapshot, "2026-11-03", 2, "online", now)).toEqual([]); // Tuesday
+      const wednesday = listSlotsV2(snapshot, "2026-11-04", 2, "online", now);
+      const thursday = listSlotsV2(snapshot, "2026-11-05", 2, "online", now);
       expect(wednesday.map((s) => s.minute)).toEqual(thursday.map((s) => s.minute));
       expect(thursday.length).toBeGreaterThan(0);
     });
 
     it("coerces settings the legacy loop read anyway, one warning each", async () => {
-      // 7.5: the legacy loop built invalid times (a 500); -15: it seated after closing.
-      // Neither can be reproduced, so the interval is the default 15 and the buffer 0.
       const { db } = fakeDb({
         ...unmigrated({ thursday: { open: "17:00", close: "19:00" } }),
         venue: {
@@ -512,8 +463,7 @@ describe("loadAvailabilitySnapshot", () => {
         expect.stringContaining("lastSeatingBuffer -15 read as 0"),
       ]);
       expect(logger.warn).toHaveBeenCalledTimes(2);
-      // 17:00 to 18:45 every 15 minutes: never at or after the 19:00 close.
-      expect(listSlots(snapshot, "2026-11-05", 2, "online", now).map((s) => s.minute)).toEqual([
+      expect(listSlotsV2(snapshot, "2026-11-05", 2, "online", now).map((s) => s.minute)).toEqual([
         1020, 1035, 1050, 1065, 1080, 1095, 1110, 1125,
       ]);
     });
@@ -538,7 +488,7 @@ describe("loadAvailabilitySnapshot", () => {
         }),
       ]);
       expect(logger.warn).toHaveBeenCalledOnce();
-      expect(listSlots(snapshot, "2026-11-05", 2, "online", now)).toEqual([]);
+      expect(listSlotsV2(snapshot, "2026-11-05", 2, "online", now)).toEqual([]);
     });
 
     it("is closed without a warning when nothing is configured at all", async () => {
@@ -553,7 +503,7 @@ describe("loadAvailabilitySnapshot", () => {
       expect(source).toBe("none");
       expect(unconfigured).toBe(true);
       expect(warnings).toEqual([]);
-      expect(listSlots(snapshot, "2026-11-05", 2, "online", now)).toEqual([]);
+      expect(listSlotsV2(snapshot, "2026-11-05", 2, "online", now)).toEqual([]);
     });
   });
 
@@ -564,65 +514,72 @@ describe("loadAvailabilitySnapshot", () => {
       "2026-11-05",
       "2026-11-05",
       now,
-      {
-        db,
-      }
+      { db }
     );
     expect(venueSettings).toEqual({ phone: "555-0100", minAdvanceBooking: 2 });
   });
 });
 
-describe("section closures (ADR-032)", () => {
+describe("section blocks (ADR-032 / ADR-041)", () => {
   const now = new Date("2026-11-01T12:00:00Z");
-  /** A section closure row, read with the tables its section holds at read time. */
-  const sectionRule = (tableIds: string[], extra: Record<string, unknown> = {}) => ({
-    ...baseRule,
-    id: "r-bar",
-    targetKind: "tables",
+  /** A section block row, read with the tables its section holds at read time. */
+  const sectionBlock = (tableIds: string[], extra: Record<string, unknown> = {}) => ({
+    ...baseBlock,
+    id: "blk-bar",
+    targetKind: "section",
     sectionId: "sec-bar",
     section: { tables: tableIds.map((id) => ({ id })) },
     endsOn: d("2026-11-05"),
     tables: [],
     ...extra,
   });
-  const load = (dateRules: unknown[]) =>
+  const load = (availabilityBlocks: unknown[]) =>
     loadAvailabilitySnapshot("v1", "2026-11-05", "2026-11-06", now, {
-      db: fakeDb({ dateRules }).db,
+      db: fakeDb({ availabilityBlocks }).db,
     });
 
-  it("expands a section rule to the section's tables as they are now", async () => {
-    const { snapshot } = await load([sectionRule(["t1"])]);
-    expect(snapshot.config.dateRules).toEqual([
-      expect.objectContaining({ id: "r-bar", sectionId: "sec-bar", tableIds: ["t1"] }),
+  it("expands a section block to the section's tables as they are now", async () => {
+    const { snapshot } = await load([sectionBlock(["t1"])]);
+    expect(snapshot.config.availabilityBlocks).toEqual([
+      expect.objectContaining({ id: "blk-bar", sectionId: "sec-bar", tableIds: ["t1"] }),
     ]);
   });
 
   it("blocks a table moved into the section and frees one moved out", async () => {
-    const inSection = await load([sectionRule(["t1"])]);
+    const inSection = await load([sectionBlock(["t1"])]);
     // The only table is in the closed section: nothing is bookable that day...
-    const blocked = listSlots(inSection.snapshot, "2026-11-05", 2, "online", now);
+    const blocked = listSlotsV2(inSection.snapshot, "2026-11-05", 2, "online", now);
     expect(blocked.length).toBeGreaterThan(0);
     expect(blocked.every((slot) => !slot.available && slot.reason === "no_table")).toBe(true);
 
-    const movedOut = await load([sectionRule([])]);
-    // ...and the same rule, with the table out of the section, books again.
-    expect(movedOut.snapshot.config.dateRules).toEqual([
-      expect.objectContaining({ id: "r-bar", tableIds: [] }),
+    const movedOut = await load([sectionBlock([])]);
+    // ...and the same block, with the table out of the section, books again.
+    expect(movedOut.snapshot.config.availabilityBlocks).toEqual([
+      expect.objectContaining({ id: "blk-bar", tableIds: [] }),
     ]);
-    const open = listSlots(movedOut.snapshot, "2026-11-05", 2, "online", now);
+    const open = listSlotsV2(movedOut.snapshot, "2026-11-05", 2, "online", now);
     expect(open.some((slot) => slot.available)).toBe(true);
   });
 
-  it("ignores the join rows of a section rule: membership decides", async () => {
-    const { snapshot } = await load([sectionRule(["t1"], { tables: [{ tableId: "stale" }] })]);
-    expect(snapshot.config.dateRules[0]?.tableIds).toEqual(["t1"]);
+  it("ignores the join rows of a section block: membership decides", async () => {
+    const { snapshot } = await load([sectionBlock(["t1"], { tables: [{ tableId: "stale" }] })]);
+    expect(snapshot.config.availabilityBlocks[0]).toMatchObject({ tableIds: ["t1"] });
   });
 
-  it("leaves a plain tables rule on its join rows", async () => {
+  it("leaves a plain table block on its join rows", async () => {
     const { snapshot } = await load([
-      sectionRule(["t9"], { id: "r-plain", sectionId: null, tables: [{ tableId: "t1" }] }),
+      sectionBlock(["t9"], {
+        id: "blk-plain",
+        targetKind: "table",
+        sectionId: null,
+        tables: [{ tableId: "t1" }],
+      }),
     ]);
-    expect(snapshot.config.dateRules[0]).toMatchObject({ id: "r-plain", tableIds: ["t1"] });
-    expect(snapshot.config.dateRules[0]).not.toHaveProperty("sectionId", "sec-bar");
+    expect(snapshot.config.availabilityBlocks[0]).toMatchObject({
+      id: "blk-plain",
+      targetKind: "table",
+      tableIds: ["t1"],
+    });
+    expect(snapshot.config.availabilityBlocks[0]).not.toHaveProperty("sectionId", "sec-bar");
   });
 });

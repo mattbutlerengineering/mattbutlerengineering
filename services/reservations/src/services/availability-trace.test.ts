@@ -21,26 +21,22 @@ const at = (hhmm: string) => new Date(`${DATE}T${hhmm}:00-08:00`);
 const snapshot: BookingSnapshot = {
   timezone: "America/Los_Angeles",
   config: {
-    schedules: [{ id: "regular", name: "Regular", kind: "regular", isRegular: true }],
     venueServices: [{ id: "vs-dinner", name: "Dinner", position: 0 }],
-    scheduleServices: [
-      {
-        id: "dinner",
-        scheduleId: "regular",
-        venueServiceId: "vs-dinner",
-        opensAt: 1020,
-        lastSeatingAt: 1080,
-        closesAt: 1200,
-        seating: { version: 1, interval: 30 },
-        bookingTypes: ["online", "phone"],
-        weekdays: [],
-        dayHours: { version: 1, sets: [] },
-      },
-    ],
-    assignments: [
-      { id: "as", scheduleId: "regular", weekdays: [0, 1, 2, 3, 4, 5, 6], precedence: 0 },
-    ],
-    dateRules: [],
+    weeklySchedules: [{ id: "regular", name: "Regular", isDefault: true }],
+    weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+      id: `dinner-${weekday}`,
+      weeklyScheduleId: "regular",
+      venueServiceId: "vs-dinner",
+      weekday,
+      opensAt: 1020,
+      lastSeatingAt: 1080,
+      closesAt: 1200,
+      seating: { version: 1, interval: 30 },
+      bookingTypes: ["online", "phone"],
+    })),
+    dateExceptions: [],
+    availabilityBlocks: [],
+    availabilityBlockTables: [],
   },
   tables: [
     {
@@ -72,6 +68,7 @@ const snapshot: BookingSnapshot = {
 function stubLoader() {
   vi.mocked(loadAvailabilitySnapshot).mockResolvedValue({
     snapshot,
+    snapshotV2: snapshot,
     version: 1,
     warnings: [],
     source: "rows",

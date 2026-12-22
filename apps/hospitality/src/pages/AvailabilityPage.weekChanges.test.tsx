@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Outlet, Route, Routes, useLocation } from "react-router";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
-import type { AvailabilityConfig, DateRule, VenueTeam } from "@mbe/types";
+import type { AvailabilityBlock, AvailabilityConfigV2, VenueTeam } from "@mbe/types";
 import { DEMO_WEEK_CONFIG } from "../utils/demo-week.fixture.js";
 
 /** "Next 7 days" under the page header (#9933), through the real page with the reads faked. */
@@ -28,6 +28,15 @@ vi.mock("../hooks/useFloorPlans.js", () => ({
   }),
 }));
 vi.mock("../hooks/useTables.js", () => ({ useTables: () => ({ data: [] }) }));
+vi.mock("../hooks/useAvailabilityV2.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useAvailabilityConfigV2: () => ({
+    data: { config: read.config, version: 1, source: "rows" },
+    isLoading: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+}));
 vi.mock("../hooks/useAvailability.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useAvailabilityDays: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
@@ -95,44 +104,45 @@ function renderPage(url = "/availability") {
   );
 }
 
-const closure = (id: string, date: string, extra: Partial<DateRule> = {}) =>
+const closure = (
+  id: string,
+  date: string,
+  extra: Record<string, unknown> = {}
+): AvailabilityBlock =>
   ({
     id,
-    kind: "closure",
     targetKind: "venue",
     startsOn: date,
     endsOn: date,
+    repeatWeekdays: [],
+    excludedDates: [],
     window: null,
+    source: "manual",
     ...extra,
-  }) as DateRule;
+  }) as AvailabilityBlock;
 
-const withRules = (...dateRules: DateRule[]): AvailabilityConfig => ({
+const withRules = (...availabilityBlocks: AvailabilityBlock[]): AvailabilityConfigV2 => ({
   ...DEMO_WEEK_CONFIG,
-  dateRules,
+  availabilityBlocks,
 });
 
-/** Dinner 5:00 PM to 2:00 AM (next day) every day: the service date stays yesterday until 2:00 AM. */
-const overnightDinner = (): AvailabilityConfig => ({
-  schedules: [{ id: "regular", name: "Regular week", kind: "regular", isRegular: true }],
+const overnightDinner = (): AvailabilityConfigV2 => ({
   venueServices: [{ id: "vs-dinner", name: "Dinner", position: 0 }],
-  scheduleServices: [
-    {
-      id: "ss-dinner",
-      scheduleId: "regular",
-      venueServiceId: "vs-dinner",
-      opensAt: 1020,
-      lastSeatingAt: 1440,
-      closesAt: 1560,
-      seating: { version: 1, interval: 15 },
-      bookingTypes: ["online", "phone"],
-      weekdays: [],
-      dayHours: { version: 1, sets: [] },
-    },
-  ],
-  assignments: [
-    { id: "as-regular", scheduleId: "regular", weekdays: [0, 1, 2, 3, 4, 5, 6], precedence: 0 },
-  ],
-  dateRules: [],
+  weeklySchedules: [{ id: "regular", name: "Regular week", isDefault: true }],
+  weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+    id: `ss-dinner-${weekday}`,
+    weeklyScheduleId: "regular",
+    venueServiceId: "vs-dinner",
+    weekday,
+    opensAt: 1020,
+    lastSeatingAt: 1440,
+    closesAt: 1560,
+    seating: { version: 1, interval: 15 },
+    bookingTypes: ["online", "phone"],
+  })),
+  dateExceptions: [],
+  availabilityBlocks: [],
+  availabilityBlockTables: [],
 });
 
 const week = () => screen.getByRole("region", { name: "Next 7 days" });
@@ -172,10 +182,9 @@ describe("AvailabilityPage: Next 7 days", () => {
   it("names a section closure by its section", () => {
     read.config = withRules(
       closure("patio", "2026-11-07", {
-        targetKind: "tables",
+        targetKind: "section",
         sectionId: "sec-patio",
-        tableIds: ["t1"],
-      } as Partial<DateRule>)
+      })
     );
     renderPage();
     expect(within(week()).getByText("Sat, Nov 7 · Patio closed")).toBeInTheDocument();

@@ -19,9 +19,11 @@ import {
  * synthetic OIDC session (auth.setup.ts skipped; no Auth0 E2E creds locally). They are not the
  * Owner's human-timed walkthrough, which no test here claims to have run or passed.
  */
-interface DinnerRow {
-  readonly weekdays: readonly number[];
-  readonly dayHours: { readonly sets: ReadonlyArray<{ readonly weekdays: readonly number[] }> };
+interface WeeklyScheduleServiceRow {
+  readonly weekday: number;
+  readonly opensAt: number;
+  readonly lastSeatingAt: number;
+  readonly closesAt: number;
 }
 
 test.describe("Interaction guards (agent stand-in counts)", () => {
@@ -72,15 +74,29 @@ test.describe("Interaction guards (agent stand-in counts)", () => {
     await expect(mockedPage.getByTestId(/^availability-day-/).first()).toBeVisible();
     expect(direct.savedBody()).toMatchObject({ expectedVersion: 3 });
 
-    // Dinner Tue–Sun, closing later on Fri and Sat (the base hours keep Tue–Thu and Sun, the set
-    // carries Fri and Sat).
-    const dinner = (body: Record<string, unknown> | null) => {
-      const rows = (body?.changes as { upsert: { scheduleServices?: DinnerRow[] } }).upsert
-        .scheduleServices;
-      return rows?.find((row) => row.dayHours.sets.length > 0);
+    // Dinner Tue–Sun, closing later on Fri and Sat.
+    const dinnerRows = (body: Record<string, unknown> | null) => {
+      const rows = (
+        body?.changes as { upsert: { weeklyScheduleServices?: WeeklyScheduleServiceRow[] } }
+      ).upsert.weeklyScheduleServices;
+      return rows?.filter((row) => row.opensAt === 1020) ?? [];
     };
-    expect(dinner(direct.savedBody())?.dayHours.sets.map((set) => set.weekdays)).toEqual([[5, 6]]);
-    expect(dinner(direct.savedBody())?.weekdays).toEqual([2, 3, 4, 0]);
+    const dinner = dinnerRows(direct.savedBody());
+    const fridayClose = dinner.find((row) => row.weekday === 5)?.closesAt;
+    const tuesdayClose = dinner.find((row) => row.weekday === 2)?.closesAt;
+    expect(dinner.map((row) => row.weekday).sort()).toEqual([0, 2, 3, 4, 5, 6]);
+    expect(
+      dinner
+        .filter((row) => row.closesAt === fridayClose)
+        .map((row) => row.weekday)
+        .sort()
+    ).toEqual([5, 6]);
+    expect(
+      dinner
+        .filter((row) => row.closesAt === tuesdayClose)
+        .map((row) => row.weekday)
+        .sort()
+    ).toEqual([0, 2, 3, 4]);
 
     test.info().annotations.push({
       type: "interactions (agent stand-in)",

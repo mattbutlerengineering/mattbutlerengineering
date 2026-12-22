@@ -1,15 +1,12 @@
 import type { TFunction } from "i18next";
 import {
-  buildLegacyConfig,
   MAX_PAST_MIDNIGHT_SPAN,
   normalizeLegacyHours,
-  validateConfig,
+  validateConfigV2,
   WEEKDAYS,
-  type LegacyHours,
 } from "@mbe/availability";
 import {
   SERVICE_NAME_MAX_LENGTH,
-  coveredDays,
   draftToConfig,
   draftToLegacyHours,
   minutesOf,
@@ -150,10 +147,11 @@ export function validateDraft(
     config.venueServices.map((vs) => [vs.id, draft.services[vs.position]])
   );
   const serviceAt = (path: string) => {
-    const row = config.scheduleServices[Number(/scheduleServices\[(\d+)\]/.exec(path)?.[1])];
+    const row =
+      config.weeklyScheduleServices[Number(/weeklyScheduleServices\[(\d+)\]/.exec(path)?.[1])];
     return row ? serviceByVenueService.get(row.venueServiceId) : undefined;
   };
-  const overlaps = validateConfig(config)
+  const overlaps = validateConfigV2(config)
     .filter((issue) => issue.code === "overlap")
     .flatMap((issue): QuickSetupIssue[] => {
       const service = serviceAt(issue.path);
@@ -173,7 +171,7 @@ export function validateDraft(
         },
       ];
     });
-  return [...overlaps, ...spanIssues(draft, options.legacyReader === true), ...daysIssue];
+  return [...overlaps, ...spanIssues(draft), ...daysIssue];
 }
 
 /**
@@ -250,7 +248,7 @@ export function previewOverlapReason(
  * (`normalizeLegacyHours` + `buildLegacyConfig`) so the thresholds are not copied here, and
  * blame the latest-closing service.
  */
-function spanIssues(draft: QuickSetupDraft, legacyReader: boolean): QuickSetupIssue[] {
+function spanIssues(draft: QuickSetupDraft): QuickSetupIssue[] {
   const read = normalizeLegacyHours(draftToLegacyHours(draft));
   const tooLong =
     read.ok &&
@@ -259,24 +257,10 @@ function spanIssues(draft: QuickSetupDraft, legacyReader: boolean): QuickSetupIs
         (w) => w.wrapped === true && w.close - w.open > MAX_PAST_MIDNIGHT_SPAN
       )
     );
-  const code: QuickSetupIssueCode | null = tooLong
-    ? "span_too_long"
-    : legacyReader && read.ok && hasClosedDay(draft, read.hours)
-      ? "legacy_closed_day"
-      : null;
-  if (code === null) return [];
+  if (!tooLong) return [];
   const latest = draft.services.reduce<{ id: string; closesAt: number } | null>((acc, s) => {
     const m = minutesOf(s);
     return m && (!acc || m.closesAt > acc.closesAt) ? { id: s.id, closesAt: m.closesAt } : acc;
   }, null);
-  return latest ? [{ serviceId: latest.id, field: "closes", code }] : [];
-}
-
-/** True when a day the draft opens gets no assignment from the legacy reader (read as closed). */
-function hasClosedDay(draft: QuickSetupDraft, hours: LegacyHours): boolean {
-  let n = 0;
-  const built = buildLegacyConfig({ hours, today: "1970-01-01", newId: () => `legacy-${++n}` });
-  if (!built.ok) return false;
-  const open = new Set(built.config.assignments.flatMap((a) => a.weekdays));
-  return coveredDays(draft).some((day) => !open.has(day));
+  return latest ? [{ serviceId: latest.id, field: "closes", code: "span_too_long" }] : [];
 }

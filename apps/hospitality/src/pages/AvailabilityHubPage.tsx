@@ -18,7 +18,6 @@ import { shortDate } from "../components/availability/hub/hub-text.js";
 import { HubCloseMenu } from "../components/availability/hub/HubCloseMenu.js";
 import { HubRow, type HubRowAction } from "../components/availability/hub/HubRow.js";
 import { SetupProgressStrip } from "../components/availability/hub/SetupProgressStrip.js";
-import type { SpecialDateRule } from "../components/availability/special-dates.js";
 import { takeHubReturnRow } from "../components/availability/hub-return-focus.js";
 import { shownOnlinePause } from "../components/availability/close-draft.js";
 import { TodayLine } from "../components/availability/TodayLine.js";
@@ -172,9 +171,7 @@ function HubRules({ scope, rows }: HubRulesProps) {
   const pause = rows[3].pause;
   const pauseRule =
     isManager && pause?.source === "closure" && pause.inForce
-      ? config?.dateRules.find(
-          (r): r is SpecialDateRule => r.kind === "closure" && r.id === pause.ruleId
-        )
+      ? config?.availabilityBlocks.find((b) => !b.deletedAt && b.id === pause.ruleId)
       : undefined;
 
   return (

@@ -280,7 +280,7 @@ export function CommandPalette({
     const { minutes } = activeCard;
     setActiveCard({ kind: "pauseConfirm", minutes, busy: true });
     try {
-      const state = await api.availability.getConfig(selectedVenue.id);
+      const state = await api.availability.getConfigV2(selectedVenue.id);
       const now = new Date();
       const timeZone = resolveTimeZone(selectedVenue.ianaTimezone) ?? "UTC";
       const serviceDate = currentServiceDate(state.config, timeZone, now);

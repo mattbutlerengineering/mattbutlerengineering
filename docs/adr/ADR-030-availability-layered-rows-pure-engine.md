@@ -2,7 +2,7 @@
 id: ADR-030
 title: Venue Availability as Layered Rows with Typed Payloads, Resolved by One Pure Engine
 status: active
-amended_by: ADR-031, ADR-037
+amended_by: ADR-037, ADR-041
 date: 2026-10-25
 ---
 
@@ -29,6 +29,7 @@ Today, availability rules are also enforced in only one of seven booking paths. 
 ## Decision
 
 1. **Layers are rows.** `Schedule`, `VenueService`, `ScheduleService`, `ScheduleAssignment` and `DateRule` (plus `DateRuleTable`, and later `ServiceArea`, `Policy` and `Event`) are venue-scoped tables under ADR-026 RLS. Each has a stable id, an author and a lifespan.
+   > **Amended by [ADR-041](ADR-041-venue-config-folds-into-three-concepts.md) (2026-12-22, `#12841`):** The five legacy layer tables (`Schedule`, `ScheduleService`, `ScheduleAssignment`, `DateRule`, `DateRuleTable`) are superseded by ADR-041's three concepts (`WeeklySchedule`/`WeeklyScheduleService`, `DateException`, `AvailabilityBlock`/`AvailabilityBlockTable`). `VenueService` and Decisions 2 (FKs + versioned JSONB), 3 (pure `@mbe/availability` engine, as amended by ADR-037), and 4 (`Venue.availabilityVersion` CAS + `AvailabilityChange`) remain active.
 2. **References are foreign-key columns, and value bundles are versioned jsonb.** A field that points at another row (a service, section, table, schedule, policy or event) is a column or a join row. A field that is only a bundle of values (seating times, turn times, pacing, a time window, the Tonight payload) is jsonb with a `version` and a zod schema in `@mbe/types`. Every jsonb field is parsed on read, never cast. An unknown version resolves as closed, with a warning.
 3. **One pure engine, `@mbe/availability`, resolves the stack.** It takes an in-memory snapshot and returns the resolved service day, the slots, a bookability verdict (ok, soft limit, or hard), and the explanation of each layer. Every booking path, the live preview, the calendar and closure rebooking offers all call it. It has no database, framework or clock dependency.
 4. **Each venue has a single version counter.** `Venue.availabilityVersion` is compared and set on every configuration write. A stale write gets a 409 that names the change that won. Every change writes an `AvailabilityChange` audit row with its inverse, for history and undo.

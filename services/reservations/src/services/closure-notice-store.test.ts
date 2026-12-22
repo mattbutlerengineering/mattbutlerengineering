@@ -78,7 +78,8 @@ describe("loadNoticeOutcome", () => {
       action: "cancel",
       deliveries: {},
       rebookedReservationId: null,
-      dateRule: { guestMessage: null },
+      dateException: { guestMessage: null },
+      availabilityBlock: null,
       venue: { name: "Rialto", ianaTimezone: "America/Los_Angeles" },
       reservation: {
         date: new Date("2026-10-21"),
@@ -217,7 +218,8 @@ describe("loadNoticeOutcome", () => {
 describe("listSummaries", () => {
   const row = (id: string, action: string, startTime: Date) => ({
     id,
-    dateRuleId: "r1",
+    dateExceptionId: "r1",
+    availabilityBlockId: null,
     action,
     deliveries: {},
     rebookedReservationId: null,
@@ -304,7 +306,7 @@ describe("listNotifiable", () => {
       expect.objectContaining({
         where: {
           venueId: "v1",
-          OR: [{ dateExceptionId: "r1" }, { availabilityBlockId: "r1" }, { dateRuleId: "r1" }],
+          OR: [{ dateExceptionId: "r1" }, { availabilityBlockId: "r1" }],
           action: { not: "keep_silent" },
         },
       })

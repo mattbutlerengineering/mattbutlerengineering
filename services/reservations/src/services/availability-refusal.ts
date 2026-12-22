@@ -5,7 +5,7 @@ import type {
   StrandedReservation,
 } from "@mbe/types";
 import { inVenueTransaction } from "./in-venue-transaction.js";
-import type { ReferenceIssue } from "./availability-config-plan.js";
+import type { ReferenceIssue } from "./availability-config-plan-v2.js";
 import type { Prisma, PrismaClient } from "../generated/prisma/index.js";
 
 export interface RefusalIssue {

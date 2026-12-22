@@ -1,4 +1,4 @@
-import type { AvailabilityConfig } from "@mbe/types";
+import type { AvailabilityConfigV2 } from "@mbe/types";
 import { availabilityPath, isTodaysPage, parseAvailabilityEntry } from "../availability-address.js";
 import type { ResourceId } from "../../../resource-identity/registry.js";
 import { resourceForAddress } from "../../../resource-identity/resource-for-path.js";
@@ -50,7 +50,7 @@ export interface RailGroup {
 
 export interface RailInput {
   /** `null` while the config loads: the rules still show, with no records under them yet. */
-  readonly config: AvailabilityConfig | null;
+  readonly config: AvailabilityConfigV2 | null;
   /** The service date superseded regular weeks are judged on (`currentServiceDate`). */
   readonly serviceDate: string;
   readonly floorPlans: readonly { readonly id: string; readonly name: string }[] | null;

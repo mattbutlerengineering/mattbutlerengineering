@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import type { AvailabilityConfig, DateRule, HolidayDecision } from "@mbe/types";
+import type { AvailabilityBlock, AvailabilityConfigV2, HolidayDecision } from "@mbe/types";
 
 const read = vi.hoisted(() => ({
   decisions: [] as HolidayDecision[] | undefined,
@@ -27,12 +27,13 @@ const VENUE = {
   selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
 } as VenueContextValue;
 
-const config = (...dateRules: DateRule[]): AvailabilityConfig => ({
-  schedules: [],
+const config = (...availabilityBlocks: AvailabilityBlock[]): AvailabilityConfigV2 => ({
   venueServices: [],
-  scheduleServices: [],
-  assignments: [],
-  dateRules,
+  weeklySchedules: [],
+  weeklyScheduleServices: [],
+  dateExceptions: [],
+  availabilityBlocks,
+  availabilityBlockTables: [],
 });
 
 const decision = (serviceDate: string): HolidayDecision => ({
@@ -41,16 +42,23 @@ const decision = (serviceDate: string): HolidayDecision => ({
   createdAt: "2026-11-01T00:00:00Z",
 });
 
-const closure = (startsOn: string, endsOn = startsOn) =>
-  ({ id: `c-${startsOn}`, kind: "closure", targetKind: "venue", startsOn, endsOn }) as DateRule;
+const closure = (startsOn: string, endsOn = startsOn): AvailabilityBlock => ({
+  id: `c-${startsOn}`,
+  targetKind: "venue",
+  startsOn,
+  endsOn,
+  repeatWeekdays: [],
+  excludedDates: [],
+  source: "manual",
+});
 
-function renderNudge(rules: DateRule[] = [], today = "2026-11-08", serviceDate = today) {
+function renderNudge(blocks: AvailabilityBlock[] = [], today = "2026-11-08", serviceDate = today) {
   const onPlan = vi.fn();
   render(
     <VenueContext value={VENUE}>
       <NextHolidayNudge
         venueId="venue-1"
-        config={config(...rules)}
+        config={config(...blocks)}
         today={today}
         serviceDate={serviceDate}
         onPlan={onPlan}
@@ -71,7 +79,6 @@ describe("NextHolidayNudge", () => {
     expect(screen.getByText("Thanksgiving is Thu, Nov 26 and isn't planned yet.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Plan holidays" }));
     expect(onPlan).toHaveBeenCalledTimes(1);
-    // The decisions are read for the same twelve months Special dates reads.
     expect(read.params).toEqual({ venueId: "venue-1", from: "2026-11-08", to: "2027-11-08" });
   });
 
@@ -87,7 +94,7 @@ describe("NextHolidayNudge", () => {
     expect(screen.queryByText(/isn't planned yet/)).toBeNull();
   });
 
-  it("counts a rule this flow does not own, a range over the date, as decided", () => {
+  it("counts a block this flow does not own, a range over the date, as decided", () => {
     renderNudge([closure("2026-11-20", "2026-11-30")]);
     expect(screen.queryByText(/isn't planned yet/)).toBeNull();
   });
@@ -98,7 +105,6 @@ describe("NextHolidayNudge", () => {
     expect(screen.getByText("Christmas Day is Fri, Dec 25 and isn't planned yet.")).toBeTruthy();
   });
 
-  // "Next 7 days" lists the week's undecided holidays, so one holiday never shows on two lines.
   it("says nothing about a holiday 3 days out: Next 7 days lists it", () => {
     renderNudge([], "2026-11-23");
     expect(screen.queryByText(/Thanksgiving is/)).toBeNull();
@@ -114,12 +120,9 @@ describe("NextHolidayNudge", () => {
     expect(screen.getByText("Thanksgiving is Thu, Nov 26 and isn't planned yet.")).toBeTruthy();
   });
 
-  // After midnight in an overnight service the service date is yesterday, so Next 7 days (from
-  // the day after it) ends at today + 6: a holiday at today + 7 is the nudge's.
   it("nudges for a holiday 7 days out while last night's service is still open", () => {
     renderNudge([], "2026-11-19", "2026-11-18");
     expect(screen.getByText("Thanksgiving is Thu, Nov 26 and isn't planned yet.")).toBeTruthy();
-    // The decisions are still read from the calendar date, the key Special dates shares.
     expect(read.params).toEqual({ venueId: "venue-1", from: "2026-11-19", to: "2027-11-19" });
   });
 

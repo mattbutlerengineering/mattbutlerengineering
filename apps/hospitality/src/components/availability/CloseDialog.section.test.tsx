@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { MemoryRouter } from "react-router";
 import { QueryClient } from "@tanstack/react-query";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
-import type { AvailabilityConfigState, FloorPlanSection, Table } from "@mbe/types";
+import type { AvailabilityConfigV2State, FloorPlanSection, Table } from "@mbe/types";
 
 vi.mock("../../hooks/useApiClient.js", async () => {
   const { fakeApi } = await import("./closure-api-test-helpers.js");
@@ -13,7 +13,7 @@ vi.mock("@mbe/auth/react", () => ({ useAuth: () => ({ user: { id: "auth0|me" } }
 
 import { CloseDialog } from "./CloseDialog.js";
 import { chooseWhat, openWhat } from "./close-dialog-test-helpers.js";
-import { fixtureConfig } from "./resolved-day-fixtures.js";
+import { fixtureConfigV2 } from "./test-fixture-v2.js";
 import { apiWrapper, fakeApi, resetFakeApi } from "./closure-api-test-helpers.js";
 
 const DATE = "2026-12-24";
@@ -30,7 +30,11 @@ async function settle() {
 }
 
 function renderDialog(extra: Partial<React.ComponentProps<typeof CloseDialog>> = {}) {
-  const state: AvailabilityConfigState = { config: fixtureConfig(), version: 7, source: "rows" };
+  const state: AvailabilityConfigV2State = {
+    config: fixtureConfigV2(),
+    version: 7,
+    source: "rows",
+  };
   return render(
     <MemoryRouter>
       <ToastProvider>
@@ -68,7 +72,7 @@ describe("CloseDialog: One section (ADR-032)", () => {
   });
 
   it("closes one named section: a tables closure that names it and carries its tables", async () => {
-    fakeApi.availability.createClosure.mockResolvedValue({
+    fakeApi.availability.createClosureV2.mockResolvedValue({
       ruleId: "rule",
       version: 8,
       changeId: "c",
@@ -85,13 +89,11 @@ describe("CloseDialog: One section (ADR-032)", () => {
     await waitFor(() => expect(primary).toBeEnabled());
     fireEvent.click(primary);
 
-    await waitFor(() => expect(fakeApi.availability.createClosure).toHaveBeenCalled());
-    const [, body] = fakeApi.availability.createClosure.mock.calls[0]!;
-    expect(body.rule).toMatchObject({
-      kind: "closure",
-      targetKind: "tables",
+    await waitFor(() => expect(fakeApi.availability.createClosureV2).toHaveBeenCalled());
+    const [, body] = fakeApi.availability.createClosureV2.mock.calls[0]!;
+    expect(body.target.block).toMatchObject({
+      targetKind: "section",
       sectionId: "sec-bar",
-      tableIds: ["t1", "t2"],
       startsOn: DATE,
       endsOn: DATE,
     });

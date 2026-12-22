@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import Fastify, { type FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineEndpoint, SeatingSchema, TonightPayloadSchema } from "@mbe/types";
+import { defineEndpoint, SeatingSchema, TonightChangeSchema } from "@mbe/types";
 import { registerEndpoint } from "./register-endpoint.js";
 
 // #7722: the response schema strips `required`, so every branch of a union of
@@ -13,7 +13,7 @@ const getUnions = defineEndpoint({
   responses: {
     200: {
       description: "Unions",
-      body: z.object({ data: z.object({ payload: TonightPayloadSchema }) }),
+      body: z.object({ data: z.object({ payload: TonightChangeSchema }) }),
     },
   },
 });
@@ -50,13 +50,13 @@ async function serialize(
 }
 
 describe("union branches survive response serialization (#7722)", () => {
-  it.each([{ stop: { from: 0, to: 2880 } }, { closeAt: 1260 }, { pacing: { covers: 4 } }])(
-    "keeps the Tonight payload %j",
-    async (change) => {
-      const payload = { version: 1, ...change };
-      expect(await serialize(getUnions, { payload }, "/v1/unions")).toEqual({ data: { payload } });
-    }
-  );
+  it.each([
+    { type: "stop_window", from: 0, to: 2880 },
+    { type: "close_early", closeAt: 1260 },
+    { type: "pacing", covers: 4 },
+  ])("keeps the Tonight change %j", async (payload) => {
+    expect(await serialize(getUnions, { payload }, "/v1/unions")).toEqual({ data: { payload } });
+  });
 
   it.each([{ interval: 15 }, { fixed: [1080, 1140] }])("keeps the seating %j", async (change) => {
     const data = { version: 1, ...change };

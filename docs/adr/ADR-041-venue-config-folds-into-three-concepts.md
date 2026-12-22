@@ -2,13 +2,14 @@
 id: ADR-041
 title: Venue Availability Config Folds into Weekly Schedule, Date Exception and Block
 status: active
-provisional: true
+supersedes: ADR-031, ADR-032
+amends: ADR-030
 date: 2026-11-28
 ---
 
 # ADR-041: Venue Availability Config Folds into Weekly Schedule, Date Exception and Block
 
-> **Status: provisional** (`status: active` with `provisional: true`, because the ADR structural check accepts only `active`, `superseded` and `deprecated`). This records the target the Owner agreed on 2026-11-28, expanded by the #10478 architecture design on 2026-12-19 ([`docs/features/availability-config-fold/architecture.md`](../features/availability-config-fold/architecture.md)). It is not yet built: `#10476`, `#10479` and `#10480` land first. When Stage 7 of #10478 completes and the legacy tables are dropped, this ADR will be confirmed (removing `provisional: true`) and will supersede decision 1 of [ADR-030](ADR-030-availability-layered-rows-pure-engine.md), [ADR-031](ADR-031-regular-week-service-days-and-hour-sets.md) and [ADR-032](ADR-032-section-closure-is-a-tables-rule-that-remembers-its-section.md). Until then those three stay in force.
+> **Confirmed 2026-12-22** (Stage 7, `#12841`). Supersedes [ADR-031](ADR-031-regular-week-service-days-and-hour-sets.md) and [ADR-032](ADR-032-section-closure-is-a-tables-rule-that-remembers-its-section.md), and amends decision 1 of [ADR-030](ADR-030-availability-layered-rows-pure-engine.md). Full specification: [`docs/features/availability-config-fold/architecture.md`](../features/availability-config-fold/architecture.md).
 
 ## Context
 
@@ -38,9 +39,7 @@ Limits only tighten on the way down. A service can lower the venue's pacing or p
 - `VenueHolidayDecision` (`open_as_usual`) remains unchanged outside the engine.
 - Migration runs expand → shadow → cutover → contract, gated by a first-written 368-day per-venue per-date `ResolvedDay` equality test (`packages/availability/src/__tests__/config-fold-equality.test.ts`). Full specification: [`docs/features/availability-config-fold/architecture.md`](../features/availability-config-fold/architecture.md).
 
-## Drafted Supersession Notes (Apply on Stage 7 Cutover)
-
-When the final Stage 7 cleanup PR drops the legacy V1 tables:
+## Supersessions Applied in Stage 7 (`#12841`)
 
 - **ADR-030 (Decision 1 amended):** `Schedule`, `ScheduleService`, `ScheduleAssignment`, `DateRule` and `DateRuleTable` are replaced by ADR-041's `WeeklySchedule`, `WeeklyScheduleService`, `DateException`, `AvailabilityBlock` and `AvailabilityBlockTable` (`VenueService` stays). Decisions 2 (FKs + versioned JSONB), 3 (pure `@mbe/availability` engine, as amended by ADR-037) and 4 (`Venue.availabilityVersion` CAS + `AvailabilityChange`) remain active. `docs/adr/README.md`: `amended (by ADR-037, ADR-041)`.
 - **ADR-031 (superseded by ADR-041):** `ScheduleService.{weekdays, dayHours}` hour sets are replaced by explicit per-weekday `WeeklyScheduleService` rows (`@@unique([weeklyScheduleId, venueServiceId, weekday])`). `docs/adr/README.md`: `superseded (by ADR-041)`.

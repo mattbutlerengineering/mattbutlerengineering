@@ -8,11 +8,11 @@ vi.mock("./database.js", async () => {
       table: { findMany: vi.fn() },
       reservation: { findMany: vi.fn() },
       reservationHold: { findMany: vi.fn() },
-      schedule: { findMany: vi.fn() },
       venueService: { findMany: vi.fn() },
-      scheduleService: { findMany: vi.fn() },
-      scheduleAssignment: { findMany: vi.fn() },
-      dateRule: { findMany: vi.fn() },
+      weeklySchedule: { findMany: vi.fn() },
+      weeklyScheduleService: { findMany: vi.fn() },
+      dateException: { findMany: vi.fn() },
+      availabilityBlock: { findMany: vi.fn() },
     },
   });
 });
@@ -68,42 +68,31 @@ function stubTables(...tables: ReturnType<typeof table>[]) {
 
 /** One regular Dinner service, seatings at 18:00 and 19:00 local. */
 function stubDinner() {
-  vi.mocked(prisma.schedule.findMany).mockResolvedValueOnce([
+  vi.mocked(prisma.weeklySchedule.findMany).mockResolvedValueOnce([
     {
-      id: "s1",
+      id: "ws1",
       venueId: VENUE_ID,
       name: "Regular week",
-      kind: "regular",
-      isRegular: true,
+      isDefault: true,
       archivedAt: null,
     },
   ] as never);
   vi.mocked(prisma.venueService.findMany).mockResolvedValueOnce([
     { id: "vs-dinner", name: "Dinner", venueId: VENUE_ID, position: 0, archivedAt: null },
   ] as never);
-  vi.mocked(prisma.scheduleService.findMany).mockResolvedValueOnce([
+  vi.mocked(prisma.weeklyScheduleService.findMany).mockResolvedValueOnce([
     {
-      id: "ss0",
+      id: "wss0",
       venueId: VENUE_ID,
-      scheduleId: "s1",
+      weeklyScheduleId: "ws1",
       venueServiceId: "vs-dinner",
+      weekday: 2,
       opensAt: 1080,
       lastSeatingAt: 1140,
       closesAt: 1200,
       seating: { version: 1, interval: 60 },
       bookingTypes: ["online", "phone"],
       rules: {},
-    },
-  ] as never);
-  vi.mocked(prisma.scheduleAssignment.findMany).mockResolvedValueOnce([
-    {
-      id: "a1",
-      venueId: VENUE_ID,
-      scheduleId: "s1",
-      weekdays: [2],
-      startsOn: null,
-      endsOn: null,
-      precedence: 0,
     },
   ] as never);
 }
@@ -140,11 +129,11 @@ beforeEach(() => {
   for (const delegate of [
     prisma.reservation,
     prisma.reservationHold,
-    prisma.schedule,
     prisma.venueService,
-    prisma.scheduleService,
-    prisma.scheduleAssignment,
-    prisma.dateRule,
+    prisma.weeklySchedule,
+    prisma.weeklyScheduleService,
+    prisma.dateException,
+    prisma.availabilityBlock,
   ]) {
     vi.mocked(delegate.findMany).mockResolvedValue([] as never);
   }

@@ -1,10 +1,10 @@
 import {
   GUEST_MESSAGE_MAX_LENGTH,
+  type AvailabilityBlock,
   type ClosureAction,
   type ClosureImpact,
-  type DateRule,
 } from "@mbe/types";
-import { buildCloseRule, type OutcomeCounts } from "./close-draft.js";
+import { buildCloseBlock, type OutcomeCounts } from "./close-draft.js";
 
 /**
  * The Add special date sheet's draft (ux.md F6): rows of one date each, saved together as
@@ -79,10 +79,10 @@ export function ruleItems(
   form: AddDatesForm,
   today: string,
   idFor: (rowKey: string) => string
-): { readonly rowKey: string; readonly rule: DateRule }[] {
+): { readonly rowKey: string; readonly block: AvailabilityBlock }[] {
   return form.rows.flatMap((row) => {
     if (row.kind !== "closed") return [];
-    const rule = buildCloseRule(
+    const block = buildCloseBlock(
       {
         what: { kind: "venue" },
         when: { kind: "date", date: row.date },
@@ -93,7 +93,7 @@ export function ruleItems(
       idFor(row.key),
       today
     );
-    return rule ? [{ rowKey: row.key, rule }] : [];
+    return block ? [{ rowKey: row.key, block }] : [];
   });
 }
 

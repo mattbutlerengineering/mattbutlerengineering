@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
-import type { AvailabilityConfigState } from "@mbe/types";
+import type { AvailabilityConfigV2State } from "@mbe/types";
 import { useAvailabilityScope } from "../hooks/useAvailabilityScope.js";
 import { AvailabilityLayout } from "./AvailabilityLayout.js";
 
@@ -18,6 +18,9 @@ const pauseProps = vi.hoisted(() => vi.fn());
 
 vi.mock("../contexts/VenueContext.js", () => ({ useVenue: () => venue }));
 vi.mock("../hooks/useFloorPlans.js", () => ({ useFloorPlans: () => ({ data: undefined }) }));
+vi.mock("../hooks/useAvailabilityV2.js", () => ({
+  useAvailabilityConfigV2: () => ({ data: config.data, error: null, refetch: vi.fn() }),
+}));
 vi.mock("../hooks/useAvailability.js", () => ({
   useAvailabilityConfig: () => ({ data: config.data, error: null, refetch: vi.fn() }),
   useRevertAvailabilityChange: () => ({ mutateAsync: vi.fn() }),
@@ -72,17 +75,18 @@ vi.mock("../components/availability/PauseOnlineDialog.js", () => ({
   },
 }));
 
-const STATE = {
+const STATE: AvailabilityConfigV2State = {
   config: {
-    schedules: [],
     venueServices: [],
-    scheduleServices: [],
-    assignments: [],
-    dateRules: [],
+    weeklySchedules: [],
+    weeklyScheduleServices: [],
+    dateExceptions: [],
+    availabilityBlocks: [],
+    availabilityBlockTables: [],
   },
   version: 7,
   source: "rows",
-} as unknown as AvailabilityConfigState;
+};
 
 const onSelectionSaved = vi.fn();
 const MANY = Array.from({ length: 25 }, (_, i) => `2026-12-${String(i + 1).padStart(2, "0")}`);

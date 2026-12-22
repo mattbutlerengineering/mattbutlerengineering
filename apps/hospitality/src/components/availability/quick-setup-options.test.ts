@@ -1,8 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { weekKey } from "./change-week-draft.js";
 import { draftBlock, draftService } from "./quick-setup-demo.fixture.js";
 import { DEFAULT_KEPT, type KeptHours, type QuickSetupDraft } from "./quick-setup-draft.js";
 import { setServiceKept, shownKept } from "./quick-setup-options.js";
+
+const normalizeKept = (kept?: KeptHours) =>
+  kept ? { seating: kept.seating, bookingTypes: [...kept.bookingTypes].sort() } : undefined;
+const weekKey = (draft: QuickSetupDraft): string =>
+  JSON.stringify({
+    days: draft.days,
+    services: draft.services.map((s) => ({
+      ...s,
+      kept: normalizeKept(s.kept),
+      blocks: s.blocks.map(({ ownKept: _ownKept, ...b }) => ({
+        ...b,
+        kept: normalizeKept(b.kept),
+      })),
+    })),
+  });
 
 const STORED: KeptHours = { seating: { version: 1, interval: 30 }, bookingTypes: ["phone"] };
 const NEXT: KeptHours = { seating: { version: 1, interval: 20 }, bookingTypes: ["phone"] };

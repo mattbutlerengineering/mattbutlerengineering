@@ -62,7 +62,7 @@ const INPUT = { venueId: "v" } as never;
 /** The transactions, faked: each answers what the test says it decided. */
 const commits = (outcome: unknown) => {
   const run = vi.fn(async () => outcome as never);
-  return { run, closure: { create: run, createMany: run, reopen: run } };
+  return { run, closure: { createV2: run, createManyV2: run, reopenV2: run } };
 };
 
 const FULL_ORDER = [
@@ -76,13 +76,17 @@ const FULL_ORDER = [
 describe("a transaction that throws", () => {
   type Verb = (p: ReturnType<typeof ports>, commit: () => Promise<never>) => Promise<unknown>;
   const closures = (p: ReturnType<typeof ports>, commit: () => Promise<never>) =>
-    createClosureCommandService(p.effects, { create: commit, createMany: commit, reopen: commit });
+    createClosureCommandService(p.effects, {
+      createV2: commit,
+      createManyV2: commit,
+      reopenV2: commit,
+    });
   const input = (p: ReturnType<typeof ports>) => ({ venueId: "v", log: p.log }) as never;
 
   it.each<[string, Verb]>([
-    ["create", (p, commit) => closures(p, commit).create(input(p))],
-    ["createMany", (p, commit) => closures(p, commit).createMany(input(p))],
-    ["reopen", (p, commit) => closures(p, commit).reopen(input(p))],
+    ["createV2", (p, commit) => closures(p, commit).createV2(input(p))],
+    ["createManyV2", (p, commit) => closures(p, commit).createManyV2(input(p))],
+    ["reopenV2", (p, commit) => closures(p, commit).reopenV2(input(p))],
     [
       "Tonight set",
       (p, commit) =>
@@ -112,7 +116,7 @@ describe("create", () => {
   const create = (p: ReturnType<typeof ports>, outcome: unknown) => {
     const fake = commits(outcome);
     const service = createClosureCommandService(p.effects, fake.closure);
-    return { fake, done: service.create({ venueId: "v", log: p.log } as never) };
+    return { fake, done: service.createV2({ venueId: "v", log: p.log } as never) };
   };
 
   it("publishes, refunds and notifies after the commit, and answers without the owed work", async () => {
@@ -177,7 +181,7 @@ describe("create", () => {
 
 describe("createMany", () => {
   const run = (p: ReturnType<typeof ports>, outcome: unknown) =>
-    createClosureCommandService(p.effects, commits(outcome).closure).createMany({
+    createClosureCommandService(p.effects, commits(outcome).closure).createManyV2({
       venueId: "v",
       log: p.log,
     } as never);
@@ -216,7 +220,7 @@ describe("createMany", () => {
 
 describe("reopen", () => {
   const run = (p: ReturnType<typeof ports>, outcome: unknown) =>
-    createClosureCommandService(p.effects, commits(outcome).closure).reopen({
+    createClosureCommandService(p.effects, commits(outcome).closure).reopenV2({
       venueId: "v",
       log: p.log,
     } as never);

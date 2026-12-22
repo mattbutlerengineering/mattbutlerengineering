@@ -11,7 +11,7 @@ import {
   selectedRailId,
 } from "../components/availability/rail/availability-rail.js";
 import { useVenue } from "../contexts/VenueContext.js";
-import { useAvailabilityConfig } from "../hooks/useAvailability.js";
+import { useAvailabilityConfigV2 } from "../hooks/useAvailabilityV2.js";
 import { useFloorPlans } from "../hooks/useFloorPlans.js";
 import { useAvailabilityDialogs } from "../hooks/useAvailabilityDialogs.js";
 import { availabilityRead, type AvailabilityScope } from "../hooks/useAvailabilityScope.js";
@@ -27,7 +27,7 @@ import styles from "./AvailabilityLayout.module.css";
  * screen, so opening one does, without each page reading the config again.
  */
 function ReadOnOpen({ venueId }: { readonly venueId: string | null }) {
-  useAvailabilityConfig({ venueId });
+  useAvailabilityConfigV2({ venueId });
   return null;
 }
 
@@ -48,7 +48,7 @@ export function AvailabilityLayout() {
   const timezone = selectedVenue?.ianaTimezone ?? "";
   const now = useNow();
   const today = venueDate(now, timezone);
-  const config = useAvailabilityConfig({ venueId: selectedVenueId });
+  const config = useAvailabilityConfigV2({ venueId: selectedVenueId });
   const { isManager, isPending: rolePending } = useManagerAccess();
   const { refetch } = config;
   const offer = useAvailabilityUndo();

@@ -1,6 +1,6 @@
 import { useQueries } from "@tanstack/react-query";
 import type {
-  ClosureAlongside,
+  ClosureAlongsideV2,
   ClosureCallListEntry,
   ClosureImpact,
   ClosureNoticePreview,
@@ -8,9 +8,8 @@ import type {
   ClosureResult,
   ClosuresResult,
   ClosureSummary,
-  DateRule,
+  ClosureTargetV2,
   ReopenResult,
-  ReopenSeen,
   RetryRefundsResult,
 } from "@mbe/types";
 import type { AvailabilityClient } from "@mbe/api-client";
@@ -27,27 +26,30 @@ import { useApiClient } from "./useApiClient.js";
 
 const CLOSURE_IMPACT_QUERY_KEY = "closureImpact" as const;
 
-/** Which future bookings a draft closure would affect (read-only; Manager). */
+/** Which future bookings a draft V2 closure target would affect (read-only; Manager). */
 export const useClosureImpact = createQueryHook<
   ClosureImpact | null,
-  { venueId: string | null; rule: DateRule | null; alongside?: ClosureAlongside | undefined }
+  {
+    venueId: string | null;
+    target: ClosureTargetV2 | null;
+    alongside?: ClosureAlongsideV2 | undefined;
+  }
 >({
   key: CLOSURE_IMPACT_QUERY_KEY,
   fetcher: async (params, api) =>
-    params?.venueId && params.rule
-      ? api.availability.getClosureImpact(params.venueId, params.rule, params.alongside)
+    params?.venueId && params.target
+      ? api.availability.getClosureImpactV2(params.venueId, params.target, params.alongside)
       : null,
-  getEnabled: (params) => !!params?.venueId && !!params.rule && params.enabled !== false,
+  getEnabled: (params) => !!params?.venueId && !!params.target && params.enabled !== false,
 });
 
 /**
- * Which future bookings each of several draft closures would affect, one lookup per rule (Close
- * on several dates stores a closure per date). Each shares its cache entry with `useClosureImpact`.
- * `data` is in the order of `rules`, once every lookup has answered.
+ * Which future bookings each of several draft V2 closure targets would affect, one lookup per
+ * target. Each shares its cache entry with `useClosureImpact`.
  */
 export function useClosureImpacts(params: {
   readonly venueId: string | null;
-  readonly rules: readonly DateRule[];
+  readonly targets: readonly ClosureTargetV2[];
 }): {
   data: ClosureImpact[] | undefined;
   isLoading: boolean;
@@ -55,11 +57,11 @@ export function useClosureImpacts(params: {
   refetch: () => Promise<unknown>;
 } {
   const api = useApiClient();
-  const { venueId, rules } = params;
+  const { venueId, targets } = params;
   const queries = useQueries({
-    queries: rules.map((rule) => ({
-      queryKey: buildQueryKey(CLOSURE_IMPACT_QUERY_KEY, { venueId, rule }),
-      queryFn: () => api.availability.getClosureImpact(venueId!, rule),
+    queries: targets.map((target) => ({
+      queryKey: buildQueryKey(CLOSURE_IMPACT_QUERY_KEY, { venueId, target }),
+      queryFn: () => api.availability.getClosureImpactV2(venueId!, target),
       enabled: venueId !== null,
     })),
   });
@@ -88,24 +90,21 @@ export const useClosureNoticePreview = createQueryHook<
 
 export type PreviewClosureImpactVariables = {
   venueId: string;
-  rule: DateRule;
-  alongside: ClosureAlongside;
+  target: ClosureTargetV2;
+  alongside?: ClosureAlongsideV2;
 };
 
-/**
- * The same impact, asked when a Manager saves (not on every render): a series edit that may
- * close new dates needs to know whether Step 2 is due before it picks a save path.
- */
+/** The same impact, asked when a Manager saves (not on every render). */
 export const usePreviewClosureImpact = createMutationHook<
   PreviewClosureImpactVariables,
   ClosureImpact
 >({
   invalidateKeys: [],
-  mutationFn: (api, { venueId, rule, alongside }) =>
-    api.availability.getClosureImpact(venueId, rule, alongside),
+  mutationFn: (api, { venueId, target, alongside }) =>
+    api.availability.getClosureImpactV2(venueId, target, alongside),
 });
 
-type CreateClosureRequest = Parameters<AvailabilityClient["createClosure"]>[1];
+type CreateClosureRequest = Parameters<AvailabilityClient["createClosureV2"]>[1];
 
 export type CreateClosureVariables = {
   venueId: string;
@@ -114,7 +113,7 @@ export type CreateClosureVariables = {
   idempotencyKey: string;
 };
 
-/** Saves a closure with one decision per affected group. */
+/** Saves a V2 closure target with one decision per affected group. */
 export const useCreateClosure = createMutationHook<CreateClosureVariables, ClosureResult>({
   invalidateKeys: [
     AVAILABILITY_CONFIG_QUERY_KEY,
@@ -123,12 +122,12 @@ export const useCreateClosure = createMutationHook<CreateClosureVariables, Closu
     CLOSURE_SUMMARIES_QUERY_KEY,
   ],
   mutationFn: (api, { venueId, body, idempotencyKey }) =>
-    trackOwnSave(venueId, () => api.availability.createClosure(venueId, body, idempotencyKey)),
+    trackOwnSave(venueId, () => api.availability.createClosureV2(venueId, body, idempotencyKey)),
 });
 
 const CLOSURE_CALL_LIST_QUERY_KEY = "closureCallList" as const;
 
-/** Sent / Rebooked / Unreachable and refund counts per closure (Special dates tab). */
+/** Sent / Rebooked / Unreachable and refund counts per closure. */
 export const useClosureSummaries = createQueryHook<
   ClosureSummary[] | null,
   { venueId: string | null }
@@ -167,13 +166,13 @@ export type ReopenClosureVariables = {
   venueId: string;
   ruleId: string;
   tellCancelledGuests: boolean;
-  /** The rule and its skips and one-date edits as the screen read them; a change since is refused. */
-  seen?: ReopenSeen;
+  /** The V2 exception or block as the screen read it; a change since is refused. */
+  seen?: ClosureTargetV2;
   /** Reopen only this date of a bounded range. */
   date?: string;
 };
 
-/** Reopens a closure (Resume on the paused-online banner; Remove on Special dates). */
+/** Reopens a V2 closure (exception or block). */
 export const useReopenClosure = createMutationHook<ReopenClosureVariables, ReopenResult>({
   invalidateKeys: [
     AVAILABILITY_CONFIG_QUERY_KEY,
@@ -183,30 +182,26 @@ export const useReopenClosure = createMutationHook<ReopenClosureVariables, Reope
   ],
   mutationFn: (api, { venueId, ruleId, tellCancelledGuests, seen, date }) =>
     trackOwnSave(venueId, () =>
-      api.availability.reopenClosure(venueId, ruleId, tellCancelledGuests, undefined, seen, date)
+      api.availability.reopenClosureV2(venueId, ruleId, tellCancelledGuests, undefined, seen, date)
     ),
 });
 
 export type PreviewClosureImpactsVariables = {
   venueId: string;
-  rules: readonly DateRule[];
+  targets: readonly ClosureTargetV2[];
 };
 
-/**
- * Which bookings each draft closure would affect, asked when the Manager moves on (not on every
- * render): the Add special date sheet needs every row's answer to know whether Step 2 is due.
- * Results are in the order of `rules`.
- */
+/** Which bookings each draft V2 closure target would affect, asked when moving on. */
 export const usePreviewClosureImpacts = createMutationHook<
   PreviewClosureImpactsVariables,
   ClosureImpact[]
 >({
   invalidateKeys: [],
-  mutationFn: (api, { venueId, rules }) =>
-    Promise.all(rules.map((rule) => api.availability.getClosureImpact(venueId, rule))),
+  mutationFn: (api, { venueId, targets }) =>
+    Promise.all(targets.map((target) => api.availability.getClosureImpactV2(venueId, target))),
 });
 
-type CreateClosuresRequest = Parameters<AvailabilityClient["createClosures"]>[1];
+type CreateClosuresRequest = Parameters<AvailabilityClient["createClosuresV2"]>[1];
 
 export type CreateClosuresVariables = {
   venueId: string;
@@ -215,7 +210,7 @@ export type CreateClosuresVariables = {
   idempotencyKey: string;
 };
 
-/** Saves several closures, all or none, each with its decisions. */
+/** Saves several V2 closures, all or none, each with its decisions. */
 export const useCreateClosures = createMutationHook<CreateClosuresVariables, ClosuresResult>({
   invalidateKeys: [
     AVAILABILITY_CONFIG_QUERY_KEY,
@@ -224,5 +219,5 @@ export const useCreateClosures = createMutationHook<CreateClosuresVariables, Clo
     CLOSURE_SUMMARIES_QUERY_KEY,
   ],
   mutationFn: (api, { venueId, body, idempotencyKey }) =>
-    trackOwnSave(venueId, () => api.availability.createClosures(venueId, body, idempotencyKey)),
+    trackOwnSave(venueId, () => api.availability.createClosuresV2(venueId, body, idempotencyKey)),
 });

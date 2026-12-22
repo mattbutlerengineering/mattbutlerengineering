@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { AvailabilityConfigSaveResult, AvailabilityConfigState } from "@mbe/types";
+import type { AvailabilityConfigSaveResult, AvailabilityConfigV2State } from "@mbe/types";
 import { useAvailabilityUndo } from "../../hooks/useAvailabilityUndo.js";
-import { refusalSentence, useAvailabilitySaver } from "./availability-saver.js";
+import { useSaveAvailabilityConfigV2 } from "../../hooks/useAvailabilityV2.js";
+import { describeApiError } from "../../lib/describe-api-error.js";
 import { QuickSetupCard } from "./QuickSetupCard.js";
 import { useWeekdaySummary } from "./ScheduleFormParts.js";
 import { useDraftGuard } from "./use-draft-guard.js";
@@ -10,46 +11,45 @@ import { coveredDays, draftToChanges, type QuickSetupDraft } from "./quick-setup
 
 export interface AvailabilityQuickSetupProps {
   readonly venueId: string;
-  /** The empty config the save is checked against (its `version` is the compare-and-set). */
-  readonly state: AvailabilityConfigState;
-  /**
-   * The week was saved: the frame offers Undo under `title` and moves on (Regular hours returns
-   * to the hub). Without it the card offers Undo itself.
-   */
+  /** The empty V2 config the save is checked against (its `version` is the compare-and-set). */
+  readonly state: AvailabilityConfigV2State;
   readonly onSaved?: (title: string, saved: AvailabilityConfigSaveResult) => void;
 }
 
-/** Wires S1 to the config API: save, toast, and the three ways a save can fail. */
+/** Wires S1 to the V2 config API: save, toast, and failure handling. */
 export function AvailabilityQuickSetup({ venueId, state, onSaved }: AvailabilityQuickSetupProps) {
   const { t } = useTranslation();
   const offerUndo = useAvailabilityUndo();
-  // "Mon–Fri" or "every day", as the regular-week line above the calendar will read.
   const summarize = useWeekdaySummary();
-  const saver = useAvailabilitySaver(venueId);
+  const saveV2 = useSaveAvailabilityConfigV2();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  // Hours typed but not saved: closing the tab or leaving the page asks first.
   const [dirty, setDirty] = useState(false);
   const guard = useDraftGuard({ dirty, title: t("availabilitySchedules.discard.title") });
 
   const onSave = async (draft: QuickSetupDraft) => {
-    const result = await saver.save({
-      changes: draftToChanges(draft, state.config, () => crypto.randomUUID()),
-      baseVersion: state.version,
-    });
-    if (result.kind !== "saved") {
+    try {
+      const saved = await saveV2.mutateAsync({
+        venueId,
+        body: {
+          expectedVersion: state.version,
+          changes: draftToChanges(draft, state.config, () => crypto.randomUUID()),
+        },
+      });
+      setErrorMessage(null);
+      setDirty(false);
+      const title = t("availability.quickSetup.savedToast", {
+        days: summarize(coveredDays(draft)),
+      });
+      if (onSaved) onSaved(title, saved);
+      else offerUndo({ venueId, saved, title });
+    } catch (error) {
+      const code = (error as { problemDetails?: { code?: string } } | null)?.problemDetails?.code;
       setErrorMessage(
-        result.kind === "version_conflict"
+        code === "version-conflict"
           ? t("availability.quickSetup.versionConflict")
-          : refusalSentence(result, t)
+          : describeApiError(error, t).detail
       );
-      return;
     }
-    setErrorMessage(null);
-    setDirty(false);
-    // The union of the days any service runs, not just the shared days.
-    const title = t("availability.quickSetup.savedToast", { days: summarize(coveredDays(draft)) });
-    if (onSaved) onSaved(title, result.saved);
-    else offerUndo({ venueId, saved: result.saved, title });
   };
 
   return (

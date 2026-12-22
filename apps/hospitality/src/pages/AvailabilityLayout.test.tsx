@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
-import type { AvailabilityConfigState } from "@mbe/types";
+import type { AvailabilityConfigV2State } from "@mbe/types";
 import { useAvailabilityScope } from "../hooks/useAvailabilityScope.js";
 import { AvailabilityLayout } from "./AvailabilityLayout.js";
 import { SubnavSlotContext } from "../components/availability/rail/subnav-slot.js";
@@ -24,6 +24,12 @@ const config = vi.hoisted(() => ({
 const access = vi.hoisted(() => ({ isManager: true, isPending: false }));
 
 vi.mock("../contexts/VenueContext.js", () => ({ useVenue: () => venue }));
+vi.mock("../hooks/useAvailabilityV2.js", () => ({
+  useAvailabilityConfigV2: (params: unknown) => {
+    config.params(params);
+    return { data: config.data, isLoading: false, error: config.error, refetch: config.refetch };
+  },
+}));
 vi.mock("../hooks/useAvailability.js", () => ({
   useAvailabilityConfig: (params: unknown) => {
     config.params(params);
@@ -35,17 +41,18 @@ vi.mock("../hooks/useIsManager.js", () => ({ useManagerAccess: () => access }));
 const plans = vi.hoisted(() => ({ data: undefined as { id: string; name: string }[] | undefined }));
 vi.mock("../hooks/useFloorPlans.js", () => ({ useFloorPlans: () => ({ data: plans.data }) }));
 
-const STATE = {
+const STATE: AvailabilityConfigV2State = {
   config: {
-    schedules: [],
     venueServices: [],
-    scheduleServices: [],
-    assignments: [],
-    dateRules: [],
+    weeklySchedules: [],
+    weeklyScheduleServices: [],
+    dateExceptions: [],
+    availabilityBlocks: [],
+    availabilityBlockTables: [],
   },
   version: 7,
   source: "rows",
-} as unknown as AvailabilityConfigState;
+};
 
 /** A child route that prints the scope it was given. */
 function ScopeProbe() {

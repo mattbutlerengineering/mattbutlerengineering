@@ -136,12 +136,13 @@ describe.skipIf(!DATABASE_URL)("loadAvailabilitySnapshot (real Postgres)", () =>
   it("reads and parses the seeded rows through RLS", async () => {
     const { loaded } = await load("2026-11-05", "2026-11-12");
     expect(loaded.warnings).toEqual([]);
-    expect(loaded.snapshot.config.schedules).toHaveLength(1);
-    expect(loaded.snapshot.config.scheduleServices).toHaveLength(1);
-    expect(loaded.snapshot.config.dateRules).toEqual([
-      expect.objectContaining({ kind: "closure", targetKind: "tables" }),
+    expect(loaded.snapshot.config.weeklySchedules).toHaveLength(1);
+    expect(loaded.snapshot.config.weeklyScheduleServices).toHaveLength(7);
+    expect(loaded.snapshot.config.availabilityBlocks).toEqual([
+      expect.objectContaining({ targetKind: "table" }),
     ]);
-    expect(loaded.snapshot.config.dateRules[0]?.tableIds).toHaveLength(1);
+    const block = loaded.snapshot.config.availabilityBlocks[0];
+    expect(block?.targetKind === "table" && block.tableIds).toHaveLength(1);
     expect(loaded.snapshot.tables).toHaveLength(1);
     expect(loaded.snapshot.reservations).toHaveLength(1);
   });

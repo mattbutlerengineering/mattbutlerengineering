@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
-import type { AvailabilityConfigState, DateRule } from "@mbe/types";
+import type { AvailabilityBlock, AvailabilityConfigV2State } from "@mbe/types";
 
 vi.mock("../../hooks/useApiClient.js", async () => {
   const { fakeApi } = await import("./closure-api-test-helpers.js");
@@ -12,20 +12,22 @@ import type { VenueContextValue } from "../../contexts/venue-context-object.js";
 import { AVAILABILITY_CONFIG_QUERY_KEY } from "../../hooks/useAvailability.js";
 import { fakeApi, renderWithApi, resetFakeApi } from "./closure-api-test-helpers.js";
 import { OnlinePausedBanner } from "./OnlinePausedBanner.js";
-import { fixtureConfig } from "./resolved-day-fixtures.js";
+import { fixtureConfigV2 } from "./test-fixture-v2.js";
 
-const pause = (bookingTypes: DateRule["bookingTypes"]): DateRule => ({
+const pause = (channels: readonly ("online" | "phone" | "waitlist")[]): AvailabilityBlock => ({
   id: "pause-1",
-  kind: "closure",
-  targetKind: "booking",
-  bookingTypes,
+  targetKind: "channel",
+  channels: [...channels],
   startsOn: "2026-12-01",
   endsOn: null,
+  repeatWeekdays: [],
+  excludedDates: [],
+  source: "manual",
 });
 
-function renderBanner(rule: DateRule) {
-  const state: AvailabilityConfigState = {
-    config: fixtureConfig(rule),
+function renderBanner(rule: AvailabilityBlock) {
+  const state: AvailabilityConfigV2State = {
+    config: fixtureConfigV2({ availabilityBlocks: [rule] }),
     version: 7,
     source: "rows",
   };
@@ -46,26 +48,26 @@ describe("OnlinePausedBanner Resume (#7978)", () => {
   it("removes the whole pause when online is its only channel", async () => {
     renderBanner(pause(["online"]));
     fireEvent.click(screen.getByRole("button", { name: "Resume" }));
-    await waitFor(() => expect(fakeApi.availability.reopenClosure).toHaveBeenCalledTimes(1));
-    expect(fakeApi.availability.reopenClosure.mock.calls[0]![1]).toBe("pause-1");
-    expect(fakeApi.availability.saveConfig).not.toHaveBeenCalled();
+    await waitFor(() => expect(fakeApi.availability.reopenClosureV2).toHaveBeenCalledTimes(1));
+    expect(fakeApi.availability.reopenClosureV2.mock.calls[0]![1]).toBe("pause-1");
+    expect(fakeApi.availability.saveConfigV2).not.toHaveBeenCalled();
   });
 
   it("keeps phone and waitlist paused when the pause also covered them", async () => {
     renderBanner(pause(["online", "phone", "waitlist"]));
     fireEvent.click(screen.getByRole("button", { name: "Resume" }));
-    await waitFor(() => expect(fakeApi.availability.saveConfig).toHaveBeenCalledTimes(1));
-    const body = fakeApi.availability.saveConfig.mock.calls[0]![1];
+    await waitFor(() => expect(fakeApi.availability.saveConfigV2).toHaveBeenCalledTimes(1));
+    const body = fakeApi.availability.saveConfigV2.mock.calls[0]![1];
     expect(body.expectedVersion).toBe(7);
-    expect(body.changes.upsert.dateRules).toEqual([
-      expect.objectContaining({ id: "pause-1", bookingTypes: ["phone", "waitlist"] }),
+    expect(body.changes.upsert.availabilityBlocks).toEqual([
+      expect.objectContaining({ id: "pause-1", channels: ["phone", "waitlist"] }),
     ]);
-    expect(fakeApi.availability.reopenClosure).not.toHaveBeenCalled();
+    expect(fakeApi.availability.reopenClosureV2).not.toHaveBeenCalled();
     expect(await screen.findByText("Online booking resumed")).toBeTruthy();
   });
 
   it("reloads on a version conflict, so a retry is not stuck on the same version", async () => {
-    fakeApi.availability.saveConfig.mockRejectedValue(
+    fakeApi.availability.saveConfigV2.mockRejectedValue(
       new ApiClientError(
         {
           type: "about:blank",
@@ -87,7 +89,7 @@ describe("OnlinePausedBanner Resume (#7978)", () => {
   });
 
   it("does not reload on a failure that says nothing about the version", async () => {
-    fakeApi.availability.saveConfig.mockRejectedValue(new TypeError("Failed to fetch"));
+    fakeApi.availability.saveConfigV2.mockRejectedValue(new TypeError("Failed to fetch"));
     const { invalidate } = renderBanner(pause(["online", "phone"]));
     fireEvent.click(screen.getByRole("button", { name: "Resume" }));
     expect(await screen.findByText(/Can't reach/)).toBeTruthy();
@@ -95,7 +97,7 @@ describe("OnlinePausedBanner Resume (#7978)", () => {
   });
 
   it("keeps a failed resume beside the banner, not only in a toast (ADR-057)", async () => {
-    fakeApi.availability.saveConfig.mockRejectedValue(new TypeError("Failed to fetch"));
+    fakeApi.availability.saveConfigV2.mockRejectedValue(new TypeError("Failed to fetch"));
     renderBanner(pause(["online", "phone"]));
     fireEvent.click(screen.getByRole("button", { name: "Resume" }));
     const region = await screen.findByTestId("online-paused");
@@ -105,7 +107,7 @@ describe("OnlinePausedBanner Resume (#7978)", () => {
   });
 
   it("clears the failure when a retry starts", async () => {
-    fakeApi.availability.saveConfig.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    fakeApi.availability.saveConfigV2.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     renderBanner(pause(["online", "phone"]));
     fireEvent.click(screen.getByRole("button", { name: "Resume" }));
     const region = await screen.findByTestId("online-paused");
@@ -118,7 +120,7 @@ describe("OnlinePausedBanner Resume (#7978)", () => {
 });
 
 describe("OnlinePausedBanner for a pause waiting for its time (#8032)", () => {
-  const fromSix: DateRule = {
+  const fromSix: AvailabilityBlock = {
     ...pause(["online"]),
     startsOn: "2026-11-13",
     window: { version: 1, from: 18 * 60, to: 2880 },
@@ -126,13 +128,17 @@ describe("OnlinePausedBanner for a pause waiting for its time (#8032)", () => {
   const VENUE = {
     selectedVenue: { id: "venue-1", ianaTimezone: "America/New_York", currencyCode: "USD" },
   } as VenueContextValue;
-  const renderAt = (iso: string, rule = fromSix, ...others: DateRule[]) => {
+  const renderAt = (iso: string, rule = fromSix, ...others: AvailabilityBlock[]) => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(iso));
     renderWithApi(
       <OnlinePausedBanner
         venueId="venue-1"
-        state={{ config: fixtureConfig(rule, ...others), version: 7, source: "rows" }}
+        state={{
+          config: fixtureConfigV2({ availabilityBlocks: [rule, ...others], weekdays: [5] }),
+          version: 7,
+          source: "rows",
+        }}
         rule={rule}
         canResume
       />,
@@ -147,7 +153,7 @@ describe("OnlinePausedBanner for a pause waiting for its time (#8032)", () => {
   });
 
   it("says when it starts, and offers its removal, while earlier seatings remain", async () => {
-    renderAt("2026-11-13T10:00:00-05:00"); // Friday, the fixture's open day, 10:00 AM at the venue
+    renderAt("2026-11-13T10:00:00-05:00");
     expect(
       screen.getByText(
         "Online seatings from 6:00 PM are paused every day. Earlier seatings stay open."
@@ -158,12 +164,12 @@ describe("OnlinePausedBanner for a pause waiting for its time (#8032)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove pause" }));
 
     await waitFor(() =>
-      expect(fakeApi.availability.reopenClosure).toHaveBeenCalledWith(
+      expect(fakeApi.availability.reopenClosureV2).toHaveBeenCalledWith(
         "venue-1",
         "pause-1",
         false,
         undefined,
-        { rule: expect.objectContaining({ id: "pause-1" }), children: [] },
+        { kind: "block", block: expect.objectContaining({ id: "pause-1" }) },
         undefined
       )
     );
@@ -174,27 +180,27 @@ describe("OnlinePausedBanner for a pause waiting for its time (#8032)", () => {
     const BARE = "Online seatings from 6:00 PM are paused every day.";
 
     it("claims nothing about earlier seatings on a day with no service", () => {
-      renderAt("2026-11-14T10:00:00-05:00"); // Saturday: the fixture has no service
+      renderAt("2026-11-14T10:00:00-05:00");
       expect(screen.getByText(BARE)).toBeTruthy();
       expect(screen.getByRole("button", { name: "Remove pause" })).toBeTruthy();
     });
 
     it("claims nothing about earlier seatings when the venue is closed today", () => {
-      const closed = {
-        ...pause(["online"]),
+      const closed: AvailabilityBlock = {
         id: "venue",
         targetKind: "venue",
-        bookingTypes: undefined,
         startsOn: "2026-11-13",
         endsOn: "2026-11-13",
-      } as DateRule;
+        repeatWeekdays: [],
+        excludedDates: [],
+        source: "manual",
+      };
       renderAt("2026-11-13T10:00:00-05:00", fromSix, closed);
       expect(screen.getByText(BARE)).toBeTruthy();
     });
   });
 
   it("reads as paused when its time takes every online seating of the day", () => {
-    // Friday, the fixture's open day: a pause from 10:00 AM comes before lunch and dinner.
     renderAt("2026-11-13T09:00:00-05:00", {
       ...fromSix,
       window: { version: 1, from: 10 * 60, to: 2880 },
@@ -210,11 +216,11 @@ describe("OnlinePausedBanner for a pause waiting for its time (#8032)", () => {
   });
 
   describe("a pause the Pause dialog marked, with an end (#8687)", () => {
-    const dated: DateRule = {
+    const dated: AvailabilityBlock = {
       ...pause(["online"]),
       startsOn: "2026-11-14",
       endsOn: "2026-11-14",
-      origin: "pause",
+      source: "pause",
     };
 
     it("says Tonight's pause ends tomorrow and offers Resume", () => {

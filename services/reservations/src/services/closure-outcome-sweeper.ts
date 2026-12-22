@@ -37,7 +37,7 @@ const DEFAULT_STARTUP_DELAY_MS = 90_000;
 
 export interface StuckOutcome {
   id: string;
-  dateRuleId: string;
+  ownerId: string;
   reservationId: string;
 }
 
@@ -88,7 +88,7 @@ async function sweepRefunds(
       const outcome = await deps.jobs.requeue(
         JOB_TYPES.CLOSURE_REFUND,
         { outcomeId: o.id, venueId },
-        closureRefundJobId(o.dateRuleId, o.reservationId)
+        closureRefundJobId(o.ownerId, o.reservationId)
       );
       if (outcome === "live") {
         deps.log.info(
@@ -117,10 +117,10 @@ async function sweepNotices(
   let result = EMPTY;
   for (const o of stuck) {
     try {
-      let urgent = urgencyByRule.get(o.dateRuleId);
+      let urgent = urgencyByRule.get(o.ownerId);
       if (urgent === undefined) {
-        urgent = await deps.notices.isUrgent({ venueId, ruleId: o.dateRuleId, now });
-        urgencyByRule.set(o.dateRuleId, urgent);
+        urgent = await deps.notices.isUrgent({ venueId, ruleId: o.ownerId, now });
+        urgencyByRule.set(o.ownerId, urgent);
       }
       const outcome = await deps.jobs.requeue(
         JOB_TYPES.CLOSURE_NOTICE,

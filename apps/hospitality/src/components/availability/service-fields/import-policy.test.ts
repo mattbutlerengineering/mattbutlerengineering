@@ -11,9 +11,7 @@ import { describe, expect, it } from "vitest";
 const HERE = import.meta.dirname;
 const AVAILABILITY = resolve(HERE, "..");
 const SRC = resolve(HERE, "../../..");
-const DRAFT_MODELS = ["quick-setup-draft.ts", "draft-changes.ts"].map((name) =>
-  join(AVAILABILITY, name)
-);
+const DRAFT_MODELS = ["quick-setup-draft.ts"].map((name) => join(AVAILABILITY, name));
 /** The packages these files may import. Anything else that is not a relative path is refused. */
 const PACKAGES = [
   "react",
@@ -72,7 +70,7 @@ describe("the service fields import neither draft model", () => {
   });
 
   it("the draft models exist where this test looks for them", () => {
-    expect(DRAFT_MODELS.map((path) => existsSync(path))).toEqual([true, true]);
+    expect(DRAFT_MODELS.map((path) => existsSync(path))).toEqual([true]);
   });
 
   it.each(modules)("%s reaches neither draft model", (name) => {
@@ -117,7 +115,6 @@ describe("the service fields import neither draft model", () => {
       expect(sourceOf(from, "@/components/availability/quick-setup-draft.js")).toBe(
         DRAFT_MODELS[0]
       );
-      expect(sourceOf(from, "@/components/availability/draft-changes.js")).toBe(DRAFT_MODELS[1]);
     });
   });
 });

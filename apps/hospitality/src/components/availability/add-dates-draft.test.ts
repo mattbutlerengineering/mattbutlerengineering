@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateConfig } from "@mbe/availability";
+import { validateConfigV2 } from "@mbe/availability";
 import type { ClosureImpact } from "@mbe/types";
 import {
   combineImpacts,
@@ -10,10 +10,10 @@ import {
   type AddDatesForm,
   type DateRow,
 } from "./add-dates-draft.js";
-import { fixtureConfig } from "./resolved-day-fixtures.js";
+import { fixtureConfigV2 } from "./test-fixture-v2.js";
 
 const TODAY = "2026-10-26";
-const config = fixtureConfig();
+const config = fixtureConfigV2();
 
 const row = (patch: Partial<DateRow>): DateRow => ({
   ...emptyRow("r1", ""),
@@ -64,34 +64,28 @@ describe("validateRows", () => {
 
 describe("rows to saves", () => {
   const rows = [
-    row({
-      key: "a",
-      date: "2026-12-24",
-      kind: "closed",
-      message: "Private party",
-    }),
+    row({ key: "a", date: "2026-12-24", kind: "closed", message: "Private party" }),
     row({ key: "b", date: "2026-12-25", kind: "closed" }),
   ];
 
-  it("makes a closure for each Closed row, with its own message or the shared one", () => {
+  it("makes a V2 venue block for each Closed row, with its own message or the shared one", () => {
     const own = ruleItems(form(rows), TODAY, (k) => `id-${k}`);
-    expect(own.map((i) => [i.rowKey, i.rule.id, i.rule.guestMessage])).toEqual([
+    expect(own.map((i) => [i.rowKey, i.block.id, i.block.guestMessage])).toEqual([
       ["a", "id-a", "Private party"],
       ["b", "id-b", undefined],
     ]);
     const shared = ruleItems(
-      form(rows, {
-        shareMessage: true,
-        sharedMessage: "Closed for the holiday",
-      }),
+      form(rows, { shareMessage: true, sharedMessage: "Closed for the holiday" }),
       TODAY,
       (k) => `id-${k}`
     );
-    expect(shared.map((i) => i.rule.guestMessage)).toEqual([
+    expect(shared.map((i) => i.block.guestMessage)).toEqual([
       "Closed for the holiday",
       "Closed for the holiday",
     ]);
-    expect(validateConfig({ ...config, dateRules: own.map((i) => i.rule) })).toEqual([]);
+    expect(validateConfigV2({ ...config, availabilityBlocks: own.map((i) => i.block) })).toEqual(
+      []
+    );
   });
 
   it("saves nothing for a Special hours row: the day editor takes its date", () => {

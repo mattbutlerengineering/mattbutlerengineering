@@ -1,28 +1,8 @@
-import { formatMinute } from "./format-minute.js";
-import { serviceDayInstant } from "./instant.js";
-import {
-  createPipeline,
-  type GateStep,
-  type PipelineResult,
-  type TraceWindow,
-} from "./pipeline/run-pipeline.js";
-import { resolveDay, type ResolvedClosure, type ResolvedDay } from "./resolve-day.js";
-import { filterSuitableTables } from "./slot-rules.js";
-import {
-  filterSuitableCombinations,
-  seatingMinutes,
-  type BookingChannel,
-  type BookingSnapshot,
-} from "./slots.js";
-import type { ServiceDate } from "./types.js";
+import type { GateStep, PipelineResult, TraceWindow } from "./pipeline/run-pipeline.js";
+import type { BookingChannel } from "./slots.js";
+import type { ResolvedClosure, ResolvedDay } from "./types.js";
 
 export type { TraceWindow };
-
-/**
- * The slot trace: every candidate time the day's services produce, evaluated
- * strictly through the eight-gate pipeline (ADR-037) and mapped to the
- * structured trace reasons. Reasons are data, never prose.
- */
 
 export interface TraceOptions {
   partySize: number;
@@ -91,8 +71,6 @@ export function reasonFromPipeline(
   suitable: number
 ): TraceReason | undefined {
   if (result.outcome === "available") return undefined;
-  // On the phone channel, party_size is a staff-overridable soft limit (the phone
-  // listing stays open); only pacing removes a phone seating from the trace.
   if (result.outcome === "needs_override") {
     return result.softLimits.includes("pacing")
       ? pacingReason(result.steps[7], partySize)
@@ -146,47 +124,4 @@ export function reasonFromPipeline(
     default:
       return undefined;
   }
-}
-
-export function traceDay(
-  snapshot: BookingSnapshot,
-  serviceDate: ServiceDate,
-  options: TraceOptions
-): DayTrace {
-  const { partySize, now, window, sectionId } = options;
-  const channel = options.channel ?? "online";
-  const day = resolveDay(snapshot, serviceDate);
-  const evaluate = createPipeline(snapshot);
-  const suitable =
-    filterSuitableTables(snapshot.tables, partySize, sectionId).length +
-    filterSuitableCombinations(snapshot.combinations, snapshot.tables, partySize, sectionId).length;
-
-  const times = day.services.flatMap((service) =>
-    seatingMinutes(service).map((minute): TracedTime => {
-      const start = serviceDayInstant(serviceDate, minute, snapshot.timezone);
-      const reason: TraceReason | undefined = !start
-        ? { code: "nonexistent_local_time" }
-        : reasonFromPipeline(
-            evaluate(
-              { start, partySize, channel, ...(sectionId ? { sectionId } : {}) },
-              now,
-              window ? { window } : {}
-            ),
-            day,
-            channel,
-            partySize,
-            suitable
-          );
-      return {
-        serviceId: service.venueServiceId,
-        serviceName: service.name,
-        minute,
-        time: formatMinute(minute),
-        startsAt: start ? start.toISOString() : null,
-        outcome: reason ? "removed" : "bookable",
-        ...(reason ? { reason } : {}),
-      };
-    })
-  );
-  return { day, times };
 }

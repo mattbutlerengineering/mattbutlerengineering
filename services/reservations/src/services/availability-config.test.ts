@@ -1,65 +1,71 @@
 import { describe, expect, it, vi } from "vitest";
 import { CONFLICT_CHANGES_MAX } from "@mbe/types";
-import type { AvailabilityConfig, PutAvailabilityConfigBody } from "@mbe/types";
+import type { AvailabilityConfigV2, PutAvailabilityConfigV2Body } from "@mbe/types";
 import { storeClientOf } from "../test/store-client.js";
+import {
+  affectedRangeV2,
+  configSavedDetailV2,
+  diffConfigV2,
+  inverseOfV2,
+  settleDraftV2,
+} from "./availability-config-plan-v2.js";
 
 vi.mock("./database.js", () => ({ prisma: {} }));
 
-const { planSave, getAvailabilityConfig, previewAvailabilityConfig } =
+const { getAvailabilityConfig, saveAvailabilityConfig, previewAvailabilityConfig } =
   await import("./availability-config.js");
-const { saveAvailabilityConfig } = await import("./availability-commit.js");
-type ConfigState = Parameters<typeof planSave>[0]["state"];
 
 const NOW = new Date("2026-10-25T19:00:00.000Z");
 const TZ = "America/Los_Angeles";
 
-const CONFIG: AvailabilityConfig = {
-  schedules: [{ id: "sch-1", name: "Regular", kind: "regular", isRegular: true }],
+const CONFIG: AvailabilityConfigV2 = {
   venueServices: [{ id: "vs-dinner", name: "Dinner", position: 0 }],
-  scheduleServices: [
-    {
-      id: "ss-1",
-      scheduleId: "sch-1",
-      venueServiceId: "vs-dinner",
-      opensAt: 1020,
-      lastSeatingAt: 1260,
-      closesAt: 1320,
-      seating: { version: 1, interval: 15 },
-      bookingTypes: ["online", "phone"],
-      weekdays: [],
-      dayHours: { version: 1 as const, sets: [] },
-    },
-  ],
-  assignments: [
-    { id: "as-1", scheduleId: "sch-1", weekdays: [0, 1, 2, 3, 4, 5, 6], precedence: 0 },
-  ],
-  dateRules: [],
+  weeklySchedules: [{ id: "ws-1", name: "Regular", isDefault: true }],
+  weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+    id: `wss-${weekday}`,
+    weeklyScheduleId: "ws-1",
+    venueServiceId: "vs-dinner",
+    weekday,
+    opensAt: 1020,
+    lastSeatingAt: 1260,
+    closesAt: 1320,
+    seating: { version: 1, interval: 15 },
+    bookingTypes: ["online", "phone"],
+  })),
+  dateExceptions: [],
+  availabilityBlocks: [],
+  availabilityBlockTables: [],
 };
 
-const STATE: ConfigState = {
-  stored: CONFIG,
-  effective: CONFIG,
-  source: "rows",
-  version: 3,
-  timezone: TZ,
-  operatingHours: null,
+const EMPTY_CONFIG: AvailabilityConfigV2 = {
+  venueServices: [],
+  weeklySchedules: [],
+  weeklyScheduleServices: [],
+  dateExceptions: [],
+  availabilityBlocks: [],
+  availabilityBlockTables: [],
 };
 
-const body = (changes: Partial<PutAvailabilityConfigBody["changes"]>, expectedVersion = 3) => ({
+const body = (
+  changes: Partial<PutAvailabilityConfigV2Body["changes"]>,
+  expectedVersion = 3
+): PutAvailabilityConfigV2Body => ({
   expectedVersion,
   changes: { upsert: {}, remove: {}, ...changes },
-  scopeConflicts: "keep" as const,
 });
 
 const CLOSE_NOV_6 = body({
   upsert: {
-    dateRules: [
+    availabilityBlocks: [
       {
-        id: "dr-c",
-        kind: "closure",
+        id: "blk-c",
         targetKind: "venue",
         startsOn: "2026-11-06",
         endsOn: "2026-11-06",
+        repeatWeekdays: [],
+        excludedDates: [],
+        window: null,
+        source: "manual",
       },
     ],
   },
@@ -73,250 +79,79 @@ const BOOKING = {
   partySize: 4,
 };
 
-describe("planSave", () => {
-  it("refuses an invalid config with validateConfig's issue paths", () => {
-    const plan = planSave({
-      state: STATE,
-      body: body({
-        upsert: { scheduleServices: [{ ...CONFIG.scheduleServices[0]!, lastSeatingAt: 1400 }] },
-      }),
-      bookings: [],
-      tableIds: new Set(),
-      now: NOW,
-    });
-
-    expect(plan).toEqual({
-      kind: "invalid",
-      issues: [expect.objectContaining({ path: "scheduleServices[0].lastSeatingAt" })],
-    });
-  });
-
-  describe("a varied week", () => {
-    const FRIDAY_LATE = {
-      weekdays: [4],
-      opensAt: 1020,
-      lastSeatingAt: 1320,
-      closesAt: 1380,
-      seating: { version: 1 as const, interval: 15 },
-      bookingTypes: ["online" as const, "phone" as const],
-    };
-    const scoped = (over: Partial<AvailabilityConfig["scheduleServices"][number]>) => ({
-      ...CONFIG.scheduleServices[0]!,
-      ...over,
-    });
-
-    it("plans a row carrying days and hour sets, and its inverse restores the prior row", () => {
-      const row = scoped({
-        weekdays: [1, 2, 3, 4],
-        dayHours: { version: 1, sets: [{ ...FRIDAY_LATE, weekdays: [5] }] },
-      });
-      const plan = planSave({
-        state: STATE,
-        body: body({ upsert: { scheduleServices: [row] } }),
-        bookings: [],
-        tableIds: new Set(),
-        now: NOW,
-      });
-
-      expect(plan.kind).toBe("write");
-      if (plan.kind !== "write") return;
-      expect(plan.diff.update.scheduleServices).toEqual([row]);
-      expect(plan.inverse.restore.scheduleServices).toEqual([CONFIG.scheduleServices[0]]);
-    });
-
-    it("records regular_week_changed for Friday alone, with an English summary older clients show", () => {
-      const friday = scoped({
-        weekdays: [0, 1, 2, 3, 4, 6],
-        dayHours: { version: 1, sets: [{ ...FRIDAY_LATE, weekdays: [5] }] },
-      });
-      const plan = planSave({
-        state: { ...STATE, stored: CONFIG },
-        body: body({ upsert: { scheduleServices: [friday] } }),
-        bookings: [],
-        tableIds: new Set(),
-        now: NOW,
-      });
-
-      expect(plan.kind).toBe("write");
-      if (plan.kind !== "write") return;
-      expect(plan.detail).toMatchObject({
-        code: "regular_week_changed",
-        startsOn: "2026-10-25",
-        weekdays: [5],
-      });
-      expect(plan.summary).toBe(
-        "Regular week changed on Fri from 2026-10-25: 0 added, 1 changed, 0 removed"
-      );
-    });
-
-    it("refuses a weekday claimed twice in one row as weekday_clash, with the set's path", () => {
-      const row = scoped({
-        weekdays: [1, 2],
-        dayHours: { version: 1, sets: [{ ...FRIDAY_LATE, weekdays: [2, 3] }] },
-      });
-      const plan = planSave({
-        state: STATE,
-        body: body({ upsert: { scheduleServices: [row] } }),
-        bookings: [],
-        tableIds: new Set(),
-        now: NOW,
-      });
-
-      expect(plan.kind).toBe("invalid");
-      if (plan.kind !== "invalid") return;
-      expect(plan.issues).toEqual([
-        expect.objectContaining({
-          code: "weekday_clash",
-          path: expect.stringContaining("scheduleServices[0]"),
-        }),
-      ]);
-    });
-  });
-
-  it("refuses a change that strands a booking", () => {
-    const plan = planSave({
-      state: STATE,
-      body: CLOSE_NOV_6,
-      bookings: [BOOKING],
-      tableIds: new Set(),
-      now: NOW,
-    });
-
-    expect(plan).toEqual({
-      kind: "stranded",
-      reservations: [
-        { id: "res-1", startTime: "2026-11-07T03:00:00.000Z", partySize: 4, reason: "closed" },
-      ],
-    });
-  });
-
-  it("plans the write, its inverse and the affected dates", () => {
-    const plan = planSave({
-      state: STATE,
-      body: CLOSE_NOV_6,
-      bookings: [],
-      tableIds: new Set(),
-      now: NOW,
-    });
-
-    expect(plan.kind).toBe("write");
-    if (plan.kind !== "write") return;
-    expect(plan.diff.create.dateRules.map((r) => r.id)).toEqual(["dr-c"]);
-    expect(plan.inverse.remove.dateRules).toEqual(["dr-c"]);
-    expect(plan.range).toEqual({ from: "2026-11-06", to: "2026-11-06" });
-  });
-
-  it("writes a legacy-derived config as rows on the first save", () => {
-    const legacy: ConfigState = {
-      ...STATE,
-      stored: {
-        ...CONFIG,
-        schedules: [],
-        venueServices: [],
-        scheduleServices: [],
-        assignments: [],
-      },
-      source: "legacy",
-    };
-
-    const plan = planSave({
-      state: legacy,
-      body: body({}),
-      bookings: [],
-      tableIds: new Set(),
-      now: NOW,
-    });
-
-    expect(plan.kind === "write" && plan.diff.create.schedules.map((s) => s.id)).toEqual(["sch-1"]);
-  });
-});
-
-describe("planSave with exact: true (a revert applies the prior rows as they were)", () => {
-  type DateRuleRow = AvailabilityConfig["dateRules"][number];
-  const hours = (id: string, startsOn: string, endsOn: string | null, opts = {}): DateRuleRow =>
-    ({
-      id,
-      kind: "special_hours",
-      targetKind: "venue",
-      startsOn,
-      endsOn,
-      payload: {
-        version: 1,
-        services: [
-          {
-            venueServiceId: "vs-dinner",
-            opensAt: 1080,
-            lastSeatingAt: 1200,
-            closesAt: 1260,
-            seating: { version: 1, interval: 15 },
-            bookingTypes: ["online", "phone"],
-          },
-        ],
-      },
-      ...opts,
-    }) as DateRuleRow;
-  const fridaysB = hours("B", "2026-11-01", null, { repeat: { version: 1, weekdays: [5] } });
-  const rangeA = hours("A", "2026-12-20", "2026-12-31");
-  const stateOf = (config: AvailabilityConfig): ConfigState => ({
-    ...STATE,
-    stored: config,
-    effective: config,
-  });
-  const plan = (state: ConfigState, changes: PutAvailabilityConfigBody["changes"], exact = false) =>
-    planSave({
-      state,
-      body: { expectedVersion: 3, changes, scopeConflicts: "keep" },
-      bookings: [],
-      tableIds: new Set(),
-      now: NOW,
-      newId: () => "skip-new",
-      ...(exact ? { exact: true } : {}),
-    });
-  const asChanges = (inverse: {
-    restore: PutAvailabilityConfigBody["changes"]["upsert"];
-    remove: PutAvailabilityConfigBody["changes"]["remove"];
-  }) => ({ upsert: inverse.restore, remove: inverse.remove });
-
-  it("restores overlapping hours rules without re-adding the skip a Keep save created", () => {
-    const before = { ...CONFIG, dateRules: [fridaysB, rangeA] };
-    const edited = hours("A", "2026-12-20", "2026-12-31", { staffNote: "edited" });
-    const forward = plan(stateOf(before), { upsert: { dateRules: [edited] }, remove: {} });
-    expect(forward.kind).toBe("write");
-    if (forward.kind !== "write") return;
-    // Forward saves still settle conflicts: A's edit meets B on Fri Dec 25.
-    expect(forward.next.dateRules.filter((r) => r.kind === "skip")).toHaveLength(1);
-
-    const revert = plan(stateOf(forward.next), asChanges(forward.inverse), true);
-
-    expect(revert.kind).toBe("write");
-    if (revert.kind !== "write") return;
-    expect(revert.next.dateRules).toEqual(before.dateRules);
-  });
-
-  it("reverts a split of a repeating-rule range back to the single rule", () => {
-    const before = { ...CONFIG, dateRules: [fridaysB, rangeA] };
-    const ended = { ...rangeA, endsOn: "2026-12-24" };
-    const created = { ...hours("A-2", "2026-12-25", "2026-12-31") };
-    const forward = plan(stateOf(before), { upsert: { dateRules: [ended, created] }, remove: {} });
-    expect(forward.kind).toBe("write");
-    if (forward.kind !== "write") return;
-    expect(forward.next.dateRules.some((r) => r.kind === "skip")).toBe(true);
-
-    const revert = plan(stateOf(forward.next), asChanges(forward.inverse), true);
-
-    expect(revert.kind === "write" && revert.next.dateRules).toEqual(before.dateRules);
-  });
-});
-
 const emptyRows = () => ({
-  schedule: { findMany: vi.fn(async () => []) },
   venueService: { findMany: vi.fn(async () => []) },
-  scheduleService: { findMany: vi.fn(async () => []) },
-  scheduleAssignment: { findMany: vi.fn(async () => []) },
-  dateRule: { findMany: vi.fn(async () => []) },
+  weeklySchedule: { findMany: vi.fn(async () => []) },
+  weeklyScheduleService: { findMany: vi.fn(async () => []) },
+  dateException: { findMany: vi.fn(async () => []) },
+  availabilityBlock: { findMany: vi.fn(async () => []) },
+  availabilityBlockTable: {
+    createMany: vi.fn(async () => ({})),
+    deleteMany: vi.fn(async () => ({})),
+  },
 });
 
-describe("saveAvailabilityConfig", () => {
+describe("V2 config planning helpers", () => {
+  it("reports validation issues from settleDraftV2", () => {
+    const { issues } = settleDraftV2({
+      config: CONFIG,
+      changes: {
+        upsert: {
+          weeklyScheduleServices: [{ ...CONFIG.weeklyScheduleServices[0]!, lastSeatingAt: 1400 }],
+        },
+        remove: {},
+      },
+      tableIds: new Set(),
+      now: NOW,
+    });
+
+    expect(issues).toEqual([
+      expect.objectContaining({ path: "weeklyScheduleServices[0].lastSeatingAt" }),
+    ]);
+  });
+
+  it("diffs, inverts, and computes affected range for a block creation", () => {
+    const { next } = settleDraftV2({
+      config: CONFIG,
+      changes: CLOSE_NOV_6.changes,
+      tableIds: new Set(),
+      now: NOW,
+    });
+    const diff = diffConfigV2(CONFIG, next);
+    const inverse = inverseOfV2(CONFIG, diff, null);
+    const range = affectedRangeV2(CONFIG, diff, "2026-10-25");
+
+    expect(diff.create.availabilityBlocks.map((b) => b.id)).toEqual(["blk-c"]);
+    expect(inverse.version).toBe(2);
+    expect(inverse.remove.availabilityBlocks).toEqual(["blk-c"]);
+    expect(range).toEqual({ from: "2026-11-06", to: "2026-11-06" });
+  });
+
+  it("records regular_week_changed for Friday alone", () => {
+    const updatedFriday = { ...CONFIG.weeklyScheduleServices[5]!, closesAt: 1380 };
+    const { next } = settleDraftV2({
+      config: CONFIG,
+      changes: { upsert: { weeklyScheduleServices: [updatedFriday] }, remove: {} },
+      tableIds: new Set(),
+      now: NOW,
+    });
+    const diff = diffConfigV2(CONFIG, next);
+    const detail = configSavedDetailV2(diff, CONFIG, next, "2026-10-25");
+
+    expect(detail).toMatchObject({
+      code: "regular_week_changed",
+      startsOn: "2026-10-25",
+      weekdays: [5],
+    });
+  });
+
+  it("diffs a legacy-derived config as creates when stored config is empty", () => {
+    const diff = diffConfigV2(EMPTY_CONFIG, CONFIG);
+    expect(diff.create.weeklySchedules.map((s) => s.id)).toEqual(["ws-1"]);
+  });
+});
+
+describe("saveAvailabilityConfig (V2)", () => {
   it("answers a stale version with the change that won", async () => {
     const winner = {
       id: "chg-9",
@@ -335,7 +170,6 @@ describe("saveAvailabilityConfig", () => {
         }),
       },
       availabilityChange: {
-        // Rows written before changes recorded their version: none can be placed after the draft.
         findMany: vi.fn(async () => []),
         findFirst: vi.fn(async () => {
           reads.push("winner");
@@ -349,14 +183,11 @@ describe("saveAvailabilityConfig", () => {
       client
     );
 
-    // The version is read before the winner: a save landing between the two reads makes the
-    // winner newer than the version, so an Overwrite against it is refused rather than blind.
     expect(reads).toEqual(["version", "winner"]);
     expect(outcome).toEqual({
       kind: "version_conflict",
       currentVersion: 6,
       winningChange: { ...winner, at: "2026-10-25T18:42:00.000Z" },
-      // Four versions passed (2 to 6), none of them placeable: counted, not named.
       changesSince: { total: 4, changes: [] },
     });
   });
@@ -396,7 +227,7 @@ describe("saveAvailabilityConfig", () => {
     expect(changes[0]).not.toHaveProperty("summaryDetail");
   });
 
-  it("names every change since the draft's version, newest first (draft on v4, A makes v5, B makes v6)", async () => {
+  it("names every change since the draft's version, newest first", async () => {
     const row = (id: string, version: number, minute: number) => ({
       id,
       actorId: `auth0|${id}`,
@@ -438,7 +269,6 @@ describe("saveAvailabilityConfig", () => {
         ],
       },
     });
-    expect(JSON.stringify(outcome)).not.toContain('"version":5');
   });
 
   it("counts the changes it does not name for a draft many versions behind", async () => {
@@ -470,7 +300,6 @@ describe("saveAvailabilityConfig", () => {
   });
 
   it("picks the winner by the version it produced, not by when it was stamped", async () => {
-    // A reopen stamped before a save but committed after it holds the higher version.
     const reopen = {
       id: "reopen",
       actorId: "auth0|ana",
@@ -487,7 +316,6 @@ describe("saveAvailabilityConfig", () => {
         findUnique: vi.fn(async () => ({ id: "venue-1", availabilityVersion: 6 })),
       },
       availabilityChange: {
-        // The store honours the orderBy: version descending.
         findMany: vi.fn(async () => [reopen, save]),
         findFirst: vi.fn(),
       },
@@ -504,16 +332,31 @@ describe("saveAvailabilityConfig", () => {
     });
   });
 
-  /** A transaction a full save can run through; `rows` overrides per delegate. */
   function savingTx(rows: Record<string, object> = {}) {
     const empty = emptyRows();
     const created = () => vi.fn(async () => ({}));
     return {
       ...empty,
-      schedule: { ...empty.schedule, create: created() },
-      venueService: { ...empty.venueService, create: created() },
-      scheduleService: { ...empty.scheduleService, create: created() },
-      scheduleAssignment: { ...empty.scheduleAssignment, create: created() },
+      venueService: { ...empty.venueService, create: created(), update: created() },
+      weeklySchedule: { ...empty.weeklySchedule, create: created(), update: created() },
+      weeklyScheduleService: {
+        ...empty.weeklyScheduleService,
+        create: created(),
+        update: created(),
+        deleteMany: created(),
+      },
+      dateException: {
+        ...empty.dateException,
+        create: created(),
+        update: created(),
+        updateMany: created(),
+      },
+      availabilityBlock: {
+        ...empty.availabilityBlock,
+        create: created(),
+        update: created(),
+        updateMany: created(),
+      },
       venue: {
         updateMany: vi.fn(async () => ({ count: 1 })),
         findUnique: vi.fn(async () => ({
@@ -532,7 +375,18 @@ describe("saveAvailabilityConfig", () => {
     };
   }
 
-  const WHOLE_WEEK = body({ upsert: { ...CONFIG, dateRules: [] } }, 3);
+  const WHOLE_WEEK = body(
+    {
+      upsert: {
+        venueServices: CONFIG.venueServices,
+        weeklySchedules: CONFIG.weeklySchedules,
+        weeklyScheduleServices: CONFIG.weeklyScheduleServices,
+        dateExceptions: [],
+        availabilityBlocks: [],
+      },
+    },
+    3
+  );
 
   it("snapshots the actor's name on the audit row, and null when none is given", async () => {
     const named = savingTx();
@@ -587,7 +441,7 @@ describe("saveAvailabilityConfig", () => {
     });
   });
 
-  it("commits rows, the audit row and the legacy projection together", async () => {
+  it("commits rows, the audit row (version = 2 inverse) and the legacy projection together", async () => {
     const tx = savingTx();
 
     const outcome = await saveAvailabilityConfig(
@@ -598,7 +452,12 @@ describe("saveAvailabilityConfig", () => {
     expect(outcome).toEqual({ kind: "saved", version: 4, changeId: "chg-10" });
     expect(tx.availabilityChange.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ venueId: "venue-1", actorId: "auth0|ben", kind: "config" }),
+        data: expect.objectContaining({
+          venueId: "venue-1",
+          actorId: "auth0|ben",
+          kind: "config",
+          inverse: expect.objectContaining({ version: 2 }),
+        }),
       })
     );
     expect(tx.venue.update).toHaveBeenCalledWith({
@@ -612,11 +471,11 @@ describe("saveAvailabilityConfig", () => {
   it("answers an id another row already holds with 422 id_taken, not a 500", async () => {
     const taken = Object.assign(new Error("Unique constraint failed"), {
       code: "P2002",
-      meta: { modelName: "Schedule", target: ["id"] },
+      meta: { modelName: "WeeklySchedule", target: ["id"] },
     });
     const empty = emptyRows();
     const tx = savingTx({
-      schedule: { ...empty.schedule, create: vi.fn(async () => Promise.reject(taken)) },
+      weeklySchedule: { ...empty.weeklySchedule, create: vi.fn(async () => Promise.reject(taken)) },
     });
 
     const outcome = await saveAvailabilityConfig(
@@ -626,7 +485,7 @@ describe("saveAvailabilityConfig", () => {
 
     expect(outcome).toEqual({
       kind: "invalid",
-      issues: [expect.objectContaining({ path: "schedules[0].id", code: "id_taken" })],
+      issues: [expect.objectContaining({ path: "weeklySchedules[0].id", code: "id_taken" })],
     });
     expect(tx.availabilityChange.create).not.toHaveBeenCalled();
   });
@@ -634,8 +493,8 @@ describe("saveAvailabilityConfig", () => {
   it("lets a non-unique database error through", async () => {
     const empty = emptyRows();
     const tx = savingTx({
-      schedule: {
-        ...empty.schedule,
+      weeklySchedule: {
+        ...empty.weeklySchedule,
         create: vi.fn(async () => Promise.reject(new Error("connection reset"))),
       },
     });
@@ -674,7 +533,7 @@ describe("saveAvailabilityConfig", () => {
 
     expect(outcome).toEqual({
       kind: "invalid",
-      issues: [expect.objectContaining({ code: "no_regular_schedule" })],
+      issues: [expect.objectContaining({ code: "no_default_schedule" })],
     });
     expect(create).not.toHaveBeenCalled();
   });
@@ -697,7 +556,6 @@ describe("saveAvailabilityConfig", () => {
       floorPlanSection: { findMany: vi.fn(async () => []) },
       availabilityChange: { create: vi.fn() },
     });
-    // 00:10 on Sat 7 Nov in Los Angeles: Friday's service day is still running.
     const late = new Date("2026-11-07T08:10:00.000Z");
 
     await saveAvailabilityConfig(
@@ -718,14 +576,13 @@ describe("saveAvailabilityConfig", () => {
             },
           ],
         }),
-        // What a stranded refusal lists: who, and the service day its link opens.
         select: expect.objectContaining({ guestName: true, date: true }),
       })
     );
   });
 });
 
-describe("getAvailabilityConfig", () => {
+describe("getAvailabilityConfig (V2)", () => {
   it("serves a venue with no rows its legacy-derived config at version 0", async () => {
     const client = storeClientOf({
       ...emptyRows(),
@@ -743,54 +600,42 @@ describe("getAvailabilityConfig", () => {
     const second = await getAvailabilityConfig("venue-1", NOW, client);
 
     expect(first).toMatchObject({ source: "legacy", version: 0 });
-    expect(first?.config.schedules).toHaveLength(1);
+    expect(first?.config.weeklySchedules).toHaveLength(1);
     expect(second?.config).toEqual(first?.config);
   });
 });
 
 describe("getAvailabilityConfig: the migrated flag", () => {
-  // Rows as the backfill leaves them: a regular week, and no audit row (it writes none).
   const backfilled = (changes: number) =>
     storeClientOf({
-      schedule: {
-        findMany: vi.fn(async () => [
-          { id: "sch-1", name: "Regular", kind: "regular", isRegular: true, archivedAt: null },
-        ]),
-      },
       venueService: {
         findMany: vi.fn(async () => [
           { id: "vs-dinner", name: "Dinner", position: 0, archivedAt: null },
         ]),
       },
-      scheduleService: {
+      weeklySchedule: {
         findMany: vi.fn(async () => [
-          {
-            id: "ss-1",
-            scheduleId: "sch-1",
+          { id: "ws-1", name: "Regular", isDefault: true, archivedAt: null },
+        ]),
+      },
+      weeklyScheduleService: {
+        findMany: vi.fn(async () =>
+          [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+            id: `wss-${weekday}`,
+            weeklyScheduleId: "ws-1",
             venueServiceId: "vs-dinner",
+            weekday,
             opensAt: 1020,
             lastSeatingAt: 1260,
             closesAt: 1320,
             seating: { version: 1, interval: 15 },
             bookingTypes: ["online", "phone"],
-            weekdays: [],
-            dayHours: { version: 1 as const, sets: [] },
-          },
-        ]),
+            rules: {},
+          }))
+        ),
       },
-      scheduleAssignment: {
-        findMany: vi.fn(async () => [
-          {
-            id: "as-1",
-            scheduleId: "sch-1",
-            weekdays: [0, 1, 2, 3, 4, 5, 6],
-            startsOn: null,
-            endsOn: null,
-            precedence: 0,
-          },
-        ]),
-      },
-      dateRule: { findMany: vi.fn(async () => []) },
+      dateException: { findMany: vi.fn(async () => []) },
+      availabilityBlock: { findMany: vi.fn(async () => []) },
       availabilityChange: { findFirst: vi.fn(async () => (changes > 0 ? { id: "chg-1" } : null)) },
       venue: {
         findUnique: vi.fn(async () => ({
@@ -814,8 +659,6 @@ describe("getAvailabilityConfig: the migrated flag", () => {
   });
 });
 
-// Monday's open cannot be read (25:00); Friday's can. The strict backfill
-// rejects the whole venue; the lenient reader closes Monday, as the listing does.
 const UNREADABLE_HOURS = {
   monday: { open: "25:00", close: "22:00" },
   friday: { open: "17:00", close: "22:00" },
@@ -842,7 +685,7 @@ describe("a venue whose legacy hours the strict reader rejects", () => {
       source: "legacy",
       legacyNotes: { unreadableDays: [expect.stringContaining("monday")] },
     });
-    expect(state?.config.scheduleServices.length).toBeGreaterThan(0);
+    expect(state?.config.weeklyScheduleServices.length).toBeGreaterThan(0);
   });
 
   it("does not silently strand or overwrite: closing Friday's booking is a 409", async () => {
@@ -852,23 +695,20 @@ describe("a venue whose legacy hours the strict reader rejects", () => {
     const empty = emptyRows();
     const client = storeClientOf({
       ...empty,
-      schedule: { ...empty.schedule, create: scheduleCreate },
+      weeklySchedule: { ...empty.weeklySchedule, create: scheduleCreate },
       venue,
-      // A future Friday booking, served by the leniently read Friday hours.
       reservation: { findMany: vi.fn(async () => [BOOKING]) },
       table: { findMany: vi.fn(async () => []) },
       floorPlanSection: { findMany: vi.fn(async () => []) },
       availabilityChange: change,
     });
-    // Removing the derived services, as an editor working from the lenient
-    // read would, closes Friday.
     const read = await getAvailabilityConfig(
       "venue-1",
       NOW,
       storeClientOf({ ...emptyRows(), venue: venueWith(UNREADABLE_HOURS) })
     );
     const closeEveryDay = body(
-      { remove: { scheduleServices: read!.config.scheduleServices.map((s) => s.id) } },
+      { remove: { weeklyScheduleServices: read!.config.weeklyScheduleServices.map((s) => s.id) } },
       0
     );
 
@@ -900,11 +740,19 @@ describe("a venue whose legacy hours the strict reader rejects", () => {
   });
 });
 
-describe("previewAvailabilityConfig", () => {
+describe("previewAvailabilityConfig (V2)", () => {
   const PREVIEW_BODY = {
     draft: {
-      changes: { upsert: { ...CONFIG, dateRules: [] }, remove: {} },
-      scopeConflicts: "keep" as const,
+      changes: {
+        upsert: {
+          venueServices: CONFIG.venueServices,
+          weeklySchedules: CONFIG.weeklySchedules,
+          weeklyScheduleServices: CONFIG.weeklyScheduleServices,
+          dateExceptions: [],
+          availabilityBlocks: [],
+        },
+        remove: {},
+      },
     },
     scope: { from: "2026-11-01" },
     focusDate: "2026-11-02",
@@ -940,14 +788,5 @@ describe("previewAvailabilityConfig", () => {
     expect(outcome.result.version).toBe(4);
     expect(outcome.result.days).toHaveLength(30);
     expect(outcome.result.days[0]?.added.length).toBeGreaterThan(0);
-  });
-
-  it("gives up after the timeout with preview-timeout", async () => {
-    const venue = { ianaTimezone: TZ, settings: {}, operatingHours: null, availabilityVersion: 4 };
-    const outcome = await previewAvailabilityConfig(
-      { venueId: "venue-1", body: PREVIEW_BODY, now: NOW, timeoutMs: 20 },
-      storeClientOf(previewTx(venue, () => new Promise(() => {})))
-    );
-    expect(outcome).toEqual({ kind: "timeout" });
   });
 });

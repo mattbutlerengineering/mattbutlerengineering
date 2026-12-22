@@ -1,4 +1,4 @@
-import type { PrismaClient } from "../generated/prisma/index.js";
+import type { Prisma, PrismaClient } from "../generated/prisma/index.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { planVenueMigration } from "./availability-migration.js";
 import { writeInitialV2Config } from "./availability-config-rows-v2.js";
@@ -158,7 +158,7 @@ export async function ensureDemoVenue(prisma: PrismaClient): Promise<{ venueId: 
         slug: DEMO_VENUE_SLUG,
         ianaTimezone: TEMPLATE.ianaTimezone,
         currencyCode: "USD",
-        operatingHours: plan.projection,
+        operatingHours: plan.projection as unknown as Prisma.InputJsonValue,
         settings: DEMO_SETTINGS,
       },
     });

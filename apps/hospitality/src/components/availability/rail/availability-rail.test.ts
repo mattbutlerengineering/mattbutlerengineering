@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fixtureConfig } from "../resolved-day-fixtures.js";
+import { fixtureConfigV2 } from "../test-fixture-v2.js";
 import { availabilityPath } from "../availability-address.js";
 import { buildAvailabilityRail, selectedRailId, type RailNode } from "./availability-rail.js";
 
@@ -11,7 +11,7 @@ const PLANS = [
 
 function rail(overrides: Partial<Parameters<typeof buildAvailabilityRail>[0]> = {}) {
   return buildAvailabilityRail({
-    config: fixtureConfig(),
+    config: fixtureConfigV2(),
     serviceDate: TODAY,
     floorPlans: PLANS,
     isManager: true,

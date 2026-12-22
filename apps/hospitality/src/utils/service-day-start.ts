@@ -1,5 +1,5 @@
-import { MINUTES_PER_DAY, addDays, resolveDay } from "@mbe/availability";
-import type { AvailabilityConfig } from "@mbe/types";
+import { MINUTES_PER_DAY, addDays, plannedDayV2 } from "@mbe/availability";
+import type { AvailabilityConfigV2 } from "@mbe/types";
 import { venueWallTimeToInstant } from "./venue-wall-time.js";
 
 /**
@@ -12,7 +12,7 @@ import { venueWallTimeToInstant } from "./venue-wall-time.js";
  * exactly at closing (the default, exclusive), but a reservation's end may legitimately land there.
  */
 export function serviceDayCalendarDate(
-  config: AvailabilityConfig | null | undefined,
+  config: AvailabilityConfigV2 | null | undefined,
   timeZone: string,
   serviceDate: string,
   hhmm: string,
@@ -21,12 +21,7 @@ export function serviceDayCalendarDate(
   const match = /^(\d{2}):(\d{2})$/.exec(hhmm);
   if (!config || !match) return serviceDate;
   const minute = Number(match[1]) * 60 + Number(match[2]);
-  // The planned day (closures and Tonight changes stripped), as the engine's `judge` owns it.
-  const planned: AvailabilityConfig = {
-    ...config,
-    dateRules: config.dateRules.filter((r) => r.kind !== "closure" && r.kind !== "tonight"),
-  };
-  const { services } = resolveDay({ timezone: timeZone, config: planned }, serviceDate);
+  const { services } = plannedDayV2({ timezone: timeZone, config }, serviceDate);
   const isOpen = (at: number): boolean =>
     services.some((s) => s.opensAt <= at && (inclusiveClose ? at <= s.closesAt : at < s.closesAt));
   return !isOpen(minute) && isOpen(minute + MINUTES_PER_DAY)
@@ -36,7 +31,7 @@ export function serviceDayCalendarDate(
 
 /** The instant a staff-picked `HH:MM` on service day `serviceDate` starts, on the venue clock. */
 export function serviceDayStartInstant(
-  config: AvailabilityConfig | null | undefined,
+  config: AvailabilityConfigV2 | null | undefined,
   timeZone: string,
   serviceDate: string,
   hhmm: string

@@ -1,11 +1,5 @@
 import type { TFunction } from "i18next";
-import {
-  decodeWeek,
-  encodeWeek,
-  projectLegacyOperatingHours,
-  type ServiceHours,
-  type ServiceWeek,
-} from "@mbe/availability";
+import { projectLegacyOperatingHoursV2 } from "@mbe/availability";
 import { localeRuntime } from "../../i18n/runtime.js";
 import {
   autoLastSeating,
@@ -15,22 +9,31 @@ import {
   type LinkedTimes,
 } from "./service-fields/service-times.js";
 import type {
-  AvailabilityConfig,
-  AvailabilityConfigChanges,
+  AvailabilityConfigV2,
+  AvailabilityConfigV2Changes,
   OperatingHours,
-  Schedule,
-  ScheduleAssignment,
-  ScheduleService,
-  ServiceRules,
+  SeatingV2,
+  ServiceRulesV2,
   VenueService,
+  WeeklySchedule,
+  WeeklyScheduleService,
 } from "@mbe/types";
 
 /**
- * The quick-setup card's form state (S1) and its translation to the stored model: a regular
- * week of services, each following the shared days or running on days of its own, with optional
- * blocks of different hours on some of its days. Times are "HH:mm" strings (rialto
- * `TimePicker`); a close (or last seating) earlier than the opening runs past midnight.
+ * The quick-setup card's form state (S1) and its translation to the V2 stored model: a default
+ * weekly schedule of services with explicit per-weekday rows, each following the shared days or
+ * running on days of its own, with optional blocks of different hours on some of its days.
+ * Times are "HH:mm" strings (rialto `TimePicker`); a close (or last seating) earlier than the
+ * opening runs past midnight.
  */
+
+export interface ServiceHours {
+  readonly opensAt: number;
+  readonly lastSeatingAt: number;
+  readonly closesAt: number;
+  readonly seating: SeatingV2;
+  readonly bookingTypes: WeeklyScheduleService["bookingTypes"];
+}
 
 /**
  * Seating and booking types: carried on the hours they were stored with so an edit of the times
@@ -335,13 +338,23 @@ function hoursOf(m: ServiceMinutes, kept: KeptHours | undefined): ServiceHours {
   return { ...m, ...(kept ?? DEFAULT_KEPT) };
 }
 
+function sameKeptHours(a: ServiceHours, b: ServiceHours): boolean {
+  return (
+    a.opensAt === b.opensAt &&
+    a.lastSeatingAt === b.lastSeatingAt &&
+    a.closesAt === b.closesAt &&
+    JSON.stringify(a.seating) === JSON.stringify(b.seating) &&
+    [...a.bookingTypes].sort().join() === [...b.bookingTypes].sort().join()
+  );
+}
+
 /** One service's hours on each weekday: its base hours, a complete block's hours where it claims the day. */
 function weekOf(
   draft: QuickSetupDraft,
   service: ServiceDraft,
   m: ServiceMinutes,
   keptOf: KeptHours | undefined
-) {
+): (ServiceHours | null)[] {
   const running = new Set(effectiveDays(draft, service));
   const base = hoursOf(m, service.kept ?? keptOf);
   // A day in two blocks (the form moves it out of the first) takes the last block's hours.
@@ -356,29 +369,26 @@ function weekOf(
   );
 }
 
-/** A complete draft as a config: one regular schedule, one assignment, one encoded row per service that runs. */
+/** A complete draft as a V2 config: one default weekly schedule, explicit per-weekday rows. */
 export function draftToConfig(
   draft: QuickSetupDraft,
   newId: () => string,
   existing?: {
     regularScheduleId?: string;
     venueServiceIds?: Readonly<Record<string, string>>;
-    /** The days the rows are encoded over, when the schedule's use is fixed apart from the draft. */
-    coveredDays?: readonly number[];
     /** Per venue service id, the seating and booking types hours the draft carries none for take. */
     keptOf?: Readonly<Record<string, KeptHours>>;
   }
-): AvailabilityConfig {
+): AvailabilityConfigV2 {
   const scheduleId = existing?.regularScheduleId ?? newId();
-  const schedule: Schedule = {
+  const schedule: WeeklySchedule = {
     id: scheduleId,
     name: "Regular week",
-    kind: "regular",
-    isRegular: true,
+    isDefault: true,
   };
   const venueServices: VenueService[] = [];
-  const week: ServiceWeek[] = [];
-  const rulesOf = new Map<string, ServiceRules>();
+  const rulesOf = new Map<string, ServiceRulesV2>();
+  const weeklyScheduleServices: WeeklyScheduleService[] = [];
   draft.services.forEach((service, position) => {
     const m = minutesOf(service);
     if (m === null) return;
@@ -388,39 +398,41 @@ export function draftToConfig(
     const covers = Number.parseInt(service.pacing?.covers ?? "", 10);
     const buffer = Number.parseInt(service.bufferMinutes ?? "", 10);
     const hasPacing = service.pacing !== undefined && covers >= 1;
-    if (hasPacing || buffer >= 1) {
-      rulesOf.set(venueServiceId, {
-        version: 1,
-        ...(buffer >= 1 ? { bufferMinutes: buffer } : {}),
-        ...(service.pacing && hasPacing
-          ? { pacing: { covers, windowMinutes: service.pacing.windowMinutes } }
-          : {}),
+    const rules: ServiceRulesV2 | undefined =
+      hasPacing || buffer >= 1
+        ? {
+            version: 1,
+            ...(buffer >= 1 ? { bufferMinutes: buffer } : {}),
+            ...(service.pacing && hasPacing
+              ? { pacing: { covers, windowMinutes: service.pacing.windowMinutes } }
+              : {}),
+          }
+        : undefined;
+    if (rules) rulesOf.set(venueServiceId, rules);
+    const days = weekOf(draft, service, m, existing?.keptOf?.[venueServiceId]);
+    days.forEach((hours, weekday) => {
+      if (!hours) return;
+      weeklyScheduleServices.push({
+        id: newId(),
+        weeklyScheduleId: scheduleId,
+        venueServiceId,
+        weekday,
+        opensAt: hours.opensAt,
+        lastSeatingAt: hours.lastSeatingAt,
+        closesAt: hours.closesAt,
+        seating: hours.seating,
+        bookingTypes: [...hours.bookingTypes],
+        ...(rules ? { rules } : {}),
       });
-    }
-    week.push({
-      venueServiceId,
-      days: weekOf(draft, service, m, existing?.keptOf?.[venueServiceId]),
     });
   });
-  const covered = existing?.coveredDays ?? coveredDays(draft);
-  const scheduleServices: ScheduleService[] = encodeWeek(week, covered).map((row) => ({
-    id: newId(),
-    scheduleId,
-    ...row,
-    ...(rulesOf.has(row.venueServiceId) ? { rules: rulesOf.get(row.venueServiceId) } : {}),
-  }));
-  const assignment: ScheduleAssignment = {
-    id: newId(),
-    scheduleId,
-    weekdays: [...covered],
-    precedence: 0,
-  };
   return {
-    schedules: [schedule],
     venueServices,
-    scheduleServices,
-    assignments: [assignment],
-    dateRules: [],
+    weeklySchedules: [schedule],
+    weeklyScheduleServices,
+    dateExceptions: [],
+    availabilityBlocks: [],
+    availabilityBlockTables: [],
   };
 }
 
@@ -438,55 +450,68 @@ function clockTimes(hours: ServiceHours): DraftTimes {
 }
 
 /**
- * The weekdays a schedule's assignments cover, ascending. A schedule that no assignment uses (one
- * only a `use_schedule` rule sends dates to) runs on whichever days its rows say, so with
- * `anyDay` it covers all seven.
+ * The weekdays a schedule's rows cover, ascending.
  */
-export function scheduleDays(
-  config: AvailabilityConfig,
-  scheduleId: string,
-  anyDay = false
-): number[] {
-  const assigned = [
+export function scheduleDays(config: AvailabilityConfigV2, scheduleId: string): number[] {
+  return [
     ...new Set(
-      config.assignments.filter((a) => a.scheduleId === scheduleId).flatMap((a) => a.weekdays)
+      config.weeklyScheduleServices
+        .filter((r) => r.weeklyScheduleId === scheduleId)
+        .map((r) => r.weekday)
     ),
   ].sort((a, b) => a - b);
-  return assigned.length === 0 && anyDay ? [0, 1, 2, 3, 4, 5, 6] : assigned;
 }
 
 /**
- * The editor's view of a stored regular week: `decodeWeek` over the days its assignments cover,
- * then presentation. Each service shows the base hours most of its days share and a block per
- * other set of hours; a service on every covered day follows the shared days. A last seating
- * that happens to equal the linked default reads as linked.
+ * The editor's view of a stored V2 weekly schedule. Each service shows the base hours most of its
+ * days share and a block per other set of hours; a service on every covered day follows the
+ * shared days. A last seating that happens to equal the linked default reads as linked.
  */
 export function draftFromConfig(
-  config: AvailabilityConfig,
+  config: AvailabilityConfigV2,
   newId: () => string,
   scheduleId?: string
 ): QuickSetupDraft {
-  const regular = scheduleId
-    ? config.schedules.find((s) => s.id === scheduleId)
-    : config.schedules.find((s) => s.isRegular);
-  if (!regular) return emptyDraft(newId());
-  const covered = scheduleDays(config, regular.id, scheduleId !== undefined);
-  const rows = config.scheduleServices.filter((row) => row.scheduleId === regular.id);
+  const schedule = scheduleId
+    ? config.weeklySchedules.find((s) => s.id === scheduleId)
+    : config.weeklySchedules.find((s) => s.isDefault && !s.archivedAt);
+  if (!schedule) return emptyDraft(newId());
+  const covered = scheduleDays(config, schedule.id);
+  const rows = config.weeklyScheduleServices.filter((row) => row.weeklyScheduleId === schedule.id);
   const names = new Map(config.venueServices.map((vs) => [vs.id, vs]));
   const positionOf = (id: string) => names.get(id)?.position ?? 0;
-  const week = [...decodeWeek(rows, covered)].sort(
-    (a, b) => positionOf(a.venueServiceId) - positionOf(b.venueServiceId)
-  );
-  const services = encodeWeek(week, covered).flatMap((row): ServiceDraft[] => {
-    const venueService = names.get(row.venueServiceId);
-    const running = week.find((w) => w.venueServiceId === row.venueServiceId);
-    if (!venueService || !running) return [];
-    const days = WEEK_DISPLAY_ORDER.filter((day) => running.days[day] !== null);
-    const rules = rows.find((r) => r.venueServiceId === row.venueServiceId)?.rules;
+  const byService = new Map<string, WeeklyScheduleService[]>();
+  for (const row of rows) {
+    const list = byService.get(row.venueServiceId) ?? [];
+    list.push(row);
+    byService.set(row.venueServiceId, list);
+  }
+  const orderedIds = [...byService.keys()].sort((a, b) => positionOf(a) - positionOf(b));
+  const services = orderedIds.flatMap((venueServiceId): ServiceDraft[] => {
+    const venueService = names.get(venueServiceId);
+    const svcRows = byService.get(venueServiceId) ?? [];
+    if (!venueService || svcRows.length === 0) return [];
+    const groups: { hours: ServiceHours; weekdays: number[] }[] = [];
+    for (const row of svcRows) {
+      const hours: ServiceHours = {
+        opensAt: row.opensAt,
+        lastSeatingAt: row.lastSeatingAt,
+        closesAt: row.closesAt,
+        seating: row.seating,
+        bookingTypes: row.bookingTypes,
+      };
+      const existing = groups.find((g) => sameKeptHours(g.hours, hours));
+      if (existing) existing.weekdays.push(row.weekday);
+      else groups.push({ hours, weekdays: [row.weekday] });
+    }
+    groups.sort((a, b) => b.weekdays.length - a.weekdays.length);
+    const base = groups[0]!;
+    const days = WEEK_DISPLAY_ORDER.filter((day) => svcRows.some((r) => r.weekday === day));
+    const rules = svcRows.find((r) => r.rules)?.rules;
     const pacing = rules?.pacing;
     return [
       {
-        ...clockTimes(row),
+        ...clockTimes(base.hours),
         ...(pacing
           ? { pacing: { covers: String(pacing.covers), windowMinutes: pacing.windowMinutes } }
           : {}),
@@ -494,10 +519,10 @@ export function draftFromConfig(
         id: newId(),
         name: venueService.name,
         days: days.length === covered.length ? null : days,
-        blocks: row.dayHours.sets.map((set) => ({
-          ...clockTimes(set),
+        blocks: groups.slice(1).map((g) => ({
+          ...clockTimes(g.hours),
           id: newId(),
-          days: set.weekdays,
+          days: g.weekdays.sort((a, b) => a - b),
         })),
       },
     ];
@@ -506,16 +531,16 @@ export function draftFromConfig(
 }
 
 /**
- * The PUT body that makes the draft the venue's regular week. Reuses a stored regular schedule
- * (even an archived one) and same-named services so nothing that references them dangles, and
- * clears that schedule's previous services and assignments.
+ * The PUT body that makes the draft the venue's default weekly schedule. Reuses a stored default
+ * schedule (even an archived one) and same-named services so nothing that references them dangles,
+ * and replaces that schedule's previous service rows.
  */
 export function draftToChanges(
   draft: QuickSetupDraft,
-  stored: AvailabilityConfig,
+  stored: AvailabilityConfigV2,
   newId: () => string
-): AvailabilityConfigChanges {
-  const regular = stored.schedules.find((s) => s.isRegular);
+): AvailabilityConfigV2Changes {
+  const regular = stored.weeklySchedules.find((s) => s.isDefault);
   const venueServiceIds = Object.fromEntries(
     stored.venueServices.filter((s) => !s.archivedAt).map((s) => [s.name.toLowerCase(), s.id])
   );
@@ -523,20 +548,18 @@ export function draftToChanges(
     ...(regular ? { regularScheduleId: regular.id } : {}),
     venueServiceIds,
   });
-  const scheduleId = next.schedules[0]?.id;
+  const scheduleId = next.weeklySchedules[0]?.id;
   const storedServiceIds = new Set(stored.venueServices.map((s) => s.id));
   return {
     upsert: {
-      schedules: next.schedules,
+      weeklySchedules: next.weeklySchedules,
       venueServices: next.venueServices.filter((s) => !storedServiceIds.has(s.id)),
-      scheduleServices: next.scheduleServices,
-      assignments: next.assignments,
+      weeklyScheduleServices: next.weeklyScheduleServices,
     },
     remove: {
-      scheduleServices: stored.scheduleServices
-        .filter((s) => s.scheduleId === scheduleId)
+      weeklyScheduleServices: stored.weeklyScheduleServices
+        .filter((s) => s.weeklyScheduleId === scheduleId)
         .map((s) => s.id),
-      assignments: stored.assignments.filter((a) => a.scheduleId === scheduleId).map((a) => a.id),
     },
   };
 }
@@ -562,7 +585,7 @@ export function validateQuickSetupHours(
 /** The legacy shape the new-venue wizard sends (the venue has no config rows until it exists). */
 export function draftToLegacyHours(draft: QuickSetupDraft): OperatingHours {
   let n = 0;
-  const projected = projectLegacyOperatingHours(draftToConfig(draft, () => `wizard-${++n}`));
+  const projected = projectLegacyOperatingHoursV2(draftToConfig(draft, () => `wizard-${++n}`));
   const hours: OperatingHours = {};
   for (const [day, value] of Object.entries(projected)) {
     if (!value.closed)

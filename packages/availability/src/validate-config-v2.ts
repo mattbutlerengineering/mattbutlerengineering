@@ -6,10 +6,9 @@ import {
   type DateExceptionServiceV2,
 } from "@mbe/types";
 import { addDays, weekdayIndexOf } from "./civil-date.js";
-import { WHOLE_DAY } from "./date-rules.js";
 import { formatMinute } from "./format-minute.js";
 import { SCOPE_HORIZON_DAYS } from "./scope-reach.js";
-import type { ServiceDate } from "./types.js";
+import { WHOLE_DAY, type ServiceDate } from "./types.js";
 
 /**
  * Cross-row and semantic validation for ADR-041 V2 venue availability configuration.

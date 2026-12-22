@@ -23,11 +23,9 @@ import { createMutationHook } from "./create-mutation-hook.js";
 import { createQueryHook } from "./create-query-hook.js";
 import { VENUES_QUERY_KEY } from "./useVenues.js";
 
-const AVAILABILITY_CONFIG_V2_QUERY_KEY = "availabilityConfigV2" as const;
 const AVAILABILITY_CHANGES_QUERY_KEY = "availabilityChanges" as const;
 
 const INVALIDATE_CONFIG = [
-  AVAILABILITY_CONFIG_V2_QUERY_KEY,
   AVAILABILITY_CONFIG_QUERY_KEY,
   AVAILABILITY_DAYS_QUERY_KEY,
   AVAILABILITY_DAY_TRACE_QUERY_KEY,
@@ -42,7 +40,7 @@ export const useAvailabilityConfigV2 = createQueryHook<
   AvailabilityConfigV2State | null,
   { venueId: string | null }
 >({
-  key: AVAILABILITY_CONFIG_V2_QUERY_KEY,
+  key: AVAILABILITY_CONFIG_QUERY_KEY,
   fetcher: async (params, api) =>
     params?.venueId ? api.availability.getConfigV2(params.venueId) : null,
   getEnabled: (params) => !!params?.venueId && params.enabled !== false,

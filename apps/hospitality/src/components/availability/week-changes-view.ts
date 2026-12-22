@@ -1,5 +1,6 @@
-import { addDays, WEEK_CHANGES_DAYS, type WeekChange } from "@mbe/availability";
+import { addDays } from "@mbe/availability";
 import type { DecidedHoliday } from "./holiday-decisions.js";
+import { WEEK_CHANGES_DAYS, type WeekChange } from "./week-changes-v2.js";
 
 /** Rows shown before "Show N more". */
 const WEEK_CHANGES_FIRST_SHOWN = 4;
@@ -44,14 +45,9 @@ export interface WeekChangeRows {
 const firstDate = (c: WeekChange): string => ("dates" in c ? (c.dates[0] ?? "") : c.date);
 
 function changeRows(changes: readonly WeekChange[]): WeekChangeRow[] {
-  // A chain of closures can end on one date several times: the venue reopens once.
-  const repeatsReopen = (change: WeekChange, i: number) =>
-    change.kind === "reopen" &&
-    changes.slice(0, i).some((c) => c.kind === "reopen" && c.date === change.date);
-  return changes.flatMap((change, i): WeekChangeRow[] => {
-    if (repeatsReopen(change, i)) return [];
+  return changes.map((change, i): WeekChangeRow => {
     const date = firstDate(change);
-    return [{ key: `${change.kind}-${i}`, date, change, action: { type: "openDay", date } }];
+    return { key: `${change.kind}-${i}`, date, change, action: { type: "openDay", date } };
   });
 }
 

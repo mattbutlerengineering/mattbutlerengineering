@@ -2,11 +2,11 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
-import type { ClosureAlongside, DateRule } from "@mbe/types";
+import type { AvailabilityBlock, ClosureAlongsideV2, ClosureTargetV2 } from "@mbe/types";
 import { PrismaClient } from "../generated/prisma/index.js";
 import { revertAvailabilityChange } from "./availability-changes.js";
-import { createClosure } from "./closure-command.js";
-import { getClosureImpact } from "./closure-impact-store.js";
+import { createClosureV2 } from "./closure-command.js";
+import { getClosureImpactV2 } from "./closure-impact-v2.js";
 import { loadClosureChanges } from "./closure-changes.js";
 import { createClosureNoticeService } from "./closure-notice-service.js";
 import { listNotifiable, listSummaries } from "./closure-notice-store.js";
@@ -102,28 +102,31 @@ describe.skipIf(!DATABASE_URL)("a grown series keeps its outcomes (real Postgres
     const versionNow = async () =>
       (await inVenue((tx) => tx.venue.findUniqueOrThrow({ where: { id: venueId } })))
         .availabilityVersion;
-    const seriesOf = (id: string, weekdays: number[]): DateRule => ({
+    const seriesOf = (id: string, weekdays: number[]): AvailabilityBlock => ({
       id,
-      kind: "closure",
       targetKind: "venue",
       startsOn: MONDAY,
       endsOn: "2027-01-31",
-      repeat: { version: 1, weekdays },
+      repeatWeekdays: weekdays,
+      excludedDates: [],
+      source: "manual",
       guestMessage: "Closed on Mondays",
     });
+    const asTarget = (block: AvailabilityBlock): ClosureTargetV2 => ({ kind: "block", block });
     /**
-     * Saves `rule` (with `alongside` when it replaces a series), deciding every group `action`.
+     * Saves `block` (with `alongside` when it replaces a series), deciding every group `action`.
      * Answers the result with the post-commit work the save owes.
      */
     const save = async (
-      rule: DateRule,
+      block: AvailabilityBlock,
       action: Action,
-      alongside?: ClosureAlongside,
+      alongside?: ClosureAlongsideV2,
       key: string = randomUUID()
     ) => {
-      const found = await getClosureImpact(venueId, rule, NOW, client, alongside);
+      const target = asTarget(block);
+      const found = await getClosureImpactV2(venueId, target, NOW, client, alongside);
       if (found.kind !== "ok") throw new Error(`impact ${found.kind}`);
-      const saved = await createClosure(
+      const saved = await createClosureV2(
         {
           venueId,
           caller: CALLER,
@@ -131,7 +134,7 @@ describe.skipIf(!DATABASE_URL)("a grown series keeps its outcomes (real Postgres
           now: NOW,
           body: {
             expectedVersion: await versionNow(),
-            rule,
+            target,
             ...(alongside ? { alongside } : {}),
             decisions: found.impact.groups.map((g) => ({
               groupKey: g.groupKey,
@@ -146,10 +149,12 @@ describe.skipIf(!DATABASE_URL)("a grown series keeps its outcomes (real Postgres
       if (saved.kind !== "saved") throw new Error(`save ${saved.kind}`);
       return { ...saved.result, postCommit: saved.postCommit };
     };
-    const replace = (old: DateRule): ClosureAlongside => ({
-      upsert: [],
-      remove: [old.id],
-      replaces: old,
+    const replace = (old: AvailabilityBlock): ClosureAlongsideV2 => ({
+      upsertExceptions: [],
+      removeExceptions: [],
+      upsertBlocks: [],
+      removeBlocks: [old.id],
+      replaces: asTarget(old),
     });
     const outcomeOf = (reservationId: string) =>
       inVenue((tx) => tx.closureOutcome.findFirstOrThrow({ where: { venueId, reservationId } }));
@@ -177,14 +182,24 @@ describe.skipIf(!DATABASE_URL)("a grown series keeps its outcomes (real Postgres
       outcomeOf,
       totalOf,
       revert,
-      replay: async (key: string, rule: DateRule, old: DateRule, expectedVersion: number) => {
-        const again = await createClosure(
+      replay: async (
+        key: string,
+        block: AvailabilityBlock,
+        old: AvailabilityBlock,
+        expectedVersion: number
+      ) => {
+        const again = await createClosureV2(
           {
             venueId,
             caller: CALLER,
             idempotencyKey: key,
             now: NOW,
-            body: { expectedVersion, rule, alongside: replace(old), decisions: [] },
+            body: {
+              expectedVersion,
+              target: asTarget(block),
+              alongside: replace(old),
+              decisions: [],
+            },
           },
           client
         );
@@ -219,11 +234,7 @@ describe.skipIf(!DATABASE_URL)("a grown series keeps its outcomes (real Postgres
           await tx.dateException.deleteMany({ where });
           await tx.weeklyScheduleService.deleteMany({ where });
           await tx.weeklySchedule.deleteMany({ where });
-          await tx.dateRule.deleteMany({ where });
-          await tx.scheduleAssignment.deleteMany({ where });
-          await tx.scheduleService.deleteMany({ where });
           await tx.venueService.deleteMany({ where });
-          await tx.schedule.deleteMany({ where });
           await tx.venue.delete({ where: { id: venueId } });
         })
         .catch(() => undefined);

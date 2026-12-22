@@ -1,7 +1,24 @@
 import type { TFunction } from "i18next";
 import { addDays } from "@mbe/availability";
 import type { VenueFormat } from "../../hooks/useVenueFormat.js";
-import { weekdayRuns } from "./schedule-changes.js";
+
+/** Monday-first display order of the stored weekday indexes. */
+const MONDAY_FIRST: readonly number[] = [1, 2, 3, 4, 5, 6, 0];
+
+/** Consecutive weekdays as `[first, last]` pairs, Monday first ("Mon–Thu", "Sat–Sun"). */
+export function weekdayRuns(weekdays: readonly number[]): [number, number][] {
+  const positions = MONDAY_FIRST.flatMap((d, i) => (weekdays.includes(d) ? [i] : []));
+  const runs: [number, number][] = [];
+  let start = -1;
+  positions.forEach((p, i) => {
+    if (start < 0) start = p;
+    if (positions[i + 1] !== p + 1) {
+      runs.push([MONDAY_FIRST[start]!, MONDAY_FIRST[p]!]);
+      start = -1;
+    }
+  });
+  return runs;
+}
 
 /** A known Sunday, so a weekday index plus this date names that weekday in any locale. */
 const SUNDAY = "2026-10-25";

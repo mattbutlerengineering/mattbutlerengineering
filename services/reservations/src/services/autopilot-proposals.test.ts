@@ -12,11 +12,14 @@ vi.mock("./database.js", async () => {
   });
 });
 
-vi.mock("./availability-config.js", () => ({ loadConfigState: vi.fn() }));
-vi.mock("@mbe/availability", () => ({ currentServiceDate: vi.fn() }));
+vi.mock("./availability-config-v2.js", () => ({ loadConfigStateV2: vi.fn() }));
+vi.mock("@mbe/availability", () => ({
+  currentServiceDateV2: vi.fn(),
+  expandSectionBlocks: vi.fn((blocks: unknown[]) => blocks),
+}));
 
-import { currentServiceDate } from "@mbe/availability";
-import { loadConfigState } from "./availability-config.js";
+import { currentServiceDateV2 } from "@mbe/availability";
+import { loadConfigStateV2 } from "./availability-config-v2.js";
 import { autopilotProposalsService } from "./autopilot-proposals.js";
 import { prisma } from "./database.js";
 
@@ -129,7 +132,7 @@ describe("autopilotProposalsService.getProposals", () => {
   describe("service date", () => {
     it("uses the date it is given, without reading the venue's hours", async () => {
       await autopilotProposalsService.getProposals({ venueId: "v1", date: "2026-06-19", now: NOW });
-      expect(loadConfigState).not.toHaveBeenCalled();
+      expect(loadConfigStateV2).not.toHaveBeenCalled();
       expect(prisma.reservation.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { venueId: "v1", date: new Date("2026-06-19T00:00:00.000Z") },
@@ -140,19 +143,25 @@ describe("autopilotProposalsService.getProposals", () => {
     it("defaults to the service date, still Friday after midnight, not the calendar day", async () => {
       // 08:00Z on Jun 20 is 01:00 Saturday in Los Angeles; Friday's service is still open.
       const afterMidnight = new Date("2026-06-20T08:00:00Z");
-      vi.mocked(loadConfigState).mockResolvedValue({
+      const sectionMembership = new Map<string, string[]>();
+      vi.mocked(loadConfigStateV2).mockResolvedValue({
         timezone: "America/Los_Angeles",
-        effective: { schedules: [] },
+        effective: { weeklySchedules: [], availabilityBlocks: [] },
+        sectionMembership,
       } as never);
-      vi.mocked(currentServiceDate).mockReturnValue("2026-06-19");
+      vi.mocked(currentServiceDateV2).mockReturnValue("2026-06-19");
 
       const result = await autopilotProposalsService.getProposals({
         venueId: "v1",
         now: afterMidnight,
       });
 
-      expect(currentServiceDate).toHaveBeenCalledWith(
-        { timezone: "America/Los_Angeles", config: { schedules: [] } },
+      expect(currentServiceDateV2).toHaveBeenCalledWith(
+        {
+          timezone: "America/Los_Angeles",
+          config: { weeklySchedules: [], availabilityBlocks: [] },
+          sectionMembership,
+        },
         afterMidnight
       );
       expect(result.date).toBe("2026-06-19");
