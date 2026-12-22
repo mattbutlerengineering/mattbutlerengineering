@@ -166,9 +166,11 @@ function PublicBookingPageContent() {
   // used to leave the table hold until it expired. StrictMode remounts
   // immediately, so the timeout only releases when the page stays gone.
   const pageAliveRef = useRef(false);
+  const venueSlugRef = useRef(venueSlug);
   const releaseTimerRef = useRef<number | null>(null);
   useEffect(() => {
     if (!venueSlug) return undefined;
+    venueSlugRef.current = venueSlug;
     pageAliveRef.current = true;
     if (releaseTimerRef.current !== null) {
       window.clearTimeout(releaseTimerRef.current);
@@ -177,12 +179,17 @@ function PublicBookingPageContent() {
     return () => {
       pageAliveRef.current = false;
       const hold = activeHoldRef.current;
+      const slugAtCleanup = venueSlug;
       releaseTimerRef.current = window.setTimeout(() => {
         releaseTimerRef.current = null;
-        if (pageAliveRef.current || !hold) return;
-        if (activeHoldRef.current?.holdId !== hold.holdId) return;
-        activeHoldRef.current = null;
-        fetch(`${BASE_URL}/public/v1/venues/${venueSlug}/holds/${hold.holdId}`, {
+        if (!hold) return;
+        const remountedSameVenue =
+          pageAliveRef.current &&
+          venueSlugRef.current === slugAtCleanup &&
+          activeHoldRef.current?.holdId === hold.holdId;
+        if (remountedSameVenue) return;
+        if (activeHoldRef.current?.holdId === hold.holdId) activeHoldRef.current = null;
+        fetch(`${BASE_URL}/public/v1/venues/${slugAtCleanup}/holds/${hold.holdId}`, {
           method: "DELETE",
           keepalive: true,
           headers: hold.sessionId ? { "x-session-id": hold.sessionId } : undefined,

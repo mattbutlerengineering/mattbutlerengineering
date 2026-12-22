@@ -1796,6 +1796,133 @@ describe("BookingWidget", () => {
       );
     });
 
+    it("browser Forward restores the payment step after Back", async () => {
+      mockApi.venues.getPublicConfig.mockResolvedValue({
+        name: "The Oak Table",
+        slug: "the-oak-table",
+        ianaTimezone: "America/New_York",
+        currencyCode: "USD",
+        operatingHours: null,
+        settings: {},
+        deposit: {
+          enabled: false,
+          depositType: "flat",
+          amountCents: 5000,
+          freeCancellationHours: null,
+          lateCancellationFeePercent: null,
+          noShowFeePercent: null,
+        },
+      });
+      mockApi.availability.getPublicAvailability.mockResolvedValue({ data: slots });
+      mockApi.holds.createForVenue.mockResolvedValue({
+        hold: { id: "hold-1", expiresAt: new Date(Date.now() + 600000).toISOString() },
+      });
+      mockApi.holds.confirmForVenue.mockRejectedValue(
+        new ApiClientError(
+          { type: "about:blank", title: "Payment Required", status: 402, detail: "Deposit needed" },
+          "POST",
+          "/public/v1/venues/the-oak-table/holds/hold-1/confirm"
+        )
+      );
+      render(
+        <BookingWidget venueId="v1" venueSlug="the-oak-table" stripePublishableKey="pk_test_abc" />
+      );
+      findTimes();
+      fireEvent.click(await screen.findByText(/6:00 PM/i));
+      await screen.findByLabelText("Name");
+      fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Pay Guest" } });
+      fireEvent.change(screen.getByLabelText("Email"), { target: { value: "pay@example.com" } });
+      fireEvent.click(screen.getByText("Complete Reservation"));
+      await screen.findByText("Payment");
+
+      await browserBack();
+      await screen.findByLabelText("Name");
+      await browserForward();
+
+      expect(await screen.findByText("Payment")).toBeDefined();
+      expect(new URL(window.location.href).searchParams.get("step")).toBe("payment");
+    });
+
+    it("browser Back from details after a table choice returns to Choose your table", async () => {
+      mockApi.availability.getPublicAvailability.mockResolvedValue({
+        data: [{ time: `${FUTURE_DATE}T19:00:00.000Z`, available: true }],
+      });
+      mockApi.availability.getPublicTableMap.mockResolvedValue({
+        enabled: true,
+        tables: [
+          {
+            id: "tbl-window",
+            name: "Window 1",
+            shapeMetadata: null,
+            capacity: 4,
+            features: ["window"],
+            upgradeFeeCents: 1500,
+            minimumSpendCents: null,
+            available: true,
+          },
+        ],
+      });
+      mockApi.holds.createForVenue.mockResolvedValue({
+        hold: {
+          id: "hold-table-1",
+          expiresAt: new Date(Date.now() + 600000).toISOString(),
+        },
+      });
+      renderWidget();
+      fireEvent.change(screen.getByLabelText("Date"), { target: { value: FUTURE_DATE } });
+      fireEvent.click(screen.getByText("Find Available Times"));
+      fireEvent.click(await screen.findByRole("button", { name: /7:00 PM/ }));
+      fireEvent.click(await screen.findByRole("button", { name: /Window 1/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Confirm this table" }));
+      await screen.findByLabelText("Name");
+
+      await browserBack();
+
+      expect(await screen.findByText("Choose your table")).toBeDefined();
+      expect(new URL(window.location.href).searchParams.get("step")).toBe("table-choice");
+    });
+
+    it("does not release a claimed waitlist hold when Back leaves guest details", async () => {
+      mockApi.publicVenue.claimTimeWaitlist.mockResolvedValueOnce({
+        hold: {
+          id: "hold-claimed-back",
+          date: FUTURE_DATE,
+          startTime: `${FUTURE_DATE}T19:00:00.000Z`,
+          expiresAt: new Date(Date.now() + 600000).toISOString(),
+        },
+        sessionId: "sess-claimed-back",
+      });
+      render(
+        <BookingWidget
+          venueId="v1"
+          venueSlug="the-oak-table"
+          venueTimezone="UTC"
+          waitlistClaimToken="tok-claim-back"
+        />
+      );
+      await screen.findByRole("heading", { name: "Enter your details to confirm" });
+
+      await browserBack();
+
+      expect(mockApi.holds.releaseForVenue).not.toHaveBeenCalled();
+    });
+
+    it("does not write booking step params on the staff demo widget", async () => {
+      mockApi.availability.getPublicAvailability.mockResolvedValue({ data: slots });
+      render(
+        <BookingWidget
+          venueId="v1"
+          venueSlug="the-oak-table"
+          audience="staff"
+          venueTimezone="UTC"
+        />
+      );
+      findTimes();
+      await screen.findByText(/6:00 PM/i);
+
+      expect(new URL(window.location.href).searchParams.get("step")).toBeNull();
+    });
+
     it("browser Back from confirmation starts a fresh booking instead of trapping the guest", async () => {
       mockApi.availability.getPublicAvailability.mockResolvedValue({ data: slots });
       mockApi.holds.createForVenue.mockResolvedValue({

@@ -53,7 +53,7 @@ describe("booking-step-history", () => {
         payment: false,
         tableChoice: false,
       })
-    ).toBe("guest-details");
+    ).toBe("payment");
     expect(
       resolveInitialHistoryStep("confirmation", {
         hold: false,

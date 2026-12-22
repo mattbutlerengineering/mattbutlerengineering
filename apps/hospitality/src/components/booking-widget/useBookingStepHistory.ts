@@ -13,6 +13,7 @@ interface BookingHistoryState {
   [BOOKING_HISTORY_FLAG]?: true;
   bookingHistoryStep?: BookingHistoryStep;
   bookingHistoryPrev?: BookingHistoryStep | null;
+  bookingHistoryStartIdx?: number;
   bookingFlowPushed?: boolean;
 }
 
@@ -28,12 +29,15 @@ function writeHistory(
 ): void {
   const current = currentHistoryState();
   const idx = typeof current.idx === "number" ? current.idx : 0;
+  const nextIdx = mode === "push" ? idx + 1 : idx;
   const nextState: BookingHistoryState = {
     ...current,
-    idx: mode === "push" ? idx + 1 : idx,
+    idx: nextIdx,
     [BOOKING_HISTORY_FLAG]: true,
     bookingHistoryStep: step,
     bookingHistoryPrev: previous,
+    bookingHistoryStartIdx:
+      typeof current.bookingHistoryStartIdx === "number" ? current.bookingHistoryStartIdx : idx,
     bookingFlowPushed: mode === "push",
   };
   const url = bookingHistoryUrl(window.location.href, step);
@@ -53,6 +57,21 @@ export function retreatBookingHistory(target: BookingHistoryStep, apply: () => v
   apply();
 }
 
+/** Rewinds to the booking flow's first history entry, or applies `apply` if none was recorded. */
+export function rewindBookingHistoryToStart(apply: () => void): void {
+  const current = currentHistoryState();
+  if (
+    current[BOOKING_HISTORY_FLAG] &&
+    typeof current.idx === "number" &&
+    typeof current.bookingHistoryStartIdx === "number" &&
+    current.idx > current.bookingHistoryStartIdx
+  ) {
+    window.history.go(current.bookingHistoryStartIdx - current.idx);
+    return;
+  }
+  apply();
+}
+
 /**
  * Keeps the booking step in the URL and in history entries so the browser
  * Back/Forward buttons move one booking step at a time.
@@ -61,11 +80,14 @@ export function useBookingStepHistory({
   step,
   onPop,
   skipSync,
+  enabled = true,
 }: {
   step: BookingHistoryStep;
   onPop: (requested: BookingHistoryStep | null, source: "initial" | "pop") => void;
   /** Confirmation owns its own Back behaviour (bfcache / manage). */
   skipSync?: boolean;
+  /** Staff demo embeds must not rewrite the dashboard URL. */
+  enabled?: boolean;
 }): void {
   const stepRef = useRef(step);
   const onPopRef = useRef(onPop);
@@ -89,6 +111,7 @@ export function useBookingStepHistory({
   }, [step, onPop, skipSync]);
 
   useEffect(() => {
+    if (!enabled) return undefined;
     const onPopState = () => {
       applyingPopRef.current = true;
       onPopRef.current(readBookingHistoryStep(window.location.search), "pop");
@@ -101,9 +124,10 @@ export function useBookingStepHistory({
       window.removeEventListener("popstate", onPopState);
       if (clearGuardRef.current !== null) window.clearTimeout(clearGuardRef.current);
     };
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
+    if (!enabled) return;
     if (!primedRef.current) {
       primedRef.current = true;
       const requested = readBookingHistoryStep(window.location.search);
@@ -125,5 +149,5 @@ export function useBookingStepHistory({
     if (urlStep === step) return;
     if (isLaterHistoryStep(step, urlStep)) writeHistory(step, "push", urlStep);
     else writeHistory(step, "replace", previousBookingHistoryStep());
-  }, [step]);
+  }, [step, enabled]);
 }

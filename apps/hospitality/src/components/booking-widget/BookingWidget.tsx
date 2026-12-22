@@ -2,6 +2,7 @@ import { ExperiencePicker } from "../golden-hour/experience-picker.js";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { ReservationSource, TimeSlot } from "@mbe/types";
+import type { PublicTableMapTable } from "@mbe/api-client";
 import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
 import { Alert, Button, EmptyState, Steps, Text } from "@mattbutlerengineering/rialto";
 import type { StepItem } from "@mattbutlerengineering/rialto";
@@ -30,7 +31,11 @@ import {
   resolveInitialHistoryStep,
   type BookingHistoryStep,
 } from "./booking-step-history.js";
-import { retreatBookingHistory, useBookingStepHistory } from "./useBookingStepHistory.js";
+import {
+  retreatBookingHistory,
+  rewindBookingHistoryToStart,
+  useBookingStepHistory,
+} from "./useBookingStepHistory.js";
 import styles from "./BookingWidget.module.css";
 
 export interface BookingWidgetProps {
@@ -186,6 +191,11 @@ export function BookingWidget({
   });
 
   const lastSlotRef = useRef<TimeSlot | null>(null);
+  const lastTableChoiceRef = useRef<{
+    slot: TimeSlot;
+    tables: PublicTableMapTable[];
+    tableId: string | null;
+  } | null>(null);
   const flowRef = useRef({ state, data, actions });
   useEffect(() => {
     flowRef.current = { state, data, actions };
@@ -194,6 +204,13 @@ export function BookingWidget({
   useEffect(() => {
     if (data.selectedSlot) lastSlotRef.current = data.selectedSlot;
     else if (data.tableChoice?.slot) lastSlotRef.current = data.tableChoice.slot;
+    if (data.tableChoice) {
+      lastTableChoiceRef.current = {
+        slot: data.tableChoice.slot,
+        tables: data.tableChoice.tables,
+        tableId: lastTableChoiceRef.current?.tableId ?? null,
+      };
+    }
   }, [data.selectedSlot, data.tableChoice]);
 
   const slotContextRef = useRef({
@@ -209,6 +226,7 @@ export function BookingWidget({
       previous.sectionId !== data.selectedSectionId
     ) {
       lastSlotRef.current = null;
+      lastTableChoiceRef.current = null;
       slotContextRef.current = {
         date: data.selectedDate,
         partySize: data.partySize,
@@ -244,9 +262,19 @@ export function BookingWidget({
       currentActions.goToDateParty();
       return;
     }
-    if (target === "time-slot" || target === "table-choice") {
-      if (target === "table-choice" && currentData.tableChoice) return;
+    if (target === "table-choice") {
+      if (currentData.tableChoice) return;
+      const saved = lastTableChoiceRef.current;
+      if (saved) {
+        currentActions.reopenTableChoice(saved.slot, saved.tables);
+        return;
+      }
       currentActions.goToTimeSlot();
+      return;
+    }
+    if (target === "time-slot") {
+      if (currentData.isClaimedBackfillHold) currentActions.goToTimeSlotKeepingClaimHold();
+      else currentActions.goToTimeSlot();
       return;
     }
     if (target === "guest-details") {
@@ -255,6 +283,11 @@ export function BookingWidget({
         return;
       }
       if (currentData.hold) return;
+      const savedChoice = lastTableChoiceRef.current;
+      if (savedChoice && currentData.tableChoice) {
+        void currentActions.chooseTable(savedChoice.tableId);
+        return;
+      }
       const slot = lastSlotRef.current ?? currentData.selectedSlot;
       if (slot) {
         void currentActions.selectSlotAndHold(slot).then((held) => {
@@ -272,7 +305,7 @@ export function BookingWidget({
       return;
     }
     if (target === "payment") {
-      if (currentData.hold) currentActions.goToGuestDetails();
+      if (currentData.hold) currentActions.goToPayment();
       else currentActions.goToTimeSlot();
       return;
     }
@@ -297,11 +330,31 @@ export function BookingWidget({
     step: historyStep,
     onPop: applyHistoryStep,
     skipSync: state === "confirmation",
+    enabled: audience !== "staff",
   });
 
   const selectSlotAndHold = (slot: TimeSlot) => {
     lastSlotRef.current = slot;
+    lastTableChoiceRef.current = null;
     return actions.selectSlotAndHold(slot);
+  };
+
+  const chooseTable = (tableId: string | null) => {
+    if (lastTableChoiceRef.current) lastTableChoiceRef.current.tableId = tableId;
+    return actions.chooseTable(tableId);
+  };
+
+  const leaveGuestDetails = () => {
+    if (data.isClaimedBackfillHold) {
+      actions.goToTimeSlotKeepingClaimHold();
+      return;
+    }
+    const saved = lastTableChoiceRef.current;
+    if (saved) {
+      actions.reopenTableChoice(saved.slot, saved.tables);
+      return;
+    }
+    actions.goToTimeSlot();
   };
 
   // stepKeys/currentStepIndex come from useBookingFlow — the single source
@@ -458,7 +511,7 @@ export function BookingWidget({
           busy={data.holdLoading}
           venue={data.venueConfig}
           onBack={() => retreatBookingHistory("time-slot", actions.goToTimeSlot)}
-          onChoose={(tableId) => void actions.chooseTable(tableId)}
+          onChoose={(tableId) => void chooseTable(tableId)}
         />
       )}
 
@@ -522,7 +575,12 @@ export function BookingWidget({
           isLoading={data.confirmLoading}
           error={data.confirmError}
           onSubmit={actions.confirmReservation}
-          onBack={() => retreatBookingHistory("time-slot", actions.goToTimeSlot)}
+          onBack={() =>
+            retreatBookingHistory(
+              lastTableChoiceRef.current ? "table-choice" : "time-slot",
+              leaveGuestDetails
+            )
+          }
           venueSlug={venueSlug}
           api={api}
           initialDetails={data.guestDetails}
@@ -562,7 +620,7 @@ export function BookingWidget({
             }
             onIntentCreated={actions.setPaymentIntentSecret}
             onBack={() => retreatBookingHistory("guest-details", actions.goToGuestDetails)}
-            onCancel={actions.goToDateParty}
+            onCancel={() => rewindBookingHistoryToStart(actions.goToDateParty)}
             finalizing={data.confirmLoading}
             finalizeError={data.confirmError}
           />

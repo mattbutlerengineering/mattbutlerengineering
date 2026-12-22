@@ -184,6 +184,13 @@ type BookingFlowAction =
   | { type: "SET_PUBLIC_SECTIONS"; sections: PublicSection[] }
   | { type: "SET_SECTION"; sectionId: string | null; reloadSlots: boolean }
   | { type: "GO_TO_TIME_SLOT"; depositRequired: boolean }
+  | { type: "GO_TO_TIME_SLOT_KEEP_CLAIM_HOLD"; depositRequired: boolean }
+  | {
+      type: "REOPEN_TABLE_CHOICE";
+      slot: TimeSlot;
+      tables: PublicTableMapTable[];
+      depositRequired: boolean;
+    }
   | { type: "GO_TO_DATE_PARTY"; depositRequired: boolean }
   | { type: "SET_SLOTS"; listing: SlotListing }
   | { type: "SELECT_SLOT"; slot: TimeSlot }
@@ -421,6 +428,37 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           serverRequiresBaseDeposit: false,
           slotAlertClaimBanner: null,
           isClaimedBackfillHold: false,
+        },
+      };
+
+    case "GO_TO_TIME_SLOT_KEEP_CLAIM_HOLD":
+      return {
+        step: "time-slot",
+        data: {
+          ...state.data,
+          paymentIntentSecret: null,
+          depositRequired: action.depositRequired,
+          slotsLoading: true,
+          slotsError: null,
+          holdLoading: false,
+          holdError: null,
+          tableChoice: null,
+        },
+      };
+
+    case "REOPEN_TABLE_CHOICE":
+      return {
+        step: "time-slot",
+        data: {
+          ...state.data,
+          selectedSlot: action.slot,
+          hold: null,
+          paymentIntentSecret: null,
+          depositRequired: action.depositRequired,
+          holdLoading: false,
+          holdError: null,
+          tableChoice: { slot: action.slot, tables: action.tables, lostRace: false },
+          selectedTableUpgradeFeeCents: null,
         },
       };
 
@@ -795,7 +833,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           waitlistClaimLoading: false,
           waitlistClaimError: null,
           slotAlertClaimBanner: null,
-          isClaimedBackfillHold: false,
+          isClaimedBackfillHold: true,
         },
       };
 
@@ -869,6 +907,9 @@ export interface BookingFlowActions {
   goToTimeSlot: () => void;
   goToDateParty: () => void;
   goToGuestDetails: () => void;
+  goToPayment: () => void;
+  reopenTableChoice: (slot: TimeSlot, tables: PublicTableMapTable[]) => void;
+  goToTimeSlotKeepingClaimHold: () => void;
   selectSlotAndHold: (slot: TimeSlot) => Promise<boolean>;
   /** Hold the table picked on the Choose Your Table step; `null` is "Any table". */
   chooseTable: (tableId: string | null) => Promise<void>;
@@ -1311,6 +1352,51 @@ export function useBookingFlow({
     venueSlug,
     stripePublishableKey,
   ]);
+
+  const goToPayment = useCallback(() => {
+    dispatch({
+      type: "GO_TO_PAYMENT",
+      serverRequiresBaseDeposit: flowState.data.serverRequiresBaseDeposit,
+    });
+  }, [flowState.data.serverRequiresBaseDeposit]);
+
+  const goToTimeSlotKeepingClaimHold = useCallback(() => {
+    dispatch({
+      type: "GO_TO_TIME_SLOT_KEEP_CLAIM_HOLD",
+      depositRequired: provisionalDepositRequired(
+        flowState.data.depositConfig,
+        venueSlug,
+        stripePublishableKey
+      ),
+    });
+  }, [flowState.data.depositConfig, venueSlug, stripePublishableKey]);
+
+  const reopenTableChoice = useCallback(
+    (slot: TimeSlot, tables: PublicTableMapTable[]) => {
+      const holdId = flowState.data.hold?.id;
+      if (holdId && !flowState.data.isClaimedBackfillHold) {
+        void releaseHold(holdId);
+      }
+      dispatch({
+        type: "REOPEN_TABLE_CHOICE",
+        slot,
+        tables,
+        depositRequired: provisionalDepositRequired(
+          flowState.data.depositConfig,
+          venueSlug,
+          stripePublishableKey
+        ),
+      });
+    },
+    [
+      flowState.data.hold,
+      flowState.data.isClaimedBackfillHold,
+      flowState.data.depositConfig,
+      releaseHold,
+      venueSlug,
+      stripePublishableKey,
+    ]
+  );
 
   const goToGuestDetails = useCallback(() => {
     dispatch({
@@ -1844,6 +1930,9 @@ export function useBookingFlow({
       goToTimeSlot,
       goToDateParty,
       goToGuestDetails,
+      goToPayment,
+      reopenTableChoice,
+      goToTimeSlotKeepingClaimHold,
       selectSlotAndHold,
       chooseTable,
       confirmReservation,

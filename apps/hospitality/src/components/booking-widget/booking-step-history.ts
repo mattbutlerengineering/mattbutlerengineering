@@ -89,8 +89,7 @@ export function resolveHistoryStep(
   if (requested === "confirmation") return "date-party";
 
   if (requested === "payment") {
-    if (session.hold && session.payment) return "payment";
-    if (session.hold) return "guest-details";
+    if (session.hold) return "payment";
     return "date-party";
   }
 
@@ -100,7 +99,7 @@ export function resolveHistoryStep(
   }
 
   if (requested === "table-choice") {
-    return session.tableChoice ? "table-choice" : "time-slot";
+    return "table-choice";
   }
 
   if (

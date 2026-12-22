@@ -782,6 +782,34 @@ describe("PublicBookingPage", () => {
       await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     });
 
+    it("releases the previous venue hold when the booking slug changes in place", async () => {
+      const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+      vi.stubGlobal("fetch", fetchMock);
+      mockGetBySlug.mockResolvedValue(mockVenue);
+      const { rerender } = renderPage();
+
+      await waitFor(() => {
+        expect(screen.getByTestId("booking-widget")).toBeDefined();
+      });
+      fireEvent.click(screen.getByTestId("trigger-hold-change"));
+
+      mockUseParams.mockReturnValue({ venueSlug: "other-venue" });
+      mockGetBySlug.mockResolvedValue({ ...mockVenue, slug: "other-venue", name: "Other Venue" });
+      const Wrapper = createWrapper();
+      rerender(
+        <Wrapper>
+          <PublicBookingPage />
+        </Wrapper>
+      );
+
+      await waitFor(() => {
+        expect(fetchMock).toHaveBeenCalledWith(
+          expect.stringContaining("/public/v1/venues/the-grand-table/holds/hold-abc"),
+          expect.objectContaining({ method: "DELETE", keepalive: true })
+        );
+      });
+    });
+
     it("releases the active hold when the booking page unmounts after an in-app navigation", async () => {
       const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
       vi.stubGlobal("fetch", fetchMock);
