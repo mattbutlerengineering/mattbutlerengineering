@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   COST_CEILING_USD,
@@ -49,6 +52,18 @@ describe("DEPLOY_PROMPTS (#11917)", () => {
   });
 });
 
+const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const toolGroupsSource = readFileSync(
+  join(root, "services/agent/src/routes/gen-agent-tool-groups.ts"),
+  "utf-8"
+);
+
+function parseStringArrayConst(source, name) {
+  const match = source.match(new RegExp(`export const ${name}[^=]*=\\s*\\[([\\s\\S]*?)\\]`));
+  if (!match) throw new Error(`Could not find ${name}`);
+  return [...match[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+}
+
 describe("PROBE_PROMPTS", () => {
   it("has at least 8 prompts with unique ids", () => {
     expect(PROBE_PROMPTS.length).toBeGreaterThanOrEqual(8);
@@ -57,6 +72,32 @@ describe("PROBE_PROMPTS", () => {
 
   it("includes at least one write prompt that must reach a confirmation", () => {
     expect(PROBE_PROMPTS.some((p) => p.expect === "confirm")).toBe(true);
+  });
+
+  it("probes a core confirmation-gated tool, not a FORM_COVERED_TOOL_NAMES tool (#13045)", () => {
+    const coreTools = parseStringArrayConst(toolGroupsSource, "CORE_TOOL_NAMES");
+    const formCoveredTools = parseStringArrayConst(toolGroupsSource, "FORM_COVERED_TOOL_NAMES");
+
+    expect(coreTools).toContain("update_table_status");
+    expect(formCoveredTools).not.toContain("update_table_status");
+    expect(formCoveredTools).toEqual(
+      expect.arrayContaining(["create_reservation", "seat_walk_in"])
+    );
+
+    const confirmProbes = PROBE_PROMPTS.filter((p) => p.expect === "confirm");
+    expect(confirmProbes).toEqual([
+      {
+        id: "table-status-confirm-cancelled",
+        prompt: "Mark any available table as dirty right now.",
+        expect: "confirm",
+      },
+    ]);
+
+    for (const p of confirmProbes) {
+      expect(p.id).not.toContain("walk-in");
+      expect(p.prompt).not.toMatch(/\bwalk[- ]in\b/i);
+      expect(p.prompt).not.toMatch(/\b(?:create|book|make)\b.*\breservation\b/i);
+    }
   });
 
   it("fits inside the cost ceiling", () => {
@@ -181,7 +222,9 @@ describe("classifyReply", () => {
     expect(missing.failures.map((f) => f.code)).toContain("missing-confirmation");
     const ok = classifyReply(prompt({ expect: "confirm" }), {
       status: 200,
-      events: [{ type: "action_request", actionId: "a", toolName: "seat_walk_in", toolInput: {} }],
+      events: [
+        { type: "action_request", actionId: "a", toolName: "update_table_status", toolInput: {} },
+      ],
     });
     expect(ok.verdict).toBe("pass");
   });
@@ -234,7 +277,12 @@ describe("buildRequestBody / never confirms", () => {
       return {
         status: 200,
         events: [
-          { type: "action_request", actionId: "a", toolName: "seat_walk_in", toolInput: {} },
+          {
+            type: "action_request",
+            actionId: "a",
+            toolName: "update_table_status",
+            toolInput: {},
+          },
         ],
       };
     };
