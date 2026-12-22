@@ -14,8 +14,8 @@ describe("AgentMemoryClient", () => {
   it("delegates list, create, update, and delete with venue scoping", async () => {
     const mockClient = {
       getOne: vi.fn().mockResolvedValue([NOTE]),
-      post: vi.fn().mockResolvedValue(NOTE),
-      patch: vi.fn().mockResolvedValue({ ...NOTE, content: "Updated" }),
+      postOne: vi.fn().mockResolvedValue(NOTE),
+      patchOne: vi.fn().mockResolvedValue({ ...NOTE, content: "Updated" }),
       delete: vi.fn().mockResolvedValue(undefined),
     } as unknown as ApiClient;
 
@@ -24,13 +24,13 @@ describe("AgentMemoryClient", () => {
     expect(mockClient.getOne).toHaveBeenCalledWith("/api/gen/memory", { venueId: "v1" });
 
     expect(await client.create("v1", "Seat VIPs at booth 4")).toEqual(NOTE);
-    expect(mockClient.post).toHaveBeenCalledWith("/api/gen/memory", {
+    expect(mockClient.postOne).toHaveBeenCalledWith("/api/gen/memory", {
       venueId: "v1",
       content: "Seat VIPs at booth 4",
     });
 
     expect(await client.update("v1", "mem_1", "Updated")).toEqual({ ...NOTE, content: "Updated" });
-    expect(mockClient.patch).toHaveBeenCalledWith("/api/gen/memory/mem_1?venueId=v1", {
+    expect(mockClient.patchOne).toHaveBeenCalledWith("/api/gen/memory/mem_1?venueId=v1", {
       content: "Updated",
     });
 
