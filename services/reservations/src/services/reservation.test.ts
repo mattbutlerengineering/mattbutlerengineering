@@ -204,7 +204,6 @@ describe("reservationService", () => {
       vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([
         makePrismaReservation(),
       ] as never);
-      vi.mocked(prisma.reservation.count).mockResolvedValueOnce(1 as never);
 
       const result = await reservationService.list({
         page: 1,
@@ -220,11 +219,11 @@ describe("reservationService", () => {
       expect(typeof reservation.date).toBe("string");
       expect(reservation.table?.id).toBe("table-1");
       expect(result.pagination.total).toBe(1);
+      expect(prisma.reservation.count).not.toHaveBeenCalled();
     });
 
     it("filters by date", async () => {
       vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([] as never);
-      vi.mocked(prisma.reservation.count).mockResolvedValueOnce(0 as never);
 
       await reservationService.list({ page: 1, limit: 10, date: "2026-05-05" });
 
@@ -239,7 +238,6 @@ describe("reservationService", () => {
 
     it("filters by status", async () => {
       vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([] as never);
-      vi.mocked(prisma.reservation.count).mockResolvedValueOnce(0 as never);
 
       await reservationService.list({
         page: 1,
@@ -256,7 +254,6 @@ describe("reservationService", () => {
 
     it("filters by tableId and venueId", async () => {
       vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([] as never);
-      vi.mocked(prisma.reservation.count).mockResolvedValueOnce(0 as never);
 
       await reservationService.list({
         page: 1,
@@ -277,7 +274,6 @@ describe("reservationService", () => {
 
     it("filters by guestId (#4865)", async () => {
       vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([] as never);
-      vi.mocked(prisma.reservation.count).mockResolvedValueOnce(0 as never);
 
       await reservationService.list({
         page: 1,
@@ -304,6 +300,109 @@ describe("reservationService", () => {
         total: 25,
         totalPages: 3,
         hasNext: true,
+        hasPrev: true,
+      });
+    });
+
+    it("runs inside a single transaction and skips count on a partial first page (#13043)", async () => {
+      const tx = {
+        $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+        $executeRaw: vi.fn().mockResolvedValue(0),
+        reservation: {
+          findMany: vi.fn().mockResolvedValue([makePrismaReservation()]),
+          count: vi.fn().mockResolvedValue(99),
+        },
+      };
+      vi.mocked(prisma.$transaction).mockImplementationOnce(((
+        fn: (client: unknown) => Promise<unknown>
+      ) => fn(tx)) as never);
+
+      const result = await reservationService.list({ page: 1, limit: 10, venueId: "venue-1" });
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(tx.$executeRawUnsafe.mock.invocationCallOrder[0]).toBeLessThan(
+        tx.reservation.findMany.mock.invocationCallOrder[0]!
+      );
+      expect(tx.reservation.findMany).toHaveBeenCalledTimes(1);
+      expect(tx.reservation.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: expect.objectContaining({
+            table: true,
+            combination: { select: { members: { select: { tableId: true } } } },
+            guest: {
+              select: { visitCount: true, communicationPreference: true, unsubscribed: true },
+            },
+            invites: { select: { revokedAt: true, rsvps: { select: { status: true } } } },
+          }),
+        })
+      );
+      expect(tx.reservation.count).not.toHaveBeenCalled();
+      expect(prisma.reservation.findMany).not.toHaveBeenCalled();
+      expect(prisma.reservation.count).not.toHaveBeenCalled();
+      expect(result.pagination.total).toBe(1);
+    });
+
+    it("runs findMany and count inside the same single transaction when page 1 is full (#13043)", async () => {
+      const tx = {
+        $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+        $executeRaw: vi.fn().mockResolvedValue(0),
+        reservation: {
+          findMany: vi
+            .fn()
+            .mockResolvedValue([
+              makePrismaReservation({ id: "res-1" }),
+              makePrismaReservation({ id: "res-2" }),
+            ]),
+          count: vi.fn().mockResolvedValue(5),
+        },
+      };
+      vi.mocked(prisma.$transaction).mockImplementationOnce(((
+        fn: (client: unknown) => Promise<unknown>
+      ) => fn(tx)) as never);
+
+      const result = await reservationService.list({ page: 1, limit: 2, venueId: "venue-1" });
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(tx.reservation.findMany).toHaveBeenCalledTimes(1);
+      expect(tx.reservation.count).toHaveBeenCalledTimes(1);
+      expect(prisma.reservation.findMany).not.toHaveBeenCalled();
+      expect(prisma.reservation.count).not.toHaveBeenCalled();
+      expect(result.pagination).toEqual({
+        page: 1,
+        limit: 2,
+        total: 5,
+        totalPages: 3,
+        hasNext: true,
+        hasPrev: false,
+      });
+    });
+
+    it("runs findMany and count inside the same single transaction when page > 1 (#13043)", async () => {
+      const tx = {
+        $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+        $executeRaw: vi.fn().mockResolvedValue(0),
+        reservation: {
+          findMany: vi.fn().mockResolvedValue([makePrismaReservation({ id: "res-11" })]),
+          count: vi.fn().mockResolvedValue(11),
+        },
+      };
+      vi.mocked(prisma.$transaction).mockImplementationOnce(((
+        fn: (client: unknown) => Promise<unknown>
+      ) => fn(tx)) as never);
+
+      const result = await reservationService.list({ page: 2, limit: 10, venueId: "venue-1" });
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(tx.reservation.findMany).toHaveBeenCalledTimes(1);
+      expect(tx.reservation.count).toHaveBeenCalledTimes(1);
+      expect(prisma.reservation.findMany).not.toHaveBeenCalled();
+      expect(prisma.reservation.count).not.toHaveBeenCalled();
+      expect(result.pagination).toEqual({
+        page: 2,
+        limit: 10,
+        total: 11,
+        totalPages: 2,
+        hasNext: false,
         hasPrev: true,
       });
     });

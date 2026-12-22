@@ -150,22 +150,28 @@ export const reservationService = {
       where.guestId = guestId;
     }
 
-    const [reservations, total] = await Promise.all([
-      prisma.reservation.findMany({
-        where,
-        ...paginate({ page, limit }),
-        orderBy: [{ date: "asc" }, { startTime: "asc" }],
-        include: {
-          table: true,
-          combination: COMBINATION_SELECT,
-          guest: {
-            select: { visitCount: true, communicationPreference: true, unsubscribed: true },
+    const { reservations, total } = await inVenueTransaction(
+      prisma,
+      getCurrentVenueId(),
+      async (tx) => {
+        const rows = await tx.reservation.findMany({
+          where,
+          ...paginate({ page, limit }),
+          orderBy: [{ date: "asc" }, { startTime: "asc" }],
+          include: {
+            table: true,
+            combination: COMBINATION_SELECT,
+            guest: {
+              select: { visitCount: true, communicationPreference: true, unsubscribed: true },
+            },
+            invites: INVITE_RSVP_SELECT,
           },
-          invites: INVITE_RSVP_SELECT,
-        },
-      }),
-      prisma.reservation.count({ where }),
-    ]);
+        });
+        const count =
+          page === 1 && rows.length < limit ? rows.length : await tx.reservation.count({ where });
+        return { reservations: rows, total: count };
+      }
+    );
 
     return {
       data: reservations.map(toReservation),
