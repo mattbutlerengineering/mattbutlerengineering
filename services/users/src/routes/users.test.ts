@@ -252,6 +252,17 @@ describe("User Routes", () => {
       expect(userService.create).not.toHaveBeenCalled();
     });
 
+    it("returns 401 without auth token even when body is empty", async () => {
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/v1/users",
+        payload: {},
+      });
+
+      expect(response.statusCode).toBe(401);
+      expect(userService.create).not.toHaveBeenCalled();
+    });
+
     it("has rate limiting configured at 20 req/min", async () => {
       // This route's rate-limit bucket is shared across every request the
       // suite-wide `app` handles, so a fresh instance is needed here to start

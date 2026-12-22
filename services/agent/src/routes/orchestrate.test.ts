@@ -88,11 +88,22 @@ describe("Orchestrate Routes", () => {
       const response = await app.inject({
         method: "POST",
         url: "/v1/orchestrate",
-        headers: {},
+        headers: { "x-auth-bypass": "true" },
         payload: {},
       });
 
       expect(response.statusCode).toBe(400);
+    });
+
+    it("returns 401 without auth even when taskDescription is missing", async () => {
+      const response = await app.inject({
+        method: "POST",
+        url: "/v1/orchestrate",
+        headers: {},
+        payload: {},
+      });
+
+      expect(response.statusCode).toBe(401);
     });
 
     it("returns 400 for maxBudgetPerSession above the per-session cap", async () => {

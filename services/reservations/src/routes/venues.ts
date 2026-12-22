@@ -131,7 +131,8 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
       description: "Retrieve a paginated list of all venue groups.",
       tags: ["Venue Groups"],
     },
-    preHandler: [requireAuth, requireAdmin],
+    preValidation: requireAuth,
+    preHandler: requireAdmin,
     handler: async (request) => {
       const { page, limit } = parsePaginationQuery(request.query);
       return venueGroupService.list(page, limit);
@@ -146,7 +147,8 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
       description: "Retrieve a single venue group by its unique identifier.",
       tags: ["Venue Groups"],
     },
-    preHandler: [requireAuth, requireAdmin],
+    preValidation: requireAuth,
+    preHandler: requireAdmin,
     handler: async (request, reply) => {
       const group = await venueGroupService.getById(request.params.id);
       if (!group) {
@@ -167,7 +169,8 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Venue Groups"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: [requireAuth, requireAdmin],
+    preValidation: requireAuth,
+    preHandler: requireAdmin,
     handler: async (request, reply) => {
       try {
         const group = await venueGroupService.create(request.body);
@@ -199,7 +202,8 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Venue Groups"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: [requireAuth, requireAdmin],
+    preValidation: requireAuth,
+    preHandler: requireAdmin,
     handler: async (request, reply) => {
       const group = await venueGroupService.update(request.params.id, request.body);
       if (!group) {
@@ -221,7 +225,8 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Venue Groups"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: [requireAuth, requireAdmin],
+    preValidation: requireAuth,
+    preHandler: requireAdmin,
     handler: async (request, reply) => {
       const deleted = await venueGroupService.delete(request.params.id);
       if (!deleted) {
@@ -242,7 +247,7 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/",
     {
-      preHandler: requireAuth,
+      preValidation: requireAuth,
       schema: {
         summary: "List venues visible to the caller",
         operationId: "listVenues",
@@ -298,7 +303,7 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/:id",
     {
-      preHandler: requireAuth,
+      preValidation: requireAuth,
       schema: {
         summary: "Get venue by ID",
         operationId: "getVenueById",
@@ -355,7 +360,7 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/:id/table-statuses",
     {
-      preHandler: requireAuth,
+      preValidation: requireAuth,
       schema: {
         summary: "Get current table-status snapshot for a venue",
         operationId: "getVenueTableStatuses",
@@ -494,8 +499,8 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
       // `x-ratelimit-limit: 100`, `POST /api/v1/venues` carried no rate-limit
       // headers at all. Leaving `config.rateLimit` off restores the service-wide
       // limiter; the per-identity cap is enforced by the preHandler below.
+      preValidation: requireAuth,
       preHandler: [
-        requireAuth,
         enforceVenueCreateLimit,
         requireVenueCreateAccess(fastify.hasAnyVenueMembership, fastify.hasManagingVenueMembership),
       ],
@@ -609,7 +614,7 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/:id",
     {
-      preHandler: requireAuth,
+      preValidation: requireAuth,
       schema: {
         summary: "Update a venue",
         operationId: "updateVenue",
@@ -803,7 +808,8 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/:id",
     {
-      preHandler: [requireAuth, requireAdmin],
+      preValidation: requireAuth,
+      preHandler: requireAdmin,
       schema: {
         summary: "Delete a venue",
         operationId: "deleteVenue",

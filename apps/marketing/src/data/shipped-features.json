@@ -1,6 +1,146 @@
 {
-  "generatedAt": "2026-12-21T00:56:04.000Z",
+  "generatedAt": "2026-12-21T21:23:51.000Z",
   "features": [
+    {
+      "slug": "tracking-hospitality-bot-agent-to-bot-architecture-retrieval-and-ux-improvement-plan-12950",
+      "title": "tracking: Hospitality Bot — agent-to-bot architecture, retrieval, and UX improvement plan",
+      "trackingIssue": 12950,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-20T20:07:59.000Z",
+      "lastMergedAt": "2026-12-21T21:23:51.000Z",
+      "wallClockHours": 25.7,
+      "liveUrl": "/hospitality/booking-widget",
+      "children": [
+        {
+          "issue": 12940,
+          "title": "feat(bot): eliminate confirmation double-LLM round-trip and wire 1-tap UndoToast",
+          "prs": [
+            {
+              "number": 12953,
+              "title": "feat(bot): eliminate confirmation double-LLM round-trip and wire 1-tap UndoToast (#12940)",
+              "mergedAt": "2026-12-20T21:01:09.000Z",
+              "mergeCommit": "48b812e36436e2cc93fe09060935ab96b0baf70f",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12941,
+          "title": "perf(bot): fix prompt-cache prefix invalidation and trim static MCP payload",
+          "prs": [
+            {
+              "number": 12951,
+              "title": "perf(bot): fix prompt-cache prefix invalidation and trim static MCP payload (#12941)",
+              "mergedAt": "2026-12-20T20:07:59.000Z",
+              "mergeCommit": "bc6efd35aa087b79d583caf71fcad5a3581d38ec",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12942,
+          "title": "fix(hospitality): fix shift handoff names/banner and FormChatPanel retry & voice",
+          "prs": [
+            {
+              "number": 12952,
+              "title": "fix(hospitality): fix shift handoff names/banner and FormChatPanel retry & voice (#12942)",
+              "mergedAt": "2026-12-20T20:39:27.000Z",
+              "mergeCommit": "2d8534f9997e2e86faeb5d00df0fbe88af746dec",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12944,
+          "title": "feat(hospitality): add Host Stand bot awareness, visible ContextChip, and actionable PreServiceNudges",
+          "prs": [
+            {
+              "number": 13009,
+              "title": "feat(hospitality): add Host Stand bot awareness, visible ContextChip, and actionable PreServiceNudges (#12944)",
+              "mergedAt": "2026-12-21T20:48:20.000Z",
+              "mergeCommit": "0b9274b3eefcedabcea1c50d6203d4e039891450",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12945,
+          "title": "feat(bot): add composite read tools (get_tonight_overview, get_guest_dossier), deterministic Cmd-K commands, and entity ledger",
+          "prs": [
+            {
+              "number": 12956,
+              "title": "feat(bot): add composite read tools, deterministic Cmd-K commands, and entity ledger (#12945)",
+              "mergedAt": "2026-12-21T00:59:21.000Z",
+              "mergeCommit": "38cf0ce2b33f64c146c44b61e04f9555df0005ac",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12946,
+          "title": "feat(bot): add shared Venue Knowledge Base with Neon Postgres tsvector/RLS retrieval and per-venue spend budgets",
+          "prs": [
+            {
+              "number": 12957,
+              "title": "feat(bot): add shared Venue Knowledge Base with Neon Postgres tsvector/RLS retrieval and per-venue spend budgets (#12946)",
+              "mergedAt": "2026-12-20T21:01:36.000Z",
+              "mergeCommit": "966daca8ab8f1f9456f373aaa53ec4625dd004f2",
+              "reviewVerdict": null,
+              "ciGate": "failure"
+            }
+          ]
+        },
+        {
+          "issue": 12947,
+          "title": "feat(evals): expand evals/chat & evals/mcp regression gates and add retrieval benchmark",
+          "prs": [
+            {
+              "number": 13005,
+              "title": "feat(evals): expand evals/chat & evals/mcp regression gates and add retrieval benchmark",
+              "mergedAt": "2026-12-21T15:34:22.000Z",
+              "mergeCommit": "d2cb9c5f9f986140d6b12b5f11cb09b66b277386",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12948,
+          "title": "feat(bot): add Tier 2 read-only QuickJS WASM Code Mode sandbox for compound queries",
+          "prs": [
+            {
+              "number": 13034,
+              "title": "feat(bot): add Tier 2 read-only QuickJS WASM Code Mode sandbox",
+              "mergedAt": "2026-12-21T19:53:03.000Z",
+              "mergeCommit": "4ff44983d53ce94b2edd33e7d8fd63e34ef0551b",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12949,
+          "title": "feat(hospitality): add public Guest Concierge Bot on Booking Widget and public menus",
+          "prs": [
+            {
+              "number": 13035,
+              "title": "feat(hospitality): add public Guest Concierge Bot on booking and menu pages (#12949)",
+              "mergedAt": "2026-12-21T21:23:51.000Z",
+              "mergeCommit": "2bed9349128d8d96b89811ec55c07120c7eeec61",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
     {
       "slug": "tracking-availability-pipeline-adrs-and-the-passage-walkthrough-10486",
       "title": "tracking: availability pipeline, ADRs and the Passage walkthrough",
