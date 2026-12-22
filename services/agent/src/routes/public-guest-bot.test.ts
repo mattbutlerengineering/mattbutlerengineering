@@ -907,4 +907,98 @@ describe("default upstream fetchers for publicGuestBotRoutes (#12949)", () => {
     // Floating local timestamp stays as-is
     expect(body.slotChips[1]!.label).toBe("7:00 PM · Main · 2");
   });
+
+  it("keeps distinct partySize chips, dedupes before slicing to 6, and falls back to en-US on invalid locale", async () => {
+    fetchMock.mockImplementation((input: string | URL | Request) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.endsWith("/by-slug/oak-edge")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              data: {
+                id: "venue-oak-edge",
+                name: "The Oak Table",
+                slug: "oak-edge",
+                ianaTimezone: "America/New_York",
+                currencyCode: "USD",
+              },
+            }),
+            { status: 200 }
+          )
+        );
+      }
+      if (url.endsWith("/public/v1/venues/oak-edge")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              data: {
+                name: "The Oak Table",
+                slug: "oak-edge",
+                ianaTimezone: "America/New_York",
+                currencyCode: "USD",
+                operatingHours: null,
+                settings: { guestBotEnabled: true },
+                deposit: {
+                  enabled: false,
+                  depositType: null,
+                  amountCents: null,
+                  freeCancellationHours: null,
+                  lateCancellationFeePercent: null,
+                  noShowFeePercent: null,
+                },
+              },
+            }),
+            { status: 200 }
+          )
+        );
+      }
+      if (url.includes("/availability?")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              data: [
+                { time: "2026-12-25T23:00:00Z", available: true },
+                { time: "2026-12-25T23:00:00Z", available: true },
+                { time: "2026-12-25T23:00:00Z", available: true },
+                { time: "2026-12-25T23:00:00Z", available: true },
+                { time: "2026-12-25T23:00:00Z", available: true },
+                { time: "2026-12-25T23:00:00Z", available: true },
+                { time: "2026-12-25T19:30:00.000", available: true },
+              ],
+            }),
+            { status: 200 }
+          )
+        );
+      }
+      return Promise.resolve(new Response("not found", { status: 404 }));
+    });
+
+    generateTextFn.mockImplementationOnce(async (args: Record<string, unknown>) => {
+      const tools = args.tools as Record<
+        string,
+        { execute: (input: Record<string, unknown>) => Promise<unknown> }
+      >;
+      await tools.check_public_availability!.execute({ date: "2026-12-25", partySize: 2 });
+      await tools.check_public_availability!.execute({ date: "2026-12-25", partySize: 4 });
+      return {
+        text: "Options for 2 or 4.",
+        usage: { inputTokens: 100, outputTokens: 20 },
+        providerMetadata: {},
+      };
+    });
+
+    const res = await app.inject({
+      method: "POST",
+      url: BOT_URL("oak-edge"),
+      payload: { messages: [{ role: "user", content: "2 or 4?" }], locale: "not_a_locale!" },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as { slotChips: Array<{ partySize: number; label: string }> };
+    expect(body.slotChips.map((c) => c.label)).toEqual([
+      "6:00 PM · 2",
+      "7:30 PM · 2",
+      "6:00 PM · 4",
+      "7:30 PM · 4",
+    ]);
+  });
 });
