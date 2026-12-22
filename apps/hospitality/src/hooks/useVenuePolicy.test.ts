@@ -225,4 +225,31 @@ describe("useVenuePolicy", () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.theme).toEqual(theme);
   });
+
+  it("exposes cancellationTerms even when deposits are disabled so already-paid bookings still quote", async () => {
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse(
+        publicConfigEnvelope({
+          enabled: false,
+          depositType: null,
+          amountCents: null,
+          freeCancellationHours: 24,
+          lateCancellationFeePercent: 50,
+          noShowFeePercent: 100,
+        })
+      )
+    );
+
+    const { result } = renderHook(() => useVenuePolicy("the-oak-table"), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.policy).toBeNull();
+    expect(result.current.cancellationTerms).toEqual({
+      freeCancellationHours: 24,
+      lateCancellationFeePercent: 50,
+      noShowFeePercent: 100,
+    });
+  });
 });

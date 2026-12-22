@@ -153,9 +153,11 @@ function PaymentForm({
         >
           {busy
             ? t("bookingWidget.payment.processing")
-            : intentType === "setup"
-              ? t("bookingWidget.payment.saveCard")
-              : t("bookingWidget.payment.authorize", { amount: displayAmount })}
+            : cardAuthorized
+              ? t("bookingWidget.details.complete")
+              : intentType === "setup"
+                ? t("bookingWidget.payment.saveCard")
+                : t("bookingWidget.payment.authorize", { amount: displayAmount })}
         </Button>
         {onCancel && (
           <Button variant="secondary" type="button" onClick={onCancel} disabled={cancelLocked}>
@@ -384,7 +386,12 @@ export function PaymentStep({
                 : t("bookingWidget.payment.authorize", { amount: displayAmount })}
             </Button>
             {onCancel && (
-              <Button variant="secondary" type="button" onClick={onCancel} disabled={busy}>
+              <Button
+                variant="secondary"
+                type="button"
+                onClick={onCancel}
+                disabled={busy || cardAuthorized || Boolean(finalizeError)}
+              >
                 {t("bookingWidget.payment.cancel")}
               </Button>
             )}

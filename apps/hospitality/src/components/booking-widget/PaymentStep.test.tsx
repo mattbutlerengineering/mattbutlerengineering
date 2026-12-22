@@ -475,6 +475,7 @@ describe("PaymentStep", () => {
       />
     );
     expect((screen.getByTestId("cancel-button") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId("pay-button").textContent).toBe("Complete Reservation");
     fireEvent.click(screen.getByTestId("pay-button"));
     await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(2));
     expect(onSuccess).toHaveBeenLastCalledWith("pi_auth_1");
