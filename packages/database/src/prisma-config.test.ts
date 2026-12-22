@@ -16,6 +16,7 @@ describe("createPrismaConfig", () => {
     vi.clearAllMocks();
     process.env = { ...originalEnv };
     delete process.env.DATABASE_URL;
+    delete process.env.SHADOW_DATABASE_URL;
   });
 
   afterEach(() => {
@@ -71,5 +72,29 @@ describe("createPrismaConfig", () => {
     const config = createPrismaConfig();
 
     expect(config.datasource?.url).toBe("postgresql://parsed@localhost/db");
+  });
+
+  it("includes shadowDatabaseUrl when SHADOW_DATABASE_URL is set", () => {
+    mockReadFileSync.mockImplementation(() => {
+      throw new Error("ENOENT: no such file or directory");
+    });
+    process.env.DATABASE_URL = "postgresql://real:real@db.example.com:5432/prod";
+    process.env.SHADOW_DATABASE_URL = "postgresql://real:real@db.example.com:5432/shadow";
+
+    const config = createPrismaConfig();
+
+    expect(config.datasource?.shadowDatabaseUrl).toBe(
+      "postgresql://real:real@db.example.com:5432/shadow"
+    );
+  });
+
+  it("omits shadowDatabaseUrl when SHADOW_DATABASE_URL is unset", () => {
+    mockReadFileSync.mockImplementation(() => {
+      throw new Error("ENOENT: no such file or directory");
+    });
+
+    const config = createPrismaConfig();
+
+    expect(config.datasource).not.toHaveProperty("shadowDatabaseUrl");
   });
 });

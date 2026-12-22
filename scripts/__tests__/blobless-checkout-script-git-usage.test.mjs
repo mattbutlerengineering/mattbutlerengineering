@@ -306,6 +306,7 @@ describe("git usage of the scripts a blobless job runs", () => {
     "scripts/check-dep-sync.mjs",
     "scripts/check-destructive-migrations.js",
     "scripts/check-doc-freshness.mjs",
+    "scripts/check-prisma-migrate-diff.mjs",
     "scripts/check-skill-references.mjs",
     "scripts/check-skill-sources.mjs",
     "scripts/detect-instruction-rot.mjs",
@@ -314,6 +315,7 @@ describe("git usage of the scripts a blobless job runs", () => {
     "scripts/lib/markdown-refs.mjs",
     "scripts/lib/ratchet.mjs",
     "scripts/lib/repo-scan.mjs",
+    "scripts/lib/strip-comments.mjs",
     "scripts/metrics-store.mjs",
     "scripts/prune-turbo-cache.mjs",
   ];
