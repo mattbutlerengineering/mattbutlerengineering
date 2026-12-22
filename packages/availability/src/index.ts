@@ -165,6 +165,7 @@ export {
   conflictBufferAtV2,
   createDayResolverV2,
   createPipelineV2,
+  freeCombinationsV2,
   owningServiceDateV2,
   owningServiceDayV2,
   plannedDayV2,
