@@ -21,7 +21,8 @@ const UP = readFileSync(resolve(ROOT, UP_PATH), "utf8");
  * individually one character away from being wrong: same-repo fork exclusion,
  * `preview` and nothing else, no refresh, minimal permissions (`contents: read`
  * on the preview job; `pull-requests: write` only on the comment job), a
- * separate non-cancelling concurrency group, an exact CLI pin, and a gen build
+ * separate concurrency group (cancelling only superseded PR runs), an exact
+ * CLI pin, and a gen build
  * whose inputs match `pulumi-up.yml`'s exactly. None of those properties has a
  * natural failure — a workflow that quietly gained `command: up`, dropped the
  * fork guard, or lost its pin looks completely normal and goes green. This file
@@ -223,13 +224,13 @@ describe("pulumi-preview.yml — trigger surface & fork exclusion (4.1a, #13107)
     expect(guard).toContain("needs.preview.result != 'skipped'");
   });
 
-  it("uses its own non-cancelling concurrency group separate from pulumi-deploy-*", () => {
+  it("uses its own concurrency group separate from pulumi-deploy-* and cancels only superseded PR runs", () => {
     const conc = topLevelBlock(PREVIEW, "concurrency");
     const group = scalarValue(conc, 2, "group");
     const cancel = scalarValue(conc, 2, "cancel-in-progress");
     expect(group).toBe("pulumi-preview-${{ github.ref }}");
     expect(group).not.toContain("pulumi-deploy");
-    expect(cancel).toBe("false");
+    expect(cancel).toBe("${{ github.event_name == 'pull_request' }}");
   });
 });
 

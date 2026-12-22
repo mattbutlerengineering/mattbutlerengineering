@@ -43,11 +43,12 @@ on:
 # Deliberately NOT `pulumi-deploy-*`: joining `pulumi-up.yml`'s concurrency
 # group would let a dispatched preview cancel an in-flight production apply
 # (`cancel-in-progress: true` over there). Previews serialize only against each
-# other, and never cancel one another either — a half-run preview that gets
-# killed mid-plan reads like a preview that found nothing.
+# other: superseded `pull_request` previews cancel to preserve the runner cap
+# (safe because previews are strictly read-only), while manual
+# `workflow_dispatch` previews never cancel one another.
 concurrency:
   group: pulumi-preview-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
