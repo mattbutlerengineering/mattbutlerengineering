@@ -4,9 +4,11 @@ import {
   freeCombinations,
   freeCombinationsV2,
   listSlots,
+  resolveDaySummaryV2,
   runPipeline,
   traceDay,
   type BookingSnapshot,
+  type BookingSnapshotV2,
   type EngineTable,
   type EngineTableCombination,
 } from "./index.js";
@@ -258,7 +260,7 @@ describe("Table combinations in availability engine (#10483)", () => {
   });
 
   it("freeCombinationsV2 respects date-exception rules and turnover buffer", () => {
-    const v2Snap = {
+    const v2Snap: BookingSnapshotV2 = {
       timezone: "UTC",
       config: {
         weeklySchedules: [{ id: "ws-1", name: "Regular", isDefault: true }],
@@ -267,19 +269,22 @@ describe("Table combinations in availability engine (#10483)", () => {
         dateExceptions: [
           {
             id: "ex-1",
-            kind: "different_hours" as const,
+            kind: "different_hours",
             startsOn: DAY,
             endsOn: DAY,
+            source: "manual",
             deletedAt: null,
             services: {
-              version: 1 as const,
+              version: 1,
               services: [
                 {
                   venueServiceId: "vs-1",
                   opensAt: 17 * 60,
                   lastSeatingAt: 22 * 60,
                   closesAt: 23 * 60,
-                  rules: { interval: 30, bufferMinutes: 30 },
+                  seating: { version: 1, interval: 30 },
+                  bookingTypes: ["online", "phone"],
+                  rules: { bufferMinutes: 30 },
                 },
               ],
             },
@@ -297,35 +302,16 @@ describe("Table combinations in availability engine (#10483)", () => {
           startTime: new Date(`${DAY}T17:00:00.000Z`),
           endTime: new Date(`${DAY}T17:45:00.000Z`),
           partySize: 4,
-          status: "CONFIRMED",
         },
       ],
       holds: [],
-      settings: { defaultDurationMinutes: 90, bufferMinutes: 0 },
+      settings: { defaultReservationDuration: 90 },
     };
-    const day = {
-      serviceDate: DAY,
-      scheduleId: "ws-1",
-      services: [
-        {
-          id: "svc-1",
-          venueServiceId: "vs-1",
-          name: "Dinner",
-          opensAt: 17 * 60,
-          lastSeatingAt: 22 * 60,
-          closesAt: 23 * 60,
-          slotInterval: 30,
-          bufferMinutes: 30,
-          bookingTypes: ["online", "phone"],
-        },
-      ],
-      bookingOpen: { online: true, phone: true, waitlist: true },
-      closures: [],
-    };
+    const day = resolveDaySummaryV2(v2Snap, DAY);
     // 18:00 is only 15m after r1 ended at 17:45, violating the 30m exception buffer.
     const blocked = freeCombinationsV2(
-      v2Snap as never,
-      day as never,
+      v2Snap,
+      day,
       18 * 60,
       8,
       new Date(`${DAY}T18:00:00.000Z`),
@@ -335,8 +321,8 @@ describe("Table combinations in availability engine (#10483)", () => {
 
     // 18:30 is 45m after r1 ended at 17:45, so the combination is free again.
     const open = freeCombinationsV2(
-      v2Snap as never,
-      day as never,
+      v2Snap,
+      day,
       18 * 60 + 30,
       8,
       new Date(`${DAY}T18:30:00.000Z`),
