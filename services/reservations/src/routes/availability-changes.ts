@@ -47,7 +47,7 @@ export const availabilityChangesRoutes: FastifyPluginAsync = async (fastify) => 
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId }) => {
       const page = await availabilityChangesService.list(venueId, request.query);
       if (!page) {
@@ -66,7 +66,7 @@ export const availabilityChangesRoutes: FastifyPluginAsync = async (fastify) => 
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(
       { ...VENUE_FROM_ID, access: "manager" },
       async (request, reply, { venueId }) => {

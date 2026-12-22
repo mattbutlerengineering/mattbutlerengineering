@@ -1002,5 +1002,21 @@ describe("availability config routes", () => {
       expect(res.statusCode).toBe(400);
       expect(svc.preview).not.toHaveBeenCalled();
     });
+
+    it("returns 401 without auth even when query/body are missing", async () => {
+      expect((await app.inject({ method: "PUT", url: `${BASE}/config` })).statusCode).toBe(401);
+      expect((await app.inject({ method: "GET", url: `${BASE}/days` })).statusCode).toBe(401);
+      expect((await app.inject({ method: "POST", url: `${BASE}/preview` })).statusCode).toBe(401);
+      expect((await app.inject({ method: "PUT", url: `${BASE}/v2/config` })).statusCode).toBe(401);
+      expect((await app.inject({ method: "POST", url: `${BASE}/v2/preview` })).statusCode).toBe(
+        401
+      );
+      expect(
+        (await app.inject({ method: "POST", url: `${BASE}/v2/closures/impact` })).statusCode
+      ).toBe(401);
+      expect(svc.save).not.toHaveBeenCalled();
+      expect(svc.listDays).not.toHaveBeenCalled();
+      expect(svc.preview).not.toHaveBeenCalled();
+    });
   });
 });

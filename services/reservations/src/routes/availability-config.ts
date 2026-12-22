@@ -52,7 +52,7 @@ export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(VENUE_FROM_ID, async (_request, reply, { venueId }) => {
       const state = await availabilityConfigService.get(venueId, new Date());
       if (!state) {
@@ -71,7 +71,7 @@ export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(
       { ...VENUE_FROM_ID, access: "manager" },
       async (request, reply, { venueId }) => {
@@ -99,7 +99,7 @@ export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(
       { ...VENUE_FROM_ID, access: "manager" },
       async (request, reply, { venueId }) => {
@@ -123,7 +123,7 @@ export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId }) => {
       const { from, to } = request.query;
       if (to < from || addDays(from, AVAILABILITY_DAYS_MAX_RANGE - 1) < to) {
@@ -153,7 +153,7 @@ export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId }) => {
       const { date, partySize } = request.query;
       const now = new Date();
@@ -185,7 +185,7 @@ export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId }) => {
       const now = new Date();
       if (addDays(now.toISOString().slice(0, 10), TRACE_MAX_DAYS_AHEAD) < request.query.date) {
@@ -227,7 +227,7 @@ export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId, isAdmin }) => {
       const caller = await closureCaller(request, venueId, isAdmin);
       const now = new Date();
@@ -286,7 +286,7 @@ export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(VENUE_FROM_ID, async (request, _reply, { venueId }) => ({
       data: await availabilityConfigService.check(venueId, request.body, new Date()),
     })),
@@ -303,7 +303,7 @@ export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(VENUE_FROM_ID, async (_request, reply, { venueId }) => {
       const state = await availabilityConfigService.getV2(venueId, new Date());
       if (!state) {
@@ -322,7 +322,7 @@ export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(
       { ...VENUE_FROM_ID, access: "manager" },
       async (request, reply, { venueId }) => {
@@ -352,7 +352,7 @@ export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(
       { ...VENUE_FROM_ID, access: "manager" },
       async (request, reply, { venueId }) => {
@@ -379,7 +379,7 @@ export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId, isAdmin }) => {
       const body = ClosureImpactV2BodySchema.parse(request.body);
       const caller = await closureCaller(request, venueId, isAdmin);

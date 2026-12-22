@@ -48,7 +48,7 @@ export const tableCombinationRoutes: FastifyPluginAsync = async (fastify) => {
 
   registerEndpoint(fastify, tableCombinationEndpoints.list, {
     docs: { summary: "List a venue's joinable table combinations" },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (_request, _reply, { venueId }) => ({
       data: await tableCombinationService.list(venueId),
     })),
@@ -56,7 +56,7 @@ export const tableCombinationRoutes: FastifyPluginAsync = async (fastify) => {
 
   registerEndpoint(fastify, tableCombinationEndpoints.create, {
     docs: { summary: "Create a joinable table combination" },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (request, reply, { venueId }) => {
       const body = CreateTableCombinationRequestSchema.parse(request.body);
       const result = await tableCombinationService.create(venueId, body);
@@ -70,7 +70,7 @@ export const tableCombinationRoutes: FastifyPluginAsync = async (fastify) => {
 
   registerEndpoint(fastify, tableCombinationEndpoints.update, {
     docs: { summary: "Update a joinable table combination" },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (request, reply, { venueId }) => {
       const body = UpdateTableCombinationRequestSchema.parse(request.body);
       const result = await tableCombinationService.update(
@@ -88,7 +88,7 @@ export const tableCombinationRoutes: FastifyPluginAsync = async (fastify) => {
 
   registerEndpoint(fastify, tableCombinationEndpoints.delete, {
     docs: { summary: "Delete a joinable table combination" },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (request, reply, { venueId }) => {
       if (!(await tableCombinationService.delete(venueId, request.params.combinationId))) {
         return reply.code(404).send(createProblemDetails(404, "Not Found", COMBINATION_NOT_FOUND));

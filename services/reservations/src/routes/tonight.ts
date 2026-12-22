@@ -28,7 +28,7 @@ export const tonightRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId, isAdmin }) => {
       const caller = await closureCaller(request, venueId, isAdmin);
       const outcome = await tonightCommandService.set({
@@ -52,7 +52,7 @@ export const tonightRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId, isAdmin }) => {
       const caller = await closureCaller(request, venueId, isAdmin);
       const outcome = await tonightCommandService.end({
