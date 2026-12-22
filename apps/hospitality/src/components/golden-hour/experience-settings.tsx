@@ -51,7 +51,7 @@ function Editor({ venue }: { venue: Venue }) {
           try {
             await update.mutateAsync({
               venueId: venue.id,
-              data: { settings: { ...venue.settings, goldenHourExperiences: parsed.data } },
+              data: { settingsPatch: { goldenHourExperiences: parsed.data } },
             });
             setMessage(t("goldenHour.saved"));
           } catch {

@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Card, Stack, TextArea, useToast } from "@mattbutlerengineering/rialto";
-import type { VenueSettings } from "@mbe/types";
 import { TONIGHT_NOTE_MAX_LENGTH } from "@mbe/types/schemas";
 import { useVenue } from "../../contexts/VenueContext.js";
 import { useUpdateVenue } from "../../hooks/useVenues.js";
@@ -9,12 +8,6 @@ import { useVenueTeam } from "../../hooks/useVenueTeam.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 
 type SavePhase = "idle" | "saving" | "failed";
-
-/** Rebuilds `settings` with the note; an empty note drops the key. */
-function withTonightNote(settings: VenueSettings | null, note: string): VenueSettings {
-  const { tonightNote: _replaced, ...rest } = settings ?? {};
-  return note.length > 0 ? { ...rest, tonightNote: note } : { ...rest };
-}
 
 /**
  * Owner editor for `Venue.settings.tonightNote`, the line guests see on the
@@ -48,7 +41,11 @@ export function TonightNoteCard() {
     try {
       await updateVenueMutation.mutateAsync({
         venueId: selectedVenueId,
-        data: { settings: withTonightNote(selectedVenue?.settings ?? null, note.trim()) },
+        data: {
+          settingsPatch: {
+            tonightNote: note.trim().length > 0 ? note.trim() : null,
+          },
+        },
       });
       setPhase("idle");
       toast({ title: t("settings.tonightNote.saved"), variant: "success" });

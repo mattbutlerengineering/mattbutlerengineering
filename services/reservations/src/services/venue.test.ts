@@ -1314,6 +1314,7 @@ describe("venueService", () => {
       ) =>
         fn({
           venue: { findUnique: txFindUnique, update: txUpdate },
+          $queryRaw: vi.fn().mockResolvedValue([{ id: "venue-1" }]),
           $executeRawUnsafe: vi.fn().mockResolvedValue(0),
           $executeRaw: makeTxExecuteRaw(),
         })) as never);
@@ -1352,6 +1353,7 @@ describe("venueService", () => {
       ) =>
         fn({
           venue: { findUnique: txFindUnique, update: txUpdate },
+          $queryRaw: vi.fn().mockResolvedValue([{ id: "venue-1" }]),
           $executeRawUnsafe: vi.fn().mockResolvedValue(0),
           $executeRaw: makeTxExecuteRaw(),
         })) as never);
@@ -1371,6 +1373,56 @@ describe("venueService", () => {
         })
       );
       expect(result?.settings).toEqual({ ...storedSettings, guestBotEnabled: true });
+    });
+
+    it("locks FOR UPDATE, merges settingsPatch into stored settings, and deletes null keys", async () => {
+      const storedSettings = {
+        theme: { accent: "#123456", accentHover: "#234567", source: "manual" },
+        tonightNote: "Patio closed for rain.",
+        maxPartySize: 8,
+      };
+      const expectedSettings = {
+        theme: { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" },
+        maxPartySize: 8,
+      };
+      const callOrder: string[] = [];
+      const txQueryRaw = vi.fn().mockImplementation(async () => {
+        callOrder.push("lock");
+        return [{ id: "venue-1" }];
+      });
+      const txFindUnique = vi.fn().mockImplementation(async () => {
+        callOrder.push("read");
+        return { settings: storedSettings };
+      });
+      const txUpdate = vi.fn().mockImplementation(async () => {
+        callOrder.push("update");
+        return makePrismaVenue({ settings: expectedSettings });
+      });
+      vi.mocked(prisma.$transaction).mockImplementationOnce((async (
+        fn: (tx: unknown) => Promise<unknown>
+      ) =>
+        fn({
+          venue: { findUnique: txFindUnique, update: txUpdate },
+          $queryRaw: txQueryRaw,
+          $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+          $executeRaw: makeTxExecuteRaw(),
+        })) as never);
+
+      const result = await venueService.update("venue-1", {
+        settingsPatch: {
+          theme: { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" },
+          tonightNote: null,
+        },
+      });
+
+      expect(callOrder).toEqual(["lock", "read", "update"]);
+      expect(txUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "venue-1" },
+          data: expect.objectContaining({ settings: expectedSettings }),
+        })
+      );
+      expect(result?.settings).toEqual(expectedSettings);
     });
 
     it("persists and maps deposit & cancellation policy fields (#12867)", async () => {
