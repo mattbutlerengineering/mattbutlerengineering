@@ -263,7 +263,7 @@ export function MenuEditor({
               )
             }
             onSaveItem={(item, draft) =>
-              void run(() =>
+              run(() =>
                 updateItem.mutateAsync({
                   venueId,
                   menuId,
@@ -379,7 +379,7 @@ interface SectionCardProps {
   onToggleSoldOut: (item: MenuItem, soldOut: boolean) => void;
   onMoveItem: (item: MenuItem, delta: -1 | 1) => void;
   onReorderItems: (ids: string[]) => void;
-  onSaveItem: (item: MenuItem, draft: ItemDraft) => void;
+  onSaveItem: (item: MenuItem, draft: ItemDraft) => Promise<boolean>;
   onDeleteItem: (item: MenuItem) => void;
 }
 
@@ -501,7 +501,6 @@ function SectionCard(props: SectionCardProps) {
       )}
 
       <AddItemForm
-        key={section.items.length}
         sectionName={section.name}
         currencyCode={props.currencyCode}
         onAdd={props.onAddItem}
@@ -520,6 +519,7 @@ function AddItemForm(props: {
   const { t } = useTranslation();
   const [name, setName] = useState("");
   const [priceCents, setPriceCents] = useState<number | null>(null);
+  const [priceInputKey, setPriceInputKey] = useState(0);
   const canAdd = name.trim().length > 0 && priceCents !== null;
 
   return (
@@ -529,7 +529,13 @@ function AddItemForm(props: {
       onSubmit={(event) => {
         event.preventDefault();
         if (!canAdd || priceCents === null) return;
-        void props.onAdd({ name: name.trim(), description: null, priceCents });
+        void props.onAdd({ name: name.trim(), description: null, priceCents }).then((ok) => {
+          if (ok) {
+            setName("");
+            setPriceCents(null);
+            setPriceInputKey((k) => k + 1);
+          }
+        });
       }}
     >
       <Input
@@ -538,6 +544,7 @@ function AddItemForm(props: {
         onChange={(event) => setName(event.target.value)}
       />
       <PriceInput
+        key={priceInputKey}
         label={t("menus.editor.price", { currency: props.currencyCode })}
         valueCents={null}
         currency={props.currencyCode}

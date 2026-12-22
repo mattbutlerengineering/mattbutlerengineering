@@ -262,7 +262,13 @@ export function GuestDrawer({
             </Button>
             <Button
               variant="secondary"
-              onClick={() => dispatch({ type: "set_editing", isEditing: true })}
+              onClick={() => {
+                // Re-seed from the latest guest row when entering edit mode so a
+                // concurrent update made while the drawer was open is never clobbered.
+                dispatch({ type: "reset", guest });
+                resetForm();
+                dispatch({ type: "set_editing", isEditing: true });
+              }}
             >
               {t("crm.drawer.editGuest")}
             </Button>

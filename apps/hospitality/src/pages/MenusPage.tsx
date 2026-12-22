@@ -55,6 +55,13 @@ export function MenusPage() {
   const [creating, setCreating] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [toDelete, setToDelete] = useState<Menu | null>(null);
+  const [prevVenueId, setPrevVenueId] = useState(selectedVenueId);
+  if (prevVenueId !== selectedVenueId) {
+    setPrevVenueId(selectedVenueId);
+    setCreating(false);
+    setToDelete(null);
+    setFailure(null);
+  }
 
   const loadFailure = error ? describeApiError(error) : null;
 
@@ -106,6 +113,7 @@ export function MenusPage() {
           <>
             {creating && selectedVenueId && (
               <NewMenuForm
+                isSubmitting={createMenu.isPending}
                 onCancel={() => setCreating(false)}
                 onCreate={async (data) => {
                   setFailure(null);
@@ -216,6 +224,7 @@ export function MenusPage() {
 /* ── Create form ─────────────────────────────── */
 
 function NewMenuForm(props: {
+  isSubmitting: boolean;
   onCancel: () => void;
   onCreate: (data: { name: string; slug: string; status: MenuStatus }) => Promise<void>;
 }) {
@@ -264,10 +273,15 @@ function NewMenuForm(props: {
         onChange={(value) => setStatus(value as MenuStatus)}
       />
       <div className={styles.actions}>
-        <Button type="submit" variant="primary" disabled={!canCreate}>
+        <Button type="submit" variant="primary" disabled={!canCreate || props.isSubmitting}>
           {t("menus.form.create")}
         </Button>
-        <Button type="button" variant="ghost" onClick={props.onCancel}>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={props.onCancel}
+          disabled={props.isSubmitting}
+        >
           {t("menus.form.cancel")}
         </Button>
       </div>

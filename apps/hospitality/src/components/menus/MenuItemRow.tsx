@@ -21,7 +21,7 @@ interface MenuItemRowProps {
   formatMoney: (cents: number) => string;
   onToggleSoldOut: (item: MenuItem, soldOut: boolean) => void;
   onMove: (item: MenuItem, delta: -1 | 1) => void;
-  onSave: (item: MenuItem, draft: ItemDraft) => void;
+  onSave: (item: MenuItem, draft: ItemDraft) => Promise<boolean>;
   onDelete: (item: MenuItem) => void;
   handleProps: { draggable: true; onDragStart: (event: DragEvent) => void };
   rowProps: { onDragOver: (event: DragEvent) => void; onDrop: (event: DragEvent) => void };
@@ -64,12 +64,13 @@ export function MenuItemRow({
           onSubmit={(event) => {
             event.preventDefault();
             if (!canSave || priceCents === null) return;
-            onSave(item, {
+            void onSave(item, {
               name: name.trim(),
               description: description.trim() === "" ? null : description.trim(),
               priceCents,
+            }).then((ok) => {
+              if (ok) setEditing(false);
             });
-            setEditing(false);
           }}
         >
           <Input

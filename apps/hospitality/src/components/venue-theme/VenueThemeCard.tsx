@@ -37,8 +37,17 @@ const LOGO_FAILURE_KEYS = {
 } as const satisfies Record<LogoPaletteFailure, string>;
 
 export function VenueThemeCard() {
-  const { t } = useTranslation();
   const venue = useOptionalVenue()?.selectedVenue ?? null;
+  if (!venue) return null;
+  return <VenueThemeEditor key={venue.id} venue={venue} />;
+}
+
+function VenueThemeEditor({
+  venue,
+}: {
+  venue: NonNullable<ReturnType<typeof useOptionalVenue>>["selectedVenue"] & object;
+}) {
+  const { t } = useTranslation();
   const update = useUpdateVenue();
   const saved = VenueThemeSchema.safeParse(venue?.settings?.["theme"]);
   const [accent, setAccent] = useState(saved.success ? saved.data.accent : "");
@@ -55,8 +64,6 @@ export function VenueThemeCard() {
   const [finding, setFinding] = useState(false);
   const requestId = useRef(0);
   const saving = useRef(false);
-
-  if (!venue) return null;
 
   const parsed = VenueThemeSchema.safeParse({ accent, accentHover, source });
   const theme: VenueTheme | null = parsed.success ? parsed.data : null;
@@ -242,7 +249,11 @@ export function VenueThemeCard() {
             {error}
           </Alert>
         )}
-        <Button variant="primary" onClick={save} disabled={!theme || unreadable}>
+        <Button
+          variant="primary"
+          onClick={save}
+          disabled={!theme || unreadable || update.isPending}
+        >
           {t("venueTheme.save")}
         </Button>
       </Stack>
