@@ -220,18 +220,6 @@ export const esMX: RialtoMessages = {
   noData: "Sin datos",
   searchCommandsPlaceholder: "Buscar comandos…",
   footerLinks: "Enlaces del pie de página",
-  standby: "EN ESPERA",
-  engaged: "ACTIVADO",
-  liftToArm: "LEVANTAR PARA ARMAR",
-  holdToArm: (label) => `Mantén presionado para armar ${label}`,
-  switchEngaged: (label) => `${label} activado`,
-  armingCancelled: "Armado cancelado",
-  coverClosedStatus: (label, state) =>
-    `Cubierta de seguridad de ${label} cerrada. El interruptor está en ${state}.`,
-  coverOpenStatus: (label, state) =>
-    `Cubierta de seguridad de ${label} abierta. El interruptor está en ${state}.`,
-  closeSafetyCover: (label) => `Cerrar la cubierta de seguridad de ${label}`,
-  liftSafetyCover: (label) => `Levantar la cubierta de seguridad de ${label}`,
   switchToLightMode: "Cambiar a modo claro",
   switchToDarkMode: "Cambiar a modo oscuro",
   fieldsNeedAttention: (count) =>

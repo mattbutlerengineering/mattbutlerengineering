@@ -14,7 +14,6 @@ export default defineVitestConfig({
     "src/hooks/**/*.test.ts",
     "src/**/use*.test.ts",
     "src/components/_ambient/ambient-canvas.test.ts",
-    "src/utils/feedback.test.ts",
   ],
   // jsdom is built once per test file: 186 builds for 161-167s of worker time, 31-38%
   // of this suite's tracked time, the largest single cost in CI's `Test (Node 22, rest)`

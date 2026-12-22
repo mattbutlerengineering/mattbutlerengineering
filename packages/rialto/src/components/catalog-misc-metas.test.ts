@@ -4,13 +4,11 @@ import { chatPanelCatalogMeta } from "./ChatPanel/ChatPanel.catalog";
 import { fileUploadCatalogMeta } from "./FileUpload/FileUpload.catalog";
 import { imageUploadCatalogMeta } from "./ImageUpload/ImageUpload.catalog";
 import { listboxCatalogMeta } from "./Listbox/Listbox.catalog";
-import { masterOverrideCatalogMeta } from "./MasterOverride/MasterOverride.catalog";
 import { tagsInputCatalogMeta } from "./TagsInput/TagsInput.catalog";
 import { treeCatalogMeta } from "./Tree/Tree.catalog";
 
 /** Misc/complex catalog metas (#9521): each names its component and tells the AI when to use it. */
 const metas: readonly (readonly [string, CatalogMeta])[] = [
-  ["MasterOverride", masterOverrideCatalogMeta],
   ["ChatPanel", chatPanelCatalogMeta],
   ["FileUpload", fileUploadCatalogMeta],
   ["ImageUpload", imageUploadCatalogMeta],

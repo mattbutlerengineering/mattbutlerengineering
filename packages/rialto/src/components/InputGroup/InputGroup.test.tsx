@@ -1,5 +1,14 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { render, screen } from "@testing-library/react";
+import { Search, X } from "lucide-react";
+import { Button } from "../Button/Button";
+import { IconButton } from "../IconButton/IconButton";
+import { Input } from "../Input/Input";
+import { Select } from "../Select/Select";
 import { InputGroup } from "./InputGroup";
+
+const moduleCss = readFileSync(resolve(__dirname, "InputGroup.module.css"), "utf8");
 
 describe("InputGroup", () => {
   describe("rendering", () => {
@@ -48,6 +57,98 @@ describe("InputGroup", () => {
         </InputGroup>
       );
       expect(container.firstElementChild?.className).toMatch(/my-group/);
+    });
+  });
+
+  describe("joined-control surface contract (ADR-073)", () => {
+    it("marks Input, Select, Button variants, and IconButton without marking in-field icon buttons", () => {
+      render(
+        <InputGroup aria-label="Filter">
+          <Select
+            aria-label="Unit"
+            options={[{ value: "kg", label: "kg" }]}
+            value="kg"
+            onChange={() => undefined}
+          />
+          <Input
+            aria-label="Amount"
+            endIcon={
+              <button type="button" aria-label="Clear amount">
+                <X size={14} />
+              </button>
+            }
+          />
+          <Button variant="primary">Apply</Button>
+          <Button variant="secondary">Reset</Button>
+          <Button variant="ghost">More</Button>
+          <IconButton icon={<Search size={14} />} aria-label="Search" variant="secondary" />
+        </InputGroup>
+      );
+
+      expect(screen.getByRole("combobox", { name: "Unit" })).toHaveAttribute(
+        "data-rialto-group-control",
+        "select"
+      );
+      expect(screen.getByRole("textbox", { name: "Amount" })).toHaveAttribute(
+        "data-rialto-group-control",
+        "input"
+      );
+      expect(screen.getByRole("button", { name: "Clear amount" })).not.toHaveAttribute(
+        "data-rialto-group-control"
+      );
+      expect(screen.getByRole("button", { name: "Apply" })).toHaveAttribute(
+        "data-rialto-group-control",
+        "button"
+      );
+      expect(screen.getByRole("button", { name: "Reset" })).toHaveAttribute(
+        "data-rialto-group-control",
+        "button"
+      );
+      expect(screen.getByRole("button", { name: "More" })).toHaveAttribute(
+        "data-rialto-group-control",
+        "button-ghost"
+      );
+      expect(screen.getByRole("button", { name: "Search" })).toHaveAttribute(
+        "data-rialto-group-control",
+        "button"
+      );
+    });
+
+    it("strips and restores radii on marked control surfaces using logical properties", () => {
+      expect(moduleCss).toContain(".group > * :global([data-rialto-group-control])");
+      expect(moduleCss).toContain("border-radius: 0;");
+      expect(moduleCss).toContain("border-start-start-radius: var(--rialto-radius-default);");
+      expect(moduleCss).toContain("border-end-start-radius: var(--rialto-radius-default);");
+      expect(moduleCss).toContain("border-start-end-radius: var(--rialto-radius-default);");
+      expect(moduleCss).toContain("border-end-end-radius: var(--rialto-radius-default);");
+    });
+
+    it("stretches nested controls through wrappers to fill row height", () => {
+      expect(moduleCss).toMatch(
+        /\.group > \* :global\(\[data-rialto-group-control\]\)\s*\{[^}]*block-size:\s*100%;/
+      );
+      expect(moduleCss).toMatch(
+        /\.group > :global\(\[data-rialto-group-control\]\)\s*\{[^}]*block-size:\s*auto;/
+      );
+    });
+
+    it("suppresses resting shadows, encloses ghost buttons, stabilizes press, and layers seams", () => {
+      expect(moduleCss).toContain('.group :global([data-rialto-group-control="select"])');
+      expect(moduleCss).toContain('.group :global([data-rialto-group-control^="button"])');
+      expect(moduleCss).toContain("box-shadow: none;");
+      expect(moduleCss).toContain("outline: var(--rialto-focus-ring-width) solid transparent;");
+      expect(moduleCss).toContain("box-shadow: var(--rialto-shadow-focus);");
+      expect(moduleCss).toMatch(
+        /:global\(\[data-rialto-group-control="button-ghost"\]\)\s*\{[^}]*border-color:\s*var\(--rialto-border\);/
+      );
+      expect(moduleCss).toMatch(
+        /:global\(\[data-rialto-group-control\^="button"\]\):active\s*\{[^}]*transform:\s*none;/
+      );
+      expect(moduleCss).toMatch(/\.group > \*:has\(\[aria-invalid="true"\]\)\s*\{\s*z-index:\s*1;/);
+      expect(moduleCss).toMatch(/\.group > \*:hover\s*\{\s*z-index:\s*2;/);
+      expect(moduleCss).toMatch(
+        /\.group > \*:focus-within,\s*\.group > \*:has\(\[data-open="true"\]\)\s*\{\s*z-index:\s*3;/
+      );
     });
   });
 

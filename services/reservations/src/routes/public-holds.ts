@@ -31,6 +31,7 @@ import { sendBookingRefusal, PUBLIC_CONFIRM_VIEW, PUBLIC_HOLD_VIEW } from "./boo
 import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
 import { resolveOriginHost } from "../config/host-brand.js";
 import { createHoldDepositVoider } from "../services/hold-deposit.js";
+import { notifyHoldsReleased } from "../services/hold-expiry.js";
 
 const SESSION_ID_HEADER = "x-session-id";
 
@@ -258,6 +259,25 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
                   "time-waitlist trigger after public hold release failed"
                 )
               );
+            if (slot.endTime && slot.tableId) {
+              void notifyHoldsReleased([
+                {
+                  id: holdId,
+                  venueId: slot.venueId,
+                  serviceDate: slot.serviceDate,
+                  startTime: slot.startTime,
+                  endTime: slot.endTime,
+                  tableId: slot.tableId,
+                  source: "hold_release",
+                  occurredAt: new Date(),
+                },
+              ]).catch((err: unknown) =>
+                request.log.warn(
+                  { err, holdId, venueId: slot.venueId },
+                  "time-upgrade trigger after public hold release failed"
+                )
+              );
+            }
           }
         }
 

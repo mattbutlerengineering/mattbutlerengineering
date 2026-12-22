@@ -85,6 +85,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             <input
               ref={ref}
               {...field.controlProps}
+              data-rialto-group-control="input"
               className={inputClass}
               disabled={disabled || undefined}
               readOnly={readOnly}

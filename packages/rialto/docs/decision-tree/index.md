@@ -51,7 +51,6 @@ flowchart TD
 | Edit details while the list stays visible             | `Drawer`         | Dialog: it covers the context the user is comparing against.                               |
 | Offer a reversible action                             | `Toast`          | ConfirmDialog: ask for confirmation only when undo is not possible; offer undo in a toast. |
 | Run a command by name or shortcut                     | `CommandPalette` | DropdownMenu: it cannot search.                                                            |
-| Transfer control to another staff member              | `MasterOverride` | Dialog: MasterOverride carries the override semantics.                                     |
 
 ## Choose from options
 

@@ -747,6 +747,24 @@ describe("GuestsPage - add guest dialog", () => {
     });
   });
 
+  it("clears entered fields when reopened after Cancel", async () => {
+    const user = userEvent.setup();
+    renderPage({ guests: [] });
+
+    fireEvent.click(screen.getByText("Add Guest"));
+    await waitFor(() => expect(screen.getByTestId("dialog")).toBeDefined());
+    await user.type(screen.getByLabelText("Name"), "Half Typed");
+    await user.type(screen.getByLabelText("Email"), "half@example.com");
+
+    fireEvent.click(screen.getByText("Cancel"));
+    await waitFor(() => expect(screen.queryByTestId("dialog")).toBeNull());
+
+    fireEvent.click(screen.getByText("Add Guest"));
+    await waitFor(() => expect(screen.getByTestId("dialog")).toBeDefined());
+    expect(screen.getByLabelText("Name")).toHaveValue("");
+    expect(screen.getByLabelText("Email")).toHaveValue("");
+  });
+
   it("shows the server's own 409 detail when add guest conflicts — never the request line", async () => {
     // A duplicate is a 409 from the API; `conflict` keeps the server's detail verbatim.
     const addGuest = vi.fn().mockRejectedValue(

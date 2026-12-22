@@ -17,7 +17,7 @@ import {
   invalidBookingRules,
   toBookingRulesForm,
   UNSET_LARGEST_PARTY,
-  withBookingRules,
+  bookingRulesPatch,
   type BookingRulesField,
   type BookingRulesForm,
 } from "./booking-rules.js";
@@ -67,7 +67,7 @@ export function BookingRulesPage({ onClose }: BookingRulesPageProps) {
     try {
       await update.mutateAsync({
         venueId: selectedVenueId,
-        data: { settings: withBookingRules(selectedVenue?.settings, form) },
+        data: { settingsPatch: bookingRulesPatch(selectedVenue?.settings, form) },
       });
     } catch (error) {
       setFailure(describeApiError(error).detail);

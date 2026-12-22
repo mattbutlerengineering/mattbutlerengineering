@@ -187,10 +187,12 @@ export async function prepareVisualCapture(
         el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth;
 
       const findNavScroller = (): Element | null => {
-        // There are multiple <nav> landmarks outside <main> (e.g. Global navigation in the top
-        // bar above Dashboard navigation in the sidebar). Scan all of them for an actual scroll
-        // container (overflow: auto|scroll), preferring one that actually overflows so a
-        // non-overflowing overflow:auto element above the sidebar cannot shadow it.
+        // Prefer the explicit sidebar marker introduced by #13151 when visible.
+        const marked = document.querySelector("[data-sidebar-scroll]");
+        if (marked && isVisible(marked)) return marked;
+        // Otherwise scan all visible non-<main> <nav> landmarks (e.g. Global navigation sits
+        // above Dashboard navigation) for an actual scroll container, preferring one that
+        // actually overflows so a non-overflowing overflow:auto element cannot shadow it.
         const navs = Array.from(document.querySelectorAll("nav")).filter(
           (nav) => !nav.closest("main") && isVisible(nav)
         );
@@ -249,8 +251,10 @@ export async function prepareVisualCapture(
 
       // When preserving the active nav item (e.g. AvailabilityRail's scrollIntoView),
       // compute the nearest scrollTop that keeps `[aria-current="page"]` visible from `navEl.scrollTop`.
+      // Respect #13151's contract: a sidebar explicitly marked `data-sidebar-scroll="menu"` resets to 0.
       const effectiveNavTarget = { left: t.nav.left, top: t.nav.top };
-      if (preserveActive && navEl) {
+      const isMenuSidebar = navEl instanceof HTMLElement && navEl.dataset.sidebarScroll === "menu";
+      if (preserveActive && navEl && !isMenuSidebar) {
         const active = navEl.querySelector<HTMLElement>('[aria-current="page"]');
         if (active && isVisible(active)) {
           const cRect = navEl.getBoundingClientRect();

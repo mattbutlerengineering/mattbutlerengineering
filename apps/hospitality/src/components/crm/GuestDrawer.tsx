@@ -201,12 +201,21 @@ export function GuestDrawer({
   }, [offerNote, isEditing]);
   // A line the drawer adds to the chat when Cancel edit throws the chat's fills away.
   const [discardedNotice, setDiscardedNotice] = useState<string | undefined>(undefined);
+  const enterEditMode = useCallback(() => {
+    if (!guest) return;
+    // Re-seed from the latest guest row when entering edit mode so a
+    // concurrent update made while the drawer was open is never clobbered.
+    dispatch({ type: "reset", guest });
+    resetForm();
+    dispatch({ type: "set_editing", isEditing: true });
+  }, [guest, resetForm]);
+
   const chatOpen = chat.open;
   // Pressing the toggle in read-only mode enters edit mode first: the chat fills the edit form.
   const chatToggle = {
     ...chat,
     toggle: () => {
-      if (!chatOpen) dispatch({ type: "set_editing", isEditing: true });
+      if (!chatOpen && !isEditing) enterEditMode();
       setDiscardedNotice(undefined);
       chat.toggle();
     },
@@ -260,10 +269,7 @@ export function GuestDrawer({
             <Button variant="ghost" onClick={onClose}>
               {t("crm.drawer.close")}
             </Button>
-            <Button
-              variant="secondary"
-              onClick={() => dispatch({ type: "set_editing", isEditing: true })}
-            >
+            <Button variant="secondary" onClick={enterEditMode}>
               {t("crm.drawer.editGuest")}
             </Button>
           </Stack>
@@ -393,10 +399,7 @@ export function GuestDrawer({
           </Stack>
         ) : (
           <Stack gap="lg">
-            <GuestCard
-              guestId={guest.id}
-              onEditProfile={() => dispatch({ type: "set_editing", isEditing: true })}
-            />
+            <GuestCard guestId={guest.id} onEditProfile={enterEditMode} />
 
             {guest.tags && guest.tags.length > 0 && (
               <>

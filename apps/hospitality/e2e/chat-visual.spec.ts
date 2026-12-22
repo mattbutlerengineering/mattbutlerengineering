@@ -23,9 +23,10 @@ const VIEWPORTS = [
   { width: 1280, height: 720 },
 ] as const;
 
+// Pin browser and Node-side mockApi clocks before mockedPage's initial navigation,
+// including the resized chat drawer test.
 const test = base.extend<{ mockedPage: Page }>({
   page: async ({ page }, use) => {
-    // Pin browser clock and re-date stored OIDC claims before mockedPage navigates.
     await pinClock(page, FIXED_NOW);
     await routeFrozenFonts(page);
     await use(page);

@@ -58,6 +58,7 @@ export type {
   OperatingHours,
   DaySchedule,
   VenueSettings,
+  VenueSettingsPatch,
   PacingRule,
   DurationRule,
   DepositType,

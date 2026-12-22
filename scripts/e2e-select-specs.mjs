@@ -97,6 +97,7 @@ export const HOSPITALITY_SPEC_REGISTRY = Object.freeze({
   "availability-week-changes.spec.ts": { domains: ["availability"], tests: 1 },
   "big-table.spec.ts": { domains: ["booking-widget", "events"], tests: 3 },
   "booking-choose-table.spec.ts": { domains: ["booking-widget"], tests: 5 },
+  "booking-browser-back.spec.ts": { domains: ["booking-widget"], tests: 3 },
   "booking-confirmation-back.spec.ts": { domains: ["booking-widget"], tests: 2 },
   "booking-widget-availability.spec.ts": { domains: ["booking-widget"], tests: 3 },
   "booking-widget-calendar.spec.ts": { domains: ["booking-widget"], tests: 1 },
@@ -151,6 +152,7 @@ export const HOSPITALITY_SPEC_REGISTRY = Object.freeze({
   "timeline-stale-focus.spec.ts": { domains: ["timeline"], tests: 11 },
   "timeline.spec.ts": { domains: ["timeline"], tests: 12 },
   "venue-setup-hub.spec.ts": { domains: ["availability"], tests: 7 },
+  "visual-scroll.spec.ts": { domains: ["availability"], tests: 1 },
   "waitlist.spec.ts": { domains: ["waitlist"], tests: 5 },
   "walkin.spec.ts": { domains: ["timeline"], tests: 6 },
 });
