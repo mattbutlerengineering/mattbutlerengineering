@@ -12,12 +12,18 @@ import type {
   EndOfServiceSummary,
   LostDemand,
   LostDemandWhatIf,
+  ReservationTimeUpgradeAuthorization,
+  TimeUpgradeAuthorizationView,
+  CreateTimeUpgradeAuthorizationRequest,
+  RevokeTimeUpgradeAuthorizationRequest,
 } from "@mbe/types";
 import {
   ReservationSchema,
   ReservationStatusSchema,
   VenueThemeSchema,
   ManageReservationLookupSchema,
+  ReservationTimeUpgradeAuthorizationSchema,
+  TimeUpgradeAuthorizationViewSchema,
   autopilotProposalsEndpoints,
   endOfServiceEndpoints,
   lostDemandEndpoints,
@@ -525,6 +531,57 @@ export class ReservationsClient {
       "/public/v1/reservations/manage/invite",
       { method: "GET", headers: { Authorization: `Bearer ${token}` } },
       z.object({ data: managedInviteSummarySchema })
+    );
+    return response.data;
+  }
+
+  /**
+   * Create a revocable authorization for a single approved reservation time change (#13118).
+   */
+  async createManagedTimeUpgrade(
+    token: string,
+    body: CreateTimeUpgradeAuthorizationRequest
+  ): Promise<ReservationTimeUpgradeAuthorization> {
+    const response = await this.client.request<{ data: ReservationTimeUpgradeAuthorization }>(
+      "/public/v1/reservations/manage/time-upgrade",
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify(body),
+      },
+      z.object({ data: ReservationTimeUpgradeAuthorizationSchema })
+    );
+    return response.data;
+  }
+
+  /**
+   * Read the active time-upgrade authorization and withdrawal history for a reservation (#13118).
+   */
+  async getManagedTimeUpgrade(token: string): Promise<TimeUpgradeAuthorizationView> {
+    const response = await this.client.request<{ data: TimeUpgradeAuthorizationView }>(
+      "/public/v1/reservations/manage/time-upgrade",
+      { method: "GET", headers: { Authorization: `Bearer ${token}` } },
+      z.object({ data: TimeUpgradeAuthorizationViewSchema })
+    );
+    return response.data;
+  }
+
+  /**
+   * Revoke an active time-upgrade authorization (#13118). Preserves withdrawal history.
+   */
+  async revokeManagedTimeUpgrade(
+    token: string,
+    authorizationId: string,
+    body?: RevokeTimeUpgradeAuthorizationRequest
+  ): Promise<ReservationTimeUpgradeAuthorization> {
+    const response = await this.client.request<{ data: ReservationTimeUpgradeAuthorization }>(
+      `/public/v1/reservations/manage/time-upgrade/${encodeURIComponent(authorizationId)}`,
+      {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+        body: body ? JSON.stringify(body) : undefined,
+      },
+      z.object({ data: ReservationTimeUpgradeAuthorizationSchema })
     );
     return response.data;
   }

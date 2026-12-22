@@ -165,6 +165,7 @@ model Venue {
   eventProposals            EventProposal[]
   timeWaitlistEntries       TimeWaitlistEntry[]
   slotAlerts                SlotAlert[]
+  timeUpgradeAuthorizations ReservationTimeUpgradeAuthorization[]
   tableCombinations         TableCombination[]
   tableCombinationMembers   TableCombinationMember[]
   weeklySchedules           WeeklySchedule[]
@@ -388,6 +389,7 @@ model Reservation {
   deposit            Deposit?
   events             ReservationEvent[]
   invites            ReservationInvite[]
+  timeUpgradeAuthorizations ReservationTimeUpgradeAuthorization[]
   /// Booking-widget session (`ReservationHold.sessionId`) that confirmed this
   /// reservation. Proof of ownership for the public deposit route (#6304).
   /// Null for reservations created outside the widget.
@@ -1438,4 +1440,53 @@ model AvailabilityShadowRollup {
 
   @@id([day, pipeline, caller])
   @@map("availability_shadow_rollups")
+}
+
+enum ReservationTimeUpgradeStatus {
+  ACTIVE
+  WITHDRAWN
+  EXPIRED
+  CONSUMED
+}
+
+/// Reservation-scoped, revocable authorization for a single approved time change (#13118).
+/// Venue-scoped with ENABLE + FORCE RLS (ADR-026). Existing reservations carry no row and
+/// remain unchanged. Withdrawal history is preserved (`app_reservations` has SELECT/INSERT/UPDATE,
+/// no DELETE).
+model ReservationTimeUpgradeAuthorization {
+  id                String                       @id @default(cuid())
+  venueId           String                       @map("venue_id")
+  venue             Venue                        @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  reservationId     String                       @map("reservation_id")
+  reservation       Reservation                  @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  status            ReservationTimeUpgradeStatus @default(ACTIVE)
+  explicitOptIn     Boolean                      @map("explicit_opt_in")
+  /// Venue-local civil date (YYYY-MM-DD).
+  serviceDate       String                       @map("service_date")
+  originalStartTime DateTime                     @map("original_start_time") @db.Timestamptz(3)
+  originalEndTime   DateTime                     @map("original_end_time") @db.Timestamptz(3)
+  targetStartTime   DateTime                     @map("target_start_time") @db.Timestamptz(3)
+  targetEndTime     DateTime                     @map("target_end_time") @db.Timestamptz(3)
+  /// Venue-local wall-clock time (HH:mm) paired with `targetStartTime` for DST auditability.
+  targetLocalTime   String                       @map("target_local_time")
+  ianaTimezone      String                       @map("iana_timezone")
+  partySize         Int                          @map("party_size")
+  durationMinutes   Int                          @map("duration_minutes")
+  /// Optimistic concurrency counter incremented on every lifecycle transition.
+  version           Int                          @default(1)
+  authorizedAt      DateTime                     @default(now()) @map("authorized_at") @db.Timestamptz(3)
+  expiresAt         DateTime                     @map("expires_at") @db.Timestamptz(3)
+  withdrawnAt       DateTime?                    @map("withdrawn_at") @db.Timestamptz(3)
+  withdrawalReason  String?                      @map("withdrawal_reason")
+  expiredAt         DateTime?                    @map("expired_at") @db.Timestamptz(3)
+  expiredReason     String?                      @map("expired_reason")
+  consumedAt        DateTime?                    @map("consumed_at") @db.Timestamptz(3)
+  createdAt         DateTime                     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime                     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([reservationId], where: raw("\"status\" = 'ACTIVE'"), map: "reservation_time_upgrade_auth_one_active_per_reservation")
+  @@index([venueId])
+  @@index([reservationId, authorizedAt])
+  @@index([status, expiresAt])
+  @@map("reservation_time_upgrade_authorizations")
 }
