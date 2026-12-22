@@ -58,7 +58,7 @@ beforeEach(() => {
 });
 
 describe("useVenuePolicy", () => {
-  it("fetches via api.venues.getPublicConfig and maps the deposit to a CancellationPolicy", async () => {
+  it("maps a flat deposit and exposes depositType", async () => {
     mockFetch.mockResolvedValueOnce(
       jsonResponse(
         publicConfigEnvelope({
@@ -89,6 +89,30 @@ describe("useVenuePolicy", () => {
       lateCancellationFeePercent: 50,
       noShowFeePercent: 100,
     });
+    expect(result.current.depositType).toBe("flat");
+  });
+
+  it("exposes per_person depositType from public venue config", async () => {
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse(
+        publicConfigEnvelope({
+          enabled: true,
+          depositType: "per_person",
+          amountCents: 2500,
+          freeCancellationHours: 24,
+          lateCancellationFeePercent: 50,
+          noShowFeePercent: 100,
+        })
+      )
+    );
+
+    const { result } = renderHook(() => useVenuePolicy("the-oak-table"), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.policy).not.toBeNull());
+    expect(result.current.depositType).toBe("per_person");
+    expect(result.current.policy?.depositAmountCents).toBe(2500);
   });
 
   it("reports a failed fetch to Sentry before degrading to no policy", async () => {
@@ -148,6 +172,7 @@ describe("useVenuePolicy", () => {
     });
 
     expect(result.current.policy).toBeNull();
+    expect(result.current.depositType).toBeNull();
   });
 
   it("does not fetch when slug is undefined", () => {

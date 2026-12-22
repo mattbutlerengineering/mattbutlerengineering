@@ -19,6 +19,7 @@ import { VenueCancelledCard } from "../components/manage-reservation/VenueCancel
 import { CancelReservationDialog } from "../components/timeline/CancelReservationDialog.js";
 import { evaluateCancellationQuote, withQuotedFeeNote } from "../hooks/useCancellationQuote.js";
 import { useVenuePolicy } from "../hooks/useVenuePolicy.js";
+import { quoteDeposit } from "@mbe/cancellation-policy";
 import { buildReservationIcs, downloadIcsFile } from "../utils/ics.js";
 import { buildGoogleCalendarUrl, buildOutlookCalendarUrl } from "../utils/calendarLinks.js";
 import { specialRequestsText } from "../utils/reservation-display.js";
@@ -142,6 +143,7 @@ function ManageReservationPageContent() {
   // guest page doesn't have.
   const {
     policy: cancellationPolicy,
+    depositType,
     currencyCode,
     theme: venueTheme,
   } = useVenuePolicy(data?.venue?.slug);
@@ -150,11 +152,28 @@ function ManageReservationPageContent() {
     ianaTimezone: data?.venue?.ianaTimezone ?? "",
     currencyCode: (data?.deposit?.currency ?? currencyCode ?? "USD").toUpperCase(),
   });
+  const effectiveCancellationPolicy =
+    cancellationPolicy && data?.reservation
+      ? data.deposit?.amountCents != null
+        ? { ...cancellationPolicy, depositAmountCents: data.deposit.amountCents }
+        : depositType === "per_person" && data.reservation.partySize <= 0
+          ? null
+          : {
+              ...cancellationPolicy,
+              depositAmountCents: quoteDeposit(
+                {
+                  depositType: depositType ?? null,
+                  amountCents: cancellationPolicy.depositAmountCents,
+                },
+                data.reservation.partySize
+              ),
+            }
+      : null;
   const cancellationQuote = data?.reservation
     ? evaluateCancellationQuote(
-        cancellationPolicy,
+        effectiveCancellationPolicy,
         new Date(data.reservation.startTime),
-        currencyCode?.toLowerCase() ?? "usd",
+        (data.deposit?.currency ?? currencyCode)?.toLowerCase() ?? "usd",
         undefined,
         "guest"
       )
