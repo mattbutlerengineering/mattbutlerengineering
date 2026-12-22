@@ -109,7 +109,8 @@ export const chatConversationRoutes: FastifyPluginAsync<ChatConversationRouteOpt
       .code(429)
       .send(createProblemDetails(429, "Too Many Requests", "Slow down and try again shortly."));
   };
-  const preHandler = [requireAuth, enforceUserLimit];
+  const preValidation = requireAuth;
+  const preHandler = enforceUserLimit;
 
   const token = (request: FastifyRequest) => {
     const header = request.headers.authorization;
@@ -129,7 +130,7 @@ export const chatConversationRoutes: FastifyPluginAsync<ChatConversationRouteOpt
     return userId;
   };
 
-  fastify.get(PREFIX, { preHandler }, async (request, reply) => {
+  fastify.get(PREFIX, { preValidation, preHandler }, async (request, reply) => {
     const q = listQuery.safeParse(request.query);
     if (!q.success) return reply.code(400).send(bad(request, q.error));
     const userId = await caller(request, q.data.venueId);
@@ -142,7 +143,7 @@ export const chatConversationRoutes: FastifyPluginAsync<ChatConversationRouteOpt
     return { success: true, data: rows, error: null };
   });
 
-  fastify.post(PREFIX, { preHandler }, async (request, reply) => {
+  fastify.post(PREFIX, { preValidation, preHandler }, async (request, reply) => {
     const body = venueQuery.safeParse(request.body);
     if (!body.success) return reply.code(400).send(bad(request, body.error));
     const userId = await caller(request, body.data.venueId);
@@ -152,7 +153,7 @@ export const chatConversationRoutes: FastifyPluginAsync<ChatConversationRouteOpt
     return reply.code(201).send({ success: true, data: { id }, error: null });
   });
 
-  fastify.get(`${PREFIX}/:id`, { preHandler }, async (request, reply) => {
+  fastify.get(`${PREFIX}/:id`, { preValidation, preHandler }, async (request, reply) => {
     const params = idParams.safeParse(request.params);
     const q = readQuery.safeParse(request.query);
     if (!params.success || !q.success) {
@@ -172,65 +173,73 @@ export const chatConversationRoutes: FastifyPluginAsync<ChatConversationRouteOpt
     return { success: true, data: found, error: null };
   });
 
-  fastify.put(`${PREFIX}/:id/messages/:key`, { preHandler }, async (request, reply) => {
-    const params = keyParams.safeParse(request.params);
-    const body = messageBody.safeParse(request.body);
-    if (!params.success || !body.success) {
-      return reply.code(400).send(bad(request, (params.success ? body : params).error!));
+  fastify.put(
+    `${PREFIX}/:id/messages/:key`,
+    { preValidation, preHandler },
+    async (request, reply) => {
+      const params = keyParams.safeParse(request.params);
+      const body = messageBody.safeParse(request.body);
+      if (!params.success || !body.success) {
+        return reply.code(400).send(bad(request, (params.success ? body : params).error!));
+      }
+      const { venueId: venue, ...message } = body.data;
+      if (Buffer.byteLength(message.content) > MAX_CONTENT_BYTES) {
+        return reply
+          .code(400)
+          .send(createProblemDetails(400, "Bad Request", "Message is too long.", request.url));
+      }
+      const userId = await caller(request, venue);
+      if (!userId) return reply.code(404).send();
+      const result = await repo.append(
+        { id: params.data.id, userId, venueId: venue },
+        params.data.key,
+        message
+      );
+      if (result === "not-found") return reply.code(404).send();
+      if (result === "full") {
+        return reply
+          .code(409)
+          .send(createProblemDetails(409, "Conflict", "This conversation is full.", request.url));
+      }
+      request.log.info({ conversationId: params.data.id }, "chat message stored");
+      return { success: true, data: null, error: null };
     }
-    const { venueId: venue, ...message } = body.data;
-    if (Buffer.byteLength(message.content) > MAX_CONTENT_BYTES) {
-      return reply
-        .code(400)
-        .send(createProblemDetails(400, "Bad Request", "Message is too long.", request.url));
-    }
-    const userId = await caller(request, venue);
-    if (!userId) return reply.code(404).send();
-    const result = await repo.append(
-      { id: params.data.id, userId, venueId: venue },
-      params.data.key,
-      message
-    );
-    if (result === "not-found") return reply.code(404).send();
-    if (result === "full") {
-      return reply
-        .code(409)
-        .send(createProblemDetails(409, "Conflict", "This conversation is full.", request.url));
-    }
-    request.log.info({ conversationId: params.data.id }, "chat message stored");
-    return { success: true, data: null, error: null };
-  });
+  );
 
-  fastify.patch(`${PREFIX}/:id/messages/:key/proposal`, { preHandler }, async (request, reply) => {
-    const params = keyParams.safeParse(request.params);
-    const body = proposalBody.safeParse(request.body);
-    if (!params.success || !body.success) {
-      return reply.code(400).send(bad(request, (params.success ? body : params).error!));
+  fastify.patch(
+    `${PREFIX}/:id/messages/:key/proposal`,
+    { preValidation, preHandler },
+    async (request, reply) => {
+      const params = keyParams.safeParse(request.params);
+      const body = proposalBody.safeParse(request.body);
+      if (!params.success || !body.success) {
+        return reply.code(400).send(bad(request, (params.success ? body : params).error!));
+      }
+      const userId = await caller(request, body.data.venueId);
+      if (!userId) return reply.code(404).send();
+      const result = await repo.setProposal(
+        { id: params.data.id, userId, venueId: body.data.venueId },
+        params.data.key,
+        body.data.state
+      );
+      if (result === "not-found") return reply.code(404).send();
+      if (result === "conflict") {
+        return reply
+          .code(409)
+          .send(
+            createProblemDetails(
+              409,
+              "Conflict",
+              "This proposal already has an outcome.",
+              request.url
+            )
+          );
+      }
+      return { success: true, data: null, error: null };
     }
-    const userId = await caller(request, body.data.venueId);
-    if (!userId) return reply.code(404).send();
-    const result = await repo.setProposal(
-      { id: params.data.id, userId, venueId: body.data.venueId },
-      params.data.key,
-      body.data.state
-    );
-    if (result === "not-found") return reply.code(404).send();
-    if (result === "conflict") {
-      return reply
-        .code(409)
-        .send(
-          createProblemDetails(
-            409,
-            "Conflict",
-            "This proposal already has an outcome.",
-            request.url
-          )
-        );
-    }
-    return { success: true, data: null, error: null };
-  });
+  );
 
-  fastify.delete(`${PREFIX}/:id`, { preHandler }, async (request, reply) => {
+  fastify.delete(`${PREFIX}/:id`, { preValidation, preHandler }, async (request, reply) => {
     const params = idParams.safeParse(request.params);
     const q = venueQuery.safeParse(request.query);
     if (!params.success || !q.success) {
@@ -248,7 +257,7 @@ export const chatConversationRoutes: FastifyPluginAsync<ChatConversationRouteOpt
   // token, never a request field; anyone else (the author included) gets the same bare 404.
   fastify.delete(
     `${PREFIX}/:id/purge`,
-    { preHandler, schema: PURGE_SCHEMA },
+    { preValidation, preHandler, schema: PURGE_SCHEMA },
     async (request, reply) => {
       const params = idParams.safeParse(request.params);
       const q = venueQuery.safeParse(request.query);

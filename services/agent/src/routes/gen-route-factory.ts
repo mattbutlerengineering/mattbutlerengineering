@@ -454,7 +454,8 @@ export function createGenRoute<TSchema extends z.ZodType>(
     fastify.post(
       path,
       {
-        preHandler: [requireAuth, enforceIdentityLimit, enforceSpendCeiling],
+        preValidation: requireAuth,
+        preHandler: [enforceIdentityLimit, enforceSpendCeiling],
       },
       async (request, reply) => {
         const parseResult = schema.safeParse(request.body);
