@@ -78,6 +78,7 @@ jobs:
       has_code: ${{ steps.filter.outputs.has_code }}
       has_rialto: ${{ steps.filter.outputs.has_rialto }}
       has_container_changes: ${{ steps.filter.outputs.has_container_changes }}
+      has_worker: ${{ steps.filter.outputs.has_worker }}
       has_backend: ${{ steps.filter.outputs.has_backend }}
       dep_sync_scope: ${{ steps.dep-sync-scope.outputs.scope }}
     steps:
@@ -170,6 +171,11 @@ jobs:
             .hadolint.yaml
             .github/workflows/ci.yml
           )
+          # Files exercised by the edge-router workerd bundle smoke test (#13109).
+          WORKER_PATHS=(
+            infrastructure/worker/
+            .github/workflows/ci.yml
+          )
           # Weekly rescan (#12393): only Container Checks runs, whatever
           # changed. Every other scope is false so no test, deploy or
           # migration job starts on the scheduled run.
@@ -178,6 +184,7 @@ jobs:
               echo "has_code=false"
               echo "has_backend=false"
               echo "has_rialto=false"
+              echo "has_worker=false"
               echo "has_container_changes=true"
             } >> "$GITHUB_OUTPUT"
             exit 0
@@ -294,7 +301,26 @@ jobs:
               fi
             fi
             echo "has_rialto=$HAS_RIALTO" >> "$GITHUB_OUTPUT"
+            HAS_WORKER=true
+            if [ "$EVENT_NAME" = "push" ] &&
+              [ -n "${PUSH_BEFORE:-}" ] &&
+              [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ] &&
+              git rev-parse --verify --quiet "${PUSH_BEFORE}^{commit}" >/dev/null; then
+              if WORKER_PUSHED=$(git diff --name-only --no-renames "$PUSH_BEFORE" HEAD -- "${WORKER_PATHS[@]}"); then
+                if [ -z "$WORKER_PUSHED" ]; then
+                  HAS_WORKER=false
+                fi
+              fi
+            fi
+            echo "has_worker=$HAS_WORKER" >> "$GITHUB_OUTPUT"
             exit 0
+          fi
+          # Edge router workerd bundle smoke test (#13109).
+          WORKER_CHANGES=$(git diff --name-only --no-renames "origin/$BASE_REF"...HEAD -- "${WORKER_PATHS[@]}" | wc -l | tr -d ' ')
+          if [ "$WORKER_CHANGES" -gt 0 ]; then
+            echo "has_worker=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_worker=false" >> "$GITHUB_OUTPUT"
           fi
           # Container Checks job (#10010): the Trivy and hadolint scans read
           # only the Dockerfiles. Also run when what the images copy at the
@@ -1530,6 +1556,10 @@ jobs:
           else
             pnpm turbo ${{ matrix.task }} --concurrency=2 ${{ matrix.filter }}
           fi
+
+      - name: Run edge router bundle smoke test in workerd
+        if: matrix.leg == 'rest' && needs.prepare.outputs.has_worker == 'true'
+        run: pnpm --filter @mbe/edge-worker test:workerd
 
       - name: Upload test results
         if: always()

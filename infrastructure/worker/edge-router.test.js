@@ -855,14 +855,18 @@ describe("Edge Router", () => {
   });
 
   describe("CSP connect-src uses single Auth0 origin constant", () => {
-    it("exports AUTH0_ORIGIN constant used in CSP connect-src", async () => {
-      // Verify the module exports AUTH0_ORIGIN so CSP derives from one place
-      const { AUTH0_ORIGIN } = await import("./edge-router.js");
+    it("exports AUTH0_ORIGIN from csp.js and not from the Worker entrypoint", async () => {
+      // workerd rejects non-handler named exports on the Worker entrypoint module.
+      const [{ AUTH0_ORIGIN }, workerModule] = await Promise.all([
+        import("./csp.js"),
+        import("./edge-router.js"),
+      ]);
       expect(AUTH0_ORIGIN).toBe("https://dev-ytbgmz5ls3wh4xdx.us.auth0.com");
+      expect(workerModule.AUTH0_ORIGIN).toBeUndefined();
     });
 
     it("CSP connect-src includes the AUTH0_ORIGIN value", async () => {
-      const { AUTH0_ORIGIN } = await import("./edge-router.js");
+      const { AUTH0_ORIGIN } = await import("./csp.js");
       const response = await edgeRouter.fetch(makeRequest("/"), env);
       const csp = response.headers.get("Content-Security-Policy");
       expect(csp).toContain(`connect-src 'self' ${AUTH0_ORIGIN}`);
