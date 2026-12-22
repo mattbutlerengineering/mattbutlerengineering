@@ -1,9 +1,11 @@
-import { useParams, Link } from "react-router";
+import { useParams, useNavigate, Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { EmptyState, Text } from "@mattbutlerengineering/rialto";
+import type { PublicGuestBotSlotChip } from "@mbe/types";
 import { PageHeader } from "../components/PageHeader.js";
 import { WidgetLocaleScope, VenueThemeScope } from "../components/booking-widget/index.js";
+import { GuestConciergeTrigger } from "../components/booking-widget/GuestConciergeTrigger.js";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { PublicMenuDocument } from "./PublicMenuDocument.js";
@@ -26,6 +28,7 @@ export function PublicMenusPage() {
 
 function PublicMenusPageContent() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { venueSlug } = useParams<{ venueSlug: string }>();
   const publicApiClient = usePublicApiClient({ baseUrl: BASE_URL, maxRetries: 0 });
 
@@ -107,10 +110,28 @@ function PublicMenusPageContent() {
     );
   }
 
+  const handleSelectSlotChip = (chip: PublicGuestBotSlotChip) => {
+    const qs = new URLSearchParams({
+      date: chip.date,
+      partySize: String(chip.partySize),
+      timeSlot: chip.timeSlot,
+      ...(chip.sectionId ? { sectionId: chip.sectionId } : {}),
+      ...(chip.tableId ? { tableId: chip.tableId } : {}),
+    });
+    navigate(`/book/${venue.slug}?${qs.toString()}`);
+  };
+
   if (menu) {
     return (
       <VenueThemeScope theme={venueConfig?.theme}>
         <PublicMenuDocument venueName={venue.name} menu={menu} />
+        <GuestConciergeTrigger
+          enabled={venueConfig?.settings?.guestBotEnabled === true}
+          venueSlug={venue.slug}
+          venueName={venue.name}
+          apiBaseUrl={BASE_URL}
+          onSelectSlotChip={handleSelectSlotChip}
+        />
       </VenueThemeScope>
     );
   }
@@ -155,6 +176,13 @@ function PublicMenusPageContent() {
           </Text>
         </footer>
       </main>
+      <GuestConciergeTrigger
+        enabled={venueConfig?.settings?.guestBotEnabled === true}
+        venueSlug={venue.slug}
+        venueName={venue.name}
+        apiBaseUrl={BASE_URL}
+        onSelectSlotChip={handleSelectSlotChip}
+      />
     </VenueThemeScope>
   );
 }

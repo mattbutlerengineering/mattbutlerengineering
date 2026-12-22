@@ -306,6 +306,7 @@ describe("PublicMenuPage", () => {
                 timeSlot: "2026-12-25T19:00:00",
                 partySize: 4,
                 sectionId: "sec-patio",
+                tableId: "tbl-9",
                 label: "7:00 PM · Patio · 4",
               },
             ],
@@ -364,7 +365,7 @@ describe("PublicMenuPage", () => {
 
       const route = await screen.findByTestId("book-route");
       expect(route.textContent).toBe(
-        "/book/grand?date=2026-12-25&partySize=4&timeSlot=2026-12-25T19%3A00%3A00&sectionId=sec-patio"
+        "/book/grand?date=2026-12-25&partySize=4&timeSlot=2026-12-25T19%3A00%3A00&sectionId=sec-patio&tableId=tbl-9"
       );
     } finally {
       vi.unstubAllGlobals();

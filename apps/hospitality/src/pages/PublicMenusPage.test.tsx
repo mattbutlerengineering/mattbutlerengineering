@@ -217,4 +217,47 @@ describe("PublicMenusPage", () => {
       );
     });
   });
+
+  it("shows Ask the venue pill when guestBotEnabled is true on both multi-menu and single-menu views", async () => {
+    mockGetPublicConfig.mockResolvedValue({
+      name: venue.name,
+      slug: venue.slug,
+      ianaTimezone: "America/New_York",
+      currencyCode: "USD",
+      operatingHours: null,
+      settings: { guestBotEnabled: true },
+      deposit: {
+        enabled: false,
+        depositType: null,
+        amountCents: null,
+        freeCancellationHours: null,
+        lateCancellationFeePercent: null,
+        noShowFeePercent: null,
+      },
+    });
+    mockListPublic.mockResolvedValue([
+      { id: "m1", name: "Dinner", slug: "dinner", description: "Evening plates", displayOrder: 0 },
+      { id: "m2", name: "Brunch", slug: "brunch", description: null, displayOrder: 1 },
+    ]);
+    const { unmount } = renderPage();
+    await screen.findByRole("heading", { level: 1, name: "The Grand Table" });
+    expect(await screen.findByRole("button", { name: "Ask the venue" })).toBeInTheDocument();
+    unmount();
+
+    mockListPublic.mockResolvedValue([
+      { id: "m1", name: "Dinner", slug: "dinner", description: "Evening plates", displayOrder: 0 },
+    ]);
+    mockGetPublic.mockResolvedValue({
+      id: "m1",
+      name: "Dinner",
+      slug: "dinner",
+      description: "Evening plates",
+      displayOrder: 0,
+      currencyCode: "USD",
+      sections: [],
+    });
+    renderPage();
+    await screen.findByRole("heading", { level: 1, name: "Dinner" });
+    expect(await screen.findByRole("button", { name: "Ask the venue" })).toBeInTheDocument();
+  });
 });
