@@ -86,10 +86,11 @@ jobs:
     name: Post-Deploy Smoke Test
     runs-on: ubuntu-latest
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
-    # 5 (smoke) + 12 (api-surface: 30s propagation wait + 5 probes x (4 attempts
-    # x 15s timeout + 3 x 10s delay) = ~8 min on a total outage). A job killed by
-    # its own timeout reports a truncated log instead of a clean `unreachable`.
-    timeout-minutes: 17
+    # 5 (smoke) + 27 (api-surface: 30s propagation wait + 17 probes x
+    # (4 attempts x 15s timeout + 3 x 10s delay) = ~25.5 min on a total outage).
+    # A job killed by its own timeout reports a truncated log instead of a clean
+    # `unreachable`.
+    timeout-minutes: 32
     permissions:
       contents: read
       pull-requests: write

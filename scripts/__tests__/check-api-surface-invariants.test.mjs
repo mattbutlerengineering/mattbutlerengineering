@@ -6,6 +6,7 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   classifyProbe,
+  formatGuardMissingHint,
   isRetryable,
   resolveBase,
   API_SURFACE_PROBES,
@@ -460,6 +461,21 @@ describe("classifyProbe — header values and CSP connect-src", () => {
       })
     ).toBe("guard-missing");
   });
+  it("points rate-limit guard failures to the Fastify gotcha and other guards to edge/CSP/CORS", () => {
+    expect(formatGuardMissingHint({ requireHeaders: ["x-ratelimit-limit"] })).toContain(
+      "gotchas.md § Fastify / rate limiting"
+    );
+    expect(formatGuardMissingHint({ requireHeaders: ["content-security-policy"] })).not.toContain(
+      "Fastify / rate limiting"
+    );
+    expect(formatGuardMissingHint({ requireHeaders: ["content-security-policy"] })).toContain(
+      "CSP"
+    );
+    expect(formatGuardMissingHint({ requireHeaders: ["access-control-allow-origin"] })).toContain(
+      "CORS"
+    );
+    expect(formatGuardMissingHint({ requireHeaders: ["location"] })).toContain("edge");
+  });
 });
 
 describe("deploy-services workflow verification wiring (#13108)", () => {
@@ -626,15 +642,17 @@ describe("runner exit codes", () => {
         // (reachability pair and eat-sheet host routes).
         const probe =
           matches.length > 1
-            ? (matches.find((p) => {
-                if (req.method === "OPTIONS") return p.headers?.Origin === origin;
-                if (path === "/api/v1/venues" && req.method === "POST") {
-                  return body.includes("ianaTimezone")
-                    ? p.name === "venue-create:auth-stage"
-                    : p.name === "venue-create:validation-stage";
-                }
-                return false;
-              }) ?? matches[matchIndex % matches.length])
+            ? req.method === "GET" && (path === "/" || path.startsWith("/public/v1/venues/"))
+              ? matches[matchIndex % matches.length]
+              : matches.find((p) => {
+                  if (req.method === "OPTIONS") return p.headers?.Origin === origin;
+                  if (path === "/api/v1/venues" && req.method === "POST") {
+                    return body.includes("ianaTimezone")
+                      ? p.name === "venue-create:auth-stage"
+                      : p.name === "venue-create:validation-stage";
+                  }
+                  return false;
+                })
             : matches[0];
         if (!probe) return res.writeHead(404).end();
         if (withHeaders(probe)) {

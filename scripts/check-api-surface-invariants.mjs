@@ -467,6 +467,20 @@ function guardValues(probe, observed) {
   );
 }
 
+/**
+ * Remediation hint appended to `guard-missing` failures. Only rate-limit
+ * probes point at the Fastify rate-limiting gotcha; routing/CSP/CORS probes
+ * point at edge, CSP, and CORS configuration instead (#13137).
+ *
+ * @param {{ requireHeaders?: string[] }} probe
+ * @returns {string}
+ */
+export function formatGuardMissingHint(probe) {
+  return (probe.requireHeaders ?? []).includes("x-ratelimit-limit")
+    ? "See .claude/rules/gotchas.md § Fastify / rate limiting."
+    : "Check edge routing, CSP policy, and CORS configuration.";
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function numericFlag(argv, flag, fallback) {
@@ -551,7 +565,7 @@ async function main() {
       console.error(
         `          answered ${observed.httpCode} as expected, but missing/mismatched ` +
           `${details.join(", ")} — the route works and its guard is gone. ` +
-          `See .claude/rules/gotchas.md § Fastify / rate limiting.`
+          formatGuardMissingHint(probe)
       );
     }
   }

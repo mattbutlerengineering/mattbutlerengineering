@@ -190,9 +190,9 @@ describe("post-deploy-check.yml probe jobs pay one billing floor", () => {
     const header = PROBE_JOB.slice(0, PROBE_JOB.indexOf("steps:"));
     expect(header).toMatch(/pull-requests:\s*write/);
     expect(header).toMatch(/issues:\s*write/);
-    // api-surface-invariants budgeted 12 minutes for a total outage and
-    // smoke-test 5; sequential, the job needs both.
+    // smoke-test budgets 5 minutes and api-surface-invariants budgets 27
+    // (30s wait + 17 probes x 90s = ~25.5 min on a total outage).
     const timeout = Number(/timeout-minutes:\s*(\d+)/.exec(header)?.[1]);
-    expect(timeout).toBeGreaterThanOrEqual(17);
+    expect(timeout).toBeGreaterThanOrEqual(32);
   });
 });
