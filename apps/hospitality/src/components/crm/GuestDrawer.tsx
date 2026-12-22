@@ -215,7 +215,7 @@ export function GuestDrawer({
   const chatToggle = {
     ...chat,
     toggle: () => {
-      if (!chatOpen) enterEditMode();
+      if (!chatOpen && !isEditing) enterEditMode();
       setDiscardedNotice(undefined);
       chat.toggle();
     },
