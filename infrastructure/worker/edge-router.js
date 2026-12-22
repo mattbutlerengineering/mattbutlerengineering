@@ -14,7 +14,7 @@
  */
 import { proxyToOrigin } from "./origin-proxy.js";
 import { checkRateLimit, rateLimitResponse } from "./rate-limiter.js";
-import { AUTH0_ORIGIN, CSP_REPORT_PATH } from "./csp.js";
+import { CSP_REPORT_PATH } from "./csp.js";
 import { handleCspReport } from "./csp-report.js";
 import { SECURITY_TXT_PATH, securityTxtResponse } from "./security-txt.js";
 import topologyConfig from "./routes-config.json";
@@ -115,12 +115,6 @@ function resolveStaticRoute(url) {
 function isHostRouted(url) {
   return topologyConfig.hostRoutes.some((h) => h.host === url.hostname);
 }
-
-// ── Auth0 Tenant ──────────────────────────────────────────────────────
-// AUTH0_ORIGIN is defined in csp.js (the module that uses it) and
-// re-exported here for backward compatibility with consumers that
-// import it from edge-router.js.
-export { AUTH0_ORIGIN };
 
 // Column layout lives in analytics-schema.js, shared with the reader
 // (scripts/edge-usage.mjs). The early return on a missing binding is kept

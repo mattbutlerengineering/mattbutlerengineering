@@ -6,7 +6,8 @@
   "scripts": {
     "lint": "eslint . --cache --cache-strategy content",
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "test:workerd": "node workerd-smoke.mjs"
   },
   "devDependencies": {
     "@mbe/config": "workspace:*",
