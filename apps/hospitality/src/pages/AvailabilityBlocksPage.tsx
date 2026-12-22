@@ -80,26 +80,45 @@ interface BlockDraft {
   source: "manual" | "holiday" | "tonight" | "pause";
 }
 
-function parseTimeMinutes(value: string, fallback: number): number {
+function parseTimeMinutes(value: string): number | null {
   const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
-  if (!match) return fallback;
-  return Number(match[1]) * 60 + Number(match[2]);
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null;
+  return hours * 60 + minutes;
+}
+
+function isBlockDraftValid(draft: BlockDraft): boolean {
+  if (!draft.allDay) {
+    const from = parseTimeMinutes(draft.fromTime);
+    const to = parseTimeMinutes(draft.toTime);
+    if (from === null || to === null || from >= to) return false;
+  }
+  switch (draft.targetKind) {
+    case "venue":
+      return true;
+    case "service":
+      return draft.venueServiceId.length > 0;
+    case "channel":
+      return draft.channels.length > 0;
+    case "section":
+      return draft.sectionId.length > 0;
+    case "table":
+      return draft.tableIds.length > 0;
+  }
 }
 
 function toBlock(draft: BlockDraft): AvailabilityBlock {
+  const from = parseTimeMinutes(draft.fromTime) ?? 1020;
+  const to = parseTimeMinutes(draft.toTime) ?? 1320;
   const base = {
     id: draft.id,
     startsOn: draft.startsOn,
     endsOn: draft.untilReopen ? null : draft.endsOn || draft.startsOn,
     repeatWeekdays: draft.repeatWeekdays,
     excludedDates: draft.excludedDates,
-    window: draft.allDay
-      ? null
-      : {
-          version: 1 as const,
-          from: parseTimeMinutes(draft.fromTime, 1020),
-          to: parseTimeMinutes(draft.toTime, 1320),
-        },
+    window: draft.allDay ? null : { version: 1 as const, from, to },
     source: draft.source,
     ...(draft.guestMessage.trim() ? { guestMessage: draft.guestMessage.trim() } : {}),
     ...(draft.staffNote.trim() ? { staffNote: draft.staffNote.trim() } : {}),
@@ -113,7 +132,7 @@ function toBlock(draft: BlockDraft): AvailabilityBlock {
       return {
         ...base,
         targetKind: "channel",
-        channels: draft.channels.length > 0 ? draft.channels : ["online"],
+        channels: draft.channels,
       };
     case "section":
       return { ...base, targetKind: "section", sectionId: draft.sectionId };
@@ -627,13 +646,19 @@ export function AvailabilityBlocksPage() {
               {impact ? (
                 <Button
                   variant="primary"
-                  disabled={!canConfirmStepTwo}
+                  disabled={!canConfirmStepTwo || createClosure.isPending}
                   onClick={() => void handleConfirmStepTwo()}
                 >
                   {t("availabilityV2.common.confirm")}
                 </Button>
               ) : (
-                <Button variant="primary" onClick={() => void handleReviewOrSave()}>
+                <Button
+                  variant="primary"
+                  disabled={
+                    !isBlockDraftValid(draft) || previewImpact.isPending || createClosure.isPending
+                  }
+                  onClick={() => void handleReviewOrSave()}
+                >
                   {t("availabilityV2.blocks.save")}
                 </Button>
               )}
@@ -705,7 +730,7 @@ export function AvailabilityBlocksPage() {
                     endsOn: draft.untilReopen ? null : draft.endsOn || draft.startsOn,
                     repeat:
                       draft.repeatWeekdays.length > 0 ? { weekdays: draft.repeatWeekdays } : null,
-                    fromMinute: draft.allDay ? null : parseTimeMinutes(draft.fromTime, 1020),
+                    fromMinute: draft.allDay ? null : (parseTimeMinutes(draft.fromTime) ?? 1020),
                   },
                   scope.today,
                   minutesOfDayIn(now, scope.timezone)
