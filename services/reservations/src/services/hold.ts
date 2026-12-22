@@ -161,7 +161,8 @@ export const holdService = {
         startTime,
         endTime,
         partySize,
-        sectionId
+        sectionId,
+        sessionId
       );
 
       if (table) {
@@ -309,7 +310,7 @@ export const holdService = {
       // The row stays when the release failed: the deposit is only visible through it, so the
       // next read retries instead of stranding an authorised intent.
       const released = await releaseExpiringHolds([{ id, venueId: hold.venueId }]);
-      if (released.includes(id)) await prisma.reservationHold.delete({ where: { id } });
+      if (released.includes(id)) await prisma.reservationHold.deleteMany({ where: { id } });
       return null;
     }
 

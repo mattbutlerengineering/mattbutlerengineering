@@ -134,7 +134,8 @@ export const preServiceNudgeRoutes: FastifyPluginAsync<PreServiceNudgeRouteOptio
       .code(429)
       .send(createProblemDetails(429, "Too Many Requests", "Slow down and try again shortly."));
   };
-  const preHandler = [requireAuth, enforceUserLimit];
+  const preValidation = requireAuth;
+  const preHandler = enforceUserLimit;
 
   const token = (request: FastifyRequest) => {
     const header = request.headers.authorization;
@@ -150,53 +151,57 @@ export const preServiceNudgeRoutes: FastifyPluginAsync<PreServiceNudgeRouteOptio
   const canRead = (request: FastifyRequest, venueId: string) =>
     request.user?.id ? canAccessVenue(token(request), venueId) : Promise.resolve(false);
 
-  fastify.get(PREFIX, { preHandler, schema: LIST_SCHEMA }, async (request, reply) => {
-    const q = listQuery.safeParse(request.query);
-    if (!q.success) return reply.code(400).send(bad(request, q.error));
-    const { venueId } = q.data;
-    if (!(await canRead(request, venueId))) return reply.code(404).send();
-    const at = now();
-    const source = await loadSource(token(request), venueId, at);
-    // The service key comes from the schedule alone, so stored state is read for it first.
-    const probe = computePreServiceNudges({
-      ...source,
-      now: at,
-      suppressed: new Set(),
-      dismissed: new Set(),
-    });
-    if (probe.serviceKey === null) {
-      const { suppressed } = await repo.state(venueId, "none");
+  fastify.get(
+    PREFIX,
+    { preValidation, preHandler, schema: LIST_SCHEMA },
+    async (request, reply) => {
+      const q = listQuery.safeParse(request.query);
+      if (!q.success) return reply.code(400).send(bad(request, q.error));
+      const { venueId } = q.data;
+      if (!(await canRead(request, venueId))) return reply.code(404).send();
+      const at = now();
+      const source = await loadSource(token(request), venueId, at);
+      // The service key comes from the schedule alone, so stored state is read for it first.
+      const probe = computePreServiceNudges({
+        ...source,
+        now: at,
+        suppressed: new Set(),
+        dismissed: new Set(),
+      });
+      if (probe.serviceKey === null) {
+        const { suppressed } = await repo.state(venueId, "none");
+        return {
+          success: true,
+          data: { serviceKey: null, nudges: [], suppressedSignals: [...suppressed] },
+          error: null,
+        };
+      }
+      const { dismissed, suppressed } = await repo.state(venueId, probe.serviceKey);
+      const { serviceKey, nudges } = computePreServiceNudges({
+        ...source,
+        now: at,
+        suppressed,
+        dismissed,
+      });
+      if (serviceKey !== null) {
+        await repo.recordShown(
+          venueId,
+          serviceKey,
+          nudges.map((n) => n.signal)
+        );
+      }
+      request.log.info({ venueId, count: nudges.length }, "pre-service nudges listed");
       return {
         success: true,
-        data: { serviceKey: null, nudges: [], suppressedSignals: [...suppressed] },
+        data: { serviceKey, nudges, suppressedSignals: [...suppressed] },
         error: null,
       };
     }
-    const { dismissed, suppressed } = await repo.state(venueId, probe.serviceKey);
-    const { serviceKey, nudges } = computePreServiceNudges({
-      ...source,
-      now: at,
-      suppressed,
-      dismissed,
-    });
-    if (serviceKey !== null) {
-      await repo.recordShown(
-        venueId,
-        serviceKey,
-        nudges.map((n) => n.signal)
-      );
-    }
-    request.log.info({ venueId, count: nudges.length }, "pre-service nudges listed");
-    return {
-      success: true,
-      data: { serviceKey, nudges, suppressedSignals: [...suppressed] },
-      error: null,
-    };
-  });
+  );
 
   fastify.post(
     `${PREFIX}/dismiss`,
-    { preHandler, schema: DISMISS_SCHEMA },
+    { preValidation, preHandler, schema: DISMISS_SCHEMA },
     async (request, reply) => {
       const body = PreServiceNudgeDismissRequestSchema.safeParse(request.body);
       if (!body.success) return reply.code(400).send(bad(request, body.error));
@@ -210,7 +215,7 @@ export const preServiceNudgeRoutes: FastifyPluginAsync<PreServiceNudgeRouteOptio
 
   fastify.post(
     `${PREFIX}/reenable`,
-    { preHandler, schema: REENABLE_SCHEMA },
+    { preValidation, preHandler, schema: REENABLE_SCHEMA },
     async (request, reply) => {
       const body = PreServiceNudgeReenableRequestSchema.safeParse(request.body);
       if (!body.success) return reply.code(400).send(bad(request, body.error));

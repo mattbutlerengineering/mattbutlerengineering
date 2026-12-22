@@ -124,4 +124,16 @@ describe("hold count tracking", () => {
   it("MAX_ACTIVE_HOLDS is 3", () => {
     expect(MAX_ACTIVE_HOLDS).toBe(3);
   });
+
+  it("prunes expired hold entries so abandoned holds cannot permanently lock an IP", () => {
+    vi.useFakeTimers();
+    incrementHoldCount("1.2.3.4");
+    incrementHoldCount("1.2.3.4");
+    incrementHoldCount("1.2.3.4");
+    expect(getActiveHoldCount("1.2.3.4")).toBe(3);
+
+    vi.advanceTimersByTime(15 * 60_000 + 1);
+    expect(getActiveHoldCount("1.2.3.4")).toBe(0);
+    vi.useRealTimers();
+  });
 });

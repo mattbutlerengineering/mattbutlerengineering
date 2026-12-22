@@ -46,7 +46,7 @@ export function blocksAffectingReservations(block: AvailabilityBlock): boolean {
   return block.targetKind !== "channel";
 }
 
-/** Finds an active whole-day online channel pause block on `today`. */
+/** Finds an active online-only, non-repeating whole-day pause block on `today`. */
 export function findActiveOnlinePauseBlock(
   blocks: readonly AvailabilityBlock[],
   today: string
@@ -56,8 +56,11 @@ export function findActiveOnlinePauseBlock(
       (b) =>
         !b.deletedAt &&
         b.targetKind === "channel" &&
-        b.channels.includes("online") &&
+        b.channels.length === 1 &&
+        b.channels[0] === "online" &&
         (b.window === null || b.window === undefined) &&
+        !b.endsOn &&
+        b.repeatWeekdays.length === 0 &&
         blockCoversDate(b, today)
     ) ?? null
   );

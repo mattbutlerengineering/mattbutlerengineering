@@ -141,7 +141,8 @@ export const venueKnowledgeRoutes: FastifyPluginAsync<VenueKnowledgeRouteOptions
       .code(429)
       .send(createProblemDetails(429, "Too Many Requests", "Slow down and try again shortly."));
   };
-  const preHandler = [requireAuth, enforceUserLimit];
+  const preValidation = requireAuth;
+  const preHandler = enforceUserLimit;
 
   const tokenOf = (request: FastifyRequest) => {
     const header = request.headers.authorization;
@@ -162,7 +163,7 @@ export const venueKnowledgeRoutes: FastifyPluginAsync<VenueKnowledgeRouteOptions
 
   fastify.get(
     PREFIX,
-    { preHandler, schema: { querystring: LIST_QUERY_JSON_SCHEMA } },
+    { preValidation, preHandler, schema: { querystring: LIST_QUERY_JSON_SCHEMA } },
     async (request, reply) => {
       const q = listQuerySchema.safeParse(request.query);
       if (!q.success) return reply.code(400).send(bad(request, q.error));
@@ -191,7 +192,7 @@ export const venueKnowledgeRoutes: FastifyPluginAsync<VenueKnowledgeRouteOptions
 
   fastify.post(
     PREFIX,
-    { preHandler, schema: { body: CREATE_BODY_JSON_SCHEMA } },
+    { preValidation, preHandler, schema: { body: CREATE_BODY_JSON_SCHEMA } },
     async (request, reply) => {
       const body = createBodySchema.safeParse(request.body);
       if (!body.success) return reply.code(400).send(bad(request, body.error));
@@ -244,6 +245,7 @@ export const venueKnowledgeRoutes: FastifyPluginAsync<VenueKnowledgeRouteOptions
   fastify.patch(
     `${PREFIX}/:id`,
     {
+      preValidation,
       preHandler,
       schema: {
         params: ID_PARAMS_JSON_SCHEMA,
@@ -274,6 +276,7 @@ export const venueKnowledgeRoutes: FastifyPluginAsync<VenueKnowledgeRouteOptions
   fastify.delete(
     `${PREFIX}/:id`,
     {
+      preValidation,
       preHandler,
       schema: {
         params: ID_PARAMS_JSON_SCHEMA,

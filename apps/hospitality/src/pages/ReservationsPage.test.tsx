@@ -252,6 +252,7 @@ function makeDisplayResult(
     isLoading: false,
     error: null,
     refetch: vi.fn().mockResolvedValue({ error: null }),
+    isFromCache: false,
     lastSyncedAt: undefined,
     ...overrides,
   };
@@ -1238,5 +1239,13 @@ describe("ReservationsPage", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("renders OfflineBanner when data is served from the offline cache", () => {
+    mockDisplayHook({ isFromCache: true, lastSyncedAt: Date.now() });
+
+    renderPage();
+
+    expect(screen.getByText(/Showing cached data from last sync/i)).toBeInTheDocument();
   });
 });

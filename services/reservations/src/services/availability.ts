@@ -397,7 +397,14 @@ async function getAvailableDates(
   if (!loaded) return dates.map((date) => ({ date, hasAvailability: false, slotCount: 0 }));
 
   return dates.map((date) => {
-    const { offered, seatingCount } = listDay(loaded, date, partySize, now, options.member);
+    const { offered, seatingCount } = listDay(
+      loaded,
+      date,
+      partySize,
+      now,
+      options.member,
+      options.sectionId
+    );
     const slotCount = offered.filter((s) => s.available).length;
     const { closure } = noticesFor(loaded, date, seatingCount);
     return { date, hasAvailability: slotCount > 0, slotCount, ...(closure ? { closure } : {}) };
@@ -440,11 +447,12 @@ async function findBestTable(
   startTime: Date,
   endTime: Date,
   partySize: number,
-  sectionId?: string
+  sectionId?: string,
+  excludeSessionId?: string
 ): Promise<Table | null> {
   const tables = await findSuitableTables(venueId, partySize, sectionId);
 
-  const { reservations, holds } = await fetchConflictData(venueId, date);
+  const { reservations, holds } = await fetchConflictData(venueId, date, excludeSessionId);
   const loaded = await loadOrNull(venueId, addDays(date, -1), date, new Date(), {});
   // A hold must not pick a table the gate would refuse: one a venue block covers, or one
   // still inside its service's buffer after the booking before it.
@@ -526,7 +534,8 @@ async function findSuitableTables(
  */
 export async function fetchConflictData(
   venueId: string,
-  date: string
+  date: string,
+  excludeSessionId?: string
 ): Promise<{ reservations: ReservationSlim[]; holds: HoldSlim[] }> {
   const [reservations, holds] = await Promise.all([
     prisma.reservation.findMany({
@@ -549,6 +558,7 @@ export async function fetchConflictData(
         venueId,
         date: serviceDayConflictWindow(new Date(date)),
         expiresAt: activeHoldWindow(new Date()),
+        ...(excludeSessionId ? { sessionId: { not: excludeSessionId } } : {}),
       },
       select: {
         id: true,

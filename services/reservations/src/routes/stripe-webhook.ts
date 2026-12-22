@@ -265,8 +265,26 @@ async function onChargeRefunded(event: Stripe.Event, deps: WebhookDeps): Promise
 
     if (!deposit) return;
 
-    // Only transition if currently held
+    // Only transition if currently held AND the event is not explicitly a partial refund.
     if (deposit.status === "held") {
+      const isPartialRefund =
+        charge.refunded === false ||
+        (typeof charge.amount === "number" &&
+          charge.amount > 0 &&
+          typeof charge.amount_refunded === "number" &&
+          charge.amount_refunded < charge.amount);
+      if (isPartialRefund) {
+        logger.warn(
+          {
+            depositId: deposit.id,
+            paymentIntentId,
+            amount: charge.amount,
+            amountRefunded: charge.amount_refunded,
+          },
+          "partial charge.refunded received for a held deposit; skipping full refunded transition"
+        );
+        return;
+      }
       logger.info(
         { depositId: deposit.id, paymentIntentId },
         "charge.refunded received for a held deposit; refunding"

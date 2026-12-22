@@ -1,7 +1,8 @@
 import type { PaymentsPort } from "../transitions/ports.js";
 import { prisma } from "./database.js";
-import type { DepositService } from "./deposit.js";
+import { DepositConcurrentUpdateError, type DepositService } from "./deposit.js";
 import type { HoldExpiryHandler } from "./hold-expiry.js";
+import { StripeOperationError } from "./stripe.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 
 /**
@@ -19,8 +20,29 @@ export interface HoldDepositVoider {
 interface HoldDepositVoiderDeps {
   deposits: Pick<DepositService, "getById" | "getByHoldId" | "refund">;
   payments: Pick<PaymentsPort, "cancelPaymentIntent"> &
-    Partial<Pick<PaymentsPort, "cancelSetupIntent">>;
+    Partial<Pick<PaymentsPort, "cancelSetupIntent" | "retrievePaymentIntent">>;
   logger: { warn(details: object, msg: string): void };
+}
+
+function isAlreadySettledSetupIntentError(err: unknown): boolean {
+  return (
+    err instanceof StripeOperationError &&
+    (err.code === "setup_intent_unexpected_state" || err.code === "resource_missing")
+  );
+}
+
+async function isAlreadyCanceledPaymentIntentError(
+  err: unknown,
+  paymentIntentId: string,
+  payments: HoldDepositVoiderDeps["payments"]
+): Promise<boolean> {
+  if (!(err instanceof StripeOperationError)) return false;
+  if (err.code === "resource_missing") return true;
+  if (err.code !== "payment_intent_unexpected_state" || !payments.retrievePaymentIntent) {
+    return false;
+  }
+  const intent = await payments.retrievePaymentIntent(paymentIntentId);
+  return intent.status === "canceled";
 }
 
 export function createHoldDepositVoider(deps: HoldDepositVoiderDeps): HoldDepositVoider {
@@ -30,17 +52,52 @@ export function createHoldDepositVoider(deps: HoldDepositVoiderDeps): HoldDeposi
 
     if (deposit.status === "held") {
       // Authorised: refund() cancels the PaymentIntent (or releases a SetupIntent with zero charge)
-      // and records the row as refunded.
-      await deps.deposits.refund(depositId);
+      // and records the row as refunded. Guard reservationId === null so a concurrent confirmHold
+      // linking this deposit to a reservation cannot have its PaymentIntent cancelled.
+      try {
+        await deps.deposits.refund(depositId, { onlyUnlinked: true });
+      } catch (err) {
+        if (err instanceof DepositConcurrentUpdateError) {
+          const latest = await deps.deposits.getById(depositId);
+          if (latest && latest.reservationId !== null) return;
+        }
+        throw err;
+      }
       return;
     }
     if (deposit.status !== "pending") return;
 
     // Never authorised: cancel the intent so a late authorisation cannot land, then drop the row.
+    // Treat already-canceled/missing intents (and already-succeeded SetupIntents) as voided so
+    // an expired hold cannot stay pinned forever and starve cleanupExpired().
     if (deposit.stripePaymentIntentId) {
-      await deps.payments.cancelPaymentIntent(deposit.stripePaymentIntentId, `${depositId}:void`);
+      try {
+        await deps.payments.cancelPaymentIntent(deposit.stripePaymentIntentId, `${depositId}:void`);
+      } catch (err) {
+        if (
+          !(await isAlreadyCanceledPaymentIntentError(
+            err,
+            deposit.stripePaymentIntentId,
+            deps.payments
+          ))
+        ) {
+          throw err;
+        }
+        deps.logger.warn(
+          { err, depositId, paymentIntentId: deposit.stripePaymentIntentId },
+          "pending hold payment intent already canceled or missing during void"
+        );
+      }
     } else if (deposit.stripeSetupIntentId && deps.payments.cancelSetupIntent) {
-      await deps.payments.cancelSetupIntent(deposit.stripeSetupIntentId, `${depositId}:void`);
+      try {
+        await deps.payments.cancelSetupIntent(deposit.stripeSetupIntentId, `${depositId}:void`);
+      } catch (err) {
+        if (!isAlreadySettledSetupIntentError(err)) throw err;
+        deps.logger.warn(
+          { err, depositId, setupIntentId: deposit.stripeSetupIntentId },
+          "pending hold setup intent already settled or missing during void"
+        );
+      }
     }
     await prisma.deposit.deleteMany({
       where: { id: depositId, status: "pending", reservationId: null },
