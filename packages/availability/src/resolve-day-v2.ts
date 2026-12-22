@@ -823,7 +823,7 @@ function freeTablesV2(
   );
 }
 
-function freeCombinationsV2(
+export function freeCombinationsV2(
   snapshot: BookingSnapshotV2,
   day: ResolvedDaySummary,
   minute: number,
