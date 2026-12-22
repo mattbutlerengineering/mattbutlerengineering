@@ -413,6 +413,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           depositRequired: action.depositRequired,
           slotsLoading: true,
           slotsError: null,
+          holdLoading: false,
           holdError: null,
           closedMidBooking: null,
           tableChoice: null,
@@ -433,6 +434,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           waitlistTimes: [],
           selectedWaitlistSlot: null,
           hold: null,
+          holdLoading: false,
+          holdError: null,
           paymentIntentSecret: null,
           depositRequired: action.depositRequired,
           closedMidBooking: null,
@@ -733,7 +736,10 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         data: {
           ...state.data,
           depositConfig: action.config,
-          depositRequired: action.depositRequired,
+          // Preserve upgrade-fee depositRequired if a slow venue-config fetch resolves after HOLD_SUCCESS.
+          depositRequired:
+            action.depositRequired ||
+            ((state.data.selectedTableUpgradeFeeCents ?? 0) > 0 && state.data.depositRequired),
         },
       };
 
@@ -820,6 +826,9 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           holdLoading: false,
           holdError: null,
           tableChoice: null,
+          selectedTableUpgradeFeeCents: null,
+          paymentIntentSecret: null,
+          serverRequiresBaseDeposit: false,
           slotAlertClaimBanner: {
             date: action.hold.date,
             partySize: action.hold.partySize,
@@ -992,6 +1001,8 @@ export function useBookingFlow({
   const refreshGenerationRef = useRef(0);
   // Bumped on every slot fetch so rapid section switches never paint stale times.
   const slotsGenerationRef = useRef(0);
+  const tableChoiceGenerationRef = useRef(0);
+  const paymentConfirmInFlightRef = useRef<string | null>(null);
   const flowRef = useRef(flowState);
   useEffect(() => {
     flowRef.current = flowState;
@@ -1277,6 +1288,8 @@ export function useBookingFlow({
   }, [prefill, api, venueSlug, stripePublishableKey, releaseHold, i18n]);
 
   const goToDateParty = useCallback(() => {
+    slotsGenerationRef.current += 1;
+    tableChoiceGenerationRef.current += 1;
     const holdId = flowState.data.hold?.id;
     if (holdId && !flowState.data.isClaimedBackfillHold) {
       void releaseHold(holdId);
@@ -1401,9 +1414,11 @@ export function useBookingFlow({
   const selectSlotAndHold = useCallback(
     async (slot: TimeSlot): Promise<void> => {
       if (!flowState.data.selectedDate) return;
+      const generation = ++tableChoiceGenerationRef.current;
       dispatch({ type: "HOLD_START", slot });
       if (slot.experience) return holdSlot(slot);
       const tables = await fetchTableChoices(slot);
+      if (tableChoiceGenerationRef.current !== generation) return;
       const partySize = flowState.data.partySize;
       if (tables?.some((table) => table.available && table.capacity >= partySize)) {
         dispatch({ type: "TABLE_CHOICE_OPEN", slot, tables, lostRace: false });
@@ -1428,12 +1443,18 @@ export function useBookingFlow({
 
   /** The hold ran out while the guest was deciding or paying: end the flow, show fresh times. */
   const endExpiredHold = useCallback(() => {
+    paymentConfirmInFlightRef.current = null;
+    const generation = ++slotsGenerationRef.current;
     dispatch({ type: "EXPIRE_HOLD", error: i18n.t("bookingWidget.errors.holdExpired") });
     fetchSlots()
-      .then((listing) => dispatch({ type: "SET_SLOTS", listing }))
-      .catch(() =>
-        dispatch({ type: "SET_SLOTS_ERROR", error: i18n.t("bookingWidget.errors.reloadFailed") })
-      );
+      .then((listing) => {
+        if (slotsGenerationRef.current !== generation) return;
+        dispatch({ type: "SET_SLOTS", listing });
+      })
+      .catch(() => {
+        if (slotsGenerationRef.current !== generation) return;
+        dispatch({ type: "SET_SLOTS_ERROR", error: i18n.t("bookingWidget.errors.reloadFailed") });
+      });
   }, [fetchSlots, i18n]);
 
   const confirmReservation = useCallback(
@@ -1499,16 +1520,21 @@ export function useBookingFlow({
         }
         // A closure saved after the hold was made (ux.md F9.5): the hold is dead, so release it
         // and show what is still open that day.
+        const generation = ++slotsGenerationRef.current;
         void releaseHold(holdId);
         dispatch({ type: "CLOSED_MID_BOOKING", message: closure });
         fetchSlots()
-          .then((listing) => dispatch({ type: "SET_SLOTS", listing }))
-          .catch(() =>
+          .then((listing) => {
+            if (slotsGenerationRef.current !== generation) return;
+            dispatch({ type: "SET_SLOTS", listing });
+          })
+          .catch(() => {
+            if (slotsGenerationRef.current !== generation) return;
             dispatch({
               type: "SET_SLOTS_ERROR",
               error: i18n.t("bookingWidget.errors.reloadFailed"),
-            })
-          );
+            });
+          });
       }
     },
     [
@@ -1539,43 +1565,63 @@ export function useBookingFlow({
     async (paymentIntentId: string): Promise<void> => {
       const { hold, guestDetails: details } = flowRef.current.data;
       if (!hold || !venueSlug) return;
+      if (paymentConfirmInFlightRef.current === hold.id) return;
+      paymentConfirmInFlightRef.current = hold.id;
 
       dispatch({ type: "CONFIRM_START" });
-      for (const delayMs of PAYMENT_CONFIRM_DELAYS_MS) {
-        if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
-        try {
-          const { reservation, manageToken } = await api.holds.confirmForVenue(
-            venueSlug,
-            hold.id,
-            confirmBody(details, i18n.language, bookingSource)
-          );
-          dispatch({
-            type: "PAID_CONFIRM_SUCCESS",
-            reservation,
-            manageToken: manageToken ?? null,
-            paymentIntentId,
-          });
-          return;
-        } catch (err) {
-          if (err instanceof ApiClientError && err.statusCode === 402) continue;
-          if (err instanceof ApiClientError && err.statusCode === 410) {
-            // The hold ran out before the booking could confirm: the server voided the payment.
-            endExpiredHold();
+      try {
+        for (const delayMs of PAYMENT_CONFIRM_DELAYS_MS) {
+          if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+          if (
+            paymentConfirmInFlightRef.current !== hold.id ||
+            flowRef.current.data.hold?.id !== hold.id
+          ) {
             return;
           }
-          dispatch({ type: "CONFIRM_ERROR", error: describeApiError(err, i18n.t).detail });
-          return;
+          try {
+            const { reservation, manageToken } = await api.holds.confirmForVenue(
+              venueSlug,
+              hold.id,
+              confirmBody(details, i18n.language, bookingSource)
+            );
+            if (flowRef.current.data.hold?.id !== hold.id) return;
+            dispatch({
+              type: "PAID_CONFIRM_SUCCESS",
+              reservation,
+              manageToken: manageToken ?? null,
+              paymentIntentId,
+            });
+            return;
+          } catch (err) {
+            if (flowRef.current.data.hold?.id !== hold.id) return;
+            if (err instanceof ApiClientError && err.statusCode === 402) continue;
+            if (err instanceof ApiClientError && err.statusCode === 410) {
+              // The hold ran out before the booking could confirm: the server voided the payment.
+              endExpiredHold();
+              return;
+            }
+            dispatch({ type: "CONFIRM_ERROR", error: describeApiError(err, i18n.t).detail });
+            return;
+          }
+        }
+        if (flowRef.current.data.hold?.id !== hold.id) return;
+        dispatch({
+          type: "CONFIRM_ERROR",
+          error: i18n.t("bookingWidget.errors.paymentNotConfirmed"),
+        });
+      } finally {
+        if (paymentConfirmInFlightRef.current === hold.id) {
+          paymentConfirmInFlightRef.current = null;
         }
       }
-      dispatch({
-        type: "CONFIRM_ERROR",
-        error: i18n.t("bookingWidget.errors.paymentNotConfirmed"),
-      });
     },
     [api, venueSlug, i18n, endExpiredHold, bookingSource]
   );
 
   const resetFlow = useCallback(() => {
+    paymentConfirmInFlightRef.current = null;
+    slotsGenerationRef.current += 1;
+    tableChoiceGenerationRef.current += 1;
     // A refetch started by Back must not paint over a booking the guest already restarted.
     refreshGenerationRef.current += 1;
     dispatch({

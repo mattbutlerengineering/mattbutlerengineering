@@ -543,6 +543,55 @@ describe("useBookingFlow", () => {
       expect(result.current.data.serverRequiresBaseDeposit).toBe(false);
     });
 
+    it("preserves upgrade-fee depositRequired when a slow venue config resolves after HOLD_SUCCESS", async () => {
+      let resolveConfig!: (value: unknown) => void;
+      const fakeApi = makeFakeApi();
+      fakeApi.venues.getPublicConfig.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveConfig = resolve;
+          })
+      );
+      fakeApi.availability.getPublicTableMap.mockResolvedValue({
+        enabled: true,
+        tables: [{ ...freeTable, upgradeFeeCents: 1500 }],
+      });
+
+      const { result } = renderBookingFlow(fakeApi, { stripePublishableKey: "pk_test_123" });
+      act(() => result.current.actions.setSelectedDate("2026-05-20"));
+      await act(async () => result.current.actions.goToTimeSlot());
+      await act(async () => {
+        await result.current.actions.selectSlotAndHold(mockSlot);
+      });
+      await act(async () => {
+        await result.current.actions.chooseTable(freeTable.id);
+      });
+      expect(result.current.data.selectedTableUpgradeFeeCents).toBe(1500);
+      expect(result.current.data.depositRequired).toBe(true);
+
+      await act(async () => {
+        resolveConfig({
+          name: "The Oak Table",
+          slug: DEFAULT_SLUG,
+          ianaTimezone: "UTC",
+          currencyCode: "USD",
+          operatingHours: null,
+          settings: {},
+          deposit: {
+            enabled: false,
+            depositType: "flat",
+            amountCents: 2500,
+            freeCancellationHours: 24,
+            lateCancellationFeePercent: 50,
+            noShowFeePercent: 100,
+          },
+        });
+      });
+
+      expect(result.current.data.depositRequired).toBe(true);
+      expect(result.current.data.serverRequiresBaseDeposit).toBe(false);
+    });
+
     async function toChoice(fakeApi: FakeApi) {
       fakeApi.availability.getPublicTableMap.mockResolvedValue({
         enabled: true,
