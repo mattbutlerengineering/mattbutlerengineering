@@ -286,7 +286,7 @@ export function createReservationTransitions(
           before.tableId !== result.reservation.tableId;
         if (before.venueId && slotMoved) {
           await emitOpeningFreed({
-            eventKey: `move:${before.id}:${before.startTime}:${before.tableId}:${result.reservation.startTime}:${result.reservation.tableId}`,
+            eventKey: `move:${before.id}:${before.startTime}:${before.endTime}:${before.tableId}:${result.reservation.startTime}:${result.reservation.endTime}:${result.reservation.tableId}`,
             venueId: before.venueId,
             source: "move",
             serviceDate: before.date,
@@ -323,7 +323,7 @@ export function createReservationTransitions(
           reservation.tableId !== result.reservation.tableId;
         if (reservation.venueId && slotMoved) {
           await emitOpeningFreed({
-            eventKey: `move:${reservation.id}:${reservation.startTime}:${reservation.tableId}:${result.reservation.startTime}:${result.reservation.tableId}`,
+            eventKey: `move:${reservation.id}:${reservation.startTime}:${reservation.endTime}:${reservation.tableId}:${result.reservation.startTime}:${result.reservation.endTime}:${result.reservation.tableId}`,
             venueId: reservation.venueId,
             source: "move",
             serviceDate: reservation.date,

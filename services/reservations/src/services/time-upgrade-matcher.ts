@@ -214,6 +214,42 @@ function isPrismaUniqueViolation(err: unknown): boolean {
   return typeof err === "object" && err !== null && (err as { code?: unknown }).code === "P2002";
 }
 
+function isOpeningEventUniqueViolation(err: unknown): boolean {
+  if (!isPrismaUniqueViolation(err)) return false;
+  const meta = (err as { meta?: Record<string, unknown> }).meta;
+  if (!meta) return false;
+
+  const target = meta.target;
+  if (typeof target === "string") {
+    return (
+      target.includes("reservation_time_upgrade_opening_events") ||
+      target.includes("event_key") ||
+      target.includes("eventKey")
+    );
+  }
+  if (Array.isArray(target)) {
+    const fields = target.map((v) => String(v));
+    return fields.includes("event_key") || fields.includes("eventKey");
+  }
+
+  // Prisma 7 driver-adapter errors may carry constraint details under meta.driverAdapterError.cause.
+  const driverCause = (meta.driverAdapterError as { cause?: Record<string, unknown> } | undefined)
+    ?.cause;
+  const constraint = driverCause?.constraint as { fields?: unknown; index?: unknown } | undefined;
+  if (typeof constraint?.index === "string") {
+    return (
+      constraint.index.includes("reservation_time_upgrade_opening_events") ||
+      constraint.index.includes("event_key")
+    );
+  }
+  if (Array.isArray(constraint?.fields)) {
+    const fields = constraint.fields.map((v) => String(v));
+    return fields.includes("event_key") || fields.includes("eventKey");
+  }
+
+  return false;
+}
+
 function tableHasIneligibleRequirements(table: TimeUpgradeTableRecord): boolean {
   return (
     table.features.length > 0 || table.upgradeFeeCents != null || table.minimumSpendCents != null
@@ -1068,6 +1104,33 @@ async function evaluateOpeningInner(
             return { code: "CONFLICT", message: "Opening is stale" };
           }
 
+          // Lock table rows BEFORE reservations and authorizations so lock order matches
+          // tableService.updateStatus (tables -> reservations/authorizations) and cannot
+          // form a 40P01 deadlock cycle.
+          const [origTableRow] = await tx.$queryRaw<LockedTableRow[]>`
+            SELECT id, venue_id AS "venueId", is_active AS "isActive",
+                   capacity, min_covers AS "minCovers", max_covers AS "maxCovers",
+                   priority, features, upgrade_fee_cents AS "upgradeFeeCents",
+                   minimum_spend_cents AS "minimumSpendCents"
+            FROM "tables"
+            WHERE id = ${candidate.reservation.tableId}
+            FOR SHARE
+          `;
+          const targetTableRow =
+            candidate.targetTable.id === candidate.reservation.tableId
+              ? origTableRow
+              : (
+                  await tx.$queryRaw<LockedTableRow[]>`
+                    SELECT id, venue_id AS "venueId", is_active AS "isActive",
+                           capacity, min_covers AS "minCovers", max_covers AS "maxCovers",
+                           priority, features, upgrade_fee_cents AS "upgradeFeeCents",
+                           minimum_spend_cents AS "minimumSpendCents"
+                    FROM "tables"
+                    WHERE id = ${candidate.targetTable.id}
+                    FOR SHARE
+                  `
+                )[0];
+
           // Lock reservation and authorization rows to serialize with manual edits & withdrawals.
           const [lockedRes] = await tx.$queryRaw<LockedReservationRow[]>`
             SELECT id, venue_id AS "venueId", status::text AS status, date,
@@ -1087,6 +1150,12 @@ async function evaluateOpeningInner(
           if (!lockedRes) {
             state.abort = { kind: "candidate", reason: "reservation_missing" };
             return { code: "CONFLICT", message: "Reservation no longer exists" };
+          }
+          // The original table was locked using candidate.reservation.tableId before locking
+          // the reservation row; bail cleanly if the reservation moved to another table meanwhile.
+          if (lockedRes.tableId !== candidate.reservation.tableId) {
+            state.abort = { kind: "candidate", reason: "reservation_terms_changed" };
+            return { code: "CONFLICT", message: "Reservation table changed concurrently" };
           }
 
           const [lockedAuth] = await tx.$queryRaw<LockedAuthRow[]>`
@@ -1115,25 +1184,6 @@ async function evaluateOpeningInner(
 
           const [depositRow] = await tx.$queryRaw<Array<{ id: string }>>`
             SELECT id FROM "deposits" WHERE reservation_id = ${lockedRes.id} FOR SHARE
-          `;
-
-          const [origTableRow] = await tx.$queryRaw<LockedTableRow[]>`
-            SELECT id, venue_id AS "venueId", is_active AS "isActive",
-                   capacity, min_covers AS "minCovers", max_covers AS "maxCovers",
-                   priority, features, upgrade_fee_cents AS "upgradeFeeCents",
-                   minimum_spend_cents AS "minimumSpendCents"
-            FROM "tables"
-            WHERE id = ${lockedRes.tableId}
-            FOR SHARE
-          `;
-          const [targetTableRow] = await tx.$queryRaw<LockedTableRow[]>`
-            SELECT id, venue_id AS "venueId", is_active AS "isActive",
-                   capacity, min_covers AS "minCovers", max_covers AS "maxCovers",
-                   priority, features, upgrade_fee_cents AS "upgradeFeeCents",
-                   minimum_spend_cents AS "minimumSpendCents"
-            FROM "tables"
-            WHERE id = ${candidate.targetTable.id}
-            FOR SHARE
           `;
 
           const terms = checkTimeUpgradeCommitTerms({
@@ -1333,7 +1383,7 @@ async function evaluateOpeningInner(
         });
       }
     } catch (err: unknown) {
-      if (isPrismaUniqueViolation(err)) {
+      if (isOpeningEventUniqueViolation(err)) {
         // Concurrent identical opening event committed first; this transaction rolled back cleanly.
         return {
           outcome: "duplicate",

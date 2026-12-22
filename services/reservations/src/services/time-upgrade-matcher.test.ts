@@ -249,6 +249,8 @@ function setupHappyGuardMocks(
   mockTx.reservation.findFirst.mockResolvedValue({ status: "CANCELLED" });
   mockTx.reservationHold.findFirst.mockResolvedValue(null);
   mockTx.$queryRaw
+    .mockResolvedValueOnce([row.reservation.table])
+    .mockResolvedValueOnce([makeTable({ id: "table-target", ...targetTableOverrides })])
     .mockResolvedValueOnce([
       {
         id: row.reservation.id,
@@ -291,9 +293,7 @@ function setupHappyGuardMocks(
         expiresAt: row.expiresAt,
       },
     ])
-    .mockResolvedValueOnce(row.reservation.deposit ? [{ id: "dep-1" }] : [])
-    .mockResolvedValueOnce([row.reservation.table])
-    .mockResolvedValueOnce([makeTable({ id: "table-target", ...targetTableOverrides })]);
+    .mockResolvedValueOnce(row.reservation.deposit ? [{ id: "dep-1" }] : []);
 }
 
 describe("compareUpgradeCandidates", () => {
@@ -836,7 +836,10 @@ describe("evaluateTimeUpgradeOpening", () => {
     ] as never);
     vi.mocked(prisma.table.findMany).mockResolvedValue([makeTable()] as never);
     setupHappyGuardMocks(row);
-    mockTx.reservationTimeUpgradeOpeningEvent.create.mockRejectedValueOnce({ code: "P2002" });
+    mockTx.reservationTimeUpgradeOpeningEvent.create.mockRejectedValueOnce({
+      code: "P2002",
+      meta: { target: ["venue_id", "event_key"] },
+    });
 
     vi.mocked(bookSlot).mockImplementation(async (intent) => {
       const guardConflict = await intent.guard?.(mockTx as never);
@@ -852,6 +855,138 @@ describe("evaluateTimeUpgradeOpening", () => {
       observed: false,
       reason: "duplicate_event_key",
     });
+  });
+
+  it("rethrows unexpected P2002 errors not targeting opening events", async () => {
+    const row = makeCandidateDbRow();
+    vi.mocked(prisma.venue.findUnique).mockResolvedValue({
+      id: VENUE_ID,
+      timeUpgradeMode: "ACTIVE",
+      hostEmergencyClose: false,
+      ianaTimezone: "America/New_York",
+      settings: null,
+    } as never);
+    vi.mocked(prisma.reservationTimeUpgradeOpeningEvent.findUnique).mockResolvedValue(null);
+    mockTx.reservation.findFirst.mockResolvedValue({ status: "CANCELLED" });
+    vi.mocked(prisma.reservationTimeUpgradeAuthorization.findMany).mockResolvedValue([
+      row,
+    ] as never);
+    vi.mocked(prisma.table.findMany).mockResolvedValue([makeTable()] as never);
+    setupHappyGuardMocks(row);
+    mockTx.reservationTimeUpgradeNotification.create.mockRejectedValueOnce({
+      code: "P2002",
+      meta: { target: ["authorization_id"] },
+    });
+
+    vi.mocked(bookSlot).mockImplementation(async (intent) => {
+      const guardConflict = await intent.guard?.(mockTx as never);
+      if (guardConflict) return { ok: false, conflict: guardConflict };
+      const value = await intent.write(mockTx as never, {});
+      return { ok: true, value };
+    });
+
+    await expect(evaluateTimeUpgradeOpening(makeOpening())).rejects.toMatchObject({
+      code: "P2002",
+      meta: { target: ["authorization_id"] },
+    });
+  });
+
+  it("locks original table FOR SHARE before reservations and authorizations to prevent 40P01 deadlocks", async () => {
+    const row = makeCandidateDbRow();
+    vi.mocked(prisma.venue.findUnique).mockResolvedValue({
+      id: VENUE_ID,
+      timeUpgradeMode: "ACTIVE",
+      hostEmergencyClose: false,
+      ianaTimezone: "America/New_York",
+      settings: null,
+    } as never);
+    vi.mocked(prisma.reservationTimeUpgradeOpeningEvent.findUnique).mockResolvedValue(null);
+    mockTx.reservation.findFirst.mockResolvedValue({ status: "CANCELLED" });
+    vi.mocked(prisma.reservationTimeUpgradeAuthorization.findMany).mockResolvedValue([
+      row,
+    ] as never);
+    vi.mocked(prisma.table.findMany).mockResolvedValue([makeTable()] as never);
+    setupHappyGuardMocks(row);
+
+    vi.mocked(bookSlot).mockImplementation(async (intent) => {
+      const guardConflict = await intent.guard?.(mockTx as never);
+      if (guardConflict) return { ok: false, conflict: guardConflict };
+      const value = await intent.write(mockTx as never, {});
+      return { ok: true, value };
+    });
+
+    const res = await evaluateTimeUpgradeOpening(makeOpening());
+    expect(res.outcome).toBe("moved");
+
+    const queries = mockTx.$queryRaw.mock.calls.map((call) =>
+      (call[0] as TemplateStringsArray).join("?")
+    );
+    const origTableLockIdx = queries.findIndex(
+      (q) => q.includes('FROM "tables"') && q.includes("FOR SHARE")
+    );
+    const resLockIdx = queries.findIndex(
+      (q) => q.includes('FROM "reservations"') && q.includes("FOR UPDATE")
+    );
+    const authLockIdx = queries.findIndex(
+      (q) =>
+        q.includes('FROM "reservation_time_upgrade_authorizations"') && q.includes("FOR UPDATE")
+    );
+    expect(origTableLockIdx).toBe(0);
+    expect(resLockIdx).toBeGreaterThan(origTableLockIdx);
+    expect(authLockIdx).toBeGreaterThan(resLockIdx);
+  });
+
+  it("aborts cleanly if the reservation moved to another table before acquiring row lock", async () => {
+    const row = makeCandidateDbRow({ tableId: "table-orig" });
+    vi.mocked(prisma.venue.findUnique).mockResolvedValue({
+      id: VENUE_ID,
+      timeUpgradeMode: "ACTIVE",
+      hostEmergencyClose: false,
+      ianaTimezone: "America/New_York",
+      settings: null,
+    } as never);
+    vi.mocked(prisma.reservationTimeUpgradeOpeningEvent.findUnique).mockResolvedValue(null);
+    mockTx.reservation.findFirst.mockResolvedValue({ status: "CANCELLED" });
+    vi.mocked(prisma.reservationTimeUpgradeAuthorization.findMany).mockResolvedValue([
+      row,
+    ] as never);
+    vi.mocked(prisma.table.findMany).mockResolvedValue([makeTable()] as never);
+
+    mockTx.venue.findUnique.mockResolvedValue({
+      id: VENUE_ID,
+      timeUpgradeMode: "ACTIVE",
+      hostEmergencyClose: false,
+      ianaTimezone: "America/New_York",
+      settings: null,
+    });
+    mockTx.reservationTimeUpgradeOpeningEvent.findUnique.mockResolvedValue(null);
+    mockTx.reservationHold.findFirst.mockResolvedValue(null);
+    mockTx.$queryRaw
+      .mockResolvedValueOnce([row.reservation.table])
+      .mockResolvedValueOnce([makeTable({ id: "table-target" })])
+      .mockResolvedValueOnce([
+        {
+          ...row.reservation,
+          tableId: "table-other",
+        },
+      ]);
+
+    vi.mocked(bookSlot).mockImplementation(async (intent) => {
+      const guardConflict = await intent.guard?.(mockTx as never);
+      if (guardConflict) return { ok: false, conflict: guardConflict };
+      const value = await intent.write(mockTx as never, {});
+      return { ok: true, value };
+    });
+
+    const res = await evaluateTimeUpgradeOpening(makeOpening());
+    expect(res).toEqual({
+      outcome: "no_match",
+      moved: false,
+      observed: false,
+      reason: "no_eligible_candidate",
+    });
+    expect(mockTx.reservation.updateMany).not.toHaveBeenCalled();
+    expect(mockTx.reservationTimeUpgradeAuthorization.updateMany).not.toHaveBeenCalled();
   });
 
   it("propagates notification write failure so the enclosing transaction rolls back", async () => {
