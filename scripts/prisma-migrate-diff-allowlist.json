@@ -26,5 +26,27 @@
       "line": "[*] Renamed index `weekly_schedule_services_weekly_schedule_id_venue_service_id_we` to `weekly_schedule_services_weekly_schedule_id_venue_service_i_key`",
       "reason": "Pre-existing 63-byte PostgreSQL identifier truncation mismatch between migration SQL and Prisma's generated unique-index name."
     }
+  ],
+  "agent": [
+    {
+      "table": "agent_memory_notes",
+      "line": "[-] Removed index on columns (fts)",
+      "reason": "Prisma schema cannot represent GIN index on Unsupported(\"tsvector\") column (20261220210000_add_venue_knowledge_and_scoped_spend)."
+    },
+    {
+      "table": "agent_memory_notes",
+      "line": "[*] Altered column `fts` (default changed from `Some(DbGenerated(Some(\"to_tsvector('simple'::regconfig, COALESCE(content, ''::text))\")))` to `None`)",
+      "reason": "Prisma schema cannot represent GENERATED ALWAYS AS ... STORED tsvector expression (20261220210000_add_venue_knowledge_and_scoped_spend)."
+    },
+    {
+      "table": "venue_knowledge_entries",
+      "line": "[-] Removed index on columns (fts)",
+      "reason": "Prisma schema cannot represent GIN index on Unsupported(\"tsvector\") column (20261220210000_add_venue_knowledge_and_scoped_spend)."
+    },
+    {
+      "table": "venue_knowledge_entries",
+      "line": "[*] Altered column `fts` (default changed from `Some(DbGenerated(Some(\"((setweight(to_tsvector('simple'::regconfig, COALESCE(title, ''::text)), 'A'::\\\"char\\\") || setweight(to_tsvector('simple'::regconfig, COALESCE(category, ''::text)), 'B'::\\\"char\\\")) || setweight(to_tsvector('simple'::regconfig, COALESCE(content, ''::text)), 'C'::\\\"char\\\"))\")))` to `None`)",
+      "reason": "Prisma schema cannot represent GENERATED ALWAYS AS ... STORED tsvector expression (20261220210000_add_venue_knowledge_and_scoped_spend)."
+    }
   ]
 }

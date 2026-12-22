@@ -17,6 +17,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { stripComments } from "./lib/strip-comments.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "..");
@@ -24,9 +25,9 @@ const DEFAULT_ALLOWLIST_PATH = join(__dirname, "prisma-migrate-diff-allowlist.js
 
 const SAFE_SERVICE_NAME = /^[a-z0-9][a-z0-9-]*$/;
 
-/** Strip SQL `-- ...` line comments and `/* ... *\/` block comments. */
+/** Strip SQL `-- ...` line comments and block comments using the shared quote-aware helper. */
 function stripSqlComments(sql) {
-  return sql.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/--[^\n]*/g, " ");
+  return stripComments(sql).replace(/--[^\n]*/g, " ");
 }
 
 /** Normalize a comma-separated index column list (strip quotes and collapse whitespace). */
