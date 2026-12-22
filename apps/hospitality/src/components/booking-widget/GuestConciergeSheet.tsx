@@ -193,7 +193,7 @@ export function GuestConciergeSheet({
               <div className={styles.chips}>
                 {turn.slotChips.map((chip) => (
                   <Button
-                    key={`${chip.date}-${chip.timeSlot}-${chip.sectionId ?? "any"}`}
+                    key={`${chip.date}-${chip.timeSlot}-${chip.sectionId ?? "any"}-${chip.tableId ?? "any"}`}
                     variant="secondary"
                     size="sm"
                     onClick={() => onSelectSlotChip?.(chip)}
