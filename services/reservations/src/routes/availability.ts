@@ -18,7 +18,7 @@ export const availabilityRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/:venueId/golden-hour",
     {
-      preHandler: requireAuth,
+      preValidation: requireAuth,
       schema: {
         params: {
           type: "object",
@@ -65,7 +65,7 @@ export const availabilityRoutes: FastifyPluginAsync = async (fastify) => {
         "Get all available time slots for a venue on a specific date for a given party size.",
       tags: ["Availability"],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "params" }, async (request, reply, { venueId }) => {
       const { date, partySize, duration } = request.query;
 
@@ -126,7 +126,7 @@ export const availabilityRoutes: FastifyPluginAsync = async (fastify) => {
         "Get a list of dates with availability in a date range. Useful for calendar displays.",
       tags: ["Availability"],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "params" }, async (request, reply, { venueId }) => {
       const { startDate, endDate, partySize } = request.query;
 

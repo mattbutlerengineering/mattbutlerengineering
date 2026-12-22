@@ -544,4 +544,17 @@ describe("availability — venue authorization (ADR-020)", () => {
 
     expect(response.statusCode).toBe(401);
   });
+
+  it("answers 401 without auth even when required query parameters are missing", async () => {
+    expect(
+      (await app.inject({ method: "GET", url: "/api/v1/availability/venue-123" })).statusCode
+    ).toBe(401);
+    expect(
+      (await app.inject({ method: "GET", url: "/api/v1/availability/venue-123/dates" })).statusCode
+    ).toBe(401);
+    expect(
+      (await app.inject({ method: "GET", url: "/api/v1/availability/venue-123/golden-hour" }))
+        .statusCode
+    ).toBe(401);
+  });
 });

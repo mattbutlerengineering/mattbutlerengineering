@@ -81,6 +81,17 @@ describe("Table combination routes", () => {
     expect(svc.list).not.toHaveBeenCalled();
   });
 
+  it("returns 401 without auth even when venueId and body are missing", async () => {
+    expect((await app.inject({ method: "GET", url: URL_ })).statusCode).toBe(401);
+    expect((await app.inject({ method: "POST", url: URL_ })).statusCode).toBe(401);
+    expect((await app.inject({ method: "PATCH", url: `${URL_}/comb-1` })).statusCode).toBe(401);
+    expect((await app.inject({ method: "DELETE", url: `${URL_}/comb-1` })).statusCode).toBe(401);
+    expect(svc.list).not.toHaveBeenCalled();
+    expect(svc.create).not.toHaveBeenCalled();
+    expect(svc.update).not.toHaveBeenCalled();
+    expect(svc.delete).not.toHaveBeenCalled();
+  });
+
   it("returns 403 for a venue the caller is not a member of", async () => {
     vi.mocked(jwtVerify).mockResolvedValueOnce({
       payload: {

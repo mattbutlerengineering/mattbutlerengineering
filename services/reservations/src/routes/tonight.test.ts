@@ -138,5 +138,10 @@ describe("tonight routes", () => {
       tonightSvc.end.mockResolvedValueOnce({ kind: "not_found" });
       expect((await del()).statusCode).toBe(404);
     });
+
+    it("returns 401 without auth even when body is missing", async () => {
+      expect((await app.inject({ method: "POST", url: URL })).statusCode).toBe(401);
+      expect(tonightSvc.set).not.toHaveBeenCalled();
+    });
   });
 });

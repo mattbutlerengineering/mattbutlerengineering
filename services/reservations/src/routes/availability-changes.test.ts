@@ -291,5 +291,16 @@ describe("availability history routes", () => {
       expect(svc.revert).not.toHaveBeenCalled();
       await scoped.close();
     });
+
+    it("returns 401 without auth even when body is missing", async () => {
+      expect((await app.inject({ method: "POST", url: `${BASE}/chg-1/revert` })).statusCode).toBe(
+        401
+      );
+      expect(
+        (await app.inject({ method: "GET", url: `${BASE}?limit=not-a-number` })).statusCode
+      ).toBe(401);
+      expect(svc.revert).not.toHaveBeenCalled();
+      expect(svc.list).not.toHaveBeenCalled();
+    });
   });
 });
