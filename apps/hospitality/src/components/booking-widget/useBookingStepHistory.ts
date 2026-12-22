@@ -72,6 +72,15 @@ export function useBookingStepHistory({
   const skipSyncRef = useRef(skipSync);
   const applyingPopRef = useRef(false);
   const primedRef = useRef(false);
+  const clearGuardRef = useRef<number | null>(null);
+
+  const scheduleClearGuard = () => {
+    if (clearGuardRef.current !== null) window.clearTimeout(clearGuardRef.current);
+    clearGuardRef.current = window.setTimeout(() => {
+      clearGuardRef.current = null;
+      applyingPopRef.current = false;
+    }, 0);
+  };
 
   useEffect(() => {
     stepRef.current = step;
@@ -83,12 +92,15 @@ export function useBookingStepHistory({
     const onPopState = () => {
       applyingPopRef.current = true;
       onPopRef.current(readBookingHistoryStep(window.location.search), "pop");
-      queueMicrotask(() => {
-        applyingPopRef.current = false;
-      });
+      // React flushes the resulting render in a microtask; keep the guard up
+      // through that paint so the step effect does not rewrite history.
+      scheduleClearGuard();
     };
     window.addEventListener("popstate", onPopState);
-    return () => window.removeEventListener("popstate", onPopState);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+      if (clearGuardRef.current !== null) window.clearTimeout(clearGuardRef.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -98,9 +110,7 @@ export function useBookingStepHistory({
       if (requested && requested !== "date-party") {
         applyingPopRef.current = true;
         onPopRef.current(requested, "initial");
-        queueMicrotask(() => {
-          applyingPopRef.current = false;
-        });
+        scheduleClearGuard();
       }
       writeHistory(stepRef.current, "replace", null);
       return;

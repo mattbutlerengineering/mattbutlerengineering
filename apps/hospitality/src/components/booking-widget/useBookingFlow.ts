@@ -869,7 +869,7 @@ export interface BookingFlowActions {
   goToTimeSlot: () => void;
   goToDateParty: () => void;
   goToGuestDetails: () => void;
-  selectSlotAndHold: (slot: TimeSlot) => Promise<void>;
+  selectSlotAndHold: (slot: TimeSlot) => Promise<boolean>;
   /** Hold the table picked on the Choose Your Table step; `null` is "Any table". */
   chooseTable: (tableId: string | null) => Promise<void>;
   confirmReservation: (details: GuestDetails) => Promise<void>;
@@ -1183,6 +1183,7 @@ export function useBookingFlow({
   }, [api, venueSlug, venueTimezone]);
 
   const goToTimeSlot = useCallback(() => {
+    tableChoiceGenerationRef.current += 1;
     const holdId = flowState.data.hold?.id;
     // Do not release a pre-held claimed backfill hold if the guest steps back;
     // it remains bound to their 15-minute claim window until confirmed or expired (#12877).
@@ -1359,12 +1360,13 @@ export function useBookingFlow({
       slot: TimeSlot,
       tableId?: string,
       upgradeFeeCents: number | null = null
-    ): Promise<void> => {
-      if (!flowState.data.selectedDate) return;
+    ): Promise<boolean> => {
+      if (!flowState.data.selectedDate) return false;
+      const generation = tableChoiceGenerationRef.current;
       dispatch({ type: "HOLD_START", slot });
       if (!venueSlug) {
         dispatch({ type: "HOLD_ERROR", error: i18n.t("bookingWidget.errors.missingVenueSlug") });
-        return;
+        return false;
       }
       try {
         // Slug-scoped public route (#4487): the server resolves the venue from
@@ -1381,6 +1383,10 @@ export function useBookingFlow({
           ...(tableId ? { tableId } : {}),
           ...(sectionId ? { sectionId } : {}),
         });
+        if (tableChoiceGenerationRef.current !== generation) {
+          void releaseHold(hold.id);
+          return false;
+        }
         const depositRequired = provisionalDepositRequired(
           flowRef.current.data.depositConfig,
           venueSlug,
@@ -1388,16 +1394,20 @@ export function useBookingFlow({
           upgradeFeeCents
         );
         dispatch({ type: "HOLD_SUCCESS", hold, slot, upgradeFeeCents, depositRequired });
+        return true;
       } catch (err) {
+        if (tableChoiceGenerationRef.current !== generation) return false;
         if (tableId && err instanceof ApiClientError && err.statusCode === 409) {
           // Someone took that table first: refresh the map and let the guest pick again.
           const tables = await fetchTableChoices(slot);
+          if (tableChoiceGenerationRef.current !== generation) return false;
           if (tables) {
             dispatch({ type: "TABLE_CHOICE_OPEN", slot, tables, lostRace: true });
-            return;
+            return true;
           }
         }
         dispatch({ type: "HOLD_ERROR", error: describeApiError(err, i18n.t).detail });
+        return false;
       }
     },
     [
@@ -1408,23 +1418,24 @@ export function useBookingFlow({
       flowState.data.partySize,
       i18n,
       fetchTableChoices,
+      releaseHold,
     ]
   );
 
   const selectSlotAndHold = useCallback(
-    async (slot: TimeSlot): Promise<void> => {
-      if (!flowState.data.selectedDate) return;
+    async (slot: TimeSlot): Promise<boolean> => {
+      if (!flowState.data.selectedDate) return false;
       const generation = ++tableChoiceGenerationRef.current;
       dispatch({ type: "HOLD_START", slot });
       if (slot.experience) return holdSlot(slot);
       const tables = await fetchTableChoices(slot);
-      if (tableChoiceGenerationRef.current !== generation) return;
+      if (tableChoiceGenerationRef.current !== generation) return false;
       const partySize = flowState.data.partySize;
       if (tables?.some((table) => table.available && table.capacity >= partySize)) {
         dispatch({ type: "TABLE_CHOICE_OPEN", slot, tables, lostRace: false });
-        return;
+        return true;
       }
-      await holdSlot(slot);
+      return holdSlot(slot);
     },
     [flowState.data.selectedDate, flowState.data.partySize, fetchTableChoices, holdSlot]
   );

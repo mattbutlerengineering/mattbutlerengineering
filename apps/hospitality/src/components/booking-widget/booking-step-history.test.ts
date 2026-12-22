@@ -64,6 +64,17 @@ describe("booking-step-history", () => {
     ).toBe("date-party");
   });
 
+  it("does not keep a confirmed booking on screen when Back requests an earlier step", () => {
+    expect(
+      resolveHistoryStep("time-slot", {
+        hold: false,
+        reservation: true,
+        payment: false,
+        tableChoice: false,
+      })
+    ).toBe("time-slot");
+  });
+
   it("keeps a requested step when the session can show it", () => {
     const session = {
       hold: true,

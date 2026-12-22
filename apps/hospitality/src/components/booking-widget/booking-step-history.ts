@@ -81,7 +81,9 @@ export function resolveHistoryStep(
   requested: BookingHistoryStep | null,
   session: BookingHistorySession
 ): BookingHistoryStep {
-  if (session.reservation) return "confirmation";
+  if (session.reservation) {
+    return !requested || requested === "confirmation" ? "confirmation" : requested;
+  }
   if (!requested || requested === "date-party") return "date-party";
 
   if (requested === "confirmation") return "date-party";

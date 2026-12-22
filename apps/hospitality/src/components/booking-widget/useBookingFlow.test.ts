@@ -1404,6 +1404,39 @@ describe("useBookingFlow", () => {
       expect(fakeApi.holds.releaseForVenue).toHaveBeenCalledWith(DEFAULT_SLUG, "hold-1");
       expect(result.current.state).toBe("time-slot");
     });
+
+    it("discards a hold that resolves after the guest has already gone Back", async () => {
+      const fakeApi = makeFakeApi();
+      let finishHold: ((value: { hold: ReservationHold }) => void) | undefined;
+      fakeApi.holds.createForVenue.mockImplementation(
+        () =>
+          new Promise<{ hold: ReservationHold }>((resolve) => {
+            finishHold = resolve;
+          })
+      );
+      const { result } = renderBookingFlow(fakeApi);
+      act(() => result.current.actions.setSelectedDate("2026-05-20"));
+      await act(async () => {
+        result.current.actions.goToTimeSlot();
+      });
+
+      let pending: Promise<boolean> | undefined;
+      act(() => {
+        pending = result.current.actions.selectSlotAndHold(mockSlot);
+      });
+      await waitFor(() => expect(fakeApi.holds.createForVenue).toHaveBeenCalled());
+      await act(async () => {
+        result.current.actions.goToTimeSlot();
+      });
+      await act(async () => {
+        finishHold?.({ hold: mockHold });
+        await pending;
+      });
+
+      expect(result.current.state).toBe("time-slot");
+      expect(result.current.data.hold).toBeNull();
+      expect(fakeApi.holds.releaseForVenue).toHaveBeenCalledWith(DEFAULT_SLUG, mockHold.id);
+    });
   });
 
   describe("hold-expiry timer (owned by the hook, not the component)", () => {

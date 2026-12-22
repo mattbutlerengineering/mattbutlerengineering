@@ -36,7 +36,7 @@ test.describe("Browser Back and Forward in the public booking flow", () => {
     await expect(directEntryPage).toHaveURL(/step=guest-details/);
 
     await directEntryPage.goBack();
-    await expect(directEntryPage).toHaveURL(new RegExp(`/book/${VENUE_SLUG}`));
+    await expect(directEntryPage).toHaveURL(/step=time-slot/);
     await expect(
       directEntryPage.getByRole("heading", { name: "Choose an available time" })
     ).toBeVisible();
@@ -55,6 +55,7 @@ test.describe("Browser Back and Forward in the public booking flow", () => {
     ).toBeVisible();
 
     await directEntryPage.goForward();
+    await expect(directEntryPage).toHaveURL(/step=guest-details/);
     await expect(directEntryPage.getByLabel("Name")).toBeVisible();
     await expect(directEntryPage.getByLabel("Name")).toHaveValue("Browser Back Guest");
   });

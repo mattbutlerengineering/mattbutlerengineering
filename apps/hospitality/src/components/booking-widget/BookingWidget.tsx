@@ -24,6 +24,7 @@ import { effectiveDepositPolicy } from "./effectiveDepositPolicy.js";
 import { useMemberStatus } from "./useMemberStatus.js";
 import { useDepositCancellationTerms } from "./formatDepositCancellationTerms.js";
 import {
+  bookingHistoryUrl,
   historyStepFromFlow,
   resolveHistoryStep,
   resolveInitialHistoryStep,
@@ -195,6 +196,27 @@ export function BookingWidget({
     else if (data.tableChoice?.slot) lastSlotRef.current = data.tableChoice.slot;
   }, [data.selectedSlot, data.tableChoice]);
 
+  const slotContextRef = useRef({
+    date: data.selectedDate,
+    partySize: data.partySize,
+    sectionId: data.selectedSectionId,
+  });
+  useEffect(() => {
+    const previous = slotContextRef.current;
+    if (
+      previous.date !== data.selectedDate ||
+      previous.partySize !== data.partySize ||
+      previous.sectionId !== data.selectedSectionId
+    ) {
+      lastSlotRef.current = null;
+      slotContextRef.current = {
+        date: data.selectedDate,
+        partySize: data.partySize,
+        sectionId: data.selectedSectionId,
+      };
+    }
+  }, [data.selectedDate, data.partySize, data.selectedSectionId]);
+
   const historyStep = historyStepFromFlow(state, Boolean(data.tableChoice));
 
   const applyHistoryStep = (requested: BookingHistoryStep | null, source: "initial" | "pop") => {
@@ -212,7 +234,7 @@ export function BookingWidget({
         : resolveHistoryStep(requested, session);
 
     if (currentData.reservation) {
-      if (target !== "confirmation") currentActions.resetFlow();
+      if (source === "pop" && requested !== "confirmation") currentActions.resetFlow();
       return;
     }
 
@@ -235,7 +257,15 @@ export function BookingWidget({
       if (currentData.hold) return;
       const slot = lastSlotRef.current ?? currentData.selectedSlot;
       if (slot) {
-        void currentActions.selectSlotAndHold(slot);
+        void currentActions.selectSlotAndHold(slot).then((held) => {
+          if (held) return;
+          currentActions.goToTimeSlot();
+          window.history.replaceState(
+            window.history.state,
+            "",
+            bookingHistoryUrl(window.location.href, "time-slot")
+          );
+        });
         return;
       }
       currentActions.goToTimeSlot();

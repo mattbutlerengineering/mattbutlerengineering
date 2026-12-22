@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
-import React, { type ReactNode } from "react";
+import { act, cleanup, render, screen, waitFor, fireEvent } from "@testing-library/react";
+import React, { StrictMode, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
 import type { Venue } from "@mbe/types";
 
@@ -646,7 +646,23 @@ describe("PublicBookingPage", () => {
   });
 
   describe("release-hold on tab close", () => {
-    afterEach(() => {
+    beforeEach(async () => {
+      await act(async () => {
+        await new Promise((resolve) => {
+          window.setTimeout(resolve, 0);
+        });
+      });
+    });
+
+    afterEach(async () => {
+      cleanup();
+      // Unmount schedules the hold-release timeout; wait it out before
+      // restoring fetch so a late DELETE cannot hit the real client.
+      await act(async () => {
+        await new Promise((resolve) => {
+          window.setTimeout(resolve, 0);
+        });
+      });
       vi.unstubAllGlobals();
     });
 
@@ -708,6 +724,62 @@ describe("PublicBookingPage", () => {
       window.dispatchEvent(new Event("pagehide"));
 
       expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("does not release a hold when StrictMode remounts the booking page", async () => {
+      const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+      vi.stubGlobal("fetch", fetchMock);
+      mockGetBySlug.mockResolvedValue(mockVenue);
+      const Wrapper = createWrapper();
+      render(
+        <StrictMode>
+          <Wrapper>
+            <PublicBookingPage />
+          </Wrapper>
+        </StrictMode>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByTestId("booking-widget")).toBeDefined();
+      });
+      fireEvent.click(screen.getByTestId("trigger-hold-change"));
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("does not dispatch a release on unmount when no hold is active", async () => {
+      const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+      vi.stubGlobal("fetch", fetchMock);
+      mockGetBySlug.mockResolvedValue(mockVenue);
+      const { unmount } = renderPage();
+
+      await waitFor(() => {
+        expect(screen.getByTestId("booking-widget")).toBeDefined();
+      });
+      unmount();
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("does not release twice when pagehide already released the hold before unmount", async () => {
+      const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+      vi.stubGlobal("fetch", fetchMock);
+      mockGetBySlug.mockResolvedValue(mockVenue);
+      const { unmount } = renderPage();
+
+      await waitFor(() => {
+        expect(screen.getByTestId("booking-widget")).toBeDefined();
+      });
+      fireEvent.click(screen.getByTestId("trigger-hold-change"));
+      window.dispatchEvent(new Event("pagehide"));
+      unmount();
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     });
 
     it("releases the active hold when the booking page unmounts after an in-app navigation", async () => {

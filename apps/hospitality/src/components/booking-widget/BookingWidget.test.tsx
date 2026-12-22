@@ -1754,5 +1754,77 @@ describe("BookingWidget", () => {
         expect(new URL(window.location.href).searchParams.get("step")).toBeNull()
       );
     });
+
+    it("does not re-hold a previous day's slot after the guest changes the date", async () => {
+      await goToDetails();
+      await browserBack();
+      await screen.findByRole("heading", { name: "Choose an available time" });
+      await browserBack();
+      await screen.findByRole("button", { name: "Find Available Times" });
+
+      const nextDate = addDays(FUTURE_DATE, 1);
+      fireEvent.change(screen.getByLabelText("Date"), { target: { value: nextDate } });
+      mockApi.availability.getPublicAvailability.mockResolvedValue({
+        data: [{ time: `${nextDate}T18:00:00`, available: true }],
+      });
+      await browserForward();
+      await screen.findByRole("heading", { name: "Choose an available time" });
+
+      mockApi.holds.createForVenue.mockClear();
+      await browserForward();
+
+      expect(screen.queryByLabelText("Name")).toBeNull();
+      expect(mockApi.holds.createForVenue).not.toHaveBeenCalled();
+      expect(
+        await screen.findByRole("heading", { name: "Choose an available time" })
+      ).toBeDefined();
+    });
+
+    it("returns the URL to the time step when Forward cannot re-hold", async () => {
+      await goToDetails();
+      await browserBack();
+      await screen.findByRole("heading", { name: "Choose an available time" });
+
+      mockApi.holds.createForVenue.mockRejectedValue(new Error("slot gone"));
+      await browserForward();
+
+      expect(
+        await screen.findByRole("heading", { name: "Choose an available time" })
+      ).toBeDefined();
+      await waitFor(() =>
+        expect(new URL(window.location.href).searchParams.get("step")).toBe("time-slot")
+      );
+    });
+
+    it("browser Back from confirmation starts a fresh booking instead of trapping the guest", async () => {
+      mockApi.availability.getPublicAvailability.mockResolvedValue({ data: slots });
+      mockApi.holds.createForVenue.mockResolvedValue({
+        hold: { id: "hold-1", expiresAt: new Date(Date.now() + 600000).toISOString() },
+      });
+      mockApi.holds.confirmForVenue.mockResolvedValue({
+        reservation: {
+          id: "res-123",
+          status: "CONFIRMED",
+          date: FUTURE_DATE,
+          startTime: "2026-05-20T18:00:00",
+          partySize: 2,
+          guestName: "Back Guest",
+        },
+        manageToken: "tok_test123",
+      });
+      renderWidget();
+      findTimes();
+      await pickSlot();
+      await screen.findByLabelText("Name");
+      fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Back Guest" } });
+      fireEvent.change(screen.getByLabelText("Email"), { target: { value: "back@example.com" } });
+      fireEvent.click(screen.getByText("Complete Reservation"));
+      await screen.findByRole("heading", { name: "Reservation Confirmed!" });
+
+      await browserBack();
+
+      expect(await screen.findByRole("button", { name: "Find Available Times" })).toBeDefined();
+      expect(screen.queryByRole("heading", { name: "Reservation Confirmed!" })).toBeNull();
+    });
   });
 });
