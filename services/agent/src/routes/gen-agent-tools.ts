@@ -715,12 +715,12 @@ export function createAgentTools(
     ...createConversationTools({ api, venueId, timeZone, log }),
     ...createMemoryTools({
       userId: options.userId,
-      venueId: options.hasVenueAccess === false ? undefined : venueId,
+      venueId: options.hasVenueAccess === true ? venueId : undefined,
       incognito: options.incognito,
       repository: options.memoryRepository,
     }),
     ...createKnowledgeTools({
-      venueId: options.hasVenueAccess === false ? undefined : venueId,
+      venueId: options.hasVenueAccess === true ? venueId : undefined,
       repository: options.knowledgeRepository,
     }),
 

@@ -330,7 +330,7 @@ function loadRequestVenueAccess(
   const existing = venueAccessPerRequest.get(request);
   if (existing) return existing;
   const promise = readsVenue(token, venueId).catch((err: unknown) => {
-    request.log.warn({ err, venueId }, "failed to verify venue access for recent entities");
+    request.log.warn({ err, venueId }, "failed to verify venue access for scoped agent context");
     return false;
   });
   venueAccessPerRequest.set(request, promise);
