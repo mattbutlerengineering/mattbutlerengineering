@@ -14,7 +14,11 @@ import { bookSlot } from "./book-slot.js";
 import { isTableInVenue, loadTableFitWithPricing } from "./table-venue.js";
 import { tableCombinationService } from "./table-combination.js";
 import { refused, type Refused } from "./booking-refusal.js";
-import { releaseExpiringHolds } from "./hold-expiry.js";
+import {
+  notifyHoldsReleased,
+  releaseExpiringHolds,
+  type ReleasedHoldOpening,
+} from "./hold-expiry.js";
 
 const DEFAULT_HOLD_DURATION = 10;
 
@@ -310,7 +314,23 @@ export const holdService = {
       // The row stays when the release failed: the deposit is only visible through it, so the
       // next read retries instead of stranding an authorised intent.
       const released = await releaseExpiringHolds([{ id, venueId: hold.venueId }]);
-      if (released.includes(id)) await prisma.reservationHold.deleteMany({ where: { id } });
+      if (released.includes(id)) {
+        const deleted = await prisma.reservationHold.deleteMany({ where: { id } });
+        if (deleted.count > 0 && hold.date && hold.startTime && hold.endTime && hold.tableId) {
+          void notifyHoldsReleased([
+            {
+              id,
+              venueId: hold.venueId,
+              serviceDate: toDateString(hold.date),
+              startTime: hold.startTime,
+              endTime: hold.endTime,
+              tableId: hold.tableId,
+              source: "hold_expiry",
+              occurredAt: new Date(),
+            },
+          ]).catch(() => {});
+        }
+      }
       return null;
     }
 
@@ -353,13 +373,25 @@ export const holdService = {
   async peekSlot(
     id: string,
     sessionId: string
-  ): Promise<{ venueId: string; serviceDate: string; startTime: Date } | null> {
+  ): Promise<{
+    venueId: string;
+    serviceDate: string;
+    startTime: Date;
+    endTime?: Date;
+    tableId?: string;
+  } | null> {
     const hold = await prisma.reservationHold.findFirst({
       where: { id, sessionId },
-      select: { venueId: true, date: true, startTime: true },
+      select: { venueId: true, date: true, startTime: true, endTime: true, tableId: true },
     });
     return hold
-      ? { venueId: hold.venueId, serviceDate: toDateString(hold.date), startTime: hold.startTime }
+      ? {
+          venueId: hold.venueId,
+          serviceDate: toDateString(hold.date),
+          startTime: hold.startTime,
+          ...(hold.endTime ? { endTime: hold.endTime } : {}),
+          ...(hold.tableId ? { tableId: hold.tableId } : {}),
+        }
       : null;
   },
 
@@ -391,7 +423,14 @@ export const holdService = {
     // after this read (and was never released) is not swept away with its deposit still live.
     const expired = await prisma.reservationHold.findMany({
       where: { expiresAt: { lt: new Date() }, ...(venueId !== undefined ? { venueId } : {}) },
-      select: { id: true, venueId: true },
+      select: {
+        id: true,
+        venueId: true,
+        date: true,
+        startTime: true,
+        endTime: true,
+        tableId: true,
+      },
       orderBy: { expiresAt: "asc" },
       take: CLEANUP_BATCH_SIZE,
     });
@@ -399,6 +438,29 @@ export const holdService = {
     const result = await prisma.reservationHold.deleteMany({
       where: { id: { in: released } },
     });
+    if (result.count > 0) {
+      const releasedSet = new Set(released);
+      const occurredAt = new Date();
+      const openings: ReleasedHoldOpening[] = expired.flatMap((h) =>
+        releasedSet.has(h.id) && h.date && h.startTime && h.endTime && h.tableId
+          ? [
+              {
+                id: h.id,
+                venueId: h.venueId,
+                serviceDate: toDateString(h.date),
+                startTime: h.startTime,
+                endTime: h.endTime,
+                tableId: h.tableId,
+                source: "hold_expiry" as const,
+                occurredAt,
+              },
+            ]
+          : []
+      );
+      if (openings.length > 0) {
+        void notifyHoldsReleased(openings).catch(() => {});
+      }
+    }
     return result.count;
   },
 

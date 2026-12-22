@@ -10,6 +10,7 @@ import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
 import { generateManageToken } from "./public-reservations.js";
 import { staffActor } from "../services/reservation-events.js";
 import { resolveGuestLink } from "../services/guest-link.js";
+import { notifyHoldsReleased } from "../services/hold-expiry.js";
 
 type HoldIdRoute = { Params: { id: string } };
 
@@ -173,6 +174,25 @@ export const holdRoutes: FastifyPluginAsync = async (fastify) => {
                 "time-waitlist trigger after staff hold release failed"
               )
             );
+          if (slot.endTime && slot.tableId) {
+            void notifyHoldsReleased([
+              {
+                id: request.params.id,
+                venueId: slot.venueId,
+                serviceDate: slot.serviceDate,
+                startTime: slot.startTime,
+                endTime: slot.endTime,
+                tableId: slot.tableId,
+                source: "hold_release",
+                occurredAt: new Date(),
+              },
+            ]).catch((err: unknown) =>
+              request.log.warn(
+                { err, holdId: request.params.id, venueId: slot.venueId },
+                "time-upgrade trigger after staff hold release failed"
+              )
+            );
+          }
         }
 
         return { success: true };

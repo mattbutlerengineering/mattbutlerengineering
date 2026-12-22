@@ -282,4 +282,50 @@ describe("reservation transitions — verbs", () => {
     );
     expect(reservationService.update).toHaveBeenCalledWith("res-1", { status: "CONFIRMED" }, actor);
   });
+
+  it("includes endTime in move opening eventKey so duration-only changes stay unique", async () => {
+    const onOpeningFreed = vi.fn().mockResolvedValue(undefined);
+    const { messaging, jobs, events } = setup();
+    const reservationService = {
+      update: vi.fn(),
+      updateWithConflictCheck: vi.fn(),
+      createWalkIn: vi.fn(),
+      createWithConflictCheck: vi.fn(),
+    };
+    const transitions = createReservationTransitions({
+      ports: { messaging, jobs, events },
+      policy: async () => ({ outbound: "live" }),
+      reservationService,
+      deposits,
+      logger: log,
+      now: () => NOW,
+      onOpeningFreed,
+    });
+
+    const base: Reservation = {
+      ...reservation,
+      date: "2030-06-04",
+      startTime: "2030-06-04T22:00:00.000Z",
+      endTime: "2030-06-05T00:00:00.000Z",
+      tableId: "table-1",
+    };
+    const shrunk1: Reservation = { ...base, endTime: "2030-06-04T23:45:00.000Z" };
+    const shrunk2: Reservation = { ...base, endTime: "2030-06-04T23:30:00.000Z" };
+
+    reservationService.updateWithConflictCheck
+      .mockResolvedValueOnce({ success: true, reservation: shrunk1 })
+      .mockResolvedValueOnce({ success: true, reservation: shrunk2 });
+
+    await transitions.updateByStaff(base, { endTime: shrunk1.endTime });
+    await transitions.updateByStaff(shrunk1, { endTime: shrunk2.endTime });
+
+    expect(onOpeningFreed).toHaveBeenCalledTimes(2);
+    const key1 = onOpeningFreed.mock.calls[0]![0].eventKey as string;
+    const key2 = onOpeningFreed.mock.calls[1]![0].eventKey as string;
+    expect(key1).not.toBe(key2);
+    expect(key1).toContain(base.endTime);
+    expect(key1).toContain(shrunk1.endTime);
+    expect(key2).toContain(shrunk1.endTime);
+    expect(key2).toContain(shrunk2.endTime);
+  });
 });
