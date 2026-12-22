@@ -50,6 +50,7 @@ vi.mock("./table-venue.js", async (importOriginal) => {
 });
 
 import { prisma } from "./database.js";
+import { inVenueTransaction } from "./in-venue-transaction.js";
 import { tableCombinationService } from "./table-combination.js";
 import { holdService } from "./hold.js";
 import { reservationService } from "./reservation.js";
@@ -163,9 +164,9 @@ describe("tableCombinationService", () => {
     expect(await tableCombinationService.delete("venue-1", "missing")).toBe(false);
   });
 
-  it("resolves active combinations only within seat bounds and when all tables are bookable", async () => {
-    vi.mocked(prisma.tableCombination.findFirst).mockResolvedValueOnce(ROW as never);
-    vi.mocked(prisma.table.count).mockResolvedValueOnce(2);
+  it("resolves active combinations in one venue transaction within seat bounds and bookable tables", async () => {
+    mockTx.tableCombination.findFirst.mockResolvedValueOnce(ROW as never);
+    mockTx.table.count.mockResolvedValueOnce(2);
     const resolved = await tableCombinationService.resolveActiveCombination("venue-1", "comb-1", 8);
     expect(resolved).toEqual({
       combinationId: "comb-1",
@@ -175,14 +176,17 @@ describe("tableCombinationService", () => {
       minSeats: 5,
       maxSeats: 8,
     });
+    expect(inVenueTransaction).toHaveBeenCalledTimes(1);
+    expect(prisma.tableCombination.findFirst).not.toHaveBeenCalled();
+    expect(prisma.table.count).not.toHaveBeenCalled();
 
-    vi.mocked(prisma.tableCombination.findFirst).mockResolvedValueOnce(ROW as never);
+    mockTx.tableCombination.findFirst.mockResolvedValueOnce(ROW as never);
     expect(
       await tableCombinationService.resolveActiveCombination("venue-1", "comb-1", 10)
     ).toBeNull();
 
-    vi.mocked(prisma.tableCombination.findFirst).mockResolvedValueOnce(ROW as never);
-    vi.mocked(prisma.table.count).mockResolvedValueOnce(1);
+    mockTx.tableCombination.findFirst.mockResolvedValueOnce(ROW as never);
+    mockTx.table.count.mockResolvedValueOnce(1);
     expect(
       await tableCombinationService.resolveActiveCombination("venue-1", "comb-1", 8)
     ).toBeNull();
@@ -199,7 +203,7 @@ describe("tableCombinationService", () => {
       ianaTimezone: "UTC",
       settings: null,
     } as never);
-    vi.mocked(prisma.tableCombination.findFirst).mockResolvedValueOnce(null);
+    mockTx.tableCombination.findFirst.mockResolvedValueOnce(null);
     const holdRes = await holdService.create(
       {
         venueId: "venue-1",
@@ -212,7 +216,7 @@ describe("tableCombinationService", () => {
     );
     expect(holdRes).toEqual({ success: false, refusal: { kind: "table_not_in_venue" } });
 
-    vi.mocked(prisma.tableCombination.findFirst).mockResolvedValueOnce(null);
+    mockTx.tableCombination.findFirst.mockResolvedValueOnce(null);
     const createRes = await reservationService.createWithConflictCheck({
       venueId: "venue-1",
       tableId: "t1",
@@ -237,7 +241,7 @@ describe("tableCombinationService", () => {
       overrideReason: null,
       overrideLimits: [],
     } as never);
-    vi.mocked(prisma.tableCombination.findFirst).mockResolvedValueOnce(null);
+    mockTx.tableCombination.findFirst.mockResolvedValueOnce(null);
     const updateRes = await reservationService.updateWithConflictCheck("res-1", {
       combinationId: "foreign-comb",
     });

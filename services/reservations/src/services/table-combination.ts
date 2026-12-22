@@ -188,25 +188,27 @@ export const tableCombinationService = {
     partySize: number
   ): Promise<ResolvedActiveCombination | null> {
     if (!prisma.tableCombination) return null;
-    const row = await prisma.tableCombination.findFirst({
-      where: { id: combinationId, venueId, isActive: true },
-      include: INCLUDE_MEMBERS,
+    return inVenueTransaction(prisma, venueId, async (tx) => {
+      const row = await tx.tableCombination.findFirst({
+        where: { id: combinationId, venueId, isActive: true },
+        include: INCLUDE_MEMBERS,
+      });
+      if (!row) return null;
+      if (partySize < row.minSeats || partySize > row.maxSeats) return null;
+      const tableIds = [...new Set(row.members.map((m) => m.tableId))].sort();
+      if (tableIds.length < 2 || !tableIds[0]) return null;
+      const bookableCount = await tx.table.count({
+        where: { ...bookableTableWhere(venueId), id: { in: tableIds } },
+      });
+      if (bookableCount !== tableIds.length) return null;
+      return {
+        combinationId: row.id,
+        name: row.name,
+        tableId: tableIds[0],
+        tableIds,
+        minSeats: row.minSeats,
+        maxSeats: row.maxSeats,
+      };
     });
-    if (!row) return null;
-    if (partySize < row.minSeats || partySize > row.maxSeats) return null;
-    const tableIds = [...new Set(row.members.map((m) => m.tableId))].sort();
-    if (tableIds.length < 2 || !tableIds[0]) return null;
-    const bookableCount = await prisma.table.count({
-      where: { ...bookableTableWhere(venueId), id: { in: tableIds } },
-    });
-    if (bookableCount !== tableIds.length) return null;
-    return {
-      combinationId: row.id,
-      name: row.name,
-      tableId: tableIds[0],
-      tableIds,
-      minSeats: row.minSeats,
-      maxSeats: row.maxSeats,
-    };
   },
 };
