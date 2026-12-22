@@ -95,6 +95,26 @@ export function estimateDuration(partySize: number, settings?: EngineSettings | 
   return largestRule.durationMinutes + extraTime;
 }
 
+/**
+ * Duration estimate for a booking starting in `service`: uses the service's own
+ * `durationRules` when non-empty, otherwise falls back identically to
+ * `estimateDuration(partySize, settings)` (#12842).
+ */
+export function estimateDurationForService(
+  partySize: number,
+  settings?: EngineSettings | null,
+  service?: { durationRules?: readonly DurationRule[] } | null
+): number {
+  const serviceRules = service?.durationRules;
+  if (serviceRules && serviceRules.length > 0) {
+    return estimateDuration(partySize, {
+      ...settings,
+      durationRules: [...serviceRules],
+    });
+  }
+  return estimateDuration(partySize, settings);
+}
+
 export function filterSuitableTables<T extends TableFilter>(
   tables: T[],
   partySize: number,

@@ -720,7 +720,7 @@ export async function impactInTransactionV2(
   ]);
   const next = withClosureV2(state.effective, target, alongside);
   const issues: (ConfigIssueV2 | ReferenceIssue)[] = [
-    ...validateConfigV2(next),
+    ...validateConfigV2(next, { venueMaxPartySize: state.venueMaxPartySize ?? null }),
     ...referenceIssuesV2(next, new Set(tables.map((t) => t.id)), sections.ids),
   ];
   if (issues.length > 0) return { kind: "invalid", issues };

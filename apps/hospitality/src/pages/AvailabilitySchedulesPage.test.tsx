@@ -184,4 +184,63 @@ describe("AvailabilitySchedulesPage", () => {
     expect(alert).toHaveTextContent("Version mismatch on save.");
     expect(alert).not.toHaveTextContent("Could not load availability configuration.");
   });
+
+  it("edits and clears per-service partyRange and durationRules in the cell editor (#12842)", async () => {
+    const first = renderPage();
+    // Open Monday Dinner cell editor
+    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
+
+    // Edit partyRange min/max and add a durationRule
+    fireEvent.change(screen.getByLabelText("Min party size"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Max party size"), { target: { value: "6" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add turn time rule" }));
+    fireEvent.change(screen.getByLabelText("From guests"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("To guests"), { target: { value: "4" } });
+    fireEvent.change(screen.getByLabelText("Minutes"), { target: { value: "105" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(saveMutate).toHaveBeenCalledTimes(1));
+    const firstSaved =
+      saveMutate.mock.calls[0]?.[0]?.body.changes.upsert.weeklyScheduleServices.find(
+        (r: { id: string }) => r.id === "wss-1"
+      );
+    expect(firstSaved.rules).toMatchObject({
+      partyRange: { min: 2, max: 6 },
+      durationRules: [{ minPartySize: 1, maxPartySize: 4, durationMinutes: 105 }],
+    });
+
+    // Re-render with those saved rules and clear both fields
+    first.unmount();
+    useConfigV2.mockReturnValue({
+      data: {
+        ...BASE_V2,
+        config: {
+          ...BASE_V2.config,
+          weeklyScheduleServices: BASE_V2.config.weeklyScheduleServices.map((r) =>
+            r.id === "wss-1" ? firstSaved : r
+          ),
+        },
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    saveMutate.mockClear();
+    renderPage();
+    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
+    fireEvent.change(screen.getByLabelText("Min party size"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Max party size"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Clear turn time rules" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(saveMutate).toHaveBeenCalledTimes(1));
+    const clearedSaved =
+      saveMutate.mock.calls[0]?.[0]?.body.changes.upsert.weeklyScheduleServices.find(
+        (r: { id: string }) => r.id === "wss-1"
+      );
+    expect(clearedSaved.rules?.partyRange).toBeUndefined();
+    expect(clearedSaved.rules?.durationRules).toBeUndefined();
+  });
 });

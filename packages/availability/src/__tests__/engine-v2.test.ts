@@ -285,4 +285,68 @@ describe("engine-v2", () => {
     expect(overlap.everyDate).toBe(true);
     expect(overlap.by.map((b) => b.ruleId)).toEqual(["exc-day"]);
   });
+
+  it("applies per-service partyRange and durationRules in V2 pipeline and slot listing (#12842)", () => {
+    const config = baseConfig({
+      weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+        id: `wss-${weekday}`,
+        weeklyScheduleId: "ws-default",
+        venueServiceId: "vs-dinner",
+        weekday,
+        opensAt: 1020, // 17:00
+        lastSeatingAt: 1200, // 20:00
+        closesAt: 1320, // 22:00
+        seating: { version: 1 as const, interval: 60 },
+        bookingTypes: ["online", "phone"] as ("online" | "phone")[],
+        rules: {
+          version: 1 as const,
+          partyRange: { min: 2, max: 3 },
+          durationRules: [{ minPartySize: 1, maxPartySize: 4, durationMinutes: 150 }],
+        },
+      })),
+    });
+    const snap: BookingSnapshotV2 = {
+      ...makeSnapshot(config),
+      settings: {
+        defaultReservationDuration: 60,
+        maxPartySize: 6,
+        durationRules: [{ minPartySize: 1, maxPartySize: 4, durationMinutes: 60 }],
+      },
+      reservations: [
+        {
+          id: "r-1900",
+          tableId: "t1",
+          startTime: new Date("2026-11-02T19:00:00.000Z"),
+          endTime: new Date("2026-11-02T20:00:00.000Z"),
+          partySize: 2,
+        },
+      ],
+    };
+
+    // partyRange.max = 3 tightens venue maxPartySize = 6 (test at 20:00 where t1 is free)
+    expect(
+      runPipelineV2(
+        snap,
+        { start: new Date("2026-11-02T20:00:00.000Z"), partySize: 4, channel: "online" },
+        now
+      )
+    ).toMatchObject({ outcome: "unavailable", code: "party_size", stoppedAt: 4 });
+    expect(
+      runPipelineV2(
+        snap,
+        { start: new Date("2026-11-02T20:00:00.000Z"), partySize: 1, channel: "phone" },
+        now
+      )
+    ).toMatchObject({ outcome: "needs_override", code: "party_size", stoppedAt: 4 });
+
+    // durationRules = 150 min makes 17:00 run to 19:30, conflicting with 19:00 booking on t1
+    const slots = listSlotsV2(snap, "2026-11-02", 2, "online", now);
+    expect(slots.find((s) => s.minute === 1020)).toMatchObject({
+      available: false,
+      reason: "no_table",
+    });
+    expect(slots.find((s) => s.minute === 1200)).toMatchObject({
+      available: true,
+    });
+  });
 });

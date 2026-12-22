@@ -446,4 +446,75 @@ describe("runPipeline", () => {
       code: "after_last_seating",
     });
   });
+
+  describe("per-service partyRange (#12842)", () => {
+    const withPartyRange = (partyRange: { min?: number; max?: number }, venueMax?: number) =>
+      snapshot({
+        settings: venueMax !== undefined ? { maxPartySize: venueMax } : null,
+        config: {
+          ...CONFIG,
+          scheduleServices: [
+            {
+              ...CONFIG.scheduleServices[0]!,
+              rules: { version: 1, partyRange },
+            },
+            CONFIG.scheduleServices[1]!,
+          ],
+        },
+      });
+
+    it("tightens venue maxPartySize (stops online / soft-limits phone at Gate 4)", () => {
+      const snap = withPartyRange({ max: 2 }, 8);
+
+      const onlineOver = runPipeline(snap, online("17:30", 3), NOW);
+      expect(onlineOver).toMatchObject({
+        outcome: "unavailable",
+        code: "party_size",
+        stoppedAt: 4,
+      });
+      expect(onlineOver.steps[3]?.facts).toMatchObject({ maxPartySize: 2, partySize: 3 });
+
+      const phoneOver = runPipeline(snap, phone("17:30", 3), NOW);
+      expect(phoneOver).toMatchObject({
+        outcome: "needs_override",
+        code: "party_size",
+        stoppedAt: 4,
+      });
+      expect(phoneOver.softLimits).toEqual(["party_size"]);
+
+      expect(runPipeline(snap, online("17:30", 2), NOW).outcome).toBe("available");
+    });
+
+    it("never raises venue maxPartySize even on an unvalidated snapshot", () => {
+      const snap = withPartyRange({ max: 10 }, 2);
+      const onlineOver = runPipeline(snap, online("17:30", 3), NOW);
+      expect(onlineOver).toMatchObject({
+        outcome: "unavailable",
+        code: "party_size",
+        stoppedAt: 4,
+      });
+      expect(onlineOver.steps[3]?.facts).toMatchObject({ maxPartySize: 2 });
+    });
+
+    it("enforces partyRange.min as a party_size soft limit at Gate 4", () => {
+      const snap = withPartyRange({ min: 3, max: 6 }, 8);
+
+      const onlineUnder = runPipeline(snap, online("17:30", 2), NOW);
+      expect(onlineUnder).toMatchObject({
+        outcome: "unavailable",
+        code: "party_size",
+        stoppedAt: 4,
+      });
+      expect(onlineUnder.steps[3]?.facts).toMatchObject({ minPartySize: 3, maxPartySize: 6 });
+
+      const phoneUnder = runPipeline(snap, phone("17:30", 2), NOW);
+      expect(phoneUnder).toMatchObject({
+        outcome: "needs_override",
+        code: "party_size",
+        stoppedAt: 4,
+      });
+
+      expect(runPipeline(snap, online("17:30", 3), NOW).outcome).toBe("available");
+    });
+  });
 });

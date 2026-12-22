@@ -1,0 +1,35 @@
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-sm);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--rialto-space-sm);
+  align-items: end;
+}
+
+.ruleList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-sm);
+}
+
+.ruleRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)) auto;
+  gap: var(--rialto-space-sm);
+  align-items: end;
+  padding: var(--rialto-space-sm);
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-default);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-xs);
+  align-items: center;
+}

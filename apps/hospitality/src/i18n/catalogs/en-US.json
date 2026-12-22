@@ -6246,6 +6246,19 @@
       "loading": "Loading availability…",
       "overlaps": "Overlaps {{span}}.",
       "conflictRefresh": "Another change conflicts with these dates. Refresh to review and resolve it."
+    },
+    "serviceRules": {
+      "partyRangeHint": "Party size range (optional). Maximum can only lower the venue limit.",
+      "partyMin": "Min party size",
+      "partyMax": "Max party size",
+      "durationRulesHint": "Turn times by party size (optional). Leave empty to use venue defaults.",
+      "durationMinParty": "From guests",
+      "durationMaxParty": "To guests",
+      "durationMinutes": "Minutes",
+      "addDurationRule": "Add turn time rule",
+      "removeDurationRule": "Remove turn time rule {{index}}",
+      "clearDurationRules": "Clear turn time rules",
+      "exceptionServicesHeading": "Service overrides"
     }
   }
 }

@@ -152,18 +152,25 @@ function resolveDayGate({ day, kept }: Context): GateOutcome {
 
 function serviceFilter({ service, request, snapshot }: Context): GateOutcome {
   if (!service) return skip("no_service_at_time");
-  const maxPartySize = snapshot.settings?.maxPartySize ?? null;
-  const facts = {
+  const venueMax = snapshot.settings?.maxPartySize ?? null;
+  const serviceMax = service.partyRange?.max ?? null;
+  const maxPartySize =
+    venueMax !== null && serviceMax !== null
+      ? Math.min(venueMax, serviceMax)
+      : (serviceMax ?? venueMax);
+  const minPartySize = service.partyRange?.min ?? null;
+  const facts: GateFacts = {
     venueServiceId: service.venueServiceId,
     serviceName: service.name,
     channel: request.channel,
     partySize: request.partySize,
     maxPartySize,
+    ...(minPartySize !== null ? { minPartySize } : {}),
   };
   if (!service.bookingTypes.includes(request.channel)) return stop("channel_not_offered", facts);
-  return maxPartySize !== null && request.partySize > maxPartySize
-    ? soft("party_size", facts)
-    : pass(facts);
+  const overMax = maxPartySize !== null && request.partySize > maxPartySize;
+  const underMin = minPartySize !== null && request.partySize < minPartySize;
+  return overMax || underMin ? soft("party_size", facts) : pass(facts);
 }
 
 function seatingTimes({ service, request, minute, serviceDate, snapshot }: Context): GateOutcome {

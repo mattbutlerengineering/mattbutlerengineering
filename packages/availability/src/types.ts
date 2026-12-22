@@ -5,7 +5,7 @@
  * See docs/features/venue-availability/architecture.md and ADR-029 (service day).
  */
 
-import type { ScheduleService } from "@mbe/types";
+import type { DurationRule, PartyRange, ScheduleService } from "@mbe/types";
 
 /** Venue-local civil date "YYYY-MM-DD". Never an instant. */
 export type ServiceDate = string;
@@ -22,6 +22,10 @@ export interface ResolvedService extends Pick<
   pacing?: { covers: number; windowMinutes: number };
   /** Minutes a table stays empty after a booking of this service ends; absent means 0. */
   bufferMinutes?: number;
+  /** Per-service party size bounds tightening `Venue.settings.maxPartySize` (#12842). */
+  partyRange?: PartyRange;
+  /** Per-service turn-time rules overriding `Venue.settings.durationRules` for bookings starting in this service (#12842). */
+  durationRules?: DurationRule[];
 }
 
 export const WEEKDAYS = [

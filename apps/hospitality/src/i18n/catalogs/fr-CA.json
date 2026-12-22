@@ -6385,6 +6385,19 @@
       "loading": "Chargement de la disponibilité…",
       "overlaps": "Chevauche {{span}}.",
       "conflictRefresh": "Un autre changement entre en conflit avec ces dates. Actualisez pour le résoudre."
+    },
+    "serviceRules": {
+      "partyRangeHint": "Taille de groupe (facultatif). Le maximum ne peut que réduire la limite de l’établissement.",
+      "partyMin": "Groupe minimum",
+      "partyMax": "Groupe maximum",
+      "durationRulesHint": "Durées de rotation par groupe (facultatif). Laissez vide pour utiliser les valeurs par défaut.",
+      "durationMinParty": "De convives",
+      "durationMaxParty": "À convives",
+      "durationMinutes": "Minutes",
+      "addDurationRule": "Ajouter une règle de durée",
+      "removeDurationRule": "Retirer la règle de durée {{index}}",
+      "clearDurationRules": "Effacer les règles de durée",
+      "exceptionServicesHeading": "Paramètres par service"
     }
   }
 }

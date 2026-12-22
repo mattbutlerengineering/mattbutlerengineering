@@ -29,6 +29,14 @@ import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { ServicePacingFields } from "../components/availability/ServicePacingFields.js";
+import {
+  ServicePartyAndDurationFields,
+  buildServiceRulesPatch,
+  durationRulesToDraft,
+  partyRangeToDraft,
+  type DurationRuleDraft,
+  type PartyRangeDraft,
+} from "../components/availability/ServicePartyAndDurationFields.js";
 import { availabilityPath } from "../components/availability/availability-address.js";
 import {
   WEEKDAY_ORDER,
@@ -59,6 +67,8 @@ interface EditingCell {
   pacingCovers: string;
   pacingWindow: number;
   buffer: string | undefined;
+  partyRange: PartyRangeDraft;
+  durationRules: DurationRuleDraft[];
 }
 
 function toHHMM(minutes: number): string {
@@ -159,6 +169,8 @@ export function AvailabilitySchedulesPage() {
         existing?.rules?.bufferMinutes !== undefined
           ? String(existing.rules.bufferMinutes)
           : undefined,
+      partyRange: partyRangeToDraft(existing?.rules?.partyRange),
+      durationRules: durationRulesToDraft(existing?.rules?.durationRules),
     });
   };
 
@@ -172,18 +184,13 @@ export function AvailabilitySchedulesPage() {
       ...(editingCell.online ? (["online"] as const) : []),
       ...(editingCell.phone ? (["phone"] as const) : []),
     ];
-    const pacingCovers = Number(editingCell.pacingCovers);
-    const bufferNum = editingCell.buffer ? Number(editingCell.buffer) : undefined;
-    const rules =
-      (pacingCovers > 0 ? 1 : 0) + (bufferNum !== undefined ? 1 : 0) > 0
-        ? {
-            version: 1 as const,
-            ...(pacingCovers > 0
-              ? { pacing: { covers: pacingCovers, windowMinutes: editingCell.pacingWindow } }
-              : {}),
-            ...(bufferNum !== undefined ? { bufferMinutes: bufferNum } : {}),
-          }
-        : undefined;
+    const rules = buildServiceRulesPatch({
+      pacingCovers: editingCell.pacingCovers,
+      pacingWindow: editingCell.pacingWindow,
+      buffer: editingCell.buffer,
+      partyRange: editingCell.partyRange,
+      durationRules: editingCell.durationRules,
+    });
 
     const patch: WeekdayServicePatch = {
       opensAt,
@@ -750,6 +757,15 @@ export function AvailabilitySchedulesPage() {
               }
               buffer={editingCell.buffer}
               onBufferChange={(buffer) => setEditingCell({ ...editingCell, buffer })}
+            />
+            <ServicePartyAndDurationFields
+              idScope={`v2-${editingCell.venueServiceId}-${editingCell.weekday}`}
+              partyRange={editingCell.partyRange}
+              onPartyRangeChange={(partyRange) => setEditingCell({ ...editingCell, partyRange })}
+              durationRules={editingCell.durationRules}
+              onDurationRulesChange={(durationRules) =>
+                setEditingCell({ ...editingCell, durationRules })
+              }
             />
           </Stack>
         </Drawer>

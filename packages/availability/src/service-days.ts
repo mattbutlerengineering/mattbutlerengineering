@@ -68,6 +68,12 @@ function toResolved(
     ...("rules" in service && service.rules?.bufferMinutes
       ? { bufferMinutes: service.rules.bufferMinutes }
       : {}),
+    ...("rules" in service && service.rules?.partyRange
+      ? { partyRange: service.rules.partyRange }
+      : {}),
+    ...("rules" in service && service.rules?.durationRules?.length
+      ? { durationRules: service.rules.durationRules }
+      : {}),
   };
 }
 
@@ -110,6 +116,8 @@ export function servicesOn(
       bookingTypes: hours.bookingTypes,
       ...(row.rules?.pacing ? { pacing: row.rules.pacing } : {}),
       ...(row.rules?.bufferMinutes ? { bufferMinutes: row.rules.bufferMinutes } : {}),
+      ...(row.rules?.partyRange ? { partyRange: row.rules.partyRange } : {}),
+      ...(row.rules?.durationRules?.length ? { durationRules: row.rules.durationRules } : {}),
     });
   }
   if (result.length > 1) result.sort((a, b) => a.opensAt - b.opensAt);

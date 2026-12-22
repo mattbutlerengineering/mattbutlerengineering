@@ -46,7 +46,13 @@ export type ConfigIssueCodeV2 =
   | "different_hours_empty"
   | "pacing_cap_single_date_only"
   | "pacing_cap_different_hours_only"
-  | "block_conflict";
+  | "block_conflict"
+  | "party_range_exceeds_venue_max";
+
+export interface ValidateConfigV2Options {
+  /** Venue-wide maximum party size (`Venue.settings.maxPartySize`); per-service `partyRange.max` may never exceed it (#12842). */
+  venueMaxPartySize?: number | null;
+}
 
 export type SharedBlockTarget =
   | { targetKind: "venue" }
@@ -172,7 +178,28 @@ function defaultScheduleIssues(config: AvailabilityConfigV2): ConfigIssueV2[] {
     );
 }
 
-function weeklyScheduleServiceIssues(config: AvailabilityConfigV2): ConfigIssueV2[] {
+function partyRangeIssues(
+  rules: { partyRange?: { min?: number; max?: number } } | undefined,
+  path: string,
+  venueMaxPartySize: number | null | undefined
+): ConfigIssueV2[] {
+  const max = rules?.partyRange?.max;
+  if (venueMaxPartySize != null && max != null && max > venueMaxPartySize) {
+    return [
+      issue(
+        `${path}.rules.partyRange.max`,
+        "party_range_exceeds_venue_max",
+        `Party size maximum cannot exceed the venue maximum (${venueMaxPartySize}).`
+      ),
+    ];
+  }
+  return [];
+}
+
+function weeklyScheduleServiceIssues(
+  config: AvailabilityConfigV2,
+  venueMaxPartySize?: number | null
+): ConfigIssueV2[] {
   const issues: ConfigIssueV2[] = [];
   const byScheduleAndDay = new Map<
     string,
@@ -183,6 +210,7 @@ function weeklyScheduleServiceIssues(config: AvailabilityConfigV2): ConfigIssueV
     const row = config.weeklyScheduleServices[i]!;
     const path = `weeklyScheduleServices[${i}]`;
     issues.push(...hoursIssues({ path, hours: row }));
+    issues.push(...partyRangeIssues(row.rules, path, venueMaxPartySize));
     const key = `${row.weeklyScheduleId}:${row.weekday}`;
     const list = byScheduleAndDay.get(key) ?? [];
     list.push({ index: i, venueServiceId: row.venueServiceId, hours: row, weekday: row.weekday });
@@ -270,7 +298,10 @@ function rawExceptionFieldIssues(input: unknown): ConfigIssueV2[] {
   return out;
 }
 
-function dateExceptionIssues(config: AvailabilityConfigV2): ConfigIssueV2[] {
+function dateExceptionIssues(
+  config: AvailabilityConfigV2,
+  venueMaxPartySize?: number | null
+): ConfigIssueV2[] {
   const issues: ConfigIssueV2[] = [];
   const liveSchedules = new Set(
     config.weeklySchedules.filter((s) => !s.archivedAt).map((s) => s.id)
@@ -309,6 +340,16 @@ function dateExceptionIssues(config: AvailabilityConfigV2): ConfigIssueV2[] {
           hours: s,
         }));
         issues.push(...pathed.flatMap(hoursIssues), ...overlapIssues(pathed));
+        for (let j = 0; j < exc.services.services.length; j++) {
+          const svc = exc.services.services[j]!;
+          issues.push(
+            ...partyRangeIssues(
+              svc.rules,
+              `dateExceptions[${i}].services.services[${j}]`,
+              venueMaxPartySize
+            )
+          );
+        }
       } else if (exc.pacingCap == null && exc.bookingOpensAt == null) {
         issues.push(
           issue(
@@ -573,7 +614,10 @@ function availabilityBlockIssues(config: AvailabilityConfigV2): ConfigIssueV2[] 
   return issues;
 }
 
-export function validateConfigV2(input: unknown): ConfigIssueV2[] {
+export function validateConfigV2(
+  input: unknown,
+  options?: ValidateConfigV2Options
+): ConfigIssueV2[] {
   const rawIssues = rawExceptionFieldIssues(input);
   const parsed = AvailabilityConfigV2Schema.safeParse(input);
   if (!parsed.success) {
@@ -583,11 +627,12 @@ export function validateConfigV2(input: unknown): ConfigIssueV2[] {
     ];
   }
   const config = parsed.data;
+  const venueMax = options?.venueMaxPartySize;
   return [
     ...rawIssues,
     ...defaultScheduleIssues(config),
-    ...weeklyScheduleServiceIssues(config),
-    ...dateExceptionIssues(config),
+    ...weeklyScheduleServiceIssues(config, venueMax),
+    ...dateExceptionIssues(config, venueMax),
     ...availabilityBlockIssues(config),
   ];
 }

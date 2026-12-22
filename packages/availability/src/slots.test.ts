@@ -611,4 +611,66 @@ describe("listSlots ↔ runPipeline agreement (review follow-ups)", () => {
       expect(cached(req, NOW)).toEqual(runPipeline(closed, req, NOW));
     }
   });
+
+  it("uses per-service durationRules for table conflict end time, falling back identically to venue settings (#12842)", () => {
+    const venueSettings = {
+      durationRules: [{ minPartySize: 1, maxPartySize: 4, durationMinutes: 60 }],
+    };
+    // Existing booking on t-4 from 18:15 to 19:30.
+    // A new booking at 17:00:
+    // - with venue rule (60 min): ends 18:00 -> NO conflict with 18:15
+    // - with service rule (120 min): ends 19:00 -> CONFLICTS with 18:15
+    const reservation = {
+      id: "r-later",
+      tableId: "t-4",
+      startTime: at("18:15"),
+      endTime: at("19:30"),
+      partySize: 4,
+    };
+
+    const withoutServiceRules = snapshot({
+      settings: venueSettings,
+      reservations: [reservation],
+    });
+    const [slotFallback] = listSlots(withoutServiceRules, DATE, 3, "online", NOW);
+    expect(slotFallback).toMatchObject({
+      available: true,
+      tables: [expect.objectContaining({ id: "t-4" })],
+    });
+
+    const withEmptyServiceRules = snapshot({
+      settings: venueSettings,
+      reservations: [reservation],
+      config: {
+        ...CONFIG,
+        scheduleServices: [
+          { ...CONFIG.scheduleServices[0]!, rules: { version: 1, durationRules: [] } },
+          CONFIG.scheduleServices[1]!,
+        ],
+      },
+    });
+    expect(listSlots(withEmptyServiceRules, DATE, 3, "online", NOW)).toEqual(
+      listSlots(withoutServiceRules, DATE, 3, "online", NOW)
+    );
+
+    const withServiceRules = snapshot({
+      settings: venueSettings,
+      reservations: [reservation],
+      config: {
+        ...CONFIG,
+        scheduleServices: [
+          {
+            ...CONFIG.scheduleServices[0]!,
+            rules: {
+              version: 1,
+              durationRules: [{ minPartySize: 1, maxPartySize: 4, durationMinutes: 120 }],
+            },
+          },
+          CONFIG.scheduleServices[1]!,
+        ],
+      },
+    });
+    const [slotOverridden] = listSlots(withServiceRules, DATE, 3, "online", NOW);
+    expect(slotOverridden).toMatchObject({ available: false, reason: "no_table", tables: [] });
+  });
 });
