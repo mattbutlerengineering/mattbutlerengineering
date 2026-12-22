@@ -1,14 +1,11 @@
 // ── Branch Protection ───────────────────────────────────────────────
 // Managed via GitHub UI / gh CLI — the @pulumi/github provider hangs
 // on both create and import for BranchProtection resources.
-// Desired config is documented here for reference:
 //
-//   pattern: main
-//   requiredPullRequestReviews: 1 approval, dismiss stale
-//   requiredStatusChecks: strict, contexts: [Prepare, Dockerfile Lint,
-//     Container Security Scan, Lint, Typecheck, Architecture Audit,
-//     Build, Test (Node 22), Validate Migrations]
-//   enforceAdmins: true
-//   requiredLinearHistory: true
-//   allowsForcePushes: false
-//   allowsDeletions: false
+// Desired config lives in ./github-branch-protection.json (single source
+// of truth shared with scripts/check-live-infra-drift.mjs and
+// .github/workflows/infra-drift-audit.yml). No Pulumi resource is created
+// here so editing the contract never triggers a replacement.
+import branchProtectionContract from "./github-branch-protection.json";
+
+export { branchProtectionContract };
