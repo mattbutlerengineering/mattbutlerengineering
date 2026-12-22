@@ -46,7 +46,7 @@ describe("createHoldDepositVoider", () => {
 
     await voider.voidDeposit("dep-1");
 
-    expect(deposits.refund).toHaveBeenCalledWith("dep-1");
+    expect(deposits.refund).toHaveBeenCalledWith("dep-1", { onlyUnlinked: true });
     expect(payments.cancelPaymentIntent).not.toHaveBeenCalled();
   });
 
@@ -123,5 +123,40 @@ describe("createHoldDepositVoider", () => {
     expect(mockDepositDb.deleteMany).toHaveBeenCalledWith({
       where: { id: "dep-1", status: "pending", reservationId: null },
     });
+  });
+
+  it("drops a pending SetupIntent deposit when Stripe reports setup_intent_unexpected_state", async () => {
+    const { StripeOperationError } = await import("./stripe.js");
+    deposits.getById.mockResolvedValueOnce(
+      deposit({
+        status: "pending",
+        stripePaymentIntentId: null,
+        stripeSetupIntentId: "seti_succeeded",
+      })
+    );
+    payments.cancelSetupIntent.mockRejectedValueOnce(
+      new StripeOperationError(
+        { code: "setup_intent_unexpected_state", message: "already succeeded" },
+        "StripeInvalidRequestError",
+        false
+      )
+    );
+
+    await voider.voidDeposit("dep-1");
+
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(mockDepositDb.deleteMany).toHaveBeenCalledWith({
+      where: { id: "dep-1", status: "pending", reservationId: null },
+    });
+  });
+
+  it("no-ops when held refund loses CAS because confirmHold linked a reservation", async () => {
+    const { DepositConcurrentUpdateError } = await import("./deposit.js");
+    deposits.getById
+      .mockResolvedValueOnce(deposit({ status: "held", reservationId: null }))
+      .mockResolvedValueOnce(deposit({ status: "held", reservationId: "res-1" }));
+    deposits.refund.mockRejectedValueOnce(new DepositConcurrentUpdateError("dep-1", "refund"));
+
+    await expect(voider.voidDeposit("dep-1")).resolves.toBeUndefined();
   });
 });

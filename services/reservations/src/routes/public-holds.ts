@@ -210,7 +210,7 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
         before: (request, reply) =>
           readSessionId(request, reply, "release") === null ? reply : undefined,
       },
-      async (request, reply) => {
+      async (request, reply, { venueId }) => {
         const { holdId } = request.params;
         const ip = request.ip;
         const sessionId = sessionIdOf(request);
@@ -222,11 +222,11 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
         // A guest who walks away releases what they authorised for this hold (ADR-040). Only the
         // owning session may, the same proof `release` itself checks.
         const hold = await holdService.getById(holdId);
-        if (!hold) {
-          // Either the hold is gone, or it expired and `getById` already attempted to release its
-          // deposit (deleting the row if that succeeded, or keeping the row for retry if Stripe
-          // failed). Never fall through to `release`, which would delete a kept expired hold and
-          // strand its authorised deposit under RLS.
+        if (!hold || hold.venueId !== venueId) {
+          // Either the hold is gone (or belongs to another venue), or it expired and `getById`
+          // already attempted to release its deposit (deleting the row if that succeeded, or
+          // keeping the row for retry if Stripe failed). Never fall through to `release`, which
+          // would delete a kept expired hold and strand its authorised deposit under RLS.
           return reply.status(204).send();
         }
         if (hold.sessionId === sessionId) {

@@ -561,7 +561,11 @@ export class DepositService {
    */
   async refund(
     depositId: string,
-    options: { skipStripeCancel?: boolean; actor?: ReservationEventActor } = {}
+    options: {
+      skipStripeCancel?: boolean;
+      onlyUnlinked?: boolean;
+      actor?: ReservationEventActor;
+    } = {}
   ): Promise<Deposit> {
     const deposit = await this._requireDeposit(depositId);
     transitionDeposit(deposit.status, "refunded"); // throws if invalid
@@ -572,7 +576,8 @@ export class DepositService {
       depositId,
       deposit.status,
       { status: "refunded", refundedAt: new Date() },
-      options.actor ?? (options.skipStripeCancel ? STRIPE_WEBHOOK_ACTOR : SYSTEM_ACTOR)
+      options.actor ?? (options.skipStripeCancel ? STRIPE_WEBHOOK_ACTOR : SYSTEM_ACTOR),
+      options.onlyUnlinked ? { reservationId: null } : undefined
     );
 
     if (count === 0) {
@@ -1614,12 +1619,13 @@ export class DepositService {
     depositId: string,
     fromStatus: DepositStatus,
     data: Prisma.DepositUpdateManyMutationInput & { status: DepositStatus },
-    actor: ReservationEventActor
+    actor: ReservationEventActor,
+    extraWhere?: Prisma.DepositWhereInput
   ): Promise<number> {
     const venueId = getCurrentVenueId();
     return inVenueTransaction(prisma, venueId, async (tx) => {
       const { count } = await tx.deposit.updateMany({
-        where: { id: depositId, status: fromStatus },
+        where: { id: depositId, status: fromStatus, ...extraWhere },
         data,
       });
       if (count > 0) {
