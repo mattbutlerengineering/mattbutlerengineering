@@ -1,22 +1,22 @@
 {
   "schema": "acmm-metrics/v1",
-  "generatedAt": "2026-12-21T11:39:13.914Z",
+  "generatedAt": "2026-12-22T11:07:32.869Z",
   "level": 6,
   "levelName": "Fully Autonomous",
   "role": "Strategist",
   "summary": {
-    "detected": 81,
+    "detected": 83,
     "total": 83,
-    "coverage": 0.9759036144578314
+    "coverage": 1
   },
   "prerequisites": {
     "met": 8,
     "total": 8
   },
   "behavioral": {
-    "ciFlakeRate": 0.047,
-    "agentPrAcceptanceRate": 0.9487554904831625,
-    "agentPrRevertRate": 0.0030864197530864196,
+    "ciFlakeRate": 0.05305305305305305,
+    "agentPrAcceptanceRate": 0.9474474474474475,
+    "agentPrRevertRate": 0.003169572107765452,
     "evalPassRate": 0.8,
     "evalsStale": false,
     "evalsLastRun": "2026-11-28T05:41:11.853Z",
@@ -886,9 +886,27 @@
       "level": 6,
       "detected": 81,
       "total": 83
+    },
+    {
+      "date": "2026-12-22",
+      "level": 6,
+      "detected": 83,
+      "total": 83
     }
   ],
   "recentAgentChanges": [
+    {
+      "number": 13009,
+      "title": "feat(hospitality): add Host Stand bot awareness, visible ContextChip, and actionable PreServiceNudges (#12944)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13009",
+      "mergedAt": "2026-12-21T20:48:20Z"
+    },
+    {
+      "number": 12991,
+      "title": "fix(hospitality): extend hero scrim across full subheading band over pale facade (#12955)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12991",
+      "mergedAt": "2026-12-21T14:38:19Z"
+    },
     {
       "number": 12990,
       "title": "fix(hospitality): wire Host Stand seating presence and clear sticky touch focus (#12988)",
@@ -996,18 +1014,6 @@
       "title": "feat: pre-service nudges for overbooking, VIP arrivals and 86'd items (mbe-feature-drain #12054)",
       "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12859",
       "mergedAt": "2026-12-19T20:54:52Z"
-    },
-    {
-      "number": 12852,
-      "title": "perf(ci): skip the E2E dispatch a diff with no app change cannot use (mbe-dev-speed)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12852",
-      "mergedAt": "2026-12-19T20:43:12Z"
-    },
-    {
-      "number": 12854,
-      "title": "fix(agent-core): let claude-cli adapter run as root and close child stdin (mbe-feature-drain #11776)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12854",
-      "mergedAt": "2026-12-19T20:12:38Z"
     }
   ],
   "detectedByLevel": {
@@ -1015,21 +1021,21 @@
     "3": 5,
     "4": 7,
     "5": 7,
-    "6": 6
+    "6": 7
   },
   "behavioralGates": [
     {
       "level": 3,
       "name": "ci-flake-rate",
       "passed": true,
-      "value": 0.047,
+      "value": 0.05305305305305305,
       "threshold": 0.2
     },
     {
       "level": 4,
       "name": "agent-pr-acceptance",
       "passed": true,
-      "value": 0.9487554904831625,
+      "value": 0.9474474474474475,
       "threshold": 0.5
     },
     {
@@ -1043,14 +1049,14 @@
       "level": 6,
       "name": "agent-pr-revert-rate",
       "passed": true,
-      "value": 0.0030864197530864196,
+      "value": 0.003169572107765452,
       "threshold": 0.1
     },
     {
       "level": 6,
       "name": "human-touch-ratio",
       "passed": true,
-      "value": 0.047839506172839504,
+      "value": 0.05229793977812995,
       "threshold": 0.5
     }
   ]
