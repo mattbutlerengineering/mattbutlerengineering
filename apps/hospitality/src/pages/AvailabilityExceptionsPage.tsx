@@ -646,7 +646,8 @@ export function AvailabilityExceptionsPage() {
               });
             } else {
               void configQuery.refetch();
-              toast({ title: t("alertTitle.saveFailed"), variant: "error" });
+              scope.refresh();
+              toast({ title: t("alertTitle.reopenFailed"), variant: "error" });
             }
           }}
           onEditHours={(date) => {

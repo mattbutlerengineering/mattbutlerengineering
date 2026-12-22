@@ -434,7 +434,29 @@ describe("AvailabilityExceptionsPage", () => {
 
     const firstKey = createClosure.mock.calls[0]![0].idempotencyKey;
     const secondKey = createClosure.mock.calls[1]![0].idempotencyKey;
+    expect(firstKey).toBeTruthy();
     expect(secondKey).toBe(firstKey);
+  });
+
+  it("mints a new idempotencyKey when the draft payload changes after a failure", async () => {
+    createClosure
+      .mockRejectedValueOnce({ problemDetails: { detail: "Network blip" } })
+      .mockResolvedValueOnce({ ruleId: "ex-new", outcomes: [] });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Add date exception" }));
+    fireEvent.change(screen.getByLabelText("Starts on"), { target: { value: "2027-08-01" } });
+    fireEvent.change(screen.getByLabelText("Ends on"), { target: { value: "2027-08-02" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save exception" }));
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
+
+    fireEvent.change(screen.getByLabelText("Ends on"), { target: { value: "2027-08-03" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save exception" }));
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(2));
+
+    const firstKey = createClosure.mock.calls[0]![0].idempotencyKey;
+    const secondKey = createClosure.mock.calls[1]![0].idempotencyKey;
+    expect(firstKey).toBeTruthy();
+    expect(secondKey).not.toBe(firstKey);
   });
 
   it("refetches config and alerts when holiday onReopen targets a missing exception", async () => {
@@ -457,7 +479,9 @@ describe("AvailabilityExceptionsPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Reopen stale" }));
     await waitFor(() => expect(refetch).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(/couldn't reopen/i)).toBeInTheDocument();
     expect(thenFn).not.toHaveBeenCalled();
+    expect(reopenClosure).not.toHaveBeenCalled();
   });
 
   it("clears drawer error when closing the drawer", async () => {
