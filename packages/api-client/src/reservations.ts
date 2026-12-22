@@ -22,8 +22,7 @@ import {
   ReservationStatusSchema,
   VenueThemeSchema,
   ManageReservationLookupSchema,
-  ReservationTimeUpgradeAuthorizationSchema,
-  TimeUpgradeAuthorizationViewSchema,
+  timeUpgradeEndpoints,
   autopilotProposalsEndpoints,
   endOfServiceEndpoints,
   lostDemandEndpoints,
@@ -542,28 +541,26 @@ export class ReservationsClient {
     token: string,
     body: CreateTimeUpgradeAuthorizationRequest
   ): Promise<ReservationTimeUpgradeAuthorization> {
-    const response = await this.client.request<{ data: ReservationTimeUpgradeAuthorization }>(
-      "/public/v1/reservations/manage/time-upgrade",
-      {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-        body: JSON.stringify(body),
-      },
-      z.object({ data: ReservationTimeUpgradeAuthorizationSchema })
-    );
-    return response.data;
+    return (
+      await this.client.call(
+        timeUpgradeEndpoints.create,
+        { body },
+        { headers: { Authorization: `Bearer ${token}` } }
+      )
+    ).data;
   }
 
   /**
    * Read the active time-upgrade authorization and withdrawal history for a reservation (#13118).
    */
   async getManagedTimeUpgrade(token: string): Promise<TimeUpgradeAuthorizationView> {
-    const response = await this.client.request<{ data: TimeUpgradeAuthorizationView }>(
-      "/public/v1/reservations/manage/time-upgrade",
-      { method: "GET", headers: { Authorization: `Bearer ${token}` } },
-      z.object({ data: TimeUpgradeAuthorizationViewSchema })
-    );
-    return response.data;
+    return (
+      await this.client.call(
+        timeUpgradeEndpoints.get,
+        { query: {} },
+        { headers: { Authorization: `Bearer ${token}` } }
+      )
+    ).data;
   }
 
   /**
@@ -574,16 +571,13 @@ export class ReservationsClient {
     authorizationId: string,
     body?: RevokeTimeUpgradeAuthorizationRequest
   ): Promise<ReservationTimeUpgradeAuthorization> {
-    const response = await this.client.request<{ data: ReservationTimeUpgradeAuthorization }>(
-      `/public/v1/reservations/manage/time-upgrade/${encodeURIComponent(authorizationId)}`,
-      {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-        body: body ? JSON.stringify(body) : undefined,
-      },
-      z.object({ data: ReservationTimeUpgradeAuthorizationSchema })
-    );
-    return response.data;
+    return (
+      await this.client.call(
+        timeUpgradeEndpoints.revoke,
+        { params: { authorizationId }, body },
+        { headers: { Authorization: `Bearer ${token}` } }
+      )
+    ).data;
   }
 
   /**
