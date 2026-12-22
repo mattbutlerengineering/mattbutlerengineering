@@ -177,4 +177,30 @@ describe("classifyError", () => {
     expect(result.status).toBe(500);
     expect(result.title).toBe("Database Error");
   });
+
+  it("classifies a ZodError as 400 Bad Request with field paths and issues", () => {
+    const err = new Error("zod parse failed") as TestError & {
+      issues: Array<{ path: Array<string | number>; message: string; code: string }>;
+    };
+    err.name = "ZodError";
+    err.issues = [
+      {
+        code: "custom",
+        path: ["tableIds"],
+        message: "At least two distinct tables are required",
+      },
+      {
+        code: "custom",
+        path: [],
+        message: "minSeats must be less than or equal to maxSeats",
+      },
+    ];
+    const result = classifyError(err);
+    expect(result.status).toBe(400);
+    expect(result.title).toBe("Bad Request");
+    expect(result.detail).toBe(
+      "Validation failed: 'tableIds' At least two distinct tables are required, minSeats must be less than or equal to maxSeats"
+    );
+    expect(result.extensions).toEqual({ details: { validation: err.issues } });
+  });
 });

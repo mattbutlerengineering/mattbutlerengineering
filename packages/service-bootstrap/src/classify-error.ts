@@ -13,6 +13,10 @@ interface CustomError extends Error {
     params?: Record<string, unknown>;
     message?: string;
   }>;
+  issues?: ReadonlyArray<{
+    path?: ReadonlyArray<PropertyKey>;
+    message?: string;
+  }>;
   details?: Record<string, unknown>;
 }
 
@@ -51,6 +55,12 @@ export function classifyError(err: unknown): ErrorClassification {
 
   if (e.validation) {
     return classifyValidationError(e);
+  }
+
+  // ZodError (from manual Schema.parse calls in route handlers after Ajv):
+  // match by name + issues array so service-bootstrap keeps zero zod dependency.
+  if (e.name === "ZodError" && Array.isArray(e.issues)) {
+    return classifyZodError(e.issues);
   }
 
   if (typeof e.statusCode === "number" && e.statusCode >= 400 && e.statusCode < 600) {
@@ -123,6 +133,22 @@ function classifyValidationError(e: CustomError): ErrorClassification {
     title: "Bad Request",
     detail: `Validation failed: ${validationMsgs.join(", ")}`,
     extensions: { details: { validation: e.validation } },
+  };
+}
+
+function classifyZodError(
+  issues: ReadonlyArray<{ path?: ReadonlyArray<PropertyKey>; message?: string }>
+): ErrorClassification {
+  const validationMsgs = issues.map((issue) => {
+    const field = (issue.path ?? []).map(String).join(".");
+    const fieldPrefix = field ? `'${field}' ` : "";
+    return `${fieldPrefix}${issue.message || "Invalid value"}`;
+  });
+  return {
+    status: 400,
+    title: "Bad Request",
+    detail: `Validation failed: ${validationMsgs.join(", ")}`,
+    extensions: { details: { validation: issues } },
   };
 }
 
