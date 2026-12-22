@@ -108,4 +108,77 @@ describe("useSeatReservation", () => {
     expect(second).toEqual({ kind: "in-flight" });
     expect(updateStatus).toHaveBeenCalledTimes(1);
   });
+
+  it("reassigns a CONFIRMED reservation before occupying the target table", async () => {
+    update.mockResolvedValue({ id: "r1", tableId: "t2", status: "CONFIRMED" });
+    const outcome = await run(
+      reservation({ status: "CONFIRMED", tableId: "t1" }),
+      table({ id: "t2" })
+    );
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledWith("r1", { tableId: "t2" });
+    expect(updateStatus).toHaveBeenCalledWith("t2", "OCCUPIED", "r1");
+    expect(outcome).toMatchObject({ kind: "seated" });
+    expect(invalidateQueries).toHaveBeenCalledTimes(2);
+  });
+
+  it("reassigns and confirms a PENDING reservation as two separate PATCHes", async () => {
+    update
+      .mockResolvedValueOnce({ id: "r1", tableId: "t2", status: "PENDING" })
+      .mockResolvedValueOnce({ id: "r1", tableId: "t2", status: "CONFIRMED" });
+    const outcome = await run(
+      reservation({ status: "PENDING", tableId: "t1" }),
+      table({ id: "t2" })
+    );
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(update).toHaveBeenNthCalledWith(1, "r1", { tableId: "t2" });
+    expect(update).toHaveBeenNthCalledWith(2, "r1", { status: "CONFIRMED" });
+    expect(updateStatus).toHaveBeenCalledWith("t2", "OCCUPIED", "r1");
+    expect(outcome).toMatchObject({ kind: "seated" });
+  });
+
+  it("maps a 409 on the reassign PATCH to table-unavailable even for a PENDING booking", async () => {
+    update.mockRejectedValueOnce(problem(409));
+    const outcome = await run(
+      reservation({ status: "PENDING", tableId: "t1" }),
+      table({ id: "t2" })
+    );
+    expect(outcome).toMatchObject({ kind: "table-unavailable" });
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledWith("r1", { tableId: "t2" });
+    expect(updateStatus).not.toHaveBeenCalled();
+    expect(invalidateQueries).toHaveBeenCalledTimes(2);
+  });
+
+  it("maps a 409 on the confirm PATCH after reassignment to already-seated", async () => {
+    update
+      .mockResolvedValueOnce({ id: "r1", tableId: "t2", status: "PENDING" })
+      .mockRejectedValueOnce(problem(409));
+    const outcome = await run(
+      reservation({ status: "PENDING", tableId: "t1" }),
+      table({ id: "t2" })
+    );
+    expect(outcome).toMatchObject({ kind: "already-seated" });
+    expect(updateStatus).not.toHaveBeenCalled();
+    expect(invalidateQueries).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the reservation's own tableId when table or table.id is omitted", async () => {
+    const { result } = renderHook(() => useSeatReservation());
+    await act(async () => {
+      await result.current.seat(reservation({ status: "CONFIRMED", tableId: "t1" }), {
+        status: "AVAILABLE",
+      });
+    });
+    expect(update).not.toHaveBeenCalled();
+    expect(updateStatus).toHaveBeenCalledWith("t1", "OCCUPIED", "r1");
+
+    vi.clearAllMocks();
+    updateStatus.mockResolvedValue(table({ status: "OCCUPIED" }));
+    await act(async () => {
+      await result.current.seat(reservation({ status: "CONFIRMED", tableId: "t1" }), undefined);
+    });
+    expect(update).not.toHaveBeenCalled();
+    expect(updateStatus).toHaveBeenCalledWith("t1", "OCCUPIED", "r1");
+  });
 });

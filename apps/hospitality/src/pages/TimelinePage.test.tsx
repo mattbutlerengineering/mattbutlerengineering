@@ -2603,6 +2603,36 @@ describe("TimelinePage", () => {
         expect(screen.getByRole("status")).not.toHaveTextContent("");
       });
     }
+
+    it("an edit landing after Carol is selected leaves Carol's panel open and focus intact", async () => {
+      let finish: (r: Reservation) => void = () => undefined;
+      const held = new Promise<Reservation>((resolve) => {
+        finish = resolve;
+      });
+      vi.mocked(useTimelineData).mockReturnValue(
+        makeTimelineData({
+          reservations: [defaultReservation, carol],
+          updateReservation: vi.fn(() => held),
+        })
+      );
+      renderPage();
+      fireEvent.click(await waitFor(() => screen.getByTestId("res-r1")));
+      fireEvent.click(await waitFor(() => screen.getByText("Edit Reservation")));
+      fireEvent.click(await waitFor(() => screen.getByTestId("edit-save")));
+      fireEvent.click(screen.getByTestId("res-r2"));
+      const carolBlock = await waitFor(() => screen.getByTestId("reservation-block-r2"));
+      await waitFor(() => expect(carolBlock).toHaveAttribute("aria-pressed", "true"));
+      carolBlock.focus();
+
+      await act(async () => {
+        finish(defaultReservation);
+        await held;
+      });
+
+      expect(carolBlock).toHaveAttribute("aria-pressed", "true");
+      expect(document.activeElement).toBe(carolBlock);
+      expect(screen.getByRole("status")).not.toHaveTextContent("");
+    });
   });
 
   describe("a dialog belongs to the party it was opened for (#8031)", () => {
