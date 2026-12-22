@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router";
 import {
@@ -225,6 +225,7 @@ export function AvailabilityExceptionsPage() {
   } | null>(null);
   const [holidayRequest, setHolidayRequest] = useState<HolidaySheetRequest | null>(null);
   const [callListRuleId, setCallListRuleId] = useState<string | null>(null);
+  const submitKeyRef = useRef<{ signature: string; key: string } | null>(null);
 
   const v2 = configQuery.data ?? null;
   const alternates = useMemo(() => (v2 ? getAlternateSchedules(v2.config) : []), [v2]);
@@ -242,6 +243,7 @@ export function AvailabilityExceptionsPage() {
   };
 
   const openNew = (preset?: Partial<ExceptionDraft>, request?: HolidaySheetRequest) => {
+    submitKeyRef.current = null;
     clearError();
     setConflictWith(null);
     setAlongside(undefined);
@@ -265,6 +267,7 @@ export function AvailabilityExceptionsPage() {
   };
 
   const openEdit = (ex: DateException) => {
+    submitKeyRef.current = null;
     clearError();
     setConflictWith(null);
     setAlongside(undefined);
@@ -289,6 +292,7 @@ export function AvailabilityExceptionsPage() {
   };
 
   const closeDrawer = () => {
+    submitKeyRef.current = null;
     setDraft(null);
     setImpact(null);
     setAlongside(undefined);
@@ -307,10 +311,22 @@ export function AvailabilityExceptionsPage() {
   ) => {
     if (!scope.venueId || !v2) return;
     clearError();
+    const signature = JSON.stringify({
+      expectedVersion: v2.version,
+      exception,
+      alongside: nextAlongside,
+      decisions,
+      tellGivenBack,
+    });
+    const idempotencyKey =
+      submitKeyRef.current?.signature === signature
+        ? submitKeyRef.current.key
+        : crypto.randomUUID();
+    submitKeyRef.current = { signature, key: idempotencyKey };
     try {
       await createClosure.mutateAsync({
         venueId: scope.venueId,
-        idempotencyKey: crypto.randomUUID(),
+        idempotencyKey,
         body: {
           expectedVersion: v2.version,
           target: { kind: "exception", exception },
@@ -319,6 +335,7 @@ export function AvailabilityExceptionsPage() {
           ...(tellGivenBack ? { tellGivenBackGuests: true } : {}),
         },
       });
+      submitKeyRef.current = null;
       const pending = holidayRequest;
       setHolidayRequest(null);
       setDraft(null);
@@ -336,6 +353,7 @@ export function AvailabilityExceptionsPage() {
     } catch (err) {
       const conflict = parseV2Conflict(err);
       if (conflict?.kind === "exception_conflict") {
+        submitKeyRef.current = null;
         const otherId = conflict.exceptionIds.find((id) => id !== exception.id);
         const found = liveExceptions.find((e) => e.id === otherId) ?? null;
         setConflictWith(found);
@@ -388,6 +406,7 @@ export function AvailabilityExceptionsPage() {
     } catch (err) {
       const conflict = parseV2Conflict(err);
       if (conflict?.kind === "exception_conflict") {
+        submitKeyRef.current = null;
         const otherId = conflict.exceptionIds.find((id) => id !== candidate.id);
         const found = liveExceptions.find((e) => e.id === otherId) ?? null;
         setConflictWith(found);
@@ -625,6 +644,9 @@ export function AvailabilityExceptionsPage() {
                 tellCancelled: false,
                 onDone: then,
               });
+            } else {
+              void configQuery.refetch();
+              toast({ title: t("alertTitle.saveFailed"), variant: "error" });
             }
           }}
           onEditHours={(date) => {
