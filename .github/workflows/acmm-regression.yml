@@ -177,7 +177,7 @@ jobs:
             rc=$?
           fi
           if [ "$rc" -ne 0 ]; then
-            if [ -f metrics/sensor-report.json ] && jq -e '.summary.regressions_detected > 0' metrics/sensor-report.json > /dev/null; then
+            if [ "$rc" -eq 1 ] && [ -f metrics/sensor-report.json ] && jq -e '.summary.regressions_detected > 0' metrics/sensor-report.json > /dev/null; then
               echo "::notice::sensor-report.mjs reported regressions (exit $rc); proceeding to persist refreshed report."
             else
               exit "$rc"

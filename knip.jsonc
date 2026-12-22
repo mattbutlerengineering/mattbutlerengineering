@@ -199,7 +199,6 @@
         "secret-scan.mjs",
         "select-targeted-pin-tests.mjs",
         "sensor-correlator.mjs",
-        "sensor-report.mjs",
         "sensors-registry.mjs",
         "sentry-triage-dedup.mjs",
         "stale-human-blocked-latest.mjs",
