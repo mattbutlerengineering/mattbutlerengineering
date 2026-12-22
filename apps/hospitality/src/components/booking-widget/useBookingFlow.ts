@@ -413,6 +413,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           depositRequired: action.depositRequired,
           slotsLoading: true,
           slotsError: null,
+          holdLoading: false,
           holdError: null,
           closedMidBooking: null,
           tableChoice: null,
@@ -433,6 +434,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           waitlistTimes: [],
           selectedWaitlistSlot: null,
           hold: null,
+          holdLoading: false,
+          holdError: null,
           paymentIntentSecret: null,
           depositRequired: action.depositRequired,
           closedMidBooking: null,
@@ -1617,6 +1620,7 @@ export function useBookingFlow({
 
   const resetFlow = useCallback(() => {
     paymentConfirmInFlightRef.current = null;
+    slotsGenerationRef.current += 1;
     tableChoiceGenerationRef.current += 1;
     // A refetch started by Back must not paint over a booking the guest already restarted.
     refreshGenerationRef.current += 1;
