@@ -90,7 +90,7 @@ export const feedbackRoutes: FastifyPluginAsync<FeedbackRouteOptions> = async (
     }
   };
 
-  fastify.get(`${FEEDBACK_PATH}/status`, { preHandler: [requireAuth] }, async () => ({
+  fastify.get(`${FEEDBACK_PATH}/status`, { preValidation: requireAuth }, async () => ({
     success: true,
     data: { available: isConfigured() },
     error: null,
@@ -98,7 +98,7 @@ export const feedbackRoutes: FastifyPluginAsync<FeedbackRouteOptions> = async (
 
   fastify.post(
     FEEDBACK_PATH,
-    { preHandler: [requireAuth, enforceUserLimit] },
+    { preValidation: requireAuth, preHandler: enforceUserLimit },
     async (request, reply) => {
       // A vote on a chat answer goes to Langfuse, whether or not Sentry is set up.
       if (isChatFeedback(request.body)) return handleVote(request, reply);
