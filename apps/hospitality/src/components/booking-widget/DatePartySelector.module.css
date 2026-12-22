@@ -105,3 +105,10 @@ button.ctaButton {
   font-size: var(--rialto-text-sm);
   color: var(--rialto-text-secondary);
 }
+
+/* Optional preferred-time and acceptable-window controls (#13119). */
+.preferenceRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--rialto-space-sm);
+}

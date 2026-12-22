@@ -38,11 +38,7 @@ describe("loadClosureChanges", () => {
       expect.objectContaining({
         where: {
           venueId: "venue-1",
-          OR: [
-            { dateExceptionId: "dr-1" },
-            { availabilityBlockId: "dr-1" },
-            { dateRuleId: "dr-1" },
-          ],
+          OR: [{ dateExceptionId: "dr-1" }, { availabilityBlockId: "dr-1" }],
           action: { in: ["cancel", "move"] },
           id: { notIn: [] },
         },

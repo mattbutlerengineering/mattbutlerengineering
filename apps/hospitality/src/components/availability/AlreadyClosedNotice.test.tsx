@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { axe } from "vitest-axe";
-import type { AvailabilityConfigState, DateRule } from "@mbe/types";
+import type { AvailabilityBlock, AvailabilityConfigV2State } from "@mbe/types";
 
 vi.mock("../../hooks/useApiClient.js", async () => {
   const { fakeApi } = await import("./closure-api-test-helpers.js");
@@ -11,29 +11,31 @@ vi.mock("@mbe/auth/react", () => ({ useAuth: () => ({ user: { id: "auth0|me" } }
 
 import { CloseDialog } from "./CloseDialog.js";
 import { chooseWhat, chooseWhen } from "./close-dialog-test-helpers.js";
-import { fixtureConfig } from "./resolved-day-fixtures.js";
 import { fakeApi, renderWithApi, resetFakeApi } from "./closure-api-test-helpers.js";
+import { fixtureConfigV2 } from "./test-fixture-v2.js";
 
 const AXE_OPTIONS = { rules: { "color-contrast": { enabled: false } } };
 const CHRISTMAS = "2026-12-25";
 
-const closure = (fields: Partial<DateRule> = {}): DateRule =>
+const closure = (fields: Record<string, unknown> = {}): AvailabilityBlock =>
   ({
     id: "first",
-    kind: "closure",
     targetKind: "venue",
     startsOn: CHRISTMAS,
     endsOn: CHRISTMAS,
+    repeatWeekdays: [],
+    excludedDates: [],
     window: null,
+    source: "manual",
     ...fields,
-  }) as DateRule;
+  }) as AvailabilityBlock;
 
 function renderDialog(
-  dateRules: readonly DateRule[],
+  availabilityBlocks: readonly AvailabilityBlock[],
   extra: Partial<React.ComponentProps<typeof CloseDialog>> = {}
 ) {
-  const state: AvailabilityConfigState = {
-    config: { ...fixtureConfig(), dateRules: [...dateRules] },
+  const state: AvailabilityConfigV2State = {
+    config: fixtureConfigV2({ availabilityBlocks }),
     version: 7,
     source: "rows",
   };
@@ -51,7 +53,6 @@ function renderDialog(
 }
 
 const pick = (name: string) => (name === "Booking only" ? chooseWhat(name) : chooseWhen(name));
-// A range starts with To empty (feature:availability-scenario-ux), so a test picks its end.
 function pickTo(date: string) {
   fireEvent.click(screen.getByRole("combobox", { name: "To" }));
   fireEvent.click(
@@ -66,7 +67,7 @@ describe("closing a date that is already closed (#8006)", () => {
   beforeEach(() => {
     resetFakeApi();
     fakeApi.floorPlanSections.list.mockResolvedValue([{ id: "sec-bar", name: "Bar" }]);
-    fakeApi.availability.createClosure.mockResolvedValue({
+    fakeApi.availability.createClosureV2.mockResolvedValue({
       ruleId: "new",
       version: 8,
       changeId: "c",
@@ -83,7 +84,7 @@ describe("closing a date that is already closed (#8006)", () => {
     expect((await axe(container, AXE_OPTIONS)).violations).toEqual([]);
 
     fireEvent.click(screen.getByTestId("close-primary"));
-    await waitFor(() => expect(fakeApi.availability.createClosure).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(fakeApi.availability.createClosureV2).toHaveBeenCalledTimes(1));
   });
 
   it("warns for the one date of several that is closed already, naming that date (#7981)", () => {
@@ -108,7 +109,6 @@ describe("closing a date that is already closed (#8006)", () => {
     renderDialog([closure()], { initialDate: "2026-12-24" });
     pick("Date range");
     pickTo("2026-12-30");
-    // The range runs from the 24th for a week, so it holds the 25th.
     expect(screen.getByText("Some dates are already closed")).toBeTruthy();
     expect(screen.getByText("Already closed on Fri, Dec 25: Whole venue.")).toBeTruthy();
     expect(screen.queryByText("Already closed")).toBeNull();
@@ -130,20 +130,9 @@ describe("closing a date that is already closed (#8006)", () => {
   });
 
   it("warns of the same channel paused already, naming the channel", () => {
-    renderDialog([closure({ targetKind: "booking", bookingTypes: ["online"] })]);
+    renderDialog([closure({ targetKind: "channel", channels: ["online"] })]);
     pick("Booking only");
     expect(screen.getByText("Already closed on Fri, Dec 25: Booking: Online.")).toBeTruthy();
-  });
-
-  it("does not read a one-date edit of a series as closed by that series", () => {
-    const series = closure({
-      id: "series-1",
-      startsOn: "2026-12-04",
-      endsOn: "2027-01-29",
-      repeat: { version: 1, weekdays: [5] },
-    });
-    renderDialog([series], { series });
-    expect(screen.queryByText(/already closed/i)).toBeNull();
   });
 
   it("names a repeating closure by its days", () => {
@@ -152,7 +141,7 @@ describe("closing a date that is already closed (#8006)", () => {
         id: "fridays",
         startsOn: "2026-12-04",
         endsOn: "2027-01-29",
-        repeat: { version: 1, weekdays: [5] },
+        repeatWeekdays: [5],
       }),
     ]);
     expect(

@@ -12,31 +12,31 @@ import {
   type ConfigIssueV2,
   type ResolvedClosure,
 } from "@mbe/availability";
-import { BOOKING_ORIGIN_HOSTS, resolveGuestNoticeLocale } from "@mbe/types";
-import type {
-  AvailabilityBlock,
-  AvailabilityConfigV2,
-  ClosureAlongside,
-  ClosureAlongsideV2,
-  ClosureImpact,
-  ClosureImpactGroup,
-  ClosureImpactKind,
-  ClosureImpactReservation,
-  ClosureTargetV2,
-  DateException,
-  DateRule,
-  ReopenSeen,
+import {
+  BOOKING_ORIGIN_HOSTS,
+  resolveGuestNoticeLocale,
+  type AvailabilityBlock,
+  type AvailabilityConfigV2,
+  type ClosureAlongsideV2,
+  type ClosureImpact,
+  type ClosureImpactGroup,
+  type ClosureImpactKind,
+  type ClosureImpactReservation,
+  type ClosureTargetV2,
+  type DateException,
 } from "@mbe/types";
 import type { PrismaClient } from "../generated/prisma/index.js";
 import { strandReasonV2 } from "./availability-config-checks.js";
-import { normalizeConfigV2WithBlocks, referenceIssuesV2 } from "./availability-config-plan-v2.js";
-import type { ReferenceIssue } from "./availability-config-plan.js";
-import { stillToServeWhere } from "./availability-config.js";
+import {
+  normalizeConfigV2WithBlocks,
+  referenceIssuesV2,
+  type ReferenceIssue,
+} from "./availability-config-plan-v2.js";
+import { stillToServeWhere } from "./availability-config-shared.js";
 import { loadConfigStateV2, type ConfigStateV2, type StoreDbV2 } from "./availability-config-v2.js";
 import { civilDateIn } from "./availability-migration.js";
 import { owesRefund, refundOwedCents } from "./closure-deposit.js";
 import { givenBackGuestsV2 } from "./closure-given-back.js";
-import type { ImpactBooking, Occupancy } from "./closure-impact.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { loadSectionIndex } from "./section-index.js";
@@ -44,8 +44,29 @@ import {
   activeHoldWindow,
   checkTableConflict,
   NOT_BOOKED_STATUSES,
+  type HoldSlim,
   type ReservationSlim,
 } from "./slot-rules.js";
+
+/** A future booking shaped for closure impact analysis. */
+export interface ImpactBooking {
+  id: string;
+  tableId: string | null;
+  date: Date;
+  startTime: Date;
+  endTime: Date;
+  partySize: number;
+  guestName: string | null;
+  originHost?: string | null;
+  locale?: string | null;
+  heldDeposit: { amountCents: number; currency: string } | null;
+}
+
+/** Existing table occupancy (bookings and active holds) for proposed move collision checks. */
+export interface Occupancy {
+  reservations: readonly ReservationSlim[];
+  holds: readonly HoldSlim[];
+}
 
 /**
  * V2 closure impact preview (ADR-041 Stage 4, #12838).
@@ -61,237 +82,8 @@ type ImpactDbV2 = Pick<
 
 const MS_PER_DAY = 86_400_000;
 const MS_PER_MINUTE = 60_000;
-const ALL_CHANNELS = ["online", "phone", "waitlist"] as const;
 const WHOLE_DAY_END = 2 * MINUTES_PER_DAY;
 const toDbDate = (d: string): Date => new Date(`${d}T00:00:00.000Z`);
-
-/** Converts a V1 `DateRule` (closure / special_hours / tonight) to a V2 `ClosureTargetV2`, preserving `id`. */
-export function v1RuleToClosureTargetV2(rule: DateRule): ClosureTargetV2 | null {
-  if (rule.kind === "skip") return null;
-  if (rule.kind === "use_schedule") {
-    return {
-      kind: "exception",
-      exception: {
-        id: rule.id,
-        kind: "use_schedule",
-        startsOn: rule.startsOn,
-        endsOn: rule.endsOn ?? null,
-        scheduleId: rule.useScheduleId,
-        source: "manual",
-        guestMessage: rule.guestMessage ?? null,
-        staffNote: rule.staffNote ?? null,
-      },
-    };
-  }
-  if (rule.kind === "special_hours") {
-    return {
-      kind: "exception",
-      exception: {
-        id: rule.id,
-        kind: "different_hours",
-        startsOn: rule.startsOn,
-        endsOn: rule.endsOn ?? rule.startsOn,
-        services: {
-          version: 1,
-          services: rule.payload.services.map((s) => ({
-            venueServiceId: s.venueServiceId,
-            opensAt: s.opensAt,
-            lastSeatingAt: s.lastSeatingAt,
-            closesAt: s.closesAt,
-            seating: s.seating,
-            bookingTypes: [...s.bookingTypes],
-          })),
-        },
-        source: "manual",
-        guestMessage: rule.guestMessage ?? null,
-        staffNote: rule.staffNote ?? null,
-      },
-    };
-  }
-  if (rule.kind === "tonight") {
-    if ("pacing" in rule.payload) {
-      return {
-        kind: "exception",
-        exception: {
-          id: rule.id,
-          kind: "different_hours",
-          startsOn: rule.startsOn,
-          endsOn: rule.startsOn,
-          services: null,
-          pacingCap: rule.payload.pacing.covers,
-          source: "tonight",
-          expiresAt: rule.expiresAt ?? null,
-          guestMessage: rule.guestMessage ?? null,
-          staffNote: rule.staffNote ?? null,
-        },
-      };
-    }
-    const window =
-      "closeAt" in rule.payload
-        ? { version: 1 as const, from: rule.payload.closeAt, to: WHOLE_DAY_END }
-        : rule.payload.stop.from <= 0 && rule.payload.stop.to >= WHOLE_DAY_END
-          ? null
-          : { version: 1 as const, from: rule.payload.stop.from, to: rule.payload.stop.to };
-    const base = {
-      id: rule.id,
-      startsOn: rule.startsOn,
-      endsOn: rule.startsOn,
-      repeatWeekdays: [] as number[],
-      excludedDates: [] as string[],
-      window,
-      source: "tonight" as const,
-      expiresAt: rule.expiresAt ?? null,
-      guestMessage: rule.guestMessage ?? null,
-      staffNote: rule.staffNote ?? null,
-    };
-    if (rule.targetKind === "service" && rule.venueServiceId) {
-      return {
-        kind: "block",
-        block: { ...base, targetKind: "service", venueServiceId: rule.venueServiceId },
-      };
-    }
-    if (rule.targetKind === "booking") {
-      const channels =
-        rule.bookingTypes && rule.bookingTypes.length > 0
-          ? [...rule.bookingTypes]
-          : [...ALL_CHANNELS];
-      return { kind: "block", block: { ...base, targetKind: "channel", channels } };
-    }
-    if (rule.targetKind === "tables") {
-      if (rule.sectionId) {
-        return {
-          kind: "block",
-          block: { ...base, targetKind: "section", sectionId: rule.sectionId },
-        };
-      }
-      return {
-        kind: "block",
-        block: { ...base, targetKind: "table", tableIds: [...(rule.tableIds ?? [])] },
-      };
-    }
-    return { kind: "block", block: { ...base, targetKind: "venue" } };
-  }
-
-  // kind === "closure"
-  if (
-    rule.targetKind === "venue" &&
-    rule.window == null &&
-    rule.repeat == null &&
-    rule.endsOn != null
-  ) {
-    return {
-      kind: "exception",
-      exception: {
-        id: rule.id,
-        kind: "closed",
-        startsOn: rule.startsOn,
-        endsOn: rule.endsOn,
-        source: "manual",
-        guestMessage: rule.guestMessage ?? null,
-        staffNote: rule.staffNote ?? null,
-      },
-    };
-  }
-  const base = {
-    id: rule.id,
-    startsOn: rule.startsOn,
-    endsOn: rule.endsOn ?? null,
-    repeatWeekdays: rule.repeat ? [...rule.repeat.weekdays] : [],
-    excludedDates: [] as string[],
-    window: rule.window
-      ? { version: 1 as const, from: rule.window.from, to: rule.window.to }
-      : null,
-    source: rule.origin === "pause" ? ("pause" as const) : ("manual" as const),
-    guestMessage: rule.guestMessage ?? null,
-    staffNote: rule.staffNote ?? null,
-  };
-  if (rule.targetKind === "service" && rule.venueServiceId) {
-    return {
-      kind: "block",
-      block: { ...base, targetKind: "service", venueServiceId: rule.venueServiceId },
-    };
-  }
-  if (rule.targetKind === "booking") {
-    const channels =
-      rule.bookingTypes && rule.bookingTypes.length > 0
-        ? [...rule.bookingTypes]
-        : [...ALL_CHANNELS];
-    return { kind: "block", block: { ...base, targetKind: "channel", channels } };
-  }
-  if (rule.targetKind === "tables") {
-    if (rule.sectionId) {
-      return {
-        kind: "block",
-        block: { ...base, targetKind: "section", sectionId: rule.sectionId },
-      };
-    }
-    return {
-      kind: "block",
-      block: { ...base, targetKind: "table", tableIds: [...(rule.tableIds ?? [])] },
-    };
-  }
-  return { kind: "block", block: { ...base, targetKind: "venue" } };
-}
-
-/** Converts a V1 `ClosureAlongside` into its V2 equivalent against the venue's stored V2 rows. */
-export function v1AlongsideToV2(
-  alongside: ClosureAlongside,
-  stored: AvailabilityConfigV2
-): ClosureAlongsideV2 | null {
-  const upsertExceptions: DateException[] = [];
-  const upsertBlocks: AvailabilityBlock[] = [];
-  for (const rule of alongside.upsert) {
-    const converted = v1RuleToClosureTargetV2(rule);
-    if (!converted) return null;
-    if (converted.kind === "exception") upsertExceptions.push(converted.exception);
-    else upsertBlocks.push(converted.block);
-  }
-  const excIds = new Set(stored.dateExceptions.map((e) => e.id));
-  const blkIds = new Set(stored.availabilityBlocks.map((b) => b.id));
-  const removeExceptions: string[] = [];
-  const removeBlocks: string[] = [];
-  for (const id of alongside.remove) {
-    if (excIds.has(id)) {
-      removeExceptions.push(id);
-    } else if (blkIds.has(id)) {
-      removeBlocks.push(id);
-    } else {
-      const rep =
-        alongside.replaces?.id === id ? v1RuleToClosureTargetV2(alongside.replaces) : null;
-      if (rep?.kind === "exception") removeExceptions.push(id);
-      else removeBlocks.push(id);
-    }
-  }
-  let replaces: ClosureTargetV2 | undefined;
-  if (alongside.replaces) {
-    const converted = v1RuleToClosureTargetV2(alongside.replaces);
-    if (!converted) return null;
-    replaces = converted;
-  }
-  return {
-    upsertExceptions,
-    removeExceptions,
-    upsertBlocks,
-    removeBlocks,
-    ...(replaces ? { replaces } : {}),
-  };
-}
-
-/** Converts a V1 `ReopenSeen` (`{ rule, children }`) to a V2 `ClosureTargetV2`. */
-export function v1SeenToTargetV2(seen: ReopenSeen): ClosureTargetV2 | null {
-  const target = v1RuleToClosureTargetV2(seen.rule);
-  if (!target) return null;
-  if (target.kind === "block" && seen.children.length > 0) {
-    const skips = seen.children
-      .filter((c) => c.kind === "skip")
-      .map((c) => c.startsOn)
-      .sort();
-    if (skips.length > 0) {
-      return { kind: "block", block: { ...target.block, excludedDates: skips } };
-    }
-  }
-  return target;
-}
 
 export function targetIdOf(target: ClosureTargetV2): string {
   return target.kind === "exception" ? target.exception.id : target.block.id;
@@ -824,3 +616,7 @@ export async function getClosureImpactV2(
     return impactWithGivenBackV2(db, venueId, state, target, now, alongside);
   });
 }
+
+export const closureImpactService = {
+  impactV2: getClosureImpactV2,
+};

@@ -1,9 +1,13 @@
-import type { AvailabilityConfig, DateRule, ScheduleService } from "@mbe/types";
+import type {
+  AvailabilityConfigV2,
+  DateException,
+  WeeklySchedule,
+  WeeklyScheduleService,
+} from "@mbe/types";
 import type { LegacyHours, LegacyWindow } from "./legacy-hours.js";
 import { DEFAULT_SLOT_INTERVAL } from "./slot-rules.js";
-import { encodeWeek, type ServiceHours } from "./service-days.js";
 import { WEEKDAYS, type ServiceDate } from "./types.js";
-import { validateConfig } from "./validate-config.js";
+import { validateConfigV2 } from "./validate-config-v2.js";
 
 /**
  * Turns normalised legacy hours plus the venue's `slotIntervalMinutes` and
@@ -69,7 +73,7 @@ export interface LegacyMigrationNotes {
 }
 
 export type LegacyMigrationResult =
-  | { ok: true; config: AvailabilityConfig; notes: LegacyMigrationNotes }
+  | { ok: true; config: AvailabilityConfigV2; notes: LegacyMigrationNotes }
   | {
       ok: false;
       reason: "invalid_interval" | "invalid_buffer" | "invalid_config" | "implausible_span";
@@ -237,77 +241,57 @@ export function buildLegacyConfig(input: LegacyMigrationInput): LegacyMigrationR
     bookingTypes: [...CHANNELS],
   });
 
-  // The legacy column holds one set of hours per weekday. Re-read it as each service's hours on
-  // each open weekday (0 = Sunday); `encodeWeek` stores that as one row per service, with other
-  // hours on the days that differ.
-  const openDays: number[] = [];
-  const weekByService = new Map<string, (ServiceHours | null)[]>();
+  // The legacy column holds one set of hours per weekday. Emit explicit per-weekday
+  // WeeklyScheduleService rows on a single default WeeklySchedule (ADR-041).
+  const scheduleId = newId();
+  const weeklySchedule: WeeklySchedule = {
+    id: scheduleId,
+    name: "Regular week",
+    isDefault: true,
+  };
+  const weeklyScheduleServices: WeeklyScheduleService[] = [];
   seatedWeek.forEach((windows, i) => {
     if (windows.length === 0) return;
-    const day = storedIndex(i);
-    openDays.push(day);
+    const weekday = storedIndex(i);
     for (const w of nameWindows(windows, multiple)) {
-      const { venueServiceId, ...serviceHours } = hoursFields(w);
-      const days =
-        weekByService.get(venueServiceId) ?? new Array<ServiceHours | null>(7).fill(null);
-      weekByService.set(
-        venueServiceId,
-        days.map((h, d) => (d === day ? serviceHours : h))
-      );
+      weeklyScheduleServices.push({
+        id: newId(),
+        weeklyScheduleId: scheduleId,
+        weekday,
+        ...hoursFields(w),
+      });
     }
   });
 
-  const scheduleId = newId();
-  const schedule = {
-    id: scheduleId,
-    name: "Regular week",
-    kind: "regular" as const,
-    isRegular: true,
-  };
-  const scheduleServices: ScheduleService[] = encodeWeek(
-    [...weekByService].map(([venueServiceId, days]) => ({ venueServiceId, days })),
-    openDays
-  ).map((row) => ({ id: newId(), scheduleId, ...row }));
-  const assignments =
-    openDays.length > 0
-      ? [
-          {
-            id: newId(),
-            scheduleId,
-            weekdays: [...openDays].sort((a, b) => a - b),
-            precedence: 0,
-          },
-        ]
-      : [];
-
   const futureOverrides = hours.overrides.filter((o) => o.date >= today);
-  const dateRules: DateRule[] = futureOverrides.map((override) => {
+  const dateExceptions: DateException[] = futureOverrides.map((override) => {
     const seated = nameWindows(seat(override.windows, buffer), multiple);
     const base = {
       id: newId(),
-      targetKind: "venue" as const,
       startsOn: override.date,
       endsOn: override.date,
+      source: "manual" as const,
       ...(override.note ? { staffNote: override.note.slice(0, MAX_STAFF_NOTE) } : {}),
     };
     return seated.length === 0
-      ? { ...base, kind: "closure" as const }
+      ? { ...base, kind: "closed" as const }
       : {
           ...base,
-          kind: "special_hours" as const,
-          payload: { version: 1 as const, services: seated.map(hoursFields) },
+          kind: "different_hours" as const,
+          services: { version: 1 as const, services: seated.map(hoursFields) },
         };
   });
 
-  const config: AvailabilityConfig = {
-    schedules: [schedule],
+  const config: AvailabilityConfigV2 = {
     venueServices: [...venueServices.values()],
-    scheduleServices,
-    assignments,
-    dateRules,
+    weeklySchedules: [weeklySchedule],
+    weeklyScheduleServices,
+    dateExceptions,
+    availabilityBlocks: [],
+    availabilityBlockTables: [],
   };
 
-  const issues = validateConfig(config);
+  const issues = validateConfigV2(config);
   if (issues.length > 0) {
     const first = issues
       .slice(0, 3)

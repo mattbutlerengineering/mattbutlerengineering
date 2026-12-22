@@ -1,8 +1,13 @@
-import { addDays, localDateTimeOf, resolveDay } from "@mbe/availability";
+import {
+  addDays,
+  expandSectionBlocks,
+  localDateTimeOf,
+  resolveDaySummaryV2,
+} from "@mbe/availability";
 import {
   MAX_NUDGES_PER_SERVICE,
   NUDGE_SIGNALS,
-  type AvailabilityConfig,
+  type AvailabilityConfigV2,
   type NudgeSignal,
   type PreServiceNudge,
   type PreServiceNudgeAction,
@@ -29,7 +34,7 @@ export interface NudgeReservation {
 export interface NudgeInputs {
   readonly now: Date;
   readonly timezone: string;
-  readonly config: AvailabilityConfig;
+  readonly config: AvailabilityConfigV2;
   /** The upcoming service day's bookings. */
   readonly reservations: readonly NudgeReservation[];
   /** Menu items currently marked sold out. */
@@ -52,10 +57,17 @@ const NONE: NudgeResult = { serviceKey: null, nudges: [] };
 
 /** The next service that has not opened today, or null while any service is open (or none is left). */
 function upcomingService(inputs: NudgeInputs) {
-  const snapshot = { timezone: inputs.timezone, config: inputs.config };
+  const snapshot = {
+    timezone: inputs.timezone,
+    config: {
+      ...inputs.config,
+      availabilityBlocks: expandSectionBlocks(inputs.config.availabilityBlocks, new Map()),
+    },
+    sectionMembership: new Map(),
+  };
   const local = localDateTimeOf(inputs.now, inputs.timezone);
-  const today = resolveDay(snapshot, local.date).services;
-  const yesterday = resolveDay(snapshot, addDays(local.date, -1)).services;
+  const today = resolveDaySummaryV2(snapshot, local.date).services;
+  const yesterday = resolveDaySummaryV2(snapshot, addDays(local.date, -1)).services;
   const open =
     today.some((s) => s.opensAt <= local.minute && local.minute < s.closesAt) ||
     yesterday.some((s) => local.minute + MINUTES_PER_DAY < s.closesAt);

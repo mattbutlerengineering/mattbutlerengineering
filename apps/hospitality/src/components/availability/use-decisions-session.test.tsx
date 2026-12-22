@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
-import type { ClosureImpact, DateRule } from "@mbe/types";
+import type { AvailabilityBlock, ClosureImpact } from "@mbe/types";
 import { useDecisionsSession, type DecisionsSend } from "./use-decisions-session.js";
 
 const problem = (status: number, code: string, extra: Record<string, unknown> = {}) =>
@@ -49,7 +49,7 @@ function setup(
   options: {
     impact?: ClosureImpact[];
     firstRuleId?: string;
-    rules?: DateRule[];
+    rules?: AvailabilityBlock[];
     send?: ReturnType<typeof vi.fn>;
     attemptOf?: () => { ruleIds: readonly string[]; dates: readonly string[] };
   } = {}
@@ -225,7 +225,7 @@ describe("useDecisionsSession refusals (kind x next state x ids)", () => {
     const earlier = setup({
       impact: [NO_GROUPS],
       firstRuleId: ruleId,
-      rules: [{ id: ruleId } as DateRule],
+      rules: [{ id: ruleId } as AvailabilityBlock],
     });
     earlier.send.mockRejectedValueOnce(REFUSALS["closure-exists"]());
     await submit(earlier);
@@ -339,7 +339,7 @@ describe("useDecisionsSession after a save with no definite answer", () => {
     const h = setup({
       impact: [NO_GROUPS],
       firstRuleId: "rule-1",
-      rules: [{ id: "rule-1" } as DateRule],
+      rules: [{ id: "rule-1" } as AvailabilityBlock],
     });
     h.send.mockRejectedValueOnce(REFUSALS.other());
     await submit(h);
@@ -362,7 +362,7 @@ describe("useDecisionsSession a flow that previews and saves in one go", () => {
 
   it("records the rule ids and dates the flow sends, so an earlier attempt can be named", async () => {
     const send = vi.fn().mockRejectedValue(REFUSALS.other());
-    const rules = [{ id: "rule-a" } as DateRule];
+    const rules = [{ id: "rule-a" } as AvailabilityBlock];
     const h = setup({
       impact: [NO_GROUPS],
       send,

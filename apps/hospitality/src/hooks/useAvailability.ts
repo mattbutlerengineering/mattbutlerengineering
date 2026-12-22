@@ -2,10 +2,9 @@ import type {
   AvailabilityChangesPage,
   AvailabilityChangesQuery,
   AvailabilityConfigSaveResult,
-  AvailabilityConfigState,
+  AvailabilityConfigV2State,
   AvailabilityDaySummary,
-  PutAvailabilityConfigBody,
-  ScopeConflictMode,
+  PutAvailabilityConfigV2Body,
 } from "@mbe/types";
 import { trackOwnSave } from "../components/availability/use-reload-hold.js";
 import { createMutationHook } from "./create-mutation-hook.js";
@@ -35,29 +34,26 @@ export const useAvailabilityDays = createQueryHook<
   getEnabled: (params) => !!params?.venueId && params.enabled !== false,
 });
 
-/** The config the day drawer resolves "Why this day" against. */
+/** The V2 config the day drawer and availability screens read. */
 export const useAvailabilityConfig = createQueryHook<
-  AvailabilityConfigState | null,
+  AvailabilityConfigV2State | null,
   { venueId: string | null }
 >({
   key: AVAILABILITY_CONFIG_QUERY_KEY,
   fetcher: async (params, api) =>
-    params?.venueId ? api.availability.getConfig(params.venueId) : null,
+    params?.venueId ? api.availability.getConfigV2(params.venueId) : null,
   getEnabled: (params) => !!params?.venueId && params.enabled !== false,
 });
 
-/** What the editors send; `scopeConflicts` defaults to `keep` on the server (quick setup omits it). */
+/** What the editors send to the V2 config endpoint. */
 export type SaveAvailabilityConfigVariables = {
   venueId: string;
-  body: Omit<PutAvailabilityConfigBody, "scopeConflicts"> & {
-    scopeConflicts?: ScopeConflictMode;
-  };
+  body: PutAvailabilityConfigV2Body;
 };
 
 /**
- * Saves a config change (Manager only), against the `expectedVersion` the caller names; it never
- * re-reads one, so an overwrite cannot land on a change its Manager did not see. Venue readiness reads the legacy hours the server projects from the regular
- * week, so the venues list refreshes with the config and the days.
+ * Saves a V2 config change (Manager only), against the `expectedVersion` the caller names; it never
+ * re-reads one, so an overwrite cannot land on a change its Manager did not see.
  */
 export const useSaveAvailabilityConfig = createMutationHook<
   SaveAvailabilityConfigVariables,
@@ -72,7 +68,7 @@ export const useSaveAvailabilityConfig = createMutationHook<
     VENUES_QUERY_KEY,
   ],
   mutationFn: (api, { venueId, body }) =>
-    trackOwnSave(venueId, () => api.availability.saveConfig(venueId, body)),
+    trackOwnSave(venueId, () => api.availability.saveConfigV2(venueId, body)),
 });
 
 /** The History drawer (F12): who changed availability, newest first. */

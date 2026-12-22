@@ -9,7 +9,7 @@ import {
   PreServiceNudgeDismissRequestSchema,
   PreServiceNudgeReenableRequestSchema,
   createProblemDetails,
-  type AvailabilityConfig,
+  type AvailabilityConfigV2,
 } from "@mbe/types";
 import { computePreServiceNudges, type NudgeReservation } from "../services/pre-service-nudges.js";
 import {
@@ -33,7 +33,7 @@ const RATE_LIMIT = { max: 600, timeWindow: "1 hour" } as const;
 /** What the signals are computed from, minus the stored dismissals. */
 export interface NudgeSource {
   readonly timezone: string;
-  readonly config: AvailabilityConfig;
+  readonly config: AvailabilityConfigV2;
   readonly reservations: readonly NudgeReservation[];
   readonly soldOutItemCount: number;
   readonly soldOutMenuId?: string | null;
@@ -86,7 +86,7 @@ export async function loadSourceAsCaller(
   });
   const { ianaTimezone } = await api.venues.get(venueId);
   const [{ config }, briefing, menus] = await Promise.all([
-    api.availability.getConfig(venueId),
+    api.availability.getConfigV2(venueId),
     api.briefing.list({ venueId, date: todayIn(ianaTimezone, now) }),
     api.menus.list(venueId),
   ]);

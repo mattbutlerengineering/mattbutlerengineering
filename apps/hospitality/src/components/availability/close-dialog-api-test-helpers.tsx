@@ -4,22 +4,19 @@ import { MemoryRouter } from "react-router";
 import { QueryClient } from "@tanstack/react-query";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import type {
-  AvailabilityConfigState,
+  AvailabilityBlock,
+  AvailabilityConfigV2State,
   ClosureImpact,
-  DateRule,
+  ClosureTargetV2,
   FloorPlanSection,
 } from "@mbe/types";
 import { CloseDialog } from "./CloseDialog.js";
 import { chooseWhat, chooseWhen } from "./close-dialog-test-helpers.js";
 import { apiWrapper, fakeApi, flushPending, resetFakeApi } from "./closure-api-test-helpers.js";
-import { fixtureConfig } from "./resolved-day-fixtures.js";
+import { fixtureConfigV2 } from "./test-fixture-v2.js";
 
 /**
- * Runs the CloseDialog tests on its real closure hooks over the fake API client. A test file mocks
- * `hooks/useApiClient.js` to return `fakeApi`, `useAuth`, and `useRefreshAvailability` (its own
- * `refresh` spy), calls `resetHarness()` before each case, and answers the impact lookup with
- * `setImpact`. Reads and saves reach the API a turn later than a mocked hook did, so every
- * helper here waits for them (`settle`) before a test looks at the screen.
+ * Runs the CloseDialog tests on its real closure hooks over the fake API client.
  */
 export const DATE = "2026-12-24";
 
@@ -61,8 +58,8 @@ export const SAVED = {
   outcomes: { cancel: 0, move: 0, keep_notify: 0, keep_silent: 0 },
 };
 
-const STATE: AvailabilityConfigState = {
-  config: fixtureConfig(),
+const STATE: AvailabilityConfigV2State = {
+  config: fixtureConfigV2(),
   version: 7,
   source: "rows",
 };
@@ -70,29 +67,33 @@ const STATE: AvailabilityConfigState = {
 const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 let queries = newClient();
 
-/** The impact lookup answers `impact` for every rule. */
+/** The impact lookup answers `impact` for every target. */
 export function setImpact(impact: ClosureImpact): void {
-  fakeApi.availability.getClosureImpact.mockResolvedValue(impact);
+  fakeApi.availability.getClosureImpactV2.mockResolvedValue(impact);
 }
 
-/** Close on several dates: each rule is answered by its own start date. */
+/** Close on several dates: each target is answered by its own start date. */
 export function setImpactByDate(byDate: Record<string, ClosureImpact>): void {
-  fakeApi.availability.getClosureImpact.mockImplementation(
-    async (_venueId: string, rule: DateRule) => byDate[rule.startsOn] ?? NO_BOOKINGS
+  fakeApi.availability.getClosureImpactV2.mockImplementation(
+    async (_venueId: string, target: ClosureTargetV2) => {
+      const startsOn = target.kind === "block" ? target.block.startsOn : target.exception.startsOn;
+      return byDate[startsOn] ?? NO_BOOKINGS;
+    }
   );
 }
 
 /**
- * Answers `impact` for the first rule it is asked about and never answers any other: a rule that
- * changes (a new id included) is a new query with no data yet, as in react-query.
+ * Answers `impact` for the first target it is asked about and never answers any other.
  */
 export function setImpactForFirstRuleOnly(impact: ClosureImpact): void {
   let first: string | null = null;
-  fakeApi.availability.getClosureImpact.mockImplementation((_venueId: string, rule: DateRule) => {
-    const key = JSON.stringify(rule);
-    first ??= key;
-    return key === first ? Promise.resolve(impact) : new Promise(() => {});
-  });
+  fakeApi.availability.getClosureImpactV2.mockImplementation(
+    (_venueId: string, target: ClosureTargetV2) => {
+      const key = JSON.stringify(target);
+      first ??= key;
+      return key === first ? Promise.resolve(impact) : new Promise(() => {});
+    }
+  );
 }
 
 export function resetHarness(): void {
@@ -111,7 +112,7 @@ export async function settle(): Promise<void> {
 }
 
 export function dialogElement(
-  state: AvailabilityConfigState = STATE,
+  state: AvailabilityConfigV2State = STATE,
   onClose: () => void = vi.fn(),
   extra: Partial<React.ComponentProps<typeof CloseDialog>> = {}
 ) {
@@ -145,14 +146,14 @@ export async function renderDialog(
   return { ...view, onClose };
 }
 
-/** What `fn` (a createClosure / createClosures mock) was sent: venue, body and attempt key. */
+/** What `fn` (a createClosureV2 / createClosuresV2 mock) was sent: venue, body and attempt key. */
 export function sent<B = SentClosure>(fn: Mock): { idempotencyKey: string; body: B }[] {
   return fn.mock.calls.map(([, body, idempotencyKey]) => ({ body, idempotencyKey }));
 }
 
 export type SentClosure = {
   expectedVersion: number;
-  rule: DateRule & { id: string };
+  target: { kind: "block"; block: AvailabilityBlock };
   decisions: { groupKey: string; action: string; reservationIds?: string[] }[];
 };
 

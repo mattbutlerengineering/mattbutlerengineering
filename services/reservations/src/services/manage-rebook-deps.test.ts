@@ -81,12 +81,13 @@ describe("rebookRequiresDeposit (the closure rebook's money rule)", () => {
 describe("defaultRebookDeps.findCancelOutcome", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("flattens the outcome, taking the guest message from its date rule", async () => {
+  it("flattens the outcome, taking the guest message from its date exception or availability block", async () => {
     closureOutcomeFindFirst.mockResolvedValue({
       id: "out-1",
       refund: "pending",
       rebookedReservationId: null,
-      dateRule: { guestMessage: "We're closed that night." },
+      dateException: { guestMessage: "We're closed that night." },
+      availabilityBlock: null,
     });
 
     await expect(defaultRebookDeps.findCancelOutcome("res-1", "v1")).resolves.toEqual({
@@ -103,7 +104,6 @@ describe("defaultRebookDeps.findCancelOutcome", () => {
         rebookedReservationId: true,
         dateException: { select: { guestMessage: true } },
         availabilityBlock: { select: { guestMessage: true } },
-        dateRule: { select: { guestMessage: true } },
       },
     });
   });

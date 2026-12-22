@@ -1,9 +1,4 @@
-import {
-  conflictBufferAt,
-  conflictBufferAtV2,
-  type AvailabilitySnapshot,
-  type AvailabilitySnapshotV2,
-} from "@mbe/availability";
+import { conflictBufferAtV2, type AvailabilitySnapshotV2 } from "@mbe/availability";
 import { MAX_BUFFER_MINUTES, type ClosureAction } from "@mbe/types";
 import type { Prisma, PrismaClient } from "../generated/prisma/index.js";
 import {
@@ -139,26 +134,18 @@ async function cancelInTx(
  * between this check and the write. Without buffers, keep the SQL overlap checks.
  * With buffers, load the nearby occupants and run the same predicate as the preview.
  */
-type ClosureSnapshot = AvailabilitySnapshot | AvailabilitySnapshotV2;
-
-function isV2Snapshot(s: ClosureSnapshot): s is AvailabilitySnapshotV2 {
-  return "weeklySchedules" in s.config;
-}
-
 async function targetTaken(
   tx: Tx,
   venueId: string,
   r: Existing,
   startTime: Date,
   endTime: Date,
-  snapshot: ClosureSnapshot,
+  snapshot: AvailabilitySnapshotV2,
   now: Date
 ): Promise<boolean> {
   const tableId = r.tableId as string;
   await tx.$executeRaw(tableAdvisoryLockSql(tableId));
-  const buffer = isV2Snapshot(snapshot)
-    ? conflictBufferAtV2(snapshot, startTime)
-    : conflictBufferAt(snapshot, startTime);
+  const buffer = conflictBufferAtV2(snapshot, startTime);
   const window = buffer
     ? overlapWindow(
         new Date(startTime.getTime() - MAX_BUFFER_MINUTES * 60_000),
@@ -211,7 +198,7 @@ async function moveInTx(
   startTime: Date,
   expectedStartTime: Date,
   events: EventSink,
-  snapshot: ClosureSnapshot,
+  snapshot: AvailabilitySnapshotV2,
   now: Date
 ): Promise<boolean> {
   const endTime = new Date(startTime.getTime() + (r.endTime.getTime() - r.startTime.getTime()));
@@ -243,7 +230,7 @@ export async function applyTransitions(
   tx: Tx,
   venueId: string,
   actorId: string,
-  snapshot: ClosureSnapshot,
+  snapshot: AvailabilitySnapshotV2,
   planned: readonly PlannedTransition[],
   via?: ActedVia | null,
   now: Date = new Date()

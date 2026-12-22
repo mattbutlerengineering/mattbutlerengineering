@@ -475,6 +475,7 @@ describe("PaymentStep", () => {
       />
     );
     expect((screen.getByTestId("cancel-button") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId("pay-button").textContent).toBe("Complete Reservation");
     fireEvent.click(screen.getByTestId("pay-button"));
     await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(2));
     expect(onSuccess).toHaveBeenLastCalledWith("pi_auth_1");
@@ -494,6 +495,17 @@ describe("PaymentStep", () => {
     rerender(
       <PaymentStep {...defaultProps} onCancel={vi.fn()} finalizeError="Hold confirm failed" />
     );
+    expect((screen.getByTestId("cancel-button") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("locks the fallback Cancel button when intent is absent and finalizeError is set", async () => {
+    mockApi.holds.getSessionId.mockReturnValue(null);
+    render(
+      <PaymentStep {...defaultProps} onCancel={vi.fn()} finalizeError="Hold confirm failed" />
+    );
+    await waitFor(() => expect(screen.getByTestId("cancel-button")).toBeDefined());
+    expect(screen.queryByTestId("payment-element")).toBeNull();
+    expect(mockApi.publicVenue.depositIntent).not.toHaveBeenCalled();
     expect((screen.getByTestId("cancel-button") as HTMLButtonElement).disabled).toBe(true);
   });
 

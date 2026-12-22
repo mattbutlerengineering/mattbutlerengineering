@@ -3,10 +3,14 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
-import type { AvailabilityConfig, AvailabilityConfigState } from "@mbe/types";
+import type {
+  AvailabilityBlock,
+  AvailabilityConfigV2,
+  AvailabilityConfigV2State,
+} from "@mbe/types";
 import {
   TODAY,
-  rule,
+  block,
   seasonal,
   specialHours,
   venue,
@@ -68,9 +72,9 @@ vi.mock("../components/availability/TodayLine.js", () => ({
 const refresh = vi.fn();
 
 const stateOf = (
-  config: AvailabilityConfig,
-  source: AvailabilityConfigState["source"] = "rows"
-): AvailabilityConfigState => ({ config, version: 1, source }) as AvailabilityConfigState;
+  config: AvailabilityConfigV2,
+  source: AvailabilityConfigV2State["source"] = "rows"
+): AvailabilityConfigV2State => ({ config, version: 1, source });
 
 function scopeOf(rest: Partial<ScopeFields> = {}): AvailabilityScope {
   return testScope({
@@ -238,12 +242,13 @@ describe("AvailabilityHubPage", () => {
       const paused = venue([
         {
           id: "pause-1",
-          kind: "closure",
-          targetKind: "booking",
-          bookingTypes: ["online"],
+          targetKind: "channel",
+          channels: ["online"],
           startsOn: TODAY,
           endsOn: TODAY,
-          origin: "pause",
+          repeatWeekdays: [],
+          excludedDates: [],
+          source: "pause",
         },
       ]);
       renderHub(scopeOf({ state: stateOf(paused) }));
@@ -260,16 +265,18 @@ describe("AvailabilityHubPage", () => {
   });
 
   describe("Resume (L3.2)", () => {
-    const PAUSE = rule("r-pause", {
-      targetKind: "booking",
-      bookingTypes: ["online"],
-      origin: "pause",
-    });
+    const PAUSE: AvailabilityBlock = {
+      id: "r-pause",
+      targetKind: "channel",
+      channels: ["online"],
+      startsOn: TODAY,
+      endsOn: TODAY,
+      repeatWeekdays: [],
+      excludedDates: [],
+      source: "pause",
+    };
     const paused = () => scopeOf({ state: stateOf(venue([PAUSE])) });
 
-    // The page lazy-loads the dialog. Its first import transforms the module,
-    // which under a loaded run outlasts findByRole's 1s default (#12418).
-    // Warm it here, under the hook timeout, so the test only waits on React.
     beforeAll(async () => {
       await import("../components/availability/hub/ResumePauseDialog.js");
     });
@@ -283,8 +290,8 @@ describe("AvailabilityHubPage", () => {
       const confirm = within(dialog).getByRole("button", { name: /^Resume/ });
       await waitFor(() => expect(confirm).toBeEnabled());
       fireEvent.click(confirm);
-      await waitFor(() => expect(fakeApi.availability.reopenClosure).toHaveBeenCalledTimes(1));
-      expect(fakeApi.availability.reopenClosure.mock.calls[0]!.slice(0, 2)).toEqual([
+      await waitFor(() => expect(fakeApi.availability.reopenClosureV2).toHaveBeenCalledTimes(1));
+      expect(fakeApi.availability.reopenClosureV2.mock.calls[0]!.slice(0, 2)).toEqual([
         "venue-1",
         "r-pause",
       ]);
@@ -302,7 +309,7 @@ describe("AvailabilityHubPage", () => {
   });
 
   it("reads Edit on seasonal hours once a set exists", () => {
-    const config = venue([], seasonal("summer", "Summer hours", { startsOn: "2027-06-01" }));
+    const config = venue([], [], seasonal("summer", "Summer hours", "2027-06-01"));
     renderHub(scopeOf({ state: stateOf(config) }));
     expect(within(row(2)).getByRole("link", { name: "Edit Seasonal hours" })).toBeVisible();
     expect(within(row(2)).getByText("Summer hours: from Jun 1, every day")).toBeVisible();
@@ -310,7 +317,7 @@ describe("AvailabilityHubPage", () => {
 
   it("lists two lines that read the same, without a duplicate key", () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-    const config = venue([rule("r-first"), rule("r-second")]);
+    const config = { ...venue(), availabilityBlocks: [block("r-first"), block("r-second")] };
     renderHub(scopeOf({ state: stateOf(config) }));
     expect(within(row(4)).getAllByText("Closed today")).toHaveLength(2);
     expect(errors.mock.calls.filter((call) => /same key/.test(String(call[0])))).toEqual([]);
@@ -338,7 +345,7 @@ describe("AvailabilityHubPage", () => {
     };
 
     it("answers a typed date in one sentence and marks the row that decided it", async () => {
-      const config = venue([specialHours("r-special", "2026-12-24")]);
+      const config = venue([], [specialHours("r-special", "2026-12-24")]);
       renderHub(scopeOf({ state: stateOf(config) }));
       expect(screen.queryByText(/^decides/)).not.toBeInTheDocument();
       await type("12/24/2026");
@@ -358,7 +365,9 @@ describe("AvailabilityHubPage", () => {
     });
 
     it("marks no row for a date no rule covers", async () => {
-      renderHub(scopeOf());
+      renderHub(
+        scopeOf({ state: stateOf({ ...venue(), weeklySchedules: [], weeklyScheduleServices: [] }) })
+      );
       await type("12/24/2025");
       expect(screen.getByTestId("hub-date-answer")).toHaveTextContent(
         "Wed, Dec 24: closed. No hours cover this date."

@@ -12,8 +12,8 @@ import { runWithVenueContext } from "./venue-context-store.js";
  * fails its own cleanup delete with a 409, every time, because onboarding's
  * "hours" stage (`runHoursStage` in launch-sequence.ts) always saves the
  * wizard's quick-setup hours as the venue's regular week — which writes a
- * `Schedule`, `VenueService`, `ScheduleService`, `ScheduleAssignment` and an
- * `AvailabilityChange` audit row. Those five tables' `venue_id` foreign keys
+ * `WeeklySchedule`, `VenueService`, `WeeklyScheduleService` and an
+ * `AvailabilityChange` audit row. Those tables' `venue_id` foreign keys
  * were `ON DELETE RESTRICT` (unedited `prisma migrate diff` output from
  * #7500), so every venue that ever completes onboarding — not just the
  * synthetic one — became permanently undeletable via `DELETE
@@ -68,14 +68,10 @@ describe.skipIf(!DATABASE_URL)("venue delete vs. availability config rows (real 
     );
 
     // Exactly what `runHoursStage` leaves behind for a "Dinner, Weekdays"
-    // quick-setup save — one row in each of the five config/audit tables.
-    const scheduleId = randomUUID();
+    // quick-setup save — one row in each of the config/audit tables.
     const weeklyScheduleId = randomUUID();
     const venueServiceId = randomUUID();
     await inVenue(venueId, async (tx) => {
-      await tx.schedule.create({
-        data: { id: scheduleId, venueId, name: "Regular week", kind: "regular", isRegular: true },
-      });
       await tx.weeklySchedule.create({
         data: { id: weeklyScheduleId, venueId, name: "Regular week", isDefault: true },
       });
@@ -94,21 +90,6 @@ describe.skipIf(!DATABASE_URL)("venue delete vs. availability config rows (real 
           seating: { version: 1, interval: 15 },
         })),
       });
-      await tx.scheduleService.create({
-        data: {
-          venueId,
-          scheduleId,
-          venueServiceId,
-          opensAt: 17 * 60,
-          lastSeatingAt: 21 * 60,
-          closesAt: 22 * 60,
-          seating: { version: 1, interval: 15 },
-          weekdays: [1, 2, 3, 4, 5],
-        },
-      });
-      await tx.scheduleAssignment.create({
-        data: { venueId, scheduleId, weekdays: [1, 2, 3, 4, 5] },
-      });
       await tx.availabilityChange.create({
         data: {
           venueId,
@@ -125,22 +106,16 @@ describe.skipIf(!DATABASE_URL)("venue delete vs. availability config rows (real 
 
     const left = await inVenue(venueId, async (tx) => ({
       venue: await tx.venue.findUnique({ where: { id: venueId } }),
-      schedules: await tx.schedule.count({ where: { venueId } }),
       weeklySchedules: await tx.weeklySchedule.count({ where: { venueId } }),
       weeklyScheduleServices: await tx.weeklyScheduleService.count({ where: { venueId } }),
       venueServices: await tx.venueService.count({ where: { venueId } }),
-      scheduleServices: await tx.scheduleService.count({ where: { venueId } }),
-      scheduleAssignments: await tx.scheduleAssignment.count({ where: { venueId } }),
       availabilityChanges: await tx.availabilityChange.count({ where: { venueId } }),
     }));
     expect(left).toEqual({
       venue: null,
-      schedules: 0,
       weeklySchedules: 0,
       weeklyScheduleServices: 0,
       venueServices: 0,
-      scheduleServices: 0,
-      scheduleAssignments: 0,
       availabilityChanges: 0,
     });
   });

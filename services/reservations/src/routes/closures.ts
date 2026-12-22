@@ -19,58 +19,20 @@ import { generateManageToken } from "./public-reservations.js";
 import { venueScoped } from "./venue-scope.js";
 
 /**
- * Closure command routes (docs/features/venue-availability/architecture.md
- * § Reservations HTTP). Humble adapters: the store decides, these translate
- * its outcomes. Any venue member may call them; Manager vs Host is decided by
- * the store (`mayCloseFor`), so a Host outside the emergency limits gets 403.
+ * Closure command routes (ADR-041). Humble adapters: the store decides, these
+ * translate its outcomes. Any venue member may call them; Manager vs Host is
+ * decided by the store (`mayCloseForV2`), so a Host outside emergency limits gets 403.
  */
 
 const VENUE_FROM_ID = { venue: { from: "params", field: "id" } } as const;
 const VENUE_NOT_FOUND = "Venue not found";
 
-/**
- * A signed link's length depends on the booking id and the guest's email, and the notice's SMS
- * picks its body by length, so the preview signs for a booking of a typical size: a cuid and a
- * 35-character address (about 187 characters, as a real token is).
- */
 const SAMPLE_BOOKING_ID = "c".repeat(25);
 const SAMPLE_GUEST_EMAIL = `${"g".repeat(22)}@example.com`;
 
 export const closureRoutes: FastifyPluginAsync = async (fastify) => {
   const { closureCommandService, closureNoticeService } = fastify.services;
   const hostBrandFor = createHostBrandResolver(process.env);
-
-  registerEndpoint(fastify, availabilityConfigEndpoints.createClosure, {
-    docs: {
-      summary: "Save a closure with a decision for every affected group",
-      operationId: "createClosure",
-      description:
-        "Writes the date rule (kind `closure` or `special_hours`), one outcome per affected reservation, the cancels and moves with their reservation events, and the audit row in one transaction, so no active booking overlaps a saved closure unless its outcome is keep. A cancelled booking's deposit stays held with the outcome's refund pending for the refund job; no Stripe call is made here. After the commit, one CLOSURE_NOTICE job is enqueued per notified outcome; an enqueue failure is logged, not returned. Requires an `Idempotency-Key` header; a replay returns the stored result and changes nothing. Manager, or a Host for the emergency whole-venue close of the current service day when the venue grants it.",
-      tags: ["Availability"],
-      security: [{ bearerAuth: [] }],
-    },
-    preValidation: requireAuth,
-    handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId, isAdmin }) => {
-      const key = request.headers["idempotency-key"];
-      if (typeof key !== "string" || key.trim() === "") {
-        return reply
-          .code(400)
-          .send(createProblemDetails(400, "Bad Request", "Idempotency-Key header is required"));
-      }
-      const caller = await closureCaller(request, venueId, isAdmin);
-      const outcome = await closureCommandService.create({
-        venueId,
-        caller,
-        body: request.body,
-        idempotencyKey: key,
-        now: new Date(),
-        log: request.log,
-      });
-      if (outcome.kind !== "saved")
-        return sendAvailabilityRefusal(reply, outcome, CLOSURE_REFUSAL_COPY);
-      return { data: outcome.result };
-    }),
-  });
 
   registerEndpoint(fastify, availabilityConfigEndpoints.closureNoticePreview, {
     docs: {
@@ -109,44 +71,12 @@ export const closureRoutes: FastifyPluginAsync = async (fastify) => {
     }),
   });
 
-  registerEndpoint(fastify, availabilityConfigEndpoints.createClosures, {
-    docs: {
-      summary: "Save several closures in one transaction",
-      operationId: "createClosures",
-      description:
-        "Each item is a `POST …/closures` body; the items commit in order inside one transaction, so a refusal (a missing decision, a move with no open time, a stale version) saves none of them and cancels no booking. Every item keeps its own rule, outcomes, audit row, refund job and notices. Requires an `Idempotency-Key` header; a replay returns the stored results. Manager only.",
-      tags: ["Availability"],
-      security: [{ bearerAuth: [] }],
-    },
-    preValidation: requireAuth,
-    handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId, isAdmin }) => {
-      const key = request.headers["idempotency-key"];
-      if (typeof key !== "string" || key.trim() === "") {
-        return reply
-          .code(400)
-          .send(createProblemDetails(400, "Bad Request", "Idempotency-Key header is required"));
-      }
-      const caller = await closureCaller(request, venueId, isAdmin);
-      const outcome = await closureCommandService.createMany({
-        venueId,
-        caller,
-        body: request.body,
-        idempotencyKey: key,
-        now: new Date(),
-        log: request.log,
-      });
-      if (outcome.kind !== "saved")
-        return sendAvailabilityRefusal(reply, outcome, CLOSURE_REFUSAL_COPY);
-      return { data: outcome.result };
-    }),
-  });
-
   registerEndpoint(fastify, availabilityConfigEndpoints.listClosures, {
     docs: {
       summary: "Outcome counts for every closure",
       operationId: "listClosures",
       description:
-        "Sent / Rebooked / Unreachable and refund counts per date rule that produced closure outcomes, for the Special dates tab. Includes reopened closures and ended Tonight close-early rules. Any venue member.",
+        "Sent / Rebooked / Unreachable and refund counts per date exception or block that produced closure outcomes, for the Special dates tab. Includes reopened closures and ended Tonight close-early rules. Any venue member.",
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
@@ -177,7 +107,7 @@ export const closureRoutes: FastifyPluginAsync = async (fastify) => {
       summary: "Retry a closure's refunds",
       operationId: "retryClosureRefunds",
       description:
-        "Re-enqueues the refund job for outcomes still `pending` or `failed` through `closureRefunds.retry`; settled outcomes are never touched and the Stripe idempotency keys are unchanged, so a guest is never refunded twice. Covers Tonight close-early rules too (keyed by date rule id, even after the rule ended). Manager only.",
+        "Re-enqueues the refund job for outcomes still `pending` or `failed` through `closureRefunds.retry`; settled outcomes are never touched and the Stripe idempotency keys are unchanged, so a guest is never refunded twice. Covers Tonight close-early rules too (keyed by rule id, even after the rule ended). Manager only.",
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
@@ -205,42 +135,6 @@ export const closureRoutes: FastifyPluginAsync = async (fastify) => {
       }
     }),
   });
-
-  registerEndpoint(fastify, availabilityConfigEndpoints.reopenClosure, {
-    docs: {
-      summary: "Reopen a closure",
-      operationId: "reopenClosure",
-      description:
-        "Removes a closure (or special hours) saved through `POST …/closures` so its slots return. Guests it cancelled stay cancelled. Takes no `expectedVersion`: a save to anything else never stops a reopen. Optional `seen` is the rule and its skips and one-date edits as the caller read them (they are deleted together): if they differ now (a teammate extended or edited the rule), nothing is changed and the answer is 409 `version-conflict` naming the latest change, so the caller refreshes. A caller that sends no `seen` (an older client) reopens the rule as it is now, whatever changed since it read it; an already-removed rule answers 404. Optional `date` (Manager, needs `seen`) reopens only that date of a bounded, non-repeating range: the range is removed and its other dates are saved as new rules, each cancelled guest's outcome follows their date to the rule that still closes it, and the reopen notice reaches only guests on the reopened date. Undo of a reopen that told no guest puts the range and its outcomes back exactly. Manager, or a Host for the emergency close they made themselves on the current service day when the venue grants it.",
-      tags: ["Availability"],
-      security: [{ bearerAuth: [] }],
-    },
-    preValidation: requireAuth,
-    handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId, isAdmin }) => {
-      // A token may only resume a table pause (#9778); the guard checked its body, this the rule.
-      if (
-        isPatRequest(request) &&
-        !(await closureCommandService.isTablePause(venueId, request.params.ruleId))
-      ) {
-        return forbidTokenChange(reply);
-      }
-      const caller = await closureCaller(request, venueId, isAdmin);
-      const outcome = await closureCommandService.reopen({
-        venueId,
-        ruleId: request.params.ruleId,
-        caller,
-        tellCancelledGuests: request.body.tellCancelledGuests,
-        seen: request.body.seen,
-        date: request.body.date,
-        now: new Date(),
-        log: request.log,
-      });
-      if (outcome.kind === "reopened") return { data: outcome.result };
-      return sendAvailabilityRefusal(reply, outcome, CLOSURE_REFUSAL_COPY);
-    }),
-  });
-
-  // ── ADR-041 V2 closure endpoints (Stage 4, #12838) ─────────────────────────
 
   registerEndpoint(fastify, availabilityConfigEndpoints.createClosureV2, {
     docs: {

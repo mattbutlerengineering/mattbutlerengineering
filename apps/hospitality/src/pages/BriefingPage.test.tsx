@@ -45,7 +45,7 @@ vi.mock("../hooks/useViewport.js", () => ({ useViewport: () => viewport.value })
 const tonightAt = (serviceDate: string | null): StaffTonight => ({
   serviceDate,
   config: null,
-  rules: [],
+  blocks: [],
   waitlistClosed: false,
   summary: null,
   readStatus: "ready",

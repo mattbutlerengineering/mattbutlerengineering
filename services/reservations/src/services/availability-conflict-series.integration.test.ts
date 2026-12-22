@@ -2,11 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
-import type { DateRule } from "@mbe/types";
+import type { AvailabilityBlock } from "@mbe/types";
 import { PrismaClient } from "../generated/prisma/index.js";
-import { getAvailabilityConfig } from "./availability-config.js";
-import { saveAvailabilityConfig } from "./availability-commit.js";
-import { createClosure } from "./closure-command.js";
+import { getAvailabilityConfig, saveAvailabilityConfig } from "./availability-config.js";
+import { createClosureV2 } from "./closure-command-v2.js";
 
 /**
  * Real-Postgres proof for #8093 on the series-edit path: a closure save whose compare-and-set
@@ -86,21 +85,26 @@ describe.skipIf(!DATABASE_URL)(
     });
 
     it("reports the committed version and names the teammate's series change", async () => {
-      // Date-rule ids are unique across the table, so a rerun against the same DB needs its own.
       const s1 = `s1-${randomUUID()}`;
-      const series = {
+      const series: AvailabilityBlock = {
         id: s1,
-        kind: "closure",
         targetKind: "venue",
         startsOn: "2026-12-03",
         endsOn: null,
-        repeat: { version: 1, weekdays: [4] },
-      } as DateRule;
-      const created = await createClosure(
+        repeatWeekdays: [4],
+        excludedDates: [],
+        window: null,
+        source: "manual",
+      };
+      const created = await createClosureV2(
         {
           venueId,
           caller: MANAGER,
-          body: { expectedVersion: 4, rule: series, decisions: [] },
+          body: {
+            expectedVersion: 4,
+            target: { kind: "block", block: series },
+            decisions: [],
+          },
           idempotencyKey: `k-${randomUUID()}`,
           now: NOW,
         },
@@ -110,7 +114,7 @@ describe.skipIf(!DATABASE_URL)(
 
       // The Manager reads the series, then a teammate changes it (v5 -> v6).
       const read = (await getAvailabilityConfig(venueId, NOW, client))!;
-      const asRead = read.config.dateRules.find((r) => r.id === s1)!;
+      const asRead = read.config.availabilityBlocks.find((b) => b.id === s1)!;
       const teammate = await saveAvailabilityConfig(
         {
           venueId,
@@ -118,10 +122,9 @@ describe.skipIf(!DATABASE_URL)(
           body: {
             expectedVersion: 5,
             changes: {
-              upsert: { dateRules: [{ ...asRead, guestMessage: "Private event" }] },
+              upsert: { availabilityBlocks: [{ ...asRead, guestMessage: "Private event" }] },
               remove: {},
             },
-            scopeConflicts: "keep",
           },
           now: new Date(NOW.getTime() + 60_000),
         },
@@ -129,19 +132,24 @@ describe.skipIf(!DATABASE_URL)(
       );
       expect(teammate).toMatchObject({ kind: "saved", version: 6 });
 
-      // The Manager's edit of the series goes against v6 (an Overwrite pin) from a stale read.
-      const outcome = await createClosure(
+      // The Manager's edit of the series goes against v6 from a stale read.
+      const outcome = await createClosureV2(
         {
           venueId,
           caller: MANAGER,
           body: {
             expectedVersion: 6,
-            rule: {
-              ...series,
-              id: `${s1}-b`,
-              repeat: { version: 1, weekdays: [4, 5] },
-            } as DateRule,
-            alongside: { upsert: [], remove: [s1], replaces: asRead },
+            target: {
+              kind: "block",
+              block: { ...series, id: `${s1}-b`, repeatWeekdays: [4, 5] },
+            },
+            alongside: {
+              upsertExceptions: [],
+              removeExceptions: [],
+              upsertBlocks: [],
+              removeBlocks: [s1],
+              replaces: { kind: "block", block: asRead },
+            },
             decisions: [],
           },
           idempotencyKey: `k-${randomUUID()}`,
@@ -152,7 +160,6 @@ describe.skipIf(!DATABASE_URL)(
 
       expect(outcome).toMatchObject({
         kind: "version_conflict",
-        // Not 7: the refused transaction's own bump rolls back, so v7 never exists.
         currentVersion: 6,
         winningChange: { actorId: "auth0|teammate", kind: "config" },
       });

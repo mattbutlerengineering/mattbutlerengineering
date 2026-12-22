@@ -7,7 +7,6 @@ import type {
   WeeklyScheduleService,
 } from "@mbe/types";
 import { addDays, weekdayIndexOf } from "./civil-date.js";
-import { WHOLE_DAY, hoursEffect } from "./date-rules.js";
 import type { ExpandedAvailabilityBlock } from "./expand-section-blocks.js";
 import { formatMinute } from "./format-minute.js";
 import { localDateTimeOf, serviceDayInstant } from "./instant.js";
@@ -20,7 +19,6 @@ import type {
   PipelineResult,
   SlotPipelineEvaluation,
 } from "./pipeline/run-pipeline.js";
-import type { BookingOpen, ResolvedClosure, ResolvedDaySummary } from "./resolve-day.js";
 import {
   checkTableConflict,
   estimateDurationForService,
@@ -44,8 +42,20 @@ import {
   type EngineTableCombination,
   type ResolvedCombinationMatch,
 } from "./slots.js";
-import { MINUTES_PER_DAY, type ResolvedService, type ServiceDate } from "./types.js";
+import {
+  MINUTES_PER_DAY,
+  WHOLE_DAY,
+  hoursEffect as formatHoursEffect,
+  type BookingOpen,
+  type ResolvedClosure,
+  type ResolvedDaySummary,
+  type ResolvedService,
+  type ServiceDate,
+} from "./types.js";
 import { blockCoversDate, intervalStrictlyContains } from "./validate-config-v2.js";
+
+const hoursEffect = (services: readonly { name: string; opensAt: number; closesAt: number }[]) =>
+  formatHoursEffect(services, formatMinute);
 
 /**
  * Pure V2 day resolver and 8-gate pipeline (ADR-041).
@@ -112,7 +122,6 @@ function toResolvedServiceV2(
   venueService: VenueService
 ): ResolvedService {
   return {
-    scheduleServiceId: "id" in row ? row.id : null,
     venueServiceId: row.venueServiceId,
     name: venueService.name,
     opensAt: row.opensAt,

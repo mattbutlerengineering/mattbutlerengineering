@@ -34,9 +34,9 @@ function makeDeps(overrides: Partial<ClosureOutcomeSweeperDeps> = {}) {
   return { deps, contexts, requeue, isUrgent };
 }
 
-const stuck = (id: string, ruleId = "r1", reservationId = `res-${id}`) => ({
+const stuck = (id: string, ownerId = "r1", reservationId = `res-${id}`) => ({
   id,
-  dateRuleId: ruleId,
+  ownerId,
   reservationId,
 });
 

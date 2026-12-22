@@ -4,7 +4,6 @@ import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
 import {
-  WEEK_CHANGES_DAYS,
   addDays,
   currentServiceDateV2,
   expandSectionBlocks,
@@ -31,7 +30,12 @@ import {
   type ApiClient,
 } from "./gen-tool-support.js";
 import { runWrite, type WriteSpec } from "./gen-write-outcome.js";
-import { describeWeekChanges, sectionIdsOf, weekChangesV2 } from "./gen-agent-week-changes.js";
+import {
+  WEEK_CHANGES_DAYS,
+  describeWeekChanges,
+  sectionIdsOf,
+  weekChangesV2,
+} from "./gen-agent-week-changes.js";
 
 /**
  * Chat tools for Tonight changes (ux.md F7) and undo, targeting ADR-041 V2

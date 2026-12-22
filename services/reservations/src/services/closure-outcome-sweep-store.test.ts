@@ -17,7 +17,6 @@ describe("createPrismaClosureOutcomeSweepStore", () => {
       take: 25,
       select: {
         id: true,
-        dateRuleId: true,
         dateExceptionId: true,
         availabilityBlockId: true,
         reservationId: true,
@@ -39,7 +38,6 @@ describe("createPrismaClosureOutcomeSweepStore", () => {
       take: 10,
       select: {
         id: true,
-        dateRuleId: true,
         dateExceptionId: true,
         availabilityBlockId: true,
         reservationId: true,

@@ -400,6 +400,44 @@ describe("ManageReservationPage", () => {
       expect(body.cancellationNote).toContain(expectedQuote!.label);
     });
 
+    it("still quotes an already-paid deposit when the venue later disabled deposits (policy null, cancellationTerms present)", async () => {
+      mockUseVenuePolicy.mockReturnValue({
+        policy: null,
+        cancellationTerms: {
+          freeCancellationHours: policy.freeCancellationHours,
+          lateCancellationFeePercent: policy.lateCancellationFeePercent,
+          noShowFeePercent: policy.noShowFeePercent,
+        },
+        currencyCode: "USD",
+        isLoading: false,
+      });
+      mockSearchParams.set("token", "valid-token-legacy-paid");
+      mockFetch.mockResolvedValueOnce(
+        makeOkResponse({
+          data: {
+            ...makeManagedPayload({
+              reservation: { startTime: reservationStart.toISOString() },
+            }).data,
+            deposit: {
+              id: "dep-1",
+              amountCents: 5000,
+              currency: "usd",
+              status: "held",
+            },
+          },
+        })
+      );
+
+      renderPage();
+      await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
+
+      fireEvent.click(screen.getByRole("button", { name: /cancel reservation/i }));
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByTestId("cancellation-fee-banner").textContent).toContain(
+        expectedQuote!.label
+      );
+    });
+
     it("multiplies per_person deposit amounts by partySize when no deposit row is present", async () => {
       const perPersonPolicy = { ...policy, depositAmountCents: 2500 };
       mockUseVenuePolicy.mockReturnValue({

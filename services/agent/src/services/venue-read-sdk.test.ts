@@ -136,9 +136,16 @@ function mockApi(): ApiClient {
         closure: null,
         bookingPaused: null,
       })),
-      getConfig: vi.fn(async () => ({
+      getConfigV2: vi.fn(async () => ({
         version: 1,
-        config: { venueServices: [], dateRules: [] },
+        config: {
+          venueServices: [],
+          weeklySchedules: [],
+          weeklyScheduleServices: [],
+          dateExceptions: [],
+          availabilityBlocks: [],
+          availabilityBlockTables: [],
+        },
       })),
     },
     menus: {

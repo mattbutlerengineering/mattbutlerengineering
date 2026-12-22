@@ -30,6 +30,12 @@ const MAX_TRACKED_ENTRIES = 50_000;
 /** Why a no-slot search found nothing (#9621). Precedence is `limitingReason`'s. */
 export type LimitingReason = "pacing" | "tables" | "hours" | "closure";
 
+/**
+ * Whether an exact-time miss had an open alternative inside the guest's
+ * acceptable window or was a complete miss with no acceptable slot (#13119).
+ */
+export type MissOutcome = "alternative" | "complete_miss";
+
 export interface NoSlotSearchKey {
   venueId: string;
   /** YYYY-MM-DD */
@@ -38,6 +44,8 @@ export interface NoSlotSearchKey {
   partySize: number;
   /** Absent only for callers that cannot tell; the row's reason counters then stay untouched. */
   reason?: LimitingReason;
+  /** Absent only for callers that cannot tell; the row's outcome counters then stay untouched. */
+  outcome?: MissOutcome;
 }
 
 /** The engine's refusal of one seating the venue does run that day. */
@@ -175,6 +183,7 @@ export function createLostDemandService(deps: LostDemandDeps) {
         requestedMinute: search.requestedMinute,
         partySize: search.partySize,
         ...(search.reason ? { reason: search.reason } : {}),
+        ...(search.outcome ? { outcome: search.outcome } : {}),
       });
       return "recorded";
     } catch (error) {
@@ -190,16 +199,32 @@ export type LostDemandService = ReturnType<typeof createLostDemandService>;
 
 /** Counter upsert: bounded storage, one row per key regardless of search volume. */
 const prismaNoSlotSearchStore: NoSlotSearchStore = {
-  async increment({ venueId, date, requestedMinute, partySize, reason }) {
+  async increment({ venueId, date, requestedMinute, partySize, reason, outcome }) {
     const day = new Date(`${date}T00:00:00.000Z`);
     const byReason = reason ? ({ [`${reason}Searches`]: { increment: 1 } } as const) : {};
     const createByReason = reason ? { [`${reason}Searches`]: 1 } : {};
+    const outcomeField =
+      outcome === "alternative"
+        ? "alternativeSearches"
+        : outcome === "complete_miss"
+          ? "completeMissSearches"
+          : null;
+    const byOutcome = outcomeField ? { [outcomeField]: { increment: 1 } } : {};
+    const createByOutcome = outcomeField ? { [outcomeField]: 1 } : {};
     await prisma.noSlotSearch.upsert({
       where: {
         venueId_date_requestedMinute_partySize: { venueId, date: day, requestedMinute, partySize },
       },
-      create: { venueId, date: day, requestedMinute, partySize, searches: 1, ...createByReason },
-      update: { searches: { increment: 1 }, ...byReason },
+      create: {
+        venueId,
+        date: day,
+        requestedMinute,
+        partySize,
+        searches: 1,
+        ...createByReason,
+        ...createByOutcome,
+      },
+      update: { searches: { increment: 1 }, ...byReason, ...byOutcome },
     });
   },
 };

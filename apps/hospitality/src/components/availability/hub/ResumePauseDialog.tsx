@@ -1,13 +1,12 @@
 import { useEffect } from "react";
-import type { AvailabilityConfigState } from "@mbe/types";
+import type { AvailabilityBlock, AvailabilityConfigV2State } from "@mbe/types";
 import { useClosureActions } from "../closure-actions.js";
-import type { SpecialDateRule } from "../special-dates.js";
 
 export interface ResumePauseDialogProps {
   readonly venueId: string;
-  readonly state: AvailabilityConfigState;
-  /** The pause, as the config holds it. */
-  readonly rule: SpecialDateRule;
+  readonly state: AvailabilityConfigV2State;
+  /** The pause block, as the config holds it. */
+  readonly rule: AvailabilityBlock;
   readonly today: string;
   readonly onClose: () => void;
 }

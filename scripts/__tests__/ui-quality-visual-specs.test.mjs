@@ -22,6 +22,23 @@ const read = (p) => readFileSync(resolve(ROOT, p), "utf8");
 
 const APPS = ["marketing", "hospitality"];
 
+function resolveFixedNow(app, spec) {
+  const inline = spec.match(/const FIXED_NOW = new Date\("([^"]+)"\)/);
+  if (inline) return inline[1];
+  const alias = spec.match(/const FIXED_NOW = ([A-Z0-9_]+);/);
+  if (!alias) return null;
+  const name = alias[1];
+  if (
+    !new RegExp(
+      `import\\s*\\{[^}]*\\b${name}\\b[^}]*\\}\\s*from\\s*"\\.\\/helpers\\/scenario-clock\\.js"`
+    ).test(spec)
+  ) {
+    return null;
+  }
+  const helper = read(`apps/${app}/e2e/helpers/scenario-clock.ts`);
+  return helper.match(new RegExp(`export const ${name} = new Date\\("([^"]+)"\\)`))?.[1] ?? null;
+}
+
 describe.each(APPS)("%s visual spec + configs", (app) => {
   const spec = read(`apps/${app}/e2e/visual.spec.ts`);
   const visualConfig = read(`apps/${app}/playwright.visual.config.ts`);
@@ -75,7 +92,8 @@ describe.each(APPS)("%s visual spec + configs", (app) => {
   });
 
   it("pins the clock to an explicit UTC instant and the browser to UTC", () => {
-    expect(spec).toMatch(/const FIXED_NOW = new Date\("[0-9-]+T[0-9:]+Z"\)/);
+    const fixedNow = resolveFixedNow(app, spec);
+    expect(fixedNow).toMatch(/^[0-9-]+T[0-9:]+Z$/);
     expect(visualConfig).toMatch(/timezoneId:\s*"UTC"/);
   });
 
@@ -90,7 +108,12 @@ describe("hospitality visual spec — mocked API, fixed clock, the setup auth pr
   const visualConfig = read("apps/hospitality/playwright.visual.config.ts");
 
   it("uses mockedPage and a fixed clock, and covers auth0 rows too", () => {
-    expect(spec).toMatch(/from "\.\/fixtures\.js"/);
+    const usesSharedFixture = /from "\.\/fixtures\.js"/.test(spec);
+    const pinsCustomMockedPage =
+      /mockedPage:\s*async\s*\(\{\s*page\s*\},\s*use\)\s*=>\s*\{[\s\S]*?mockApi\(page,\s*\{\s*now:\s*FIXED_NOW[\s\S]*?page\.goto\(""\)/.test(
+        spec
+      ) && /await pinClock\(page,\s*FIXED_NOW\)/.test(spec);
+    expect(usesSharedFixture || pinsCustomMockedPage).toBe(true);
     expect(spec).toMatch(/mockedPage/);
     expect(spec).toMatch(/clock\.setFixedTime/);
     expect(spec).not.toMatch(/auth === "public"/);
@@ -214,7 +237,7 @@ describe("hospitality visual spec — every row lands where it asked, on a popul
   });
 
   it("pins FIXED_NOW inside the service window, so the timeline scrolls onto the fixture's reservations", () => {
-    const now = new Date(spec.match(/const FIXED_NOW = new Date\("([^"]+)"\)/)[1]);
+    const now = new Date(resolveFixedNow("hospitality", spec));
     const fixture = JSON.parse(read("apps/hospitality/e2e/fixtures/reservations-list.json"));
     const firstStart = Math.min(
       ...fixture.data.map((r) => Number(String(r.startTime).slice(11, 13)))
@@ -238,7 +261,7 @@ describe("hospitality visual spec — every row lands where it asked, on a popul
     expect(fixture).toMatch(/kind: "closure"/);
     expect(fixture).toMatch(/kind: "special_hours"/);
     // Fixed dates after FIXED_NOW's day: an upcoming row, the same on every run.
-    const day = spec.match(/const FIXED_NOW = new Date\("([0-9-]+)T/)[1];
+    const day = resolveFixedNow("hospitality", spec).slice(0, 10);
     const dates = [...fixture.matchAll(/(?:startsOn|endsOn): "(\d{4}-\d{2}-\d{2})"/g)].map(
       (m) => m[1]
     );

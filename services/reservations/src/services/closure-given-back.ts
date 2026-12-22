@@ -1,7 +1,7 @@
-import { addDays, stillClosedAfterReopen, stillClosedAfterReopenV2 } from "@mbe/availability";
-import type { AvailabilityConfigV2, ClosureTargetV2, DateRule } from "@mbe/types";
+import { addDays, stillClosedAfterReopenV2 } from "@mbe/availability";
+import type { AvailabilityConfigV2, ClosureTargetV2 } from "@mbe/types";
 import type { PrismaClient } from "../generated/prisma/index.js";
-import { toDbDate } from "./availability-config.js";
+import { toDbDate } from "./availability-config-shared.js";
 import { outcomeOwnerWhere } from "./closure-outcome-link.js";
 
 /**
@@ -25,7 +25,7 @@ export interface GivenBackGuests {
 
 /**
  * The stretches of `replaced` that `next` does not close: before `next` starts, and after it ends.
- * Both are bounded or open-ended like the rule they were cut from. Neither overlaps the other.
+ * Both are bounded or open-ended like the row they were cut from. Neither overlaps the other.
  */
 export function givenBackPieces<T extends { startsOn: string; endsOn?: string | null }>(
   replaced: T,
@@ -49,50 +49,8 @@ export function givenBackPieces<T extends { startsOn: string; endsOn?: string | 
 
 /**
  * The cancelled guests on the dates `next` gives back whose booking has not started: exactly whom a
- * reopen notice reaches. A stretch another closure still closes in full is left out, as a reopen
- * does (#8006): nobody is told to rebook a date that stays shut. `null` when there are none.
+ * reopen notice reaches. A stretch another closure still closes in full is left out (#8006).
  */
-export async function givenBackGuests(
-  db: Db,
-  input: {
-    venueId: string;
-    stored: readonly DateRule[];
-    replaced: DateRule;
-    next: DateRule;
-    today: string;
-    now: Date;
-  }
-): Promise<GivenBackGuests | null> {
-  const { venueId, stored, replaced, next, today, now } = input;
-  const found: { id: string; date: Date }[] = [];
-  for (const piece of givenBackPieces(replaced, next)) {
-    if (stillClosedAfterReopen(stored, piece, today).everyDate) continue;
-    const rows = await db.closureOutcome.findMany({
-      where: {
-        ...outcomeOwnerWhere(venueId, replaced.id),
-        action: "cancel",
-        reservation: {
-          startTime: { gt: now },
-          date: {
-            gte: toDbDate(piece.startsOn)!,
-            ...(piece.endsOn != null ? { lte: toDbDate(piece.endsOn)! } : {}),
-          },
-        },
-      },
-      select: { id: true, reservation: { select: { date: true } } },
-    });
-    found.push(...rows.map((r) => ({ id: r.id, date: r.reservation.date })));
-  }
-  if (found.length === 0) return null;
-  const from = found.reduce((a, b) => (b.date < a ? b.date : a), found[0]!.date);
-  return {
-    ruleId: replaced.id,
-    outcomeIds: found.map((f) => f.id),
-    from: from.toISOString().slice(0, 10),
-  };
-}
-
-/** V2 counterpart of {@link givenBackGuests} over `DateException` / `AvailabilityBlock`. */
 export async function givenBackGuestsV2(
   db: Db,
   input: {

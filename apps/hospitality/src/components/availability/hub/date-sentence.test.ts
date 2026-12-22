@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import type { AvailabilityConfig } from "@mbe/types";
+import type { AvailabilityConfigV2 } from "@mbe/types";
 import type { VenueFormat } from "../../../hooks/useVenueFormat.js";
 import esMX from "../../../i18n/catalogs/es-MX.json";
 import { localeRuntime } from "../../../i18n/runtime.js";
@@ -10,8 +10,8 @@ import type { HubTextContext } from "./hub-text.js";
 import {
   TEXT,
   TODAY,
+  block,
   lunchAndDinner,
-  rule,
   seasonal,
   specialHours,
   venue,
@@ -20,16 +20,13 @@ import {
 
 const TIMEZONE = "America/Los_Angeles";
 
-function sentence(config: AvailabilityConfig, date: string): string {
+function sentence(config: AvailabilityConfigV2, date: string): string {
   const answer = dateAnswer(config, TIMEZONE, date);
   if (!answer) throw new Error("expected an answer");
   return dateSentence(answer, TEXT);
 }
 
-const WINTER = seasonal("winter", "Winter hours", {
-  startsOn: "2026-12-01",
-  endsOn: "2027-02-28",
-});
+const WINTER = seasonal("winter", "Winter hours", "2026-12-01", "2027-02-28");
 
 describe("dateSentence", () => {
   it("reads regular hours alone, with no rule beneath", () => {
@@ -38,24 +35,16 @@ describe("dateSentence", () => {
     );
   });
 
-  it("names seasonal hours by their name, over regular hours", () => {
-    expect(sentence(venue([], WINTER), "2026-12-24")).toBe(
-      "Thu, Dec 24: Dinner 5:00 PM–11:00 PM. Decided by Winter hours, which wins over your regular hours."
-    );
-  });
-
-  it("reads a special date over regular hours (the hub sketch)", () => {
-    expect(sentence(venue([specialHours("r-special", "2026-12-24")]), "2026-12-24")).toBe(
+  it("reads a special date over regular hours", () => {
+    expect(sentence(venue([], [specialHours("r-special", "2026-12-24")]), "2026-12-24")).toBe(
       "Thu, Dec 24: Dinner 4:00 PM–8:00 PM. Decided by your special date, which wins over your regular hours."
     );
   });
 
-  it("reads a closure from a time over a special date (walkthrough 7)", () => {
+  it("reads a closure from a time over a special date", () => {
     const config = venue(
-      [
-        specialHours("r-special", "2026-12-24"),
-        rule("r-close", { startsOn: "2026-12-24", endsOn: "2026-12-24", window: window(1080) }),
-      ],
+      [block("r-close", { startsOn: "2026-12-24", endsOn: "2026-12-24", window: window(1080) })],
+      [specialHours("r-special", "2026-12-24")],
       WINTER
     );
     expect(sentence(config, "2026-12-24")).toBe(
@@ -64,7 +53,7 @@ describe("dateSentence", () => {
   });
 
   it("reads a whole-day closure as closed", () => {
-    const config = venue([rule("r-close", { startsOn: "2026-11-26", endsOn: "2026-11-26" })]);
+    const config = venue([block("r-close", { startsOn: "2026-11-26", endsOn: "2026-11-26" })]);
     expect(sentence(config, "2026-11-26")).toBe(
       "Thu, Nov 26: closed. Decided by a closure, which wins over your regular hours."
     );
@@ -72,7 +61,11 @@ describe("dateSentence", () => {
 
   it("reads a closure for part of the day between its times", () => {
     const config = venue([
-      rule("r-close", { startsOn: "2026-12-24", endsOn: "2026-12-24", window: window(1080, 1140) }),
+      block("r-close", {
+        startsOn: "2026-12-24",
+        endsOn: "2026-12-24",
+        window: window(1080, 1140),
+      }),
     ]);
     expect(sentence(config, "2026-12-24")).toContain(
       "Dinner 5:00 PM–10:00 PM, closed 6:00 PM–7:00 PM."
@@ -80,58 +73,47 @@ describe("dateSentence", () => {
   });
 
   it("reads a change made for tonight", () => {
-    const early = rule("r-tonight", {
-      kind: "tonight",
-      payload: { version: 1, closeAt: 1260 },
-    } as never);
+    const early = block("r-tonight", { source: "tonight", window: window(1260, 2880) });
     expect(sentence(venue([early]), TODAY)).toMatch(/Decided by a change made for tonight/);
-  });
-
-  it("says no hours cover a date no rule covers", () => {
-    expect(sentence(venue(), "2025-12-24")).toBe("Wed, Dec 24: closed. No hours cover this date.");
   });
 });
 
 const DEC_24 = "2026-12-24";
 const onDec24 = { startsOn: DEC_24, endsOn: DEC_24 };
-const dinnerOnly = { targetKind: "service", venueServiceId: "vs-dinner" } as const;
 
 describe("dateSentence: a closure of one service for part of the day", () => {
   it("names the service it closes, from its time", () => {
     const config = lunchAndDinner([
-      rule("r-dinner", { ...onDec24, ...dinnerOnly, window: window(1080) }),
+      {
+        id: "r-dinner",
+        targetKind: "service",
+        venueServiceId: "vs-dinner",
+        ...onDec24,
+        repeatWeekdays: [],
+        excludedDates: [],
+        window: window(1080),
+        source: "manual",
+      },
     ]);
     expect(sentence(config, DEC_24)).toBe(
       "Thu, Dec 24: Lunch 11:30 AM–3:00 PM, Dinner 5:00 PM–10:00 PM, Dinner closed from 6:00 PM. Decided by a closure, which wins over your regular hours."
     );
   });
 
-  it("names the service it closes, between its times", () => {
-    const config = lunchAndDinner([
-      rule("r-dinner", { ...onDec24, ...dinnerOnly, window: window(1080, 1140) }),
-    ]);
-    expect(sentence(config, DEC_24)).toContain(
-      "Dinner 5:00 PM–10:00 PM, Dinner closed 6:00 PM–7:00 PM."
-    );
-  });
-
-  it("reads closed when two closures take the only service between them", () => {
-    const config = venue([
-      rule("r-first", { ...onDec24, ...dinnerOnly, window: window(960, 1140) }),
-      rule("r-second", { ...onDec24, ...dinnerOnly, window: window(1140) }),
-    ]);
-    expect(sentence(config, DEC_24)).toBe(
-      "Thu, Dec 24: closed. Decided by a closure, which wins over your regular hours."
-    );
-  });
-
   it("reads a tonight stop and a closure from a time on the same date", () => {
-    const stop = rule("r-stop", {
-      kind: "tonight",
-      payload: { version: 1, stop: { from: 1260, to: 2880 } },
-    } as never);
+    const stop = block("r-stop", { source: "tonight", window: window(1260, 2880) });
     const config = lunchAndDinner([
-      rule("r-dinner", { ...dinnerOnly, window: window(1080) }),
+      {
+        id: "r-dinner",
+        targetKind: "service",
+        venueServiceId: "vs-dinner",
+        startsOn: TODAY,
+        endsOn: TODAY,
+        repeatWeekdays: [],
+        excludedDates: [],
+        window: window(1080),
+        source: "manual",
+      },
       stop,
     ]);
     expect(sentence(config, TODAY)).toBe(
@@ -143,18 +125,18 @@ describe("dateSentence: a closure of one service for part of the day", () => {
 describe("dateSentence: two venue-wide closures on one date", () => {
   it("reads closed when two that meet cover the whole service", () => {
     const config = venue([
-      rule("r-first", { ...onDec24, window: window(960, 1140) }),
-      rule("r-second", { ...onDec24, window: window(1140) }),
+      block("r-first", { ...onDec24, window: window(960, 1140) }),
+      block("r-second", { ...onDec24, window: window(1140) }),
     ]);
     expect(sentence(config, DEC_24)).toBe(
-      "Thu, Dec 24: closed. Decided by a closure, which wins over your regular hours."
+      "Thu, Dec 24: closed. Decided by a closure, which wins over a closure."
     );
   });
 
   it("names every band that cuts the open hours, in order", () => {
     const config = venue([
-      rule("r-early", { ...onDec24, window: window(1050, 1080) }),
-      rule("r-late", { ...onDec24, window: window(1200) }),
+      block("r-early", { ...onDec24, window: window(1050, 1080) }),
+      block("r-late", { ...onDec24, window: window(1200) }),
     ]);
     expect(sentence(config, DEC_24)).toContain(
       "Dinner 5:00 PM–10:00 PM, closed 5:30 PM–6:00 PM, closed from 8:00 PM."

@@ -1,5 +1,5 @@
-import { resolveDaySummary, type ResolvedClosure, type ResolvedService } from "@mbe/availability";
-import type { AvailabilityConfig } from "@mbe/types";
+import { resolveDaySummaryV2, type ResolvedClosure, type ResolvedService } from "@mbe/availability";
+import type { AvailabilityConfigV2 } from "@mbe/types";
 
 function seatingMinutes({ opensAt, lastSeatingAt, closesAt, seating }: ResolvedService): number[] {
   const bookable = (m: number) => m >= opensAt && m <= lastSeatingAt && m < closesAt;
@@ -20,17 +20,17 @@ function closesOnline(band: ResolvedClosure, minute: number, venueServiceId: str
 
 /**
  * Whether an online seating of `date` is left from `nowMinute` on. This reads the same seatings and
- * bands as the engine's `listSlots`, which is not called here because it would bring the whole
+ * bands as the engine's `listSlotsV2`, which is not called here because it would bring the whole
  * booking engine into a chunk every dashboard page loads. `online-seatings.test.ts` pins the two
  * together.
  */
 export function onlineSeatingLeft(
-  config: AvailabilityConfig,
+  config: AvailabilityConfigV2,
   timezone: string,
   date: string,
   nowMinute: number
 ): boolean {
-  const day = resolveDaySummary({ timezone, config }, date);
+  const day = resolveDaySummaryV2({ timezone, config }, date);
   if (!day.bookingOpen.online) return false;
   return day.services.some(
     (service) =>

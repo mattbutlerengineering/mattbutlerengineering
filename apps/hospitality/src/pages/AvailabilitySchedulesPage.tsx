@@ -93,7 +93,7 @@ function weekdayDate(weekday: number): string {
 /**
  * ADR-041 Concept 1 (Weekly schedules): default 7-day service matrix
  * with pacing and bufferMinutes, future regular-hours transition drawer, named
- * alternate templates, and Compare Services. Zero ScheduleAssignment / precedence / dayHours UI.
+ * alternate templates, and Compare Services (ADR-041 V2).
  */
 export function AvailabilitySchedulesPage() {
   const { t } = useTranslation();

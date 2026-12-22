@@ -4,7 +4,6 @@ import type { ClosureOutcomeSweepStore } from "./closure-outcome-sweeper.js";
 
 const SELECT = {
   id: true,
-  dateRuleId: true,
   dateExceptionId: true,
   availabilityBlockId: true,
   reservationId: true,
@@ -12,14 +11,13 @@ const SELECT = {
 
 function normalize(row: {
   id: string;
-  dateRuleId: string | null;
   dateExceptionId: string | null;
   availabilityBlockId: string | null;
   reservationId: string;
 }) {
   return {
     id: row.id,
-    dateRuleId: outcomeOwnerId(row),
+    ownerId: outcomeOwnerId(row),
     reservationId: row.reservationId,
   };
 }

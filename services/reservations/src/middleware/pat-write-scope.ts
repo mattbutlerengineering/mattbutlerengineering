@@ -20,35 +20,8 @@ const MOVE_BOOKING_FIELDS = new Set(["date", "startTime", "endTime", "tableId", 
 export const isBookingMove = (body: unknown): boolean =>
   body === undefined || body === null || onlyKeys(body, MOVE_BOOKING_FIELDS);
 
-/** Exactly the rule `pause_tables` sends: named tables, whole service days, no extras. */
-const TABLE_PAUSE_RULE_FIELDS = new Set([
-  "id",
-  "kind",
-  "targetKind",
-  "tableIds",
-  "startsOn",
-  "endsOn",
-  "window",
-]);
-
-const isTablePauseRule = (rule: unknown): boolean =>
-  onlyKeys(rule, TABLE_PAUSE_RULE_FIELDS) &&
-  rule.kind === "closure" &&
-  rule.targetKind === "tables" &&
-  Array.isArray(rule.tableIds) &&
-  rule.tableIds.length > 0 &&
-  (rule.window === undefined || rule.window === null);
-
-const PAUSE_BODY_FIELDS = new Set(["expectedVersion", "rule", "decisions"]);
-
-/** `POST …/closures`: a V1 table pause, with no decision on any booking. */
-export const isTablePauseSave = (body: unknown): boolean =>
-  onlyKeys(body, PAUSE_BODY_FIELDS) &&
-  isTablePauseRule(body.rule) &&
-  (body.decisions === undefined || (Array.isArray(body.decisions) && body.decisions.length === 0));
-
 /**
- * Exactly the V2 block `pause_tables` sends (ADR-041 Stage 4, #12838):
+ * Exactly the V2 block `pause_tables` sends (ADR-041):
  * non-windowed, non-repeating `AvailabilityBlock(targetKind: "table")` with
  * at least one table and no extras. Rejects all other block targets and all
  * `DateException`s.

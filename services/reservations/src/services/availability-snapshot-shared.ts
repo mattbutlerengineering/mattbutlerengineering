@@ -16,26 +16,6 @@ export interface SnapshotLogger {
   warn(obj: object, msg: string): void;
 }
 
-/**
- * ADR-041 Stage 4 (#12838): V2 folded tables are the default source of truth.
- * Set `AVAILABILITY_CONFIG_V2_READ=false` only for an emergency rollback.
- */
-export function isV2ReadEnabled(): boolean {
-  return process.env.AVAILABILITY_CONFIG_V2_READ !== "false";
-}
-
-/** True when `db` exposes the four V2 config Prisma delegates (always true on real Prisma). */
-export function hasV2SnapshotDelegates(db: unknown): boolean {
-  if (typeof db !== "object" || db === null) return false;
-  const d = db as Record<string, unknown>;
-  return (
-    d["weeklySchedule"] != null &&
-    d["weeklyScheduleService"] != null &&
-    d["dateException"] != null &&
-    d["availabilityBlock"] != null
-  );
-}
-
 export class VenueNotFoundError extends Error {
   constructor(venueId: string) {
     super(`Venue ${venueId} not found`);

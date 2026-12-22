@@ -484,9 +484,13 @@ export function BookingWidget({
           selectedDate={data.selectedDate}
           selectedEndDate={data.selectedEndDate}
           partySize={data.partySize}
+          preferredTime={data.preferredTime}
+          acceptableWindowMinutes={data.acceptableWindowMinutes}
           onDateChange={actions.setSelectedDate}
           onEndDateChange={enableDateRange ? actions.setSelectedEndDate : undefined}
           onPartySizeChange={actions.setPartySize}
+          onPreferredTimeChange={actions.setPreferredTime}
+          onAcceptableWindowMinutesChange={actions.setAcceptableWindowMinutes}
           onNext={actions.goToTimeSlot}
           findTimesRef={findTimesRef}
           maxPartySize={maxPartySize}

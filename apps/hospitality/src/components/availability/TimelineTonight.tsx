@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { Button, Stack, Text } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../../contexts/VenueContext.js";
-import { useAvailabilityConfig } from "../../hooks/useAvailability.js";
+import { useAvailabilityConfigV2 } from "../../hooks/useAvailabilityV2.js";
 import { useNow } from "../../hooks/useNow.js";
 import { useVenueFloorPlanSections } from "../../hooks/useFloorPlans.js";
 import { useTables } from "../../hooks/useTables.js";
@@ -21,7 +21,7 @@ export function TimelineTonight({ selectedDate }: { readonly selectedDate?: stri
   const { t } = useTranslation();
   const { selectedVenueId, selectedVenue } = useVenue();
   const now = useNow();
-  const config = useAvailabilityConfig({ venueId: selectedVenueId });
+  const config = useAvailabilityConfigV2({ venueId: selectedVenueId });
   const team = useVenueTeam({ venueId: selectedVenueId });
   const tables = useTables({ venueId: selectedVenueId ?? undefined, activeOnly: true });
   const sections = useVenueFloorPlanSections({ venueId: selectedVenueId });

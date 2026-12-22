@@ -1,21 +1,32 @@
-import { useState, type Ref } from "react";
+import { useMemo, useState, type Ref } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { Calendar, Input, Button } from "@mattbutlerengineering/rialto";
+import { Calendar, Input, Button, Select, type SelectOption } from "@mattbutlerengineering/rialto";
 import type { OperatingHours } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
+import { formatLocalTime } from "../../utils/format.js";
 import { addDays, venueDate } from "../../utils/service-day.js";
 import { isWeeklyClosedDay } from "./hasOperatingHours.js";
 import { EventRequestForm } from "./EventRequestForm.js";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import styles from "./DatePartySelector.module.css";
 
+const PREFERRED_TIME_STEP_MINUTES = 30;
+const ACCEPTABLE_WINDOW_OPTIONS = [0, 15, 30, 45, 60, 90, 120] as const;
+
 export interface DatePartySelectorProps {
   selectedDate: string | null;
   selectedEndDate?: string | null;
   partySize: number;
+  /** Optional venue-local preferred time (HH:mm), or null for "Any time" (#13119). */
+  preferredTime?: string | null;
+  /** Symmetric acceptable window around `preferredTime`, in minutes (#13119). */
+  acceptableWindowMinutes?: number;
   onDateChange: (date: string) => void;
   onEndDateChange?: (date: string) => void;
   onPartySizeChange: (size: number) => void;
+  /** Providing this shows the optional preferred-time selector (#13119). */
+  onPreferredTimeChange?: (time: string | null) => void;
+  onAcceptableWindowMinutesChange?: (minutes: number) => void;
   onNext: () => void;
   /** Attached to "Find Available Times", so Back from the time step can return focus to it (#9995). */
   findTimesRef?: Ref<HTMLButtonElement>;
@@ -87,9 +98,13 @@ export function DatePartySelector({
   selectedDate,
   selectedEndDate,
   partySize,
+  preferredTime = null,
+  acceptableWindowMinutes = 30,
   onDateChange,
   onEndDateChange,
   onPartySizeChange,
+  onPreferredTimeChange,
+  onAcceptableWindowMinutesChange,
   onNext,
   findTimesRef,
   minDate,
@@ -106,9 +121,30 @@ export function DatePartySelector({
   api,
   venueSlug,
 }: DatePartySelectorProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const format = useVenueFormat({ ianaTimezone: venueTimezone ?? "", currencyCode: "USD" });
   const [focusedDate, setFocusedDate] = useState<string | null>(null);
+  const preferredTimeOptions = useMemo<SelectOption[]>(() => {
+    const options: SelectOption[] = [{ value: "", label: t("bookingWidget.dateParty.anyTime") }];
+    for (let minutes = 0; minutes < 24 * 60; minutes += PREFERRED_TIME_STEP_MINUTES) {
+      const hh = String(Math.floor(minutes / 60)).padStart(2, "0");
+      const mm = String(minutes % 60).padStart(2, "0");
+      const value = `${hh}:${mm}`;
+      options.push({ value, label: formatLocalTime(value, i18n.language) });
+    }
+    return options;
+  }, [t, i18n.language]);
+  const acceptableWindowOptions = useMemo<SelectOption[]>(
+    () =>
+      ACCEPTABLE_WINDOW_OPTIONS.map((minutes) => ({
+        value: String(minutes),
+        label:
+          minutes === 0
+            ? t("bookingWidget.dateParty.windowExact")
+            : t("bookingWidget.dateParty.windowMinutes", { count: minutes }),
+      })),
+    [t]
+  );
   const focusedClosure = focusedDate ? closedDates[focusedDate] : undefined;
   const today = venueDate(new Date(), venueTimezone);
   const effectiveMinDate = minDate ?? today;
@@ -279,6 +315,27 @@ export function DatePartySelector({
           </p>
         )}
       </div>
+
+      {onPreferredTimeChange && !showingEventRequestForm && (
+        <div className={styles.preferenceRow}>
+          <Select
+            label={t("bookingWidget.dateParty.preferredTime")}
+            showOptional
+            hint={t("bookingWidget.dateParty.preferredTimeHint")}
+            options={preferredTimeOptions}
+            value={preferredTime ?? ""}
+            onChange={(value) => onPreferredTimeChange(value || null)}
+          />
+          {preferredTime && onAcceptableWindowMinutesChange && (
+            <Select
+              label={t("bookingWidget.dateParty.acceptableWindow")}
+              options={acceptableWindowOptions}
+              value={String(acceptableWindowMinutes)}
+              onChange={(value) => onAcceptableWindowMinutesChange(Number(value))}
+            />
+          )}
+        </div>
+      )}
 
       {!showingEventRequestForm && (
         <Button

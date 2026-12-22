@@ -1,29 +1,27 @@
 import { describe, expect, it } from "vitest";
-import type { AvailabilityConfig } from "@mbe/types";
+import type { AvailabilityConfigV2 } from "@mbe/types";
 import { computePreServiceNudges, type NudgeReservation } from "./pre-service-nudges.js";
 
 // Every day: one Dinner service 17:00-23:00, pacing 20 covers per 60 minutes.
-const config = {
-  schedules: [{ id: "s1", name: "Regular", kind: "regular", isRegular: true }],
+const config: AvailabilityConfigV2 = {
   venueServices: [{ id: "v1", name: "Dinner", position: 0 }],
-  scheduleServices: [
-    {
-      id: "ss1",
-      scheduleId: "s1",
-      venueServiceId: "v1",
-      opensAt: 1020,
-      lastSeatingAt: 1320,
-      closesAt: 1380,
-      seating: { version: 1, interval: 15 },
-      bookingTypes: ["online", "phone"],
-      weekdays: [],
-      dayHours: { version: 1, sets: [] },
-      rules: { pacing: { covers: 20, windowMinutes: 60 } },
-    },
-  ],
-  assignments: [{ id: "a1", scheduleId: "s1", weekdays: [0, 1, 2, 3, 4, 5, 6], precedence: 0 }],
-  dateRules: [],
-} as unknown as AvailabilityConfig;
+  weeklySchedules: [{ id: "s1", name: "Regular", isDefault: true }],
+  weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+    id: `wss-${weekday}`,
+    weeklyScheduleId: "s1",
+    venueServiceId: "v1",
+    weekday,
+    opensAt: 1020,
+    lastSeatingAt: 1320,
+    closesAt: 1380,
+    seating: { version: 1, interval: 15 },
+    bookingTypes: ["online", "phone"],
+    rules: { pacing: { covers: 20, windowMinutes: 60 } },
+  })),
+  dateExceptions: [],
+  availabilityBlocks: [],
+  availabilityBlockTables: [],
+};
 
 const BEFORE_SERVICE = new Date("2026-12-19T15:00:00.000Z");
 const DURING_SERVICE = new Date("2026-12-19T18:00:00.000Z");

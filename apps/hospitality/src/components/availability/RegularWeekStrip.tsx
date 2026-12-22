@@ -12,17 +12,15 @@ import {
 } from "@mattbutlerengineering/rialto";
 import {
   addDays,
-  applyChanges,
+  applyChangesV2,
   localDateTimeOf,
-  regularWeekView,
+  resolveDaySummaryV2,
   weekdayIndexOf,
-  weekSpans,
-  type DaySpans,
 } from "@mbe/availability";
 import {
   PREVIEW_PARTY_DEFAULT,
   PREVIEW_PARTY_MAX,
-  type AvailabilityConfig,
+  type AvailabilityConfigV2,
   type Table,
 } from "@mbe/types";
 import { useTables } from "../../hooks/useTables.js";
@@ -39,12 +37,13 @@ import {
 import { useWeekdayName } from "./quick-setup-field-helpers.js";
 import styles from "./RegularWeekStrip.module.css";
 
-const EMPTY_CONFIG: AvailabilityConfig = {
-  schedules: [],
+const EMPTY_CONFIG: AvailabilityConfigV2 = {
   venueServices: [],
-  scheduleServices: [],
-  assignments: [],
-  dateRules: [],
+  weeklySchedules: [],
+  weeklyScheduleServices: [],
+  dateExceptions: [],
+  availabilityBlocks: [],
+  availabilityBlockTables: [],
 };
 
 /** Only the minutes of a service day matter to the strip; the zone decides daylight-saving gaps alone. */
@@ -88,7 +87,17 @@ interface Row {
   readonly notOffered: readonly string[];
 }
 
-/** The seven weekdays of `weekSpans`, Monday first, each with the services that run and those that do not. */
+interface DaySpans {
+  readonly serviceDate: string;
+  readonly services: readonly {
+    readonly venueServiceId: string;
+    readonly firstAt: number;
+    readonly lastAt: number;
+    readonly noTableFits: boolean;
+  }[];
+}
+
+/** The seven weekdays of the draft, Monday first. */
 function rowsOf(
   days: readonly DaySpans[],
   names: ReadonlyMap<string, string>,
@@ -146,20 +155,27 @@ export function RegularWeekStrip({ draft, local = false, labelledBy }: RegularWe
     const placed = placedServices(draft);
     if (placed.length === 0) return null;
     let n = 0;
-    const config = applyChanges(
+    const config = applyChangesV2(
       EMPTY_CONFIG,
       draftToChanges({ ...draft, services: placed }, EMPTY_CONFIG, () => `strip-${++n}`),
       now.toISOString()
     );
     const today = localDateTimeOf(now, timeZone).date;
-    // Any Monday would do: the regular week has no dates. This week's keeps daylight-saving honest.
     const from = addDays(today, -((weekdayIndexOf(today) + 6) % 7));
-    const days = weekSpans(regularWeekView(config), {
-      timezone: timeZone,
-      from,
-      partySize,
-      tables,
-      now,
+    const hasTableFit =
+      tables.length === 0 || tables.some((tbl) => tbl.isActive && tbl.capacity >= partySize);
+    const days: DaySpans[] = Array.from({ length: 7 }, (_, i) => {
+      const serviceDate = addDays(from, i);
+      const day = resolveDaySummaryV2({ timezone: timeZone, config }, serviceDate);
+      return {
+        serviceDate,
+        services: day.services.map((s) => ({
+          venueServiceId: s.venueServiceId,
+          firstAt: s.opensAt,
+          lastAt: s.lastSeatingAt,
+          noTableFits: !hasTableFit,
+        })),
+      };
     });
     const ids = config.venueServices.map((vs) => vs.id);
     const names = new Map(config.venueServices.map((vs) => [vs.id, vs.name]));

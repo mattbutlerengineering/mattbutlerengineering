@@ -40,8 +40,8 @@ function spanText(by: ClosedByRule, t: TFunction, format: VenueFormat): string |
       : by.endsOn === by.startsOn
         ? null
         : t("availabilitySpecial.range", { from, to: date(by.endsOn) });
-  if (by.repeat == null) return span;
-  const days = by.repeat.weekdays.map((d) =>
+  if (by.repeatWeekdays.length === 0) return span;
+  const days = by.repeatWeekdays.map((d) =>
     format.formatCalendarDate(addDays(SUNDAY, d), { weekday: "long" })
   );
   return t("availabilitySpecial.reopen.subjectRepeat", {

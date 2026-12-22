@@ -205,3 +205,26 @@ describe("recordNoSlotSearch carries the limiting reason (#9621)", () => {
     expect(store.increment).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("recordNoSlotSearch carries miss outcome (#13119)", () => {
+  it("forwards alternative outcome to the store without adding guest identifiers", async () => {
+    const { service, store } = setup();
+    await service.recordNoSlotSearch({ ...SEARCH, outcome: "alternative" }, GUEST);
+    expect(store.increment).toHaveBeenCalledWith({ ...SEARCH, outcome: "alternative" });
+    const serialised = JSON.stringify(store.increment.mock.calls[0]?.[0]);
+    expect(serialised).not.toContain(GUEST.ip);
+    expect(serialised).not.toContain(GUEST.sessionId);
+    expect(serialised).not.toContain(GUEST.userAgent);
+  });
+
+  it("forwards complete_miss outcome and dedupes within the 30-minute window", async () => {
+    const { service, store } = setup();
+    expect(await service.recordNoSlotSearch({ ...SEARCH, outcome: "complete_miss" }, GUEST)).toBe(
+      "recorded"
+    );
+    expect(await service.recordNoSlotSearch({ ...SEARCH, outcome: "alternative" }, GUEST)).toBe(
+      "duplicate"
+    );
+    expect(store.increment).toHaveBeenCalledTimes(1);
+  });
+});

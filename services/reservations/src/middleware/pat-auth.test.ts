@@ -110,26 +110,37 @@ describe("personal access token bearer (#9664)", () => {
 
   describe("write scope (#9778)", () => {
     const WRITER = { authorization: "Bearer mbe_pat_writer" };
-    /** A table pause rule: valid against both `DateRuleSchema` and `isTablePauseRule`. */
-    const PAUSE_RULE = {
-      id: "rule-1",
-      kind: "closure",
-      targetKind: "tables",
-      tableIds: ["t1"],
-      startsOn: "2026-12-24",
+    const PAUSE_TARGET = {
+      kind: "block",
+      block: {
+        id: "blk-1",
+        targetKind: "table",
+        tableIds: ["t1"],
+        startsOn: "2026-12-24",
+        endsOn: null,
+        repeatWeekdays: [],
+        excludedDates: [],
+        window: null,
+        source: "pause",
+      },
     };
-    // A body each route's own schema accepts, so a broken guard check (not the schema) is what
-    // the assertions below would catch; `{}` validates on none of these four routes, so it was
-    // masking the guard check behind a schema 400 before the guard ever ran.
     const ALLOWED = [
       [
         "PATCH",
         "/api/v1/reservations/r1",
         { startTime: "2026-12-01T19:00:00.000Z", tableId: "t2" },
       ],
-      ["POST", "/api/v1/venues/v1/closures/impact", { rule: PAUSE_RULE }],
-      ["POST", "/api/v1/venues/v1/closures", { expectedVersion: 1, rule: PAUSE_RULE }],
-      ["DELETE", "/api/v1/venues/v1/closures/rule-1", { tellCancelledGuests: false }],
+      ["POST", "/api/v1/venues/v1/availability/v2/closures/impact", { target: PAUSE_TARGET }],
+      [
+        "POST",
+        "/api/v1/venues/v1/availability/v2/closures",
+        { expectedVersion: 1, target: PAUSE_TARGET },
+      ],
+      [
+        "DELETE",
+        "/api/v1/venues/v1/availability/v2/closures/blk-1",
+        { tellCancelledGuests: false },
+      ],
     ] as const;
     const send = (
       method: string,
@@ -157,7 +168,7 @@ describe("personal access token bearer (#9664)", () => {
       ["POST", "/api/v1/reservations"],
       ["DELETE", "/api/v1/reservations/r1"],
       ["POST", "/api/v1/venues/v1/tables"],
-      ["POST", "/api/v1/venues/v1/closures/batch"],
+      ["POST", "/api/v1/venues/v1/availability/v2/closures/batch"],
       ["POST", "/api/v1/me/tokens"],
       ["DELETE", "/api/v1/me/tokens/tok-1"],
     ] as const)("refuses a write-scoped token on %s %s", async (method, url) => {

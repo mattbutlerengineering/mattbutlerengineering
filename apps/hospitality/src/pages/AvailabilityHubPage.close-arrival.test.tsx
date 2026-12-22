@@ -40,6 +40,10 @@ vi.mock("../hooks/useFloorPlans.js", () => ({
   useFloorPlans: () => ({ data: undefined }),
   useVenueFloorPlanSections: () => ({ data: [{ id: "sec-patio", name: "Patio" }] }),
 }));
+vi.mock("../hooks/useAvailabilityV2.js", () => ({
+  useAvailabilityConfigV2: () => ({ data: config.data, error: null, refetch: vi.fn() }),
+  useSaveAvailabilityConfigV2: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
 vi.mock("../hooks/useAvailability.js", () => ({
   useAvailabilityConfig: () => ({ data: config.data, error: null, refetch: vi.fn() }),
   useRevertAvailabilityChange: () => ({ mutateAsync: vi.fn(), isPending: false }),

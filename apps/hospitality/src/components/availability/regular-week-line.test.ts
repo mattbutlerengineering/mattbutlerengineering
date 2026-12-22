@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { AvailabilityConfig } from "@mbe/types";
+import type { AvailabilityConfigV2 } from "@mbe/types";
 import { DEMO_WEEK_CONFIG } from "../../utils/demo-week.fixture.js";
 import { regularWeekLine, upcomingRegularWeek } from "./regular-week-line.js";
 
 const TODAY = "2026-11-04";
 
-const byName = (config: AvailabilityConfig, today = TODAY) =>
+const byName = (config: AvailabilityConfigV2, today = TODAY) =>
   Object.fromEntries(regularWeekLine(config, today).services.map((s) => [s.name, s]));
 
 describe("regularWeekLine", () => {
@@ -16,67 +16,45 @@ describe("regularWeekLine", () => {
     expect(services.Brunch?.days).toEqual([6, 0]);
   });
 
-  it("reads each service's first and last seating, and Dinner's later last seating on Fri and Sat", () => {
+  it("reads Dinner's base hours and later close on Fri and Sat", () => {
     const { Dinner } = byName(DEMO_WEEK_CONFIG);
-    const dinner = DEMO_WEEK_CONFIG.scheduleServices.find((s) => s.id === "demo-ss-dinner")!;
-    const set = dinner.dayHours.sets[0]!;
-    expect(Dinner).toMatchObject({ opensAt: dinner.opensAt, lastSeatingAt: dinner.lastSeatingAt });
+    expect(Dinner).toMatchObject({ opensAt: 1020, lastSeatingAt: 1260 });
     expect(Dinner?.changes).toEqual([
-      {
-        weekdays: [5, 6],
-        opensAt: set.opensAt,
-        lastSeatingAt: set.lastSeatingAt,
-        closesAt: set.closesAt,
-      },
+      { weekdays: [5, 6], opensAt: 1020, lastSeatingAt: 1320, closesAt: 1440 },
     ]);
-    expect(set.lastSeatingAt).toBeGreaterThan(dinner.lastSeatingAt);
   });
 
-  it("lists a set that moves only the closing, so the line can say it", () => {
-    const dinner = DEMO_WEEK_CONFIG.scheduleServices.find((s) => s.id === "demo-ss-dinner")!;
-    const closeOnly: AvailabilityConfig = {
+  it("lists a change that moves only the closing", () => {
+    const closeOnly: AvailabilityConfigV2 = {
       ...DEMO_WEEK_CONFIG,
-      scheduleServices: DEMO_WEEK_CONFIG.scheduleServices.map((s) =>
-        s.id === dinner.id
-          ? {
-              ...s,
-              dayHours: {
-                version: 1,
-                sets: s.dayHours.sets.map((set) => ({
-                  ...set,
-                  opensAt: s.opensAt,
-                  lastSeatingAt: s.lastSeatingAt,
-                })),
-              },
-            }
+      weeklyScheduleServices: DEMO_WEEK_CONFIG.weeklyScheduleServices.map((s) =>
+        s.venueServiceId === "demo-dinner" && (s.weekday === 5 || s.weekday === 6)
+          ? { ...s, lastSeatingAt: 1260, closesAt: 1440 }
           : s
       ),
     };
     const { Dinner, Lunch } = byName(closeOnly);
-    const set = dinner.dayHours.sets[0]!;
-    expect(set.closesAt).not.toBe(dinner.closesAt);
     expect(Dinner?.changes).toEqual([
-      {
-        weekdays: [5, 6],
-        opensAt: dinner.opensAt,
-        lastSeatingAt: dinner.lastSeatingAt,
-        closesAt: set.closesAt,
-      },
+      { weekdays: [5, 6], opensAt: 1020, lastSeatingAt: 1260, closesAt: 1440 },
     ]);
     expect(Lunch?.changes).toEqual([]);
   });
 
   it("is uniform when every service runs the same days with no different hours", () => {
-    const uniform: AvailabilityConfig = {
+    const uniform: AvailabilityConfigV2 = {
       ...DEMO_WEEK_CONFIG,
       venueServices: [DEMO_WEEK_CONFIG.venueServices[1]!],
-      scheduleServices: [
-        {
-          ...DEMO_WEEK_CONFIG.scheduleServices[1]!,
-          weekdays: [],
-          dayHours: { version: 1, sets: [] },
-        },
-      ],
+      weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+        id: `u-${weekday}`,
+        weeklyScheduleId: "demo-regular",
+        venueServiceId: "demo-dinner",
+        weekday,
+        opensAt: 1020,
+        lastSeatingAt: 1260,
+        closesAt: 1380,
+        seating: { version: 1, interval: 15 },
+        bookingTypes: ["online", "phone"],
+      })),
     };
     const line = regularWeekLine(uniform, TODAY);
     expect(line.uniform).toBe(true);
@@ -84,21 +62,21 @@ describe("regularWeekLine", () => {
     expect(regularWeekLine(DEMO_WEEK_CONFIG, TODAY).uniform).toBe(false);
   });
 
-  it("lists no schedule or assignment, and ignores archived or non-regular schedules", () => {
-    const other: AvailabilityConfig = {
+  it("ignores non-default schedules unless a use_schedule exception activates them", () => {
+    const other: AvailabilityConfigV2 = {
       ...DEMO_WEEK_CONFIG,
-      schedules: [
-        ...DEMO_WEEK_CONFIG.schedules,
-        { id: "holiday", name: "Holiday", kind: "alternate", isRegular: false },
+      weeklySchedules: [
+        ...DEMO_WEEK_CONFIG.weeklySchedules,
+        { id: "holiday", name: "Holiday", isDefault: false },
       ],
     };
     expect(regularWeekLine(other, TODAY)).toEqual(regularWeekLine(DEMO_WEEK_CONFIG, TODAY));
-    expect(regularWeekLine({ ...DEMO_WEEK_CONFIG, scheduleServices: [] }, TODAY).services).toEqual(
-      []
-    );
+    expect(
+      regularWeekLine({ ...DEMO_WEEK_CONFIG, weeklyScheduleServices: [] }, TODAY).services
+    ).toEqual([]);
   });
 
-  it("reads the week in force today, not a dated Change regular week that starts later", () => {
+  it("reads the week in force today, not a future use_schedule transition", () => {
     const dated = datedConfig();
     expect(byName(dated, TODAY).Dinner?.changes.map((c) => c.weekdays)).toEqual([[5, 6]]);
     expect(Object.keys(byName(dated, "2026-12-01"))).toEqual(["Dinner"]);
@@ -106,34 +84,35 @@ describe("regularWeekLine", () => {
   });
 });
 
-/** The demo week until Nov 30, then a Change regular week from Dec 1: Dinner every day, no later Fri–Sat. */
-function datedConfig(): AvailabilityConfig {
-  const old = DEMO_WEEK_CONFIG.schedules[0]!;
-  const dinner = DEMO_WEEK_CONFIG.scheduleServices.find((r) => r.id === "demo-ss-dinner")!;
+function datedConfig(): AvailabilityConfigV2 {
   return {
     ...DEMO_WEEK_CONFIG,
-    schedules: [
-      { ...old, isRegular: false },
-      { ...old, id: "next", isRegular: true },
+    weeklySchedules: [
+      ...DEMO_WEEK_CONFIG.weeklySchedules,
+      { id: "next", name: "Next", isDefault: false },
     ],
-    scheduleServices: [
-      ...DEMO_WEEK_CONFIG.scheduleServices,
-      {
-        ...dinner,
-        id: "next-dinner",
-        scheduleId: "next",
-        weekdays: [],
-        dayHours: { version: 1, sets: [] },
-      },
+    weeklyScheduleServices: [
+      ...DEMO_WEEK_CONFIG.weeklyScheduleServices,
+      ...[0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+        id: `next-${weekday}`,
+        weeklyScheduleId: "next",
+        venueServiceId: "demo-dinner",
+        weekday,
+        opensAt: 1020,
+        lastSeatingAt: 1260,
+        closesAt: 1380,
+        seating: { version: 1 as const, interval: 15 },
+        bookingTypes: ["online", "phone"] as ("online" | "phone")[],
+      })),
     ],
-    assignments: [
-      { ...DEMO_WEEK_CONFIG.assignments[0]!, endsOn: "2026-11-30" },
+    dateExceptions: [
       {
-        id: "as-next",
-        scheduleId: "next",
-        weekdays: [0, 1, 2, 3, 4, 5, 6],
-        precedence: 1,
+        id: "ex-next",
+        kind: "use_schedule",
         startsOn: "2026-12-01",
+        endsOn: null,
+        scheduleId: "next",
+        source: "manual",
       },
     ],
   };

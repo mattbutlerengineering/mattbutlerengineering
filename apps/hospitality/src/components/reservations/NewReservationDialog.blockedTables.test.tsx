@@ -1,11 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { NewReservationDialog } from "./NewReservationDialog.js";
-import type { DateRule, Table } from "@mbe/types";
+import type { AvailabilityBlock, Table } from "@mbe/types";
 import { DINNER_CONFIG } from "../../utils/dinner-config.fixture.js";
 
-// These suites test the form itself; the Fill with chat toggle is for signed-in staff, so they
-// render signed out (the chat has its own suite, NewReservationDialog.chat.test.tsx).
 vi.mock("@mbe/auth/react", () => ({
   useAuth: () => ({ isAuthenticated: false, accessToken: null, signInSilent: vi.fn() }),
 }));
@@ -25,17 +23,18 @@ vi.mock("../../hooks/useGuestLookup.js", () => ({
   useGuestLookup: () => ({ rows: [], hasMore: false, isLoading: false, failed: false, query: "" }),
 }));
 
-// Friday 2026-04-10's service day (17:00 to 02:00); t2 is blocked all night.
 const SERVICE_DATE = "2026-04-10";
-const blockRule = (startsOn: string) =>
-  ({
-    id: "r-block",
-    kind: "tonight",
-    targetKind: "tables",
-    tableIds: ["t2"],
-    startsOn,
-    payload: { version: 1, stop: { from: 0, to: 2880 } },
-  }) as DateRule;
+const blockRule = (startsOn: string): AvailabilityBlock => ({
+  id: "r-block",
+  targetKind: "table",
+  tableIds: ["t2"],
+  startsOn,
+  endsOn: startsOn,
+  repeatWeekdays: [],
+  excludedDates: [],
+  window: { version: 1, from: 0, to: 2880 },
+  source: "tonight",
+});
 
 const mockTonight = vi.fn();
 vi.mock("../../hooks/useStaffTonight.js", () => ({
@@ -72,8 +71,8 @@ const props = {
   onClose: vi.fn(),
 };
 
-function tonightWith(serviceDate: string, rule: DateRule) {
-  return { serviceDate, config: DINNER_CONFIG, rules: [rule], waitlistClosed: false };
+function tonightWith(serviceDate: string, block: AvailabilityBlock) {
+  return { serviceDate, config: DINNER_CONFIG, blocks: [block], waitlistClosed: false };
 }
 
 function openPickerAt(time: string) {

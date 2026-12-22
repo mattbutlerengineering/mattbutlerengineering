@@ -196,8 +196,46 @@ describe("AvailabilityClient", () => {
       );
 
       const [url] = mockFetch.mock.calls[0]!;
-      expect(new URL(url as string).pathname).toBe("/public/v1/venues/joes-bistro/availability");
+      const parsed = new URL(url as string);
+      expect(parsed.pathname).toBe("/public/v1/venues/joes-bistro/availability");
+      expect(parsed.searchParams.has("time")).toBe(false);
+      expect(parsed.searchParams.has("windowMinutes")).toBe(false);
       expect(result).toEqual(body);
+    });
+
+    it("forwards preferred time and acceptable windowMinutes when provided", async () => {
+      mockFetch.mockResolvedValueOnce(jsonResponse({ data: [] }));
+
+      await new AvailabilityClient(makeApiClient()).getPublicAvailability("joes-bistro", {
+        date: "2026-06-01",
+        partySize: 4,
+        time: "19:00",
+        windowMinutes: 30,
+      });
+
+      const [url] = mockFetch.mock.calls[0]!;
+      const parsed = new URL(url as string);
+      expect(parsed.pathname).toBe("/public/v1/venues/joes-bistro/availability");
+      expect(parsed.searchParams.get("date")).toBe("2026-06-01");
+      expect(parsed.searchParams.get("partySize")).toBe("4");
+      expect(parsed.searchParams.get("time")).toBe("19:00");
+      expect(parsed.searchParams.get("windowMinutes")).toBe("30");
+    });
+
+    it("forwards windowMinutes 0 when exact-time window is explicitly chosen", async () => {
+      mockFetch.mockResolvedValueOnce(jsonResponse({ data: [] }));
+
+      await new AvailabilityClient(makeApiClient()).getPublicAvailability("joes-bistro", {
+        date: "2026-06-01",
+        partySize: 2,
+        time: "19:00",
+        windowMinutes: 0,
+      });
+
+      const [url] = mockFetch.mock.calls[0]!;
+      const parsed = new URL(url as string);
+      expect(parsed.searchParams.get("time")).toBe("19:00");
+      expect(parsed.searchParams.get("windowMinutes")).toBe("0");
     });
   });
 

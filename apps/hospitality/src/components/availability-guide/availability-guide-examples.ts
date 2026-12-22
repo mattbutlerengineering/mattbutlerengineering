@@ -1,11 +1,17 @@
 import {
-  expandSectionRules,
-  listSlots,
+  expandSectionBlocks,
+  listSlotsV2,
+  type AvailabilitySnapshotV2,
   type BookingChannel,
-  type BookingSnapshot,
+  type BookingSnapshotV2,
   type EngineTable,
 } from "@mbe/availability";
-import type { AvailabilityConfig, DateRule, ScheduleService } from "@mbe/types";
+import type {
+  AvailabilityBlock,
+  AvailabilityConfigV2,
+  DateException,
+  WeeklyScheduleService,
+} from "@mbe/types";
 
 /**
  * The worked examples on the "How availability works" page. This module is the one source: the
@@ -18,7 +24,7 @@ const TIMEZONE = "America/Los_Angeles";
 /** A fixed "now" well before every example date, so no hold or booking window is in play. */
 const NOW = new Date("2027-11-20T12:00:00Z");
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
-const BOTH_CHANNELS: ScheduleService["bookingTypes"] = ["online", "phone"];
+const BOTH_CHANNELS: WeeklyScheduleService["bookingTypes"] = ["online", "phone"];
 
 const PM = (hour: number) => (hour + 12) * 60;
 
@@ -32,7 +38,7 @@ export interface GuideCheck {
 
 export interface GuideExample {
   readonly id: string;
-  readonly snapshot: BookingSnapshot;
+  readonly snapshot: BookingSnapshotV2;
   readonly checks: readonly GuideCheck[];
 }
 
@@ -52,7 +58,7 @@ const dinner = (
   lastSeatingAt: number,
   closesAt: number
 ): Pick<
-  ScheduleService,
+  WeeklyScheduleService,
   "opensAt" | "lastSeatingAt" | "closesAt" | "seating" | "bookingTypes"
 > => ({
   opensAt,
@@ -62,67 +68,61 @@ const dinner = (
   bookingTypes: [...BOTH_CHANNELS],
 });
 
-const scheduleService = (
-  id: string,
-  scheduleId: string,
+const weekRows = (
+  prefix: string,
+  weeklyScheduleId: string,
   hours: ReturnType<typeof dinner>,
-  rules?: ScheduleService["rules"]
-): ScheduleService => ({
-  id,
-  scheduleId,
-  venueServiceId: "vs-dinner",
-  ...hours,
-  weekdays: [],
-  dayHours: { version: 1, sets: [] },
-  ...(rules ? { rules } : {}),
-});
+  rules?: WeeklyScheduleService["rules"]
+): WeeklyScheduleService[] =>
+  ALL_DAYS.map((weekday) => ({
+    id: `${prefix}-${weekday}`,
+    weeklyScheduleId,
+    venueServiceId: "vs-dinner",
+    weekday,
+    ...hours,
+    ...(rules ? { rules } : {}),
+  }));
 
 /** Regular hours: dinner seats on the hour from 5 PM, last seating 8:30 PM. */
 const REGULAR_HOURS = dinner(PM(5), PM(8) + 30, PM(9) + 30);
 
-const BASE_CONFIG: AvailabilityConfig = {
-  schedules: [
-    { id: "regular", name: "Regular hours", kind: "regular", isRegular: true },
-    { id: "december", name: "December hours", kind: "alternate", isRegular: false },
-  ],
+const DECEMBER_EXCEPTION: DateException = {
+  id: "exc-december",
+  kind: "use_schedule",
+  startsOn: "2027-12-01",
+  endsOn: "2027-12-31",
+  scheduleId: "december",
+  source: "manual",
+};
+
+const BASE_CONFIG: AvailabilityConfigV2 = {
   venueServices: [{ id: "vs-dinner", name: "Dinner", position: 0 }],
-  scheduleServices: [
-    scheduleService("regular-dinner", "regular", REGULAR_HOURS),
+  weeklySchedules: [
+    { id: "regular", name: "Regular hours", isDefault: true },
+    { id: "december", name: "December hours", isDefault: false },
+  ],
+  weeklyScheduleServices: [
+    ...weekRows("regular-dinner", "regular", REGULAR_HOURS),
     // Seasonal hours: dinner starts an hour earlier and last seating is 8 PM.
-    scheduleService("december-dinner", "december", dinner(PM(4), PM(8), PM(9))),
+    ...weekRows("december-dinner", "december", dinner(PM(4), PM(8), PM(9))),
   ],
-  assignments: [
-    { id: "as-regular", scheduleId: "regular", weekdays: ALL_DAYS, precedence: 0 },
-    {
-      id: "as-december",
-      scheduleId: "december",
-      weekdays: ALL_DAYS,
-      startsOn: "2027-12-01",
-      endsOn: "2027-12-31",
-      precedence: 10,
-    },
-  ],
-  dateRules: [],
+  dateExceptions: [DECEMBER_EXCEPTION],
+  availabilityBlocks: [],
+  availabilityBlockTables: [],
 };
 
 /** A special date: December 24 runs 4 PM to 6 PM, last seating 5 PM. */
-const SPECIAL_DATE: DateRule = {
+const SPECIAL_DATE: DateException = {
   id: "special-dec-24",
-  kind: "special_hours",
-  targetKind: "venue",
+  kind: "different_hours",
   startsOn: "2027-12-24",
   endsOn: "2027-12-24",
-  payload: {
+  source: "manual",
+  services: {
     version: 1,
     services: [{ venueServiceId: "vs-dinner", ...dinner(PM(4), PM(5), PM(6)) }],
   },
 };
-
-const wholeDay = (
-  id: string,
-  rule: Pick<DateRule, "targetKind"> & Partial<DateRule>,
-  date: string
-): DateRule => ({ id, kind: "closure", startsOn: date, endsOn: date, ...rule }) as DateRule;
 
 const TABLES: EngineTable[] = [
   {
@@ -146,9 +146,9 @@ const TABLES: EngineTable[] = [
 ];
 
 function snapshotOf(
-  config: AvailabilityConfig,
-  extra: Partial<BookingSnapshot> = {}
-): BookingSnapshot {
+  config: AvailabilitySnapshotV2["config"],
+  extra: Partial<BookingSnapshotV2> = {}
+): BookingSnapshotV2 {
   return {
     timezone: TIMEZONE,
     config,
@@ -160,9 +160,14 @@ function snapshotOf(
   };
 }
 
-const withRules = (...dateRules: DateRule[]): AvailabilityConfig => ({
+const withExceptions = (...extra: DateException[]): AvailabilityConfigV2 => ({
   ...BASE_CONFIG,
-  dateRules,
+  dateExceptions: [...BASE_CONFIG.dateExceptions, ...extra],
+});
+
+const withBlocks = (...availabilityBlocks: AvailabilityBlock[]): AvailabilityConfigV2 => ({
+  ...BASE_CONFIG,
+  availabilityBlocks,
 });
 
 const check = (
@@ -183,7 +188,7 @@ const PACING_CAP = { version: 1 as const, pacing: { covers: 4, windowMinutes: 60
 export const GUIDE_EXAMPLES: readonly GuideExample[] = [
   {
     id: "seasonalAndSpecial",
-    snapshot: snapshotOf(withRules(SPECIAL_DATE)),
+    snapshot: snapshotOf(withExceptions(SPECIAL_DATE)),
     checks: [
       check("beforeSeason", "2027-11-30"),
       check("inSeason", "2027-12-23"),
@@ -192,21 +197,45 @@ export const GUIDE_EXAMPLES: readonly GuideExample[] = [
   },
   {
     id: "closureBeatsSpecial",
-    snapshot: snapshotOf(
-      withRules(SPECIAL_DATE, wholeDay("closed-dec-24", { targetKind: "venue" }, "2027-12-24"))
-    ),
+    snapshot: snapshotOf({
+      ...withExceptions(SPECIAL_DATE),
+      availabilityBlocks: [
+        {
+          id: "closed-dec-24",
+          targetKind: "venue",
+          startsOn: "2027-12-24",
+          endsOn: "2027-12-24",
+          repeatWeekdays: [],
+          excludedDates: [],
+          source: "manual",
+        },
+      ],
+    }),
     checks: [check("online", "2027-12-24", "online"), check("phone", "2027-12-24", "phone")],
   },
   {
     id: "pauseVersusClosure",
     snapshot: snapshotOf(
-      withRules(
-        wholeDay(
-          "pause-online",
-          { targetKind: "booking", bookingTypes: ["online"], origin: "pause" },
-          FRIDAY
-        ),
-        wholeDay("closed-venue", { targetKind: "venue" }, SATURDAY)
+      withBlocks(
+        {
+          id: "pause-online",
+          targetKind: "channel",
+          channels: ["online"],
+          startsOn: FRIDAY,
+          endsOn: FRIDAY,
+          repeatWeekdays: [],
+          excludedDates: [],
+          source: "pause",
+        },
+        {
+          id: "closed-venue",
+          targetKind: "venue",
+          startsOn: SATURDAY,
+          endsOn: SATURDAY,
+          repeatWeekdays: [],
+          excludedDates: [],
+          source: "manual",
+        }
       )
     ),
     checks: [
@@ -220,14 +249,19 @@ export const GUIDE_EXAMPLES: readonly GuideExample[] = [
     id: "sectionClosed",
     snapshot: snapshotOf({
       ...BASE_CONFIG,
-      // A section closure remembers the section; the engine reads its tables as of now.
-      dateRules: expandSectionRules(
+      // A section block remembers the section; the engine reads its tables as of now.
+      availabilityBlocks: expandSectionBlocks(
         [
-          wholeDay(
-            "patio-closed",
-            { targetKind: "tables", sectionId: "sec-patio", tableIds: [] },
-            FRIDAY
-          ),
+          {
+            id: "patio-closed",
+            targetKind: "section",
+            sectionId: "sec-patio",
+            startsOn: FRIDAY,
+            endsOn: FRIDAY,
+            repeatWeekdays: [],
+            excludedDates: [],
+            source: "manual",
+          },
         ],
         PATIO_SECTION_TABLES
       ),
@@ -239,8 +273,8 @@ export const GUIDE_EXAMPLES: readonly GuideExample[] = [
     snapshot: snapshotOf(
       {
         ...BASE_CONFIG,
-        scheduleServices: BASE_CONFIG.scheduleServices.map((s) =>
-          s.id === "regular-dinner" ? { ...s, rules: PACING_CAP } : s
+        weeklyScheduleServices: BASE_CONFIG.weeklyScheduleServices.map((s) =>
+          s.weeklyScheduleId === "regular" ? { ...s, rules: PACING_CAP } : s
         ),
       },
       {
@@ -262,7 +296,13 @@ export const GUIDE_EXAMPLES: readonly GuideExample[] = [
 
 /** Asks the engine what a guest would be offered for one check of an example. */
 export function runGuideCheck(example: GuideExample, request: GuideCheck): GuideOutcome {
-  const slots = listSlots(example.snapshot, request.date, request.partySize, request.channel, NOW);
+  const slots = listSlotsV2(
+    example.snapshot,
+    request.date,
+    request.partySize,
+    request.channel,
+    NOW
+  );
   return {
     offered: slots.map(({ minute, available, reason }) => ({
       minute,

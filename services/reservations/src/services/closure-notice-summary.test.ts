@@ -6,7 +6,8 @@ import { listCallList, summarizeOutcomes } from "./closure-notice-store.js";
 
 const row = (over: Record<string, unknown> = {}) => ({
   id: "o-0",
-  dateRuleId: "dr-1",
+  dateExceptionId: "dr-1",
+  availabilityBlockId: null,
   action: "cancel" as const,
   deliveries: {},
   rebookedReservationId: null,
@@ -31,7 +32,7 @@ describe("summarizeOutcomes", () => {
       row({ deliveries: { sms: "sent" }, rebookedReservationId: "r-2" }),
       row({ deliveries: { email: "failed", sms: "skipped" } }),
       row({ action: "keep_silent" }),
-      row({ dateRuleId: "tonight-1", refund: "pending" }),
+      row({ dateExceptionId: null, availabilityBlockId: "tonight-1", refund: "pending" }),
     ]);
 
     expect(summaries).toEqual([

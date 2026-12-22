@@ -1,115 +1,29 @@
 import { z } from "zod";
 import {
-  AvailabilityConfigSchema,
+  AvailabilityBlockSchema,
+  AvailabilityConfigV2Schema,
   ClosureActionSchema,
-  DateRuleSchema,
-  DateRuleTargetKindSchema,
+  ClosureTargetKindSchema,
+  DateExceptionSchema,
   GUEST_MESSAGE_MAX_LENGTH,
   MinuteSchema,
-  RepeatSchema,
   RULE_BOOKING_TYPES,
-  ScheduleAssignmentSchema,
-  ScheduleSchema,
-  ScheduleServiceSchema,
   SeatingSchema,
   ServiceDateSchema,
   VenueServiceSchema,
+  WeeklyScheduleSchema,
+  WeeklyScheduleServiceSchema,
   WindowSchema,
 } from "./availability-config.js";
 
 /**
- * Wire contract of the availability config API (docs/features/
- * venue-availability/architecture.md § Reservations HTTP): `GET`/`PUT
- * …/availability/config` and `GET …/availability/days`.
+ * Wire contract of the availability config API (ADR-041 V2 folded model).
  */
 
 const IdListSchema = z.array(z.string().min(1));
 
-/**
- * A schedule-service row on the PUT body. Unlike `ScheduleServiceSchema` (stored
- * rows and History inverses, where an absent day scope reads as none so entries
- * saved before it still parse), `weekdays` and `dayHours` are required here: a
- * client that omits them (one built before day scope) would otherwise save "no
- * scope" over a varied week, and the version compare-and-set cannot stop a
- * client that loaded the varied week. It gets a 422 instead.
- */
-export const ScheduleServiceRequestSchema = ScheduleServiceSchema.extend({
-  weekdays: ScheduleServiceSchema.shape.weekdays.removeDefault(),
-  dayHours: ScheduleServiceSchema.shape.dayHours.removeDefault(),
-});
-
-/**
- * Row operations against the venue's configuration, by table. An upserted row
- * replaces the stored row with the same id, or is created. Removing a schedule
- * or a venue service archives it (other rows reference it); removing a
- * schedule service or an assignment deletes it; removing a date rule
- * soft-deletes it.
- */
-export const AvailabilityConfigChangesSchema = z.object({
-  upsert: z
-    .object({
-      schedules: z.array(ScheduleSchema).optional(),
-      venueServices: z.array(VenueServiceSchema).optional(),
-      scheduleServices: z.array(ScheduleServiceRequestSchema).optional(),
-      assignments: z.array(ScheduleAssignmentSchema).optional(),
-      dateRules: z.array(DateRuleSchema).optional(),
-    })
-    .default({}),
-  remove: z
-    .object({
-      schedules: IdListSchema.optional(),
-      venueServices: IdListSchema.optional(),
-      scheduleServices: IdListSchema.optional(),
-      assignments: IdListSchema.optional(),
-      dateRules: IdListSchema.optional(),
-    })
-    .default({}),
-});
-
-/**
- * What to do with dates in scope that already have their own hours change
- * (special hours or a use-schedule rule): `keep` theirs, or `replace` them.
- * The scope is the dates a new or edited dated rule covers, or, for an edit
- * to a schedule's services or assignments, the future dates that schedule
- * runs ("everywhere it is used"). Replaced dates get `skip` rows; no stored
- * rule's range is rewritten.
- */
-export const SCOPE_CONFLICT_MODES = ["keep", "replace"] as const;
-export const ScopeConflictModeSchema = z.enum(SCOPE_CONFLICT_MODES);
-
-export const PutAvailabilityConfigBodySchema = z.object({
-  /** The `version` the client read; a stale one is refused with 409 `version-conflict`. */
-  expectedVersion: z.number().int().min(0),
-  changes: AvailabilityConfigChangesSchema,
-  scopeConflicts: ScopeConflictModeSchema.default("keep"),
-});
-
-/**
- * Where the returned config came from, chosen exactly as the live listing
- * chooses it: the venue's rows (a live regular schedule); derived from the
- * legacy `operatingHours` column, read leniently (`legacyNotes` lists the days
- * it closed and the values it coerced); `empty` (no hours: closed every day);
- * or `unreadable` (not even the lenient reader can read it, so guests see it
- * closed too; `legacyProblem` says why). Stored rows always come along. A
- * save always writes rows.
- */
 export const AVAILABILITY_CONFIG_SOURCES = ["rows", "legacy", "empty", "unreadable"] as const;
 export const AvailabilityConfigSourceSchema = z.enum(AVAILABILITY_CONFIG_SOURCES);
-
-export const AvailabilityConfigStateSchema = z.object({
-  config: AvailabilityConfigSchema,
-  /** `Venue.availabilityVersion`; send it back as `expectedVersion`. */
-  version: z.number().int(),
-  source: AvailabilityConfigSourceSchema,
-  /** `rows` the backfill wrote that no one has saved over yet (F11's "carried over" banner); absent otherwise. */
-  migrated: z.literal(true).optional(),
-  /** `legacy` only: days the lenient reader closed, and values it coerced. */
-  legacyNotes: z
-    .object({ unreadableDays: z.array(z.string()), coercions: z.array(z.string()) })
-    .optional(),
-  /** `unreadable` only: why not even the lenient reader could read the hours. */
-  legacyProblem: z.object({ reason: z.string(), detail: z.string() }).optional(),
-});
 
 export const AvailabilityConfigSaveResultSchema = z.object({
   version: z.number().int(),
@@ -366,7 +280,7 @@ export const AvailabilityDaySummarySchema = z.object({
   closures: z.array(
     z.object({
       ruleId: z.string(),
-      targetKind: DateRuleTargetKindSchema,
+      targetKind: ClosureTargetKindSchema,
       from: z.number().int(),
       to: z.number().int(),
       /** Channels a `booking` closure pauses; absent for other targets and from an older API. */
@@ -381,34 +295,6 @@ export const AvailabilityDaySummarySchema = z.object({
   guestMessage: z.string().optional(),
   /** Absent when parsing an old API's response during a deploy window. */
   services: z.array(DaySummaryServiceSchema).optional(),
-});
-
-/**
- * Date-rule rows a closure replaces in the same save (ux.md F-SER: a series edit that closes new
- * dates; ux.md F6: an edit of a one-date or range closure, which removes the saved closure and
- * names it in `replaces`). Applied to the config before the draft `rule` is added, in the preview
- * and in the closure command's one transaction; Manager only.
- */
-export const ClosureAlongsideSchema = z.object({
-  /** Rows to write: the ended original series, and skips or one-date edits re-pointed. */
-  upsert: z.array(DateRuleSchema).default([]),
-  /** Rule ids to remove (soft delete): the series the draft replaces. */
-  remove: IdListSchema.default([]),
-  /**
-   * The series being replaced, exactly as the client read it when it built the draft. When `remove`
-   * names the series, the closure command refuses with the version conflict if the stored series
-   * is no longer this row (a teammate changed its message, weekdays or end date since). Optional
-   * for clients from before this field: without it only the draft's other fields are compared.
-   * Required when `remove` names a one-date or range closure (an edit of it): the closure is then
-   * compared as a whole, and the edit is refused as invalid without it.
-   */
-  replaces: DateRuleSchema.optional(),
-});
-
-/** `POST …/closures/impact`: the draft date rule whose effect on bookings is asked about. */
-export const ClosureImpactBodySchema = z.object({
-  rule: DateRuleSchema,
-  alongside: ClosureAlongsideSchema.optional(),
 });
 
 /** `closed`: the booking's time is gone; `shortened`: hours or a window changed. */
@@ -511,8 +397,6 @@ export const ClosureNoticePreviewSchema = z.object({
 
 export type ClosureNoticePreviewBody = z.infer<typeof ClosureNoticePreviewBodySchema>;
 export type ClosureNoticePreview = z.infer<typeof ClosureNoticePreviewSchema>;
-export type ClosureAlongside = z.infer<typeof ClosureAlongsideSchema>;
-export type ClosureImpactBody = z.infer<typeof ClosureImpactBodySchema>;
 export type ClosureImpactKind = z.infer<typeof ClosureImpactKindSchema>;
 export type ClosureImpactReservation = z.infer<typeof ClosureImpactReservationSchema>;
 export type ClosureImpactGroup = z.infer<typeof ClosureImpactGroupSchema>;
@@ -563,7 +447,7 @@ export const TraceDayQuerySchema = z.object({
 });
 
 const LayerTargetSchema = z.object({
-  kind: DateRuleTargetKindSchema,
+  kind: ClosureTargetKindSchema,
   serviceName: z.string().optional(),
   sectionId: z.string().optional(),
   bookingTypes: z.array(z.enum(RULE_BOOKING_TYPES)).optional(),
@@ -599,7 +483,6 @@ const ResolvedDaySummarySchema = z.object({
   scheduleId: z.string().nullable(),
   services: z.array(
     z.object({
-      scheduleServiceId: z.string().nullable(),
       venueServiceId: z.string(),
       name: z.string(),
       opensAt: z.number(),
@@ -634,7 +517,7 @@ export const TraceReasonSchema = z.discriminatedUnion("code", [
   z.object({
     code: z.literal("closure"),
     ruleId: z.string(),
-    targetKind: DateRuleTargetKindSchema,
+    targetKind: ClosureTargetKindSchema,
     from: z.number().int(),
     to: z.number().int(),
   }),
@@ -700,26 +583,9 @@ export const PREVIEW_PARTY_MAX = 20;
 /** The party a preview assumes when none is asked for. */
 export const PREVIEW_PARTY_DEFAULT = 2;
 
-/** What the draft's times are measured against: the saved config, or the saved regular week (no date rules). */
+/** What the draft's times are measured against: the saved config, or the saved regular week. */
 export const PREVIEW_COMPARE_WITH = ["saved", "regularWeek"] as const;
 export const PreviewCompareWithSchema = z.enum(PREVIEW_COMPARE_WITH);
-
-export const PreviewAvailabilityBodySchema = z.object({
-  /** The unsaved edit: the rows a save would send. */
-  draft: z.object({
-    changes: AvailabilityConfigChangesSchema,
-    scopeConflicts: ScopeConflictModeSchema.default("keep"),
-  }),
-  scope: PreviewScopeSchema,
-  /** First date of the per-date window, and the date resolved in full. */
-  focusDate: ServiceDateSchema,
-  /** Index of the first stranded reservation to return (a page is 50). */
-  strandedOffset: z.number().int().min(0).default(0),
-  /** The base the added / removed times are measured against. */
-  compareWith: PreviewCompareWithSchema.default("saved"),
-  /** The party whose bookable times are shown (tables that fit it). */
-  partySize: z.number().int().min(1).max(PREVIEW_PARTY_MAX).default(PREVIEW_PARTY_DEFAULT),
-});
 
 /** What guests gain and lose on one date: seating minutes past the service day's midnight. */
 export const PreviewDaySchema = z.object({
@@ -742,19 +608,11 @@ export const PreviewResultSchema = z.object({
   }),
 });
 
-/** What a client sends (defaults optional). */
-export type PreviewAvailabilityBody = z.input<typeof PreviewAvailabilityBodySchema>;
-/** The body once parsed (defaults applied). */
-export type PreviewAvailabilityParsed = z.infer<typeof PreviewAvailabilityBodySchema>;
 export type PreviewCompareWith = z.infer<typeof PreviewCompareWithSchema>;
 export type PreviewResult = z.infer<typeof PreviewResultSchema>;
 export type PreviewScope = z.infer<typeof PreviewScopeSchema>;
 
-export type AvailabilityConfigChanges = z.infer<typeof AvailabilityConfigChangesSchema>;
-export type ScopeConflictMode = z.infer<typeof ScopeConflictModeSchema>;
-export type PutAvailabilityConfigBody = z.infer<typeof PutAvailabilityConfigBodySchema>;
 export type AvailabilityConfigSource = z.infer<typeof AvailabilityConfigSourceSchema>;
-export type AvailabilityConfigState = z.infer<typeof AvailabilityConfigStateSchema>;
 export type AvailabilityConfigSaveResult = z.infer<typeof AvailabilityConfigSaveResultSchema>;
 export type AvailabilityChangeSummary = z.infer<typeof AvailabilityChangeSummarySchema>;
 export type AvailabilityChangeDetail = z.infer<typeof AvailabilityChangeDetailSchema>;
@@ -790,59 +648,8 @@ export const ClosureDecisionSchema = z.object({
   reservationIds: z.array(z.string()).optional(),
 });
 
-/** `POST …/closures`: the rule, the version the client read, and one decision per impact group. */
-export const CreateClosureBodySchema = z.object({
-  expectedVersion: z.number().int().min(0),
-  rule: DateRuleSchema,
-  alongside: ClosureAlongsideSchema.optional(),
-  decisions: z.array(ClosureDecisionSchema).default([]),
-  /**
-   * An edit that gives dates back: tell the guests the closure cancelled on those dates that they
-   * are open again, as a reopen's notice does. Ignored when the edit gives back no such guest.
-   */
-  tellGivenBackGuests: z.boolean().optional(),
-});
-
 /** Most closures one batch save carries (the Add special date sheet's rows). */
 export const MAX_CLOSURE_BATCH = 20;
-
-/**
- * `POST …/closures/batch`: several closures saved in one transaction (ux.md F6 "Add special
- * date"). Each item is a `POST …/closures` body without its own version; the items commit in
- * order from `expectedVersion`, and any refusal saves none of them.
- */
-export const CreateClosuresBodySchema = z.object({
-  expectedVersion: z.number().int().min(0),
-  items: z
-    .array(
-      z.object({ rule: DateRuleSchema, decisions: z.array(ClosureDecisionSchema).default([]) })
-    )
-    .min(1)
-    .max(MAX_CLOSURE_BATCH),
-});
-
-/**
- * What the caller saw of the rule it reopens: the rule and the rows that go with it (its skips and
- * one-date edits, which have `seriesId` = the rule's id). A reopen deletes all of them.
- */
-export const ReopenSeenSchema = z.object({
-  rule: DateRuleSchema,
-  children: z.array(DateRuleSchema),
-});
-
-/**
- * `DELETE …/closures/:ruleId`. `seen` is optional: with it, a reopen whose rule (or whose skips and
- * one-date edits) changed since the caller read it is refused as `version-conflict`; without it
- * (an older client) the reopen acts on the rule as it is now.
- *
- * `date` reopens that one date of a bounded range and keeps the range's other dates closed. It
- * needs `seen` (the split must be built from the range the caller saw) and a Manager.
- */
-export const ReopenClosureBodySchema = z.object({
-  tellCancelledGuests: z.boolean(),
-  seen: ReopenSeenSchema.optional(),
-  date: ServiceDateSchema.optional(),
-});
 
 export const ClosureOutcomeCountsSchema = z.object({
   cancel: z.number().int(),
@@ -874,12 +681,12 @@ export const ClosuresResultSchema = z.object({
 /** A closure that closes some of the dates in question: what names it, and which dates. */
 export const ClosedByRuleSchema = z.object({
   ruleId: z.string(),
-  targetKind: DateRuleTargetKindSchema,
+  targetKind: ClosureTargetKindSchema,
   venueServiceId: z.string().nullish(),
   bookingTypes: z.array(z.enum(RULE_BOOKING_TYPES)).nullish(),
   startsOn: ServiceDateSchema,
   endsOn: ServiceDateSchema.nullish(),
-  repeat: RepeatSchema.nullish(),
+  repeatWeekdays: z.array(z.number().int().min(0).max(6)).default([]),
   window: WindowSchema.nullish(),
   /** The dates in question it closes, in order: not all of its own. */
   dates: z.array(ServiceDateSchema),
@@ -1019,11 +826,7 @@ export type SetTonightBody = z.infer<typeof SetTonightBodySchema>;
 export type TonightResult = z.infer<typeof TonightResultSchema>;
 
 export type ClosureDecision = z.infer<typeof ClosureDecisionSchema>;
-export type CreateClosureBody = z.infer<typeof CreateClosureBodySchema>;
-export type ReopenClosureBody = z.infer<typeof ReopenClosureBodySchema>;
-export type ReopenSeen = z.infer<typeof ReopenSeenSchema>;
 export type ClosureResult = z.infer<typeof ClosureResultSchema>;
-export type CreateClosuresBody = z.infer<typeof CreateClosuresBodySchema>;
 export type ClosuresResult = z.infer<typeof ClosuresResultSchema>;
 export type ClosedByRule = z.infer<typeof ClosedByRuleSchema>;
 export type ClosureOverlap = z.infer<typeof ClosureOverlapSchema>;
@@ -1037,3 +840,121 @@ export type TraceReason = z.infer<typeof TraceReasonSchema>;
 export type TracedTime = z.infer<typeof TracedTimeSchema>;
 export type DayTraceResult = z.infer<typeof DayTraceResultSchema>;
 export type AvailabilityCheckResult = z.infer<typeof AvailabilityCheckResultSchema>;
+
+// ── V2 folded config & closure API schemas (ADR-041) ────────────────────────
+
+export const AvailabilityConfigV2ChangesSchema = z.object({
+  upsert: z
+    .object({
+      venueServices: z.array(VenueServiceSchema).optional(),
+      weeklySchedules: z.array(WeeklyScheduleSchema).optional(),
+      weeklyScheduleServices: z.array(WeeklyScheduleServiceSchema).optional(),
+      dateExceptions: z.array(DateExceptionSchema).optional(),
+      availabilityBlocks: z.array(AvailabilityBlockSchema).optional(),
+    })
+    .default({}),
+  remove: z
+    .object({
+      venueServices: IdListSchema.optional(),
+      weeklySchedules: IdListSchema.optional(),
+      weeklyScheduleServices: IdListSchema.optional(),
+      dateExceptions: IdListSchema.optional(),
+      availabilityBlocks: IdListSchema.optional(),
+    })
+    .default({}),
+});
+export const AvailabilityConfigChangesSchema = AvailabilityConfigV2ChangesSchema;
+
+export const PutAvailabilityConfigV2BodySchema = z.object({
+  expectedVersion: z.number().int().min(0),
+  changes: AvailabilityConfigV2ChangesSchema,
+});
+export const PutAvailabilityConfigBodySchema = PutAvailabilityConfigV2BodySchema;
+
+export const AvailabilityConfigV2StateSchema = z.object({
+  config: AvailabilityConfigV2Schema,
+  version: z.number().int(),
+  source: AvailabilityConfigSourceSchema,
+  migrated: z.literal(true).optional(),
+  legacyNotes: z
+    .object({ unreadableDays: z.array(z.string()), coercions: z.array(z.string()) })
+    .optional(),
+  legacyProblem: z.object({ reason: z.string(), detail: z.string() }).optional(),
+});
+export const AvailabilityConfigStateSchema = AvailabilityConfigV2StateSchema;
+
+export const PreviewAvailabilityV2BodySchema = z.object({
+  draft: z.object({
+    changes: AvailabilityConfigV2ChangesSchema,
+  }),
+  scope: PreviewScopeSchema,
+  focusDate: ServiceDateSchema,
+  strandedOffset: z.number().int().min(0).default(0),
+  compareWith: PreviewCompareWithSchema.default("saved"),
+  partySize: z.number().int().min(1).max(PREVIEW_PARTY_MAX).default(PREVIEW_PARTY_DEFAULT),
+});
+export const PreviewAvailabilityBodySchema = PreviewAvailabilityV2BodySchema;
+
+/** One V2 closure target: either a DateException or an AvailabilityBlock. */
+export const ClosureTargetV2Schema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("exception"), exception: DateExceptionSchema }),
+  z.object({ kind: z.literal("block"), block: AvailabilityBlockSchema }),
+]);
+
+/** Replacement/edit rows applied atomically alongside a V2 closure target. */
+export const ClosureAlongsideV2Schema = z.object({
+  upsertExceptions: z.array(DateExceptionSchema).default([]),
+  removeExceptions: IdListSchema.default([]),
+  upsertBlocks: z.array(AvailabilityBlockSchema).default([]),
+  removeBlocks: IdListSchema.default([]),
+  replaces: ClosureTargetV2Schema.optional(),
+});
+
+export const ClosureImpactV2BodySchema = z.object({
+  target: ClosureTargetV2Schema,
+  alongside: ClosureAlongsideV2Schema.optional(),
+});
+
+export const CreateClosureV2BodySchema = z.object({
+  expectedVersion: z.number().int().min(0),
+  target: ClosureTargetV2Schema,
+  alongside: ClosureAlongsideV2Schema.optional(),
+  decisions: z.array(ClosureDecisionSchema).default([]),
+  tellGivenBackGuests: z.boolean().optional(),
+});
+
+export const CreateClosuresV2BodySchema = z.object({
+  expectedVersion: z.number().int().min(0),
+  items: z
+    .array(
+      z.object({
+        target: ClosureTargetV2Schema,
+        decisions: z.array(ClosureDecisionSchema).default([]),
+      })
+    )
+    .min(1)
+    .max(MAX_CLOSURE_BATCH),
+});
+
+export const ReopenClosureV2BodySchema = z.object({
+  tellCancelledGuests: z.boolean(),
+  seen: ClosureTargetV2Schema.optional(),
+  date: ServiceDateSchema.optional(),
+});
+
+export type AvailabilityConfigV2Changes = z.infer<typeof AvailabilityConfigV2ChangesSchema>;
+export type AvailabilityConfigChanges = AvailabilityConfigV2Changes;
+export type PutAvailabilityConfigV2Body = z.infer<typeof PutAvailabilityConfigV2BodySchema>;
+export type PutAvailabilityConfigBody = PutAvailabilityConfigV2Body;
+export type AvailabilityConfigV2State = z.infer<typeof AvailabilityConfigV2StateSchema>;
+export type AvailabilityConfigState = AvailabilityConfigV2State;
+export type PreviewAvailabilityV2Body = z.input<typeof PreviewAvailabilityV2BodySchema>;
+export type PreviewAvailabilityV2Parsed = z.infer<typeof PreviewAvailabilityV2BodySchema>;
+export type PreviewAvailabilityBody = PreviewAvailabilityV2Body;
+export type PreviewAvailabilityParsed = PreviewAvailabilityV2Parsed;
+export type ClosureTargetV2 = z.infer<typeof ClosureTargetV2Schema>;
+export type ClosureAlongsideV2 = z.infer<typeof ClosureAlongsideV2Schema>;
+export type ClosureImpactV2Body = z.infer<typeof ClosureImpactV2BodySchema>;
+export type CreateClosureV2Body = z.infer<typeof CreateClosureV2BodySchema>;
+export type CreateClosuresV2Body = z.infer<typeof CreateClosuresV2BodySchema>;
+export type ReopenClosureV2Body = z.infer<typeof ReopenClosureV2BodySchema>;

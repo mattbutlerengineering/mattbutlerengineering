@@ -1,11 +1,16 @@
-import { addDays, weekdayIndexOf } from "@mbe/availability";
-import type { AvailabilityConfig, DateRule, HolidayDecision } from "@mbe/types";
+import { addDays, blockCoversDate } from "@mbe/availability";
+import type {
+  AvailabilityBlock,
+  AvailabilityConfigV2,
+  DateException,
+  HolidayDecision,
+} from "@mbe/types";
 import { holidaysIn, type Holiday, type HolidayCountry } from "./holidays.js";
 
 /** How far ahead the panel looks (PRD 1: twelve months), and the range its decisions are read for. */
 export const HOLIDAY_HORIZON_DAYS = 365;
 
-/** What a holiday line shows. Not the wire `HolidayDecision`: this also reads the config's rules. */
+/** What a holiday line shows. Not the wire `HolidayDecision`: this also reads the config's rows. */
 export type HolidayState =
   | { readonly kind: "undecided" }
   | { readonly kind: "closed"; readonly ruleId: string }
@@ -18,62 +23,62 @@ export interface DecidedHoliday extends Holiday {
   readonly state: HolidayState;
 }
 
-/** A rule that says something about `date`; `skip` and `tonight` never decide a holiday. */
-function covers(rule: DateRule, date: string): boolean {
+function exceptionCovers(ex: DateException, date: string): boolean {
   return (
-    rule.kind !== "tonight" &&
-    rule.kind !== "skip" &&
-    rule.startsOn <= date &&
-    (rule.endsOn == null || rule.endsOn >= date) &&
-    (rule.repeat == null || rule.repeat.weekdays.includes(weekdayIndexOf(date)))
+    ex.deletedAt == null &&
+    ex.source !== "tonight" &&
+    ex.startsOn <= date &&
+    (ex.endsOn == null || ex.endsOn >= date)
   );
 }
 
-/** One whole-venue rule for exactly this date: the shape the holiday flow writes itself. */
-function isOwnedOneDate(rule: DateRule, date: string): boolean {
-  return (
-    rule.targetKind === "venue" &&
-    rule.startsOn === date &&
-    rule.endsOn === date &&
-    rule.repeat == null &&
-    rule.seriesId == null
-  );
+function isOneDateException(ex: DateException, date: string): boolean {
+  return ex.startsOn === date && ex.endsOn === date;
 }
 
 function classify(
-  rules: readonly DateRule[],
+  exceptions: readonly DateException[],
+  blocks: readonly AvailabilityBlock[],
   decided: ReadonlySet<string>,
   date: string
 ): HolidayState {
-  const skipped = new Set(
-    rules
-      .filter((r) => r.kind === "skip" && r.seriesId != null && r.startsOn <= date)
-      .filter((r) => (r.endsOn ?? r.startsOn) >= date)
-      .map((r) => r.seriesId)
+  const coveringEx = exceptions.filter((ex) => exceptionCovers(ex, date));
+  const coveringBlocks = blocks.filter(
+    (b) => b.deletedAt == null && b.source !== "tonight" && blockCoversDate(b, date)
   );
-  // A series skipped on this date does not cover it: the skip is not a decision either.
-  const covering = rules.filter((r) => covers(r, date) && !skipped.has(r.id));
-  const closed = covering.find(
-    (r) => r.kind === "closure" && r.window == null && isOwnedOneDate(r, date)
+
+  const closedEx = coveringEx.find((ex) => ex.kind === "closed" && isOneDateException(ex, date));
+  if (closedEx) return { kind: "closed", ruleId: closedEx.id };
+
+  const closedBlock = coveringBlocks.find(
+    (b) =>
+      b.targetKind === "venue" &&
+      b.window == null &&
+      b.startsOn === date &&
+      b.endsOn === date &&
+      (b.repeatWeekdays?.length ?? 0) === 0
   );
-  if (closed) return { kind: "closed", ruleId: closed.id };
-  const special = covering.find((r) => r.kind === "special_hours" && isOwnedOneDate(r, date));
+  if (closedBlock) return { kind: "closed", ruleId: closedBlock.id };
+
+  const special = coveringEx.find(
+    (ex) => ex.kind === "different_hours" && isOneDateException(ex, date)
+  );
   if (special) return { kind: "specialHours", ruleId: special.id };
-  // A covering rule outranks the open mark: the mark means "no change to the hours", and it
-  // never reopens a day another rule shuts.
-  if (covering.length > 0) return { kind: "other" };
+
+  // A covering exception or block outranks the open mark: the mark never reopens a shut day.
+  if (coveringEx.length > 0 || coveringBlocks.length > 0) return { kind: "other" };
   return decided.has(date) ? { kind: "openAsUsual" } : { kind: "undecided" };
 }
 
 /**
  * Every holiday from `today` (inclusive) to `HOLIDAY_HORIZON_DAYS` later, in date order, each with
- * what the venue has decided: from its date rules (a closure or special hours the Manager made)
- * and from its open-as-usual decisions.
+ * what the venue has decided: from its V2 date exceptions / blocks and from its open-as-usual
+ * decisions.
  */
 export function holidayStates(
   country: HolidayCountry,
   today: string,
-  config: AvailabilityConfig,
+  config: Pick<AvailabilityConfigV2, "dateExceptions" | "availabilityBlocks">,
   decisions: readonly HolidayDecision[]
 ): DecidedHoliday[] {
   const end = addDays(today, HOLIDAY_HORIZON_DAYS);
@@ -81,5 +86,8 @@ export function holidayStates(
   const decided = new Set(decisions.map((d) => d.serviceDate));
   return [...holidaysIn(country, year), ...holidaysIn(country, year + 1)]
     .filter((h) => h.date >= today && h.date <= end)
-    .map((h) => ({ ...h, state: classify(config.dateRules, decided, h.date) }));
+    .map((h) => ({
+      ...h,
+      state: classify(config.dateExceptions, config.availabilityBlocks, decided, h.date),
+    }));
 }

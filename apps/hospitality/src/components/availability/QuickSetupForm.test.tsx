@@ -209,9 +209,10 @@ describe("QuickSetupForm different hours on some days", () => {
     expect(saved.services[0]?.blocks).toMatchObject([
       { days: [5, 6], closes: "00:00", lastSeating: "23:15" },
     ]);
-    const [row] = draftToConfig(saved, () => "id").scheduleServices;
-    expect(row?.dayHours.sets).toHaveLength(1);
-    expect(row?.dayHours.sets[0]).toMatchObject({ weekdays: [5, 6], closesAt: 1440 });
+    const rows = draftToConfig(saved, () => "id").weeklyScheduleServices;
+    const lateRows = rows.filter((r) => r.weekday === 5 || r.weekday === 6);
+    expect(lateRows).toHaveLength(2);
+    expect(lateRows.every((r) => r.closesAt === 1440)).toBe(true);
   });
 
   it("removing a block confirms first, then announces it and returns focus to the button that added it (#11946)", () => {
@@ -417,7 +418,7 @@ describe("QuickSetupForm overlap fix", () => {
     const rows = screen.getAllByRole("group", { name: /^Service \d$/ });
     fireEvent.click(within(rows[2]!).getByRole("button", { name: "Brunch" }));
     expect(within(rows[2]!).getByLabelText("Opens")).toHaveValue("10:00 AM");
-    expect(within(rows[2]!).getByText("This service overlaps another one.")).toBeInTheDocument();
+    expect(within(rows[2]!).getByText("Brunch overlaps Lunch on Sunday.")).toBeInTheDocument();
   });
 
   it("offers a day fix named for the row being edited, and pressing it changes only that service", () => {

@@ -61,7 +61,7 @@ function makeStore(overrides: Partial<ClosureRefundRow> = {}) {
     id: "out-1",
     venueId: "venue-1",
     reservationId: "res-1",
-    dateRuleId: "rule-1",
+    ownerId: "rule-1",
     refund: "pending",
     reservation: { status: "CANCELLED", cancellationReason: "venue_closure" },
     ...overrides,

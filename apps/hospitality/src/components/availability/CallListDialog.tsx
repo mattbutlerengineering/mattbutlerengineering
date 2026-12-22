@@ -7,7 +7,7 @@ import { useClosureCallList } from "../../hooks/useClosures.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
-import styles from "./SpecialDatesTab.module.css";
+import styles from "./CallListDialog.module.css";
 
 export interface CallListDialogProps {
   readonly venueId: string;
