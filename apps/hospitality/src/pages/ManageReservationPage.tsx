@@ -142,6 +142,7 @@ function ManageReservationPageContent() {
   // guest page doesn't have.
   const {
     policy: cancellationPolicy,
+    depositType,
     currencyCode,
     theme: venueTheme,
   } = useVenuePolicy(data?.venue?.slug);
@@ -150,9 +151,20 @@ function ManageReservationPageContent() {
     ianaTimezone: data?.venue?.ianaTimezone ?? "",
     currencyCode: (data?.deposit?.currency ?? currencyCode ?? "USD").toUpperCase(),
   });
+  const effectiveCancellationPolicy =
+    cancellationPolicy && data?.reservation
+      ? {
+          ...cancellationPolicy,
+          depositAmountCents:
+            data.deposit?.amountCents ??
+            (depositType === "per_person"
+              ? cancellationPolicy.depositAmountCents * data.reservation.partySize
+              : cancellationPolicy.depositAmountCents),
+        }
+      : null;
   const cancellationQuote = data?.reservation
     ? evaluateCancellationQuote(
-        cancellationPolicy,
+        effectiveCancellationPolicy,
         new Date(data.reservation.startTime),
         currencyCode?.toLowerCase() ?? "usd",
         undefined,

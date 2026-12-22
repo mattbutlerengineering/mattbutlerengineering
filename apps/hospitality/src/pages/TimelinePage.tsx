@@ -258,6 +258,7 @@ function LiveTimelinePage() {
   const { quote: cancellationQuote } = useCancellationQuote({
     slug: selectedVenue?.slug,
     reservationTime: selectedReservation ? new Date(selectedReservation.startTime) : undefined,
+    partySize: selectedReservation?.partySize,
     currency: selectedVenue?.currencyCode?.toLowerCase(),
   });
 

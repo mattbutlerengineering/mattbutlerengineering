@@ -244,4 +244,45 @@ describe("useCancellationQuote", () => {
     );
     expect(result.current.quote).toBeNull();
   });
+
+  it("multiplies per_person depositAmountCents by partySize when no actual deposit is supplied", () => {
+    vi.mocked(useIsAdmin).mockReturnValue(false);
+    vi.mocked(useVenuePolicy).mockReturnValue({
+      policy: { ...basePolicy, depositAmountCents: 2500, lateCancellationFeePercent: 50 },
+      depositType: "per_person",
+      currencyCode: "USD",
+      isLoading: false,
+    });
+    const { result } = renderHook(() =>
+      useCancellationQuote({
+        slug: "the-oak-table",
+        reservationTime: new Date(Date.now() + 60 * 60 * 1000),
+        partySize: 4,
+        currency: "usd",
+      })
+    );
+    expect(result.current.quote?.fee.feeAmountCents).toBe(5000);
+    expect(result.current.quote?.fee.refundAmountCents).toBe(5000);
+  });
+
+  it("prefers actual depositAmountCents over venue config calculation", () => {
+    vi.mocked(useIsAdmin).mockReturnValue(false);
+    vi.mocked(useVenuePolicy).mockReturnValue({
+      policy: { ...basePolicy, depositAmountCents: 2500, lateCancellationFeePercent: 50 },
+      depositType: "per_person",
+      currencyCode: "USD",
+      isLoading: false,
+    });
+    const { result } = renderHook(() =>
+      useCancellationQuote({
+        slug: "the-oak-table",
+        reservationTime: new Date(Date.now() + 60 * 60 * 1000),
+        partySize: 4,
+        depositAmountCents: 12000,
+        currency: "usd",
+      })
+    );
+    expect(result.current.quote?.fee.feeAmountCents).toBe(6000);
+    expect(result.current.quote?.fee.refundAmountCents).toBe(6000);
+  });
 });

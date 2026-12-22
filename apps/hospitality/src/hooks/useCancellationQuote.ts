@@ -104,6 +104,10 @@ export interface UseCancellationQuoteParams {
   slug: string | undefined;
   /** The reservation start time. When absent, no quote is produced. */
   reservationTime: Date | undefined;
+  /** Party size used to multiply per-person deposit amounts when no actual deposit is supplied. */
+  partySize?: number;
+  /** Actual stored deposit amount in cents when known (overrides venue config calculation). */
+  depositAmountCents?: number;
   /** ISO currency code (e.g. "usd"). Defaults to "usd". */
   currency?: string;
 }
@@ -117,18 +121,31 @@ export interface UseCancellationQuoteParams {
 export function useCancellationQuote({
   slug,
   reservationTime,
+  partySize,
+  depositAmountCents,
   currency = "usd",
 }: UseCancellationQuoteParams): {
   quote: CancellationQuote | null;
   isLoading: boolean;
 } {
-  const { policy, isLoading } = useVenuePolicy(slug);
+  const { policy, depositType, isLoading } = useVenuePolicy(slug);
   // The server treats an admin canceller as `staff` (fee waived); a non-admin
   // can only cancel their own reservation and gets guest rules.
   const isAdmin = useIsAdmin();
+  const effectivePolicy =
+    policy === null
+      ? null
+      : {
+          ...policy,
+          depositAmountCents:
+            depositAmountCents ??
+            (depositType === "per_person" && partySize != null
+              ? policy.depositAmountCents * partySize
+              : policy.depositAmountCents),
+        };
   const quote = reservationTime
     ? evaluateCancellationQuote(
-        policy,
+        effectivePolicy,
         reservationTime,
         currency,
         undefined,
