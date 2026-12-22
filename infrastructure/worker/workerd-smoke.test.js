@@ -1,4 +1,5 @@
-import { describe, it, expect } from "vitest";
+import { EventEmitter } from "node:events";
+import { describe, it, expect, vi } from "vitest";
 import { Buffer } from "node:buffer";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -11,6 +12,8 @@ import {
   measureAndCheckBundleSize,
   buildLocalWranglerConfig,
   validateSecurityHeaders,
+  signalChildTree,
+  stopChild,
 } from "./workerd-smoke.mjs";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
@@ -120,5 +123,101 @@ describe("validateSecurityHeaders", () => {
       }
     );
     expect(errors.length).toBeGreaterThanOrEqual(4);
+  });
+});
+
+function createFakeChild({ pid = 4242, exitCode = null } = {}) {
+  const child = new EventEmitter();
+  child.pid = pid;
+  child.exitCode = exitCode;
+  child.kill = vi.fn();
+  child.unref = vi.fn();
+  child.stdout = { destroy: vi.fn() };
+  child.stderr = { destroy: vi.fn() };
+  return child;
+}
+
+describe("signalChildTree", () => {
+  it("signals the entire process group on POSIX", () => {
+    const child = createFakeChild({ pid: 4242 });
+    const kill = vi.fn();
+    signalChildTree(child, "SIGTERM", { platform: "linux", kill });
+    expect(kill).toHaveBeenCalledWith(-4242, "SIGTERM");
+    expect(child.kill).not.toHaveBeenCalled();
+  });
+
+  it("ignores ESRCH without falling back when process group is already gone", () => {
+    const child = createFakeChild({ pid: 4242 });
+    const esrch = Object.assign(new Error("no such process"), { code: "ESRCH" });
+    const kill = vi.fn(() => {
+      throw esrch;
+    });
+    expect(() => signalChildTree(child, "SIGKILL", { platform: "darwin", kill })).not.toThrow();
+    expect(kill).toHaveBeenCalledWith(-4242, "SIGKILL");
+    expect(child.kill).not.toHaveBeenCalled();
+  });
+
+  it("falls back to child.kill on Windows", () => {
+    const child = createFakeChild({ pid: 4242 });
+    const kill = vi.fn();
+    signalChildTree(child, "SIGTERM", { platform: "win32", kill });
+    expect(kill).not.toHaveBeenCalled();
+    expect(child.kill).toHaveBeenCalledWith("SIGTERM");
+  });
+
+  it("falls back to child.kill when POSIX process-group kill fails with non-ESRCH", () => {
+    const child = createFakeChild({ pid: 4242 });
+    const eperm = Object.assign(new Error("not permitted"), { code: "EPERM" });
+    const kill = vi.fn(() => {
+      throw eperm;
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      signalChildTree(child, "SIGTERM", { platform: "linux", kill });
+      expect(child.kill).toHaveBeenCalledWith("SIGTERM");
+      expect(warn).toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
+describe("stopChild", () => {
+  it("sends SIGTERM to group, reaps with SIGKILL on exit, and destroys stdio handles", async () => {
+    const child = createFakeChild({ pid: 5151 });
+    const kill = vi.fn();
+    const stopPromise = stopChild(child, { platform: "linux", kill, graceMs: 1_000 });
+    expect(kill).toHaveBeenCalledWith(-5151, "SIGTERM");
+
+    child.emit("exit", 0);
+    await stopPromise;
+
+    expect(kill).toHaveBeenCalledWith(-5151, "SIGKILL");
+    expect(child.stdout.destroy).toHaveBeenCalledTimes(1);
+    expect(child.stderr.destroy).toHaveBeenCalledTimes(1);
+    expect(child.unref).toHaveBeenCalledTimes(1);
+  });
+
+  it("escalates to SIGKILL and unblocks when child does not exit before graceMs", async () => {
+    const child = createFakeChild({ pid: 6262 });
+    const kill = vi.fn();
+    await stopChild(child, { platform: "linux", kill, graceMs: 25 });
+
+    expect(kill).toHaveBeenCalledWith(-6262, "SIGTERM");
+    expect(kill).toHaveBeenCalledWith(-6262, "SIGKILL");
+    expect(child.stdout.destroy).toHaveBeenCalledTimes(1);
+    expect(child.stderr.destroy).toHaveBeenCalledTimes(1);
+    expect(child.unref).toHaveBeenCalledTimes(1);
+  });
+
+  it("reaps any lingering group members and destroys handles if parent already exited", async () => {
+    const child = createFakeChild({ pid: 7373, exitCode: 1 });
+    const kill = vi.fn();
+    await stopChild(child, { platform: "linux", kill, graceMs: 1_000 });
+
+    expect(kill).toHaveBeenCalledWith(-7373, "SIGKILL");
+    expect(child.stdout.destroy).toHaveBeenCalledTimes(1);
+    expect(child.stderr.destroy).toHaveBeenCalledTimes(1);
+    expect(child.unref).toHaveBeenCalledTimes(1);
   });
 });

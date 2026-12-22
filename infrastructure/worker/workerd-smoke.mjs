@@ -335,26 +335,60 @@ async function waitForServer({ port, child, getLogs, timeoutMs = SERVER_READY_TI
   throw new Error(`Timed out waiting for workerd on port ${port}.${detail}\n${getLogs()}`);
 }
 
-function stopChild(child) {
+export function signalChildTree(
+  child,
+  signal,
+  { platform = process.platform, kill = process.kill } = {}
+) {
+  if (!child) return;
+  if (platform !== "win32" && typeof child.pid === "number" && child.pid > 0) {
+    try {
+      kill(-child.pid, signal);
+      return;
+    } catch (error) {
+      if (error?.code === "ESRCH") return;
+      console.warn(
+        `[workerd-smoke] Failed to ${signal} process group -${child.pid}: ${error.message}`
+      );
+    }
+  }
+  try {
+    child.kill?.(signal);
+  } catch (error) {
+    if (error?.code !== "ESRCH") {
+      console.warn(`[workerd-smoke] Failed to ${signal} wrangler: ${error.message}`);
+    }
+  }
+}
+
+export function stopChild(
+  child,
+  { platform = process.platform, kill = process.kill, graceMs = STOP_KILL_GRACE_MS } = {}
+) {
+  const cleanupHandles = () => {
+    child?.stdout?.destroy?.();
+    child?.stderr?.destroy?.();
+    child?.unref?.();
+  };
   return new Promise((resolveStop) => {
-    if (!child || child.exitCode !== null) {
+    if (!child || (child.exitCode !== null && child.exitCode !== undefined)) {
+      signalChildTree(child, "SIGKILL", { platform, kill });
+      cleanupHandles();
       resolveStop();
       return;
     }
-    const timer = setTimeout(() => {
-      try {
-        child.kill("SIGKILL");
-      } catch (error) {
-        if (error?.code !== "ESRCH") {
-          console.warn(`[workerd-smoke] Failed to SIGKILL wrangler: ${error.message}`);
-        }
-      }
-    }, STOP_KILL_GRACE_MS);
-    child.once("exit", () => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
+      signalChildTree(child, "SIGKILL", { platform, kill });
+      cleanupHandles();
       resolveStop();
-    });
-    child.kill("SIGTERM");
+    };
+    const timer = setTimeout(finish, graceMs);
+    child.once("exit", finish);
+    signalChildTree(child, "SIGTERM", { platform, kill });
   });
 }
 
@@ -609,6 +643,7 @@ async function main() {
       ],
       {
         cwd: tempDir,
+        detached: process.platform !== "win32",
         stdio: ["ignore", "pipe", "pipe"],
         env: { ...process.env, NO_COLOR: "1" },
       }
