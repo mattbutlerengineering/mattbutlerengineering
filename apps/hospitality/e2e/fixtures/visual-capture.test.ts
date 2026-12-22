@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   checkScrollPositions,
+  computeNearestScrollTop,
   formatScrollFailure,
   resolveScrollTargets,
 } from "../helpers/visual-capture.js";
@@ -97,5 +98,15 @@ describe("visual-capture scroll target helpers", () => {
     expect(mismatches).toEqual([
       { scroller: "content", expected: { left: 0, top: 0 }, actual: null },
     ]);
+  });
+
+  it("computeNearestScrollTop keeps active nav items visible with block: 'nearest' semantics", () => {
+    // Already visible: leaves scrollTop untouched.
+    expect(computeNearestScrollTop(100, 300, 50, 140, 180)).toBe(50);
+    // Below the fold: scrolls down just enough to reveal the bottom edge.
+    expect(computeNearestScrollTop(100, 300, 50, 310, 350)).toBe(100);
+    // Above the fold: scrolls up just enough to reveal the top edge, clamped at 0.
+    expect(computeNearestScrollTop(100, 300, 50, 70, 110)).toBe(20);
+    expect(computeNearestScrollTop(100, 300, 10, 20, 60)).toBe(0);
   });
 });

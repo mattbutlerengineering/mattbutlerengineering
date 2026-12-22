@@ -636,7 +636,12 @@ for (const { route } of pages) {
         clipped,
         `${route} is taller than the viewport but the document cannot scroll: the bottom of a fullPage capture is blank`
       ).toBeNull();
-      await prepareVisualCapture(page, { route, viewport: { width, height } });
+      await prepareVisualCapture(page, {
+        route,
+        viewport: { width, height },
+        // AvailabilityRail intentionally scrolls its `[aria-current="page"]` link into view.
+        preserveActiveNavItem: route === "availability" || route.startsWith("availability/"),
+      });
       await expect(page).toHaveScreenshot(`${slug(route)}@${width}x${height}.png`, {
         fullPage: true,
         timeout: 15_000,

@@ -32,12 +32,38 @@ export interface PrepareVisualCaptureOptions {
   readonly viewport: { readonly width: number; readonly height: number };
   /** Explicit navigation scroller target (defaults to top-left `{ left: 0, top: 0 }`). */
   readonly nav?: Partial<ScrollTarget>;
+  /**
+   * When true and a visible `[aria-current="page"]` item sits inside the navigation scroller
+   * (e.g. `AvailabilityRail`), scroll just enough (`block: "nearest"`) to keep that item visible
+   * instead of forcing the navigation scroller to `nav.top`.
+   */
+  readonly preserveActiveNavItem?: boolean;
   /** Explicit document/main content scroller target (defaults to top-left `{ left: 0, top: 0 }`). */
   readonly content?: Partial<ScrollTarget>;
   /** Consecutive animation frames both scrollers must hold their target (default `2`). */
   readonly stableFrames?: number;
   /** Maximum animation frames to check before failing (default `10`). */
   readonly maxFrames?: number;
+}
+
+/**
+ * Computes the `scrollTop` that keeps `[itemTop, itemBottom]` visible within
+ * `[containerTop, containerBottom]` using `scrollIntoView({ block: "nearest" })` semantics.
+ */
+export function computeNearestScrollTop(
+  containerTop: number,
+  containerBottom: number,
+  containerScrollTop: number,
+  itemTop: number,
+  itemBottom: number
+): number {
+  if (itemTop < containerTop) {
+    return Math.max(0, Math.round(containerScrollTop + (itemTop - containerTop)));
+  }
+  if (itemBottom > containerBottom) {
+    return Math.max(0, Math.round(containerScrollTop + (itemBottom - containerBottom)));
+  }
+  return containerScrollTop;
 }
 
 /** Normalizes optional nav/content scroll targets to top-left `(0, 0)`. */
@@ -138,7 +164,7 @@ export async function prepareVisualCapture(
   const maxFrames = options.maxFrames ?? 10;
 
   const result = await page.evaluate(
-    async ({ targets: t, stableFrames: required, maxFrames: limit }) => {
+    async ({ targets: t, preserveActive, stableFrames: required, maxFrames: limit }) => {
       const isVisible = (el: Element): boolean => {
         const style = getComputedStyle(el);
         return (
@@ -157,20 +183,27 @@ export async function prepareVisualCapture(
         );
       };
 
+      const actuallyOverflows = (el: Element): boolean =>
+        el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth;
+
       const findNavScroller = (): Element | null => {
         // There are multiple <nav> landmarks outside <main> (e.g. Global navigation in the top
         // bar above Dashboard navigation in the sidebar). Scan all of them for an actual scroll
-        // container (overflow: auto|scroll), never a visible/hidden box whose text overhangs slightly.
+        // container (overflow: auto|scroll), preferring one that actually overflows so a
+        // non-overflowing overflow:auto element above the sidebar cannot shadow it.
         const navs = Array.from(document.querySelectorAll("nav")).filter(
           (nav) => !nav.closest("main") && isVisible(nav)
         );
+        let fallback: Element | null = null;
         for (const nav of navs) {
-          if (hasScrollOverflow(nav)) return nav;
-          for (const child of nav.querySelectorAll("*")) {
-            if (isVisible(child) && hasScrollOverflow(child)) return child;
+          const candidates = [nav, ...Array.from(nav.querySelectorAll("*"))];
+          for (const el of candidates) {
+            if (!isVisible(el) || !hasScrollOverflow(el)) continue;
+            if (actuallyOverflows(el)) return el;
+            if (fallback === null) fallback = el;
           }
         }
-        return null;
+        return fallback;
       };
 
       const findContentScroller = (): Element | null => {
@@ -214,9 +247,32 @@ export async function prepareVisualCapture(
       const navEl = findNavScroller();
       const contentEl = findContentScroller();
 
+      // When preserving the active nav item (e.g. AvailabilityRail's scrollIntoView),
+      // compute the nearest scrollTop that keeps `[aria-current="page"]` visible from `navEl.scrollTop`.
+      const effectiveNavTarget = { left: t.nav.left, top: t.nav.top };
+      if (preserveActive && navEl) {
+        const active = navEl.querySelector<HTMLElement>('[aria-current="page"]');
+        if (active && isVisible(active)) {
+          const cRect = navEl.getBoundingClientRect();
+          const iRect = active.getBoundingClientRect();
+          const baseTop = navEl.scrollTop;
+          if (iRect.top < cRect.top) {
+            effectiveNavTarget.top = Math.max(0, Math.round(baseTop + (iRect.top - cRect.top)));
+          } else if (iRect.bottom > cRect.bottom) {
+            effectiveNavTarget.top = Math.max(
+              0,
+              Math.round(baseTop + (iRect.bottom - cRect.bottom))
+            );
+          } else {
+            effectiveNavTarget.top = baseTop;
+          }
+        }
+      }
+      const effectiveTargets = { nav: effectiveNavTarget, content: t.content };
+
       // Set both scrollers independently once, then verify they hold across consecutive frames.
-      apply(navEl, t.nav);
-      apply(contentEl, t.content);
+      apply(navEl, effectiveTargets.nav);
+      apply(contentEl, effectiveTargets.content);
 
       const nextFrame = () =>
         new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -230,30 +286,35 @@ export async function prepareVisualCapture(
         frames += 1;
         lastObserved = { nav: read(navEl), content: read(contentEl) };
         if (
-          matches(lastObserved.nav, t.nav, true) &&
-          matches(lastObserved.content, t.content, false)
+          matches(lastObserved.nav, effectiveTargets.nav, true) &&
+          matches(lastObserved.content, effectiveTargets.content, false)
         ) {
           consecutive += 1;
           if (consecutive >= required) {
-            return { observed: lastObserved, frames, ok: true };
+            return { observed: lastObserved, targets: effectiveTargets, frames, ok: true };
           }
         } else {
           consecutive = 0;
         }
       }
 
-      return { observed: lastObserved, frames, ok: false };
+      return { observed: lastObserved, targets: effectiveTargets, frames, ok: false };
     },
-    { targets, stableFrames, maxFrames }
+    {
+      targets,
+      preserveActive: options.preserveActiveNavItem === true,
+      stableFrames,
+      maxFrames,
+    }
   );
 
-  const mismatches = checkScrollPositions(result.observed, targets);
+  const mismatches = checkScrollPositions(result.observed, result.targets);
   if (!result.ok || mismatches.length > 0) {
     throw new Error(
       formatScrollFailure({
         route: options.route,
         viewport: options.viewport,
-        targets,
+        targets: result.targets,
         observed: result.observed,
         mismatches,
         stableFrames,
