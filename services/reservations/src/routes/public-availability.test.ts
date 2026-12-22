@@ -370,6 +370,9 @@ describe("GET /public/v1/venues/:slug/availability", () => {
   });
 
   describe("lost demand recording (#9484)", () => {
+    beforeEach(() => {
+      resetRateLimitState();
+    });
     const slot = (time: string, available: boolean) => ({ time, available, tables: [] });
     const search = (query: string, headers: Record<string, string> = {}) =>
       app.inject({
@@ -397,10 +400,146 @@ describe("GET /public/v1/venues/:slug/availability", () => {
           requestedMinute: 19 * 60,
           partySize: 4,
           reason: "hours",
+          outcome: "complete_miss",
         },
         expect.objectContaining({ sessionId: "sess-1" }),
         expect.anything()
       );
+    });
+
+    it("records a 7 PM complete miss when only 4 PM is open and keeps 4 PM visible (#13119)", async () => {
+      vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+      // America/Los_Angeles (UTC-7 in June): 16:00 local is 23:00Z.
+      vi.mocked(availabilityService.getDayAvailability).mockResolvedValueOnce({
+        slots: [slot("2026-06-15T23:00:00.000Z", true)],
+      });
+      vi.mocked(lostDemandService.recordNoSlotSearch).mockClear();
+
+      const response = await search("date=2026-06-15&partySize=4&time=19:00&windowMinutes=30", {
+        "x-session-id": "sess-complete-miss",
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json().data).toEqual([
+        { time: "2026-06-15T23:00:00.000Z", available: true, tables: [] },
+      ]);
+      expect(lostDemandService.recordNoSlotSearch).toHaveBeenCalledWith(
+        {
+          venueId: "venue_1",
+          date: "2026-06-15",
+          requestedMinute: 19 * 60,
+          partySize: 4,
+          reason: "hours",
+          outcome: "complete_miss",
+        },
+        expect.objectContaining({ sessionId: "sess-complete-miss" }),
+        expect.anything()
+      );
+    });
+
+    it("distinguishes a 7:15 PM acceptable alternative inside the window from a complete miss (#13119)", async () => {
+      vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+      // America/Los_Angeles (UTC-7 in June): 19:15 local on 2026-06-15 is 02:15Z on 2026-06-16.
+      vi.mocked(availabilityService.getDayAvailability).mockResolvedValueOnce({
+        slots: [slot("2026-06-15T23:00:00.000Z", true), slot("2026-06-16T02:15:00.000Z", true)],
+      });
+      vi.mocked(lostDemandService.recordNoSlotSearch).mockClear();
+
+      const response = await search("date=2026-06-15&partySize=4&time=19:00&windowMinutes=30", {
+        "x-session-id": "sess-alt",
+      });
+
+      expect(response.statusCode).toBe(200);
+      // Both the 4 PM fallback and 7:15 PM alternative remain visible.
+      expect(response.json().data).toHaveLength(2);
+      expect(lostDemandService.recordNoSlotSearch).toHaveBeenCalledWith(
+        {
+          venueId: "venue_1",
+          date: "2026-06-15",
+          requestedMinute: 19 * 60,
+          partySize: 4,
+          reason: "hours",
+          outcome: "alternative",
+        },
+        expect.objectContaining({ sessionId: "sess-alt" }),
+        expect.anything()
+      );
+    });
+
+    it("treats a 7:15 PM slot as a complete miss when windowMinutes is 10 (#13119)", async () => {
+      vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+      vi.mocked(availabilityService.getDayAvailability).mockResolvedValueOnce({
+        slots: [slot("2026-06-16T02:15:00.000Z", true)],
+      });
+      vi.mocked(lostDemandService.recordNoSlotSearch).mockClear();
+
+      const response = await search("date=2026-06-15&partySize=4&time=19:00&windowMinutes=10");
+
+      expect(response.statusCode).toBe(200);
+      expect(lostDemandService.recordNoSlotSearch).toHaveBeenCalledWith(
+        expect.objectContaining({
+          requestedMinute: 19 * 60,
+          outcome: "complete_miss",
+        }),
+        expect.anything(),
+        expect.anything()
+      );
+    });
+
+    it("does not record a miss when the venue-local UTC instant matches 7 PM exactly (#13119)", async () => {
+      vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+      // America/Los_Angeles (UTC-7 in June): 19:00 local on 2026-06-15 is 02:00Z on 2026-06-16.
+      vi.mocked(availabilityService.getDayAvailability).mockResolvedValueOnce({
+        slots: [slot("2026-06-16T02:00:00.000Z", true)],
+      });
+      vi.mocked(lostDemandService.recordNoSlotSearch).mockClear();
+
+      const response = await search("date=2026-06-15&partySize=4&time=19:00&windowMinutes=30");
+
+      expect(response.statusCode).toBe(200);
+      expect(lostDemandService.recordNoSlotSearch).not.toHaveBeenCalled();
+    });
+
+    it("matches an acceptable alternative across midnight in venue-local time (#13119)", async () => {
+      vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+      // 2026-06-16 00:15 PDT = 2026-06-16T07:15:00.000Z (30 min after 2026-06-15 23:45 PDT).
+      vi.mocked(availabilityService.getDayAvailability).mockResolvedValueOnce({
+        slots: [slot("2026-06-16T07:15:00.000Z", true)],
+      });
+      vi.mocked(lostDemandService.recordNoSlotSearch).mockClear();
+
+      const response = await search("date=2026-06-15&partySize=2&time=23:45&windowMinutes=30");
+
+      expect(response.statusCode).toBe(200);
+      expect(lostDemandService.recordNoSlotSearch).toHaveBeenCalledWith(
+        expect.objectContaining({
+          date: "2026-06-15",
+          requestedMinute: 23 * 60 + 45,
+          outcome: "alternative",
+        }),
+        expect.anything(),
+        expect.anything()
+      );
+    });
+
+    it("rejects windowMinutes without time and invalid windowMinutes with 400 problem details (#13119)", async () => {
+      vi.mocked(venueService.getBySlug)
+        .mockResolvedValueOnce(mockVenue)
+        .mockResolvedValueOnce(mockVenue)
+        .mockResolvedValueOnce(mockVenue);
+      vi.mocked(availabilityService.getDayAvailability).mockClear();
+
+      const missingTime = await search("date=2026-06-15&partySize=4&windowMinutes=30");
+      expect(missingTime.statusCode).toBe(400);
+      expect(missingTime.json()).toMatchObject({ type: "about:blank", status: 400 });
+
+      const outOfRange = await search("date=2026-06-15&partySize=4&time=19:00&windowMinutes=300");
+      expect(outOfRange.statusCode).toBe(400);
+
+      const nonNumeric = await search("date=2026-06-15&partySize=4&time=19:00&windowMinutes=abc");
+      expect(nonNumeric.statusCode).toBe(400);
+
+      expect(availabilityService.getDayAvailability).not.toHaveBeenCalled();
     });
 
     it("records the whole-day miss with the any-time sentinel when no time was asked", async () => {
@@ -419,6 +558,7 @@ describe("GET /public/v1/venues/:slug/availability", () => {
           requestedMinute: -1,
           partySize: 2,
           reason: "hours",
+          outcome: "complete_miss",
         },
         expect.anything(),
         expect.anything()

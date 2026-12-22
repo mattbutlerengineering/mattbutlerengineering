@@ -60,10 +60,13 @@ async function getLostDemand(params: GetLostDemandParams): Promise<LostDemand> {
       tablesSearches: true,
       hoursSearches: true,
       closureSearches: true,
+      alternativeSearches: true,
+      completeMissSearches: true,
     },
   });
 
   const byReason = { pacing: 0, tables: 0, hours: 0, closure: 0 };
+  const byOutcome = { alternative: 0, completeMiss: 0 };
   let cells: ReadonlyMap<string, number> = new Map();
   let anyTime: ReadonlyMap<number, number> = new Map();
   let cellPacing: ReadonlyMap<string, number> = new Map();
@@ -90,6 +93,8 @@ async function getLostDemand(params: GetLostDemandParams): Promise<LostDemand> {
     byReason.tables += group._sum?.tablesSearches ?? 0;
     byReason.hours += group._sum?.hoursSearches ?? 0;
     byReason.closure += group._sum?.closureSearches ?? 0;
+    byOutcome.alternative += group._sum?.alternativeSearches ?? 0;
+    byOutcome.completeMiss += group._sum?.completeMissSearches ?? 0;
   }
 
   const cellList: LostDemandCell[] = [...cells].map(([key, searches]) => {
@@ -107,6 +112,7 @@ async function getLostDemand(params: GetLostDemandParams): Promise<LostDemand> {
     to,
     total,
     byReason,
+    byOutcome,
     cells: cellList.sort((a, b) => a.weekday - b.weekday || a.hour - b.hour),
     anyTime: [...anyTime]
       .map(([weekday, searches]) => ({

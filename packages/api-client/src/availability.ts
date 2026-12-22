@@ -181,7 +181,14 @@ export class AvailabilityClient {
    */
   async getPublicAvailability(
     slug: string,
-    params: GetVenueTimeSlotsParams & { experienceId?: string; sectionId?: string }
+    params: GetVenueTimeSlotsParams & {
+      experienceId?: string;
+      sectionId?: string;
+      /** Venue-local preferred time (HH:mm), forwarded for anonymous missed-search tracking (#13119). */
+      time?: string;
+      /** Symmetric acceptable window around `time` in minutes (0–240); never filters fallback slots (#13119). */
+      windowMinutes?: number;
+    }
   ): Promise<PublicAvailabilityResponse> {
     return this.client.call(publicAvailabilityEndpoints.list, {
       params: { slug },
@@ -190,6 +197,10 @@ export class AvailabilityClient {
         partySize: String(params.partySize),
         ...(params.experienceId ? { experienceId: params.experienceId } : {}),
         ...(params.sectionId ? { sectionId: params.sectionId } : {}),
+        ...(params.time ? { time: params.time } : {}),
+        ...(params.windowMinutes !== undefined
+          ? { windowMinutes: String(params.windowMinutes) }
+          : {}),
       },
     });
   }

@@ -50,6 +50,17 @@ const LostDemandByReasonSchema = z.object({
   closure: z.number().int().nonnegative(),
 });
 
+/**
+ * Counted missed searches split by whether an open slot existed inside the
+ * guest's acceptable window (#13119). Anonymous search counts only — never
+ * unique guests or lost sales. Rows recorded before outcomes existed leave both
+ * at 0, so the two may sum to less than `total`.
+ */
+const LostDemandByOutcomeSchema = z.object({
+  alternative: z.number().int().nonnegative(),
+  completeMiss: z.number().int().nonnegative(),
+});
+
 export const LostDemandSchema = z.object({
   venueId: z.string(),
   from: ServiceDateSchema,
@@ -58,6 +69,8 @@ export const LostDemandSchema = z.object({
   total: z.number().int().nonnegative(),
   /** Optional so existing clients and fixtures keep parsing; the service always sends it. */
   byReason: LostDemandByReasonSchema.optional(),
+  /** Optional so existing clients and fixtures keep parsing; the service always sends it. */
+  byOutcome: LostDemandByOutcomeSchema.optional(),
   /** Searches that named a time, sparse: only non-empty weekday x hour cells. */
   cells: z.array(LostDemandCellSchema),
   /**
