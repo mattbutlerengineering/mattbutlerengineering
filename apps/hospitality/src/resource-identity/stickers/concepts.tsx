@@ -45,20 +45,21 @@ export function BriefingSticker(): ReactElement {
   );
 }
 
-/** A ruler strip with booking bars above and below it and a red pennant marking now. */
+/** A live landscape tape chart: time header, staggered booking bars, and a red now playhead. */
 export function TimelineSticker(): ReactElement {
   return (
     <>
-      <rect className={tone("green", "thin")} x="5" y="8" width="14" height="6.500" rx="3.250" />
-      <rect className={tone("blue", "thin")} x="22" y="8" width="9" height="6.500" rx="3.250" />
-      <rect x="3.500" y="17.500" width="41" height="14" rx="3" />
+      <rect x="3" y="12" width="42" height="29" rx="3.5" />
       <path
-        className={tone("line", "thin")}
-        d="M9 17.500v6M15 17.500v4M21 17.500v6M27 17.500v4M33 17.500v6M39 17.500v4"
+        className={tone("own")}
+        d="M3 15.5A3.5 3.5 0 0 1 6.5 12h35A3.5 3.5 0 0 1 45 15.5V19H3z"
       />
-      <rect className={tone("orange", "thin")} x="8" y="35" width="11" height="6.500" rx="3.250" />
-      <path className={tone("line")} d="M33 5v37" />
-      <path className={tone("red")} d="M33 5l9 4-9 4z" />
+      <path className={tone("line", "thin")} d="M17 12v7M31 12v7" />
+      <rect className={tone("green", "thin")} x="7" y="21.5" width="16" height="4.8" rx="2.4" />
+      <rect className={tone("blue", "thin")} x="15" y="28.2" width="25" height="4.8" rx="2.4" />
+      <rect className={tone("orange", "thin")} x="7" y="34.9" width="14" height="4.8" rx="2.4" />
+      <path className={tone("line")} d="M29 11.5V41" />
+      <path className={tone("red")} d="M22.5 3.5h13l-6.5 9.5z" />
     </>
   );
 }
