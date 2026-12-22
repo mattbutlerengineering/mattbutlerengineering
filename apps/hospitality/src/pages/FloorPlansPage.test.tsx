@@ -370,6 +370,33 @@ describe("FloorPlansPage", () => {
     expect(mockNavigate).toHaveBeenCalledWith("/availability/floor-plans/fp-3");
   });
 
+  it("disables Clone and blocks duplicate clicks while a clone is in flight, then recovers on error", async () => {
+    let rejectClone!: (err: Error) => void;
+    mockFloorPlansClone.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          rejectClone = reject;
+        })
+    );
+
+    renderPage();
+    await waitFor(() => expect(screen.getByText("Main Dining")).toBeDefined());
+
+    const cloneBtn = screen.getByLabelText("Clone floor plan: Main Dining") as HTMLButtonElement;
+    // Dispatch two clicks inside one act() batch before React flushes cloneMutation.isPending.
+    await act(async () => {
+      cloneBtn.click();
+      cloneBtn.click();
+    });
+    expect(mockFloorPlansClone).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(cloneBtn.disabled).toBe(true));
+
+    await act(async () => {
+      rejectClone(serverError("POST", "/api/v1/floor-plans/fp-1/clone"));
+    });
+    await waitFor(() => expect(cloneBtn.disabled).toBe(false));
+  });
+
   it("clone error shows a visible alert, not just the sr-only live region", async () => {
     mockFloorPlansClone.mockRejectedValue(serverError("POST", "/api/v1/floor-plans/fp-1/clone"));
 
