@@ -545,6 +545,17 @@ describe("availabilityService.getAvailableDates", () => {
     expect(dates[0]?.slotCount).toBe(0);
   });
 
+  it("fetchConflictData excludes holds owned by excludeSessionId", async () => {
+    vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([] as never);
+    vi.mocked(prisma.reservationHold.findMany).mockResolvedValueOnce([] as never);
+
+    await availabilityService.fetchConflictData(VENUE_ID, "2026-05-04", "session-self");
+
+    const holdWhere = vi.mocked(prisma.reservationHold.findMany).mock.calls[0]?.[0] as
+      { where: { sessionId?: unknown } } | undefined;
+    expect(holdWhere?.where.sessionId).toEqual({ not: "session-self" });
+  });
+
   it("drift test: bulk-fetch derives its status/expiry filters from the shared slot-rules declaration", async () => {
     vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce(makePrismaVenue() as never);
     vi.mocked(prisma.table.findMany).mockResolvedValueOnce([makePrismaTable()] as never);
