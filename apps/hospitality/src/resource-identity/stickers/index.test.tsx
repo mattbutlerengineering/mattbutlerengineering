@@ -42,16 +42,12 @@ describe("resource and concept stickers", () => {
       expect(timeline).not.toBe(render(other));
     }
 
-    // Time-header strip (own) and table-lane gutter (pale)
-    expect(timeline).toContain(`class="${tone("own", "thin")}"`);
-    expect(timeline).toContain(`class="${tone("pale", "thin")}"`);
-    // Three staggered neon booking bars
+    // Time-header strip (own), neon booking bar rects, and red playhead cap path
+    expect(timeline).toContain(`class="${tone("own")}"`);
     for (const barTone of ["green", "blue", "orange"] as const) {
-      expect(timeline).toContain(`class="${tone(barTone, "bare")}"`);
+      expect(timeline).toContain(`<rect class="${tone(barTone, "thin")}"`);
     }
-    // Red live "now" marker
-    expect(timeline).toContain(`class="${tone("red", "thin")}"`);
-    // Wide landscape chart body
-    expect(timeline).toMatch(/<rect[^>]*width="41"[^>]*height="30"/);
+    expect(timeline).toContain(`<path class="${tone("red")}"`);
+    expect(timeline).toContain(`<path class="${tone("line")}"`);
   });
 });

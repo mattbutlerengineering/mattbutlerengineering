@@ -45,38 +45,21 @@ export function BriefingSticker(): ReactElement {
   );
 }
 
-/** A live landscape tape chart: time header, table-lane gutter, staggered booking bars and a red now playhead. */
+/** A live landscape tape chart: time header, staggered booking bars, and a red now playhead. */
 export function TimelineSticker(): ReactElement {
   return (
     <>
-      <rect x="3.5" y="11" width="41" height="30" rx="3.5" />
+      <rect x="3" y="12" width="42" height="29" rx="3.5" />
       <path
-        className={tone("own", "thin")}
-        d="M3.5 14.5a3.5 3.5 0 0 1 3.5-3.5h34a3.5 3.5 0 0 1 3.5 3.5V18.5h-41z"
+        className={tone("own")}
+        d="M3 15.5A3.5 3.5 0 0 1 6.5 12h35A3.5 3.5 0 0 1 45 15.5V19H3z"
       />
-      <path className={tone("pale", "thin")} d="M3.5 18.5h8V41H7a3.5 3.5 0 0 1-3.5-3.5z" />
-      <rect className={tone("line")} x="3.5" y="11" width="41" height="30" rx="3.5" />
-      <path className={tone("line", "thin")} d="M16 11v7.5M26 11v7.5M36 11v7.5" />
-      <path className={tone("line", "thin")} d="M3.5 26h41M3.5 33.5h41" />
-      <rect
-        className={tone("green", "bare")}
-        x="14"
-        y="20.25"
-        width="14"
-        height="4.25"
-        rx="2.125"
-      />
-      <rect
-        className={tone("blue", "bare")}
-        x="21"
-        y="27.625"
-        width="19"
-        height="4.25"
-        rx="2.125"
-      />
-      <rect className={tone("orange", "bare")} x="14" y="35" width="12" height="4.25" rx="2.125" />
-      <path className={tone("line")} d="M29 9.5v34.5" />
-      <path className={tone("red", "thin")} d="M23 3.5h12l-6 8z" />
+      <path className={tone("line", "thin")} d="M17 12v7M31 12v7" />
+      <rect className={tone("green", "thin")} x="7" y="21.5" width="16" height="4.8" rx="2.4" />
+      <rect className={tone("blue", "thin")} x="15" y="28.2" width="25" height="4.8" rx="2.4" />
+      <rect className={tone("orange", "thin")} x="7" y="34.9" width="14" height="4.8" rx="2.4" />
+      <path className={tone("line")} d="M29 11.5V41" />
+      <path className={tone("red")} d="M22.5 3.5h13l-6.5 9.5z" />
     </>
   );
 }
