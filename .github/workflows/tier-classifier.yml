@@ -39,8 +39,15 @@ permissions:
   contents: read
   pull-requests: write
 
+# Keep `workflow_dispatch` in a separate group from `pull_request_target`:
+# `pull_request_target` attaches the `classify` check run to the PR head SHA,
+# whereas `workflow_dispatch` runs on `main` and reports no PR check. Sharing a
+# group let a producer's fallback dispatch cancel the in-flight native check
+# (leaving a permanent `CANCELLED` red X on the PR even after the dispatch
+# succeeded). Even `cancel-in-progress: false` still cancels a queued/pending
+# run in the same group (#10194), so only a separate group prevents it.
 concurrency:
-  group: tier-classifier-${{ github.event.pull_request.number || github.event.inputs.pr }}
+  group: tier-classifier-${{ github.event_name == 'workflow_dispatch' && format('dispatch-{0}', github.event.inputs.pr) || github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:

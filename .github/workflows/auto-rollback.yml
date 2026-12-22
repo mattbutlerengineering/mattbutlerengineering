@@ -285,7 +285,17 @@ jobs:
             # event (#3684), so no tier:* label would land and merge-guard.mjs
             # would fail closed forever (#4070, mirrors drift-fix.yml). Never
             # pass --ref: the classifier fails closed off the default branch.
-            gh workflow run tier-classifier.yml -f "pr=$(basename "$PR_URL")"
+            # Guarded per PR so PAT-authored PRs whose native pull_request_target
+            # run is already running or finished do not fire a duplicate dispatch.
+            TIER_PR="$(basename "$PR_URL")"
+            if node scripts/tier-dispatch-needed.mjs --repo "$GITHUB_REPOSITORY" --pr "$TIER_PR"; then
+              tier_rc=0
+            else
+              tier_rc=$?
+            fi
+            if [ "$tier_rc" -ne 42 ]; then
+              gh workflow run tier-classifier.yml -f "pr=$(basename "$PR_URL")"
+            fi
 
             echo "Revert PR created for agent commit ${SHORT_SHA}"
           else
