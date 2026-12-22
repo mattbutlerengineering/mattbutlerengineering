@@ -1129,6 +1129,20 @@ describe("holdService", () => {
         where: { id: { in: ["hold-1", "hold-2"] } },
       });
     });
+
+    it("scopes expired hold cleanup to the given venueId", async () => {
+      vi.mocked(prisma.reservationHold.findMany).mockResolvedValueOnce([] as never);
+      vi.mocked(prisma.reservationHold.deleteMany).mockResolvedValueOnce({ count: 0 } as never);
+
+      const count = await holdService.cleanupExpired("venue-1");
+
+      expect(count).toBe(0);
+      expect(prisma.reservationHold.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ venueId: "venue-1" }),
+        })
+      );
+    });
   });
 
   describe("maybeCleanup", () => {

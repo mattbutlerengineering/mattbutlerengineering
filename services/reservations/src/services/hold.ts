@@ -382,14 +382,15 @@ export const holdService = {
 
   /**
    * Cleans up expired holds.
-   * Called opportunistically on ~1% of requests.
+   * When `venueId` is provided, only sweeps that venue's expired holds so one
+   * venue's Stripe calls never block or couple another venue (ADR-040).
    */
-  async cleanupExpired(): Promise<number> {
+  async cleanupExpired(venueId?: string): Promise<number> {
     // A capped, oldest-first batch: each hold may cost a Stripe call, and the rest wait for the
     // next sweep. Only holds whose release succeeded are deleted, by id, so a hold that expired
     // after this read (and was never released) is not swept away with its deposit still live.
     const expired = await prisma.reservationHold.findMany({
-      where: { expiresAt: { lt: new Date() } },
+      where: { expiresAt: { lt: new Date() }, ...(venueId ? { venueId } : {}) },
       select: { id: true, venueId: true },
       orderBy: { expiresAt: "asc" },
       take: CLEANUP_BATCH_SIZE,

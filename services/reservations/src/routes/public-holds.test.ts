@@ -22,6 +22,7 @@ const holdService = {
   release: vi.fn(),
   confirm: vi.fn(),
   getById: vi.fn(),
+  getVenueId: vi.fn(),
   maybeCleanup: vi.fn(),
   cleanupExpired: vi.fn(),
 } as unknown as DomainServices["holdService"];
@@ -148,6 +149,7 @@ describe("POST /public/v1/venues/:slug/holds", () => {
     });
 
     expect(holdService.cleanupExpired).toHaveBeenCalledTimes(1);
+    expect(holdService.cleanupExpired).toHaveBeenCalledWith("venue_1");
     expect(vi.mocked(holdService.cleanupExpired).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(holdService.create).mock.invocationCallOrder[0]!
     );
@@ -419,6 +421,7 @@ describe("DELETE /public/v1/venues/:slug/holds/:holdId", () => {
     resetRateLimitState();
     vi.clearAllMocks();
     depositService.getByHoldId.mockResolvedValue(null);
+    vi.mocked(holdService.getVenueId).mockResolvedValue("venue_1");
   });
 
   it("returns 401 when the x-session-id header is missing (no ID-only release)", async () => {
@@ -496,6 +499,20 @@ describe("DELETE /public/v1/venues/:slug/holds/:holdId", () => {
 
     expect(response.statusCode).toBe(204);
     expect(holdService.release).toHaveBeenCalledWith("hold_1", "sess_1");
+  });
+
+  it("returns 204 without calling getById or release when hold belongs to another venue", async () => {
+    vi.mocked(holdService.getVenueId).mockResolvedValueOnce("venue_other");
+
+    const response = await app.inject({
+      method: "DELETE",
+      url: "/public/v1/venues/the-oak-table/holds/hold_1",
+      headers: { "x-session-id": "sess_1" },
+    });
+
+    expect(response.statusCode).toBe(204);
+    expect(holdService.getById).not.toHaveBeenCalled();
+    expect(holdService.release).not.toHaveBeenCalled();
   });
 
   it("decrements the active-hold counter on release, unblocking a rate-limited guest", async () => {
@@ -585,6 +602,7 @@ describe("GET /public/v1/venues/:slug/holds/:holdId", () => {
   beforeEach(() => {
     resetRateLimitState();
     vi.clearAllMocks();
+    vi.mocked(holdService.getVenueId).mockResolvedValue("venue_1");
   });
 
   it("returns 401 when the x-session-id header is missing (no ID-only read)", async () => {
@@ -623,10 +641,7 @@ describe("GET /public/v1/venues/:slug/holds/:holdId", () => {
 
   it("returns 404 when the hold belongs to another venue (slug scoping)", async () => {
     vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
-    vi.mocked(holdService.getById).mockResolvedValueOnce({
-      ...mockHold,
-      venueId: "venue_other",
-    });
+    vi.mocked(holdService.getVenueId).mockResolvedValueOnce("venue_other");
 
     const response = await app.inject({
       method: "GET",
@@ -635,6 +650,7 @@ describe("GET /public/v1/venues/:slug/holds/:holdId", () => {
     });
 
     expect(response.statusCode).toBe(404);
+    expect(holdService.getById).not.toHaveBeenCalled();
   });
 
   it("returns 404 when the session does not own the hold (no ID-only read)", async () => {
@@ -1356,6 +1372,7 @@ describe("DELETE /public/v1/venues/:slug/holds/:holdId releases the hold's depos
   beforeEach(() => {
     resetRateLimitState();
     vi.clearAllMocks();
+    vi.mocked(holdService.getVenueId).mockResolvedValue("venue_1");
   });
 
   it("voids an authorised deposit of the caller's own hold before releasing it", async () => {
