@@ -991,3 +991,101 @@ describe("ReservationsClient party invite (manage token)", () => {
     await expect(makeClient().getManagedInviteSummary("tok")).rejects.toThrow();
   });
 });
+
+describe("ReservationsClient time-upgrade authorization (manage token)", () => {
+  const sampleAuth = {
+    id: "rtua_1",
+    venueId: "v1",
+    reservationId: "r1",
+    status: "ACTIVE" as const,
+    explicitOptIn: true as const,
+    serviceDate: "2026-07-10",
+    originalStartTime: "2026-07-10T23:00:00.000Z",
+    originalEndTime: "2026-07-11T00:30:00.000Z",
+    targetStartTime: "2026-07-10T22:00:00.000Z",
+    targetEndTime: "2026-07-10T23:30:00.000Z",
+    targetLocalTime: "18:00",
+    ianaTimezone: "America/New_York",
+    partySize: 4,
+    durationMinutes: 90,
+    version: 1,
+    authorizedAt: "2026-07-01T12:00:00.000Z",
+    expiresAt: "2026-07-10T20:00:00.000Z",
+    withdrawnAt: null,
+    withdrawalReason: null,
+    expiredAt: null,
+    expiredReason: null,
+    consumedAt: null,
+    createdAt: "2026-07-01T12:00:00.000Z",
+    updatedAt: "2026-07-01T12:00:00.000Z",
+  };
+
+  beforeEach(() => {
+    mockFetch.mockReset();
+  });
+
+  it("createManagedTimeUpgrade POSTs with Bearer token and returns the authorization", async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: sampleAuth }, 201));
+
+    const body = {
+      explicitOptIn: true as const,
+      serviceDate: "2026-07-10",
+      originalStartTime: "2026-07-10T23:00:00.000Z",
+      targetStartTime: "2026-07-10T22:00:00.000Z",
+      targetLocalTime: "18:00",
+      partySize: 4,
+      durationMinutes: 90,
+      expiresAt: "2026-07-10T20:00:00.000Z",
+    };
+
+    const result = await makeClient().createManagedTimeUpgrade("tok-abc", body);
+
+    const [url, options] = mockFetch.mock.calls[0]!;
+    expect(new URL(url as string).pathname).toBe("/public/v1/reservations/manage/time-upgrade");
+    expect(options?.method).toBe("POST");
+    expect((options?.headers as Record<string, string>).Authorization).toBe("Bearer tok-abc");
+    expect(JSON.parse(options?.body as string)).toEqual(body);
+    expect(result).toEqual(sampleAuth);
+  });
+
+  it("getManagedTimeUpgrade GETs active authorization and history", async () => {
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse({ data: { active: sampleAuth, history: [sampleAuth] } })
+    );
+
+    const result = await makeClient().getManagedTimeUpgrade("tok-abc");
+
+    const [url, options] = mockFetch.mock.calls[0]!;
+    expect(new URL(url as string).pathname).toBe("/public/v1/reservations/manage/time-upgrade");
+    expect((options?.headers as Record<string, string>).Authorization).toBe("Bearer tok-abc");
+    expect(result).toEqual({ active: sampleAuth, history: [sampleAuth] });
+  });
+
+  it("revokeManagedTimeUpgrade DELETEs with Bearer token and optional body", async () => {
+    const withdrawn = {
+      ...sampleAuth,
+      status: "WITHDRAWN" as const,
+      version: 2,
+      withdrawnAt: "2026-07-02T12:00:00.000Z",
+      withdrawalReason: "Changed plans",
+    };
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: withdrawn }));
+
+    const result = await makeClient().revokeManagedTimeUpgrade("tok-abc", "rtua/1", {
+      reason: "Changed plans",
+      expectedVersion: 1,
+    });
+
+    const [url, options] = mockFetch.mock.calls[0]!;
+    expect(new URL(url as string).pathname).toBe(
+      "/public/v1/reservations/manage/time-upgrade/rtua%2F1"
+    );
+    expect(options?.method).toBe("DELETE");
+    expect((options?.headers as Record<string, string>).Authorization).toBe("Bearer tok-abc");
+    expect(JSON.parse(options?.body as string)).toEqual({
+      reason: "Changed plans",
+      expectedVersion: 1,
+    });
+    expect(result).toEqual(withdrawn);
+  });
+});

@@ -129,6 +129,7 @@ describe("committed reservations migrations (ADR-026 / #5369)", () => {
       "reservation_events",
       "reservation_invites",
       "reservation_rsvps",
+      "reservation_time_upgrade_authorizations",
       "reservations",
       "schedule_assignments",
       "schedule_services",

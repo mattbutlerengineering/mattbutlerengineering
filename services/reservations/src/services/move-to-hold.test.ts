@@ -87,6 +87,9 @@ function makeTx() {
       update: vi.fn(),
     },
     reservationEvent: { create: vi.fn().mockResolvedValue({ id: "evt-1" }) },
+    reservationTimeUpgradeAuthorization: {
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+    },
     reservationHold: {
       findFirst: vi.fn().mockResolvedValue(null),
       findMany: vi.fn().mockResolvedValue([]),
