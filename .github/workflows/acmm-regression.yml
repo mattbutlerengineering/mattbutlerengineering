@@ -159,6 +159,42 @@ jobs:
       - name: Refresh marketing metrics snapshot
         run: node scripts/generate-metrics-json.mjs
 
+      # Daily (#13048): generate-metrics-json.mjs only patches sensors.acmm in
+      # sensor-report.json. Run sensor-report.mjs here so sensor-report.json,
+      # ai-health-trends.json, and sensor-report-history refresh daily even when
+      # external mbe-auditor is silent.
+      - name: Refresh sensor report
+        # sensor-report.mjs exits 1 whenever summary.regressions_detected > 0
+        # even after writing all outputs. Allow that non-zero exit only when
+        # this run wrote a fresh metrics/sensor-report.json recording regressions;
+        # real crashes still fail the step.
+        run: |
+          set -euo pipefail
+          rm -f metrics/sensor-report.json
+          if node scripts/sensor-report.mjs; then
+            rc=0
+          else
+            rc=$?
+          fi
+          if [ "$rc" -ne 0 ]; then
+            if [ "$rc" -eq 1 ] && [ -f metrics/sensor-report.json ] && jq -e '.summary.regressions_detected > 0' metrics/sensor-report.json > /dev/null; then
+              echo "::notice::sensor-report.mjs reported regressions (exit $rc); proceeding to persist refreshed report."
+            else
+              exit "$rc"
+            fi
+          fi
+
+      - name: Persist sensor report history
+        env:
+          GIT_AUTHOR_NAME: "github-actions[bot]"
+          GIT_AUTHOR_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+          GIT_COMMITTER_NAME: "github-actions[bot]"
+          GIT_COMMITTER_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: credential.https://github.com.helper
+          GIT_CONFIG_VALUE_0: "!gh auth git-credential"
+        run: 'node scripts/metrics-data.mjs push -m "chore(metrics): sensor report history"'
+
       - name: Open PR with updated ACMM state
         id: create-pr
         # `main` is protected and requires the CI Gate status check, which a
@@ -191,6 +227,7 @@ jobs:
             apps/marketing/public/acmm-report.json
             apps/marketing/public/metrics.json
             apps/marketing/public/sensor-report.json
+            apps/marketing/public/ai-health-trends.json
           labels: auto-merge
 
       - name: Dispatch CI on the automation branch

@@ -189,27 +189,29 @@ describe("isStale", () => {
 });
 
 describe("isReportStale", () => {
-  it("returns false at 47h59m old (just under the 48h threshold)", () => {
+  it("returns false at 25h59m old (just under the 26h threshold)", () => {
     const now = new Date("2026-07-30T00:00:00Z");
-    const generatedAt = new Date(now.getTime() - (47 * 60 + 59) * 60 * 1000).toISOString();
-    expect(isReportStale(generatedAt, 48, now)).toBe(false);
+    const generatedAt = new Date(now.getTime() - (25 * 60 + 59) * 60 * 1000).toISOString();
+    expect(isReportStale(generatedAt, 26, now)).toBe(false);
   });
 
-  it("returns false exactly at the 48h boundary", () => {
+  it("returns false exactly at the 26h boundary", () => {
     const now = new Date("2026-07-30T00:00:00Z");
-    const generatedAt = new Date(now.getTime() - 48 * 60 * 60 * 1000).toISOString();
-    expect(isReportStale(generatedAt, 48, now)).toBe(false);
+    const generatedAt = new Date(now.getTime() - 26 * 60 * 60 * 1000).toISOString();
+    expect(isReportStale(generatedAt, 26, now)).toBe(false);
   });
 
-  it("returns true at 48h01m old (just over the 48h threshold)", () => {
+  it("returns true at 26h01m old (just over the 26h threshold)", () => {
     const now = new Date("2026-07-30T00:00:00Z");
-    const generatedAt = new Date(now.getTime() - (48 * 60 + 1) * 60 * 1000).toISOString();
-    expect(isReportStale(generatedAt, 48, now)).toBe(true);
+    const generatedAt = new Date(now.getTime() - (26 * 60 + 1) * 60 * 1000).toISOString();
+    expect(isReportStale(generatedAt, 26, now)).toBe(true);
   });
 
-  it("defaults the threshold to 48 hours", () => {
+  it("defaults the threshold to 26 hours", () => {
     const now = new Date("2026-07-30T00:00:00Z");
-    const generatedAt = new Date(now.getTime() - 49 * 60 * 60 * 1000).toISOString();
-    expect(isReportStale(generatedAt, undefined, now)).toBe(true);
+    const exactly26h = new Date(now.getTime() - 26 * 60 * 60 * 1000).toISOString();
+    const justOver26h = new Date(now.getTime() - (26 * 60 + 1) * 60 * 1000).toISOString();
+    expect(isReportStale(exactly26h, undefined, now)).toBe(false);
+    expect(isReportStale(justOver26h, undefined, now)).toBe(true);
   });
 });
