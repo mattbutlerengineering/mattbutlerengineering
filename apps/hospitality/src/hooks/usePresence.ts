@@ -5,6 +5,8 @@ import { useApiClient } from "./useApiClient.js";
 import { useSSEEventListener, useSSEStatus } from "./useSSESync.js";
 
 export const PRESENCE_HEARTBEAT_MS = 10_000;
+/** Trailing debounce for `viewing` focus changes so rapid hovers never burst the rate limit. */
+export const PRESENCE_FOCUS_DEBOUNCE_MS = 350;
 /** A snapshot that nothing has refreshed for this long is dropped (mirrors the server's TTL). */
 export const PRESENCE_TTL_MS = 25_000;
 
@@ -25,8 +27,34 @@ export interface UsePresenceOptions {
 export interface UsePresenceResult {
   /** Coworkers (never the caller) keyed by table id. Empty while SSE is down. */
   presence: ReadonlyMap<string, readonly PresenceMarker[]>;
-  /** What this device is looking at or doing; sends a heartbeat immediately. */
+  /** What this device is looking at or doing; seating sends immediately, viewing is debounced and deduped. */
   setFocus: (focus: PresenceFocus | null, action?: PresenceAction) => void;
+}
+
+interface SentPresence {
+  readonly venueId: string;
+  readonly focus: PresenceFocus | null;
+  readonly action: PresenceAction;
+}
+
+function sameFocus(a: PresenceFocus | null, b: PresenceFocus | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.kind === b.kind && a.id === b.id;
+}
+
+function matchesSent(
+  last: SentPresence | null,
+  venueId: string,
+  focus: PresenceFocus | null,
+  action: PresenceAction
+): boolean {
+  return (
+    last !== null &&
+    last.venueId === venueId &&
+    last.action === action &&
+    sameFocus(last.focus, focus)
+  );
 }
 
 function seatingKeys(users: readonly PresenceMarker[], ownUserId: string | null): Set<string> {
@@ -79,6 +107,8 @@ export function usePresence({ venueId, onSeating }: UsePresenceOptions): UsePres
   const latestRef = useRef<Snapshot | null>(null);
   const focusRef = useRef<PresenceFocus | null>(null);
   const actionRef = useRef<PresenceAction>("viewing");
+  const lastSentRef = useRef<SentPresence | null>(null);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     apiRef.current = api;
     venueIdRef.current = venueId;
@@ -87,16 +117,28 @@ export function usePresence({ venueId, onSeating }: UsePresenceOptions): UsePres
     onSeatingRef.current = onSeating;
   });
 
+  const clearDebounce = useCallback(() => {
+    if (debounceTimerRef.current !== null) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+  }, []);
+
   const send = useCallback((venue: string, focus: PresenceFocus | null, action: PresenceAction) => {
+    lastSentRef.current = { venueId: venue, focus, action };
     // Best effort: a lost heartbeat is covered by the next one and the server's TTL.
     void apiRef.current.events.presence({ venueId: venue, focus, action }).catch(() => undefined);
   }, []);
 
   // Heartbeat: immediately, then every interval; paused while hidden or while SSE is down.
   useEffect(() => {
-    if (!venueId || !isConnected) return;
+    if (!venueId || !isConnected) {
+      clearDebounce();
+      return;
+    }
     const beat = () => {
       if (document.hidden) return;
+      clearDebounce();
       send(venueId, focusRef.current, actionRef.current);
     };
     beat();
@@ -104,29 +146,52 @@ export function usePresence({ venueId, onSeating }: UsePresenceOptions): UsePres
     document.addEventListener("visibilitychange", beat);
     return () => {
       clearInterval(timer);
+      clearDebounce();
       document.removeEventListener("visibilitychange", beat);
     };
-  }, [venueId, isConnected, send]);
+  }, [venueId, isConnected, send, clearDebounce]);
 
   // Leaving a venue (or unmounting) says "viewing, no focus" so the ring goes at once.
   useEffect(() => {
     if (!venueId) return;
     return () => {
+      clearDebounce();
       focusRef.current = null;
       actionRef.current = "viewing";
       latestRef.current = null;
       send(venueId, null, "viewing");
+      lastSentRef.current = null;
     };
-  }, [venueId, send]);
+  }, [venueId, send, clearDebounce]);
 
   const setFocus = useCallback(
     (focus: PresenceFocus | null, action: PresenceAction = "viewing") => {
       focusRef.current = focus;
       actionRef.current = action;
       const venue = venueIdRef.current;
-      if (venue && connectedRef.current && !document.hidden) send(venue, focus, action);
+      if (!venue || !connectedRef.current || document.hidden) {
+        clearDebounce();
+        return;
+      }
+      clearDebounce();
+      if (action === "seating") {
+        if (!matchesSent(lastSentRef.current, venue, focus, action)) {
+          send(venue, focus, action);
+        }
+        return;
+      }
+      if (matchesSent(lastSentRef.current, venue, focus, action)) return;
+      debounceTimerRef.current = setTimeout(() => {
+        debounceTimerRef.current = null;
+        if (venueIdRef.current !== venue || !connectedRef.current || document.hidden) return;
+        const nextFocus = focusRef.current;
+        const nextAction = actionRef.current;
+        if (!matchesSent(lastSentRef.current, venue, nextFocus, nextAction)) {
+          send(venue, nextFocus, nextAction);
+        }
+      }, PRESENCE_FOCUS_DEBOUNCE_MS);
     },
-    [send]
+    [send, clearDebounce]
   );
 
   useSSEEventListener((event) => {
