@@ -601,6 +601,10 @@ describe("runner exit codes", () => {
 
   /** @param {(probe: object) => boolean} withHeaders */
   async function serve(withHeaders) {
+    // Probes run sequentially in manifest order; track calls per method+path so
+    // probes that share GET / with distinct host origins (eat-sheet apex HTML
+    // vs www redirect) each receive their own fixture response under --base.
+    const seen = new Map();
     const server = createServer((req, res) => {
       const path = new URL(req.url, "http://x").pathname;
       // Compare pathnames on both sides: a probe's `path` may carry a query
@@ -613,6 +617,9 @@ describe("runner exit codes", () => {
       req.on("data", (c) => (body += c));
       req.on("end", () => {
         const origin = req.headers.origin;
+        const key = `${req.method} ${path}`;
+        const matchIndex = seen.get(key) ?? 0;
+        seen.set(key, matchIndex + 1);
         // Probes can share a path+method for three reasons: they split on the
         // request body (venue-create's invalid vs valid body), on the request
         // Origin header (CORS preflights), or on the target host origin
@@ -627,7 +634,7 @@ describe("runner exit codes", () => {
                     : p.name === "venue-create:validation-stage";
                 }
                 return false;
-              }) ?? matches[0])
+              }) ?? matches[matchIndex % matches.length])
             : matches[0];
         if (!probe) return res.writeHead(404).end();
         if (withHeaders(probe)) {
