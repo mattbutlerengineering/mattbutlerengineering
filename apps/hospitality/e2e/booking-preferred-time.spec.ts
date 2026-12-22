@@ -69,7 +69,7 @@ test.describe("Booking widget — preferred time and fallback selection (#13119)
 
     await expect.poll(() => requestedUrls.at(-1)?.searchParams.get("date")).toBe(targetDay);
     expect(requestedUrls.at(-1)?.searchParams.get("time")).toBe("19:00");
-    expect(requestedUrls.at(-1)?.searchParams.get("windowMinutes")).toBeTruthy();
+    expect(requestedUrls.at(-1)?.searchParams.get("windowMinutes")).toBe("45");
 
     // 4 PM fallback remains visible and selectable even though 7 PM was preferred.
     const fallbackOption = directEntryPage.getByRole("option", { name: /4:00\s?PM/i });

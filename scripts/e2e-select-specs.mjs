@@ -98,6 +98,7 @@ export const HOSPITALITY_SPEC_REGISTRY = Object.freeze({
   "big-table.spec.ts": { domains: ["booking-widget", "events"], tests: 3 },
   "booking-choose-table.spec.ts": { domains: ["booking-widget"], tests: 5 },
   "booking-confirmation-back.spec.ts": { domains: ["booking-widget"], tests: 2 },
+  "booking-preferred-time.spec.ts": { domains: ["booking-widget"], tests: 3 },
   "booking-widget-availability.spec.ts": { domains: ["booking-widget"], tests: 3 },
   "booking-widget-calendar.spec.ts": { domains: ["booking-widget"], tests: 1 },
   "booking-widget.spec.ts": { domains: ["booking-widget"], tests: 5 },
