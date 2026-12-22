@@ -149,15 +149,16 @@ jobs:
             .npmrc
             .github/workflows/ci.yml
           )
-          # The files `Container Checks` reads (#10010): the Dockerfiles the
-          # hadolint and Trivy scans lint, what the images copy at the root
-          # (lockfile, workspace manifests, patches), the ignore and hadolint
-          # configs, and this workflow, which defines the scan steps. Declared
-          # once because the push scope and the pull_request scope below must
-          # diff the SAME list — two copies drift, and a path missing from one
-          # arm is a scan gap on that arm. Do not read this as the rialto list:
-          # that one deliberately omits `pnpm-workspace.yaml` and `patches/`,
-          # which the images do copy.
+          # The files `Container Checks` reads (#10010, #13104): the Dockerfiles
+          # the hadolint and Trivy scans lint, what the images copy at the root
+          # (lockfile, workspace manifests, patches), the service/package build
+          # and runtime inputs (excluding markdown and test files), the ignore
+          # and hadolint configs, and this workflow, which defines the scan and
+          # docker build / smoke-boot steps. Declared once because the push scope
+          # and the pull_request scope below must diff the SAME list — two copies
+          # drift, and a path missing from one arm is a scan gap on that arm. Do
+          # not read this as the rialto list: that one deliberately omits
+          # `pnpm-workspace.yaml` and `patches/`, which the images do copy.
           #
           # scripts/__tests__/ci-push-container-scope.test.mjs pins the single
           # declaration, every path in it, and the fail-open behaviour below.
@@ -168,6 +169,12 @@ jobs:
             pnpm-workspace.yaml
             package.json
             patches/
+            services/
+            packages/
+            ':!services/**/*.md'
+            ':!packages/**/*.md'
+            ':!services/**/*.test.*'
+            ':!packages/**/*.test.*'
             .hadolint.yaml
             .github/workflows/ci.yml
           )
@@ -742,16 +749,17 @@ jobs:
         if: ${{ !cancelled() }}
         run: node scripts/check-skill-sources.mjs
 
-  # Container scans and Dockerfile lint read only the Dockerfiles, so they run
-  # only when a Dockerfile, .dockerignore, the lockfile/workspace manifests or
-  # the patches the images copy changed (has_container_changes, #10010). Always
-  # true off pull_request. A skipped run is a pass for CI Gate.
+  # Container scans, Dockerfile lint, and real docker build + smoke-boot checks
+  # run whenever a Dockerfile, .dockerignore, the lockfile/workspace manifests,
+  # patches, or service/package non-test/non-doc sources changed
+  # (has_container_changes, #10010, #13104). Always true off pull_request. A
+  # skipped run is a pass for CI Gate.
   containers:
     name: Container Checks
     needs: [prepare]
     if: needs.prepare.outputs.has_container_changes == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     # upload-sarif calls the code-scanning API, which requires
     # security-events: write. The workflow default is contents: read only,
@@ -888,6 +896,106 @@ jobs:
           sarif_file: migrate-trivy-results.sarif
           category: trivy-migrate
           wait-for-processing: false
+
+      # Build and smoke-boot each service Dockerfile (#13104) so broken COPY
+      # steps, missing transitive deps, bad ESM exports, or missing Prisma
+      # clients fail here with full build logs instead of DigitalOcean's
+      # generic BuildJobTerminated. Each image has ENV NODE_ENV=production, so
+      # booting without SENTRY_DSN resolves the full module graph and Prisma
+      # client before failing fast with "Missing SENTRY_DSN in production".
+      - name: Set up Docker Buildx
+        if: ${{ !cancelled() }}
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - name: Build and smoke-boot services/users/Dockerfile
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          docker buildx build \
+            --load \
+            -f services/users/Dockerfile \
+            -t mbe-users-smoke:ci \
+            --cache-from type=gha,scope=users \
+            --cache-to type=gha,mode=max,scope=users,ignore-error=true \
+            .
+          set +e
+          OUTPUT=$(timeout 20 docker run --rm mbe-users-smoke:ci 2>&1)
+          STATUS=$?
+          set -e
+          printf '%s\n' "$OUTPUT"
+          if [ "$STATUS" -eq 124 ]; then
+            echo "::error::users container smoke-boot timed out after 20s"
+            exit 1
+          fi
+          if printf '%s\n' "$OUTPUT" | grep -qE "ERR_MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED|Cannot find module|Cannot find package|PrismaClientInitializationError|SyntaxError|ReferenceError"; then
+            echo "::error::users container smoke-boot failed module/Prisma resolution"
+            exit 1
+          fi
+          if [ "$STATUS" -ne 0 ] && ! printf '%s\n' "$OUTPUT" | grep -q "Missing SENTRY_DSN in production"; then
+            echo "::error::users container smoke-boot exited $STATUS with unexpected error"
+            exit 1
+          fi
+          echo "PASS: users container built and resolved all ESM/Prisma modules cleanly"
+
+      - name: Build and smoke-boot services/reservations/Dockerfile
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          docker buildx build \
+            --load \
+            -f services/reservations/Dockerfile \
+            -t mbe-reservations-smoke:ci \
+            --cache-from type=gha,scope=reservations \
+            --cache-to type=gha,mode=max,scope=reservations,ignore-error=true \
+            .
+          set +e
+          OUTPUT=$(timeout 20 docker run --rm mbe-reservations-smoke:ci 2>&1)
+          STATUS=$?
+          set -e
+          printf '%s\n' "$OUTPUT"
+          if [ "$STATUS" -eq 124 ]; then
+            echo "::error::reservations container smoke-boot timed out after 20s"
+            exit 1
+          fi
+          if printf '%s\n' "$OUTPUT" | grep -qE "ERR_MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED|Cannot find module|Cannot find package|PrismaClientInitializationError|SyntaxError|ReferenceError"; then
+            echo "::error::reservations container smoke-boot failed module/Prisma resolution"
+            exit 1
+          fi
+          if [ "$STATUS" -ne 0 ] && ! printf '%s\n' "$OUTPUT" | grep -q "Missing SENTRY_DSN in production"; then
+            echo "::error::reservations container smoke-boot exited $STATUS with unexpected error"
+            exit 1
+          fi
+          echo "PASS: reservations container built and resolved all ESM/Prisma modules cleanly"
+
+      - name: Build and smoke-boot services/agent/Dockerfile
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          docker buildx build \
+            --load \
+            -f services/agent/Dockerfile \
+            -t mbe-agent-smoke:ci \
+            --cache-from type=gha,scope=agent \
+            --cache-to type=gha,mode=max,scope=agent,ignore-error=true \
+            .
+          set +e
+          OUTPUT=$(timeout 20 docker run --rm mbe-agent-smoke:ci 2>&1)
+          STATUS=$?
+          set -e
+          printf '%s\n' "$OUTPUT"
+          if [ "$STATUS" -eq 124 ]; then
+            echo "::error::agent container smoke-boot timed out after 20s"
+            exit 1
+          fi
+          if printf '%s\n' "$OUTPUT" | grep -qE "ERR_MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED|Cannot find module|Cannot find package|PrismaClientInitializationError|SyntaxError|ReferenceError"; then
+            echo "::error::agent container smoke-boot failed module/Prisma resolution"
+            exit 1
+          fi
+          if [ "$STATUS" -ne 0 ] && ! printf '%s\n' "$OUTPUT" | grep -q "Missing SENTRY_DSN in production"; then
+            echo "::error::agent container smoke-boot exited $STATUS with unexpected error"
+            exit 1
+          fi
+          echo "PASS: agent container built and resolved all ESM/Prisma modules cleanly"
 
   build:
     name: Build
