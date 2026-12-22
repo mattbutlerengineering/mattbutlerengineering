@@ -28,8 +28,37 @@ const SUMMARY = {
 function staff(over: Record<string, unknown> = {}) {
   return {
     serviceDate: "2026-11-08",
-    config: { venueServices: [{ id: "vs-d", name: "Dinner" }] },
-    rules: [{ id: "c1", kind: "closure", targetKind: "tables", startsOn: "2026-11-08" }],
+    config: {
+      venueServices: [{ id: "vs-d", name: "Dinner", position: 0 }],
+      weeklySchedules: [],
+      weeklyScheduleServices: [],
+      dateExceptions: [],
+      availabilityBlocks: [
+        {
+          id: "c1",
+          targetKind: "section",
+          sectionId: "sec-1",
+          startsOn: "2026-11-08",
+          endsOn: "2026-11-08",
+          repeatWeekdays: [],
+          excludedDates: [],
+          source: "manual",
+        },
+      ],
+      availabilityBlockTables: [],
+    },
+    blocks: [
+      {
+        id: "c1",
+        targetKind: "section",
+        sectionId: "sec-1",
+        startsOn: "2026-11-08",
+        endsOn: "2026-11-08",
+        repeatWeekdays: [],
+        excludedDates: [],
+        source: "manual",
+      },
+    ],
     summary: SUMMARY,
     readStatus: "ready",
     refetch: vi.fn(),

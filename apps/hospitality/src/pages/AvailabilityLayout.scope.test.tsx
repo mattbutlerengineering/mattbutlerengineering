@@ -4,7 +4,7 @@ import { act, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import { I18nextProvider } from "react-i18next";
-import type { AvailabilityConfig, AvailabilityConfigState } from "@mbe/types";
+import type { AvailabilityConfigV2, AvailabilityConfigV2State } from "@mbe/types";
 import { useAvailabilityScope } from "../hooks/useAvailabilityScope.js";
 import enUS from "../i18n/catalogs/en-US.json";
 import frCA from "../i18n/catalogs/fr-CA.json";
@@ -27,8 +27,13 @@ const config = vi.hoisted(() => ({
 }));
 
 vi.mock("../contexts/VenueContext.js", () => ({ useVenue: () => venue }));
+vi.mock("../hooks/useAvailabilityV2.js", () => ({
+  useAvailabilityConfigV2: () => {
+    useEffect(() => config.opened(), []);
+    return { data: config.data, isLoading: false, error: config.error, refetch: vi.fn() };
+  },
+}));
 vi.mock("../hooks/useAvailability.js", () => ({
-  // `opened` counts observers mounting: that is what makes react-query refetch a stale config.
   useAvailabilityConfig: () => {
     useEffect(() => config.opened(), []);
     return { data: config.data, isLoading: false, error: config.error, refetch: vi.fn() };
@@ -41,28 +46,26 @@ vi.mock("../hooks/useIsManager.js", () => ({
 vi.mock("../hooks/useFloorPlans.js", () => ({ useFloorPlans: () => ({ data: undefined }) }));
 
 // Every day: one Dinner service 17:00 to 02:00 (past midnight).
-const OVERNIGHT: AvailabilityConfig = {
-  schedules: [{ id: "s1", name: "Regular", kind: "regular", isRegular: true }],
+const OVERNIGHT: AvailabilityConfigV2 = {
   venueServices: [{ id: "v1", name: "Dinner", position: 0 }],
-  scheduleServices: [
-    {
-      id: "ss1",
-      scheduleId: "s1",
-      venueServiceId: "v1",
-      opensAt: 1020,
-      lastSeatingAt: 1380,
-      closesAt: 1560,
-      seating: { version: 1, interval: 15 },
-      bookingTypes: ["online", "phone"],
-      weekdays: [],
-      dayHours: { version: 1, sets: [] },
-    },
-  ],
-  assignments: [{ id: "a1", scheduleId: "s1", weekdays: [0, 1, 2, 3, 4, 5, 6], precedence: 0 }],
-  dateRules: [],
+  weeklySchedules: [{ id: "s1", name: "Regular", isDefault: true }],
+  weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+    id: `ss-${weekday}`,
+    weeklyScheduleId: "s1",
+    venueServiceId: "v1",
+    weekday,
+    opensAt: 1020,
+    lastSeatingAt: 1380,
+    closesAt: 1560,
+    seating: { version: 1, interval: 15 },
+    bookingTypes: ["online", "phone"],
+  })),
+  dateExceptions: [],
+  availabilityBlocks: [],
+  availabilityBlockTables: [],
 };
 
-const STATE: AvailabilityConfigState = { config: OVERNIGHT, version: 7, source: "rows" };
+const STATE: AvailabilityConfigV2State = { config: OVERNIGHT, version: 7, source: "rows" };
 
 /** A child route that prints the read it was given. */
 function ReadProbe() {

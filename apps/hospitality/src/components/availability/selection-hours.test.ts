@@ -1,26 +1,51 @@
 import { describe, expect, it } from "vitest";
-import { resolveDay } from "@mbe/availability";
+import { resolveDayV2 } from "@mbe/availability";
+import type { DateException } from "@mbe/types";
 import { pickHoursSource } from "./selection-hours.js";
-import {
-  EARLY_DINNER,
-  FIXTURE_DATE,
-  FIXTURE_TIMEZONE,
-  fixtureConfig,
-} from "./resolved-day-fixtures.js";
+import { fixtureConfigV2, TEST_TZ } from "./test-fixture-v2.js";
 
-// The fixture's regular week runs Fridays only: every other weekday is closed.
+const FRIDAY = "2026-10-30";
 const MONDAY = "2026-11-02";
 const NEXT_FRIDAY = "2026-11-06";
 
-function resolver(...rules: Parameters<typeof fixtureConfig>) {
-  const config = fixtureConfig(...rules);
-  return (date: string) => resolveDay({ timezone: FIXTURE_TIMEZONE, config }, date);
+const EARLY_DINNER: DateException = {
+  id: "ex-early",
+  kind: "different_hours",
+  startsOn: FRIDAY,
+  endsOn: FRIDAY,
+  source: "manual",
+  services: {
+    version: 1,
+    services: [
+      {
+        venueServiceId: "vs-lunch",
+        opensAt: 690,
+        lastSeatingAt: 840,
+        closesAt: 900,
+        seating: { version: 1, interval: 15 },
+        bookingTypes: ["online", "phone"],
+      },
+      {
+        venueServiceId: "vs-dinner",
+        opensAt: 1020,
+        lastSeatingAt: 1200,
+        closesAt: 1260,
+        seating: { version: 1, interval: 15 },
+        bookingTypes: ["online", "phone"],
+      },
+    ],
+  },
+};
+
+function resolver(dateExceptions: readonly DateException[] = []) {
+  const config = fixtureConfigV2({ weekdays: [5], dateExceptions });
+  return (date: string) => resolveDayV2({ timezone: TEST_TZ, config }, date);
 }
 
 describe("pickHoursSource", () => {
   it("takes the first date that has a service, not a closed first date", () => {
-    expect(pickHoursSource([MONDAY, FIXTURE_DATE], resolver())).toEqual({
-      date: FIXTURE_DATE,
+    expect(pickHoursSource([MONDAY, FRIDAY], resolver())).toEqual({
+      date: FRIDAY,
       differs: true,
     });
   });
@@ -33,15 +58,15 @@ describe("pickHoursSource", () => {
   });
 
   it("reports differing closing times between two open dates", () => {
-    expect(pickHoursSource([FIXTURE_DATE, NEXT_FRIDAY], resolver(EARLY_DINNER))).toEqual({
-      date: FIXTURE_DATE,
+    expect(pickHoursSource([FRIDAY, NEXT_FRIDAY], resolver([EARLY_DINNER]))).toEqual({
+      date: FRIDAY,
       differs: true,
     });
   });
 
   it("reports no difference when every date has the same hours", () => {
-    expect(pickHoursSource([FIXTURE_DATE, NEXT_FRIDAY], resolver())).toEqual({
-      date: FIXTURE_DATE,
+    expect(pickHoursSource([FRIDAY, NEXT_FRIDAY], resolver())).toEqual({
+      date: FRIDAY,
       differs: false,
     });
   });

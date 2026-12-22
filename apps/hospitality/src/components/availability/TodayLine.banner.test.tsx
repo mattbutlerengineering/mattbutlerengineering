@@ -23,8 +23,37 @@ const DINNER = {
 function stage(bookingTypes: string[]) {
   reads.staff = {
     serviceDate: "2026-11-08",
-    config: { venueServices: [{ id: "vs-d", name: "Dinner" }] },
-    rules: [{ id: "c1", kind: "closure", targetKind: "booking", startsOn: "2026-11-08" }],
+    config: {
+      venueServices: [{ id: "vs-d", name: "Dinner", position: 0 }],
+      weeklySchedules: [],
+      weeklyScheduleServices: [],
+      dateExceptions: [],
+      availabilityBlocks: [
+        {
+          id: "c1",
+          targetKind: "channel",
+          channels: bookingTypes,
+          startsOn: "2026-11-08",
+          endsOn: "2026-11-08",
+          repeatWeekdays: [],
+          excludedDates: [],
+          source: "manual",
+        },
+      ],
+      availabilityBlockTables: [],
+    },
+    blocks: [
+      {
+        id: "c1",
+        targetKind: "channel",
+        channels: bookingTypes,
+        startsOn: "2026-11-08",
+        endsOn: "2026-11-08",
+        repeatWeekdays: [],
+        excludedDates: [],
+        source: "manual",
+      },
+    ],
     summary: {
       serviceDate: "2026-11-08",
       label: "Regular week",

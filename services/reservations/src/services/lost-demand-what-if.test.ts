@@ -1,43 +1,41 @@
 import { describe, it, expect, vi } from "vitest";
-import type { AvailabilityConfig, PreviewAvailabilityParsed } from "@mbe/types";
+import type { AvailabilityConfigV2, PreviewAvailabilityV2Parsed } from "@mbe/types";
 import {
   MAX_PREVIEWED_PARTY_SIZES,
   SEATING_WINDOW_MINUTES,
-  buildSeatingDraft,
+  buildSeatingDraftV2,
   estimateNewSeating,
   type WhatIfDeps,
   type SearchRow,
 } from "./lost-demand-what-if.js";
-import type { PreviewOutcome } from "./availability-config.js";
-import { planPreview } from "./availability-preview.js";
+import { previewAvailabilityConfigV2, type PreviewOutcomeV2 } from "./availability-config-v2.js";
+import type { StoreClient } from "./availability-config-shared.js";
 
 const DINNER = 17 * 60;
-const baseConfig: AvailabilityConfig = {
-  schedules: [{ id: "s1", name: "Regular", kind: "regular", isRegular: true }],
+const baseConfig: AvailabilityConfigV2 = {
   venueServices: [{ id: "vs1", name: "Dinner", position: 0 }],
-  scheduleServices: [
-    {
-      id: "ss1",
-      scheduleId: "s1",
-      venueServiceId: "vs1",
-      opensAt: DINNER,
-      lastSeatingAt: 21 * 60,
-      closesAt: 22 * 60 + 30,
-      seating: { version: 1, interval: 30 },
-      bookingTypes: ["online"],
-      weekdays: [],
-      dayHours: { version: 1, sets: [] },
-    },
-  ],
-  assignments: [{ id: "a1", scheduleId: "s1", weekdays: [0, 1, 2, 3, 4, 5, 6], precedence: 0 }],
-  dateRules: [],
+  weeklySchedules: [{ id: "ws1", name: "Regular", isDefault: true }],
+  weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+    id: `wss-${weekday}`,
+    weeklyScheduleId: "ws1",
+    venueServiceId: "vs1",
+    weekday,
+    opensAt: DINNER,
+    lastSeatingAt: 21 * 60,
+    closesAt: 22 * 60 + 30,
+    seating: { version: 1, interval: 30 },
+    bookingTypes: ["online"],
+  })),
+  dateExceptions: [],
+  availabilityBlocks: [],
+  availabilityBlockTables: [],
 };
 
 // 2026-11-24 is a Tuesday (2); 2026-12-01 is the next one.
 const NOW = new Date("2026-11-24T20:00:00.000Z");
 const NINE_THIRTY = 21 * 60 + 30;
 
-function okPreview(added: number[]): PreviewOutcome {
+function okPreview(added: number[]): PreviewOutcomeV2 {
   return {
     kind: "ok",
     result: {
@@ -52,29 +50,67 @@ function okPreview(added: number[]): PreviewOutcome {
 function deps(over: Partial<WhatIfDeps> & { rows?: SearchRow[] } = {}): WhatIfDeps {
   const { rows = [], ...rest } = over;
   return {
-    getConfig: vi.fn(async () => ({ config: baseConfig })),
+    getConfigV2: vi.fn(async () => ({ config: baseConfig })),
     today: vi.fn(async () => "2026-11-24"),
     readSearches: vi.fn(async () => rows),
-    preview: vi.fn(async () => okPreview([NINE_THIRTY])),
+    previewV2: vi.fn(async () => okPreview([NINE_THIRTY])),
     ...rest,
   };
 }
 
 const params = { venueId: "v1", weekday: 2, minute: NINE_THIRTY, now: NOW };
 
-describe("buildSeatingDraft", () => {
+function fakePreviewClient(config: AvailabilityConfigV2) {
+  const tx = {
+    $executeRaw: vi.fn(async () => 1),
+    $executeRawUnsafe: vi.fn(async () => 0),
+    venue: {
+      findUnique: vi.fn(async () => ({
+        ianaTimezone: "America/Los_Angeles",
+        settings: {},
+        operatingHours: null,
+        availabilityVersion: 1,
+      })),
+    },
+    venueService: {
+      findMany: vi.fn(async () => config.venueServices.map((s) => ({ ...s, archivedAt: null }))),
+    },
+    weeklySchedule: {
+      findMany: vi.fn(async () => config.weeklySchedules.map((s) => ({ ...s, archivedAt: null }))),
+    },
+    weeklyScheduleService: {
+      findMany: vi.fn(async () =>
+        config.weeklyScheduleServices.map((s) => ({ ...s, rules: s.rules ?? {} }))
+      ),
+    },
+    dateException: {
+      findMany: vi.fn(async () => []),
+    },
+    availabilityBlock: {
+      findMany: vi.fn(async () => []),
+    },
+    table: { findMany: vi.fn(async () => []) },
+    floorPlanSection: { findMany: vi.fn(async () => []) },
+    reservation: { findMany: vi.fn(async () => []) },
+  };
+  return {
+    $transaction: async <T>(fn: (client: typeof tx) => Promise<T>): Promise<T> => fn(tx),
+  } as unknown as StoreClient;
+}
+
+describe("buildSeatingDraftV2", () => {
   it("extends the nearest service and lists the existing times plus the candidate", () => {
-    const draft = buildSeatingDraft(baseConfig, "2026-12-01", NINE_THIRTY);
+    const draft = buildSeatingDraftV2(baseConfig, "2026-12-01", NINE_THIRTY);
     expect(draft.kind).toBe("draft");
     if (draft.kind !== "draft") return;
-    const rule = draft.changes.upsert.dateRules?.[0];
-    expect(rule).toMatchObject({
-      kind: "special_hours",
+    const exc = draft.changes.upsert.dateExceptions?.[0];
+    expect(exc).toMatchObject({
+      kind: "different_hours",
       startsOn: "2026-12-01",
-      endsOn: null,
-      repeat: { version: 1, weekdays: [2] },
+      endsOn: "2026-12-01",
+      source: "manual",
     });
-    const svc = rule?.kind === "special_hours" ? rule.payload.services[0] : undefined;
+    const svc = exc?.kind === "different_hours" ? exc.services?.services[0] : undefined;
     expect(svc?.lastSeatingAt).toBe(NINE_THIRTY);
     expect(svc?.closesAt).toBeGreaterThanOrEqual(NINE_THIRTY + 60);
     expect(svc?.seating).toEqual({
@@ -84,51 +120,43 @@ describe("buildSeatingDraft", () => {
   });
 
   it("is closed when the weekday has no service", () => {
-    const closed = { ...baseConfig, assignments: [] };
-    expect(buildSeatingDraft(closed, "2026-12-01", NINE_THIRTY)).toEqual({ kind: "closed" });
+    const closed: AvailabilityConfigV2 = { ...baseConfig, weeklyScheduleServices: [] };
+    expect(buildSeatingDraftV2(closed, "2026-12-01", NINE_THIRTY)).toEqual({ kind: "closed" });
   });
 });
 
-describe("buildSeatingDraft through the real availability preview", () => {
-  const run = (minute: number) => {
-    const draft = buildSeatingDraft(baseConfig, "2026-12-01", minute);
+describe("buildSeatingDraftV2 through previewAvailabilityConfigV2", () => {
+  const run = async (minute: number) => {
+    const draft = buildSeatingDraftV2(baseConfig, "2026-12-01", minute);
     if (draft.kind !== "draft") throw new Error("expected a draft");
-    return planPreview({
-      state: {
-        stored: baseConfig,
-        effective: baseConfig,
-        source: "rows",
-        version: 1,
-        timezone: "America/Los_Angeles",
-        operatingHours: null,
+    return previewAvailabilityConfigV2(
+      {
+        venueId: "v1",
+        body: {
+          draft: { changes: draft.changes },
+          scope: { from: "2026-12-01" },
+          focusDate: "2026-12-01",
+          strandedOffset: 0,
+          compareWith: "saved",
+          partySize: 2,
+        },
+        now: NOW,
       },
-      body: {
-        draft: { changes: draft.changes, scopeConflicts: "keep" },
-        scope: { from: "2026-12-01" },
-        focusDate: "2026-12-01",
-        strandedOffset: 0,
-        compareWith: "saved",
-        partySize: 2,
-      },
-      bookings: [],
-      tableIds: new Set(),
-      now: NOW,
-    });
+      fakePreviewClient(baseConfig)
+    );
   };
 
-  it("adds exactly the candidate time on the Tuesday and nothing on other days", () => {
-    const plan = run(NINE_THIRTY);
+  it("adds exactly the candidate time on the focus date and nothing on other days", async () => {
+    const plan = await run(NINE_THIRTY);
     expect(plan.kind).toBe("ok");
     if (plan.kind !== "ok") return;
     expect(plan.result.days[0]).toMatchObject({ serviceDate: "2026-12-01", added: [NINE_THIRTY] });
     const wednesday = plan.result.days.find((d) => d.serviceDate === "2026-12-02");
     expect(wednesday?.added).toEqual([]);
-    const nextTuesday = plan.result.days.find((d) => d.serviceDate === "2026-12-08");
-    expect(nextTuesday?.added).toEqual([NINE_THIRTY]);
   });
 
-  it("adds nothing when the time is already listed", () => {
-    const plan = run(20 * 60);
+  it("adds nothing when the time is already listed", async () => {
+    const plan = await run(20 * 60);
     expect(plan.kind === "ok" && plan.result.days[0]?.added).toEqual([]);
   });
 });
@@ -179,11 +207,11 @@ describe("estimateNewSeating", () => {
   });
 
   it("drops party sizes the previewed seating would not list (no table fits)", async () => {
-    const preview = vi.fn(async (_v: string, body: PreviewAvailabilityParsed) =>
+    const previewV2 = vi.fn(async (_v: string, body: PreviewAvailabilityV2Parsed) =>
       okPreview(body.partySize > 4 ? [] : [NINE_THIRTY])
     );
     const d = deps({
-      preview,
+      previewV2,
       rows: [
         { date: "2026-11-24", requestedMinute: NINE_THIRTY, partySize: 2, searches: 4 },
         { date: "2026-11-24", requestedMinute: NINE_THIRTY, partySize: 8, searches: 3 },
@@ -191,12 +219,12 @@ describe("estimateNewSeating", () => {
     });
     const result = await estimateNewSeating(params, d);
     expect(result.searches).toBe(4);
-    expect(preview).toHaveBeenCalledTimes(2);
+    expect(previewV2).toHaveBeenCalledTimes(2);
   });
 
   it("reports already_offered when the preview adds nothing for any party", async () => {
     const d = deps({
-      preview: vi.fn(async () => okPreview([])),
+      previewV2: vi.fn(async () => okPreview([])),
       rows: [{ date: "2026-11-24", requestedMinute: NINE_THIRTY, partySize: 2, searches: 4 }],
     });
     const result = await estimateNewSeating(params, d);
@@ -206,7 +234,7 @@ describe("estimateNewSeating", () => {
 
   it("reports blocked when the preview refuses the draft", async () => {
     const d = deps({
-      preview: vi.fn(async () => ({ kind: "invalid", issues: [] }) as PreviewOutcome),
+      previewV2: vi.fn(async () => ({ kind: "invalid", issues: [] }) as PreviewOutcomeV2),
       rows: [{ date: "2026-11-24", requestedMinute: NINE_THIRTY, partySize: 2, searches: 4 }],
     });
     expect((await estimateNewSeating(params, d)).outcome).toBe("blocked");
@@ -214,16 +242,18 @@ describe("estimateNewSeating", () => {
 
   it("reports closed without previewing when the weekday has no service", async () => {
     const d = deps({
-      getConfig: vi.fn(async () => ({ config: { ...baseConfig, assignments: [] } })),
+      getConfigV2: vi.fn(async () => ({
+        config: { ...baseConfig, weeklyScheduleServices: [] },
+      })),
     });
     const result = await estimateNewSeating(params, d);
     expect(result.outcome).toBe("closed");
-    expect(d.preview).not.toHaveBeenCalled();
+    expect(d.previewV2).not.toHaveBeenCalled();
   });
 
   it("a time near midnight stays on the same service day window", async () => {
     const d = deps({
-      preview: vi.fn(async () => okPreview([23 * 60 + 45])),
+      previewV2: vi.fn(async () => okPreview([23 * 60 + 45])),
       rows: [{ date: "2026-11-24", requestedMinute: 23 * 60 + 50, partySize: 2, searches: 2 }],
     });
     const result = await estimateNewSeating({ ...params, minute: 23 * 60 + 45 }, d);
@@ -242,27 +272,27 @@ describe("estimateNewSeating", () => {
   });
 
   it("caps preview runs at one per party size, busiest sizes first", async () => {
-    const preview = vi.fn(async () => okPreview([NINE_THIRTY]));
+    const previewV2 = vi.fn(async () => okPreview([NINE_THIRTY]));
     const rows = Array.from({ length: 12 }, (_, i) => ({
       date: "2026-11-24",
       requestedMinute: NINE_THIRTY,
       partySize: i + 1,
       searches: i + 1,
     }));
-    const result = await estimateNewSeating(params, deps({ preview, rows }));
-    expect(preview).toHaveBeenCalledTimes(MAX_PREVIEWED_PARTY_SIZES);
+    const result = await estimateNewSeating(params, deps({ previewV2, rows }));
+    expect(previewV2).toHaveBeenCalledTimes(MAX_PREVIEWED_PARTY_SIZES);
     // Sizes 5..12 are the busiest eight; 1..4 are never previewed or counted.
     expect(result.searches).toBe(5 + 6 + 7 + 8 + 9 + 10 + 11 + 12);
   });
 
   it("never previews or counts a party the preview cannot seat at all", async () => {
-    const preview = vi.fn(async () => okPreview([NINE_THIRTY]));
+    const previewV2 = vi.fn(async () => okPreview([NINE_THIRTY]));
     const rows = [
       { date: "2026-11-24", requestedMinute: NINE_THIRTY, partySize: 2, searches: 1 },
       { date: "2026-11-24", requestedMinute: NINE_THIRTY, partySize: 99, searches: 50 },
     ];
-    const result = await estimateNewSeating(params, deps({ preview, rows }));
-    expect(preview).toHaveBeenCalledTimes(1);
+    const result = await estimateNewSeating(params, deps({ previewV2, rows }));
+    expect(previewV2).toHaveBeenCalledTimes(1);
     expect(result.searches).toBe(1);
   });
 });

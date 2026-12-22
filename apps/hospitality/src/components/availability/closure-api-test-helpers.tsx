@@ -17,16 +17,16 @@ export const fakeApi = {
   availability: fns(
     "listClosures",
     "closureCallList",
-    "getClosureImpact",
+    "getClosureImpactV2",
     "getClosureNoticePreview",
-    "createClosure",
-    "createClosures",
-    "reopenClosure",
+    "createClosureV2",
+    "createClosuresV2",
+    "reopenClosureV2",
     "retryClosureRefunds",
-    "getConfig",
-    "saveConfig",
+    "getConfigV2",
+    "saveConfigV2",
     "revertChange",
-    "previewConfig",
+    "previewConfigV2",
     "listHolidayDecisions",
     "setHolidayDecision",
     "clearHolidayDecision"
@@ -52,14 +52,14 @@ export function resetFakeApi(): void {
   const { availability, venueTeam, floorPlanSections, tables } = fakeApi;
   availability.listClosures.mockResolvedValue([]);
   availability.closureCallList.mockResolvedValue([]);
-  availability.getClosureImpact.mockResolvedValue(NO_IMPACT);
+  availability.getClosureImpactV2.mockResolvedValue(NO_IMPACT);
   availability.getClosureNoticePreview.mockReturnValue(new Promise(() => {}));
-  availability.reopenClosure.mockResolvedValue({ version: 8, changeId: "c", notified: 0 });
+  availability.reopenClosureV2.mockResolvedValue({ version: 8, changeId: "c", notified: 0 });
   availability.retryClosureRefunds.mockResolvedValue({ enqueued: 2 });
-  availability.getConfig.mockResolvedValue({ version: 8 });
-  availability.saveConfig.mockResolvedValue({ version: 8, changeId: "chg-8" });
+  availability.getConfigV2.mockResolvedValue({ version: 8 });
+  availability.saveConfigV2.mockResolvedValue({ version: 8, changeId: "chg-8" });
   availability.revertChange.mockResolvedValue({ version: 9, changeId: "chg-9" });
-  availability.previewConfig.mockReturnValue(new Promise(() => {}));
+  availability.previewConfigV2.mockReturnValue(new Promise(() => {}));
   availability.listHolidayDecisions.mockResolvedValue([]);
   availability.clearHolidayDecision.mockResolvedValue(undefined);
   venueTeam.get.mockResolvedValue({ viewerRole: "manager" });

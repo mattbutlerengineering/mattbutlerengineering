@@ -683,7 +683,7 @@ describe("TimelinePage", () => {
     vi.mocked(useStaffTonight).mockReturnValue({
       serviceDate: null,
       config: null,
-      rules: [],
+      blocks: [],
       waitlistClosed: false,
       summary: null,
       readStatus: "ready",
@@ -695,7 +695,7 @@ describe("TimelinePage", () => {
     vi.mocked(useStaffTonight).mockReturnValue({
       serviceDate: "2020-01-01",
       config: null,
-      rules: [],
+      blocks: [],
       waitlistClosed: false,
       summary: null,
       readStatus: "ready",
@@ -711,7 +711,7 @@ describe("TimelinePage", () => {
     vi.mocked(useStaffTonight).mockReturnValue({
       serviceDate: "2020-01-01",
       config: null,
-      rules: [],
+      blocks: [],
       waitlistClosed: false,
       summary: null,
       readStatus: "ready",

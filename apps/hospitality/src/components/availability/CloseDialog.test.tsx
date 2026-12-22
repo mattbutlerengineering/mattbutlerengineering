@@ -2,7 +2,7 @@ import { beforeAll, beforeEach, describe, it, expect, vi } from "vitest";
 import { screen, within, fireEvent, waitFor } from "@testing-library/react";
 import { axe } from "vitest-axe";
 import { ApiClientError } from "@mbe/api-client";
-import type { ClosureImpact, DateRule } from "@mbe/types";
+import type { ClosureImpact } from "@mbe/types";
 
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("../../hooks/useApiClient.js", async () => {
@@ -29,20 +29,8 @@ import {
 import { fakeApi, flushPending } from "./closure-api-test-helpers.js";
 
 const AXE_OPTIONS = { rules: { "color-contrast": { enabled: false } } };
-const create = fakeApi.availability.createClosure;
-const getImpact = fakeApi.availability.getClosureImpact;
-
-/** A weekly dinner-only closure from 10:00 PM: the series whose one date is being edited. */
-const DINNER_SERIES: DateRule = {
-  id: "series-1",
-  kind: "closure",
-  targetKind: "service",
-  venueServiceId: "vs-dinner",
-  startsOn: "2026-10-01",
-  endsOn: "2027-03-31",
-  repeat: { version: 1, weekdays: [4] },
-  window: { version: 1, from: 1320, to: 2880 },
-};
+const create = fakeApi.availability.createClosureV2;
+const getImpact = fakeApi.availability.getClosureImpactV2;
 
 const SAVED_CANCELLED = {
   ruleId: "rule",
@@ -108,39 +96,6 @@ describe("CloseDialog", () => {
     expect(screen.getAllByRole("columnheader")[0]!.textContent).toMatch(/^Mo/);
   });
 
-  it("edits one date of a series: When is fixed to that date and What starts as the series", async () => {
-    create.mockResolvedValue(SAVED_CANCELLED);
-    await renderDialog({ series: DINNER_SERIES });
-    const dialog = screen.getByRole("dialog");
-
-    // No range, repeat or until-reopen can be typed: the engine applies the edit on its start only.
-    expect(within(dialog).queryByRole("combobox", { name: "When" })).toBeNull();
-    expect(within(dialog).getByText(/^One service: /)).toBeTruthy();
-    openWhat();
-    expect(within(dialog).getByRole("radio", { name: "One service" })).toHaveProperty(
-      "checked",
-      true
-    );
-
-    fireEvent.click(within(dialog).getByRole("button", { name: "Next" }));
-    fireEvent.click(within(dialog).getByRole("radio", { name: /Cancel, notify & refund/ }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Close and cancel 14" }));
-
-    await waitFor(() => expect(create).toHaveBeenCalled());
-    const { body } = sent(create)[0]!;
-    expect(body.rule).toMatchObject({
-      kind: "closure",
-      seriesId: "series-1",
-      targetKind: "service",
-      venueServiceId: "vs-dinner",
-      startsOn: DATE,
-      endsOn: DATE,
-      repeat: null,
-      window: { from: 1320 },
-    });
-    expect(body.decisions).toHaveLength(1);
-  });
-
   it("shows the live count, then requires a choice before it will save", async () => {
     create.mockResolvedValue(SAVED_CANCELLED);
     const { onClose } = await renderDialog();
@@ -172,8 +127,7 @@ describe("CloseDialog", () => {
     ).toBeTruthy();
     const { body } = sent(create)[0]!;
     expect(body.expectedVersion).toBe(7);
-    expect(body.rule).toMatchObject({
-      kind: "closure",
+    expect(body.target.block).toMatchObject({
       targetKind: "venue",
       startsOn: DATE,
       guestMessage: "Closed for a private event",
@@ -409,8 +363,7 @@ describe("CloseDialog", () => {
     fireEvent.click(within(dialog).getByRole("radio", { name: /Cancel, notify & refund/ }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Close and cancel 14" }));
     await waitFor(() => expect(create).toHaveBeenCalled());
-    expect(sent(create)[0]!.body.rule).toMatchObject({
-      kind: "closure",
+    expect(sent(create)[0]!.body.target.block).toMatchObject({
       targetKind: "venue",
       startsOn: "2026-12-01",
       endsOn: "2026-12-01",

@@ -1,18 +1,11 @@
-import { decodeWeek, encodeWeek } from "@mbe/availability";
-import type { AvailabilityConfig } from "@mbe/types";
+import type { AvailabilityConfigV2, WeeklySchedule, WeeklyScheduleService } from "@mbe/types";
 import { WEEK_DISPLAY_ORDER } from "./quick-setup-draft.js";
 
 /**
- * The calendar's regular-week line (`ux.md` F-CAL), read from the saved rows through `decodeWeek`
- * and re-encoded, so a service's base hours and its different-hours sets come out the same way
- * the editors read them. Pure, no React. Weekdays are stored indexes (0 = Sunday), Monday first.
+ * The calendar's regular-week line (`ux.md` F-CAL), read from the V2 weekly schedule rows.
+ * Pure, no React. Weekdays are stored indexes (0 = Sunday), Monday first.
  */
 
-/**
- * Service-day minutes, as the rows store them; past 24:00 is the next day. The line, like the
- * calendar's cells and Details beneath it, reads the first to the last time a guest can book
- * (opening to last seating), not opening to closing: the day drawer is where closing is edited.
- */
 export interface LineHours {
   readonly opensAt: number;
   readonly lastSeatingAt: number;
@@ -28,7 +21,7 @@ export interface RegularWeekLineService extends LineHours {
   readonly name: string;
   /** Every weekday the service runs, Monday first. */
   readonly days: readonly number[];
-  /** Where its hours differ from its base hours, in the order the engine stores the sets. */
+  /** Where its hours differ from its base hours. */
   readonly changes: readonly HoursChange[];
 }
 
@@ -41,63 +34,81 @@ export interface RegularWeekLine {
 const NONE: RegularWeekLine = { services: [], uniform: true };
 
 /**
- * The regular schedule in force on `today` (a service date): a dated Change regular week leaves the
- * old week running until its date, and Details (`regularWeekView`) already reads that one. With no
- * regular assignment in force today (a week that starts later, nothing yet) it is the one marked regular.
+ * The weekly schedule in force on `today` (a service date): an active `use_schedule` exception
+ * overrides the default schedule; otherwise the default schedule runs.
  */
-function inForce(config: AvailabilityConfig, today: string) {
-  const live = config.schedules.filter((s) => s.kind === "regular" && !s.archivedAt);
-  const running = config.assignments
+function inForce(config: AvailabilityConfigV2, today: string): WeeklySchedule | undefined {
+  const covering = config.dateExceptions
     .filter(
-      (a) =>
-        live.some((s) => s.id === a.scheduleId) &&
-        (a.startsOn == null || a.startsOn <= today) &&
-        (a.endsOn == null || a.endsOn >= today)
+      (ex): ex is Extract<typeof ex, { kind: "use_schedule" }> =>
+        !ex.deletedAt &&
+        ex.kind === "use_schedule" &&
+        ex.startsOn <= today &&
+        (ex.endsOn == null || ex.endsOn >= today)
     )
-    .sort((a, b) => b.precedence - a.precedence)[0];
-  return (
-    live.find((s) => s.id === running?.scheduleId) ??
-    config.schedules.find((s) => s.isRegular && !s.archivedAt)
-  );
+    .sort((a, b) => {
+      const aSpan = a.endsOn ? a.endsOn.localeCompare(a.startsOn) : Number.POSITIVE_INFINITY;
+      const bSpan = b.endsOn ? b.endsOn.localeCompare(b.startsOn) : Number.POSITIVE_INFINITY;
+      return aSpan - bSpan || b.startsOn.localeCompare(a.startsOn);
+    })[0];
+  if (covering) {
+    const matched = config.weeklySchedules.find(
+      (s) => s.id === covering.scheduleId && !s.archivedAt
+    );
+    if (matched) return matched;
+  }
+  return config.weeklySchedules.find((s) => s.isDefault && !s.archivedAt);
 }
 
-export function regularWeekLine(config: AvailabilityConfig, today: string): RegularWeekLine {
+const hoursKey = (r: Pick<WeeklyScheduleService, "opensAt" | "lastSeatingAt" | "closesAt">) =>
+  `${r.opensAt}:${r.lastSeatingAt}:${r.closesAt}`;
+
+export function regularWeekLine(config: AvailabilityConfigV2, today: string): RegularWeekLine {
   const schedule = inForce(config, today);
   if (!schedule) return NONE;
-  const covered = [
-    ...new Set(
-      config.assignments.filter((a) => a.scheduleId === schedule.id).flatMap((a) => a.weekdays)
-    ),
-  ];
-  const rows = config.scheduleServices.filter((r) => r.scheduleId === schedule.id);
-  const names = new Map(config.venueServices.map((vs) => [vs.id, vs.name]));
-  const canonical = encodeWeek(decodeWeek(rows, covered), covered);
+  const rows = config.weeklyScheduleServices.filter((r) => r.weeklyScheduleId === schedule.id);
+  const byService = new Map<string, WeeklyScheduleService[]>();
+  for (const row of rows) {
+    const list = byService.get(row.venueServiceId) ?? [];
+    list.push(row);
+    byService.set(row.venueServiceId, list);
+  }
+  const meta = new Map(config.venueServices.map((vs) => [vs.id, vs]));
+  const ordered = [...byService.keys()].sort(
+    (a, b) => (meta.get(a)?.position ?? 0) - (meta.get(b)?.position ?? 0)
+  );
 
-  const services = canonical.flatMap((row): RegularWeekLineService[] => {
-    const week = decodeWeek([row], covered)[0];
-    const name = names.get(row.venueServiceId);
-    if (!week || name === undefined) return [];
+  const services = ordered.flatMap((venueServiceId): RegularWeekLineService[] => {
+    const name = meta.get(venueServiceId)?.name;
+    const svcRows = byService.get(venueServiceId) ?? [];
+    if (name === undefined || svcRows.length === 0) return [];
+    const groups = new Map<string, { hours: LineHours; weekdays: number[] }>();
+    for (const r of svcRows) {
+      const k = hoursKey(r);
+      const existing = groups.get(k);
+      if (existing) existing.weekdays.push(r.weekday);
+      else
+        groups.set(k, {
+          hours: { opensAt: r.opensAt, lastSeatingAt: r.lastSeatingAt, closesAt: r.closesAt },
+          weekdays: [r.weekday],
+        });
+    }
+    const sorted = [...groups.values()].sort((a, b) => b.weekdays.length - a.weekdays.length);
+    const base = sorted[0]!;
     return [
       {
-        venueServiceId: row.venueServiceId,
+        venueServiceId,
         name,
-        opensAt: row.opensAt,
-        lastSeatingAt: row.lastSeatingAt,
-        closesAt: row.closesAt,
-        days: WEEK_DISPLAY_ORDER.filter((day) => week.days[day] !== null),
-        changes: row.dayHours.sets
-          .filter(
-            (set) =>
-              set.opensAt !== row.opensAt ||
-              set.lastSeatingAt !== row.lastSeatingAt ||
-              set.closesAt !== row.closesAt
-          )
-          .map((set) => ({
-            weekdays: WEEK_DISPLAY_ORDER.filter((day) => set.weekdays.includes(day)),
-            opensAt: set.opensAt,
-            lastSeatingAt: set.lastSeatingAt,
-            closesAt: set.closesAt,
-          })),
+        opensAt: base.hours.opensAt,
+        lastSeatingAt: base.hours.lastSeatingAt,
+        closesAt: base.hours.closesAt,
+        days: WEEK_DISPLAY_ORDER.filter((day) => svcRows.some((r) => r.weekday === day)),
+        changes: sorted.slice(1).map((g) => ({
+          weekdays: WEEK_DISPLAY_ORDER.filter((day) => g.weekdays.includes(day)),
+          opensAt: g.hours.opensAt,
+          lastSeatingAt: g.hours.lastSeatingAt,
+          closesAt: g.hours.closesAt,
+        })),
       },
     ];
   });
@@ -116,20 +127,24 @@ export interface UpcomingRegularWeek {
 }
 
 /**
- * The next dated Change regular week after `today`, read as the line will read on its first day,
- * so a change saved "from tomorrow" shows before it takes over. `null` when none is scheduled.
+ * The next dated `use_schedule` transition after `today`, read as the line will read on its first
+ * day. `null` when none is scheduled.
  */
 export function upcomingRegularWeek(
-  config: AvailabilityConfig,
+  config: AvailabilityConfigV2,
   today: string
 ): UpcomingRegularWeek | null {
-  const live = new Set(
-    config.schedules.filter((s) => s.kind === "regular" && !s.archivedAt).map((s) => s.id)
-  );
-  const next = config.assignments
-    .filter((a) => live.has(a.scheduleId) && a.startsOn != null && a.startsOn > today)
-    .sort((a, b) => a.startsOn!.localeCompare(b.startsOn!))[0];
-  if (!next?.startsOn) return null;
+  const live = new Set(config.weeklySchedules.filter((s) => !s.archivedAt).map((s) => s.id));
+  const next = config.dateExceptions
+    .filter(
+      (ex): ex is Extract<typeof ex, { kind: "use_schedule" }> =>
+        !ex.deletedAt &&
+        ex.kind === "use_schedule" &&
+        live.has(ex.scheduleId) &&
+        ex.startsOn > today
+    )
+    .sort((a, b) => a.startsOn.localeCompare(b.startsOn))[0];
+  if (!next) return null;
   const line = regularWeekLine(config, next.startsOn);
   return line.services.length === 0
     ? null

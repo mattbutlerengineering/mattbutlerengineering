@@ -1,32 +1,33 @@
 import type { Page } from "@playwright/test";
-import { addDays, applyChanges, resolveDay } from "@mbe/availability";
+import { addDays, applyChangesV2, resolveDayV2 } from "@mbe/availability";
 import type {
   AvailabilityChangeEntry,
-  AvailabilityConfig,
-  AvailabilityConfigChanges,
+  AvailabilityConfigV2,
+  AvailabilityConfigV2Changes,
 } from "@mbe/types";
 import { localDay } from "../local-day.js";
 import { loadFixture } from "../api-mocks.js";
 import { serveDaysAndPreview } from "./engine-days-mock.js";
 
-const EMPTY_CONFIG: AvailabilityConfig = {
-  schedules: [],
+const EMPTY_CONFIG: AvailabilityConfigV2 = {
   venueServices: [],
-  scheduleServices: [],
-  assignments: [],
-  dateRules: [],
+  weeklySchedules: [],
+  weeklyScheduleServices: [],
+  dateExceptions: [],
+  availabilityBlocks: [],
+  availabilityBlockTables: [],
 };
 
 /** The weekdays (Sunday 0) whose resolved services differ between two configs, from `from` on. */
 function changedWeekdays(
-  before: AvailabilityConfig,
-  after: AvailabilityConfig,
+  before: AvailabilityConfigV2,
+  after: AvailabilityConfigV2,
   timezone: string,
   from: string
 ): number[] {
-  const services = (config: AvailabilityConfig, date: string) =>
+  const services = (config: AvailabilityConfigV2, date: string) =>
     JSON.stringify(
-      resolveDay({ timezone, config }, date).services.map((svc) => [
+      resolveDayV2({ timezone, config }, date).services.map((svc) => [
         svc.venueServiceId,
         svc.opensAt,
         svc.lastSeatingAt,
@@ -49,14 +50,14 @@ function changedWeekdays(
  */
 export async function mockEmptyVenue(
   page: Page,
-  options: { derive?: boolean; config?: AvailabilityConfig } = {}
+  options: { derive?: boolean; config?: AvailabilityConfigV2 } = {}
 ) {
   let saved: Record<string, unknown> | null = null;
   let version = 3;
-  let config: AvailabilityConfig = options.config ?? EMPTY_CONFIG;
+  let config: AvailabilityConfigV2 = options.config ?? EMPTY_CONFIG;
   const hasRows = () => saved !== null || options.config !== undefined;
   const history: AvailabilityChangeEntry[] = [];
-  const appliedConfig = (): AvailabilityConfig => config;
+  const appliedConfig = (): AvailabilityConfigV2 => config;
 
   const venues = JSON.parse(loadFixture("venues-list")) as {
     data: Array<Record<string, unknown>>;
@@ -89,15 +90,17 @@ export async function mockEmptyVenue(
       }),
     })
   );
-  await page.route(`**/api/v1/venues/${venueId}/availability/config`, (route) => {
+  await page.route(`**/api/v1/venues/${venueId}/availability/v2/config`, (route) => {
     if (route.request().method() === "PUT") {
       saved = route.request().postDataJSON() as Record<string, unknown>;
-      const changes = saved.changes as AvailabilityConfigChanges;
+      const changes = saved.changes as AvailabilityConfigV2Changes;
       const before = config;
       const at = new Date().toISOString();
-      config = applyChanges(before, changes, at);
+      config = applyChangesV2(before, changes, at);
       version += 1;
-      const startsOn = changes.upsert.assignments?.find((a) => a.startsOn)?.startsOn ?? localDay();
+      const startsOn =
+        changes.upsert.dateExceptions?.find((e) => e.kind === "use_schedule")?.startsOn ??
+        localDay();
       const weekdays = changedWeekdays(
         before,
         config,

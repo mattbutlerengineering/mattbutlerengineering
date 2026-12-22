@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { DateRule, Table } from "@mbe/types";
+import type { AvailabilityBlock, Table } from "@mbe/types";
 import {
-  buildCloseRule,
-  buildCloseRules,
+  buildCloseBlock,
+  buildCloseBlocks,
   closureForm,
   isEditableClosure,
-  seriesForm,
   validateClose,
   type CloseForm,
 } from "./close-draft.js";
@@ -39,36 +38,29 @@ describe("sectionMembership", () => {
   });
 });
 
-describe("closing one section (ADR-032)", () => {
-  it("builds a tables closure that names the section and carries its tables now", () => {
-    expect(buildCloseRule(form(), "r", TODAY, MEMBERSHIP)).toMatchObject({
+describe("closing one section (ADR-032 / V2)", () => {
+  it("builds a V2 section block", () => {
+    expect(buildCloseBlock(form(), "r", TODAY, MEMBERSHIP)).toMatchObject({
       id: "r",
-      kind: "closure",
-      targetKind: "tables",
+      targetKind: "section",
       sectionId: "sec-bar",
-      tableIds: ["t1", "t2"],
       startsOn: "2026-12-24",
       endsOn: "2026-12-24",
     });
   });
 
-  it("carries no tables for a section the membership does not know", () => {
-    expect(buildCloseRule(form(), "r", TODAY, new Map())).toMatchObject({
-      sectionId: "sec-bar",
-      tableIds: [],
-    });
-  });
-
-  it("builds one section closure per picked date", () => {
-    const rules = buildCloseRules(
+  it("builds one section block per picked date", () => {
+    const blocks = buildCloseBlocks(
       form({ when: { kind: "dates", dates: ["2026-12-24", "2026-12-25"] } }),
       (date) => `r-${date}`,
       TODAY,
       MEMBERSHIP
     );
-    expect(rules.map((r) => [r.startsOn, r.sectionId, r.tableIds])).toEqual([
-      ["2026-12-24", "sec-bar", ["t1", "t2"]],
-      ["2026-12-25", "sec-bar", ["t1", "t2"]],
+    expect(
+      blocks.map((b) => [b.startsOn, b.targetKind === "section" ? b.sectionId : null])
+    ).toEqual([
+      ["2026-12-24", "sec-bar"],
+      ["2026-12-25", "sec-bar"],
     ]);
   });
 
@@ -77,34 +69,18 @@ describe("closing one section (ADR-032)", () => {
     expect(validateClose(form(), TODAY)).toBeNull();
   });
 
-  it("offers Edit on a saved section closure, and rebuilds the form from it", () => {
-    const rule = {
+  it("offers Edit on a saved section block, and rebuilds the form from it", () => {
+    const b: AvailabilityBlock = {
       id: "c1",
-      kind: "closure",
-      targetKind: "tables",
+      targetKind: "section",
       sectionId: "sec-bar",
-      tableIds: ["t1"],
       startsOn: "2026-12-24",
       endsOn: "2026-12-24",
-    } as DateRule;
-    expect(isEditableClosure(rule)).toBe(true);
-    expect(closureForm(rule).what).toEqual({ kind: "section", sectionId: "sec-bar" });
-    expect(isEditableClosure({ ...rule, sectionId: null })).toBe(false);
-  });
-
-  it("keeps the section when one date of a series is edited", () => {
-    const series = {
-      id: "s1",
-      kind: "closure",
-      targetKind: "tables",
-      sectionId: "sec-bar",
-      startsOn: "2026-12-01",
-      endsOn: "2027-01-01",
-      repeat: { version: 1, weekdays: [4] },
-    } as DateRule;
-    expect(seriesForm(series, "2026-12-24").what).toEqual({
-      kind: "section",
-      sectionId: "sec-bar",
-    });
+      repeatWeekdays: [],
+      excludedDates: [],
+      source: "manual",
+    };
+    expect(isEditableClosure(b)).toBe(true);
+    expect(closureForm(b).what).toEqual({ kind: "section", sectionId: "sec-bar" });
   });
 });

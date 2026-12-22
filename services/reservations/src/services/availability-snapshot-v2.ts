@@ -14,7 +14,7 @@ import type {
   WeeklySchedule,
   WeeklyScheduleService,
 } from "@mbe/types";
-import { activeHoldWindow, addDays, expandSectionBlocks, foldV1ToV2 } from "@mbe/availability";
+import { activeHoldWindow, addDays, expandSectionBlocks } from "@mbe/availability";
 import type {
   AvailabilityConfigV2WithExpandedBlocks,
   BookingSnapshotV2,
@@ -27,7 +27,7 @@ import type {
   WeeklySchedule as WeeklyScheduleRow,
   WeeklyScheduleService as WeeklyScheduleServiceRow,
 } from "../generated/prisma/index.js";
-import { civilDateIn, planVenueMigration } from "./availability-migration.js";
+import { planVenueMigration } from "./availability-migration.js";
 import { bookableTableWhere, ENGINE_TABLE_SELECT } from "./bookable-tables.js";
 import { prisma } from "./database.js";
 import { NOT_BOOKED_STATUSES } from "./slot-rules.js";
@@ -600,22 +600,21 @@ export async function loadAvailabilitySnapshotV2(
           reason: `legacy hours coerced: ${coercion}`,
         });
       }
-      const today = civilDateIn(now, venue.ianaTimezone);
-      const folded = foldV1ToV2(plan.config, { today, horizonEnd: addDays(today, 366) }).config;
+      const migrated = plan.config;
       config = {
-        venueServices: [...folded.venueServices, ...rowConfig.venueServices],
-        weeklySchedules: [...folded.weeklySchedules, ...rowConfig.weeklySchedules],
+        venueServices: [...migrated.venueServices, ...rowConfig.venueServices],
+        weeklySchedules: [...migrated.weeklySchedules, ...rowConfig.weeklySchedules],
         weeklyScheduleServices: [
-          ...folded.weeklyScheduleServices,
+          ...migrated.weeklyScheduleServices,
           ...rowConfig.weeklyScheduleServices,
         ],
-        dateExceptions: [...folded.dateExceptions, ...rowConfig.dateExceptions],
+        dateExceptions: [...migrated.dateExceptions, ...rowConfig.dateExceptions],
         availabilityBlocks: [
-          ...expandSectionBlocks(folded.availabilityBlocks, sectionMembership),
+          ...expandSectionBlocks(migrated.availabilityBlocks, sectionMembership),
           ...rowConfig.availabilityBlocks,
         ],
         availabilityBlockTables: [
-          ...folded.availabilityBlockTables,
+          ...migrated.availabilityBlockTables,
           ...rowConfig.availabilityBlockTables,
         ],
       };

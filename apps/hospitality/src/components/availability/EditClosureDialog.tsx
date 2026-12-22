@@ -1,15 +1,15 @@
 import { useTranslation } from "react-i18next";
-import type { DateRule } from "@mbe/types";
+import type { AvailabilityBlock } from "@mbe/types";
 import { useAvailabilityUndo } from "../../hooks/useAvailabilityUndo.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { CloseDialog, type CloseDialogProps } from "./CloseDialog.js";
 
 export interface EditClosureDialogProps extends Omit<
   CloseDialogProps,
-  "initialDate" | "series" | "editing" | "onSavedQuietly"
+  "initialDate" | "editing" | "onSavedQuietly"
 > {
-  /** The saved one-date, range or open-ended closure, as it was read when Edit was pressed. */
-  readonly rule: DateRule;
+  /** The saved one-date, range or open-ended block, as it was read when Edit was pressed. */
+  readonly rule: AvailabilityBlock;
 }
 
 /**

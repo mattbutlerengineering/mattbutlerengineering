@@ -1,12 +1,19 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "@mattbutlerengineering/rialto";
-import type { AvailabilityConfigState } from "@mbe/types";
+import type { AvailabilityConfigV2State } from "@mbe/types";
 import { useApiClient } from "../../hooks/useApiClient.js";
 import { useClearHolidayDecision, useSetHolidayDecision } from "../../hooks/useHolidayDecisions.js";
-import type { PlannedDate } from "./AddSpecialDatesSheet.js";
-import { useAvailabilitySaver } from "./availability-saver.js";
+import { useSaveAvailabilityConfigV2 } from "../../hooks/useAvailabilityV2.js";
+import { useRefreshAvailability } from "../../hooks/useRefreshAvailability.js";
+import { conflictOf } from "./conflict-problem.js";
 import type { DecidedHoliday } from "./holiday-decisions.js";
+
+/** One date row handed to the closure or special-hours flow from the holiday panel. */
+export interface PlannedDate {
+  readonly date: string;
+  readonly name?: string;
+}
 
 /** The three answers a holiday line offers. */
 export type HolidayChoice = "closed" | "openAsUsual" | "specialHours";
@@ -31,7 +38,7 @@ export interface HolidaySheetRequest {
   readonly onSettled: () => void;
 }
 
-/** What the panel's host (the Special dates tab) opens for the chains that need a sheet or a dialog. */
+/** What the panel's host opens for the chains that need a sheet or a dialog. */
 export interface HolidayFlow {
   /** Close dates through the closure path. */
   readonly onClose: (
@@ -49,7 +56,7 @@ export interface HolidayFlow {
 
 export interface UseHolidayDecisionOptions {
   readonly venueId: string;
-  readonly state: AvailabilityConfigState;
+  readonly state: AvailabilityConfigV2State;
   readonly flow: HolidayFlow;
   /** An Open as usual was saved: the line has left the list, so the panel keeps focus. */
   readonly onDecided: () => void;
@@ -59,10 +66,7 @@ const plannedOf = (h: NamedHoliday): PlannedDate => ({ date: h.date, name: h.nam
 
 /**
  * One holiday's save, per date (architecture.md B2). Every chain is ordered so that a failure
- * part-way leaves the holiday undecided or outranked, never wrongly decided: what was there is
- * removed before the open mark is written, and a new closure or special hours is written before
- * the mark is cleared. Any failure, including the 404 or 405 of an older server, is `failed`:
- * the line says so and offers Retry, and is never drawn as decided.
+ * part-way leaves the holiday undecided or outranked, never wrongly decided.
  */
 export function useHolidayDecision(options: UseHolidayDecisionOptions) {
   const { venueId, state, flow, onDecided } = options;
@@ -71,7 +75,8 @@ export function useHolidayDecision(options: UseHolidayDecisionOptions) {
   const api = useApiClient();
   const set = useSetHolidayDecision();
   const clear = useClearHolidayDecision();
-  const saver = useAvailabilitySaver(venueId);
+  const saveV2 = useSaveAvailabilityConfigV2();
+  const refresh = useRefreshAvailability();
   const [statuses, setStatuses] = useState<ReadonlyMap<string, HolidayLineStatus>>(() => new Map());
   const setStatus = (date: string, status: HolidayLineStatus | null) =>
     setStatuses((prev) => {
@@ -81,14 +86,14 @@ export function useHolidayDecision(options: UseHolidayDecisionOptions) {
       return next;
     });
 
-  const removeRule = async (ruleId: string, version: number) => {
-    const result = await saver.save({
-      changes: { upsert: {}, remove: { dateRules: [ruleId] } },
-      baseVersion: version,
-      scopeConflicts: "keep",
+  const removeException = async (exceptionId: string, version: number) => {
+    await saveV2.mutateAsync({
+      venueId,
+      body: {
+        expectedVersion: version,
+        changes: { upsert: {}, remove: { dateExceptions: [exceptionId] } },
+      },
     });
-    if (result.kind !== "saved") throw new Error(`The rule was not removed (${result.kind}).`);
-    return result.saved;
   };
 
   /** Runs `steps` as one save of `date`: saving, then settled or failed. Resolves true when saved. */
@@ -102,7 +107,8 @@ export function useHolidayDecision(options: UseHolidayDecisionOptions) {
       await steps();
       setStatus(date, null);
       return true;
-    } catch {
+    } catch (error) {
+      if (conflictOf(error)?.code === "version-conflict") refresh();
       setStatus(date, { phase: "failed", to });
       return false;
     }
@@ -111,15 +117,13 @@ export function useHolidayDecision(options: UseHolidayDecisionOptions) {
   const openAsUsual = async (holiday: NamedHoliday): Promise<void> => {
     const { state: from } = holiday;
     const saved = await run(holiday.date, "openAsUsual", async () => {
-      // What was there goes first: if this fails nothing changed.
-      if (from.kind === "specialHours") await removeRule(from.ruleId, state.version);
+      if (from.kind === "specialHours") await removeException(from.ruleId, state.version);
       await set.mutateAsync({ venueId, serviceDate: holiday.date, decision: "open_as_usual" });
     });
     if (!saved) return;
     onDecided();
     toast({
       title: t("availabilitySpecial.holidays.openAsUsualToast", { name: holiday.name }),
-      // A removed special-hours rule has its own History entry; only the mark can be taken back.
       ...(from.kind === "specialHours"
         ? {}
         : {
@@ -134,39 +138,27 @@ export function useHolidayDecision(options: UseHolidayDecisionOptions) {
     });
   };
 
-  /**
-   * After a closure or special hours is saved: the open mark, old hours or closure it replaces are
-   * outranked (or, for the closure, reopened through its own dialog, which can be cancelled).
-   */
   const tidyAfter = (holiday: NamedHoliday) => async (): Promise<void> => {
     const { state: from } = holiday;
-    // Best effort: the new rule outranks all of them, so a failure here leaves the line right.
     if (from.kind === "openAsUsual") {
       await clear.mutateAsync({ venueId, serviceDate: holiday.date }).catch(() => undefined);
     }
     if (from.kind === "closed") flow.onReopen(from.ruleId, () => undefined);
     if (from.kind === "specialHours") {
       try {
-        const freshV2 =
-          typeof api.availability.getConfigV2 === "function"
-            ? await api.availability.getConfigV2(venueId).catch(() => null)
-            : null;
-        if (freshV2?.config.dateExceptions.some((e) => e.id === from.ruleId && !e.deletedAt)) {
+        const fresh = await api.availability.getConfigV2(venueId);
+        if (fresh.config.dateExceptions.some((e) => e.id === from.ruleId && !e.deletedAt)) {
           await api.availability.saveConfigV2(venueId, {
-            expectedVersion: freshV2.version,
+            expectedVersion: fresh.version,
             changes: { upsert: {}, remove: { dateExceptions: [from.ruleId] } },
           });
-          return;
         }
-        const fresh = await api.availability.getConfig(venueId);
-        await removeRule(from.ruleId, fresh.version);
       } catch {
         // The closure outranks the old hours; nothing is wrong on screen.
       }
     }
   };
 
-  /** Presses `to` on `holiday`: a save, or the sheet or dialog that makes it. */
   const decide = (holiday: NamedHoliday, to: HolidayChoice): void => {
     const { state: from } = holiday;
     if (to === from.kind) {
@@ -185,7 +177,6 @@ export function useHolidayDecision(options: UseHolidayDecisionOptions) {
       return;
     }
     const row = plannedOf(holiday);
-    // The sheet is the save: the line is saving until it closes, and nothing else is pressed.
     setStatus(holiday.date, { phase: "saving", to });
     const request: HolidaySheetRequest = {
       ...(from.kind === "undecided" ? {} : { afterSaved: tidyAfter(holiday) }),
@@ -199,7 +190,6 @@ export function useHolidayDecision(options: UseHolidayDecisionOptions) {
     }
   };
 
-  /** Closes several holidays in one sheet: every one of them is saving until it closes. */
   const closeMany = (holidays: readonly NamedHoliday[], title: string): void => {
     for (const h of holidays) setStatus(h.date, { phase: "saving", to: "closed" });
     flow.onClose(

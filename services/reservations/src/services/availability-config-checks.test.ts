@@ -1,36 +1,43 @@
 import { describe, expect, it } from "vitest";
-import { resolveDay } from "@mbe/availability";
-import type { AvailabilityConfig } from "@mbe/types";
-import { findStrandedReservations, summarizeDay } from "./availability-config-checks.js";
+import { resolveDayV2 } from "@mbe/availability";
+import type { AvailabilityConfigV2 } from "@mbe/types";
+import { findStrandedReservationsV2, summarizeDayV2 } from "./availability-config-checks.js";
 
 const TZ = "America/Los_Angeles";
 
-const CONFIG: AvailabilityConfig = {
-  schedules: [{ id: "sch-1", name: "Regular", kind: "regular", isRegular: true }],
+const CONFIG: AvailabilityConfigV2 = {
   venueServices: [{ id: "vs-dinner", name: "Dinner", position: 0 }],
-  scheduleServices: [
-    {
-      id: "ss-1",
-      scheduleId: "sch-1",
-      venueServiceId: "vs-dinner",
-      opensAt: 1020,
-      lastSeatingAt: 1260,
-      closesAt: 1320,
-      seating: { version: 1, interval: 15 },
-      bookingTypes: ["online", "phone"],
-      weekdays: [],
-      dayHours: { version: 1 as const, sets: [] },
-    },
-  ],
-  assignments: [
-    { id: "as-1", scheduleId: "sch-1", weekdays: [0, 1, 2, 3, 4, 5, 6], precedence: 0 },
-  ],
-  dateRules: [],
+  weeklySchedules: [{ id: "ws-1", name: "Regular", isDefault: true }],
+  weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+    id: `wss-${weekday}`,
+    weeklyScheduleId: "ws-1",
+    venueServiceId: "vs-dinner",
+    weekday,
+    opensAt: 1020,
+    lastSeatingAt: 1260,
+    closesAt: 1320,
+    seating: { version: 1, interval: 15 },
+    bookingTypes: ["online", "phone"],
+  })),
+  dateExceptions: [],
+  availabilityBlocks: [],
+  availabilityBlockTables: [],
 };
 
-const closedOn = (date: string): AvailabilityConfig => ({
+const closedOn = (date: string): AvailabilityConfigV2 => ({
   ...CONFIG,
-  dateRules: [{ id: "dr-c", kind: "closure", targetKind: "venue", startsOn: date, endsOn: date }],
+  availabilityBlocks: [
+    {
+      id: "blk-c",
+      targetKind: "venue",
+      startsOn: date,
+      endsOn: date,
+      repeatWeekdays: [],
+      excludedDates: [],
+      window: null,
+      source: "manual",
+    },
+  ],
 });
 
 // 2026-11-06 19:00 in Los Angeles (PST, UTC-8).
@@ -41,9 +48,9 @@ const BOOKING = {
   partySize: 2,
 };
 
-describe("findStrandedReservations", () => {
+describe("findStrandedReservationsV2", () => {
   it("reports a booking the change closes", () => {
-    const stranded = findStrandedReservations(
+    const stranded = findStrandedReservationsV2(
       { timezone: TZ, config: CONFIG },
       { timezone: TZ, config: closedOn("2026-11-06") },
       [BOOKING]
@@ -55,7 +62,7 @@ describe("findStrandedReservations", () => {
   });
 
   it("names the guest and the service date, so a refusal can list and link each booking", () => {
-    const stranded = findStrandedReservations(
+    const stranded = findStrandedReservationsV2(
       { timezone: TZ, config: CONFIG },
       { timezone: TZ, config: closedOn("2026-11-06") },
       [{ ...BOOKING, guestName: "Okafor", date: new Date("2026-11-06T00:00:00.000Z") }]
@@ -74,21 +81,24 @@ describe("findStrandedReservations", () => {
   });
 
   it("reports a booking on a table the change blocks, though the snapshot lists no tables", () => {
-    const blocked: AvailabilityConfig = {
+    const blocked: AvailabilityConfigV2 = {
       ...CONFIG,
-      dateRules: [
+      availabilityBlocks: [
         {
-          id: "dr-t",
-          kind: "closure",
-          targetKind: "tables",
+          id: "blk-t",
+          targetKind: "table",
           tableIds: ["t-1"],
           startsOn: "2026-11-06",
           endsOn: "2026-11-06",
+          repeatWeekdays: [],
+          excludedDates: [],
+          window: null,
+          source: "manual",
         },
       ],
     };
 
-    const stranded = findStrandedReservations(
+    const stranded = findStrandedReservationsV2(
       { timezone: TZ, config: CONFIG },
       { timezone: TZ, config: blocked },
       [BOOKING]
@@ -98,12 +108,16 @@ describe("findStrandedReservations", () => {
   });
 
   it("reports a booking left outside shortened hours", () => {
-    const shortened = {
+    const shortened: AvailabilityConfigV2 = {
       ...CONFIG,
-      scheduleServices: [{ ...CONFIG.scheduleServices[0]!, lastSeatingAt: 1080, closesAt: 1110 }],
+      weeklyScheduleServices: CONFIG.weeklyScheduleServices.map((s) => ({
+        ...s,
+        lastSeatingAt: 1080,
+        closesAt: 1110,
+      })),
     };
 
-    const stranded = findStrandedReservations(
+    const stranded = findStrandedReservationsV2(
       { timezone: TZ, config: CONFIG },
       { timezone: TZ, config: shortened },
       [BOOKING]
@@ -114,15 +128,22 @@ describe("findStrandedReservations", () => {
 
   it("reports a past-midnight booking against the service day it belongs to", () => {
     // Dinner runs 17:00 – 02:00; 00:30 on Sat 7 Nov is Friday's service day.
-    const late = {
+    const late: AvailabilityConfigV2 = {
       ...CONFIG,
-      scheduleServices: [{ ...CONFIG.scheduleServices[0]!, lastSeatingAt: 1530, closesAt: 1560 }],
+      weeklyScheduleServices: CONFIG.weeklyScheduleServices.map((s) => ({
+        ...s,
+        lastSeatingAt: 1530,
+        closesAt: 1560,
+      })),
     };
     const booking = { ...BOOKING, startTime: new Date("2026-11-07T08:30:00.000Z") };
 
-    const stranded = findStrandedReservations(
+    const stranded = findStrandedReservationsV2(
       { timezone: TZ, config: late },
-      { timezone: TZ, config: { ...late, dateRules: closedOn("2026-11-06").dateRules } },
+      {
+        timezone: TZ,
+        config: { ...late, availabilityBlocks: closedOn("2026-11-06").availabilityBlocks },
+      },
       [booking]
     );
 
@@ -131,26 +152,31 @@ describe("findStrandedReservations", () => {
 
   it("ignores a booking that was already outside service before the change", () => {
     const closed = { timezone: TZ, config: closedOn("2026-11-06") };
-    expect(findStrandedReservations(closed, closed, [BOOKING])).toEqual([]);
+    expect(findStrandedReservationsV2(closed, closed, [BOOKING])).toEqual([]);
   });
 
   it("ignores a booking the change leaves bookable", () => {
-    const later = {
+    const later: AvailabilityConfigV2 = {
       ...CONFIG,
-      scheduleServices: [{ ...CONFIG.scheduleServices[0]!, closesAt: 1380 }],
+      weeklyScheduleServices: CONFIG.weeklyScheduleServices.map((s) => ({
+        ...s,
+        closesAt: 1380,
+      })),
     };
     expect(
-      findStrandedReservations({ timezone: TZ, config: CONFIG }, { timezone: TZ, config: later }, [
-        BOOKING,
-      ])
+      findStrandedReservationsV2(
+        { timezone: TZ, config: CONFIG },
+        { timezone: TZ, config: later },
+        [BOOKING]
+      )
     ).toEqual([]);
   });
 });
 
-describe("summarizeDay", () => {
+describe("summarizeDayV2", () => {
   it("labels a regular day with its schedule name", () => {
-    const day = resolveDay({ timezone: TZ, config: CONFIG }, "2026-11-06");
-    expect(summarizeDay(CONFIG, day)).toMatchObject({
+    const day = resolveDayV2({ timezone: TZ, config: CONFIG }, "2026-11-06");
+    expect(summarizeDayV2(CONFIG, day)).toMatchObject({
       serviceDate: "2026-11-06",
       label: "Regular",
       serviceCount: 1,
@@ -167,24 +193,27 @@ describe("summarizeDay", () => {
     });
   });
 
-  it("names the service a service closure is for, so a client can tell which one it closes", () => {
-    const config: AvailabilityConfig = {
+  it("names the service a service block is for, so a client can tell which one it closes", () => {
+    const config: AvailabilityConfigV2 = {
       ...CONFIG,
-      dateRules: [
+      availabilityBlocks: [
         {
-          id: "dr-s",
-          kind: "closure",
+          id: "blk-s",
           targetKind: "service",
           venueServiceId: "vs-dinner",
           startsOn: "2026-11-06",
           endsOn: "2026-11-06",
+          repeatWeekdays: [],
+          excludedDates: [],
+          window: null,
+          source: "manual",
         },
       ],
     };
-    const day = resolveDay({ timezone: TZ, config }, "2026-11-06");
-    expect(summarizeDay(config, day).closures).toEqual([
+    const day = resolveDayV2({ timezone: TZ, config }, "2026-11-06");
+    expect(summarizeDayV2(config, day).closures).toEqual([
       expect.objectContaining({
-        ruleId: "dr-s",
+        ruleId: "blk-s",
         targetKind: "service",
         venueServiceId: "vs-dinner",
       }),
@@ -193,64 +222,73 @@ describe("summarizeDay", () => {
 
   it("labels a whole-day closure Closed, keeps its band and returns no services", () => {
     const config = closedOn("2026-11-06");
-    const day = resolveDay({ timezone: TZ, config }, "2026-11-06");
-    expect(summarizeDay(config, day)).toMatchObject({
+    const day = resolveDayV2({ timezone: TZ, config }, "2026-11-06");
+    expect(summarizeDayV2(config, day)).toMatchObject({
       label: "Closed",
-      closures: [{ ruleId: "dr-c", targetKind: "venue", from: 0, to: 2880 }],
+      closures: [{ ruleId: "blk-c", targetKind: "venue", from: 0, to: 2880 }],
       services: [],
     });
   });
 
-  it("names the paused channels of a booking closure and omits them elsewhere", () => {
-    const config: AvailabilityConfig = {
+  it("names the paused channels of a channel block and omits them elsewhere", () => {
+    const config: AvailabilityConfigV2 = {
       ...CONFIG,
-      dateRules: [
+      availabilityBlocks: [
         {
-          id: "dr-b",
-          kind: "closure",
-          targetKind: "booking",
-          bookingTypes: ["online"],
+          id: "blk-b",
+          targetKind: "channel",
+          channels: ["online"],
           startsOn: "2026-11-06",
           endsOn: "2026-11-06",
+          repeatWeekdays: [],
+          excludedDates: [],
+          window: null,
+          source: "manual",
         },
         {
-          id: "dr-v",
-          kind: "closure",
+          id: "blk-v",
           targetKind: "venue",
           startsOn: "2026-11-06",
           endsOn: "2026-11-06",
+          repeatWeekdays: [],
+          excludedDates: [],
+          window: null,
+          source: "manual",
         },
       ],
     };
-    const day = resolveDay({ timezone: TZ, config }, "2026-11-06");
-    const { closures } = summarizeDay(config, day);
-    expect(closures.find((c) => c.ruleId === "dr-b")?.bookingTypes).toEqual(["online"]);
-    expect(closures.find((c) => c.ruleId === "dr-v")).not.toHaveProperty("bookingTypes");
+    const day = resolveDayV2({ timezone: TZ, config }, "2026-11-06");
+    const { closures } = summarizeDayV2(config, day);
+    expect(closures.find((c) => c.ruleId === "blk-b")?.bookingTypes).toEqual(["online"]);
+    expect(closures.find((c) => c.ruleId === "blk-v")).not.toHaveProperty("bookingTypes");
   });
 
   it("labels special hours", () => {
-    const config: AvailabilityConfig = {
+    const closedSpecial: AvailabilityConfigV2 = {
       ...CONFIG,
-      dateRules: [
+      dateExceptions: [
         {
-          id: "dr-s",
-          kind: "special_hours",
-          targetKind: "venue",
+          id: "exc-s",
+          kind: "different_hours",
           startsOn: "2026-11-06",
           endsOn: "2026-11-06",
-          payload: { version: 1, services: [] },
+          services: { version: 1, services: [] },
+          source: "manual",
         },
       ],
     };
-    const day = resolveDay({ timezone: TZ, config }, "2026-11-06");
-    expect(summarizeDay(config, day).label).toBe("Closed");
-    const open: AvailabilityConfig = {
-      ...config,
-      dateRules: [
+    const day = resolveDayV2({ timezone: TZ, config: closedSpecial }, "2026-11-06");
+    expect(summarizeDayV2(closedSpecial, day).label).toBe("Closed");
+
+    const open: AvailabilityConfigV2 = {
+      ...CONFIG,
+      dateExceptions: [
         {
-          ...config.dateRules[0]!,
-          kind: "special_hours",
-          payload: {
+          id: "exc-s",
+          kind: "different_hours",
+          startsOn: "2026-11-06",
+          endsOn: "2026-11-06",
+          services: {
             version: 1,
             services: [
               {
@@ -263,20 +301,21 @@ describe("summarizeDay", () => {
               },
             ],
           },
+          source: "manual",
         },
       ],
     };
-    const openDay = resolveDay({ timezone: TZ, config: open }, "2026-11-06");
-    expect(summarizeDay(open, openDay).label).toBe("Special hours");
+    const openDay = resolveDayV2({ timezone: TZ, config: open }, "2026-11-06");
+    expect(summarizeDayV2(open, openDay).label).toBe("Special hours");
   });
 
   it("keeps a schedule named 'Closed' its own services, not the closed-day empty list", () => {
-    const config: AvailabilityConfig = {
+    const config: AvailabilityConfigV2 = {
       ...CONFIG,
-      schedules: [{ id: "sch-1", name: "Closed", kind: "regular", isRegular: true }],
+      weeklySchedules: [{ id: "ws-1", name: "Closed", isDefault: true }],
     };
-    const day = resolveDay({ timezone: TZ, config }, "2026-11-06");
-    const result = summarizeDay(config, day);
+    const day = resolveDayV2({ timezone: TZ, config }, "2026-11-06");
+    const result = summarizeDayV2(config, day);
     expect(result.label).toBe("Closed");
     expect(result.services).toEqual([
       {

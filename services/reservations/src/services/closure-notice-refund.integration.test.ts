@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/index.js";
-import { createClosure } from "./closure-command.js";
+import { createClosureV2 } from "./closure-command.js";
 import { loadNoticeOutcome } from "./closure-notice-store.js";
 import { settleClosureRefund } from "./closure-refund.js";
 import { createPrismaClosureRefundStore } from "./closure-refund-store.js";
@@ -192,18 +192,21 @@ describe.skipIf(!DATABASE_URL)("closure notice refund promise (real Postgres)", 
     });
 
     const ruleId = `rule-${randomUUID()}`;
-    const closed = await createClosure(
+    const closed = await createClosureV2(
       {
         venueId,
         caller: manager,
         body: {
           expectedVersion: 4,
-          rule: {
-            id: ruleId,
-            kind: "closure",
-            targetKind: "venue",
-            startsOn: "2026-12-24",
-            endsOn: "2026-12-24",
+          target: {
+            kind: "exception",
+            exception: {
+              id: ruleId,
+              kind: "closed",
+              source: "manual",
+              startsOn: "2026-12-24",
+              endsOn: "2026-12-24",
+            },
           },
           decisions: [{ groupKey: "2026-12-24:closed", action: "cancel" }],
         } as never,

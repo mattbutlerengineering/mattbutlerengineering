@@ -147,12 +147,7 @@ model Venue {
   reservationEvents         ReservationEvent[]
   tableEvents               TableEvent[]
   memberships               VenueMembership[]
-  schedules                 Schedule[]
   venueServices             VenueService[]
-  scheduleServices          ScheduleService[]
-  scheduleAssignments       ScheduleAssignment[]
-  dateRules                 DateRule[]
-  dateRuleTables            DateRuleTable[]
   availabilityChanges       AvailabilityChange[]
   holidayDecisions          VenueHolidayDecision[]
   reservationInvites        ReservationInvite[]
@@ -279,7 +274,6 @@ model FloorPlanSection {
   /// Whether guests may pick this section in the public booking widget (#10485).
   guestSelectable Boolean @default(false) @map("guest_selectable")
   tables       Table[]
-  dateRules    DateRule[]
   availabilityBlocks AvailabilityBlock[]
   preferredReservations Reservation[] @relation("ReservationPreferredSection")
   preferredHolds ReservationHold[] @relation("HoldPreferredSection")
@@ -312,7 +306,6 @@ model Table {
   features           String[]                 @default([])
   upgradeFeeCents    Int?                     @map("upgrade_fee_cents")
   minimumSpendCents  Int?                     @map("minimum_spend_cents")
-  dateRuleTables     DateRuleTable[]
   combinationMembers TableCombinationMember[]
   availabilityBlockTables AvailabilityBlockTable[]
   createdAt     DateTime          @default(now()) @map("created_at")
@@ -767,35 +760,6 @@ model AccessTokenWriteAudit {
 // @mbe/types (availability-config.ts) on read. Every table is venue-scoped
 // (`venue_id` NOT NULL) with ENABLE + FORCE RLS (ADR-026).
 
-enum ScheduleKind {
-  regular
-  alternate
-  holiday
-}
-
-enum DateRuleKind {
-  special_hours
-  closure
-  use_schedule
-  skip
-  tonight
-}
-
-enum DateRuleTargetKind {
-  venue
-  service
-  booking
-  tables
-}
-
-enum DateRuleSource {
-  manual
-  holiday
-  tonight
-  /// An online-booking closure made by the Pause dialog (A0.2b).
-  pause
-}
-
 enum ClosureAction {
   cancel
   move
@@ -810,161 +774,20 @@ enum ClosureRefundStatus {
   failed
 }
 
-/// A named weekly (or holiday) pattern of services. Exactly one non-archived
-/// `isRegular` schedule per venue: partial unique index
-/// `schedules_one_regular_per_venue_key`, declared below via the
-/// `partialIndexes` preview feature so `prisma migrate dev` cannot drop it.
-model Schedule {
-  id          String       @id @default(cuid())
-  venueId     String       @map("venue_id")
-  venue       Venue        @relation(fields: [venueId], references: [id], onDelete: Cascade)
-  name        String
-  kind        ScheduleKind
-  isRegular   Boolean      @default(false) @map("is_regular")
-  archivedAt  DateTime?    @map("archived_at")
-  services    ScheduleService[]
-  assignments ScheduleAssignment[]
-  dateRules   DateRule[]
-  createdAt   DateTime     @default(now()) @map("created_at")
-  updatedAt   DateTime     @updatedAt @map("updated_at")
-
-  @@index([venueId])
-  @@unique([venueId], where: raw("\"is_regular\" AND \"archived_at\" IS NULL"), map: "schedules_one_regular_per_venue_key")
-  @@map("schedules")
-}
-
 /// The venue-wide identity of a service ("Dinner"). Closures, Compare and later
 /// policies/events reference this row, never a name.
 model VenueService {
-  id               String    @id @default(cuid())
-  venueId          String    @map("venue_id")
-  venue            Venue     @relation(fields: [venueId], references: [id], onDelete: Cascade)
-  name             String
-  position         Int       @default(0)
-  archivedAt       DateTime? @map("archived_at")
-  scheduleServices ScheduleService[]
-  dateRules        DateRule[]
+  id                     String                  @id @default(cuid())
+  venueId                String                  @map("venue_id")
+  venue                  Venue                   @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  name                   String
+  position               Int                     @default(0)
+  archivedAt             DateTime?               @map("archived_at")
   weeklyScheduleServices WeeklyScheduleService[]
   availabilityBlocks     AvailabilityBlock[]
 
   @@index([venueId, position])
   @@map("venue_services")
-}
-
-model ScheduleService {
-  id             String       @id @default(cuid())
-  venueId        String       @map("venue_id")
-  venue          Venue        @relation(fields: [venueId], references: [id], onDelete: Cascade)
-  scheduleId     String       @map("schedule_id")
-  schedule       Schedule     @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
-  venueServiceId String       @map("venue_service_id")
-  venueService   VenueService @relation(fields: [venueServiceId], references: [id])
-  opensAt        Int          @map("opens_at")
-  lastSeatingAt  Int          @map("last_seating_at")
-  closesAt       Int          @map("closes_at")
-  /// {version:1, interval} | {version:1, fixed:[minutes]}
-  seating        Json
-  /// Subset of {online, phone}; empty = walk-in only.
-  bookingTypes   String[]     @default([]) @map("booking_types")
-  /// Versioned value bundle (P3 turn times, pacing, party limits, windows).
-  rules          Json         @default("{}")
-  /// Days the base hours apply on; empty = every day the assignment covers (less the days a set claims).
-  weekdays       Int[]        @default([])
-  /// Versioned value bundle: other hours on some weekdays. {version:1, sets:[{weekdays, ...hours}]}.
-  dayHours       Json         @default("{\"version\":1,\"sets\":[]}") @map("day_hours")
-
-  @@unique([scheduleId, venueServiceId])
-  @@index([venueId])
-  @@index([venueServiceId])
-  @@map("schedule_services")
-}
-
-model ScheduleAssignment {
-  id         String    @id @default(cuid())
-  venueId    String    @map("venue_id")
-  venue      Venue     @relation(fields: [venueId], references: [id], onDelete: Cascade)
-  scheduleId String    @map("schedule_id")
-  schedule   Schedule  @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
-  /// 0 = Sunday.
-  weekdays   Int[]
-  startsOn   DateTime? @map("starts_on") @db.Date
-  endsOn     DateTime? @map("ends_on") @db.Date
-  /// Larger wins where assignments overlap.
-  precedence Int       @default(0)
-
-  @@index([venueId])
-  @@index([scheduleId])
-  @@map("schedule_assignments")
-}
-
-/// A dated override layer: special hours, closure, use-schedule, skip, tonight.
-/// Soft-deleted via `deletedAt`. `sectionId` is a label plus live membership for a section
-/// closure (ADR-032), not Phase 3's per-section rules: there is no section target kind, and the
-/// engine only ever sees the section's tables as a `tables` closure.
-model DateRule {
-  id             String             @id @default(cuid())
-  venueId        String             @map("venue_id")
-  venue          Venue              @relation(fields: [venueId], references: [id], onDelete: Cascade)
-  kind           DateRuleKind
-  targetKind     DateRuleTargetKind @default(venue) @map("target_kind")
-  venueServiceId String?            @map("venue_service_id")
-  venueService   VenueService?      @relation(fields: [venueServiceId], references: [id], onDelete: Restrict)
-  /// Subset of {online, phone, waitlist}; empty = all channels.
-  bookingTypes   String[]           @default([]) @map("booking_types")
-  tables         DateRuleTable[]
-  /// Set on a section closure (`kind: closure`, `targetKind: tables`): its tables are the section's
-  /// tables right now, so no `date_rule_tables` rows are kept. NULL for every other rule, and set
-  /// back to NULL (rows materialised) when the section is deleted.
-  sectionId      String?            @map("section_id")
-  section        FloorPlanSection?  @relation(fields: [sectionId], references: [id], onDelete: SetNull)
-  startsOn       DateTime           @map("starts_on") @db.Date
-  /// NULL = "until I reopen".
-  endsOn         DateTime?          @map("ends_on") @db.Date
-  /// {version:1, weekdays:[..]} within [startsOn, endsOn].
-  repeat         Json?
-  /// {version:1, from, to} minutes; NULL = whole service day.
-  window         Json?
-  /// special_hours: services[]; tonight: {pacing|closeAt|stop}.
-  payload        Json               @default("{}")
-  useScheduleId  String?            @map("use_schedule_id")
-  useSchedule    Schedule?          @relation(fields: [useScheduleId], references: [id], onDelete: Restrict)
-  /// Skip / edit-one-date rows point at the series root.
-  seriesId       String?            @map("series_id")
-  series         DateRule?          @relation("DateRuleSeries", fields: [seriesId], references: [id], onDelete: SetNull)
-  seriesMembers  DateRule[]         @relation("DateRuleSeries")
-  source         DateRuleSource     @default(manual)
-  holidayKey     String?            @map("holiday_key")
-  bookingOpensAt DateTime?          @map("booking_opens_at")
-  guestMessage   String?            @map("guest_message") @db.VarChar(200)
-  staffNote      String?            @map("staff_note")
-  /// Tonight rules only: the venue's service-day boundary, set at write time.
-  expiresAt      DateTime?          @map("expires_at") @db.Timestamptz(3)
-  createdBy      String             @map("created_by")
-  createdAt      DateTime           @default(now()) @map("created_at")
-  deletedAt      DateTime?          @map("deleted_at")
-  outcomes       ClosureOutcome[]
-
-  @@index([venueId, startsOn])
-  @@index([venueServiceId])
-  @@index([useScheduleId])
-  @@index([seriesId])
-  @@index([sectionId])
-  @@map("date_rules")
-}
-
-/// FK join rows for `DateRule.targetKind = tables`.
-model DateRuleTable {
-  dateRuleId String   @map("date_rule_id")
-  dateRule   DateRule @relation(fields: [dateRuleId], references: [id], onDelete: Cascade)
-  tableId    String   @map("table_id")
-  table      Table    @relation(fields: [tableId], references: [id], onDelete: Cascade)
-  venueId    String   @map("venue_id")
-  venue      Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
-
-  @@id([dateRuleId, tableId])
-  @@index([tableId])
-  @@index([venueId])
-  @@map("date_rule_tables")
 }
 
 /// Audit + undo log of availability edits. Append-only: `app_reservations`
@@ -1067,8 +890,6 @@ model ClosureOutcome {
   id                     String              @id @default(cuid())
   venueId                String              @map("venue_id")
   venue                  Venue               @relation(fields: [venueId], references: [id])
-  dateRuleId             String?             @map("date_rule_id")
-  dateRule               DateRule?           @relation(fields: [dateRuleId], references: [id])
   dateExceptionId        String?             @map("date_exception_id")
   dateException          DateException?      @relation(fields: [dateExceptionId], references: [id], onDelete: Restrict)
   availabilityBlockId    String?             @map("availability_block_id")
@@ -1091,7 +912,8 @@ model ClosureOutcome {
   createdAt              DateTime            @default(now()) @map("created_at")
   updatedAt              DateTime            @updatedAt @map("updated_at")
 
-  @@unique([dateRuleId, reservationId])
+  @@unique([dateExceptionId, reservationId], where: raw("\"date_exception_id\" IS NOT NULL"), map: "closure_outcomes_date_exception_reservation_key")
+  @@unique([availabilityBlockId, reservationId], where: raw("\"availability_block_id\" IS NOT NULL"), map: "closure_outcomes_block_reservation_key")
   @@index([venueId])
   @@index([reservationId])
   @@index([rebookedReservationId])

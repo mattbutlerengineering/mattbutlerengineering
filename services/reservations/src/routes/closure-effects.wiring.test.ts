@@ -10,9 +10,9 @@ import { perTestClientIp } from "../test/per-test-client-ip.js";
  */
 
 const commits = vi.hoisted(() => ({
-  createClosure: vi.fn(),
-  createClosures: vi.fn(),
-  reopenClosure: vi.fn(),
+  createClosureV2: vi.fn(),
+  createClosuresV2: vi.fn(),
+  reopenClosureV2: vi.fn(),
   setTonight: vi.fn(),
   loadClosureChanges: vi.fn(),
 }));
@@ -27,11 +27,11 @@ vi.mock("jose", () => ({
   jwtVerify: vi.fn(),
 }));
 
-vi.mock("../services/closure-command.js", async (importOriginal) => ({
+vi.mock("../services/closure-command-v2.js", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  createClosure: commits.createClosure,
-  createClosures: commits.createClosures,
-  reopenClosure: commits.reopenClosure,
+  createClosureV2: commits.createClosureV2,
+  createClosuresV2: commits.createClosuresV2,
+  reopenClosureV2: commits.reopenClosureV2,
 }));
 
 vi.mock("../services/tonight-command.js", async (importOriginal) => ({
@@ -48,19 +48,22 @@ const HEADERS = { "x-auth-bypass": "true", "idempotency-key": "k-1" };
 const noticeSvc = { enqueueForClosure: vi.fn(), enqueueForReopen: vi.fn() };
 const closureRefunds = { enqueue: vi.fn(), retry: vi.fn() };
 const CHANGES = { cancelled: [], moved: [] };
-const PLAN = { venueId: "venue-1", ruleId: "dr-1", carried: [], refunds: true, givenBack: null };
+const PLAN = { venueId: "venue-1", ruleId: "exc-1", carried: [], refunds: true, givenBack: null };
 const RESULT = {
-  ruleId: "dr-1",
+  ruleId: "exc-1",
   version: 5,
   changeId: "chg-1",
   outcomes: { cancel: 1, move: 0, keep_notify: 0, keep_silent: 0 },
 };
-const rule = {
-  id: "dr-1",
-  kind: "closure",
-  targetKind: "venue",
-  startsOn: "2026-12-24",
-  endsOn: "2026-12-24",
+const target = {
+  kind: "exception" as const,
+  exception: {
+    id: "exc-1",
+    kind: "closed" as const,
+    startsOn: "2026-12-24",
+    endsOn: "2026-12-24",
+    source: "manual" as const,
+  },
 };
 
 describe("closure after-commit effects, wired by buildApp", () => {
@@ -103,51 +106,55 @@ describe("closure after-commit effects, wired by buildApp", () => {
     app.inject({ method: "POST", url: `${VENUE_URL}${url}`, headers: HEADERS, payload });
 
   const expectClosureEffects = (settle: ReturnType<typeof vi.spyOn>) => {
-    expect(commits.loadClosureChanges).toHaveBeenCalledWith("venue-1", "dr-1", []);
+    expect(commits.loadClosureChanges).toHaveBeenCalledWith("venue-1", "exc-1", []);
     expect(settle).toHaveBeenCalledWith("venue-1", CHANGES);
-    expect(closureRefunds.enqueue).toHaveBeenCalledWith("venue-1", "dr-1", []);
+    expect(closureRefunds.enqueue).toHaveBeenCalledWith("venue-1", "exc-1", []);
     expect(noticeSvc.enqueueForClosure).toHaveBeenCalledWith(
-      expect.objectContaining({ venueId: "venue-1", ruleId: "dr-1", carried: [] })
+      expect.objectContaining({ venueId: "venue-1", ruleId: "exc-1", carried: [] })
     );
   };
 
-  it("POST /closures publishes, refunds and notifies", async () => {
+  it("POST /availability/v2/closures publishes, refunds and notifies", async () => {
     const settle = vi.spyOn(app.transitions, "settleClosure");
-    commits.createClosure.mockResolvedValueOnce({
+    commits.createClosureV2.mockResolvedValueOnce({
       kind: "saved",
       result: RESULT,
       postCommit: PLAN,
     });
 
-    const res = await post("/closures", { expectedVersion: 4, rule, decisions: [] });
+    const res = await post("/availability/v2/closures", {
+      expectedVersion: 4,
+      target,
+      decisions: [],
+    });
 
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ data: RESULT });
     expectClosureEffects(settle);
   });
 
-  it("POST /closures/batch publishes, refunds and notifies for each item", async () => {
+  it("POST /availability/v2/closures/batch publishes, refunds and notifies for each item", async () => {
     const settle = vi.spyOn(app.transitions, "settleClosure");
-    commits.createClosures.mockResolvedValueOnce({
+    commits.createClosuresV2.mockResolvedValueOnce({
       kind: "saved",
       result: { version: 5, results: [RESULT] },
-      postCommit: [PLAN, { ...PLAN, ruleId: "dr-2" }],
+      postCommit: [PLAN, { ...PLAN, ruleId: "exc-2" }],
     });
 
-    const res = await post("/closures/batch", {
+    const res = await post("/availability/v2/closures/batch", {
       expectedVersion: 4,
-      items: [{ rule, decisions: [] }],
+      items: [{ target, decisions: [] }],
     });
 
     expect(res.statusCode).toBe(200);
     expectClosureEffects(settle);
-    expect(closureRefunds.enqueue).toHaveBeenCalledWith("venue-1", "dr-2", []);
+    expect(closureRefunds.enqueue).toHaveBeenCalledWith("venue-1", "exc-2", []);
     expect(noticeSvc.enqueueForClosure).toHaveBeenCalledTimes(2);
   });
 
-  it("DELETE /closures/:ruleId sends the reopen notice", async () => {
-    const notice = { venueId: "venue-1", ruleId: "dr-1" };
-    commits.reopenClosure.mockResolvedValueOnce({
+  it("DELETE /availability/v2/closures/:ruleId sends the reopen notice", async () => {
+    const notice = { venueId: "venue-1", ruleId: "exc-1" };
+    commits.reopenClosureV2.mockResolvedValueOnce({
       kind: "reopened",
       result: { version: 6, changeId: "chg-2" },
       notice,
@@ -155,7 +162,7 @@ describe("closure after-commit effects, wired by buildApp", () => {
 
     const res = await app.inject({
       method: "DELETE",
-      url: `${VENUE_URL}/closures/dr-1`,
+      url: `${VENUE_URL}/availability/v2/closures/exc-1`,
       headers: HEADERS,
       payload: { tellCancelledGuests: true },
     });
@@ -174,7 +181,7 @@ describe("closure after-commit effects, wired by buildApp", () => {
 
     const res = await post("/tonight", {
       expectedVersion: 4,
-      ruleId: "dr-1",
+      ruleId: "exc-1",
       change: { type: "close_early", closeAt: 1260 },
     });
 

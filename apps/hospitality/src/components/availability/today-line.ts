@@ -1,10 +1,13 @@
-import type { AvailabilityDaySummary, DateRule } from "@mbe/types";
+import type { AvailabilityBlock, AvailabilityConfigV2, AvailabilityDaySummary } from "@mbe/types";
 import { activeTonightChanges, type TonightChange } from "./tonight-state.js";
 
 type Closure = AvailabilityDaySummary["closures"][number];
 type DayService = NonNullable<AvailabilityDaySummary["services"]>[number];
 
-export type BookingChannel = NonNullable<DateRule["bookingTypes"]>[number];
+export type BookingChannel = Extract<
+  AvailabilityBlock,
+  { targetKind: "channel" }
+>["channels"][number];
 
 /** One thing in force today, beyond the hours (ux.md F1's item table). */
 export type TodayItem =
@@ -40,8 +43,8 @@ export interface TodayLineModel {
 export interface TodayLineInput {
   readonly serviceDate: string;
   readonly summary: AvailabilityDaySummary;
-  /** All the venue's date rules: Tonight rules for the day become items. */
-  readonly rules: readonly DateRule[];
+  /** The venue's V2 config: Tonight blocks/exceptions become items. */
+  readonly config: Pick<AvailabilityConfigV2, "availabilityBlocks" | "dateExceptions">;
   readonly now: Date;
   /** `venueServiceId` to name. */
   readonly serviceNames: ReadonlyMap<string, string>;
@@ -153,17 +156,20 @@ function isWholeDayServiceBand(band: Closure, services: readonly DayService[]): 
  * a close-early, so those bands are read from the rules, not as closures.
  */
 export function todayLine(input: TodayLineInput): TodayLineModel {
-  const { serviceDate, summary, rules, now, bannerShowsOnline } = input;
-  // A closure band is classified only with its rule in hand: the day and the config refetch
-  // separately, so a band can arrive before its rule (a Tonight stop or pause just applied) and
-  // would read as a closure for a moment. An old API sends no services to read the bands against.
-  const ruleKinds = new Map(rules.map((r) => [r.id, r.kind]));
+  const { serviceDate, summary, config, now, bannerShowsOnline } = input;
+  const knownSources = new Map<string, string>();
+  for (const b of config.availabilityBlocks) {
+    if (b.deletedAt == null) knownSources.set(b.id, b.source);
+  }
+  for (const ex of config.dateExceptions) {
+    if (ex.deletedAt == null) knownSources.set(ex.id, ex.source);
+  }
   const bands =
     summary.services === undefined
       ? []
       : summary.closures.filter((band) => {
-          const kind = ruleKinds.get(band.ruleId);
-          return kind !== undefined && kind !== "tonight";
+          const source = knownSources.get(band.ruleId);
+          return source !== undefined && source !== "tonight";
         });
   const services = summary.services ?? [];
   const span = {
@@ -194,7 +200,7 @@ export function todayLine(input: TodayLineInput): TodayLineModel {
         const channels = item.channels.filter((channel) => channel !== "online");
         return channels.length > 0 ? [{ rank: ranked.rank, item: { ...item, channels } }] : [];
       });
-  const fromTonight: readonly Ranked[] = activeTonightChanges(rules, serviceDate, now)
+  const fromTonight: readonly Ranked[] = activeTonightChanges(config, serviceDate, now)
     .filter((change) => !(bannerShowsOnline && change.kind === "pause_online"))
     .map((change) => ({ rank: RANK.tonight, item: { kind: "tonight", change } }));
 

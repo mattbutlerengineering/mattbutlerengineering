@@ -1,17 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
-import type { CreateClosureBody, DateRule } from "@mbe/types";
+import type {
+  AvailabilityBlock,
+  ClosureTargetV2,
+  CreateClosureV2Body,
+  DateException,
+} from "@mbe/types";
 import { availabilityStore, type Store } from "../test/availability-store.js";
 
 vi.mock("./database.js", () => ({ prisma: {} }));
 
-const { createClosure, reopenClosure } = await import("./closure-command.js");
-
-/**
- * Pins the whole `availabilityChange` row a closure create and a reopen write, on the shared store
- * fake (no bookings, so no outcomes). The expected rows were captured from the commands as they
- * stood before they moved onto `commitSave` (origin/main e08becf46), so the move is provably
- * byte-identical.
- */
+const { createClosureV2, reopenClosureV2 } = await import("./closure-command.js");
 
 const NOW = new Date("2026-10-25T19:00:00.000Z"); // Sun Oct 25, noon in Los Angeles
 const MANAGER = { isManager: true, actorId: "mgr-1", actorName: "Mia" };
@@ -31,80 +29,112 @@ function fake(store: Store) {
   return client;
 }
 
-const closure = (patch: Partial<DateRule> = {}) =>
+const closedException = (patch: Partial<DateException> = {}): DateException =>
   ({
     id: "c-new",
-    kind: "closure",
-    targetKind: "venue",
-    bookingTypes: [],
+    kind: "closed",
+    source: "manual",
     startsOn: "2026-12-24",
     endsOn: "2026-12-24",
     ...patch,
-  }) as DateRule;
+  }) as DateException;
 
-const createBody = (rule: DateRule): CreateClosureBody =>
-  ({ expectedVersion: 4, rule, decisions: [] }) as CreateClosureBody;
+const createBody = (target: ClosureTargetV2): CreateClosureV2Body => ({
+  expectedVersion: 4,
+  target,
+  decisions: [],
+});
 
-const stored = (id: string, startsOn: string, endsOn: string, patch: object = {}) => ({
+const storedException = (id: string, startsOn: string, endsOn: string, patch: object = {}) => ({
   id,
   venueId: "v",
-  kind: "closure",
-  targetKind: "venue",
-  bookingTypes: [],
+  kind: "closed",
+  source: "manual",
   startsOn: new Date(`${startsOn}T00:00:00.000Z`),
   endsOn: new Date(`${endsOn}T00:00:00.000Z`),
-  payload: {},
-  deletedAt: null,
-  venueServiceId: null,
   useScheduleId: null,
+  services: null,
+  pacingCap: null,
   expiresAt: null,
-  repeat: null,
-  window: null,
-  seriesId: null,
   guestMessage: null,
   staffNote: null,
-  tables: [],
+  deletedAt: null,
   ...patch,
 });
 
+const storedTableBlock = (id: string, startsOn: string, endsOn: string, tableIds: string[]) => ({
+  id,
+  venueId: "v",
+  targetKind: "table",
+  venueServiceId: null,
+  channels: [],
+  sectionId: null,
+  startsOn: new Date(`${startsOn}T00:00:00.000Z`),
+  endsOn: new Date(`${endsOn}T00:00:00.000Z`),
+  repeatWeekdays: [],
+  excludedDates: [],
+  window: null,
+  source: "manual",
+  expiresAt: null,
+  guestMessage: null,
+  staffNote: null,
+  deletedAt: null,
+  tables: tableIds.map((tableId) => ({ tableId })),
+});
+
 const NO_ROWS = {
-  assignments: [],
-  dateRules: [],
-  scheduleServices: [],
-  schedules: [],
   venueServices: [],
+  weeklySchedules: [],
+  weeklyScheduleServices: [],
+  dateExceptions: [],
+  availabilityBlocks: [],
 };
 
-/** The rule as a client read it: the shape of the config response. */
-const ruleJson = (id: string, startsOn: string, endsOn: string) => ({
+const excJson = (id: string, startsOn: string, endsOn: string): DateException => ({
   id,
-  kind: "closure",
-  targetKind: "venue",
+  kind: "closed",
+  source: "manual",
   startsOn,
   endsOn,
 });
 
-describe("closure audit rows", () => {
+const tableBlockJson = (
+  id: string,
+  startsOn: string,
+  endsOn: string,
+  tableIds: string[]
+): AvailabilityBlock => ({
+  id,
+  targetKind: "table",
+  tableIds,
+  startsOn,
+  endsOn,
+  repeatWeekdays: [],
+  excludedDates: [],
+  source: "manual",
+});
+
+describe("closure audit rows (V2)", () => {
   it("refuses a one-date reopen whose pieces name a table the venue no longer has", async () => {
-    const dead = { targetKind: "tables", tables: [{ tableId: "t-gone" }] };
     const store: Store = {
       version: 4,
-      dateRules: [stored("c-old", "2026-12-24", "2026-12-26", dead)],
+      dateExceptions: [],
+      availabilityBlocks: [storedTableBlock("b-old", "2026-12-24", "2026-12-26", ["t-gone"])],
       changes: [],
     };
-    const seen = { rule: ruleJson("c-old", "2026-12-24", "2026-12-26"), children: [] };
-    const outcome = await reopenClosure(
+    const seen: ClosureTargetV2 = {
+      kind: "block",
+      block: tableBlockJson("b-old", "2026-12-24", "2026-12-26", ["t-gone"]),
+    };
+    const outcome = await reopenClosureV2(
       {
         venueId: "v",
-        ruleId: "c-old",
+        ruleId: "b-old",
         caller: MANAGER,
         tellCancelledGuests: false,
         now: NOW,
         date: "2026-12-25",
-        seen: {
-          ...seen,
-          rule: { ...seen.rule, targetKind: "tables", tableIds: ["t-gone"] },
-        } as never,
+        seen,
       },
       fake(store)
     );
@@ -117,12 +147,12 @@ describe("closure audit rows", () => {
   });
 
   it("writes the whole create row", async () => {
-    const store: Store = { version: 4, dateRules: [], changes: [] };
-    const outcome = await createClosure(
+    const store: Store = { version: 4, dateExceptions: [], availabilityBlocks: [], changes: [] };
+    const outcome = await createClosureV2(
       {
         venueId: "v",
         caller: MANAGER,
-        body: createBody(closure()),
+        body: createBody({ kind: "exception", exception: closedException() }),
         idempotencyKey: "k-1",
         now: NOW,
       },
@@ -136,10 +166,11 @@ describe("closure audit rows", () => {
   it("writes the whole row of a whole-rule reopen", async () => {
     const store: Store = {
       version: 4,
-      dateRules: [stored("c-old", "2026-12-24", "2026-12-26")],
+      dateExceptions: [storedException("c-old", "2026-12-24", "2026-12-26")],
+      availabilityBlocks: [],
       changes: [],
     };
-    const outcome = await reopenClosure(
+    const outcome = await reopenClosureV2(
       { venueId: "v", ruleId: "c-old", caller: MANAGER, tellCancelledGuests: false, now: NOW },
       fake(store)
     );
@@ -151,11 +182,15 @@ describe("closure audit rows", () => {
   it("writes the whole row of a one-date reopen, linked to its day", async () => {
     const store: Store = {
       version: 4,
-      dateRules: [stored("c-old", "2026-12-24", "2026-12-26")],
+      dateExceptions: [storedException("c-old", "2026-12-24", "2026-12-26")],
+      availabilityBlocks: [],
       changes: [],
     };
-    const seen = { rule: ruleJson("c-old", "2026-12-24", "2026-12-26"), children: [] };
-    const outcome = await reopenClosure(
+    const seen: ClosureTargetV2 = {
+      kind: "exception",
+      exception: excJson("c-old", "2026-12-24", "2026-12-26"),
+    };
+    const outcome = await reopenClosureV2(
       {
         venueId: "v",
         ruleId: "c-old",
@@ -163,7 +198,7 @@ describe("closure audit rows", () => {
         tellCancelledGuests: false,
         now: NOW,
         date: "2026-12-25",
-        seen: seen as never,
+        seen,
       },
       fake(store)
     );
@@ -197,12 +232,13 @@ const EXPECTED_CREATE = {
   affectedFrom: new Date("2026-12-24T00:00:00.000Z"),
   affectedTo: new Date("2026-12-24T00:00:00.000Z"),
   inverse: {
-    version: 1,
+    version: 2,
     operatingHours: null,
-    remove: { ...NO_ROWS, dateRules: ["c-new"] },
+    remove: { ...NO_ROWS, dateExceptions: ["c-new"] },
     restore: NO_ROWS,
     closure: {
       ruleId: "c-new",
+      ownerKind: "exception",
       idempotencyKey: "k-1",
       version: 5,
       outcome: {
@@ -220,19 +256,15 @@ const EXPECTED_CREATE = {
 
 const RESTORED_OLD = {
   id: "c-old",
-  kind: "closure",
-  targetKind: "venue",
-  bookingTypes: [],
-  venueServiceId: null,
-  tableIds: [],
-  sectionId: undefined,
+  kind: "closed",
+  source: "manual",
   startsOn: "2026-12-24",
   endsOn: "2026-12-26",
-  repeat: null,
-  window: null,
-  seriesId: null,
+  holidayKey: undefined,
   guestMessage: null,
   staffNote: null,
+  expiresAt: null,
+  deletedAt: null,
 };
 
 const EXPECTED_REOPEN = {
@@ -243,10 +275,10 @@ const EXPECTED_REOPEN = {
   affectedFrom: new Date("2026-12-24T00:00:00.000Z"),
   affectedTo: new Date("2026-12-26T00:00:00.000Z"),
   inverse: {
-    version: 1,
+    version: 2,
     operatingHours: null,
     remove: NO_ROWS,
-    restore: { ...NO_ROWS, dateRules: [RESTORED_OLD] },
+    restore: { ...NO_ROWS, dateExceptions: [RESTORED_OLD] },
   },
 };
 
@@ -255,14 +287,12 @@ const EXPECTED_REOPEN_ONE_DATE = {
   kind: "reopen",
   summary: "Closure reopened (2026-12-25)",
   summaryDetail: { code: "closure_reopened", startsOn: "2026-12-25", endsOn: "2026-12-25" },
-  // A one-date reopen links to its day in History, not to the range it was cut from.
   affectedFrom: new Date("2026-12-25T00:00:00.000Z"),
   affectedTo: new Date("2026-12-25T00:00:00.000Z"),
   inverse: {
-    version: 1,
+    version: 2,
     operatingHours: null,
-    // The two rules that keep the rest of the range closed: new ids.
-    remove: { ...NO_ROWS, dateRules: [expect.any(String), expect.any(String)] },
-    restore: { ...NO_ROWS, dateRules: [RESTORED_OLD] },
+    remove: { ...NO_ROWS, dateExceptions: [expect.any(String), expect.any(String)] },
+    restore: { ...NO_ROWS, dateExceptions: [RESTORED_OLD] },
   },
 };

@@ -17,7 +17,7 @@ import { rebookRequiresDeposit } from "./manage-rebook-deps.js";
  */
 
 type Db = Pick<PrismaClient, "closureOutcome">;
-type RuleDb = Partial<Pick<PrismaClient, "dateException" | "availabilityBlock" | "dateRule">>;
+type RuleDb = Partial<Pick<PrismaClient, "dateException" | "availabilityBlock">>;
 
 /** Where a closure begins, as stored: its first date and its window's start minute. */
 export interface ClosureWindow {
@@ -35,13 +35,6 @@ export interface ClosureWindow {
 function windowFrom(window: unknown): number | null {
   const from = (window as { from?: unknown } | null)?.from;
   return typeof from === "number" ? from : null;
-}
-
-function weekdaysOf(repeat: unknown): number[] | null {
-  const weekdays = (repeat as { weekdays?: unknown } | null)?.weekdays;
-  return Array.isArray(weekdays)
-    ? weekdays.filter((d): d is number => typeof d === "number")
-    : null;
 }
 
 /** The closure's start, for the per-closure urgency decision. A reopened rule is still read. */
@@ -90,25 +83,7 @@ export async function loadClosureWindow(
       };
     }
   }
-  if (!db.dateRule) return null;
-  const rule = await db.dateRule.findFirst({
-    where: { id: ruleId, venueId },
-    select: {
-      startsOn: true,
-      endsOn: true,
-      repeat: true,
-      window: true,
-      venue: { select: { ianaTimezone: true } },
-    },
-  });
-  if (!rule) return null;
-  return {
-    startsOn: rule.startsOn.toISOString().slice(0, 10),
-    endsOn: rule.endsOn ? rule.endsOn.toISOString().slice(0, 10) : null,
-    weekdays: weekdaysOf(rule.repeat),
-    from: windowFrom(rule.window),
-    timezone: rule.venue.ianaTimezone,
-  };
+  return null;
 }
 
 export interface NotifiableOutcome {
@@ -190,7 +165,6 @@ export async function loadNoticeOutcome(
       refundCents: true,
       dateException: { select: { guestMessage: true } },
       availabilityBlock: { select: { guestMessage: true } },
-      dateRule: { select: { guestMessage: true } },
       venue: { select: { name: true, ianaTimezone: true } },
       reservation: {
         select: {
@@ -356,7 +330,6 @@ interface SummaryRow {
       postCaptureRefundCents: number | null;
     } | null;
   };
-  dateRuleId?: string | null;
   dateExceptionId?: string | null;
   availabilityBlockId?: string | null;
   action: NoticeOutcome["action"];
@@ -419,8 +392,8 @@ export function summarizeOutcomes(rows: readonly SummaryRow[]): ClosureSummary[]
 
 /**
  * Sent / Rebooked / Unreachable and refund counts per closure, for the Special
- * dates tab. Keyed by the outcome's `dateRuleId`, so a reopened closure and an
- * ended (soft-deleted) Tonight close-early are still counted.
+ * dates tab. Keyed by the outcome's `dateExceptionId` / `availabilityBlockId`,
+ * so a reopened closure and an ended Tonight close-early are still counted.
  */
 export async function listSummaries(
   venueId: string,
@@ -432,7 +405,6 @@ export async function listSummaries(
     orderBy: { createdAt: "asc" },
     select: {
       id: true,
-      dateRuleId: true,
       dateExceptionId: true,
       availabilityBlockId: true,
       action: true,

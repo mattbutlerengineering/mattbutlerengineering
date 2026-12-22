@@ -51,11 +51,6 @@ type Guard =
   | { guard: string; provenBy: string }
   | { none: "is the scope" | "filter only" | "new row id" | "derived slot id" };
 
-const CLOSURE_REFERENCES = {
-  guard: "referenceIssues via impactInTransaction: must be a row of this venue (unknown_reference)",
-  provenBy: "services/closure-impact-store.test.ts",
-} as const;
-
 const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
   "GET /public/v1/venues/:slug/availability query.experienceId": { none: "filter only" },
   "POST /public/v1/venues/:slug/holds body.experienceId": {
@@ -224,20 +219,9 @@ const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
     provenBy: "services/tonight-command.test.ts",
   },
   "POST /api/v1/venues/:id/tonight body.decisions[].reservationIds": { none: "filter only" },
-  "POST /api/v1/venues/:id/closures body.decisions[].reservationIds": { none: "filter only" },
   "POST /api/v1/venues/:id/availability/v2/closures body.decisions[].reservationIds": {
     none: "filter only",
   },
-  "POST /api/v1/venues/:id/closures body.rule.sectionId": CLOSURE_REFERENCES,
-  "POST /api/v1/venues/:id/closures body.rule.seriesId": CLOSURE_REFERENCES,
-  "POST /api/v1/venues/:id/closures body.rule.tableIds": CLOSURE_REFERENCES,
-  "POST /api/v1/venues/:id/closures body.rule.useScheduleId": CLOSURE_REFERENCES,
-  "POST /api/v1/venues/:id/closures body.rule.venueServiceId": CLOSURE_REFERENCES,
-  "POST /api/v1/venues/:id/closures/impact body.rule.sectionId": CLOSURE_REFERENCES,
-  "POST /api/v1/venues/:id/closures/impact body.rule.seriesId": CLOSURE_REFERENCES,
-  "POST /api/v1/venues/:id/closures/impact body.rule.tableIds": CLOSURE_REFERENCES,
-  "POST /api/v1/venues/:id/closures/impact body.rule.useScheduleId": CLOSURE_REFERENCES,
-  "POST /api/v1/venues/:id/closures/impact body.rule.venueServiceId": CLOSURE_REFERENCES,
 
   // Public rebook.
   "POST /public/v1/reservations/manage/rebook body.offerId": { none: "derived slot id" },
@@ -325,7 +309,7 @@ function entityIdFields(spec: OpenApiSpec) {
   return [...new Set(found)].sort();
 }
 
-const EXPECTED_FIELD_COUNT = 61;
+const EXPECTED_FIELD_COUNT = 50;
 
 describe("entityIdFields", () => {
   const spec = {

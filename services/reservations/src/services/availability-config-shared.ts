@@ -7,12 +7,11 @@ import {
 import type { Prisma, PrismaClient, ReservationStatus } from "../generated/prisma/index.js";
 import { readDetail } from "./availability-change-detail.js";
 import type { BookedReservation } from "./availability-config-checks.js";
-import type { ConfigRowDb } from "./availability-config-rows.js";
-import type { V2RowDb } from "./availability-fold-migration.js";
+import type { ConfigRowV2WriteDb } from "./availability-config-rows-v2.js";
 import type { AvailabilityRefusal } from "./availability-refusal.js";
 import { NOT_BOOKED_STATUSES } from "./slot-rules.js";
 
-export type StoreDb = ConfigRowDb &
+export type StoreDb = ConfigRowV2WriteDb &
   Pick<
     PrismaClient,
     | "venue"
@@ -22,12 +21,11 @@ export type StoreDb = ConfigRowDb &
     | "floorPlanSection"
     | "closureOutcome"
     | "$executeRaw"
-  > &
-  Partial<V2RowDb>;
+  >;
 
 export type StoreClient = Pick<PrismaClient, "$transaction">;
 
-/** What `commitSave` / `commitSaveV2` returns: every refusal is thrown so the tx rolls back. */
+/** What `commitSaveV2` returns: every refusal is thrown so the tx rolls back. */
 export type SavedChange = { kind: "saved"; version: number; changeId: string };
 
 export type SaveOutcome =

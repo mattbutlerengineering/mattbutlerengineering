@@ -24,7 +24,7 @@ import {
   fakeApi,
   resetFakeApi,
 } from "../components/availability/closure-api-test-helpers.js";
-import type { DateRule, Guest, Table, WaitlistEntry } from "@mbe/types";
+import type { AvailabilityBlock, Guest, Table, WaitlistEntry } from "@mbe/types";
 import type { UseGuestLookupParams, UseGuestLookupResult } from "../hooks/useGuestLookup.js";
 import { pickAnnouncement } from "../components/crm/guest-lookup-rows.js";
 import React from "react";
@@ -334,7 +334,7 @@ const OPEN_TONIGHT: StaffTonight = {
   readStatus: "ready",
   refetch: () => undefined,
   config: null,
-  rules: [],
+  blocks: [],
 };
 
 function teamResult(viewerRole: "manager" | "host"): ReturnType<typeof useVenueTeam> {
@@ -417,25 +417,25 @@ describe("WaitlistPage", () => {
       readStatus: "ready",
       refetch: () => undefined,
       config: null,
-      rules: [
+      blocks: [
         {
           id: "rule-wl",
-          kind: "closure",
-          targetKind: "booking",
-          bookingTypes: ["waitlist"],
+          targetKind: "channel",
+          channels: ["waitlist"],
           startsOn: "2026-10-23",
           endsOn: "2026-10-23",
+          repeatWeekdays: [],
+          excludedDates: [],
+          source: "manual",
           staffNote: "kitchen backed up",
           ...over,
-        } as DateRule,
+        } as AvailabilityBlock,
       ],
     });
     const closedTonight = tonightWith({});
 
     it("sends a Manager to Special dates instead of Reopen when the closure is wider than tonight", () => {
-      vi.mocked(useStaffTonight).mockReturnValue(
-        tonightWith({ bookingTypes: ["waitlist", "online"] })
-      );
+      vi.mocked(useStaffTonight).mockReturnValue(tonightWith({ channels: ["waitlist", "online"] }));
       vi.mocked(useWaitlist).mockReturnValue({
         data: [],
         isLoading: false,
@@ -495,21 +495,19 @@ describe("WaitlistPage", () => {
       fireEvent.click(screen.getByRole("button", { name: "Reopen waitlist" }));
 
       await waitFor(() => {
-        expect(fakeApi.availability.reopenClosure).toHaveBeenCalledWith(
+        expect(fakeApi.availability.reopenClosureV2).toHaveBeenCalledWith(
           "venue-abc",
           "rule-wl",
           false,
           undefined,
-          { rule: closedTonight.rules[0], children: [] },
+          { kind: "block", block: closedTonight.blocks[0] },
           undefined
         );
       });
     });
 
-    it("sends the closure's skips and edits as it read them, so a teammate's change is caught", async () => {
-      const child = { id: "skip-1", kind: "skip", seriesId: "rule-wl" } as DateRule;
-      const withChild = { ...closedTonight, rules: [...closedTonight.rules, child] };
-      vi.mocked(useStaffTonight).mockReturnValue(withChild);
+    it("sends the block as it read it, so a teammate's change is caught", async () => {
+      vi.mocked(useStaffTonight).mockReturnValue(closedTonight);
       vi.mocked(useWaitlist).mockReturnValue({
         data: [],
         isLoading: false,
@@ -521,8 +519,8 @@ describe("WaitlistPage", () => {
       fireEvent.click(screen.getByRole("button", { name: "Reopen waitlist" }));
 
       await waitFor(() => {
-        const seen = fakeApi.availability.reopenClosure.mock.lastCall?.[4];
-        expect(seen).toEqual({ rule: closedTonight.rules[0], children: [child] });
+        const seen = fakeApi.availability.reopenClosureV2.mock.lastCall?.[4];
+        expect(seen).toEqual({ kind: "block", block: closedTonight.blocks[0] });
       });
     });
 
@@ -536,7 +534,7 @@ describe("WaitlistPage", () => {
           detail: "changed",
         },
       });
-      fakeApi.availability.reopenClosure.mockRejectedValueOnce(conflict);
+      fakeApi.availability.reopenClosureV2.mockRejectedValueOnce(conflict);
       vi.mocked(useStaffTonight).mockReturnValue(closedTonight);
       vi.mocked(useWaitlist).mockReturnValue({
         data: [],
@@ -557,7 +555,7 @@ describe("WaitlistPage", () => {
     });
 
     it("keeps a failed reopen in the notice, not in a toast (ADR-057)", async () => {
-      fakeApi.availability.reopenClosure.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      fakeApi.availability.reopenClosureV2.mockRejectedValueOnce(new TypeError("Failed to fetch"));
       vi.mocked(useStaffTonight).mockReturnValue(closedTonight);
       vi.mocked(useWaitlist).mockReturnValue({
         data: [],

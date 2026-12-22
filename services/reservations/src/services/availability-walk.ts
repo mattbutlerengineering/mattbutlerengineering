@@ -1,10 +1,4 @@
-import {
-  addDays,
-  localDateTimeOf,
-  runPipeline,
-  runPipelineV2,
-  serviceDayInstant,
-} from "@mbe/availability";
+import { addDays, localDateTimeOf, runPipelineV2, serviceDayInstant } from "@mbe/availability";
 import type { PipelineResult } from "@mbe/availability";
 import type { WalkQuery, WalkResult } from "@mbe/types";
 import { bookingWindow } from "./slot-rules.js";
@@ -42,9 +36,6 @@ function toWalkResult(query: WalkQuery, result: PipelineResult): WalkResult {
 /**
  * One request through the availability pipeline (ADR-037), with each gate's record. Read-only.
  * Callers must be inside the venue's context (`venueScoped`).
- *
- * The booking window is passed in as a plain fact for the guest channel; the phone channel skips
- * it (ADR-038). A past date is walked with no window, as the day trace does.
  */
 export async function walkAvailabilityRequest(
   venueId: string,
@@ -58,26 +49,21 @@ export async function walkAvailabilityRequest(
     if (error instanceof VenueNotFoundError) return { kind: "venue_not_found" };
     throw error;
   }
-  const { snapshot, snapshotV2, venueSettings } = loaded;
-  const timezone = snapshotV2 ? snapshotV2.timezone : snapshot.timezone;
-  const start = serviceDayInstant(query.date, minuteOf(query.time), timezone);
+  const { snapshot, venueSettings } = loaded;
+  const start = serviceDayInstant(query.date, minuteOf(query.time), snapshot.timezone);
   if (!start) return { kind: "nonexistent_time" };
 
-  const isPast = query.date < localDateTimeOf(now, timezone).date;
+  const isPast = query.date < localDateTimeOf(now, snapshot.timezone).date;
   const window = isPast
     ? undefined
     : (({ earliest, latestLocalDate }) => ({ earliest, latestLocalDate }))(
-        bookingWindow(venueSettings, now, timezone)
+        bookingWindow(venueSettings, now, snapshot.timezone)
       );
-  const result = snapshotV2
-    ? runPipelineV2(
-        snapshotV2,
-        { start, partySize: query.partySize, channel: query.channel },
-        now,
-        { window }
-      )
-    : runPipeline(snapshot, { start, partySize: query.partySize, channel: query.channel }, now, {
-        window,
-      });
+  const result = runPipelineV2(
+    snapshot,
+    { start, partySize: query.partySize, channel: query.channel },
+    now,
+    { window }
+  );
   return { kind: "ok", result: toWalkResult(query, result) };
 }

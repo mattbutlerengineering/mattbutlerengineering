@@ -2,14 +2,14 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } 
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { Skeleton, SkeletonGroup, Stack, Text } from "@mattbutlerengineering/rialto";
-import { resolveDay } from "@mbe/availability";
+import { resolveDayV2 } from "@mbe/availability";
 import { useVenue } from "../contexts/VenueContext.js";
-import { useAvailabilityConfig, useAvailabilityDays } from "../hooks/useAvailability.js";
+import { useAvailabilityDays } from "../hooks/useAvailability.js";
+import { useAvailabilityConfigV2 } from "../hooks/useAvailabilityV2.js";
 import { useVenueFloorPlanSections } from "../hooks/useFloorPlans.js";
 import { useNow } from "../hooks/useNow.js";
 import { minutesOfDayIn, venueDate } from "../utils/service-day.js";
 import { currentServiceDate } from "../utils/current-service-date.js";
-import { visibleSchedules } from "../components/availability/superseded-schedules.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { useManagerAccess } from "../hooks/useIsManager.js";
 import { useVenueTeam } from "../hooks/useVenueTeam.js";
@@ -31,16 +31,16 @@ import {
 } from "../components/availability/availability-address.js";
 import { closeTargetForDates } from "../components/availability/close-dialog-start.js";
 import { useAvailabilityScope } from "../hooks/useAvailabilityScope.js";
-import { ScheduleEditorDrawer } from "../components/availability/ScheduleEditorDrawer.js";
-import { type ScheduleEditorTarget } from "../components/availability/ScheduleEditorDrawer.js";
 import {
   shiftAnchor,
   visibleDates,
   type CalendarView,
 } from "../components/availability/calendar-dates.js";
-import { ClearChangesDialog } from "../components/availability/ClearChangesDialog.js";
+import {
+  ClearChangesDialog,
+  singleDateExceptionsFor,
+} from "../components/availability/ClearChangesDialog.js";
 import { UseScheduleDialog } from "../components/availability/UseScheduleDialog.js";
-import { ownSingleDateRules } from "../components/availability/selection-actions.js";
 import { GoToDateDialog } from "../components/availability/GoToDateDialog.js";
 import { shownOnlinePause } from "../components/availability/close-draft.js";
 import { OnlinePausedBanner } from "../components/availability/OnlinePausedBanner.js";
@@ -143,8 +143,6 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
   const [target, setTarget] = useState<OpenTarget>(openOn ? { date: openOn } : CLOSED);
   const openDate = target.date;
   const { openClose, openPause } = useAvailabilityScope();
-  // The schedule editor is the page's: the header ⋯ and the day drawer open it.
-  const [editor, setEditor] = useState<ScheduleEditorTarget | null>(null);
   const [goToOpen, setGoToOpen] = useState(false);
   // The day Go to date went to. The dialog hands focus back to its trigger a frame after it
   // closes, so focus moves to the day only once that has happened (see the effect below).
@@ -209,12 +207,8 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
       setTarget(next);
       if (next.date !== null && !next.fixedDates) setSelection([]);
       if (nextClosing) openClose(nextClosing.target, { onSaved: nextClosing.onSaved });
-      // The day drawer hands focus back to its calendar cell a frame after it closes, so the editor
-      // opens after that (two frames: the restore is queued once this move has rendered).
       if (id) {
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => setEditor({ mode: "edit", sourceId: id }))
-        );
+        void navigate(availabilityPath({ view: "schedules" }));
       }
     },
   });
@@ -235,7 +229,7 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
     from: dates[0] ?? anchor,
     to: dates.at(-1) ?? anchor,
   });
-  const config = useAvailabilityConfig({ venueId: selectedVenueId });
+  const config = useAvailabilityConfigV2({ venueId: selectedVenueId });
   // A section closure is named by its section on the calendar, the drawer and Special dates.
   const sectionRows = useVenueFloorPlanSections({ venueId: selectedVenueId });
   const sectionNames = useMemo(
@@ -313,7 +307,7 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
   const resolved = useMemo(
     () =>
       openDate !== null && config.data
-        ? resolveDay({ timezone: timeZone, config: config.data.config }, openDate)
+        ? resolveDayV2({ timezone: timeZone, config: config.data.config }, openDate)
         : undefined,
     [openDate, config.data, timeZone]
   );
@@ -336,9 +330,9 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
       { replace: true }
     );
   }, [tab, searchParams, setSearchParams]);
-  const regularSchedule = config.data?.config.schedules.find((s) => s.isRegular && !s.archivedAt);
-  // A Host keeps Go to date; the rest is the Manager's. While the role or the config
-  // is read the actions show disabled, and a config that failed to load has nothing to open.
+  const regularSchedule = config.data?.config.weeklySchedules.find(
+    (s) => s.isDefault && !s.archivedAt
+  );
   const headerActions =
     isManager && !config.data && config.error ? null : (
       <AvailabilityHeaderActions
@@ -349,10 +343,7 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
               onClose: () => openClose({ kind: "venue" }),
               onPause: !pause ? openPause : undefined,
               onCompareServices: () =>
-                void navigate(availabilityPath({ view: "seasonal", screen: "compare" })),
-              onDuplicateRegularWeek: regularSchedule
-                ? () => setEditor({ mode: "duplicate", sourceId: regularSchedule.id })
-                : undefined,
+                void navigate(`${availabilityPath({ view: "schedules" })}?view=compare`),
             }
           : {})}
         onGoToDate={() => setGoToOpen(true)}
@@ -420,13 +411,15 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
     // an open Friday cannot hide that Friday has hours; the drawer says when the dates differ.
     const loaded = config.data;
     const source = loaded
-      ? pickHoursSource(dates, (d) => resolveDay({ timezone: timeZone, config: loaded.config }, d))
+      ? pickHoursSource(dates, (d) =>
+          resolveDayV2({ timezone: timeZone, config: loaded.config }, d)
+        )
       : { date: dates[0] ?? null, differs: false };
     guard.request({ date: source.date, fixedDates: dates, hoursDiffer: source.differs });
   };
   const anchorSummary = days.data?.find((d) => d.serviceDate === anchor);
   // The schedule's own name, not the day's label ("Closed", "Special hours").
-  const anchorSchedule = config.data?.config.schedules.find(
+  const anchorSchedule = config.data?.config.weeklySchedules.find(
     (s) => s.id === anchorSummary?.scheduleId
   );
   const weekdayDates = futureDates(weekdayDatesInMonth(anchor), today);
@@ -492,9 +485,11 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
   // Superseded weeks hide by service date: after midnight on an overnight venue last night's week still runs.
   const serviceDate = config.data ? currentServiceDate(config.data.config, timeZone, now) : today;
   const activeScheduleCount = config.data
-    ? visibleSchedules(config.data.config, serviceDate).length
+    ? config.data.config.weeklySchedules.filter((s) => !s.archivedAt).length
     : 0;
-  const ownChangeCount = config.data ? ownSingleDateRules(config.data.config, selection).length : 0;
+  const ownChangeCount = config.data
+    ? singleDateExceptionsFor(config.data.config, selection).length
+    : 0;
   const clearSelection = () => {
     setSelection([]);
     setSelecting(false);
@@ -643,7 +638,8 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
         error={drawerFailure}
         onRetry={() => void config.refetch()}
         viewerRole={team?.viewerRole}
-        dateRules={config.data?.config.dateRules}
+        dateExceptions={config.data?.config.dateExceptions}
+        availabilityBlocks={config.data?.config.availabilityBlocks}
         sectionNames={sectionNames}
         onExplain={(date) => void navigate(availabilityPath({ view: "explain", date }))}
         editing={
@@ -727,20 +723,6 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
         }}
         onClose={() => setGoToOpen(false)}
       />
-      {editor && config.data && (
-        <ScheduleEditorDrawer
-          venueId={selectedVenueId}
-          state={config.data}
-          timezone={timeZone}
-          today={today}
-          mode={editor.mode}
-          {...(editor.sourceId ? { sourceScheduleId: editor.sourceId } : {})}
-          {...(editor.seed ? { seed: editor.seed } : {})}
-          onStale={() => void config.refetch()}
-          refreshError={config.error ? describeApiError(config.error).detail : null}
-          onClose={() => setEditor(null)}
-        />
-      )}
       {guard.element}
     </Stack>
   );

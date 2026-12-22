@@ -62,6 +62,9 @@ vi.mock("../hooks/useSSESync.js", () => ({
   useSSESync: () => ({ reconnect: vi.fn() }),
   useGuestSignals: () => new Map(),
 }));
+vi.mock("../hooks/useAvailabilityV2.js", () => ({
+  useAvailabilityConfigV2: () => ({ data: null }),
+}));
 vi.mock("../hooks/useAvailability.js", () => ({
   useAvailabilityConfig: () => ({ data: null }),
   useAvailabilityDays: () => ({ data: undefined }),

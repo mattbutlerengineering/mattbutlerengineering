@@ -1,11 +1,6 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type {
-  AvailabilityChangeSummary,
-  ClosureDecision,
-  ClosureImpact,
-  DateRule,
-} from "@mbe/types";
+import type { AvailabilityChangeSummary, ClosureDecision, ClosureImpact } from "@mbe/types";
 import {
   decisionsReady,
   outcomeCounts,
@@ -45,7 +40,7 @@ export interface DecisionsSend {
 }
 
 export interface DecisionsSessionOptions<Out> {
-  readonly rules: readonly DateRule[];
+  readonly rules: readonly { readonly id: string }[];
   /** Flow-owned: the impacts (one per row) and how to load them again. */
   readonly impact: {
     readonly data?: readonly ClosureImpact[];

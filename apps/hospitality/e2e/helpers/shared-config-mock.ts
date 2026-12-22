@@ -1,12 +1,16 @@
 import type { Page } from "@playwright/test";
-import { addDays, applyChanges } from "@mbe/availability";
-import type { AvailabilityConfig, AvailabilityConfigChanges, DateRule } from "@mbe/types";
+import { addDays, applyChangesV2 } from "@mbe/availability";
+import type {
+  AvailabilityConfigV2,
+  AvailabilityConfigV2Changes,
+  ClosureTargetV2,
+} from "@mbe/types";
 import { loadFixture } from "../api-mocks.js";
 import { serveDaysAndPreview } from "./engine-days-mock.js";
 
 /**
  * One availability venue held in memory for any number of pages (browser contexts): the config
- * (`GET`/`PUT …/availability/config`, closures saved through `POST …/closures/batch`), the days
+ * (`GET`/`PUT …/availability/v2/config`, closures saved through `POST …/availability/v2/closures/batch`), the days
  * and preview answered from it by the engine, and the holiday-decision routes
  * (`…/availability/holiday-decisions`). Playwright route handlers run in the test process, so
  * every page that calls `serveSharedConfig(page, store)` reads and writes the same `store`.
@@ -20,25 +24,25 @@ export interface DecisionCall {
 
 export interface ConfigPut {
   readonly expectedVersion: number;
-  readonly changes: AvailabilityConfigChanges;
+  readonly changes: AvailabilityConfigV2Changes;
 }
 
 export interface SharedConfigStore {
-  config: AvailabilityConfig;
+  config: AvailabilityConfigV2;
   version: number;
   /** `serviceDate` to the instant it was decided. */
   readonly decisions: Map<string, string>;
   readonly decisionCalls: DecisionCall[];
   readonly configPuts: ConfigPut[];
-  /** The bodies `POST …/closures/batch` carried. */
-  readonly batches: Array<{ items: Array<{ rule: DateRule }> }>;
+  /** The bodies `POST …/availability/v2/closures/batch` carried. */
+  readonly batches: Array<{ items: Array<{ target: ClosureTargetV2 }> }>;
   /** The next this many `PUT` decisions answer 404, as a server without the routes would. */
   failDecisionPuts: number;
   /** Reads of the decision list, to show a page asked once. */
   decisionReads: number;
 }
 
-export function createSharedConfig(config: AvailabilityConfig, version = 7): SharedConfigStore {
+export function createSharedConfig(config: AvailabilityConfigV2, version = 7): SharedConfigStore {
   return {
     config,
     version,
@@ -65,11 +69,11 @@ export async function serveSharedConfig(page: Page, store: SharedConfigStore): P
   const timezone = String(venues.data[0]?.ianaTimezone);
   const base = `**/api/v1/venues/${venueId}`;
 
-  await page.route(`${base}/availability/config`, (route) => {
+  await page.route(`${base}/availability/v2/config`, (route) => {
     if (route.request().method() === "PUT") {
       const body = route.request().postDataJSON() as ConfigPut;
       store.configPuts.push(body);
-      store.config = applyChanges(store.config, body.changes, new Date().toISOString());
+      store.config = applyChangesV2(store.config, body.changes, new Date().toISOString());
       store.version += 1;
       return route.fulfill(json({ version: store.version, changeId: `change-${store.version}` }));
     }
@@ -83,22 +87,30 @@ export async function serveSharedConfig(page: Page, store: SharedConfigStore): P
     route.fulfill(json({ total: 0, offset: 0, items: [], undoable: null }))
   );
 
-  await page.route(`${base}/closures/impact`, (route) =>
+  await page.route(`${base}/availability/v2/closures/impact`, (route) =>
     route.fulfill(json({ reservations: 0, covers: 0, depositsHeld: 0, groups: [] }))
   );
-  await page.route(`${base}/closures/batch`, (route) => {
-    const body = route.request().postDataJSON() as { items: Array<{ rule: DateRule }> };
+  await page.route(`${base}/availability/v2/closures/batch`, (route) => {
+    const body = route.request().postDataJSON() as { items: Array<{ target: ClosureTargetV2 }> };
     store.batches.push(body);
+    const addedExceptions = body.items.flatMap((item) =>
+      item.target.kind === "exception" ? [item.target.exception] : []
+    );
+    const addedBlocks = body.items.flatMap((item) =>
+      item.target.kind === "block" ? [item.target.block] : []
+    );
     store.config = {
       ...store.config,
-      dateRules: [...store.config.dateRules, ...body.items.map((item) => item.rule)],
+      dateExceptions: [...store.config.dateExceptions, ...addedExceptions],
+      availabilityBlocks: [...store.config.availabilityBlocks, ...addedBlocks],
     };
     store.version += 1;
     return route.fulfill(
       json({
         version: store.version,
         results: body.items.map((item) => ({
-          ruleId: item.rule.id,
+          ruleId:
+            item.target.kind === "exception" ? item.target.exception.id : item.target.block.id,
           version: store.version,
           changeId: `change-${store.version}`,
           outcomes: { cancel: 0, move: 0, keep_notify: 0, keep_silent: 0 },

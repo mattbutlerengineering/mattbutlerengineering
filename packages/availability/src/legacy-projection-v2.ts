@@ -1,6 +1,13 @@
 import type { AvailabilityConfigV2 } from "@mbe/types";
-import type { LegacyDayHours, LegacyOperatingHours } from "./legacy-projection.js";
 import { MINUTES_PER_DAY, WEEKDAYS, type ServiceDate, type Weekday } from "./types.js";
+
+export interface LegacyDayHours {
+  open: string;
+  close: string;
+  closed?: boolean;
+}
+
+export type LegacyOperatingHours = Record<Weekday, LegacyDayHours>;
 
 /**
  * Projects the legacy `Venue.operatingHours` JSON column from a V2 availability

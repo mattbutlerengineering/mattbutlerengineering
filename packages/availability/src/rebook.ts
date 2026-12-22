@@ -1,36 +1,15 @@
 import { addDays } from "./civil-date.js";
+import { listSlotsV2 } from "./engine-v2.js";
 import { localDateTimeOf } from "./instant.js";
-import { listSlots } from "./pipeline/list-slots.js";
 import type { TraceWindow } from "./pipeline/run-pipeline.js";
-import type { BookingSnapshot, Slot } from "./slots.js";
+import type { BookingSnapshotV2 } from "./resolve-day-v2.js";
+import type { Slot } from "./slots.js";
 import { MINUTES_PER_DAY } from "./types.js";
-
-/**
- * Rebooking offers for a guest whose booking a closure cancelled (SC Rebooking
- * offer): up to 3 open online slots for the same party size within 14 days,
- * nearest the original time of day.
- *
- * Ranking, fully deterministic:
- * 1. Spread across days — every day's best slot outranks any day's second-best.
- * 2. Nearest venue-local time of day to the original, measured on the 24-hour
- *    clock in both directions (00:30 is 60 minutes from 23:30).
- * 3. Earlier instant first (an earlier day, then the earlier of two equally
- *    near times).
- * The chosen offers are returned in chronological order. The 14-day window is
- * the 14 service dates starting at `now`'s venue-local date, plus the day
- * before it, whose past-midnight seatings may still be ahead (ADR-029); only
- * slots strictly after `now` count. When the caller supplies the venue's
- * booking window, Gate 2 of the pipeline drops slots outside it before ranking.
- */
 
 export const MAX_REBOOK_OFFERS = 3;
 export const REBOOK_WINDOW_DAYS = 14;
 
-/**
- * The id of a rebooking offer: the slot's start instant. The single source of
- * the format, shared by the manage page's offers and the `rebook=` link a
- * closure message carries, so the two can never drift apart.
- */
+/** The id of a rebooking offer: the slot's start instant. */
 export function rebookOfferId(start: Date): string {
   return start.toISOString();
 }
@@ -62,7 +41,6 @@ function compareRanked(a: Ranked, b: Ranked): number {
   );
 }
 
-/** One service date's open slots, best first, each tagged with its rank within the day. */
 function rankDay(slots: Slot[], originalMinute: number, timezone: string): Ranked[] {
   return slots
     .map((slot) => ({
@@ -75,7 +53,7 @@ function rankDay(slots: Slot[], originalMinute: number, timezone: string): Ranke
 }
 
 export function rebookOffers(
-  snapshot: BookingSnapshot,
+  snapshot: BookingSnapshotV2,
   reservation: RebookReservation,
   now: Date,
   window?: TraceWindow
@@ -91,7 +69,7 @@ export function rebookOffers(
 
   const chosen = Array.from({ length: REBOOK_WINDOW_DAYS + 1 }, (_, i) => addDays(today, i - 1))
     .flatMap((date) => {
-      const open = listSlots(
+      const open = listSlotsV2(
         snapshot,
         date,
         reservation.partySize,

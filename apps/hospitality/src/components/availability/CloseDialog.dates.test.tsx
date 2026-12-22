@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, it, expect, vi } from "vitest";
 import { screen, within, fireEvent, waitFor } from "@testing-library/react";
-import type { AvailabilityConfigState, DateRule } from "@mbe/types";
+import type { AvailabilityBlock, AvailabilityConfigV2State, DateException } from "@mbe/types";
 
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("../../hooks/useApiClient.js", async () => {
@@ -27,10 +27,10 @@ import {
   type SentClosure,
 } from "./close-dialog-api-test-helpers.js";
 import { fakeApi } from "./closure-api-test-helpers.js";
-import { EARLY_DINNER, fixtureConfig } from "./resolved-day-fixtures.js";
+import { fixtureConfigV2 } from "./test-fixture-v2.js";
 
-const create = fakeApi.availability.createClosure;
-const createMany = fakeApi.availability.createClosures;
+const create = fakeApi.availability.createClosureV2;
+const createMany = fakeApi.availability.createClosuresV2;
 
 const SAVED = {
   ruleId: "r",
@@ -58,12 +58,15 @@ describe("CloseDialog: wording and options (#7978)", () => {
   });
 
   /** The fixture week with its dinner running to 2:00 AM (minute 1560 of the service day). */
-  function overnightState(...rules: DateRule[]): AvailabilityConfigState {
-    const base = fixtureConfig(...rules);
+  function overnightState(
+    dateExceptions: readonly DateException[] = [],
+    availabilityBlocks: readonly AvailabilityBlock[] = []
+  ): AvailabilityConfigV2State {
+    const base = fixtureConfigV2({ weekdays: [5], dateExceptions, availabilityBlocks });
     return {
       config: {
         ...base,
-        scheduleServices: base.scheduleServices.map((s) => ({ ...s, closesAt: 1560 })),
+        weeklyScheduleServices: base.weeklyScheduleServices.map((s) => ({ ...s, closesAt: 1560 })),
       },
       version: 7,
       source: "rows",
@@ -78,7 +81,11 @@ describe("CloseDialog: wording and options (#7978)", () => {
     await pickTime("Close early at 1:00 AM (next day)", dialog);
     fireEvent.click(within(dialog).getByTestId("close-primary"));
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
-    expect(sent(create)[0]!.body.rule.window).toEqual({ version: 1, from: 1500, to: 2880 });
+    expect(sent(create)[0]!.body.target.block.window).toEqual({
+      version: 1,
+      from: 1500,
+      to: 2880,
+    });
   });
 
   it("offers them from the closure's first real date, not the From date of a repeat (#7978)", async () => {
@@ -113,26 +120,15 @@ describe("CloseDialog: wording and options (#7978)", () => {
 
   describe("a closure whose days do not all run past midnight (#7978)", () => {
     /** Friday, dinner to 2:00 AM; every other day, dinner to 11:00 PM. */
-    function fridayRunsLate(): AvailabilityConfigState {
+    function fridayRunsLate(): AvailabilityConfigV2State {
       const base = overnightState().config;
-      const dinner = fixtureConfig().scheduleServices.find(
-        (s) => s.venueServiceId === "vs-dinner"
-      )!;
+      const dinner = fixtureConfigV2({
+        weekdays: [0, 1, 2, 3, 4, 6],
+      }).weeklyScheduleServices.filter((s) => s.venueServiceId === "vs-dinner");
       return {
         config: {
           ...base,
-          schedules: [
-            ...base.schedules,
-            { id: "week", name: "Week", kind: "regular", isRegular: false },
-          ],
-          scheduleServices: [
-            ...base.scheduleServices,
-            { ...dinner, id: "ss-week", scheduleId: "week" },
-          ],
-          assignments: [
-            ...base.assignments,
-            { id: "as-week", scheduleId: "week", weekdays: [0, 1, 2, 3, 4, 6], precedence: 1 },
-          ],
+          weeklyScheduleServices: [...base.weeklyScheduleServices, ...dinner],
         },
         version: 7,
         source: "rows",
@@ -172,7 +168,7 @@ describe("CloseDialog: wording and options (#7978)", () => {
       expect(within(dialog).getByText(/comes before opening/)).toBeTruthy();
       fireEvent.click(within(dialog).getByTestId("close-primary"));
       await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
-      expect(sent(create)[0]!.body.rule.window).toBeNull();
+      expect(sent(create)[0]!.body.target.block.window).toBeNull();
     });
 
     it("reads a repeat's Friday, not only its first Monday", async () => {
@@ -260,8 +256,15 @@ describe("CloseDialog: wording and options (#7978)", () => {
   });
 
   it("warns that a range replaces the special hours inside it, not only on its first day", async () => {
-    const special: DateRule = { ...EARLY_DINNER, id: "sh", startsOn: FRIDAY, endsOn: FRIDAY };
-    await renderDialog({ state: overnightState(special), initialDate: "2026-12-24" });
+    const special: DateException = {
+      id: "sh",
+      kind: "different_hours",
+      startsOn: FRIDAY,
+      endsOn: FRIDAY,
+      source: "manual",
+      services: { version: 1, services: [] },
+    };
+    await renderDialog({ state: overnightState([special]), initialDate: "2026-12-24" });
     expect(screen.queryByText(/has special hours/)).toBeNull();
     await whenIs("Date range");
     await pickTo("2026-12-27");
@@ -384,7 +387,10 @@ describe("CloseDialog: several dates (#7981)", () => {
   });
   const outcomes = (cancel: number) => ({ cancel, move: 0, keep_notify: 0, keep_silent: 0 });
   type SentMany = {
-    items: { rule: DateRule; decisions: { groupKey: string; action: string }[] }[];
+    items: {
+      target: { kind: "block"; block: AvailabilityBlock };
+      decisions: { groupKey: string; action: string }[];
+    }[];
   };
 
   beforeAll(() => {
@@ -431,19 +437,18 @@ describe("CloseDialog: several dates (#7981)", () => {
     const { body } = sent<SentClosure & SentMany>(createMany)[0]!;
     expect(body.expectedVersion).toBe(7);
     // One single-date closure rule each, in date order, with distinct ids and the shared message.
-    expect(body.items.map((i) => [i.rule.startsOn, i.rule.endsOn])).toEqual([
+    expect(body.items.map((i) => [i.target.block.startsOn, i.target.block.endsOn])).toEqual([
       [DATE, DATE],
       [DEC25, DEC25],
     ]);
-    expect(new Set(body.items.map((i) => i.rule.id)).size).toBe(2);
-    for (const { rule, decisions } of body.items) {
-      expect(rule).toMatchObject({
-        kind: "closure",
+    expect(new Set(body.items.map((i) => i.target.block.id)).size).toBe(2);
+    for (const { target, decisions } of body.items) {
+      expect(target.block).toMatchObject({
         targetKind: "venue",
         window: null,
         guestMessage: "Closed for the holiday",
       });
-      expect(rule.repeat).toBeUndefined();
+      expect(target.block.repeatWeekdays).toEqual([]);
       expect(decisions).toEqual([]);
     }
     expect(await screen.findByText("2 dates closed")).toBeTruthy();
@@ -536,7 +541,7 @@ describe("CloseDialog: several dates (#7981)", () => {
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     const { body } = sent<SentMany>(createMany)[0]!;
-    expect(body.items.map((i) => i.rule.startsOn)).toEqual([DATE, DEC25]);
+    expect(body.items.map((i) => i.target.block.startsOn)).toEqual([DATE, DEC25]);
     expect(body.items[0]!.decisions.map((d) => [d.groupKey, d.action])).toEqual([
       [`${DATE}:closed`, "cancel"],
     ]);
@@ -564,22 +569,26 @@ describe("CloseDialog: several dates (#7981)", () => {
     await waitFor(() => expect(createMany).toHaveBeenCalledTimes(1));
     fireEvent.click(await screen.findByRole("button", { name: "Close 2 dates" }));
     await waitFor(() => expect(createMany).toHaveBeenCalledTimes(2));
-    const [first, second] = sent<{ items: { rule: { id: string } }[] }>(createMany);
+    const [first, second] = sent<{ items: { target: { block: { id: string } } }[] }>(createMany);
     expect(second!.idempotencyKey).toBe(first!.idempotencyKey);
-    expect(second!.body.items.map((i) => i.rule.id)).toEqual(
-      first!.body.items.map((i) => i.rule.id)
+    expect(second!.body.items.map((i) => i.target.block.id)).toEqual(
+      first!.body.items.map((i) => i.target.block.id)
     );
   });
 
   it("warns about special hours on any of the dates, and about a date already closed", async () => {
-    const state: AvailabilityConfigState = {
-      config: fixtureConfig({
-        id: "sp",
-        kind: "special_hours",
-        targetKind: "venue",
-        startsOn: DEC25,
-        endsOn: DEC25,
-        payload: { version: 1, services: [] },
+    const state: AvailabilityConfigV2State = {
+      config: fixtureConfigV2({
+        dateExceptions: [
+          {
+            id: "sp",
+            kind: "different_hours",
+            startsOn: DEC25,
+            endsOn: DEC25,
+            services: { version: 1, services: [] },
+            source: "manual",
+          },
+        ],
       }),
       version: 7,
       source: "rows",

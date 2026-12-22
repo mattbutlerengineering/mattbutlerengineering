@@ -6,51 +6,57 @@ vi.mock("./database.js", () => ({ prisma: {} }));
 
 const { setTonight, endTonight } = await import("./tonight-command.js");
 
-/**
- * Pins the whole `availabilityChange` row a Tonight set and end write, on the shared store fake.
- * The expected rows were captured from the command as it stood before it moved onto
- * `commitSave` (origin/main d26c9259c), so the move is provably byte-identical.
- */
-
 const NOW = new Date("2026-10-25T19:00:00.000Z"); // Sun Oct 25, noon in Los Angeles
 const HOST = { isManager: false, actorId: "host-1", actorName: "Hana" };
 
 const body = (change: SetTonightBody["change"], patch: Partial<SetTonightBody> = {}) =>
   ({ expectedVersion: 4, ruleId: "t-new", change, decisions: [], ...patch }) as SetTonightBody;
 
-describe("Tonight audit rows", () => {
+describe("Tonight audit rows (V2)", () => {
   it("writes the whole set row for a pause", async () => {
-    const store: Store = { version: 4, dateRules: [], changes: [] };
+    const store: Store = { version: 4, dateExceptions: [], availabilityBlocks: [], changes: [] };
     await setTonight(
       { venueId: "v", caller: HOST, body: body({ type: "pause_online" }), now: NOW },
       availabilityStore(store).client,
-      { createClosure: vi.fn() as never }
+      { createClosureV2: vi.fn() as never }
     );
 
     expect(store.changes).toEqual([EXPECTED_SET]);
   });
 
   it("writes the whole end row, version bumped from the current one", async () => {
-    const store: Store = { version: 4, dateRules: [], changes: [] };
-    const client = availabilityStore(store).client;
+    const store: Store = { version: 4, dateExceptions: [], availabilityBlocks: [], changes: [] };
+    const { client, tx } = availabilityStore(store);
+    const origCreate = tx.availabilityBlock.create;
+    tx.availabilityBlock.create = vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+      const win =
+        data["window"] && typeof data["window"] === "object" && "from" in data["window"]
+          ? data["window"]
+          : null;
+      return origCreate({ data: { ...data, window: win } });
+    });
     await setTonight(
       { venueId: "v", caller: HOST, body: body({ type: "pause_online" }), now: NOW },
       client,
-      { createClosure: vi.fn() as never }
+      { createClosureV2: vi.fn() as never }
     );
 
-    await endTonight({ venueId: "v", ruleId: "t-new", caller: HOST, now: NOW }, client);
+    const ended = await endTonight(
+      { venueId: "v", ruleId: "t-new", caller: HOST, now: NOW },
+      client
+    );
 
+    expect(ended).toMatchObject({ kind: "ended", result: { version: 6 } });
     expect(store.changes[1]).toEqual(EXPECTED_END);
   });
 });
 
 const NO_ROWS = {
-  assignments: [],
-  dateRules: [],
-  scheduleServices: [],
-  schedules: [],
   venueServices: [],
+  weeklySchedules: [],
+  weeklyScheduleServices: [],
+  dateExceptions: [],
+  availabilityBlocks: [],
 };
 
 const EXPECTED_SET = {
@@ -64,9 +70,9 @@ const EXPECTED_SET = {
   affectedFrom: new Date("2026-10-25T00:00:00.000Z"),
   affectedTo: new Date("2026-10-25T00:00:00.000Z"),
   inverse: {
-    version: 1,
+    version: 2,
     operatingHours: null,
-    remove: { ...NO_ROWS, dateRules: ["t-new"] },
+    remove: { ...NO_ROWS, availabilityBlocks: ["t-new"] },
     restore: NO_ROWS,
     tonight: { ruleId: "t-new", version: 5 },
   },
@@ -84,29 +90,26 @@ const EXPECTED_END = {
   affectedFrom: new Date("2026-10-25T00:00:00.000Z"),
   affectedTo: new Date("2026-10-25T00:00:00.000Z"),
   inverse: {
-    version: 1,
+    version: 2,
     operatingHours: null,
     remove: NO_ROWS,
     restore: {
       ...NO_ROWS,
-      dateRules: [
+      availabilityBlocks: [
         {
           id: "t-new",
-          kind: "tonight",
-          targetKind: "booking",
-          bookingTypes: ["online"],
-          venueServiceId: null,
-          tableIds: [],
-          sectionId: null,
-          payload: { version: 1, stop: { from: 0, to: 2880 } },
+          targetKind: "channel",
+          channels: ["online"],
           startsOn: "2026-10-25",
           endsOn: "2026-10-25",
-          expiresAt: "2026-10-26T07:00:00.000Z",
-          repeat: null,
+          repeatWeekdays: [],
+          excludedDates: [],
           window: null,
-          seriesId: null,
+          source: "tonight",
+          expiresAt: "2026-10-26T07:00:00.000Z",
           guestMessage: null,
           staffNote: null,
+          deletedAt: null,
         },
       ],
     },

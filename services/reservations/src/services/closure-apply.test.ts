@@ -19,11 +19,12 @@ const DATE = new Date("2026-11-01T00:00:00Z");
 const SNAPSHOT = {
   timezone: "UTC",
   config: {
-    schedules: [],
     venueServices: [],
-    scheduleServices: [],
-    assignments: [],
-    dateRules: [],
+    weeklySchedules: [],
+    weeklyScheduleServices: [],
+    dateExceptions: [],
+    availabilityBlocks: [],
+    availabilityBlockTables: [],
   },
 };
 

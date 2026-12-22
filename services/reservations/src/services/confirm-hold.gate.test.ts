@@ -48,21 +48,19 @@ const VENUE = {
 
 const closure = {
   id: "r-closed",
-  kind: "closure",
-  targetKind: "venue",
-  venueServiceId: null,
-  bookingTypes: [],
+  kind: "closed",
   startsOn: d("2026-11-05"),
   endsOn: d("2026-11-05"),
-  repeat: null,
-  window: null,
-  payload: {},
-  useScheduleId: null,
-  seriesId: null,
+  scheduleId: null,
+  services: null,
+  pacingCap: null,
+  bookingOpensAt: null,
+  source: "manual",
+  holidayKey: null,
   guestMessage: "Closed for a private event",
   staffNote: null,
   expiresAt: null,
-  tables: [],
+  deletedAt: null,
 };
 
 type Row = Record<string, unknown>;
@@ -71,7 +69,7 @@ type Row = Record<string, unknown>;
 interface World {
   /** The venue's `settings` column. */
   settings?: unknown;
-  dateRules: unknown[];
+  dateExceptions: unknown[];
   holds: Row[];
   reservations: Row[];
 }
@@ -83,45 +81,35 @@ function makeTx(world: World) {
     $executeRaw: vi.fn().mockResolvedValue(0),
     $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
     venue: { findUnique: vi.fn(async () => ({ ...VENUE, settings: world.settings ?? null })) },
-    schedule: rows(() => [
+    weeklySchedule: rows(() => [
       {
-        id: "s1",
+        id: "ws1",
         venueId: "v1",
         name: "Regular",
-        kind: "regular",
-        isRegular: true,
+        isDefault: true,
         archivedAt: null,
       },
     ]),
     venueService: rows(() => [
       { id: "vs1", venueId: "v1", name: "Dinner", position: 0, archivedAt: null },
     ]),
-    scheduleService: rows(() => [
-      {
-        id: "ss1",
+    weeklyScheduleService: rows(() =>
+      [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+        id: `wss-${weekday}`,
         venueId: "v1",
-        scheduleId: "s1",
+        weeklyScheduleId: "ws1",
         venueServiceId: "vs1",
+        weekday,
         opensAt: 1020,
         lastSeatingAt: 1260,
         closesAt: 1320,
         seating: { version: 1, interval: 15 },
         bookingTypes: ["online", "phone"],
         rules: {},
-      },
-    ]),
-    scheduleAssignment: rows(() => [
-      {
-        id: "a1",
-        venueId: "v1",
-        scheduleId: "s1",
-        weekdays: [0, 1, 2, 3, 4, 5, 6],
-        startsOn: null,
-        endsOn: null,
-        precedence: 0,
-      },
-    ]),
-    dateRule: rows(() => world.dateRules),
+      }))
+    ),
+    dateException: rows(() => world.dateExceptions),
+    availabilityBlock: rows(() => []),
     table: rows(() => [
       {
         id: "t1",
@@ -174,7 +162,7 @@ describe("booking gate on the hold path", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
-    world = { dateRules: [], holds: [], reservations: [] };
+    world = { dateExceptions: [], holds: [], reservations: [] };
     vi.mocked(prisma.venue.findUnique).mockResolvedValue(VENUE as never);
     vi.mocked(prisma.table.findUnique).mockResolvedValue({
       venueId: "v1",
@@ -214,7 +202,7 @@ describe("booking gate on the hold path", () => {
   it("fails the confirm when a closure is saved between hold and confirm, consuming the hold", async () => {
     expect((await createHold()).success).toBe(true);
 
-    world.dateRules = [closure];
+    world.dateExceptions = [closure];
     const result = await confirmHold({
       holdId: "hold-1",
       sessionId: "session-1",
@@ -257,7 +245,7 @@ describe("booking gate on the hold path", () => {
   });
 
   it("refuses the hold itself once the closure is saved", async () => {
-    world.dateRules = [closure];
+    world.dateExceptions = [closure];
 
     const result = await createHold();
 

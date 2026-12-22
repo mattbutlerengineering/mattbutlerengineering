@@ -20,21 +20,21 @@ export function useTodayLine(
   venueId: string | null | undefined,
   bannerShowsOnline: boolean
 ): TodayLineState {
-  const { serviceDate, config, rules, summary, readStatus, refetch } = useStaffTonight(venueId);
+  const { serviceDate, config, summary, readStatus, refetch } = useStaffTonight(venueId);
   const sections = useVenueFloorPlanSections({ venueId: venueId ?? null });
   const now = useNow();
   const model = useMemo(() => {
-    if (!summary || !serviceDate) return null;
+    if (!summary || !serviceDate || !config) return null;
     return todayLine({
       serviceDate,
       summary,
-      rules,
+      config,
       now,
-      serviceNames: new Map((config?.venueServices ?? []).map((v) => [v.id, v.name])),
+      serviceNames: new Map(config.venueServices.map((v) => [v.id, v.name])),
       sectionNames: new Map((sections.data ?? []).map((s) => [s.id, s.name])),
       bannerShowsOnline,
     });
-  }, [serviceDate, summary, rules, now, config, sections.data, bannerShowsOnline]);
+  }, [serviceDate, summary, config, now, sections.data, bannerShowsOnline]);
   return {
     status: model ? "ready" : readStatus === "error" ? "error" : "loading",
     model,

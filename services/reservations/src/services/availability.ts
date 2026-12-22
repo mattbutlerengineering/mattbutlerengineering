@@ -12,19 +12,12 @@ import type {
 } from "@mbe/types";
 import {
   addDays,
-  blockedTableIdsAt,
   blockedTableIdsAtV2,
-  conflictBufferAt,
   conflictBufferAtV2,
   filterSuitableCombinations,
-  freeCombinations,
-  listSlots,
   listSlotsV2,
-  localDateTimeOf,
-  resolveDay,
-  resolveDayV2,
+  selectBestCombination,
   serviceDayInstant,
-  type BookingSnapshot,
   type BookingSnapshotV2,
   type ResolvedCombinationMatch,
   type Slot,
@@ -37,6 +30,7 @@ import {
   filterSuitableTables,
   bookingWindow,
   activeHoldWindow,
+  checkTableConflict,
   serviceDayConflictWindow,
   NOT_BOOKED_STATUSES,
   type ReservationSlim,
@@ -48,7 +42,7 @@ import {
   type LoadedSnapshot,
   type SnapshotLogger,
 } from "./availability-snapshot.js";
-import { dayNotices, dayNoticesV2 } from "./availability-notices.js";
+import { dayNoticesV2 } from "./availability-notices.js";
 import { partySizeBoundsBySlot, slotKey } from "./slot-party-sizes.js";
 import { computeWaitlistEligibleTimes } from "./time-waitlist-eligibility.js";
 
@@ -123,64 +117,47 @@ function stripDurationRules<R extends { durationRules?: unknown }>(
  * A staff-supplied duration (or experience duration) replaces both venue-level
  * and per-service `durationRules` for this party, without mutating the snapshot.
  */
-function withDuration<S extends BookingSnapshot | BookingSnapshotV2>(
-  snapshot: S,
+function withDuration(
+  snapshot: BookingSnapshotV2,
   partySize: number,
   durationMinutes: number | undefined
-): S {
+): BookingSnapshotV2 {
   if (durationMinutes === undefined) return snapshot;
   const rule = { minPartySize: partySize, maxPartySize: partySize, durationMinutes };
   const settings = { ...snapshot.settings, durationRules: [rule] };
-  if ("weeklyScheduleServices" in snapshot.config) {
-    const v2 = snapshot as BookingSnapshotV2;
-    return {
-      ...v2,
-      settings,
-      config: {
-        ...v2.config,
-        weeklyScheduleServices: v2.config.weeklyScheduleServices.map((s) =>
-          s.rules?.durationRules !== undefined ? { ...s, rules: stripDurationRules(s.rules) } : s
-        ),
-        dateExceptions: v2.config.dateExceptions.map((e) =>
-          e.kind === "different_hours" &&
-          e.services != null &&
-          e.services.services.some((s) => s.rules?.durationRules !== undefined)
-            ? {
-                ...e,
-                services: {
-                  ...e.services,
-                  services: e.services.services.map((s) =>
-                    s.rules?.durationRules !== undefined
-                      ? { ...s, rules: stripDurationRules(s.rules) }
-                      : s
-                  ),
-                },
-              }
-            : e
-        ),
-      },
-    } as S;
-  }
-  const v1 = snapshot as BookingSnapshot;
   return {
-    ...v1,
+    ...snapshot,
     settings,
     config: {
-      ...v1.config,
-      scheduleServices: v1.config.scheduleServices.map((s) =>
+      ...snapshot.config,
+      weeklyScheduleServices: snapshot.config.weeklyScheduleServices.map((s) =>
         s.rules?.durationRules !== undefined ? { ...s, rules: stripDurationRules(s.rules) } : s
       ),
+      dateExceptions: snapshot.config.dateExceptions.map((e) =>
+        e.kind === "different_hours" &&
+        e.services != null &&
+        e.services.services.some((s) => s.rules?.durationRules !== undefined)
+          ? {
+              ...e,
+              services: {
+                ...e.services,
+                services: e.services.services.map((s) =>
+                  s.rules?.durationRules !== undefined
+                    ? { ...s, rules: stripDurationRules(s.rules) }
+                    : s
+                ),
+              },
+            }
+          : e
+      ),
     },
-  } as S;
+  };
 }
 
 /** Venue service id → current name. Empty for legacy venues: their service ids change on every read. */
 function serviceNames(loaded: LoadedSnapshot): ReadonlyMap<string, string> {
   if (loaded.source !== "rows") return new Map();
-  const list = loaded.snapshotV2
-    ? loaded.snapshotV2.config.venueServices
-    : loaded.snapshot.config.venueServices;
-  return new Map(list.map((v) => [v.id, v.name]));
+  return new Map(loaded.snapshot.config.venueServices.map((v) => [v.id, v.name]));
 }
 
 function toTimeSlot(
@@ -224,10 +201,7 @@ function toTimeSlot(
  * snapshot holds every booking of up to 61 days, and `listSlots` scans all of them
  * for every seating; the results are the same either way.
  */
-function dayView<S extends Pick<BookingSnapshot, "timezone" | "reservations" | "holds">>(
-  snapshot: S,
-  date: string
-): S {
+function dayView(snapshot: BookingSnapshotV2, date: string): BookingSnapshotV2 {
   const from = serviceDayInstant(addDays(date, -1), 0, snapshot.timezone);
   const to = serviceDayInstant(addDays(date, 2), 0, snapshot.timezone);
   // A zone whose clocks skip midnight has no such instant; keep everything.
@@ -250,62 +224,29 @@ function listDay(
   sectionId?: string
 ) {
   const { venueSettings } = loaded;
-  if (loaded.snapshotV2) {
-    const snapshotV2 = dayView(loaded.snapshotV2, date);
-    const { earliest, latestLocalDate } = bookingWindow(venueSettings, now, snapshotV2.timezone, {
-      member,
-    });
-    const windowed = listSlotsV2(snapshotV2, date, partySize, "online", now, sectionId, {
-      window: { earliest, latestLocalDate },
-    });
-    const hasSuitable =
-      filterSuitableTables(snapshotV2.tables, partySize, sectionId).length > 0 ||
-      filterSuitableCombinations(snapshotV2.combinations, snapshotV2.tables, partySize, sectionId)
-        .length > 0;
-    return {
-      demandSlots: windowed,
-      offered: hasSuitable ? windowed : [],
-      seatingCount: () =>
-        windowed.length > 0
-          ? windowed.length
-          : listSlotsV2(snapshotV2, date, partySize, "online", now, sectionId).length,
-    };
-  }
-  const snapshot = dayView(loaded.snapshot, date);
-  const { earliest, latestLocalDate } = bookingWindow(venueSettings, now, snapshot.timezone, {
+  const snapshotV2 = dayView(loaded.snapshot, date);
+  const { earliest, latestLocalDate } = bookingWindow(venueSettings, now, snapshotV2.timezone, {
     member,
   });
-  const windowed = listSlots(snapshot, date, partySize, "online", now, sectionId, {
+  const windowed = listSlotsV2(snapshotV2, date, partySize, "online", now, sectionId, {
     window: { earliest, latestLocalDate },
   });
-  // No table could ever seat the party: offer no times at all, as before the engine.
   const hasSuitable =
-    filterSuitableTables(snapshot.tables, partySize, sectionId).length > 0 ||
-    filterSuitableCombinations(snapshot.combinations, snapshot.tables, partySize, sectionId)
+    filterSuitableTables(snapshotV2.tables, partySize, sectionId).length > 0 ||
+    filterSuitableCombinations(snapshotV2.combinations, snapshotV2.tables, partySize, sectionId)
       .length > 0;
   return {
     demandSlots: windowed,
     offered: hasSuitable ? windowed : [],
-    // Closure notices ask whether closures left any online seating on the day,
-    // regardless of the guest's advance booking window (computed lazily only when a rule closes the date).
     seatingCount: () =>
       windowed.length > 0
         ? windowed.length
-        : listSlots(snapshot, date, partySize, "online", now, sectionId).length,
+        : listSlotsV2(snapshotV2, date, partySize, "online", now, sectionId).length,
   };
 }
 
 function noticesFor(loaded: LoadedSnapshot, date: string, seatingCount: number | (() => number)) {
-  if (loaded.snapshotV2) {
-    return dayNoticesV2(
-      loaded.snapshotV2,
-      date,
-      loaded.venueSettings?.phone ?? null,
-      seatingCount,
-      loaded.unconfigured
-    );
-  }
-  return dayNotices(
+  return dayNoticesV2(
     loaded.snapshot,
     date,
     loaded.venueSettings?.phone ?? null,
@@ -320,14 +261,11 @@ function withTimedLoaded(
   durationOverride: number | undefined
 ): LoadedSnapshot {
   if (durationOverride === undefined) return loaded;
+  const updated = withDuration(loaded.snapshot, partySize, durationOverride);
   return {
     ...loaded,
-    ...(loaded.snapshotV2
-      ? { snapshotV2: withDuration(loaded.snapshotV2, partySize, durationOverride) }
-      : {}),
-    get snapshot(): BookingSnapshot {
-      return withDuration(loaded.snapshot, partySize, durationOverride);
-    },
+    snapshot: updated,
+    snapshotV2: updated,
   };
 }
 
@@ -394,10 +332,7 @@ async function getDayAvailability(
             table: table.name,
             time: slot.start.toISOString(),
             end: new Date(+slot.start + experience.durationMinutes * 60000).toISOString(),
-            buffer:
-              (loaded.snapshotV2
-                ? conflictBufferAtV2(loaded.snapshotV2, slot.start)?.forNew
-                : conflictBufferAt(loaded.snapshot, slot.start)?.forNew) ?? 0,
+            buffer: conflictBufferAtV2(loaded.snapshot, slot.start)?.forNew ?? 0,
           });
         }
       }
@@ -490,9 +425,7 @@ async function getClosedDates(
 
   return dates.flatMap((date) => {
     const seatingCount = () =>
-      loaded.snapshotV2
-        ? listSlotsV2(dayView(loaded.snapshotV2, date), date, partySize, "online", now).length
-        : listSlots(dayView(loaded.snapshot, date), date, partySize, "online", now).length;
+      listSlotsV2(dayView(loaded.snapshot, date), date, partySize, "online", now).length;
     const { closure } = noticesFor(loaded, date, seatingCount);
     return closure ? [{ date, closure }] : [];
   });
@@ -515,16 +448,8 @@ async function findBestTable(
   const loaded = await loadOrNull(venueId, addDays(date, -1), date, new Date(), {});
   // A hold must not pick a table the gate would refuse: one a venue block covers, or one
   // still inside its service's buffer after the booking before it.
-  const blocked = loaded
-    ? loaded.snapshotV2
-      ? blockedTableIdsAtV2(loaded.snapshotV2, startTime)
-      : blockedTableIdsAt(loaded.snapshot, startTime)
-    : new Set<string>();
-  const buffer = loaded
-    ? loaded.snapshotV2
-      ? conflictBufferAtV2(loaded.snapshotV2, startTime)
-      : conflictBufferAt(loaded.snapshot, startTime)
-    : undefined;
+  const blocked = loaded ? blockedTableIdsAtV2(loaded.snapshot, startTime) : new Set<string>();
+  const buffer = loaded ? conflictBufferAtV2(loaded.snapshot, startTime) : undefined;
 
   const candidateTables = tables.filter((t) => !blocked.has(t.id));
   const now = new Date();
@@ -550,25 +475,32 @@ async function findBestCombination(
 ): Promise<ResolvedCombinationMatch | null> {
   const now = new Date();
   const loaded = await loadOrNull(venueId, addDays(date, -1), date, now, {});
-  const snap: BookingSnapshot | BookingSnapshotV2 | undefined =
-    loaded?.snapshotV2 ?? loaded?.snapshot;
-  if (!loaded || !snap?.combinations?.length) return null;
-  const local = localDateTimeOf(startTime, snap.timezone);
-  const day = loaded.snapshotV2
-    ? resolveDayV2(loaded.snapshotV2, local.date)
-    : resolveDay(loaded.snapshot, local.date);
-  const matches = freeCombinations(
-    loaded.snapshot,
-    day,
-    local.minute,
-    partySize,
-    startTime,
-    now,
-    endTime,
-    false,
-    sectionId
-  );
-  return matches[0] ?? null;
+  const snap = loaded?.snapshot;
+  if (!snap?.combinations?.length) return null;
+  const suitable = filterSuitableCombinations(snap.combinations, snap.tables, partySize, sectionId);
+  if (suitable.length === 0) return null;
+  const blocked = blockedTableIdsAtV2(snap, startTime);
+  const buffer = conflictBufferAtV2(snap, startTime);
+  const matches: ResolvedCombinationMatch[] = [];
+  for (const combo of suitable) {
+    const tableIds = [...new Set(combo.tableIds)].sort();
+    const allFree = tableIds.every(
+      (id) =>
+        !blocked.has(id) &&
+        !checkTableConflict(id, startTime, endTime, snap.reservations, snap.holds, now, buffer)
+    );
+    if (allFree && tableIds[0]) {
+      matches.push({
+        combinationId: combo.id,
+        name: combo.name,
+        tableId: tableIds[0],
+        tableIds,
+        minSeats: combo.minSeats,
+        maxSeats: combo.maxSeats,
+      });
+    }
+  }
+  return selectBestCombination(matches)[0] ?? null;
 }
 
 // --- Helper functions ---

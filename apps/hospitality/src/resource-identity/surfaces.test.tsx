@@ -3,9 +3,6 @@ import { render } from "@testing-library/react";
 import type { ReactElement } from "react";
 import type { Guest, Reservation } from "@mbe/types";
 import { HubRow } from "../components/availability/hub/HubRow.js";
-import { ServicesEditor } from "../components/availability/ServicesEditor.js";
-import type { AvailabilityConfig } from "@mbe/types";
-import { ClosureListItem } from "../components/availability/ClosureListItem.js";
 import { ReservationCardList } from "../components/reservations/ReservationCardList.js";
 import { GuestTable } from "../components/crm/GuestTable.js";
 import { MemoryRouter } from "react-router";
@@ -74,51 +71,6 @@ const SURFACES: readonly Surface[] = [
   hubSurface(3, "specialDate"),
   hubSurface(4, "closure"),
   hubSurface(5, "bookingRules"),
-  {
-    name: "closure list item",
-    resource: "closure",
-    element: () => (
-      <ul>
-        <ClosureListItem
-          title="Closed Thu"
-          subject="Thu, Nov 26"
-          summary={null}
-          isManager={false}
-          pause={false}
-          retrying={false}
-          onCallList={vi.fn()}
-          onRetry={vi.fn()}
-        />
-      </ul>
-    ),
-  },
-  {
-    name: "services editor row",
-    resource: "service",
-    element: () => (
-      <ServicesEditor
-        services={[
-          {
-            key: "dinner",
-            venueServiceId: "vs-1",
-            scheduleServiceId: null,
-            name: "Dinner",
-            opensAt: 1020,
-            lastSeatingAt: 1260,
-            closesAt: 1320,
-            seating: { version: 1, interval: 15 },
-            bookingTypes: ["online"],
-          },
-        ]}
-        config={
-          {
-            venueServices: [{ id: "vs-1", name: "Dinner", archivedAt: null }],
-          } as unknown as AvailabilityConfig
-        }
-        onChange={vi.fn()}
-      />
-    ),
-  },
   {
     name: "guest table",
     resource: "guest",

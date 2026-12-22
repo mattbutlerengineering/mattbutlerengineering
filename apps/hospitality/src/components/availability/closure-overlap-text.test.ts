@@ -21,6 +21,7 @@ function line(by: Partial<ClosedByRule>): string {
     targetKind: "venue",
     startsOn: DEC_24,
     endsOn: DEC_24,
+    repeatWeekdays: [],
     dates: [DEC_24],
     ...by,
   };

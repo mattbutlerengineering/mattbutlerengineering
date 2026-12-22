@@ -44,7 +44,6 @@ export const defaultRebookDeps: RebookDeps = {
         rebookedReservationId: true,
         dateException: { select: { guestMessage: true } },
         availabilityBlock: { select: { guestMessage: true } },
-        dateRule: { select: { guestMessage: true } },
       },
     });
     if (!row) return null;

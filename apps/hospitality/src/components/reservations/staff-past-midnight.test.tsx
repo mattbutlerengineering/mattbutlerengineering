@@ -27,7 +27,7 @@ vi.mock("../../hooks/useStaffBookingCheck.js", () => ({
 const LOADED_TONIGHT = {
   serviceDate: "2026-05-10",
   config: DINNER_CONFIG,
-  rules: [],
+  blocks: [],
   waitlistClosed: false,
 };
 const mockTonight = vi.fn(() => LOADED_TONIGHT);
@@ -79,7 +79,7 @@ describe("NewReservationDialog past-midnight seatings", () => {
   });
 
   describe("date follows the service day once the config loads", () => {
-    const LOADING = { serviceDate: null, config: null, rules: [], waitlistClosed: false } as never;
+    const LOADING = { serviceDate: null, config: null, blocks: [], waitlistClosed: false } as never;
     const tree = (followServiceDay: boolean) => (
       <NewReservationDialog
         tables={[TABLE]}

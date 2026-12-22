@@ -2,11 +2,11 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
-import type { DateRule } from "@mbe/types";
+import type { ClosureTargetV2, DateException } from "@mbe/types";
 import { PrismaClient } from "../generated/prisma/index.js";
 import { listAvailabilityChanges, revertAvailabilityChange } from "./availability-changes.js";
-import { createClosure, reopenClosure } from "./closure-command.js";
-import { getClosureImpact } from "./closure-impact-store.js";
+import { createClosureV2, reopenClosureV2 } from "./closure-command.js";
+import { getClosureImpactV2 } from "./closure-impact-v2.js";
 import { listNotifiable, listSummaries } from "./closure-notice-store.js";
 
 /**
@@ -99,18 +99,23 @@ describe.skipIf(!DATABASE_URL)("reopening one date of a range (real Postgres)", 
     const versionNow = async () =>
       (await inVenue((tx) => tx.venue.findUniqueOrThrow({ where: { id: venueId } })))
         .availabilityVersion;
-    const rangeOf = (startsOn: string, endsOn: string): DateRule => ({
+    const rangeOf = (startsOn: string, endsOn: string): DateException => ({
       id: `range-${randomUUID()}`,
-      kind: "closure",
-      targetKind: "venue",
+      kind: "closed",
+      source: "manual",
       startsOn,
       endsOn,
       guestMessage: "Closed for the holidays",
     });
-    const cancelAll = async (rule: DateRule, caller: typeof CALLER = CALLER) => {
-      const found = await getClosureImpact(venueId, rule, NOW, client);
+    const toTarget = (exc: DateException): ClosureTargetV2 => ({
+      kind: "exception",
+      exception: exc,
+    });
+    const cancelAll = async (exc: DateException, caller: typeof CALLER = CALLER) => {
+      const target = toTarget(exc);
+      const found = await getClosureImpactV2(venueId, target, NOW, client);
       if (found.kind !== "ok") throw new Error(`impact ${found.kind}`);
-      const saved = await createClosure(
+      const saved = await createClosureV2(
         {
           venueId,
           caller,
@@ -118,7 +123,7 @@ describe.skipIf(!DATABASE_URL)("reopening one date of a range (real Postgres)", 
           now: NOW,
           body: {
             expectedVersion: await versionNow(),
-            rule,
+            target,
             decisions: found.impact.groups.map((g) => ({
               groupKey: g.groupKey,
               action: "cancel" as const,
@@ -132,29 +137,36 @@ describe.skipIf(!DATABASE_URL)("reopening one date of a range (real Postgres)", 
       return saved.result;
     };
     const reopen = (
-      rule: DateRule,
+      exc: DateException,
       date: string | undefined,
       tell: boolean,
-      over: { caller?: typeof CALLER; seen?: DateRule | null } = {}
+      over: { caller?: typeof CALLER; seen?: DateException | null } = {}
     ) =>
-      reopenClosure(
+      reopenClosureV2(
         {
           venueId,
-          ruleId: rule.id,
+          ruleId: exc.id,
           caller: over.caller ?? CALLER,
           tellCancelledGuests: tell,
           now: NOW,
           date,
-          seen: over.seen === null ? undefined : { rule: over.seen ?? rule, children: [] },
+          seen: over.seen === null ? undefined : toTarget(over.seen ?? exc),
         },
         client
       );
-    /** Edit `from` into `to` (a new rule): the replaced closure goes with it, `replaces` as read. */
-    const edit = async (from: DateRule, to: DateRule, caller: typeof CALLER = CALLER) => {
-      const alongside = { upsert: [], remove: [from.id], replaces: from };
-      const found = await getClosureImpact(venueId, to, NOW, client, alongside);
+    /** Edit `from` into `to` (a new exception): the replaced closure goes with it, `replaces` as read. */
+    const edit = async (from: DateException, to: DateException, caller: typeof CALLER = CALLER) => {
+      const target = toTarget(to);
+      const alongside = {
+        upsertExceptions: [],
+        removeExceptions: [from.id],
+        upsertBlocks: [],
+        removeBlocks: [],
+        replaces: toTarget(from),
+      };
+      const found = await getClosureImpactV2(venueId, target, NOW, client, alongside);
       if (found.kind !== "ok") throw new Error(`impact ${found.kind}`);
-      return createClosure(
+      return createClosureV2(
         {
           venueId,
           caller,
@@ -162,7 +174,7 @@ describe.skipIf(!DATABASE_URL)("reopening one date of a range (real Postgres)", 
           now: NOW,
           body: {
             expectedVersion: await versionNow(),
-            rule: to,
+            target,
             alongside,
             decisions: found.impact.groups.map((g) => ({
               groupKey: g.groupKey,
@@ -176,7 +188,7 @@ describe.skipIf(!DATABASE_URL)("reopening one date of a range (real Postgres)", 
     };
     const ruleOfOutcome = async (reservationId: string) =>
       (await inVenue((tx) => tx.closureOutcome.findMany({ where: { venueId, reservationId } })))
-        .map((o) => o.dateExceptionId ?? o.availabilityBlockId ?? o.dateRuleId)
+        .map((o) => o.dateExceptionId ?? o.availabilityBlockId ?? "")
         .sort();
     const rules = () =>
       inVenue((tx) =>
@@ -239,11 +251,7 @@ describe.skipIf(!DATABASE_URL)("reopening one date of a range (real Postgres)", 
           await tx.dateException.deleteMany({ where });
           await tx.weeklyScheduleService.deleteMany({ where });
           await tx.weeklySchedule.deleteMany({ where });
-          await tx.dateRule.deleteMany({ where });
-          await tx.scheduleAssignment.deleteMany({ where });
-          await tx.scheduleService.deleteMany({ where });
           await tx.venueService.deleteMany({ where });
-          await tx.schedule.deleteMany({ where });
           await tx.venue.delete({ where: { id: venueId } });
         })
         .catch(() => undefined);
@@ -476,24 +484,26 @@ describe.skipIf(!DATABASE_URL)("reopening one date of a range (real Postgres)", 
 
   it("does not falsely refuse a split of special hours whose kept dates have a booking in the extra hours", async () => {
     const w = await world();
-    const late = {
-      ...w.rangeOf(DAYS[0], DAYS[2]),
-      kind: "special_hours" as const,
+    const base = w.rangeOf(DAYS[0], DAYS[2]);
+    const late: DateException = {
+      ...base,
+      kind: "different_hours",
+      endsOn: DAYS[2],
       // Open until 2 AM: later than the regular week, which closes at 11 PM.
-      payload: {
-        version: 1 as const,
+      services: {
+        version: 1,
         services: [
           {
             venueServiceId: w.serviceId,
             opensAt: 1020,
             lastSeatingAt: 1500,
             closesAt: 1560,
-            seating: { version: 1 as const, interval: 15 },
-            bookingTypes: ["online" as const, "phone" as const],
+            seating: { version: 1, interval: 15 },
+            bookingTypes: ["online", "phone"],
           },
         ],
       },
-    } as DateRule;
+    };
     await w.cancelAll(late);
     // 12:30 AM after the third night: it belongs to DAYS[2], which keeps the late hours.
     await w.book(DAYS[2], `${DAYS[3]}T00:30:00Z`);

@@ -9,6 +9,9 @@ const config = vi.hoisted(() => vi.fn());
 const mutateAsync = vi.hoisted(() => vi.fn());
 const toast = vi.hoisted(() => vi.fn());
 
+vi.mock("../../hooks/useAvailabilityV2.js", () => ({
+  useAvailabilityConfigV2: config,
+}));
 vi.mock("../../hooks/useAvailability.js", () => ({
   useAvailabilityChanges: changes,
   useAvailabilityConfig: config,

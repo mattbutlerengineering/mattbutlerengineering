@@ -46,33 +46,38 @@ async function mockAvailability(page: Page, closeDate: string) {
   const venues = JSON.parse(loadFixture("venues-list")) as { data: Array<{ id: string }> };
   const base = `**/api/v1/venues/${String(venues.data[0]?.id)}`;
   let version = 7;
-  let saved: { rule: Record<string, unknown> } | null = null;
+  let saved: {
+    expectedVersion: number;
+    target: {
+      kind: "block" | "exception";
+      block?: Record<string, unknown>;
+      exception?: Record<string, unknown>;
+    };
+  } | null = null;
   const json = (data: unknown) => ({
     status: 200,
     contentType: "application/json",
     body: JSON.stringify({ data }),
   });
 
-  await page.route(`${base}/availability/config`, (route) =>
+  await page.route(`${base}/availability/v2/config`, (route) =>
     route.fulfill(
       json({
         config: {
-          schedules: [{ id: "regular", name: "Regular week", kind: "regular", isRegular: true }],
           venueServices: [{ id: "vs-dinner", name: "Dinner", position: 0 }],
-          scheduleServices: [
-            {
-              id: "ss-dinner",
-              scheduleId: "regular",
-              venueServiceId: "vs-dinner",
-              ...DINNER,
-              seating: { version: 1, interval: 15 },
-              bookingTypes: ["online", "phone"],
-            },
-          ],
-          assignments: [
-            { id: "as", scheduleId: "regular", weekdays: [0, 1, 2, 3, 4, 5, 6], precedence: 0 },
-          ],
-          dateRules: saved ? [saved.rule] : [],
+          weeklySchedules: [{ id: "regular", name: "Regular week", isDefault: true }],
+          weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+            id: `wss-dinner-${weekday}`,
+            weeklyScheduleId: "regular",
+            venueServiceId: "vs-dinner",
+            weekday,
+            ...DINNER,
+            seating: { version: 1, interval: 15 },
+            bookingTypes: ["online", "phone"],
+          })),
+          dateExceptions: saved?.target.exception ? [saved.target.exception] : [],
+          availabilityBlocks: saved?.target.block ? [saved.target.block] : [],
+          availabilityBlockTables: [],
         },
         version,
         source: "rows",
@@ -105,12 +110,15 @@ async function mockAvailability(page: Page, closeDate: string) {
     );
     return route.fulfill(json(days));
   });
-  await page.route(`${base}/closures/impact`, (route) =>
+  await page.route(`${base}/availability/v2/closures/impact`, (route) =>
     route.fulfill(json({ reservations: 0, covers: 0, depositsHeld: 0, groups: [] }))
   );
   await page.route(`${base}/closures`, (route) => {
     if (route.request().method() === "GET") return route.fulfill(json([]));
-    saved = route.request().postDataJSON() as { rule: Record<string, unknown> };
+    return route.fallback();
+  });
+  await page.route(`${base}/availability/v2/closures`, (route) => {
+    saved = route.request().postDataJSON() as typeof saved;
     version += 1;
     return route.fulfill(
       json({
@@ -191,13 +199,15 @@ test.describe("Availability close dialog: One section (ADR-032)", () => {
     await expect(notifications.getByText(/^Bar closed on /)).toBeVisible();
     expect(state.saved()).toMatchObject({
       expectedVersion: 7,
-      rule: {
-        kind: "closure",
-        targetKind: "tables",
-        sectionId: "sec-bar",
-        tableIds: ["tbl_e2e_001", "tbl_e2e_002"],
-        startsOn: CLOSE_DATE,
-        endsOn: CLOSE_DATE,
+      target: {
+        kind: "block",
+        block: {
+          targetKind: "section",
+          sectionId: "sec-bar",
+          tableIds: ["tbl_e2e_001", "tbl_e2e_002"],
+          startsOn: CLOSE_DATE,
+          endsOn: CLOSE_DATE,
+        },
       },
     });
     // The cell is quiet: one chip ("Bar closed"); its accessible name keeps the full description.

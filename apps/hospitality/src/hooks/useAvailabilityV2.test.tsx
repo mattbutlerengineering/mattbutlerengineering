@@ -50,7 +50,6 @@ import {
 } from "./useAvailabilityV2.js";
 
 const EXPECTED_INVALIDATE_KEYS = [
-  "availabilityConfigV2",
   AVAILABILITY_CONFIG_QUERY_KEY,
   AVAILABILITY_DAYS_QUERY_KEY,
   AVAILABILITY_DAY_TRACE_QUERY_KEY,

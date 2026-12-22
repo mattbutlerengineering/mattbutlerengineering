@@ -10,11 +10,11 @@ const { createStepTrace, SLOW_CONFIG_READ_MS, SLOW_CONFIG_READ_MSG } =
 const NOW = new Date("2026-10-25T19:00:00.000Z");
 
 const rows = () => ({
-  schedule: { findMany: vi.fn(async () => []) },
   venueService: { findMany: vi.fn(async () => []) },
-  scheduleService: { findMany: vi.fn(async () => []) },
-  scheduleAssignment: { findMany: vi.fn(async () => []) },
-  dateRule: { findMany: vi.fn(async () => []) },
+  weeklySchedule: { findMany: vi.fn(async () => []) },
+  weeklyScheduleService: { findMany: vi.fn(async () => []) },
+  dateException: { findMany: vi.fn(async () => []) },
+  availabilityBlock: { findMany: vi.fn(async () => []) },
   availabilityChange: { findFirst: vi.fn(async () => null) },
   venue: {
     findUnique: vi.fn(async () => ({
@@ -79,6 +79,8 @@ describe("getAvailabilityConfig timing", () => {
 
     expect(b).toEqual(a);
     expect(timed.venue.findUnique.mock.calls).toEqual(plain.venue.findUnique.mock.calls);
-    expect(timed.schedule.findMany.mock.calls).toEqual(plain.schedule.findMany.mock.calls);
+    expect(timed.weeklySchedule.findMany.mock.calls).toEqual(
+      plain.weeklySchedule.findMany.mock.calls
+    );
   });
 });

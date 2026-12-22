@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 import { describe, expect, it } from "vitest";
-import type { DateRule } from "@mbe/types";
+import type { AvailabilityBlock, DateException } from "@mbe/types";
 import type { VenueFormat } from "../../hooks/useVenueFormat.js";
 import { activeTonightChanges, tonightChipText, type TonightChange } from "./tonight-state.js";
 
@@ -8,57 +8,115 @@ const NOW = new Date("2026-10-29T20:00:00Z");
 const TODAY = "2026-10-29";
 const FUTURE = "2026-10-30T11:00:00.000Z";
 
-function tonight(id: string, extra: Record<string, unknown>): DateRule {
-  return {
-    id,
-    kind: "tonight",
-    targetKind: "venue",
-    startsOn: TODAY,
-    endsOn: TODAY,
-    expiresAt: FUTURE,
-    payload: { version: 1, pacing: { covers: 8 } },
-    ...extra,
-  } as DateRule;
-}
-
 describe("activeTonightChanges", () => {
   it("names each kind of Tonight change", () => {
-    const rules = [
-      tonight("a", {
-        targetKind: "booking",
-        bookingTypes: ["online"],
-        payload: { version: 1, stop: { from: 0, to: 2880 } },
-      }),
-      tonight("b", { payload: { version: 1, closeAt: 1290 } }),
-      tonight("c", { payload: { version: 1, stop: { from: 1170, to: 1200 } } }),
-      tonight("d", {
-        targetKind: "tables",
+    const availabilityBlocks: AvailabilityBlock[] = [
+      {
+        id: "a",
+        targetKind: "channel",
+        channels: ["online"],
+        startsOn: TODAY,
+        endsOn: TODAY,
+        repeatWeekdays: [],
+        excludedDates: [],
+        window: { version: 1, from: 0, to: 2880 },
+        source: "tonight",
+        expiresAt: FUTURE,
+      },
+      {
+        id: "b",
+        targetKind: "venue",
+        startsOn: TODAY,
+        endsOn: TODAY,
+        repeatWeekdays: [],
+        excludedDates: [],
+        window: { version: 1, from: 1290, to: 2880 },
+        source: "tonight",
+        expiresAt: FUTURE,
+      },
+      {
+        id: "c",
+        targetKind: "venue",
+        startsOn: TODAY,
+        endsOn: TODAY,
+        repeatWeekdays: [],
+        excludedDates: [],
+        window: { version: 1, from: 1170, to: 1200 },
+        source: "tonight",
+        expiresAt: FUTURE,
+      },
+      {
+        id: "d",
+        targetKind: "table",
         tableIds: ["t1", "t2"],
-        payload: { version: 1, stop: { from: 0, to: 2880 } },
-      }),
-      tonight("e", {}),
+        startsOn: TODAY,
+        endsOn: TODAY,
+        repeatWeekdays: [],
+        excludedDates: [],
+        window: { version: 1, from: 0, to: 2880 },
+        source: "tonight",
+        expiresAt: FUTURE,
+      },
     ];
-    expect(activeTonightChanges(rules, TODAY, NOW)).toEqual([
+    const dateExceptions: DateException[] = [
+      {
+        id: "e",
+        kind: "different_hours",
+        startsOn: TODAY,
+        endsOn: TODAY,
+        source: "tonight",
+        pacingCap: 8,
+        expiresAt: FUTURE,
+      },
+    ];
+    expect(activeTonightChanges({ availabilityBlocks, dateExceptions }, TODAY, NOW)).toEqual([
+      { ruleId: "e", kind: "pacing", covers: 8 },
       { ruleId: "a", kind: "pause_online" },
       { ruleId: "b", kind: "close_early", closeAt: 1290 },
       { ruleId: "c", kind: "stop_window", from: 1170, to: 1200 },
       { ruleId: "d", kind: "block_tables", tableCount: 2, from: 0, to: 2880 },
-      { ruleId: "e", kind: "pacing", covers: 8 },
     ]);
   });
 
-  it("ignores expired rules, other days and other rule kinds", () => {
-    const rules = [
-      tonight("old", { expiresAt: "2026-10-29T19:59:00.000Z" }),
-      tonight("other", { startsOn: "2026-10-28", endsOn: "2026-10-28" }),
-      { id: "x", kind: "closure", targetKind: "venue", startsOn: TODAY, endsOn: TODAY } as DateRule,
+  it("ignores expired rows, other days and non-tonight rows", () => {
+    const availabilityBlocks: AvailabilityBlock[] = [
+      {
+        id: "old",
+        targetKind: "venue",
+        startsOn: TODAY,
+        endsOn: TODAY,
+        repeatWeekdays: [],
+        excludedDates: [],
+        source: "tonight",
+        expiresAt: "2026-10-29T19:59:00.000Z",
+      },
+      {
+        id: "other",
+        targetKind: "venue",
+        startsOn: "2026-10-28",
+        endsOn: "2026-10-28",
+        repeatWeekdays: [],
+        excludedDates: [],
+        source: "tonight",
+        expiresAt: FUTURE,
+      },
+      {
+        id: "manual",
+        targetKind: "venue",
+        startsOn: TODAY,
+        endsOn: TODAY,
+        repeatWeekdays: [],
+        excludedDates: [],
+        source: "manual",
+      },
     ];
-    expect(activeTonightChanges(rules, TODAY, NOW)).toEqual([]);
+    expect(activeTonightChanges({ availabilityBlocks, dateExceptions: [] }, TODAY, NOW)).toEqual(
+      []
+    );
   });
 });
 
 describe("tonightChipText", () => {
-  // Echo the key and its values, so the test pins which message is chosen.
   const t = ((key: string, values?: Record<string, unknown>) =>
     values ? `${key} ${Object.values(values).join("|")}` : key) as unknown as TFunction;
   const format = { formatLocalTime: (time: string) => time } as unknown as VenueFormat;

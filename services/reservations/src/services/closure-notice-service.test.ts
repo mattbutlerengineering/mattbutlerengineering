@@ -274,14 +274,17 @@ describe("closure notice service: enqueue", () => {
 });
 
 describe("closure start", () => {
-  const ruleDb = (row: object | null) => ({ dateRule: { findFirst: async () => row } }) as never;
+  const blockDb = (row: object | null) =>
+    ({ availabilityBlock: { findFirst: async () => row } }) as never;
 
   it("reads a windowed closure's first date and window start in the venue's zone", async () => {
     const w = await loadClosureWindow(
       "v1",
       "r1",
-      ruleDb({
+      blockDb({
         startsOn: new Date("2026-12-24T00:00:00.000Z"),
+        endsOn: null,
+        repeatWeekdays: [],
         window: { version: 1, from: 900, to: 1440 },
         venue: { ianaTimezone: "America/Los_Angeles" },
       })
@@ -300,8 +303,10 @@ describe("closure start", () => {
     const w = await loadClosureWindow(
       "v1",
       "r1",
-      ruleDb({
+      blockDb({
         startsOn: new Date("2026-12-24T00:00:00.000Z"),
+        endsOn: null,
+        repeatWeekdays: [],
         window: null,
         venue: { ianaTimezone: "America/Los_Angeles" },
       })
@@ -311,7 +316,7 @@ describe("closure start", () => {
   });
 
   it("an unknown rule has no window", async () => {
-    expect(await loadClosureWindow("v1", "r1", ruleDb(null))).toBeNull();
+    expect(await loadClosureWindow("v1", "r1", blockDb(null))).toBeNull();
   });
 });
 

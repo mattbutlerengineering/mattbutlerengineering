@@ -8,26 +8,26 @@ vi.mock("./database.js", async () => {
       table: { findMany: vi.fn() },
       reservation: { findMany: vi.fn() },
       reservationHold: { findMany: vi.fn() },
-      schedule: { findMany: vi.fn() },
       venueService: { findMany: vi.fn() },
-      scheduleService: { findMany: vi.fn() },
-      scheduleAssignment: { findMany: vi.fn() },
-      dateRule: { findMany: vi.fn() },
+      weeklySchedule: { findMany: vi.fn() },
+      weeklyScheduleService: { findMany: vi.fn() },
+      dateException: { findMany: vi.fn() },
+      availabilityBlock: { findMany: vi.fn() },
     },
   });
 });
 
 import {
   addDays,
-  listSlots,
+  listSlotsV2,
   weekdayOf,
   WEEKDAYS,
-  type BookingSnapshot,
+  type BookingSnapshotV2,
   type EngineSettings,
   type EngineTable,
   type Weekday,
 } from "@mbe/availability";
-import type { AvailabilityConfig, TimeSlot } from "@mbe/types";
+import type { AvailabilityConfigV2, TimeSlot } from "@mbe/types";
 import { legacyTimeSlots } from "../test/legacy-slot-oracle.js";
 import { SEED_VENUES } from "../data/seed-venues.js";
 import { availabilityService } from "./availability.js";
@@ -191,32 +191,31 @@ function legacySlots(venue: object, date: string, partySize: number, now: Date):
   return fromTimeSlots(legacyTimeSlots(venue as never, TABLES, date, partySize, now));
 }
 
-/** Prisma rows for a config, as the backfill writes them. */
-function rowsOf(config: AvailabilityConfig) {
+/** Prisma rows for a V2 config, as the backfill writes them. */
+function rowsOf(config: AvailabilityConfigV2) {
   return {
-    schedules: config.schedules.map((s) => ({ ...s, venueId: "v1", archivedAt: null })),
     venueServices: config.venueServices.map((s) => ({ ...s, venueId: "v1", archivedAt: null })),
-    scheduleServices: config.scheduleServices.map((s) => ({ ...s, venueId: "v1", rules: {} })),
-    assignments: config.assignments.map((a) => ({
-      ...a,
+    weeklySchedules: config.weeklySchedules.map((s) => ({ ...s, venueId: "v1", archivedAt: null })),
+    weeklyScheduleServices: config.weeklyScheduleServices.map((s) => ({
+      ...s,
       venueId: "v1",
-      startsOn: null,
-      endsOn: null,
+      rules: s.rules ?? {},
     })),
   };
 }
 
-const NO_ROWS = { schedules: [], venueServices: [], scheduleServices: [], assignments: [] };
+const NO_ROWS = { venueServices: [], weeklySchedules: [], weeklyScheduleServices: [] };
 
 /** Configure the static Prisma mocks that never vary across golden cases. */
 function resetStaticListingMocks() {
   vi.mocked(prisma.table.findMany).mockResolvedValue(TABLES as never);
   vi.mocked(prisma.reservation.findMany).mockResolvedValue([]);
   vi.mocked(prisma.reservationHold.findMany).mockResolvedValue([]);
-  vi.mocked(prisma.dateRule.findMany).mockResolvedValue([]);
+  vi.mocked(prisma.dateException.findMany).mockResolvedValue([]);
+  vi.mocked(prisma.availabilityBlock.findMany).mockResolvedValue([]);
 }
 
-/** The real listing, through the snapshot loader, over the given availability rows. */
+/** The real listing, through the snapshot loader, over the given V2 availability rows. */
 async function listedSlots(
   venue: object,
   rows: ReturnType<typeof rowsOf>,
@@ -227,10 +226,11 @@ async function listedSlots(
     ...venue,
     availabilityVersion: 0,
   } as never);
-  vi.mocked(prisma.schedule.findMany).mockResolvedValue(rows.schedules as never);
   vi.mocked(prisma.venueService.findMany).mockResolvedValue(rows.venueServices as never);
-  vi.mocked(prisma.scheduleService.findMany).mockResolvedValue(rows.scheduleServices as never);
-  vi.mocked(prisma.scheduleAssignment.findMany).mockResolvedValue(rows.assignments as never);
+  vi.mocked(prisma.weeklySchedule.findMany).mockResolvedValue(rows.weeklySchedules as never);
+  vi.mocked(prisma.weeklyScheduleService.findMany).mockResolvedValue(
+    rows.weeklyScheduleServices as never
+  );
   return fromTimeSlots(await availabilityService.generateTimeSlots("v1", date, partySize));
 }
 
@@ -243,7 +243,7 @@ function engineSlotList(
   now: Date
 ) {
   if (plan.kind !== "migrate") throw new Error(`not migrated: ${plan.reason}`);
-  const snapshot: BookingSnapshot = {
+  const snapshot: BookingSnapshotV2 = {
     timezone: tz,
     config: plan.config,
     tables: TABLES,
@@ -251,7 +251,7 @@ function engineSlotList(
     holds: [],
     settings,
   };
-  return listSlots(snapshot, date, partySize, "online", now);
+  return listSlotsV2(snapshot, date, partySize, "online", now);
 }
 
 const toView = (slots: ReturnType<typeof engineSlotList>): SlotView[] =>

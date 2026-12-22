@@ -519,8 +519,8 @@ export function WaitlistPage() {
 
   const tonight = useStaffTonight(selectedVenueId);
   const isManager = useIsManager();
-  const closingRule = tonight.serviceDate
-    ? waitlistClosingRule(tonight.rules, tonight.serviceDate)
+  const closingBlock = tonight.serviceDate
+    ? waitlistClosingRule(tonight.blocks, tonight.serviceDate)
     : null;
 
   const loadFailure = queryError ? describeApiError(queryError) : null;
@@ -616,12 +616,13 @@ export function WaitlistPage() {
             {tonight.waitlistClosed ? (
               <WaitlistClosedNotice
                 venueId={selectedVenueId}
-                note={closingRule?.staffNote?.trim() || null}
-                rule={closingRule}
-                rules={tonight.rules}
-                canReopen={isManager && !!closingRule && isTonightOnlyWaitlistClosure(closingRule)}
+                note={closingBlock?.staffNote?.trim() || null}
+                block={closingBlock}
+                canReopen={
+                  isManager && !!closingBlock && isTonightOnlyWaitlistClosure(closingBlock)
+                }
                 manageInAvailability={
-                  isManager && !!closingRule && !isTonightOnlyWaitlistClosure(closingRule)
+                  isManager && !!closingBlock && !isTonightOnlyWaitlistClosure(closingBlock)
                 }
               />
             ) : (

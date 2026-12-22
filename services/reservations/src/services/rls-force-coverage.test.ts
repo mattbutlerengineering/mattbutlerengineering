@@ -55,6 +55,17 @@ describe("parseRlsDeclarations", () => {
 
     expect([...decl.enabled]).toEqual(["deposits"]);
   });
+
+  it("removes a table from enabled and forced sets when a later migration drops it", () => {
+    const decl = parseRlsDeclarations([
+      `ALTER TABLE "legacy_rules" ENABLE ROW LEVEL SECURITY;`,
+      `ALTER TABLE "legacy_rules" FORCE ROW LEVEL SECURITY;`,
+      `DROP TABLE "legacy_rules";`,
+    ]);
+
+    expect([...decl.enabled]).toEqual([]);
+    expect([...decl.forced]).toEqual([]);
+  });
 });
 
 describe("unforcedRlsTables", () => {
@@ -100,7 +111,9 @@ describe("unforcedRlsTables", () => {
 describe("committed reservations migrations (ADR-026 / #5369)", () => {
   const sqlFiles = readdirSync(MIGRATIONS_DIR, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
-    .map((entry) => join(MIGRATIONS_DIR, entry.name, "migration.sql"))
+    .map((entry) => entry.name)
+    .sort()
+    .map((name) => join(MIGRATIONS_DIR, name, "migration.sql"))
     .map((path) => readFileSync(path, "utf8"));
 
   const declarations = parseRlsDeclarations(sqlFiles);
@@ -112,8 +125,6 @@ describe("committed reservations migrations (ADR-026 / #5369)", () => {
       "availability_changes",
       "closure_outcomes",
       "date_exceptions",
-      "date_rule_tables",
-      "date_rules",
       "deposits",
       "event_proposals",
       "event_requests",
@@ -130,9 +141,6 @@ describe("committed reservations migrations (ADR-026 / #5369)", () => {
       "reservation_invites",
       "reservation_rsvps",
       "reservations",
-      "schedule_assignments",
-      "schedule_services",
-      "schedules",
       "slot_alerts",
       "table_combination_members",
       "table_combinations",

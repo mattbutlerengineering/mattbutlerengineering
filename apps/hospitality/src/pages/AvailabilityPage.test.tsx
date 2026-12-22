@@ -77,6 +77,34 @@ vi.mock("../hooks/useFloorPlans.js", () => ({
   }),
 }));
 vi.mock("../hooks/useTables.js", () => ({ useTables: () => ({ data: [] }) }));
+vi.mock("../hooks/useAvailabilityV2.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useAvailabilityConfigV2: (params: unknown) => {
+    configHook(params);
+    if (configAbsent.value) {
+      return { data: undefined, isLoading: false, error: configError.value, refetch };
+    }
+    return {
+      data: {
+        config: {
+          venueServices: serviceList.value,
+          weeklySchedules: [{ id: "s1", name: "Weeknight", isDefault: true }],
+          weeklyScheduleServices: [],
+          dateExceptions: [],
+          availabilityBlocks: extraRules.value,
+          availabilityBlockTables: [],
+        },
+        version: 1,
+        source: configSource.value,
+        ...(configSource.migrated ? { migrated: true } : {}),
+      },
+      isLoading: false,
+      error: configError.value,
+      refetch,
+    };
+  },
+  useSaveAvailabilityConfigV2: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
 vi.mock("../hooks/useAvailability.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useAvailabilityDays: (params: unknown) => {
@@ -91,11 +119,12 @@ vi.mock("../hooks/useAvailability.js", async (importOriginal) => ({
     return {
       data: {
         config: {
-          schedules: [{ id: "s1", name: "Weeknight", kind: "regular", isRegular: true }],
           venueServices: serviceList.value,
-          scheduleServices: [],
-          assignments: [],
-          dateRules: extraRules.value,
+          weeklySchedules: [{ id: "s1", name: "Weeknight", isDefault: true }],
+          weeklyScheduleServices: [],
+          dateExceptions: [],
+          availabilityBlocks: extraRules.value,
+          availabilityBlockTables: [],
         },
         version: 1,
         source: configSource.value,
@@ -181,13 +210,20 @@ vi.mock("@mbe/availability", async (importOriginal) => ({
     bookingOpen: { online: true, phone: true, waitlist: true },
     explanation: [],
   }),
+  resolveDayV2: (_context: unknown, date: string) => ({
+    serviceDate: date,
+    scheduleId: "s1",
+    services: resolved.byDate[date] ?? resolved.services,
+    closures: [],
+    bookingOpen: { online: true, phone: true, waitlist: true },
+    explanation: [],
+  }),
 }));
 
 import { AvailabilityPage } from "./AvailabilityPage.js";
 import { AvailabilityHubPage } from "./AvailabilityHubPage.js";
 import { AvailabilityLayout } from "./AvailabilityLayout.js";
 import { SubnavSlotContext } from "../components/availability/rail/subnav-slot.js";
-import { tabCloseAsks } from "../components/availability/draft-leave-testing.js";
 import { apiWrapper, resetFakeApi } from "../components/availability/closure-api-test-helpers.js";
 
 // jsdom cannot compute colour contrast; token contrast is covered in rialto.
@@ -760,7 +796,6 @@ describe("AvailabilityPage", () => {
           closesAt: 1320,
           seating: { version: 1, interval: 15 },
           bookingTypes: ["online"],
-          scheduleServiceId: null,
         },
       ];
     });
@@ -769,129 +804,10 @@ describe("AvailabilityPage", () => {
       fireEvent.click(screen.getByRole("button", { name: /Friday, October 30/ }));
     }
 
-    function startDraft() {
-      openFriday();
-      fireEvent.click(screen.getByRole("button", { name: "Edit Dinner" }));
-      fireEvent.click(screen.getByRole("button", { name: "Remove Dinner" }));
-    }
-
-    it("gives a Manager edit controls and a Host none", () => {
-      const manager = renderPage();
-      openFriday();
-      expect(screen.getByRole("button", { name: "Edit Dinner" })).toBeInTheDocument();
-      manager.unmount();
-
-      team.value = { viewerRole: "host" };
-      renderPage();
-      openFriday();
-      expect(screen.queryByRole("button", { name: "Edit Dinner" })).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Add service" })).not.toBeInTheDocument();
-    });
-
-    it("marks the day with a draft dot while it holds unsaved edits", () => {
-      const { container } = renderPage();
-      openFriday();
-      expect(container.querySelector("[data-draft-dot]")).toBeNull();
-      fireEvent.click(screen.getByRole("button", { name: "Edit Dinner" }));
-      expect(container.querySelector("[data-draft-dot]")).toBeNull();
-      fireEvent.click(screen.getByRole("button", { name: "Remove Dinner" }));
-      expect(container.querySelector("[data-draft-dot]")).not.toBeNull();
-    });
-
-    it("closes straight away when nothing was changed", async () => {
-      renderPage();
-      openFriday();
-      fireEvent.click(screen.getByRole("button", { name: "Edit Dinner" }));
-      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-      // No discard prompt: the only thing left is the drawer leaving.
-      expect(
-        screen.queryByRole("alertdialog", { name: /Discard changes/ })
-      ).not.toBeInTheDocument();
-      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    });
-
-    it("asks before cancelling a draft, and Keep editing keeps it", () => {
-      renderPage();
-      startDraft();
-      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-      expect(
-        screen.getByRole("alertdialog", { name: /Discard changes to Friday, October 30\?/ })
-      ).toBeTruthy();
-      fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
-      expect(screen.getByRole("button", { name: "Save for this date" })).toBeInTheDocument();
-    });
-
-    it("Discard closes the drawer and clears the dot", async () => {
-      const { container } = renderPage();
-      startDraft();
-      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-      fireEvent.click(screen.getByRole("button", { name: "Discard" }));
-      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
-      expect(container.querySelector("[data-draft-dot]")).toBeNull();
-    });
-
-    it("asks before another day replaces the draft", () => {
-      renderPage();
-      startDraft();
-      fireEvent.click(screen.getByRole("button", { name: /Thursday, October 29/ }));
-      expect(
-        screen.getByRole("alertdialog", { name: /Discard changes to Friday, October 30\?/ })
-      ).toBeTruthy();
-      fireEvent.click(screen.getByRole("button", { name: "Discard" }));
-      expect(screen.getByRole("dialog", { name: /Thursday, October 29/ })).toBeTruthy();
-    });
-
-    it("keeps the draft, with the error above it, when a background refetch of the config fails", () => {
-      const view = renderPage();
-      startDraft();
-      configError.value = new Error("Network down");
-      view.rerender(page());
-      expect(screen.getByRole("button", { name: "Save for this date" })).toBeInTheDocument();
-      expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t check for newer hours");
-    });
-
-    it("makes Copy wait as soon as an editor is open, even before any change", () => {
-      renderPage();
-      openFriday();
-      const copy = () => screen.getByRole("button", { name: "Copy hours…" });
-      expect(copy()).not.toHaveAttribute("aria-disabled");
-      fireEvent.click(screen.getByRole("button", { name: "Edit Dinner" }));
-      expect(copy()).toHaveAttribute("aria-disabled", "true");
-    });
-
     function closeFromDrawer() {
       const drawer = screen.getByRole("dialog", { name: /Friday, October 30/ });
       fireEvent.click(within(drawer).getByRole("button", { name: "Close…" }));
     }
-
-    it("asks before the drawer's Close… replaces a draft, and Keep editing opens nothing", () => {
-      renderPage();
-      startDraft();
-      closeFromDrawer();
-      expect(
-        screen.getByRole("alertdialog", { name: /Discard changes to Friday, October 30\?/ })
-      ).toBeTruthy();
-      expect(screen.queryByRole("dialog", { name: /^Close / })).not.toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
-      expect(screen.queryByRole("dialog", { name: /^Close / })).not.toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Save for this date" })).toBeInTheDocument();
-    });
-
-    it("opens the Close dialog once the draft is discarded", async () => {
-      renderPage();
-      startDraft();
-      closeFromDrawer();
-      fireEvent.click(screen.getByRole("button", { name: "Discard" }));
-      expect(await screen.findByRole("dialog", { name: /^Close / })).toBeInTheDocument();
-      await waitFor(
-        () =>
-          expect(
-            screen.queryByRole("dialog", { name: /Friday, October 30/ })
-          ).not.toBeInTheDocument(),
-        { timeout: 5000 }
-      );
-    });
 
     it("opens the Close dialog straight away with no draft", async () => {
       renderPage();
@@ -1087,33 +1003,10 @@ describe("AvailabilityPage", () => {
         closesAt,
         seating: { version: 1, interval: 15 },
         bookingTypes: ["online"],
-        scheduleServiceId: null,
       });
 
       beforeEach(() => {
         window.HTMLElement.prototype.scrollIntoView = vi.fn();
-      });
-
-      it("takes the rows from a date that has a service, not from a closed first date", () => {
-        resolved.byDate = { "2026-10-28": [], "2026-10-30": [dinner(1380)] };
-        renderPage();
-        pick(/Wednesday, October 28/);
-        pick(/Friday, October 30/);
-        fireEvent.click(screen.getByRole("button", { name: "Edit hours" }));
-        const drawer = screen.getByRole("dialog", { name: "2 dates selected" });
-        expect(within(drawer).getByRole("button", { name: "Edit Dinner" })).toBeInTheDocument();
-        expect(drawer).toHaveTextContent("The rows below are from Friday, October 30.");
-      });
-
-      it("names the date the rows came from when two open dates close at different times", () => {
-        resolved.byDate = { "2026-10-29": [dinner(1320)], "2026-10-30": [dinner(1380)] };
-        renderPage();
-        pick(/Thursday, October 29/);
-        pick(/Friday, October 30/);
-        fireEvent.click(screen.getByRole("button", { name: "Edit hours" }));
-        expect(screen.getByRole("dialog", { name: "2 dates selected" })).toHaveTextContent(
-          "The rows below are from Thursday, October 29."
-        );
       });
 
       it("says nothing about differing hours when the dates agree", () => {
@@ -1123,21 +1016,6 @@ describe("AvailabilityPage", () => {
         pick(/Friday, October 30/);
         fireEvent.click(screen.getByRole("button", { name: "Edit hours" }));
         expect(screen.queryByText(/different hours/)).not.toBeInTheDocument();
-      });
-
-      it("marks every selected date with the draft dot and names the selection in the prompt", () => {
-        resolved.services = [dinner(1380)];
-        const { container } = renderPage();
-        pick(/Thursday, October 29/);
-        pick(/Friday, October 30/);
-        fireEvent.click(screen.getByRole("button", { name: "Edit hours" }));
-        fireEvent.click(screen.getByRole("button", { name: "Edit Dinner" }));
-        fireEvent.click(screen.getByRole("button", { name: "Remove Dinner" }));
-        expect(container.querySelectorAll("[data-draft-dot]")).toHaveLength(2);
-        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-        expect(
-          screen.getByRole("alertdialog", { name: "Discard changes to the 2 selected dates?" })
-        ).toBeInTheDocument();
       });
     });
 
@@ -1196,33 +1074,6 @@ describe("AvailabilityPage", () => {
       );
     });
 
-    it("keeps the selection when Keep editing answers the discard prompt of a plain click", () => {
-      resolved.services = [
-        {
-          venueServiceId: "vs1",
-          name: "Dinner",
-          opensAt: 1020,
-          lastSeatingAt: 1260,
-          closesAt: 1320,
-          seating: { version: 1, interval: 15 },
-          bookingTypes: ["online"],
-          scheduleServiceId: null,
-        },
-      ];
-      window.HTMLElement.prototype.scrollIntoView = vi.fn();
-      renderPage();
-      pick(/Friday, October 30/);
-      pick(/Thursday, October 29/);
-      fireEvent.click(screen.getByRole("button", { name: "Edit hours" }));
-      fireEvent.click(screen.getByRole("button", { name: "Edit Dinner" }));
-      fireEvent.click(screen.getByRole("button", { name: "Remove Dinner" }));
-      fireEvent.click(screen.getByRole("button", { name: /Wednesday, October 28/ }));
-      fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
-      expect(
-        screen.getAllByRole("status").some((el) => el.textContent?.includes("2 dates selected"))
-      ).toBe(true);
-    });
-
     it("clears the selection once a plain click is allowed to open the day", () => {
       renderPage();
       pick(/Friday, October 30/);
@@ -1272,38 +1123,6 @@ describe("AvailabilityPage", () => {
       expect(screen.queryByRole("menuitem", { name: /All dates using/ })).not.toBeInTheDocument();
     });
 
-    it("asks before Edit hours replaces a dirty draft", () => {
-      daysQuery.value = {
-        data: ["2026-10-29", "2026-10-30"].map(summaryFor),
-        isLoading: false,
-        error: null,
-      };
-      resolved.services = [
-        {
-          venueServiceId: "vs1",
-          name: "Dinner",
-          opensAt: 1020,
-          lastSeatingAt: 1260,
-          closesAt: 1320,
-          seating: { version: 1, interval: 15 },
-          bookingTypes: ["online"],
-          scheduleServiceId: null,
-        },
-      ];
-      window.HTMLElement.prototype.scrollIntoView = vi.fn();
-      renderPage();
-      fireEvent.click(screen.getByRole("button", { name: /Friday, October 30/ }));
-      fireEvent.click(screen.getByRole("button", { name: "Edit Dinner" }));
-      fireEvent.click(screen.getByRole("button", { name: "Remove Dinner" }));
-      pick(/Thursday, October 29/);
-      fireEvent.click(screen.getByRole("button", { name: "Edit hours" }));
-      expect(
-        screen.getByRole("alertdialog", { name: /Discard changes to Friday, October 30\?/ })
-      ).toBeTruthy();
-      // The draft is still the open one until the Manager answers.
-      expect(drawerProps).toHaveBeenLastCalledWith(expect.objectContaining({ date: "2026-10-30" }));
-    });
-
     it("gives a Host selection but no Edit hours", () => {
       team.value = { viewerRole: "host" };
       renderPage();
@@ -1344,12 +1163,7 @@ describe("AvailabilityPage", () => {
         within(menu)
           .getAllByRole("menuitem")
           .map((item) => item.textContent)
-      ).toEqual([
-        "Pause online booking",
-        "Compare services",
-        "Duplicate regular hours…",
-        "Go to date",
-      ]);
+      ).toEqual(["Pause online booking", "Compare services", "Go to date"]);
     });
 
     it("the calendar's phone menu is Select… and holds only the ways to pick days", () => {
@@ -1637,7 +1451,9 @@ describe("AvailabilityPage layers", () => {
       fireEvent.click(headerButton("More actions"));
       fireEvent.click(screen.getByRole("menuitem", { name: "Compare services" }));
       await waitFor(() =>
-        expect(screen.getByTestId("location")).toHaveTextContent("/availability/seasonal/compare")
+        expect(screen.getByTestId("location")).toHaveTextContent(
+          "/availability/schedules?view=compare"
+        )
       );
     });
 
@@ -1645,11 +1461,13 @@ describe("AvailabilityPage layers", () => {
       extraRules.value = [
         {
           id: "pause-1",
-          kind: "closure",
-          targetKind: "booking",
-          bookingTypes: ["online"],
+          targetKind: "channel",
+          channels: ["online"],
           startsOn: "2026-10-28",
           endsOn: null,
+          repeatWeekdays: [],
+          excludedDates: [],
+          source: "pause",
         },
       ];
       renderPage(`/availability/calendar?tab=${tab}`);
@@ -1663,11 +1481,13 @@ describe("AvailabilityPage layers", () => {
       extraRules.value = [
         {
           id: "pause-1",
-          kind: "closure",
-          targetKind: "booking",
-          bookingTypes: ["online"],
+          targetKind: "channel",
+          channels: ["online"],
           startsOn: "2026-10-28",
           endsOn: null,
+          repeatWeekdays: [],
+          excludedDates: [],
+          source: "pause",
         },
       ];
       renderPage(`/availability/calendar?tab=${tab}`);
@@ -1685,15 +1505,6 @@ describe("AvailabilityPage layers", () => {
         "false"
       );
     });
-  });
-
-  it("Duplicate regular hours… opens the schedule editor from ⋯", async () => {
-    renderPage("/availability/calendar?tab=calendar");
-    fireEvent.click(headerButton("More actions"));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Duplicate regular hours…" }));
-    expect(await screen.findByRole("textbox", { name: /Seasonal hours name/ })).toHaveValue(
-      "Weeknight (copy)"
-    );
   });
 
   describe("beside the rail (#9944), which links layers of this same page", () => {
@@ -1813,59 +1624,5 @@ describe("the Availability route table", () => {
     const router = renderRoutes("/availability?action=addSchedule&from=setup");
     expect(await screen.findByText("New seasonal hours page")).toBeInTheDocument();
     expect(address(router)).toBe("/availability/seasonal/new?from=setup");
-  });
-
-  describe("a calendar draft", () => {
-    beforeEach(() => {
-      daysQuery.value = {
-        data: ["2026-10-29", "2026-10-30"].map(summaryFor),
-        isLoading: false,
-        error: null,
-      };
-      resolved.services = [
-        {
-          venueServiceId: "vs1",
-          name: "Dinner",
-          opensAt: 1020,
-          lastSeatingAt: 1260,
-          closesAt: 1320,
-          seating: { version: 1, interval: 15 },
-          bookingTypes: ["online"],
-          scheduleServiceId: null,
-        },
-      ];
-    });
-
-    const editDinner = () => {
-      fireEvent.click(screen.getByRole("button", { name: "Edit Dinner" }));
-      fireEvent.click(screen.getByRole("button", { name: "Remove Dinner" }));
-    };
-
-    it("asks before Back and before the tab closes", async () => {
-      const router = renderRoutes("/availability/calendar");
-      fireEvent.click(screen.getByRole("button", { name: /Friday, October 30/ }));
-      expect(tabCloseAsks()).toBe(false);
-      editDinner();
-      expect(tabCloseAsks()).toBe(true);
-      await act(() => router.navigate(-1));
-      expect(
-        screen.getByRole("alertdialog", { name: "Discard changes to Friday, October 30?" })
-      ).toBeInTheDocument();
-      expect(router.state.location.pathname).toBe("/availability/calendar");
-    });
-
-    // The leave prompt names the same draft the drawer's own prompt does (#11328).
-    it("names the selection when Back would drop a draft over several dates", async () => {
-      const router = renderRoutes("/availability/calendar");
-      for (const day of [/Thursday, October 29/, /Friday, October 30/]) {
-        fireEvent.click(screen.getByRole("button", { name: day }), { ctrlKey: true });
-      }
-      fireEvent.click(screen.getByRole("button", { name: "Edit hours" }));
-      editDinner();
-      await act(() => router.navigate(-1));
-      expect(
-        screen.getByRole("alertdialog", { name: "Discard changes to the 2 selected dates?" })
-      ).toBeInTheDocument();
-    });
   });
 });

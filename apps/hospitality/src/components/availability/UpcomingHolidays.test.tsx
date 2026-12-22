@@ -2,7 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import { ApiClientError } from "@mbe/api-client";
-import type { AvailabilityConfigState, DateRule, HolidayDecision } from "@mbe/types";
+import type {
+  AvailabilityBlock,
+  AvailabilityConfigV2State,
+  DateException,
+  HolidayDecision,
+} from "@mbe/types";
 
 const read = vi.hoisted(() => ({
   decisions: [] as HolidayDecision[] | undefined,
@@ -26,11 +31,14 @@ vi.mock("../../hooks/useHolidayDecisions.js", () => ({
   useSetHolidayDecision: () => ({ mutateAsync: setDecision, isPending: false }),
   useClearHolidayDecision: () => ({ mutateAsync: clearDecision, isPending: false }),
 }));
+vi.mock("../../hooks/useAvailabilityV2.js", () => ({
+  useSaveAvailabilityConfigV2: () => ({ mutateAsync: saveConfig, isPending: false }),
+}));
 vi.mock("../../hooks/useAvailability.js", () => ({
   useSaveAvailabilityConfig: () => ({ mutateAsync: saveConfig, isPending: false }),
 }));
 vi.mock("../../hooks/useApiClient.js", () => ({
-  useApiClient: () => ({ availability: { getConfig } }),
+  useApiClient: () => ({ availability: { getConfigV2: getConfig, saveConfigV2: saveConfig } }),
 }));
 
 import { VenueContext, type VenueContextValue } from "../../contexts/venue-context-object.js";
@@ -42,28 +50,44 @@ const VENUE = {
   selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
 } as VenueContextValue;
 
-const rule = (startsOn: string, kind: "closure" | "special_hours", id = `${kind}-${startsOn}`) =>
-  ({
-    id,
-    kind,
-    targetKind: "venue",
-    startsOn,
-    endsOn: startsOn,
-    ...(kind === "special_hours" ? { payload: { version: 1, services: [] } } : {}),
-  }) as DateRule;
+const closureRule = (
+  startsOn: string,
+  endsOn = startsOn,
+  id = `closure-${startsOn}`
+): AvailabilityBlock => ({
+  id,
+  targetKind: "venue",
+  startsOn,
+  endsOn,
+  repeatWeekdays: [],
+  excludedDates: [],
+  source: "manual",
+});
 
-const stateWith = (...dateRules: DateRule[]) =>
-  ({
-    version: 7,
-    source: "rows",
-    config: {
-      schedules: [],
-      venueServices: [],
-      scheduleServices: [],
-      assignments: [],
-      dateRules,
-    },
-  }) as unknown as AvailabilityConfigState;
+const specialRule = (startsOn: string, id = `special-${startsOn}`): DateException => ({
+  id,
+  kind: "different_hours",
+  startsOn,
+  endsOn: startsOn,
+  services: { version: 1, services: [] },
+  source: "manual",
+});
+
+const stateWith = (
+  availabilityBlocks: readonly AvailabilityBlock[] = [],
+  dateExceptions: readonly DateException[] = []
+): AvailabilityConfigV2State => ({
+  version: 7,
+  source: "rows",
+  config: {
+    venueServices: [],
+    weeklySchedules: [],
+    weeklyScheduleServices: [],
+    dateExceptions: [...dateExceptions],
+    availabilityBlocks: [...availabilityBlocks],
+    availabilityBlockTables: [],
+  },
+});
 
 const decision = (serviceDate: string): HolidayDecision => ({
   serviceDate,
@@ -349,8 +373,8 @@ describe("UpcomingHolidays", () => {
     });
 
     it("from special hours removes that rule first, then saves the decision, with no Undo", async () => {
-      const hours = rule("2026-11-26", "special_hours", "hours-1");
-      setup({ state: stateWith(hours) });
+      const hours = specialRule("2026-11-26", "hours-1");
+      setup({ state: stateWith([], [hours]) });
       fireEvent.click(within(panel()).getByRole("button", { name: /Decided/ }));
       fireEvent.click(screen.getByRole("button", { name: `Change ${THANKSGIVING}` }));
       press(THANKSGIVING, "Open as usual");
@@ -360,8 +384,7 @@ describe("UpcomingHolidays", () => {
         venueId: "venue-1",
         body: {
           expectedVersion: 7,
-          changes: { upsert: {}, remove: { dateRules: ["hours-1"] } },
-          scopeConflicts: "keep",
+          changes: { upsert: {}, remove: { dateExceptions: ["hours-1"] } },
         },
       });
       expect(saveConfig.mock.invocationCallOrder[0]!).toBeLessThan(
@@ -373,7 +396,7 @@ describe("UpcomingHolidays", () => {
 
     it("from special hours: a refused removal changes nothing and the decision is never written", async () => {
       saveConfig.mockRejectedValue(problem(409, { code: "stranded-bookings", reservations: [] }));
-      setup({ state: stateWith(rule("2026-11-26", "special_hours", "hours-1")) });
+      setup({ state: stateWith([], [specialRule("2026-11-26", "hours-1")]) });
       fireEvent.click(within(panel()).getByRole("button", { name: /Decided/ }));
       fireEvent.click(screen.getByRole("button", { name: `Change ${THANKSGIVING}` }));
       press(THANKSGIVING, "Open as usual");
@@ -384,7 +407,7 @@ describe("UpcomingHolidays", () => {
 
     it("from special hours: a lost race reloads the config", async () => {
       saveConfig.mockRejectedValue(problem(409, { code: "version-conflict" }));
-      setup({ state: stateWith(rule("2026-11-26", "special_hours")) });
+      setup({ state: stateWith([], [specialRule("2026-11-26")]) });
       fireEvent.click(within(panel()).getByRole("button", { name: /Decided/ }));
       fireEvent.click(screen.getByRole("button", { name: `Change ${THANKSGIVING}` }));
       press(THANKSGIVING, "Open as usual");
@@ -396,24 +419,24 @@ describe("UpcomingHolidays", () => {
     it("from special hours: if the decision fails after the removal, the line says so and Retry writes it", async () => {
       setDecision.mockRejectedValueOnce(problem(404));
       const { props, rerender } = setup({
-        state: stateWith(rule("2026-11-26", "special_hours", "hours-1")),
+        state: stateWith([], [specialRule("2026-11-26", "hours-1")]),
       });
       fireEvent.click(within(panel()).getByRole("button", { name: /Decided/ }));
       fireEvent.click(screen.getByRole("button", { name: `Change ${THANKSGIVING}` }));
       press(THANKSGIVING, "Open as usual");
       expect(await screen.findByText("Couldn't save.")).toBeTruthy();
 
-      // The removal saved: the config reloads without the rule, and the day is undecided again.
       rerender({ ...props, state: stateWith() });
       fireEvent.click(screen.getByRole("button", { name: `Retry ${THANKSGIVING}` }));
       await waitFor(() => expect(setDecision).toHaveBeenCalledTimes(2));
-      // Not removed a second time: there is no rule left to remove.
       expect(saveConfig).toHaveBeenCalledTimes(1);
       await waitFor(() => expect(screen.queryByText("Couldn't save.")).toBeNull());
     });
 
     it("from closed reopens the closure first and writes the decision only once it is reopened", async () => {
-      const { props } = setup({ state: stateWith(rule("2026-11-26", "closure", "closure-1")) });
+      const { props } = setup({
+        state: stateWith([closureRule("2026-11-26", "2026-11-26", "closure-1")]),
+      });
       fireEvent.click(within(panel()).getByRole("button", { name: /Decided/ }));
       fireEvent.click(screen.getByRole("button", { name: `Change ${THANKSGIVING}` }));
       press(THANKSGIVING, "Open as usual");
@@ -571,8 +594,13 @@ describe("UpcomingHolidays", () => {
     });
 
     it("from special hours removes the old hours afterwards, against a fresh version, best effort", async () => {
+      getConfig.mockResolvedValue({
+        version: 9,
+        source: "rows",
+        config: { dateExceptions: [specialRule("2026-12-24", "hours-1")] },
+      });
       const { props } = setup({
-        state: stateWith(rule("2026-12-24", "special_hours", "hours-1")),
+        state: stateWith([], [specialRule("2026-12-24", "hours-1")]),
       });
       fireEvent.click(within(panel()).getByRole("button", { name: /Decided/ }));
       fireEvent.click(screen.getByRole("button", { name: `Change ${CHRISTMAS_EVE}` }));
@@ -582,13 +610,9 @@ describe("UpcomingHolidays", () => {
       expect(saveConfig).not.toHaveBeenCalled();
       await vi.mocked(props.onClose).mock.calls[0]![2].afterSaved!();
       expect(getConfig).toHaveBeenCalledWith("venue-1");
-      expect(saveConfig).toHaveBeenCalledWith({
-        venueId: "venue-1",
-        body: {
-          expectedVersion: 9,
-          changes: { upsert: {}, remove: { dateRules: ["hours-1"] } },
-          scopeConflicts: "keep",
-        },
+      expect(saveConfig).toHaveBeenCalledWith("venue-1", {
+        expectedVersion: 9,
+        changes: { upsert: {}, remove: { dateExceptions: ["hours-1"] } },
       });
 
       saveConfig.mockRejectedValueOnce(problem(409, { code: "version-conflict" }));
@@ -620,12 +644,13 @@ describe("UpcomingHolidays", () => {
     });
 
     it("from closed opens the sheet first and reopens the closure only after the hours saved", async () => {
-      const { props } = setup({ state: stateWith(rule("2026-11-26", "closure", "closure-1")) });
+      const { props } = setup({
+        state: stateWith([closureRule("2026-11-26", "2026-11-26", "closure-1")]),
+      });
       fireEvent.click(within(panel()).getByRole("button", { name: /Decided/ }));
       fireEvent.click(screen.getByRole("button", { name: `Change ${THANKSGIVING}` }));
       press(THANKSGIVING, "Special hours…");
 
-      // Cancelling the sheet leaves the venue Closed: nothing was reopened.
       expect(props.onSpecialHours).toHaveBeenCalledTimes(1);
       expect(props.onReopen).not.toHaveBeenCalled();
 
@@ -638,10 +663,10 @@ describe("UpcomingHolidays", () => {
   describe("Decided", () => {
     const decided = () =>
       setup({
-        state: stateWith(rule("2026-11-26", "closure"), rule("2026-12-31", "special_hours"), {
-          ...rule("2027-01-01", "closure"),
-          endsOn: "2027-01-03",
-        } as DateRule),
+        state: stateWith(
+          [closureRule("2026-11-26"), closureRule("2027-01-01", "2027-01-03")],
+          [specialRule("2026-12-31")]
+        ),
       });
 
     it("folds decided holidays, each with what was decided and a Change", () => {
@@ -705,7 +730,7 @@ describe("UpcomingHolidays", () => {
 
     it("lets a covering rule outrank a stale open mark", () => {
       read.decisions = [decision("2026-11-26")];
-      setup({ state: stateWith(rule("2026-11-26", "closure")) });
+      setup({ state: stateWith([closureRule("2026-11-26")]) });
       fireEvent.click(within(panel()).getByRole("button", { name: /Decided/ }));
       const line = screen.getByText("Thanksgiving").closest("li")!;
       expect(within(line).getByText("Closed")).toBeTruthy();
@@ -716,7 +741,7 @@ describe("UpcomingHolidays", () => {
   describe("a Host", () => {
     it("reads the decisions and what is not decided, with no choices and no Close these", () => {
       read.decisions = [decision("2026-12-24")];
-      setup({ isManager: false, state: stateWith(rule("2026-11-26", "closure")) });
+      setup({ isManager: false, state: stateWith([closureRule("2026-11-26")]) });
       expect(within(panel()).queryAllByRole("button", { name: "Closed" })).toHaveLength(0);
       expect(within(panel()).queryByRole("group")).toBeNull();
       expect(within(panel()).queryByRole("button", { name: /^Close these/ })).toBeNull();

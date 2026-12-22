@@ -6,13 +6,13 @@ import { createElement, type ReactNode } from "react";
 const api = vi.hoisted(() => {
   const ok = vi.fn().mockResolvedValue({ version: 9, changeId: "chg-9" });
   return {
-    saveConfig: ok,
+    saveConfigV2: ok,
     revertChange: ok,
     setTonight: ok,
     endTonight: ok,
-    createClosure: ok,
-    createClosures: ok,
-    reopenClosure: ok,
+    createClosureV2: ok,
+    createClosuresV2: ok,
+    reopenClosureV2: ok,
   };
 });
 vi.mock("./useApiClient.js", () => ({ useApiClient: () => ({ availability: api }) }));

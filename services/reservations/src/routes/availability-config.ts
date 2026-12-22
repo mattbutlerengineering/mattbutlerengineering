@@ -17,9 +17,8 @@ import { CLOSURE_FORBIDDEN, closureCaller } from "./closure-caller.js";
 import { venueScoped } from "./venue-scope.js";
 
 /**
- * Availability config API (docs/features/venue-availability/architecture.md
- * § Reservations HTTP). Humble adapters: the store decides, these translate
- * its outcomes to HTTP. Reads need venue membership; the write needs Manager.
+ * Availability config API (ADR-041). Humble adapters: the store decides, these
+ * translate its outcomes to HTTP. Reads need venue membership; writes need Manager.
  */
 
 const VENUE_NOT_FOUND = "Venue not found";
@@ -42,78 +41,6 @@ function configProblem(
 export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
   const { availabilityConfigService, closureImpactService, closureCommandService } =
     fastify.services;
-
-  registerEndpoint(fastify, availabilityConfigEndpoints.getConfig, {
-    docs: {
-      summary: "Get a venue's availability config",
-      operationId: "getAvailabilityConfig",
-      description:
-        "Schedules, services, assignments and date rules, with the version a save must send back. A venue with no rows yet is served its config derived from the legacy operating hours (`source: legacy`).",
-      tags: ["Availability"],
-      security: [{ bearerAuth: [] }],
-    },
-    preValidation: requireAuth,
-    handler: venueScoped(VENUE_FROM_ID, async (_request, reply, { venueId }) => {
-      const state = await availabilityConfigService.get(venueId, new Date());
-      if (!state) {
-        return reply.code(404).send(createProblemDetails(404, "Not Found", VENUE_NOT_FOUND));
-      }
-      return { data: state };
-    }),
-  });
-
-  registerEndpoint(fastify, availabilityConfigEndpoints.putConfig, {
-    docs: {
-      summary: "Save availability config changes",
-      operationId: "putAvailabilityConfig",
-      description:
-        "Applies row upserts and removals with an `expectedVersion` compare-and-set. Requires a Manager (owner or manager) membership, or the admin role.",
-      tags: ["Availability"],
-      security: [{ bearerAuth: [] }],
-    },
-    preValidation: requireAuth,
-    handler: venueScoped(
-      { ...VENUE_FROM_ID, access: "manager" },
-      async (request, reply, { venueId }) => {
-        const outcome = await availabilityConfigService.save({
-          venueId,
-          actorId: request.user?.id ?? "unknown",
-          actorName: actorNameOf(request.user),
-          actedVia: request.actedVia,
-          body: request.body,
-          now: new Date(),
-        });
-        if (outcome.kind !== "saved")
-          return sendAvailabilityRefusal(reply, outcome, CONFIG_REFUSAL_COPY);
-        return { data: { version: outcome.version, changeId: outcome.changeId } };
-      }
-    ),
-  });
-
-  registerEndpoint(fastify, availabilityConfigEndpoints.previewAvailability, {
-    docs: {
-      summary: "Preview an unsaved availability draft",
-      operationId: "previewAvailability",
-      description:
-        "What the draft changes for guests over 30 days from `focusDate`, how the focus date resolves, and the future bookings in `scope` it would strand (a page of 50 from `strandedOffset`). Read-only and safe to retry; answers 503 `preview-timeout` after 5 seconds. Requires a Manager (owner or manager) membership, or the admin role.",
-      tags: ["Availability"],
-      security: [{ bearerAuth: [] }],
-    },
-    preValidation: requireAuth,
-    handler: venueScoped(
-      { ...VENUE_FROM_ID, access: "manager" },
-      async (request, reply, { venueId }) => {
-        const outcome = await availabilityConfigService.preview({
-          venueId,
-          body: request.body,
-          now: new Date(),
-        });
-        if (outcome.kind !== "ok")
-          return sendAvailabilityRefusal(reply, outcome, CONFIG_REFUSAL_COPY);
-        return { data: outcome.result };
-      }
-    ),
-  });
 
   registerEndpoint(fastify, availabilityConfigEndpoints.listDays, {
     docs: {
@@ -157,7 +84,6 @@ export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
     handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId }) => {
       const { date, partySize } = request.query;
       const now = new Date();
-      // The venue's own date is unknown until it loads; UTC today is within a day of it.
       if (addDays(now.toISOString().slice(0, 10), TRACE_MAX_DAYS_AHEAD) < date) {
         return reply
           .code(400)
@@ -218,65 +144,6 @@ export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
     }),
   });
 
-  registerEndpoint(fastify, availabilityConfigEndpoints.closureImpact, {
-    docs: {
-      summary: "Preview which bookings a closure would affect",
-      operationId: "getClosureImpact",
-      description:
-        "Read-only. Future bookings a draft date rule (closure, special hours or Tonight change) would leave without service, grouped by service date and kind, with covers, held deposits and a runs-into-closure flag. Requires a Manager (owner or manager) membership or the admin role; a Host may preview only the emergency whole-venue close for tonight, when the venue grants it.",
-      tags: ["Availability"],
-      security: [{ bearerAuth: [] }],
-    },
-    preValidation: requireAuth,
-    handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId, isAdmin }) => {
-      const caller = await closureCaller(request, venueId, isAdmin);
-      const now = new Date();
-      const allowed = await closureCommandService.mayClose(
-        venueId,
-        caller.isManager,
-        request.body.rule,
-        now
-      );
-      if (allowed === null) {
-        return reply.code(404).send(createProblemDetails(404, "Not Found", VENUE_NOT_FOUND));
-      }
-      // A series edit's replaced rows are a Manager's change, as in the closure command.
-      if (!allowed || (request.body.alongside && !caller.isManager)) {
-        return reply.code(403).send(createProblemDetails(403, "Forbidden", CLOSURE_FORBIDDEN));
-      }
-      const outcome = await closureImpactService.impact(
-        venueId,
-        request.body.rule,
-        now,
-        undefined,
-        request.body.alongside
-      );
-      switch (outcome.kind) {
-        case "not_found":
-          return reply.code(404).send(createProblemDetails(404, "Not Found", VENUE_NOT_FOUND));
-        case "too_long":
-          return reply
-            .code(400)
-            .send(
-              createProblemDetails(
-                400,
-                "Bad Request",
-                `A closure's dates can span at most ${SCOPE_HORIZON_DAYS} days; use "until I reopen" for an open end.`
-              )
-            );
-        case "invalid":
-          return reply.code(422).send(
-            configProblem(422, "Unprocessable Entity", "The closure is not valid.", {
-              code: "invalid-config",
-              issues: outcome.issues,
-            })
-          );
-        case "ok":
-          return { data: outcome.impact };
-      }
-    }),
-  });
-
   registerEndpoint(fastify, availabilityConfigEndpoints.check, {
     docs: {
       summary: "Check a staff booking against availability",
@@ -291,8 +158,6 @@ export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
       data: await availabilityConfigService.check(venueId, request.body, new Date()),
     })),
   });
-
-  // ── ADR-041 V2 endpoints (Stage 4, #12838) ─────────────────────────────────
 
   registerEndpoint(fastify, availabilityConfigEndpoints.getConfigV2, {
     docs: {

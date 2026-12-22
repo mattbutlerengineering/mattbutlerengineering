@@ -33,7 +33,9 @@ describe("RLS_MODELS coverage (#5369 PR 1)", () => {
 
   const sqlFiles = readdirSync(MIGRATIONS_DIR, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
-    .map((entry) => join(MIGRATIONS_DIR, entry.name, "migration.sql"))
+    .map((entry) => entry.name)
+    .sort()
+    .map((name) => join(MIGRATIONS_DIR, name, "migration.sql"))
     .map((path) => readFileSync(path, "utf8"));
   const { enabled } = parseRlsDeclarations(sqlFiles);
 

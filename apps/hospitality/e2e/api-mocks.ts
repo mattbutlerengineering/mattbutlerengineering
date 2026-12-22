@@ -2,6 +2,7 @@ import type { Page, Route } from "@playwright/test";
 import { readFileSync } from "fs";
 import { join } from "path";
 import type {
+  AvailabilityConfigV2State,
   Menu,
   MenuItem,
   MenuSection,
@@ -935,7 +936,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
         data.push({
           serviceDate: civil(d),
           label: "Regular",
-          scheduleId: "sch-regular",
+          scheduleId: "ws-default",
           serviceCount: 2,
           closures: [],
           bookingOpen: { online: true, phone: true, waitlist: true },
@@ -944,10 +945,6 @@ export async function mockApi(page: Page): Promise<SseMock> {
       }
     }
     return jsonOk(route, data);
-  });
-  route(/\/api\/v1\/venues\/[^/?]+\/availability\/config$/, (route) => {
-    if (route.request().method() !== "GET") return route.fallback();
-    return jsonOk(route, buildAvailabilityConfigFixture());
   });
   // ADR-041 V2 availability mocks (#12840)
   route(/\/api\/v1\/venues\/[^/?]+\/availability\/v2\/config$/, (route) => {
@@ -1841,61 +1838,14 @@ export async function mockApi(page: Page): Promise<SseMock> {
   };
 }
 
-/** One regular schedule, Lunch and Dinner every day, as `GET …/availability/config` returns it. */
-export function buildAvailabilityConfigFixture() {
-  const service = (id: string, opensAt: number, lastSeatingAt: number, closesAt: number) => ({
-    id: `ss-${id}`,
-    scheduleId: "sch-regular",
-    venueServiceId: `vs-${id}`,
-    opensAt,
-    lastSeatingAt,
-    closesAt,
-    seating: { version: 1, interval: 15 },
-    bookingTypes: ["online", "phone"],
-    weekdays: [],
-    dayHours: { version: 1, sets: [] },
-  });
-  return {
-    config: {
-      schedules: [{ id: "sch-regular", name: "Regular", kind: "regular", isRegular: true }],
-      venueServices: [
-        { id: "vs-lunch", name: "Lunch", position: 0 },
-        { id: "vs-dinner", name: "Dinner", position: 1 },
-      ],
-      scheduleServices: [service("lunch", 690, 840, 900), service("dinner", 1020, 1290, 1380)],
-      assignments: [
-        {
-          id: "as-regular",
-          scheduleId: "sch-regular",
-          weekdays: [0, 1, 2, 3, 4, 5, 6],
-          precedence: 0,
-        },
-      ],
-      dateRules: [],
-    },
-    version: 1,
-    source: "rows",
-  };
+/** One default 7-day weekly schedule (Lunch & Dinner every weekday), as `GET …/availability/v2/config` returns it. */
+export function buildAvailabilityConfigFixture(): AvailabilityConfigV2State {
+  return buildAvailabilityConfigV2Fixture();
 }
 
 /** One default 7-day weekly schedule (Lunch & Dinner every weekday), as `GET …/availability/v2/config` returns it. */
-export function buildAvailabilityConfigV2Fixture() {
-  const services: Array<{
-    id: string;
-    weeklyScheduleId: string;
-    venueServiceId: string;
-    weekday: number;
-    opensAt: number;
-    lastSeatingAt: number;
-    closesAt: number;
-    seating: { version: 1; interval: number };
-    bookingTypes: ("online" | "phone")[];
-    rules?: {
-      version: 1;
-      pacing?: { covers: number; windowMinutes: number };
-      bufferMinutes?: number;
-    };
-  }> = [];
+export function buildAvailabilityConfigV2Fixture(): AvailabilityConfigV2State {
+  const services: AvailabilityConfigV2State["config"]["weeklyScheduleServices"] = [];
   for (let weekday = 0; weekday <= 6; weekday++) {
     services.push({
       id: `wss-lunch-${weekday}`,

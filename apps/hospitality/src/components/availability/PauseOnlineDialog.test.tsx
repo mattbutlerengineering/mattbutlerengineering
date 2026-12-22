@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import { ApiClientError } from "@mbe/api-client";
-import { GUEST_MESSAGE_MAX_LENGTH, type AvailabilityConfigState } from "@mbe/types";
+import { GUEST_MESSAGE_MAX_LENGTH, type AvailabilityConfigV2State } from "@mbe/types";
 
 vi.mock("../../hooks/useApiClient.js", async () => {
   const { fakeApi } = await import("./closure-api-test-helpers.js");
@@ -14,7 +14,7 @@ vi.mock("@mbe/auth/react", () => ({ useAuth: () => ({ user: { id: "auth0|me" } }
 import { AVAILABILITY_CONFIG_QUERY_KEY } from "../../hooks/useAvailability.js";
 import { apiWrapper, fakeApi, renderWithApi, resetFakeApi } from "./closure-api-test-helpers.js";
 import { PauseOnlineDialog, type PauseOnlineDialogProps } from "./PauseOnlineDialog.js";
-import { fixtureConfig } from "./resolved-day-fixtures.js";
+import { fixtureConfigV2 } from "./test-fixture-v2.js";
 
 const TODAY = "2026-12-01";
 const SAVED = {
@@ -23,12 +23,12 @@ const SAVED = {
   changeId: "c",
   outcomes: { cancel: 0, move: 0, keep_notify: 0, keep_silent: 0 },
 };
-const STATE: AvailabilityConfigState = { config: fixtureConfig(), version: 7, source: "rows" };
+const STATE: AvailabilityConfigV2State = { config: fixtureConfigV2(), version: 7, source: "rows" };
 
 beforeEach(() => {
   window.HTMLElement.prototype.scrollIntoView = vi.fn();
   resetFakeApi();
-  fakeApi.availability.createClosure.mockResolvedValue(SAVED);
+  fakeApi.availability.createClosureV2.mockResolvedValue(SAVED);
 });
 
 function renderDialog(extra: Partial<PauseOnlineDialogProps> = {}) {
@@ -75,21 +75,29 @@ const primary = (dialog: HTMLElement) => within(dialog).getByTestId("pause-prima
 const choose = (dialog: HTMLElement, name: string) =>
   fireEvent.click(within(dialog).getByRole("radio", { name }));
 const sent = (call = 0) => {
-  const [venueId, body, idempotencyKey] = fakeApi.availability.createClosure.mock.calls[call]!;
+  const [venueId, body, idempotencyKey] = fakeApi.availability.createClosureV2.mock.calls[call]!;
   return { venueId, body, idempotencyKey };
 };
 const CONFIG_QUERY = { queryKey: [AVAILABILITY_CONFIG_QUERY_KEY] };
 
 describe("PauseOnlineDialog, when a pause already covers today (#8687)", () => {
-  const withPause = (endsOn: string | null, origin?: "pause"): AvailabilityConfigState => ({
-    config: fixtureConfig({
-      id: "existing",
-      kind: "closure",
-      targetKind: "booking",
-      bookingTypes: ["online"],
-      startsOn: TODAY,
-      endsOn,
-      ...(origin ? { origin } : {}),
+  const withPause = (
+    endsOn: string | null,
+    source: "manual" | "pause" = "manual"
+  ): AvailabilityConfigV2State => ({
+    config: fixtureConfigV2({
+      availabilityBlocks: [
+        {
+          id: "existing",
+          targetKind: "channel",
+          channels: ["online"],
+          startsOn: TODAY,
+          endsOn,
+          repeatWeekdays: [],
+          excludedDates: [],
+          source,
+        },
+      ],
     }),
     version: 7,
     source: "rows",
@@ -133,20 +141,24 @@ describe("PauseOnlineDialog", () => {
     const { dialog, onClose } = renderDialog();
     fireEvent.click(primary(dialog));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(fakeApi.availability.createClosure).toHaveBeenCalledTimes(1);
+    expect(fakeApi.availability.createClosureV2).toHaveBeenCalledTimes(1);
     expect(sent().venueId).toBe("venue-1");
     expect(sent().idempotencyKey).toEqual(expect.any(String));
     expect(sent().body).toEqual({
       expectedVersion: 7,
-      rule: {
-        id: expect.any(String),
-        kind: "closure",
-        targetKind: "booking",
-        bookingTypes: ["online"],
-        startsOn: TODAY,
-        endsOn: TODAY,
-        window: null,
-        origin: "pause",
+      target: {
+        kind: "block",
+        block: {
+          id: expect.any(String),
+          targetKind: "channel",
+          channels: ["online"],
+          startsOn: TODAY,
+          endsOn: TODAY,
+          repeatWeekdays: [],
+          excludedDates: [],
+          window: null,
+          source: "pause",
+        },
       },
       decisions: [],
     });
@@ -158,7 +170,7 @@ describe("PauseOnlineDialog", () => {
     expect(primary(dialog)).toHaveTextContent(/^Pause until I resume$/);
     fireEvent.click(primary(dialog));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(sent().body.rule).toMatchObject({ startsOn: TODAY, endsOn: null });
+    expect(sent().body.target.block).toMatchObject({ startsOn: TODAY, endsOn: null });
   });
 
   it("Until a date asks for the date, then sends it as the end", async () => {
@@ -174,7 +186,7 @@ describe("PauseOnlineDialog", () => {
     expect(primary(dialog)).toHaveTextContent(/^Pause until Sat, Dec 5$/);
     fireEvent.click(primary(dialog));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(sent().body.rule).toMatchObject({ startsOn: TODAY, endsOn: "2026-12-05" });
+    expect(sent().body.target.block).toMatchObject({ startsOn: TODAY, endsOn: "2026-12-05" });
   });
 
   it("offers no end date past 366 days from today, the API's cap", () => {
@@ -199,7 +211,7 @@ describe("PauseOnlineDialog", () => {
     fireEvent.change(message, { target: { value: "Back at 8" } });
     fireEvent.click(primary(dialog));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(sent().body.rule).toMatchObject({ guestMessage: "Back at 8" });
+    expect(sent().body.target.block).toMatchObject({ guestMessage: "Back at 8" });
   });
 
   it("offers Undo under what it saved, through the caller when it asks to", async () => {
@@ -225,7 +237,7 @@ describe("PauseOnlineDialog", () => {
   });
 
   it("stays open with the reason when the save is refused", async () => {
-    fakeApi.availability.createClosure.mockRejectedValue(problem(422));
+    fakeApi.availability.createClosureV2.mockRejectedValue(problem(422));
     const { dialog, onClose } = renderDialog();
     fireEvent.click(primary(dialog));
     const alert = await within(dialog).findByRole("alert");
@@ -236,7 +248,7 @@ describe("PauseOnlineDialog", () => {
   });
 
   it("on a version conflict says so, loads the latest and stays open", async () => {
-    fakeApi.availability.createClosure.mockRejectedValue(
+    fakeApi.availability.createClosureV2.mockRejectedValue(
       problem(409, {
         code: "version-conflict",
         winningChange: {
@@ -261,26 +273,26 @@ describe("PauseOnlineDialog", () => {
   });
 
   it("retries the same pause with the same key, and a changed one with a new key", async () => {
-    fakeApi.availability.createClosure
+    fakeApi.availability.createClosureV2
       .mockRejectedValueOnce(problem(500))
       .mockRejectedValueOnce(problem(500));
     const { dialog, onClose } = renderDialog();
     fireEvent.click(primary(dialog));
     await within(dialog).findByRole("alert");
     fireEvent.click(primary(dialog));
-    await waitFor(() => expect(fakeApi.availability.createClosure).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(fakeApi.availability.createClosureV2).toHaveBeenCalledTimes(2));
     expect(sent(1).idempotencyKey).toBe(sent(0).idempotencyKey);
-    expect(sent(1).body.rule.id).toBe(sent(0).body.rule.id);
+    expect(sent(1).body.target.block.id).toBe(sent(0).body.target.block.id);
     await within(dialog).findByRole("alert");
     choose(dialog, "Until I resume");
     fireEvent.click(primary(dialog));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(sent(2).idempotencyKey).not.toBe(sent(0).idempotencyKey);
-    expect(sent(2).body.rule.id).not.toBe(sent(0).body.rule.id);
+    expect(sent(2).body.target.block.id).not.toBe(sent(0).body.target.block.id);
   });
 
   it("asks before leaving a save that may have gone through, and not otherwise", async () => {
-    fakeApi.availability.createClosure.mockRejectedValue(problem(500));
+    fakeApi.availability.createClosureV2.mockRejectedValue(problem(500));
     const { dialog, onClose, invalidate } = renderDialog();
     fireEvent.click(primary(dialog));
     await within(dialog).findByRole("alert");
@@ -297,7 +309,7 @@ describe("PauseOnlineDialog", () => {
     choose(dialog, "Until I resume");
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(onClose).toHaveBeenCalled();
-    expect(fakeApi.availability.createClosure).not.toHaveBeenCalled();
+    expect(fakeApi.availability.createClosureV2).not.toHaveBeenCalled();
   });
 
   it("puts focus on the chosen option when it opens, and back on its opener after a save", async () => {

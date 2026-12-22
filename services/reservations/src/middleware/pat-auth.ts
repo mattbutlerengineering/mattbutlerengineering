@@ -6,12 +6,7 @@ import {
   createProblemDetails,
 } from "@mbe/types";
 import { isAccessToken, type AuthenticatedAccessToken } from "../services/access-token.js";
-import {
-  isBookingMove,
-  isTablePauseResume,
-  isTablePauseSave,
-  isTablePauseSaveV2,
-} from "./pat-write-scope.js";
+import { isBookingMove, isTablePauseResume, isTablePauseSaveV2 } from "./pat-write-scope.js";
 
 /** Claim set on the identity of a request authenticated by a personal access token. */
 const PAT_CLAIM = "mbePat";
@@ -39,9 +34,6 @@ type BodyCheck = ((body: unknown) => boolean) | null;
  */
 const PAT_WRITE_ROUTES: ReadonlyMap<string, BodyCheck> = new Map<string, BodyCheck>([
   [routeKey("PATCH", RESERVATION_ROUTE), isBookingMove],
-  [routeKey("POST", availabilityConfigEndpoints.createClosure.path), isTablePauseSave],
-  [routeKey("DELETE", availabilityConfigEndpoints.reopenClosure.path), isTablePauseResume],
-  [routeKey("POST", availabilityConfigEndpoints.closureImpact.path), null],
   [routeKey("POST", availabilityConfigEndpoints.createClosureV2.path), isTablePauseSaveV2],
   [routeKey("DELETE", availabilityConfigEndpoints.reopenClosureV2.path), isTablePauseResume],
   [routeKey("POST", availabilityConfigEndpoints.closureImpactV2.path), null],

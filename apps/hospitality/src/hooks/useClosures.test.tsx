@@ -4,15 +4,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { useCreateClosure } from "./useClosures.js";
 
-const createClosure = vi.fn();
+const createClosureV2 = vi.fn();
 
 vi.mock("./useApiClient.js", () => ({
-  useApiClient: () => ({ availability: { createClosure } }),
+  useApiClient: () => ({ availability: { createClosureV2 } }),
 }));
 
 describe("useCreateClosure", () => {
   it("refreshes the Special dates counts, which a close from Edit this date changes (#7975)", async () => {
-    createClosure.mockResolvedValue({ ruleId: "r", version: 2, changeId: "c" });
+    createClosureV2.mockResolvedValue({ ruleId: "r", version: 2, changeId: "c" });
     const queryClient = new QueryClient();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
     const wrapper = ({ children }: { children: ReactNode }) =>

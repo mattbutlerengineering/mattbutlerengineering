@@ -1,12 +1,13 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Text } from "@mattbutlerengineering/rialto";
-import { addDays, WEEK_CHANGES_DAYS } from "@mbe/availability";
-import type { AvailabilityConfig } from "@mbe/types";
+import { addDays } from "@mbe/availability";
+import type { AvailabilityConfigV2 } from "@mbe/types";
 import { useHolidayDecisions } from "../../hooks/useHolidayDecisions.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { holidayStates, HOLIDAY_HORIZON_DAYS } from "./holiday-decisions.js";
 import { useHolidayCountry } from "./use-holidays.js";
+import { WEEK_CHANGES_DAYS } from "./week-changes-v2.js";
 import styles from "./RegularWeekLine.module.css";
 
 /** Near enough that a Manager who has not planned it should hear about it on the calendar. */
@@ -14,7 +15,7 @@ const NUDGE_DAYS = 30;
 
 export interface NextHolidayNudgeProps {
   readonly venueId: string;
-  readonly config: AvailabilityConfig;
+  readonly config: AvailabilityConfigV2;
   /** Today on the venue clock. */
   readonly today: string;
   /**

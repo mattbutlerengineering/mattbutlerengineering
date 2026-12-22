@@ -169,16 +169,29 @@ function isEmergencyTonightTargetV2(
     sectionMembership: snapshot.sectionMembership,
   };
   const day = resolveDayV2(after, startsOn);
-  if (!day.bookingOpen.online && !day.bookingOpen.phone) return true;
   if (day.services.length === 0) return true;
-  const allClosed = day.services.every((s) =>
-    day.closures.some(
-      (b) =>
-        (b.targetKind === "venue" ||
-          (b.targetKind === "service" && b.venueServiceId === s.venueServiceId)) &&
-        b.from <= s.opensAt &&
-        b.to >= s.closesAt
-    )
+  const isChannelOpenForService = (s: (typeof day.services)[number]) =>
+    s.bookingTypes.some(
+      (channel) =>
+        day.bookingOpen[channel] &&
+        !day.closures.some(
+          (b) =>
+            b.targetKind === "booking" &&
+            b.from <= s.opensAt &&
+            b.to >= s.closesAt &&
+            (b.bookingTypes ?? []).includes(channel)
+        )
+    );
+  const allClosed = day.services.every(
+    (s) =>
+      !isChannelOpenForService(s) ||
+      day.closures.some(
+        (b) =>
+          (b.targetKind === "venue" ||
+            (b.targetKind === "service" && b.venueServiceId === s.venueServiceId)) &&
+          b.from <= s.opensAt &&
+          b.to >= s.closesAt
+      )
   );
   if (allClosed) return true;
   if (activeTableIds.length > 0) {
@@ -347,8 +360,8 @@ function planOutcomesV2(
   const targetId = targetIdOf(target);
   const fkCols =
     target.kind === "exception"
-      ? { dateRuleId: null, dateExceptionId: targetId, availabilityBlockId: null }
-      : { dateRuleId: null, dateExceptionId: null, availabilityBlockId: targetId };
+      ? { dateExceptionId: targetId, availabilityBlockId: null }
+      : { dateExceptionId: null, availabilityBlockId: targetId };
 
   const rows: Prisma.ClosureOutcomeCreateManyInput[] = [];
   const stuck: string[] = [];

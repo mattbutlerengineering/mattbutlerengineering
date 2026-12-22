@@ -4,7 +4,8 @@ import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 import { axe } from "vitest-axe";
 import type { DayTraceResult } from "@mbe/types";
 import { venue } from "../components/availability/hub/hub-rows-test-helpers.js";
-import { resolveFixtureDay } from "../components/availability/resolved-day-fixtures.js";
+import { resolveDayV2 } from "@mbe/availability";
+import { fixtureConfigV2, TEST_TZ } from "../components/availability/test-fixture-v2.js";
 
 const trace = vi.hoisted(() => ({
   value: {
@@ -38,7 +39,10 @@ import {
 } from "../components/availability/availability-scope-test-helpers.js";
 import { AvailabilityExplainPage } from "./AvailabilityExplainPage.js";
 
-const day = resolveFixtureDay();
+const day = resolveDayV2(
+  { timezone: TEST_TZ, config: fixtureConfigV2({ weekdays: [5] }) },
+  "2026-12-04"
+);
 
 const time = (minute: number, rest: Record<string, unknown> = {}) => ({
   serviceId: "svc-dinner",
@@ -54,7 +58,7 @@ const RESULT: DayTraceResult = {
   serviceDate: "2026-12-04",
   partySize: 2,
   channel: "online",
-  day: { ...day, explanation: day.explanation } as DayTraceResult["day"],
+  day: { ...day, explanation: day.explanation } as unknown as DayTraceResult["day"],
   basis: "current_rules",
   times: [
     time(1020),

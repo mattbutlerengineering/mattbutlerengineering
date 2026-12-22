@@ -24,7 +24,12 @@ vi.mock("../../contexts/VenueContext.js", () => ({
     selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
   }),
 }));
-vi.mock("../../hooks/useAvailability.js", () => ({ useAvailabilityConfig: () => hooks.config }));
+vi.mock("../../hooks/useAvailabilityV2.js", () => ({
+  useAvailabilityConfigV2: () => hooks.config,
+}));
+vi.mock("../../hooks/useAvailability.js", () => ({
+  useAvailabilityConfig: () => hooks.config,
+}));
 vi.mock("../../hooks/useVenueTeam.js", () => ({ useVenueTeam: () => hooks.team }));
 vi.mock("../../hooks/useFloorPlans.js", () => ({
   useVenueFloorPlanSections: () => ({ data: [] }),

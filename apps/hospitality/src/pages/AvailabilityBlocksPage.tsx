@@ -703,8 +703,7 @@ export function AvailabilityBlocksPage() {
                   {
                     startsOn: draft.startsOn,
                     endsOn: draft.untilReopen ? null : draft.endsOn || draft.startsOn,
-                    repeat:
-                      draft.repeatWeekdays.length > 0 ? { weekdays: draft.repeatWeekdays } : null,
+                    repeatWeekdays: draft.repeatWeekdays,
                     fromMinute: draft.allDay ? null : parseTimeMinutes(draft.fromTime, 1020),
                   },
                   scope.today,

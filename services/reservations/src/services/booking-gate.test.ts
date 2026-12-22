@@ -17,10 +17,7 @@ const d = (s: string) => new Date(`${s}T00:00:00.000Z`);
 const NOW = new Date("2026-11-01T12:00:00Z");
 const at = (localIso: string) => new Date(`${localIso}-08:00`);
 
-const dinner = {
-  id: "ss1",
-  venueId: "v1",
-  scheduleId: "sch1",
+const dinnerHours = {
   venueServiceId: "vs1",
   opensAt: 1020,
   lastSeatingAt: 1260,
@@ -30,28 +27,56 @@ const dinner = {
   rules: {},
 };
 
+const weekRows = (overrides: Record<string, unknown> = {}) =>
+  [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+    id: `wss-${weekday}`,
+    venueId: "v1",
+    weeklyScheduleId: "ws1",
+    weekday,
+    ...dinnerHours,
+    ...overrides,
+  }));
+
 const closureOn = (date: string, guestMessage: string | null = null) => ({
   id: "r-closed",
-  kind: "closure",
-  targetKind: "venue",
-  venueServiceId: null,
-  bookingTypes: [],
+  kind: "closed",
   startsOn: d(date),
   endsOn: d(date),
-  repeat: null,
-  window: null,
-  payload: {},
-  useScheduleId: null,
-  seriesId: null,
+  scheduleId: null,
+  services: null,
+  pacingCap: null,
+  bookingOpensAt: null,
+  source: "manual",
+  holidayKey: null,
   guestMessage,
   staffNote: null,
   expiresAt: null,
-  tables: [],
+  deletedAt: null,
+});
+
+const blockBase = (date: string) => ({
+  id: "blk-1",
+  targetKind: "venue",
+  venueServiceId: null,
+  channels: [] as string[],
+  sectionId: null,
+  startsOn: d(date),
+  endsOn: d(date),
+  repeatWeekdays: [] as number[],
+  excludedDates: [] as Date[],
+  window: null,
+  source: "manual",
+  guestMessage: null as string | null,
+  staffNote: null as string | null,
+  expiresAt: null as Date | null,
+  deletedAt: null as Date | null,
+  tables: [] as { tableId: string }[],
 });
 
 interface FakeRows {
-  scheduleServices?: unknown[];
-  dateRules?: unknown[];
+  weeklyScheduleServices?: unknown[];
+  dateExceptions?: unknown[];
+  availabilityBlocks?: unknown[];
   reservations?: unknown[];
   holds?: unknown[];
   sessionHolds?: unknown[];
@@ -76,32 +101,21 @@ function fakeDb(rows: FakeRows = {}) {
       availabilityVersion: 1,
       operatingHours: rows.legacyHours ?? null,
     }),
-    schedule: configRows([
+    weeklySchedule: configRows([
       {
-        id: "sch1",
+        id: "ws1",
         venueId: "v1",
         name: "Regular",
-        kind: "regular",
-        isRegular: true,
+        isDefault: true,
         archivedAt: null,
       },
     ]),
     venueService: configRows([
       { id: "vs1", venueId: "v1", name: "Dinner", position: 0, archivedAt: null },
     ]),
-    scheduleService: configRows(rows.scheduleServices ?? [dinner]),
-    scheduleAssignment: configRows([
-      {
-        id: "a1",
-        venueId: "v1",
-        scheduleId: "sch1",
-        weekdays: [0, 1, 2, 3, 4, 5, 6],
-        startsOn: null,
-        endsOn: null,
-        precedence: 0,
-      },
-    ]),
-    dateRule: delegate(rows.dateRules ?? []),
+    weeklyScheduleService: configRows(rows.weeklyScheduleServices ?? weekRows()),
+    dateException: delegate(rows.dateExceptions ?? []),
+    availabilityBlock: delegate(rows.availabilityBlocks ?? []),
     table: delegate([
       {
         id: "t1",
@@ -160,7 +174,7 @@ describe("judgeBooking", () => {
   });
 
   it("refuses a seating inside a closure, carrying the guest message", async () => {
-    const db = fakeDb({ dateRules: [closureOn("2026-11-05", "Private event tonight")] });
+    const db = fakeDb({ dateExceptions: [closureOn("2026-11-05", "Private event tonight")] });
     expect(await judgeBooking(db, request(), NOW)).toEqual({
       kind: "rejected",
       rejection: {
@@ -250,8 +264,9 @@ describe("judgeBooking", () => {
   });
 
   it("loads the venue-local service day and the day before (past-midnight seatings)", async () => {
-    const late = { ...dinner, opensAt: 1200, lastSeatingAt: 1530, closesAt: 1560 };
-    const db = fakeDb({ scheduleServices: [late] });
+    const db = fakeDb({
+      weeklyScheduleServices: weekRows({ opensAt: 1200, lastSeatingAt: 1530, closesAt: 1560 }),
+    });
     // 01:00 on Friday belongs to Thursday's late service (ADR-029).
     const outcome = await judgeBooking(db, request({ start: at("2026-11-06T01:00:00") }), NOW);
     expect(outcome).toEqual({ kind: "ok" });
@@ -268,14 +283,14 @@ describe("judgeBooking Tonight cover cap", () => {
   const tonightCap = (covers: number) => ({
     ...closureOn("2026-11-05"),
     id: "r-tonight",
-    kind: "tonight",
-    targetKind: "venue",
-    payload: { version: 1, pacing: { covers } },
+    kind: "different_hours",
+    source: "tonight",
+    pacingCap: covers,
   });
   const otherTable = { ...booked("res-other", at("2026-11-05T19:00:00")), tableId: "t2" };
 
   it("refuses an online booking that would push the window past the cap", async () => {
-    const db = fakeDb({ dateRules: [tonightCap(4)], reservations: [otherTable] });
+    const db = fakeDb({ dateExceptions: [tonightCap(4)], reservations: [otherTable] });
     expect(await judgeBooking(db, request({ partySize: 3 }), NOW)).toEqual({
       kind: "rejected",
       rejection: { code: "soft-limit", limits: ["pacing"] },
@@ -283,7 +298,7 @@ describe("judgeBooking Tonight cover cap", () => {
   });
 
   it("accepts a booking that lands exactly on the cap", async () => {
-    const db = fakeDb({ dateRules: [tonightCap(4)], reservations: [otherTable] });
+    const db = fakeDb({ dateExceptions: [tonightCap(4)], reservations: [otherTable] });
     expect(await judgeBooking(db, request({ partySize: 2 }), NOW)).toEqual({ kind: "ok" });
   });
 });
@@ -304,8 +319,10 @@ describe("judgeBooking service date", () => {
   });
 
   it("gives an after-midnight seating to the previous service day", async () => {
-    const late = { ...dinner, opensAt: 1200, lastSeatingAt: 1530, closesAt: 1560 };
-    const db = () => fakeDb({ scheduleServices: [late] });
+    const db = () =>
+      fakeDb({
+        weeklyScheduleServices: weekRows({ opensAt: 1200, lastSeatingAt: 1530, closesAt: 1560 }),
+      });
     const start = at("2026-11-06T01:00:00");
     expect(await judgeBooking(db(), request({ start, serviceDate: "2026-11-05" }), NOW)).toEqual({
       kind: "ok",
@@ -366,7 +383,7 @@ describe("judgeBooking on a venue that never set hours", () => {
   });
 
   it("refuses a staff booking inside an explicit closure", async () => {
-    const db = fakeDb({ legacyHours: null, dateRules: [closureOn("2026-11-05", "Gone")] });
+    const db = fakeDb({ legacyHours: null, dateExceptions: [closureOn("2026-11-05", "Gone")] });
     expect(await judgeBooking(db, request({ channel: "phone" }), NOW, logger())).toEqual({
       kind: "rejected",
       rejection: { code: "outside-availability", reason: "closed", message: "Gone" },
@@ -375,11 +392,11 @@ describe("judgeBooking on a venue that never set hours", () => {
 
   it("refuses a staff booking when phone bookings are closed for the day", async () => {
     const phoneClosed = {
-      ...closureOn("2026-11-05"),
-      targetKind: "booking",
-      bookingTypes: ["phone"],
+      ...blockBase("2026-11-05"),
+      targetKind: "channel",
+      channels: ["phone"],
     };
-    const db = fakeDb({ legacyHours: null, dateRules: [phoneClosed] });
+    const db = fakeDb({ legacyHours: null, availabilityBlocks: [phoneClosed] });
     expect(await judgeBooking(db, request({ channel: "phone" }), NOW, logger())).toEqual({
       kind: "rejected",
       rejection: { code: "outside-availability", reason: "booking_closed" },
@@ -418,7 +435,7 @@ describe("judgeBooking staff override", () => {
   });
 
   it("never overrides a closure, even with a reason", async () => {
-    const db = fakeDb({ dateRules: [closureOn("2026-11-05")] });
+    const db = fakeDb({ dateExceptions: [closureOn("2026-11-05")] });
     const outcome = await judgeBooking(
       db,
       request({ channel: "phone", override: { reason: "Please" } }),
@@ -432,7 +449,7 @@ describe("judgeBooking staff override", () => {
 
   it("lets staff move a booking the Manager kept on a closed date within that date", async () => {
     // The booking's own slot is inside the whole-day closure: it was kept (keep_notify).
-    const db = fakeDb({ dateRules: [closureOn("2026-11-05")] });
+    const db = fakeDb({ dateExceptions: [closureOn("2026-11-05")] });
     const outcome = await judgeBooking(
       db,
       request({
@@ -446,7 +463,7 @@ describe("judgeBooking staff override", () => {
   });
 
   it("still refuses a move onto a closed date from a slot that was not closed", async () => {
-    const db = fakeDb({ dateRules: [closureOn("2026-11-05")] });
+    const db = fakeDb({ dateExceptions: [closureOn("2026-11-05")] });
     const outcome = await judgeBooking(
       db,
       request({
@@ -590,7 +607,7 @@ describe("judgeBooking with a stored staff override (ADR-039)", () => {
   });
 
   it("never lets a stored override pass a hard refusal", async () => {
-    const closed = fakeDb({ dateRules: [closureOn("2026-11-05")] });
+    const closed = fakeDb({ dateExceptions: [closureOn("2026-11-05")] });
     const outcome = await judgeBooking(closed, late({ limits: ["after_last_seating"] }), NOW);
     expect(outcome).toMatchObject({ kind: "rejected" });
   });

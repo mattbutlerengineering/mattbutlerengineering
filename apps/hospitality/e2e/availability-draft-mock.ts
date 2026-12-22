@@ -11,7 +11,12 @@ const DINNER = { opensAt: 1020, lastSeatingAt: 1260, closesAt: 1380 };
 
 export interface PutBody {
   expectedVersion: number;
-  changes?: { upsert?: { dateRules?: Array<{ id: string; startsOn?: string }> } };
+  changes?: {
+    upsert?: {
+      dateExceptions?: Array<{ id: string; startsOn?: string }>;
+      availabilityBlocks?: Array<{ id: string; startsOn?: string }>;
+    };
+  };
 }
 
 export interface PutRecord {
@@ -117,9 +122,10 @@ export async function mockAvailability(
       history.push({ version: mock.version, change: winner });
     },
   };
-  let rules: unknown[] = options.rules ?? [];
+  let exceptions: unknown[] = options.rules ?? [];
+  let blocks: unknown[] = [];
 
-  await page.route(`${base}/availability/config`, async (route) => {
+  await page.route(`${base}/availability/v2/config`, async (route) => {
     if (route.request().method() === "PUT") {
       const body = route.request().postDataJSON() as PutBody;
       mock.bodies.push(body);
@@ -147,10 +153,17 @@ export async function mockAvailability(
           })
         );
       }
-      const upserted = body.changes?.upsert?.dateRules ?? [];
-      rules = [
-        ...rules.filter((r) => !upserted.some((u) => u.id === (r as { id: string }).id)),
-        ...upserted,
+      const upsertedExceptions = body.changes?.upsert?.dateExceptions ?? [];
+      exceptions = [
+        ...exceptions.filter(
+          (r) => !upsertedExceptions.some((u) => u.id === (r as { id: string }).id)
+        ),
+        ...upsertedExceptions,
+      ];
+      const upsertedBlocks = body.changes?.upsert?.availabilityBlocks ?? [];
+      blocks = [
+        ...blocks.filter((r) => !upsertedBlocks.some((u) => u.id === (r as { id: string }).id)),
+        ...upsertedBlocks,
       ];
       mock.version += 1;
       record.status = 200;
@@ -162,29 +175,20 @@ export async function mockAvailability(
     return route.fulfill(
       json({
         config: {
-          schedules: [{ id: "regular", name: "Regular week", kind: "regular", isRegular: true }],
           venueServices: [{ id: "vs-dinner", name: "Dinner", position: 0 }],
-          scheduleServices: [
-            {
-              id: "ss-dinner",
-              scheduleId: "regular",
-              venueServiceId: "vs-dinner",
-              ...DINNER,
-              seating: { version: 1, interval: 15 },
-              bookingTypes: ["online", "phone"],
-              weekdays: [],
-              dayHours: { version: 1, sets: [] },
-            },
-          ],
-          assignments: [
-            {
-              id: "as",
-              scheduleId: "regular",
-              weekdays: options.weekdays ?? [0, 1, 2, 3, 4, 5, 6],
-              precedence: 0,
-            },
-          ],
-          dateRules: rules,
+          weeklySchedules: [{ id: "regular", name: "Regular week", isDefault: true }],
+          weeklyScheduleServices: (options.weekdays ?? [0, 1, 2, 3, 4, 5, 6]).map((weekday) => ({
+            id: `wss-dinner-${weekday}`,
+            weeklyScheduleId: "regular",
+            venueServiceId: "vs-dinner",
+            weekday,
+            ...DINNER,
+            seating: { version: 1, interval: 15 },
+            bookingTypes: ["online", "phone"],
+          })),
+          dateExceptions: exceptions,
+          availabilityBlocks: blocks,
+          availabilityBlockTables: [],
         },
         version: mock.readVersion ?? mock.version,
         source: "rows",
@@ -217,7 +221,7 @@ export async function mockAvailability(
   // blind 500 this route used to answer, which `AvailabilityGuestPreview` renders for real
   // whenever the editor is open, and whose literal "Server said no." detail text is exactly
   // what Sentry read as a production reservations-service 500 (#8280). There was no such bug.
-  await page.route(`${base}/availability/preview*`, (route) => {
+  const previewHandler = (route: Parameters<Parameters<Page["route"]>[1]>[0]) => {
     const body = route.request().postDataJSON() as { focusDate: string };
     const days = between(body.focusDate, addDays(body.focusDate, 29)).map((serviceDate) => ({
       serviceDate,
@@ -232,7 +236,9 @@ export async function mockAvailability(
         stranded: { total: 0, offset: 0, items: [] },
       })
     );
-  });
+  };
+  await page.route(`${base}/availability/preview*`, previewHandler);
+  await page.route(`${base}/availability/v2/preview*`, previewHandler);
   await page.route("**/availability/changes/*/revert", (route) => {
     mock.reverts += 1;
     mock.version += 1;

@@ -2,12 +2,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
-import type { PutAvailabilityConfigBody, SetTonightBody } from "@mbe/types";
+import type { PutAvailabilityConfigV2Body, SetTonightBody } from "@mbe/types";
 import { PrismaClient } from "../generated/prisma/index.js";
 import { listAvailabilityChanges, revertAvailabilityChange } from "./availability-changes.js";
-import { getAvailabilityConfig } from "./availability-config.js";
-import { saveAvailabilityConfig } from "./availability-commit.js";
-import { createClosure, reopenClosure } from "./closure-command.js";
+import { getAvailabilityConfig, saveAvailabilityConfig } from "./availability-config.js";
+import { createClosureV2, reopenClosureV2 } from "./closure-command-v2.js";
 import { endTonight, setTonight } from "./tonight-command.js";
 
 /**
@@ -81,16 +80,16 @@ describe.skipIf(!DATABASE_URL)(
 
     async function rename(venueId: string, name: string, expectedVersion: number, now: Date) {
       const state = await getAvailabilityConfig(venueId, now, client);
-      const schedule = state!.config.schedules.find((s) => s.isRegular)!;
-      const changes: PutAvailabilityConfigBody["changes"] = {
-        upsert: { schedules: [{ ...schedule, name }] },
+      const schedule = state!.config.weeklySchedules.find((s) => s.isDefault)!;
+      const changes: PutAvailabilityConfigV2Body["changes"] = {
+        upsert: { weeklySchedules: [{ ...schedule, name }] },
         remove: {},
       };
       return saveAvailabilityConfig(
         {
           venueId,
           actorId: `auth0|${name}`,
-          body: { expectedVersion, changes, scopeConflicts: "keep" },
+          body: { expectedVersion, changes },
           now,
         },
         client
@@ -141,22 +140,28 @@ describe.skipIf(!DATABASE_URL)(
 
     it("offers Undo on the reopen that holds the higher version, and refuses reverting the save before it", async () => {
       const venueId = await seed(4);
-      const ruleId = `rule-${randomUUID()}`;
-      const closed = await createClosure(
+      const ruleId = `blk-${randomUUID()}`;
+      const closed = await createClosureV2(
         {
           venueId,
           caller: manager,
           body: {
             expectedVersion: 4,
-            rule: {
-              id: ruleId,
-              kind: "closure",
-              targetKind: "venue",
-              startsOn: "2026-12-24",
-              endsOn: "2026-12-24",
+            target: {
+              kind: "block",
+              block: {
+                id: ruleId,
+                targetKind: "venue",
+                startsOn: "2026-12-24",
+                endsOn: "2026-12-24",
+                repeatWeekdays: [],
+                excludedDates: [],
+                window: null,
+                source: "manual",
+              },
             },
             decisions: [],
-          } as never,
+          },
           idempotencyKey: `k-${ruleId}`,
           now: NOW,
         },
@@ -165,11 +170,9 @@ describe.skipIf(!DATABASE_URL)(
       expect(closed).toMatchObject({ kind: "saved", result: { version: 5 } });
 
       const held = await holdVenueLock(venueId);
-      // The save queues on the lock first, so it commits first (v6); the reopen was stamped earlier
-      // but queues second, so it commits v7 with the older `at`.
       const savePromise = rename(venueId, "LaterSave", 5, at(120));
       await sleep(400);
-      const reopenPromise = reopenClosure(
+      const reopenPromise = reopenClosureV2(
         { venueId, ruleId, caller: manager, tellCancelledGuests: false, now: at(60) },
         client
       );
@@ -281,33 +284,38 @@ describe.skipIf(!DATABASE_URL)(
 
     it("refuses a reopen from a view of the rule a teammate has since extended, and keeps the extension", async () => {
       const venueId = await seed(4);
-      const ruleId = `rule-${randomUUID()}`;
-      const closed = await createClosure(
+      const ruleId = `blk-${randomUUID()}`;
+      const closed = await createClosureV2(
         {
           venueId,
           caller: manager,
           body: {
             expectedVersion: 4,
-            rule: {
-              id: ruleId,
-              kind: "closure",
-              targetKind: "venue",
-              startsOn: "2026-12-24",
-              endsOn: "2026-12-24",
+            target: {
+              kind: "block",
+              block: {
+                id: ruleId,
+                targetKind: "venue",
+                startsOn: "2026-12-24",
+                endsOn: "2026-12-24",
+                repeatWeekdays: [],
+                excludedDates: [],
+                window: null,
+                source: "manual",
+              },
             },
             decisions: [],
-          } as never,
+          },
           idempotencyKey: `k-${ruleId}`,
           now: NOW,
         },
         client
       );
       expect(closed).toMatchObject({ kind: "saved", result: { version: 5 } });
-      // Manager B's screen: the config at v5, with the rule and nothing under it.
       const viewed = (await getAvailabilityConfig(venueId, NOW, client))!;
-      const seen = { rule: viewed.config.dateRules.find((r) => r.id === ruleId)!, children: [] };
+      const seenBlock = viewed.config.availabilityBlocks.find((b) => b.id === ruleId)!;
 
-      // Manager A extends the same rule to Dec 31 (v6).
+      // Manager A extends the same block to Dec 31 (v6).
       const extended = await saveAvailabilityConfig(
         {
           venueId,
@@ -315,19 +323,25 @@ describe.skipIf(!DATABASE_URL)(
           body: {
             expectedVersion: 5,
             changes: {
-              upsert: { dateRules: [{ ...seen.rule, endsOn: "2026-12-31" }] },
+              upsert: { availabilityBlocks: [{ ...seenBlock, endsOn: "2026-12-31" }] },
               remove: {},
             },
-            scopeConflicts: "keep",
-          } as never,
+          },
           now: at(10),
         },
         client
       );
       expect(extended).toMatchObject({ kind: "saved", version: 6 });
 
-      const stale = await reopenClosure(
-        { venueId, ruleId, caller: manager, tellCancelledGuests: false, now: at(20), seen },
+      const stale = await reopenClosureV2(
+        {
+          venueId,
+          ruleId,
+          caller: manager,
+          tellCancelledGuests: false,
+          now: at(20),
+          seen: { kind: "block", block: seenBlock },
+        },
         client
       );
 
@@ -338,19 +352,21 @@ describe.skipIf(!DATABASE_URL)(
       });
       const after = (await getAvailabilityConfig(venueId, at(30), client))!;
       expect(after.version).toBe(6);
-      expect(after.config.dateRules.find((r) => r.id === ruleId)).toMatchObject({
+      expect(after.config.availabilityBlocks.find((b) => b.id === ruleId)).toMatchObject({
         endsOn: "2026-12-31",
       });
 
-      // The view B now holds is current, so the same reopen goes through; an unrelated save would
-      // not have stopped it, and a caller that sends no `seen` is not stopped either.
-      const fresh = {
-        rule: after.config.dateRules.find((r) => r.id === ruleId)!,
-        children: [],
-      };
+      const freshBlock = after.config.availabilityBlocks.find((b) => b.id === ruleId)!;
       await rename(venueId, "Unrelated", 6, at(40));
-      const reopened = await reopenClosure(
-        { venueId, ruleId, caller: manager, tellCancelledGuests: false, now: at(50), seen: fresh },
+      const reopened = await reopenClosureV2(
+        {
+          venueId,
+          ruleId,
+          caller: manager,
+          tellCancelledGuests: false,
+          now: at(50),
+          seen: { kind: "block", block: freshBlock },
+        },
         client
       );
       expect(reopened).toMatchObject({ kind: "reopened", result: { version: 8 } });

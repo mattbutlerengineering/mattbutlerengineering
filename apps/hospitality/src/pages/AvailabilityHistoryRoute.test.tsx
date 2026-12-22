@@ -23,6 +23,9 @@ const role = vi.hoisted(() => ({ isManager: true, pending: false }));
 vi.mock("../contexts/VenueContext.js", () => ({
   useVenue: () => ({ selectedVenueId: "venue-1", selectedVenue: { id: "venue-1", settings: {} } }),
 }));
+vi.mock("../hooks/useAvailabilityV2.js", () => ({
+  useAvailabilityConfigV2: () => ({ data: { version: 7 } }),
+}));
 vi.mock("../hooks/useAvailability.js", () => ({
   useAvailabilityChanges: () => ({
     data: { total: 1, offset: 0, items: [ENTRY] },

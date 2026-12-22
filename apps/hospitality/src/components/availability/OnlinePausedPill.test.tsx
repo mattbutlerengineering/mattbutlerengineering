@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import type { DateRule } from "@mbe/types";
-import { fixtureConfig } from "./resolved-day-fixtures.js";
+import type { AvailabilityBlock } from "@mbe/types";
+import { fixtureConfigV2 } from "./test-fixture-v2.js";
 
 const config = vi.hoisted(() => ({ value: null as unknown }));
 vi.mock("../../contexts/VenueContext.js", () => ({
@@ -10,26 +10,32 @@ vi.mock("../../contexts/VenueContext.js", () => ({
     selectedVenue: { id: "venue-1", ianaTimezone: "America/New_York", currencyCode: "USD" },
   }),
 }));
-vi.mock("../../hooks/useAvailability.js", () => ({
-  useAvailabilityConfig: () => ({ data: config.value }),
+vi.mock("../../hooks/useAvailabilityV2.js", () => ({
+  useAvailabilityConfigV2: () => ({ data: config.value }),
 }));
 
 import { OnlinePausedPill } from "./OnlinePausedPill.js";
 
-const FROM_SIX: DateRule = {
+const FROM_SIX: AvailabilityBlock = {
   id: "pause-1",
-  kind: "closure",
-  targetKind: "booking",
-  bookingTypes: ["online"],
+  targetKind: "channel",
+  channels: ["online"],
   startsOn: "2026-11-13",
   endsOn: null,
+  repeatWeekdays: [],
+  excludedDates: [],
   window: { version: 1, from: 18 * 60, to: 2880 },
+  source: "manual",
 };
 
 const renderAt = (iso: string, rule = FROM_SIX) => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(iso));
-  config.value = { config: fixtureConfig(rule), version: 7, source: "rows" };
+  config.value = {
+    config: fixtureConfigV2({ availabilityBlocks: [rule], weekdays: [5] }),
+    version: 7,
+    source: "rows",
+  };
   render(<OnlinePausedPill />);
 };
 
@@ -44,7 +50,6 @@ describe("OnlinePausedPill (#8032)", () => {
   });
 
   it("says paused when its time takes every online seating of the day", () => {
-    // Friday, the fixture's open day: a pause from 10:00 AM comes before lunch and dinner.
     renderAt("2026-11-13T09:00:00-05:00", {
       ...FROM_SIX,
       window: { version: 1, from: 10 * 60, to: 2880 },
@@ -58,13 +63,13 @@ describe("OnlinePausedPill (#8032)", () => {
   });
 
   describe("a pause the Pause dialog marked, with an end (#8687)", () => {
-    const TONIGHT: DateRule = {
+    const TONIGHT: AvailabilityBlock = {
       ...FROM_SIX,
       id: "pause-2",
       startsOn: "2026-11-14",
       endsOn: "2026-11-14",
       window: null,
-      origin: "pause",
+      source: "pause",
     };
 
     it("says Tonight's pause ends tomorrow", () => {
@@ -78,7 +83,7 @@ describe("OnlinePausedPill (#8032)", () => {
     });
 
     it("shows nothing for the same closure when Close... made it", () => {
-      renderAt("2026-11-14T19:00:00-05:00", { ...TONIGHT, origin: undefined });
+      renderAt("2026-11-14T19:00:00-05:00", { ...TONIGHT, source: "manual" });
       expect(screen.queryByText(/Online booking paused/)).toBeNull();
     });
   });

@@ -338,7 +338,7 @@ export function createVenueReadSdk(options: VenueReadSdkOptions): CreatedVenueRe
           bookingPaused: response.bookingPaused ?? null,
         };
       },
-      config: async () => callUpstream(() => api.availability.getConfig(venueId)),
+      config: async () => callUpstream(() => api.availability.getConfigV2(venueId)),
     },
     menus: {
       list: async () => callUpstream(() => api.menus.list(venueId)),

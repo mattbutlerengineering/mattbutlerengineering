@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { WeekChange } from "@mbe/availability";
 import type { DecidedHoliday, HolidayState } from "./holiday-decisions.js";
+import type { WeekChange } from "./week-changes-v2.js";
 import { weekChangeRows } from "./week-changes-view.js";
 
 const FROM = "2026-11-24";
@@ -16,7 +16,6 @@ const closure = (ruleId: string, ...dates: string[]): WeekChange => ({
   ruleId,
   dates,
 });
-const reopen = (ruleId: string, date: string): WeekChange => ({ kind: "reopen", ruleId, date });
 
 const rowsOf = (over: Partial<Parameters<typeof weekChangeRows>[0]> = {}) =>
   weekChangeRows({ changes: [], holidays: [], from: FROM, isManager: true, ...over });
@@ -84,16 +83,9 @@ describe("weekChangeRows", () => {
     ]);
   });
 
-  it("shows one reopen row per date, however many chained closures end on it", () => {
-    const { rows } = rowsOf({
-      changes: [reopen("c1", "2026-11-28"), reopen("c2", "2026-11-28"), reopen("c3", "2026-11-29")],
-    });
-    expect(rows.map((r) => r.date)).toEqual(["2026-11-28", "2026-11-29"]);
-  });
-
   it("gives every row a distinct key", () => {
     const { rows } = rowsOf({
-      changes: [closure("c1", "2026-11-26"), reopen("c1", "2026-11-27")],
+      changes: [closure("c1", "2026-11-26"), closure("c2", "2026-11-27")],
       holidays: [holiday("2026-11-26")],
     });
     expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length);

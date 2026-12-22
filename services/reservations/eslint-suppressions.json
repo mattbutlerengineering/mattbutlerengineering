@@ -21,7 +21,7 @@
   },
   "src/routes/availability-config.ts": {
     "mbe-local/no-unvalidated-request-input": {
-      "count": 11
+      "count": 5
     }
   },
   "src/routes/availability.ts": {
@@ -46,7 +46,7 @@
   },
   "src/routes/closures.ts": {
     "mbe-local/no-unvalidated-request-input": {
-      "count": 7
+      "count": 2
     }
   },
   "src/routes/deposits.ts": {

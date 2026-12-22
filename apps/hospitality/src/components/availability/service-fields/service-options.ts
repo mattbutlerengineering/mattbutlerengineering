@@ -1,4 +1,4 @@
-import type { ScheduleService, Seating } from "@mbe/types";
+import type { SeatingV2, WeeklyScheduleService } from "@mbe/types";
 
 /**
  * "Seat every" and "Booked by" as values: what is offered, and when two stored values mean the
@@ -6,7 +6,7 @@ import type { ScheduleService, Seating } from "@mbe/types";
  */
 
 /** How a service can be booked, as it is stored. */
-export type BookingTypes = ScheduleService["bookingTypes"];
+export type BookingTypes = WeeklyScheduleService["bookingTypes"];
 
 export const SEATING_INTERVALS = [5, 10, 15, 20, 30, 60] as const;
 
@@ -19,9 +19,8 @@ export const BOOKED_BY: readonly { readonly id: BookedById; readonly types: Book
   { id: "walkIn", types: [] },
 ];
 
-// Order is not meaning in either list (the encoder's `hoursKey` in `@mbe/availability` sorts
-// both), so two values are compared sorted.
-const seatingKey = (seating: Seating) =>
+// Order is not meaning in either list, so two values are compared sorted.
+const seatingKey = (seating: SeatingV2) =>
   JSON.stringify(
     "interval" in seating
       ? ["i", seating.interval]
@@ -30,14 +29,14 @@ const seatingKey = (seating: Seating) =>
 
 const bookingTypesKey = (types: BookingTypes) => JSON.stringify([...types].sort());
 
-export const sameSeating = (a: Seating, b: Seating) => seatingKey(a) === seatingKey(b);
+export const sameSeating = (a: SeatingV2, b: SeatingV2) => seatingKey(a) === seatingKey(b);
 
 export const sameBookingTypes = (a: BookingTypes, b: BookingTypes) =>
   bookingTypesKey(a) === bookingTypesKey(b);
 
 /** Seating and booking types as one string that ignores order, for telling two weeks apart. */
 export function optionsKey(options: {
-  readonly seating: Seating;
+  readonly seating: SeatingV2;
   readonly bookingTypes: BookingTypes;
 }): string {
   return `${seatingKey(options.seating)}${bookingTypesKey(options.bookingTypes)}`;

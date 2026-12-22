@@ -6,9 +6,9 @@ import { axe } from "vitest-axe";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import { ApiClientError } from "@mbe/api-client";
 import type {
-  AvailabilityConfigState,
+  AvailabilityBlock,
+  AvailabilityConfigV2State,
   ClosureImpact,
-  DateRule,
   FloorPlanSection,
   Table,
 } from "@mbe/types";
@@ -40,7 +40,7 @@ vi.mock("./CloseDialog.js", () => ({
 }));
 
 import { TonightControl, type TonightControlProps } from "./TonightControl.js";
-import { fixtureConfig } from "./resolved-day-fixtures.js";
+import { fixtureConfigV2 } from "./test-fixture-v2.js";
 import { apiWrapper, fakeApi, resetFakeApi, flushPending } from "./closure-api-test-helpers.js";
 
 const AXE_OPTIONS = { rules: { "color-contrast": { enabled: false } } };
@@ -60,16 +60,17 @@ const SECTIONS = [
   { id: "s-patio", name: "Patio" },
 ] as unknown as FloorPlanSection[];
 
-const PAUSE_RULE = {
+const PAUSE_RULE: AvailabilityBlock = {
   id: "r-pause",
-  kind: "tonight",
-  targetKind: "booking",
-  bookingTypes: ["online"],
+  targetKind: "channel",
+  channels: ["online"],
   startsOn: TODAY,
   endsOn: TODAY,
-  expiresAt: "2026-10-31T11:00:00.000Z",
-  payload: { version: 1, stop: { from: 0, to: 2880 } },
-} as DateRule;
+  repeatWeekdays: [],
+  excludedDates: [],
+  window: { version: 1, from: 0, to: 2880 },
+  source: "tonight",
+};
 
 const IMPACT: ClosureImpact = {
   reservations: 2,
@@ -141,19 +142,26 @@ function conflict(code: "version-conflict" | "closure-exists", winningChange?: u
 }
 
 /** A venue that closes at 2:00 AM (minute 1560 of its service day). */
-function lateState(): AvailabilityConfigState {
+function lateState(): AvailabilityConfigV2State {
   const base = stateWith();
   return {
     ...base,
     config: {
       ...base.config,
-      scheduleServices: base.config.scheduleServices.map((s) => ({ ...s, closesAt: 1560 })),
+      weeklyScheduleServices: base.config.weeklyScheduleServices.map((s) => ({
+        ...s,
+        closesAt: 1560,
+      })),
     },
   };
 }
 
-function stateWith(...rules: DateRule[]): AvailabilityConfigState {
-  return { config: fixtureConfig(...rules), version: 7, source: "rows" };
+function stateWith(...blocks: AvailabilityBlock[]): AvailabilityConfigV2State {
+  return {
+    config: fixtureConfigV2({ availabilityBlocks: blocks, weekdays: [5] }),
+    version: 7,
+    source: "rows",
+  };
 }
 
 function controlElement(props: Partial<TonightControlProps> = {}) {
@@ -194,7 +202,7 @@ describe("TonightControl", () => {
     vi.clearAllMocks();
     resetFakeApi();
     // No answer yet, until a case gives one.
-    fakeApi.availability.getClosureImpact.mockReturnValue(new Promise(() => {}));
+    fakeApi.availability.getClosureImpactV2.mockReturnValue(new Promise(() => {}));
     fakeApi.availability.closureCallList.mockResolvedValue([
       {
         outcomeId: "o1",
@@ -412,10 +420,10 @@ describe("TonightControl", () => {
         state: stateWith({
           ...PAUSE_RULE,
           id: "r-from",
-          targetKind: "tables",
+          targetKind: "table",
           tableIds: ["t1"],
-          payload: { version: 1, stop: { from: 1170, to: 2880 } },
-        } as DateRule),
+          window: { version: 1, from: 1170, to: 2880 },
+        } as AvailabilityBlock),
       });
       expect(screen.getByText("1 table blocked · from 7:30 PM")).toBeInTheDocument();
     });
@@ -425,10 +433,10 @@ describe("TonightControl", () => {
         state: stateWith({
           ...PAUSE_RULE,
           id: "r-block",
-          targetKind: "tables",
+          targetKind: "table",
           tableIds: ["t1"],
-          payload: { version: 1, stop: { from: 1410, to: 1500 } },
-        } as DateRule),
+          window: { version: 1, from: 1410, to: 1500 },
+        } as AvailabilityBlock),
       });
       expect(screen.getByText("1 table blocked · 11:30 PM–1:00 AM (next day)")).toBeInTheDocument();
     });
@@ -536,7 +544,7 @@ describe("TonightControl", () => {
     ] as const)(
       "asks what to do with the bookings after the close, then resends with decisions (%s)",
       async (_who, role) => {
-        fakeApi.availability.getClosureImpact.mockResolvedValue(IMPACT);
+        fakeApi.availability.getClosureImpactV2.mockResolvedValue(IMPACT);
         setTonight.mockRejectedValueOnce(decisionRequired());
         renderControl(role);
         open();
@@ -570,7 +578,7 @@ describe("TonightControl", () => {
     const STEP2 = { name: "Bookings after the new close" };
 
     async function toStep2() {
-      fakeApi.availability.getClosureImpact.mockResolvedValue(IMPACT);
+      fakeApi.availability.getClosureImpactV2.mockResolvedValue(IMPACT);
       setTonight.mockRejectedValueOnce(decisionRequired());
       renderControl();
       open();
@@ -582,26 +590,26 @@ describe("TonightControl", () => {
 
     it("drops the stale choice and reloads the bookings when a group changed", async () => {
       const step2 = await toStep2();
-      fakeApi.availability.getClosureImpact.mockClear();
+      fakeApi.availability.getClosureImpactV2.mockClear();
       setTonight.mockRejectedValueOnce(decisionRequired());
       fireEvent.click(within(step2).getByRole("button", { name: "Close and cancel 2" }));
 
       expect(
         await within(step2).findByText(/bookings changed while you were deciding/i)
       ).toBeTruthy();
-      await waitFor(() => expect(fakeApi.availability.getClosureImpact).toHaveBeenCalled());
+      await waitFor(() => expect(fakeApi.availability.getClosureImpactV2).toHaveBeenCalled());
       expect(within(step2).getByRole("button", { name: "Choose for each group" })).toBeDisabled();
     });
 
     it("reloads the bookings after a refused move, so Move cannot be picked again blind (#7983)", async () => {
       const step2 = await toStep2();
-      fakeApi.availability.getClosureImpact.mockClear();
+      fakeApi.availability.getClosureImpactV2.mockClear();
       setTonight.mockRejectedValueOnce(moveUnavailable());
       fireEvent.click(within(step2).getByRole("button", { name: "Close and cancel 2" }));
 
       expect(await within(step2).findByText(/Nothing was saved, no guest was told/)).toBeTruthy();
       await flushPending();
-      expect(fakeApi.availability.getClosureImpact).toHaveBeenCalledTimes(1);
+      expect(fakeApi.availability.getClosureImpactV2).toHaveBeenCalledTimes(1);
       expect(within(step2).getByRole("button", { name: "Choose for each group" })).toBeDisabled();
     });
 
@@ -656,7 +664,7 @@ describe("TonightControl", () => {
       });
 
       it("shows what really applied once the reload finds the earlier try saved", async () => {
-        fakeApi.availability.getClosureImpact.mockResolvedValue(IMPACT);
+        fakeApi.availability.getClosureImpactV2.mockResolvedValue(IMPACT);
         setTonight.mockRejectedValueOnce(decisionRequired());
         const view = renderControl();
         open();
@@ -668,14 +676,16 @@ describe("TonightControl", () => {
         await lostThenKeep(step2);
         await waitFor(() => expect(refresh).toHaveBeenCalled());
 
-        const saved = {
+        const saved: AvailabilityBlock = {
           id: ruleIdOf(1),
-          kind: "tonight",
           targetKind: "venue",
           startsOn: TODAY,
           endsOn: TODAY,
-          payload: { version: 1, closeAt: 1320 },
-        } as DateRule;
+          repeatWeekdays: [],
+          excludedDates: [],
+          window: { version: 1, from: 1320, to: 2880 },
+          source: "tonight",
+        };
         view.rerender(controlElement({ state: { ...stateWith(saved), version: 8 } }));
 
         expect(await within(step2).findByText(/An earlier try was saved: cancel 2/)).toBeTruthy();
@@ -751,7 +761,7 @@ describe("TonightControl", () => {
       });
 
       it("leaves without asking or reloading when nothing was saved or chosen", async () => {
-        fakeApi.availability.getClosureImpact.mockResolvedValue(IMPACT);
+        fakeApi.availability.getClosureImpactV2.mockResolvedValue(IMPACT);
         setTonight.mockRejectedValueOnce(decisionRequired());
         renderControl();
         open();
@@ -786,7 +796,7 @@ describe("TonightControl", () => {
     });
 
     it("does not tell the Manager to change a field when the bookings could not be read", async () => {
-      fakeApi.availability.getClosureImpact.mockRejectedValue(new Error("boom"));
+      fakeApi.availability.getClosureImpactV2.mockRejectedValue(new Error("boom"));
       setTonight.mockRejectedValueOnce(decisionRequired());
       renderControl();
       open();
@@ -794,9 +804,9 @@ describe("TonightControl", () => {
       const step2 = await screen.findByRole("dialog", STEP2);
       const retry = await within(step2).findByRole("button", { name: "Try again" });
       expect(within(step2).queryByText(/Change a field/)).toBeNull();
-      fakeApi.availability.getClosureImpact.mockClear();
+      fakeApi.availability.getClosureImpactV2.mockClear();
       fireEvent.click(retry);
-      await waitFor(() => expect(fakeApi.availability.getClosureImpact).toHaveBeenCalled());
+      await waitFor(() => expect(fakeApi.availability.getClosureImpactV2).toHaveBeenCalled());
     });
   });
 
@@ -863,24 +873,37 @@ describe("TonightControl", () => {
   describe("past midnight on the service day", () => {
     // Every day: Dinner 17:00 to 02:00. 00:30 PDT Friday 2026-10-30 is still Thursday's service.
     const AFTER_MIDNIGHT = new Date("2026-10-30T07:30:00Z");
-    const THURSDAY_PAUSE = {
+    const THURSDAY_PAUSE: AvailabilityBlock = {
       ...PAUSE_RULE,
       startsOn: "2026-10-29",
       endsOn: "2026-10-29",
-      expiresAt: "2026-10-30T11:00:00.000Z",
-    } as DateRule;
+    };
 
-    function nightState(closesAt: number, ...rules: DateRule[]): AvailabilityConfigState {
-      const base = stateWith(...rules);
+    function nightState(
+      closesAt: number,
+      ...blocks: AvailabilityBlock[]
+    ): AvailabilityConfigV2State {
       return {
-        ...base,
         config: {
-          ...base.config,
-          scheduleServices: [{ ...base.config.scheduleServices[1]!, closesAt }],
-          assignments: [
-            { id: "as-all", scheduleId: "regular", weekdays: [0, 1, 2, 3, 4, 5, 6], precedence: 0 },
-          ],
+          venueServices: [{ id: "vs-dinner", name: "Dinner", position: 0 }],
+          weeklySchedules: [{ id: "regular", name: "Regular week", isDefault: true }],
+          weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+            id: `ss-dinner-${weekday}`,
+            weeklyScheduleId: "regular",
+            venueServiceId: "vs-dinner",
+            weekday,
+            opensAt: 1020,
+            lastSeatingAt: Math.min(1290, closesAt - 60),
+            closesAt,
+            seating: { version: 1, interval: 15 },
+            bookingTypes: ["online", "phone"],
+          })),
+          dateExceptions: [],
+          availabilityBlocks: blocks,
+          availabilityBlockTables: [],
         },
+        version: 7,
+        source: "rows",
       };
     }
 
@@ -904,7 +927,7 @@ describe("TonightControl", () => {
     });
 
     it("previews the close-early rule on the service day", async () => {
-      fakeApi.availability.getClosureImpact.mockResolvedValue(IMPACT);
+      fakeApi.availability.getClosureImpactV2.mockResolvedValue(IMPACT);
       setTonight.mockRejectedValueOnce(decisionRequired());
       renderControl({ state: nightState(1560), now: AFTER_MIDNIGHT });
       open();
@@ -913,12 +936,14 @@ describe("TonightControl", () => {
         await screen.findByRole("dialog", { name: "Bookings after the new close" })
       ).toBeInTheDocument();
       await waitFor(() =>
-        expect(fakeApi.availability.getClosureImpact).toHaveBeenLastCalledWith(
+        expect(fakeApi.availability.getClosureImpactV2).toHaveBeenLastCalledWith(
           "venue-1",
           expect.objectContaining({
-            kind: "tonight",
-            startsOn: "2026-10-29",
-            endsOn: "2026-10-29",
+            kind: "block",
+            block: expect.objectContaining({
+              startsOn: "2026-10-29",
+              endsOn: "2026-10-29",
+            }),
           }),
           undefined
         )
@@ -951,9 +976,11 @@ describe("TonightControl", () => {
           ...base,
           config: {
             ...base.config,
-            scheduleServices: [
-              { ...base.config.scheduleServices[0]!, opensAt: 660, closesAt: 900 },
-            ],
+            weeklyScheduleServices: base.config.weeklyScheduleServices.map((s) => ({
+              ...s,
+              opensAt: 660,
+              closesAt: 900,
+            })),
           },
         },
         now: NOW,

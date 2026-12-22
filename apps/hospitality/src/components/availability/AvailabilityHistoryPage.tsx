@@ -17,9 +17,9 @@ import { useAuth } from "@mbe/auth/react";
 import type { AvailabilityChangeEntry, AvailabilityChangesQuery, TeamRole } from "@mbe/types";
 import {
   useAvailabilityChanges,
-  useAvailabilityConfig,
   useRevertAvailabilityChange,
 } from "../../hooks/useAvailability.js";
+import { useAvailabilityConfigV2 } from "../../hooks/useAvailabilityV2.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { changeSummaryText } from "./change-summary-text.js";
 import { PageHeader } from "../PageHeader.js";
@@ -124,7 +124,7 @@ export function AvailabilityHistoryPage(props: AvailabilityHistoryPageProps) {
   const format = useVenueFormat();
   const { user } = useAuth();
   const revert = useRevertAvailabilityChange();
-  const config = useAvailabilityConfig({ venueId });
+  const config = useAvailabilityConfigV2({ venueId });
 
   const [kind, setKind] = useState(ALL);
   const [person, setPerson] = useState(ALL);
