@@ -196,6 +196,7 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
       ...mockVenuePolicy,
       depositEnabled: false,
     });
+    vi.mocked(reservationService.getById).mockResolvedValueOnce(mockReservation);
 
     const response = await app.inject({
       method: "POST",
@@ -207,6 +208,22 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     expect(response.statusCode).toBe(422);
     const body = response.json<{ detail: string }>();
     expect(body.detail).toContain("not enabled");
+  });
+
+  it("returns 404 (not 422) for missing reservation when deposits are disabled", async () => {
+    vi.mocked(venueService.getPolicyBySlug).mockResolvedValueOnce({
+      ...mockVenuePolicy,
+      depositEnabled: false,
+    });
+    vi.mocked(reservationService.getById).mockResolvedValueOnce(null);
+
+    const response = await app.inject({
+      method: "POST",
+      url: TEST_URL,
+      payload: { reservationId: "res-missing" },
+    });
+
+    expect(response.statusCode).toBe(404);
   });
 
   it("creates the payment intent for a risky guest at a venue with deposits off (#11764)", async () => {

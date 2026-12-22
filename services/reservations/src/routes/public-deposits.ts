@@ -129,39 +129,10 @@ export const publicDepositRoutes: FastifyPluginAsync = async (fastify) => {
 
       if (reservationId === undefined) return badSubject(reply);
 
-      // A deposits-off venue still takes a deposit from a risky guest when an amount is
-      // configured (#11764), or when the reserved table carries a paid upgrade fee (#12876).
-      let preloaded: Awaited<ReturnType<typeof reservationService.getById>> | undefined;
-      let baseApplies = policy.depositEnabled;
-      let preloadedUpgradeFeeCents: number | undefined;
-      if (!policy.depositEnabled) {
-        preloaded = await reservationService.getById(reservationId);
-        const venueReservation = preloaded?.venueId === policy.id ? preloaded : null;
-        const riskyOverride =
-          venueReservation !== null && (await rebookRequiresDeposit(policy.id, venueReservation));
-        baseApplies = riskyOverride;
-        preloadedUpgradeFeeCents = venueReservation
-          ? await resolveTableUpgradeFeeCents(
-              tableService,
-              venueReservation.tableId,
-              venueReservation.table
-            )
-          : 0;
-        if (!baseApplies && preloadedUpgradeFeeCents <= 0) {
-          return reply
-            .status(422)
-            .send(
-              createProblemDetails(
-                422,
-                "Unprocessable Entity",
-                "Deposits are not enabled for this venue."
-              )
-            );
-        }
-      }
-
-      // Verify reservation belongs to this venue
-      const reservation = preloaded ?? (await reservationService.getById(reservationId));
+      // Verify reservation belongs to this venue AND caller owns it BEFORE checking
+      // depositEnabled / risky-guest / upgrade-fee status (prevents unauthenticated
+      // existence & risky-guest enumeration on deposits-off venues).
+      const reservation = await reservationService.getById(reservationId);
       if (!reservation || reservation.venueId !== policy.id) {
         return reply
           .status(404)
@@ -183,6 +154,29 @@ export const publicDepositRoutes: FastifyPluginAsync = async (fastify) => {
           );
       }
 
+      // A deposits-off venue still takes a deposit from a risky guest when an amount is
+      // configured (#11764), or when the reserved table carries a paid upgrade fee (#12876).
+      let baseApplies = policy.depositEnabled;
+      const upgradeFeeCents = await resolveTableUpgradeFeeCents(
+        tableService,
+        reservation.tableId,
+        reservation.table
+      );
+      if (!policy.depositEnabled) {
+        baseApplies = await rebookRequiresDeposit(policy.id, reservation);
+        if (!baseApplies && upgradeFeeCents <= 0) {
+          return reply
+            .status(422)
+            .send(
+              createProblemDetails(
+                422,
+                "Unprocessable Entity",
+                "Deposits are not enabled for this venue."
+              )
+            );
+        }
+      }
+
       // Check no deposit already exists for this reservation
       const existingDeposit = await depositService.getByReservationId(reservationId);
       if (existingDeposit) {
@@ -193,9 +187,6 @@ export const publicDepositRoutes: FastifyPluginAsync = async (fastify) => {
           );
       }
 
-      const upgradeFeeCents =
-        preloadedUpgradeFeeCents ??
-        (await resolveTableUpgradeFeeCents(tableService, reservation.tableId, reservation.table));
       const depositAmountCents = calculateDepositAmount(policy, reservation.partySize, {
         baseApplies,
         tableUpgradeFeeCents: upgradeFeeCents,
@@ -220,15 +211,31 @@ export const publicDepositRoutes: FastifyPluginAsync = async (fastify) => {
       // Create deposit record in pending state with the PaymentIntent or SetupIntent id already
       // set, in one atomic write. This guarantees the succeeded webhook can always
       // find the row — no create → link two-write window that could strand it.
-      const deposit = await depositService.create({
-        reservationId,
-        amountCents: depositAmountCents,
-        currency,
-        ...(opened.intentType === "setup"
-          ? { stripeSetupIntentId: opened.intentId }
-          : { stripePaymentIntentId: opened.intentId }),
-        stripeCustomerId: opened.stripeCustomerId,
-      });
+      let deposit;
+      try {
+        deposit = await depositService.create({
+          reservationId,
+          amountCents: depositAmountCents,
+          currency,
+          ...(opened.intentType === "setup"
+            ? { stripeSetupIntentId: opened.intentId }
+            : { stripePaymentIntentId: opened.intentId }),
+          stripeCustomerId: opened.stripeCustomerId,
+        });
+      } catch (err) {
+        if (isUniqueViolation(err)) {
+          return reply
+            .status(409)
+            .send(
+              createProblemDetails(
+                409,
+                "Conflict",
+                "A deposit already exists for this reservation."
+              )
+            );
+        }
+        throw err;
+      }
 
       return reply.status(201).send({
         data: {
@@ -320,15 +327,16 @@ async function openIntent(
     // SetupIntent off-session charges require a Stripe customer. On retry, reuse the
     // deposit's stored customerId verbatim so Stripe's idempotency key never rejects
     // with a customer param mismatch if the guest edited email/phone.
+    // Only look up / link a Guest Stripe customer when the caller has a verified guestId
+    // (never from unverified email/phone on public endpoints — prevents customer poisoning/hijack).
     if (
       !stripeCustomerId &&
+      input.guestId &&
       typeof fastify.services.depositService.findGuestStripeCustomer === "function"
     ) {
       try {
         const guest = await fastify.services.depositService.findGuestStripeCustomer(input.venueId, {
           guestId: input.guestId,
-          email: input.guestEmail,
-          phone: input.guestPhone,
         });
         if (guest) {
           existingGuestId = guest.guestId;
