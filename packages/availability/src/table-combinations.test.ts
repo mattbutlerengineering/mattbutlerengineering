@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   filterSuitableCombinations,
   freeCombinations,
+  freeCombinationsV2,
   listSlots,
   runPipeline,
   traceDay,
@@ -254,5 +255,93 @@ describe("Table combinations in availability engine (#10483)", () => {
     expect(listSlots(snap, DAY, 8, "online", NOW)[0]?.available).toBe(true);
     const traced = traceDay(snap, DAY, { partySize: 8, now: NOW });
     expect(traced.times[0]?.outcome).toBe("bookable");
+  });
+
+  it("freeCombinationsV2 respects date-exception rules and turnover buffer", () => {
+    const v2Snap = {
+      timezone: "UTC",
+      config: {
+        weeklySchedules: [{ id: "ws-1", name: "Regular", isDefault: true }],
+        weeklyScheduleServices: [],
+        venueServices: [{ id: "vs-1", name: "Dinner", position: 0 }],
+        dateExceptions: [
+          {
+            id: "ex-1",
+            kind: "different_hours" as const,
+            startsOn: DAY,
+            endsOn: DAY,
+            deletedAt: null,
+            services: {
+              version: 1 as const,
+              services: [
+                {
+                  venueServiceId: "vs-1",
+                  opensAt: 17 * 60,
+                  lastSeatingAt: 22 * 60,
+                  closesAt: 23 * 60,
+                  rules: { interval: 30, bufferMinutes: 30 },
+                },
+              ],
+            },
+          },
+        ],
+        availabilityBlocks: [],
+        availabilityBlockTables: [],
+      },
+      tables: BASE_TABLES,
+      combinations: [COMBO_8],
+      reservations: [
+        {
+          id: "r1",
+          tableId: "t1",
+          startTime: new Date(`${DAY}T17:00:00.000Z`),
+          endTime: new Date(`${DAY}T17:45:00.000Z`),
+          partySize: 4,
+          status: "CONFIRMED",
+        },
+      ],
+      holds: [],
+      settings: { defaultDurationMinutes: 90, bufferMinutes: 0 },
+    };
+    const day = {
+      serviceDate: DAY,
+      scheduleId: "ws-1",
+      services: [
+        {
+          id: "svc-1",
+          venueServiceId: "vs-1",
+          name: "Dinner",
+          opensAt: 17 * 60,
+          lastSeatingAt: 22 * 60,
+          closesAt: 23 * 60,
+          slotInterval: 30,
+          bufferMinutes: 30,
+          bookingTypes: ["online", "phone"],
+        },
+      ],
+      bookingOpen: { online: true, phone: true, waitlist: true },
+      closures: [],
+    };
+    // 18:00 is only 15m after r1 ended at 17:45, violating the 30m exception buffer.
+    const blocked = freeCombinationsV2(
+      v2Snap as never,
+      day as never,
+      18 * 60,
+      8,
+      new Date(`${DAY}T18:00:00.000Z`),
+      NOW
+    );
+    expect(blocked).toEqual([]);
+
+    // 18:30 is 45m after r1 ended at 17:45, so the combination is free again.
+    const open = freeCombinationsV2(
+      v2Snap as never,
+      day as never,
+      18 * 60 + 30,
+      8,
+      new Date(`${DAY}T18:30:00.000Z`),
+      NOW
+    );
+    expect(open.map((m) => m.combinationId)).toEqual(["comb-1"]);
   });
 });

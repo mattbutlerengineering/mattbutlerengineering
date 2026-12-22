@@ -22,8 +22,8 @@ import {
   listSlots,
   listSlotsV2,
   localDateTimeOf,
-  resolveDay,
-  resolveDayV2,
+  resolveDaySummary,
+  resolveDaySummaryV2,
   serviceDayInstant,
   type BookingSnapshot,
   type BookingSnapshotV2,
@@ -570,7 +570,7 @@ async function findBestCombination(
   const matches = loaded.snapshotV2
     ? freeCombinationsV2(
         loaded.snapshotV2,
-        resolveDayV2(loaded.snapshotV2, serviceDate),
+        resolveDaySummaryV2(loaded.snapshotV2, serviceDate),
         serviceMinute,
         partySize,
         startTime,
@@ -581,7 +581,7 @@ async function findBestCombination(
       )
     : freeCombinations(
         loaded.snapshot,
-        resolveDay(loaded.snapshot, serviceDate),
+        resolveDaySummary(loaded.snapshot, serviceDate),
         serviceMinute,
         partySize,
         startTime,
