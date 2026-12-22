@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import React from "react";
 import { ApiClientError } from "@mbe/api-client";
 import { PaymentStep } from "./PaymentStep.js";
@@ -447,6 +447,79 @@ describe("PaymentStep", () => {
 
     expect(screen.getByText("Please try again")).toBeDefined();
     expect((screen.getByTestId("pay-button") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("retries onSuccess with the authorized intent id without re-calling confirmPayment", async () => {
+    const confirmPayment = vi
+      .fn()
+      .mockResolvedValueOnce({ paymentIntent: { id: "pi_auth_1", status: "requires_capture" } });
+    await stubAuthorisingStripe(confirmPayment);
+    const onSuccess = vi.fn();
+    const onCancel = vi.fn();
+    const { rerender } = render(
+      <PaymentStep {...defaultProps} onSuccess={onSuccess} onCancel={onCancel} />
+    );
+    await waitFor(() => expect(screen.getByTestId("payment-element")).toBeDefined());
+
+    fireEvent.click(screen.getByTestId("pay-button"));
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledWith("pi_auth_1"));
+
+    // Parent finalization failed: re-render with finalizeError and finalizing=false.
+    rerender(
+      <PaymentStep
+        {...defaultProps}
+        onSuccess={onSuccess}
+        onCancel={onCancel}
+        finalizing={false}
+        finalizeError="Hold confirm failed"
+      />
+    );
+    expect((screen.getByTestId("cancel-button") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByTestId("pay-button"));
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(2));
+    expect(onSuccess).toHaveBeenLastCalledWith("pi_auth_1");
+    expect(confirmPayment).toHaveBeenCalledTimes(1);
+  });
+
+  it("locks Cancel on finalizeError/authorization while keeping Cancel enabled on decline", async () => {
+    const confirmPayment = vi.fn().mockResolvedValueOnce({ error: { message: "Card declined" } });
+    await stubAuthorisingStripe(confirmPayment);
+    const { rerender } = render(<PaymentStep {...defaultProps} onCancel={vi.fn()} />);
+    await waitFor(() => expect(screen.getByTestId("payment-element")).toBeDefined());
+
+    fireEvent.click(screen.getByTestId("pay-button"));
+    await waitFor(() => expect(screen.getByTestId("alert")).toBeDefined());
+    expect((screen.getByTestId("cancel-button") as HTMLButtonElement).disabled).toBe(false);
+
+    rerender(
+      <PaymentStep {...defaultProps} onCancel={vi.fn()} finalizeError="Hold confirm failed" />
+    );
+    expect((screen.getByTestId("cancel-button") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("ignores synchronous double-clicks before isProcessing renders", async () => {
+    let finish: () => void = () => {};
+    const confirmPayment = vi.fn(
+      () =>
+        new Promise<{ paymentIntent: { id: string; status: string } }>((resolve) => {
+          finish = () => resolve({ paymentIntent: { id: "pi_once", status: "requires_capture" } });
+        })
+    );
+    await stubAuthorisingStripe(confirmPayment);
+    render(<PaymentStep {...defaultProps} />);
+    await waitFor(() => expect(screen.getByTestId("payment-element")).toBeDefined());
+
+    const payButton = screen.getByTestId("pay-button") as HTMLButtonElement;
+    // Dispatch both clicks inside one act() batch before React flushes setIsProcessing(true).
+    act(() => {
+      payButton.click();
+      payButton.click();
+    });
+    expect(confirmPayment).toHaveBeenCalledTimes(1);
+    expect(payButton.disabled).toBe(true);
+
+    finish();
+    await waitFor(() => expect(defaultProps.onSuccess).toHaveBeenCalledWith("pi_once"));
   });
 
   it("sends the booking session id as deposit ownership proof (#6304)", async () => {

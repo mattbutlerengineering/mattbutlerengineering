@@ -23,8 +23,8 @@ describe("ChatHandoffsClient", () => {
   it("delegates list, create, claim, and resolve with venue scoping", async () => {
     const mockClient = {
       getOne: vi.fn().mockResolvedValue([HANDOFF]),
-      post: vi.fn().mockResolvedValue(HANDOFF),
-      patch: vi.fn().mockResolvedValue({ ...HANDOFF, status: "claimed" }),
+      postOne: vi.fn().mockResolvedValue(HANDOFF),
+      patchOne: vi.fn().mockResolvedValue({ ...HANDOFF, status: "claimed" }),
     } as unknown as ApiClient;
 
     const client = new ChatHandoffsClient(mockClient);
@@ -39,7 +39,7 @@ describe("ChatHandoffsClient", () => {
         suggestedNextStep: "Confirm arrival",
       })
     ).toEqual(HANDOFF);
-    expect(mockClient.post).toHaveBeenCalledWith("/api/gen/handoffs", {
+    expect(mockClient.postOne).toHaveBeenCalledWith("/api/gen/handoffs", {
       venueId: "v1",
       reason: "Shift change",
       summary: "Table 14 hold",
@@ -47,12 +47,12 @@ describe("ChatHandoffsClient", () => {
     });
 
     await client.claim("v1", "ho_1");
-    expect(mockClient.patch).toHaveBeenCalledWith("/api/gen/handoffs/ho_1?venueId=v1", {
+    expect(mockClient.patchOne).toHaveBeenCalledWith("/api/gen/handoffs/ho_1?venueId=v1", {
       action: "claim",
     });
 
     await client.resolve("v1", "ho_1");
-    expect(mockClient.patch).toHaveBeenCalledWith("/api/gen/handoffs/ho_1?venueId=v1", {
+    expect(mockClient.patchOne).toHaveBeenCalledWith("/api/gen/handoffs/ho_1?venueId=v1", {
       action: "resolve",
     });
   });

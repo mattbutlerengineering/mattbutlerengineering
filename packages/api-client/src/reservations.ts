@@ -12,12 +12,17 @@ import type {
   EndOfServiceSummary,
   LostDemand,
   LostDemandWhatIf,
+  ReservationTimeUpgradeAuthorization,
+  TimeUpgradeAuthorizationView,
+  CreateTimeUpgradeAuthorizationRequest,
+  RevokeTimeUpgradeAuthorizationRequest,
 } from "@mbe/types";
 import {
   ReservationSchema,
   ReservationStatusSchema,
   VenueThemeSchema,
   ManageReservationLookupSchema,
+  timeUpgradeEndpoints,
   autopilotProposalsEndpoints,
   endOfServiceEndpoints,
   lostDemandEndpoints,
@@ -527,6 +532,52 @@ export class ReservationsClient {
       z.object({ data: managedInviteSummarySchema })
     );
     return response.data;
+  }
+
+  /**
+   * Create a revocable authorization for a single approved reservation time change (#13118).
+   */
+  async createManagedTimeUpgrade(
+    token: string,
+    body: CreateTimeUpgradeAuthorizationRequest
+  ): Promise<ReservationTimeUpgradeAuthorization> {
+    return (
+      await this.client.call(
+        timeUpgradeEndpoints.create,
+        { body },
+        { headers: { Authorization: `Bearer ${token}` } }
+      )
+    ).data;
+  }
+
+  /**
+   * Read the active time-upgrade authorization and withdrawal history for a reservation (#13118).
+   */
+  async getManagedTimeUpgrade(token: string): Promise<TimeUpgradeAuthorizationView> {
+    return (
+      await this.client.call(
+        timeUpgradeEndpoints.get,
+        { query: {} },
+        { headers: { Authorization: `Bearer ${token}` } }
+      )
+    ).data;
+  }
+
+  /**
+   * Revoke an active time-upgrade authorization (#13118). Preserves withdrawal history.
+   */
+  async revokeManagedTimeUpgrade(
+    token: string,
+    authorizationId: string,
+    body?: RevokeTimeUpgradeAuthorizationRequest
+  ): Promise<ReservationTimeUpgradeAuthorization> {
+    return (
+      await this.client.call(
+        timeUpgradeEndpoints.revoke,
+        { params: { authorizationId }, body },
+        { headers: { Authorization: `Bearer ${token}` } }
+      )
+    ).data;
   }
 
   /**

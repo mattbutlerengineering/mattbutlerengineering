@@ -45,18 +45,18 @@ export class ChatHandoffsClient {
   }
 
   create(request: CreateChatHandoffRequest): Promise<ChatHandoff> {
-    return this.client.post<ChatHandoff>(HANDOFFS_PATH, request);
+    return this.client.postOne<ChatHandoff>(HANDOFFS_PATH, request);
   }
 
   claim(venueId: string, id: string): Promise<ChatHandoff> {
-    return this.client.patch<ChatHandoff>(
+    return this.client.patchOne<ChatHandoff>(
       `${HANDOFFS_PATH}/${encodeURIComponent(id)}?venueId=${encodeURIComponent(venueId)}`,
       { action: "claim" }
     );
   }
 
   resolve(venueId: string, id: string): Promise<ChatHandoff> {
-    return this.client.patch<ChatHandoff>(
+    return this.client.patchOne<ChatHandoff>(
       `${HANDOFFS_PATH}/${encodeURIComponent(id)}?venueId=${encodeURIComponent(venueId)}`,
       { action: "resolve" }
     );
