@@ -83,7 +83,8 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/",
     {
-      preHandler: [requireAuth, requireAdmin],
+      preValidation: requireAuth,
+      preHandler: requireAdmin,
       schema: {
         summary: "List all users",
         operationId: "listUsers",
@@ -130,7 +131,8 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/:id",
     {
-      preHandler: [requireAuth, requireUserOwnershipOrAdmin],
+      preValidation: requireAuth,
+      preHandler: requireUserOwnershipOrAdmin,
       schema: {
         summary: "Get user by ID",
         operationId: "getUserById",
@@ -181,7 +183,8 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/",
     {
-      preHandler: [requireAuth, requireAdmin],
+      preValidation: requireAuth,
+      preHandler: requireAdmin,
       config: {
         rateLimit: {
           max: 20,
@@ -247,7 +250,8 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/:id",
     {
-      preHandler: [requireAuth, requireUserOwnershipOrAdmin],
+      preValidation: requireAuth,
+      preHandler: requireUserOwnershipOrAdmin,
       schema: {
         summary: "Update a user",
         operationId: "updateUser",
@@ -313,7 +317,8 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/:id",
     {
-      preHandler: [requireAuth, requireUserOwnershipOrAdmin],
+      preValidation: requireAuth,
+      preHandler: requireUserOwnershipOrAdmin,
       schema: {
         summary: "Delete a user",
         operationId: "deleteUser",
@@ -360,7 +365,7 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/me",
     {
-      preHandler: requireAuth,
+      preValidation: requireAuth,
       schema: {
         summary: "Get current authenticated user",
         operationId: "getCurrentUser",
@@ -416,7 +421,7 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/me/preferences",
     {
-      preHandler: requireAuth,
+      preValidation: requireAuth,
       schema: {
         summary: "Update current user's preferences",
         operationId: "updateCurrentUserPreferences",
