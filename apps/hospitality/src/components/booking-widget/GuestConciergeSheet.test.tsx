@@ -200,4 +200,87 @@ describe("GuestConciergeSheet (#12949)", () => {
     expect(body.messages).toHaveLength(8);
     expect(body.messages[body.messages.length - 1]).toEqual({ role: "user", content: "Q5" });
   });
+
+  it("rolls back failed user turn, restores typed question, and surfaces 429 detail", async () => {
+    const user = userEvent.setup();
+    vi.mocked(globalThis.fetch)
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            status: 429,
+            title: "Too Many Requests",
+            detail: "Please wait 10 seconds before asking again.",
+          }),
+          { status: 429, headers: { "Content-Type": "application/problem+json" } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            reply: "Yes, we have 7:00 PM open.",
+            slotChips: [],
+            citations: [],
+            allergenDisclaimer: null,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      );
+
+    render(
+      <GuestConciergeSheet
+        venueSlug="the-oak"
+        venueName="The Oak Table"
+        apiBaseUrl="https://api.example.com"
+        open
+        onClose={vi.fn()}
+      />
+    );
+
+    const input = screen.getByPlaceholderText("Ask about tables or menu…");
+    await user.type(input, "Any tables tonight?");
+    await user.click(screen.getByRole("button", { name: "Ask" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Please wait 10 seconds before asking again.")).toBeInTheDocument();
+    });
+    expect(screen.queryByText("Any tables tonight?")).not.toBeInTheDocument();
+    expect(input).toHaveValue("Any tables tonight?");
+
+    await user.click(screen.getByRole("button", { name: "Ask" }));
+    await waitFor(() => {
+      expect(screen.getByText("Yes, we have 7:00 PM open.")).toBeInTheDocument();
+    });
+    const retryBody = JSON.parse(
+      String((vi.mocked(globalThis.fetch).mock.calls[1]![1] as RequestInit).body)
+    ) as { messages: Array<{ role: string; content: string }> };
+    expect(retryBody.messages).toEqual([{ role: "user", content: "Any tables tonight?" }]);
+  });
+
+  it("aborts an in-flight request when unmounted", async () => {
+    const user = userEvent.setup();
+    let capturedSignal: AbortSignal | undefined;
+    vi.mocked(globalThis.fetch).mockImplementationOnce((_url, init) => {
+      capturedSignal = init?.signal ?? undefined;
+      return new Promise(() => {});
+    });
+
+    const { unmount } = render(
+      <GuestConciergeSheet
+        venueSlug="the-oak"
+        venueName="The Oak Table"
+        apiBaseUrl="https://api.example.com"
+        open
+        onClose={vi.fn()}
+      />
+    );
+
+    await user.type(screen.getByPlaceholderText("Ask about tables or menu…"), "Open late?");
+    await user.click(screen.getByRole("button", { name: "Ask" }));
+    await waitFor(() => {
+      expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    });
+    expect(capturedSignal?.aborted).toBe(false);
+    unmount();
+    expect(capturedSignal?.aborted).toBe(true);
+  });
 });

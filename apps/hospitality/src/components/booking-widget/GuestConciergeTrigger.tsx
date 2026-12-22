@@ -17,17 +17,37 @@ export interface BookingPrefill {
   readonly tableId?: string | null;
 }
 
+function isValidCalendarDate(date: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return (
+    parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month - 1 &&
+    parsed.getUTCDate() === day
+  );
+}
+
+const MAX_PREFILL_PARTY_SIZE = 20;
+
 export function readBookingPrefill(searchParams: URLSearchParams): BookingPrefill | null {
   const date = searchParams.get("date");
-  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  if (!date || !isValidCalendarDate(date)) return null;
   const party = Number(searchParams.get("partySize"));
+  const partySize =
+    Number.isInteger(party) && party >= 1 ? Math.min(MAX_PREFILL_PARTY_SIZE, party) : 2;
   const sectionId = searchParams.get("sectionId");
+  const tableId = searchParams.get("tableId");
   return {
-    key: `${date}:${party || 2}`,
+    key: `${date}:${partySize}`,
     date,
-    partySize: Number.isInteger(party) && party >= 1 ? party : 2,
+    partySize,
     timeSlot: searchParams.get("timeSlot") ?? undefined,
     ...(sectionId !== null ? { sectionId } : {}),
+    ...(tableId !== null ? { tableId } : {}),
   };
 }
 
@@ -69,17 +89,24 @@ export function GuestConciergeTrigger({
 }: GuestConciergeTriggerProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const [hasOpened, setHasOpened] = useState(false);
 
   if (!enabled) return null;
 
+  const handleOpen = () => {
+    setHasOpened(true);
+    setOpen(true);
+  };
+
   return (
     <>
-      <Button variant="primary" className={styles.pill} onClick={() => setOpen(true)}>
+      <Button variant="primary" className={styles.pill} onClick={handleOpen}>
         {t("guestBot.ask")}
       </Button>
-      {open ? (
+      {hasOpened ? (
         <Suspense fallback={null}>
           <LazyGuestConciergeSheet
+            key={venueSlug}
             venueSlug={venueSlug}
             venueName={venueName}
             apiBaseUrl={apiBaseUrl}

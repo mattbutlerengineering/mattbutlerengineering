@@ -42,6 +42,18 @@ describe("readBookingPrefill (#12949)", () => {
       sectionId: "sec-bar",
     });
   });
+
+  it("rejects impossible calendar dates, clamps partySize to 1..20, and forwards tableId", () => {
+    expect(readBookingPrefill(new URLSearchParams("date=2026-02-31&partySize=2"))).toBeNull();
+    expect(readBookingPrefill(new URLSearchParams("date=2026-13-01&partySize=2"))).toBeNull();
+    expect(
+      readBookingPrefill(new URLSearchParams("date=2026-12-25&partySize=99&tableId=tbl-7"))
+    ).toMatchObject({
+      date: "2026-12-25",
+      partySize: 20,
+      tableId: "tbl-7",
+    });
+  });
 });
 
 describe("GuestConciergeTrigger (#12949)", () => {
@@ -134,5 +146,43 @@ describe("GuestConciergeTrigger (#12949)", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
+  });
+
+  it("preserves conversation history when closed and reopened", async () => {
+    const user = userEvent.setup();
+    vi.mocked(globalThis.fetch).mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          reply: "Yes, we have outdoor heaters.",
+          slotChips: [],
+          citations: [],
+          allergenDisclaimer: null,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
+    render(
+      <GuestConciergeTrigger
+        enabled
+        venueSlug="the-oak"
+        venueName="The Oak Table"
+        apiBaseUrl="https://api.example.com"
+      />
+    );
+
+    await user.click(screen.getByRole("button", { name: "Ask the venue" }));
+    const input = await screen.findByPlaceholderText("Ask about tables or menu…");
+    await user.type(input, "Heated patio?");
+    await user.click(screen.getByRole("button", { name: "Ask" }));
+    await screen.findByText("Yes, we have outdoor heaters.");
+
+    await user.click(screen.getByRole("button", { name: /close/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole("button", { name: "Ask the venue" }));
+    expect(await screen.findByText("Yes, we have outdoor heaters.")).toBeInTheDocument();
   });
 });

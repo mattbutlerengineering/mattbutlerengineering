@@ -97,6 +97,7 @@ function PublicMenuPageContent() {
       partySize: String(chip.partySize),
       timeSlot: chip.timeSlot,
       ...(chip.sectionId ? { sectionId: chip.sectionId } : {}),
+      ...(chip.tableId ? { tableId: chip.tableId } : {}),
     });
     navigate(`/book/${venue.slug}?${qs.toString()}`);
   };

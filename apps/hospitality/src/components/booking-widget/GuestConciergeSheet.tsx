@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Badge, Button, Drawer, Input, Text } from "@mattbutlerengineering/rialto";
 import type { PublicGuestBotResponse, PublicGuestBotSlotChip } from "@mbe/types";
@@ -44,6 +44,19 @@ export function GuestConciergeSheet({
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  const readRateLimitDetail = async (response: Response): Promise<string | null> => {
+    if (response.status !== 429) return null;
+    try {
+      const problem = (await response.json()) as { detail?: unknown };
+      return typeof problem.detail === "string" && problem.detail.trim() ? problem.detail : null;
+    } catch {
+      return null;
+    }
+  };
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -57,12 +70,23 @@ export function GuestConciergeSheet({
     setError(null);
     setLoading(true);
 
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    const rollback = (message: string) => {
+      setTurns((current) => current.filter((turn) => turn.id !== userTurn.id));
+      setInput((current) => (current ? current : question));
+      setError(message);
+    };
+
     try {
       const response = await fetch(
         `${apiBaseUrl}/public/venues/${encodeURIComponent(venueSlug)}/bot`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
           body: JSON.stringify({
             messages: nextTurns.slice(-8).map((turn) => ({
               role: turn.role,
@@ -75,10 +99,13 @@ export function GuestConciergeSheet({
         }
       );
       if (!response.ok) {
-        setError(t("guestBot.error"));
+        const detail = await readRateLimitDetail(response);
+        if (controller.signal.aborted) return;
+        rollback(detail ?? t("guestBot.error"));
         return;
       }
       const data = (await response.json()) as PublicGuestBotResponse;
+      if (controller.signal.aborted) return;
       setTurns((current) => [
         ...current,
         {
@@ -90,10 +117,18 @@ export function GuestConciergeSheet({
           allergenDisclaimer: data.allergenDisclaimer,
         },
       ]);
-    } catch {
-      setError(t("guestBot.error"));
+    } catch (err) {
+      if (controller.signal.aborted || (err instanceof DOMException && err.name === "AbortError")) {
+        return;
+      }
+      rollback(t("guestBot.error"));
     } finally {
-      setLoading(false);
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+      }
+      if (!controller.signal.aborted) {
+        setLoading(false);
+      }
     }
   };
 
