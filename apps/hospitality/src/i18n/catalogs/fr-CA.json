@@ -6397,7 +6397,12 @@
       "addDurationRule": "Ajouter une règle de durée",
       "removeDurationRule": "Retirer la règle de durée {{index}}",
       "clearDurationRules": "Effacer les règles de durée",
-      "exceptionServicesHeading": "Paramètres par service"
+      "exceptionServicesHeading": "Paramètres par service",
+      "errors": {
+        "partyRangeOrder": "Le groupe minimum ne peut pas dépasser le maximum.",
+        "durationRuleIncomplete": "Remplissez chaque champ de la règle ou supprimez-la.",
+        "durationRuleOrder": "De convives ne peut pas dépasser à convives."
+      }
     }
   }
 }

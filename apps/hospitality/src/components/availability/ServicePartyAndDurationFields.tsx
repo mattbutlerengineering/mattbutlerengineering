@@ -75,6 +75,32 @@ export function parseDurationRulesDraft(
   return parsed.length > 0 ? parsed : undefined;
 }
 
+export type ServiceRulesDraftError =
+  "partyRangeOrder" | "durationRuleIncomplete" | "durationRuleOrder" | null;
+
+export function getServiceRulesDraftError(
+  partyRange: PartyRangeDraft,
+  durationRules: readonly DurationRuleDraft[]
+): ServiceRulesDraftError {
+  const min = positiveIntOrUndefined(partyRange.min);
+  const max = positiveIntOrUndefined(partyRange.max);
+  if (min !== undefined && max !== undefined && min > max) {
+    return "partyRangeOrder";
+  }
+  for (const row of durationRules) {
+    const rMin = positiveIntOrUndefined(row.minPartySize);
+    const rMax = positiveIntOrUndefined(row.maxPartySize);
+    const rDur = positiveIntOrUndefined(row.durationMinutes);
+    if (rMin === undefined || rMax === undefined || rDur === undefined) {
+      return "durationRuleIncomplete";
+    }
+    if (rMin > rMax) {
+      return "durationRuleOrder";
+    }
+  }
+  return null;
+}
+
 export function buildServiceRulesPatch(input: {
   pacingCovers: string;
   pacingWindow: number;
@@ -83,7 +109,8 @@ export function buildServiceRulesPatch(input: {
   durationRules: readonly DurationRuleDraft[];
 }): ServiceRulesV2 | undefined {
   const pacingCovers = positiveIntOrUndefined(input.pacingCovers);
-  const bufferNum = input.buffer !== undefined ? Number(input.buffer) : undefined;
+  const bufferNum =
+    input.buffer !== undefined && input.buffer !== "" ? Number(input.buffer) : undefined;
   const hasBuffer = bufferNum !== undefined && Number.isInteger(bufferNum) && bufferNum >= 0;
   const partyRange = parsePartyRangeDraft(input.partyRange);
   const durationRules = parseDurationRulesDraft(input.durationRules);
@@ -122,6 +149,7 @@ export function ServicePartyAndDurationFields({
   onDurationRulesChange,
 }: ServicePartyAndDurationFieldsProps) {
   const { t } = useTranslation();
+  const error = getServiceRulesDraftError(partyRange, durationRules);
 
   const updateRule = (index: number, patch: Partial<DurationRuleDraft>) => {
     onDurationRulesChange(
@@ -230,6 +258,11 @@ export function ServicePartyAndDurationFields({
           )}
         </div>
       </div>
+      {error && (
+        <Text variant="caption" color="warning" role="alert">
+          {t(`availabilityV2.serviceRules.errors.${error}`)}
+        </Text>
+      )}
     </div>
   );
 }

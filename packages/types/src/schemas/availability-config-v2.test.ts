@@ -141,6 +141,15 @@ describe("ServiceRulesV2Schema", () => {
     expect(ServiceRulesV2Schema.safeParse({ partyRange: { min: 1 } }).success).toBe(true);
     expect(ServiceRulesV2Schema.safeParse({ partyRange: { max: 8 } }).success).toBe(true);
     expect(ServiceRulesV2Schema.safeParse({ durationRules: [] }).success).toBe(true);
+    expect(
+      ServiceRulesV2Schema.safeParse({
+        durationRules: Array.from({ length: 20 }, (_, i) => ({
+          minPartySize: i + 1,
+          maxPartySize: i + 1,
+          durationMinutes: 90,
+        })),
+      }).success
+    ).toBe(true);
   });
 
   it.each([
@@ -158,6 +167,17 @@ describe("ServiceRulesV2Schema", () => {
     [
       "durationRules durationMinutes > 480",
       { version: 1, durationRules: [{ minPartySize: 1, maxPartySize: 4, durationMinutes: 500 }] },
+    ],
+    [
+      "durationRules exceeding MAX_DURATION_RULES (21 entries)",
+      {
+        version: 1,
+        durationRules: Array.from({ length: 21 }, (_, i) => ({
+          minPartySize: i + 1,
+          maxPartySize: i + 1,
+          durationMinutes: 90,
+        })),
+      },
     ],
     ["unknown property", { version: 1, turnMinutes: 90 }],
   ])("rejects %s", (_label, input) => {

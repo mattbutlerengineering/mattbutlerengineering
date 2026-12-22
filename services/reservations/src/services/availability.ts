@@ -111,15 +111,67 @@ async function loadOrNull(
   }
 }
 
-/** A staff-supplied duration replaces the venue's duration rules for this party. */
-function withDuration<S extends Pick<BookingSnapshot, "settings">>(
+function stripDurationRules<R extends { durationRules?: unknown }>(
+  rules: R | undefined
+): R | undefined {
+  if (!rules || rules.durationRules === undefined) return rules;
+  const { durationRules: _ignored, ...rest } = rules;
+  return rest as R;
+}
+
+/**
+ * A staff-supplied duration (or experience duration) replaces both venue-level
+ * and per-service `durationRules` for this party, without mutating the snapshot.
+ */
+function withDuration<S extends BookingSnapshot | BookingSnapshotV2>(
   snapshot: S,
   partySize: number,
   durationMinutes: number | undefined
 ): S {
   if (durationMinutes === undefined) return snapshot;
   const rule = { minPartySize: partySize, maxPartySize: partySize, durationMinutes };
-  return { ...snapshot, settings: { ...snapshot.settings, durationRules: [rule] } };
+  const settings = { ...snapshot.settings, durationRules: [rule] };
+  if ("weeklyScheduleServices" in snapshot.config) {
+    const v2 = snapshot as BookingSnapshotV2;
+    return {
+      ...v2,
+      settings,
+      config: {
+        ...v2.config,
+        weeklyScheduleServices: v2.config.weeklyScheduleServices.map((s) =>
+          s.rules?.durationRules !== undefined ? { ...s, rules: stripDurationRules(s.rules) } : s
+        ),
+        dateExceptions: v2.config.dateExceptions.map((e) =>
+          e.kind === "different_hours" &&
+          e.services != null &&
+          e.services.services.some((s) => s.rules?.durationRules !== undefined)
+            ? {
+                ...e,
+                services: {
+                  ...e.services,
+                  services: e.services.services.map((s) =>
+                    s.rules?.durationRules !== undefined
+                      ? { ...s, rules: stripDurationRules(s.rules) }
+                      : s
+                  ),
+                },
+              }
+            : e
+        ),
+      },
+    } as S;
+  }
+  const v1 = snapshot as BookingSnapshot;
+  return {
+    ...v1,
+    settings,
+    config: {
+      ...v1.config,
+      scheduleServices: v1.config.scheduleServices.map((s) =>
+        s.rules?.durationRules !== undefined ? { ...s, rules: stripDurationRules(s.rules) } : s
+      ),
+    },
+  } as S;
 }
 
 /** Venue service id → current name. Empty for legacy venues: their service ids change on every read. */

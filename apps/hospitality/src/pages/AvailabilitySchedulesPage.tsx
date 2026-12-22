@@ -33,6 +33,7 @@ import {
   ServicePartyAndDurationFields,
   buildServiceRulesPatch,
   durationRulesToDraft,
+  getServiceRulesDraftError,
   partyRangeToDraft,
   type DurationRuleDraft,
   type PartyRangeDraft,
@@ -699,7 +700,14 @@ export function AvailabilitySchedulesPage() {
               <Button variant="secondary" onClick={() => setEditingCell(null)}>
                 {t("availabilityV2.common.cancel")}
               </Button>
-              <Button variant="primary" onClick={applyCellEdit}>
+              <Button
+                variant="primary"
+                disabled={
+                  getServiceRulesDraftError(editingCell.partyRange, editingCell.durationRules) !==
+                  null
+                }
+                onClick={applyCellEdit}
+              >
                 {t("availabilityV2.common.confirm")}
               </Button>
             </div>

@@ -324,6 +324,15 @@ describe("ServiceRulesSchema", () => {
     expect(ServiceRulesSchema.safeParse({ partyRange: { max: 4 } }).success).toBe(true);
     expect(ServiceRulesSchema.safeParse({ partyRange: {} }).success).toBe(true);
     expect(ServiceRulesSchema.safeParse({ durationRules: [] }).success).toBe(true);
+    expect(
+      ServiceRulesSchema.safeParse({
+        durationRules: Array.from({ length: 20 }, (_, i) => ({
+          minPartySize: i + 1,
+          maxPartySize: i + 1,
+          durationMinutes: 90,
+        })),
+      }).success
+    ).toBe(true);
   });
 
   it.each([
@@ -353,6 +362,17 @@ describe("ServiceRulesSchema", () => {
     [
       "durationRules fractional durationMinutes",
       { version: 1, durationRules: [{ minPartySize: 1, maxPartySize: 2, durationMinutes: 75.5 }] },
+    ],
+    [
+      "durationRules exceeding MAX_DURATION_RULES (21 entries)",
+      {
+        version: 1,
+        durationRules: Array.from({ length: 21 }, (_, i) => ({
+          minPartySize: i + 1,
+          maxPartySize: i + 1,
+          durationMinutes: 90,
+        })),
+      },
     ],
     ["an unknown key", { version: 1, turnTimes: {} }],
   ])("rejects %s", (_name, rules) => {

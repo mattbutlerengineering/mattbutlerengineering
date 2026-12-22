@@ -6258,7 +6258,12 @@
       "addDurationRule": "Add turn time rule",
       "removeDurationRule": "Remove turn time rule {{index}}",
       "clearDurationRules": "Clear turn time rules",
-      "exceptionServicesHeading": "Service overrides"
+      "exceptionServicesHeading": "Service overrides",
+      "errors": {
+        "partyRangeOrder": "Min party size cannot exceed max party size.",
+        "durationRuleIncomplete": "Complete all fields on each turn time rule or remove it.",
+        "durationRuleOrder": "From guests cannot exceed to guests."
+      }
     }
   }
 }

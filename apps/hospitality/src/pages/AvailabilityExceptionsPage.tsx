@@ -29,6 +29,7 @@ import type {
 import {
   ServicePartyAndDurationFields,
   durationRulesToDraft,
+  getServiceRulesDraftError,
   parseDurationRulesDraft,
   parsePartyRangeDraft,
   partyRangeToDraft,
@@ -654,7 +655,14 @@ export function AvailabilityExceptionsPage() {
               ) : (
                 <Button
                   variant="primary"
-                  disabled={draft.kind === "use_schedule" && !draft.scheduleId}
+                  disabled={
+                    (draft.kind === "use_schedule" && !draft.scheduleId) ||
+                    (draft.kind === "different_hours" &&
+                      draft.services !== null &&
+                      draft.services.some(
+                        (s) => getServiceRulesDraftError(s.partyRange, s.durationRules) !== null
+                      ))
+                  }
                   onClick={() => void handleReviewOrSave()}
                 >
                   {t("availabilityV2.exceptions.save")}

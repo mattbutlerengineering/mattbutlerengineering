@@ -97,6 +97,9 @@ export const MAX_BUFFER_MINUTES = 120;
 /** Longest turn-time duration a single per-service duration rule may set (minutes). */
 export const MAX_DURATION_RULE_MINUTES = 480;
 
+/** Maximum number of turn-time duration rules allowed on a single service (#12842). */
+export const MAX_DURATION_RULES = 20;
+
 /** Per-service party size range tightening `Venue.settings.maxPartySize` (ADR-041, #12842). */
 export const PartyRangeSchema = z
   .strictObject({
@@ -133,7 +136,7 @@ export const ServiceRulesSchema = z.strictObject({
   /** Tightens acceptable party sizes for this service; `max` may never exceed `Venue.settings.maxPartySize`. */
   partyRange: PartyRangeSchema.optional(),
   /** Per-service turn-time rules; absent or empty falls back identically to `Venue.settings.durationRules`. */
-  durationRules: z.array(DurationRuleSchema).optional(),
+  durationRules: z.array(DurationRuleSchema).max(MAX_DURATION_RULES).optional(),
 });
 
 const ServiceHoursFields = {

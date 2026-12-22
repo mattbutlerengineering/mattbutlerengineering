@@ -3,6 +3,7 @@ import {
   DurationRuleSchema,
   GUEST_MESSAGE_MAX_LENGTH,
   MAX_BUFFER_MINUTES,
+  MAX_DURATION_RULES,
   MinuteSchema,
   PartyRangeSchema,
   RULE_BOOKING_TYPES,
@@ -86,7 +87,7 @@ export const ServiceRulesV2Schema = z.strictObject({
   /** Tightens acceptable party sizes for this service; `max` may never exceed `Venue.settings.maxPartySize`. */
   partyRange: PartyRangeSchema.optional(),
   /** Per-service turn-time rules; absent or empty falls back identically to `Venue.settings.durationRules`. */
-  durationRules: z.array(DurationRuleSchema).optional(),
+  durationRules: z.array(DurationRuleSchema).max(MAX_DURATION_RULES).optional(),
 });
 
 const ServiceHoursV2Fields = {

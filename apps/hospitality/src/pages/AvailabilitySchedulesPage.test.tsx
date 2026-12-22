@@ -243,4 +243,49 @@ describe("AvailabilitySchedulesPage", () => {
     expect(clearedSaved.rules?.partyRange).toBeUndefined();
     expect(clearedSaved.rules?.durationRules).toBeUndefined();
   });
+
+  it("blocks Confirm and shows inline validation for invalid partyRange or incomplete duration rules (#12842)", async () => {
+    renderPage();
+    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
+
+    // Invalid partyRange: min > max
+    fireEvent.change(screen.getByLabelText("Min party size"), { target: { value: "6" } });
+    fireEvent.change(screen.getByLabelText("Max party size"), { target: { value: "2" } });
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    // Fix partyRange, then create an incomplete duration rule row
+    fireEvent.change(screen.getByLabelText("Max party size"), { target: { value: "8" } });
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Add turn time rule" }));
+    fireEvent.change(screen.getByLabelText("Minutes"), { target: { value: "" } });
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    // Invalid duration rule order: minPartySize > maxPartySize
+    fireEvent.change(screen.getByLabelText("From guests"), { target: { value: "6" } });
+    fireEvent.change(screen.getByLabelText("To guests"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Minutes"), { target: { value: "90" } });
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    // Fix duration rule -> Confirm enabled again
+    fireEvent.change(screen.getByLabelText("To guests"), { target: { value: "8" } });
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeEnabled();
+  });
+
+  it("treats empty buffer string as unset rather than 0 in buildServiceRulesPatch (#12842)", async () => {
+    const { buildServiceRulesPatch } =
+      await import("../components/availability/ServicePartyAndDurationFields.js");
+    expect(
+      buildServiceRulesPatch({
+        pacingCovers: "",
+        pacingWindow: 30,
+        buffer: "",
+        partyRange: { min: "", max: "" },
+        durationRules: [],
+      })
+    ).toBeUndefined();
+  });
 });

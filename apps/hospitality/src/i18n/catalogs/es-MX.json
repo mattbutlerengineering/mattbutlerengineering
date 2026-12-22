@@ -6397,7 +6397,12 @@
       "addDurationRule": "Agregar regla de tiempo",
       "removeDurationRule": "Quitar regla de tiempo {{index}}",
       "clearDurationRules": "Limpiar reglas de tiempo",
-      "exceptionServicesHeading": "Ajustes por servicio"
+      "exceptionServicesHeading": "Ajustes por servicio",
+      "errors": {
+        "partyRangeOrder": "El grupo mínimo no puede superar al máximo.",
+        "durationRuleIncomplete": "Completa todos los campos de cada regla o elimínala.",
+        "durationRuleOrder": "Desde comensales no puede superar a hasta comensales."
+      }
     }
   }
 }
