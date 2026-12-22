@@ -524,6 +524,27 @@ describe("availabilityService.getAvailableDates", () => {
     expect(dates.length).toBeLessThanOrEqual(61);
   });
 
+  it("forwards options.sectionId so slot counts only reflect tables in that section", async () => {
+    vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce(makePrismaVenue() as never);
+    vi.mocked(prisma.table.findMany).mockResolvedValueOnce([
+      makePrismaTable({ id: "t-main", sectionId: "sec-main" }),
+      makePrismaTable({ id: "t-patio", sectionId: "sec-patio" }),
+    ] as never);
+    vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([] as never);
+    vi.mocked(prisma.reservationHold.findMany).mockResolvedValueOnce([] as never);
+
+    const dates = await availabilityService.getAvailableDates(
+      VENUE_ID,
+      "2026-05-04",
+      "2026-05-04",
+      2,
+      { sectionId: "sec-nonexistent" }
+    );
+
+    expect(dates[0]?.hasAvailability).toBe(false);
+    expect(dates[0]?.slotCount).toBe(0);
+  });
+
   it("drift test: bulk-fetch derives its status/expiry filters from the shared slot-rules declaration", async () => {
     vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce(makePrismaVenue() as never);
     vi.mocked(prisma.table.findMany).mockResolvedValueOnce([makePrismaTable()] as never);

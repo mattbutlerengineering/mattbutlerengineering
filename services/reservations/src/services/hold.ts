@@ -161,7 +161,8 @@ export const holdService = {
         startTime,
         endTime,
         partySize,
-        sectionId
+        sectionId,
+        sessionId
       );
 
       if (table) {
@@ -223,6 +224,20 @@ export const holdService = {
           : null;
     }
 
+    // Release any deposit attached to prior holds for this session before replacing them.
+    // Deposit.holdId has no FK and holds are how expiry sweeps locate hold-scoped deposits.
+    const existingSessionHolds = await prisma.reservationHold.findMany({
+      where: { sessionId, venueId },
+      select: { id: true, venueId: true },
+    });
+    if (existingSessionHolds.length > 0) {
+      const releasedIds = await releaseExpiringHolds(existingSessionHolds);
+      if (releasedIds.length < existingSessionHolds.length) {
+        return unavailable(
+          "Unable to release your previous hold's payment authorization. Please try again."
+        );
+      }
+    }
     const result = await bookSlot({
       tableId: selectedTableId,
       ...(selectedTableIds ? { tableIds: selectedTableIds } : {}),
@@ -309,7 +324,7 @@ export const holdService = {
       // The row stays when the release failed: the deposit is only visible through it, so the
       // next read retries instead of stranding an authorised intent.
       const released = await releaseExpiringHolds([{ id, venueId: hold.venueId }]);
-      if (released.includes(id)) await prisma.reservationHold.delete({ where: { id } });
+      if (released.includes(id)) await prisma.reservationHold.deleteMany({ where: { id } });
       return null;
     }
 

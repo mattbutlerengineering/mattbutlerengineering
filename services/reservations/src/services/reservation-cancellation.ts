@@ -557,6 +557,17 @@ export async function cancelReservationWithDeposit(
     return DEPOSIT_RESOLVED_STATUS_WRITE_FAILED_RESULT;
   }
   if (!updated) {
+    if (resolved !== null) {
+      deps.logger.error(
+        {
+          reservationId: reservation.id,
+          depositId: resolved.depositId,
+          stripeOp: resolved.stripeOp,
+        },
+        "Reservation status update returned null AFTER the deposit was already resolved against Stripe; deposit and reservation status now diverge and require manual reconciliation"
+      );
+      return DEPOSIT_RESOLVED_STATUS_WRITE_FAILED_RESULT;
+    }
     // The status CAS inside reservationService.update matched no row: a
     // concurrent cancel already transitioned this reservation off its observed
     // status (or the row is gone). We lost the race — the reservation is
