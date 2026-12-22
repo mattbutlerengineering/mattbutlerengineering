@@ -198,6 +198,9 @@ function v2Client(w: V2World) {
     },
     reservationHold: { findMany: vi.fn(async () => []) },
     reservationEvent: { createMany: vi.fn(async () => ({})) },
+    reservationTimeUpgradeAuthorization: {
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+    },
     closureOutcome: {
       count: vi.fn(async () => 0),
       findMany: vi.fn(async () => []),

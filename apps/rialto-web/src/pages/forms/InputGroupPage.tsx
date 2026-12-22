@@ -21,6 +21,7 @@ type GroupLayout = "input-button" | "select-input" | "input-input";
 function InputGroupPlayground() {
   const [layout, setLayout] = useState<GroupLayout>("input-button");
   const [value, setValue] = useState("");
+  const [unit, setUnit] = useState("kg");
 
   return (
     <Stack gap="lg">
@@ -45,8 +46,8 @@ function InputGroupPlayground() {
                 { value: "lb", label: "lb" },
                 { value: "g", label: "g" },
               ]}
-              value="kg"
-              onChange={() => undefined}
+              value={unit}
+              onChange={setUnit}
             />
             <Input aria-label="Amount" placeholder="Amount..." />
           </InputGroup>
@@ -77,6 +78,10 @@ function InputGroupPlayground() {
 // ---------------------------------------------------------------------------
 
 export function InputGroupPage() {
+  const [thresholdUnit, setThresholdUnit] = useState("rpm");
+  const [tripleChannel, setTripleChannel] = useState("speed");
+  const [filterChannel, setFilterChannel] = useState("speed");
+
   return (
     <ComponentPageLayout
       name="InputGroup"
@@ -106,8 +111,8 @@ export function InputGroupPage() {
                 { value: "mph", label: "MPH" },
                 { value: "celsius", label: "°C" },
               ]}
-              value="rpm"
-              onChange={() => undefined}
+              value={thresholdUnit}
+              onChange={setThresholdUnit}
             />
             <Input aria-label="Threshold" placeholder="Enter threshold..." />
           </InputGroup>
@@ -141,8 +146,8 @@ export function InputGroupPage() {
                 { value: "gear", label: "Gear" },
                 { value: "temp", label: "Temp" },
               ]}
-              value="speed"
-              onChange={() => undefined}
+              value={tripleChannel}
+              onChange={setTripleChannel}
             />
             <Input aria-label="Threshold value" placeholder="Threshold value..." />
             <Button variant="secondary">Apply</Button>
@@ -173,8 +178,8 @@ export function InputGroupPage() {
                     { value: "brake", label: "Brake Pressure" },
                     { value: "throttle", label: "Throttle" },
                   ]}
-                  value="speed"
-                  onChange={() => undefined}
+                  value={filterChannel}
+                  onChange={setFilterChannel}
                 />
                 <Input aria-label="Min value" placeholder="Min value..." />
                 <Input aria-label="Max value" placeholder="Max value..." />

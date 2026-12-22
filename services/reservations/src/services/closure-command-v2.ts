@@ -66,7 +66,14 @@ import { loadSectionIndex } from "./section-index.js";
 
 type StoreClient = Pick<PrismaClient, "$transaction">;
 type DbV2 = StoreDbV2 &
-  Pick<PrismaClient, "closureOutcome" | "reservationEvent" | "reservationHold" | "$executeRaw">;
+  Pick<
+    PrismaClient,
+    | "closureOutcome"
+    | "reservationEvent"
+    | "reservationHold"
+    | "reservationTimeUpgradeAuthorization"
+    | "$executeRaw"
+  >;
 
 type Refusal = Exclude<CreateClosureOutcome, { kind: "saved" }>;
 

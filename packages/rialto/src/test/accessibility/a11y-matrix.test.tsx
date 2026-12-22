@@ -103,7 +103,6 @@ const BARREL_COMPONENT_NAMES: readonly BarrelExportName[] = [
   "InputGroup",
   "Kbd",
   "Letterboard",
-  "MasterOverride",
   "Meter",
   "Navbar",
   "NavigationMenu",

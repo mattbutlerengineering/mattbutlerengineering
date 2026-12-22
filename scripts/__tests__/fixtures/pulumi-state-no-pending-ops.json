@@ -1,0 +1,43 @@
+{
+  "version": 3,
+  "deployment": {
+    "manifest": {
+      "time": "2026-12-22T20:00:00.000Z",
+      "magic": "sanitized-magic-value",
+      "version": "v3.253.0"
+    },
+    "secrets_providers": {
+      "type": "passphrase",
+      "state": {
+        "salt": "sanitized-salt-placeholder"
+      }
+    },
+    "resources": [
+      {
+        "urn": "urn:pulumi:prod::mbe-infrastructure::pulumi:pulumi:Stack::mbe-infrastructure-prod",
+        "custom": false,
+        "type": "pulumi:pulumi:Stack",
+        "outputs": {
+          "appUrl": "https://mattbutlerengineering.com"
+        }
+      },
+      {
+        "urn": "urn:pulumi:prod::mbe-infrastructure::digitalocean:index/app:App::mattbutlerengineering-api-app",
+        "custom": true,
+        "id": "sanitized-app-id",
+        "type": "digitalocean:index/app:App",
+        "parent": "urn:pulumi:prod::mbe-infrastructure::pulumi:pulumi:Stack::mbe-infrastructure-prod",
+        "inputs": {
+          "spec": {
+            "name": "mattbutlerengineering-api",
+            "region": "nyc"
+          }
+        },
+        "outputs": {
+          "defaultIngress": "https://sanitized.ondigitalocean.app"
+        }
+      }
+    ],
+    "pending_operations": []
+  }
+}

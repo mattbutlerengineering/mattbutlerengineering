@@ -54,7 +54,7 @@ test("mobile hamburger menu link is clickable through the floating controls at 3
 // Regression coverage for #3975: the #3954 fix scoped pointer-events:none
 // to "any open button[aria-expanded][aria-controls]" — a generic ARIA
 // pattern several rialto components share (Select, Collapsible,
-// Autocomplete, Combobox, CommandPalette, MasterOverride). That silently
+// Autocomplete, Combobox, CommandPalette). That silently
 // killed the floating controls whenever any of those was open elsewhere
 // on the page, not just GlobalNav's hamburger.
 test("floating controls remain clickable when an unrelated Collapsible is open at 375px", async ({

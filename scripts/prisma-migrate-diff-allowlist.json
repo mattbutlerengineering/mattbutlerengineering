@@ -1,0 +1,52 @@
+{
+  "_comment": "Pre-existing Prisma 7 `migrate diff --from-migrations` items that are known drift (not active partial unique indexes, which scripts/check-prisma-migrate-diff.mjs recognizes automatically from migration SQL). Ratchet: every entry must match a real diff line; removing the drift without removing the entry fails CI.",
+  "reservations": [
+    {
+      "table": "closure_outcomes",
+      "line": "[-] Removed foreign key on columns (date_rule_id)",
+      "reason": "Pre-existing FK drift on closure_outcomes.date_rule_id; table is scheduled for drop under soak-gated #12841 / PR #13099."
+    },
+    {
+      "table": "closure_outcomes",
+      "line": "[+] Added foreign key on columns (date_rule_id)",
+      "reason": "Pre-existing FK drift on closure_outcomes.date_rule_id; table is scheduled for drop under soak-gated #12841 / PR #13099."
+    },
+    {
+      "table": "deposits",
+      "line": "[-] Removed foreign key on columns (reservation_id)",
+      "reason": "Pre-existing FK drift on deposits.reservation_id (nullable after hold_id migration)."
+    },
+    {
+      "table": "deposits",
+      "line": "[+] Added foreign key on columns (reservation_id)",
+      "reason": "Pre-existing FK drift on deposits.reservation_id (nullable after hold_id migration)."
+    },
+    {
+      "table": "weekly_schedule_services",
+      "line": "[*] Renamed index `weekly_schedule_services_weekly_schedule_id_venue_service_id_we` to `weekly_schedule_services_weekly_schedule_id_venue_service_i_key`",
+      "reason": "Pre-existing 63-byte PostgreSQL identifier truncation mismatch between migration SQL and Prisma's generated unique-index name."
+    }
+  ],
+  "agent": [
+    {
+      "table": "agent_memory_notes",
+      "line": "[-] Removed index on columns (fts)",
+      "reason": "Prisma schema cannot represent GIN index on Unsupported(\"tsvector\") column (20261220210000_add_venue_knowledge_and_scoped_spend)."
+    },
+    {
+      "table": "agent_memory_notes",
+      "line": "[*] Altered column `fts` (default changed from `Some(DbGenerated(Some(\"to_tsvector('simple'::regconfig, COALESCE(content, ''::text))\")))` to `None`)",
+      "reason": "Prisma schema cannot represent GENERATED ALWAYS AS ... STORED tsvector expression (20261220210000_add_venue_knowledge_and_scoped_spend)."
+    },
+    {
+      "table": "venue_knowledge_entries",
+      "line": "[-] Removed index on columns (fts)",
+      "reason": "Prisma schema cannot represent GIN index on Unsupported(\"tsvector\") column (20261220210000_add_venue_knowledge_and_scoped_spend)."
+    },
+    {
+      "table": "venue_knowledge_entries",
+      "line": "[*] Altered column `fts` (default changed from `Some(DbGenerated(Some(\"((setweight(to_tsvector('simple'::regconfig, COALESCE(title, ''::text)), 'A'::\\\"char\\\") || setweight(to_tsvector('simple'::regconfig, COALESCE(category, ''::text)), 'B'::\\\"char\\\")) || setweight(to_tsvector('simple'::regconfig, COALESCE(content, ''::text)), 'C'::\\\"char\\\"))\")))` to `None`)",
+      "reason": "Prisma schema cannot represent GENERATED ALWAYS AS ... STORED tsvector expression (20261220210000_add_venue_knowledge_and_scoped_spend)."
+    }
+  ]
+}

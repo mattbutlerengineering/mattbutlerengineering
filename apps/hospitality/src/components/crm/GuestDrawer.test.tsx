@@ -463,4 +463,32 @@ describe("GuestDrawer", () => {
     );
     expect(screen.getByText("Recent Reservations")).toBeDefined();
   });
+
+  it("re-seeds edit fields from the latest guest row when entering edit mode", async () => {
+    const { rerender } = render(
+      <GuestDrawer
+        guest={makeGuest({ name: "Original Name", notes: "old note" })}
+        open={true}
+        onClose={vi.fn()}
+        onSave={vi.fn()}
+        guestReservations={[]}
+        isLoadingHistory={false}
+      />
+    );
+
+    rerender(
+      <GuestDrawer
+        guest={makeGuest({ name: "Updated Name", notes: "fresh note" })}
+        open={true}
+        onClose={vi.fn()}
+        onSave={vi.fn()}
+        guestReservations={[]}
+        isLoadingHistory={false}
+      />
+    );
+
+    fireEvent.click(screen.getByText("Edit Guest"));
+    await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("Updated Name"));
+    expect(screen.getByTestId("textarea")).toHaveValue("fresh note");
+  });
 });

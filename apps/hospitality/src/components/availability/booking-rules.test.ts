@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { invalidBookingRules, toBookingRulesForm, withBookingRules } from "./booking-rules.js";
+import {
+  bookingRulesPatch,
+  invalidBookingRules,
+  toBookingRulesForm,
+  withBookingRules,
+} from "./booking-rules.js";
 
 const form = (
   daysAhead = "",
@@ -90,6 +95,26 @@ describe("booking rules", () => {
       expect(invalidBookingRules(form("", "", "", "0", ""))).toEqual(["pacingCovers"]);
       expect(invalidBookingRules(form("", "", "", "10", "0"))).toEqual(["pacingMinutes"]);
       expect(invalidBookingRules(form("", "", "", "10", "30"))).toEqual([]);
+    });
+
+    it("bookingRulesPatch sends only the four rule keys, using null to clear and preserving later pacing rules", () => {
+      const later = { maxCoversPerSlot: 9, timeWindowMinutes: 60 };
+      expect(
+        bookingRulesPatch({ pacingRules: [{ maxCoversPerSlot: 4 }, later] }, form("30", "", "8"))
+      ).toEqual({
+        pacingRules: [later],
+        maxAdvanceBooking: 30,
+        minAdvanceBooking: null,
+        maxPartySize: 8,
+      });
+      expect(
+        bookingRulesPatch({ pacingRules: [{ maxCoversPerSlot: 4 }] }, form("", "", "", "", ""))
+      ).toEqual({
+        pacingRules: null,
+        maxAdvanceBooking: null,
+        minAdvanceBooking: null,
+        maxPartySize: null,
+      });
     });
   });
 });

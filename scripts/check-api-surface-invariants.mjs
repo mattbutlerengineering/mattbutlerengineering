@@ -32,7 +32,17 @@
  * Prints one JSON line per probe, then a summary. Exits 1 if any probe failed.
  */
 
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+
+const TOPOLOGY = JSON.parse(
+  readFileSync(new URL("../infrastructure/worker/routes-config.json", import.meta.url), "utf8")
+);
+const USERS_PREFIX = TOPOLOGY.serviceRoutes.find((r) => r.service === "users" && r.prefix).prefix;
+const AGENT_PREFIX = TOPOLOGY.serviceRoutes.find((r) => r.service === "agent" && r.prefix).prefix;
+const AGENT_HEALTH_PATH = TOPOLOGY.services.find((s) => s.name === "agent").healthPath;
+const USERS_ME_PATH = `${USERS_PREFIX}/me`;
+const AGENT_CHAT_PATH = `${AGENT_PREFIX}/agent`;
 
 /** @typedef {"ok"|"unreachable"|"status-mismatch"|"wrong-service"|"guard-missing"} ProbeState */
 
@@ -173,7 +183,150 @@ export const API_SURFACE_PROBES = [
     expectStatus: 401,
     requireHeaders: ["x-ratelimit-limit"],
   },
+  {
+    name: "users-me:auth-stage",
+    method: "GET",
+    path: USERS_ME_PATH,
+    // services/users/src/routes/users.ts registers requireAuth in preValidation
+    // under the service-wide onRequest rate limiter.
+    expectStatus: 401,
+    requireHeaders: ["x-ratelimit-limit"],
+  },
+  {
+    name: "agent-generate:auth-stage",
+    method: "POST",
+    path: AGENT_CHAT_PATH,
+    body: {},
+    // createGenRoute registers requireAuth in preValidation before Zod parsing
+    // and enforces per-identity limits + spend ceiling in preHandler, while
+    // the global onRequest rate limiter still bounds unauthenticated callers.
+    expectStatus: 401,
+    requireHeaders: ["x-ratelimit-limit"],
+  },
 ];
+
+const VENUES_PATH = API_SURFACE_PROBES.find((p) => p.name === "venue-list:auth-stage").path;
+
+/**
+ * Additional read-only, unauthenticated probes for agent-api health,
+ * eat-sheet.com host routing / www redirect / CSP connect-src, and live
+ * OPTIONS CORS preflights (#13108). Kept separate from API_SURFACE_PROBES so
+ * that manifest preserves its strict >=400 + x-ratelimit-limit contract.
+ */
+export const SURFACE_ROUTING_AND_CORS_PROBES = [
+  {
+    name: "agent-health:reachable-at-origin",
+    method: "GET",
+    origin: "https://api.mattbutlerengineering.com",
+    path: AGENT_HEALTH_PATH,
+    expectStatus: 200,
+    expectBodyIncludes: "status",
+    requireHeaders: [],
+  },
+  {
+    name: "eat-sheet:host-route-html",
+    method: "GET",
+    origin: "https://eat-sheet.com",
+    path: "/",
+    expectStatus: 200,
+    expectBodyIncludes: "<html",
+    requireHeaders: ["content-security-policy"],
+    // Hospitality's build-time VITE_API_URL points at the apex origin, which is
+    // cross-origin from eat-sheet.com; CSP must permit both the API origin and
+    // the apex origin (infrastructure/worker/edge-router.js + csp.js).
+    expectCspConnectSrc: [
+      "https://api.mattbutlerengineering.com",
+      "https://mattbutlerengineering.com",
+    ],
+  },
+  {
+    name: "eat-sheet:www-redirect",
+    method: "GET",
+    origin: "https://www.eat-sheet.com",
+    path: "/",
+    redirect: "manual",
+    expectStatus: 301,
+    requireHeaders: ["location"],
+    expectHeaderValues: { location: "https://eat-sheet.com/" },
+  },
+  {
+    name: "cors-preflight:apex-origin",
+    method: "OPTIONS",
+    origin: "https://api.mattbutlerengineering.com",
+    path: VENUES_PATH,
+    headers: {
+      Origin: "https://mattbutlerengineering.com",
+      "Access-Control-Request-Method": "GET",
+    },
+    expectStatus: 204,
+    requireHeaders: ["access-control-allow-origin"],
+    expectHeaderValues: { "access-control-allow-origin": "https://mattbutlerengineering.com" },
+  },
+  {
+    name: "cors-preflight:hospitality-origin",
+    method: "OPTIONS",
+    origin: "https://api.mattbutlerengineering.com",
+    path: VENUES_PATH,
+    headers: {
+      Origin: "https://hospitality.mattbutlerengineering.com",
+      "Access-Control-Request-Method": "GET",
+    },
+    expectStatus: 204,
+    requireHeaders: ["access-control-allow-origin"],
+    expectHeaderValues: {
+      "access-control-allow-origin": "https://hospitality.mattbutlerengineering.com",
+    },
+  },
+  {
+    name: "cors-preflight:eat-sheet-origin",
+    method: "OPTIONS",
+    origin: "https://api.mattbutlerengineering.com",
+    path: VENUES_PATH,
+    headers: {
+      Origin: "https://eat-sheet.com",
+      "Access-Control-Request-Method": "GET",
+    },
+    expectStatus: 204,
+    requireHeaders: ["access-control-allow-origin"],
+    expectHeaderValues: { "access-control-allow-origin": "https://eat-sheet.com" },
+  },
+  {
+    name: "cors-preflight:agent-apex-origin",
+    method: "OPTIONS",
+    origin: "https://api.mattbutlerengineering.com",
+    path: AGENT_CHAT_PATH,
+    headers: {
+      Origin: "https://mattbutlerengineering.com",
+      "Access-Control-Request-Method": "POST",
+    },
+    expectStatus: 204,
+    requireHeaders: ["access-control-allow-origin"],
+    expectHeaderValues: { "access-control-allow-origin": "https://mattbutlerengineering.com" },
+  },
+];
+
+export const ALL_PROBES = [...API_SURFACE_PROBES, ...SURFACE_ROUTING_AND_CORS_PROBES];
+
+/**
+ * Extract the whitespace-delimited source tokens for a single CSP directive.
+ *
+ * @param {string | undefined} cspHeader
+ * @param {string} directiveName
+ * @returns {string[]}
+ */
+function parseCspDirective(cspHeader, directiveName) {
+  if (!cspHeader) return [];
+  const target = directiveName.toLowerCase();
+  for (const part of cspHeader.split(";")) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const tokens = trimmed.split(/\s+/);
+    if (tokens[0]?.toLowerCase() === target) {
+      return tokens.slice(1);
+    }
+  }
+  return [];
+}
 
 /**
  * Pure classification of one probe outcome.
@@ -194,7 +347,7 @@ export const API_SURFACE_PROBES = [
  * one -- calling that `guard-missing` would report a rate-limit regression
  * that does not exist and send the reader to the wrong file.
  *
- * @param {{ expectStatus: number, expectBodyIncludes?: string, requireHeaders: string[] }} probe
+ * @param {{ expectStatus: number, expectBodyIncludes?: string, requireHeaders: string[], expectHeaderValues?: Record<string, string>, expectCspConnectSrc?: string[] }} probe
  * @param {{ httpCode: number, headers: Record<string, string>, body?: string }} observed
  * @returns {ProbeState}
  */
@@ -208,9 +361,19 @@ export function classifyProbe(probe, observed) {
   const present = new Map(
     Object.entries(observed.headers ?? {}).map(([k, v]) => [k.toLowerCase(), v])
   );
-  for (const required of probe.requireHeaders) {
+  for (const required of probe.requireHeaders ?? []) {
     const value = present.get(required.toLowerCase());
     if (value === undefined || String(value).trim() === "") return "guard-missing";
+  }
+  for (const [header, expected] of Object.entries(probe.expectHeaderValues ?? {})) {
+    const value = present.get(header.toLowerCase());
+    if (value === undefined || String(value).trim() !== expected) return "guard-missing";
+  }
+  if (probe.expectCspConnectSrc?.length) {
+    const sources = parseCspDirective(present.get("content-security-policy"), "connect-src");
+    for (const origin of probe.expectCspConnectSrc) {
+      if (!sources.includes(origin)) return "guard-missing";
+    }
   }
   return "ok";
 }
@@ -255,17 +418,25 @@ export function resolveBase(probe, baseOverride) {
 }
 
 /**
- * @param {{ base: string, timeoutMs: number, probe: (typeof API_SURFACE_PROBES)[number] }} args
+ * @param {{ base: string, timeoutMs: number, probe: (typeof ALL_PROBES)[number] }} args
  * @returns {Promise<{ httpCode: number, headers: Record<string, string>, body: string }>}
  */
 async function runProbe({ base, timeoutMs, probe }) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
+    const headers =
+      probe.headers || probe.body
+        ? {
+            ...(probe.body ? { "Content-Type": "application/json" } : {}),
+            ...(probe.headers ?? {}),
+          }
+        : undefined;
     const response = await fetch(`${base}${probe.path}`, {
       method: probe.method,
-      headers: probe.body ? { "Content-Type": "application/json" } : undefined,
+      headers,
       body: probe.body ? JSON.stringify(probe.body) : undefined,
+      ...(probe.redirect ? { redirect: probe.redirect } : {}),
       signal: controller.signal,
     });
     // Read the body unconditionally: a status code alone cannot say which
@@ -296,6 +467,20 @@ function guardValues(probe, observed) {
   );
 }
 
+/**
+ * Remediation hint appended to `guard-missing` failures. Only rate-limit
+ * probes point at the Fastify rate-limiting gotcha; routing/CSP/CORS probes
+ * point at edge, CSP, and CORS configuration instead (#13137).
+ *
+ * @param {{ requireHeaders?: string[] }} probe
+ * @returns {string}
+ */
+export function formatGuardMissingHint(probe) {
+  return (probe.requireHeaders ?? []).includes("x-ratelimit-limit")
+    ? "See .claude/rules/gotchas.md § Fastify / rate limiting."
+    : "Check edge routing, CSP policy, and CORS configuration.";
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function numericFlag(argv, flag, fallback) {
@@ -319,7 +504,7 @@ async function main() {
   const { baseOverride, timeoutMs, retries, retryDelayMs } = parseArgs(process.argv.slice(2));
   const failures = [];
 
-  for (const probe of API_SURFACE_PROBES) {
+  for (const probe of ALL_PROBES) {
     const base = resolveBase(probe, baseOverride);
     let observed = await runProbe({ base, timeoutMs, probe });
     let state = classifyProbe(probe, observed);
@@ -347,11 +532,11 @@ async function main() {
   }
 
   if (failures.length === 0) {
-    console.log(`\nAll ${API_SURFACE_PROBES.length} API surface invariants hold.`);
+    console.log(`\nAll ${ALL_PROBES.length} API surface invariants hold.`);
     return;
   }
 
-  console.error(`\n${failures.length} of ${API_SURFACE_PROBES.length} probes failed:`);
+  console.error(`\n${failures.length} of ${ALL_PROBES.length} probes failed:`);
   for (const { probe, base, observed, state } of failures) {
     console.error(`  ${state}\t${probe.name}\t${probe.method} ${base}${probe.path}`);
     if (state === "status-mismatch") {
@@ -372,10 +557,15 @@ async function main() {
     } else {
       // guard-missing: the status was right, so this is not an outage. Say so,
       // because the two call for opposite responses.
+      const details = [
+        ...(probe.requireHeaders ?? []),
+        ...Object.entries(probe.expectHeaderValues ?? {}).map(([k, v]) => `${k}=${v}`),
+        ...(probe.expectCspConnectSrc ?? []).map((o) => `connect-src:${o}`),
+      ];
       console.error(
-        `          answered ${observed.httpCode} as expected, but without ` +
-          `${probe.requireHeaders.join(", ")} — the route works and its guard is gone. ` +
-          `See .claude/rules/gotchas.md § Fastify / rate limiting.`
+        `          answered ${observed.httpCode} as expected, but missing/mismatched ` +
+          `${details.join(", ")} — the route works and its guard is gone. ` +
+          formatGuardMissingHint(probe)
       );
     }
   }

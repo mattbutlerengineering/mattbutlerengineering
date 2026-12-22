@@ -630,3 +630,73 @@ describe("CloseDialog: several dates (#7981)", () => {
     expect(screen.getByRole("combobox", { name: "When" })).toHaveTextContent("One date");
   });
 });
+
+describe("CloseDialog: deferred refocus after picking a date", () => {
+  beforeAll(() => {
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  });
+  beforeEach(() => {
+    resetHarness();
+    refresh.mockReset();
+  });
+
+  async function pickDateWithQueuedRaf(nextIsoDate: string) {
+    await renderDialog({ initialDate: "2026-12-15" });
+    const dialog = screen.getByRole("dialog");
+    const dateInput = within(dialog).getByRole("combobox", { name: "Date" });
+    dateInput.focus();
+    fireEvent.keyDown(dateInput, { key: "ArrowDown" });
+    const cell = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>(`[data-date="${nextIsoDate}"]`);
+      if (!el) throw new Error("no day cell");
+      return el;
+    });
+    cell.focus();
+
+    let queue: FrameRequestCallback[] = [];
+    const rafSpy = vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      queue.push(cb);
+      return queue.length;
+    });
+    const flushWaves = (waves = 2) => {
+      for (let i = 0; i < waves; i++) {
+        const batch = queue;
+        queue = [];
+        for (const cb of batch) cb(performance.now());
+      }
+    };
+
+    fireEvent.click(cell);
+    return {
+      dialog,
+      dateInput,
+      endInput: within(dialog).getByRole("combobox", { name: "End date (optional)" }),
+      flushWaves,
+      restore: () => rafSpy.mockRestore(),
+    };
+  }
+
+  it("does not steal focus back to Date once focus moved to End date (optional)", async () => {
+    const ctx = await pickDateWithQueuedRaf("2026-12-16");
+    try {
+      ctx.endInput.focus();
+      expect(ctx.endInput).toHaveFocus();
+      ctx.flushWaves(2);
+      expect(ctx.endInput).toHaveFocus();
+    } finally {
+      ctx.restore();
+    }
+  });
+
+  it("restores focus to Date when focus fell to document.body after picking", async () => {
+    const ctx = await pickDateWithQueuedRaf("2026-12-16");
+    try {
+      (document.activeElement as HTMLElement | null)?.blur();
+      expect(document.body).toHaveFocus();
+      ctx.flushWaves(2);
+      expect(ctx.dateInput).toHaveFocus();
+    } finally {
+      ctx.restore();
+    }
+  });
+});

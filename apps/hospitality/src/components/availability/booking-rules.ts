@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import type { VenueSettings } from "@mbe/types";
+import type { VenueSettings, VenueSettingsPatch } from "@mbe/types";
 
 /**
  * The venue-wide limits on when and how large a guest can book (`Venue.settings`): how far ahead
@@ -96,6 +96,33 @@ export function withBookingRules(
     ...set("maxAdvanceBooking", form.daysAhead),
     ...set("minAdvanceBooking", form.noticeHours),
     ...set("maxPartySize", form.largestParty),
+  };
+}
+
+/** Patch payload for the four booking-rule keys only (`null` clears a rule server-side). */
+export function bookingRulesPatch(
+  settings: VenueSettings | null | undefined,
+  form: BookingRulesForm
+): VenueSettingsPatch {
+  const numOrNull = (raw: string) => (raw.trim() === "" ? null : Number(raw));
+  const later = settings?.pacingRules?.slice(1) ?? [];
+  const first =
+    form.pacingCovers.trim() === ""
+      ? []
+      : [
+          {
+            maxCoversPerSlot: Number(form.pacingCovers),
+            ...(form.pacingMinutes.trim() !== "" && {
+              timeWindowMinutes: Number(form.pacingMinutes),
+            }),
+          },
+        ];
+  const pacingRules = [...first, ...later];
+  return {
+    pacingRules: pacingRules.length > 0 ? pacingRules : null,
+    maxAdvanceBooking: numOrNull(form.daysAhead),
+    minAdvanceBooking: numOrNull(form.noticeHours),
+    maxPartySize: numOrNull(form.largestParty),
   };
 }
 

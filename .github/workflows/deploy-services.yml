@@ -252,15 +252,16 @@ jobs:
           SENTRY_DSN_USERS_API: ${{ secrets.SENTRY_DSN_USERS_API }}
           SENTRY_DSN_RESERVATIONS_API: ${{ secrets.SENTRY_DSN_RESERVATIONS_API }}
           SENTRY_DSN_AGENT_API: ${{ secrets.SENTRY_DSN_AGENT_API }}
+          MANAGE_TOKEN_SECRET: ${{ secrets.MANAGE_TOKEN_SECRET }}
+          UNSUBSCRIBE_TOKEN_SECRET: ${{ secrets.UNSUBSCRIBE_TOKEN_SECRET }}
         run: |
           set -euo pipefail
           # Fail closed BEFORE the spec is patched. The yq bridges below skip
           # silently on an empty value (`if [ -n ... ]`), which is the same
           # shape of failure this run exists to remove: a deploy that quietly
           # omits a secret is indistinguishable from one that never needed it.
-          # All three are required: checking one of three would just let the
-          # other two services deploy blind.
-          node scripts/require-deploy-secrets.mjs SENTRY_DSN_USERS_API SENTRY_DSN_RESERVATIONS_API SENTRY_DSN_AGENT_API
+          # All five are required at startup in production.
+          node scripts/require-deploy-secrets.mjs SENTRY_DSN_USERS_API SENTRY_DSN_RESERVATIONS_API SENTRY_DSN_AGENT_API MANAGE_TOKEN_SECRET UNSUBSCRIBE_TOKEN_SECRET
 
       - name: Inject deploy metadata into app spec
         env:
@@ -300,21 +301,17 @@ jobs:
                {"key":"DEPLOY_AUTHOR","value":strenv(DEPLOY_AUTHOR)}])' /tmp/spec.yaml
           done
 
-          # Upsert MANAGE_TOKEN_SECRET into reservations-api — required for startup in production.
-          # This bridges the gap while ignoreChanges: ["spec"] prevents Pulumi from pushing env changes.
-          if [ -n "${MANAGE_TOKEN_SECRET}" ]; then
-            yq -i '(.services[] | select(.name == "reservations-api").envs) |=
+          # Upsert MANAGE_TOKEN_SECRET and UNSUBSCRIBE_TOKEN_SECRET into reservations-api —
+          # unconditional by design: "Require deploy secrets" above already refused the
+          # deploy if either were missing. Bridges the gap while ignoreChanges excludes
+          # spec.services from Pulumi.
+          yq -i '(.services[] | select(.name == "reservations-api").envs) |=
               (map(select(.key != "MANAGE_TOKEN_SECRET")) +
               [{"key":"MANAGE_TOKEN_SECRET","value":strenv(MANAGE_TOKEN_SECRET),"type":"SECRET"}])' /tmp/spec.yaml
-          fi
 
-          # Upsert UNSUBSCRIBE_TOKEN_SECRET into reservations-api — required for startup in production.
-          # This bridges the gap while ignoreChanges: ["spec"] prevents Pulumi from pushing env changes.
-          if [ -n "${UNSUBSCRIBE_TOKEN_SECRET}" ]; then
-            yq -i '(.services[] | select(.name == "reservations-api").envs) |=
+          yq -i '(.services[] | select(.name == "reservations-api").envs) |=
               (map(select(.key != "UNSUBSCRIBE_TOKEN_SECRET")) +
               [{"key":"UNSUBSCRIBE_TOKEN_SECRET","value":strenv(UNSUBSCRIBE_TOKEN_SECRET),"type":"SECRET"}])' /tmp/spec.yaml
-          fi
 
           # Upsert each service's OWN DSN — unconditional by design. The
           # "Require deploy secrets" step already refused the deploy if any were
@@ -426,6 +423,15 @@ jobs:
             exit 1
           fi
           echo "Reservations API health OK (HTTP $STATUS)"
+
+      - name: Verify agent API health
+        run: |
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 https://api.mattbutlerengineering.com/api/gen/health)
+          if [ "$STATUS" != "200" ]; then
+            echo "::error::Agent API health check returned HTTP $STATUS (expected 200)"
+            exit 1
+          fi
+          echo "Agent API health OK (HTTP $STATUS)"
 
   report-health:
     name: Report Deploy Health

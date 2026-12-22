@@ -53,6 +53,9 @@ function makeTx(rows: ReturnType<typeof row>[]) {
       createMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
     reservationHold: { findFirst: vi.fn().mockResolvedValue(null) },
+    reservationTimeUpgradeAuthorization: {
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+    },
     $executeRaw: vi.fn().mockResolvedValue(1),
   };
 }
@@ -319,6 +322,9 @@ function makeRaceTx(current: ReturnType<typeof raceRow>) {
       create: vi.fn().mockResolvedValue(undefined),
       createMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
+    reservationTimeUpgradeAuthorization: {
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+    },
   };
 }
 
@@ -363,5 +369,44 @@ describe("applyTransitions: a staff edit that moved the booking after the impact
     ]);
 
     expect(result).toEqual({ kind: "ok" });
+  });
+});
+
+describe("applyTransitions: time-upgrade authorization expiry (#13118)", () => {
+  it("expires active authorizations with reason 'cancelled' when cancel succeeds", async () => {
+    const tx = makeTx([row("r1")]);
+    const result = await apply(tx, [cancel("r1")]);
+    expect(result).toEqual({ kind: "ok" });
+    expect(tx.reservationTimeUpgradeAuthorization.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { venueId: VENUE, reservationId: "r1", status: "ACTIVE" },
+        data: expect.objectContaining({ status: "EXPIRED", expiredReason: "cancelled" }),
+      })
+    );
+  });
+
+  it("expires active authorizations with reason 'manual_edit' when move succeeds", async () => {
+    const tx = makeTx([row("r1")]);
+    const result = await apply(tx, [move("r1")]);
+    expect(result).toEqual({ kind: "ok" });
+    expect(tx.reservationTimeUpgradeAuthorization.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { venueId: VENUE, reservationId: "r1", status: "ACTIVE" },
+        data: expect.objectContaining({ status: "EXPIRED", expiredReason: "manual_edit" }),
+      })
+    );
+  });
+
+  it("does not expire authorizations when cancel CAS loses or move conflicts", async () => {
+    const cancelRaceTx = makeRaceTx(raceRow(STAFF_MOVED_START));
+    await applyTransitions(cancelRaceTx as never, "venue-1", "actor-1", SNAPSHOT, [
+      { reservationId: "res-1", action: "cancel", movedTo: null, expectedStartTime: PLANNED_START },
+    ]);
+    expect(cancelRaceTx.reservationTimeUpgradeAuthorization.updateMany).not.toHaveBeenCalled();
+
+    const moveConflictTx = makeTx([row("r1")]);
+    moveConflictTx.reservation.findFirst.mockResolvedValue({ id: "other" });
+    await apply(moveConflictTx, [move("r1")]);
+    expect(moveConflictTx.reservationTimeUpgradeAuthorization.updateMany).not.toHaveBeenCalled();
   });
 });

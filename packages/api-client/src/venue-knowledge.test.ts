@@ -21,8 +21,8 @@ const ENTRY: VenueKnowledgeEntry = {
 describe("VenueKnowledgeClient (#12946)", () => {
   const client = {
     getOne: vi.fn(),
-    post: vi.fn(),
-    patch: vi.fn(),
+    postOne: vi.fn(),
+    patchOne: vi.fn(),
     delete: vi.fn(),
   } as unknown as ApiClient;
   const knowledge = new VenueKnowledgeClient(client);
@@ -43,8 +43,8 @@ describe("VenueKnowledgeClient (#12946)", () => {
   });
 
   it("creates, updates, and deletes entries with encoded ids", async () => {
-    vi.mocked(client.post).mockResolvedValueOnce(ENTRY);
-    vi.mocked(client.patch).mockResolvedValueOnce({ ...ENTRY, pinned: false });
+    vi.mocked(client.postOne).mockResolvedValueOnce(ENTRY);
+    vi.mocked(client.patchOne).mockResolvedValueOnce({ ...ENTRY, pinned: false });
     vi.mocked(client.delete).mockResolvedValueOnce(undefined);
 
     await knowledge.create({
@@ -55,7 +55,7 @@ describe("VenueKnowledgeClient (#12946)", () => {
       content: "Leashed dogs are welcome on the outdoor patio.",
       pinned: true,
     });
-    expect(client.post).toHaveBeenCalledWith(KNOWLEDGE_PATH, {
+    expect(client.postOne).toHaveBeenCalledWith(KNOWLEDGE_PATH, {
       venueId: "venue-1",
       audience: "guest_public",
       category: "policy",
@@ -65,7 +65,7 @@ describe("VenueKnowledgeClient (#12946)", () => {
     });
 
     await knowledge.update("venue-1", "vk_1", { pinned: false });
-    expect(client.patch).toHaveBeenCalledWith(`${KNOWLEDGE_PATH}/vk_1?venueId=venue-1`, {
+    expect(client.patchOne).toHaveBeenCalledWith(`${KNOWLEDGE_PATH}/vk_1?venueId=venue-1`, {
       pinned: false,
     });
 

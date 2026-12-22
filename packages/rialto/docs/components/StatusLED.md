@@ -1,6 +1,6 @@
 # StatusLED
 
-A small glowing dot that shows a state at a glance, used inside Avatars, MasterOverride and dashboard telltales.
+A small glowing dot that shows a state at a glance, used inside Avatars and dashboard telltales.
 
 ## When to use
 

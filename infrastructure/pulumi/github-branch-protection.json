@@ -1,0 +1,25 @@
+{
+  "pattern": "main",
+  "requiredPullRequestReviews": {
+    "requiredApprovingReviewCount": 1,
+    "dismissStaleReviews": true
+  },
+  "requiredStatusChecks": {
+    "strict": true,
+    "contexts": [
+      "Prepare",
+      "Dockerfile Lint",
+      "Container Security Scan",
+      "Lint",
+      "Typecheck",
+      "Architecture Audit",
+      "Build",
+      "Test (Node 22)",
+      "Validate Migrations"
+    ]
+  },
+  "enforceAdmins": true,
+  "requiredLinearHistory": true,
+  "allowsForcePushes": false,
+  "allowsDeletions": false
+}

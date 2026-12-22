@@ -15,13 +15,18 @@ const UP = readFileSync(resolve(ROOT, UP_PATH), "utf8");
 /**
  * Shape test for the read-only Pulumi preview carrier.
  *
- * `pulumi-preview.yml` runs the Pulumi engine against the PRODUCTION stack. It
- * is safe only because of a handful of properties that are individually one
- * character away from being wrong: dispatch-only, `preview` and nothing else,
- * no refresh, `contents: read`, an exact CLI pin, and a gen build whose inputs
- * match `pulumi-up.yml`'s exactly. None of those properties has a natural
- * failure — a workflow that quietly gained `command: up` or lost its pin looks
- * completely normal and goes green. This file is what makes them fail loudly.
+ * `pulumi-preview.yml` runs the Pulumi engine against the PRODUCTION stack on
+ * both `workflow_dispatch` and same-repo `pull_request`s touching Pulumi/worker/
+ * gen surfaces. It is safe only because of a handful of properties that are
+ * individually one character away from being wrong: same-repo fork exclusion,
+ * `preview` and nothing else, no refresh, minimal permissions (`contents: read`
+ * on the preview job; `pull-requests: write` only on the comment job), a
+ * separate concurrency group (cancelling only superseded PR runs), an exact
+ * CLI pin, and a gen build
+ * whose inputs match `pulumi-up.yml`'s exactly. None of those properties has a
+ * natural failure — a workflow that quietly gained `command: up`, dropped the
+ * fork guard, or lost its pin looks completely normal and goes green. This file
+ * is what makes them fail loudly.
  *
  * Parsed textually rather than with a YAML library, matching the precedent in
  * pulumi-cli-pin.test.mjs, ci-node-matrix.test.mjs and drift-fix-workflow.test.mjs:
@@ -108,6 +113,41 @@ function stepEnv(step) {
   return pairs;
 }
 
+/** The indented body of a job under `jobs:`. */
+function jobBlock(source, jobId) {
+  const jobsLines = topLevelBlock(source, "jobs");
+  const start = jobsLines.findIndex((l) => l === `  ${jobId}:`);
+  if (start === -1) throw new Error(`jobs.${jobId} not found`);
+  const body = [];
+  for (let i = start + 1; i < jobsLines.length; i++) {
+    if (/^ {2}[A-Za-z0-9_-]+:\s*$/.test(jobsLines[i])) break;
+    body.push(jobsLines[i]);
+  }
+  return body;
+}
+
+/** The indented body of a nested mapping key inside a block of lines. */
+function nestedBlock(blockLines, indent, key) {
+  const prefix = `${" ".repeat(indent)}${key}:`;
+  const start = blockLines.findIndex((l) => l === prefix);
+  if (start === -1) return null;
+  const body = [];
+  for (let i = start + 1; i < blockLines.length; i++) {
+    if (blockLines[i].trim() === "") continue;
+    const lineIndent = blockLines[i].match(/^(\s*)/)[1].length;
+    if (lineIndent <= indent) break;
+    body.push(blockLines[i]);
+  }
+  return body;
+}
+
+/** Single-line scalar value for a key at an exact indent inside a block. */
+function scalarValue(blockLines, indent, key) {
+  const re = new RegExp(`^ {${indent}}${key}:\\s*(.+)$`);
+  const line = blockLines.find((l) => re.test(l));
+  return line ? line.match(re)[1].trim() : null;
+}
+
 const previewSteps = steps(PREVIEW);
 const stepNamed = (name) => {
   const found = previewSteps.find((s) => s.name === name);
@@ -137,16 +177,60 @@ const bundleStep = (source) => {
   return found;
 };
 
-describe("pulumi-preview.yml — trigger surface (4.1a)", () => {
-  it("triggers on workflow_dispatch and nothing else", () => {
-    // A `push:`, `schedule:` or `workflow_run:` here would run the Pulumi engine
-    // against production unattended. Dispatch-only is what keeps every run a
-    // deliberate human act — and it is also why the file has to live on the
-    // default branch at all (GitHub accepts workflow_dispatch only there).
-    const triggers = topLevelBlock(PREVIEW, "on")
+describe("pulumi-preview.yml — trigger surface & fork exclusion (4.1a, #13107)", () => {
+  it("triggers only on workflow_dispatch and path-filtered pull_request", () => {
+    // Never `push:`, `schedule:`, `workflow_run:`, or `pull_request_target:`.
+    // `pull_request` (not `pull_request_target`) ensures fork PRs never receive
+    // secrets from GitHub even before the job-level guard evaluates.
+    const onLines = topLevelBlock(PREVIEW, "on");
+    const triggers = onLines
       .filter((l) => /^ {2}\S/.test(l))
       .map((l) => l.trim().replace(/:.*$/, ""));
-    expect(triggers).toEqual(["workflow_dispatch"]);
+    expect(triggers).toEqual(["workflow_dispatch", "pull_request"]);
+
+    const prBlock = nestedBlock(onLines, 2, "pull_request");
+    expect(prBlock).not.toBeNull();
+    const paths = (nestedBlock(prBlock, 4, "paths") ?? []).map((l) =>
+      l
+        .trim()
+        .replace(/^-\s*/, "")
+        .replace(/^["']|["']$/g, "")
+    );
+    expect(paths).toContain(".github/workflows/pulumi-preview.yml");
+    expect(paths).toContain("infrastructure/pulumi/**");
+    expect(paths).toContain("infrastructure/worker/**");
+    expect(paths).toContain("apps/gen/**");
+  });
+
+  it("gates the secret-bearing preview job to workflow_dispatch or same-repo PRs", () => {
+    const previewJob = jobBlock(PREVIEW, "preview");
+    const guard = scalarValue(previewJob, 4, "if");
+    expect(guard).not.toBeNull();
+    expect(guard).toContain("github.event_name == 'workflow_dispatch'");
+    expect(guard).toContain("github.event.pull_request.head.repo.full_name == github.repository");
+    expect(guard).toContain("||");
+  });
+
+  it("gates the comment job strictly to same-repo pull_request runs after preview ran", () => {
+    const commentJob = jobBlock(PREVIEW, "comment-preview");
+    const needs = scalarValue(commentJob, 4, "needs");
+    expect(needs).toBe("preview");
+
+    const guard = scalarValue(commentJob, 4, "if");
+    expect(guard).not.toBeNull();
+    expect(guard).toContain("always()");
+    expect(guard).toContain("github.event_name == 'pull_request'");
+    expect(guard).toContain("github.event.pull_request.head.repo.full_name == github.repository");
+    expect(guard).toContain("needs.preview.result != 'skipped'");
+  });
+
+  it("uses its own concurrency group separate from pulumi-deploy-* and cancels only superseded PR runs", () => {
+    const conc = topLevelBlock(PREVIEW, "concurrency");
+    const group = scalarValue(conc, 2, "group");
+    const cancel = scalarValue(conc, 2, "cancel-in-progress");
+    expect(group).toBe("pulumi-preview-${{ github.ref }}");
+    expect(group).not.toContain("pulumi-deploy");
+    expect(cancel).toBe("${{ github.event_name == 'pull_request' }}");
   });
 });
 
@@ -194,9 +278,22 @@ describe("pulumi-preview.yml — read-only bound (4.1d, 4.1e)", () => {
     expect(refreshValues).toEqual(["false"]);
   });
 
-  it("grants contents: read and no other permission", () => {
+  it("grants contents: read at top level and pull-requests: write only on comment-preview", () => {
     const perms = topLevelBlock(PREVIEW, "permissions").map((l) => l.trim());
     expect(perms).toEqual(["contents: read"]);
+
+    // The secret-bearing preview job must inherit contents: read with no override.
+    const previewJob = jobBlock(PREVIEW, "preview");
+    expect(nestedBlock(previewJob, 4, "permissions")).toBeNull();
+
+    // Only the comment job gets pull-requests: write — nothing else.
+    const commentJob = jobBlock(PREVIEW, "comment-preview");
+    const commentPerms = (nestedBlock(commentJob, 4, "permissions") ?? []).map((l) => l.trim());
+    expect(commentPerms).toEqual(["pull-requests: write"]);
+  });
+
+  it("never grants write-all permissions anywhere", () => {
+    expect(withoutComments(PREVIEW)).not.toMatch(/permissions:\s*write-all\b/);
   });
 });
 
@@ -330,6 +427,43 @@ describe("pulumi-preview.yml — bundle fingerprint (4.1h)", () => {
     expect(body).toContain("$GITHUB_STEP_SUMMARY");
 
     expect(fingerprint.index).toBeGreaterThan(bundleStep(PREVIEW).index);
+  });
+});
+
+describe("pulumi-preview.yml — sticky PR comment (#13107)", () => {
+  it("exposes the bundle fingerprint outputs from preview for the comment job", () => {
+    const previewJob = jobBlock(PREVIEW, "preview");
+    const outputs = (nestedBlock(previewJob, 4, "outputs") ?? []).map((l) => l.trim());
+    expect(outputs).toContain("bundle_sha256: ${{ steps.fingerprint.outputs.sha256 }}");
+    expect(outputs).toContain(
+      "origin_routes_occurrences: ${{ steps.fingerprint.outputs.origin_routes_occurrences }}"
+    );
+  });
+
+  it("posts or updates an author-checked sticky comment without interpolating secrets/expressions into script", () => {
+    const commentJob = jobBlock(PREVIEW, "comment-preview");
+    const commentText = commentJob.join("\n");
+    expect(commentText).toMatch(/uses:\s*actions\/download-artifact@[0-9a-f]{40}/);
+    expect(commentText).toMatch(/uses:\s*actions\/github-script@[0-9a-f]{40}/);
+    expect(commentText).toContain("<!-- pulumi-preview -->");
+    expect(commentText).toContain("github-actions[bot]");
+    expect(commentText).toContain("updateComment");
+    expect(commentText).toContain("createComment");
+    expect(commentText).toContain("needs.preview.outputs.bundle_sha256");
+    expect(commentText).toContain("needs.preview.outputs.origin_routes_occurrences");
+
+    // The JS `script:` body must read from env/context, never raw `${{ ... }}`
+    // interpolation (prevents script injection).
+    const scriptStart = commentJob.findIndex((l) => /^\s*script:\s*\|/.test(l));
+    expect(scriptStart).toBeGreaterThan(-1);
+    const scriptIndent = commentJob[scriptStart].match(/^(\s*)/)[1].length;
+    const scriptBody = [];
+    for (let i = scriptStart + 1; i < commentJob.length; i++) {
+      const line = commentJob[i];
+      if (line.trim() !== "" && line.match(/^(\s*)/)[1].length <= scriptIndent) break;
+      scriptBody.push(line);
+    }
+    expect(scriptBody.join("\n")).not.toContain("${{");
   });
 });
 

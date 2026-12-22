@@ -78,6 +78,7 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-070](ADR-070-the-landing-hero-may-play-its-own-night-with-safeguards.md)           | The Landing Hero May Play Its Own Night, With Safeguards                                         | active                        | 2026-12-15 |
 | [ADR-071](ADR-071-every-concept-wears-its-own-sticker-one-icon-language-in-the-app.md)  | Every Concept Wears Its Own Sticker, One Icon Language in the App                                | active                        | 2026-12-15 |
 | [ADR-072](ADR-072-controls-keep-one-quiet-line-icon-style-concepts-wear-stickers.md)    | Controls Keep One Quiet Line-Icon Style; Concepts Wear Stickers                                  | active                        | 2026-12-15 |
+| [ADR-073](ADR-073-joined-controls-share-a-surface-contract.md)                          | Joined Controls Share a Surface Contract                                                         | active                        | 2026-12-22 |
 
 ## Format
 

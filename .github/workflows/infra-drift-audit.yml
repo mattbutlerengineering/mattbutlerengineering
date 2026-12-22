@@ -1,0 +1,113 @@
+name: Live Infra Drift Audit
+
+on:
+  schedule:
+    # Weekly on Sundays at 5:00 AM UTC (staggered from resource-audit Sat 4 AM)
+    - cron: "0 5 * * 0"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  drift-audit:
+    name: Live Infra Drift Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: ".nvmrc"
+
+      - name: Install doctl
+        uses: digitalocean/action-doctl@3cb3953159719656269e044e0e24ca16dd2a690f # v2
+        with:
+          token: ${{ secrets.DIGITALOCEAN_TOKEN }}
+
+      - name: Run read-only live infra drift audit
+        id: audit
+        env:
+          DIGITALOCEAN_TOKEN: ${{ secrets.DIGITALOCEAN_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.MBE_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # Reading branches/main/protection requires Administration:read, which GITHUB_TOKEN lacks.
+          GH_TOKEN: ${{ secrets.AUTOMATION_PAT || secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          REPORT_JSON="$RUNNER_TEMP/infra-drift-report.json"
+          REPORT_MD="$RUNNER_TEMP/infra-drift-report.md"
+
+          if node scripts/check-live-infra-drift.mjs --markdown-out "$REPORT_MD" > "$REPORT_JSON"; then
+            DRIFT_EXIT=0
+          else
+            DRIFT_EXIT=$?
+          fi
+
+          STATUS=$(node -e "const fs=require('node:fs'); console.log(JSON.parse(fs.readFileSync(process.argv[1],'utf8')).status)" "$REPORT_JSON")
+          echo "status=$STATUS" >> "$GITHUB_OUTPUT"
+          echo "exit_code=$DRIFT_EXIT" >> "$GITHUB_OUTPUT"
+          cat "$REPORT_MD" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: File, update, or auto-close drift issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRIFT_STATUS: ${{ steps.audit.outputs.status }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          REPORT_MD="$RUNNER_TEMP/infra-drift-report.md"
+          MARKER="<!-- live-infra-drift-audit -->"
+
+          if [ "$DRIFT_STATUS" = "match" ]; then
+            ISSUES=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label "audit" --json number,body | jq -r --arg marker "$MARKER" '.[] | select((.body // "") | contains($marker)) | .number')
+            for ISSUE_NUM in $ISSUES; do
+              gh issue close "$ISSUE_NUM" \
+                --repo "$GITHUB_REPOSITORY" \
+                --comment "Auto-closed: live infra drift audit returned **match** at $(date -u +%Y-%m-%dT%H:%M:%SZ) (${RUN_URL})."
+              echo "Closed issue #$ISSUE_NUM"
+            done
+            exit 0
+          fi
+
+          TODAY=$(date -u +%Y-%m-%d)
+          COMMENT_MD="$RUNNER_TEMP/infra-drift-comment.md"
+          {
+            echo "Live infra drift audit reported **${DRIFT_STATUS}** on ${TODAY} — see ${RUN_URL}."
+            echo
+            cat "$REPORT_MD"
+          } > "$COMMENT_MD"
+
+          # Route create/skip through the shared seam; --search-state open creates
+          # a fresh issue if drift recurs after a previous issue was closed.
+          node scripts/lib/file-issue-cli.mjs \
+            --title "[infra-drift] Live infrastructure configuration drift detected" \
+            --body-file "$REPORT_MD" \
+            --label "audit" \
+            --label "ready-for-human" \
+            --dedupe-key "live-infra-drift-audit" \
+            --search-label "audit" \
+            --search-state "open" \
+            --contains "[infra-drift]" \
+            --comment-body-file "$COMMENT_MD"
+
+      - name: Fail job on drift or fetch error
+        env:
+          DRIFT_STATUS: ${{ steps.audit.outputs.status }}
+          DRIFT_EXIT: ${{ steps.audit.outputs.exit_code }}
+        run: |
+          set -euo pipefail
+          if [ "$DRIFT_STATUS" != "match" ] || [ "$DRIFT_EXIT" != "0" ]; then
+            echo "::error::Live infra drift audit exited with status=${DRIFT_STATUS} (exit_code=${DRIFT_EXIT})"
+            exit 1
+          fi

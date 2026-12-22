@@ -131,6 +131,7 @@ export {
   createDayResolverV2 as createDayResolver,
   createPipelineV2,
   createPipelineV2 as createPipeline,
+  freeCombinationsV2,
   owningServiceDateV2,
   owningServiceDateV2 as owningServiceDate,
   owningServiceDayV2,

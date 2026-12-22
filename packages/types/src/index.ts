@@ -58,6 +58,7 @@ export type {
   OperatingHours,
   DaySchedule,
   VenueSettings,
+  VenueSettingsPatch,
   PacingRule,
   DurationRule,
   DepositType,
@@ -130,6 +131,20 @@ export type {
   ClaimSlotAlertRequest,
   ClaimSlotAlertResponse,
 } from "./slot-alert.js";
+
+// Reservation time-upgrade authorization types (#13118)
+export type {
+  ReservationTimeUpgradeStatus,
+  ReservationTimeUpgradeExpiredReason,
+  ReservationTimeUpgradeAuthorization,
+  TimeUpgradeAuthorizationView,
+  CreateTimeUpgradeAuthorizationRequest,
+  RevokeTimeUpgradeAuthorizationRequest,
+} from "./time-upgrade.js";
+export {
+  RESERVATION_TIME_UPGRADE_STATUSES,
+  RESERVATION_TIME_UPGRADE_EXPIRED_REASONS,
+} from "./time-upgrade.js";
 
 // Agent types
 export type {

@@ -982,12 +982,19 @@ describe("POST /api/gen/agent", () => {
   it("fails closed on recentEntities read and write when live readsVenue is false or rejects (#12945 security)", async () => {
     const { prismaChatConversationRepository } =
       await import("../services/chat-conversation-repository.js");
+    const { prismaAgentMemoryRepository } = await import("../services/agent-memory-repository.js");
+    const { prismaVenueKnowledgeRepository } = await import("../services/venue-knowledge.js");
     const getSpy = vi
       .spyOn(prismaChatConversationRepository, "getRecentEntities")
       .mockResolvedValue([{ kind: "guest", id: "guest-secret", label: "VIP Secret" }]);
     const mergeSpy = vi
       .spyOn(prismaChatConversationRepository, "mergeRecentEntities")
       .mockResolvedValue([]);
+    const memListSpy = vi
+      .spyOn(prismaAgentMemoryRepository, "list")
+      .mockResolvedValue([{ id: "m-secret", content: "Secret note" }] as never);
+    const memCreateSpy = vi.spyOn(prismaAgentMemoryRepository, "create");
+    const kbSearchSpy = vi.spyOn(prismaVenueKnowledgeRepository, "search");
     const fetchSpy = vi.spyOn(globalThis, "fetch");
 
     const capturedInstructions: unknown[] = [];
@@ -1016,6 +1023,7 @@ describe("POST /api/gen/agent", () => {
         },
       });
       expect(getSpy).not.toHaveBeenCalled();
+      expect(memListSpy).not.toHaveBeenCalled();
       const blocksRevoked = capturedInstructions[0] as Array<{ content: string }>;
       expect(blocksRevoked[1]!.content).not.toContain("guest-secret");
       const toolsRevoked = (
@@ -1028,6 +1036,18 @@ describe("POST /api/gen/agent", () => {
       );
       await toolsRevoked.search_guests!.execute!({ query: "Leaked" }, {} as never);
       expect(mergeSpy).not.toHaveBeenCalled();
+      const memDenied = (await toolsRevoked.save_memory_note!.execute!(
+        { content: "Sneaky note" },
+        {} as never
+      )) as { error?: string };
+      const kbDenied = (await toolsRevoked.search_venue_knowledge!.execute!(
+        { query: "staff_only" },
+        {} as never
+      )) as { error?: string };
+      expect(memDenied.error).toMatch(/venue/i);
+      expect(kbDenied.error).toMatch(/venue/i);
+      expect(memCreateSpy).not.toHaveBeenCalled();
+      expect(kbSearchSpy).not.toHaveBeenCalled();
 
       // Case 2: upstream failure — venues.get rejects -> fail closed.
       fetchSpy.mockRejectedValueOnce(new Error("ECONNREFUSED"));
@@ -1042,12 +1062,16 @@ describe("POST /api/gen/agent", () => {
         },
       });
       expect(getSpy).not.toHaveBeenCalled();
+      expect(memListSpy).not.toHaveBeenCalled();
       const blocksErr = capturedInstructions[1] as Array<{ content: string }>;
       expect(blocksErr[1]!.content).not.toContain("guest-secret");
     } finally {
       fetchSpy.mockRestore();
       getSpy.mockRestore();
       mergeSpy.mockRestore();
+      memListSpy.mockRestore();
+      memCreateSpy.mockRestore();
+      kbSearchSpy.mockRestore();
     }
   });
 

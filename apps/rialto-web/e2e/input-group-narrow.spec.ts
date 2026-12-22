@@ -151,4 +151,71 @@ test.describe("input group at desktop width", () => {
     sameRow(selectBox, fieldBox);
     sameRow(fieldBox, applyBox);
   });
+
+  test("joined controls share height, strip interior radii, and drop resting shadows", async ({
+    page,
+  }) => {
+    await openInputGroup(page, 1280);
+    const titles = [
+      "Input + Button",
+      "Select + Input",
+      "Input + Input (Range)",
+      "Select + Input + Button",
+    ];
+
+    for (const title of titles) {
+      const demo = section(page, title);
+      const group = demo.getByRole("group");
+      await group.scrollIntoViewIfNeeded();
+
+      const controls = group.locator("[data-rialto-group-control]");
+      const count = await controls.count();
+      expect(count, `${title} control count`).toBeGreaterThanOrEqual(2);
+
+      const metrics = await controls.evaluateAll((els) =>
+        els.map((el) => {
+          const style = getComputedStyle(el);
+          const rect = el.getBoundingClientRect();
+          return {
+            kind: el.getAttribute("data-rialto-group-control"),
+            height: rect.height,
+            tl: style.borderTopLeftRadius,
+            tr: style.borderTopRightRadius,
+            br: style.borderBottomRightRadius,
+            bl: style.borderBottomLeftRadius,
+            boxShadow: style.boxShadow,
+          };
+        })
+      );
+
+      const baseHeight = metrics[0]!.height;
+      for (let i = 0; i < metrics.length; i++) {
+        const m = metrics[i]!;
+        expect(Math.abs(m.height - baseHeight), `${title} control ${i} height`).toBeLessThanOrEqual(
+          1
+        );
+
+        if (i === 0) {
+          expect(m.tl, `${title} first top-left`).toBe("6px");
+          expect(m.bl, `${title} first bottom-left`).toBe("6px");
+          expect(m.tr, `${title} first interior top-right`).toBe("0px");
+          expect(m.br, `${title} first interior bottom-right`).toBe("0px");
+        } else if (i === metrics.length - 1) {
+          expect(m.tl, `${title} last interior top-left`).toBe("0px");
+          expect(m.bl, `${title} last interior bottom-left`).toBe("0px");
+          expect(m.tr, `${title} last top-right`).toBe("6px");
+          expect(m.br, `${title} last bottom-right`).toBe("6px");
+        } else {
+          expect(m.tl, `${title} mid top-left`).toBe("0px");
+          expect(m.bl, `${title} mid bottom-left`).toBe("0px");
+          expect(m.tr, `${title} mid top-right`).toBe("0px");
+          expect(m.br, `${title} mid bottom-right`).toBe("0px");
+        }
+
+        if (m.kind === "select" || m.kind?.startsWith("button")) {
+          expect(m.boxShadow, `${title} ${m.kind} resting shadow`).toBe("none");
+        }
+      }
+    }
+  });
 });

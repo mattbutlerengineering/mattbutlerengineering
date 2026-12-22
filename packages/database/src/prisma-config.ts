@@ -23,15 +23,16 @@ function loadEnvFile(): void {
   }
 }
 
-/** Builds the shared Prisma config: loads `.env` (if present), then wires DATABASE_URL. */
+/** Builds the shared Prisma config: loads `.env` (if present), then wires DATABASE_URL and optional SHADOW_DATABASE_URL. */
 export function createPrismaConfig() {
   loadEnvFile();
 
   const url =
     process.env.DATABASE_URL ?? "postgresql://placeholder:placeholder@localhost:5432/placeholder";
+  const shadowDatabaseUrl = process.env.SHADOW_DATABASE_URL;
 
   return defineConfig({
     schema: "prisma/schema.prisma",
-    datasource: { url },
+    datasource: shadowDatabaseUrl ? { url, shadowDatabaseUrl } : { url },
   });
 }

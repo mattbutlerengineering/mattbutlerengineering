@@ -103,7 +103,9 @@ export function manageTokenScoped<RG extends RouteGenericInterface = RouteGeneri
       // A phone-only reservation stores no email and its token is signed with
       // "": treat the two as equal. The reservation id is HMAC-signed, so this
       // admits nothing the token's signer did not.
-      if ((reservation.guestEmail ?? "") !== (result.guestEmail ?? "")) {
+      if (
+        (reservation.guestEmail ?? "").toLowerCase() !== (result.guestEmail ?? "").toLowerCase()
+      ) {
         return deny(reply, 403, "Forbidden", "Token does not match reservation");
       }
       return handler(request, reply, { venueId, reservation, token });

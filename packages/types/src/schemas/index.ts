@@ -17,6 +17,7 @@ export * from "./venue.js";
 export * from "./guest.js";
 export * from "./waitlist.js";
 export * from "./slot-alert.js";
+export * from "./time-upgrade.js";
 export * from "./event-proposal.js";
 export * from "./event-request.js";
 export * from "./guest-form.js";

@@ -2079,7 +2079,23 @@ export async function mockBrandMatch(
     const method = route.request().method();
     if (method === "PATCH") {
       const body = postBody(route);
-      settings = (body.settings ?? null) as Record<string, unknown> | null;
+      if (
+        body.settingsPatch &&
+        typeof body.settingsPatch === "object" &&
+        !Array.isArray(body.settingsPatch)
+      ) {
+        const next: Record<string, unknown> = { ...(settings ?? {}) };
+        for (const [key, value] of Object.entries(body.settingsPatch as Record<string, unknown>)) {
+          if (value === null) {
+            delete next[key];
+          } else if (value !== undefined) {
+            next[key] = value;
+          }
+        }
+        settings = next;
+      } else {
+        settings = (body.settings ?? null) as Record<string, unknown> | null;
+      }
     } else if (method !== "GET") {
       return route.fallback();
     }

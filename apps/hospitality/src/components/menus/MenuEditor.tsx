@@ -263,7 +263,7 @@ export function MenuEditor({
               )
             }
             onSaveItem={(item, draft) =>
-              void run(() =>
+              run(() =>
                 updateItem.mutateAsync({
                   venueId,
                   menuId,
@@ -379,7 +379,7 @@ interface SectionCardProps {
   onToggleSoldOut: (item: MenuItem, soldOut: boolean) => void;
   onMoveItem: (item: MenuItem, delta: -1 | 1) => void;
   onReorderItems: (ids: string[]) => void;
-  onSaveItem: (item: MenuItem, draft: ItemDraft) => void;
+  onSaveItem: (item: MenuItem, draft: ItemDraft) => Promise<boolean>;
   onDeleteItem: (item: MenuItem) => void;
 }
 
@@ -501,7 +501,6 @@ function SectionCard(props: SectionCardProps) {
       )}
 
       <AddItemForm
-        key={section.items.length}
         sectionName={section.name}
         currencyCode={props.currencyCode}
         onAdd={props.onAddItem}
@@ -520,6 +519,8 @@ function AddItemForm(props: {
   const { t } = useTranslation();
   const [name, setName] = useState("");
   const [priceCents, setPriceCents] = useState<number | null>(null);
+  const [priceInputKey, setPriceInputKey] = useState(0);
+  const [adding, setAdding] = useState(false);
   const canAdd = name.trim().length > 0 && priceCents !== null;
 
   return (
@@ -528,22 +529,34 @@ function AddItemForm(props: {
       aria-label={t("menus.editor.addItemTo", { name: props.sectionName })}
       onSubmit={(event) => {
         event.preventDefault();
-        if (!canAdd || priceCents === null) return;
-        void props.onAdd({ name: name.trim(), description: null, priceCents });
+        if (!canAdd || priceCents === null || adding) return;
+        setAdding(true);
+        void props
+          .onAdd({ name: name.trim(), description: null, priceCents })
+          .then((ok) => {
+            if (ok) {
+              setName("");
+              setPriceCents(null);
+              setPriceInputKey((k) => k + 1);
+            }
+          })
+          .finally(() => setAdding(false));
       }}
     >
       <Input
         label={t("menus.editor.itemName")}
         value={name}
+        disabled={adding}
         onChange={(event) => setName(event.target.value)}
       />
       <PriceInput
+        key={priceInputKey}
         label={t("menus.editor.price", { currency: props.currencyCode })}
         valueCents={null}
         currency={props.currencyCode}
         onChange={setPriceCents}
       />
-      <Button type="submit" variant="secondary" size="sm" disabled={!canAdd}>
+      <Button type="submit" variant="secondary" size="sm" disabled={!canAdd || adding}>
         {t("menus.editor.addItem")}
       </Button>
     </form>

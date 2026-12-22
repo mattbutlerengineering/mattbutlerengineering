@@ -251,6 +251,15 @@ async function modifyViaHold(
       ...MOVE_ERROR_RESULTS.SESSION_MISMATCH,
     };
   }
+  if ((held.upgradeFeeCents ?? 0) > 0) {
+    return {
+      success: false,
+      status: 409,
+      title: "Conflict",
+      detail: "Moving to a table with an upgrade fee requires payment.",
+      code: "UPGRADE_FEE_REQUIRED",
+    };
+  }
 
   // The hold's slot is the change; whatever else the body carried is ignored.
   const heldChanges: ReservationChanges = {

@@ -49,6 +49,7 @@ import { manageRebookRoutes } from "./routes/manage-rebook.js";
 import { cancelReservationRoutes } from "./routes/cancel-reservation.js";
 import { manageSignalRoutes } from "./routes/manage-signal.js";
 import { manageInviteRoutes } from "./routes/manage-invite.js";
+import { manageTimeUpgradeRoutes } from "./routes/manage-time-upgrade.js";
 import { publicInviteRoutes } from "./routes/public-invites.js";
 import { publicProposalRoutes } from "./routes/public-proposals.js";
 import { modifyReservationRoutes } from "./routes/modify-reservation.js";
@@ -127,7 +128,8 @@ import type { JobsPort, PaymentsPort } from "./transitions/ports.js";
 import { StripeService } from "./services/stripe.js";
 import { DepositService } from "./services/deposit.js";
 import { createHoldDepositVoider } from "./services/hold-deposit.js";
-import { setHoldExpiryHandler } from "./services/hold-expiry.js";
+import { setHoldExpiryHandler, setHoldReleasedHandler } from "./services/hold-expiry.js";
+import { evaluateTimeUpgradeOpening } from "./services/time-upgrade-matcher.js";
 import { registerPatWriteAudit } from "./middleware/pat-audit.js";
 import { registerActedVia } from "./middleware/acted-via.js";
 import { createPatAwareVerifier, registerPatReadOnlyGuard } from "./middleware/pat-auth.js";
@@ -468,6 +470,8 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
       runWithVenueContext(venueId, () =>
         baseServices.slotAlertService.markClaimedByHoldId(venueId, holdId)
       ),
+    onOpeningFreed: (event) =>
+      runWithVenueContext(event.venueId, () => evaluateTimeUpgradeOpening(event)),
   });
   fastify.decorate("transitions", transitions);
 
@@ -481,6 +485,32 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
       logger: fastify.log,
     }).onHoldsExpiring
   );
+
+  // Released or expired holds evaluate time-upgrade openings best-effort (#13121).
+  setHoldReleasedHandler(async (holds) => {
+    for (const hold of holds) {
+      try {
+        await runWithVenueContext(hold.venueId, () =>
+          evaluateTimeUpgradeOpening({
+            eventKey: `${hold.source}:${hold.id}`,
+            venueId: hold.venueId,
+            source: hold.source,
+            serviceDate: hold.serviceDate,
+            slotStartTime: hold.startTime,
+            slotEndTime: hold.endTime,
+            tableId: hold.tableId,
+            sourceHoldId: hold.id,
+            occurredAt: hold.occurredAt,
+          })
+        );
+      } catch (err) {
+        fastify.log.warn(
+          { err, holdId: hold.id, venueId: hold.venueId, source: hold.source },
+          "Time-upgrade evaluation after hold release/expiry failed"
+        );
+      }
+    }
+  });
 
   // CLOSURE_REFUND (#7524): the closure verbs enqueue after commit; the worker
   // below settles each deposit through DepositService.
@@ -570,6 +600,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   await fastify.register(cancelReservationRoutes);
   await fastify.register(manageSignalRoutes);
   await fastify.register(manageInviteRoutes);
+  await fastify.register(manageTimeUpgradeRoutes);
   await fastify.register(publicInviteRoutes);
   await fastify.register(publicProposalRoutes);
   await fastify.register(modifyReservationRoutes);

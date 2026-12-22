@@ -1968,4 +1968,75 @@ describe("createAgentTools", () => {
       expect(result).toEqual({ reservations: [] });
     });
   });
+
+  describe("hasVenueAccess fail-closed guard on direct-DB tools", () => {
+    it("withholds venueId from memory and knowledge tools when hasVenueAccess is false or omitted", async () => {
+      const memoryRepository = {
+        list: vi.fn(),
+        create: vi.fn(),
+        delete: vi.fn(),
+      };
+      const knowledgeRepository = {
+        list: vi.fn(),
+        create: vi.fn(),
+        update: vi.fn(),
+        delete: vi.fn(),
+        search: vi.fn(),
+      };
+
+      for (const access of [false, undefined] as const) {
+        const tools = createAgentTools(log, api as never, {
+          venueId: "v1",
+          userId: "u1",
+          hasVenueAccess: access,
+          memoryRepository: memoryRepository as never,
+          knowledgeRepository: knowledgeRepository as never,
+        });
+
+        const memResult = (await tools.save_memory_note!.execute!(
+          { content: "Allergic to shellfish" } as never,
+          toolCtx
+        )) as { error?: string };
+        const kbResult = (await tools.search_venue_knowledge!.execute!(
+          { query: "staff policy" } as never,
+          toolCtx
+        )) as { error?: string };
+
+        expect(memResult.error).toMatch(/venue/i);
+        expect(kbResult.error).toMatch(/venue/i);
+      }
+
+      expect(memoryRepository.create).not.toHaveBeenCalled();
+      expect(knowledgeRepository.search).not.toHaveBeenCalled();
+    });
+
+    it("forwards venueId to memory and knowledge tools when hasVenueAccess is true", async () => {
+      const memoryRepository = {
+        list: vi.fn(),
+        create: vi.fn().mockResolvedValue({ id: "mem-1", content: "Prefers patio" }),
+        delete: vi.fn(),
+      };
+      const knowledgeRepository = {
+        list: vi.fn(),
+        create: vi.fn(),
+        update: vi.fn(),
+        delete: vi.fn(),
+        search: vi.fn().mockResolvedValue([{ id: "kb-1", title: "Dress code", content: "Smart" }]),
+      };
+
+      const tools = createAgentTools(log, api as never, {
+        venueId: "v1",
+        userId: "u1",
+        hasVenueAccess: true,
+        memoryRepository: memoryRepository as never,
+        knowledgeRepository: knowledgeRepository as never,
+      });
+
+      await tools.save_memory_note!.execute!({ content: "Prefers patio" } as never, toolCtx);
+      await tools.search_venue_knowledge!.execute!({ query: "dress code" } as never, toolCtx);
+
+      expect(memoryRepository.create).toHaveBeenCalledTimes(1);
+      expect(knowledgeRepository.search).toHaveBeenCalledTimes(1);
+    });
+  });
 });

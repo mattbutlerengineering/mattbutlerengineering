@@ -8,7 +8,7 @@
  * interface explicit — one quote (policy + timing → fee + label) that both the
  * dialog and the cancel mutation consume, so a single evaluation drives both.
  */
-import { evaluateCancellationFee } from "@mbe/cancellation-policy";
+import { evaluateCancellationFee, quoteDeposit } from "@mbe/cancellation-policy";
 import type { CancellationPolicy, CancellationFeeResult } from "@mbe/cancellation-policy";
 import { defaultT } from "../i18n/default-t.js";
 import { localeRuntime } from "../i18n/runtime.js";
@@ -104,6 +104,10 @@ export interface UseCancellationQuoteParams {
   slug: string | undefined;
   /** The reservation start time. When absent, no quote is produced. */
   reservationTime: Date | undefined;
+  /** Party size used to multiply per-person deposit amounts when no actual deposit is supplied. */
+  partySize?: number;
+  /** Actual stored deposit amount in cents when known (overrides venue config calculation). */
+  depositAmountCents?: number | null;
   /** ISO currency code (e.g. "usd"). Defaults to "usd". */
   currency?: string;
 }
@@ -117,18 +121,34 @@ export interface UseCancellationQuoteParams {
 export function useCancellationQuote({
   slug,
   reservationTime,
+  partySize,
+  depositAmountCents,
   currency = "usd",
 }: UseCancellationQuoteParams): {
   quote: CancellationQuote | null;
   isLoading: boolean;
 } {
-  const { policy, isLoading } = useVenuePolicy(slug);
+  const { policy, depositType, isLoading } = useVenuePolicy(slug);
   // The server treats an admin canceller as `staff` (fee waived); a non-admin
   // can only cancel their own reservation and gets guest rules.
   const isAdmin = useIsAdmin();
+  const effectivePolicy =
+    policy === null
+      ? null
+      : depositAmountCents != null
+        ? { ...policy, depositAmountCents }
+        : depositType === "per_person" && (partySize == null || partySize <= 0)
+          ? null
+          : {
+              ...policy,
+              depositAmountCents: quoteDeposit(
+                { depositType: depositType ?? null, amountCents: policy.depositAmountCents },
+                partySize ?? 0
+              ),
+            };
   const quote = reservationTime
     ? evaluateCancellationQuote(
-        policy,
+        effectivePolicy,
         reservationTime,
         currency,
         undefined,

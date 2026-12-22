@@ -11,6 +11,7 @@ if [ -z "$SERVICE_NAME" ]; then
   exit 1
 fi
 
-echo "Running ${SERVICE_NAME} migrations..."
-prisma migrate deploy --schema "/app/services/${SERVICE_NAME}/prisma/schema.prisma"
-echo "${SERVICE_NAME} migrations complete."
+echo "Running $SERVICE_NAME migrations..."
+cd "/app/services/$SERVICE_NAME"
+prisma migrate deploy
+echo "$SERVICE_NAME migrations complete."

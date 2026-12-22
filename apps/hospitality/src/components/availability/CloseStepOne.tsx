@@ -59,6 +59,26 @@ function changedInField(id: string): boolean {
 /** Two frames on: after the calendar has closed and handed focus back. */
 const afterCalendar = (run: () => void) => requestAnimationFrame(() => requestAnimationFrame(run));
 
+/**
+ * Restore focus after the calendar closes only if focus was actually dropped (body/root) or is
+ * still sitting inside a calendar grid. If the user or a keyboard action already moved focus to
+ * another field before the two animation frames elapsed, leave it there.
+ */
+function refocusIfLost(getTarget: () => HTMLElement | null): void {
+  afterCalendar(() => {
+    const active = document.activeElement;
+    if (
+      active === null ||
+      !active.isConnected ||
+      active === document.body ||
+      active === document.documentElement ||
+      active.closest('[role="grid"]') !== null
+    ) {
+      getTarget()?.focus();
+    }
+  });
+}
+
 const SUNDAY = "2026-01-04";
 const ALL_DAY = "all";
 
@@ -178,7 +198,7 @@ export function CloseStepOne(props: CloseStepOneProps) {
           // A pick closes the calendar: hand focus back to the field, not to the body.
           const refocus = changedInField(id);
           set(v ?? "", refocus);
-          if (refocus) afterCalendar(() => document.getElementById(id)?.focus());
+          if (refocus) refocusIfLost(() => document.getElementById(id));
         }}
       />
     );

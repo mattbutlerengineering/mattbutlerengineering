@@ -196,7 +196,7 @@ describe("rebookVenueCancelled", () => {
     expect(deps.releaseHold).toHaveBeenCalledWith("hold_1", expect.any(String));
   });
 
-  it("reports a taken slot when confirming fails on a conflict", async () => {
+  it("reports a taken slot and releases the hold when confirming fails on a conflict", async () => {
     const deps = makeDeps({
       confirmHold: vi
         .fn()
@@ -205,5 +205,6 @@ describe("rebookVenueCancelled", () => {
     const offer = await firstOffer(deps);
     const result = await rebookVenueCancelled(original, "v1", offer.id, NOW, deps);
     expect(result).toEqual({ ok: false, reason: "slot-taken" });
+    expect(deps.releaseHold).toHaveBeenCalledWith("hold_1", expect.any(String));
   });
 });

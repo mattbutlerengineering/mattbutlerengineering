@@ -8,13 +8,13 @@
 
 import { describe, it, expect } from "vitest";
 import {
+  AUTH0_ORIGIN,
   buildCspDirectives,
   injectNonceIntoHtml,
   SENTRY_INGEST_ORIGIN,
   CSP_REPORT_PATH,
   CSP_REPORT_GROUP,
 } from "./csp.js";
-import { AUTH0_ORIGIN } from "./edge-router.js";
 
 describe("buildCspDirectives", () => {
   const nonce = "abc123";

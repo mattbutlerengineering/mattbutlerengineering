@@ -130,7 +130,7 @@ export const Popover = forwardRef<HTMLDivElement, PopoverProps>(function Popover
   const insidePressRef = useRef<Event | null>(null);
   const isPortaledPress = useCallback((e: MouseEvent) => e === insidePressRef.current, []);
 
-  useReturnFocus(open);
+  useReturnFocus(open, { preserveMovedFocus: true });
   useEscapeKey(close, open);
   useFocusTrap(panelRef, open);
 

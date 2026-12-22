@@ -434,6 +434,9 @@ function fakeClient(w: World) {
         return hold ? { id: "hold-1" } : null;
       }),
     },
+    reservationTimeUpgradeAuthorization: {
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+    },
     reservationEvent: {
       create: vi.fn(
         async ({ data }: { data: { reservationId: string; kind: string; actorId: string } }) => {

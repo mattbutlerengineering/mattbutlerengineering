@@ -1359,6 +1359,51 @@
     "requestSha256": "354d8e3869de9c54db399d27fab583f6ce608f04c7044668a680f19f690d0de5",
     "responseSha256": "3dd73ef300b12af6f06e8ab3791c0f3d3c5b2bdbd833e3d9e87cbbac5a4c10d5"
   },
+  "timeUpgradeEndpoints.create": {
+    "method": "POST",
+    "url": "/public/v1/reservations/manage/time-upgrade",
+    "request": {
+      "body": [
+        "durationMinutes",
+        "expiresAt",
+        "explicitOptIn",
+        "originalStartTime",
+        "partySize",
+        "serviceDate",
+        "targetEndTime",
+        "targetLocalTime",
+        "targetStartTime",
+        "venueId"
+      ]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "f865be10c1e215a46cb1a1a884f273701b98a2c02bfafc3a3364f4e561bd791c",
+    "responseSha256": "3295a9efdd311d85a146582d623c02ff4623084dbc68f34240e347621d09b986"
+  },
+  "timeUpgradeEndpoints.get": {
+    "method": "GET",
+    "url": "/public/v1/reservations/manage/time-upgrade",
+    "request": {
+      "querystring": ["token"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "c800ff4f5e396607fc4965db4008d3bb31c3ecc09c4b170f508e0426e26efba5",
+    "responseSha256": "8e35f68946b64a36851792eafb4977951c4b64c29b10ca868baab6caf0e328d3"
+  },
+  "timeUpgradeEndpoints.revoke": {
+    "method": "DELETE",
+    "url": "/public/v1/reservations/manage/time-upgrade/:authorizationId",
+    "request": {
+      "params": ["authorizationId"],
+      "body": ["expectedVersion", "reason"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "d0d6beec9b6384be8574f45e8dbfc79e408c3a9137d6b337220ba2c3856264bf",
+    "responseSha256": "006fc52ba334e7efdcce5d70d0bbdcb4cedc9a22bf13f2559c8f1c028e688079"
+  },
   "reservationsEndpoints.list": {
     "method": "GET",
     "url": "/api/v1/reservations",

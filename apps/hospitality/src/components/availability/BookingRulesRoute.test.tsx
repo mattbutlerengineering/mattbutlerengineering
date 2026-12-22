@@ -175,7 +175,14 @@ describe("BookingRulesRoute", () => {
     await waitFor(() => expect(address(router)).toBe("/timeline"));
     expect(mutateAsync).toHaveBeenCalledWith({
       venueId: "venue-1",
-      data: { settings: { maxAdvanceBooking: 60 } },
+      data: {
+        settingsPatch: {
+          pacingRules: null,
+          maxAdvanceBooking: 60,
+          minAdvanceBooking: null,
+          maxPartySize: null,
+        },
+      },
     });
     expect(await screen.findByText("Booking rules saved")).toBeInTheDocument();
   });
@@ -194,7 +201,14 @@ describe("BookingRulesRoute", () => {
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2));
     expect(mutateAsync.mock.calls[1]?.[0]).toEqual({
       venueId: "venue-1",
-      data: { settings: { maxAdvanceBooking: 30 } },
+      data: {
+        settingsPatch: {
+          pacingRules: null,
+          maxAdvanceBooking: 30,
+          minAdvanceBooking: null,
+          maxPartySize: null,
+        },
+      },
     });
   });
 

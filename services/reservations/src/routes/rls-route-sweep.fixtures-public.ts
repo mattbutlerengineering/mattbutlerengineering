@@ -770,10 +770,9 @@ const publicFunnelFixtures: Record<string, RouteFixture> = {
       );
     },
   },
-  // venue A has `depositEnabled: false` (seeded with no override) — reaching
-  // this 422 business-rule branch, rather than a 500 from the tripwire,
-  // proves the venue resolved and the policy lookup ran inside a real RLS
-  // context. No live Stripe call is needed to prove that.
+  // Reaching this 403 ownership branch (after resolving the venue and loading
+  // the reservation inside the RLS context, and before inspecting
+  // `depositEnabled` / risky-guest status) proves RLS succeeded without a 500.
   "POST /public/v1/venues/:slug/deposits/payment-intent": {
     kind: "ok",
     run: async (ctx) => {
@@ -784,8 +783,8 @@ const publicFunnelFixtures: Record<string, RouteFixture> = {
       });
       expect(
         res.statusCode,
-        `expected the depositEnabled=false business-rule branch, got ${res.statusCode}: ${res.body}`
-      ).toBe(422);
+        `expected the 403 ownership branch, got ${res.statusCode}: ${res.body}`
+      ).toBe(403);
 
       expectDenied(
         await asAdmin(ctx, {
@@ -1042,6 +1041,51 @@ const tokenRouteFixtures: Record<string, RouteFixture> = {
       const denied = await asAdmin(ctx, {
         method: "GET",
         url: `/public/v1/reservations/manage/invite?token=${goneToken}`,
+      });
+      expect(denied.statusCode, `expected 404, got ${denied.statusCode}: ${denied.body}`).toBe(404);
+    },
+  },
+  "POST /public/v1/reservations/manage/time-upgrade": {
+    kind: "ok",
+    run: async (ctx) => {
+      const { generateManageToken } = await loadTokenHelpers();
+      const goneToken = generateManageToken("rls-sweep-no-such-reservation", "nobody@example.com");
+      const denied = await asAdmin(ctx, {
+        method: "POST",
+        url: `/public/v1/reservations/manage/time-upgrade?token=${goneToken}`,
+        payload: {
+          explicitOptIn: true,
+          serviceDate: "2026-10-16",
+          originalStartTime: "2026-10-16T23:00:00.000Z",
+          targetStartTime: "2026-10-16T22:00:00.000Z",
+          partySize: 2,
+          durationMinutes: 90,
+          expiresAt: "2026-10-16T20:00:00.000Z",
+        },
+      });
+      expect(denied.statusCode, `expected 404, got ${denied.statusCode}: ${denied.body}`).toBe(404);
+    },
+  },
+  "GET /public/v1/reservations/manage/time-upgrade": {
+    kind: "ok",
+    run: async (ctx) => {
+      const { generateManageToken } = await loadTokenHelpers();
+      const goneToken = generateManageToken("rls-sweep-no-such-reservation", "nobody@example.com");
+      const denied = await asAdmin(ctx, {
+        method: "GET",
+        url: `/public/v1/reservations/manage/time-upgrade?token=${goneToken}`,
+      });
+      expect(denied.statusCode, `expected 404, got ${denied.statusCode}: ${denied.body}`).toBe(404);
+    },
+  },
+  "DELETE /public/v1/reservations/manage/time-upgrade/:authorizationId": {
+    kind: "ok",
+    run: async (ctx) => {
+      const { generateManageToken } = await loadTokenHelpers();
+      const goneToken = generateManageToken("rls-sweep-no-such-reservation", "nobody@example.com");
+      const denied = await asAdmin(ctx, {
+        method: "DELETE",
+        url: `/public/v1/reservations/manage/time-upgrade/rls-sweep-no-such-auth?token=${goneToken}`,
       });
       expect(denied.statusCode, `expected 404, got ${denied.statusCode}: ${denied.body}`).toBe(404);
     },

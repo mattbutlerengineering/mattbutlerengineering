@@ -20,11 +20,11 @@ export class AgentMemoryClient {
   }
 
   create(venueId: string, content: string): Promise<AgentMemoryNote> {
-    return this.client.post<AgentMemoryNote>(MEMORY_PATH, { venueId, content });
+    return this.client.postOne<AgentMemoryNote>(MEMORY_PATH, { venueId, content });
   }
 
   update(venueId: string, id: string, content: string): Promise<AgentMemoryNote> {
-    return this.client.patch<AgentMemoryNote>(
+    return this.client.patchOne<AgentMemoryNote>(
       `${MEMORY_PATH}/${encodeURIComponent(id)}?venueId=${encodeURIComponent(venueId)}`,
       { content }
     );

@@ -16,7 +16,9 @@ import {
   conflictBufferAtV2,
   filterSuitableCombinations,
   listSlotsV2,
-  selectBestCombination,
+  freeCombinationsV2,
+  localDateTimeOf,
+  resolveDaySummaryV2,
   serviceDayInstant,
   type BookingSnapshotV2,
   type ResolvedCombinationMatch,
@@ -30,7 +32,6 @@ import {
   filterSuitableTables,
   bookingWindow,
   activeHoldWindow,
-  checkTableConflict,
   serviceDayConflictWindow,
   NOT_BOOKED_STATUSES,
   type ReservationSlim,
@@ -485,30 +486,23 @@ async function findBestCombination(
   const loaded = await loadOrNull(venueId, addDays(date, -1), date, now, {});
   const snap = loaded?.snapshot;
   if (!snap?.combinations?.length) return null;
-  const suitable = filterSuitableCombinations(snap.combinations, snap.tables, partySize, sectionId);
-  if (suitable.length === 0) return null;
-  const blocked = blockedTableIdsAtV2(snap, startTime);
-  const buffer = conflictBufferAtV2(snap, startTime);
-  const matches: ResolvedCombinationMatch[] = [];
-  for (const combo of suitable) {
-    const tableIds = [...new Set(combo.tableIds)].sort();
-    const allFree = tableIds.every(
-      (id) =>
-        !blocked.has(id) &&
-        !checkTableConflict(id, startTime, endTime, snap.reservations, snap.holds, now, buffer)
-    );
-    if (allFree && tableIds[0]) {
-      matches.push({
-        combinationId: combo.id,
-        name: combo.name,
-        tableId: tableIds[0],
-        tableIds,
-        minSeats: combo.minSeats,
-        maxSeats: combo.maxSeats,
-      });
-    }
-  }
-  return selectBestCombination(matches)[0] ?? null;
+  const local = localDateTimeOf(startTime, snap.timezone);
+  // ADR-029: past-midnight seatings belong to the requested service day (`date`).
+  const isOvernight = local.date > date;
+  const serviceDate = isOvernight ? date : local.date;
+  const serviceMinute = isOvernight ? local.minute + 1440 : local.minute;
+  const matches = freeCombinationsV2(
+    snap,
+    resolveDaySummaryV2(snap, serviceDate),
+    serviceMinute,
+    partySize,
+    startTime,
+    now,
+    endTime,
+    false,
+    sectionId
+  );
+  return matches[0] ?? null;
 }
 
 // --- Helper functions ---

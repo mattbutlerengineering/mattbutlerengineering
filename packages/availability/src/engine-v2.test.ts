@@ -7,6 +7,7 @@ import {
   currentServiceDateV2,
   diffDays,
   expandSectionBlocks,
+  freeCombinationsV2,
   lastServiceDateV2,
   listSlotsV2,
   projectLegacyOperatingHoursV2,
@@ -18,6 +19,8 @@ import {
   traceDayV2,
   validateConfigV2,
   type BookingSnapshotV2,
+  type EngineTable,
+  type EngineTableCombination,
 } from "./index.js";
 
 function makeConfig(overrides: Partial<AvailabilityConfigV2> = {}): AvailabilityConfigV2 {
@@ -289,5 +292,116 @@ describe("V2 availability engine (ADR-041)", () => {
       "2026-12-24"
     );
     expect(overlap.everyDate).toBe(false);
+  });
+
+  it("freeCombinationsV2 respects date-exception rules and turnover buffer", () => {
+    const dayIso = "2026-06-15"; // Monday
+    const now = new Date("2026-06-15T12:00:00.000Z");
+    const tables: EngineTable[] = [
+      {
+        id: "t1",
+        name: "T1",
+        capacity: 4,
+        minCovers: 1,
+        maxCovers: 4,
+        isActive: true,
+        priority: 0,
+      },
+      {
+        id: "t2",
+        name: "T2",
+        capacity: 4,
+        minCovers: 1,
+        maxCovers: 4,
+        isActive: true,
+        priority: 1,
+      },
+      {
+        id: "t3",
+        name: "T3",
+        capacity: 2,
+        minCovers: 1,
+        maxCovers: 2,
+        isActive: true,
+        priority: 2,
+      },
+    ];
+    const combo8: EngineTableCombination = {
+      id: "comb-1",
+      name: "T1 + T2",
+      tableIds: ["t1", "t2"],
+      minSeats: 5,
+      maxSeats: 8,
+      isActive: true,
+    };
+    const v2Snap: BookingSnapshotV2 = {
+      timezone: "UTC",
+      config: {
+        weeklySchedules: [{ id: "ws-1", name: "Regular", isDefault: true }],
+        weeklyScheduleServices: [],
+        venueServices: [{ id: "vs-1", name: "Dinner", position: 0 }],
+        dateExceptions: [
+          {
+            id: "ex-1",
+            kind: "different_hours",
+            startsOn: dayIso,
+            endsOn: dayIso,
+            source: "manual",
+            deletedAt: null,
+            services: {
+              version: 1,
+              services: [
+                {
+                  venueServiceId: "vs-1",
+                  opensAt: 17 * 60,
+                  lastSeatingAt: 22 * 60,
+                  closesAt: 23 * 60,
+                  seating: { version: 1, interval: 30 },
+                  bookingTypes: ["online", "phone"],
+                  rules: { bufferMinutes: 30 },
+                },
+              ],
+            },
+          },
+        ],
+        availabilityBlocks: [],
+        availabilityBlockTables: [],
+      },
+      tables,
+      combinations: [combo8],
+      reservations: [
+        {
+          id: "r1",
+          tableId: "t1",
+          startTime: new Date(`${dayIso}T17:00:00.000Z`),
+          endTime: new Date(`${dayIso}T17:45:00.000Z`),
+          partySize: 4,
+        },
+      ],
+      holds: [],
+      settings: { defaultReservationDuration: 90 },
+    };
+    const day = resolveDaySummaryV2(v2Snap, dayIso);
+    // 18:00 is only 15m after r1 ended at 17:45, violating the 30m exception buffer.
+    const blocked = freeCombinationsV2(
+      v2Snap,
+      day,
+      18 * 60,
+      8,
+      new Date(`${dayIso}T18:00:00.000Z`),
+      now
+    );
+    expect(blocked).toEqual([]);
+
+    // 18:30 is 45m after r1 ended at 17:45, so the combination is free again.
+    const open = freeCombinationsV2(
+      v2Snap,
+      day,
+      18 * 60 + 30,
+      8,
+      new Date(`${dayIso}T18:30:00.000Z`),
+      now
+    );
+    expect(open.map((m) => m.combinationId)).toEqual(["comb-1"]);
   });
 });

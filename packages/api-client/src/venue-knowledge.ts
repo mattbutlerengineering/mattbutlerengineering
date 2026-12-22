@@ -57,7 +57,7 @@ export class VenueKnowledgeClient {
   }
 
   create(data: CreateVenueKnowledgeRequest): Promise<VenueKnowledgeEntry> {
-    return this.client.post<VenueKnowledgeEntry>(KNOWLEDGE_PATH, data);
+    return this.client.postOne<VenueKnowledgeEntry>(KNOWLEDGE_PATH, data);
   }
 
   update(
@@ -65,7 +65,7 @@ export class VenueKnowledgeClient {
     id: string,
     data: UpdateVenueKnowledgeRequest
   ): Promise<VenueKnowledgeEntry> {
-    return this.client.patch<VenueKnowledgeEntry>(
+    return this.client.patchOne<VenueKnowledgeEntry>(
       `${KNOWLEDGE_PATH}/${encodeURIComponent(id)}?venueId=${encodeURIComponent(venueId)}`,
       data
     );
