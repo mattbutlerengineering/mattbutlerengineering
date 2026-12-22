@@ -133,8 +133,11 @@ test.describe("AI Health page", () => {
     await expect(sensorStatusList.getByText("Lighthouse scores")).toBeVisible();
     await expect(sensorStatusList.getByText("Unavailable")).toBeVisible();
 
-    // No stale banner on a fresh report
+    // No stale banner and Live subtitle on a fresh report
     await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(
+      page.getByText("Live metrics for the AI agent system — sensors, CI, PRs, and issue pipeline")
+    ).toBeVisible();
   });
 
   test("no longer renders a Domain Activity panel — the collector was retired (#5561)", async ({
@@ -148,8 +151,8 @@ test.describe("AI Health page", () => {
     await expect(page.getByTestId("domain-activity-panel")).toHaveCount(0);
   });
 
-  test("shows the stale-data banner when generated_at is more than 48h old", async ({ page }) => {
-    const staleTimestamp = new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString();
+  test("shows the stale-data banner when generated_at is more than 26h old", async ({ page }) => {
+    const staleTimestamp = new Date(Date.now() - 27 * 60 * 60 * 1000).toISOString();
     await mockSensorReport(page, "sensor-report-stale", staleTimestamp);
     await page.goto("/ai-health");
 
@@ -158,6 +161,12 @@ test.describe("AI Health page", () => {
     const banner = page.getByRole("alert");
     await expect(banner).toBeVisible();
     await expect(banner).toContainText("Data may be out of date");
+    await expect(banner).toContainText("more than a day old");
+    await expect(
+      page.getByText(
+        "Snapshot metrics for the AI agent system — sensors, CI, PRs, and issue pipeline"
+      )
+    ).toBeVisible();
 
     // The rest of the page still renders behind the banner.
     await expect(page.getByRole("heading", { name: "Key Metrics" })).toBeVisible();

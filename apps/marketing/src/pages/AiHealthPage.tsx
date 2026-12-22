@@ -518,6 +518,7 @@ export function AiHealthPage() {
   }
 
   const metrics = normalizeSensorReport(report);
+  const stale = isReportStale(report.generated_at);
   const trends = normalizeHealthTrends(trendsPayload);
   const trendPhase = trendsError ? "error" : trendsPayload === undefined ? "loading" : "ready";
 
@@ -526,7 +527,9 @@ export function AiHealthPage() {
       <header className={styles.header}>
         <Heading level={1}>AI Health Dashboard</Heading>
         <Text className={styles.subtitle}>
-          Live metrics for the AI agent system — sensors, CI, PRs, and issue pipeline
+          {stale
+            ? "Snapshot metrics for the AI agent system — sensors, CI, PRs, and issue pipeline"
+            : "Live metrics for the AI agent system — sensors, CI, PRs, and issue pipeline"}
         </Text>
         <DashboardPurpose current="/ai-health" />
         <Text className={styles.meta}>
@@ -542,10 +545,9 @@ export function AiHealthPage() {
         </Text>
       </header>
 
-      {isReportStale(report.generated_at) && (
+      {stale && (
         <Alert variant="warning" title="Data may be out of date" className={styles.staleBanner}>
-          This report was generated more than 48 hours ago and may not reflect the current system
-          state.
+          This report is more than a day old and may not reflect the current system state.
         </Alert>
       )}
 

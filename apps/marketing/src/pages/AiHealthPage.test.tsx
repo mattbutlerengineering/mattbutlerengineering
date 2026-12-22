@@ -666,28 +666,68 @@ describe("AiHealthPage", () => {
   });
 
   describe("stale-data banner", () => {
-    it("hides the banner when generated_at is 47h59m old", async () => {
+    it("hides the banner and keeps the Live subtitle when generated_at is 25h59m old", async () => {
       mockFetch.mockResolvedValue({
         ok: true,
-        json: async () => ({ ...MOCK_REPORT, generated_at: isoHoursAgo(47 + 59 / 60) }),
+        json: async () => ({ ...MOCK_REPORT, generated_at: isoHoursAgo(25 + 59 / 60) }),
       });
       renderPage();
       await waitFor(() => {
-        expect(screen.getByText("AI Health Dashboard")).toBeInTheDocument();
+        expect(
+          screen.getByText(
+            "Live metrics for the AI agent system — sensors, CI, PRs, and issue pipeline"
+          )
+        ).toBeInTheDocument();
       });
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
-    it("shows the banner when generated_at is 48h01m old", async () => {
+    it("shows the banner and drops Live from the subtitle when generated_at is 26h01m old", async () => {
       mockFetch.mockResolvedValue({
         ok: true,
-        json: async () => ({ ...MOCK_REPORT, generated_at: isoHoursAgo(48 + 1 / 60) }),
+        json: async () => ({ ...MOCK_REPORT, generated_at: isoHoursAgo(26 + 1 / 60) }),
       });
       renderPage();
       await waitFor(() => {
         expect(screen.getByRole("alert")).toBeInTheDocument();
       });
+      expect(
+        screen.getByText(
+          "This report is more than a day old and may not reflect the current system state."
+        )
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          "Snapshot metrics for the AI agent system — sensors, CI, PRs, and issue pipeline"
+        )
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Live metrics for the AI agent system/)).not.toBeInTheDocument();
     });
+
+    it.each([27, 47])(
+      "drops Live from the subtitle and shows the warning alert when generated_at is %ih old",
+      async (hoursAgo) => {
+        mockFetch.mockResolvedValue({
+          ok: true,
+          json: async () => ({ ...MOCK_REPORT, generated_at: isoHoursAgo(hoursAgo) }),
+        });
+        renderPage();
+        await waitFor(() => {
+          expect(screen.getByRole("alert")).toBeInTheDocument();
+        });
+        expect(
+          screen.getByText(
+            "Snapshot metrics for the AI agent system — sensors, CI, PRs, and issue pipeline"
+          )
+        ).toBeInTheDocument();
+        expect(screen.queryByText(/Live metrics for the AI agent system/)).not.toBeInTheDocument();
+        expect(
+          screen.getByText(
+            "This report is more than a day old and may not reflect the current system state."
+          )
+        ).toBeInTheDocument();
+      }
+    );
 
     it("still renders the As of line when the banner is showing", async () => {
       mockFetch.mockResolvedValue({

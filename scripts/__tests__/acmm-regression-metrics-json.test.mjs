@@ -81,3 +81,33 @@ describe("acmm-regression ships sensor-report.json with metrics.json (#12713)", 
     expect(pr.with["add-paths"]).toContain("apps/marketing/public/sensor-report.json");
   });
 });
+
+describe("acmm-regression refreshes sensor-report.json and ai-health-trends.json daily (#13048)", () => {
+  const steps = job.steps;
+  const genIdx = steps.findIndex((s) =>
+    (s.run ?? "").includes("node scripts/generate-metrics-json.mjs")
+  );
+  const sensorIdx = steps.findIndex((s) =>
+    (s.run ?? "").includes("node scripts/sensor-report.mjs")
+  );
+  const pushSensorHistoryIdx = steps.findIndex((s) =>
+    (s.run ?? "").includes(
+      'node scripts/metrics-data.mjs push -m "chore(metrics): sensor report history"'
+    )
+  );
+  const prIdx = steps.findIndex((s) => s.id === "create-pr");
+
+  it("runs sensor-report.mjs after generate-metrics-json.mjs and before create-pr", () => {
+    expect(sensorIdx).toBeGreaterThan(genIdx);
+    expect(sensorIdx).toBeLessThan(prIdx);
+  });
+
+  it("persists sensor-report-history to metrics-data after sensor-report.mjs and before create-pr", () => {
+    expect(pushSensorHistoryIdx).toBeGreaterThan(sensorIdx);
+    expect(pushSensorHistoryIdx).toBeLessThan(prIdx);
+  });
+
+  it("adds apps/marketing/public/ai-health-trends.json to the PR add-paths", () => {
+    expect(steps[prIdx].with["add-paths"]).toContain("apps/marketing/public/ai-health-trends.json");
+  });
+});
