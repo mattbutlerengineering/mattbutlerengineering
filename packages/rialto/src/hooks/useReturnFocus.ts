@@ -30,9 +30,24 @@ import { useCallback, useLayoutEffect, useRef } from "react";
  *   // ...
  * }
  */
-export function useReturnFocus(open: boolean): () => void {
+export interface UseReturnFocusOptions {
+  /**
+   * When `true`, skip restoring focus if `document.activeElement` moved to a
+   * different connected element after close before the deferred restore frame
+   * ran (used by `Popover` / `DatePicker` so clicking or tabbing onward to the
+   * next field is never undone). Defaults to `false` so modal dialogs keep
+   * unconditional restore unless `returnFocus={false}` is passed.
+   */
+  readonly preserveMovedFocus?: boolean;
+}
+
+export function useReturnFocus(open: boolean, options?: UseReturnFocusOptions): () => void {
   const triggerRef = useRef<Element | null>(null);
   const skipRef = useRef(false);
+  const preserveMovedFocusRef = useRef(Boolean(options?.preserveMovedFocus));
+  useLayoutEffect(() => {
+    preserveMovedFocusRef.current = Boolean(options?.preserveMovedFocus);
+  }, [options?.preserveMovedFocus]);
   const skipRestore = useCallback(() => {
     skipRef.current = true;
   }, []);
@@ -59,20 +74,24 @@ export function useReturnFocus(open: boolean): () => void {
       skipRef.current = false;
       if (skip) return;
       const activeAtClose = document.activeElement;
+      const preserveMovedFocus = preserveMovedFocusRef.current;
       const frame = requestAnimationFrame(() => {
         pendingRef.current = null;
-        const active = document.activeElement;
-        // Only restore focus if it was dropped to body/root or stayed on the closing element;
-        // if focus already moved onward to another control before this frame ran, leave it there.
-        if (
-          active === null ||
-          !active.isConnected ||
-          active === document.body ||
-          active === document.documentElement ||
-          active === activeAtClose
-        ) {
-          (captured as HTMLElement | null)?.focus();
+        if (preserveMovedFocus) {
+          const active = document.activeElement;
+          // Only restore focus if it was dropped to body/root, detached, or stayed on the
+          // closing element; if focus already moved onward before this frame ran, leave it there.
+          if (
+            active !== null &&
+            active.isConnected &&
+            active !== document.body &&
+            active !== document.documentElement &&
+            active !== activeAtClose
+          ) {
+            return;
+          }
         }
+        (captured as HTMLElement | null)?.focus();
       });
       pendingRef.current = { frame, trigger: captured };
     };

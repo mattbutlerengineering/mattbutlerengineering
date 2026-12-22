@@ -197,7 +197,34 @@ describe("useReturnFocus", () => {
     document.body.removeChild(next);
   });
 
-  it("does not steal focus back when focus moves to another element after close before rAF fires", () => {
+  it("does not steal focus back when preserveMovedFocus is true and focus moved after close before rAF fires", () => {
+    const trigger = document.createElement("button");
+    const inside = document.createElement("button");
+    const next = document.createElement("button");
+    document.body.append(trigger, inside, next);
+    trigger.focus();
+
+    const { rerender } = renderHook(
+      ({ open }) => useReturnFocus(open, { preserveMovedFocus: true }),
+      { initialProps: { open: false } }
+    );
+
+    act(() => rerender({ open: true }));
+    inside.focus();
+    act(() => rerender({ open: false }));
+
+    // Focus moves onward before the deferred rAF restore executes.
+    next.focus();
+    act(() => vi.runAllTimers());
+
+    expect(document.activeElement).toBe(next);
+
+    document.body.removeChild(trigger);
+    document.body.removeChild(inside);
+    document.body.removeChild(next);
+  });
+
+  it("still restores focus unconditionally by default when preserveMovedFocus is omitted", () => {
     const trigger = document.createElement("button");
     const inside = document.createElement("button");
     const next = document.createElement("button");
@@ -211,12 +238,10 @@ describe("useReturnFocus", () => {
     act(() => rerender({ open: true }));
     inside.focus();
     act(() => rerender({ open: false }));
-
-    // Focus moves onward before the deferred rAF restore executes.
     next.focus();
     act(() => vi.runAllTimers());
 
-    expect(document.activeElement).toBe(next);
+    expect(document.activeElement).toBe(trigger);
 
     document.body.removeChild(trigger);
     document.body.removeChild(inside);
