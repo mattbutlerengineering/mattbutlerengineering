@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
-import { test, expect } from "./fixtures.js";
+import { test as base, expect } from "./fixtures.js";
+import { pinClock } from "./helpers/pin-clock.js";
+import { prepareVisualScroll } from "./helpers/visual-scroll.js";
 import { loadRecording, routeChatStream } from "./fixtures/chat-stream/harness.js";
 
 /**
@@ -15,6 +17,14 @@ import { loadRecording, routeChatStream } from "./fixtures/chat-stream/harness.j
  */
 
 const FIXED_NOW = new Date("2026-06-15T17:30:00Z");
+
+// Pin time before mockedPage's initial navigation, including the resized drawer.
+const test = base.extend({
+  page: async ({ page }, use) => {
+    await pinClock(page, FIXED_NOW);
+    await use(page);
+  },
+});
 
 const VIEWPORTS = [
   { width: 375, height: 812 },
@@ -88,13 +98,12 @@ test.describe("Chat scripted turns, visual", () => {
         await routeChatStream(page, [loadRecording(recording)]);
         await page.setViewportSize({ width, height });
         await page.emulateMedia({ reducedMotion: "reduce" });
-        await page.clock.setFixedTime(FIXED_NOW);
         await page.goto("chat");
         const input = page.getByRole("textbox", { name: "Chat input" });
         await input.fill("How is tonight?");
         await input.press("Enter");
         await settled(page);
-        await page.evaluate(() => document.fonts.ready);
+        await prepareVisualScroll(page);
         await expect(page).toHaveScreenshot(`chat-${recording}@${width}x${height}.png`, {
           fullPage: true,
           timeout: 15_000,
@@ -113,6 +122,6 @@ test("resized staff chat drawer and resize handle", async ({ mockedPage: page })
   const drawer = page.getByRole("dialog", { name: "Chat" });
   await drawer.getByRole("separator", { name: "Resize chat" }).press("End");
   await expect(drawer).toHaveCSS("width", "720px");
-  await page.evaluate(() => document.fonts.ready);
+  await prepareVisualScroll(page);
   await expect(drawer).toHaveScreenshot("chat-drawer-resized@1280x720.png");
 });

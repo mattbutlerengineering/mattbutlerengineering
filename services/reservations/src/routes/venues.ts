@@ -693,8 +693,13 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
 
       // The tonight note is guest-facing copy, so only an owner (or an admin)
       // may change it. `settings` is replaced wholesale, so any write that
-      // would alter the stored note counts, including one that omits it.
-      if (body.settings !== undefined && !isAdmin) {
+      // would alter the stored note counts (including omitting it). Under
+      // `settingsPatch`, only payloads that explicitly name `tonightNote` count.
+      const touchesTonightNote =
+        body.settings !== undefined ||
+        (body.settingsPatch !== undefined &&
+          Object.prototype.hasOwnProperty.call(body.settingsPatch, "tonightNote"));
+      if (touchesTonightNote && !isAdmin) {
         const callerRole = await request.server.venueRoleLookup(
           request.user?.raw.sub ?? "",
           venueId
@@ -702,7 +707,10 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
         if (callerRole !== "owner") {
           const current = await getCurrentVenue();
           const storedNote = current?.settings?.tonightNote ?? "";
-          const incomingNote = body.settings?.tonightNote ?? "";
+          const incomingNote =
+            body.settings !== undefined
+              ? (body.settings?.tonightNote ?? "")
+              : (body.settingsPatch?.tonightNote ?? "");
           if (storedNote !== incomingNote) {
             return reply
               .code(403)

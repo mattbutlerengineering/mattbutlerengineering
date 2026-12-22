@@ -89,6 +89,33 @@ describe("AvailabilityRail", () => {
     expect(onPick).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps Calendar in view when floor plans load above the unchanged selection", () => {
+    const scroll = vi.fn();
+    const original = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scroll;
+    const calendar = { id: "calendar", label: { text: "Calendar" }, to: "/availability/calendar" };
+    const view = (loaded: boolean) => {
+      const groups = GROUPS.map((group) => {
+        if (group.id === "views") return { ...group, nodes: [calendar] };
+        if (group.id === "sit" && !loaded) return { ...group, nodes: [] };
+        return group;
+      });
+      return (
+        <MemoryRouter>
+          <AvailabilityRail groups={groups} selectedId="calendar" onPick={onPick} />
+        </MemoryRouter>
+      );
+    };
+    try {
+      const { rerender } = render(view(false));
+      scroll.mockClear();
+      rerender(view(true));
+      expect(scroll.mock.contexts).toEqual([screen.getByRole("link", { name: "Calendar" })]);
+    } finally {
+      HTMLElement.prototype.scrollIntoView = original;
+    }
+  });
+
   it("scrolls the sidebar to the current node, so the tree shows where the page sits", () => {
     const scroll = vi.fn();
     const original = HTMLElement.prototype.scrollIntoView;

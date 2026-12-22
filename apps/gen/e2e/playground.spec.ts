@@ -37,7 +37,9 @@ test.describe("Playground", () => {
 
     const hints = authPage.getByText("Enter to send", { exact: false });
     await expect(hints).toBeVisible();
+    await authPage.evaluate(() => document.fonts.ready);
     const focusedBox = await generate.boundingBox();
+    expect(focusedBox).not.toBeNull();
     await textarea.blur();
     await expect(hints).toBeHidden();
     expect.soft(await generate.boundingBox()).toEqual(focusedBox);

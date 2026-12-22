@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { Menu, MenuStatus } from "@mbe/types";
@@ -55,6 +55,17 @@ export function MenusPage() {
   const [creating, setCreating] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [toDelete, setToDelete] = useState<Menu | null>(null);
+  const [prevVenueId, setPrevVenueId] = useState(selectedVenueId);
+  const currentVenueIdRef = useRef(selectedVenueId);
+  useEffect(() => {
+    currentVenueIdRef.current = selectedVenueId;
+  }, [selectedVenueId]);
+  if (prevVenueId !== selectedVenueId) {
+    setPrevVenueId(selectedVenueId);
+    setCreating(false);
+    setToDelete(null);
+    setFailure(null);
+  }
 
   const loadFailure = error ? describeApiError(error) : null;
 
@@ -106,14 +117,16 @@ export function MenusPage() {
           <>
             {creating && selectedVenueId && (
               <NewMenuForm
+                isSubmitting={createMenu.isPending}
                 onCancel={() => setCreating(false)}
                 onCreate={async (data) => {
+                  const requestVenueId = selectedVenueId;
                   setFailure(null);
                   try {
-                    await createMenu.mutateAsync({ venueId: selectedVenueId, data });
-                    setCreating(false);
+                    await createMenu.mutateAsync({ venueId: requestVenueId, data });
+                    if (currentVenueIdRef.current === requestVenueId) setCreating(false);
                   } catch (err) {
-                    fail(err, true);
+                    if (currentVenueIdRef.current === requestVenueId) fail(err, true);
                   }
                 }}
               />
@@ -216,6 +229,7 @@ export function MenusPage() {
 /* ── Create form ─────────────────────────────── */
 
 function NewMenuForm(props: {
+  isSubmitting: boolean;
   onCancel: () => void;
   onCreate: (data: { name: string; slug: string; status: MenuStatus }) => Promise<void>;
 }) {
@@ -234,7 +248,9 @@ function NewMenuForm(props: {
       aria-label={t("menus.newButton")}
       onSubmit={(event) => {
         event.preventDefault();
-        if (canCreate) void props.onCreate({ name: name.trim(), slug: effectiveSlug, status });
+        if (canCreate && !props.isSubmitting) {
+          void props.onCreate({ name: name.trim(), slug: effectiveSlug, status });
+        }
       }}
     >
       <Input
@@ -264,10 +280,15 @@ function NewMenuForm(props: {
         onChange={(value) => setStatus(value as MenuStatus)}
       />
       <div className={styles.actions}>
-        <Button type="submit" variant="primary" disabled={!canCreate}>
+        <Button type="submit" variant="primary" disabled={!canCreate || props.isSubmitting}>
           {t("menus.form.create")}
         </Button>
-        <Button type="button" variant="ghost" onClick={props.onCancel}>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={props.onCancel}
+          disabled={props.isSubmitting}
+        >
           {t("menus.form.cancel")}
         </Button>
       </div>

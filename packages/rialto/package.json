@@ -302,10 +302,6 @@
       "types": "./dist/lib/components/Listbox/index.d.ts",
       "import": "./dist/lib/components/Listbox/index.js"
     },
-    "./MasterOverride": {
-      "types": "./dist/lib/components/MasterOverride/index.d.ts",
-      "import": "./dist/lib/components/MasterOverride/index.js"
-    },
     "./Meter": {
       "types": "./dist/lib/components/Meter/index.d.ts",
       "import": "./dist/lib/components/Meter/index.js"
@@ -644,7 +640,7 @@
         "dist/lib/components/Button/index.js",
         "dist/lib/chunks/Button-*.js"
       ],
-      "limit": "900 B"
+      "limit": "920 B"
     },
     {
       "name": "Card (subpath)",

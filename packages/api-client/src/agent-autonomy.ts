@@ -22,6 +22,6 @@ export class AgentAutonomyClient {
     venueId: string,
     settings: Partial<Record<AgentAutonomyTaskType, AgentAutonomyLevel>>
   ): Promise<AgentAutonomySettings> {
-    return this.client.put<AgentAutonomySettings>(AUTONOMY_PATH, { venueId, settings });
+    return this.client.putOne<AgentAutonomySettings>(AUTONOMY_PATH, { venueId, settings });
   }
 }

@@ -190,6 +190,13 @@ type BookingFlowAction =
   | { type: "SET_PUBLIC_SECTIONS"; sections: PublicSection[] }
   | { type: "SET_SECTION"; sectionId: string | null; reloadSlots: boolean }
   | { type: "GO_TO_TIME_SLOT"; depositRequired: boolean }
+  | { type: "GO_TO_TIME_SLOT_KEEP_CLAIM_HOLD"; depositRequired: boolean }
+  | {
+      type: "REOPEN_TABLE_CHOICE";
+      slot: TimeSlot;
+      tables: PublicTableMapTable[];
+      depositRequired: boolean;
+    }
   | { type: "GO_TO_DATE_PARTY"; depositRequired: boolean }
   | { type: "SET_SLOTS"; listing: SlotListing }
   | { type: "SELECT_SLOT"; slot: TimeSlot }
@@ -437,6 +444,37 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           serverRequiresBaseDeposit: false,
           slotAlertClaimBanner: null,
           isClaimedBackfillHold: false,
+        },
+      };
+
+    case "GO_TO_TIME_SLOT_KEEP_CLAIM_HOLD":
+      return {
+        step: "time-slot",
+        data: {
+          ...state.data,
+          paymentIntentSecret: null,
+          depositRequired: action.depositRequired,
+          slotsLoading: true,
+          slotsError: null,
+          holdLoading: false,
+          holdError: null,
+          tableChoice: null,
+        },
+      };
+
+    case "REOPEN_TABLE_CHOICE":
+      return {
+        step: "time-slot",
+        data: {
+          ...state.data,
+          selectedSlot: action.slot,
+          hold: null,
+          paymentIntentSecret: null,
+          depositRequired: action.depositRequired,
+          holdLoading: false,
+          holdError: null,
+          tableChoice: { slot: action.slot, tables: action.tables, lostRace: false },
+          selectedTableUpgradeFeeCents: null,
         },
       };
 
@@ -811,7 +849,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           waitlistClaimLoading: false,
           waitlistClaimError: null,
           slotAlertClaimBanner: null,
-          isClaimedBackfillHold: false,
+          isClaimedBackfillHold: true,
         },
       };
 
@@ -889,7 +927,10 @@ export interface BookingFlowActions {
   goToTimeSlot: () => void;
   goToDateParty: () => void;
   goToGuestDetails: () => void;
-  selectSlotAndHold: (slot: TimeSlot) => Promise<void>;
+  goToPayment: () => void;
+  reopenTableChoice: (slot: TimeSlot, tables: PublicTableMapTable[]) => void;
+  goToTimeSlotKeepingClaimHold: () => void;
+  selectSlotAndHold: (slot: TimeSlot) => Promise<boolean>;
   /** Hold the table picked on the Choose Your Table step; `null` is "Any table". */
   chooseTable: (tableId: string | null) => Promise<void>;
   confirmReservation: (details: GuestDetails) => Promise<void>;
@@ -1213,6 +1254,7 @@ export function useBookingFlow({
   }, [api, venueSlug, venueTimezone]);
 
   const goToTimeSlot = useCallback(() => {
+    tableChoiceGenerationRef.current += 1;
     const holdId = flowState.data.hold?.id;
     // Do not release a pre-held claimed backfill hold if the guest steps back;
     // it remains bound to their 15-minute claim window until confirmed or expired (#12877).
@@ -1341,6 +1383,51 @@ export function useBookingFlow({
     stripePublishableKey,
   ]);
 
+  const goToPayment = useCallback(() => {
+    dispatch({
+      type: "GO_TO_PAYMENT",
+      serverRequiresBaseDeposit: flowState.data.serverRequiresBaseDeposit,
+    });
+  }, [flowState.data.serverRequiresBaseDeposit]);
+
+  const goToTimeSlotKeepingClaimHold = useCallback(() => {
+    dispatch({
+      type: "GO_TO_TIME_SLOT_KEEP_CLAIM_HOLD",
+      depositRequired: provisionalDepositRequired(
+        flowState.data.depositConfig,
+        venueSlug,
+        stripePublishableKey
+      ),
+    });
+  }, [flowState.data.depositConfig, venueSlug, stripePublishableKey]);
+
+  const reopenTableChoice = useCallback(
+    (slot: TimeSlot, tables: PublicTableMapTable[]) => {
+      const holdId = flowState.data.hold?.id;
+      if (holdId && !flowState.data.isClaimedBackfillHold) {
+        void releaseHold(holdId);
+      }
+      dispatch({
+        type: "REOPEN_TABLE_CHOICE",
+        slot,
+        tables,
+        depositRequired: provisionalDepositRequired(
+          flowState.data.depositConfig,
+          venueSlug,
+          stripePublishableKey
+        ),
+      });
+    },
+    [
+      flowState.data.hold,
+      flowState.data.isClaimedBackfillHold,
+      flowState.data.depositConfig,
+      releaseHold,
+      venueSlug,
+      stripePublishableKey,
+    ]
+  );
+
   const goToGuestDetails = useCallback(() => {
     dispatch({
       type: "GO_TO_GUEST_DETAILS",
@@ -1389,12 +1476,13 @@ export function useBookingFlow({
       slot: TimeSlot,
       tableId?: string,
       upgradeFeeCents: number | null = null
-    ): Promise<void> => {
-      if (!flowState.data.selectedDate) return;
+    ): Promise<boolean> => {
+      if (!flowState.data.selectedDate) return false;
+      const generation = tableChoiceGenerationRef.current;
       dispatch({ type: "HOLD_START", slot });
       if (!venueSlug) {
         dispatch({ type: "HOLD_ERROR", error: i18n.t("bookingWidget.errors.missingVenueSlug") });
-        return;
+        return false;
       }
       try {
         // Slug-scoped public route (#4487): the server resolves the venue from
@@ -1411,6 +1499,10 @@ export function useBookingFlow({
           ...(tableId ? { tableId } : {}),
           ...(sectionId ? { sectionId } : {}),
         });
+        if (tableChoiceGenerationRef.current !== generation) {
+          void releaseHold(hold.id);
+          return false;
+        }
         const depositRequired = provisionalDepositRequired(
           flowRef.current.data.depositConfig,
           venueSlug,
@@ -1418,16 +1510,20 @@ export function useBookingFlow({
           upgradeFeeCents
         );
         dispatch({ type: "HOLD_SUCCESS", hold, slot, upgradeFeeCents, depositRequired });
+        return true;
       } catch (err) {
+        if (tableChoiceGenerationRef.current !== generation) return false;
         if (tableId && err instanceof ApiClientError && err.statusCode === 409) {
           // Someone took that table first: refresh the map and let the guest pick again.
           const tables = await fetchTableChoices(slot);
+          if (tableChoiceGenerationRef.current !== generation) return false;
           if (tables) {
             dispatch({ type: "TABLE_CHOICE_OPEN", slot, tables, lostRace: true });
-            return;
+            return true;
           }
         }
         dispatch({ type: "HOLD_ERROR", error: describeApiError(err, i18n.t).detail });
+        return false;
       }
     },
     [
@@ -1438,23 +1534,24 @@ export function useBookingFlow({
       flowState.data.partySize,
       i18n,
       fetchTableChoices,
+      releaseHold,
     ]
   );
 
   const selectSlotAndHold = useCallback(
-    async (slot: TimeSlot): Promise<void> => {
-      if (!flowState.data.selectedDate) return;
+    async (slot: TimeSlot): Promise<boolean> => {
+      if (!flowState.data.selectedDate) return false;
       const generation = ++tableChoiceGenerationRef.current;
       dispatch({ type: "HOLD_START", slot });
       if (slot.experience) return holdSlot(slot);
       const tables = await fetchTableChoices(slot);
-      if (tableChoiceGenerationRef.current !== generation) return;
+      if (tableChoiceGenerationRef.current !== generation) return false;
       const partySize = flowState.data.partySize;
       if (tables?.some((table) => table.available && table.capacity >= partySize)) {
         dispatch({ type: "TABLE_CHOICE_OPEN", slot, tables, lostRace: false });
-        return;
+        return true;
       }
-      await holdSlot(slot);
+      return holdSlot(slot);
     },
     [flowState.data.selectedDate, flowState.data.partySize, fetchTableChoices, holdSlot]
   );
@@ -1765,7 +1862,12 @@ export function useBookingFlow({
     const capturedHold = flowState.data.hold;
 
     const interval = setInterval(() => {
-      if (new Date() >= new Date(capturedHold.expiresAt)) endExpiredHold();
+      if (
+        paymentConfirmInFlightRef.current !== capturedHold.id &&
+        new Date() >= new Date(capturedHold.expiresAt)
+      ) {
+        endExpiredHold();
+      }
     }, 1000);
 
     return () => clearInterval(interval);
@@ -1865,6 +1967,9 @@ export function useBookingFlow({
       goToTimeSlot,
       goToDateParty,
       goToGuestDetails,
+      goToPayment,
+      reopenTableChoice,
+      goToTimeSlotKeepingClaimHold,
       selectSlotAndHold,
       chooseTable,
       confirmReservation,

@@ -219,18 +219,6 @@ export const frCA: RialtoMessages = {
   noData: "Aucune donnée",
   searchCommandsPlaceholder: "Rechercher des commandes…",
   footerLinks: "Liens de bas de page",
-  standby: "EN VEILLE",
-  engaged: "ACTIVÉ",
-  liftToArm: "SOULEVER POUR ARMER",
-  holdToArm: (label) => `Maintenez pour armer ${label}`,
-  switchEngaged: (label) => `${label} activé`,
-  armingCancelled: "Armement annulé",
-  coverClosedStatus: (label, state) =>
-    `Capot de sécurité de ${label} fermé. L'interrupteur est sur ${state}.`,
-  coverOpenStatus: (label, state) =>
-    `Capot de sécurité de ${label} ouvert. L'interrupteur est sur ${state}.`,
-  closeSafetyCover: (label) => `Fermer le capot de sécurité de ${label}`,
-  liftSafetyCover: (label) => `Soulever le capot de sécurité de ${label}`,
   switchToLightMode: "Passer au mode clair",
   switchToDarkMode: "Passer au mode sombre",
   fieldsNeedAttention: (count) =>

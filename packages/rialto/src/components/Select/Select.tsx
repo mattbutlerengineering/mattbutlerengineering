@@ -278,6 +278,7 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
             ref={triggerRef}
             id={triggerId}
             onKeyDown={disabled ? undefined : handleKeyDown}
+            data-rialto-group-control="select"
             className={styles.trigger}
             type="button"
             role="combobox"

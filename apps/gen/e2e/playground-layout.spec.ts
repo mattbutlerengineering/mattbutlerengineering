@@ -4,6 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 type Box = { x: number; y: number; width: number; height: number };
 
 async function box(locator: Locator): Promise<Box> {
+  await expect(locator).toBeVisible();
   const b = await locator.boundingBox();
   if (!b) throw new Error("element has no bounding box");
   return b;
@@ -14,9 +15,10 @@ const overlaps = (a: Box, b: Box) =>
 
 async function openPlayground(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await expect(page.getByPlaceholder("Describe the UI you want to build...")).toBeVisible();
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.evaluate(() => document.fonts.ready);
 }
 
 test.describe("Playground layout (desktop)", () => {
@@ -77,9 +79,9 @@ test.describe("Playground layout (narrow)", () => {
     authPage,
   }) => {
     await authPage.setViewportSize({ width: 600, height: 900 });
+    await authPage.emulateMedia({ reducedMotion: "reduce" });
     await authPage.goto("/");
     await expect(authPage.getByPlaceholder("Describe the UI you want to build...")).toBeVisible();
-    await authPage.emulateMedia({ reducedMotion: "reduce" });
 
     const toggle = authPage.getByRole("button", { name: "Toggle history panel" });
     const dialog = authPage.getByRole("dialog", { name: "History" });

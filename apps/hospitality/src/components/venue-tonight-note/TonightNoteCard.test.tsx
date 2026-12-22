@@ -53,7 +53,7 @@ describe("TonightNoteCard", () => {
     await waitFor(() =>
       expect(mutateAsync).toHaveBeenCalledWith({
         venueId: "venue-1",
-        data: { settings: { maxPartySize: 12, tonightNote: "Walk-ins at the bar" } },
+        data: { settingsPatch: { tonightNote: "Walk-ins at the bar" } },
       })
     );
     expect(await screen.findByText("Tonight note saved.")).toBeInTheDocument();
@@ -66,7 +66,7 @@ describe("TonightNoteCard", () => {
     await waitFor(() =>
       expect(mutateAsync).toHaveBeenCalledWith({
         venueId: "venue-1",
-        data: { settings: { maxPartySize: 12 } },
+        data: { settingsPatch: { tonightNote: null } },
       })
     );
   });

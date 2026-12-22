@@ -16,7 +16,7 @@ export interface StatusLEDProps {
 
 /**
  * A reusable, recessed LED indicator that glows and breathes.
- * Used for status indicators in Avatars, MasterOverrides, and dashboard telltales.
+ * Used for status indicators in Avatars and dashboard telltales.
  */
 export const StatusLED = forwardRef<HTMLSpanElement, StatusLEDProps>(
   ({ variant = "neutral", size = "md", pulse = false, label, className }, ref) => {

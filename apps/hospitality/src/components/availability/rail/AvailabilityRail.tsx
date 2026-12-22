@@ -63,12 +63,13 @@ export function AvailabilityRail({ groups, selectedId, onPick }: AvailabilityRai
   const labelOf = useLabel();
   // The sidebar scrolls: keep the open page's node in view, so the tree shows where it sits.
   const navRef = useRef<HTMLElement>(null);
+  // Manager access and floor plans can add rows above the same selection after mount.
   useEffect(() => {
     navRef.current
       ?.querySelector<HTMLElement>('[aria-current="page"]')
       // Optional: jsdom has no scrollIntoView.
       ?.scrollIntoView?.({ block: "nearest" });
-  }, [selectedId]);
+  }, [selectedId, groups]);
   return (
     <nav ref={navRef} className={styles.rail} aria-label={t("availabilityHub.rail.label")}>
       {groups

@@ -484,26 +484,6 @@ export interface RialtoMessages {
   readonly searchCommandsPlaceholder: string;
   /** Accessible name of the Footer link columns. */
   readonly footerLinks: string;
-  /** MasterOverride switch-face text when off. */
-  readonly standby: string;
-  /** MasterOverride switch-face text when on. */
-  readonly engaged: string;
-  /** MasterOverride safety-cover text. */
-  readonly liftToArm: string;
-  /** MasterOverride live-region text while the switch is held. */
-  readonly holdToArm: (label: string) => string;
-  /** MasterOverride live-region text once the hold completes. */
-  readonly switchEngaged: (label: string) => string;
-  /** MasterOverride live-region text when a hold is released early. */
-  readonly armingCancelled: string;
-  /** MasterOverride status with the cover closed; `state` is the switch face text. */
-  readonly coverClosedStatus: (label: string, state: string) => string;
-  /** MasterOverride status with the cover open; `state` is the switch face text. */
-  readonly coverOpenStatus: (label: string, state: string) => string;
-  /** MasterOverride cover button name while armed. */
-  readonly closeSafetyCover: (label: string) => string;
-  /** MasterOverride cover button name while safe. */
-  readonly liftSafetyCover: (label: string) => string;
   /** ThemeToggle name while dark (pressing it switches to light). */
   readonly switchToLightMode: string;
   /** ThemeToggle name while light (pressing it switches to dark). */
@@ -757,16 +737,6 @@ export const enUS: RialtoMessages = {
   noData: "No data",
   searchCommandsPlaceholder: "Search commands…",
   footerLinks: "Footer links",
-  standby: "STANDBY",
-  engaged: "ENGAGED",
-  liftToArm: "LIFT TO ARM",
-  holdToArm: (label) => `Hold to arm ${label}`,
-  switchEngaged: (label) => `${label} engaged`,
-  armingCancelled: "Arming cancelled",
-  coverClosedStatus: (label, state) => `${label} safety cover closed. Switch is ${state}.`,
-  coverOpenStatus: (label, state) => `${label} safety cover open. Switch is ${state}.`,
-  closeSafetyCover: (label) => `Close safety cover for ${label}`,
-  liftSafetyCover: (label) => `Lift safety cover for ${label}`,
   switchToLightMode: "Switch to light mode",
   switchToDarkMode: "Switch to dark mode",
   fieldsNeedAttention: (count) =>

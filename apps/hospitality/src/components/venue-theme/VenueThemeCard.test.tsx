@@ -93,8 +93,7 @@ describe("VenueThemeCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save theme" }));
     await waitFor(() => expect(update).toHaveBeenCalled());
     expect(update).toHaveBeenCalledWith("v1", {
-      settings: {
-        maxPartySize: 8,
+      settingsPatch: {
         theme: { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" },
       },
     });
@@ -135,8 +134,7 @@ describe("VenueThemeCard — palette from a logo", () => {
     fireEvent.click(save());
     await waitFor(() => expect(update).toHaveBeenCalled());
     expect(update).toHaveBeenCalledWith("v1", {
-      settings: {
-        maxPartySize: 8,
+      settingsPatch: {
         theme: { accent: "#7a1f3d", accentHover: "#8a3a54", source: "extracted" },
       },
     });
@@ -151,8 +149,7 @@ describe("VenueThemeCard — palette from a logo", () => {
     fireEvent.click(save());
     await waitFor(() => expect(update).toHaveBeenCalled());
     expect(update).toHaveBeenCalledWith("v1", {
-      settings: {
-        maxPartySize: 8,
+      settingsPatch: {
         theme: { accent: "#10203a", accentHover: "#8a3a54", source: "manual" },
       },
     });
@@ -211,8 +208,7 @@ describe("VenueThemeCard — match my website", () => {
     fireEvent.click(save());
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
     expect(update).toHaveBeenCalledWith("v1", {
-      settings: {
-        maxPartySize: 8,
+      settingsPatch: {
         theme: expect.objectContaining({ accent: "#7a1f3d", source: "extracted" }),
       },
     });
@@ -277,6 +273,44 @@ describe("VenueThemeCard — match my website", () => {
     resolveFirst({ colors: [{ hex: "#7a1f3d", source: "frequent" }], fonts: [], logos: [] });
     await waitFor(() => expect(findOut()).toBeEnabled());
     expect(screen.queryByRole("group", { name: "Colours from your website" })).toBeNull();
+  });
+
+  it("resets draft theme state when switching venues", () => {
+    const venue2: Venue = {
+      ...venue,
+      id: "v2",
+      name: "V2",
+      slug: "v2",
+      settings: {
+        theme: { accent: "#123456", accentHover: "#234567", source: "manual" },
+      },
+    };
+    const qc = new QueryClient();
+    const { rerender } = render(
+      <main>
+        <QueryClientProvider client={qc}>
+          <VenueContext.Provider value={ctx}>
+            <VenueThemeCard />
+          </VenueContext.Provider>
+        </QueryClientProvider>
+      </main>
+    );
+
+    fireEvent.change(accent(), { target: { value: "#abcdef" } });
+    fireEvent.change(urlInput(), { target: { value: "https://v1.example" } });
+
+    rerender(
+      <main>
+        <QueryClientProvider client={qc}>
+          <VenueContext.Provider value={{ ...ctx, selectedVenueId: "v2", selectedVenue: venue2 }}>
+            <VenueThemeCard />
+          </VenueContext.Provider>
+        </QueryClientProvider>
+      </main>
+    );
+
+    expect(accent()).toHaveValue("#123456");
+    expect(urlInput()).toHaveValue("");
   });
 
   it("has no axe violations with candidates showing", async () => {

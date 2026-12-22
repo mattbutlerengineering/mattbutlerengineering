@@ -55,6 +55,7 @@ import {
   mockWalk,
 } from "./api-mocks.js";
 import { test as base, expect } from "./fixtures.js";
+import { prepareVisualScroll } from "./helpers/visual-scroll.js";
 
 const APP = "hospitality";
 
@@ -657,6 +658,7 @@ for (const { route } of pages) {
         clipped,
         `${route} is taller than the viewport but the document cannot scroll: the bottom of a fullPage capture is blank`
       ).toBeNull();
+      await prepareVisualScroll(page);
       await expect(page).toHaveScreenshot(`${slug(route)}@${width}x${height}.png`, {
         fullPage: true,
         timeout: 15_000,

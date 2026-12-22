@@ -150,4 +150,46 @@ describe("MenusPage", () => {
 
     expect(results.violations).toEqual([]);
   });
+
+  it("resets open create form when selectedVenueId changes and disables buttons while submitting", async () => {
+    const { useVenue } = await import("../contexts/VenueContext.js");
+    const mockedUseVenue = vi.mocked(useVenue);
+    let resolveCreate!: (value: ReturnType<typeof menu>) => void;
+    api.create.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveCreate = resolve;
+        })
+    );
+    const user = userEvent.setup();
+    const { rerender } = renderAt("/menus");
+
+    await user.click(await screen.findByRole("button", { name: "New menu" }));
+    await user.type(screen.getByLabelText("Name"), "Brunch");
+    await user.click(screen.getByRole("button", { name: "Create menu" }));
+
+    expect(screen.getByRole("button", { name: "Create menu" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+
+    mockedUseVenue.mockReturnValue({
+      selectedVenueId: "v2",
+      selectedVenue: { id: "v2", ianaTimezone: "America/Toronto", currencyCode: "CAD" },
+    } as ReturnType<typeof useVenue>);
+    rerender(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <MemoryRouter initialEntries={["/menus"]}>
+          <Routes>
+            <Route path="/menus" element={<MenusPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    await waitFor(() =>
+      expect(screen.queryByRole("form", { name: "New menu" })).not.toBeInTheDocument()
+    );
+    resolveCreate(menu("m9", "Brunch", "brunch", "DRAFT"));
+  });
 });

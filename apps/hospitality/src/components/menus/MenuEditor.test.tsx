@@ -267,6 +267,63 @@ describe("MenuEditor", () => {
     expect(screen.getByRole("button", { name: "Save dish" })).toBeEnabled();
   });
 
+  it("keeps the dish edit open with draft intact when updateItem fails, and closes on success", async () => {
+    const user = userEvent.setup();
+    api.updateItem.mockRejectedValueOnce(new Error("boom")).mockResolvedValueOnce({
+      id: "i1",
+      name: "Wild Mushroom Soup",
+      description: null,
+      priceCents: 850,
+      status: "AVAILABLE",
+      displayOrder: 0,
+    });
+    renderEditor();
+
+    await user.click(await screen.findByRole("button", { name: "Edit Soup" }));
+    const nameInput = screen.getByLabelText("Dish name", { selector: "li input" });
+    await user.clear(nameInput);
+    await user.type(nameInput, "Wild Mushroom Soup");
+    await user.click(screen.getByRole("button", { name: "Save dish" }));
+
+    await waitFor(() => expect(api.updateItem).toHaveBeenCalledTimes(1));
+    expect(screen.getByLabelText("Dish name", { selector: "li input" })).toHaveValue(
+      "Wild Mushroom Soup"
+    );
+
+    await user.click(screen.getByRole("button", { name: "Save dish" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Save dish" })).not.toBeInTheDocument()
+    );
+  });
+
+  it("clears AddItemForm inputs on success and preserves them on failure", async () => {
+    const user = userEvent.setup();
+    api.createItem.mockRejectedValueOnce(new Error("boom")).mockResolvedValueOnce({
+      id: "i99",
+      name: "Steak",
+      description: null,
+      priceCents: 1250,
+      status: "AVAILABLE",
+      displayOrder: 1,
+    });
+    renderEditor();
+
+    const form = await screen.findByRole("form", { name: "Add a dish to Mains" });
+    const nameInput = within(form).getByLabelText("Dish name");
+    const priceInput = within(form).getByLabelText("Price (USD)");
+    await user.type(nameInput, "Steak");
+    await user.type(priceInput, "12.50");
+    await user.click(within(form).getByRole("button", { name: "Add dish" }));
+
+    await waitFor(() => expect(api.createItem).toHaveBeenCalledTimes(1));
+    expect(nameInput).toHaveValue("Steak");
+    expect(priceInput).toHaveValue("12.50");
+
+    await user.click(within(form).getByRole("button", { name: "Add dish" }));
+    await waitFor(() => expect(nameInput).toHaveValue(""));
+    expect(within(form).getByLabelText("Price (USD)")).toHaveValue("");
+  });
+
   it("passes axe", async () => {
     const { container } = renderEditor();
     await screen.findByRole("heading", { name: "Starters" });

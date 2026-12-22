@@ -241,10 +241,10 @@ export const TEMPLATES: readonly Template[] = [
   {
     id: "feature-flags-panel",
     title: "Feature Flags Panel",
-    description: "Feature flag list with a master override toggle and autocomplete search",
+    description: "Feature flag list with a kill-switch toggle and autocomplete search",
     category: "Forms",
     prompt:
-      "Feature flag management panel with a master override toggle to disable all flags at once, and an autocomplete search field for finding a specific flag by name",
+      "Feature flag management panel with a kill-switch toggle to disable all flags at once, and an autocomplete search field for finding a specific flag by name",
   },
   {
     id: "inventory-editor",

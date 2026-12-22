@@ -62,12 +62,26 @@ describe("ci.yml scopes Container Checks on a push to main", () => {
       "pnpm-workspace.yaml",
       "package.json",
       "patches/some-dep.patch",
+      "services/users/package.json",
+      "packages/types/src/index.ts",
       ".hadolint.yaml",
       ".github/workflows/ci.yml",
     ]) {
       const { outputs, status } = runFilter({ files: [file] });
       expect(status, file).toBe(0);
       expect(outputs.has_container_changes, file).toBe("true");
+    }
+  });
+
+  it("skips it for test-only or markdown-only changes inside services/ or packages/", () => {
+    for (const file of [
+      "services/users/src/routes/users.test.ts",
+      "packages/types/README.md",
+      "services/agent/docs/notes.md",
+    ]) {
+      const { outputs, status } = runFilter({ files: [file] });
+      expect(status, file).toBe(0);
+      expect(outputs.has_container_changes, file).toBe("false");
     }
   });
 

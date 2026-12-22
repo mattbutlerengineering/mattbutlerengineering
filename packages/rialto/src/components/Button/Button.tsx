@@ -67,6 +67,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
 
     const isDisabled = disabled || isLoading;
     const isAriaDisabled = props["aria-disabled"] === true || props["aria-disabled"] === "true";
+    const groupControl = variant === "ghost" ? "button-ghost" : "button";
 
     const content = (
       <>
@@ -88,6 +89,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         <button
           ref={ref}
           type={type}
+          data-rialto-group-control={groupControl}
           className={classes}
           disabled={isDisabled}
           aria-busy={isLoading || undefined}
@@ -103,6 +105,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       <motion.button
         ref={ref}
         type={type}
+        data-rialto-group-control={groupControl}
         className={classes}
         disabled={isDisabled}
         aria-busy={isLoading || undefined}

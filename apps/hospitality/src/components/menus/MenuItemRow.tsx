@@ -21,7 +21,7 @@ interface MenuItemRowProps {
   formatMoney: (cents: number) => string;
   onToggleSoldOut: (item: MenuItem, soldOut: boolean) => void;
   onMove: (item: MenuItem, delta: -1 | 1) => void;
-  onSave: (item: MenuItem, draft: ItemDraft) => void;
+  onSave: (item: MenuItem, draft: ItemDraft) => Promise<boolean>;
   onDelete: (item: MenuItem) => void;
   handleProps: { draggable: true; onDragStart: (event: DragEvent) => void };
   rowProps: { onDragOver: (event: DragEvent) => void; onDrop: (event: DragEvent) => void };
@@ -45,6 +45,7 @@ export function MenuItemRow({
   const [name, setName] = useState(item.name);
   const [description, setDescription] = useState(item.description ?? "");
   const [priceCents, setPriceCents] = useState<number | null>(item.priceCents);
+  const [saving, setSaving] = useState(false);
   const soldOut = item.status === "SOLD_OUT";
 
   const cancelEdit = () => {
@@ -63,13 +64,17 @@ export function MenuItemRow({
           className={styles.editForm}
           onSubmit={(event) => {
             event.preventDefault();
-            if (!canSave || priceCents === null) return;
-            onSave(item, {
+            if (!canSave || priceCents === null || saving) return;
+            setSaving(true);
+            void onSave(item, {
               name: name.trim(),
               description: description.trim() === "" ? null : description.trim(),
               priceCents,
-            });
-            setEditing(false);
+            })
+              .then((ok) => {
+                if (ok) setEditing(false);
+              })
+              .finally(() => setSaving(false));
           }}
         >
           <Input
@@ -89,10 +94,10 @@ export function MenuItemRow({
             onChange={setPriceCents}
           />
           <div className={styles.actions}>
-            <Button type="submit" variant="primary" size="sm" disabled={!canSave}>
+            <Button type="submit" variant="primary" size="sm" disabled={!canSave || saving}>
               {t("menus.editor.saveItem")}
             </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={cancelEdit}>
+            <Button type="button" variant="ghost" size="sm" onClick={cancelEdit} disabled={saving}>
               {t("menus.form.cancel")}
             </Button>
           </div>

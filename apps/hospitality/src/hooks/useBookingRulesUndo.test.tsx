@@ -80,13 +80,11 @@ describe("useBookingRulesUndo", () => {
     expect(mutateAsync).toHaveBeenCalledWith({
       venueId: "venue-1",
       data: {
-        settings: {
-          // The three rules as they were: 30 days, no notice, parties up to 12.
+        settingsPatch: {
+          pacingRules: null,
           maxAdvanceBooking: 30,
+          minAdvanceBooking: null,
           maxPartySize: 12,
-          // Every other key as it is now, not as it was at the save.
-          profile: { website: "https://oak.example.com" },
-          phone: "555-0100",
         },
       },
     });
@@ -111,8 +109,10 @@ describe("useBookingRulesUndo", () => {
     expect(screen.queryByRole("button", { name: "offer" })).not.toBeInTheDocument();
     fireEvent.click(await undo());
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
-    expect(mutateAsync.mock.calls[0]?.[0].data.settings).toEqual({
+    expect(mutateAsync.mock.calls[0]?.[0].data.settingsPatch).toEqual({
+      pacingRules: null,
       maxAdvanceBooking: 30,
+      minAdvanceBooking: null,
       maxPartySize: 12,
     });
   });
