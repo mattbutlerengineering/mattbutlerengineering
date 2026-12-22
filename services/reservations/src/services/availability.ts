@@ -462,7 +462,14 @@ async function getAvailableDates(
   if (!loaded) return dates.map((date) => ({ date, hasAvailability: false, slotCount: 0 }));
 
   return dates.map((date) => {
-    const { offered, seatingCount } = listDay(loaded, date, partySize, now, options.member);
+    const { offered, seatingCount } = listDay(
+      loaded,
+      date,
+      partySize,
+      now,
+      options.member,
+      options.sectionId
+    );
     const slotCount = offered.filter((s) => s.available).length;
     const { closure } = noticesFor(loaded, date, seatingCount);
     return { date, hasAvailability: slotCount > 0, slotCount, ...(closure ? { closure } : {}) };
@@ -507,11 +514,12 @@ async function findBestTable(
   startTime: Date,
   endTime: Date,
   partySize: number,
-  sectionId?: string
+  sectionId?: string,
+  excludeSessionId?: string
 ): Promise<Table | null> {
   const tables = await findSuitableTables(venueId, partySize, sectionId);
 
-  const { reservations, holds } = await fetchConflictData(venueId, date);
+  const { reservations, holds } = await fetchConflictData(venueId, date, excludeSessionId);
   const loaded = await loadOrNull(venueId, addDays(date, -1), date, new Date(), {});
   // A hold must not pick a table the gate would refuse: one a venue block covers, or one
   // still inside its service's buffer after the booking before it.
@@ -554,13 +562,17 @@ async function findBestCombination(
     loaded?.snapshotV2 ?? loaded?.snapshot;
   if (!loaded || !snap?.combinations?.length) return null;
   const local = localDateTimeOf(startTime, snap.timezone);
+  // ADR-029: past-midnight seatings belong to the requested service day (`date`).
+  const isOvernight = local.date > date;
+  const serviceDate = isOvernight ? date : local.date;
+  const serviceMinute = isOvernight ? local.minute + 1440 : local.minute;
   const day = loaded.snapshotV2
-    ? resolveDayV2(loaded.snapshotV2, local.date)
-    : resolveDay(loaded.snapshot, local.date);
+    ? resolveDayV2(loaded.snapshotV2, serviceDate)
+    : resolveDay(loaded.snapshot, serviceDate);
   const matches = freeCombinations(
     loaded.snapshot,
     day,
-    local.minute,
+    serviceMinute,
     partySize,
     startTime,
     now,
@@ -594,7 +606,8 @@ async function findSuitableTables(
  */
 export async function fetchConflictData(
   venueId: string,
-  date: string
+  date: string,
+  excludeSessionId?: string
 ): Promise<{ reservations: ReservationSlim[]; holds: HoldSlim[] }> {
   const [reservations, holds] = await Promise.all([
     prisma.reservation.findMany({
@@ -617,6 +630,7 @@ export async function fetchConflictData(
         venueId,
         date: serviceDayConflictWindow(new Date(date)),
         expiresAt: activeHoldWindow(new Date()),
+        ...(excludeSessionId ? { sessionId: { not: excludeSessionId } } : {}),
       },
       select: {
         id: true,

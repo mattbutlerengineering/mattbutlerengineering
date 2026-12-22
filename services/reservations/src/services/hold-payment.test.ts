@@ -111,13 +111,13 @@ describe("hold payment lifecycle", () => {
       vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(
         makePrismaHold({ expiresAt: new Date(NOW.getTime() - 1000) }) as never
       );
-      vi.mocked(prisma.reservationHold.delete).mockResolvedValueOnce(undefined as never);
+      vi.mocked(prisma.reservationHold.deleteMany).mockResolvedValueOnce({ count: 1 } as never);
 
       expect(await holdService.getById("hold-1")).toBeNull();
 
       expect(handler).toHaveBeenCalledWith([{ id: "hold-1", venueId: "venue-1" }]);
       expect(handler.mock.invocationCallOrder[0]).toBeLessThan(
-        vi.mocked(prisma.reservationHold.delete).mock.invocationCallOrder[0]!
+        vi.mocked(prisma.reservationHold.deleteMany).mock.invocationCallOrder[0]!
       );
     });
 
@@ -129,7 +129,7 @@ describe("hold payment lifecycle", () => {
 
       expect(await holdService.getById("hold-1")).toBeNull();
 
-      expect(prisma.reservationHold.delete).not.toHaveBeenCalled();
+      expect(prisma.reservationHold.deleteMany).not.toHaveBeenCalled();
     });
 
     it("deletes only the expired holds whose release succeeded, by id", async () => {

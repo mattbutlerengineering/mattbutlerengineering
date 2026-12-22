@@ -1040,6 +1040,37 @@ describe("cancelReservationWithDeposit", () => {
     });
   });
 
+  it("logs divergence and returns 500 when update() returns null after resolving a deposit", async () => {
+    const reservation = makeReservation({
+      status: "CONFIRMED",
+      startTime: new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString(),
+    });
+    vi.mocked(venueService.getPolicyById).mockResolvedValueOnce({
+      freeCancellationHours: 24,
+      lateCancellationFeePercent: 50,
+      noShowFeePercent: 100,
+    } as VenuePolicy);
+    vi.mocked(depositService.getByReservationId).mockResolvedValueOnce(heldDeposit as never);
+    vi.mocked(depositService.refund).mockResolvedValueOnce(undefined as never);
+    vi.mocked(reservationService.update).mockResolvedValueOnce(null);
+
+    const deps = makeDeps();
+    const result = await cancelReservationWithDeposit(reservation, "tok", deps, {
+      initiator: "guest",
+    });
+
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.status).toBe(500);
+    expect(deps.logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reservationId: reservation.id,
+        depositId: heldDeposit.id,
+        stripeOp: "refund",
+      }),
+      expect.stringContaining("returned null AFTER the deposit was already resolved")
+    );
+  });
+
   it("triggers slot-alert cancellation backfill best-effort on CANCELLED and never fails cancellation if backfill throws (#12877)", async () => {
     depositService.getByReservationId.mockResolvedValue(null);
     const cancelled = makeReservation({ status: "CANCELLED" });

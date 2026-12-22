@@ -1018,12 +1018,12 @@ describe("holdService", () => {
       vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(
         makePrismaHold({ expiresAt: FIVE_MIN_AGO }) as never
       );
-      vi.mocked(prisma.reservationHold.delete).mockResolvedValueOnce(undefined as never);
+      vi.mocked(prisma.reservationHold.deleteMany).mockResolvedValueOnce({ count: 1 } as never);
 
       const result = await holdService.getById("hold-1");
 
       expect(result).toBeNull();
-      expect(prisma.reservationHold.delete).toHaveBeenCalledWith({
+      expect(prisma.reservationHold.deleteMany).toHaveBeenCalledWith({
         where: { id: "hold-1" },
       });
     });
