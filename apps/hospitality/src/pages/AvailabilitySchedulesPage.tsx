@@ -20,7 +20,6 @@ import {
 import type { WeeklySchedule, WeeklyScheduleService } from "@mbe/types";
 import {
   useAvailabilityConfigV2,
-  usePreviewAvailabilityV2,
   useSaveAvailabilityConfigV2,
 } from "../hooks/useAvailabilityV2.js";
 import { useAvailabilityScope } from "../hooks/useAvailabilityScope.js";
@@ -108,7 +107,6 @@ export function AvailabilitySchedulesPage() {
 
   const configQuery = useAvailabilityConfigV2({ venueId: scope.venueId });
   const saveConfig = useSaveAvailabilityConfigV2();
-  const previewConfig = usePreviewAvailabilityV2();
 
   const [draftServices, setDraftServices] = useState<WeeklyScheduleService[] | null>(null);
   const [editingCell, setEditingCell] = useState<EditingCell | null>(null);
@@ -230,16 +228,25 @@ export function AvailabilitySchedulesPage() {
   const handleSaveMatrix = async () => {
     if (!scope.venueId || !v2 || !draftServices) return;
     setError(null);
+    const originalById = new Map(v2.config.weeklyScheduleServices.map((row) => [row.id, row]));
+    const changedServices = draftServices.filter((row) => {
+      const prev = originalById.get(row.id);
+      return !prev || JSON.stringify(prev) !== JSON.stringify(row);
+    });
     const removedIds = v2.config.weeklyScheduleServices
       .filter((oldRow) => !draftServices.some((n) => n.id === oldRow.id))
       .map((r) => r.id);
+    if (changedServices.length === 0 && removedIds.length === 0) {
+      setDraftServices(null);
+      return;
+    }
     try {
       await saveConfig.mutateAsync({
         venueId: scope.venueId,
         body: {
           expectedVersion: v2.version,
           changes: {
-            upsert: { weeklyScheduleServices: draftServices },
+            upsert: changedServices.length > 0 ? { weeklyScheduleServices: changedServices } : {},
             remove: removedIds.length > 0 ? { weeklyScheduleServices: removedIds } : {},
           },
         },
@@ -264,21 +271,6 @@ export function AvailabilitySchedulesPage() {
       newServiceRowId: () => crypto.randomUUID(),
     });
     try {
-      await previewConfig
-        .mutateAsync({
-          venueId: scope.venueId,
-          body: {
-            draft: {
-              changes: {
-                upsert: transition,
-                remove: {},
-              },
-            },
-            scope: { from: futureStart },
-            focusDate: futureStart,
-          },
-        })
-        .catch(() => null);
       await saveConfig.mutateAsync({
         venueId: scope.venueId,
         body: {

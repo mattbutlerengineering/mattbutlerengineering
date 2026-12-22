@@ -149,6 +149,7 @@ describe("AvailabilitySchedulesPage", () => {
     fireEvent.change(screen.getByLabelText("Schedule name"), { target: { value: "Fall week" } });
     fireEvent.click(screen.getByRole("button", { name: "Schedule change" }));
     await waitFor(() => expect(saveMutate).toHaveBeenCalledTimes(1));
+    expect(previewMutate).not.toHaveBeenCalled();
     expect(saveMutate.mock.calls[0]?.[0]?.body.changes.upsert.dateExceptions).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ kind: "use_schedule", endsOn: null, startsOn: "2027-05-01" }),
@@ -201,6 +202,9 @@ describe("AvailabilitySchedulesPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(saveMutate).toHaveBeenCalledTimes(1));
+    expect(saveMutate.mock.calls[0]?.[0]?.body.changes.upsert.weeklyScheduleServices).toHaveLength(
+      1
+    );
     const firstSaved =
       saveMutate.mock.calls[0]?.[0]?.body.changes.upsert.weeklyScheduleServices.find(
         (r: { id: string }) => r.id === "wss-1"
