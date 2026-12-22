@@ -1,0 +1,27 @@
+.section {
+  margin-top: var(--rialto-space-xl);
+}
+
+.metricsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--rialto-space-sm);
+}
+
+.bucketList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--rialto-space-xs);
+}
+
+.bucketRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--rialto-space-xs) var(--rialto-space-sm);
+  border: 1px solid var(--rialto-border-subtle);
+  border-radius: var(--rialto-radius-sm);
+}

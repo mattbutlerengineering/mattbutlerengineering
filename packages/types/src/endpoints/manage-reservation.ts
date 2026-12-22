@@ -15,6 +15,7 @@ import {
   ModifyReservationBodySchema,
 } from "../schemas/reservation-requests.js";
 import { DepositStatusSchema, ReservationStatusSchema } from "../schemas/reservation.js";
+import { ManagedTimeUpgradeSummarySchema } from "../schemas/time-upgrade.js";
 
 export const MANAGE_RESERVATION_PATH = "/public/v1/reservations/manage";
 
@@ -74,6 +75,7 @@ export const ManageReservationLookupSchema = z.object({
     })
     .nullable(),
   guestSignals: z.object({ late: z.number(), arrived: z.number() }).optional(),
+  timeUpgrade: ManagedTimeUpgradeSummarySchema.nullable().optional(),
   venueCancellation: z
     .object({
       refundStatus: z.enum(["none", "pending", "done", "failed"]),

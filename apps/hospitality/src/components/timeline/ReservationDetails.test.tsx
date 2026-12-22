@@ -17,6 +17,10 @@ vi.mock("../../hooks/useDeposits.js", () => ({
   useDepositByReservation: (id: string | null | undefined) => mockUseDepositByReservation(id),
 }));
 
+vi.mock("./TimeUpgradeHistorySection.js", () => ({
+  TimeUpgradeHistorySection: () => null,
+}));
+
 vi.mock("./StaffDepositSection.js", () => ({
   StaffDepositSection: ({
     reservationId,

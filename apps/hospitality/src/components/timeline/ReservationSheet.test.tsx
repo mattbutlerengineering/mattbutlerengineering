@@ -24,6 +24,10 @@ vi.mock("../../hooks/useDeposits.js", () => ({
   useDepositByReservation: (id: string | null | undefined) => mockUseDepositByReservation(id),
 }));
 
+vi.mock("./TimeUpgradeHistorySection.js", () => ({
+  TimeUpgradeHistorySection: () => null,
+}));
+
 vi.mock("../crm/GuestCard.js", () => ({
   GuestCard: ({ guestId }: { guestId: string }) => <div data-testid="guest-card">{guestId}</div>,
 }));

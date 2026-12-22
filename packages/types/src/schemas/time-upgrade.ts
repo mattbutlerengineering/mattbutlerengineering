@@ -1,16 +1,36 @@
 import { z } from "zod";
 import {
   RESERVATION_TIME_UPGRADE_EXPIRED_REASONS,
+  TIME_UPGRADE_CHANGE_REASONS,
+  TIME_UPGRADE_MODES,
+  TIME_UPGRADE_NOTIFICATION_STATUSES,
   type CreateTimeUpgradeAuthorizationRequest,
+  type ManagedTimeUpgradeSummary,
   type ReservationTimeUpgradeAuthorization,
   type RevokeTimeUpgradeAuthorizationRequest,
+  type SetVenueTimeUpgradeModeRequest,
+  type TimeUpgradeAuthorizationCounts,
   type TimeUpgradeAuthorizationView,
+  type TimeUpgradeChangeSummary,
+  type TimeUpgradeCompletedCoverCounts,
+  type TimeUpgradeNotificationCounts,
+  type TimeUpgradeNotificationSummary,
+  type TimeUpgradePilotDayReport,
+  type TimeUpgradePilotReport,
+  type TimeUpgradePreferredMatchCounts,
+  type VenueTimeUpgradeSettings,
 } from "../time-upgrade.js";
 
 const SERVICE_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const LOCAL_TIME_REGEX = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 const IsoDateTimeSchema = z.string().datetime({ offset: true });
+
+export const TimeUpgradeModeSchema = z.enum(TIME_UPGRADE_MODES);
+
+export const TimeUpgradeNotificationStatusSchema = z.enum(TIME_UPGRADE_NOTIFICATION_STATUSES);
+
+export const TimeUpgradeChangeReasonSchema = z.enum(TIME_UPGRADE_CHANGE_REASONS);
 
 export const ReservationTimeUpgradeStatusSchema = z.enum([
   "ACTIVE",
@@ -84,3 +104,136 @@ export const RevokeTimeUpgradeAuthorizationBodySchema: z.ZodType<RevokeTimeUpgra
       expectedVersion: z.number().int().min(1).optional(),
     })
     .strict();
+
+export const VenueTimeUpgradeSettingsSchema: z.ZodType<VenueTimeUpgradeSettings> = z.object({
+  venueId: z.string().min(1),
+  timeUpgradeMode: TimeUpgradeModeSchema,
+  canManage: z.boolean(),
+  canPause: z.boolean(),
+  activeAuthorizations: z.number().int().min(0),
+  pendingNotifications: z.number().int().min(0),
+  failedNotifications: z.number().int().min(0),
+  updatedAt: IsoDateTimeSchema,
+});
+
+export const SetVenueTimeUpgradeModeBodySchema: z.ZodType<SetVenueTimeUpgradeModeRequest> = z
+  .object({
+    timeUpgradeMode: TimeUpgradeModeSchema,
+  })
+  .strict();
+
+export const TimeUpgradeNotificationSummarySchema: z.ZodType<TimeUpgradeNotificationSummary> =
+  z.object({
+    status: TimeUpgradeNotificationStatusSchema,
+    attempts: z.number().int().min(0),
+    lastError: z.string().nullable(),
+    sentAt: IsoDateTimeSchema.nullable(),
+    updatedAt: IsoDateTimeSchema,
+  });
+
+export const TimeUpgradeChangeSummarySchema: z.ZodType<TimeUpgradeChangeSummary> = z.object({
+  authorizationId: z.string().min(1),
+  reservationId: z.string().min(1),
+  serviceDate: z.string().regex(SERVICE_DATE_REGEX, "Expected YYYY-MM-DD serviceDate"),
+  status: ReservationTimeUpgradeStatusSchema,
+  originalStartTime: IsoDateTimeSchema,
+  originalEndTime: IsoDateTimeSchema,
+  currentStartTime: IsoDateTimeSchema,
+  currentEndTime: IsoDateTimeSchema,
+  targetStartTime: IsoDateTimeSchema,
+  targetEndTime: IsoDateTimeSchema,
+  targetLocalTime: z.string().regex(LOCAL_TIME_REGEX, "Expected HH:mm targetLocalTime"),
+  ianaTimezone: z.string().min(1),
+  partySize: z.number().int().min(1),
+  durationMinutes: z.number().int().min(15).max(720),
+  originalTableId: z.string().nullable(),
+  currentTableId: z.string().min(1),
+  reservationStatus: z.string().min(1),
+  reason: TimeUpgradeChangeReasonSchema,
+  detailReason: z.string().nullable(),
+  changedAt: IsoDateTimeSchema,
+  consistent: z.boolean(),
+  notification: TimeUpgradeNotificationSummarySchema.nullable(),
+});
+
+export const TimeUpgradePreferredMatchCountsSchema: z.ZodType<TimeUpgradePreferredMatchCounts> =
+  z.object({
+    moved: z.number().int().min(0),
+    observedMatch: z.number().int().min(0),
+    observedNoMatch: z.number().int().min(0),
+    noMatch: z.number().int().min(0),
+    stale: z.number().int().min(0),
+    skippedRecursion: z.number().int().min(0),
+  });
+
+export const TimeUpgradeCompletedCoverCountsSchema: z.ZodType<TimeUpgradeCompletedCoverCounts> =
+  z.object({
+    total: z.number().int().min(0),
+    upgraded: z.number().int().min(0),
+    direct: z.number().int().min(0),
+    subsequent: z.number().int().min(0),
+  });
+
+export const TimeUpgradeAuthorizationCountsSchema: z.ZodType<TimeUpgradeAuthorizationCounts> =
+  z.object({
+    active: z.number().int().min(0),
+    consumed: z.number().int().min(0),
+    withdrawn: z.number().int().min(0),
+    expired: z.number().int().min(0),
+  });
+
+export const TimeUpgradeNotificationCountsSchema: z.ZodType<TimeUpgradeNotificationCounts> =
+  z.object({
+    pending: z.number().int().min(0),
+    processing: z.number().int().min(0),
+    sent: z.number().int().min(0),
+    failed: z.number().int().min(0),
+    cancelled: z.number().int().min(0),
+  });
+
+export const TimeUpgradePilotDayReportSchema: z.ZodType<TimeUpgradePilotDayReport> = z.object({
+  serviceDate: z.string().regex(SERVICE_DATE_REGEX, "Expected YYYY-MM-DD serviceDate"),
+  preferredTimeMatches: TimeUpgradePreferredMatchCountsSchema,
+  directFills: z.number().int().min(0),
+  subsequentReservations: z.number().int().min(0),
+  completedCovers: TimeUpgradeCompletedCoverCountsSchema,
+  authorizations: TimeUpgradeAuthorizationCountsSchema,
+  notifications: TimeUpgradeNotificationCountsSchema,
+});
+
+export const TimeUpgradePilotReportSchema: z.ZodType<TimeUpgradePilotReport> = z.object({
+  venueId: z.string().min(1),
+  from: z.string().regex(SERVICE_DATE_REGEX, "Expected YYYY-MM-DD from date"),
+  to: z.string().regex(SERVICE_DATE_REGEX, "Expected YYYY-MM-DD to date"),
+  timeUpgradeMode: TimeUpgradeModeSchema,
+  preferredTimeMatches: TimeUpgradePreferredMatchCountsSchema,
+  directFills: z.number().int().min(0),
+  subsequentReservations: z.number().int().min(0),
+  completedCovers: TimeUpgradeCompletedCoverCountsSchema,
+  authorizations: TimeUpgradeAuthorizationCountsSchema,
+  notifications: TimeUpgradeNotificationCountsSchema,
+  byServiceDate: z.array(TimeUpgradePilotDayReportSchema),
+});
+
+export const ManagedTimeUpgradeSummarySchema: z.ZodType<ManagedTimeUpgradeSummary> = z.object({
+  status: z.enum(["moved", "active", "withdrawn", "expired"]),
+  originalStartTime: IsoDateTimeSchema,
+  originalEndTime: IsoDateTimeSchema,
+  targetStartTime: IsoDateTimeSchema,
+  targetEndTime: IsoDateTimeSchema,
+  targetLocalTime: z.string().regex(LOCAL_TIME_REGEX, "Expected HH:mm targetLocalTime"),
+  ianaTimezone: z.string().min(1),
+  changedAt: IsoDateTimeSchema,
+});
+
+export const TimeUpgradeChangesQuerySchema = z.object({
+  date: z.string().regex(SERVICE_DATE_REGEX, "Expected YYYY-MM-DD date").optional(),
+  reservationId: z.string().min(1).optional(),
+  status: ReservationTimeUpgradeStatusSchema.optional(),
+  notificationStatus: TimeUpgradeNotificationStatusSchema.optional(),
+});
+
+export const TimeUpgradeReportQuerySchema = z.object({
+  from: z.string().regex(SERVICE_DATE_REGEX, "Expected YYYY-MM-DD from date").optional(),
+  to: z.string().regex(SERVICE_DATE_REGEX, "Expected YYYY-MM-DD to date").optional(),
+});

@@ -91,6 +91,9 @@ const ARGUMENT_OVERRIDES: Readonly<Record<string, readonly (readonly unknown[])[
     [{ venueId: PLACEHOLDER, startDate: "2026-01-01", endDate: "2026-01-02", partySize: 2 }],
   ],
   "deposits.transition": Object.values(DEPOSIT_TRANSITION_ARGS),
+  "timeUpgrades.listChanges": [[PLACEHOLDER, {}]],
+  "timeUpgrades.getReport": [[PLACEHOLDER, {}]],
+  "timeUpgrades.listReservationEvents": [[PLACEHOLDER, {}]],
 };
 
 /** One invocation of one client method, and how many requests it issued. */
@@ -192,6 +195,7 @@ function buildRoster(): { roster: RosterEntry[]; transportClassName: string } {
     { name: "eventRequests", instance: api.eventRequests },
     { name: "availability", instance: api.availability },
     { name: "venueTeam", instance: api.venueTeam },
+    { name: "timeUpgrades", instance: api.timeUpgrades },
     { name: "accessTokens", instance: api.accessTokens },
     {
       name: "holds",

@@ -6292,5 +6292,93 @@
         "durationRuleOrder": "From guests cannot exceed to guests."
       }
     }
+  },
+  "timeUpgrades": {
+    "mode": {
+      "DISABLED": "Disabled",
+      "OBSERVATION": "Observation",
+      "ACTIVE": "Pilot active"
+    },
+    "actions": {
+      "pause": "Pause moves"
+    },
+    "reasons": {
+      "time_upgrade_moved": "Moved earlier",
+      "time_upgrade_authorized": "Opted in",
+      "time_upgrade_withdrawn": "Withdrawn",
+      "time_upgrade_expired": "Expired"
+    },
+    "notification": {
+      "PENDING": "Notice pending",
+      "PROCESSING": "Notice sending",
+      "SENT": "Notice sent",
+      "FAILED": "Notice failed",
+      "CANCELLED": "Notice cancelled"
+    },
+    "settings": {
+      "title": "Reservation time upgrades",
+      "description": "Control whether confirmed guests can be automatically moved into earlier openings.",
+      "loadError": "Unable to load time-upgrade settings",
+      "modeLabel": "Venue mode",
+      "savedToast": "Time-upgrade mode set to {{mode}}",
+      "pausedToast": "Time-upgrade moves paused",
+      "activeAuthorizations": "{{count}} active opt-ins",
+      "pendingNotifications": "{{count}} notices pending",
+      "failedNotifications": "{{count}} notices failed",
+      "readOnlyHint": "Only a Manager can change time-upgrade mode for this venue.",
+      "pauseGuarantee": "Pausing stops queued and new moves immediately. Confirmed reservations, guest withdrawals, and pending delivery follow-up continue normally."
+    },
+    "timeline": {
+      "regionLabel": "Time-upgrade live status",
+      "changedCount": "{{count}} moved",
+      "driftCount": "{{count}} edited after move",
+      "openChanges": "View changes ({{count}})"
+    },
+    "changes": {
+      "drawerTitle": "Time-upgrade changes",
+      "drawerDescription": "Live list of opted-in and moved reservations for this service date, including delivery follow-up state.",
+      "loadError": "Unable to load time-upgrade changes",
+      "emptyHeading": "No time-upgrade changes",
+      "emptyDescription": "Reservations that opt in or move earlier on this date will appear here.",
+      "timeShift": "{{original}} -> {{current}}",
+      "tableShift": "Table {{from}} -> Table {{to}}",
+      "targetPreview": "Target {{target}} · Table {{table}}",
+      "detailReason": "Reason: {{reason}}",
+      "modifiedAfterUpgrade": "Edited after move",
+      "deliveryFailure": "Delivery failed after {{attempts}} attempts ({{error}}).",
+      "unknownError": "unknown error",
+      "viewReservation": "Open reservation"
+    },
+    "details": {
+      "heading": "Time upgrade history",
+      "eventHistory": "Event history",
+      "eventMovedBySystem": "Moved earlier automatically"
+    },
+    "report": {
+      "title": "Time-upgrade pilot outcomes",
+      "description": "Aggregate counts only (no guest details). Preferred-time matches, direct fills, subsequent reservations, and completed covers are tracked separately.",
+      "loadError": "Unable to load time-upgrade outcomes",
+      "emptyHeading": "No pilot activity for this date",
+      "emptyDescription": "Aggregate matches, fills, and completed covers appear here once reservations occur.",
+      "preferredMoved": "Preferred-time moves",
+      "observedMatches": "Observed matches",
+      "directFills": "Direct fills",
+      "subsequentReservations": "Subsequent reservations",
+      "completedCoversTitle": "Completed covers (disjoint breakdown)",
+      "coversTotal": "Total completed covers",
+      "coversUpgraded": "Upgraded covers",
+      "coversDirect": "Direct covers",
+      "coversSubsequent": "Subsequent covers",
+      "authorizationsAndFollowUp": "Authorizations & delivery follow-up",
+      "authActive": "Active opt-ins",
+      "authWithdrawn": "Withdrawn",
+      "notifPending": "Notices pending",
+      "notifSent": "Notices sent",
+      "notifFailed": "Notices failed"
+    },
+    "guest": {
+      "movedTitle": "Updated reservation time",
+      "movedDescription": "Your reservation moved from {{original}} to {{current}} based on your time-upgrade preference."
+    }
   }
 }

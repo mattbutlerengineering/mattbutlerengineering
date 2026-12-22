@@ -1,6 +1,6 @@
 import { expect } from "vitest";
 import { randomUUID } from "node:crypto";
-import { venueThemeEndpoints } from "@mbe/types";
+import { venueThemeEndpoints, venueTimeUpgradeEndpoints } from "@mbe/types";
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from "fastify";
 import {
   ACCESS_TOKENS_PREFIX,
@@ -1064,6 +1064,44 @@ const venueFixtures: Record<string, RouteFixture> = {
       payload: { url: "https://localhost/" },
     });
     expect((await asMember(ctx, request(ctx.venueA.id))).statusCode).toBe(422);
+    expectDenied(await asMember(ctx, request(ctx.venueB.id)), "member venue B (not a member)");
+  }),
+  // Time-upgrade host controls, live changed-reservations view, and pilot report (#13124).
+  "GET /api/v1/venues/:id/time-upgrades/settings": ok(async (ctx) => {
+    const request = (venueId: string) => ({
+      method: "GET" as const,
+      url: venueTimeUpgradeEndpoints.getSettings.path.replace(":id", venueId),
+    });
+    expectOk(await asAdmin(ctx, request(ctx.venueA.id)), "admin venue A");
+    expectOk(await asMember(ctx, request(ctx.venueA.id)), "member venue A");
+    expectDenied(await asMember(ctx, request(ctx.venueB.id)), "member venue B (not a member)");
+  }),
+  "PATCH /api/v1/venues/:id/time-upgrades/mode": ok(async (ctx) => {
+    const request = (venueId: string) => ({
+      method: "PATCH" as const,
+      url: venueTimeUpgradeEndpoints.setMode.path.replace(":id", venueId),
+      payload: { timeUpgradeMode: "DISABLED" },
+    });
+    expectOk(await asAdmin(ctx, request(ctx.venueA.id)), "admin venue A");
+    expectOk(await asMember(ctx, request(ctx.venueA.id)), "member venue A");
+    expectDenied(await asMember(ctx, request(ctx.venueB.id)), "member venue B (not a member)");
+  }),
+  "GET /api/v1/venues/:id/time-upgrades/changes": ok(async (ctx) => {
+    const request = (venueId: string) => ({
+      method: "GET" as const,
+      url: venueTimeUpgradeEndpoints.listChanges.path.replace(":id", venueId),
+    });
+    expectOk(await asAdmin(ctx, request(ctx.venueA.id)), "admin venue A");
+    expectOk(await asMember(ctx, request(ctx.venueA.id)), "member venue A");
+    expectDenied(await asMember(ctx, request(ctx.venueB.id)), "member venue B (not a member)");
+  }),
+  "GET /api/v1/venues/:id/time-upgrades/report": ok(async (ctx) => {
+    const request = (venueId: string) => ({
+      method: "GET" as const,
+      url: venueTimeUpgradeEndpoints.getReport.path.replace(":id", venueId),
+    });
+    expectOk(await asAdmin(ctx, request(ctx.venueA.id)), "admin venue A");
+    expectOk(await asMember(ctx, request(ctx.venueA.id)), "member venue A");
     expectDenied(await asMember(ctx, request(ctx.venueB.id)), "member venue B (not a member)");
   }),
 };

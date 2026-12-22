@@ -144,6 +144,7 @@ export const HOSPITALITY_SPEC_REGISTRY = Object.freeze({
   "settings.spec.ts": { domains: ["settings"], tests: 7 },
   "showcase-paper-night.spec.ts": { domains: ["showcase-errors"], tests: 7 },
   "special-requests.spec.ts": { domains: ["booking-widget", "timeline"], tests: 8 },
+  "time-upgrades.spec.ts": { domains: ["timeline", "settings"], tests: 3 },
   "timeline-focus-return.spec.ts": { domains: ["timeline"], tests: 4 },
   "timeline-intent.spec.ts": { domains: ["timeline"], tests: 3 },
   "timeline-interaction.spec.ts": { domains: ["timeline"], tests: 13 },
