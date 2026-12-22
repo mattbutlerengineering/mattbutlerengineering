@@ -6,5 +6,9 @@
     "type": "pr-title",
     "pattern": "docs\\(ideas\\): weekly big-ideas \\d{4}-\\d{2}-\\d{2}",
     "searchTerm": "weekly big-ideas"
+  },
+  "paused": {
+    "since": "2026-12-20",
+    "reason": "Owner does not have Claude this month; re-enable by removing `paused` when Claude resumes"
   }
 }

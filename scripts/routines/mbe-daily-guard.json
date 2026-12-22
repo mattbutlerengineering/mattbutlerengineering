@@ -3,5 +3,9 @@
   "triggerId": "trig_014DV4n8BqzFcQj4JaTAStJu",
   "periodDays": 1,
   "activatedAt": "2026-12-16",
-  "signature": { "type": "heartbeat" }
+  "signature": { "type": "heartbeat" },
+  "paused": {
+    "since": "2026-12-20",
+    "reason": "Owner does not have Claude this month; re-enable by removing `paused` when Claude resumes"
+  }
 }
