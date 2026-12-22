@@ -1,0 +1,30 @@
+{
+  "_comment": "Pre-existing Prisma 7 `migrate diff --from-migrations` items that are known drift (not active partial unique indexes, which scripts/check-prisma-migrate-diff.mjs recognizes automatically from migration SQL). Ratchet: every entry must match a real diff line; removing the drift without removing the entry fails CI.",
+  "reservations": [
+    {
+      "table": "closure_outcomes",
+      "line": "[-] Removed foreign key on columns (date_rule_id)",
+      "reason": "Pre-existing FK drift on closure_outcomes.date_rule_id; table is scheduled for drop under soak-gated #12841 / PR #13099."
+    },
+    {
+      "table": "closure_outcomes",
+      "line": "[+] Added foreign key on columns (date_rule_id)",
+      "reason": "Pre-existing FK drift on closure_outcomes.date_rule_id; table is scheduled for drop under soak-gated #12841 / PR #13099."
+    },
+    {
+      "table": "deposits",
+      "line": "[-] Removed foreign key on columns (reservation_id)",
+      "reason": "Pre-existing FK drift on deposits.reservation_id (nullable after hold_id migration)."
+    },
+    {
+      "table": "deposits",
+      "line": "[+] Added foreign key on columns (reservation_id)",
+      "reason": "Pre-existing FK drift on deposits.reservation_id (nullable after hold_id migration)."
+    },
+    {
+      "table": "weekly_schedule_services",
+      "line": "[*] Renamed index `weekly_schedule_services_weekly_schedule_id_venue_service_id_we` to `weekly_schedule_services_weekly_schedule_id_venue_service_i_key`",
+      "reason": "Pre-existing 63-byte PostgreSQL identifier truncation mismatch between migration SQL and Prisma's generated unique-index name."
+    }
+  ]
+}

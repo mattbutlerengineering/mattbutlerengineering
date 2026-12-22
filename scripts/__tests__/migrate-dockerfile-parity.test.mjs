@@ -133,14 +133,20 @@ describe("ci.yml migration dry-run executes infrastructure/migrate/Dockerfile (#
     }
   });
 
-  it("runs Prisma 7 migrate diff fail-closed with SHADOW_DATABASE_URL and --exit-code", () => {
+  it("runs Prisma 7 migrate diff fail-closed via check-prisma-migrate-diff.mjs across all services", () => {
+    const startStep = getStep(buildJob, "Dry-run - start postgres");
+    expect(startStep.run).toMatch(/pg_isready\s+-h\s+127\.0\.0\.1\s+-U\s+dryrun/);
+
+    const applyStep = getStep(buildJob, "Dry-run - apply existing migrations");
+    expect(applyStep.run).toContain('0:* | "root" | root:*');
+
     const diffStep = getStep(buildJob, "Dry-run - validate schema consistency");
     expect(diffStep).not.toBeNull();
     expect(diffStep.env?.SHADOW_DATABASE_URL).toContain("dryrun_shadow");
-    expect(diffStep.run).toContain("prisma migrate diff");
-    expect(diffStep.run).toContain("--from-migrations");
-    expect(diffStep.run).toContain("--to-schema");
-    expect(diffStep.run).toContain("--exit-code");
+    expect(diffStep.run).toContain("node scripts/check-prisma-migrate-diff.mjs");
+    expect(diffStep.run).toContain('--service "$SERVICE"');
+    expect(diffStep.run).toContain("FAILED=1");
+    expect(diffStep.run).toContain('exit "$FAILED"');
     expect(diffStep.run).not.toContain("--to-schema-datamodel");
     expect(diffStep.run).not.toContain("--shadow-database-url");
     expect(diffStep.run).not.toContain("|| true");

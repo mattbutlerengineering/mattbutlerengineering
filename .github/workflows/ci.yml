@@ -1168,7 +1168,7 @@ jobs:
             -e POSTGRES_DB=dryrun \
             postgres:16-alpine
           for i in $(seq 1 20); do
-            if docker exec dryrun-postgres pg_isready -U dryrun; then
+            if docker exec dryrun-postgres pg_isready -h 127.0.0.1 -U dryrun; then
               break
             fi
             if [ "$i" -eq 20 ]; then
@@ -1189,10 +1189,12 @@ jobs:
           DATABASE_URL: "postgresql://dryrun:dryrun_test@127.0.0.1:5433/dryrun"
         run: |
           CONTAINER_USER=$(docker image inspect --format '{{.Config.User}}' mbe-db-migrate:dryrun)
-          if [ -z "$CONTAINER_USER" ] || [ "$CONTAINER_USER" = "0" ] || [ "$CONTAINER_USER" = "root" ]; then
-            echo "::error::migrate image must run as a non-root USER, got '${CONTAINER_USER:-<empty>}'"
-            exit 1
-          fi
+          case "$CONTAINER_USER" in
+            "" | "0" | 0:* | "root" | root:*)
+              echo "::error::migrate image must run as a non-root USER, got '${CONTAINER_USER:-<empty>}'"
+              exit 1
+              ;;
+          esac
           for SERVICE in users reservations agent; do
             if [ -f "services/$SERVICE/prisma/schema.prisma" ]; then
               for RUN in 1 2; do
@@ -1216,6 +1218,7 @@ jobs:
           DATABASE_URL: "postgresql://dryrun:dryrun_test@127.0.0.1:5433/dryrun"
           SHADOW_DATABASE_URL: "postgresql://dryrun:dryrun_test@127.0.0.1:5433/dryrun_shadow"
         run: |
+          FAILED=0
           for SERVICE in users reservations agent; do
             SCHEMA="services/$SERVICE/prisma/schema.prisma"
             if [ -f "$SCHEMA" ]; then
@@ -1223,16 +1226,13 @@ jobs:
               docker exec dryrun-postgres psql -U dryrun -d postgres -v ON_ERROR_STOP=1 \
                 -c "DROP DATABASE IF EXISTS dryrun_shadow;" \
                 -c "CREATE DATABASE dryrun_shadow;"
-              (
-                cd "services/$SERVICE"
-                pnpm exec prisma migrate diff \
-                  --from-migrations "prisma/migrations" \
-                  --to-schema "prisma/schema.prisma" \
-                  --exit-code
-              )
-              echo "✓ $SERVICE schema matches migrations"
+              if ! node scripts/check-prisma-migrate-diff.mjs --service "$SERVICE"; then
+                echo "::error::Schema drift check failed for $SERVICE"
+                FAILED=1
+              fi
             fi
           done
+          exit "$FAILED"
 
       - name: Dry-run - basic query tests
         if: ${{ !cancelled() && steps.dry-run-changes.outputs.has_migrations == 'true' }}
