@@ -47,7 +47,7 @@ export const genSpecsRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/api/gen/specs",
     {
-      preHandler: [requireAuth],
+      preValidation: requireAuth,
     },
     async (request, reply) => {
       const parseResult = CreateSpecBodySchema.safeParse(request.body);
@@ -100,7 +100,7 @@ export const genSpecsRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/api/gen/specs",
     {
-      preHandler: [requireAuth],
+      preValidation: requireAuth,
     },
     async (request, reply) => {
       const results = await storedSpecService.list(request.user!.id);
@@ -124,7 +124,7 @@ export const genSpecsRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.patch(
     "/api/gen/specs/:id/favorite",
     {
-      preHandler: [requireAuth],
+      preValidation: requireAuth,
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
@@ -145,7 +145,7 @@ export const genSpecsRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.delete(
     "/api/gen/specs/:id",
     {
-      preHandler: [requireAuth],
+      preValidation: requireAuth,
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
