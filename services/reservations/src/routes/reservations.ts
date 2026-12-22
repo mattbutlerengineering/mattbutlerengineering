@@ -32,17 +32,25 @@ const requestActor = (request: FastifyRequest): ReservationEventActor =>
  * (nothing named, or an unknown guest) is deny for a non-admin; the guest's
  * venue is never substituted into a whole-venue list without the guest filter.
  */
-const resolveListVenueId = async (query: {
-  venueId?: unknown;
-  guestId?: unknown;
-}): Promise<string | null> => {
-  if (typeof query.venueId === "string") return query.venueId;
-  if (typeof query.guestId === "string") return resolveVenueId("guest", query.guestId);
-  return null;
+const listVenueCache = new WeakMap<FastifyRequest, Promise<string | null>>();
+
+const resolveListVenueId = (request: FastifyRequest): Promise<string | null> => {
+  const cached = listVenueCache.get(request);
+  if (cached) return cached;
+
+  const query = (request.query ?? {}) as { venueId?: unknown; guestId?: unknown };
+  const result =
+    typeof query.venueId === "string"
+      ? Promise.resolve(query.venueId)
+      : typeof query.guestId === "string"
+        ? resolveVenueId("guest", query.guestId)
+        : Promise.resolve(null);
+
+  listVenueCache.set(request, result);
+  return result;
 };
 
-const reservationsListVenueId: VenueIdResolver = (request) =>
-  resolveListVenueId(request.query ?? {});
+const reservationsListVenueId: VenueIdResolver = (request) => resolveListVenueId(request);
 
 /**
  * The `/:id` routes' venue scope (ADR-020 ownership, ADR-026 context): the
@@ -131,7 +139,7 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
       // A guest-filtered list always runs in a venue's context (the named one,
       // else the guest's). Only an admin's unfiltered list may name none.
       const venueId =
-        (guestId ? await resolveListVenueId(request.query) : request.query.venueId) ?? undefined;
+        (guestId ? await resolveListVenueId(request) : request.query.venueId) ?? undefined;
       if (guestId && !venueId) {
         // Only an admin reaches here (the guard denied everyone else): an
         // unknown guest has no reservations.

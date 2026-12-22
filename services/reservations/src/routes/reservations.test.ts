@@ -2463,6 +2463,26 @@ describe("GET /v1/reservations — guestId venue resolution (#4865)", () => {
     expect(listVenueContext).toBe("venue-in-group-A");
   });
 
+  it("calls resolveVenueId only once across preHandler and handler for guestId-only list (#13043)", async () => {
+    asOperator();
+    vi.mocked(resolveVenueId).mockResolvedValue("venue-in-group-A");
+    listReturnsOne();
+    app = await buildAppWithMembership(memberOfVenueA());
+
+    const response = await app.inject({
+      method: "GET",
+      url: listUrl("guestId=guest-1"),
+      headers: { authorization: "Bearer operator-token" },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(resolveVenueId).toHaveBeenCalledTimes(1);
+    expect(resolveVenueId).toHaveBeenCalledWith("guest", "guest-1");
+    expect(reservationService.list).toHaveBeenCalledWith(
+      expect.objectContaining({ guestId: "guest-1", venueId: "venue-in-group-A" })
+    );
+  });
+
   it("denies an operator who is not a member of the guest's venue", async () => {
     asOperator();
     vi.mocked(resolveVenueId).mockResolvedValue("venue-in-group-B");

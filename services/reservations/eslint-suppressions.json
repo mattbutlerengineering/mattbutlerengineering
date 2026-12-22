@@ -151,7 +151,7 @@
   },
   "src/routes/reservations.ts": {
     "mbe-local/no-unvalidated-request-input": {
-      "count": 32
+      "count": 31
     }
   },
   "src/routes/tables.ts": {
