@@ -23,7 +23,19 @@ import type {
   ClosureImpact,
   DateException,
   DateExceptionKind,
+  DateExceptionServiceV2,
+  ServiceRulesV2,
 } from "@mbe/types";
+import {
+  ServicePartyAndDurationFields,
+  durationRulesToDraft,
+  getServiceRulesDraftError,
+  parseDurationRulesDraft,
+  parsePartyRangeDraft,
+  partyRangeToDraft,
+  type DurationRuleDraft,
+  type PartyRangeDraft,
+} from "../components/availability/ServicePartyAndDurationFields.js";
 import {
   useAvailabilityConfigV2,
   useCreateClosureV2,
@@ -60,6 +72,12 @@ import { describeV2Refusal, parseV2Conflict } from "../components/availability/v
 import { getAlternateSchedules } from "../components/availability/v2/schedule-v2.js";
 import styles from "./AvailabilityV2Pages.module.css";
 
+interface ExceptionServiceDraft {
+  readonly base: DateExceptionServiceV2;
+  readonly partyRange: PartyRangeDraft;
+  readonly durationRules: DurationRuleDraft[];
+}
+
 interface ExceptionDraft {
   id: string;
   kind: DateExceptionKind;
@@ -68,9 +86,42 @@ interface ExceptionDraft {
   openEnded: boolean;
   scheduleId: string;
   pacingCap: string;
+  services: ExceptionServiceDraft[] | null;
   guestMessage: string;
   staffNote: string;
   original?: DateException;
+}
+
+function toExceptionServiceDrafts(
+  services: readonly DateExceptionServiceV2[] | null | undefined
+): ExceptionServiceDraft[] | null {
+  if (!services) return null;
+  return services.map((svc) => ({
+    base: svc,
+    partyRange: partyRangeToDraft(svc.rules?.partyRange),
+    durationRules: durationRulesToDraft(svc.rules?.durationRules),
+  }));
+}
+
+function serializeExceptionService(item: ExceptionServiceDraft): DateExceptionServiceV2 {
+  const { partyRange: _oldRange, durationRules: _oldRules, ...restRules } = item.base.rules ?? {};
+  const partyRange = parsePartyRangeDraft(item.partyRange);
+  const durationRules = parseDurationRulesDraft(item.durationRules);
+  const hasRest = restRules.pacing !== undefined || restRules.bufferMinutes !== undefined;
+  const rules: ServiceRulesV2 | undefined =
+    hasRest || partyRange || durationRules
+      ? {
+          version: 1,
+          ...restRules,
+          ...(partyRange ? { partyRange } : {}),
+          ...(durationRules ? { durationRules } : {}),
+        }
+      : undefined;
+  const { rules: _baseRules, ...baseWithoutRules } = item.base;
+  return {
+    ...baseWithoutRules,
+    ...(rules ? { rules } : {}),
+  };
 }
 
 function toException(draft: ExceptionDraft): DateException {
@@ -98,14 +149,16 @@ function toException(draft: ExceptionDraft): DateException {
     };
   }
   const pacingNum = Number(draft.pacingCap);
-  const existingServices =
-    draft.original?.kind === "different_hours" ? draft.original.services : null;
+  const servicesPayload =
+    draft.services !== null
+      ? { version: 1 as const, services: draft.services.map(serializeExceptionService) }
+      : null;
   return {
     id: draft.id,
     kind: "different_hours",
     startsOn: draft.startsOn,
     endsOn: draft.endsOn || draft.startsOn,
-    services: existingServices ?? null,
+    services: servicesPayload,
     ...(pacingNum > 0 && (draft.endsOn || draft.startsOn) === draft.startsOn
       ? { pacingCap: pacingNum }
       : {}),
@@ -150,6 +203,7 @@ export function AvailabilityExceptionsPage() {
           openEnded: false,
           scheduleId: requestedSchedule,
           pacingCap: "",
+          services: null,
           guestMessage: "",
           staffNote: "",
         }
@@ -202,6 +256,7 @@ export function AvailabilityExceptionsPage() {
       openEnded: false,
       scheduleId: alternates[0]?.id ?? "",
       pacingCap: "",
+      services: null,
       guestMessage: "",
       staffNote: "",
       ...preset,
@@ -223,6 +278,8 @@ export function AvailabilityExceptionsPage() {
       openEnded: ex.kind === "use_schedule" && !ex.endsOn,
       scheduleId: ex.kind === "use_schedule" ? ex.scheduleId : (alternates[0]?.id ?? ""),
       pacingCap: ex.kind === "different_hours" && ex.pacingCap ? String(ex.pacingCap) : "",
+      services:
+        ex.kind === "different_hours" ? toExceptionServiceDrafts(ex.services?.services) : null,
       guestMessage: ex.guestMessage ?? "",
       staffNote: ex.staffNote ?? "",
       original: ex,
@@ -598,7 +655,14 @@ export function AvailabilityExceptionsPage() {
               ) : (
                 <Button
                   variant="primary"
-                  disabled={draft.kind === "use_schedule" && !draft.scheduleId}
+                  disabled={
+                    (draft.kind === "use_schedule" && !draft.scheduleId) ||
+                    (draft.kind === "different_hours" &&
+                      draft.services !== null &&
+                      draft.services.some(
+                        (s) => getServiceRulesDraftError(s.partyRange, s.durationRules) !== null
+                      ))
+                  }
                   onClick={() => void handleReviewOrSave()}
                 >
                   {t("availabilityV2.exceptions.save")}
@@ -751,6 +815,46 @@ export function AvailabilityExceptionsPage() {
                     value={draft.pacingCap}
                     onChange={(e) => setDraft({ ...draft, pacingCap: e.target.value })}
                   />
+                )}
+                {draft.kind === "different_hours" && draft.services !== null && (
+                  <Stack gap="sm">
+                    <Text variant="caption" color="secondary">
+                      {t("availabilityV2.serviceRules.exceptionServicesHeading")}
+                    </Text>
+                    {draft.services.map((item, idx) => {
+                      const serviceName =
+                        v2.config.venueServices.find((vs) => vs.id === item.base.venueServiceId)
+                          ?.name ?? item.base.venueServiceId;
+                      return (
+                        <Stack key={`${item.base.venueServiceId}-${idx}`} gap="xs">
+                          <Text variant="body">{serviceName}</Text>
+                          <ServicePartyAndDurationFields
+                            idScope={`exc-${item.base.venueServiceId}-${idx}`}
+                            partyRange={item.partyRange}
+                            onPartyRangeChange={(partyRange) =>
+                              setDraft({
+                                ...draft,
+                                services:
+                                  draft.services?.map((s, i) =>
+                                    i === idx ? { ...s, partyRange } : s
+                                  ) ?? null,
+                              })
+                            }
+                            durationRules={item.durationRules}
+                            onDurationRulesChange={(durationRules) =>
+                              setDraft({
+                                ...draft,
+                                services:
+                                  draft.services?.map((s, i) =>
+                                    i === idx ? { ...s, durationRules } : s
+                                  ) ?? null,
+                              })
+                            }
+                          />
+                        </Stack>
+                      );
+                    })}
+                  </Stack>
                 )}
                 <Input
                   label={t("availabilityV2.exceptions.guestMessage")}

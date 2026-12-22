@@ -109,6 +109,13 @@ export interface ConfigStateV2 {
   version: number;
   timezone: string;
   operatingHours: unknown;
+  venueMaxPartySize?: number | null;
+}
+
+function readVenueMaxPartySize(settings: unknown): number | null {
+  if (typeof settings !== "object" || settings === null) return null;
+  const raw = (settings as Record<string, unknown>).maxPartySize;
+  return typeof raw === "number" && Number.isInteger(raw) && raw > 0 ? raw : null;
 }
 
 const hasDefaultWeeklySchedule = (config: AvailabilityConfigV2): boolean =>
@@ -183,6 +190,7 @@ export async function loadConfigStateV2(
     version: venue.availabilityVersion,
     timezone: venue.ianaTimezone,
     operatingHours: venue.operatingHours,
+    venueMaxPartySize: readVenueMaxPartySize(venue.settings),
   };
   if (hasDefaultWeeklySchedule(storedConfig)) {
     return { ...base, effective: storedConfig, source: "rows" };
@@ -355,6 +363,7 @@ function planSaveV2(input: {
     changes: body.changes,
     tableIds: input.tableIds,
     ...(input.sections ? { sections: input.sections } : {}),
+    venueMaxPartySize: state.venueMaxPartySize ?? null,
     now,
   });
   const noHours = next.weeklySchedules.every((s) => s.archivedAt);
@@ -486,7 +495,7 @@ async function planRequestV2(
   }
   const plan = writePlanV2(state, request.next, now);
   const allFound: (ConfigIssueV2 | ReferenceIssue)[] = [
-    ...validateConfigV2(request.next),
+    ...validateConfigV2(request.next, { venueMaxPartySize: state.venueMaxPartySize ?? null }),
     ...referenceIssuesV2(request.next, tableIds, sections.ids),
   ];
   const noHours = request.next.weeklySchedules.every((s) => s.archivedAt);
@@ -652,6 +661,7 @@ function planPreviewV2(input: {
     changes: draft.changes,
     tableIds: input.tableIds,
     ...(input.sections ? { sections: input.sections } : {}),
+    venueMaxPartySize: state.venueMaxPartySize ?? null,
     now,
   });
   if (issues.length > 0) return { kind: "invalid", issues };

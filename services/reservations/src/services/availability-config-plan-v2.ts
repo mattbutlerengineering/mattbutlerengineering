@@ -312,6 +312,7 @@ export function settleDraftV2(input: {
   changes: AvailabilityConfigV2Changes;
   tableIds: ReadonlySet<string>;
   sections?: SectionIndex;
+  venueMaxPartySize?: number | null;
   now: Date;
 }): {
   next: AvailabilityConfigV2;
@@ -322,7 +323,7 @@ export function settleDraftV2(input: {
   const next = applyChangesV2(input.config, input.changes, input.now.toISOString());
   const expanded = normalizeConfigV2WithBlocks(next, sections);
   const issues: (ConfigIssueV2 | ReferenceIssue)[] = [
-    ...validateConfigV2(next),
+    ...validateConfigV2(next, { venueMaxPartySize: input.venueMaxPartySize ?? null }),
     ...referenceIssuesV2(next, input.tableIds, sections.ids),
   ];
   return { next, expanded, issues };

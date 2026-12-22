@@ -23,7 +23,7 @@ import type {
 import type { BookingOpen, ResolvedClosure, ResolvedDaySummary } from "./resolve-day.js";
 import {
   checkTableConflict,
-  estimateDuration,
+  estimateDurationForService,
   filterSuitableTables,
   pacingRefusal,
   type ConflictBuffer,
@@ -122,6 +122,8 @@ function toResolvedServiceV2(
     bookingTypes: row.bookingTypes,
     ...(row.rules?.pacing ? { pacing: row.rules.pacing } : {}),
     ...(row.rules?.bufferMinutes ? { bufferMinutes: row.rules.bufferMinutes } : {}),
+    ...(row.rules?.partyRange ? { partyRange: row.rules.partyRange } : {}),
+    ...(row.rules?.durationRules?.length ? { durationRules: row.rules.durationRules } : {}),
   };
 }
 
@@ -806,12 +808,14 @@ function freeTablesV2(
   if (!hasBookings) {
     return blocked.size === 0 ? suitable : suitable.filter((t) => !blocked.has(t.id));
   }
+  const service = day.services.find(containing(minute));
   const end =
     requestedEnd ??
-    new Date(start.getTime() + estimateDuration(partySize, snapshot.settings) * MS_PER_MINUTE);
-  const buffer = skipBuffer
-    ? undefined
-    : conflictBufferForV2(snapshot, day.services.find(containing(minute)));
+    new Date(
+      start.getTime() +
+        estimateDurationForService(partySize, snapshot.settings, service) * MS_PER_MINUTE
+    );
+  const buffer = skipBuffer ? undefined : conflictBufferForV2(snapshot, service);
   return suitable.filter(
     (t) =>
       !blocked.has(t.id) &&
@@ -839,14 +843,15 @@ function freeCombinationsV2(
   if (suitable.length === 0) return [];
   const blocked = blockedTablesFromDay(day, minute);
   const hasBookings = snapshot.reservations.length > 0 || snapshot.holds.length > 0;
+  const service = hasBookings ? day.services.find(containing(minute)) : undefined;
   const end = hasBookings
     ? (requestedEnd ??
-      new Date(start.getTime() + estimateDuration(partySize, snapshot.settings) * MS_PER_MINUTE))
+      new Date(
+        start.getTime() +
+          estimateDurationForService(partySize, snapshot.settings, service) * MS_PER_MINUTE
+      ))
     : start;
-  const buffer =
-    !hasBookings || skipBuffer
-      ? undefined
-      : conflictBufferForV2(snapshot, day.services.find(containing(minute)));
+  const buffer = !hasBookings || skipBuffer ? undefined : conflictBufferForV2(snapshot, service);
   const matches: ResolvedCombinationMatch[] = [];
   for (const combo of suitable) {
     const tableIds = [...new Set(combo.tableIds)].sort();
@@ -1022,18 +1027,25 @@ const RUN_V2: Record<GateId, (context: PipelineContextV2) => GateOutcome> = {
   },
   service_filter({ service, request, snapshot }) {
     if (!service) return skip("no_service_at_time");
-    const maxPartySize = snapshot.settings?.maxPartySize ?? null;
-    const facts = {
+    const venueMax = snapshot.settings?.maxPartySize ?? null;
+    const serviceMax = service.partyRange?.max ?? null;
+    const maxPartySize =
+      venueMax !== null && serviceMax !== null
+        ? Math.min(venueMax, serviceMax)
+        : (serviceMax ?? venueMax);
+    const minPartySize = service.partyRange?.min ?? null;
+    const facts: GateFacts = {
       venueServiceId: service.venueServiceId,
       serviceName: service.name,
       channel: request.channel,
       partySize: request.partySize,
       maxPartySize,
+      ...(minPartySize !== null ? { minPartySize } : {}),
     };
     if (!service.bookingTypes.includes(request.channel)) return stop("channel_not_offered", facts);
-    return maxPartySize !== null && request.partySize > maxPartySize
-      ? soft("party_size", facts)
-      : pass(facts);
+    const overMax = maxPartySize !== null && request.partySize > maxPartySize;
+    const underMin = minPartySize !== null && request.partySize < minPartySize;
+    return overMax || underMin ? soft("party_size", facts) : pass(facts);
   },
   seating_times({ service, request, minute, serviceDate, snapshot }) {
     if (!service) return stop("outside_service", { minute });

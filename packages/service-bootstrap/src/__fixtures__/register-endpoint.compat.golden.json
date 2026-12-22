@@ -164,7 +164,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "4a84dd8df1124045f905718de096ff5e003f4a15c41e37649bfbeb05f800fc14",
-    "responseSha256": "60ad31a150033f6a800f2e9022e0e9810a6727a80d563bb5cc03df109cbdaa42"
+    "responseSha256": "6e7edd28abb6a0c923248801ad67a510ddb577743788637a84bf1742566af379"
   },
   "availabilityConfigEndpoints.putConfig": {
     "method": "PUT",
@@ -175,7 +175,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "38cd1330413d1c8e355b3c5b2d89cd16e5f755e7cc14a02e9b8710ab49d2fad9",
+    "requestSha256": "a0e57afa9b95fc04ed5b143268491626ff4b3c4945ba2a2ab11235682b6ea5af",
     "responseSha256": "e87a4fd4dbb014c4065b8ff6b243789a904a091cdfaef21232083773d93d6e52"
   },
   "availabilityConfigEndpoints.closureImpact": {
@@ -245,7 +245,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "64dca9fbac122a8b6dc6336f78281d28b5c326fe422fc6cb2a88b67a560aac4b",
+    "requestSha256": "0455cf1addfcf7abe973324dea97dfb126c9eb8a3934a2adbfb09b2d2fe41ec0",
     "responseSha256": "055eab0371ebfae2a040a7f733c880eec252f31a82305c3a5fc9b485082dc209"
   },
   "availabilityConfigEndpoints.listClosures": {
@@ -397,7 +397,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "4a84dd8df1124045f905718de096ff5e003f4a15c41e37649bfbeb05f800fc14",
-    "responseSha256": "b232dfe6061604351e85c72da73658ea2d4cc2f98a9f782364d7ea7feaba395c"
+    "responseSha256": "b3f47d19fc69f59512283edbb822b8c7d3c413421e4feb77c1c8e5e43cf9dab7"
   },
   "availabilityConfigEndpoints.putConfigV2": {
     "method": "PUT",
@@ -408,7 +408,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "5bb0dd775b86a8687d1ee444a5f46c9f2d4cd4e9615ae1dbda10ef39848acf9a",
+    "requestSha256": "34a89753a6401fe513b6f2800d2b3fe54b04a7a2d1108f56c53222a360033b14",
     "responseSha256": "a405928bae10e7099963dfced1311bd329d25f27ff649456e3689070fd6cb81e"
   },
   "availabilityConfigEndpoints.previewAvailabilityV2": {
@@ -420,7 +420,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "55c829c4d5af56ac3a42939072c6375c49aae0fa3f9eadfc5aae85b7bb83795a",
+    "requestSha256": "4b70cc7d99abab147eed3975305450e5965be894b3a89e7ffb0ff6afed6cb1c3",
     "responseSha256": "6c8a56bcbab4baef3b6b95f86ab7d9d6726e17316abeeb52ee7b41344a2a931e"
   },
   "availabilityConfigEndpoints.closureImpactV2": {
@@ -432,7 +432,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "33666b2cc4b30e1ab817377aefe7764b6e2ec0572d8436aaa05f68d7f6134e32",
+    "requestSha256": "5bd35298520abd0c44c290d1eea2af5d6cd6d30891c7669650fa390b7f625a04",
     "responseSha256": "77d5a5f31bc3e9d94d952ec737ab4bd33113650f0423e27b27a317350ace66de"
   },
   "availabilityConfigEndpoints.createClosureV2": {
@@ -444,7 +444,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "53f50fb04236b339d0d1eedbdf6a481bcab1fb1635c55aaad99863e057049959",
+    "requestSha256": "5ad4585a5a3fbf612afa3b328dc8fa876da6b5982a9b89b1f53952b5590a6110",
     "responseSha256": "04e153ae140c51c04a27e742155657389e00f5a03969e9bd0cb640357a5f3af7"
   },
   "availabilityConfigEndpoints.createClosuresV2": {
@@ -456,7 +456,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "ad598b500ce97cc919b370c93141d712cd3369ef778dc13e27693696b8f32118",
+    "requestSha256": "90decf83aaecd2ebf9835ff2721eefb5009716e4367ea4a6498ded86f47b925e",
     "responseSha256": "158cd7b6f0892d0989cc20c8780aa2934860bb72f26b4c72de48f1104359dcdb"
   },
   "availabilityConfigEndpoints.reopenClosureV2": {
@@ -468,7 +468,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "bfde50785ff1c770f154e25eaafcac924735383c3656eb6869ad22fe0bf75a8c",
+    "requestSha256": "0185bc51e91d783f3a706b98bd7b9179a9c792881780dd2dbd2b8ff154606c7b",
     "responseSha256": "12500ae64769278652fe01d020fc2dfbfcd11fb2c2d84af6aac3154e8fb7a8ab"
   },
   "holidayDecisionEndpoints.list": {

@@ -432,4 +432,75 @@ describe("AvailabilityExceptionsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
+
+  it("edits and clears per-service partyRange and durationRules on different_hours exceptions (#12842)", async () => {
+    const withDifferentHours: AvailabilityConfigV2State = {
+      ...BASE_V2,
+      config: {
+        ...BASE_V2.config,
+        dateExceptions: [
+          {
+            id: "ex-vday",
+            kind: "different_hours",
+            startsOn: "2027-02-14",
+            endsOn: "2027-02-14",
+            services: {
+              version: 1,
+              services: [
+                {
+                  venueServiceId: "svc-dinner",
+                  opensAt: 1020,
+                  lastSeatingAt: 1260,
+                  closesAt: 1380,
+                  seating: { version: 1, interval: 15 },
+                  bookingTypes: ["online", "phone"],
+                  rules: {
+                    version: 1,
+                    partyRange: { min: 2, max: 4 },
+                    durationRules: [{ minPartySize: 1, maxPartySize: 4, durationMinutes: 120 }],
+                  },
+                },
+              ],
+            },
+            source: "manual",
+          },
+        ],
+      },
+    };
+    useConfigV2.mockReturnValue({
+      data: withDifferentHours,
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderPage();
+
+    // Edit existing values
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Max party size"), { target: { value: "6" } });
+    fireEvent.change(screen.getByLabelText("Minutes"), { target: { value: "135" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save exception" }));
+
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
+    expect(
+      createClosure.mock.calls[0]?.[0]?.body.target.exception.services.services[0].rules
+    ).toEqual({
+      version: 1,
+      partyRange: { min: 2, max: 6 },
+      durationRules: [{ minPartySize: 1, maxPartySize: 4, durationMinutes: 135 }],
+    });
+
+    // Clear both fields
+    createClosure.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Min party size"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Max party size"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Clear turn time rules" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save exception" }));
+
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
+    expect(
+      createClosure.mock.calls[0]?.[0]?.body.target.exception.services.services[0].rules
+    ).toBeUndefined();
+  });
 });

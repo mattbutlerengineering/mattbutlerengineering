@@ -1,8 +1,11 @@
 import { z } from "zod";
 import {
+  DurationRuleSchema,
   GUEST_MESSAGE_MAX_LENGTH,
   MAX_BUFFER_MINUTES,
+  MAX_DURATION_RULES,
   MinuteSchema,
+  PartyRangeSchema,
   RULE_BOOKING_TYPES,
   SERVICE_BOOKING_TYPES,
   ServiceDateSchema,
@@ -67,8 +70,9 @@ export const BlockWindowV2Schema = z.strictObject({
 
 /**
  * Per-service rules bundle stored on `weekly_schedule_services.rules` and
- * `date_exceptions.services[].rules`. Carries existing `pacing` and `#10482`
- * `bufferMinutes` (`0..120`, absent reads as `0`).
+ * `date_exceptions.services[].rules`. Carries existing `pacing`, `#10482`
+ * `bufferMinutes` (`0..120`, absent reads as `0`), and `#12842` `partyRange`
+ * and `durationRules`.
  */
 export const ServiceRulesV2Schema = z.strictObject({
   version: z.literal(1).optional(),
@@ -80,6 +84,10 @@ export const ServiceRulesV2Schema = z.strictObject({
     .optional(),
   /** Minutes a table stays empty after a booking of this service ends; absent reads as 0. */
   bufferMinutes: z.number().int().min(0).max(MAX_BUFFER_MINUTES).optional(),
+  /** Tightens acceptable party sizes for this service; `max` may never exceed `Venue.settings.maxPartySize`. */
+  partyRange: PartyRangeSchema.optional(),
+  /** Per-service turn-time rules; absent or empty falls back identically to `Venue.settings.durationRules`. */
+  durationRules: z.array(DurationRuleSchema).max(MAX_DURATION_RULES).optional(),
 });
 
 const ServiceHoursV2Fields = {

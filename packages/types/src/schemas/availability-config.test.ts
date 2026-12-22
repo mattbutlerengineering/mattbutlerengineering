@@ -310,6 +310,31 @@ describe("ServiceRulesSchema", () => {
     expect(ServiceRulesSchema.safeParse({ bufferMinutes: 0 }).success).toBe(true);
   });
 
+  it("keeps a service's partyRange and durationRules (#12842)", () => {
+    const rules = {
+      version: 1,
+      partyRange: { min: 2, max: 6 },
+      durationRules: [
+        { minPartySize: 1, maxPartySize: 4, durationMinutes: 90 },
+        { minPartySize: 5, maxPartySize: 6, durationMinutes: 120 },
+      ],
+    };
+    expect(ScheduleServiceSchema.parse({ ...DINNER, rules }).rules).toEqual(rules);
+    expect(ServiceRulesSchema.safeParse({ partyRange: { min: 2 } }).success).toBe(true);
+    expect(ServiceRulesSchema.safeParse({ partyRange: { max: 4 } }).success).toBe(true);
+    expect(ServiceRulesSchema.safeParse({ partyRange: {} }).success).toBe(true);
+    expect(ServiceRulesSchema.safeParse({ durationRules: [] }).success).toBe(true);
+    expect(
+      ServiceRulesSchema.safeParse({
+        durationRules: Array.from({ length: 20 }, (_, i) => ({
+          minPartySize: i + 1,
+          maxPartySize: i + 1,
+          durationMinutes: 90,
+        })),
+      }).success
+    ).toBe(true);
+  });
+
   it.each([
     ["a negative buffer", { version: 1, bufferMinutes: -1 }],
     ["a buffer over the maximum", { version: 1, bufferMinutes: 121 }],
@@ -317,6 +342,38 @@ describe("ServiceRulesSchema", () => {
     ["a later version", { version: 2 }],
     ["zero covers", { version: 1, pacing: { covers: 0, windowMinutes: 30 } }],
     ["a missing window", { version: 1, pacing: { covers: 4 } }],
+    ["partyRange.min < 1", { version: 1, partyRange: { min: 0 } }],
+    ["partyRange.max < 1", { version: 1, partyRange: { max: 0 } }],
+    ["partyRange.min > partyRange.max", { version: 1, partyRange: { min: 6, max: 4 } }],
+    ["fractional partyRange.min", { version: 1, partyRange: { min: 2.5 } }],
+    ["unknown partyRange key", { version: 1, partyRange: { min: 2, extra: 3 } }],
+    [
+      "durationRules minPartySize > maxPartySize",
+      { version: 1, durationRules: [{ minPartySize: 5, maxPartySize: 2, durationMinutes: 90 }] },
+    ],
+    [
+      "durationRules durationMinutes < 1",
+      { version: 1, durationRules: [{ minPartySize: 1, maxPartySize: 2, durationMinutes: 0 }] },
+    ],
+    [
+      "durationRules durationMinutes > 480",
+      { version: 1, durationRules: [{ minPartySize: 1, maxPartySize: 2, durationMinutes: 481 }] },
+    ],
+    [
+      "durationRules fractional durationMinutes",
+      { version: 1, durationRules: [{ minPartySize: 1, maxPartySize: 2, durationMinutes: 75.5 }] },
+    ],
+    [
+      "durationRules exceeding MAX_DURATION_RULES (21 entries)",
+      {
+        version: 1,
+        durationRules: Array.from({ length: 21 }, (_, i) => ({
+          minPartySize: i + 1,
+          maxPartySize: i + 1,
+          durationMinutes: 90,
+        })),
+      },
+    ],
     ["an unknown key", { version: 1, turnTimes: {} }],
   ])("rejects %s", (_name, rules) => {
     expect(ServiceRulesSchema.safeParse(rules).success).toBe(false);

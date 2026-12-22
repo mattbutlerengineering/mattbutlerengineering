@@ -662,4 +662,142 @@ describe("ADR-041 Stage 4 V2 conflict validation & ClosureOutcome linking", () =
     expect(createdWssIds.length).toBeGreaterThan(0);
     expect(createdWssIds.every((id) => /^wss_[0-9a-f-]{36}$/.test(id))).toBe(true);
   });
+
+  it("refuses partyRange.max exceeding Venue.settings.maxPartySize on save (#12842)", async () => {
+    const w = createV2World();
+    const { client, tx } = v2Client(w);
+    tx.venue.findUnique.mockResolvedValue({
+      ianaTimezone: "UTC",
+      settings: { maxPartySize: 6 },
+      operatingHours: null,
+      availabilityVersion: w.version,
+      hostEmergencyClose: false,
+    });
+
+    const outcome = await saveAvailabilityConfigV2(
+      {
+        venueId: "v1",
+        actorId: "mgr-1",
+        body: {
+          expectedVersion: 4,
+          changes: {
+            upsert: {
+              weeklyScheduleServices: [
+                {
+                  id: "wss-1",
+                  weeklyScheduleId: "ws-default",
+                  venueServiceId: "vs-dinner",
+                  weekday: 1,
+                  opensAt: 1020,
+                  lastSeatingAt: 1260,
+                  closesAt: 1380,
+                  seating: { version: 1, interval: 15 },
+                  bookingTypes: ["online", "phone"],
+                  rules: { version: 1, partyRange: { min: 2, max: 8 } },
+                },
+              ],
+            },
+            remove: {},
+          },
+        },
+        now: NOW,
+      },
+      client
+    );
+
+    expect(outcome.kind).toBe("invalid");
+    if (outcome.kind !== "invalid") throw new Error("expected invalid");
+    expect(outcome.issues).toEqual([
+      expect.objectContaining({
+        code: "party_range_exceeds_venue_max",
+        path: expect.stringContaining("rules.partyRange.max"),
+      }),
+    ]);
+  });
+
+  it("round-trips partyRange and durationRules on weeklyScheduleServices and dateExceptions (#12842)", async () => {
+    const w = createV2World();
+    const { client, tx } = v2Client(w);
+    tx.venue.findUnique.mockResolvedValue({
+      ianaTimezone: "UTC",
+      settings: { maxPartySize: 8 },
+      operatingHours: null,
+      availabilityVersion: w.version,
+      hostEmergencyClose: false,
+    });
+    const savedRules = {
+      version: 1 as const,
+      partyRange: { min: 2, max: 6 },
+      durationRules: [{ minPartySize: 1, maxPartySize: 4, durationMinutes: 105 }],
+    };
+
+    const outcome = await saveAvailabilityConfigV2(
+      {
+        venueId: "v1",
+        actorId: "mgr-1",
+        body: {
+          expectedVersion: 4,
+          changes: {
+            upsert: {
+              weeklyScheduleServices: [
+                {
+                  id: "wss-1",
+                  weeklyScheduleId: "ws-default",
+                  venueServiceId: "vs-dinner",
+                  weekday: 1,
+                  opensAt: 1020,
+                  lastSeatingAt: 1260,
+                  closesAt: 1380,
+                  seating: { version: 1, interval: 15 },
+                  bookingTypes: ["online", "phone"],
+                  rules: savedRules,
+                },
+              ],
+              dateExceptions: [
+                {
+                  id: "ex-special",
+                  kind: "different_hours",
+                  startsOn: "2027-02-14",
+                  endsOn: "2027-02-14",
+                  services: {
+                    version: 1,
+                    services: [
+                      {
+                        venueServiceId: "vs-dinner",
+                        opensAt: 1020,
+                        lastSeatingAt: 1260,
+                        closesAt: 1380,
+                        seating: { version: 1, interval: 15 },
+                        bookingTypes: ["online", "phone"],
+                        rules: savedRules,
+                      },
+                    ],
+                  },
+                  source: "manual",
+                },
+              ],
+            },
+            remove: {},
+          },
+        },
+        now: NOW,
+      },
+      client
+    );
+
+    expect(outcome).toMatchObject({ kind: "saved", version: 5 });
+    expect(tx.weeklyScheduleService.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "wss-1" },
+        data: expect.objectContaining({ rules: savedRules }),
+      })
+    );
+    expect(w.dateExceptions[0]).toMatchObject({
+      id: "ex-special",
+      services: {
+        version: 1,
+        services: [expect.objectContaining({ rules: savedRules })],
+      },
+    });
+  });
 });

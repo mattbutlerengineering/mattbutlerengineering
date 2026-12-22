@@ -368,6 +368,76 @@ describe("availabilityService.generateTimeSlots", () => {
     expect(longUnavailable).toBeGreaterThanOrEqual(shortUnavailable);
   });
 
+  it("lets staff durationOverride beat per-service durationRules without mutating config (#12842)", async () => {
+    const serviceRules = {
+      version: 1 as const,
+      durationRules: [{ minPartySize: 1, maxPartySize: 4, durationMinutes: 150 }],
+    };
+    const scheduleServiceRow = {
+      id: "ss-dinner",
+      venueId: VENUE_ID,
+      scheduleId: "sch-regular",
+      venueServiceId: "vs-dinner",
+      opensAt: 1020, // 17:00
+      lastSeatingAt: 1200, // 20:00
+      closesAt: 1320, // 22:00
+      seating: { version: 1, interval: 60 },
+      bookingTypes: ["online", "phone"],
+      weekdays: [],
+      dayHours: { version: 1, sets: [] },
+      rules: serviceRules,
+    };
+    vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce(makePrismaVenue() as never);
+    vi.mocked(prisma.table.findMany).mockResolvedValueOnce([makePrismaTable()] as never);
+    vi.mocked(prisma.schedule.findMany).mockResolvedValueOnce([
+      {
+        id: "sch-regular",
+        venueId: VENUE_ID,
+        name: "Regular",
+        kind: "regular",
+        isRegular: true,
+        archivedAt: null,
+      },
+    ] as never);
+    vi.mocked(prisma.venueService.findMany).mockResolvedValueOnce([
+      { id: "vs-dinner", venueId: VENUE_ID, name: "Dinner", position: 0, archivedAt: null },
+    ] as never);
+    vi.mocked(prisma.scheduleService.findMany).mockResolvedValueOnce([scheduleServiceRow] as never);
+    vi.mocked(prisma.scheduleAssignment.findMany).mockResolvedValueOnce([
+      {
+        id: "as-1",
+        venueId: VENUE_ID,
+        scheduleId: "sch-regular",
+        weekdays: [0, 1, 2, 3, 4, 5, 6],
+        startsOn: null,
+        endsOn: null,
+        precedence: 0,
+      },
+    ] as never);
+    // Existing booking 18:00-19:00 EDT (22:00-23:00Z) on table-1.
+    // 17:00 EDT (21:00Z):
+    // - service durationRules (150 min) -> ends 19:30 -> CONFLICTS
+    // - staff durationOverride (30 min) -> ends 17:30 -> AVAILABLE
+    vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([
+      {
+        id: "res-1",
+        tableId: "table-1",
+        startTime: new Date("2026-05-05T22:00:00Z"),
+        endTime: new Date("2026-05-05T23:00:00Z"),
+        partySize: 2,
+      },
+    ] as never);
+    vi.mocked(prisma.reservationHold.findMany).mockResolvedValueOnce([] as never);
+
+    const slots = await availabilityService.generateTimeSlots(VENUE_ID, "2026-05-05", 2, 30);
+    const fivePm = slots.find((s) => s.time === "2026-05-05T21:00:00.000Z");
+    expect(fivePm?.available).toBe(true);
+    // Original stored rules object must remain unmutated.
+    expect(scheduleServiceRow.rules.durationRules).toEqual([
+      { minPartySize: 1, maxPartySize: 4, durationMinutes: 150 },
+    ]);
+  });
+
   it("includes available tables in slot when tables are free", async () => {
     vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce(makePrismaVenue() as never);
     vi.mocked(prisma.table.findMany).mockResolvedValueOnce([makePrismaTable()] as never);

@@ -9,7 +9,7 @@ import {
 import {
   checkTableConflict,
   type ConflictBuffer,
-  estimateDuration,
+  estimateDurationForService,
   filterSuitableTables,
   type EngineSettings,
   type HoldSlim,
@@ -242,12 +242,14 @@ function freeTables(
   if (!hasBookings) {
     return blocked.size === 0 ? suitable : suitable.filter((t) => !blocked.has(t.id));
   }
+  const service = day.services.find(containing(minute));
   const end =
     requestedEnd ??
-    new Date(start.getTime() + estimateDuration(partySize, snapshot.settings) * MS_PER_MINUTE);
-  const buffer = skipBuffer
-    ? undefined
-    : conflictBufferFor(snapshot, day.services.find(containing(minute)));
+    new Date(
+      start.getTime() +
+        estimateDurationForService(partySize, snapshot.settings, service) * MS_PER_MINUTE
+    );
+  const buffer = skipBuffer ? undefined : conflictBufferFor(snapshot, service);
   return suitable.filter(
     (t) =>
       !blocked.has(t.id) &&
@@ -307,14 +309,15 @@ export function freeCombinations(
   if (suitable.length === 0) return [];
   const blocked = blockedTables(day, minute);
   const hasBookings = snapshot.reservations.length > 0 || snapshot.holds.length > 0;
+  const service = hasBookings ? day.services.find(containing(minute)) : undefined;
   const end = hasBookings
     ? (requestedEnd ??
-      new Date(start.getTime() + estimateDuration(partySize, snapshot.settings) * MS_PER_MINUTE))
+      new Date(
+        start.getTime() +
+          estimateDurationForService(partySize, snapshot.settings, service) * MS_PER_MINUTE
+      ))
     : start;
-  const buffer =
-    !hasBookings || skipBuffer
-      ? undefined
-      : conflictBufferFor(snapshot, day.services.find(containing(minute)));
+  const buffer = !hasBookings || skipBuffer ? undefined : conflictBufferFor(snapshot, service);
   const matches: ResolvedCombinationMatch[] = [];
   for (const combo of suitable) {
     const tableIds = [...new Set(combo.tableIds)].sort();

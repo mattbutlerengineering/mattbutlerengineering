@@ -94,6 +94,35 @@ export const RepeatSchema = z.object({
 /** The longest buffer a service may set between seatings. */
 export const MAX_BUFFER_MINUTES = 120;
 
+/** Longest turn-time duration a single per-service duration rule may set (minutes). */
+export const MAX_DURATION_RULE_MINUTES = 480;
+
+/** Maximum number of turn-time duration rules allowed on a single service (#12842). */
+export const MAX_DURATION_RULES = 20;
+
+/** Per-service party size range tightening `Venue.settings.maxPartySize` (ADR-041, #12842). */
+export const PartyRangeSchema = z
+  .strictObject({
+    min: z.number().int().min(1).optional(),
+    max: z.number().int().min(1).optional(),
+  })
+  .refine((r) => r.min === undefined || r.max === undefined || r.min <= r.max, {
+    message: "min must be less than or equal to max",
+    path: ["max"],
+  });
+
+/** One turn-time rule mapping a party-size bracket to its seated duration in minutes (#12842). */
+export const DurationRuleSchema = z
+  .strictObject({
+    minPartySize: z.number().int().min(1),
+    maxPartySize: z.number().int().min(1),
+    durationMinutes: z.number().int().min(1).max(MAX_DURATION_RULE_MINUTES),
+  })
+  .refine((r) => r.minPartySize <= r.maxPartySize, {
+    message: "minPartySize must be less than or equal to maxPartySize",
+    path: ["maxPartySize"],
+  });
+
 export const ServiceRulesSchema = z.strictObject({
   version: z.literal(1).optional(),
   pacing: z
@@ -104,6 +133,10 @@ export const ServiceRulesSchema = z.strictObject({
     .optional(),
   /** Minutes a table stays empty after a booking of this service ends; absent reads as 0. */
   bufferMinutes: z.number().int().min(0).max(MAX_BUFFER_MINUTES).optional(),
+  /** Tightens acceptable party sizes for this service; `max` may never exceed `Venue.settings.maxPartySize`. */
+  partyRange: PartyRangeSchema.optional(),
+  /** Per-service turn-time rules; absent or empty falls back identically to `Venue.settings.durationRules`. */
+  durationRules: z.array(DurationRuleSchema).max(MAX_DURATION_RULES).optional(),
 });
 
 const ServiceHoursFields = {
@@ -242,6 +275,7 @@ export const AvailabilityConfigSchema = z.object({
 });
 
 export type DayHoursSet = z.infer<typeof DayHoursSetSchema>;
+export type PartyRange = z.infer<typeof PartyRangeSchema>;
 export type ServiceRules = z.infer<typeof ServiceRulesSchema>;
 export type DayHours = z.infer<typeof DayHoursSchema>;
 export type Seating = z.infer<typeof SeatingSchema>;

@@ -760,4 +760,80 @@ describe("validateConfigV2", () => {
       expect(issues.map((i) => i.code)).toEqual(["ends_before_start", "window_ends_before_start"]);
     });
   });
+
+  describe("per-service partyRange tightening invariant (#12842)", () => {
+    it("refuses partyRange.max above venueMaxPartySize on WeeklyScheduleService", () => {
+      const issues = validateConfigV2(
+        baseConfig({
+          weeklyScheduleServices: [
+            {
+              ...LUNCH_ROW,
+              rules: { version: 1, partyRange: { min: 2, max: 10 } },
+            },
+            DINNER_ROW,
+          ],
+        }),
+        { venueMaxPartySize: 8 }
+      );
+      expect(issues).toEqual([
+        expect.objectContaining({
+          path: "weeklyScheduleServices[0].rules.partyRange.max",
+          code: "party_range_exceeds_venue_max",
+        }),
+      ]);
+    });
+
+    it("refuses partyRange.max above venueMaxPartySize on DateException different_hours services", () => {
+      const issues = validateConfigV2(
+        baseConfig({
+          dateExceptions: [
+            {
+              id: "de-valentine",
+              kind: "different_hours",
+              startsOn: "2027-02-14",
+              endsOn: "2027-02-14",
+              services: {
+                version: 1,
+                services: [
+                  {
+                    venueServiceId: "vs-dinner",
+                    opensAt: 1020,
+                    lastSeatingAt: 1260,
+                    closesAt: 1380,
+                    seating: { version: 1, interval: 15 },
+                    bookingTypes: ["online", "phone"],
+                    rules: { version: 1, partyRange: { max: 12 } },
+                  },
+                ],
+              },
+              source: "manual",
+            },
+          ],
+        }),
+        { venueMaxPartySize: 8 }
+      );
+      expect(issues).toEqual([
+        expect.objectContaining({
+          path: "dateExceptions[0].services.services[0].rules.partyRange.max",
+          code: "party_range_exceeds_venue_max",
+        }),
+      ]);
+    });
+
+    it("accepts partyRange.max equal to or below venueMaxPartySize", () => {
+      const issues = validateConfigV2(
+        baseConfig({
+          weeklyScheduleServices: [
+            {
+              ...LUNCH_ROW,
+              rules: { version: 1, partyRange: { min: 2, max: 8 } },
+            },
+            DINNER_ROW,
+          ],
+        }),
+        { venueMaxPartySize: 8 }
+      );
+      expect(issues).toEqual([]);
+    });
+  });
 });

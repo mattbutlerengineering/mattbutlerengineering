@@ -6385,6 +6385,24 @@
       "loading": "Cargando disponibilidad…",
       "overlaps": "Se solapa con {{span}}.",
       "conflictRefresh": "Otro cambio entra en conflicto con estas fechas. Actualiza para revisarlo."
+    },
+    "serviceRules": {
+      "partyRangeHint": "Rango de tamaño de grupo (opcional). El máximo solo puede reducir el límite del local.",
+      "partyMin": "Grupo mínimo",
+      "partyMax": "Grupo máximo",
+      "durationRulesHint": "Tiempos de rotación por grupo (opcional). Déjalo vacío para usar los del local.",
+      "durationMinParty": "Desde comensales",
+      "durationMaxParty": "Hasta comensales",
+      "durationMinutes": "Minutos",
+      "addDurationRule": "Agregar regla de tiempo",
+      "removeDurationRule": "Quitar regla de tiempo {{index}}",
+      "clearDurationRules": "Limpiar reglas de tiempo",
+      "exceptionServicesHeading": "Ajustes por servicio",
+      "errors": {
+        "partyRangeOrder": "El grupo mínimo no puede superar al máximo.",
+        "durationRuleIncomplete": "Completa todos los campos de cada regla o elimínala.",
+        "durationRuleOrder": "Desde comensales no puede superar a hasta comensales."
+      }
     }
   }
 }

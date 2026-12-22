@@ -91,6 +91,7 @@ export {
   checkPacingForSlot,
   checkTableConflict,
   estimateDuration,
+  estimateDurationForService,
   filterSuitableTables,
   overlapWindow,
   selectBestTable,
@@ -188,6 +189,7 @@ export {
   type ConfigIssueCodeV2,
   type ConfigIssueV2,
   type SharedBlockTarget,
+  type ValidateConfigV2Options,
 } from "./validate-config-v2.js";
 export {
   foldV1ToV2,
