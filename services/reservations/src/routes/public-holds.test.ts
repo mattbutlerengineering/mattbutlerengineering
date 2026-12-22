@@ -23,6 +23,7 @@ const holdService = {
   confirm: vi.fn(),
   getById: vi.fn(),
   getVenueId: vi.fn(),
+  peekSlot: vi.fn().mockResolvedValue(null),
   maybeCleanup: vi.fn(),
   cleanupExpired: vi.fn(),
 } as unknown as DomainServices["holdService"];
@@ -422,6 +423,7 @@ describe("DELETE /public/v1/venues/:slug/holds/:holdId", () => {
     vi.clearAllMocks();
     depositService.getByHoldId.mockResolvedValue(null);
     vi.mocked(holdService.getVenueId).mockResolvedValue("venue_1");
+    vi.mocked(holdService.peekSlot).mockResolvedValue(null);
   });
 
   it("returns 401 when the x-session-id header is missing (no ID-only release)", async () => {
@@ -501,7 +503,7 @@ describe("DELETE /public/v1/venues/:slug/holds/:holdId", () => {
     expect(holdService.release).toHaveBeenCalledWith("hold_1", "sess_1");
   });
 
-  it("returns 204 without calling getById or release when hold belongs to another venue", async () => {
+  it("returns 204 without calling peekSlot, getById, or release when hold belongs to another venue", async () => {
     vi.mocked(holdService.getVenueId).mockResolvedValueOnce("venue_other");
 
     const response = await app.inject({
@@ -511,6 +513,22 @@ describe("DELETE /public/v1/venues/:slug/holds/:holdId", () => {
     });
 
     expect(response.statusCode).toBe(204);
+    expect(holdService.peekSlot).not.toHaveBeenCalled();
+    expect(holdService.getById).not.toHaveBeenCalled();
+    expect(holdService.release).not.toHaveBeenCalled();
+  });
+
+  it("returns 204 without calling peekSlot, getById, or release when hold does not exist", async () => {
+    vi.mocked(holdService.getVenueId).mockResolvedValueOnce(null);
+
+    const response = await app.inject({
+      method: "DELETE",
+      url: "/public/v1/venues/the-oak-table/holds/hold_missing",
+      headers: { "x-session-id": "sess_1" },
+    });
+
+    expect(response.statusCode).toBe(204);
+    expect(holdService.peekSlot).not.toHaveBeenCalled();
     expect(holdService.getById).not.toHaveBeenCalled();
     expect(holdService.release).not.toHaveBeenCalled();
   });
@@ -1373,6 +1391,7 @@ describe("DELETE /public/v1/venues/:slug/holds/:holdId releases the hold's depos
     resetRateLimitState();
     vi.clearAllMocks();
     vi.mocked(holdService.getVenueId).mockResolvedValue("venue_1");
+    vi.mocked(holdService.peekSlot).mockResolvedValue(null);
   });
 
   it("voids an authorised deposit of the caller's own hold before releasing it", async () => {

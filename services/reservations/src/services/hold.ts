@@ -390,7 +390,7 @@ export const holdService = {
     // next sweep. Only holds whose release succeeded are deleted, by id, so a hold that expired
     // after this read (and was never released) is not swept away with its deposit still live.
     const expired = await prisma.reservationHold.findMany({
-      where: { expiresAt: { lt: new Date() }, ...(venueId ? { venueId } : {}) },
+      where: { expiresAt: { lt: new Date() }, ...(venueId !== undefined ? { venueId } : {}) },
       select: { id: true, venueId: true },
       orderBy: { expiresAt: "asc" },
       take: CLEANUP_BATCH_SIZE,
