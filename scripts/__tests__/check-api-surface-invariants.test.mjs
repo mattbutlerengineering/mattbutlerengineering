@@ -213,14 +213,26 @@ describe("API_SURFACE_PROBES", () => {
     }
   });
 
-  it("covers the venue-create regression at BOTH stages that were ungoverned", () => {
+  it("covers the venue-create regression with both invalid-body and valid-body probes", () => {
     const venueCreate = API_SURFACE_PROBES.filter(
       (p) => p.method === "POST" && p.path === "/api/v1/venues"
     );
-    // Validation answers 400 before any preHandler; requireAuth answers 401
-    // after it. They are separate stages and only one of them is exercised by
-    // a schema-valid body, so both need their own probe.
-    expect(venueCreate.map((p) => p.expectStatus).sort()).toEqual([400, 401]);
+    // requireAuth runs in preValidation (before Ajv schema validation, #13093),
+    // so both invalid-body and schema-valid unauthenticated requests answer 401
+    // without leaking schema errors and must still carry x-ratelimit-limit.
+    expect(venueCreate.map((p) => p.name).sort()).toEqual([
+      "venue-create:auth-stage",
+      "venue-create:validation-stage",
+    ]);
+    expect(venueCreate.map((p) => p.expectStatus)).toEqual([401, 401]);
+  });
+
+  it("expects 401 for unauthenticated guests-list without query params (#13085)", () => {
+    const probe = API_SURFACE_PROBES.find((p) => p.name === "guests-list:validation-stage");
+    expect(probe).toBeDefined();
+    expect(probe.method).toBe("GET");
+    expect(probe.path).toBe("/api/v1/guests");
+    expect(probe.expectStatus).toBe(401);
   });
 
   it("covers sibling routes, so a service-wide limiter regression is caught too", () => {
@@ -413,13 +425,13 @@ describe("runner exit codes", () => {
         (p) => new URL(p.path, "http://x").pathname === path && p.method === req.method
       );
       // POST /api/v1/venues has two probes on one path/method, split by whether
-      // the body is schema-valid -- mirror Fastify's validation-before-auth
-      // ordering so the fixture answers each one the way production does.
+      // the body is schema-valid; both now expect 401 because requireAuth runs
+      // in preValidation before Ajv (#13093).
       let body = "";
       req.on("data", (c) => (body += c));
       req.on("end", () => {
         // Two probes can share a path+method for two different reasons: they
-        // split on the request body (venue-create's validation vs auth stage),
+        // split on the request body (venue-create's invalid vs valid body),
         // or they split on the ORIGIN (the reachability pair, identical except
         // for which host they ask). Only the first is distinguishable from
         // inside one fixture server, and the second does not need to be --
@@ -427,7 +439,9 @@ describe("runner exit codes", () => {
         const probe =
           matches.length > 1
             ? (matches.find((p) =>
-                body.includes("ianaTimezone") ? p.expectStatus === 401 : p.expectStatus === 400
+                body.includes("ianaTimezone")
+                  ? p.name === "venue-create:auth-stage"
+                  : p.name === "venue-create:validation-stage"
               ) ?? matches[0])
             : matches[0];
         if (!probe) return res.writeHead(404).end();

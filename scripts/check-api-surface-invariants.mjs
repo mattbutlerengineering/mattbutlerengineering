@@ -72,9 +72,10 @@ export const API_SURFACE_PROBES = [
     method: "POST",
     path: "/api/v1/venues",
     body: { nope: true },
-    // Schema validation runs before every preHandler, so this is the cheapest
-    // way to reach the service anonymously and the stage that was ungoverned.
-    expectStatus: 400,
+    // requireAuth now runs in preValidation (before Ajv schema validation,
+    // #13093), so an invalid body answers 401 without leaking schema errors
+    // and remains the cheapest unauthenticated probe on the rate limiter.
+    expectStatus: 401,
     requireHeaders: ["x-ratelimit-limit"],
   },
   {
@@ -166,11 +167,10 @@ export const API_SURFACE_PROBES = [
     name: "guests-list:validation-stage",
     method: "GET",
     path: "/api/v1/guests",
-    // 400, not 401: this route validates its required `venueId` query param
-    // before requireAuth runs, so anonymous callers stop at validation. That
-    // is precisely the stage that lost its bound on the venue route, which
-    // makes it worth covering on a third path.
-    expectStatus: 400,
+    // 401, not 400: requireAuth now runs in preValidation before schema
+    // validation (#13085), so anonymous callers without `venueId` stop at auth
+    // without leaking schema errors while staying bounded by the rate limiter.
+    expectStatus: 401,
     requireHeaders: ["x-ratelimit-limit"],
   },
 ];
