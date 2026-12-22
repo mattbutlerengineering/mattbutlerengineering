@@ -307,7 +307,9 @@ jobs:
           if [ "$HEALTH_STATUS" = "degraded" ]; then
             LABEL="audit"
           fi
-          COUNT=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label "$LABEL" --label "auto-health" --json number --jq 'length')
+          # routine-liveness.mjs shares the `auto-health` label (#9072); match only
+          # this workflow's own System Health Alert issues.
+          COUNT=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label "$LABEL" --label "auto-health" --json number,body --jq '[.[] | select((.body // "") | contains("## System Health Alert"))] | length')
           echo "count=$COUNT" >> "$GITHUB_OUTPUT"
           echo "label=$LABEL" >> "$GITHUB_OUTPUT"
 
@@ -403,7 +405,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ISSUES=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label "auto-health" --json number --jq '.[].number')
+          # routine-liveness.mjs shares the `auto-health` label (#9072); only close
+          # this workflow's own System Health Alert issues when health recovers.
+          ISSUES=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label "auto-health" --json number,body --jq '.[] | select((.body // "") | contains("## System Health Alert")) | .number')
           for ISSUE_NUM in $ISSUES; do
             gh issue close "$ISSUE_NUM" \
               --repo "$GITHUB_REPOSITORY" \

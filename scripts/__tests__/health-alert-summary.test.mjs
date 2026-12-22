@@ -159,4 +159,22 @@ describe("synthetic-monitoring.yml wiring", () => {
   it("calls the health-alert-summary CLI instead of inline .checks-only jq", () => {
     expect(WORKFLOW).toMatch(/node scripts\/lib\/health-alert-summary\.mjs/);
   });
+
+  it("scopes existing-issue check to System Health Alert bodies", () => {
+    const existingStep = WORKFLOW.split("- name: Check for existing health issue")[1]?.split(
+      "- name:"
+    )[0];
+    expect(existingStep).toBeDefined();
+    expect(existingStep).toMatch(/--json number,body/);
+    expect(existingStep).toContain('contains("## System Health Alert")');
+  });
+
+  it("scopes auto-close to System Health Alert bodies so routine-liveness issues stay open", () => {
+    const closeStep = WORKFLOW.split("- name: Auto-close resolved health issues")[1]?.split(
+      "\n  # "
+    )[0];
+    expect(closeStep).toBeDefined();
+    expect(closeStep).toMatch(/--json number,body/);
+    expect(closeStep).toContain('contains("## System Health Alert")');
+  });
 });
