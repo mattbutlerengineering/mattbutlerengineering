@@ -465,7 +465,12 @@ function LiveTimelinePage() {
 
   const handleEdit = async (id: string, data: UpdateReservationRequest) => {
     if (!selectedReservation) return;
+    const sentAt = surfaceRef.current.dialogEpoch;
     const updated = await sendFromDialog(selectedReservation, () => updateReservation(id, data));
+    if (surfaceRef.current.dialogEpoch !== sentAt) {
+      announce(savedSentence(updated, t));
+      return;
+    }
     closeHoldingFocus(() => {
       setShowEditDrawer(false);
       if (intent.edit) {

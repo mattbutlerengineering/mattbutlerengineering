@@ -41,7 +41,7 @@ export function useSeatReservation() {
   const seat = useCallback(
     async (
       reservation: Reservation,
-      table: Pick<Table, "status"> | undefined
+      table: (Pick<Table, "status"> & { id?: string }) | undefined
     ): Promise<SeatReservationOutcome> => {
       if (inFlight.current) return { kind: "in-flight" };
       if (!isSeatableStatus(reservation)) return { kind: "not-seatable" };
@@ -49,14 +49,21 @@ export function useSeatReservation() {
         refresh();
         return { kind: "table-unavailable" };
       }
+      const targetTableId = table?.id ?? reservation.tableId;
+      const needsReassign = targetTableId !== reservation.tableId;
       inFlight.current = true;
       let confirming = reservation.status === "PENDING";
+      const needsUpdate = confirming || needsReassign;
       try {
-        const confirmed = confirming
-          ? await api.reservations.update(reservation.id, { status: "CONFIRMED" })
+        const updatePayload: { status?: "CONFIRMED"; tableId?: string } = {
+          ...(confirming ? { status: "CONFIRMED" as const } : {}),
+          ...(needsReassign ? { tableId: targetTableId } : {}),
+        };
+        const confirmed = needsUpdate
+          ? await api.reservations.update(reservation.id, updatePayload)
           : reservation;
         confirming = false;
-        await api.tables.updateStatus(reservation.tableId, "OCCUPIED", reservation.id);
+        await api.tables.updateStatus(targetTableId, "OCCUPIED", reservation.id);
         refresh();
         return { kind: "seated", reservation: confirmed };
       } catch (error) {
