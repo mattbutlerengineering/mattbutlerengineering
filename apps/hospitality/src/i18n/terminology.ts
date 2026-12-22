@@ -1,4 +1,5 @@
 import { AVAILABILITY_GLOSSARY } from "./availability-glossary.js";
+import { HOSPITALITY_LINGO_GLOSSARY } from "./hospitality-lingo-glossary.js";
 import { RESERVATIONS_GLOSSARY } from "./reservations-glossary.js";
 import { VENUE_SETUP_GLOSSARY } from "./venue-setup-glossary.js";
 
@@ -15,7 +16,7 @@ export interface TermEntry {
   readonly term: string;
 }
 
-export type TermGroupId = "availability" | "venueSetup" | "reservations";
+export type TermGroupId = "availability" | "venueSetup" | "reservations" | "hospitalityLingo";
 
 export interface TermGroup {
   readonly id: TermGroupId;
@@ -47,6 +48,7 @@ export const TERM_GROUPS: readonly TermGroup[] = [
   { id: "availability", terms: AVAILABILITY_TERMS },
   { id: "venueSetup", terms: VENUE_SETUP_TERMS },
   { id: "reservations", terms: RESERVATIONS_GLOSSARY },
+  { id: "hospitalityLingo", terms: HOSPITALITY_LINGO_GLOSSARY },
 ];
 
 /** Every glossary entry's term id, whether or not the page lists it separately. */
@@ -54,6 +56,7 @@ export const GLOSSARY_TERM_IDS: readonly string[] = [
   ...AVAILABILITY_TERMS.map(({ id }) => id),
   ...VENUE_SETUP_GLOSSARY.map(({ id }) => id),
   ...RESERVATIONS_GLOSSARY.map(({ id }) => id),
+  ...HOSPITALITY_LINGO_GLOSSARY.map(({ id }) => id),
 ];
 
 export interface TermRelation {
