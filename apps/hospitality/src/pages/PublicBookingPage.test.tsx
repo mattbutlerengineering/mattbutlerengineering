@@ -169,6 +169,7 @@ import { useParams, useSearchParams } from "react-router";
 import { PublicBookingPage } from "./PublicBookingPage.js";
 
 const mockUseParams = vi.mocked(useParams);
+const NEXT_MACROTASK_MS = 0;
 
 const mockVenue: Venue = {
   id: "venue-abc",
@@ -649,7 +650,7 @@ describe("PublicBookingPage", () => {
     beforeEach(async () => {
       await act(async () => {
         await new Promise((resolve) => {
-          window.setTimeout(resolve, 0);
+          window.setTimeout(resolve, NEXT_MACROTASK_MS);
         });
       });
     });
@@ -660,7 +661,7 @@ describe("PublicBookingPage", () => {
       // restoring fetch so a late DELETE cannot hit the real client.
       await act(async () => {
         await new Promise((resolve) => {
-          window.setTimeout(resolve, 0);
+          window.setTimeout(resolve, NEXT_MACROTASK_MS);
         });
       });
       vi.unstubAllGlobals();
