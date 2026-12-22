@@ -1137,7 +1137,11 @@ jobs:
           # It also only ever WIDENS this list (a renamed migration reports as
           # an addition beside a deletion), and a wider list runs the dry-run,
           # which is the direction this gate already fails in.
-          CHANGED=$(git diff --name-only --no-renames origin/main...HEAD -- 'services/*/prisma/migrations/' | head -20)
+          CHANGED=$(git diff --name-only --no-renames origin/main...HEAD -- \
+            'services/*/prisma/migrations/' \
+            'infrastructure/migrate/' \
+            'packages/database/src/prisma-config.ts' \
+            'services/*/prisma.config.ts' | head -20)
           if [ -z "$CHANGED" ]; then
             echo "has_migrations=false" >> "$GITHUB_OUTPUT"
             echo "No migration changes detected"
@@ -1167,50 +1171,66 @@ jobs:
             if docker exec dryrun-postgres pg_isready -U dryrun; then
               break
             fi
+            if [ "$i" -eq 20 ]; then
+              echo "::error::dryrun-postgres did not become ready"
+              exit 1
+            fi
             sleep 3
           done
+          docker exec dryrun-postgres createdb -U dryrun dryrun_shadow
 
-      - name: Dry-run - install Prisma CLI
+      - name: Dry-run - build migrate image
         if: ${{ !cancelled() && steps.dry-run-changes.outputs.has_migrations == 'true' }}
-        run: npm install -g prisma@6
+        run: docker build -t mbe-db-migrate:dryrun -f infrastructure/migrate/Dockerfile .
 
       - name: Dry-run - apply existing migrations
         if: ${{ !cancelled() && steps.dry-run-changes.outputs.has_migrations == 'true' }}
         env:
-          DATABASE_URL: "postgresql://dryrun:dryrun_test@localhost:5433/dryrun"
+          DATABASE_URL: "postgresql://dryrun:dryrun_test@127.0.0.1:5433/dryrun"
         run: |
+          CONTAINER_USER=$(docker image inspect --format '{{.Config.User}}' mbe-db-migrate:dryrun)
+          if [ -z "$CONTAINER_USER" ] || [ "$CONTAINER_USER" = "0" ] || [ "$CONTAINER_USER" = "root" ]; then
+            echo "::error::migrate image must run as a non-root USER, got '${CONTAINER_USER:-<empty>}'"
+            exit 1
+          fi
           for SERVICE in users reservations agent; do
-            SCHEMA="services/$SERVICE/prisma/schema.prisma"
-            if [ -f "$SCHEMA" ]; then
-              echo "=== Deploying $SERVICE migrations ==="
-              prisma migrate deploy --schema "$SCHEMA" 2>&1 || {
-                echo "::error::Migration deploy failed for $SERVICE"
-                exit 1
-              }
-              echo "✓ $SERVICE migrations applied"
+            if [ -f "services/$SERVICE/prisma/schema.prisma" ]; then
+              for RUN in 1 2; do
+                echo "=== Deploying $SERVICE migrations (run $RUN/2 via infrastructure/migrate/Dockerfile as $CONTAINER_USER) ==="
+                docker run --rm \
+                  --network host \
+                  -e SERVICE_NAME="$SERVICE" \
+                  -e DATABASE_URL="$DATABASE_URL" \
+                  mbe-db-migrate:dryrun || {
+                  echo "::error::Migration deploy failed for $SERVICE on run $RUN"
+                  exit 1
+                }
+              done
+              echo "✓ $SERVICE migrations applied idempotently"
             fi
           done
 
       - name: Dry-run - validate schema consistency
         if: ${{ !cancelled() && steps.dry-run-changes.outputs.has_migrations == 'true' }}
         env:
-          DATABASE_URL: "postgresql://dryrun:dryrun_test@localhost:5433/dryrun"
+          DATABASE_URL: "postgresql://dryrun:dryrun_test@127.0.0.1:5433/dryrun"
+          SHADOW_DATABASE_URL: "postgresql://dryrun:dryrun_test@127.0.0.1:5433/dryrun_shadow"
         run: |
           for SERVICE in users reservations agent; do
             SCHEMA="services/$SERVICE/prisma/schema.prisma"
             if [ -f "$SCHEMA" ]; then
               echo "=== Checking $SERVICE schema drift ==="
-              DIFF=$(prisma migrate diff \
-                --from-migrations "services/$SERVICE/prisma/migrations" \
-                --to-schema-datamodel "$SCHEMA" \
-                --shadow-database-url "postgresql://dryrun:dryrun_test@localhost:5433/dryrun_shadow" 2>&1 || true)
-
-              if echo "$DIFF" | grep -q "No difference"; then
-                echo "✓ $SERVICE schema matches migrations"
-              else
-                echo "::warning::$SERVICE may have schema drift"
-                echo "$DIFF"
-              fi
+              docker exec dryrun-postgres psql -U dryrun -d postgres -v ON_ERROR_STOP=1 \
+                -c "DROP DATABASE IF EXISTS dryrun_shadow;" \
+                -c "CREATE DATABASE dryrun_shadow;"
+              (
+                cd "services/$SERVICE"
+                pnpm exec prisma migrate diff \
+                  --from-migrations "prisma/migrations" \
+                  --to-schema "prisma/schema.prisma" \
+                  --exit-code
+              )
+              echo "✓ $SERVICE schema matches migrations"
             fi
           done
 
