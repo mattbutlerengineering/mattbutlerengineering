@@ -600,6 +600,13 @@ describe("PATCH /public/v1/reservations/manage — hold-required changes", () =>
     expect(response.json().code).toBe("HOLD_REQUIRED");
   });
 
+  it("answers 400 HOLD_REQUIRED when holdId is sent alone without x-session-id", async () => {
+    const response = await patch({ holdId: "hold_1" });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json().code).toBe("HOLD_REQUIRED");
+  });
+
   it("applies a specialRequests-only edit without a hold", async () => {
     vi.mocked(reservationService.updateWithConflictCheck).mockResolvedValueOnce({
       success: true,

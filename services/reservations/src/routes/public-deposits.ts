@@ -287,6 +287,8 @@ interface OpenIntentInput {
   guestPhone?: string;
   /** Stored `stripeCustomerId` from an existing pending deposit row, reused verbatim on retry so the Stripe idempotency key never sees mismatched customer params. */
   existingCustomerId?: string | null;
+  /** True when retrying an existing pending deposit row; prevents creating a new customer on a customer-less PI retry. */
+  isRetry?: boolean;
   /** True for advance bookings (>6 days out) that save a card off-session via SetupIntent (#12870). */
   useSetupIntent: boolean;
 }
@@ -393,7 +395,7 @@ async function openIntent(
     }
   }
 
-  if (!stripeCustomerId && (input.guestEmail || input.guestName)) {
+  if (!input.isRetry && !stripeCustomerId && (input.guestEmail || input.guestName)) {
     try {
       const customer = await fastify.payments.createCustomer({
         email: input.guestEmail,
@@ -552,6 +554,7 @@ async function createHoldDeposit(
     guestName: guest.name,
     guestPhone: guest.phone,
     existingCustomerId: deposit?.stripeCustomerId ?? undefined,
+    isRetry: deposit !== null,
     useSetupIntent,
   });
   if (!opened) return reply;

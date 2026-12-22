@@ -251,7 +251,7 @@ async function modifyViaHold(
       ...MOVE_ERROR_RESULTS.SESSION_MISMATCH,
     };
   }
-  if (held.upgradeFeeCents && held.upgradeFeeCents > 0) {
+  if ((held.upgradeFeeCents ?? 0) > 0) {
     return {
       success: false,
       status: 409,

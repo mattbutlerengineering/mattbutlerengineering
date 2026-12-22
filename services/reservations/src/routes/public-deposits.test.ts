@@ -226,6 +226,42 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     expect(response.statusCode).toBe(404);
   });
 
+  it("returns 403 before checking risky-guest override when deposits are disabled", async () => {
+    vi.mocked(venueService.getPolicyBySlug).mockResolvedValueOnce({
+      ...mockVenuePolicy,
+      depositEnabled: false,
+    });
+    vi.mocked(reservationService.getById).mockResolvedValueOnce(mockReservation);
+
+    const response = await app.inject({
+      method: "POST",
+      url: TEST_URL,
+      headers: { "x-session-id": "wrong-session" },
+      payload: { reservationId: "res-1" },
+    });
+
+    expect(response.statusCode).toBe(403);
+    expect(rebookRequiresDeposit).not.toHaveBeenCalled();
+  });
+
+  it("returns 409 Conflict when depositService.create hits a unique violation", async () => {
+    vi.mocked(venueService.getPolicyBySlug).mockResolvedValueOnce(mockVenuePolicy);
+    vi.mocked(reservationService.getById).mockResolvedValueOnce(mockReservation);
+    vi.mocked(depositService.getByReservationId).mockResolvedValueOnce(null);
+    vi.mocked(depositService.create).mockRejectedValueOnce(
+      Object.assign(new Error("Unique constraint failed"), { code: "P2002" })
+    );
+
+    const response = await app.inject({
+      method: "POST",
+      url: TEST_URL,
+      headers,
+      payload: { reservationId: "res-1" },
+    });
+
+    expect(response.statusCode).toBe(409);
+  });
+
   it("creates the payment intent for a risky guest at a venue with deposits off (#11764)", async () => {
     // Confirm answers depositRequired=true for this guest, so the route must take the payment.
     vi.mocked(venueService.getPolicyBySlug).mockResolvedValueOnce({

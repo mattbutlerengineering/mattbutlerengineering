@@ -402,7 +402,7 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent for a hold", () =
     expect(tableService.getById).not.toHaveBeenCalled();
   });
 
-  it("creates an off_session SetupIntent for holds >6 days out with stable key hold-<holdId>:setupIntent and returns intentType 'setup' (#12870)", async () => {
+  it("creates an off_session SetupIntent for holds >6 days out with a per-hold customer and stable key hold-<holdId>:setupIntent (#12870)", async () => {
     const tenDaysOut = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
     const futureHold = {
       ...hold,
@@ -422,7 +422,7 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent for a hold", () =
       ...pendingDeposit,
       stripePaymentIntentId: null,
       stripeSetupIntentId: "seti_mem_1",
-      stripeCustomerId: "cus_existing_guest",
+      stripeCustomerId: "cus_mem_1",
     });
 
     const response = await app.inject({
@@ -441,14 +441,28 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent for a hold", () =
         intentType: "setup",
       },
     });
+    // Public endpoints must never look up or link an existing Guest Stripe customer
+    // from unverified email/phone.
+    expect(depositService.findGuestStripeCustomer).not.toHaveBeenCalled();
     expect(payments.calls.filter((c) => c.op === "createPaymentIntent")).toHaveLength(0);
-    expect(payments.calls.filter((c) => c.op === "createCustomer")).toHaveLength(0);
+    expect(payments.calls.filter((c) => c.op === "createCustomer")).toEqual([
+      {
+        op: "createCustomer",
+        args: [
+          {
+            email: "jane@example.com",
+            name: "Jane Doe",
+            idempotencyKey: "hold-hold-1:customer",
+          },
+        ],
+      },
+    ]);
     expect(payments.calls.filter((c) => c.op === "createSetupIntent")).toEqual([
       {
         op: "createSetupIntent",
         args: [
           {
-            customerId: "cus_existing_guest",
+            customerId: "cus_mem_1",
             metadata: { holdId: "hold-1" },
             idempotencyKey: "hold-hold-1:setupIntent",
           },
@@ -459,10 +473,35 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent for a hold", () =
       expect.objectContaining({
         holdId: "hold-1",
         stripeSetupIntentId: "seti_mem_1",
-        stripeCustomerId: "cus_existing_guest",
+        stripeCustomerId: "cus_mem_1",
       })
     );
     expect(depositService.create.mock.calls[0]?.[0]).not.toHaveProperty("stripePaymentIntentId");
+  });
+
+  it("skips customer creation on retry of a pending PaymentIntent that had no stripeCustomerId", async () => {
+    depositService.getByHoldId.mockResolvedValueOnce({
+      ...pendingDeposit,
+      stripePaymentIntentId: "pi_existing",
+      stripeSetupIntentId: null,
+      stripeCustomerId: null,
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: URL,
+      headers,
+      payload: {
+        holdId: "hold-1",
+        guestEmail: "jane@example.com",
+        guestName: "Jane Doe",
+      },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(payments.calls.filter((c) => c.op === "createCustomer")).toHaveLength(0);
+    const piCall = payments.calls.find((c) => c.op === "createPaymentIntent");
+    expect((piCall?.args[0] as { customerId?: string } | undefined)?.customerId).toBeUndefined();
   });
 
   it("keeps bookings <=6 days out on manual-capture PaymentIntent and returns intentType 'payment' (#12870)", async () => {
