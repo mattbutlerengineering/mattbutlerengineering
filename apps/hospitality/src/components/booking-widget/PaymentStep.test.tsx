@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import React from "react";
 import { ApiClientError } from "@mbe/api-client";
 import { PaymentStep } from "./PaymentStep.js";
@@ -484,12 +484,17 @@ describe("PaymentStep", () => {
   it("locks Cancel on finalizeError/authorization while keeping Cancel enabled on decline", async () => {
     const confirmPayment = vi.fn().mockResolvedValueOnce({ error: { message: "Card declined" } });
     await stubAuthorisingStripe(confirmPayment);
-    render(<PaymentStep {...defaultProps} onCancel={vi.fn()} />);
+    const { rerender } = render(<PaymentStep {...defaultProps} onCancel={vi.fn()} />);
     await waitFor(() => expect(screen.getByTestId("payment-element")).toBeDefined());
 
     fireEvent.click(screen.getByTestId("pay-button"));
     await waitFor(() => expect(screen.getByTestId("alert")).toBeDefined());
     expect((screen.getByTestId("cancel-button") as HTMLButtonElement).disabled).toBe(false);
+
+    rerender(
+      <PaymentStep {...defaultProps} onCancel={vi.fn()} finalizeError="Hold confirm failed" />
+    );
+    expect((screen.getByTestId("cancel-button") as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("ignores synchronous double-clicks before isProcessing renders", async () => {
@@ -504,10 +509,14 @@ describe("PaymentStep", () => {
     render(<PaymentStep {...defaultProps} />);
     await waitFor(() => expect(screen.getByTestId("payment-element")).toBeDefined());
 
-    const payButton = screen.getByTestId("pay-button");
-    fireEvent.click(payButton);
-    fireEvent.click(payButton);
+    const payButton = screen.getByTestId("pay-button") as HTMLButtonElement;
+    // Dispatch both clicks inside one act() batch before React flushes setIsProcessing(true).
+    act(() => {
+      payButton.click();
+      payButton.click();
+    });
     expect(confirmPayment).toHaveBeenCalledTimes(1);
+    expect(payButton.disabled).toBe(true);
 
     finish();
     await waitFor(() => expect(defaultProps.onSuccess).toHaveBeenCalledWith("pi_once"));

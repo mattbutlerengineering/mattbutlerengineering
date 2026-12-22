@@ -1239,6 +1239,7 @@ describe("useBookingFlow", () => {
         resolveConfirm({ reservation: mockReservation });
         await confirmPromise;
       });
+      expect(fakeApi.holds.confirmForVenue).toHaveBeenCalledTimes(1);
       expect(result.current.state).toBe("confirmation");
     });
 
