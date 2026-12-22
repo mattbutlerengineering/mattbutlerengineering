@@ -927,12 +927,12 @@ jobs:
             echo "::error::users container smoke-boot timed out after 20s"
             exit 1
           fi
-          if printf '%s\n' "$OUTPUT" | grep -qE "ERR_MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED|Cannot find module|Cannot find package|PrismaClientInitializationError|SyntaxError|ReferenceError"; then
+          if grep -qE "ERR_MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED|Cannot find module|Cannot find package|PrismaClientInitializationError|SyntaxError|ReferenceError" <<< "$OUTPUT"; then
             echo "::error::users container smoke-boot failed module/Prisma resolution"
             exit 1
           fi
-          if [ "$STATUS" -ne 0 ] && ! printf '%s\n' "$OUTPUT" | grep -q "Missing SENTRY_DSN in production"; then
-            echo "::error::users container smoke-boot exited $STATUS with unexpected error"
+          if [ "$STATUS" -eq 0 ] || ! grep -q "Missing SENTRY_DSN in production" <<< "$OUTPUT"; then
+            echo "::error::users container smoke-boot exited $STATUS without expected Missing SENTRY_DSN in production error"
             exit 1
           fi
           echo "PASS: users container built and resolved all ESM/Prisma modules cleanly"
@@ -949,7 +949,10 @@ jobs:
             --cache-to type=gha,mode=max,scope=reservations,ignore-error=true \
             .
           set +e
-          OUTPUT=$(timeout 20 docker run --rm mbe-reservations-smoke:ci 2>&1)
+          OUTPUT=$(timeout 20 docker run --rm \
+            -e MANAGE_TOKEN_SECRET=ci-smoke-placeholder \
+            -e UNSUBSCRIBE_TOKEN_SECRET=ci-smoke-placeholder \
+            mbe-reservations-smoke:ci 2>&1)
           STATUS=$?
           set -e
           printf '%s\n' "$OUTPUT"
@@ -957,12 +960,12 @@ jobs:
             echo "::error::reservations container smoke-boot timed out after 20s"
             exit 1
           fi
-          if printf '%s\n' "$OUTPUT" | grep -qE "ERR_MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED|Cannot find module|Cannot find package|PrismaClientInitializationError|SyntaxError|ReferenceError"; then
+          if grep -qE "ERR_MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED|Cannot find module|Cannot find package|PrismaClientInitializationError|SyntaxError|ReferenceError" <<< "$OUTPUT"; then
             echo "::error::reservations container smoke-boot failed module/Prisma resolution"
             exit 1
           fi
-          if [ "$STATUS" -ne 0 ] && ! printf '%s\n' "$OUTPUT" | grep -q "Missing SENTRY_DSN in production"; then
-            echo "::error::reservations container smoke-boot exited $STATUS with unexpected error"
+          if [ "$STATUS" -eq 0 ] || ! grep -q "Missing SENTRY_DSN in production" <<< "$OUTPUT"; then
+            echo "::error::reservations container smoke-boot exited $STATUS without expected Missing SENTRY_DSN in production error"
             exit 1
           fi
           echo "PASS: reservations container built and resolved all ESM/Prisma modules cleanly"
@@ -987,12 +990,12 @@ jobs:
             echo "::error::agent container smoke-boot timed out after 20s"
             exit 1
           fi
-          if printf '%s\n' "$OUTPUT" | grep -qE "ERR_MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED|Cannot find module|Cannot find package|PrismaClientInitializationError|SyntaxError|ReferenceError"; then
+          if grep -qE "ERR_MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED|Cannot find module|Cannot find package|PrismaClientInitializationError|SyntaxError|ReferenceError" <<< "$OUTPUT"; then
             echo "::error::agent container smoke-boot failed module/Prisma resolution"
             exit 1
           fi
-          if [ "$STATUS" -ne 0 ] && ! printf '%s\n' "$OUTPUT" | grep -q "Missing SENTRY_DSN in production"; then
-            echo "::error::agent container smoke-boot exited $STATUS with unexpected error"
+          if [ "$STATUS" -eq 0 ] || ! grep -q "Missing SENTRY_DSN in production" <<< "$OUTPUT"; then
+            echo "::error::agent container smoke-boot exited $STATUS without expected Missing SENTRY_DSN in production error"
             exit 1
           fi
           echo "PASS: agent container built and resolved all ESM/Prisma modules cleanly"
