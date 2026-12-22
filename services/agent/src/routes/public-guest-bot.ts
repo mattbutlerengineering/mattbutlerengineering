@@ -202,8 +202,12 @@ function formatSlotLabel(
   timeZone: string,
   locale: string | undefined
 ): string {
-  const match = /T(\d{2}):(\d{2})/.exec(time);
-  if (match) {
+  // Only treat floating local ISO strings (no Z or offset) as already venue-local.
+  const match = /^\d{4}-\d{2}-\d{2}T(\d{2}):(\d{2})/.exec(time);
+  const isFloatingLocal =
+    time.length === 16 ||
+    (time.length === 19 && time[16] === ":" && /^\d{2}$/.test(time.slice(17)));
+  if (match && isFloatingLocal) {
     const hour = Number(match[1]);
     const minute = Number(match[2]);
     const suffix = hour >= 12 ? "PM" : "AM";
@@ -538,6 +542,7 @@ export const publicGuestBotRoutes: FastifyPluginAsync<PublicGuestBotDeps> = asyn
       }
 
       const slotChips: PublicGuestBotSlotChip[] = [];
+      const seenSlotChips = new Set<string>();
       const citations: PublicGuestBotCitation[] = [];
       const seenCitations = new Set<string>();
       const recordCitation = (citation: PublicGuestBotCitation) => {
@@ -574,6 +579,9 @@ export const publicGuestBotRoutes: FastifyPluginAsync<PublicGuestBotDeps> = asyn
 
             for (const slot of [...openSlots, ...openOffers]) {
               if (slotChips.length >= MAX_SLOT_CHIPS) break;
+              const chipKey = `${date}:${slot.time}:${slot.sectionId ?? ""}:${slot.tableId ?? ""}`;
+              if (seenSlotChips.has(chipKey)) continue;
+              seenSlotChips.add(chipKey);
               slotChips.push({
                 date,
                 timeSlot: slot.time,
