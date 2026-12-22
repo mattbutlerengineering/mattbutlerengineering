@@ -465,7 +465,10 @@ function LiveTimelinePage() {
 
   const handleEdit = async (id: string, data: UpdateReservationRequest) => {
     if (!selectedReservation) return;
+    const sentAt = surfaceRef.current.dialogEpoch;
     const updated = await sendFromDialog(selectedReservation, () => updateReservation(id, data));
+    announce(savedSentence(updated, t));
+    if (surfaceRef.current.dialogEpoch !== sentAt) return;
     closeHoldingFocus(() => {
       setShowEditDrawer(false);
       if (intent.edit) {
@@ -473,7 +476,6 @@ function LiveTimelinePage() {
         stripIntent();
       }
     });
-    announce(savedSentence(updated, t));
     const target = returnFocusTarget(surfaceRef.current, editOpenerRef.current, blockTarget(id));
     if (target) focusAfter(target, UNLESS_COVERED);
   };

@@ -23,8 +23,10 @@ export type SeatReservationOutcome =
   | { kind: "in-flight" };
 
 /**
- * Seats an arriving reservation at its own table: CONFIRMED first (only when PENDING), then the
- * table to OCCUPIED, as `seatGuest` does on the timeline. Returns a typed outcome instead of
+ * Seats an arriving reservation at the chosen table (reassigning `tableId` first when it differs
+ * from the reservation's current table), then confirms (only when PENDING), then sets the table to
+ * OCCUPIED, as `seatGuest` does on the timeline. Reassign and confirm are sent as separate PATCHes
+ * because the backend rejects combining `status` with `tableId`. Returns a typed outcome instead of
  * throwing, refuses before any write when the row or table is stale, and ignores a second call
  * while one is in flight.
  */
@@ -41,7 +43,7 @@ export function useSeatReservation() {
   const seat = useCallback(
     async (
       reservation: Reservation,
-      table: Pick<Table, "status"> | undefined
+      table: (Pick<Table, "status"> & { id?: string }) | undefined
     ): Promise<SeatReservationOutcome> => {
       if (inFlight.current) return { kind: "in-flight" };
       if (!isSeatableStatus(reservation)) return { kind: "not-seatable" };
@@ -49,16 +51,23 @@ export function useSeatReservation() {
         refresh();
         return { kind: "table-unavailable" };
       }
+      const targetTableId = table?.id ?? reservation.tableId;
+      const needsReassign = targetTableId !== reservation.tableId;
       inFlight.current = true;
-      let confirming = reservation.status === "PENDING";
+      let confirming = false;
       try {
-        const confirmed = confirming
-          ? await api.reservations.update(reservation.id, { status: "CONFIRMED" })
-          : reservation;
-        confirming = false;
-        await api.tables.updateStatus(reservation.tableId, "OCCUPIED", reservation.id);
+        let current = reservation;
+        if (needsReassign) {
+          current = await api.reservations.update(reservation.id, { tableId: targetTableId });
+        }
+        if (reservation.status === "PENDING") {
+          confirming = true;
+          current = await api.reservations.update(reservation.id, { status: "CONFIRMED" });
+          confirming = false;
+        }
+        await api.tables.updateStatus(targetTableId, "OCCUPIED", reservation.id);
         refresh();
-        return { kind: "seated", reservation: confirmed };
+        return { kind: "seated", reservation: current };
       } catch (error) {
         refresh();
         if (statusOf(error) === 409) {
