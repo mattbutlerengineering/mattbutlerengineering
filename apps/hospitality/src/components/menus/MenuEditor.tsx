@@ -520,6 +520,7 @@ function AddItemForm(props: {
   const [name, setName] = useState("");
   const [priceCents, setPriceCents] = useState<number | null>(null);
   const [priceInputKey, setPriceInputKey] = useState(0);
+  const [adding, setAdding] = useState(false);
   const canAdd = name.trim().length > 0 && priceCents !== null;
 
   return (
@@ -528,19 +529,24 @@ function AddItemForm(props: {
       aria-label={t("menus.editor.addItemTo", { name: props.sectionName })}
       onSubmit={(event) => {
         event.preventDefault();
-        if (!canAdd || priceCents === null) return;
-        void props.onAdd({ name: name.trim(), description: null, priceCents }).then((ok) => {
-          if (ok) {
-            setName("");
-            setPriceCents(null);
-            setPriceInputKey((k) => k + 1);
-          }
-        });
+        if (!canAdd || priceCents === null || adding) return;
+        setAdding(true);
+        void props
+          .onAdd({ name: name.trim(), description: null, priceCents })
+          .then((ok) => {
+            if (ok) {
+              setName("");
+              setPriceCents(null);
+              setPriceInputKey((k) => k + 1);
+            }
+          })
+          .finally(() => setAdding(false));
       }}
     >
       <Input
         label={t("menus.editor.itemName")}
         value={name}
+        disabled={adding}
         onChange={(event) => setName(event.target.value)}
       />
       <PriceInput
@@ -550,7 +556,7 @@ function AddItemForm(props: {
         currency={props.currencyCode}
         onChange={setPriceCents}
       />
-      <Button type="submit" variant="secondary" size="sm" disabled={!canAdd}>
+      <Button type="submit" variant="secondary" size="sm" disabled={!canAdd || adding}>
         {t("menus.editor.addItem")}
       </Button>
     </form>

@@ -9,6 +9,7 @@ import {
   Stack,
   Text,
 } from "@mattbutlerengineering/rialto";
+import type { Venue } from "@mbe/types";
 import { VenueThemeSchema, type VenueTheme } from "@mbe/types/schemas";
 import { useOptionalVenue } from "../../contexts/venue-context-object.js";
 import { useUpdateVenue } from "../../hooks/useVenues.js";
@@ -42,14 +43,10 @@ export function VenueThemeCard() {
   return <VenueThemeEditor key={venue.id} venue={venue} />;
 }
 
-function VenueThemeEditor({
-  venue,
-}: {
-  venue: NonNullable<ReturnType<typeof useOptionalVenue>>["selectedVenue"] & object;
-}) {
+function VenueThemeEditor({ venue }: { venue: Venue }) {
   const { t } = useTranslation();
   const update = useUpdateVenue();
-  const saved = VenueThemeSchema.safeParse(venue?.settings?.["theme"]);
+  const saved = VenueThemeSchema.safeParse(venue.settings?.["theme"]);
   const [accent, setAccent] = useState(saved.success ? saved.data.accent : "");
   const [accentHover, setAccentHover] = useState(saved.success ? saved.data.accentHover : "");
   const [source, setSource] = useState<VenueTheme["source"]>(
