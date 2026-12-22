@@ -58,9 +58,21 @@ export function useReturnFocus(open: boolean): () => void {
       const skip = skipRef.current;
       skipRef.current = false;
       if (skip) return;
+      const activeAtClose = document.activeElement;
       const frame = requestAnimationFrame(() => {
         pendingRef.current = null;
-        (captured as HTMLElement | null)?.focus();
+        const active = document.activeElement;
+        // Only restore focus if it was dropped to body/root or stayed on the closing element;
+        // if focus already moved onward to another control before this frame ran, leave it there.
+        if (
+          active === null ||
+          !active.isConnected ||
+          active === document.body ||
+          active === document.documentElement ||
+          active === activeAtClose
+        ) {
+          (captured as HTMLElement | null)?.focus();
+        }
       });
       pendingRef.current = { frame, trigger: captured };
     };

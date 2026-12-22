@@ -285,7 +285,9 @@ test.describe("Availability close dialog (F5)", () => {
       await dialog.getByRole("combobox", { name: "Date", exact: true }).press("ArrowDown");
       await week.page.getByRole("button", { name: "Next month" }).click();
       await pickerDay(week.page, WEEK_START).click();
+      await expect(mockedPage.getByRole("button", { name: "Next month" })).toBeHidden();
       await dialog.getByRole("combobox", { name: "End date (optional)" }).press("ArrowDown");
+      await expect(pickerDay(mockedPage, WEEK_END)).toBeVisible();
       await pickerDay(week.page, WEEK_END).click();
       await expect(dialog.getByTestId("close-primary")).toContainText(" – ");
       await dialog.getByTestId("close-primary").click();
