@@ -59,9 +59,13 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.users-api.rule=PathPrefix(`/api/v1/users`)"
+      - "traefik.http.routers.users-api.priority=100"
       - "traefik.http.routers.users-api.entrypoints=web"
-      - "traefik.http.middlewares.users-api-strip.stripprefix.prefixes=/api/v1/users"
-      - "traefik.http.routers.users-api.middlewares=users-api-strip"
+      - "traefik.http.routers.users-api.service=users-api"
+      - "traefik.http.routers.users-api-catchall.rule=PathPrefix(`/`)"
+      - "traefik.http.routers.users-api-catchall.priority=10"
+      - "traefik.http.routers.users-api-catchall.entrypoints=web"
+      - "traefik.http.routers.users-api-catchall.service=users-api"
       - "traefik.http.services.users-api.loadbalancer.server.port=3001"
 
   # Reservations API Service
@@ -82,7 +86,8 @@ services:
         condition: service_healthy
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.reservations-api.rule=PathPrefix(`/api/reservations`)"
+      - "traefik.http.routers.reservations-api.rule=PathPrefix(`/api`) || PathPrefix(`/public`)"
+      - "traefik.http.routers.reservations-api.priority=50"
       - "traefik.http.routers.reservations-api.entrypoints=web"
       - "traefik.http.services.reservations-api.loadbalancer.server.port=3004"
 
@@ -106,7 +111,8 @@ services:
         condition: service_healthy
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.agent-api.rule=PathPrefix(`/api/gen`)"
+      - "traefik.http.routers.agent-api.rule=PathPrefix(`/api/gen`) || PathPrefix(`/v1/sessions`) || PathPrefix(`/v1/orchestrate`) || PathPrefix(`/v1/webhooks`)"
+      - "traefik.http.routers.agent-api.priority=100"
       - "traefik.http.routers.agent-api.entrypoints=web"
       - "traefik.http.services.agent-api.loadbalancer.server.port=3003"
 

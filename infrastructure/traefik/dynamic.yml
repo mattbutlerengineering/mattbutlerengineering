@@ -1,27 +1,11 @@
 # Dynamic Traefik configuration
 # This file is watched and can be updated without restarting Traefik
+# Routes mirror production DO App Platform ingress (infrastructure/pulumi/index.ts),
+# preserving path prefixes (no stripPrefix middleware).
 
 http:
   # Middlewares
   middlewares:
-    # Strip /api/v1/users prefix before forwarding to service
-    strip-users-prefix:
-      stripPrefix:
-        prefixes:
-          - "/api/v1/users"
-
-    # Strip /api/v1/reservations prefix
-    strip-reservations-prefix:
-      stripPrefix:
-        prefixes:
-          - "/api/v1/reservations"
-
-    # Strip /api prefix for agent
-    strip-agent-prefix:
-      stripPrefix:
-        prefixes:
-          - "/api"
-
     # Security headers
     security-headers:
       headers:
@@ -41,26 +25,36 @@ http:
   # Routers
   routers:
     users-router:
-      rule: "PathPrefix(/api/v1/users)"
+      rule: "PathPrefix(`/api/v1/users`)"
+      priority: 100
       service: users-service
       middlewares:
-        - strip-users-prefix
-        - security-headers
-      entryPoints:
-        - web
-
-    reservations-router:
-      rule: "PathPrefix(/api/v1/reservations)"
-      service: reservations-service
-      middlewares:
-        - strip-reservations-prefix
         - security-headers
       entryPoints:
         - web
 
     agent-router:
-      rule: "PathPrefix(/api/gen)"
+      rule: "PathPrefix(`/api/gen`) || PathPrefix(`/v1/sessions`) || PathPrefix(`/v1/orchestrate`) || PathPrefix(`/v1/webhooks`)"
+      priority: 100
       service: agent-service
+      middlewares:
+        - security-headers
+      entryPoints:
+        - web
+
+    reservations-router:
+      rule: "PathPrefix(`/api`) || PathPrefix(`/public`)"
+      priority: 50
+      service: reservations-service
+      middlewares:
+        - security-headers
+      entryPoints:
+        - web
+
+    users-catchall-router:
+      rule: "PathPrefix(`/`)"
+      priority: 10
+      service: users-service
       middlewares:
         - security-headers
       entryPoints:

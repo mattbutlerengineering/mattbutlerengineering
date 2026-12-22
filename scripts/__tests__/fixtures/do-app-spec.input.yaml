@@ -1,0 +1,202 @@
+name: mattbutlerengineering-api
+region: nyc
+features:
+  - buildpack-stack=ubuntu-22
+domains:
+  - domain: api.mattbutlerengineering.com
+    type: PRIMARY
+    zone: mattbutlerengineering.com
+ingress:
+  rules:
+    - match:
+        path:
+          prefix: /api/v1/users
+      component:
+        name: users-api
+        preserve_path_prefix: true
+    - match:
+        path:
+          prefix: /api/gen
+      component:
+        name: agent-api
+        preserve_path_prefix: true
+    - match:
+        path:
+          prefix: /v1/sessions
+      component:
+        name: agent-api
+        preserve_path_prefix: true
+    - match:
+        path:
+          prefix: /v1/orchestrate
+      component:
+        name: agent-api
+        preserve_path_prefix: true
+    - match:
+        path:
+          prefix: /v1/webhooks
+      component:
+        name: agent-api
+        preserve_path_prefix: true
+    - match:
+        path:
+          prefix: /api
+      component:
+        name: reservations-api
+        preserve_path_prefix: true
+    - match:
+        path:
+          prefix: /public
+      component:
+        name: reservations-api
+        preserve_path_prefix: true
+    - match:
+        path:
+          prefix: /
+      component:
+        name: users-api
+        preserve_path_prefix: true
+jobs:
+  - name: db-migrate-users
+    kind: PRE_DEPLOY
+    dockerfile_path: infrastructure/migrate/Dockerfile
+    run_command: /migrate.sh
+    envs:
+      - key: DATABASE_URL
+        scope: RUN_AND_BUILD_TIME
+        type: SECRET
+        value: EV[1:sanitized-db-url]
+      - key: SERVICE_NAME
+        scope: RUN_AND_BUILD_TIME
+        value: users
+services:
+  - name: users-api
+    dockerfile_path: services/users/Dockerfile
+    http_port: 3001
+    instance_count: 1
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    source_dir: /
+    github:
+      branch: main
+      deploy_on_push: false
+      repo: mattbutlerengineering/mattbutlerengineering
+    health_check:
+      http_path: /ready
+      initial_delay_seconds: 10
+      period_seconds: 10
+      timeout_seconds: 5
+      success_threshold: 1
+      failure_threshold: 3
+    envs:
+      - key: NODE_ENV
+        scope: RUN_AND_BUILD_TIME
+        value: production
+      - key: PORT
+        scope: RUN_AND_BUILD_TIME
+        value: "3001"
+      - key: DATABASE_URL
+        scope: RUN_AND_BUILD_TIME
+        type: SECRET
+        value: EV[1:sanitized-users-db]
+      - key: SENTRY_DSN
+        scope: RUN_TIME
+        type: GENERAL
+        value: stale-users-dsn
+      - key: DEPLOY_SHA
+        value: 0000000000000000000000000000000000000000
+      - key: DEPLOY_PR_NUMBER
+        value: "1"
+      - key: DEPLOY_AUTHOR
+        value: old-actor
+  - name: reservations-api
+    dockerfile_path: services/reservations/Dockerfile
+    http_port: 3004
+    instance_count: 1
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    source_dir: /
+    github:
+      branch: main
+      deploy_on_push: false
+      repo: mattbutlerengineering/mattbutlerengineering
+    health_check:
+      http_path: /ready
+      initial_delay_seconds: 10
+      period_seconds: 10
+      timeout_seconds: 5
+      success_threshold: 1
+      failure_threshold: 3
+    envs:
+      - key: NODE_ENV
+        scope: RUN_AND_BUILD_TIME
+        value: production
+      - key: PORT
+        scope: RUN_AND_BUILD_TIME
+        value: "3004"
+      - key: DATABASE_URL
+        scope: RUN_AND_BUILD_TIME
+        type: SECRET
+        value: EV[1:sanitized-reservations-db]
+      - key: MANAGE_BASE_URL
+        scope: RUN_AND_BUILD_TIME
+        value: https://mattbutlerengineering.com
+      - key: MANAGE_TOKEN_SECRET
+        scope: RUN_TIME
+        type: GENERAL
+        value: stale-manage-value
+      - key: UNSUBSCRIBE_TOKEN_SECRET
+        scope: RUN_TIME
+        type: SECRET
+        value: EV[1:stale-unsubscribe]
+      - key: SENTRY_DSN
+        scope: RUN_TIME
+        type: SECRET
+        value: EV[1:stale-res-dsn]
+      - key: DEPLOY_SHA
+        value: 0000000000000000000000000000000000000000
+  - name: agent-api
+    dockerfile_path: services/agent/Dockerfile
+    http_port: 3003
+    instance_count: 1
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    source_dir: /
+    github:
+      branch: main
+      deploy_on_push: false
+      repo: mattbutlerengineering/mattbutlerengineering
+    health_check:
+      http_path: /ready
+      initial_delay_seconds: 10
+      period_seconds: 10
+      timeout_seconds: 5
+      success_threshold: 1
+      failure_threshold: 3
+    envs:
+      - key: NODE_ENV
+        scope: RUN_AND_BUILD_TIME
+        value: production
+      - key: PORT
+        scope: RUN_AND_BUILD_TIME
+        value: "3003"
+      - key: DATABASE_URL
+        scope: RUN_AND_BUILD_TIME
+        type: SECRET
+        value: EV[1:sanitized-agent-db]
+      - key: OTEL_EXPORTER_OTLP_HEADERS
+        scope: RUN_AND_BUILD_TIME
+        type: SECRET
+        value: EV[1:sanitized-otel]
+      - key: SENTRY_DSN
+        scope: RUN_TIME
+        type: SECRET
+        value: EV[1:stale-agent-dsn]
+      - key: LANGFUSE_PUBLIC_KEY
+        scope: RUN_TIME
+        type: SECRET
+        value: EV[1:stale-langfuse-pub]
+      - key: LANGFUSE_SECRET_KEY
+        scope: RUN_TIME
+        type: GENERAL
+        value: stale-langfuse-sec
+      - key: LANGFUSE_BASE_URL
+        scope: RUN_TIME
+        value: https://stale.langfuse.example.invalid
