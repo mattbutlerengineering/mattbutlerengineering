@@ -310,6 +310,17 @@ describe("sentryFastifyPlugin", () => {
       expect(mockCaptureException).toHaveBeenCalledWith(error);
     });
 
+    it("treats an error with statusCode 0 as a 500", () => {
+      withFakeScope(fakeScope());
+      const error = Object.assign(new Error("Unexpected"), { statusCode: 0 });
+      const reply = buildFakeReply(500);
+
+      captureRequestError(error, buildFakeRequest() as never, reply as never);
+
+      expect(mockCaptureException).toHaveBeenCalledWith(error);
+      expect(reply.__sentryErrorCaptured).toBe(true);
+    });
+
     it("does not capture 4xx errors and leaves the reply unflagged", () => {
       withFakeScope(fakeScope());
       const error = Object.assign(new Error("nope"), { statusCode: 404 });
