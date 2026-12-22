@@ -190,6 +190,7 @@ function baseReservation(overrides: Record<string, unknown> = {}) {
     id: "res_1",
     venueId: "venue_1",
     status: "CONFIRMED",
+    date: new Date("2026-07-10T00:00:00.000Z"),
     startTime: new Date("2026-07-10T23:00:00.000Z"), // 19:00 EDT in America/New_York
     endTime: new Date("2026-07-11T00:30:00.000Z"), // 90 min
     partySize: 4,
@@ -289,6 +290,30 @@ describe("resolveVenueTargetTime (DST handling)", () => {
     });
     expect(res).toEqual({ ok: false, code: "LOCAL_TIME_MISMATCH", detail: expect.any(String) });
   });
+
+  it("accepts a past-midnight seating on the next civil date for the same serviceDate (ADR-029)", () => {
+    const res = resolveVenueTargetTime({
+      serviceDate: "2026-07-10",
+      targetLocalTime: "00:30",
+      targetStartTime: "2026-07-11T04:30:00.000Z", // 00:30 EDT on July 11 (service date July 10)
+      ianaTimezone: "America/New_York",
+    });
+    expect(res).toEqual({
+      ok: true,
+      targetStartTime: new Date("2026-07-11T04:30:00.000Z"),
+      targetLocalTime: "00:30",
+    });
+  });
+
+  it("rejects a past-midnight spring-forward gap on serviceDate + 1 (ADR-029)", () => {
+    const res = resolveVenueTargetTime({
+      serviceDate: "2026-03-07",
+      targetLocalTime: "02:30",
+      targetStartTime: "2026-03-08T07:30:00.000Z",
+      ianaTimezone: "America/New_York",
+    });
+    expect(res).toMatchObject({ ok: false, code: "NONEXISTENT_LOCAL_TIME" });
+  });
 });
 
 describe("time-upgrade authorization service", () => {
@@ -324,6 +349,40 @@ describe("time-upgrade authorization service", () => {
       consumedAt: null,
       expiredAt: null,
     });
+  });
+
+  it("creates an active authorization using stored reservation.date for past-midnight seatings (ADR-029)", async () => {
+    state.reservation = baseReservation({
+      date: new Date("2026-07-10T00:00:00.000Z"), // Friday service date
+      startTime: new Date("2026-07-11T04:30:00.000Z"), // 00:30 EDT Saturday
+      endTime: new Date("2026-07-11T06:00:00.000Z"), // 90 min
+    });
+
+    const result = await createTimeUpgradeAuthorization(
+      baseCreateInput({
+        serviceDate: "2026-07-10",
+        originalStartTime: "2026-07-11T04:30:00.000Z",
+        targetStartTime: "2026-07-11T03:30:00.000Z", // 23:30 EDT Friday
+        targetLocalTime: "23:30",
+        expiresAt: "2026-07-11T02:00:00.000Z",
+      })
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.authorization.serviceDate).toBe("2026-07-10");
+    expect(result.authorization.targetStartTime).toBe("2026-07-11T03:30:00.000Z");
+
+    // Passing the civil date (2026-07-11) instead of the stored service date (2026-07-10) fails.
+    const wrongServiceDate = await createTimeUpgradeAuthorization(
+      baseCreateInput({
+        serviceDate: "2026-07-11",
+        originalStartTime: "2026-07-11T04:30:00.000Z",
+        targetStartTime: "2026-07-11T03:30:00.000Z",
+        targetLocalTime: "23:30",
+        expiresAt: "2026-07-11T02:00:00.000Z",
+      })
+    );
+    expect(wrongServiceDate).toMatchObject({ ok: false, status: 422, code: "TERM_MISMATCH" });
   });
 
   it("requires expiresAt strictly before BOTH originalStartTime and targetStartTime", async () => {

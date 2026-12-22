@@ -94,7 +94,14 @@ export type {
 
 type StoreClient = Pick<PrismaClient, "$transaction">;
 type Db = StoreDb &
-  Pick<PrismaClient, "closureOutcome" | "reservationEvent" | "reservationHold" | "$executeRaw">;
+  Pick<
+    PrismaClient,
+    | "closureOutcome"
+    | "reservationEvent"
+    | "reservationHold"
+    | "reservationTimeUpgradeAuthorization"
+    | "$executeRaw"
+  >;
 
 /** Rule kinds `POST /closures` saves (and `DELETE` reopens); Tonight has its own endpoints. */
 const CLOSURE_RULE_KINDS: ReadonlySet<string> = new Set(["closure", "special_hours"]);

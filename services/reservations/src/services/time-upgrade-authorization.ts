@@ -1,9 +1,10 @@
-import { serviceDayInstant, localDateTimeOf } from "@mbe/availability";
-import type {
-  CreateTimeUpgradeAuthorizationRequest,
-  ReservationTimeUpgradeAuthorization,
-  ReservationTimeUpgradeExpiredReason,
-  TimeUpgradeAuthorizationView,
+import { addDays, serviceDayInstant, localDateTimeOf } from "@mbe/availability";
+import {
+  toDateString,
+  type CreateTimeUpgradeAuthorizationRequest,
+  type ReservationTimeUpgradeAuthorization,
+  type ReservationTimeUpgradeExpiredReason,
+  type TimeUpgradeAuthorizationView,
 } from "@mbe/types";
 import type { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
@@ -95,10 +96,16 @@ export type LocalTimeResolution =
  * Deterministic DST-safe resolution between venue-local `(serviceDate, targetLocalTime)`
  * and an exact UTC `targetStartTime` instant.
  *
+ * Follows ADR-029: a venue service day can run past local midnight, so when
+ * `targetStartTime` is provided its venue-local civil date may be either
+ * `serviceDate` or `addDays(serviceDate, 1)`. DST gap/repeat checks run against
+ * that resolved civil date.
+ *
  * - Spring-forward gap (nonexistent local time): rejected (`NONEXISTENT_LOCAL_TIME`).
  * - Fall-back overlap (ambiguous local time): rejected unless the caller explicitly
  *   disambiguates with an exact UTC `targetStartTime` matching one of the two valid occurrences.
- * - Cross-date target or mismatched `targetLocalTime` / `targetStartTime`: rejected.
+ * - Target outside `{serviceDate, serviceDate + 1d}` or mismatched `targetLocalTime` /
+ *   `targetStartTime`: rejected.
  */
 export function resolveVenueTargetTime(input: {
   serviceDate: string;
@@ -107,19 +114,20 @@ export function resolveVenueTargetTime(input: {
   ianaTimezone: string;
 }): LocalTimeResolution {
   const { serviceDate, targetLocalTime, targetStartTime, ianaTimezone } = input;
+  const nextCivilDate = addDays(serviceDate, 1);
 
   if (targetLocalTime !== undefined) {
     const minute = parseClock(targetLocalTime);
-    const candidates = candidateInstantsForLocalTime(serviceDate, minute, ianaTimezone);
-    if (candidates.length === 0) {
-      return {
-        ok: false,
-        code: "NONEXISTENT_LOCAL_TIME",
-        detail: `Local time ${serviceDate} ${targetLocalTime} does not exist in ${ianaTimezone}`,
-      };
-    }
 
     if (targetStartTime === undefined) {
+      const candidates = candidateInstantsForLocalTime(serviceDate, minute, ianaTimezone);
+      if (candidates.length === 0) {
+        return {
+          ok: false,
+          code: "NONEXISTENT_LOCAL_TIME",
+          detail: `Local time ${serviceDate} ${targetLocalTime} does not exist in ${ianaTimezone}`,
+        };
+      }
       if (candidates.length > 1) {
         return {
           ok: false,
@@ -138,12 +146,30 @@ export function resolveVenueTargetTime(input: {
         detail: "Invalid targetStartTime instant",
       };
     }
+
+    const local = localDateTimeOf(parsed, ianaTimezone);
+    if (local.date !== serviceDate && local.date !== nextCivilDate) {
+      return {
+        ok: false,
+        code: "TERM_MISMATCH",
+        detail: `Target time falls on ${local.date} in ${ianaTimezone}, outside serviceDate ${serviceDate}`,
+      };
+    }
+
+    const candidates = candidateInstantsForLocalTime(local.date, minute, ianaTimezone);
+    if (candidates.length === 0) {
+      return {
+        ok: false,
+        code: "NONEXISTENT_LOCAL_TIME",
+        detail: `Local time ${local.date} ${targetLocalTime} does not exist in ${ianaTimezone}`,
+      };
+    }
     const matched = candidates.find((c) => c.getTime() === parsed.getTime());
     if (!matched) {
       return {
         ok: false,
         code: "LOCAL_TIME_MISMATCH",
-        detail: `targetStartTime ${parsed.toISOString()} does not match ${serviceDate} ${targetLocalTime} in ${ianaTimezone}`,
+        detail: `targetStartTime ${parsed.toISOString()} does not match ${local.date} ${targetLocalTime} in ${ianaTimezone}`,
       };
     }
     return { ok: true, targetStartTime: matched, targetLocalTime };
@@ -166,11 +192,11 @@ export function resolveVenueTargetTime(input: {
     };
   }
   const local = localDateTimeOf(parsed, ianaTimezone);
-  if (local.date !== serviceDate) {
+  if (local.date !== serviceDate && local.date !== nextCivilDate) {
     return {
       ok: false,
       code: "TERM_MISMATCH",
-      detail: `Target time falls on ${local.date} in ${ianaTimezone}, not serviceDate ${serviceDate}`,
+      detail: `Target time falls on ${local.date} in ${ianaTimezone}, outside serviceDate ${serviceDate}`,
     };
   }
   return {
@@ -287,6 +313,7 @@ export async function createTimeUpgradeAuthorization(
         id: true,
         venueId: true,
         status: true,
+        date: true,
         startTime: true,
         endTime: true,
         partySize: true,
@@ -372,7 +399,9 @@ export async function createTimeUpgradeAuthorization(
     const actualDurationMinutes = Math.round(
       (originalEnd.getTime() - originalStart.getTime()) / MS_PER_MINUTE
     );
-    const actualServiceDate = localDateTimeOf(originalStart, ianaTimezone).date;
+    // ADR-029: a reservation's stored `date` is its authoritative service day,
+    // which differs from localDateTimeOf(startTime, tz).date for past-midnight seatings.
+    const actualServiceDate = toDateString(reservation.date);
 
     const requestedOriginalStart = new Date(input.originalStartTime);
     if (requestedOriginalStart.getTime() !== originalStart.getTime()) {
@@ -719,7 +748,7 @@ export async function consumeTimeUpgradeAuthorization(input: {
  * completion, no-show).
  */
 export async function expireActiveTimeUpgradeAuthorizations(
-  tx: Prisma.TransactionClient,
+  tx: Pick<Prisma.TransactionClient, "reservationTimeUpgradeAuthorization">,
   input: {
     venueId: string | null;
     reservationId: string;
@@ -728,20 +757,9 @@ export async function expireActiveTimeUpgradeAuthorizations(
   }
 ): Promise<number> {
   if (!input.venueId) return 0;
-  const delegate = (
-    tx as unknown as {
-      reservationTimeUpgradeAuthorization?: {
-        updateMany: (args: {
-          where: Record<string, unknown>;
-          data: Record<string, unknown>;
-        }) => Promise<{ count: number }>;
-      };
-    }
-  ).reservationTimeUpgradeAuthorization;
-  if (typeof delegate?.updateMany !== "function") return 0;
 
   const now = input.now ?? new Date();
-  const { count } = await delegate.updateMany({
+  const { count } = await tx.reservationTimeUpgradeAuthorization.updateMany({
     where: {
       venueId: input.venueId,
       reservationId: input.reservationId,

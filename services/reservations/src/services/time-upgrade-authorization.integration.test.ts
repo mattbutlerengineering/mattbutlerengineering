@@ -81,6 +81,65 @@ describe.skipIf(!DATABASE_URL)("reservation_time_upgrade_authorizations (real Po
     }
   });
 
+  it("enforces CHECK constraints for explicit_opt_in and expires_at strictly before both times", async () => {
+    // explicit_opt_in = false -> 23514 check_violation
+    await expect(
+      asVenue(venueA, () =>
+        client.query(
+          `INSERT INTO reservation_time_upgrade_authorizations (
+             id, venue_id, reservation_id, status, explicit_opt_in, service_date,
+             original_start_time, original_end_time, target_start_time, target_end_time,
+             target_local_time, iana_timezone, party_size, duration_minutes, expires_at, updated_at
+           ) VALUES (
+             $1, $2, $3, 'ACTIVE', false, '2026-07-10',
+             '2026-07-10T23:00:00Z', '2026-07-11T00:30:00Z',
+             '2026-07-10T22:00:00Z', '2026-07-10T23:30:00Z',
+             '18:00', 'America/New_York', 4, 90, '2026-07-10T20:00:00Z', NOW()
+           )`,
+          [`rtua-chk-optin-${randomUUID()}`, venueA, resA]
+        )
+      )
+    ).rejects.toMatchObject({ code: "23514" });
+
+    // expires_at equal to target_start_time -> 23514 check_violation
+    await expect(
+      asVenue(venueA, () =>
+        client.query(
+          `INSERT INTO reservation_time_upgrade_authorizations (
+             id, venue_id, reservation_id, status, explicit_opt_in, service_date,
+             original_start_time, original_end_time, target_start_time, target_end_time,
+             target_local_time, iana_timezone, party_size, duration_minutes, expires_at, updated_at
+           ) VALUES (
+             $1, $2, $3, 'ACTIVE', true, '2026-07-10',
+             '2026-07-10T23:00:00Z', '2026-07-11T00:30:00Z',
+             '2026-07-10T22:00:00Z', '2026-07-10T23:30:00Z',
+             '18:00', 'America/New_York', 4, 90, '2026-07-10T22:00:00Z', NOW()
+           )`,
+          [`rtua-chk-tgt-${randomUUID()}`, venueA, resA]
+        )
+      )
+    ).rejects.toMatchObject({ code: "23514" });
+
+    // expires_at equal to original_start_time -> 23514 check_violation
+    await expect(
+      asVenue(venueA, () =>
+        client.query(
+          `INSERT INTO reservation_time_upgrade_authorizations (
+             id, venue_id, reservation_id, status, explicit_opt_in, service_date,
+             original_start_time, original_end_time, target_start_time, target_end_time,
+             target_local_time, iana_timezone, party_size, duration_minutes, expires_at, updated_at
+           ) VALUES (
+             $1, $2, $3, 'ACTIVE', true, '2026-07-10',
+             '2026-07-10T22:00:00Z', '2026-07-10T23:30:00Z',
+             '2026-07-10T23:00:00Z', '2026-07-11T00:30:00Z',
+             '19:00', 'America/New_York', 4, 90, '2026-07-10T22:00:00Z', NOW()
+           )`,
+          [`rtua-chk-orig-${randomUUID()}`, venueA, resA]
+        )
+      )
+    ).rejects.toMatchObject({ code: "23514" });
+  });
+
   it("isolates rows by venue under app_reservations, enforces one ACTIVE row and preserves history", async () => {
     const authId1 = `rtua-1-${randomUUID()}`;
     const authId2 = `rtua-2-${randomUUID()}`;

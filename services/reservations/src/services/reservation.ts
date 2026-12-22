@@ -90,6 +90,11 @@ function isSlotMove(data: UpdateReservationRequest): boolean {
   );
 }
 
+/** True when a patch alters terms covered by a time-upgrade authorization. */
+function expiresTimeUpgradeOnPatch(data: UpdateReservationRequest): boolean {
+  return isSlotMove(data) || data.partySize !== undefined || data.seatingPreference !== undefined;
+}
+
 export type UpdateReservationResult = { success: true; reservation: Reservation } | Refused;
 
 /**
@@ -615,6 +620,13 @@ export const reservationService = {
           from: toEventState(before),
           to: toEventState(after),
         });
+        if (expiresTimeUpgradeOnPatch(data)) {
+          await expireActiveTimeUpgradeAuthorizations(tx, {
+            venueId: before.venueId,
+            reservationId: id,
+            reason: "manual_edit",
+          });
+        }
         return after;
       });
       return reservation ? toReservation(reservation) : null;
@@ -862,7 +874,7 @@ export const reservationService = {
             from: toEventState(existing),
             to: toEventState(moved),
           });
-          if (isSlotMove(data) || data.partySize !== undefined) {
+          if (expiresTimeUpgradeOnPatch(data)) {
             await expireActiveTimeUpgradeAuthorizations(tx, {
               venueId: existing.venueId,
               reservationId: id,
