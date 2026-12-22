@@ -31,10 +31,15 @@ export const errorHandlerPlugin: FastifyPluginAsync = fp(async (fastify) => {
 
   fastify.setErrorHandler((error, request: FastifyRequest, reply: FastifyReply) => {
     request.log.error(error);
-    // Single owner of the error-handler slot (ADR-008): report to Sentry here.
-    captureRequestError(error, request, reply);
 
     const { status, title, detail, extensions } = classifyError(error);
+
+    // Single owner of the error-handler slot (ADR-008): report classified 5xx
+    // errors to Sentry here. 4xx errors (including Prisma P2025/P2002/P2003 and
+    // ZodError that carry no `statusCode`) are owned by the onResponse policy.
+    if (status >= 500) {
+      captureRequestError(error, request, reply);
+    }
 
     const problemDetails = createProblemDetails(
       status,
