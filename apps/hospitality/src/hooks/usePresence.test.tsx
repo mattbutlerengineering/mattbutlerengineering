@@ -1,7 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import type { PresenceMarker } from "@mbe/types";
-import { usePresence, PRESENCE_HEARTBEAT_MS, PRESENCE_TTL_MS } from "./usePresence.js";
+import {
+  usePresence,
+  PRESENCE_HEARTBEAT_MS,
+  PRESENCE_TTL_MS,
+  PRESENCE_FOCUS_DEBOUNCE_MS,
+} from "./usePresence.js";
 
 const h = vi.hoisted(() => ({
   presence: vi.fn(),
@@ -240,5 +245,152 @@ describe("usePresence heartbeat", () => {
     rerender({ venueId: "v2" });
     const venues = h.presence.mock.calls.map(([body]) => (body as { venueId: string }).venueId);
     expect(venues).toEqual(["v1", "v2"]);
+  });
+
+  it("debounces a rapid viewing hover sweep across 35 tables into a single POST for the last table", () => {
+    const { result } = renderHook(() => usePresence({ venueId: "v1" }));
+    h.presence.mockClear();
+
+    for (let i = 1; i <= 35; i += 1) {
+      act(() => {
+        result.current.setFocus({ kind: "table", id: `t${i}` }, "viewing");
+        vi.advanceTimersByTime(2);
+      });
+    }
+
+    expect(h.presence).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(PRESENCE_FOCUS_DEBOUNCE_MS - 3);
+    });
+    expect(h.presence).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(h.presence).toHaveBeenCalledTimes(1);
+    expect(h.presence).toHaveBeenCalledWith({
+      venueId: "v1",
+      focus: { kind: "table", id: "t35" },
+      action: "viewing",
+    });
+  });
+
+  it("sends seating immediately and cancels any pending viewing debounce", () => {
+    const { result } = renderHook(() => usePresence({ venueId: "v1" }));
+    h.presence.mockClear();
+
+    act(() => {
+      result.current.setFocus({ kind: "table", id: "t5" }, "viewing");
+      result.current.setFocus({ kind: "table", id: "t12" }, "seating");
+    });
+
+    expect(h.presence).toHaveBeenCalledTimes(1);
+    expect(h.presence).toHaveBeenCalledWith({
+      venueId: "v1",
+      focus: { kind: "table", id: "t12" },
+      action: "seating",
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(PRESENCE_FOCUS_DEBOUNCE_MS * 2);
+    });
+    expect(h.presence).toHaveBeenCalledTimes(1);
+  });
+
+  it("dedupes repeated identical focus and action updates", () => {
+    const { result } = renderHook(() => usePresence({ venueId: "v1" }));
+    h.presence.mockClear();
+
+    // Already sent (null, "viewing") on mount.
+    act(() => {
+      result.current.setFocus(null, "viewing");
+      vi.advanceTimersByTime(PRESENCE_FOCUS_DEBOUNCE_MS);
+    });
+    expect(h.presence).not.toHaveBeenCalled();
+
+    // First viewing focus on t12 sends once after debounce.
+    act(() => {
+      result.current.setFocus({ kind: "table", id: "t12" }, "viewing");
+      vi.advanceTimersByTime(PRESENCE_FOCUS_DEBOUNCE_MS);
+    });
+    expect(h.presence).toHaveBeenCalledTimes(1);
+
+    // Repeating same viewing focus with a fresh object does not re-send.
+    act(() => {
+      result.current.setFocus({ kind: "table", id: "t12" }, "viewing");
+      vi.advanceTimersByTime(PRESENCE_FOCUS_DEBOUNCE_MS);
+    });
+    expect(h.presence).toHaveBeenCalledTimes(1);
+
+    // Hovering briefly off then back onto the already-sent table before debounce does not re-send.
+    act(() => {
+      result.current.setFocus(null, "viewing");
+      vi.advanceTimersByTime(50);
+      result.current.setFocus({ kind: "table", id: "t12" }, "viewing");
+      vi.advanceTimersByTime(PRESENCE_FOCUS_DEBOUNCE_MS);
+    });
+    expect(h.presence).toHaveBeenCalledTimes(1);
+
+    // Repeated seating focus does not re-send immediately either.
+    act(() => {
+      result.current.setFocus({ kind: "table", id: "t12" }, "seating");
+      result.current.setFocus({ kind: "table", id: "t12" }, "seating");
+    });
+    expect(h.presence).toHaveBeenCalledTimes(2);
+    expect(h.presence).toHaveBeenLastCalledWith({
+      venueId: "v1",
+      focus: { kind: "table", id: "t12" },
+      action: "seating",
+    });
+  });
+
+  it("cancels a pending viewing debounce on unmount and sends a single clear", () => {
+    const { result, unmount } = renderHook(() => usePresence({ venueId: "v1" }));
+    h.presence.mockClear();
+
+    act(() => {
+      result.current.setFocus({ kind: "table", id: "t8" }, "viewing");
+    });
+    expect(h.presence).not.toHaveBeenCalled();
+
+    unmount();
+    expect(h.presence).toHaveBeenCalledTimes(1);
+    expect(h.presence).toHaveBeenCalledWith({
+      venueId: "v1",
+      focus: null,
+      action: "viewing",
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(PRESENCE_FOCUS_DEBOUNCE_MS * 2);
+    });
+    expect(h.presence).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears a pending viewing debounce when the periodic heartbeat fires", () => {
+    const { result } = renderHook(() => usePresence({ venueId: "v1" }));
+    h.presence.mockClear();
+
+    act(() => {
+      vi.advanceTimersByTime(PRESENCE_HEARTBEAT_MS - 100);
+      result.current.setFocus({ kind: "table", id: "t9" }, "viewing");
+    });
+    expect(h.presence).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(h.presence).toHaveBeenCalledTimes(1);
+    expect(h.presence).toHaveBeenCalledWith({
+      venueId: "v1",
+      focus: { kind: "table", id: "t9" },
+      action: "viewing",
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(PRESENCE_FOCUS_DEBOUNCE_MS);
+    });
+    expect(h.presence).toHaveBeenCalledTimes(1);
   });
 });
