@@ -6,11 +6,24 @@ interface RateLimitEntry {
 }
 
 const ipVenueMap = new Map<string, RateLimitEntry>();
-const holdCountMap = new Map<string, number>();
+const holdExpiryMap = new Map<string, number[]>();
 
 const MAX_REQUESTS_PER_MINUTE = 30;
 const MAX_ACTIVE_HOLDS = 3;
 const WINDOW_MS = 60_000;
+const HOLD_TTL_MS = 15 * 60_000;
+
+function pruneExpiredHolds(ip: string, now = Date.now()): number[] {
+  const entries = holdExpiryMap.get(ip);
+  if (!entries) return [];
+  const active = entries.filter((expiresAt) => expiresAt > now);
+  if (active.length === 0) {
+    holdExpiryMap.delete(ip);
+  } else if (active.length !== entries.length) {
+    holdExpiryMap.set(ip, active);
+  }
+  return active;
+}
 
 function getKey(ip: string, venueSlug: string): string {
   return `${ip}:${venueSlug}`;
@@ -36,19 +49,23 @@ function isRateLimited(ip: string, venueSlug: string): { limited: boolean; retry
 }
 
 export function getActiveHoldCount(ip: string): number {
-  return holdCountMap.get(ip) ?? 0;
+  return pruneExpiredHolds(ip).length;
 }
 
 export function incrementHoldCount(ip: string): void {
-  holdCountMap.set(ip, (holdCountMap.get(ip) ?? 0) + 1);
+  const active = pruneExpiredHolds(ip);
+  active.push(Date.now() + HOLD_TTL_MS);
+  holdExpiryMap.set(ip, active);
 }
 
 export function decrementHoldCount(ip: string): void {
-  const current = holdCountMap.get(ip) ?? 0;
-  if (current <= 1) {
-    holdCountMap.delete(ip);
+  const active = pruneExpiredHolds(ip);
+  if (active.length <= 1) {
+    holdExpiryMap.delete(ip);
   } else {
-    holdCountMap.set(ip, current - 1);
+    // Drop the oldest active hold entry so active count tracks live holds cleanly.
+    active.shift();
+    holdExpiryMap.set(ip, active);
   }
 }
 
@@ -75,5 +92,5 @@ export const publicRateLimitHook: preHandlerAsyncHookHandler = async (request, r
 
 export function resetRateLimitState(): void {
   ipVenueMap.clear();
-  holdCountMap.clear();
+  holdExpiryMap.clear();
 }

@@ -155,6 +155,7 @@ export const publicReservationRoutes: FastifyPluginAsync = async (fastify) => {
         });
         const result = await fastify.transitions.confirmHold(
           {
+            venueId,
             holdId,
             sessionId,
             depositRequired,

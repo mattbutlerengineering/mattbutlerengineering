@@ -1375,7 +1375,7 @@ describe("DELETE /public/v1/venues/:slug/holds/:holdId releases the hold's depos
     });
 
     expect(response.statusCode).toBe(204);
-    expect(depositService.refund).toHaveBeenCalledWith("dep_1");
+    expect(depositService.refund).toHaveBeenCalledWith("dep_1", { onlyUnlinked: true });
     expect(holdService.release).toHaveBeenCalledWith("hold_1", "sess_1");
   });
 
