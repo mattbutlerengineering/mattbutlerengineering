@@ -709,6 +709,31 @@ describe("PublicBookingPage", () => {
 
       expect(fetchMock).not.toHaveBeenCalled();
     });
+
+    it("releases the active hold when the booking page unmounts after an in-app navigation", async () => {
+      const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+      vi.stubGlobal("fetch", fetchMock);
+      mockGetBySlug.mockResolvedValue(mockVenue);
+      const { unmount } = renderPage();
+
+      await waitFor(() => {
+        expect(screen.getByTestId("booking-widget")).toBeDefined();
+      });
+
+      fireEvent.click(screen.getByTestId("trigger-hold-change"));
+      unmount();
+
+      await waitFor(() => {
+        expect(fetchMock).toHaveBeenCalledWith(
+          expect.stringContaining("/public/v1/venues/the-grand-table/holds/hold-abc"),
+          expect.objectContaining({
+            method: "DELETE",
+            keepalive: true,
+            headers: expect.objectContaining({ "x-session-id": "sess-xyz" }),
+          })
+        );
+      });
+    });
   });
 });
 

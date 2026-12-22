@@ -262,6 +262,7 @@ describe("BookingWidget", () => {
   };
 
   beforeEach(() => {
+    window.history.replaceState(null, "", "/");
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(FIXED_NOW);
     vi.resetAllMocks();
@@ -1616,6 +1617,142 @@ describe("BookingWidget", () => {
       await screen.findByTestId("stripe-elements");
       expect(screen.getByRole("button", { name: /\$15\.00/ })).toBeInTheDocument();
       expect(screen.queryByText(/\$40\.00/)).toBeNull();
+    });
+  });
+
+  describe("browser Back and Forward between booking steps", () => {
+    const slots = [
+      { time: "2026-05-20T18:00:00", available: true },
+      { time: "2026-05-20T19:00:00", available: true },
+    ];
+
+    function findTimes() {
+      fireEvent.change(screen.getByLabelText("Date"), { target: { value: FUTURE_DATE } });
+      fireEvent.click(screen.getByText("Find Available Times"));
+    }
+
+    async function pickSlot() {
+      mockApi.holds.createForVenue.mockResolvedValue({
+        hold: { id: "hold-1", expiresAt: new Date(Date.now() + 600000).toISOString() },
+      });
+      fireEvent.click(await screen.findByText(/6:00 PM/i));
+    }
+
+    async function goToDetails() {
+      mockApi.availability.getPublicAvailability.mockResolvedValue({ data: slots });
+      renderWidget();
+      findTimes();
+      await pickSlot();
+      await screen.findByLabelText("Name");
+    }
+
+    async function browserBack() {
+      await act(async () => {
+        window.history.back();
+      });
+    }
+
+    async function browserForward() {
+      await act(async () => {
+        window.history.forward();
+      });
+    }
+
+    it("records each advanced step in the URL so Back can return to it", async () => {
+      mockApi.availability.getPublicAvailability.mockResolvedValue({ data: slots });
+      renderWidget();
+      findTimes();
+      await screen.findByText(/6:00 PM/i);
+
+      expect(new URL(window.location.href).searchParams.get("step")).toBe("time-slot");
+
+      await pickSlot();
+      await screen.findByLabelText("Name");
+      expect(new URL(window.location.href).searchParams.get("step")).toBe("guest-details");
+    });
+
+    it("browser Back from details returns to the time step, releases the hold, and keeps the typed name", async () => {
+      await goToDetails();
+      fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Back Guest" } });
+
+      await browserBack();
+
+      expect(
+        await screen.findByRole("heading", { name: "Choose an available time" })
+      ).toBeDefined();
+      expect(mockApi.holds.releaseForVenue).toHaveBeenCalledWith("the-oak-table", "hold-1");
+      expect(new URL(window.location.href).searchParams.get("step")).toBe("time-slot");
+
+      mockApi.holds.createForVenue.mockResolvedValue({
+        hold: { id: "hold-2", expiresAt: new Date(Date.now() + 600000).toISOString() },
+      });
+      fireEvent.click(await screen.findByText(/6:00 PM/i));
+      expect(await screen.findByLabelText("Name")).toHaveValue("Back Guest");
+    });
+
+    it("browser Back from the time step returns to date and party", async () => {
+      mockApi.availability.getPublicAvailability.mockResolvedValue({ data: slots });
+      renderWidget();
+      findTimes();
+      await screen.findByText(/6:00 PM/i);
+
+      await browserBack();
+
+      expect(await screen.findByRole("button", { name: "Find Available Times" })).toBeDefined();
+      expect(new URL(window.location.href).searchParams.get("step")).toBeNull();
+    });
+
+    it("browser Forward from date and party returns to the time step", async () => {
+      mockApi.availability.getPublicAvailability.mockResolvedValue({ data: slots });
+      renderWidget();
+      findTimes();
+      await screen.findByText(/6:00 PM/i);
+      await browserBack();
+      await screen.findByRole("button", { name: "Find Available Times" });
+
+      await browserForward();
+
+      expect(
+        await screen.findByRole("heading", { name: "Choose an available time" })
+      ).toBeDefined();
+      expect(new URL(window.location.href).searchParams.get("step")).toBe("time-slot");
+    });
+
+    it("browser Forward after Back re-holds the previous slot and restores details", async () => {
+      await goToDetails();
+      fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Forward Guest" } });
+      await browserBack();
+      await screen.findByRole("heading", { name: "Choose an available time" });
+
+      mockApi.holds.createForVenue.mockResolvedValue({
+        hold: { id: "hold-2", expiresAt: new Date(Date.now() + 600000).toISOString() },
+      });
+      await browserForward();
+
+      expect(await screen.findByLabelText("Name")).toHaveValue("Forward Guest");
+      expect(mockApi.holds.createForVenue).toHaveBeenCalledTimes(2);
+    });
+
+    it("in-page Back still returns one step and stays aligned with browser history", async () => {
+      await goToDetails();
+      fireEvent.click(screen.getByText("← Back"));
+
+      expect(
+        await screen.findByRole("heading", { name: "Choose an available time" })
+      ).toBeDefined();
+      expect(mockApi.holds.releaseForVenue).toHaveBeenCalledWith("the-oak-table", "hold-1");
+      expect(new URL(window.location.href).searchParams.get("step")).toBe("time-slot");
+    });
+
+    it("falls a direct later-step URL back to the first valid step", async () => {
+      window.history.replaceState(null, "", "/?step=guest-details");
+      renderWidget();
+
+      expect(await screen.findByRole("button", { name: "Find Available Times" })).toBeDefined();
+      expect(screen.queryByLabelText("Name")).toBeNull();
+      await waitFor(() =>
+        expect(new URL(window.location.href).searchParams.get("step")).toBeNull()
+      );
     });
   });
 });

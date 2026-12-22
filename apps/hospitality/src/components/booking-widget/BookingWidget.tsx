@@ -1,7 +1,7 @@
 import { ExperiencePicker } from "../golden-hour/experience-picker.js";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import type { ReservationSource } from "@mbe/types";
+import type { ReservationSource, TimeSlot } from "@mbe/types";
 import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
 import { Alert, Button, EmptyState, Steps, Text } from "@mattbutlerengineering/rialto";
 import type { StepItem } from "@mattbutlerengineering/rialto";
@@ -23,6 +23,13 @@ import { useBookingFlow } from "./useBookingFlow.js";
 import { effectiveDepositPolicy } from "./effectiveDepositPolicy.js";
 import { useMemberStatus } from "./useMemberStatus.js";
 import { useDepositCancellationTerms } from "./formatDepositCancellationTerms.js";
+import {
+  historyStepFromFlow,
+  resolveHistoryStep,
+  resolveInitialHistoryStep,
+  type BookingHistoryStep,
+} from "./booking-step-history.js";
+import { retreatBookingHistory, useBookingStepHistory } from "./useBookingStepHistory.js";
 import styles from "./BookingWidget.module.css";
 
 export interface BookingWidgetProps {
@@ -177,6 +184,96 @@ export function BookingWidget({
     prefill,
   });
 
+  const lastSlotRef = useRef<TimeSlot | null>(null);
+  const flowRef = useRef({ state, data, actions });
+  useEffect(() => {
+    flowRef.current = { state, data, actions };
+  }, [state, data, actions]);
+
+  useEffect(() => {
+    if (data.selectedSlot) lastSlotRef.current = data.selectedSlot;
+    else if (data.tableChoice?.slot) lastSlotRef.current = data.tableChoice.slot;
+  }, [data.selectedSlot, data.tableChoice]);
+
+  const historyStep = historyStepFromFlow(state, Boolean(data.tableChoice));
+
+  const applyHistoryStep = (requested: BookingHistoryStep | null, source: "initial" | "pop") => {
+    const { state: currentStep, data: currentData, actions: currentActions } = flowRef.current;
+    const current = historyStepFromFlow(currentStep, Boolean(currentData.tableChoice));
+    const session = {
+      hold: Boolean(currentData.hold),
+      reservation: Boolean(currentData.reservation),
+      payment: currentData.depositRequired,
+      tableChoice: Boolean(currentData.tableChoice),
+    };
+    const target =
+      source === "initial"
+        ? resolveInitialHistoryStep(requested, session)
+        : resolveHistoryStep(requested, session);
+
+    if (currentData.reservation) {
+      if (target !== "confirmation") currentActions.resetFlow();
+      return;
+    }
+
+    if (target === current) return;
+
+    if (target === "date-party") {
+      currentActions.goToDateParty();
+      return;
+    }
+    if (target === "time-slot" || target === "table-choice") {
+      if (target === "table-choice" && currentData.tableChoice) return;
+      currentActions.goToTimeSlot();
+      return;
+    }
+    if (target === "guest-details") {
+      if (currentStep === "payment") {
+        currentActions.goToGuestDetails();
+        return;
+      }
+      if (currentData.hold) return;
+      const slot = lastSlotRef.current ?? currentData.selectedSlot;
+      if (slot) {
+        void currentActions.selectSlotAndHold(slot);
+        return;
+      }
+      currentActions.goToTimeSlot();
+      return;
+    }
+    if (target === "payment") {
+      if (currentData.hold) currentActions.goToGuestDetails();
+      else currentActions.goToTimeSlot();
+      return;
+    }
+    if (target === "waitlist-join") {
+      currentActions.goToWaitlistJoin();
+      return;
+    }
+    if (target === "time-waitlist-join" && currentData.selectedWaitlistSlot) {
+      currentActions.goToTimeWaitlistJoin(currentData.selectedWaitlistSlot);
+      return;
+    }
+    if (target === "slot-alert-join") {
+      currentActions.goToSlotAlertJoin();
+      return;
+    }
+    if (target === "confirmation") {
+      currentActions.goToDateParty();
+    }
+  };
+
+  useBookingStepHistory({
+    step: historyStep,
+    onPop: applyHistoryStep,
+    skipSync: state === "confirmation",
+  });
+
+  const selectSlotAndHold = (slot: TimeSlot) => {
+    lastSlotRef.current = slot;
+    return actions.selectSlotAndHold(slot);
+  };
+
   // stepKeys/currentStepIndex come from useBookingFlow — the single source
   // of truth for the deposit decision (the venue's policy up front, the server's
   // verdict at confirm). The widget must never recompute this decision separately.
@@ -330,7 +427,7 @@ export function BookingWidget({
           notice={data.tableChoice.lostRace ? t("bookingWidget.tableChoice.lostRace") : null}
           busy={data.holdLoading}
           venue={data.venueConfig}
-          onBack={actions.goToTimeSlot}
+          onBack={() => retreatBookingHistory("time-slot", actions.goToTimeSlot)}
           onChoose={(tableId) => void actions.chooseTable(tableId)}
         />
       )}
@@ -340,7 +437,7 @@ export function BookingWidget({
           {!data.slotsLoading && data.slots.some((s) => s.experience) && (
             <ExperiencePicker
               slots={data.slots}
-              select={actions.selectSlotAndHold}
+              select={selectSlotAndHold}
               busy={data.holdLoading}
               timeZone={venueTimezone}
             />
@@ -350,8 +447,8 @@ export function BookingWidget({
             selectedSlot={data.selectedSlot}
             isLoading={data.slotsLoading || data.holdLoading}
             error={data.slotsError || data.holdError}
-            onSelectSlot={actions.selectSlotAndHold}
-            onBack={actions.goToDateParty}
+            onSelectSlot={selectSlotAndHold}
+            onBack={() => retreatBookingHistory("date-party", actions.goToDateParty)}
             date={data.selectedDate}
             partySize={data.partySize}
             onJoinWaitlist={venueSlug ? actions.goToWaitlistJoin : undefined}
@@ -395,7 +492,7 @@ export function BookingWidget({
           isLoading={data.confirmLoading}
           error={data.confirmError}
           onSubmit={actions.confirmReservation}
-          onBack={actions.goToTimeSlot}
+          onBack={() => retreatBookingHistory("time-slot", actions.goToTimeSlot)}
           venueSlug={venueSlug}
           api={api}
           initialDetails={data.guestDetails}
@@ -434,7 +531,7 @@ export function BookingWidget({
                 : null
             }
             onIntentCreated={actions.setPaymentIntentSecret}
-            onBack={actions.goToGuestDetails}
+            onBack={() => retreatBookingHistory("guest-details", actions.goToGuestDetails)}
             onCancel={actions.goToDateParty}
             finalizing={data.confirmLoading}
             finalizeError={data.confirmError}
@@ -474,7 +571,7 @@ export function BookingWidget({
           api={api}
           onJoined={actions.handleWaitlistJoined}
           onSlotAlertCreated={actions.handleSlotAlertCreated}
-          onBack={actions.goToTimeSlot}
+          onBack={() => retreatBookingHistory("time-slot", actions.goToTimeSlot)}
         />
       )}
 
@@ -488,7 +585,7 @@ export function BookingWidget({
           api={api}
           onJoined={actions.handleWaitlistJoined}
           onSlotAlertCreated={actions.handleSlotAlertCreated}
-          onBack={actions.goToTimeSlot}
+          onBack={() => retreatBookingHistory("time-slot", actions.goToTimeSlot)}
         />
       )}
 
@@ -532,7 +629,7 @@ export function BookingWidget({
             venueTimezone={venueTimezone}
             api={api}
             onJoined={actions.handleTimeWaitlistJoined}
-            onBack={actions.goToTimeSlot}
+            onBack={() => retreatBookingHistory("time-slot", actions.goToTimeSlot)}
           />
         )}
 

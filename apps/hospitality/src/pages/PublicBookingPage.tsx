@@ -143,9 +143,10 @@ function PublicBookingPageContent() {
   useEffect(() => {
     if (!venueSlug) return undefined;
 
-    const handlePageHide = () => {
+    const releaseActiveHold = () => {
       const activeHold = activeHoldRef.current;
       if (!activeHold) return;
+      activeHoldRef.current = null;
       fetch(`${BASE_URL}/public/v1/venues/${venueSlug}/holds/${activeHold.holdId}`, {
         method: "DELETE",
         keepalive: true,
@@ -153,8 +154,41 @@ function PublicBookingPageContent() {
       });
     };
 
+    const handlePageHide = () => {
+      releaseActiveHold();
+    };
+
     window.addEventListener("pagehide", handlePageHide);
     return () => window.removeEventListener("pagehide", handlePageHide);
+  }, [venueSlug]);
+
+  // SPA Back/navigation unmounts this page without firing pagehide, which
+  // used to leave the table hold until it expired. StrictMode remounts
+  // immediately, so the timeout only releases when the page stays gone.
+  const pageAliveRef = useRef(false);
+  const releaseTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!venueSlug) return undefined;
+    pageAliveRef.current = true;
+    if (releaseTimerRef.current !== null) {
+      window.clearTimeout(releaseTimerRef.current);
+      releaseTimerRef.current = null;
+    }
+    return () => {
+      pageAliveRef.current = false;
+      const hold = activeHoldRef.current;
+      releaseTimerRef.current = window.setTimeout(() => {
+        releaseTimerRef.current = null;
+        if (pageAliveRef.current || !hold) return;
+        if (activeHoldRef.current?.holdId !== hold.holdId) return;
+        activeHoldRef.current = null;
+        fetch(`${BASE_URL}/public/v1/venues/${venueSlug}/holds/${hold.holdId}`, {
+          method: "DELETE",
+          keepalive: true,
+          headers: hold.sessionId ? { "x-session-id": hold.sessionId } : undefined,
+        });
+      }, 0);
+    };
   }, [venueSlug]);
 
   // Branded, deliberately generic not-found. The raw transport error carries
