@@ -49,7 +49,7 @@ export const closureRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId, isAdmin }) => {
       const key = request.headers["idempotency-key"];
       if (typeof key !== "string" || key.trim() === "") {
@@ -81,7 +81,7 @@ export const closureRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId }) => {
       const venue = await fastify.services.venueService.getById(venueId);
       if (!venue) {
@@ -118,7 +118,7 @@ export const closureRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId, isAdmin }) => {
       const key = request.headers["idempotency-key"];
       if (typeof key !== "string" || key.trim() === "") {
@@ -150,7 +150,7 @@ export const closureRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(VENUE_FROM_ID, async (_request, _reply, { venueId }) => ({
       data: await closureNoticeService.summaries(venueId),
     })),
@@ -165,7 +165,7 @@ export const closureRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(VENUE_FROM_ID, async (request, _reply, { venueId }) => {
       const entries = await closureNoticeService.callList(venueId, request.params.ruleId);
       return { data: entries.map((e) => ({ ...e, startTime: e.startTime.toISOString() })) };
@@ -181,7 +181,7 @@ export const closureRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId, isAdmin }) => {
       const caller = await closureCaller(request, venueId, isAdmin);
       if (!caller.isManager) {
@@ -215,7 +215,7 @@ export const closureRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId, isAdmin }) => {
       // A token may only resume a table pause (#9778); the guard checked its body, this the rule.
       if (
@@ -251,7 +251,7 @@ export const closureRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId, isAdmin }) => {
       const key = request.headers["idempotency-key"];
       if (typeof key !== "string" || key.trim() === "") {
@@ -285,7 +285,7 @@ export const closureRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId, isAdmin }) => {
       const key = request.headers["idempotency-key"];
       if (typeof key !== "string" || key.trim() === "") {
@@ -319,7 +319,7 @@ export const closureRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Availability"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId, isAdmin }) => {
       if (
         isPatRequest(request) &&

@@ -23,7 +23,7 @@ export const menuRoutes: FastifyPluginAsync = async (fastify) => {
 
   registerEndpoint(fastify, menuEndpoints.list, {
     docs: { summary: "List a venue's menus" },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (_request, _reply, { venueId }) => ({
       data: await menuService.list(venueId),
     })),
@@ -31,7 +31,7 @@ export const menuRoutes: FastifyPluginAsync = async (fastify) => {
 
   registerEndpoint(fastify, menuEndpoints.create, {
     docs: { summary: "Create a menu" },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (request, reply, { venueId }) => {
       try {
         const menu = await menuService.create(venueId, request.body);
@@ -47,7 +47,7 @@ export const menuRoutes: FastifyPluginAsync = async (fastify) => {
 
   registerEndpoint(fastify, menuEndpoints.get, {
     docs: { summary: "Get a menu with its sections and items" },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (request, reply, { venueId }) => {
       const menu = await menuService.getById(venueId, request.params.menuId);
       if (!menu) {
@@ -59,7 +59,7 @@ export const menuRoutes: FastifyPluginAsync = async (fastify) => {
 
   registerEndpoint(fastify, menuEndpoints.update, {
     docs: { summary: "Update a menu" },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (request, reply, { venueId }) => {
       try {
         const menu = await menuService.update(venueId, request.params.menuId, request.body);
@@ -78,7 +78,7 @@ export const menuRoutes: FastifyPluginAsync = async (fastify) => {
 
   registerEndpoint(fastify, menuEndpoints.delete, {
     docs: { summary: "Delete a menu (cascades to its sections and items)" },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (request, reply, { venueId }) => {
       if (!(await menuService.delete(venueId, request.params.menuId))) {
         return reply.code(404).send(createProblemDetails(404, "Not Found", MENU_NOT_FOUND));
@@ -89,7 +89,7 @@ export const menuRoutes: FastifyPluginAsync = async (fastify) => {
 
   registerEndpoint(fastify, menuEndpoints.createSection, {
     docs: { summary: "Add a section to a menu" },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (request, reply, { venueId }) => {
       const section = await menuService.createSection(venueId, request.params.menuId, request.body);
       if (!section) {
@@ -104,7 +104,7 @@ export const menuRoutes: FastifyPluginAsync = async (fastify) => {
       summary: "Reorder a menu's sections",
       description: "`ids` lists every section to place; its index becomes `displayOrder`.",
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (request, reply, { venueId }) => {
       const sections = await menuService.reorderSections(
         venueId,
@@ -120,7 +120,7 @@ export const menuRoutes: FastifyPluginAsync = async (fastify) => {
 
   registerEndpoint(fastify, menuEndpoints.updateSection, {
     docs: { summary: "Update a menu section" },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (request, reply, { venueId }) => {
       const section = await menuService.updateSection(
         venueId,
@@ -137,7 +137,7 @@ export const menuRoutes: FastifyPluginAsync = async (fastify) => {
 
   registerEndpoint(fastify, menuEndpoints.deleteSection, {
     docs: { summary: "Delete a menu section (cascades to its items)" },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (request, reply, { venueId }) => {
       const { menuId, sectionId } = request.params;
       if (!(await menuService.deleteSection(venueId, menuId, sectionId))) {
@@ -149,7 +149,7 @@ export const menuRoutes: FastifyPluginAsync = async (fastify) => {
 
   registerEndpoint(fastify, menuEndpoints.createItem, {
     docs: { summary: "Add an item to a menu section" },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (request, reply, { venueId }) => {
       const { menuId, sectionId } = request.params;
       const item = await menuService.createItem(venueId, menuId, sectionId, request.body);
@@ -165,7 +165,7 @@ export const menuRoutes: FastifyPluginAsync = async (fastify) => {
       summary: "Reorder a section's items",
       description: "`ids` lists every item to place; its index becomes `displayOrder`.",
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (request, reply, { venueId }) => {
       const { menuId, sectionId } = request.params;
       const items = await menuService.reorderItems(venueId, menuId, sectionId, request.body.ids);
@@ -178,7 +178,7 @@ export const menuRoutes: FastifyPluginAsync = async (fastify) => {
 
   registerEndpoint(fastify, menuEndpoints.updateItem, {
     docs: { summary: "Update a menu item" },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (request, reply, { venueId }) => {
       const { menuId, sectionId, itemId } = request.params;
       const item = await menuService.updateItem(venueId, menuId, sectionId, itemId, request.body);
@@ -191,7 +191,7 @@ export const menuRoutes: FastifyPluginAsync = async (fastify) => {
 
   registerEndpoint(fastify, menuEndpoints.deleteItem, {
     docs: { summary: "Delete a menu item" },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (request, reply, { venueId }) => {
       const { menuId, sectionId, itemId } = request.params;
       if (!(await menuService.deleteItem(venueId, menuId, sectionId, itemId))) {

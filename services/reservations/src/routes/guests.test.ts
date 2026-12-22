@@ -1078,4 +1078,14 @@ describe("Guest Routes — venue-scope pins", () => {
     });
     expect(guestService.getSegments).not.toHaveBeenCalled();
   });
+
+  it("returns 401 without auth even when query/body are missing", async () => {
+    expect((await app.inject({ method: "GET", url: GUESTS_URL })).statusCode).toBe(401);
+    expect((await app.inject({ method: "POST", url: GUESTS_URL })).statusCode).toBe(401);
+    expect((await app.inject({ method: "GET", url: `${GUESTS_URL}/segments` })).statusCode).toBe(
+      401
+    );
+    expect(guestService.list).not.toHaveBeenCalled();
+    expect(guestService.create).not.toHaveBeenCalled();
+  });
 });

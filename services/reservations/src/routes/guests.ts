@@ -75,7 +75,7 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Guests"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (request, _reply, { venueId }) => {
       const { page, limit } = parsePaginationQuery(request.query);
       return guestService.list(venueId, page, limit);
@@ -91,7 +91,7 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Guests"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (request, reply, { venueId }) => {
       const { query, tags, hasNotVisitedInDays } = request.query;
 
@@ -133,7 +133,7 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Guests"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (_request, _reply, { venueId }) => {
       const segments = await guestService.getSegments(venueId);
       return { data: segments };
@@ -149,7 +149,7 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Guests"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(
       {
         venue: {
@@ -172,7 +172,7 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Guests"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "body" }, async (request, reply) => {
       if (!hasGuestContact(request.body)) {
         return reply
@@ -209,7 +209,7 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Guests"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "body" }, async (request, reply, { venueId }) => {
       const { email, phone, name, notes, dietaryRestrictions } = request.body;
       if (!hasGuestContact({ email, phone })) {
@@ -237,7 +237,7 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Guests"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(
       {
         venue: { entity: "guest", key: (request) => request.params.id, notFound: GUEST_NOT_FOUND },
@@ -267,7 +267,7 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Guests"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(
       {
         venue: { entity: "guest", key: (request) => request.params.id, notFound: GUEST_NOT_FOUND },
@@ -297,7 +297,7 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Guests"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (_request, _reply, { venueId }) => {
       const lapsing = await guestService.scanLapsedGuests(venueId, (vid, guests) =>
         fastify.reservationEvents.emitLapsingGuests(vid, guests)
@@ -327,7 +327,7 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Guests"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(
       {
         venue: {
@@ -373,7 +373,7 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Guests"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (_request, _reply, { venueId }) => {
       const rows = await listMembers({ venueId });
       return { data: rows.map((row) => toGuestMember(row, row.guest)) };
@@ -389,7 +389,7 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Guests"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped({ venue: "body" }, async (request, reply, { venueId }) => {
       const venue = await venueService.getById(venueId);
       if (!venue) {
@@ -428,7 +428,7 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Guests"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(
       {
         venue: { entity: "guest", key: (request) => request.params.id, notFound: GUEST_NOT_FOUND },
@@ -454,7 +454,7 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
       tags: ["Guests"],
       security: [{ bearerAuth: [] }],
     },
-    preHandler: requireAuth,
+    preValidation: requireAuth,
     handler: venueScoped(
       {
         venue: { entity: "guest", key: (request) => request.params.id, notFound: GUEST_NOT_FOUND },

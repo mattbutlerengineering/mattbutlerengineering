@@ -776,5 +776,13 @@ describe("closure routes", () => {
       expect(lines.length).toBeGreaterThan(0);
       expect(lines.join("")).not.toContain("Okafor-Zielinski");
     });
+
+    it("returns 401 without auth even when body is missing", async () => {
+      expect((await app.inject({ method: "POST", url: URL })).statusCode).toBe(401);
+      expect((await app.inject({ method: "POST", url: `${URL}/batch` })).statusCode).toBe(401);
+      expect((await app.inject({ method: "POST", url: `${URL}/notice-preview` })).statusCode).toBe(
+        401
+      );
+    });
   });
 });
