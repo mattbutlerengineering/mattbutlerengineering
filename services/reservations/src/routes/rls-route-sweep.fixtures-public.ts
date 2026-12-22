@@ -770,10 +770,9 @@ const publicFunnelFixtures: Record<string, RouteFixture> = {
       );
     },
   },
-  // venue A has `depositEnabled: false` (seeded with no override) — reaching
-  // this 422 business-rule branch, rather than a 500 from the tripwire,
-  // proves the venue resolved and the policy lookup ran inside a real RLS
-  // context. No live Stripe call is needed to prove that.
+  // Reaching this 403 ownership branch (after resolving the venue and loading
+  // the reservation inside the RLS context, and before inspecting
+  // `depositEnabled` / risky-guest status) proves RLS succeeded without a 500.
   "POST /public/v1/venues/:slug/deposits/payment-intent": {
     kind: "ok",
     run: async (ctx) => {
@@ -784,8 +783,8 @@ const publicFunnelFixtures: Record<string, RouteFixture> = {
       });
       expect(
         res.statusCode,
-        `expected the depositEnabled=false business-rule branch, got ${res.statusCode}: ${res.body}`
-      ).toBe(422);
+        `expected the 403 ownership branch, got ${res.statusCode}: ${res.body}`
+      ).toBe(403);
 
       expectDenied(
         await asAdmin(ctx, {

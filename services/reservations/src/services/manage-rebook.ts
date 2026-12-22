@@ -189,7 +189,7 @@ export async function rebookVenueCancelled(
       },
     });
     if (confirmed.success) return { ok: true, reservation: confirmed.reservation };
-    await deps.releaseHold(held.hold.id, sessionId).catch(() => false);
+    await Promise.resolve(deps.releaseHold(held.hold.id, sessionId)).catch(() => false);
     return rebookRefusal(confirmed.refusal);
   } catch (err) {
     // The transaction rolled back, so the hold survives; free it.
