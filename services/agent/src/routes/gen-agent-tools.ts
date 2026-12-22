@@ -72,6 +72,8 @@ export interface CreateAgentToolsOptions {
   readonly runOnce?: RunOnce | undefined;
   /** The venue the user has selected in the app; every venue-scoped tool is pinned to it. */
   readonly venueId?: string | undefined;
+  /** Whether the caller has verified access to `venueId` (gates direct DB memory/knowledge tools). */
+  readonly hasVenueAccess?: boolean | undefined;
   /** The signed-in staff user; an undo offer is made only for a change they made. */
   readonly userId?: string | undefined;
   /** The venue's IANA time zone, so "today" means the venue's today rather than UTC's. */
@@ -713,12 +715,12 @@ export function createAgentTools(
     ...createConversationTools({ api, venueId, timeZone, log }),
     ...createMemoryTools({
       userId: options.userId,
-      venueId,
+      venueId: options.hasVenueAccess === false ? undefined : venueId,
       incognito: options.incognito,
       repository: options.memoryRepository,
     }),
     ...createKnowledgeTools({
-      venueId,
+      venueId: options.hasVenueAccess === false ? undefined : venueId,
       repository: options.knowledgeRepository,
     }),
 
