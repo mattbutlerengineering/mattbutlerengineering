@@ -83,6 +83,18 @@ describe("Floor plan section routes", () => {
     expect(svc.list).not.toHaveBeenCalled();
   });
 
+  it("returns 401 on GET without auth even when venueId is missing", async () => {
+    const res = await app.inject({ method: "GET", url: URL_ });
+    expect(res.statusCode).toBe(401);
+    expect(svc.list).not.toHaveBeenCalled();
+  });
+
+  it("returns 401 on POST without auth even when venueId and body are missing", async () => {
+    const res = await app.inject({ method: "POST", url: URL_ });
+    expect(res.statusCode).toBe(401);
+    expect(svc.create).not.toHaveBeenCalled();
+  });
+
   it("returns 403 for a venue the caller is not a member of", async () => {
     vi.mocked(jwtVerify).mockResolvedValueOnce({
       payload: {
