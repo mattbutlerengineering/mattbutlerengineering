@@ -1,4 +1,4 @@
-import { useReducer, useCallback, useEffect, useMemo } from "react";
+import { useReducer, useCallback, useEffect, useMemo, useRef } from "react";
 import type {
   OperatingHours,
   CreateVenueRequest,
@@ -481,10 +481,13 @@ export function useOnboardingWizard(userId?: string): OnboardingWizardResult {
     });
   }, [userId, state.step, state.highestStepReached, state.data, state.launch]);
 
+  const slugCheckSeqRef = useRef(0);
+
   const setStepData = useCallback(
     <K extends keyof OnboardingWizardData>(step: K, data: OnboardingWizardData[K]) => {
       switch (step) {
         case "basicInfo":
+          slugCheckSeqRef.current += 1;
           dispatch({ type: "SET_STEP_DATA", step: "basicInfo", data: data as BasicInfoData });
           return;
         case "locationTime":
@@ -528,11 +531,14 @@ export function useOnboardingWizard(userId?: string): OnboardingWizardResult {
 
   const checkSlugAvailability = useCallback(
     async (checkPromise: Promise<unknown>): Promise<void> => {
+      const seq = ++slugCheckSeqRef.current;
       dispatch({ type: "SLUG_CHECK_START" });
       try {
         await checkPromise;
+        if (slugCheckSeqRef.current !== seq) return;
         dispatch({ type: "SLUG_CHECK_RESULT", status: "taken" });
       } catch {
+        if (slugCheckSeqRef.current !== seq) return;
         dispatch({ type: "SLUG_CHECK_RESULT", status: "available" });
       }
     },
