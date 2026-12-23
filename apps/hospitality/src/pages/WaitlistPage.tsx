@@ -116,6 +116,7 @@ function AddToWaitlistForm({
   const [submitFailure, setSubmitFailure] = useState<ActionFailure | null>(null);
   // Recognition only prefills: the payload never carries the guest's id (SC9).
   const [recognised, setRecognised] = useState<RecognisedGuest | null>(null);
+  const submittingRef = useRef(false);
 
   const {
     register,
@@ -153,6 +154,8 @@ function AddToWaitlistForm({
   };
 
   const onSubmit = async (data: WaitlistFormData) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitFailure(null);
     try {
       const entry = await createEntry({
@@ -168,6 +171,8 @@ function AddToWaitlistForm({
       onAdded(entry);
     } catch (err) {
       setSubmitFailure(actionFailure(t("waitlist.form.notAdded"), err));
+    } finally {
+      submittingRef.current = false;
     }
   };
 

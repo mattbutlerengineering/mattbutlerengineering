@@ -321,6 +321,38 @@ describe("NewReservationDialog", () => {
     expect(data.guestPhone).toBeUndefined();
   });
 
+  it("ignores duplicate submissions while reservation creation is in flight and allows retry after failure", async () => {
+    let rejectFirst!: (reason?: unknown) => void;
+    const firstAttempt = new Promise<void>((_, reject) => {
+      rejectFirst = reject;
+    });
+    const onConfirm = vi
+      .fn()
+      .mockImplementationOnce(() => firstAttempt)
+      .mockResolvedValueOnce(undefined);
+    render(<NewReservationDialog {...defaultProps} onConfirm={onConfirm} />);
+    fillRequiredFields();
+
+    const button = screen.getByRole("button", { name: "Create Reservation" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+
+    await waitFor(() => {
+      expect(onConfirm).toHaveBeenCalledTimes(1);
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+
+    rejectFirst(new Error("Network error"));
+    await screen.findByRole("alert");
+
+    fireEvent.click(screen.getByRole("button", { name: "Create Reservation" }));
+    await waitFor(() => {
+      expect(onConfirm).toHaveBeenCalledTimes(2);
+    });
+  });
+
   it("sends the chosen occasion and seating preference (#6597)", async () => {
     render(<NewReservationDialog {...defaultProps} />);
     fillRequiredFields();
