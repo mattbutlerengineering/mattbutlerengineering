@@ -185,7 +185,7 @@ describe("formatDiagnosticsMarkdown", () => {
         ],
       },
       {
-        "users-api": "error line 1\nerror line 2",
+        "users-api:build": "error line 1\nerror line 2",
       }
     );
 
@@ -208,11 +208,40 @@ describe("formatDiagnosticsMarkdown", () => {
         failingSteps: [],
         componentsToInspect: [{ component: "users-api", logType: "build" }],
       },
-      { "users-api": longLog }
+      { "users-api:build": longLog }
     );
 
     expect(md.length).toBeLessThan(12_000);
     expect(md).toMatch(/truncated/i);
+  });
+
+  it("keeps build and deploy logs separate for the same component", () => {
+    const md = formatDiagnosticsMarkdown(
+      {
+        id: "dep-3",
+        phase: "ERROR",
+        cause: "push",
+        failingSteps: [],
+        componentsToInspect: [
+          { component: "users-api", logType: "build" },
+          { component: "users-api", logType: "deploy" },
+        ],
+      },
+      {
+        "users-api:build": "build-only failure line",
+        "users-api:deploy": "deploy-only failure line",
+      }
+    );
+
+    const buildSection = md.slice(
+      md.indexOf("##### `users-api` (build)"),
+      md.indexOf("##### `users-api` (deploy)")
+    );
+    const deploySection = md.slice(md.indexOf("##### `users-api` (deploy)"));
+    expect(buildSection).toContain("build-only failure line");
+    expect(buildSection).not.toContain("deploy-only failure line");
+    expect(deploySection).toContain("deploy-only failure line");
+    expect(deploySection).not.toContain("build-only failure line");
   });
 });
 
@@ -287,6 +316,65 @@ describe("runDiagnostics", () => {
       expect.stringContaining("BuildJobTerminated")
     );
     expect(stderr).not.toHaveBeenCalled();
+  });
+
+  it("preserves both build and deploy logs when one component fails both steps", () => {
+    const deployment = {
+      id: "12345678-1234-4123-8123-123456789abc",
+      phase: "ERROR",
+      cause: "push",
+      progress: {
+        steps: [
+          {
+            name: "component-build",
+            component_name: "reservations-api",
+            status: "ERROR",
+            reason: { code: "BuildFailed", message: "compile error" },
+          },
+          {
+            name: "deploy-service",
+            component_name: "reservations-api",
+            status: "ERROR",
+            reason: { code: "DeployFailed", message: "healthcheck failed" },
+          },
+        ],
+      },
+      spec: { services: [{ name: "reservations-api" }] },
+    };
+
+    const execDoctl = vi.fn((args) => {
+      if (args[0] === "apps" && args[1] === "get-deployment") {
+        return JSON.stringify(deployment);
+      }
+      if (args[0] === "apps" && args[1] === "logs") {
+        const typeIdx = args.indexOf("--type");
+        return args[typeIdx + 1] === "build" ? "build-step-log" : "deploy-step-log";
+      }
+      throw new Error(`unexpected doctl args: ${args.join(" ")}`);
+    });
+    const stdout = vi.fn();
+
+    const code = runDiagnostics(["--app-id", "app-123", "--output-file", "/tmp/out.txt"], {
+      execDoctl,
+      stdout,
+      stderr: vi.fn(),
+      appendFile: vi.fn(),
+      readFile: vi.fn(() => "ID: 12345678-1234-4123-8123-123456789abc"),
+      summaryPath: null,
+    });
+
+    expect(code).toBe(0);
+    const md = stdout.mock.calls[0][0];
+    const buildIdx = md.indexOf("##### `reservations-api` (build)");
+    const deployIdx = md.indexOf("##### `reservations-api` (deploy)");
+    expect(buildIdx).toBeGreaterThan(-1);
+    expect(deployIdx).toBeGreaterThan(buildIdx);
+    const buildSection = md.slice(buildIdx, deployIdx);
+    const deploySection = md.slice(deployIdx);
+    expect(buildSection).toContain("build-step-log");
+    expect(buildSection).not.toContain("deploy-step-log");
+    expect(deploySection).toContain("deploy-step-log");
+    expect(deploySection).not.toContain("build-step-log");
   });
 
   it("warns on stderr and still exits 0 when doctl throws", () => {
