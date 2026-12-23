@@ -379,6 +379,7 @@ export const generatedSchemas = {
   }),
   PageHeader: z.object({
     title: z.string().max(80),
+    headingLevel: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6)]).optional(),
     breadcrumbs: z.array(z.object({ label: z.string(), href: z.string().optional() })).optional(),
     breadcrumbLabel: z.string().max(40).optional(),
     actions: z.string().optional(),

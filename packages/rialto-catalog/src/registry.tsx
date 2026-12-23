@@ -1387,6 +1387,7 @@ export const { registry, handlers, executeAction } = defineRegistry(catalog, {
       PageHeader: typed(({ props, children }: AdapterArgs<ComponentProps<typeof PageHeader>>) => (
         <PageHeader
           title={props.title}
+          headingLevel={props.headingLevel}
           breadcrumbs={props.breadcrumbs}
           breadcrumbLabel={props.breadcrumbLabel}
           actions={props.actions}

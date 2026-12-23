@@ -79,7 +79,9 @@
   }
 
   .actions {
-    display: none;
+    margin-inline-start: 0;
+    flex-wrap: wrap;
+    width: 100%;
   }
 }
 

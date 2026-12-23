@@ -5172,6 +5172,21 @@
           "description": "Page title."
         },
         {
+          "name": "headingLevel",
+          "type": "HeadingLevel | undefined",
+          "required": false,
+          "description": "Semantic heading level for the page title.",
+          "default": "1",
+          "values": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        },
+        {
           "name": "breadcrumbs",
           "type": "BreadcrumbItem[] | undefined",
           "required": false,
@@ -5188,7 +5203,7 @@
           "name": "actions",
           "type": "ReactNode",
           "required": false,
-          "description": "Right-aligned action buttons. Hidden on narrow screens."
+          "description": "Right-aligned action buttons. Wraps below the title on narrow screens."
         },
         {
           "name": "meta",
