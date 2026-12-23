@@ -8,8 +8,7 @@ paths:
 
 > Moved verbatim from `gotchas.md` to load only when matching files are read. Same entry format.
 
-- **Failure-streak detectors miss workflows that never ran** (#5815): recency pinned by `scheduled-workflow-health.test.mjs` (no check: external cron drift, 5–7 h late).
-- **Assert ambient deps exist where scheduled collectors run** (#5527–#5531): freshness pinned by `metrics-freshness.test.mjs`.
+- **Failure-streak detectors miss workflows that never ran** (#5815): external cron drift runs 5–7 h late (no check: external).
 
 ## Moved from gotchas.md
 
