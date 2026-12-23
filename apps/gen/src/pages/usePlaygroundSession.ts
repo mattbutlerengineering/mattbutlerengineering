@@ -380,28 +380,45 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
     [mode, displaySpec, isStreaming, send, stop, clearNodeRefine]
   );
 
-  const refineNode = useCallback(
-    (key: string, instruction: string) => {
-      if (!displaySpec) return;
-      const subtree = extractSubtree(displaySpec, key);
+  const sendNodeRefine = useCallback(
+    (
+      base: Spec,
+      key: string,
+      instruction: string,
+      parentId: string | null,
+      recoveryError: Error | null = null
+    ) => {
+      const subtree = extractSubtree(base, key);
       if (!subtree) return;
-      const ancestors = ancestorChain(displaySpec, key);
+      const ancestors = ancestorChain(base, key);
+      const basePrompt = createSubtreeRefinementPrompt(subtree, ancestors, instruction);
+      const promptToSend = recoveryError
+        ? createErrorRecoveryPrompt(basePrompt, recoveryError.message)
+        : basePrompt;
       setRawPrompt(instruction);
       promptRef.current = instruction;
-      kindRef.current = "refine";
+      kindRef.current = recoveryError ? "recover" : "refine";
       refineSpecRef.current = null;
-      nodeRefineRef.current = { base: displaySpec, key, instruction, parentId: activeId };
-      setPinnedSpec(displaySpec);
+      nodeRefineRef.current = { base, key, instruction, parentId };
+      setPinnedSpec(base);
       setRefineError(null);
       setValidationError(null);
       setActiveId(null);
       void send(
-        createSubtreeRefinementPrompt(subtree, ancestors, instruction),
+        promptToSend,
         { subtree, ancestors },
-        { target: { key, type: displaySpec.elements[key]?.type ?? "" } }
+        { target: { key, type: base.elements[key]?.type ?? "" } }
       );
     },
-    [displaySpec, send, activeId]
+    [send]
+  );
+
+  const refineNode = useCallback(
+    (key: string, instruction: string) => {
+      if (!displaySpec) return;
+      sendNodeRefine(displaySpec, key, instruction, activeId);
+    },
+    [displaySpec, activeId, sendNodeRefine]
   );
 
   // Pre-load a deep-linked prompt (e.g. from the marketing site's playground
@@ -478,7 +495,14 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
     // whole-spec resubmit would replace the user's UI with a subtree.
     const nodeRefine = nodeRefineRef.current;
     if (nodeRefine) {
-      refineNode(nodeRefine.key, nodeRefine.instruction);
+      const recoverableError = refineError ?? (error && !isTransportError(error) ? error : null);
+      sendNodeRefine(
+        nodeRefine.base,
+        nodeRefine.key,
+        nodeRefine.instruction,
+        nodeRefine.parentId,
+        recoverableError
+      );
       return;
     }
     const retryPrompt = activeEntry ? resolveEntry(activeEntry).prompt : rawPrompt;
@@ -496,7 +520,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
     } else {
       void send(retryPrompt);
     }
-  }, [activeEntry, error, validationError, rawPrompt, resetTo, send, refineNode]);
+  }, [activeEntry, error, refineError, validationError, rawPrompt, resetTo, send, sendNodeRefine]);
 
   const applyDiff = useCallback(
     (diff: SpecDiff | null) => {

@@ -478,6 +478,163 @@ describe("usePlaygroundSession", () => {
       expect(mockSend.mock.calls[0]?.[2]).toEqual({ target: { key: "card", type: "Stack" } });
     });
 
+    it("feeds catalog validation errors into subtree retry and preserves parentId and kind recover", async () => {
+      specsApiState = {
+        specs: [makeStoredSpec({ id: "parent", spec: BASE })],
+        isLoading: false,
+      };
+      mockValidateSpec.mockReturnValueOnce({ ok: false, message: "unknown type Nope" });
+      const { result } = setup();
+      act(() => result.current.selectHistory("parent"));
+      act(() => result.current.refineNode("card", "grid"));
+      await complete(REPLACEMENT);
+
+      const expectedSubtree = {
+        root: "card",
+        elements: { card: BASE.elements.card!, label: BASE.elements.label! },
+      };
+      const expectedAncestors = [{ key: "root", type: "Stack" }];
+      const expectedBasePrompt = createSubtreeRefinementPrompt(
+        expectedSubtree,
+        expectedAncestors,
+        "grid"
+      );
+
+      mockSend.mockClear();
+      mockSaveSpec.mockClear();
+      act(() => result.current.retry());
+
+      expect(mockSend).toHaveBeenCalledWith(
+        createErrorRecoveryPrompt(
+          expectedBasePrompt,
+          "The regenerated subtree is not valid Rialto: unknown type Nope"
+        ),
+        { subtree: expectedSubtree, ancestors: expectedAncestors },
+        { target: { key: "card", type: "Stack" } }
+      );
+
+      await complete(REPLACEMENT);
+      expect(mockSaveSpec).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: "recover",
+          prompt: "grid",
+          refinement: expect.objectContaining({ parentId: "parent" }),
+        })
+      );
+    });
+
+    it("feeds splice errors into subtree retry and saves kind recover", async () => {
+      const { result } = setup();
+      act(() => result.current.refineNode("card", "grid"));
+      await complete({ root: "other", elements: { other: REPLACEMENT.elements.card! } });
+
+      const expectedSubtree = {
+        root: "card",
+        elements: { card: BASE.elements.card!, label: BASE.elements.label! },
+      };
+      const expectedAncestors = [{ key: "root", type: "Stack" }];
+      const expectedBasePrompt = createSubtreeRefinementPrompt(
+        expectedSubtree,
+        expectedAncestors,
+        "grid"
+      );
+
+      mockSend.mockClear();
+      mockSaveSpec.mockClear();
+      act(() => result.current.retry());
+
+      expect(mockSend).toHaveBeenCalledWith(
+        createErrorRecoveryPrompt(
+          expectedBasePrompt,
+          "The regenerated subtree's root key does not match the selected component."
+        ),
+        { subtree: expectedSubtree, ancestors: expectedAncestors },
+        { target: { key: "card", type: "Stack" } }
+      );
+
+      await complete(REPLACEMENT);
+      expect(mockSaveSpec).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "recover", prompt: "grid" })
+      );
+    });
+
+    it("feeds non-transport stream errors into subtree retry without double-wrapping across repeated retries", async () => {
+      const { result, rerender } = setup();
+      act(() => result.current.refineNode("card", "grid"));
+      genStreamState = { ...genStreamState, spec: null, error: new Error("boom") };
+      rerender();
+
+      const expectedSubtree = {
+        root: "card",
+        elements: { card: BASE.elements.card!, label: BASE.elements.label! },
+      };
+      const expectedAncestors = [{ key: "root", type: "Stack" }];
+      const expectedPrompt = createErrorRecoveryPrompt(
+        createSubtreeRefinementPrompt(expectedSubtree, expectedAncestors, "grid"),
+        "boom"
+      );
+
+      mockSend.mockClear();
+      mockSaveSpec.mockClear();
+      act(() => result.current.retry());
+      act(() => result.current.retry());
+
+      expect(mockSend).toHaveBeenNthCalledWith(
+        1,
+        expectedPrompt,
+        { subtree: expectedSubtree, ancestors: expectedAncestors },
+        { target: { key: "card", type: "Stack" } }
+      );
+      expect(mockSend).toHaveBeenNthCalledWith(
+        2,
+        expectedPrompt,
+        { subtree: expectedSubtree, ancestors: expectedAncestors },
+        { target: { key: "card", type: "Stack" } }
+      );
+
+      await complete(REPLACEMENT);
+      expect(mockSaveSpec).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "recover", prompt: "grid" })
+      );
+    });
+
+    it("performs a bare subtree retry on transport errors and saves kind refine", async () => {
+      const { result, rerender } = setup();
+      act(() => result.current.refineNode("card", "grid"));
+      genStreamState = {
+        ...genStreamState,
+        spec: null,
+        error: new Error("Request failed: Unauthorized"),
+      };
+      rerender();
+
+      const expectedSubtree = {
+        root: "card",
+        elements: { card: BASE.elements.card!, label: BASE.elements.label! },
+      };
+      const expectedAncestors = [{ key: "root", type: "Stack" }];
+      const expectedBasePrompt = createSubtreeRefinementPrompt(
+        expectedSubtree,
+        expectedAncestors,
+        "grid"
+      );
+
+      mockSend.mockClear();
+      mockSaveSpec.mockClear();
+      act(() => result.current.retry());
+
+      expect(mockSend).toHaveBeenCalledWith(
+        expectedBasePrompt,
+        { subtree: expectedSubtree, ancestors: expectedAncestors },
+        { target: { key: "card", type: "Stack" } }
+      );
+
+      await complete(REPLACEMENT);
+      expect(mockSaveSpec).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "refine", prompt: "grid" })
+      );
+    });
+
     it("a following whole-spec submit leaves node-refine state behind", async () => {
       const { result } = setup();
       act(() => result.current.refineNode("card", "grid"));
