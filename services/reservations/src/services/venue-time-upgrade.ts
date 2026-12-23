@@ -613,6 +613,7 @@ async function listChanges(input: {
       ...(input.notificationStatus ? { notification: { status: input.notificationStatus } } : {}),
     },
     orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+    take: 200,
     select: {
       id: true,
       reservationId: true,

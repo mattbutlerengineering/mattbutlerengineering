@@ -79,7 +79,11 @@ export function TimeUpgradeStatusBar({
   const fmt = useVenueFormat();
   const queryClient = useQueryClient();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [pauseError, setPauseError] = useState<string | null>(null);
+  const [pauseErrorState, setPauseErrorState] = useState<{
+    venueId: string;
+    message: string;
+  } | null>(null);
+  const pauseError = pauseErrorState?.venueId === venueId ? pauseErrorState.message : null;
 
   const settingsQuery = useVenueTimeUpgradeSettings({ venueId });
   const changesQuery = useVenueTimeUpgradeChanges({ venueId, date });
@@ -98,7 +102,24 @@ export function TimeUpgradeStatusBar({
     }
   });
 
-  if (!venueId || settingsQuery.isLoading || !settingsQuery.data) return null;
+  if (!venueId || settingsQuery.isLoading) return null;
+
+  if (settingsQuery.error || !settingsQuery.data) {
+    const failure = describeApiError(settingsQuery.error);
+    return (
+      <section
+        aria-label={t("timeUpgrades.timeline.regionLabel")}
+        data-testid="time-upgrade-status-bar-error"
+      >
+        <ErrorRetryBanner
+          title={t("timeUpgrades.settings.loadError")}
+          error={failure.detail}
+          details={failure.raw}
+          onRetry={() => void settingsQuery.refetch()}
+        />
+      </section>
+    );
+  }
 
   const settings = settingsQuery.data;
   const changes = changesQuery.data ?? [];
@@ -106,12 +127,12 @@ export function TimeUpgradeStatusBar({
   const inconsistentCount = changes.filter((c) => !c.consistent).length;
 
   const handlePause = async () => {
-    setPauseError(null);
+    setPauseErrorState(null);
     try {
       await setModeMutation.mutateAsync({ venueId, mode: "DISABLED" });
       toast({ title: t("timeUpgrades.settings.pausedToast"), variant: "success" });
     } catch (err) {
-      setPauseError(describeApiError(err).detail);
+      setPauseErrorState({ venueId, message: describeApiError(err).detail });
     }
   };
 

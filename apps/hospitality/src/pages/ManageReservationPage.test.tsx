@@ -1375,4 +1375,56 @@ describe("ManageReservationPage brand match & deposit status (#12872)", () => {
     await screen.findByText("Jane Doe");
     expect(screen.queryByTestId("manage-deposit-status")).toBeNull();
   });
+
+  it("hides the moved-time notice when a moved reservation is cancelled (#13124)", async () => {
+    mockSearchParams.set("token", "valid-token-abc");
+    const base = makeManagedPayload({ reservation: { status: "CANCELLED" } });
+    mockFetch.mockResolvedValueOnce(
+      makeOkResponse({
+        data: {
+          ...base.data,
+          timeUpgrade: {
+            status: "moved",
+            originalStartTime: "2026-07-10T23:30:00.000Z",
+            originalEndTime: "2026-07-11T01:00:00.000Z",
+            targetStartTime: "2026-07-10T22:00:00.000Z",
+            targetEndTime: "2026-07-10T23:30:00.000Z",
+            targetLocalTime: "18:00",
+            ianaTimezone: "America/New_York",
+            changedAt: "2026-07-10T19:00:00.000Z",
+          },
+        },
+      })
+    );
+
+    renderPage();
+    await screen.findByText("Jane Doe");
+    expect(screen.queryByTestId("manage-time-upgrade-notice")).toBeNull();
+  });
+
+  it("hides the moved-time notice when reservation was moved back to originalStartTime (#13124)", async () => {
+    mockSearchParams.set("token", "valid-token-abc");
+    const base = makeManagedPayload();
+    mockFetch.mockResolvedValueOnce(
+      makeOkResponse({
+        data: {
+          ...base.data,
+          timeUpgrade: {
+            status: "moved",
+            originalStartTime: base.data.reservation.startTime,
+            originalEndTime: base.data.reservation.endTime,
+            targetStartTime: "2026-07-10T22:00:00.000Z",
+            targetEndTime: "2026-07-10T23:30:00.000Z",
+            targetLocalTime: "18:00",
+            ianaTimezone: "America/New_York",
+            changedAt: "2026-07-10T19:00:00.000Z",
+          },
+        },
+      })
+    );
+
+    renderPage();
+    await screen.findByText("Jane Doe");
+    expect(screen.queryByTestId("manage-time-upgrade-notice")).toBeNull();
+  });
 });

@@ -328,21 +328,24 @@ function ManageReservationPageContent() {
               />
             )}
 
-            {data.timeUpgrade?.status === "moved" && (
-              <Card data-testid="manage-time-upgrade-notice">
-                <Stack gap="xs" className={styles.cardInset}>
-                  <Text as="h2" variant="label">
-                    {t("timeUpgrades.guest.movedTitle")}
-                  </Text>
-                  <Text variant="body" color="secondary">
-                    {t("timeUpgrades.guest.movedDescription", {
-                      original: format.formatTime(data.timeUpgrade.originalStartTime),
-                      current: format.formatTime(reservation.startTime),
-                    })}
-                  </Text>
-                </Stack>
-              </Card>
-            )}
+            {data.timeUpgrade?.status === "moved" &&
+              reservation.status !== "CANCELLED" &&
+              !data.venueCancellation &&
+              data.timeUpgrade.originalStartTime !== reservation.startTime && (
+                <Card data-testid="manage-time-upgrade-notice">
+                  <Stack gap="xs" className={styles.cardInset}>
+                    <Text as="h2" variant="label">
+                      {t("timeUpgrades.guest.movedTitle")}
+                    </Text>
+                    <Text variant="body" color="secondary">
+                      {t("timeUpgrades.guest.movedDescription", {
+                        original: format.formatTime(data.timeUpgrade.originalStartTime),
+                        current: format.formatTime(reservation.startTime),
+                      })}
+                    </Text>
+                  </Stack>
+                </Card>
+              )}
 
             {isNightOf && venue && (
               <NightOfCard

@@ -5,9 +5,9 @@
   justify-content: space-between;
   gap: var(--rialto-space-sm);
   padding: var(--rialto-space-sm) var(--rialto-space-md);
-  border: 1px solid var(--rialto-border-subtle);
-  border-radius: var(--rialto-radius-md);
-  background: var(--rialto-surface-subtle);
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-default);
+  background: var(--rialto-surface-recessed);
   margin-bottom: var(--rialto-space-sm);
 }
 
@@ -35,10 +35,10 @@
 }
 
 .changeItem {
-  border: 1px solid var(--rialto-border-subtle);
-  border-radius: var(--rialto-radius-md);
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-default);
   padding: var(--rialto-space-md);
-  background: var(--rialto-surface-default);
+  background: var(--rialto-surface);
 }
 
 .changeHeader {

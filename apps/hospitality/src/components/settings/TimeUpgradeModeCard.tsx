@@ -44,7 +44,11 @@ export function TimeUpgradeModeCard() {
   const { selectedVenueId } = useVenue();
   const settingsQuery = useVenueTimeUpgradeSettings({ venueId: selectedVenueId });
   const setModeMutation = useSetVenueTimeUpgradeMode();
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveErrorState, setSaveErrorState] = useState<{
+    venueId: string;
+    message: string;
+  } | null>(null);
+  const saveError = saveErrorState?.venueId === selectedVenueId ? saveErrorState.message : null;
 
   if (!selectedVenueId) return null;
 
@@ -81,7 +85,7 @@ export function TimeUpgradeModeCard() {
 
   const handleModeChange = async (next: TimeUpgradeMode) => {
     if (next === settings.timeUpgradeMode) return;
-    setSaveError(null);
+    setSaveErrorState(null);
     try {
       await setModeMutation.mutateAsync({ venueId: selectedVenueId, mode: next });
       toast({
@@ -94,7 +98,7 @@ export function TimeUpgradeModeCard() {
         variant: "success",
       });
     } catch (err) {
-      setSaveError(describeApiError(err).detail);
+      setSaveErrorState({ venueId: selectedVenueId, message: describeApiError(err).detail });
     }
   };
 

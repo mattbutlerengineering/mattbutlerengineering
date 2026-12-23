@@ -190,6 +190,7 @@ test.describe("Reservation time upgrades — tablet host & operator controls (#1
     await expect(mockedPage.getByText("Moved earlier")).toBeVisible();
     await expect(mockedPage.getByText("Notice pending")).toBeVisible();
 
+    await mockedPage.keyboard.press("Escape");
     await mockedPage.getByTestId("timeline-time-upgrade-pause").click();
     await expect(mockedPage.getByTestId("timeline-time-upgrade-mode")).toHaveText("Disabled");
 
