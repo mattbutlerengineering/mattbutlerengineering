@@ -39,6 +39,12 @@ export const esMX: RialtoMessages = {
   wizardStepAnnouncement: (current, total, title) => `Paso ${current} de ${total}: ${title}`,
   wizardSubmitFailed: "No pudimos enviar esto. Inténtalo de nuevo.",
   timeline: "Cronología",
+  timelineStatus: {
+    completed: "Completado",
+    active: "Activo",
+    upcoming: "Próximo",
+    error: "Error",
+  },
   sidebarNavigation: "Navegación lateral",
   expandSidebar: "Expandir barra lateral",
   collapseSidebar: "Contraer barra lateral",

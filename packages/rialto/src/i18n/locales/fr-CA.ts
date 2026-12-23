@@ -39,6 +39,12 @@ export const frCA: RialtoMessages = {
   wizardStepAnnouncement: (current, total, title) => `Étape ${current} sur ${total} : ${title}`,
   wizardSubmitFailed: "Nous n'avons pas pu envoyer ceci. Réessayez.",
   timeline: "Chronologie",
+  timelineStatus: {
+    completed: "Terminé",
+    active: "En cours",
+    upcoming: "À venir",
+    error: "Erreur",
+  },
   sidebarNavigation: "Navigation latérale",
   expandSidebar: "Développer la barre latérale",
   collapseSidebar: "Réduire la barre latérale",

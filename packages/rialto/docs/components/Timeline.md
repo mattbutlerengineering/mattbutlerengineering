@@ -17,8 +17,8 @@ Each event is `completed`, `active`, `upcoming` (the default) or `error`, shown 
 ## Accessibility
 
 - Root is `role="list"` named by the localized "timeline" text; each event is `role="listitem"`.
-- Status is not announced: it is carried by node colour and style only. Put the state in the `title` or `description` when it matters ("Payment failed").
-- The connector line is `aria-hidden`.
+- Each event announces its localized status (`completed`, `active`, `upcoming`, or `error`) via visually hidden text; pass an optional `id` so reordered events keep stable DOM identity.
+- The status node and connector line are `aria-hidden`.
 - Keyboard, focus, announcements: none. It is not interactive.
 
 ## Consistency
@@ -37,5 +37,4 @@ Each event is `completed`, `active`, `upcoming` (the default) or `error`, shown 
 
 ## Gaps
 
-- No status text for assistive tech; colour only.
-- Events are keyed by index.
+None found.

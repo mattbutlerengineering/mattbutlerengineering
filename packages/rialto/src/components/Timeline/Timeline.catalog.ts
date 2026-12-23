@@ -15,6 +15,6 @@ export const timelineCatalogMeta = {
   // event with no title.
   propSchemas: {
     events:
-      "z.array(z.object({ title: z.string().optional(), description: z.string().optional(), timestamp: z.string().optional(), status: z.string().optional() }))",
+      "z.array(z.object({ id: z.string().optional(), title: z.string().optional(), description: z.string().optional(), timestamp: z.string().optional(), status: z.string().optional() }))",
   },
 } satisfies CatalogMeta;

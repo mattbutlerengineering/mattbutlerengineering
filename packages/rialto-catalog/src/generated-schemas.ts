@@ -573,7 +573,7 @@ export const generatedSchemas = {
     times: z.array(z.string()),
   }),
   Timeline: z.object({
-    events: z.array(z.object({ title: z.string().optional(), description: z.string().optional(), timestamp: z.string().optional(), status: z.string().optional() })),
+    events: z.array(z.object({ id: z.string().optional(), title: z.string().optional(), description: z.string().optional(), timestamp: z.string().optional(), status: z.string().optional() })),
     compact: z.boolean().optional(),
   }),
   Toast: z.object({
