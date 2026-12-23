@@ -80,6 +80,7 @@
   color: var(--rialto-text-primary);
   text-transform: uppercase;
   letter-spacing: 0.1em;
+  margin: 0;
   margin-block-end: var(--rialto-space-sm);
 }
 

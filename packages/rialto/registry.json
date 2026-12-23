@@ -3678,6 +3678,21 @@
           "description": "Multi-column link groups (rich variant)."
         },
         {
+          "name": "columnHeadingLevel",
+          "type": "HeadingLevel | undefined",
+          "required": false,
+          "description": "Semantic heading level for rich-variant column titles.",
+          "default": "2",
+          "values": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        },
+        {
           "name": "linksLabel",
           "type": "string | undefined",
           "required": false,
@@ -3685,9 +3700,9 @@
         },
         {
           "name": "copyright",
-          "type": "string | undefined",
+          "type": "ReactNode",
           "required": false,
-          "description": "Bottom-line copyright text (rich variant)."
+          "description": "Bottom-line copyright text or inline content (rich variant)."
         }
       ],
       "slots": [

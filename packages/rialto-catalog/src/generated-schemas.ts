@@ -260,6 +260,7 @@ export const generatedSchemas = {
   Footer: z.object({
     variant: z.enum(["minimal", "rich"]).optional(),
     logo: z.string().optional(),
+    columnHeadingLevel: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6)]).optional(),
     linksLabel: z.string().optional(),
     copyright: z.string().max(80).optional(),
   }),

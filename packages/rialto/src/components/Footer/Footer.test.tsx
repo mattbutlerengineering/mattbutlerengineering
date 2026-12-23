@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import { axe } from "vitest-axe";
 import { Footer } from "./Footer";
 import type { FooterColumn } from "./Footer";
 
@@ -45,10 +46,30 @@ describe("Footer", () => {
       expect(screen.getByRole("navigation", { name: "Acme footer links" })).toBeInTheDocument();
     });
 
-    it("renders column titles", () => {
+    it("renders column titles as h2 headings by default", () => {
       render(<Footer variant="rich" columns={columns} />);
-      expect(screen.getByText("Product")).toBeInTheDocument();
-      expect(screen.getByText("Company")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 2, name: "Product" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 2, name: "Company" })).toBeInTheDocument();
+    });
+
+    it("renders column titles using columnHeadingLevel when provided", () => {
+      render(<Footer variant="rich" columns={columns} columnHeadingLevel={3} />);
+      expect(screen.getByRole("heading", { level: 3, name: "Product" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 3, name: "Company" })).toBeInTheDocument();
+    });
+
+    it("accepts ReactNode copyright content such as inline legal links", () => {
+      render(
+        <Footer
+          variant="rich"
+          copyright={
+            <>
+              © 2026 Venue · <a href="/privacy">Privacy</a>
+            </>
+          }
+        />
+      );
+      expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
     });
 
     it("renders column links", () => {
@@ -100,6 +121,26 @@ describe("Footer", () => {
       const ref = { current: null as HTMLElement | null };
       render(<Footer ref={ref}>Content</Footer>);
       expect(ref.current).toBeInstanceOf(HTMLElement);
+    });
+  });
+
+  describe("accessibility", () => {
+    it("passes axe for rich footer with headings and ReactNode copyright", async () => {
+      const { container } = render(
+        <Footer
+          variant="rich"
+          columns={columns}
+          copyright={
+            <>
+              © 2026 Venue · <a href="/privacy">Privacy</a>
+            </>
+          }
+        />
+      );
+      const results = await axe(container, {
+        rules: { "color-contrast": { enabled: false } },
+      });
+      expect(results).toHaveNoViolations();
     });
   });
 });

@@ -8,7 +8,7 @@ The bottom of a public or marketing page, or a thin utility bar with legal links
 
 ## Content
 
-`minimal` (default) takes any `children`, usually a copyright line and a few links. `rich` takes `logo`, `columns` and `copyright`. Column `title` is one or two words; link `label` names the destination ([component text](../content/component-text.md)). With no `logo` the rich variant shows the "Rialto" wordmark: pass your own for a venue.
+`minimal` (default) takes any `children`, usually a copyright line and a few links. `rich` takes `logo`, `columns` and `copyright` (text or inline elements such as legal links). Column `title` is one or two words; link `label` names the destination ([component text](../content/component-text.md)). With no `logo` the rich variant shows the "Rialto" wordmark: pass your own for a venue.
 
 ## States
 
@@ -18,7 +18,7 @@ Default, hover and focus on links. No disabled, loading, error or empty state. A
 
 - Root is a `footer`, which is the `contentinfo` landmark when it is a page-level footer.
 - In the rich variant the columns sit in a `nav` named "Footer links" (localized) with each column as a list of links. Pass `linksLabel` when several footers share a page so the names stay unique.
-- The column title is a plain `div`, not a heading.
+- Column titles render as headings (`h2` by default; pass `columnHeadingLevel` to fit the page outline) so screen reader users can jump between link groups.
 - Keyboard: Tab moves through links; Enter follows one.
 - Links meet the target-size check in `Footer.target-size.test.ts`.
 - Reduced motion, announcements: none.
@@ -41,5 +41,4 @@ Default, hover and focus on links. No disabled, loading, error or empty state. A
 
 ## Gaps
 
-- Column titles are not headings, so a screen reader user cannot jump between them.
-- `copyright` is a plain string; it cannot hold a link.
+None found.
