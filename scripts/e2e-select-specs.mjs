@@ -257,10 +257,10 @@ const HOSPITALITY_NARROW_RULES = [
     domains: ["i18n"],
   },
   { pattern: /^apps\/hospitality\/e2e\/fixtures\/chat-stream\//, domains: ["chat"] },
-  // testIgnored specs/harnesses, visual-only configs, build scripts, and lint-only configs (never executed by e2e.yml)
+  // testIgnored specs/harnesses, visual/journey/responsive configs, build/test helpers, and lint/meta configs (never executed by e2e.yml)
   {
     pattern:
-      /^apps\/hospitality\/(e2e\/(journeys\/|screenshots\/|fixtures\/visual\/|helpers\/visual-capture\.ts$|visual\.spec\.ts$|chat-visual\.spec\.ts$|responsive-.*|workflow-coverage\.test\.ts$|fixtures\/.*\.test\.tsx?$)|playwright\.(visual|noise-floor)\.config\.ts$|scripts\/|eslint\.config\.js$|eslint-suppressions\.json$)/,
+      /^apps\/hospitality\/(e2e\/(journeys\/|launch-demo\/|screenshots\/|fixtures\/visual\/|fixtures\/floor-plan-detail-visual\.json$|helpers\/visual-capture\.ts$|visual\.spec\.ts$|chat-visual\.spec\.ts$|ui-quality\.capture\.ts$|noise-floor-perturbation\.css$|__rule-fixture__\.ts$|cancelled-message-locator\.test\.ts$|mid-month-clock\.test\.ts$|ui-quality-(invite|proposal)-mock\.test\.ts$|responsive-.*|workflow-coverage\.test\.ts$|fixtures\/.*\.test\.tsx?$)|playwright\.(visual|noise-floor|journey|responsive)\.config\.ts$|scripts\/|src\/test\/|\.claude\/|\.coverage-thresholds\.json$|\.cursorrules$|\.env\.example$|\.gitignore$|eslint\.config\.js$|eslint-suppressions\.json$)/,
     domains: ["core"],
   },
   // Chat constants and timeline utils
@@ -296,6 +296,7 @@ const HOSPITALITY_NARROW_RULES = [
   },
 
   // Floor plans & rehearsal
+  { pattern: /^apps\/hospitality\/public\/floor-plan\//, domains: ["floor-plan"] },
   {
     pattern:
       /^apps\/hospitality\/src\/(components\/(floor-plan|rehearsal)\/|pages\/(FloorPlans?Page|FloorPlanEditorPage|RehearsalTimelinePage)[^/]*$|hooks\/(useFloorPlan|useFloorTextures|useTables|useTableCombinations|useSectionNames|floor-plan-draft-reducer)[^/]*$)/,
@@ -420,6 +421,12 @@ const MARKETING_NARROW_RULES = [
 ];
 
 const GEN_NARROW_RULES = [
+  // Vitest fixture tests, lint-only configs, and static non-runtime files (never executed by e2e.yml)
+  {
+    pattern:
+      /^apps\/gen\/(e2e\/fixtures\/.*\.test\.tsx?$|eslint\.config\.js$|eslint-suppressions\.json$|\.env\.example$|public\/robots\.txt$)/,
+    domains: ["core"],
+  },
   {
     pattern: /^apps\/gen\/src\/(pages\/(NotFoundPage|not-found-copy)|not-found-route)/,
     domains: ["not-found"],
