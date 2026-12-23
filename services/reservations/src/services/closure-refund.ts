@@ -126,6 +126,17 @@ async function writeOff(
   return count > 0 ? settled : null;
 }
 
+function isAlreadySettledSetupIntentError(error: unknown): boolean {
+  return (
+    error instanceof StripeOperationError &&
+    (error.code === "setup_intent_unexpected_state" || error.code === "resource_missing")
+  );
+}
+
+function isUnexpectedPaymentIntentStateError(error: unknown): boolean {
+  return error instanceof StripeOperationError && error.code === "payment_intent_unexpected_state";
+}
+
 /**
  * Refund what a captured deposit still owes the guest, through Stripe's refund
  * API. `null` = the row moved; read it again.
@@ -145,8 +156,13 @@ async function refundCaptured(
   const intent = await deps.payments.retrievePaymentIntent(pi);
   if (intent.status === "canceled") return writeOff(deps, deposit, "none");
   if (intent.status === "requires_capture") {
-    // The recorded capture never landed: release the hold, there is nothing to refund.
-    await deps.payments.cancelPaymentIntent(pi, `${deposit.id}:refund`);
+    try {
+      // The recorded capture never landed: release the hold, there is nothing to refund.
+      await deps.payments.cancelPaymentIntent(pi, `${deposit.id}:refund`);
+    } catch (error) {
+      if (isUnexpectedPaymentIntentStateError(error)) return null;
+      throw error;
+    }
     return writeOff(deps, deposit, "done");
   }
   if (intent.status !== "succeeded") {
@@ -171,13 +187,26 @@ async function refundCaptured(
 }
 
 /** Resolves a `pending` deposit. `null` = it became `held`; read the row again. */
-async function resolvePending(deps: ClosureRefundDeps, deposit: Deposit): Promise<Settled | null> {
+async function resolvePending(
+  deps: ClosureRefundDeps,
+  deposit: Deposit,
+  row: ClosureRefundRow
+): Promise<Settled | null> {
   const pi = deposit.stripePaymentIntentId;
   if (!pi) {
     if (deposit.stripeSetupIntentId) {
-      // Unconfirmed SetupIntent for an advance booking (>6d out): cancel it so it can never
-      // be completed for a booking the venue already closed (#12870).
-      await deps.payments.cancelSetupIntent(deposit.stripeSetupIntentId, `${deposit.id}:refund`);
+      try {
+        // Unconfirmed SetupIntent for an advance booking (>6d out): cancel it so it can never
+        // be completed for a booking the venue already closed (#12870).
+        await deps.payments.cancelSetupIntent(deposit.stripeSetupIntentId, `${deposit.id}:refund`);
+      } catch (error) {
+        if (!isAlreadySettledSetupIntentError(error)) throw error;
+        // Already canceled, missing, or succeeded (SetupIntents never charge funds). Re-read in
+        // case `setup_intent.succeeded` concurrently moved the deposit to `held` so it settles
+        // cleanly through `refundHeld`; otherwise nothing was charged.
+        const latest = await deps.deposits.getByReservationId(row.reservationId);
+        if (latest && latest.status !== "pending") return null;
+      }
     }
     return "none";
   }
@@ -191,8 +220,13 @@ async function resolvePending(deps: ClosureRefundDeps, deposit: Deposit): Promis
     case "requires_payment_method":
     case "requires_confirmation":
     case "requires_action":
-      // Not authorized: cancel the intent so it can never be paid for a cancelled booking.
-      await deps.payments.cancelPaymentIntent(pi, `${deposit.id}:refund`);
+      try {
+        // Not authorized: cancel the intent so it can never be paid for a cancelled booking.
+        await deps.payments.cancelPaymentIntent(pi, `${deposit.id}:refund`);
+      } catch (error) {
+        if (isUnexpectedPaymentIntentStateError(error)) return null;
+        throw error;
+      }
       return "none";
     case "succeeded":
       throw new ClosureRefundPermanentError(
@@ -251,7 +285,7 @@ async function settleOnce(deps: ClosureRefundDeps, row: ClosureRefundRow): Promi
     return "done";
   }
   if (CAPTURED.has(deposit.status)) return refundCaptured(deps, deposit, row);
-  if (deposit.status === "pending") return resolvePending(deps, deposit);
+  if (deposit.status === "pending") return resolvePending(deps, deposit, row);
   return null;
 }
 

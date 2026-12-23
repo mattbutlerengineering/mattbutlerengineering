@@ -182,6 +182,124 @@ describe("settleClosureRefund", () => {
     expect(state.row.refund).toBe("none");
   });
 
+  it.each(["setup_intent_unexpected_state", "resource_missing"])(
+    "settles a pending SetupIntent as none when cancelSetupIntent returns %s",
+    async (code) => {
+      seedDeposit({
+        status: "pending",
+        stripePaymentIntentId: null,
+        stripeSetupIntentId: "seti_closure_1",
+      });
+      const { deps, payments, state } = setup();
+      payments.respond("cancelSetupIntent", () => {
+        throw new StripeOperationError(
+          Object.assign(new Error("already settled"), { code }),
+          "StripeInvalidRequestError",
+          false
+        );
+      });
+
+      await runClosureRefundJob(deps, PAYLOAD, { isFinalAttempt: false });
+
+      expect(state.row.refund).toBe("none");
+    }
+  );
+
+  it("re-reads and refunds when setup_intent.succeeded races cancelSetupIntent", async () => {
+    seedDeposit({
+      status: "pending",
+      stripePaymentIntentId: null,
+      stripeSetupIntentId: "seti_closure_1",
+    });
+    const { deps, payments, state } = setup();
+    payments.respond("cancelSetupIntent", () => {
+      depositRows.get("dep-1")!.status = "held";
+      throw new StripeOperationError(
+        Object.assign(new Error("already succeeded"), { code: "setup_intent_unexpected_state" }),
+        "StripeInvalidRequestError",
+        false
+      );
+    });
+
+    await settleClosureRefund(deps, PAYLOAD);
+
+    expect(depositRows.get("dep-1")?.status).toBe("refunded");
+    expect(state.row.refund).toBe("done");
+  });
+
+  it("fails permanently on non-state Stripe errors from cancelSetupIntent", async () => {
+    seedDeposit({
+      status: "pending",
+      stripePaymentIntentId: null,
+      stripeSetupIntentId: "seti_closure_1",
+    });
+    const { deps, payments, state } = setup();
+    payments.failNext("cancelSetupIntent", "StripeAuthenticationError");
+
+    await expect(
+      runClosureRefundJob(deps, PAYLOAD, { isFinalAttempt: false })
+    ).rejects.toMatchObject({ name: "ClosureRefundPermanentError" });
+
+    expect(state.row.refund).toBe("failed");
+  });
+
+  it("re-reads and refunds when a pending PaymentIntent is authorized between retrieve and cancel", async () => {
+    seedDeposit({ status: "pending", stripePaymentIntentId: "pi_1" });
+    const { deps, payments, state } = setup();
+    let retrieves = 0;
+    payments.respond("retrievePaymentIntent", (id) => {
+      retrieves += 1;
+      return { id, status: retrieves === 1 ? "requires_action" : "requires_capture" };
+    });
+    let cancels = 0;
+    payments.respond("cancelPaymentIntent", (id) => {
+      cancels += 1;
+      if (cancels === 1) {
+        throw new StripeOperationError(
+          Object.assign(new Error("unexpected state"), {
+            code: "payment_intent_unexpected_state",
+          }),
+          "StripeInvalidRequestError",
+          false
+        );
+      }
+      return { id, status: "canceled" };
+    });
+
+    await settleClosureRefund(deps, PAYLOAD);
+
+    expect(depositRows.get("dep-1")?.status).toBe("refunded");
+    expect(state.row.refund).toBe("done");
+  });
+
+  it("re-reads and refunds captured funds when capture finishes between retrieve and cancel", async () => {
+    seedDeposit({ status: "forfeited", stripePaymentIntentId: "pi_1", amountCents: 5000 });
+    const { deps, payments, state } = setup();
+    let retrieves = 0;
+    payments.respond("retrievePaymentIntent", (id) => {
+      retrieves += 1;
+      return { id, status: retrieves === 1 ? "requires_capture" : "succeeded" };
+    });
+    payments.respond("cancelPaymentIntent", () => {
+      throw new StripeOperationError(
+        Object.assign(new Error("unexpected state"), {
+          code: "payment_intent_unexpected_state",
+        }),
+        "StripeInvalidRequestError",
+        false
+      );
+    });
+    payments.respond("getChargeAmounts", () => ({ capturedCents: 5000, refundedCents: 0 }));
+
+    await settleClosureRefund(deps, PAYLOAD);
+
+    expect(stripeOps(payments)).toContainEqual({
+      op: "createPartialRefund",
+      args: ["pi_1", 5000, "dep-1", "dep-1:closureRefund:5000", "closureRefund"],
+    });
+    expect(state.row.refund).toBe("done");
+  });
+
   it("voids the intent of a pending deposit the guest never authorized; nothing was charged", async () => {
     seedDeposit({ status: "pending" });
     const { deps, payments, state } = setup();
