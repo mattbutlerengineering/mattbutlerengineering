@@ -2,18 +2,18 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
-import type { ScheduleService } from "@mbe/types";
+import type { WeeklyScheduleService } from "@mbe/types";
 import { PrismaClient } from "../generated/prisma/index.js";
-import type { ConfigDiff } from "./availability-config-plan.js";
-import { readStoredConfig, writeConfigDiff } from "./availability-config-rows.js";
+import type { ConfigDiffV2 } from "./availability-config-plan-v2.js";
+import { writeConfigDiffV2 } from "./availability-config-rows-v2.js";
+import { readStoredConfigV2 } from "./availability-snapshot-v2.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 import { withVenueScopedQueries } from "./venue-scoped-prisma.js";
 
 /**
- * Forward-path proof for add_schedule_service_day_scope (ADR-031) on a real
- * Postgres: a row written before the migration (the two columns omitted, so
- * the column defaults fill them) reads as "no scope", and a varied week
- * written through the config store reads back byte-equal.
+ * Forward-path proof for V2 weekly schedule services on a real Postgres:
+ * a row written with rules omitted reads cleanly, and a varied week written
+ * through `writeConfigDiffV2` reads back identically.
  *
  * Skips when `DATABASE_URL` is unset; run it against a freshly migrated
  * Docker Postgres. Shares the FORCE-toggling suites' advisory lock.
@@ -21,10 +21,10 @@ import { withVenueScopedQueries } from "./venue-scoped-prisma.js";
 const DATABASE_URL = process.env.DATABASE_URL;
 const RLS_SUITE_LOCK_KEY = 5369;
 
-describe.skipIf(!DATABASE_URL)("schedule service day scope (real Postgres)", () => {
+describe.skipIf(!DATABASE_URL)("V2 weekly schedule service rows (real Postgres)", () => {
   const venueId = `day-scope-it-${randomUUID()}`;
-  const oldShapeId = randomUUID();
-  const scheduleId = randomUUID();
+  const defaultRowId = randomUUID();
+  const weeklyScheduleId = randomUUID();
   const serviceId = randomUUID();
 
   let lockClient: pg.Client;
@@ -32,7 +32,6 @@ describe.skipIf(!DATABASE_URL)("schedule service day scope (real Postgres)", () 
   let client: PrismaClient;
   let scoped: PrismaClient;
 
-  /** Runs `work` in a write transaction with the venue's RLS context set. */
   function inVenue<T>(work: (tx: PrismaClient) => Promise<T>): Promise<T> {
     return client.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT set_config('app.venue_id', ${venueId}, true)`;
@@ -40,7 +39,7 @@ describe.skipIf(!DATABASE_URL)("schedule service day scope (real Postgres)", () 
     });
   }
 
-  const read = () => runWithVenueContext(venueId, () => readStoredConfig(scoped, venueId));
+  const read = () => runWithVenueContext(venueId, () => readStoredConfigV2(scoped, venueId));
 
   beforeAll(async () => {
     lockClient = new pg.Client({ connectionString: DATABASE_URL! });
@@ -55,17 +54,17 @@ describe.skipIf(!DATABASE_URL)("schedule service day scope (real Postgres)", () 
       await tx.venue.create({
         data: { id: venueId, name: "Day Scope IT", slug: venueId, ianaTimezone: "UTC" },
       });
-      await tx.schedule.create({
-        data: { id: scheduleId, venueId, name: "Regular", kind: "regular", isRegular: true },
+      await tx.weeklySchedule.create({
+        data: { id: weeklyScheduleId, venueId, name: "Regular", isDefault: true },
       });
       await tx.venueService.create({ data: { id: serviceId, venueId, name: "Dinner" } });
-      // The old shape: `weekdays` and `day_hours` omitted, so the defaults apply.
-      await tx.scheduleService.create({
+      await tx.weeklyScheduleService.create({
         data: {
-          id: oldShapeId,
+          id: defaultRowId,
           venueId,
-          scheduleId,
+          weeklyScheduleId,
           venueServiceId: serviceId,
+          weekday: 1,
           opensAt: 1020,
           lastSeatingAt: 1260,
           closesAt: 1320,
@@ -78,8 +77,8 @@ describe.skipIf(!DATABASE_URL)("schedule service day scope (real Postgres)", () 
 
   afterAll(async () => {
     await inVenue(async (tx) => {
-      await tx.scheduleService.deleteMany({ where: { venueId } });
-      await tx.schedule.deleteMany({ where: { venueId } });
+      await tx.weeklyScheduleService.deleteMany({ where: { venueId } });
+      await tx.weeklySchedule.deleteMany({ where: { venueId } });
       await tx.venueService.deleteMany({ where: { venueId } });
       await tx.venue.deleteMany({ where: { id: venueId } });
     });
@@ -89,99 +88,70 @@ describe.skipIf(!DATABASE_URL)("schedule service day scope (real Postgres)", () 
     await lockClient.end();
   });
 
-  it("reads a row inserted without the two columns as no scope", async () => {
+  it("reads a row inserted without rules cleanly", async () => {
     const { config, warnings } = await read();
     expect(warnings).toEqual([]);
-    expect(config.scheduleServices).toEqual([
+    expect(config.weeklyScheduleServices).toEqual([
       expect.objectContaining({
-        id: oldShapeId,
-        weekdays: [],
-        dayHours: { version: 1, sets: [] },
+        id: defaultRowId,
+        weeklyScheduleId,
+        venueServiceId: serviceId,
+        weekday: 1,
       }),
     ]);
   });
 
-  it("writes a varied week through the store and reads it back byte-equal", async () => {
+  it("writes a varied week through the V2 store and reads it back identically", async () => {
     const brunchId = randomUUID();
     const brunchScheduleId = randomUUID();
-    const brunchRow: ScheduleService = {
+    const brunchWeekdayRow: WeeklyScheduleService = {
       id: randomUUID(),
-      scheduleId: brunchScheduleId,
+      weeklyScheduleId: brunchScheduleId,
       venueServiceId: brunchId,
+      weekday: 5,
       opensAt: 660,
-      lastSeatingAt: 840,
-      closesAt: 900,
-      seating: { version: 1, interval: 30 },
-      bookingTypes: ["online"],
-      weekdays: [1, 2, 3, 4, 5],
-      dayHours: {
-        version: 1,
-        sets: [
-          {
-            weekdays: [4, 5],
-            opensAt: 660,
-            lastSeatingAt: 900,
-            closesAt: 960,
-            seating: { version: 1, interval: 15 },
-            bookingTypes: ["online", "phone"],
-          },
-        ],
-      },
+      lastSeatingAt: 900,
+      closesAt: 960,
+      seating: { version: 1, interval: 15 },
+      bookingTypes: ["online", "phone"],
     };
-    const diff: ConfigDiff = {
+    const diff: ConfigDiffV2 = {
       create: {
-        schedules: [
+        venueServices: [{ id: brunchId, name: "Brunch", position: 1, archivedAt: null }],
+        weeklySchedules: [
           {
             id: brunchScheduleId,
             name: "Varied week",
-            kind: "alternate",
-            isRegular: false,
+            isDefault: false,
             archivedAt: null,
           },
         ],
-        venueServices: [{ id: brunchId, name: "Brunch", position: 1, archivedAt: null }],
-        scheduleServices: [brunchRow],
-        assignments: [],
-        dateRules: [],
+        weeklyScheduleServices: [brunchWeekdayRow],
+        dateExceptions: [],
+        availabilityBlocks: [],
       },
       update: {
-        schedules: [],
         venueServices: [],
-        scheduleServices: [],
-        assignments: [],
-        dateRules: [],
+        weeklySchedules: [],
+        weeklyScheduleServices: [],
+        dateExceptions: [],
+        availabilityBlocks: [],
       },
       remove: {
-        schedules: [],
         venueServices: [],
-        scheduleServices: [],
-        assignments: [],
-        dateRules: [],
+        weeklySchedules: [],
+        weeklyScheduleServices: [],
+        dateExceptions: [],
+        availabilityBlocks: [],
       },
     };
     await inVenue((tx) =>
-      writeConfigDiff(tx, venueId, diff, { actorId: "day-scope-it", now: new Date() })
+      writeConfigDiffV2(tx, venueId, diff, { actorId: "day-scope-it", now: new Date() })
     );
 
     const { config, warnings } = await read();
     expect(warnings).toEqual([]);
-    const back = config.scheduleServices.find((r) => r.id === brunchRow.id);
-    expect(back).toEqual(brunchRow);
-    expect(JSON.stringify(back?.dayHours)).toBe(JSON.stringify(brunchRow.dayHours));
-
-    // The table is FORCE row-level secured, so the raw read sets the venue context like the store.
-    const conn = await pool.connect();
-    try {
-      await conn.query("BEGIN");
-      await conn.query("SELECT set_config('app.venue_id', $1, true)", [venueId]);
-      const raw = await conn.query<{ weekdays: number[]; day_hours: unknown }>(
-        "SELECT weekdays, day_hours FROM schedule_services WHERE id = $1",
-        [brunchRow.id]
-      );
-      await conn.query("COMMIT");
-      expect(raw.rows[0]).toEqual({ weekdays: brunchRow.weekdays, day_hours: brunchRow.dayHours });
-    } finally {
-      conn.release();
-    }
+    const back = config.weeklyScheduleServices.find((r) => r.id === brunchWeekdayRow.id);
+    expect(back).toEqual(brunchWeekdayRow);
   });
 });

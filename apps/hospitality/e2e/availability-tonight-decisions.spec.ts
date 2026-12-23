@@ -48,26 +48,24 @@ async function mockTonight(page: Page, today: string): Promise<TonightMocks> {
   const posts: Array<Record<string, unknown>> = [];
   let impacts = 0;
 
-  await page.route(`${base}/availability/config`, (route) =>
+  await page.route(`${base}/availability/v2/config`, (route) =>
     route.fulfill(
       json({
         config: {
-          schedules: [{ id: "regular", name: "Regular week", kind: "regular", isRegular: true }],
           venueServices: [{ id: "vs-dinner", name: "Dinner", position: 0 }],
-          scheduleServices: [
-            {
-              id: "ss-dinner",
-              scheduleId: "regular",
-              venueServiceId: "vs-dinner",
-              ...DINNER,
-              seating: { version: 1, interval: 15 },
-              bookingTypes: ["online", "phone"],
-            },
-          ],
-          assignments: [
-            { id: "as", scheduleId: "regular", weekdays: [0, 1, 2, 3, 4, 5, 6], precedence: 0 },
-          ],
-          dateRules: [],
+          weeklySchedules: [{ id: "regular", name: "Regular week", isDefault: true }],
+          weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+            id: `wss-dinner-${weekday}`,
+            weeklyScheduleId: "regular",
+            venueServiceId: "vs-dinner",
+            weekday,
+            ...DINNER,
+            seating: { version: 1, interval: 15 },
+            bookingTypes: ["online", "phone"],
+          })),
+          dateExceptions: [],
+          availabilityBlocks: [],
+          availabilityBlockTables: [],
         },
         version: 7,
         source: "rows",
@@ -75,7 +73,7 @@ async function mockTonight(page: Page, today: string): Promise<TonightMocks> {
     )
   );
   // The second ask is the group after it changed: a fourth booking has joined it.
-  await page.route(`${base}/closures/impact`, (route) => {
+  await page.route(`${base}/availability/v2/closures/impact`, (route) => {
     impacts += 1;
     const ids = impacts === 1 ? ["res-1", "res-2", "res-3"] : ["res-1", "res-2", "res-3", "res-4"];
     return route.fulfill(
@@ -210,41 +208,51 @@ test("Tonight decisions: a changed choice after a lost response shows what reall
   // The first save with decisions commits and its response is lost; the config then shows it.
   let committed: string | null = null;
   let sends = 0;
-  await mockedPage.route(`${base}/availability/config`, (route) =>
+  await mockedPage.route(`${base}/availability/v2/config`, (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
         data: {
           config: {
-            schedules: [{ id: "regular", name: "Regular week", kind: "regular", isRegular: true }],
             venueServices: [{ id: "vs-dinner", name: "Dinner", position: 0 }],
-            scheduleServices: [
-              {
-                id: "ss-dinner",
-                scheduleId: "regular",
-                venueServiceId: "vs-dinner",
-                ...DINNER,
-                seating: { version: 1, interval: 15 },
-                bookingTypes: ["online", "phone"],
-              },
-            ],
-            assignments: [
-              { id: "as", scheduleId: "regular", weekdays: [0, 1, 2, 3, 4, 5, 6], precedence: 0 },
-            ],
-            dateRules: committed
+            weeklySchedules: [{ id: "regular", name: "Regular week", isDefault: true }],
+            weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+              id: `wss-dinner-${weekday}`,
+              weeklyScheduleId: "regular",
+              venueServiceId: "vs-dinner",
+              weekday,
+              ...DINNER,
+              seating: { version: 1, interval: 15 },
+              bookingTypes: ["online", "phone"],
+            })),
+            dateExceptions: committed
               ? [
                   {
                     id: committed,
-                    kind: "tonight",
-                    targetKind: "venue",
+                    kind: "different_hours",
                     startsOn: today,
                     endsOn: today,
+                    source: "tonight",
                     expiresAt: `${today}T23:59:00Z`,
-                    payload: { version: 1, closeAt: 1320 },
+                    services: {
+                      version: 1,
+                      services: [
+                        {
+                          venueServiceId: "vs-dinner",
+                          opensAt: DINNER.opensAt,
+                          lastSeatingAt: DINNER.lastSeatingAt,
+                          closesAt: 1320,
+                          seating: { version: 1, interval: 15 },
+                          bookingTypes: ["online", "phone"],
+                        },
+                      ],
+                    },
                   },
                 ]
               : [],
+            availabilityBlocks: [],
+            availabilityBlockTables: [],
           },
           version: committed ? 8 : 7,
           source: "rows",

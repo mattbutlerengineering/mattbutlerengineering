@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import Fastify from "fastify";
 import rateLimit from "@fastify/rate-limit";
-import type { AvailabilityConfig, NudgeSignal } from "@mbe/types";
+import type { AvailabilityConfigV2, NudgeSignal } from "@mbe/types";
 
 const apiMocks = vi.hoisted(() => ({
   venuesGet: vi.fn(),
-  availabilityGetConfig: vi.fn(),
+  availabilityGetConfigV2: vi.fn(),
   briefingList: vi.fn(),
   menusList: vi.fn(),
   menusGetById: vi.fn(),
@@ -32,7 +32,7 @@ vi.mock("@mbe/api-client", () => ({
     apiMocks.createApiClient(opts);
     return {
       venues: { get: apiMocks.venuesGet },
-      availability: { getConfig: apiMocks.availabilityGetConfig },
+      availability: { getConfigV2: apiMocks.availabilityGetConfigV2 },
       briefing: { list: apiMocks.briefingList },
       menus: { list: apiMocks.menusList, getById: apiMocks.menusGetById },
     };
@@ -49,26 +49,24 @@ import type { PreServiceNudgeRepository } from "../services/pre-service-nudge-re
 
 const BASE = "/api/gen/pre-service-nudges";
 const AUTH = { authorization: "Bearer tok" };
-const config = {
-  schedules: [{ id: "s1", name: "Regular", kind: "regular", isRegular: true }],
+const config: AvailabilityConfigV2 = {
   venueServices: [{ id: "v1", name: "Dinner", position: 0 }],
-  scheduleServices: [
-    {
-      id: "ss1",
-      scheduleId: "s1",
-      venueServiceId: "v1",
-      opensAt: 1020,
-      lastSeatingAt: 1320,
-      closesAt: 1380,
-      seating: { version: 1, interval: 15 },
-      bookingTypes: ["online"],
-      weekdays: [],
-      dayHours: { version: 1, sets: [] },
-    },
-  ],
-  assignments: [{ id: "a1", scheduleId: "s1", weekdays: [0, 1, 2, 3, 4, 5, 6], precedence: 0 }],
-  dateRules: [],
-} as unknown as AvailabilityConfig;
+  weeklySchedules: [{ id: "s1", name: "Regular", isDefault: true }],
+  weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+    id: `wss-${weekday}`,
+    weeklyScheduleId: "s1",
+    venueServiceId: "v1",
+    weekday,
+    opensAt: 1020,
+    lastSeatingAt: 1320,
+    closesAt: 1380,
+    seating: { version: 1, interval: 15 },
+    bookingTypes: ["online"],
+  })),
+  dateExceptions: [],
+  availabilityBlocks: [],
+  availabilityBlockTables: [],
+};
 
 const source: NudgeSource = {
   timezone: "UTC",
@@ -263,7 +261,7 @@ describe("loadSourceAsCaller", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     apiMocks.venuesGet.mockResolvedValue({ ianaTimezone: "UTC" });
-    apiMocks.availabilityGetConfig.mockResolvedValue({ config });
+    apiMocks.availabilityGetConfigV2.mockResolvedValue({ config });
     apiMocks.briefingList.mockResolvedValue([]);
     apiMocks.menusList.mockResolvedValue([]);
   });

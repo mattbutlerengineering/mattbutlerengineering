@@ -12,7 +12,6 @@ export function createPrismaClosureRefundStore(): ClosureRefundStore {
           id: true,
           venueId: true,
           reservationId: true,
-          dateRuleId: true,
           dateExceptionId: true,
           availabilityBlockId: true,
           refund: true,
@@ -24,7 +23,7 @@ export function createPrismaClosureRefundStore(): ClosureRefundStore {
         id: row.id,
         venueId: row.venueId,
         reservationId: row.reservationId,
-        dateRuleId: outcomeOwnerId(row),
+        ownerId: outcomeOwnerId(row),
         refund: row.refund,
         reservation: row.reservation,
       };

@@ -3,10 +3,10 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { Alert, Button, Dialog, Text, useToast } from "@mattbutlerengineering/rialto";
 import {
-  type AvailabilityConfigState,
+  type AvailabilityBlock,
+  type AvailabilityConfigV2State,
   type ClosureImpact,
   type ClosureResult,
-  type DateRule,
 } from "@mbe/types";
 import { useClosureImpact, useClosureImpacts } from "../../hooks/useClosures.js";
 import { useVenueFloorPlanSections } from "../../hooks/useFloorPlans.js";
@@ -15,19 +15,18 @@ import { useTables } from "../../hooks/useTables.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { serviceMinuteOf } from "../../utils/service-day.js";
 import {
-  buildCloseRules,
+  blockTarget,
+  buildCloseBlocks,
   closedDates,
   closeFieldId,
   closureForm,
   decisionsReady,
   editAlongside,
   focusCloseField,
-  inSeries,
   isUrgent,
   outcomeCounts,
   replacedSpecialDate,
   sameRequest,
-  seriesForm,
   settleStartMinute,
   startMinutes,
   willHaveStepTwo,
@@ -54,7 +53,6 @@ import { CloseStepTwo } from "./CloseStepTwo.js";
 import { GivenBackChoice } from "./GivenBackChoice.js";
 import { outcomeLabel } from "./outcome-label.js";
 import { sectionMembership } from "./section-membership.js";
-import { sameEditedRow } from "./series-edit.js";
 import styles from "./CloseDialog.module.css";
 
 /**
@@ -79,7 +77,7 @@ export function settleFocusAfterSave(frames = 60) {
 
 export interface CloseDialogProps {
   readonly venueId: string;
-  readonly state: AvailabilityConfigState;
+  readonly state: AvailabilityConfigV2State;
   readonly timezone: string;
   /** Today on the venue clock. */
   readonly today: string;
@@ -93,17 +91,8 @@ export interface CloseDialogProps {
   readonly initialRange?: { readonly from: string; readonly to: string };
   /** Start with "Booking only: online" and "Until I reopen" (pause online booking). */
   readonly pauseOnline?: boolean;
-  /**
-   * Makes the closure an edit of the one date `initialDate` of this series (ux.md F-SER "Edit
-   * this date"): What and the window start as the series has them, and When is fixed to that date.
-   */
-  readonly series?: DateRule;
-  /**
-   * Makes the closure an edit of this saved one-date, range or open-ended closure (ux.md F6
-   * "Edit"): the form starts as the closure has it, Step 2 decides only on the bookings the new
-   * dates close, and the saved closure is replaced in the same save.
-   */
-  readonly editing?: DateRule;
+  /** Makes the closure an edit of this saved V2 block. */
+  readonly editing?: AvailabilityBlock;
   /**
    * Called instead of the toast when the save told no guest anything, with the saved change, so
    * the caller can offer Undo for it.
@@ -119,12 +108,9 @@ export interface CloseDialogProps {
 }
 
 function initialForm(props: CloseDialogProps): CloseForm {
-  const { initialDate, initialDates, initialSectionId, pauseOnline, hostLocked, series, editing } =
-    props;
-  const { initialRange } = props;
-  const { today } = props;
+  const { initialDate, initialDates, initialSectionId, pauseOnline, hostLocked, editing } = props;
+  const { initialRange, today } = props;
   if (editing) return closureForm(editing);
-  if (series && initialDate) return seriesForm(series, initialDate);
   if (hostLocked) {
     return {
       what: { kind: "venue" },
@@ -215,53 +201,53 @@ export function CloseDialog(props: CloseDialogProps) {
   const [invalid, setInvalid] = useState<CloseField | null>(null);
   const [startReset, setStartReset] = useState(false);
 
-  const { series, editing } = props;
+  const { editing } = props;
   const alongside = useMemo(() => (editing ? editAlongside(editing) : undefined), [editing]);
-  // The saved closure is being replaced: it is not "already closed" ground, and a teammate who
-  // changed or removed it since it was opened makes this edit void (the server refuses it too).
-  const liveRules = editing
-    ? state.config.dateRules.filter((r) => r.id !== editing.id)
-    : state.config.dateRules;
-  const liveRow = editing ? state.config.dateRules.find((r) => r.id === editing.id) : undefined;
+  const liveBlocks = editing
+    ? state.config.availabilityBlocks.filter((b) => !b.deletedAt && b.id !== editing.id)
+    : state.config.availabilityBlocks.filter((b) => !b.deletedAt);
+  const liveRow = editing
+    ? state.config.availabilityBlocks.find((b) => !b.deletedAt && b.id === editing.id)
+    : undefined;
   const editState = !editing
     ? null
     : !liveRow
       ? "gone"
-      : sameEditedRow(liveRow, editing)
+      : JSON.stringify(liveRow) === JSON.stringify(editing)
         ? null
         : "changed";
-  // Several dates are one closure each; a preview keeps its own ids per date, apart from the
-  // attempt's (the session's `ruleIdFor`), so a new attempt is not a new impact query.
   const [previewIds] = useState(() => new Map<string, string>());
   const idIn = (ids: Map<string, string>, key: string) => {
     if (!ids.has(key)) ids.set(key, crypto.randomUUID());
     return ids.get(key)!;
   };
   const several = form.when.kind === "dates";
-  // The preview has its own id, fixed for the dialog: a new attempt (new `ruleId`) must not be a
-  // new impact query, or Step 2 would lose the bookings it is deciding on until it refetched.
   const [previewId] = useState(() => crypto.randomUUID());
-  const impactRules = useMemo(
+  const impactBlocks = useMemo(
     () =>
-      buildCloseRules(
+      buildCloseBlocks(
         { ...form, staffNote: "", guestMessage: "" },
         (date) => (several ? idIn(previewIds, date) : previewId),
         today,
         membership
-      ).map((r) => inSeries(r, series)!),
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the id maps never change
-    [form, previewId, today, series, several, membership]
+    [form, previewId, today, several, membership]
   );
-  const impactRule = several ? null : (impactRules[0] ?? null);
-  const impactQuery = useClosureImpact({ venueId, rule: impactRule, alongside });
-  const impactsQuery = useClosureImpacts({ venueId, rules: several ? impactRules : [] });
+  const impactTarget = several || !impactBlocks[0] ? null : blockTarget(impactBlocks[0]);
+  const impactTargets = useMemo(
+    () => (several ? impactBlocks.map(blockTarget) : []),
+    [several, impactBlocks]
+  );
+  const impactQuery = useClosureImpact({ venueId, target: impactTarget, alongside });
+  const impactsQuery = useClosureImpacts({ venueId, targets: impactTargets });
   const perDate = impactsQuery.data;
   const combined = useMemo(() => (perDate ? combineImpacts(perDate) : undefined), [perDate]);
   const impact: ClosureImpact | null | undefined = several
-    ? impactRules.length > 0
+    ? impactBlocks.length > 0
       ? combined
       : null
-    : impactRule
+    : impactTarget
       ? impactQuery.data
       : null;
   const impactLoading = several ? impactsQuery.isLoading : impactQuery.isLoading;
@@ -269,16 +255,16 @@ export function CloseDialog(props: CloseDialogProps) {
   const refetchImpact = () => void (several ? impactsQuery.refetch() : impactQuery.refetch());
   const groups = impact?.groups ?? [];
   const givenBack = editing ? impact?.givenBack : undefined;
-  const rulesOf = (idFor: (date: string) => string) =>
-    buildCloseRules(form, idFor, today, membership).map((r) => inSeries(r, series)!);
+  const blocksOf = (idFor: (date: string) => string) =>
+    buildCloseBlocks(form, idFor, today, membership);
   const session = useCloseSession({
     venueId,
-    rules: state.config.dateRules,
+    rules: state.config.availabilityBlocks,
     version: state.version,
     several,
     impacts: several ? perDate : impact ? [impact] : undefined,
     refetch: async () => (several ? impactsQuery.refetch() : impactQuery.refetch()),
-    rulesOf,
+    blocksOf,
     alongside,
     tellGivenBack: givenBack ? tellGivenBack : undefined,
     onSaved: (saved) => onSaved(saved),
@@ -288,23 +274,21 @@ export function CloseDialog(props: CloseDialogProps) {
   const { earlier } = attempts;
   const savedEarlier = earlier !== undefined;
   const isPending = session.isPending || sessionState.kind === "sending";
-  // The ids on screen only name the rules (the draft's count, the notice above); the ones that are
-  // sent come from the session, per attempt: a date's own for several, the attempt's for one.
-  const rules = rulesOf((date) => (several ? date : attempts.ruleId));
-  const rule = rules[0] ?? null;
+  const blocks = blocksOf((date) => (several ? date : attempts.ruleId));
+  const block = blocks[0] ?? null;
   const services = state.config.venueServices.filter((s) => !s.archivedAt);
   const { what } = form;
   const sectionName =
     what.kind === "section" ? sections.find((s) => s.id === what.sectionId)?.name : undefined;
 
-  const startsOn = rule?.startsOn ?? today;
-  // Special hours anywhere in the closure's dates (a range or a repeat too) are replaced by it.
+  const startsOn = block?.startsOn ?? today;
   const replacedDate =
     form.what.kind !== "booking"
-      ? (rules.map((r) => replacedSpecialDate(liveRules, r)).find((d) => d !== null) ?? null)
+      ? (blocks
+          .map((b) => replacedSpecialDate(state.config.dateExceptions, b))
+          .find((d) => d !== null) ?? null)
       : null;
-  // Read every day the closure covers: a time must mean the same on all of them.
-  const closedOn = rules.length > 0 ? rules.flatMap(closedDates) : [startsOn];
+  const closedOn = blocks.length > 0 ? blocks.flatMap(closedDates) : [startsOn];
   const startOptions = startMinutes(
     state.config,
     timezone,
@@ -347,9 +331,7 @@ export function CloseDialog(props: CloseDialogProps) {
     attempts.setDirty(true);
   };
 
-  // A new closure only: a Host's emergency close, a series date and an edit start from a request
-  // that is not the chat's to rewrite.
-  const chatEnabled = !props.hostLocked && series === undefined && editing === undefined;
+  const chatEnabled = !props.hostLocked && editing === undefined;
   const chatAdapter = createCloseChatAdapter({
     form,
     today,
@@ -369,21 +351,19 @@ export function CloseDialog(props: CloseDialogProps) {
   };
 
   const onSaved = (saved: CloseSaved) => {
-    if (!rule) return;
+    if (!block) return;
     const { cancel, move, keep_notify } = saved.outcomes;
     const notified = cancel + move + keep_notify;
     const givenBackTold = saved.result?.givenBackNotified ?? 0;
-    // A repeat's From date may not be one of its days.
-    const firstDate = closedDates(rule)[0] ?? startsOn;
+    const firstDate = closedDates(block)[0] ?? startsOn;
     const date = fullDate(firstDate);
     const title = closeToastText(
-      { form, date: firstDate, count: rules.length, name: targetName },
+      { form, date: firstDate, count: blocks.length, name: targetName },
       saved.outcomes,
       t,
       format
     );
     if (props.onSavedQuietly && saved.result && notified === 0 && givenBackTold === 0) {
-      // A save that told no guest is one History can revert: the caller offers Undo.
       props.onSavedQuietly(saved.result, title);
     } else {
       toast({
@@ -401,7 +381,12 @@ export function CloseDialog(props: CloseDialogProps) {
 
   const counts = outcomeCounts(groups, choices);
   const urgent = isUrgent(
-    { startsOn, endsOn: rule?.endsOn, repeat: rule?.repeat, fromMinute: form.fromMinute },
+    {
+      startsOn,
+      endsOn: block?.endsOn,
+      repeatWeekdays: block?.repeatWeekdays,
+      fromMinute: form.fromMinute,
+    },
     today,
     serviceMinuteOf(now, timezone, today)
   );
@@ -540,8 +525,8 @@ export function CloseDialog(props: CloseDialogProps) {
         )}
         {!savedEarlier && step === 1 && (
           <AlreadyClosedNotice
-            rules={liveRules}
-            draft={several ? rules : rule}
+            blocks={liveBlocks}
+            draft={several ? blocks : block}
             services={services}
             today={today}
           />
@@ -568,7 +553,7 @@ export function CloseDialog(props: CloseDialogProps) {
                 replacedDate={replacedDate}
                 invalid={invalid}
                 locked={props.hostLocked}
-                dateLocked={series !== undefined}
+                dateLocked={false}
                 closureEdit={editing !== undefined}
                 startOptions={startOptions}
                 startReset={startReset}

@@ -6,7 +6,7 @@ const kinds = (actions: ReturnType<typeof hubActions>) => actions.map((a) => a?.
 
 describe("hubActions", () => {
   it("gives a Manager one action per row: Edit, and View on closures", () => {
-    const rows = rowsOf(venue([], seasonal("summer", "Summer hours", {})));
+    const rows = rowsOf(venue([], [], seasonal("summer", "Summer hours")));
     expect(kinds(hubActions(rows, true))).toEqual(["edit", "edit", "edit", "view", "edit"]);
   });
 
@@ -22,10 +22,8 @@ describe("hubActions", () => {
     expect(kinds(hubActions(rowsOf(venue()), false))).toEqual([null, null, "view", "view", null]);
   });
 
-  // Until each view is built its target is the tab of today's page that does the same job.
-  // Booking rules (C2.5), regular hours (E4.4) and closures (L3.2) have their own addresses.
   it("sends every action to a view that is mounted today", () => {
-    const rows = rowsOf(venue([], seasonal("summer", "Summer hours", {})));
+    const rows = rowsOf(venue([], [], seasonal("summer", "Summer hours")));
     expect(hubActions(rows, true).map((a) => a?.to)).toEqual([
       "/availability/hours",
       "/availability/seasonal",

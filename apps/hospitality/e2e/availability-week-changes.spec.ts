@@ -1,6 +1,6 @@
-import type { AvailabilityConfig, DateRule } from "@mbe/types";
+import type { AvailabilityConfigV2, DateException } from "@mbe/types";
 import { test, expect } from "./fixtures.js";
-import { buildAvailabilityConfigFixture } from "./api-mocks.js";
+import { buildAvailabilityConfigV2Fixture } from "./api-mocks.js";
 import { localDay } from "./local-day.js";
 import { calendarPaint, pinToday } from "./helpers/scenario-fixtures.js";
 
@@ -15,20 +15,19 @@ function calendarDate(iso: string, options: Intl.DateTimeFormatOptions): string 
   return new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { ...options, timeZone: "UTC" });
 }
 
-/** `GET …/availability/config` for F-one with the venue closed all day on `date`. */
+/** `GET …/availability/v2/config` for F-one with the venue closed all day on `date`. */
 function withClosure(date: string) {
-  const fixture = buildAvailabilityConfigFixture();
-  const closure = {
-    id: "dr-week-closure",
-    kind: "closure",
-    targetKind: "venue",
+  const fixture = buildAvailabilityConfigV2Fixture();
+  const closure: DateException = {
+    id: "de-week-closure",
+    kind: "closed",
     startsOn: date,
     endsOn: date,
-    window: null,
-  } as DateRule;
-  const config: AvailabilityConfig = {
-    ...(fixture.config as AvailabilityConfig),
-    dateRules: [closure],
+    source: "manual",
+  };
+  const config: AvailabilityConfigV2 = {
+    ...fixture.config,
+    dateExceptions: [closure],
   };
   return { ...fixture, config };
 }
@@ -40,7 +39,7 @@ test.describe("Next 7 days (#9933)", () => {
     await pinToday(page);
     const closed = localDay(3);
     // Registered after `mockApi`'s config route, so it answers first.
-    await page.route(/\/api\/v1\/venues\/[^/?]+\/availability\/config$/, (route) =>
+    await page.route(/\/api\/v1\/venues\/[^/?]+\/availability\/v2\/config$/, (route) =>
       route.request().method() === "GET"
         ? route.fulfill({
             status: 200,

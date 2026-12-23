@@ -4,7 +4,7 @@ import {
   buildAvailabilityRail,
   type RailNode,
 } from "../components/availability/rail/availability-rail.js";
-import { fixtureConfig } from "../components/availability/resolved-day-fixtures.js";
+import { fixtureConfigV2 } from "../components/availability/test-fixture-v2.js";
 import type { VenueReadiness } from "../hooks/useVenueReadiness.js";
 import { resourceForPath } from "./resource-for-path.js";
 
@@ -66,7 +66,7 @@ describe("nav items carry the resource their route names", () => {
 describe("rail nodes carry the resource their address names", () => {
   it("every node, records included", () => {
     const groups = buildAvailabilityRail({
-      config: fixtureConfig(),
+      config: fixtureConfigV2(),
       serviceDate: "2026-10-30",
       floorPlans: [{ id: "fp-1", name: "Main" }],
       isManager: true,

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -176,6 +176,7 @@ export function AvailabilityBlocksPage() {
   const [callListRuleId, setCallListRuleId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [errorKind, setErrorKind] = useState<"conflict" | "refresh" | "save" | null>(null);
+  const submitKeyRef = useRef<{ payload: string; key: string } | null>(null);
 
   const clearError = () => {
     setError(null);
@@ -199,6 +200,7 @@ export function AvailabilityBlocksPage() {
   const activePause = findActiveOnlinePauseBlock(liveBlocks, scope.today);
 
   const openNew = (preset?: Partial<BlockDraft>) => {
+    submitKeyRef.current = null;
     clearError();
     setConflictBlock(null);
     setImpact(null);
@@ -226,6 +228,7 @@ export function AvailabilityBlocksPage() {
   };
 
   const openEdit = (block: AvailabilityBlock) => {
+    submitKeyRef.current = null;
     clearError();
     setConflictBlock(null);
     setImpact(null);
@@ -259,16 +262,22 @@ export function AvailabilityBlocksPage() {
   const commitBlock = async (block: AvailabilityBlock, decisions: ClosureDecision[]) => {
     if (!scope.venueId || !v2) return;
     clearError();
+    const body = {
+      expectedVersion: v2.version,
+      target: { kind: "block" as const, block },
+      decisions,
+    };
+    const payload = JSON.stringify(body);
+    if (submitKeyRef.current?.payload !== payload) {
+      submitKeyRef.current = { payload, key: crypto.randomUUID() };
+    }
     try {
       await createClosure.mutateAsync({
         venueId: scope.venueId,
-        idempotencyKey: crypto.randomUUID(),
-        body: {
-          expectedVersion: v2.version,
-          target: { kind: "block", block },
-          decisions,
-        },
+        idempotencyKey: submitKeyRef.current.key,
+        body,
       });
+      submitKeyRef.current = null;
       setDraft(null);
       setImpact(null);
       setConflictBlock(null);
@@ -730,8 +739,7 @@ export function AvailabilityBlocksPage() {
                   {
                     startsOn: draft.startsOn,
                     endsOn: draft.untilReopen ? null : draft.endsOn || draft.startsOn,
-                    repeat:
-                      draft.repeatWeekdays.length > 0 ? { weekdays: draft.repeatWeekdays } : null,
+                    repeatWeekdays: draft.repeatWeekdays,
                     fromMinute: draft.allDay ? null : (parseTimeMinutes(draft.fromTime) ?? 1020),
                   },
                   scope.today,

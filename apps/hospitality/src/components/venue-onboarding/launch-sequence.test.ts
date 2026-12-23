@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { ApiClientError } from "@mbe/api-client";
 import type {
-  AvailabilityConfig,
+  AvailabilityConfigV2,
   CreateVenueRequest,
   Venue,
   FloorPlan,
@@ -31,32 +31,23 @@ const HOURS: QuickSetupDraft = {
 };
 
 /** What a venue created with the legacy projection of HOURS serves on its first read. */
-const DERIVED_CONFIG: AvailabilityConfig = {
-  schedules: [{ id: "venue-1-legacy-2", name: "Regular week", kind: "regular", isRegular: true }],
+const DERIVED_CONFIG: AvailabilityConfigV2 = {
   venueServices: [{ id: "venue-1-legacy-1", name: "Service", position: 0 }],
-  scheduleServices: [
-    {
-      id: "venue-1-legacy-3",
-      scheduleId: "venue-1-legacy-2",
-      venueServiceId: "venue-1-legacy-1",
-      opensAt: 1020,
-      lastSeatingAt: 1230,
-      closesAt: 1320,
-      seating: { version: 1, interval: 15 },
-      bookingTypes: ["online", "phone"],
-      weekdays: [],
-      dayHours: { version: 1, sets: [] },
-    },
-  ],
-  assignments: [
-    {
-      id: "venue-1-legacy-4",
-      scheduleId: "venue-1-legacy-2",
-      weekdays: [1, 2, 3, 4, 5],
-      precedence: 0,
-    },
-  ],
-  dateRules: [],
+  weeklySchedules: [{ id: "venue-1-legacy-2", name: "Regular week", isDefault: true }],
+  weeklyScheduleServices: [1, 2, 3, 4, 5].map((weekday) => ({
+    id: `venue-1-legacy-3-${weekday}`,
+    weeklyScheduleId: "venue-1-legacy-2",
+    venueServiceId: "venue-1-legacy-1",
+    weekday,
+    opensAt: 1020,
+    lastSeatingAt: 1230,
+    closesAt: 1320,
+    seating: { version: 1, interval: 15 },
+    bookingTypes: ["online", "phone"],
+  })),
+  dateExceptions: [],
+  availabilityBlocks: [],
+  availabilityBlockTables: [],
 };
 
 const DUPLICATE_DETAIL = "A table with this name already exists";
@@ -213,12 +204,12 @@ function makeFakeApi(callLog: string[] = []): LaunchApi & { callLog: string[] } 
       }),
     },
     availability: {
-      getConfig: vi.fn(async () => {
-        callLog.push("availability.getConfig");
+      getConfigV2: vi.fn(async () => {
+        callLog.push("availability.getConfigV2");
         return { config: DERIVED_CONFIG, version: 0, source: "legacy" as const };
       }),
-      saveConfig: vi.fn(async () => {
-        callLog.push("availability.saveConfig");
+      saveConfigV2: vi.fn(async () => {
+        callLog.push("availability.saveConfigV2");
         return { version: 1, changeId: "change-1" };
       }),
     },
@@ -471,8 +462,8 @@ describe("launch-sequence", () => {
 
       expect(api.callLog).toEqual([
         "venues.create",
-        "availability.getConfig",
-        "availability.saveConfig",
+        "availability.getConfigV2",
+        "availability.saveConfigV2",
         "floorPlans.create",
         "tables.create:T1",
         "tables.create:T2",
@@ -822,26 +813,30 @@ describe("launch-sequence", () => {
       );
 
       expect(result.hoursSaved).toBe(true);
-      expect(api.availability.getConfig).toHaveBeenCalledWith("venue-1");
-      const [venueId, body] = vi.mocked(api.availability.saveConfig).mock.calls[0]!;
+      expect(api.availability.getConfigV2).toHaveBeenCalledWith("venue-1");
+      const [venueId, body] = vi.mocked(api.availability.saveConfigV2).mock.calls[0]!;
       expect(venueId).toBe("venue-1");
       expect(body.expectedVersion).toBe(0);
-      const rows = body.changes.upsert.scheduleServices ?? [];
-      expect(rows).toHaveLength(1);
+      const rows = body.changes.upsert.weeklyScheduleServices ?? [];
+      expect(rows).toHaveLength(5);
       expect(rows[0]).toMatchObject({
-        scheduleId: "venue-1-legacy-2",
+        weeklyScheduleId: "venue-1-legacy-2",
         opensAt: 17 * 60,
         lastSeatingAt: 21 * 60 + 15,
         closesAt: 22 * 60,
       });
       expect(body.changes.upsert.venueServices?.map((s) => s.name)).toEqual(["Dinner"]);
-      expect(body.changes.remove.scheduleServices).toEqual(["venue-1-legacy-3"]);
+      expect(body.changes.remove.weeklyScheduleServices).toEqual(
+        [1, 2, 3, 4, 5].map((w) => `venue-1-legacy-3-${w}`)
+      );
       expect(body.changes.remove.venueServices).toEqual(["venue-1-legacy-1"]);
     });
 
     it("stops at an hours failure after the venue exists, before the floor plan", async () => {
       const api = makeFakeApi();
-      api.availability.saveConfig = vi.fn().mockRejectedValue(new Error("Could not reach service"));
+      api.availability.saveConfigV2 = vi
+        .fn()
+        .mockRejectedValue(new Error("Could not reach service"));
 
       const result = await runLaunchSequence(
         api,
@@ -861,7 +856,7 @@ describe("launch-sequence", () => {
 
     it("resumes from an hours failure by reading the config again, without re-posting the venue", async () => {
       const api = makeFakeApi();
-      api.availability.saveConfig = vi
+      api.availability.saveConfigV2 = vi
         .fn()
         .mockRejectedValueOnce(new Error("Timed out"))
         .mockResolvedValueOnce({ version: 1, changeId: "change-1" });
@@ -880,8 +875,8 @@ describe("launch-sequence", () => {
       const second = await runLaunchSequence(api, draft, VENUE_PAYLOAD, first, vi.fn(), HOURS);
 
       expect(api.venues.create).toHaveBeenCalledTimes(1);
-      expect(api.availability.getConfig).toHaveBeenCalledTimes(2);
-      expect(api.availability.saveConfig).toHaveBeenCalledTimes(2);
+      expect(api.availability.getConfigV2).toHaveBeenCalledTimes(2);
+      expect(api.availability.saveConfigV2).toHaveBeenCalledTimes(2);
       expect(second.hoursSaved).toBe(true);
       expect(second.failedStage).toBeNull();
       expect(second.activated).toBe(true);
@@ -1015,8 +1010,8 @@ describe("launch-sequence", () => {
 
       expect(api.callLog).toEqual([
         "venues.create",
-        "availability.getConfig",
-        "availability.saveConfig",
+        "availability.getConfigV2",
+        "availability.saveConfigV2",
         "floorPlans.create",
         "floorPlanSections.list",
         "floorPlanSections.create:Main Dining",

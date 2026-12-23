@@ -224,7 +224,7 @@ export function NewReservationDialog({
     () =>
       tonight.serviceDate && tonight.config
         ? blockedTableIds(
-            tonight.rules,
+            tonight.blocks,
             tonight.serviceDate,
             bookingMinuteOnServiceDay(
               tonight.config,
@@ -235,7 +235,7 @@ export function NewReservationDialog({
             )
           )
         : NO_BLOCKED,
-    [tonight.serviceDate, tonight.config, tonight.rules, timeZone, date, startTime]
+    [tonight.serviceDate, tonight.config, tonight.blocks, timeZone, date, startTime]
   );
   const isTableBlocked = blockedIds.has(tableId);
 

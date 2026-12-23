@@ -1,9 +1,10 @@
-import { readdirSync, readFileSync } from "node:fs";
-import type { Page } from "@playwright/test";
-import { test as base, expect } from "./fixtures.js";
-import { pinClock } from "./helpers/pin-clock.js";
-import { prepareVisualScroll } from "./helpers/visual-scroll.js";
+import { readFileSync } from "node:fs";
+import { test as base, expect, type Page } from "@playwright/test";
+import { mockApi } from "./api-mocks.js";
 import { loadRecording, routeChatStream } from "./fixtures/chat-stream/harness.js";
+import { pinClock } from "./helpers/pin-clock.js";
+import { VISUAL_FIXED_NOW, VISUAL_TIME_ZONE } from "./helpers/scenario-clock.js";
+import { prepareVisualCapture, routeFrozenFonts } from "./helpers/visual-capture.js";
 
 /**
  * Visual baselines for the scripted chat turns (#11916): the six recordings of the
@@ -16,7 +17,7 @@ import { loadRecording, routeChatStream } from "./fixtures/chat-stream/harness.j
  * e2e/fixtures/chat-stream/chat-stream.test.tsx.
  */
 
-const FIXED_NOW = new Date("2026-06-15T17:30:00Z");
+const FIXED_NOW = VISUAL_FIXED_NOW;
 const DAY = FIXED_NOW.toISOString().slice(0, 10);
 const at = (hhmm: string) => `${DAY}T${hhmm}:00.000Z`;
 const VENUE = { id: "ven_e2e_001", name: "E2E Test Bistro", slug: "e2e-test-bistro" } as const;
@@ -47,9 +48,14 @@ function reservationsOnFixedDay(): object {
   };
 }
 
-// Pin time, fail closed on unmocked APIs/missing fonts, rebase OIDC expiry, and
-// hold SSE open before mockedPage's initial navigation, including the drawer.
-const test = base.extend<{ unmockedApi: string[] }>({
+const VIEWPORTS = [
+  { width: 375, height: 812 },
+  { width: 1280, height: 720 },
+] as const;
+
+// Pin browser and Node-side mockApi clocks, fail closed on unmocked APIs/missing fonts,
+// and hold SSE open before mockedPage's initial navigation, including the resized chat drawer.
+const test = base.extend<{ unmockedApi: string[]; mockedPage: Page }>({
   // eslint-disable-next-line no-empty-pattern -- Playwright's fixture signature
   unmockedApi: async ({}, use) => {
     await use([]);
@@ -61,34 +67,15 @@ const test = base.extend<{ unmockedApi: string[] }>({
       unmockedApi.push(`${route.request().method()} ${url.pathname}${url.search}`);
       return route.fulfill({ status: 599, contentType: "text/plain", body: "unmocked" });
     });
-    await page.route(isFontRequest, (route) => {
-      const url = new URL(route.request().url());
-      if (url.hostname === "fonts.googleapis.com") {
-        return route.fulfill({ status: 200, contentType: "text/css", body: FONT_CSS });
-      }
-      const font = FONT_FILES[url.pathname.split("/").pop() ?? ""];
-      if (font !== undefined) {
-        return route.fulfill({ status: 200, contentType: "font/woff2", body: font });
-      }
+    await routeFrozenFonts(page, (route, url) => {
       unmockedApi.push(`${route.request().method()} ${url.host}${url.pathname}`);
       return route.fulfill({ status: 599, contentType: "text/plain", body: "unmocked" });
     });
-    await page.addInitScript(
-      (iat) => {
-        const exp = iat + 3600;
-        for (const key of Object.keys(localStorage)) {
-          if (!key.startsWith("oidc.user:")) continue;
-          const user = JSON.parse(localStorage.getItem(key) ?? "{}") as Record<string, unknown>;
-          const profile = { ...(user.profile as object), iat, exp };
-          localStorage.setItem(key, JSON.stringify({ ...user, expires_at: exp, profile }));
-        }
-      },
-      Math.floor(FIXED_NOW.getTime() / 1000)
-    );
     await page.addInitScript(() => {
       const realFetch = window.fetch.bind(window);
       window.fetch = (input, init) => {
         const url = input instanceof Request ? input.url : String(input);
+        // A regex, not a quoted path: check-ai-antipatterns.mjs counts /api/ route literals.
         if (!/\/api\/v1\/events\/stream(\?|$)/.test(url)) return realFetch(input, init);
         const frame = 'event: connected\ndata: {"message":"Connected to event stream"}\n\n';
         const body = new ReadableStream<Uint8Array>({
@@ -101,12 +88,13 @@ const test = base.extend<{ unmockedApi: string[] }>({
     });
     await use(page);
   },
+  mockedPage: async ({ page }, use) => {
+    await mockApi(page, { now: FIXED_NOW, timeZone: VISUAL_TIME_ZONE });
+    await page.goto("");
+    await use(page);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  },
 });
-
-const VIEWPORTS = [
-  { width: 375, height: 812 },
-  { width: 1280, height: 720 },
-] as const;
 
 /** One turn per recording, and what must be on screen before the capture. */
 const TURNS: ReadonlyArray<{
@@ -143,17 +131,6 @@ const TURNS: ReadonlyArray<{
   },
 ];
 
-/** Frozen copy of the Google Fonts stylesheet and files, shared with visual.spec.ts. */
-const FONT_DIR = new URL("fixtures/visual/fonts/", import.meta.url);
-const FONT_CSS = readFileSync(new URL("fonts.css", FONT_DIR), "utf8");
-const FONT_FILES: Record<string, Buffer> = Object.fromEntries(
-  readdirSync(FONT_DIR)
-    .filter((name) => name.endsWith(".woff2"))
-    .map((name) => [name, readFileSync(new URL(name, FONT_DIR))])
-);
-const isFontRequest = (url: URL) =>
-  url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com";
-
 test.describe("Chat scripted turns, visual", () => {
   for (const { recording, settled } of TURNS) {
     for (const { width, height } of VIEWPORTS) {
@@ -166,7 +143,8 @@ test.describe("Chat scripted turns, visual", () => {
         await input.fill("How is tonight?");
         await input.press("Enter");
         await settled(page);
-        await prepareVisualScroll(page);
+        await page.evaluate(() => document.fonts.ready);
+        await prepareVisualCapture(page, { route: "chat", viewport: { width, height } });
         expect(unmockedApi, `${recording} reached API requests no mock answered`).toEqual([]);
         await expect(page).toHaveScreenshot(`chat-${recording}@${width}x${height}.png`, {
           fullPage: true,
@@ -198,7 +176,8 @@ test("resized staff chat drawer and resize handle", async ({ mockedPage: page, u
   const drawer = page.getByRole("dialog", { name: "Chat" });
   await drawer.getByRole("separator", { name: "Resize chat" }).press("End");
   await expect(drawer).toHaveCSS("width", "720px");
-  await prepareVisualScroll(page);
+  await page.evaluate(() => document.fonts.ready);
+  await prepareVisualCapture(page, { route: "timeline", viewport: { width: 1280, height: 720 } });
   expect(unmockedApi, "chat drawer reached API requests no mock answered").toEqual([]);
   await expect(drawer).toHaveScreenshot("chat-drawer-resized@1280x720.png");
 });

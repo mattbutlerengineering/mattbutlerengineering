@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Banner, Button, Text, useToast } from "@mattbutlerengineering/rialto";
-import type { AvailabilityConfigState, DateRule } from "@mbe/types";
+import type { AvailabilityBlock, AvailabilityConfigV2State } from "@mbe/types";
 import { useReopenClosure } from "../../hooks/useClosures.js";
+import { useSaveAvailabilityConfigV2 } from "../../hooks/useAvailabilityV2.js";
 import { useNow } from "../../hooks/useNow.js";
 import { useRefreshAvailability } from "../../hooks/useRefreshAvailability.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
@@ -14,14 +15,13 @@ import { pauseEnd, pauseEndText } from "./pause-end.js";
 import { minuteText } from "./closure-band.js";
 import { conflictOf } from "./conflict-problem.js";
 import { onlineSeatingLeft } from "./online-seatings.js";
-import { refusalSentence, useAvailabilitySaver } from "./availability-saver.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 
 export interface OnlinePausedBannerProps {
   readonly venueId: string;
-  readonly state: AvailabilityConfigState;
-  /** The open pause. It may also pause phone or waitlist, which Resume leaves paused. */
-  readonly rule: DateRule;
+  readonly state: AvailabilityConfigV2State;
+  /** The open pause block. It may also pause phone or waitlist, which Resume leaves paused. */
+  readonly rule: AvailabilityBlock;
   /** Only a Manager can resume; a Host sees the banner without the button. */
   readonly canResume: boolean;
 }
@@ -34,10 +34,9 @@ export function OnlinePausedBanner({ venueId, state, rule, canResume }: OnlinePa
   const { t } = useTranslation();
   const { toast } = useToast();
   const reopen = useReopenClosure();
-  const saver = useAvailabilitySaver(venueId);
+  const saveV2 = useSaveAvailabilityConfigV2();
   const refresh = useRefreshAvailability();
   const [resuming, setResuming] = useState(false);
-  // A refusal stays beside the banner, where it can be re-read (ADR-057); a retry clears it.
   const [failure, setFailure] = useState<{ title: string; text: string } | null>(null);
   const format = useVenueFormat();
   const now = useNow();
@@ -50,7 +49,8 @@ export function OnlinePausedBanner({ venueId, state, rule, canResume }: OnlinePa
       : null;
   const waiting = waitingFrom !== null;
   const end = pauseEnd(rule, today);
-  const others = (rule.bookingTypes ?? []).filter((channel) => channel !== "online");
+  const others =
+    rule.targetKind === "channel" ? rule.channels.filter((channel) => channel !== "online") : [];
 
   const refused = (description: string) =>
     setFailure({
@@ -62,33 +62,30 @@ export function OnlinePausedBanner({ venueId, state, rule, canResume }: OnlinePa
     setResuming(true);
     setFailure(null);
     try {
-      if (others.length === 0) {
-        // What this banner read of the pause: a channel a teammate added since would go with it.
-        const children = state.config.dateRules.filter((r) => r.seriesId === rule.id);
+      if (others.length === 0 || rule.targetKind !== "channel") {
         await reopen.mutateAsync({
           venueId,
           ruleId: rule.id,
           tellCancelledGuests: false,
-          seen: { rule, children },
+          seen: { kind: "block", block: rule },
         });
       } else {
-        // The pause also holds another channel: take online out of it and leave the rest paused.
-        const result = await saver.save({
-          changes: { upsert: { dateRules: [{ ...rule, bookingTypes: others }] }, remove: {} },
-          baseVersion: state.version,
-          scopeConflicts: "keep",
+        await saveV2.mutateAsync({
+          venueId,
+          body: {
+            expectedVersion: state.version,
+            changes: {
+              upsert: { availabilityBlocks: [{ ...rule, channels: others }] },
+              remove: {},
+            },
+          },
         });
-        if (result.kind !== "saved") {
-          refused(refusalSentence(result, t));
-          return;
-        }
       }
       toast({
         title: t(waiting ? "availability.paused.removed" : "availability.paused.resumed"),
         variant: "success",
       });
     } catch (error) {
-      // A retry must not resend the version that just lost.
       if (conflictOf(error)?.code === "version-conflict") refresh();
       refused(describeApiError(error).detail);
     } finally {

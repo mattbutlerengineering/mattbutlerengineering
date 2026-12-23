@@ -1,10 +1,8 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { AVAILABILITY_CONFIG_PREFIX } from "@mbe/types";
 import { buildApp } from "../app.js";
 import { storeClientOf } from "../test/store-client.js";
-import { saveAvailabilityConfig } from "./availability-commit.js";
-import { getAvailabilityConfig } from "./availability-config.js";
 import { saveAvailabilityConfigV2 } from "./availability-config-v2.js";
 import { createClosureV2 } from "./closure-command-v2.js";
 import { loadAvailabilitySnapshot } from "./availability-snapshot.js";
@@ -224,10 +222,6 @@ function v2Client(w: V2World) {
 }
 
 describe("ADR-041 Stage 4 V2 conflict validation & ClosureOutcome linking", () => {
-  afterEach(() => {
-    delete process.env.AVAILABILITY_CONFIG_V2_READ;
-  });
-
   it("refuses crossing DateExceptions with exception_conflict naming both records", async () => {
     const w = createV2World({
       dateExceptions: [
@@ -382,11 +376,8 @@ describe("ADR-041 Stage 4 V2 conflict validation & ClosureOutcome linking", () =
       logger: false,
       services: {
         availabilityConfigService: {
-          get: vi.fn(),
           getV2: vi.fn(),
-          save: vi.fn(),
           saveV2,
-          preview: vi.fn(),
           previewV2: vi.fn(),
           listDays: vi.fn(),
           check: vi.fn(),
@@ -437,7 +428,7 @@ describe("ADR-041 Stage 4 V2 conflict validation & ClosureOutcome linking", () =
     }
   });
 
-  it("links ClosureOutcome rows via dateExceptionId (not dateRuleId) on V2 DateException closure", async () => {
+  it("links ClosureOutcome rows via dateExceptionId on V2 DateException closure", async () => {
     const w = createV2World({
       reservations: [
         {
@@ -483,7 +474,6 @@ describe("ADR-041 Stage 4 V2 conflict validation & ClosureOutcome linking", () =
     expect(outcome.kind).toBe("saved");
     expect(w.outcomes).toHaveLength(1);
     expect(w.outcomes[0]).toMatchObject({
-      dateRuleId: null,
       dateExceptionId: "exc-xmas",
       availabilityBlockId: null,
       reservationId: "res-1",
@@ -494,176 +484,15 @@ describe("ADR-041 Stage 4 V2 conflict validation & ClosureOutcome linking", () =
     });
   });
 
-  it("loadAvailabilitySnapshot defaults to V2 tables and supports AVAILABILITY_CONFIG_V2_READ=false rollback", async () => {
+  it("loadAvailabilitySnapshot reads V2 tables and returns snapshot === snapshotV2", async () => {
     const w = createV2World();
     const { tx } = v2Client(w);
-    const v1ScheduleFind = vi.fn(async () => [
-      {
-        id: "sch-1",
-        venueId: "v1",
-        name: "V1",
-        kind: "regular",
-        isRegular: true,
-        archivedAt: null,
-      },
-    ]);
-    const db = {
-      ...tx,
-      schedule: { findMany: v1ScheduleFind },
-      scheduleService: { findMany: vi.fn(async () => []) },
-      scheduleAssignment: { findMany: vi.fn(async () => []) },
-      dateRule: { findMany: vi.fn(async () => []) },
-    };
-
-    // Default (AVAILABILITY_CONFIG_V2_READ unset -> true): reads V2, never queries V1 schedule table.
     const v2Loaded = await loadAvailabilitySnapshot("v1", "2026-11-01", "2026-11-02", NOW, {
-      db: db as never,
+      db: tx as never,
     });
-    expect(v2Loaded.snapshotV2).toBeDefined();
+    expect(v2Loaded.snapshot).toBe(v2Loaded.snapshotV2);
     expect(v2Loaded.source).toBe("rows");
-    expect(v1ScheduleFind).not.toHaveBeenCalled();
-
-    // Emergency rollback: AVAILABILITY_CONFIG_V2_READ=false reads V1 tables and leaves snapshotV2 unset.
-    process.env.AVAILABILITY_CONFIG_V2_READ = "false";
-    const v1Loaded = await loadAvailabilitySnapshot("v1", "2026-11-01", "2026-11-02", NOW, {
-      db: db as never,
-    });
-    expect(v1Loaded.snapshotV2).toBeUndefined();
-    expect(v1ScheduleFind).toHaveBeenCalledTimes(1);
-  });
-
-  it("V1 save -> V1 rename on V2 store preserves weeklyScheduleServices IDs and uses UUIDs for new rows", async () => {
-    const w = createV2World();
-    const createdWssIds: string[] = [];
-    const { tx } = v2Client(w);
-    let storedSchedules = [
-      { id: "ws-1", venueId: "v1", name: "Regular", isDefault: true, archivedAt: null },
-    ];
-    let storedWss = [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
-      id: `existing-wss-${weekday}`,
-      venueId: "v1",
-      weeklyScheduleId: "ws-1",
-      venueServiceId: "vs-dinner",
-      weekday,
-      opensAt: 1020,
-      lastSeatingAt: 1260,
-      closesAt: 1380,
-      seating: { version: 1, interval: 15 },
-      bookingTypes: ["online", "phone"],
-      rules: {},
-    }));
-    const fullTx = {
-      ...tx,
-      dateRule: { findMany: vi.fn(async () => []) },
-      weeklySchedule: {
-        ...tx.weeklySchedule,
-        findMany: vi.fn(async () => storedSchedules),
-        update: vi.fn(
-          async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
-            storedSchedules = storedSchedules.map((s) =>
-              s.id === where.id ? { ...s, ...data } : s
-            );
-          }
-        ),
-        create: vi.fn(async ({ data }: { data: (typeof storedSchedules)[number] }) => {
-          storedSchedules = [...storedSchedules, data];
-        }),
-      },
-      weeklyScheduleService: {
-        ...tx.weeklyScheduleService,
-        findMany: vi.fn(async () => storedWss),
-        create: vi.fn(async ({ data }: { data: (typeof storedWss)[number] }) => {
-          createdWssIds.push(data.id);
-          storedWss = [...storedWss, data];
-        }),
-        update: vi.fn(
-          async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
-            storedWss = storedWss.map((r) => (r.id === where.id ? { ...r, ...data } : r));
-          }
-        ),
-        deleteMany: vi.fn(async ({ where }: { where: { id: { in: string[] } } }) => {
-          storedWss = storedWss.filter((r) => !where.id.in.includes(r.id));
-        }),
-      },
-    };
-    const client = storeClientOf(fullTx);
-
-    // 1) Rename the regular schedule via V1 API -> updates in place, preserves all existing wss IDs.
-    const state1 = (await getAvailabilityConfig("v1", NOW, client))!;
-    const reg = state1.config.schedules.find((s) => s.isRegular)!;
-    const first = await saveAvailabilityConfig(
-      {
-        venueId: "v1",
-        actorId: "mgr-1",
-        body: {
-          expectedVersion: 4,
-          changes: { upsert: { schedules: [{ ...reg, name: "Renamed A" }] }, remove: {} },
-          scopeConflicts: "keep",
-        },
-        now: NOW,
-      },
-      client
-    );
-    expect(first).toMatchObject({ kind: "saved", version: 5 });
-    expect(createdWssIds).toEqual([]);
-    expect(storedWss.map((r) => r.id)).toEqual(
-      [0, 1, 2, 3, 4, 5, 6].map((i) => `existing-wss-${i}`)
-    );
-
-    // 2) Second V1 save adding an alternate schedule -> creates new wss rows with UUID IDs (never wss_1).
-    const second = await saveAvailabilityConfig(
-      {
-        venueId: "v1",
-        actorId: "mgr-2",
-        body: {
-          expectedVersion: 5,
-          changes: {
-            upsert: {
-              schedules: [
-                {
-                  id: "ws-alt",
-                  name: "Summer",
-                  kind: "alternate",
-                  isRegular: false,
-                  archivedAt: null,
-                },
-              ],
-              scheduleServices: [
-                {
-                  id: "ss-alt",
-                  scheduleId: "ws-alt",
-                  venueServiceId: "vs-dinner",
-                  opensAt: 960,
-                  lastSeatingAt: 1200,
-                  closesAt: 1320,
-                  seating: { version: 1, interval: 15 },
-                  bookingTypes: ["online", "phone"],
-                  weekdays: [5, 6],
-                  dayHours: { version: 1, sets: [] },
-                },
-              ],
-              assignments: [
-                {
-                  id: "as-alt",
-                  scheduleId: "ws-alt",
-                  weekdays: [0, 1, 2, 3, 4, 5, 6],
-                  startsOn: "2027-06-01",
-                  endsOn: "2027-08-31",
-                  precedence: 10,
-                },
-              ],
-            },
-            remove: {},
-          },
-          scopeConflicts: "keep",
-        },
-        now: NOW,
-      },
-      client
-    );
-    expect(second).toMatchObject({ kind: "saved", version: 6 });
-    expect(createdWssIds.length).toBeGreaterThan(0);
-    expect(createdWssIds.every((id) => /^wss_[0-9a-f-]{36}$/.test(id))).toBe(true);
+    expect(tx.weeklySchedule.findMany).toHaveBeenCalledTimes(1);
   });
 
   it("refuses partyRange.max exceeding Venue.settings.maxPartySize on save (#12842)", async () => {

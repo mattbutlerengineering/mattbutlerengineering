@@ -1,15 +1,15 @@
 ---
 id: ADR-032
 title: A Section Closure Is a Tables Rule That Remembers Its Section
-status: active
-provisional: true
+status: superseded
+superseded_by: ADR-041
 amends: ADR-030
 date: 2026-11-07
 ---
 
 # ADR-032: A Section Closure Is a Tables Rule That Remembers Its Section
 
-> **Amends [ADR-030](ADR-030-availability-layered-rows-pure-engine.md)**: adds one nullable column to `DateRule` and one expansion step before the engine runs. ADR-030's Decision section is unchanged; this ADR states what is added. **Status: provisional** (the frontmatter says `status: active` with `provisional: true` because the repo's ADR structural check accepts only `active`, `superseded` and `deprecated`; `tools/cli/src/commands/adr-structural.ts` `VALID_STATUSES`). Written by the Architect stage of `docs/features/availability-setup-hierarchy/` without a live Owner answer (the Owner said "Architect decides" in the run brief). Confirm or supersede it.
+> **Superseded by [ADR-041](ADR-041-venue-config-folds-into-three-concepts.md) (2026-12-22, `#12841`).** `section` is now a first-class `AvailabilityBlockTarget` on `AvailabilityBlock`, preserving live membership expansion via `expandSectionBlocks` and delete-time materialisation via `materialiseSectionBlocks`.
 
 ## Context
 

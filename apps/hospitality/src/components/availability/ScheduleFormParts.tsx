@@ -1,12 +1,14 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, SegmentedControl, Stack, Text } from "@mattbutlerengineering/rialto";
-import type { ScopeConflictMode, StrandedReservation } from "@mbe/types";
+import type { StrandedReservation } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
-import { type Winner } from "./schedule-changes.js";
 import { StrandedBookings } from "./StrandedBookings.js";
 import { weekdaySummary } from "./weekday-summary.js";
 import styles from "./ScheduleFormParts.module.css";
+
+type Winner = "new" | "existing";
+type ScopeConflictMode = "keep" | "replace";
 
 /** "Mon–Thu", "Wed and Sat–Sun", or "every day". */
 export function useWeekdaySummary() {

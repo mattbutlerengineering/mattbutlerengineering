@@ -1,29 +1,30 @@
 import { describe, expect, it } from "vitest";
-import type { AvailabilityConfig, ScheduleService } from "@mbe/types";
+import type { AvailabilityConfigV2, WeeklyScheduleService } from "@mbe/types";
 import {
   closureDetail,
-  configSavedDetail,
   readDetail,
   reopenedDetail,
   revertedDetail,
   tonightDetail,
   tonightEndedDetail,
 } from "./availability-change-detail.js";
+import { configSavedDetailV2 } from "./availability-config-plan-v2.js";
 
 const TODAY = "2026-11-03";
-const EMPTY: AvailabilityConfig = {
-  schedules: [],
+const EMPTY: AvailabilityConfigV2 = {
   venueServices: [],
-  scheduleServices: [],
-  assignments: [],
-  dateRules: [],
+  weeklySchedules: [],
+  weeklyScheduleServices: [],
+  dateExceptions: [],
+  availabilityBlocks: [],
+  availabilityBlockTables: [],
 };
 
 describe("change detail builders", () => {
   it("counts the rows of a config save", () => {
-    const part = (n: number) => ({ schedules: new Array(n).fill({}) });
+    const part = (n: number) => ({ weeklySchedules: new Array(n).fill({}) });
     expect(
-      configSavedDetail(
+      configSavedDetailV2(
         { create: part(2), update: part(0), remove: part(1) } as never,
         EMPTY,
         EMPTY,
@@ -34,12 +35,7 @@ describe("change detail builders", () => {
 
   it("words a closure with its span and what became of the bookings", () => {
     const counts = { cancel: 2, move: 1, keep_notify: 3, keep_silent: 1 } as never;
-    expect(
-      closureDetail(
-        { kind: "closure", startsOn: "2026-12-24", endsOn: "2026-12-26" } as never,
-        counts
-      )
-    ).toEqual({
+    expect(closureDetail({ startsOn: "2026-12-24", endsOn: "2026-12-26" }, counts)).toEqual({
       code: "closure_saved",
       startsOn: "2026-12-24",
       endsOn: "2026-12-26",
@@ -52,17 +48,17 @@ describe("change detail builders", () => {
   it("gives a close-early its own code, and an open end as null", () => {
     const counts = { cancel: 0, move: 0, keep_notify: 0, keep_silent: 0 } as never;
     expect(
-      closureDetail({ kind: "tonight", startsOn: "2026-12-24", endsOn: undefined } as never, counts)
+      closureDetail({ source: "tonight", startsOn: "2026-12-24", endsOn: undefined }, counts)
     ).toMatchObject({ code: "close_early_saved", endsOn: null });
   });
 
   it("names a reopened closure by its first and last day, null for an open end", () => {
-    expect(reopenedDetail({ startsOn: "2026-12-24", endsOn: "2026-12-24" } as never)).toEqual({
+    expect(reopenedDetail({ startsOn: "2026-12-24", endsOn: "2026-12-24" })).toEqual({
       code: "closure_reopened",
       startsOn: "2026-12-24",
       endsOn: "2026-12-24",
     });
-    expect(reopenedDetail({ startsOn: "2026-12-24", endsOn: undefined } as never)).toEqual({
+    expect(reopenedDetail({ startsOn: "2026-12-24", endsOn: undefined })).toEqual({
       code: "closure_reopened",
       startsOn: "2026-12-24",
       endsOn: null,
@@ -104,88 +100,60 @@ describe("change detail builders", () => {
 
   describe("a save that changes the regular week", () => {
     const hours = { opensAt: 1020, lastSeatingAt: 1260, closesAt: 1320 };
-    const row = (over: Partial<ScheduleService>): ScheduleService => ({
-      id: "ss-1",
-      scheduleId: "reg",
+    const row = (
+      weekday: number,
+      over: Partial<WeeklyScheduleService> = {}
+    ): WeeklyScheduleService => ({
+      id: `wss-${weekday}`,
+      weeklyScheduleId: "ws-reg",
       venueServiceId: "vs-dinner",
+      weekday,
       ...hours,
       seating: { version: 1, interval: 15 },
       bookingTypes: ["online", "phone"],
-      weekdays: [],
-      dayHours: { version: 1, sets: [] },
       ...over,
     });
+    const fullWeek = (over: (weekday: number) => Partial<WeeklyScheduleService> = () => ({})) =>
+      [0, 1, 2, 3, 4, 5, 6].map((d) => row(d, over(d)));
     const config = (
-      rows: ScheduleService[],
-      over: Partial<AvailabilityConfig> = {}
-    ): AvailabilityConfig => ({
-      schedules: [{ id: "reg", name: "Regular", kind: "regular", isRegular: true }],
+      rows: WeeklyScheduleService[],
+      over: Partial<AvailabilityConfigV2> = {}
+    ): AvailabilityConfigV2 => ({
       venueServices: [{ id: "vs-dinner", name: "Dinner", position: 0 }],
-      scheduleServices: rows,
-      assignments: [
-        { id: "as-1", scheduleId: "reg", weekdays: [0, 1, 2, 3, 4, 5, 6], precedence: 0 },
-      ],
-      dateRules: [],
+      weeklySchedules: [{ id: "ws-reg", name: "Regular", isDefault: true }],
+      weeklyScheduleServices: rows,
+      dateExceptions: [],
+      availabilityBlocks: [],
+      availabilityBlockTables: [],
       ...over,
     });
-    const diff = { create: {}, update: { scheduleServices: [{}] }, remove: {} } as never;
-    const fridayLater = (closesAt: number) =>
-      row({
-        weekdays: [0, 1, 2, 3, 4, 6],
-        dayHours: {
-          version: 1,
-          sets: [
-            {
-              weekdays: [5],
-              ...hours,
-              closesAt,
-              seating: { version: 1, interval: 15 },
-              bookingTypes: ["online", "phone"],
-            },
-          ],
-        },
-      });
+    const diff = { create: {}, update: { weeklyScheduleServices: [{}] }, remove: {} } as never;
 
     it("names Friday alone when only Friday's close changed", () => {
-      expect(
-        configSavedDetail(diff, config([fridayLater(1380)]), config([fridayLater(1410)]), TODAY)
-      ).toMatchObject({ code: "regular_week_changed", startsOn: TODAY, weekdays: [5] });
+      const before = config(fullWeek((d) => (d === 5 ? { closesAt: 1380 } : {})));
+      const after = config(fullWeek((d) => (d === 5 ? { closesAt: 1410 } : {})));
+      expect(configSavedDetailV2(diff, before, after, TODAY)).toMatchObject({
+        code: "regular_week_changed",
+        startsOn: TODAY,
+        weekdays: [5],
+      });
     });
 
     it("names every weekday a saved uniform week newly runs on", () => {
-      expect(configSavedDetail(diff, EMPTY, config([row({})]), TODAY)).toMatchObject({
+      expect(configSavedDetailV2(diff, EMPTY, config(fullWeek()), TODAY)).toMatchObject({
         code: "regular_week_changed",
         startsOn: TODAY,
         weekdays: [0, 1, 2, 3, 4, 5, 6],
       });
     });
 
-    it("starts a later-dated regular version on its own start date", () => {
-      const after = config([row({ closesAt: 1380 })], {
-        assignments: [
-          {
-            id: "as-1",
-            scheduleId: "reg",
-            weekdays: [0, 1, 2, 3, 4, 5, 6],
-            startsOn: "2026-12-01",
-            precedence: 0,
-          },
-        ],
-      });
-      expect(configSavedDetail(diff, config([row({})]), after, TODAY)).toMatchObject({
-        code: "regular_week_changed",
-        startsOn: "2026-12-01",
-        weekdays: [0, 1, 2, 3, 4, 5, 6],
-      });
-    });
-
     it("is config_saved when a service is only renamed", () => {
-      const before = config([row({})]);
-      const after = config([row({})], {
+      const before = config(fullWeek());
+      const after = config(fullWeek(), {
         venueServices: [{ id: "vs-dinner", name: "Supper", position: 0 }],
       });
       expect(
-        configSavedDetail(
+        configSavedDetailV2(
           { create: {}, update: { venueServices: [{}] }, remove: {} } as never,
           before,
           after,
@@ -194,33 +162,25 @@ describe("change detail builders", () => {
       ).toEqual({ code: "config_saved", added: 0, changed: 1, removed: 0 });
     });
 
-    it("is config_saved when only a non-regular schedule's hours change", () => {
+    it("is config_saved when only a non-default schedule's hours change", () => {
       const alternate = (closesAt: number) =>
-        config([row({}), row({ id: "ss-2", scheduleId: "alt", closesAt })], {
-          schedules: [
-            { id: "reg", name: "Regular", kind: "regular", isRegular: true },
-            { id: "alt", name: "Summer", kind: "alternate", isRegular: false },
-          ],
-          assignments: [
-            { id: "as-1", scheduleId: "reg", weekdays: [0, 1, 2, 3, 4, 5, 6], precedence: 0 },
-            {
-              id: "as-2",
-              scheduleId: "alt",
-              weekdays: [5],
-              startsOn: "2026-12-01",
-              endsOn: "2026-12-31",
-              precedence: 1,
-            },
+        config([...fullWeek(), row(5, { id: "wss-alt-5", weeklyScheduleId: "ws-alt", closesAt })], {
+          weeklySchedules: [
+            { id: "ws-reg", name: "Regular", isDefault: true },
+            { id: "ws-alt", name: "Summer", isDefault: false },
           ],
         });
-      expect(configSavedDetail(diff, alternate(1380), alternate(1410), TODAY)).toMatchObject({
+      expect(configSavedDetailV2(diff, alternate(1380), alternate(1410), TODAY)).toMatchObject({
         code: "config_saved",
       });
     });
 
-    it("ignores a regular schedule row's id and encoding: the same week saved again is config_saved", () => {
-      const again = row({ id: "ss-other", scheduleId: "reg" });
-      expect(configSavedDetail(diff, config([row({})]), config([again]), TODAY)).toMatchObject({
+    it("ignores a row's id and bookingTypes order: the same week saved again is config_saved", () => {
+      const before = config(fullWeek());
+      const after = config(
+        fullWeek((d) => ({ id: `wss-other-${d}`, bookingTypes: ["phone", "online"] }))
+      );
+      expect(configSavedDetailV2(diff, before, after, TODAY)).toMatchObject({
         code: "config_saved",
       });
     });

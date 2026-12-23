@@ -9,21 +9,21 @@ vi.mock("./database.js", async () => {
       table: { findMany: vi.fn() },
       reservation: { findMany: vi.fn() },
       reservationHold: { findMany: vi.fn() },
-      schedule: { findMany: vi.fn() },
+      weeklySchedule: { findMany: vi.fn() },
       venueService: { findMany: vi.fn() },
-      scheduleService: { findMany: vi.fn() },
-      scheduleAssignment: { findMany: vi.fn() },
-      dateRule: { findMany: vi.fn() },
+      weeklyScheduleService: { findMany: vi.fn() },
+      dateException: { findMany: vi.fn() },
+      availabilityBlock: { findMany: vi.fn() },
     },
   });
 });
 
 vi.mock("@mbe/availability", async (importOriginal) => {
   const actual = await importOriginal<typeof Engine>();
-  return { ...actual, listSlots: vi.fn(actual.listSlots) };
+  return { ...actual, listSlotsV2: vi.fn(actual.listSlotsV2) };
 });
 
-import { listSlots } from "@mbe/availability";
+import { listSlotsV2 } from "@mbe/availability";
 import { availabilityService, type ListingOptions } from "./availability.js";
 import { prisma } from "./database.js";
 
@@ -75,25 +75,50 @@ const TABLE_ROW = {
 
 const day = (date: string) => new Date(`${date}T00:00:00Z`);
 
-/** A `date_rules` row as Prisma returns it: a whole-venue closure of `on`. */
-function rule(id: string, on: string, overrides: Record<string, unknown> = {}) {
+/** A `date_exceptions` row as Prisma returns it. */
+function exception(id: string, kind: string, on: string, overrides: Record<string, unknown> = {}) {
   return {
     id,
-    kind: "closure",
-    targetKind: "venue",
-    venueServiceId: null,
-    sectionId: null,
-    bookingTypes: [],
+    kind,
     startsOn: day(on),
     endsOn: day(on),
-    repeat: null,
-    window: null,
-    payload: {},
-    useScheduleId: null,
-    seriesId: null,
+    scheduleId: null,
+    services: null,
+    pacingCap: null,
+    bookingOpensAt: null,
+    source: "manual",
+    holidayKey: null,
     guestMessage: null,
     staffNote: null,
     expiresAt: null,
+    deletedAt: null,
+    ...overrides,
+  };
+}
+
+/** An `availability_blocks` row as Prisma returns it. */
+function block(
+  id: string,
+  targetKind: string,
+  on: string,
+  overrides: Record<string, unknown> = {}
+) {
+  return {
+    id,
+    targetKind,
+    venueServiceId: null,
+    channels: [],
+    sectionId: null,
+    startsOn: day(on),
+    endsOn: day(on),
+    repeatWeekdays: [],
+    excludedDates: [],
+    window: null,
+    source: "manual",
+    guestMessage: null,
+    staffNote: null,
+    expiresAt: null,
+    deletedAt: null,
     tables: [],
     ...overrides,
   };
@@ -107,42 +132,46 @@ function hours(venueServiceId: string, opensAt: number, lastSeatingAt: number, c
   return { venueServiceId, opensAt, lastSeatingAt, closesAt, seating: SEATING };
 }
 
-function scheduleService(id: string, scheduleId: string, h: ReturnType<typeof hours>) {
-  return {
-    id,
+function weeklyServiceRows(
+  prefix: string,
+  weeklyScheduleId: string,
+  weekdays: number[],
+  h: ReturnType<typeof hours>
+) {
+  return weekdays.map((weekday) => ({
+    id: `${prefix}-${weekday}`,
     venueId: VENUE_ID,
-    scheduleId,
+    weeklyScheduleId,
+    weekday,
     ...h,
     bookingTypes: ["online", "phone"],
-    weekdays: [],
     rules: {},
-  };
+  }));
 }
 
-const schedule = (id: string, kind: string, isRegular = false) => ({
+const weeklySchedule = (id: string, isDefault = false) => ({
   id,
   venueId: VENUE_ID,
   name: id,
-  kind,
-  isRegular,
+  isDefault,
   archivedAt: null,
 });
 
 /**
- * A venue on availability rows, one layer per date:
- * - regular week: Lunch + Dinner Monday to Saturday; Sunday has no assignment (closed);
+ * A venue on V2 availability rows, one layer per date:
+ * - regular week: Lunch + Dinner Monday to Saturday; Sunday has no rows (closed);
  * - seasonal: an alternate "summer" schedule (Lunch only, Sunday to Friday) for 05-17..05-23;
  * - use_schedule: Sunday 05-10 runs the holiday schedule (reopens a closed weekday);
- * - special hours: Sunday 05-24 reopens for Dinner; Tuesday 05-12 runs no service at all;
- * - closures: whole venue 05-14 (message), a short window 05-15 (open, shorter),
+ * - different_hours: Sunday 05-24 reopens for Dinner; Tuesday 05-12 runs no service at all;
+ * - closures/blocks: whole venue 05-14 (message), a short window 05-15 (open, shorter),
  *   Dinner only 05-16 (Lunch left), the only table 05-19 (tables never close a date),
  *   online booking 05-21 (that day only, not a pause), a whole-day Tonight stop 05-27.
  */
 const ROWS = {
-  schedules: [
-    schedule("regular", "regular", true),
-    schedule("summer", "alternate"),
-    schedule("holiday", "holiday"),
+  weeklySchedules: [
+    weeklySchedule("regular", true),
+    weeklySchedule("summer"),
+    weeklySchedule("holiday"),
   ],
   venueServices: [LUNCH, DINNER].map((v, position) => ({
     ...v,
@@ -150,54 +179,58 @@ const ROWS = {
     position,
     archivedAt: null,
   })),
-  scheduleServices: [
-    scheduleService("ss-r-lunch", "regular", hours(LUNCH.id, 660, 780, 840)),
-    scheduleService("ss-r-dinner", "regular", hours(DINNER.id, 1080, 1260, 1320)),
-    scheduleService("ss-s-lunch", "summer", hours(LUNCH.id, 690, 810, 870)),
-    scheduleService("ss-h-dinner", "holiday", hours(DINNER.id, 1020, 1140, 1200)),
+  weeklyScheduleServices: [
+    ...weeklyServiceRows(
+      "wss-r-lunch",
+      "regular",
+      [1, 2, 3, 4, 5, 6],
+      hours(LUNCH.id, 660, 780, 840)
+    ),
+    ...weeklyServiceRows(
+      "wss-r-dinner",
+      "regular",
+      [1, 2, 3, 4, 5, 6],
+      hours(DINNER.id, 1080, 1260, 1320)
+    ),
+    ...weeklyServiceRows(
+      "wss-s-lunch",
+      "summer",
+      [0, 1, 2, 3, 4, 5],
+      hours(LUNCH.id, 690, 810, 870)
+    ),
+    ...weeklyServiceRows(
+      "wss-h-dinner",
+      "holiday",
+      [0, 1, 2, 3, 4, 5, 6],
+      hours(DINNER.id, 1020, 1140, 1200)
+    ),
   ],
-  assignments: [
-    {
-      id: "a-regular",
-      venueId: VENUE_ID,
-      scheduleId: "regular",
-      weekdays: [1, 2, 3, 4, 5, 6],
-      startsOn: null,
-      endsOn: null,
-      precedence: 0,
-    },
-    {
-      id: "a-summer",
-      venueId: VENUE_ID,
+  dateExceptions: [
+    exception("exc-summer", "use_schedule", "2026-05-17", {
+      endsOn: day("2026-05-22"),
       scheduleId: "summer",
-      weekdays: [0, 1, 2, 3, 4, 5],
-      startsOn: day("2026-05-17"),
-      endsOn: day("2026-05-23"),
-      precedence: 1,
-    },
-  ],
-  dateRules: [
-    rule("r-holiday", "2026-05-10", { kind: "use_schedule", useScheduleId: "holiday" }),
-    rule("r-special-open", "2026-05-24", {
-      kind: "special_hours",
-      payload: {
+    }),
+    exception("exc-holiday", "use_schedule", "2026-05-10", { scheduleId: "holiday" }),
+    exception("exc-special-open", "different_hours", "2026-05-24", {
+      services: {
         version: 1,
         services: [{ ...hours(DINNER.id, 1080, 1200, 1260), bookingTypes: ["online"] }],
       },
     }),
-    rule("r-special-none", "2026-05-12", {
-      kind: "special_hours",
-      payload: { version: 1, services: [] },
+    exception("exc-special-none", "different_hours", "2026-05-12", {
+      services: { version: 1, services: [] },
       guestMessage: "Private hire",
     }),
-    rule("r-closed", "2026-05-14", { guestMessage: "Burst pipe" }),
-    rule("r-window", "2026-05-15", { window: { version: 1, from: 1200, to: 1260 } }),
-    rule("r-dinner", "2026-05-16", { targetKind: "service", venueServiceId: DINNER.id }),
-    rule("r-tables", "2026-05-19", { targetKind: "tables", tables: [{ tableId: "table-1" }] }),
-    rule("r-online", "2026-05-21", { targetKind: "booking", bookingTypes: ["online"] }),
-    rule("r-tonight", "2026-05-27", {
-      kind: "tonight",
-      payload: { version: 1, stop: { from: 0, to: 1440 } },
+    exception("exc-closed", "closed", "2026-05-14", { guestMessage: "Burst pipe" }),
+  ],
+  availabilityBlocks: [
+    block("blk-window", "venue", "2026-05-15", { window: { version: 1, from: 1200, to: 1260 } }),
+    block("blk-dinner", "service", "2026-05-16", { venueServiceId: DINNER.id }),
+    block("blk-tables", "table", "2026-05-19", { tables: [{ tableId: "table-1" }] }),
+    block("blk-online", "channel", "2026-05-21", { channels: ["online"] }),
+    block("blk-tonight", "venue", "2026-05-27", {
+      source: "tonight",
+      window: { version: 1, from: 0, to: 1440 },
     }),
   ],
 };
@@ -212,15 +245,17 @@ interface Scenario {
 function stub({ venue, rows = {} }: Scenario) {
   vi.mocked(prisma.venue.findUnique).mockResolvedValue(venueRow(venue) as never);
   vi.mocked(prisma.table.findMany).mockResolvedValue([TABLE_ROW] as never);
-  vi.mocked(prisma.schedule.findMany).mockResolvedValue((rows.schedules ?? []) as never);
+  vi.mocked(prisma.weeklySchedule.findMany).mockResolvedValue(
+    (rows.weeklySchedules ?? []) as never
+  );
   vi.mocked(prisma.venueService.findMany).mockResolvedValue((rows.venueServices ?? []) as never);
-  vi.mocked(prisma.scheduleService.findMany).mockResolvedValue(
-    (rows.scheduleServices ?? []) as never
+  vi.mocked(prisma.weeklyScheduleService.findMany).mockResolvedValue(
+    (rows.weeklyScheduleServices ?? []) as never
   );
-  vi.mocked(prisma.scheduleAssignment.findMany).mockResolvedValue(
-    (rows.assignments ?? []) as never
+  vi.mocked(prisma.dateException.findMany).mockResolvedValue((rows.dateExceptions ?? []) as never);
+  vi.mocked(prisma.availabilityBlock.findMany).mockResolvedValue(
+    (rows.availabilityBlocks ?? []) as never
   );
-  vi.mocked(prisma.dateRule.findMany).mockResolvedValue((rows.dateRules ?? []) as never);
 }
 
 // Booking window: 7 days ahead (14 for a member), so most of the range is past it.
@@ -231,17 +266,19 @@ const SCENARIOS: Scenario[] = [
   { name: "rows: every layer, inside a booking window", rows: ROWS, venue: { settings: WINDOWED } },
   { name: "legacy hours: an open week with a closed regular weekday" },
   {
-    name: "legacy hours under date rules",
-    rows: { dateRules: ROWS.dateRules.filter((r) => r.kind === "closure") },
+    name: "legacy hours under date exceptions and blocks",
+    rows: {
+      dateExceptions: ROWS.dateExceptions.filter((e) => e.kind === "closed"),
+      availabilityBlocks: ROWS.availabilityBlocks,
+    },
   },
   {
     name: "a pause of online booking until reopened",
     venue: { settings: { phone: "(555) 123-4567" } },
     rows: {
-      dateRules: [
-        rule("r-pause", "2026-05-05", {
-          targetKind: "booking",
-          bookingTypes: ["online"],
+      availabilityBlocks: [
+        block("blk-pause", "channel", "2026-05-05", {
+          channels: ["online"],
           endsOn: null,
         }),
       ],
@@ -313,7 +350,7 @@ describe("availabilityService.getClosedDates", () => {
 
     await availabilityService.getClosedDates(VENUE_ID, FROM, TO, 2);
 
-    const listedDates = vi.mocked(listSlots).mock.calls.map(([, date]) => date);
+    const listedDates = vi.mocked(listSlotsV2).mock.calls.map(([, date]) => date);
     // Rule-closed: the closed Sunday, the no-service special date and five closures.
     // The partial ones (05-15, 05-16) are listed to find a seating left; open days never are.
     expect(listedDates.sort()).toEqual([

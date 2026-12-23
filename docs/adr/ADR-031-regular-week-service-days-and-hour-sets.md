@@ -1,15 +1,15 @@
 ---
 id: ADR-031
 title: A Service Row Carries Its Own Days and Per-Weekday Hour Sets
-status: active
-provisional: true
+status: superseded
+superseded_by: ADR-041
 amends: ADR-030
 date: 2026-11-03
 ---
 
 # ADR-031: A Service Row Carries Its Own Days and Per-Weekday Hour Sets
 
-> **Amends [ADR-030](ADR-030-availability-layered-rows-pure-engine.md)**: adds a second versioned value bundle to `ScheduleService` and changes what a schedule's rows mean per weekday. ADR-030's Decision section is unchanged; this ADR states what is added. **Status: provisional** (the frontmatter says `status: active` with `provisional: true` because the repo's ADR structural check accepts only `active`, `superseded` and `deprecated`). Written by the Architect stage of `docs/features/availability-config-usability/` without a live Owner answer (the Owner said "Architect decides" and authorized the #7738 change in the run brief). Confirm or supersede it.
+> **Superseded by [ADR-041](ADR-041-venue-config-folds-into-three-concepts.md) (2026-12-22, `#12841`).** `ScheduleService.{weekdays, dayHours}` hour sets are replaced by explicit per-weekday `WeeklyScheduleService` rows (`@@unique([weeklyScheduleId, venueServiceId, weekday])`).
 
 ## Context
 

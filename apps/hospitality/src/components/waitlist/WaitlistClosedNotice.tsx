@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Button, Card, Stack, Text, useToast } from "@mattbutlerengineering/rialto";
-import type { DateRule } from "@mbe/types";
+import type { AvailabilityBlock } from "@mbe/types";
 import { useReopenClosure } from "../../hooks/useClosures.js";
 import { useRefreshAvailability } from "../../hooks/useRefreshAvailability.js";
 import { availabilityPath } from "../availability/availability-address.js";
@@ -12,15 +12,13 @@ import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 
 export interface WaitlistClosedNoticeProps {
   readonly venueId: string;
-  /** The staff note on the closure, if it carries one. */
+  /** The staff note on the block, if it carries one. */
   readonly note: string | null;
-  /** The closure that closed the waitlist; without it there is nothing to reopen. */
-  readonly rule: DateRule | null;
-  /** Every date rule of the venue, to find the closure's skips and one-date edits. */
-  readonly rules: readonly DateRule[];
-  /** Show Reopen waitlist: a Manager, and a closure that covers only the waitlist and tonight. */
+  /** The block that closed the waitlist; without it there is nothing to reopen. */
+  readonly block: AvailabilityBlock | null;
+  /** Show Reopen waitlist: a Manager, and a block that covers only the waitlist and tonight. */
   readonly canReopen: boolean;
-  /** Reopen would delete more than tonight's waitlist closure, so point a Manager to Special dates. */
+  /** Reopen would delete more than tonight's waitlist block, so point a Manager to Blocks. */
   readonly manageInAvailability: boolean;
 }
 
@@ -31,8 +29,7 @@ export interface WaitlistClosedNoticeProps {
 export function WaitlistClosedNotice({
   venueId,
   note,
-  rule,
-  rules,
+  block,
   canReopen,
   manageInAvailability,
 }: WaitlistClosedNoticeProps) {
@@ -49,17 +46,19 @@ export function WaitlistClosedNotice({
   } | null>(null);
 
   const reopen = async () => {
-    if (!rule) return;
+    if (!block) return;
     setFailure(null);
     try {
-      // What this screen read of the closure and its skips and edits: a teammate's change since
-      // is refused by the server rather than deleted.
-      const seen = { rule, children: rules.filter((r) => r.seriesId === rule.id) };
-      await mutateAsync({ venueId, ruleId: rule.id, tellCancelledGuests: false, seen });
+      await mutateAsync({
+        venueId,
+        ruleId: block.id,
+        tellCancelledGuests: false,
+        seen: { kind: "block", block },
+      });
       toast({ title: t("waitlist.closed.reopened"), variant: "success" });
     } catch (error) {
       if (conflictOf(error)?.code === "version-conflict") {
-        // This notice's copy of the closure is stale: show what is saved before the next Reopen.
+        // This notice's copy of the block is stale: show what is saved before the next Reopen.
         refresh();
         setFailure({
           title: t("waitlist.closed.reopenError"),
@@ -89,7 +88,7 @@ export function WaitlistClosedNotice({
             onRetry={failure.retry ? () => void reopen() : undefined}
           />
         )}
-        {canReopen && rule && (
+        {canReopen && block && (
           <Button
             variant="secondary"
             size="sm"

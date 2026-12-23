@@ -13,13 +13,11 @@ import type {
   SeatingPreference,
   Reservation,
   PublicReservationSource,
-  AvailabilityConfigState,
   AvailabilityConfigV2State,
   AvailabilityConfigSaveResult,
   AvailabilityChangesPage,
   AvailabilityChangesQuery,
   AvailabilityDaySummary,
-  ClosureAlongside,
   ClosureAlongsideV2,
   ClosureImpact,
   ClosureNoticePreview,
@@ -30,13 +28,9 @@ import type {
   ClosureCallListEntry,
   ClosureTargetV2,
   RetryRefundsResult,
-  CreateClosureBodySchema,
-  CreateClosuresBodySchema,
   CreateClosureV2BodySchema,
   CreateClosuresV2BodySchema,
-  DateRule,
   ReopenResult,
-  ReopenSeen,
   SetTonightBodySchema,
   TonightResult,
   AvailabilityCheckBody,
@@ -44,10 +38,8 @@ import type {
   DayTraceResult,
   WalkQuery,
   WalkResult,
-  PreviewAvailabilityBody,
   PreviewAvailabilityV2Body,
   PreviewResult,
-  PutAvailabilityConfigBodySchema,
   PutAvailabilityConfigV2BodySchema,
   HolidayDecision,
   HolidayDecisionKind,
@@ -80,20 +72,11 @@ export interface GetDatesParams {
   partySize: number;
 }
 
-/** What `saveConfig` sends; `scopeConflicts` defaults to `keep`. */
-export type SaveAvailabilityConfigRequest = z.input<typeof PutAvailabilityConfigBodySchema>;
-
 /** What `saveConfigV2` sends. */
 export type SaveAvailabilityConfigV2Request = z.input<typeof PutAvailabilityConfigV2BodySchema>;
 
-/** What `createClosure` sends; `decisions` defaults to none. */
-export type CreateClosureRequest = z.input<typeof CreateClosureBodySchema>;
-
 /** What `createClosureV2` sends; `decisions` defaults to none. */
 export type CreateClosureV2Request = z.input<typeof CreateClosureV2BodySchema>;
-
-/** What `createClosures` sends; each item's `decisions` defaults to none. */
-export type CreateClosuresRequest = z.input<typeof CreateClosuresBodySchema>;
 
 /** What `createClosuresV2` sends; each item's `decisions` defaults to none. */
 export type CreateClosuresV2Request = z.input<typeof CreateClosuresV2BodySchema>;
@@ -198,7 +181,14 @@ export class AvailabilityClient {
    */
   async getPublicAvailability(
     slug: string,
-    params: GetVenueTimeSlotsParams & { experienceId?: string; sectionId?: string }
+    params: GetVenueTimeSlotsParams & {
+      experienceId?: string;
+      sectionId?: string;
+      /** Venue-local preferred time (HH:mm), forwarded for anonymous missed-search tracking (#13119). */
+      time?: string;
+      /** Symmetric acceptable window around `time` in minutes (0–240); never filters fallback slots (#13119). */
+      windowMinutes?: number;
+    }
   ): Promise<PublicAvailabilityResponse> {
     return this.client.call(publicAvailabilityEndpoints.list, {
       params: { slug },
@@ -207,6 +197,10 @@ export class AvailabilityClient {
         partySize: String(params.partySize),
         ...(params.experienceId ? { experienceId: params.experienceId } : {}),
         ...(params.sectionId ? { sectionId: params.sectionId } : {}),
+        ...(params.time ? { time: params.time } : {}),
+        ...(params.windowMinutes !== undefined
+          ? { windowMinutes: String(params.windowMinutes) }
+          : {}),
       },
     });
   }
@@ -266,49 +260,6 @@ export class AvailabilityClient {
     );
   }
 
-  /** A venue's availability config and the `version` a save must send back. */
-  async getConfig(venueId: string): Promise<AvailabilityConfigState> {
-    const response = await this.client.call(availabilityConfigEndpoints.getConfig, {
-      params: { id: venueId },
-    });
-    return response.data;
-  }
-
-  /**
-   * Save config changes with a compare-and-set on `expectedVersion`. A stale
-   * version, an invalid config and a change that strands bookings reject with
-   * an `ApiClientError` whose `problemDetails.code` is `version-conflict`
-   * (with `winningChange`), `invalid-config` (with `issues`) or
-   * `stranded-bookings` (with `reservations`).
-   */
-  async saveConfig(
-    venueId: string,
-    body: SaveAvailabilityConfigRequest
-  ): Promise<AvailabilityConfigSaveResult> {
-    const response = await this.client.call(availabilityConfigEndpoints.putConfig, {
-      params: { id: venueId },
-      body,
-    });
-    return response.data;
-  }
-
-  /**
-   * Read-only preview of which future bookings a draft date rule (closure,
-   * special hours or Tonight change) would affect, grouped by date and kind.
-   * Requires a Manager.
-   */
-  async getClosureImpact(
-    venueId: string,
-    rule: DateRule,
-    alongside?: ClosureAlongside
-  ): Promise<ClosureImpact> {
-    const response = await this.client.call(availabilityConfigEndpoints.closureImpact, {
-      params: { id: venueId },
-      body: alongside ? { rule, alongside } : { rule },
-    });
-    return response.data;
-  }
-
   /** The email and SMS a guest would be sent for one Step 2 outcome, rendered by the server. */
   async getClosureNoticePreview(
     venueId: string,
@@ -318,59 +269,6 @@ export class AvailabilityClient {
       params: { id: venueId },
       body,
     });
-    return response.data;
-  }
-
-  /**
-   * Saves a closure (or special hours / Tonight change) with one decision per
-   * affected group. `idempotencyKey` makes a retry safe: a replay returns the
-   * first result, so the call is retried on a network error. Rejects with a
-   * problem `code` of `version-conflict`, `decision-required`,
-   * `invalid-decision`, `move-unavailable` or `invalid-config`.
-   */
-  async createClosure(
-    venueId: string,
-    body: CreateClosureRequest,
-    idempotencyKey: string
-  ): Promise<ClosureResult> {
-    const response = await this.client.call(
-      availabilityConfigEndpoints.createClosure,
-      { params: { id: venueId }, body },
-      { headers: { "Idempotency-Key": idempotencyKey }, idempotentRetry: true }
-    );
-    return response.data;
-  }
-
-  /**
-   * Saves several closures in one transaction (the Add special date sheet): all or none, each
-   * with its own decisions. `idempotencyKey` makes a retry replay the first results.
-   */
-  async createClosures(
-    venueId: string,
-    body: CreateClosuresRequest,
-    idempotencyKey: string
-  ): Promise<ClosuresResult> {
-    const response = await this.client.call(
-      availabilityConfigEndpoints.createClosures,
-      { params: { id: venueId }, body },
-      { headers: { "Idempotency-Key": idempotencyKey }, idempotentRetry: true }
-    );
-    return response.data;
-  }
-
-  /**
-   * What an unsaved draft changes: per-date added/removed times for 30 days
-   * from `focusDate`, the focus day, and a page of the future bookings in
-   * `scope` it would strand. Read-only, so a gateway failure is retried. A
-   * 503 `preview-timeout` rejects with an `ApiClientError`; keep the last
-   * good preview.
-   */
-  async previewConfig(venueId: string, body: PreviewAvailabilityBody): Promise<PreviewResult> {
-    const response = await this.client.call(
-      availabilityConfigEndpoints.previewAvailability,
-      { params: { id: venueId }, body },
-      { idempotentRetry: true }
-    );
     return response.data;
   }
 
@@ -428,31 +326,6 @@ export class AvailabilityClient {
     const response = await this.client.call(availabilityConfigEndpoints.retryClosureRefunds, {
       params: { id: venueId, ruleId },
     });
-    return response.data;
-  }
-
-  /**
-   * Reopens a closure; guests it cancelled stay cancelled. `seen` is the rule and its skips and
-   * one-date edits as this caller read them: if they differ now the server answers 409
-   * `version-conflict` and changes nothing. Without it the rule is reopened as it is. `date`
-   * (Manager, with `seen`) reopens only that date of a bounded range.
-   */
-  async reopenClosure(
-    venueId: string,
-    ruleId: string,
-    tellCancelledGuests: boolean,
-    override?: PerRequestOptions,
-    seen?: ReopenSeen,
-    date?: string
-  ): Promise<ReopenResult> {
-    const response = await this.client.call(
-      availabilityConfigEndpoints.reopenClosure,
-      {
-        params: { id: venueId, ruleId },
-        body: { tellCancelledGuests, ...(seen ? { seen } : {}), ...(date ? { date } : {}) },
-      },
-      override
-    );
     return response.data;
   }
 

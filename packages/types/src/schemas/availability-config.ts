@@ -1,51 +1,53 @@
 import { z } from "zod";
 
 /**
- * Venue availability configuration — the layered rows of ADR-030 and the
- * versioned value bundles stored in their jsonb columns.
+ * Venue availability configuration — ADR-041 folded V2 schema (Stage 7, #12841).
  *
- * These schemas are structural only: types, ranges and enums. Invariants that
- * span fields or rows (services overlapping, last seating after close, one
- * regular schedule) belong to `validateConfig` in `@mbe/availability`, the one
- * place the layers meet. Every jsonb payload carries `version: 1`, so a row
- * written by a later release fails to parse instead of being misread.
+ * Three concepts grounded in stable `VenueService` identities:
+ * 1. Weekly schedules (`WeeklySchedule` + `WeeklyScheduleService`)
+ * 2. Date exceptions (`DateException`: closed | different_hours | use_schedule)
+ * 3. Blocks (`AvailabilityBlock` + `AvailabilityBlockTable`)
  *
- * Times are minutes past the service day's local midnight (ADR-029). A service
- * that runs past midnight closes after 1440.
- *
- * See docs/features/venue-availability/architecture.md § Data model.
+ * Structural validation only (types, ranges, enums, versioned JSONB payloads).
+ * Cross-row invariants (laminar date exceptions, no same-target block overlap,
+ * single default weekly schedule) belong to `validateConfigV2` in
+ * `@mbe/availability`.
  */
 
-export const SCHEDULE_KINDS = ["regular", "alternate", "holiday"] as const;
-export const DATE_RULE_KINDS = [
-  "special_hours",
-  "closure",
-  "use_schedule",
-  "skip",
-  "tonight",
-] as const;
-export const DATE_RULE_TARGETS = ["venue", "service", "booking", "tables"] as const;
+// ── Shared vocabularies & primitives ────────────────────────────────────────
+
 /** Channels a service is bookable on. `[]` means walk-in only. */
 export const SERVICE_BOOKING_TYPES = ["online", "phone"] as const;
-/** Channels a date rule can close. */
+/** Channels a block or closure can close. */
 export const RULE_BOOKING_TYPES = ["online", "phone", "waitlist"] as const;
+/** Legacy wire target kind vocabulary kept for day-summary / trace / closure-overlap responses. */
+export const CLOSURE_TARGET_KINDS = ["venue", "service", "booking", "tables"] as const;
+export const ClosureTargetKindSchema = z.enum(CLOSURE_TARGET_KINDS);
 
-/** Where a date rule came from. Holiday rules arrive in Phase 2. */
-export const DATE_RULE_SOURCES = ["manual", "holiday", "tonight", "pause"] as const;
 /** The Manager's choice for a reservation a closure affects. */
 export const CLOSURE_ACTIONS = ["cancel", "move", "keep_notify", "keep_silent"] as const;
 export const CLOSURE_REFUND_STATUSES = ["none", "pending", "done", "failed"] as const;
 
-// Each stored enum has a same-named schema so scripts/prisma-enum-drift.mjs
-// pairs it with its Prisma enum.
-export const ScheduleKindSchema = z.enum(SCHEDULE_KINDS);
-export const DateRuleKindSchema = z.enum(DATE_RULE_KINDS);
-export const DateRuleTargetKindSchema = z.enum(DATE_RULE_TARGETS);
-export const DateRuleSourceSchema = z.enum(DATE_RULE_SOURCES);
+export const DATE_EXCEPTION_KINDS = ["closed", "different_hours", "use_schedule"] as const;
+export const DATE_EXCEPTION_SOURCES = ["manual", "holiday", "tonight"] as const;
+export const AVAILABILITY_BLOCK_TARGETS = [
+  "venue",
+  "service",
+  "channel",
+  "section",
+  "table",
+] as const;
+export const AVAILABILITY_BLOCK_SOURCES = ["manual", "holiday", "tonight", "pause"] as const;
+
+// Same-named schemas paired automatically by scripts/prisma-enum-drift.mjs.
+export const DateExceptionKindSchema = z.enum(DATE_EXCEPTION_KINDS);
+export const DateExceptionSourceSchema = z.enum(DATE_EXCEPTION_SOURCES);
+export const AvailabilityBlockTargetSchema = z.enum(AVAILABILITY_BLOCK_TARGETS);
+export const AvailabilityBlockSourceSchema = z.enum(AVAILABILITY_BLOCK_SOURCES);
 export const ClosureActionSchema = z.enum(CLOSURE_ACTIONS);
 export const ClosureRefundStatusSchema = z.enum(CLOSURE_REFUND_STATUSES);
 
-/** Longest guest-facing message on a date rule, in characters. */
+/** Longest guest-facing message on an exception or block, in characters. */
 export const GUEST_MESSAGE_MAX_LENGTH = 200;
 
 /** A minute of a service day; up to two days so a past-midnight close fits. */
@@ -63,34 +65,13 @@ const OpeningMinuteSchema = z
 /** Venue-local civil date "YYYY-MM-DD". */
 export const ServiceDateSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/);
 
-/** 0 = Sunday … 6 = Saturday, as stored. */
+/** 0 = Sunday … 6 = Saturday. */
 const WeekdayIndexSchema = z.number().int().min(0).max(6);
 
 const IdSchema = z.string().min(1);
 
-// ── Versioned payloads ──────────────────────────────────────────────────────
+// ── Shared per-service rule limits ──────────────────────────────────────────
 
-export const SeatingSchema = z.union([
-  z.strictObject({ version: z.literal(1), interval: z.number().int().min(1).max(240) }),
-  z.strictObject({ version: z.literal(1), fixed: z.array(MinuteSchema).min(1) }),
-]);
-
-export const WindowSchema = z.object({
-  version: z.literal(1),
-  from: MinuteSchema,
-  to: MinuteSchema,
-});
-
-export const RepeatSchema = z.object({
-  version: z.literal(1),
-  weekdays: z.array(WeekdayIndexSchema).min(1),
-});
-
-/**
- * Per-service value rules, stored in `schedule_services.rules`. Additive: a row saved before it
- * (`{}`) parses as no rules. `pacing` caps covers seated per `windowMinutes` for that service; the
- * venue cap and Tonight still apply, so it can only lower what a service accepts.
- */
 /** The longest buffer a service may set between seatings. */
 export const MAX_BUFFER_MINUTES = 120;
 
@@ -123,7 +104,28 @@ export const DurationRuleSchema = z
     path: ["maxPartySize"],
   });
 
-export const ServiceRulesSchema = z.strictObject({
+// ── Versioned JSONB payloads ────────────────────────────────────────────────
+
+export const SeatingV2Schema = z.union([
+  z.strictObject({ version: z.literal(1), interval: z.number().int().min(1).max(240) }),
+  z.strictObject({ version: z.literal(1), fixed: z.array(MinuteSchema).min(1) }),
+]);
+export const SeatingSchema = SeatingV2Schema;
+
+export const BlockWindowV2Schema = z.strictObject({
+  version: z.literal(1),
+  from: MinuteSchema,
+  to: MinuteSchema,
+});
+export const WindowSchema = BlockWindowV2Schema;
+
+/**
+ * Per-service rules bundle stored on `weekly_schedule_services.rules` and
+ * `date_exceptions.services[].rules`. Carries existing `pacing`, `#10482`
+ * `bufferMinutes` (`0..120`, absent reads as `0`), and `#12842` `partyRange`
+ * and `durationRules`.
+ */
+export const ServiceRulesV2Schema = z.strictObject({
   version: z.literal(1).optional(),
   pacing: z
     .strictObject({
@@ -138,59 +140,28 @@ export const ServiceRulesSchema = z.strictObject({
   /** Per-service turn-time rules; absent or empty falls back identically to `Venue.settings.durationRules`. */
   durationRules: z.array(DurationRuleSchema).max(MAX_DURATION_RULES).optional(),
 });
+export const ServiceRulesSchema = ServiceRulesV2Schema;
 
-const ServiceHoursFields = {
+const ServiceHoursV2Fields = {
   opensAt: OpeningMinuteSchema,
   lastSeatingAt: MinuteSchema,
   closesAt: MinuteSchema,
-  seating: SeatingSchema,
+  seating: SeatingV2Schema,
   bookingTypes: z.array(z.enum(SERVICE_BOOKING_TYPES)),
 };
 
-/** Other hours a service keeps on some weekdays; those days are not on the base hours. */
-export const DayHoursSetSchema = z.object({
-  weekdays: z.array(WeekdayIndexSchema).min(1),
-  ...ServiceHoursFields,
-});
-
-/** Versioned bundle of a row's hour sets (ADR-031). */
-export const DayHoursSchema = z.object({
-  version: z.literal(1),
-  sets: z.array(DayHoursSetSchema),
-});
-
-export const SpecialHoursServiceSchema = z.object({
+export const DateExceptionServiceV2Schema = z.object({
   venueServiceId: IdSchema,
-  ...ServiceHoursFields,
+  ...ServiceHoursV2Fields,
+  rules: ServiceRulesV2Schema.optional(),
 });
 
-export const SpecialHoursPayloadSchema = z.object({
+export const DateExceptionServicesPayloadV2Schema = z.strictObject({
   version: z.literal(1),
-  services: z.array(SpecialHoursServiceSchema),
+  services: z.array(DateExceptionServiceV2Schema),
 });
-
-/** Exactly one Tonight change per rule: lower pacing, close early, or stop a slot. */
-export const TonightPayloadSchema = z.union([
-  z.strictObject({
-    version: z.literal(1),
-    pacing: z.strictObject({ covers: z.number().int().min(1) }),
-  }),
-  z.strictObject({ version: z.literal(1), closeAt: MinuteSchema }),
-  z.strictObject({
-    version: z.literal(1),
-    stop: z.strictObject({ from: MinuteSchema, to: MinuteSchema }),
-  }),
-]);
 
 // ── Rows ────────────────────────────────────────────────────────────────────
-
-export const ScheduleSchema = z.object({
-  id: IdSchema,
-  name: z.string().min(1).max(60),
-  kind: ScheduleKindSchema,
-  isRegular: z.boolean(),
-  archivedAt: z.string().nullish(),
-});
 
 /** The venue-wide identity of a service ("Dinner"); everything references this, never a name. */
 export const VenueServiceSchema = z.object({
@@ -200,94 +171,137 @@ export const VenueServiceSchema = z.object({
   archivedAt: z.string().nullish(),
 });
 
-export const ScheduleServiceSchema = z.object({
+export const WeeklyScheduleSchema = z.object({
   id: IdSchema,
-  scheduleId: IdSchema,
+  name: z.string().min(1).max(60),
+  isDefault: z.boolean(),
+  archivedAt: z.string().nullish(),
+});
+
+export const WeeklyScheduleServiceSchema = z.object({
+  id: IdSchema,
+  weeklyScheduleId: IdSchema,
   venueServiceId: IdSchema,
-  ...ServiceHoursFields,
-  /** Days the base hours apply on; [] = every day the assignment covers, less the days a set claims. */
-  weekdays: z.array(WeekdayIndexSchema).default([]),
-  /** Other hours on some weekdays; absent reads as no sets, so stored rows and old inverses parse. */
-  dayHours: DayHoursSchema.default({ version: 1, sets: [] }),
-  /** Per-service rules; absent reads as none, so stored rows and old inverses parse. */
-  rules: ServiceRulesSchema.optional(),
+  /** 0 = Sunday … 6 = Saturday. */
+  weekday: WeekdayIndexSchema,
+  ...ServiceHoursV2Fields,
+  rules: ServiceRulesV2Schema.optional(),
 });
 
-export const ScheduleAssignmentSchema = z.object({
+const DateExceptionBaseSchema = z.object({
   id: IdSchema,
-  scheduleId: IdSchema,
-  weekdays: z.array(WeekdayIndexSchema).min(1),
-  startsOn: ServiceDateSchema.nullish(),
-  endsOn: ServiceDateSchema.nullish(),
-  /** Larger wins where assignments overlap. */
-  precedence: z.number().int(),
-});
-
-const DateRuleBase = z.object({
-  id: IdSchema,
-  targetKind: DateRuleTargetKindSchema,
-  venueServiceId: IdSchema.nullish(),
-  bookingTypes: z.array(z.enum(RULE_BOOKING_TYPES)).nullish(),
-  tableIds: z.array(IdSchema).nullish(),
-  /**
-   * Set on a section closure (`kind: closure`, `targetKind: tables`): its tables are the section's
-   * tables right now (ADR-032). `tableIds` is derived from it on read and ignored on write.
-   */
-  sectionId: IdSchema.nullish(),
   startsOn: ServiceDateSchema,
-  /** `null` means "until I reopen". */
-  endsOn: ServiceDateSchema.nullish(),
-  repeat: RepeatSchema.nullish(),
-  /** `null` means the whole service day. */
-  window: WindowSchema.nullish(),
-  seriesId: IdSchema.nullish(),
+  source: DateExceptionSourceSchema.default("manual"),
+  holidayKey: z.string().min(1).max(80).nullish(),
   guestMessage: z.string().max(GUEST_MESSAGE_MAX_LENGTH).nullish(),
   staffNote: z.string().max(500).nullish(),
-  /**
-   * Set on a closure the Pause dialog made. Only a marked pause shows its end and offers Resume in
-   * the shell pill and banner; a closure made by Close... never does, so Resume cannot delete it.
-   */
-  origin: z.literal("pause").nullish(),
+  /** Set only when `source = tonight` (service-day boundary, informational/UI). */
+  expiresAt: z.string().nullish(),
+  deletedAt: z.string().nullish(),
 });
 
-export const DateRuleSchema = z.discriminatedUnion("kind", [
-  DateRuleBase.extend({
-    kind: z.literal("special_hours"),
-    payload: SpecialHoursPayloadSchema,
+export const DateExceptionSchema = z.discriminatedUnion("kind", [
+  DateExceptionBaseSchema.extend({
+    kind: z.literal("closed"),
+    endsOn: ServiceDateSchema,
   }),
-  DateRuleBase.extend({ kind: z.literal("closure") }),
-  DateRuleBase.extend({ kind: z.literal("use_schedule"), useScheduleId: IdSchema }),
-  DateRuleBase.extend({ kind: z.literal("skip") }),
-  DateRuleBase.extend({
-    kind: z.literal("tonight"),
-    payload: TonightPayloadSchema,
-    expiresAt: z.string().nullish(),
+  DateExceptionBaseSchema.extend({
+    kind: z.literal("different_hours"),
+    endsOn: ServiceDateSchema,
+    /** Null inherits baseline schedule services when `pacingCap` or `bookingOpensAt` is set. */
+    services: DateExceptionServicesPayloadV2Schema.nullish(),
+    /** Tonight lower-pacing cap (covers per venue pacing window); single-date only. */
+    pacingCap: z.number().int().min(1).nullish(),
+    /** #10481 release schedule (UTC instant). */
+    bookingOpensAt: z.string().nullish(),
+  }),
+  DateExceptionBaseSchema.extend({
+    kind: z.literal("use_schedule"),
+    /** Null permitted only on `use_schedule` (future regular-hours switch). */
+    endsOn: ServiceDateSchema.nullish(),
+    scheduleId: IdSchema,
+    /** #10481 release schedule (UTC instant). */
+    bookingOpensAt: z.string().nullish(),
   }),
 ]);
 
-/** A venue's whole configuration, as flat row lists — issue paths index into these. */
-export const AvailabilityConfigSchema = z.object({
-  schedules: z.array(ScheduleSchema),
-  venueServices: z.array(VenueServiceSchema),
-  scheduleServices: z.array(ScheduleServiceSchema),
-  assignments: z.array(ScheduleAssignmentSchema),
-  dateRules: z.array(DateRuleSchema),
+export const AvailabilityBlockTableSchema = z.object({
+  blockId: IdSchema,
+  tableId: IdSchema,
 });
 
-export type DayHoursSet = z.infer<typeof DayHoursSetSchema>;
-export type PartyRange = z.infer<typeof PartyRangeSchema>;
-export type ServiceRules = z.infer<typeof ServiceRulesSchema>;
-export type DayHours = z.infer<typeof DayHoursSchema>;
-export type Seating = z.infer<typeof SeatingSchema>;
-export type AvailabilityWindow = z.infer<typeof WindowSchema>;
-export type Repeat = z.infer<typeof RepeatSchema>;
-export type SpecialHoursService = z.infer<typeof SpecialHoursServiceSchema>;
-export type SpecialHoursPayload = z.infer<typeof SpecialHoursPayloadSchema>;
-export type TonightPayload = z.infer<typeof TonightPayloadSchema>;
-export type Schedule = z.infer<typeof ScheduleSchema>;
-export type VenueService = z.infer<typeof VenueServiceSchema>;
-export type ScheduleService = z.infer<typeof ScheduleServiceSchema>;
-export type ScheduleAssignment = z.infer<typeof ScheduleAssignmentSchema>;
-export type DateRule = z.infer<typeof DateRuleSchema>;
-export type AvailabilityConfig = z.infer<typeof AvailabilityConfigSchema>;
+const AvailabilityBlockBaseSchema = z.object({
+  id: IdSchema,
+  startsOn: ServiceDateSchema,
+  /** Null = "until I reopen". */
+  endsOn: ServiceDateSchema.nullish(),
+  /** Empty = every day in `[startsOn, endsOn]`; non-empty = only these weekdays (0..6). */
+  repeatWeekdays: z.array(WeekdayIndexSchema).default([]),
+  /** Specific service dates skipped out of a repeating or range block. */
+  excludedDates: z.array(ServiceDateSchema).default([]),
+  /** Null = whole service day (0..2880). */
+  window: BlockWindowV2Schema.nullish(),
+  source: AvailabilityBlockSourceSchema.default("manual"),
+  guestMessage: z.string().max(GUEST_MESSAGE_MAX_LENGTH).nullish(),
+  staffNote: z.string().max(500).nullish(),
+  /** Tonight blocks only: service-day boundary, set at write time. */
+  expiresAt: z.string().nullish(),
+  deletedAt: z.string().nullish(),
+});
+
+export const AvailabilityBlockSchema = z.discriminatedUnion("targetKind", [
+  AvailabilityBlockBaseSchema.extend({
+    targetKind: z.literal("venue"),
+  }),
+  AvailabilityBlockBaseSchema.extend({
+    targetKind: z.literal("service"),
+    venueServiceId: IdSchema,
+  }),
+  AvailabilityBlockBaseSchema.extend({
+    targetKind: z.literal("channel"),
+    channels: z.array(z.enum(RULE_BOOKING_TYPES)).min(1),
+  }),
+  AvailabilityBlockBaseSchema.extend({
+    targetKind: z.literal("section"),
+    sectionId: IdSchema,
+  }),
+  AvailabilityBlockBaseSchema.extend({
+    targetKind: z.literal("table"),
+    tableIds: z.array(IdSchema).default([]),
+  }),
+]);
+
+/** A venue's whole folded V2 configuration, as flat row lists. */
+export const AvailabilityConfigV2Schema = z.object({
+  venueServices: z.array(VenueServiceSchema),
+  weeklySchedules: z.array(WeeklyScheduleSchema),
+  weeklyScheduleServices: z.array(WeeklyScheduleServiceSchema),
+  dateExceptions: z.array(DateExceptionSchema),
+  availabilityBlocks: z.array(AvailabilityBlockSchema),
+  availabilityBlockTables: z.array(AvailabilityBlockTableSchema).default([]),
+});
+export const AvailabilityConfigSchema = AvailabilityConfigV2Schema;
+
+export type ClosureTargetKind = z.infer<typeof ClosureTargetKindSchema>;
 export type ClosureAction = z.infer<typeof ClosureActionSchema>;
+export type DateExceptionKind = z.infer<typeof DateExceptionKindSchema>;
+export type DateExceptionSource = z.infer<typeof DateExceptionSourceSchema>;
+export type AvailabilityBlockTarget = z.infer<typeof AvailabilityBlockTargetSchema>;
+export type AvailabilityBlockSource = z.infer<typeof AvailabilityBlockSourceSchema>;
+export type PartyRange = z.infer<typeof PartyRangeSchema>;
+export type SeatingV2 = z.infer<typeof SeatingV2Schema>;
+export type Seating = SeatingV2;
+export type BlockWindowV2 = z.infer<typeof BlockWindowV2Schema>;
+export type AvailabilityWindow = BlockWindowV2;
+export type ServiceRulesV2 = z.infer<typeof ServiceRulesV2Schema>;
+export type ServiceRules = ServiceRulesV2;
+export type DateExceptionServiceV2 = z.infer<typeof DateExceptionServiceV2Schema>;
+export type DateExceptionServicesPayloadV2 = z.infer<typeof DateExceptionServicesPayloadV2Schema>;
+export type VenueService = z.infer<typeof VenueServiceSchema>;
+export type WeeklySchedule = z.infer<typeof WeeklyScheduleSchema>;
+export type WeeklyScheduleService = z.infer<typeof WeeklyScheduleServiceSchema>;
+export type DateException = z.infer<typeof DateExceptionSchema>;
+export type AvailabilityBlock = z.infer<typeof AvailabilityBlockSchema>;
+export type AvailabilityBlockTable = z.infer<typeof AvailabilityBlockTableSchema>;
+export type AvailabilityConfigV2 = z.infer<typeof AvailabilityConfigV2Schema>;
+export type AvailabilityConfig = AvailabilityConfigV2;

@@ -22,11 +22,11 @@ vi.mock("./database.js", async () => {
       },
       // Availability rows: none by default, so listing derives the week from the
       // legacy operatingHours column (a venue the backfill has not reached).
-      schedule: { findMany: vi.fn() },
       venueService: { findMany: vi.fn() },
-      scheduleService: { findMany: vi.fn() },
-      scheduleAssignment: { findMany: vi.fn() },
-      dateRule: { findMany: vi.fn() },
+      weeklySchedule: { findMany: vi.fn() },
+      weeklyScheduleService: { findMany: vi.fn() },
+      dateException: { findMany: vi.fn() },
+      availabilityBlock: { findMany: vi.fn() },
     },
   });
 });
@@ -88,11 +88,11 @@ beforeEach(() => {
   for (const delegate of [
     prisma.reservation,
     prisma.reservationHold,
-    prisma.schedule,
     prisma.venueService,
-    prisma.scheduleService,
-    prisma.scheduleAssignment,
-    prisma.dateRule,
+    prisma.weeklySchedule,
+    prisma.weeklyScheduleService,
+    prisma.dateException,
+    prisma.availabilityBlock,
   ]) {
     vi.mocked(delegate.findMany).mockResolvedValue([] as never);
   }
@@ -373,46 +373,35 @@ describe("availabilityService.generateTimeSlots", () => {
       version: 1 as const,
       durationRules: [{ minPartySize: 1, maxPartySize: 4, durationMinutes: 150 }],
     };
-    const scheduleServiceRow = {
-      id: "ss-dinner",
+    const weeklyScheduleServiceRow = {
+      id: "wss-dinner",
       venueId: VENUE_ID,
-      scheduleId: "sch-regular",
+      weeklyScheduleId: "ws-regular",
       venueServiceId: "vs-dinner",
+      weekday: 2,
       opensAt: 1020, // 17:00
       lastSeatingAt: 1200, // 20:00
       closesAt: 1320, // 22:00
       seating: { version: 1, interval: 60 },
       bookingTypes: ["online", "phone"],
-      weekdays: [],
-      dayHours: { version: 1, sets: [] },
       rules: serviceRules,
     };
     vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce(makePrismaVenue() as never);
     vi.mocked(prisma.table.findMany).mockResolvedValueOnce([makePrismaTable()] as never);
-    vi.mocked(prisma.schedule.findMany).mockResolvedValueOnce([
+    vi.mocked(prisma.weeklySchedule.findMany).mockResolvedValueOnce([
       {
-        id: "sch-regular",
+        id: "ws-regular",
         venueId: VENUE_ID,
         name: "Regular",
-        kind: "regular",
-        isRegular: true,
+        isDefault: true,
         archivedAt: null,
       },
     ] as never);
     vi.mocked(prisma.venueService.findMany).mockResolvedValueOnce([
       { id: "vs-dinner", venueId: VENUE_ID, name: "Dinner", position: 0, archivedAt: null },
     ] as never);
-    vi.mocked(prisma.scheduleService.findMany).mockResolvedValueOnce([scheduleServiceRow] as never);
-    vi.mocked(prisma.scheduleAssignment.findMany).mockResolvedValueOnce([
-      {
-        id: "as-1",
-        venueId: VENUE_ID,
-        scheduleId: "sch-regular",
-        weekdays: [0, 1, 2, 3, 4, 5, 6],
-        startsOn: null,
-        endsOn: null,
-        precedence: 0,
-      },
+    vi.mocked(prisma.weeklyScheduleService.findMany).mockResolvedValueOnce([
+      weeklyScheduleServiceRow,
     ] as never);
     // Existing booking 18:00-19:00 EDT (22:00-23:00Z) on table-1.
     // 17:00 EDT (21:00Z):
@@ -433,7 +422,7 @@ describe("availabilityService.generateTimeSlots", () => {
     const fivePm = slots.find((s) => s.time === "2026-05-05T21:00:00.000Z");
     expect(fivePm?.available).toBe(true);
     // Original stored rules object must remain unmutated.
-    expect(scheduleServiceRow.rules.durationRules).toEqual([
+    expect(weeklyScheduleServiceRow.rules.durationRules).toEqual([
       { minPartySize: 1, maxPartySize: 4, durationMinutes: 150 },
     ]);
   });
@@ -862,7 +851,8 @@ describe("availabilityService.getAvailableDates", () => {
     expect(prisma.venue.findUnique).toHaveBeenCalledTimes(1);
     expect(prisma.reservation.findMany).toHaveBeenCalledTimes(1);
     expect(prisma.reservationHold.findMany).toHaveBeenCalledTimes(1);
-    expect(prisma.dateRule.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.availabilityBlock.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.dateException.findMany).toHaveBeenCalledTimes(1);
   });
 
   it("counts each date exactly as that date's own slot list does, with bookings across the range", async () => {
@@ -912,8 +902,8 @@ describe("availabilityService.getAvailableDates", () => {
 
   it("carries a closure message on a closed date only", async () => {
     stubOpenVenue();
-    vi.mocked(prisma.dateRule.findMany).mockResolvedValueOnce([
-      closureRow({ guestMessage: "Closed for a private event" }),
+    vi.mocked(prisma.availabilityBlock.findMany).mockResolvedValueOnce([
+      blockRow({ guestMessage: "Closed for a private event" }),
     ] as never);
 
     const dates = await availabilityService.getAvailableDates(
@@ -941,24 +931,24 @@ function stubOpenVenue(overrides: Record<string, unknown> = {}) {
   vi.mocked(prisma.reservationHold.findMany).mockResolvedValueOnce([] as never);
 }
 
-/** A `date_rules` row as Prisma returns it: a whole-venue closure of 2026-05-05. */
-function closureRow(overrides: Record<string, unknown> = {}) {
+/** An `availability_blocks` row as Prisma returns it: a whole-venue closure of 2026-05-05. */
+function blockRow(overrides: Record<string, unknown> = {}) {
   return {
-    id: "rule-closed",
-    kind: "closure",
+    id: "blk-closed",
     targetKind: "venue",
     venueServiceId: null,
-    bookingTypes: [],
+    channels: [],
+    sectionId: null,
     startsOn: new Date("2026-05-05T00:00:00Z"),
     endsOn: new Date("2026-05-05T00:00:00Z"),
-    repeat: null,
+    repeatWeekdays: [],
+    excludedDates: [],
     window: null,
-    payload: {},
-    useScheduleId: null,
-    seriesId: null,
+    source: "manual",
     guestMessage: null,
     staffNote: null,
     expiresAt: null,
+    deletedAt: null,
     tables: [],
     ...overrides,
   };
@@ -981,8 +971,8 @@ describe("availabilityService.getDayAvailability", () => {
 
   it("returns no slots and the closure message on a closed date", async () => {
     stubOpenVenue();
-    vi.mocked(prisma.dateRule.findMany).mockResolvedValueOnce([
-      closureRow({ guestMessage: "Burst pipe" }),
+    vi.mocked(prisma.availabilityBlock.findMany).mockResolvedValueOnce([
+      blockRow({ guestMessage: "Burst pipe" }),
     ] as never);
 
     const day = await availabilityService.getDayAvailability(VENUE_ID, "2026-05-05", 2);
@@ -992,8 +982,8 @@ describe("availabilityService.getDayAvailability", () => {
 
   it("returns the booking pause with the venue phone while phone booking is open", async () => {
     stubOpenVenue({ settings: { phone: "(555) 123-4567" } });
-    vi.mocked(prisma.dateRule.findMany).mockResolvedValueOnce([
-      closureRow({ targetKind: "booking", bookingTypes: ["online"], endsOn: null }),
+    vi.mocked(prisma.availabilityBlock.findMany).mockResolvedValueOnce([
+      blockRow({ targetKind: "channel", channels: ["online"], endsOn: null }),
     ] as never);
 
     const day = await availabilityService.getDayAvailability(VENUE_ID, "2026-05-05", 2);
@@ -1007,42 +997,31 @@ describe("availabilityService.getDayAvailability", () => {
   it("reads the availability rows, not the legacy column, once they exist", async () => {
     // Rows say Tuesday 17:00-19:00 at 60 minutes; the legacy column says 11:00-22:00.
     stubOpenVenue();
-    vi.mocked(prisma.schedule.findMany).mockResolvedValueOnce([
+    vi.mocked(prisma.weeklySchedule.findMany).mockResolvedValueOnce([
       {
-        id: "s1",
+        id: "ws1",
         venueId: VENUE_ID,
         name: "Regular week",
-        kind: "regular",
-        isRegular: true,
+        isDefault: true,
         archivedAt: null,
       },
     ] as never);
     vi.mocked(prisma.venueService.findMany).mockResolvedValueOnce([
       { id: "vs1", venueId: VENUE_ID, name: "Dinner", position: 0, archivedAt: null },
     ] as never);
-    vi.mocked(prisma.scheduleService.findMany).mockResolvedValueOnce([
+    vi.mocked(prisma.weeklyScheduleService.findMany).mockResolvedValueOnce([
       {
-        id: "ss1",
+        id: "wss1",
         venueId: VENUE_ID,
-        scheduleId: "s1",
+        weeklyScheduleId: "ws1",
         venueServiceId: "vs1",
+        weekday: 2,
         opensAt: 1020,
         lastSeatingAt: 1140,
         closesAt: 1200,
         seating: { version: 1, interval: 60 },
         bookingTypes: ["online", "phone"],
         rules: {},
-      },
-    ] as never);
-    vi.mocked(prisma.scheduleAssignment.findMany).mockResolvedValueOnce([
-      {
-        id: "a1",
-        venueId: VENUE_ID,
-        scheduleId: "s1",
-        weekdays: [2],
-        startsOn: null,
-        endsOn: null,
-        precedence: 0,
       },
     ] as never);
 
@@ -1075,7 +1054,7 @@ describe("availabilityService.getDayAvailability", () => {
     expect(day).toMatchObject({ slots: [], closure: { message: "Closed on this date." } });
     expect(logger.warn).toHaveBeenCalledWith(
       expect.objectContaining({ table: "venues", id: VENUE_ID }),
-      "availability_snapshot_row_invalid"
+      "availability_v2_snapshot_row_invalid"
     );
   });
 });
@@ -1113,8 +1092,8 @@ describe("availabilityService.findBestTable", () => {
     vi.mocked(prisma.reservationHold.findMany).mockResolvedValueOnce([] as never);
     // The snapshot load that follows: the venue's rules, with one table blocked all day.
     stubOpenVenue();
-    vi.mocked(prisma.dateRule.findMany).mockResolvedValueOnce([
-      closureRow({ targetKind: "tables", endsOn: null, tables: [{ tableId: "t-blocked" }] }),
+    vi.mocked(prisma.availabilityBlock.findMany).mockResolvedValueOnce([
+      blockRow({ targetKind: "table", endsOn: null, tables: [{ tableId: "t-blocked" }] }),
     ] as never);
 
     const start = new Date("2026-05-05T18:00:00Z");
@@ -1143,42 +1122,31 @@ describe("availabilityService.findBestTable", () => {
     ] as never);
     vi.mocked(prisma.reservationHold.findMany).mockResolvedValueOnce([] as never);
     stubOpenVenue();
-    vi.mocked(prisma.schedule.findMany).mockResolvedValueOnce([
+    vi.mocked(prisma.weeklySchedule.findMany).mockResolvedValueOnce([
       {
-        id: "s1",
+        id: "ws1",
         venueId: VENUE_ID,
         name: "Regular",
-        kind: "regular",
-        isRegular: true,
+        isDefault: true,
         archivedAt: null,
       },
     ] as never);
     vi.mocked(prisma.venueService.findMany).mockResolvedValueOnce([
       { id: "vs1", venueId: VENUE_ID, name: "Dinner", position: 0, archivedAt: null },
     ] as never);
-    vi.mocked(prisma.scheduleService.findMany).mockResolvedValueOnce([
+    vi.mocked(prisma.weeklyScheduleService.findMany).mockResolvedValueOnce([
       {
-        id: "ss1",
+        id: "wss1",
         venueId: VENUE_ID,
-        scheduleId: "s1",
+        weeklyScheduleId: "ws1",
         venueServiceId: "vs1",
+        weekday: 2,
         opensAt: 1020,
         lastSeatingAt: 1140,
         closesAt: 1200,
         seating: { version: 1, interval: 30 },
         bookingTypes: ["online", "phone"],
         rules: { version: 1, bufferMinutes: 15 },
-      },
-    ] as never);
-    vi.mocked(prisma.scheduleAssignment.findMany).mockResolvedValueOnce([
-      {
-        id: "a1",
-        venueId: VENUE_ID,
-        scheduleId: "s1",
-        weekdays: [2],
-        startsOn: null,
-        endsOn: null,
-        precedence: 0,
       },
     ] as never);
 

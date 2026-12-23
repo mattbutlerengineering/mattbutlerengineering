@@ -30,41 +30,29 @@ const TABLE_4: EngineTable = {
 
 function baseConfig(overrides: Partial<AvailabilityConfig> = {}): AvailabilityConfig {
   return {
-    schedules: [
+    venueServices: [{ id: "svc-dinner", name: "Dinner", position: 0, archivedAt: null }],
+    weeklySchedules: [
       {
         id: "sched-1",
         name: "Regular",
-        kind: "regular",
-        isRegular: true,
+        isDefault: true,
         archivedAt: null,
       },
     ],
-    venueServices: [{ id: "svc-dinner", name: "Dinner", position: 0, archivedAt: null }],
-    scheduleServices: [
-      {
-        id: "ss-1",
-        scheduleId: "sched-1",
-        venueServiceId: "svc-dinner",
-        opensAt: 17 * 60, // 17:00
-        lastSeatingAt: 21 * 60, // 21:00
-        closesAt: 23 * 60, // 23:00
-        seating: { version: 1, interval: 30 },
-        bookingTypes: ["online", "phone"],
-        weekdays: [],
-        dayHours: { version: 1, sets: [] },
-      },
-    ],
-    assignments: [
-      {
-        id: "assign-1",
-        scheduleId: "sched-1",
-        weekdays: [0, 1, 2, 3, 4, 5, 6],
-        startsOn: null,
-        endsOn: null,
-        precedence: 0,
-      },
-    ],
-    dateRules: [],
+    weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+      id: `wss-${weekday}`,
+      weeklyScheduleId: "sched-1",
+      venueServiceId: "svc-dinner",
+      weekday,
+      opensAt: 17 * 60, // 17:00
+      lastSeatingAt: 21 * 60, // 21:00
+      closesAt: 23 * 60, // 23:00
+      seating: { version: 1, interval: 30 },
+      bookingTypes: ["online", "phone"],
+    })),
+    dateExceptions: [],
+    availabilityBlocks: [],
+    availabilityBlockTables: [],
     ...overrides,
   };
 }
@@ -175,16 +163,18 @@ describe("evaluateTimeWaitlistEligibility (ADR-042 pure pipeline check)", () => 
     expect(result).toMatchObject({ eligible: false, reason: "available" });
   });
 
-  it("refuses join when the waitlist channel is closed by a date rule", () => {
+  it("refuses join when the waitlist channel is closed by an availability block", () => {
     const config = baseConfig({
-      dateRules: [
+      availabilityBlocks: [
         {
-          id: "rule-wl-off",
-          kind: "closure",
-          targetKind: "booking",
-          bookingTypes: ["waitlist"],
+          id: "blk-wl-off",
+          targetKind: "channel",
+          channels: ["waitlist"],
           startsOn: SERVICE_DATE,
           endsOn: SERVICE_DATE,
+          repeatWeekdays: [],
+          excludedDates: [],
+          source: "manual",
         },
       ],
     });
@@ -213,14 +203,16 @@ describe("evaluateTimeWaitlistEligibility (ADR-042 pure pipeline check)", () => 
 
   it("refuses join for booking_off (online booking closed)", () => {
     const config = baseConfig({
-      dateRules: [
+      availabilityBlocks: [
         {
-          id: "rule-online-off",
-          kind: "closure",
-          targetKind: "booking",
-          bookingTypes: ["online"],
+          id: "blk-online-off",
+          targetKind: "channel",
+          channels: ["online"],
           startsOn: SERVICE_DATE,
           endsOn: SERVICE_DATE,
+          repeatWeekdays: [],
+          excludedDates: [],
+          source: "manual",
         },
       ],
     });
@@ -274,13 +266,13 @@ describe("evaluateTimeWaitlistEligibility (ADR-042 pure pipeline check)", () => 
 
   it("refuses join for closed (whole-day venue closure)", () => {
     const config = baseConfig({
-      dateRules: [
+      dateExceptions: [
         {
-          id: "rule-closed",
-          kind: "closure",
-          targetKind: "venue",
+          id: "exc-closed",
+          kind: "closed",
           startsOn: SERVICE_DATE,
           endsOn: SERVICE_DATE,
+          source: "manual",
         },
       ],
     });
@@ -297,7 +289,9 @@ describe("evaluateTimeWaitlistEligibility (ADR-042 pure pipeline check)", () => 
 
   it("refuses join for channel_not_offered (service is phone-only)", () => {
     const config = baseConfig();
-    config.scheduleServices[0]!.bookingTypes = ["phone"];
+    for (const wss of config.weeklyScheduleServices) {
+      wss.bookingTypes = ["phone"];
+    }
     const result = evaluateTimeWaitlistEligibility({
       snapshot: fullByReservation({ config }),
       venueSettings: makeVenueSettings(),
@@ -351,14 +345,16 @@ describe("evaluateTimeWaitlistEligibility (ADR-042 pure pipeline check)", () => 
 
   it("refuses join for blocked (partial window venue closure)", () => {
     const config = baseConfig({
-      dateRules: [
+      availabilityBlocks: [
         {
-          id: "rule-block-window",
-          kind: "closure",
+          id: "blk-block-window",
           targetKind: "venue",
           startsOn: SERVICE_DATE,
           endsOn: SERVICE_DATE,
+          repeatWeekdays: [],
+          excludedDates: [],
           window: { version: 1, from: 18 * 60 + 30, to: 20 * 60 },
+          source: "manual",
         },
       ],
     });
@@ -375,16 +371,19 @@ describe("evaluateTimeWaitlistEligibility (ADR-042 pure pipeline check)", () => 
 
   it("refuses join when all suitable tables are blocked by a table closure", () => {
     const config = baseConfig({
-      dateRules: [
+      availabilityBlocks: [
         {
-          id: "rule-table-block",
-          kind: "closure",
-          targetKind: "tables",
+          id: "blk-table-block",
+          targetKind: "table",
           tableIds: [TABLE_4.id],
           startsOn: SERVICE_DATE,
           endsOn: SERVICE_DATE,
+          repeatWeekdays: [],
+          excludedDates: [],
+          source: "manual",
         },
       ],
+      availabilityBlockTables: [{ blockId: "blk-table-block", tableId: TABLE_4.id }],
     });
     const result = evaluateTimeWaitlistEligibility({
       snapshot: makeSnapshot({ config }),
@@ -623,14 +622,16 @@ describe("createTimeWaitlistService (lifecycle, pipeline re-run, FIFO, expiry, c
     snapshotRef = makeSnapshot({
       reservations: [],
       config: baseConfig({
-        dateRules: [
+        availabilityBlocks: [
           {
-            id: "rule-new-block",
-            kind: "closure",
+            id: "blk-new-block",
             targetKind: "venue",
             startsOn: SERVICE_DATE,
             endsOn: SERVICE_DATE,
+            repeatWeekdays: [],
+            excludedDates: [],
             window: { version: 1, from: 18 * 60, to: 21 * 60 },
+            source: "manual",
           },
         ],
       }),

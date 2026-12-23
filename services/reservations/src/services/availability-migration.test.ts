@@ -19,16 +19,17 @@ const SEED_HOURS = [
   { dayOfWeek: 1, openTime: "11:00", closeTime: "22:00", isClosed: false },
 ];
 
-function fakePrisma(venue: object | null, regularSchedules = 0) {
+function fakePrisma(venue: object | null, defaultSchedules = 0) {
   const tx = {
     $executeRaw: vi.fn().mockResolvedValue(1),
     $executeRawUnsafe: vi.fn().mockResolvedValue(0),
     venue: { findUnique: vi.fn().mockResolvedValue(venue), update: vi.fn() },
-    schedule: { count: vi.fn().mockResolvedValue(regularSchedules), createMany: vi.fn() },
-    venueService: { createMany: vi.fn() },
-    scheduleService: { createMany: vi.fn() },
-    scheduleAssignment: { createMany: vi.fn() },
-    dateRule: { createMany: vi.fn() },
+    weeklySchedule: { count: vi.fn().mockResolvedValue(defaultSchedules), create: vi.fn() },
+    venueService: { create: vi.fn() },
+    weeklyScheduleService: { create: vi.fn() },
+    dateException: { create: vi.fn() },
+    availabilityBlock: { create: vi.fn() },
+    availabilityBlockTable: { createMany: vi.fn(), deleteMany: vi.fn() },
   };
   const prisma = { $transaction: (fn: (t: typeof tx) => unknown) => fn(tx) };
   return { prisma: prisma as unknown as PrismaClient, tx };
@@ -94,13 +95,13 @@ describe("planVenueMigration, strict vs lenient", () => {
       expect.stringContaining("monday"),
       expect.stringContaining("tuesday"),
     ]);
-    const assigned = plan.config.assignments.flatMap((a) => a.weekdays).sort();
-    expect(assigned).toEqual([3, 4, 5, 6]); // Wed-Sat open; Sun closed; Mon/Tue closed as bad
+    const weekdays = plan.config.weeklyScheduleServices.map((s) => s.weekday).sort();
+    expect(weekdays).toEqual([3, 4, 5, 6]); // Wed-Sat open; Sun closed; Mon/Tue closed as bad
   });
 });
 
 describe("migrateVenue", () => {
-  it("writes every table inside the venue's RLS context", async () => {
+  it("writes every V2 table inside the venue's RLS context", async () => {
     const { prisma, tx } = fakePrisma(venueRow(WEEKDAY_HOURS));
     const result = await migrateVenue(prisma, "v1", { apply: true, now: NOW });
     expect(result).toMatchObject({
@@ -109,27 +110,23 @@ describe("migrateVenue", () => {
     });
     expect(tx.$executeRaw).toHaveBeenCalledTimes(1); // set_config('app.venue_id', …)
     expect(tx.$executeRawUnsafe).toHaveBeenCalledWith('SET LOCAL ROLE "app_reservations"');
+    expect(tx.weeklySchedule.create).toHaveBeenCalled();
     expect(
-      tx.schedule.createMany.mock.calls[0]![0].data.every(
-        (r: { venueId: string }) => r.venueId === "v1"
+      tx.weeklySchedule.create.mock.calls.every(
+        (call) => (call[0] as { data: { venueId: string } }).data.venueId === "v1"
       )
     ).toBe(true);
-    expect(tx.scheduleAssignment.createMany).toHaveBeenCalled();
+    expect(tx.weeklyScheduleService.create).toHaveBeenCalled();
     expect(tx.venue.update).not.toHaveBeenCalled();
   });
 
-  it("writes both day-scope columns on every schedule service row", async () => {
+  it("writes weekday rows on weekly_schedule_services for each open day", async () => {
     const { prisma, tx } = fakePrisma(venueRow(WEEKDAY_HOURS));
     await migrateVenue(prisma, "v1", { apply: true, now: NOW });
-    const rows = tx.scheduleService.createMany.mock.calls[0]![0].data as {
-      weekdays: unknown;
-      dayHours: unknown;
-    }[];
-    expect(rows.length).toBeGreaterThan(0);
-    for (const row of rows) {
-      expect(Array.isArray(row.weekdays)).toBe(true);
-      expect(row.dayHours).toMatchObject({ version: 1, sets: expect.any(Array) });
-    }
+    const weekdays = tx.weeklyScheduleService.create.mock.calls
+      .map((call) => (call[0] as { data: { weekday: number } }).data.weekday)
+      .sort();
+    expect(weekdays).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
   it("never updates the venue row, whatever the legacy shape, and logs the original column", async () => {
@@ -141,14 +138,14 @@ describe("migrateVenue", () => {
     }
   });
 
-  it("is idempotent: a venue with a regular schedule is not written again", async () => {
+  it("is idempotent: a venue with a default weekly schedule is not written again", async () => {
     const { prisma, tx } = fakePrisma(venueRow(WEEKDAY_HOURS), 1);
     expect(await migrateVenue(prisma, "v1", { apply: true, now: NOW })).toEqual({
       venueId: "v1",
       outcome: "already_migrated",
       operatingHours: WEEKDAY_HOURS,
     });
-    expect(tx.schedule.createMany).not.toHaveBeenCalled();
+    expect(tx.weeklySchedule.create).not.toHaveBeenCalled();
   });
 
   it("leaves an unrecognised venue untouched and reports it", async () => {
@@ -158,7 +155,7 @@ describe("migrateVenue", () => {
       reason: "unknown_shape",
       operatingHours: { hello: "world" },
     });
-    expect(tx.schedule.createMany).not.toHaveBeenCalled();
+    expect(tx.weeklySchedule.create).not.toHaveBeenCalled();
     expect(tx.venue.update).not.toHaveBeenCalled();
   });
 
@@ -169,7 +166,7 @@ describe("migrateVenue", () => {
       operatingHours: SEED_HOURS,
       notes: { pastMidnightWindows: [] },
     });
-    expect(tx.schedule.createMany).not.toHaveBeenCalled();
+    expect(tx.weeklySchedule.create).not.toHaveBeenCalled();
     expect(tx.venue.update).not.toHaveBeenCalled();
   });
 

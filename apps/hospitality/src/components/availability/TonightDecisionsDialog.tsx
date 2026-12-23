@@ -7,7 +7,7 @@ import {
   SkeletonGroup,
   Text,
 } from "@mattbutlerengineering/rialto";
-import type { ClosureDecision, DateRule } from "@mbe/types";
+import type { ClosureDecision, ClosureTargetV2 } from "@mbe/types";
 import { useClosureImpact } from "../../hooks/useClosures.js";
 import { useRefreshAvailability } from "../../hooks/useRefreshAvailability.js";
 import {
@@ -28,10 +28,11 @@ import styles from "./CloseDialog.module.css";
 
 export interface TonightDecisionsDialogProps {
   readonly venueId: string;
-  /** The Tonight rule the server refused until each affected group has a decision. */
-  readonly rule: DateRule;
-  /** The config's rules, where a save whose response was lost shows up. */
-  readonly rules: readonly DateRule[];
+  /** The Tonight V2 target the server refused until each affected group has a decision. */
+  readonly target: ClosureTargetV2;
+  readonly ruleId: string;
+  /** The config's existing rules/blocks/exceptions, where a save whose response was lost shows up. */
+  readonly existingRules: readonly { readonly id: string }[];
   readonly today: string;
   /** Minute of the service day the new close takes effect. */
   readonly closeAt: number;
@@ -49,18 +50,18 @@ export interface TonightDecisionsDialogProps {
  * for a Host because it is a Tonight rule (the server decides who may close).
  */
 export function TonightDecisionsDialog(props: TonightDecisionsDialogProps) {
-  const { venueId, rule, rules, today, closeAt, nowMinute, onConfirm, onClose } = props;
+  const { venueId, target, ruleId, existingRules, today, closeAt, nowMinute, onConfirm, onClose } =
+    props;
   const { t } = useTranslation();
   const refresh = useRefreshAvailability();
   const format = useVenueFormat();
-  const impactQuery = useClosureImpact({ venueId, rule });
+  const impactQuery = useClosureImpact({ venueId, target });
   const impact = impactQuery.data ?? null;
   const groups = impact?.groups ?? [];
-  // The preview keeps `rule`'s id (`firstRuleId`): only what is sent becomes a new attempt.
   const session = useDecisionsSession<void>({
-    rules,
+    rules: existingRules,
     impact: { data: impact ? [impact] : undefined, refetch: impactQuery.refetch },
-    firstRuleId: rule.id,
+    firstRuleId: ruleId,
     format,
     reload: refresh,
     onLeave: onClose,

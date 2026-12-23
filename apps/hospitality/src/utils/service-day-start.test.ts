@@ -1,14 +1,15 @@
 import { describe, it, expect } from "vitest";
-import type { AvailabilityConfig, DateRule } from "@mbe/types";
+import type { AvailabilityConfigV2, DateException } from "@mbe/types";
 import { DINNER_CONFIG, DINNER_TZ } from "./dinner-config.fixture.js";
 import { serviceDayCalendarDate } from "./service-day-start.js";
 
-const WHOLE_DAY_CLOSURE = {
+const WHOLE_DAY_CLOSURE: DateException = {
   id: "r-close",
-  kind: "closure",
-  targetKind: "venue",
+  kind: "closed",
   startsOn: "2026-05-10",
-} as DateRule;
+  endsOn: "2026-05-10",
+  source: "manual",
+};
 
 describe("serviceDayCalendarDate", () => {
   it("keeps an evening time on the service day", () => {
@@ -28,7 +29,10 @@ describe("serviceDayCalendarDate", () => {
   });
 
   it("classifies from the planned day, so a closed day still places 00:30 on the next date", () => {
-    const closed: AvailabilityConfig = { ...DINNER_CONFIG, dateRules: [WHOLE_DAY_CLOSURE] };
+    const closed: AvailabilityConfigV2 = {
+      ...DINNER_CONFIG,
+      dateExceptions: [WHOLE_DAY_CLOSURE],
+    };
     expect(serviceDayCalendarDate(closed, DINNER_TZ, "2026-05-10", "00:30")).toBe("2026-05-11");
   });
 

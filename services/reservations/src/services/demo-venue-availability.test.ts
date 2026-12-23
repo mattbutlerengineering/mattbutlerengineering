@@ -8,11 +8,11 @@ vi.mock("./database.js", async () => {
       table: { findMany: vi.fn() },
       reservation: { findMany: vi.fn(), findFirst: vi.fn(), aggregate: vi.fn() },
       reservationHold: { findMany: vi.fn(), findFirst: vi.fn(), aggregate: vi.fn() },
-      schedule: { findMany: vi.fn() },
+      weeklySchedule: { findMany: vi.fn() },
       venueService: { findMany: vi.fn() },
-      scheduleService: { findMany: vi.fn() },
-      scheduleAssignment: { findMany: vi.fn() },
-      dateRule: { findMany: vi.fn() },
+      weeklyScheduleService: { findMany: vi.fn() },
+      dateException: { findMany: vi.fn() },
+      availabilityBlock: { findMany: vi.fn() },
     },
   });
 });
@@ -61,11 +61,11 @@ beforeEach(() => {
   for (const d of [
     prisma.reservation,
     prisma.reservationHold,
-    prisma.schedule,
+    prisma.weeklySchedule,
     prisma.venueService,
-    prisma.scheduleService,
-    prisma.scheduleAssignment,
-    prisma.dateRule,
+    prisma.weeklyScheduleService,
+    prisma.dateException,
+    prisma.availabilityBlock,
   ]) {
     vi.mocked(d.findMany).mockResolvedValue([] as never);
   }

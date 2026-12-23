@@ -1,5 +1,4 @@
 import { useState } from "react";
-import type { DateRule } from "@mbe/types";
 import { mayHaveSaved, type Refusal } from "./step-two-refusal.js";
 import { useDraftGuard } from "./use-draft-guard.js";
 
@@ -25,29 +24,18 @@ export interface SaveAttemptsOptions {
 }
 
 /**
- * The attempts of one save that decides on bookings (Close, series growth, Add special date,
- * Tonight). A response can be lost after the save committed, and the server replays a retry of the
- * same attempt as its first result. So:
- *
- * - The same request again keeps its rule id and key, and the replay tells the truth.
- * - A changed request after a failure is a new attempt. The stale expected version then answers
- *   honestly (a 409) instead of replaying the old result as if the change had applied.
- * - Once any attempt shows up in the config (`earlier`), nothing more is saved, and its choices
- *   are what applied.
- * - Leaving after a save with no definite answer warns that it may have gone through. Leaving after
- *   any save reloads.
- *
- * Kept separate from `useDecisionsSession` on purpose: Pause (PauseOnlineDialog) does not decide
- * on bookings and is not ported, but needs the same attempt and leave-guard bookkeeping, so the
- * session builds on this hook rather than absorbing it (#9690).
+ * The attempts of one save that decides on bookings (Close, Pause, Tonight).
  */
-export function useSaveAttempts(rules: readonly DateRule[], options: SaveAttemptsOptions) {
+export function useSaveAttempts(
+  existingRules: readonly { readonly id: string }[],
+  options: SaveAttemptsOptions
+) {
   const { firstRuleId, reload, onLeave } = options;
   const [attempt, setAttempt] = useState(() => newAttempt(firstRuleId));
   const [tried, setTried] = useState<readonly TriedAttempt[]>([]);
   const [failedSave, setFailedSave] = useState(false);
   const [maybeSaved, setMaybeSaved] = useState(false);
-  const earlier = tried.find((a) => rules.some((r) => a.ruleIds.includes(r.id)));
+  const earlier = tried.find((a) => existingRules.some((r) => a.ruleIds.includes(r.id)));
 
   const finish = () => {
     if (tried.length > 0) reload();

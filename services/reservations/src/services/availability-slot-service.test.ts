@@ -8,11 +8,11 @@ vi.mock("./database.js", async () => {
       table: { findMany: vi.fn() },
       reservation: { findMany: vi.fn() },
       reservationHold: { findMany: vi.fn() },
-      schedule: { findMany: vi.fn() },
       venueService: { findMany: vi.fn() },
-      scheduleService: { findMany: vi.fn() },
-      scheduleAssignment: { findMany: vi.fn() },
-      dateRule: { findMany: vi.fn() },
+      weeklySchedule: { findMany: vi.fn() },
+      weeklyScheduleService: { findMany: vi.fn() },
+      dateException: { findMany: vi.fn() },
+      availabilityBlock: { findMany: vi.fn() },
     },
   });
 });
@@ -22,7 +22,7 @@ import { prisma } from "./database.js";
 
 /**
  * Each public slot names the venue service it belongs to (#9964), for venues on
- * availability rows. Tuesday 2026-05-05, America/New_York (UTC-4).
+ * V2 availability rows. Tuesday 2026-05-05, America/New_York (UTC-4).
  */
 
 const VENUE_ID = "venue-1";
@@ -75,18 +75,17 @@ function stubVenue() {
   ] as never);
 }
 
-/** Availability rows: one regular schedule on Tuesdays running `services`. */
+/** V2 availability rows: one default weekly schedule on Tuesdays running `services`. */
 function stubRows(
   venueServices: { id: string; name: string }[],
   services: ReturnType<typeof hours>[]
 ) {
-  vi.mocked(prisma.schedule.findMany).mockResolvedValueOnce([
+  vi.mocked(prisma.weeklySchedule.findMany).mockResolvedValueOnce([
     {
-      id: "s1",
+      id: "ws1",
       venueId: VENUE_ID,
       name: "Regular week",
-      kind: "regular",
-      isRegular: true,
+      isDefault: true,
       archivedAt: null,
     },
   ] as never);
@@ -98,47 +97,58 @@ function stubRows(
       archivedAt: null,
     })) as never
   );
-  vi.mocked(prisma.scheduleService.findMany).mockResolvedValueOnce(
+  vi.mocked(prisma.weeklyScheduleService.findMany).mockResolvedValueOnce(
     services.map((s, i) => ({
-      id: `ss${i}`,
+      id: `wss${i}`,
       venueId: VENUE_ID,
-      scheduleId: "s1",
+      weeklyScheduleId: "ws1",
+      weekday: 2,
       ...s,
       bookingTypes: ["online", "phone"],
       rules: {},
     })) as never
   );
-  vi.mocked(prisma.scheduleAssignment.findMany).mockResolvedValueOnce([
-    {
-      id: "a1",
-      venueId: VENUE_ID,
-      scheduleId: "s1",
-      weekdays: [2],
-      startsOn: null,
-      endsOn: null,
-      precedence: 0,
-    },
-  ] as never);
 }
 
-/** A `date_rules` row on DATE as Prisma returns it. */
-function dateRule(overrides: Record<string, unknown>) {
+/** A `date_exceptions` row on DATE as Prisma returns it. */
+function dateException(overrides: Record<string, unknown>) {
   return {
-    id: "rule-1",
-    kind: "closure",
-    targetKind: "venue",
-    venueServiceId: null,
-    bookingTypes: [],
+    id: "exc-1",
+    kind: "different_hours",
     startsOn: new Date(`${DATE}T00:00:00Z`),
     endsOn: new Date(`${DATE}T00:00:00Z`),
-    repeat: null,
-    window: null,
-    payload: {},
-    useScheduleId: null,
-    seriesId: null,
+    scheduleId: null,
+    services: null,
+    pacingCap: null,
+    bookingOpensAt: null,
+    source: "manual",
+    holidayKey: null,
     guestMessage: null,
     staffNote: null,
     expiresAt: null,
+    deletedAt: null,
+    ...overrides,
+  };
+}
+
+/** An `availability_blocks` row on DATE as Prisma returns it. */
+function availabilityBlock(overrides: Record<string, unknown>) {
+  return {
+    id: "blk-1",
+    targetKind: "venue",
+    venueServiceId: null,
+    channels: [],
+    sectionId: null,
+    startsOn: new Date(`${DATE}T00:00:00Z`),
+    endsOn: new Date(`${DATE}T00:00:00Z`),
+    repeatWeekdays: [],
+    excludedDates: [],
+    window: null,
+    source: "manual",
+    guestMessage: null,
+    staffNote: null,
+    expiresAt: null,
+    deletedAt: null,
     tables: [],
     ...overrides,
   };
@@ -159,11 +169,11 @@ beforeEach(() => {
   for (const delegate of [
     prisma.reservation,
     prisma.reservationHold,
-    prisma.schedule,
     prisma.venueService,
-    prisma.scheduleService,
-    prisma.scheduleAssignment,
-    prisma.dateRule,
+    prisma.weeklySchedule,
+    prisma.weeklyScheduleService,
+    prisma.dateException,
+    prisma.availabilityBlock,
   ]) {
     vi.mocked(delegate.findMany).mockResolvedValue([] as never);
   }
@@ -201,13 +211,13 @@ describe("getDayAvailability labels each slot with its venue service", () => {
     ]);
   });
 
-  it("tags the seatings of a special-hours day", async () => {
+  it("tags the seatings of a different_hours day", async () => {
     stubVenue();
     stubRows([BRUNCH, DINNER], BRUNCH_AND_DINNER);
-    vi.mocked(prisma.dateRule.findMany).mockResolvedValueOnce([
-      dateRule({
-        kind: "special_hours",
-        payload: {
+    vi.mocked(prisma.dateException.findMany).mockResolvedValueOnce([
+      dateException({
+        kind: "different_hours",
+        services: {
           version: 1,
           services: [{ ...hours(DINNER.id, 1140, 1200, 1260), bookingTypes: ["online"] }],
         },
@@ -223,8 +233,12 @@ describe("getDayAvailability labels each slot with its venue service", () => {
   it("tags what is left after a Tonight close-early", async () => {
     stubVenue();
     stubRows([BRUNCH, DINNER], BRUNCH_AND_DINNER);
-    vi.mocked(prisma.dateRule.findMany).mockResolvedValueOnce([
-      dateRule({ kind: "tonight", source: "tonight", payload: { version: 1, closeAt: 1110 } }),
+    vi.mocked(prisma.availabilityBlock.findMany).mockResolvedValueOnce([
+      availabilityBlock({
+        source: "tonight",
+        targetKind: "venue",
+        window: { version: 1, from: 1110, to: 2880 },
+      }),
     ] as never);
 
     expect(await slotsOf()).toEqual([
@@ -234,11 +248,11 @@ describe("getDayAvailability labels each slot with its venue service", () => {
     ]);
   });
 
-  it("tags what is left after a windowed closure of one service", async () => {
+  it("tags what is left after a windowed block of one service", async () => {
     stubVenue();
     stubRows([BRUNCH, DINNER], BRUNCH_AND_DINNER);
-    vi.mocked(prisma.dateRule.findMany).mockResolvedValueOnce([
-      dateRule({
+    vi.mocked(prisma.availabilityBlock.findMany).mockResolvedValueOnce([
+      availabilityBlock({
         targetKind: "service",
         venueServiceId: DINNER.id,
         window: { version: 1, from: 1080, to: 1110 },

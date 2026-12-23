@@ -1,17 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
-import type { DateRule } from "@mbe/types";
-import { givenBackGuests, givenBackPieces } from "./closure-given-back.js";
+import type { AvailabilityBlock, ClosureTargetV2, DateException } from "@mbe/types";
+import { givenBackGuestsV2, givenBackPieces } from "./closure-given-back.js";
 
-const range = (id: string, startsOn: string, endsOn?: string): DateRule =>
-  ({
-    id,
-    kind: "closure",
-    targetKind: "venue",
-    startsOn,
-    ...(endsOn ? { endsOn } : {}),
-  }) as DateRule;
+const range = (id: string, startsOn: string, endsOn?: string): DateException => ({
+  id,
+  kind: "closed",
+  source: "manual",
+  startsOn,
+  endsOn: endsOn ?? startsOn,
+});
 
-const spans = (replaced: DateRule, next: DateRule) =>
+const target = (exc: DateException): ClosureTargetV2 => ({ kind: "exception", exception: exc });
+
+const spans = (replaced: DateException, next: DateException) =>
   givenBackPieces(replaced, next).map((p) => [p.startsOn, p.endsOn ?? null]);
 
 describe("givenBackPieces", () => {
@@ -27,7 +28,6 @@ describe("givenBackPieces", () => {
   it("gives back nothing when the edit keeps or widens the dates", () => {
     expect(spans(old, range("new", "2026-12-24", "2026-12-28"))).toEqual([]);
     expect(spans(old, range("new", "2026-12-20", "2026-12-30"))).toEqual([]);
-    expect(spans(old, range("new", "2026-12-24"))).toEqual([]);
   });
 
   it("gives back the whole closure when the edit moves to other dates", () => {
@@ -36,19 +36,38 @@ describe("givenBackPieces", () => {
     expect(spans(old, range("new", "2026-12-01", "2026-12-02"))).toEqual(whole);
   });
 
-  it("gives back the tail an open-ended closure no longer covers", () => {
-    expect(spans(range("old", "2026-12-24"), range("new", "2026-12-24", "2026-12-26"))).toEqual([
-      ["2026-12-27", null],
-    ]);
+  it("gives back the tail an open-ended block no longer covers", () => {
+    const openBlock: AvailabilityBlock = {
+      id: "old",
+      targetKind: "venue",
+      startsOn: "2026-12-24",
+      endsOn: null,
+      repeatWeekdays: [],
+      excludedDates: [],
+      window: null,
+      source: "manual",
+    };
+    const boundedBlock: AvailabilityBlock = {
+      ...openBlock,
+      id: "new",
+      endsOn: "2026-12-26",
+    };
+    expect(
+      givenBackPieces(openBlock, boundedBlock).map((p) => [p.startsOn, p.endsOn ?? null])
+    ).toEqual([["2026-12-27", null]]);
   });
 });
 
-describe("givenBackGuests", () => {
-  const input = (replaced: DateRule, next: DateRule, stored: DateRule[] = [replaced]) => ({
+describe("givenBackGuestsV2", () => {
+  const input = (
+    replaced: DateException,
+    next: DateException,
+    dateExceptions: DateException[] = [replaced]
+  ) => ({
     venueId: "v1",
-    stored,
-    replaced,
-    next,
+    stored: { dateExceptions, availabilityBlocks: [] },
+    replaced: target(replaced),
+    next: target(next),
     today: "2026-12-01",
     now: new Date("2026-12-01T12:00:00Z"),
   });
@@ -59,14 +78,14 @@ describe("givenBackGuests", () => {
       { id: "o2", reservation: { date: new Date("2026-12-26T00:00:00Z") } },
       { id: "o1", reservation: { date: new Date("2026-12-25T00:00:00Z") } },
     ]);
-    const found = await givenBackGuests(
+    const found = await givenBackGuestsV2(
       { closureOutcome: { findMany } } as never,
       input(old, range("new", "2026-12-24", "2026-12-24"))
     );
     expect(found).toEqual({ ruleId: "old", outcomeIds: ["o2", "o1"], from: "2026-12-25" });
     expect(findMany.mock.calls[0]![0].where).toMatchObject({
       venueId: "v1",
-      OR: [{ dateExceptionId: "old" }, { availabilityBlockId: "old" }, { dateRuleId: "old" }],
+      OR: [{ dateExceptionId: "old" }, { availabilityBlockId: "old" }],
       action: "cancel",
       reservation: {
         startTime: { gt: new Date("2026-12-01T12:00:00Z") },
@@ -77,7 +96,7 @@ describe("givenBackGuests", () => {
 
   it("asks nothing when the edit gives back no date", async () => {
     const findMany = vi.fn();
-    const found = await givenBackGuests(
+    const found = await givenBackGuestsV2(
       { closureOutcome: { findMany } } as never,
       input(old, range("new", "2026-12-23", "2026-12-27"))
     );
@@ -87,7 +106,7 @@ describe("givenBackGuests", () => {
 
   it("is null when no told guest is on a given-back date", async () => {
     const findMany = vi.fn().mockResolvedValue([]);
-    const found = await givenBackGuests(
+    const found = await givenBackGuestsV2(
       { closureOutcome: { findMany } } as never,
       input(old, range("new", "2026-12-24", "2026-12-25"))
     );
@@ -97,7 +116,7 @@ describe("givenBackGuests", () => {
   it("leaves out dates another closure still closes in full", async () => {
     const findMany = vi.fn();
     const other = range("other", "2026-12-20", "2026-12-31");
-    const found = await givenBackGuests(
+    const found = await givenBackGuestsV2(
       { closureOutcome: { findMany } } as never,
       input(old, range("new", "2026-12-24", "2026-12-25"), [old, other])
     );

@@ -7,7 +7,14 @@ import type {
   DateException,
 } from "@mbe/types";
 import { addDays } from "./civil-date.js";
-import { WHOLE_DAY } from "./date-rules.js";
+import {
+  MINUTES_PER_DAY,
+  WHOLE_DAY,
+  type Layer,
+  type ResolvedDay,
+  type ResolvedDaySummary,
+  type ServiceDate,
+} from "./types.js";
 import { formatMinute } from "./format-minute.js";
 import { localDateTimeOf, serviceDayInstant } from "./instant.js";
 import type { DayDiff, DiffDaysOptions } from "./diff-days.js";
@@ -17,7 +24,6 @@ import {
   type RebookReservation,
   type RebookResult,
 } from "./rebook.js";
-import type { Layer, ResolvedDay, ResolvedDaySummary } from "./resolve-day.js";
 import {
   createPipelineV2,
   createSlotPipelineV2,
@@ -43,7 +49,6 @@ import {
   type TraceReason,
   type TracedTime,
 } from "./trace-day.js";
-import { MINUTES_PER_DAY, type ServiceDate } from "./types.js";
 import { blockCoversDate } from "./validate-config-v2.js";
 
 /**
@@ -477,8 +482,7 @@ function toClosedByRule(item: NormalizedClosureLike, dates: readonly ServiceDate
     ...(item.bookingTypes ? { bookingTypes: item.bookingTypes } : {}),
     startsOn: item.startsOn,
     endsOn: item.endsOn,
-    repeat:
-      item.repeatWeekdays.length > 0 ? { version: 1, weekdays: [...item.repeatWeekdays] } : null,
+    repeatWeekdays: [...item.repeatWeekdays],
     window: item.window,
     dates: [...dates],
   };

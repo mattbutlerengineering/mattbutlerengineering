@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "@mattbutlerengineering/rialto";
-import { addDays, weekChanges } from "@mbe/availability";
-import type { AvailabilityConfig, HolidayDecision } from "@mbe/types";
+import { addDays } from "@mbe/availability";
+import type { AvailabilityConfigV2, HolidayDecision } from "@mbe/types";
 import {
   useClearHolidayDecision,
   useHolidayDecisions,
@@ -14,6 +14,7 @@ import { currentServiceDate } from "../../utils/current-service-date.js";
 import { venueDate } from "../../utils/service-day.js";
 import { holidayStates, HOLIDAY_HORIZON_DAYS, type DecidedHoliday } from "./holiday-decisions.js";
 import { useHolidayCountry } from "./use-holidays.js";
+import { weekChangesV2 } from "./week-changes-v2.js";
 import { weekChangeRows } from "./week-changes-view.js";
 
 type Decisions = HolidayDecision[] | null | undefined;
@@ -26,17 +27,13 @@ export interface DecisionsRead {
 
 /**
  * The week's rows: undefined holidays while they are unknown, so none is offered as undecided.
- * `isManager` is the page's settled role. Reading Team here mounted a second observer on a failed
- * Team read, which refetched it and sent the page back to pending (the load-failure banner left).
  */
-export function useWeekRows(venueId: string, config: AvailabilityConfig, isManager: boolean) {
+export function useWeekRows(venueId: string, config: AvailabilityConfigV2, isManager: boolean) {
   const format = useVenueFormat();
   const country = useHolidayCountry();
   const now = useNow();
   const today = venueDate(now, format.timeZone);
-  // Tomorrow on, by service day: today is TodayLine's.
   const from = addDays(currentServiceDate(config, format.timeZone, now), 1);
-  // The params Special dates and the holiday nudge read with, so the three share one request.
   const decisions = useHolidayDecisions({
     venueId,
     from: today,
@@ -45,7 +42,7 @@ export function useWeekRows(venueId: string, config: AvailabilityConfig, isManag
   const view = useMemo(
     () =>
       weekChangeRows({
-        changes: weekChanges(config, from),
+        changes: weekChangesV2(config, from),
         holidays:
           country && decisions.data
             ? holidayStates(country, from, config, decisions.data)

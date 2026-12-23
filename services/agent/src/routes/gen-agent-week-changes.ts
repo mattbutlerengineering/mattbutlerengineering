@@ -1,5 +1,7 @@
-import { WEEK_CHANGES_DAYS, addDays, blockCoversDate } from "@mbe/availability";
+import { addDays, blockCoversDate } from "@mbe/availability";
 import type { AvailabilityBlock, AvailabilityConfigV2, DateException } from "@mbe/types";
+
+export const WEEK_CHANGES_DAYS = 7;
 
 /**
  * ADR-041 V2 week-change digest for `list_upcoming_changes`: schedule, service and

@@ -62,6 +62,10 @@ export interface BookingFlowData {
   selectedDate: string | null;
   selectedEndDate: string | null;
   partySize: number;
+  /** Optional venue-local preferred time (HH:mm), or null when unspecified (#13119). */
+  preferredTime: string | null;
+  /** Symmetric acceptable window around `preferredTime` in minutes (#13119). */
+  acceptableWindowMinutes: number;
   /** Guest-selectable sections on the venue's active floor plan (#10485). */
   publicSections: PublicSection[];
   /** Chosen section ID, or null for "Any section" (#10485). */
@@ -181,6 +185,8 @@ type BookingFlowAction =
   | { type: "SET_DATE"; date: string | null }
   | { type: "SET_END_DATE"; date: string | null }
   | { type: "SET_PARTY_SIZE"; size: number }
+  | { type: "SET_PREFERRED_TIME"; time: string | null }
+  | { type: "SET_ACCEPTABLE_WINDOW_MINUTES"; minutes: number }
   | { type: "SET_PUBLIC_SECTIONS"; sections: PublicSection[] }
   | { type: "SET_SECTION"; sectionId: string | null; reloadSlots: boolean }
   | { type: "GO_TO_TIME_SLOT"; depositRequired: boolean }
@@ -255,10 +261,14 @@ type BookingFlowAction =
   | { type: "SLOT_ALERT_CLAIM_ERROR"; error: string }
   | { type: "SET_GUEST_DETAILS"; details: GuestDetails };
 
+const DEFAULT_ACCEPTABLE_WINDOW_MINUTES = 30;
+
 const INITIAL_DATA: BookingFlowData = {
   selectedDate: null,
   selectedEndDate: null,
   partySize: 2,
+  preferredTime: null,
+  acceptableWindowMinutes: DEFAULT_ACCEPTABLE_WINDOW_MINUTES,
   publicSections: [],
   selectedSectionId: null,
   slots: [],
@@ -392,6 +402,12 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
 
     case "SET_PARTY_SIZE":
       return { ...state, data: { ...state.data, partySize: action.size, tableChoice: null } };
+
+    case "SET_PREFERRED_TIME":
+      return { ...state, data: { ...state.data, preferredTime: action.time } };
+
+    case "SET_ACCEPTABLE_WINDOW_MINUTES":
+      return { ...state, data: { ...state.data, acceptableWindowMinutes: action.minutes } };
 
     case "SET_PUBLIC_SECTIONS":
       return { ...state, data: { ...state.data, publicSections: action.sections } };
@@ -902,6 +918,10 @@ export interface BookingFlowActions {
   setSelectedDate: (date: string | null) => void;
   setSelectedEndDate: (date: string | null) => void;
   setPartySize: (size: number) => void;
+  /** Set optional venue-local preferred time (HH:mm) or null for "Any time" (#13119). */
+  setPreferredTime: (time: string | null) => void;
+  /** Set symmetric acceptable window around `preferredTime` in minutes (#13119). */
+  setAcceptableWindowMinutes: (minutes: number) => void;
   /** Choose a seating section (or null for "Any section") and refresh slots (#10485). */
   setSelectedSectionId: (sectionId: string | null) => void;
   goToTimeSlot: () => void;
@@ -1069,6 +1089,14 @@ export function useBookingFlow({
     dispatch({ type: "SET_PARTY_SIZE", size });
   }, []);
 
+  const setPreferredTime = useCallback((time: string | null) => {
+    dispatch({ type: "SET_PREFERRED_TIME", time });
+  }, []);
+
+  const setAcceptableWindowMinutes = useCallback((minutes: number) => {
+    dispatch({ type: "SET_ACCEPTABLE_WINDOW_MINUTES", minutes });
+  }, []);
+
   // Fetch available time slots for the currently selected date/party size.
   // Owned here (not the component) so it can be driven headlessly and reused
   // by both goToTimeSlot and the hold-expiry timer below.
@@ -1083,10 +1111,12 @@ export function useBookingFlow({
         sectionIdOverride !== undefined
           ? sectionIdOverride
           : flowRef.current.data.selectedSectionId;
+      const { preferredTime, acceptableWindowMinutes } = flowRef.current.data;
       const response = await api.availability.getPublicAvailability(venueSlug, {
         date: flowState.data.selectedDate,
         partySize: flowState.data.partySize,
         ...(sectionId ? { sectionId } : {}),
+        ...(preferredTime ? { time: preferredTime, windowMinutes: acceptableWindowMinutes } : {}),
       });
       return {
         slots: [...response.data, ...(response.offers ?? [])].filter((slot) => slot.available),
@@ -1931,6 +1961,8 @@ export function useBookingFlow({
       setSelectedDate,
       setSelectedEndDate,
       setPartySize,
+      setPreferredTime,
+      setAcceptableWindowMinutes,
       setSelectedSectionId,
       goToTimeSlot,
       goToDateParty,

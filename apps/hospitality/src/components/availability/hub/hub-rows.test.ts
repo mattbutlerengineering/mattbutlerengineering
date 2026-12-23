@@ -1,17 +1,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { AvailabilityConfig } from "@mbe/types";
+import type { AvailabilityConfigV2 } from "@mbe/types";
 import { hubRows } from "./hub-rows.js";
-import {
-  dinnerRow,
-  EVERY_DAY,
-  input,
-  rowsOf,
-  seasonal,
-  valid,
-  venue,
-} from "./hub-rows-test-helpers.js";
+import { EVERY_DAY, input, rowsOf, seasonal, valid, venue } from "./hub-rows-test-helpers.js";
 
 const DINNER = {
   venueServiceId: "vs-dinner",
@@ -29,12 +21,13 @@ describe("hubRows", () => {
   });
 
   it("answers an empty venue when the config's source is empty", () => {
-    const config: AvailabilityConfig = {
-      schedules: [],
+    const config: AvailabilityConfigV2 = {
       venueServices: [],
-      scheduleServices: [],
-      assignments: [],
-      dateRules: [],
+      weeklySchedules: [],
+      weeklyScheduleServices: [],
+      dateExceptions: [],
+      availabilityBlocks: [],
+      availabilityBlockTables: [],
     };
     expect(hubRows(input(config, { state: { config, source: "empty" } }))).toEqual({
       kind: "emptyVenue",
@@ -48,24 +41,12 @@ describe("hubRows: 1 regular hours", () => {
   });
 
   it("lists no service when the regular hours run none", () => {
-    const config = valid({ ...venue(), scheduleServices: [] });
+    const config = valid({ ...venue(), weeklyScheduleServices: [] });
     expect(rowsOf(config)[0]).toEqual({ row: 1, services: [], upcoming: null });
   });
 
   it("carries an upcoming change with the date it starts and the hours it brings", () => {
-    const config = venue([], {
-      schedules: [{ id: "later", name: "Regular", kind: "regular", isRegular: false }],
-      scheduleServices: [dinnerRow("later", 1380)],
-      assignments: [
-        {
-          id: "as-later",
-          scheduleId: "later",
-          weekdays: EVERY_DAY,
-          startsOn: "2027-01-04",
-          precedence: 1,
-        },
-      ],
-    });
+    const config = venue([], [], seasonal("later", "Regular", "2027-01-04", null));
     expect(rowsOf(config)[0]).toEqual({
       row: 1,
       services: [DINNER],
@@ -79,13 +60,10 @@ describe("hubRows: 1 regular hours", () => {
 });
 
 describe("hubRows: 2 seasonal hours", () => {
-  const summer = seasonal("summer", "Summer hours", {
-    startsOn: "2027-06-01",
-    endsOn: "2027-09-15",
-  });
+  const summer = seasonal("summer", "Summer hours", "2027-06-01", "2027-09-15");
 
   it("lists a set with the dates and days it applies to", () => {
-    expect(rowsOf(venue([], summer))[1]).toEqual({
+    expect(rowsOf(venue([], [], summer))[1]).toEqual({
       row: 2,
       sets: [
         {
@@ -108,6 +86,7 @@ describe("hubRows: 2 seasonal hours", () => {
   it("lists three of four sets and counts 1 more", () => {
     const config = venue(
       [],
+      [],
       summer,
       seasonal("b", "Autumn hours"),
       seasonal("c", "Winter hours"),
@@ -122,22 +101,8 @@ describe("hubRows: 2 seasonal hours", () => {
     expect(row.more).toBe(1);
   });
 
-  it("carries weekdays with no dates for a set that has no start and no end", () => {
-    const weeknights = seasonal("weeknights", "Weeknights", { weekdays: [1, 2, 3, 4] });
-    expect(rowsOf(venue([], weeknights))[1].sets).toEqual([
-      {
-        scheduleId: "weeknights",
-        name: "Weeknights",
-        usage: {
-          kind: "periods",
-          periods: [{ weekdays: [1, 2, 3, 4], startsOn: null, endsOn: null }],
-        },
-      },
-    ]);
-  });
-
   it("says a set that is used nowhere is unused", () => {
-    expect(rowsOf(venue([], seasonal("spare", "Spare")))[1].sets[0]?.usage).toEqual({
+    expect(rowsOf(venue([], [], seasonal("spare", "Spare")))[1].sets[0]?.usage).toEqual({
       kind: "unused",
     });
   });

@@ -41,7 +41,7 @@ const mockTablesCreate = vi.fn();
 // which only recomputes when the access token changes.
 const mockApiClient = {
   venues: { create: mockVenuesCreate, getBySlug: mockGetBySlug },
-  availability: { getConfig: mockGetConfig, saveConfig: mockSaveConfig },
+  availability: { getConfigV2: mockGetConfig, saveConfigV2: mockSaveConfig },
   floorPlans: { create: mockFloorPlansCreate, setActive: mockFloorPlansSetActive },
   tables: { create: mockTablesCreate },
 };
@@ -544,11 +544,12 @@ describe("VenueOnboardingPage", () => {
     // The hours stage reads the new venue's (legacy-derived) config and saves the typed week over it.
     mockGetConfig.mockResolvedValue({
       config: {
-        schedules: [],
         venueServices: [],
-        scheduleServices: [],
-        assignments: [],
-        dateRules: [],
+        weeklySchedules: [],
+        weeklyScheduleServices: [],
+        dateExceptions: [],
+        availabilityBlocks: [],
+        availabilityBlockTables: [],
       },
       version: 0,
       source: "empty",

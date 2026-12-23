@@ -20,6 +20,11 @@ const VENUE_POLICY_QUERY_KEY = "venue-policy" as const;
 
 interface VenuePolicyResult {
   policy: CancellationPolicy | null;
+  /** Policy window/fee percentages even when deposits are currently disabled (for already-paid bookings). */
+  cancellationTerms?: Pick<
+    CancellationPolicy,
+    "freeCancellationHours" | "lateCancellationFeePercent" | "noShowFeePercent"
+  > | null;
   /** Whether the configured deposit amount is flat or per person. */
   depositType?: DepositType | null;
   /** The venue's currency, read from the same fetch — lets a caller format a fee without a second request. */
@@ -30,6 +35,7 @@ interface VenuePolicyResult {
 
 const NO_POLICY: VenuePolicyResult = {
   policy: null,
+  cancellationTerms: null,
   depositType: null,
   currencyCode: null,
   theme: null,
@@ -37,7 +43,8 @@ const NO_POLICY: VenuePolicyResult = {
 
 /**
  * Returns the cancellation policy for a venue by slug.
- * Returns `null` when no deposit is enabled or policy fields are absent.
+ * Returns `policy: null` when no deposit is enabled or policy fields are absent;
+ * `cancellationTerms` is still returned for already-paid bookings.
  */
 export function useVenuePolicy(slug: string | undefined): VenuePolicyResult & {
   isLoading: boolean;
@@ -51,9 +58,15 @@ export function useVenuePolicy(slug: string | undefined): VenuePolicyResult & {
       try {
         const config = await api.venues.getPublicConfig(slug);
         const { deposit } = config;
+        const cancellationTerms = {
+          freeCancellationHours: deposit.freeCancellationHours,
+          lateCancellationFeePercent: deposit.lateCancellationFeePercent,
+          noShowFeePercent: deposit.noShowFeePercent,
+        };
         if (!deposit.enabled || deposit.amountCents == null) {
           return {
             policy: null,
+            cancellationTerms,
             depositType: null,
             currencyCode: config.currencyCode,
             theme: config.theme ?? null,
@@ -62,10 +75,9 @@ export function useVenuePolicy(slug: string | undefined): VenuePolicyResult & {
         return {
           policy: {
             depositAmountCents: deposit.amountCents,
-            freeCancellationHours: deposit.freeCancellationHours,
-            lateCancellationFeePercent: deposit.lateCancellationFeePercent,
-            noShowFeePercent: deposit.noShowFeePercent,
+            ...cancellationTerms,
           },
+          cancellationTerms,
           depositType: deposit.depositType,
           currencyCode: config.currencyCode,
           theme: config.theme ?? null,
@@ -84,6 +96,7 @@ export function useVenuePolicy(slug: string | undefined): VenuePolicyResult & {
 
   return {
     policy: query.data?.policy ?? null,
+    cancellationTerms: query.data?.cancellationTerms ?? null,
     depositType: query.data?.depositType ?? null,
     currencyCode: query.data?.currencyCode ?? null,
     theme: query.data?.theme ?? null,

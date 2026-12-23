@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
-import { buildAvailabilityConfigFixture, loadFixture } from "../api-mocks.js";
+import type { DateException } from "@mbe/types";
+import { buildAvailabilityConfigV2Fixture, loadFixture } from "../api-mocks.js";
 import { localDay } from "../local-day.js";
 
 /**
@@ -20,14 +21,14 @@ export function nextChristmasEve(): string {
 
 /** The demo venue: the regular week `mockApi` serves, plus Dinner 4:00 PM to 8:00 PM on `dec24`. */
 export async function mockDemoVenue(page: Page, dec24: string = nextChristmasEve()): Promise<void> {
-  const fixture = buildAvailabilityConfigFixture();
-  const special = {
-    id: "dr-dec-24",
-    kind: "special_hours",
-    targetKind: "venue",
+  const fixture = buildAvailabilityConfigV2Fixture();
+  const special: DateException = {
+    id: "de-dec-24",
+    kind: "different_hours",
     startsOn: dec24,
     endsOn: dec24,
-    payload: {
+    source: "manual",
+    services: {
       version: 1,
       services: [
         {
@@ -41,13 +42,13 @@ export async function mockDemoVenue(page: Page, dec24: string = nextChristmasEve
       ],
     },
   };
-  await page.route(`${base}/availability/config`, (route) => {
+  await page.route(`${base}/availability/v2/config`, (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     return route.fulfill({
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
-        data: { ...fixture, config: { ...fixture.config, dateRules: [special] } },
+        data: { ...fixture, config: { ...fixture.config, dateExceptions: [special] } },
       }),
     });
   });

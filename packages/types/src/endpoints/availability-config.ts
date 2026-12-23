@@ -16,38 +16,29 @@ import {
   TraceDayQuerySchema,
   AvailabilityConfigProblemSchema,
   AvailabilityConfigSaveResultSchema,
-  AvailabilityConfigStateSchema,
+  AvailabilityConfigV2StateSchema,
   AvailabilityDaySummarySchema,
   AvailabilityDaysQuerySchema,
   CallListEntrySchema,
-  ClosureSummariesSchema,
-  ClosureImpactBodySchema,
-  ClosureImpactSchema,
+  ClosureImpactV2BodySchema,
   ClosureNoticePreviewBodySchema,
   ClosureNoticePreviewSchema,
   ClosureResultSchema,
   ClosuresResultSchema,
-  CreateClosureBodySchema,
-  CreateClosuresBodySchema,
-  PreviewAvailabilityBodySchema,
+  ClosureSummariesSchema,
+  ClosureImpactSchema,
+  CreateClosureV2BodySchema,
+  CreateClosuresV2BodySchema,
+  PreviewAvailabilityV2BodySchema,
   PreviewResultSchema,
-  PutAvailabilityConfigBodySchema,
+  PutAvailabilityConfigV2BodySchema,
+  ReopenClosureV2BodySchema,
   RetryRefundsResultSchema,
   RevertAvailabilityChangeBodySchema,
-  ReopenClosureBodySchema,
   ReopenResultSchema,
   SetTonightBodySchema,
   TonightResultSchema,
 } from "../schemas/availability-config-api.js";
-import {
-  AvailabilityConfigV2StateSchema,
-  ClosureImpactV2BodySchema,
-  CreateClosureV2BodySchema,
-  CreateClosuresV2BodySchema,
-  PreviewAvailabilityV2BodySchema,
-  PutAvailabilityConfigV2BodySchema,
-  ReopenClosureV2BodySchema,
-} from "../schemas/availability-config-v2-api.js";
 
 /** Mounted under the venues prefix by the reservations service. */
 export const AVAILABILITY_CONFIG_PREFIX = "/api/v1/venues";
@@ -56,7 +47,7 @@ const VenueParamsSchema = z.object({ id: z.string().describe("Venue ID") });
 
 const ClosureParamsSchema = z.object({
   id: z.string().describe("Venue ID"),
-  ruleId: z.string().describe("Date rule ID"),
+  ruleId: z.string().describe("Closure (exception or block) ID"),
 });
 
 const TonightParamsSchema = ClosureParamsSchema;
@@ -70,65 +61,6 @@ const notMember = problem("Caller is not a member of this venue");
 const venueNotFound = problem("Venue not found");
 
 export const availabilityConfigEndpoints = {
-  getConfig: defineEndpoint({
-    method: "GET",
-    path: `${AVAILABILITY_CONFIG_PREFIX}/:id/availability/config`,
-    params: VenueParamsSchema,
-    responses: {
-      200: {
-        description: "The venue's availability configuration and its version",
-        body: z.object({ data: AvailabilityConfigStateSchema }),
-      },
-      401: authRequired,
-      403: notMember,
-      404: venueNotFound,
-    },
-  }),
-  putConfig: defineEndpoint({
-    method: "PUT",
-    path: `${AVAILABILITY_CONFIG_PREFIX}/:id/availability/config`,
-    params: VenueParamsSchema,
-    body: PutAvailabilityConfigBodySchema,
-    responses: {
-      200: {
-        description: "Saved; the new version and the audit row's id",
-        body: z.object({ data: AvailabilityConfigSaveResultSchema }),
-      },
-      401: authRequired,
-      403: problem("Caller is not a Manager of this venue"),
-      404: venueNotFound,
-      409: {
-        description:
-          "`version-conflict` (names the winning change) or `stranded-bookings` (route through the closure path)",
-        body: AvailabilityConfigProblemSchema,
-      },
-      422: {
-        description: "`invalid-config`, with path-addressed issues",
-        body: AvailabilityConfigProblemSchema,
-      },
-    },
-  }),
-  closureImpact: defineEndpoint({
-    method: "POST",
-    path: `${AVAILABILITY_CONFIG_PREFIX}/:id/closures/impact`,
-    params: VenueParamsSchema,
-    body: ClosureImpactBodySchema,
-    responses: {
-      200: {
-        description:
-          "Future bookings the draft rule would affect, grouped by date and kind (read-only)",
-        body: z.object({ data: ClosureImpactSchema }),
-      },
-      400: problem("Date range too long to evaluate"),
-      401: authRequired,
-      403: notClosureCaller,
-      404: venueNotFound,
-      422: {
-        description: "`invalid-config`: the draft rule does not validate against the config",
-        body: AvailabilityConfigProblemSchema,
-      },
-    },
-  }),
   closureNoticePreview: defineEndpoint({
     method: "POST",
     path: `${AVAILABILITY_CONFIG_PREFIX}/:id/closures/notice-preview`,
@@ -142,84 +74,6 @@ export const availabilityConfigEndpoints = {
       401: authRequired,
       403: notMember,
       404: venueNotFound,
-    },
-  }),
-  createClosure: defineEndpoint({
-    method: "POST",
-    path: `${AVAILABILITY_CONFIG_PREFIX}/:id/closures`,
-    params: VenueParamsSchema,
-    body: CreateClosureBodySchema,
-    responses: {
-      200: {
-        description:
-          "Saved atomically with its cancels and moves (or replayed from the same `Idempotency-Key`): the rule, the version and outcome counts",
-        body: z.object({ data: ClosureResultSchema }),
-      },
-      400: problem("Missing `Idempotency-Key` header, or a date range too long to evaluate"),
-      401: authRequired,
-      403: notClosureCaller,
-      404: venueNotFound,
-      409: {
-        description:
-          "`version-conflict`, `idempotency-key-reused` (a different rule) or `closure-exists` (this rule id was already saved)",
-        body: AvailabilityConfigProblemSchema,
-      },
-      422: {
-        description:
-          "`invalid-config`, `decision-required`, `invalid-decision` or `move-unavailable`",
-        body: AvailabilityConfigProblemSchema,
-      },
-    },
-  }),
-  createClosures: defineEndpoint({
-    method: "POST",
-    path: `${AVAILABILITY_CONFIG_PREFIX}/:id/closures/batch`,
-    params: VenueParamsSchema,
-    body: CreateClosuresBodySchema,
-    responses: {
-      200: {
-        description:
-          "Every closure saved in one transaction (or replayed from the same `Idempotency-Key`): the version and one result per item, in order",
-        body: z.object({ data: ClosuresResultSchema }),
-      },
-      400: problem("Missing `Idempotency-Key` header, or a date range too long to evaluate"),
-      401: authRequired,
-      403: problem("Caller is not a Manager of this venue"),
-      404: venueNotFound,
-      409: {
-        description:
-          "`version-conflict`, `idempotency-key-reused` or `closure-exists` (a rule id was already saved, or appears twice)",
-        body: AvailabilityConfigProblemSchema,
-      },
-      422: {
-        description:
-          "`invalid-config`, `decision-required`, `invalid-decision` or `move-unavailable`; none of the items is saved",
-        body: AvailabilityConfigProblemSchema,
-      },
-    },
-  }),
-  previewAvailability: defineEndpoint({
-    method: "POST",
-    path: `${AVAILABILITY_CONFIG_PREFIX}/:id/availability/preview`,
-    params: VenueParamsSchema,
-    body: PreviewAvailabilityBodySchema,
-    responses: {
-      200: {
-        description:
-          "The draft's effect: per-date added/removed times, the focus day, and a page of stranded reservations",
-        body: z.object({ data: PreviewResultSchema }),
-      },
-      401: authRequired,
-      403: problem("Caller is not a Manager of this venue"),
-      404: venueNotFound,
-      422: {
-        description: "`invalid-config`, with path-addressed issues",
-        body: AvailabilityConfigProblemSchema,
-      },
-      503: {
-        description: "`preview-timeout`: the preview took longer than 5 seconds; retry is safe",
-        body: AvailabilityConfigProblemSchema,
-      },
     },
   }),
   listClosures: defineEndpoint({
@@ -268,31 +122,6 @@ export const availabilityConfigEndpoints = {
       503: problem(
         "The job queue failed partway; the detail says how many refunds were already queued. A row is only reset once its job exists, so retrying is safe"
       ),
-    },
-  }),
-  reopenClosure: defineEndpoint({
-    method: "DELETE",
-    path: `${AVAILABILITY_CONFIG_PREFIX}/:id/closures/:ruleId`,
-    params: ClosureParamsSchema,
-    body: ReopenClosureBodySchema,
-    responses: {
-      200: {
-        description: "Reopened; guests the closure cancelled stay cancelled",
-        body: z.object({ data: ReopenResultSchema }),
-      },
-      401: authRequired,
-      403: notClosureCaller,
-      404: problem("Venue or closure not found"),
-      409: {
-        description:
-          "`version-conflict`: the body's `seen` rule (or its skips and one-date edits) differs from the stored one, so it changed since the caller read it. Nothing is changed; `winningChange` names the latest change. Only possible when `seen` is sent",
-        body: AvailabilityConfigProblemSchema,
-      },
-      422: {
-        description:
-          "`invalid-config` with a `strands_booking` issue per booking: removing a one-date edit hands its date back to the series, which would leave these bookings without service. Each issue carries its `reservation` (guest, date, time, party) for the first 50; the issue count is the true count. Nothing is changed",
-        body: AvailabilityConfigProblemSchema,
-      },
     },
   }),
   setTonight: defineEndpoint({

@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Tag } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../../contexts/VenueContext.js";
-import { useAvailabilityConfig } from "../../hooks/useAvailability.js";
+import { useAvailabilityConfigV2 } from "../../hooks/useAvailabilityV2.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { useNow } from "../../hooks/useNow.js";
 import { minutesOfDayIn, venueDate } from "../../utils/service-day.js";
@@ -16,7 +16,7 @@ export function OnlinePausedPill() {
   const timeZone = selectedVenue?.ianaTimezone ?? "";
   const now = useNow();
   const today = venueDate(now, timeZone);
-  const config = useAvailabilityConfig({ venueId: selectedVenueId });
+  const config = useAvailabilityConfigV2({ venueId: selectedVenueId });
   const minute = minutesOfDayIn(now, timeZone);
   const pause = config.data && shownOnlinePause(config.data.config, timeZone, today, minute);
   // A pause waiting for its start time: online booking is open, so the header does not say paused.

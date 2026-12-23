@@ -246,6 +246,35 @@ describe("AvailabilityBlocksPage", () => {
     ]);
   });
 
+  it("reuses the same idempotencyKey when retrying the same failed block create and rotates on edit", async () => {
+    createClosure
+      .mockRejectedValueOnce(new Error("timeout"))
+      .mockRejectedValueOnce(new Error("timeout"))
+      .mockResolvedValueOnce({});
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Add block" }));
+    fireEvent.change(screen.getByLabelText("Starts on"), { target: { value: "2027-06-20" } });
+    fireEvent.change(screen.getByLabelText("Ends on"), { target: { value: "2027-06-20" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save block" }));
+
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
+    await screen.findByRole("alert");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save block" }));
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(2));
+    const firstKey = createClosure.mock.calls[0]?.[0]?.idempotencyKey;
+    expect(typeof firstKey).toBe("string");
+    expect(firstKey.length).toBeGreaterThan(0);
+    expect(createClosure.mock.calls[1]?.[0]?.idempotencyKey).toBe(firstKey);
+
+    fireEvent.change(screen.getByLabelText("Ends on"), { target: { value: "2027-06-21" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save block" }));
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(3));
+    const rotatedKey = createClosure.mock.calls[2]?.[0]?.idempotencyKey;
+    expect(typeof rotatedKey).toBe("string");
+    expect(rotatedKey).not.toBe(firstKey);
+  });
+
   it("renders ErrorRetryBanner on load error and calls refetch when retrying", () => {
     const refetch = vi.fn();
     useConfigV2.mockReturnValue({

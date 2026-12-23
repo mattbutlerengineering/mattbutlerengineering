@@ -11,8 +11,13 @@ import type {
   AvailabilityConfigV2,
   AvailabilityConfigV2Changes,
 } from "@mbe/types";
-import type { ReferenceIssue } from "./availability-config-plan.js";
 import { NO_SECTIONS, type SectionIndex } from "./section-index.js";
+
+export interface ReferenceIssue {
+  path: string;
+  code: string;
+  message: string;
+}
 
 /**
  * Pure half of a V2 config save (ADR-041 Stage 4, #12838): apply row operations,

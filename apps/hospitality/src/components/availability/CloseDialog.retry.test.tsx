@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, it, expect, vi } from "vitest";
 import { fireEvent, screen, within, waitFor } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
-import type { AvailabilityConfigState } from "@mbe/types";
+import type { AvailabilityConfigV2State } from "@mbe/types";
 
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("../../hooks/useApiClient.js", async () => {
@@ -27,10 +27,10 @@ import {
   whenIs,
 } from "./close-dialog-api-test-helpers.js";
 import { fakeApi, flushPending } from "./closure-api-test-helpers.js";
-import { fixtureConfig } from "./resolved-day-fixtures.js";
+import { fixtureConfigV2 } from "./test-fixture-v2.js";
 
-const create = fakeApi.availability.createClosure;
-const getImpact = fakeApi.availability.getClosureImpact;
+const create = fakeApi.availability.createClosureV2;
+const getImpact = fakeApi.availability.getClosureImpactV2;
 
 const RESULT = {
   ruleId: "rule",
@@ -82,7 +82,7 @@ describe("CloseDialog: a retried or interrupted close (#7975)", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     const [first, second] = sent(create);
     expect(second!.idempotencyKey).toBe(first!.idempotencyKey);
-    expect(second!.body.rule.id).toBe(first!.body.rule.id);
+    expect(second!.body.target.block.id).toBe(first!.body.target.block.id);
     expect(
       await screen.findByText("Closed on Thu, Dec 24 · 14 bookings cancelled and notified")
     ).toBeTruthy();
@@ -104,7 +104,7 @@ describe("CloseDialog: a retried or interrupted close (#7975)", () => {
     await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
     const [first, second] = sent(create);
     expect(second!.idempotencyKey).not.toBe(first!.idempotencyKey);
-    expect(second!.body.rule.id).not.toBe(first!.body.rule.id);
+    expect(second!.body.target.block.id).not.toBe(first!.body.target.block.id);
   });
 
   // A lost response may still have committed. A retry under the same key would replay it and
@@ -132,7 +132,7 @@ describe("CloseDialog: a retried or interrupted close (#7975)", () => {
     await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
     const [first, second] = sent(create);
     expect(second!.idempotencyKey).not.toBe(first!.idempotencyKey);
-    expect(second!.body.rule.id).not.toBe(first!.body.rule.id);
+    expect(second!.body.target.block.id).not.toBe(first!.body.target.block.id);
     expect(second!.body.decisions).toEqual(first!.body.decisions);
   });
 
@@ -150,7 +150,7 @@ describe("CloseDialog: a retried or interrupted close (#7975)", () => {
     await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
     const [first, second] = sent(create);
     expect(second!.idempotencyKey).not.toBe(first!.idempotencyKey);
-    expect(second!.body.rule.id).not.toBe(first!.body.rule.id);
+    expect(second!.body.target.block.id).not.toBe(first!.body.target.block.id);
   });
 
   it("keeps Step 2 and the choice when a decision changes after a failed save", async () => {
@@ -235,21 +235,24 @@ describe("CloseDialog: a retried or interrupted close (#7975)", () => {
       await waitFor(() => expect(refresh).toHaveBeenCalled());
       return { view, dialog, onClose };
     };
-    const withRule = (id: string, version = 8): AvailabilityConfigState => {
-      const base = fixtureConfig();
-      return {
-        config: {
-          ...base,
-          dateRules: [
-            ...base.dateRules,
-            { id, kind: "closure", targetKind: "venue", startsOn: DATE, endsOn: DATE },
-          ],
-        } as AvailabilityConfigState["config"],
-        version,
-        source: "rows",
-      };
-    };
-    const withFirstRule = () => withRule(sent(create)[0]!.body.rule.id);
+    const withRule = (id: string, version = 8): AvailabilityConfigV2State => ({
+      config: fixtureConfigV2({
+        availabilityBlocks: [
+          {
+            id,
+            targetKind: "venue",
+            startsOn: DATE,
+            endsOn: DATE,
+            repeatWeekdays: [],
+            excludedDates: [],
+            source: "manual",
+          },
+        ],
+      }),
+      version,
+      source: "rows",
+    });
+    const withFirstRule = () => withRule(sent(create)[0]!.body.target.block.id);
 
     it("reports the first attempt's outcome, not a failure, and never says to try again", async () => {
       const { view, dialog, onClose } = await savedThenChanged();
@@ -283,7 +286,7 @@ describe("CloseDialog: a retried or interrupted close (#7975)", () => {
       fireEvent.click(within(dialog).getByRole("radio", { name: "Keep them and notify" }));
       fireEvent.click(within(dialog).getByRole("button", { name: "Close and keep 14" }));
       await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
-      expect(sent(create)[1]!.body.rule.id).toBe(sent(create)[0]!.body.rule.id);
+      expect(sent(create)[1]!.body.target.block.id).toBe(sent(create)[0]!.body.target.block.id);
       await within(dialog).findByText("Couldn't close");
 
       // Send 2 committed with its response lost; an edit is sent, and gets a 409.
@@ -292,7 +295,7 @@ describe("CloseDialog: a retried or interrupted close (#7975)", () => {
       await waitFor(() => expect(create).toHaveBeenCalledTimes(3));
       await waitFor(() => expect(refresh).toHaveBeenCalled());
 
-      view.rerender(dialogElement(withRule(sent(create)[1]!.body.rule.id), onClose));
+      view.rerender(dialogElement(withRule(sent(create)[1]!.body.target.block.id), onClose));
 
       expect(await within(dialog).findByText(/keep 14/)).toBeTruthy();
       expect(within(dialog).queryByText(/cancel 14/)).toBeNull();
@@ -519,7 +522,7 @@ describe("CloseDialog: a retried or interrupted close (#7975)", () => {
     fireEvent.click(within(dialog).getByTestId("close-primary"));
 
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
-    expect(sent(create)[0]!.body.rule.id).toBeTruthy();
+    expect(sent(create)[0]!.body.target.block.id).toBeTruthy();
   });
 
   it("keeps the decisions when only the guest message changes", async () => {

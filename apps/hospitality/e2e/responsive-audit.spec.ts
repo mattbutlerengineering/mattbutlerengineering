@@ -377,29 +377,27 @@ function seasonalConfigFixture() {
     ...demo,
     config: {
       ...config,
-      schedules: [
-        ...config.schedules,
-        { id: "sch_e2e_1", name: "Summer", kind: "alternate", isRegular: false },
+      weeklySchedules: [
+        ...config.weeklySchedules,
+        { id: "sch_e2e_1", name: "Summer", isDefault: false },
       ],
-      scheduleServices: [
-        ...config.scheduleServices,
-        ...config.scheduleServices.map((s) => ({
-          ...s,
-          id: `${s.id}-sch_e2e_1`,
-          scheduleId: "sch_e2e_1",
-        })),
-      ],
-      assignments: [
-        ...config.assignments,
-        { id: "as-sch_e2e_1", scheduleId: "sch_e2e_1", weekdays: [1, 2, 3, 4], precedence: 1 },
+      weeklyScheduleServices: [
+        ...config.weeklyScheduleServices,
+        ...config.weeklyScheduleServices
+          .filter((s) => [1, 2, 3, 4].includes(s.weekday))
+          .map((s) => ({
+            ...s,
+            id: `${s.id}-sch_e2e_1`,
+            weeklyScheduleId: "sch_e2e_1",
+          })),
       ],
     },
   };
 }
 
 /**
- * The shared one-schedule config plus a closure and a special-hours date for
- * `availability/special-dates` (#10260): with no date rules the page baselines its empty state.
+ * The shared one-schedule config plus a closed exception and a different-hours exception for
+ * `availability/special-dates` (#10260): with no date exceptions the page baselines its empty state.
  * Fixed dates after FIXED_NOW's day, so both rows are upcoming on every run.
  */
 function specialDatesConfigFixture() {
@@ -408,30 +406,30 @@ function specialDatesConfigFixture() {
     ...demo,
     config: {
       ...demo.config,
-      dateRules: [
+      dateExceptions: [
         {
-          id: "dr-e2e-closure",
-          kind: "closure",
-          targetKind: "venue",
+          id: "de-e2e-closure",
+          kind: "closed" as const,
           startsOn: "2026-07-04",
           endsOn: "2026-07-04",
+          source: "manual" as const,
         },
         {
-          id: "dr-e2e-special-hours",
-          kind: "special_hours",
-          targetKind: "venue",
+          id: "de-e2e-special-hours",
+          kind: "different_hours" as const,
           startsOn: "2026-12-24",
           endsOn: "2026-12-24",
-          payload: {
-            version: 1,
+          source: "manual" as const,
+          services: {
+            version: 1 as const,
             services: [
               {
                 venueServiceId: "vs-dinner",
                 opensAt: 960,
                 lastSeatingAt: 1140,
                 closesAt: 1200,
-                seating: { version: 1, interval: 15 },
-                bookingTypes: ["online", "phone"],
+                seating: { version: 1 as const, interval: 15 },
+                bookingTypes: ["online" as const, "phone" as const],
               },
             ],
           },
@@ -584,17 +582,17 @@ for (const { route } of pages) {
         // The edit form only renders for a schedule the venue's config holds (#10235); the
         // shared one-schedule config would baseline "These seasonal hours are no longer there".
         const seasonal = seasonalConfigFixture();
-        await page.route(/\/api\/v1\/venues\/[^/?]+\/availability\/config$/, (r) =>
+        await page.route(/\/api\/v1\/venues\/[^/?]+\/availability\/v2\/config$/, (r) =>
           r.request().method() === "GET"
             ? r.fulfill({ status: 200, json: { data: seasonal } })
             : r.fallback()
         );
       }
       if (route === "availability/special-dates") {
-        // The list only renders for a venue with date rules (#10260); scoped to this route, so
+        // The list only renders for a venue with date exceptions (#10260); scoped to this route, so
         // every other Availability capture keeps the shared config.
         const specialDates = specialDatesConfigFixture();
-        await page.route(/\/api\/v1\/venues\/[^/?]+\/availability\/config$/, (r) =>
+        await page.route(/\/api\/v1\/venues\/[^/?]+\/availability\/v2\/config$/, (r) =>
           r.request().method() === "GET"
             ? r.fulfill({ status: 200, json: { data: specialDates } })
             : r.fallback()

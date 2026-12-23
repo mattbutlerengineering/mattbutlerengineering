@@ -11,8 +11,8 @@ import {
   Stack,
   Text,
 } from "@mattbutlerengineering/rialto";
-import { resolveDay } from "@mbe/availability";
-import type { AvailabilityConfig, DayTraceResult, TracedTime } from "@mbe/types";
+import { resolveDayV2 } from "@mbe/availability";
+import type { AvailabilityConfigV2, DayTraceResult, TracedTime } from "@mbe/types";
 import {
   availabilityPath,
   EXPLAIN_PARTY_MAX,
@@ -159,7 +159,7 @@ function TraceResult(props: {
   readonly isManager: boolean;
   readonly stale: boolean;
   /** The config and zone the day's layers resolve against, as the day drawer resolves them. */
-  readonly config: AvailabilityConfig | null;
+  readonly config: AvailabilityConfigV2 | null;
   readonly timezone: string;
   /** Set when the config read failed: the rules cannot be resolved, so the banner stands in. */
   readonly configFailure: { readonly detail: string } | null;
@@ -169,7 +169,7 @@ function TraceResult(props: {
   const { configFailure, onRetryConfig } = props;
   const { t } = useTranslation();
   const day = useMemo(
-    () => (config ? resolveDay({ timezone, config }, result.serviceDate) : null),
+    () => (config ? resolveDayV2({ timezone, config }, result.serviceDate) : null),
     [config, timezone, result.serviceDate]
   );
   const sections = useVenueFloorPlanSections({ venueId });
@@ -199,7 +199,8 @@ function TraceResult(props: {
           <DayBody
             day={day}
             date={result.serviceDate}
-            dateRules={config?.dateRules}
+            dateExceptions={config?.dateExceptions}
+            availabilityBlocks={config?.availabilityBlocks}
             sectionNames={sectionNames}
             alwaysShowStack
           />

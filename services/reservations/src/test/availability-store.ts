@@ -1,10 +1,15 @@
 import { vi } from "vitest";
+import { Prisma } from "../generated/prisma/index.js";
 import { fakeStoreClient } from "./store-client.js";
 
-/** An in-memory venue (one regular dinner schedule, two tables) behind the availability store fake. */
+const normalizeNull = (value: unknown) =>
+  value === Prisma.DbNull || value === Prisma.JsonNull ? null : value;
+
+/** An in-memory V2 venue (one default dinner schedule, two tables) behind the availability store fake. */
 export interface Store {
   version: number;
-  dateRules: Record<string, unknown>[];
+  dateExceptions: Record<string, unknown>[];
+  availabilityBlocks: Record<string, unknown>[];
   changes: Record<string, unknown>[];
 }
 
@@ -15,72 +20,96 @@ export function availabilityStore(store: Store) {
   });
   const { client, tx } = fakeStoreClient(
     {
-      schedule: {
-        findMany: vi.fn(async () => [
-          {
-            id: "sch-1",
-            venueId: "v",
-            name: "Regular",
-            kind: "regular",
-            isRegular: true,
-            archivedAt: null,
-          },
-        ]),
-      },
       venueService: {
         findMany: vi.fn(async () => [
           { id: "vs-dinner", venueId: "v", name: "Dinner", position: 0, archivedAt: null },
         ]),
       },
-      scheduleService: {
+      weeklySchedule: {
         findMany: vi.fn(async () => [
           {
-            id: "ss-1",
+            id: "sch-1",
             venueId: "v",
-            scheduleId: "sch-1",
+            name: "Regular",
+            isDefault: true,
+            archivedAt: null,
+          },
+        ]),
+      },
+      weeklyScheduleService: {
+        findMany: vi.fn(async () =>
+          [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+            id: `ss-${weekday}`,
+            venueId: "v",
+            weeklyScheduleId: "sch-1",
             venueServiceId: "vs-dinner",
+            weekday,
             opensAt: 1020,
             lastSeatingAt: 1260,
             closesAt: 1380,
             seating: { version: 1, interval: 15 },
             bookingTypes: ["online", "phone"],
-          },
-        ]),
+            rules: {},
+          }))
+        ),
       },
-      scheduleAssignment: {
-        findMany: vi.fn(async () => [
-          {
-            id: "as-1",
-            venueId: "v",
-            scheduleId: "sch-1",
-            weekdays: [0, 1, 2, 3, 4, 5, 6],
-            startsOn: null,
-            endsOn: null,
-            precedence: 0,
-          },
-        ]),
-      },
-      dateRule: {
-        findMany: vi.fn(async () => store.dateRules.map((r) => ({ tables: [], ...r }))),
+      dateException: {
+        findMany: vi.fn(async () => store.dateExceptions),
         create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
-          store.dateRules = [
-            ...store.dateRules,
-            { deletedAt: null, ...data, repeat: null, window: null },
-          ];
+          store.dateExceptions = [...store.dateExceptions, { deletedAt: null, ...data }];
         }),
         update: vi.fn(
           async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
-            store.dateRules = store.dateRules.map((r) =>
+            store.dateExceptions = store.dateExceptions.map((r) =>
               r["id"] === where.id ? { ...r, ...data } : r
             );
           }
         ),
         updateMany: vi.fn(async ({ where }: { where: { id: { in: string[] } } }) => {
-          store.dateRules = store.dateRules.filter((r) => !where.id.in.includes(r["id"] as string));
+          store.dateExceptions = store.dateExceptions.filter(
+            (r) => !where.id.in.includes(r["id"] as string)
+          );
           return { count: 1 };
         }),
       },
-      dateRuleTable: { createMany: vi.fn(async () => ({})), deleteMany: vi.fn(async () => ({})) },
+      availabilityBlock: {
+        findMany: vi.fn(async () => store.availabilityBlocks.map((b) => ({ tables: [], ...b }))),
+        create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+          store.availabilityBlocks = [
+            ...store.availabilityBlocks,
+            {
+              deletedAt: null,
+              repeatWeekdays: [],
+              excludedDates: [],
+              ...data,
+              window: normalizeNull(data["window"] ?? null),
+            },
+          ];
+        }),
+        update: vi.fn(
+          async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+            store.availabilityBlocks = store.availabilityBlocks.map((r) =>
+              r["id"] === where.id
+                ? {
+                    ...r,
+                    ...data,
+                    ...("window" in data ? { window: normalizeNull(data["window"]) } : {}),
+                  }
+                : r
+            );
+          }
+        ),
+        updateMany: vi.fn(async ({ where }: { where: { id: { in: string[] } } }) => {
+          store.availabilityBlocks = store.availabilityBlocks.filter(
+            (r) => !where.id.in.includes(r["id"] as string)
+          );
+          return { count: 1 };
+        }),
+      },
+      availabilityBlockTable: {
+        createMany: vi.fn(async () => ({})),
+        deleteMany: vi.fn(async () => ({})),
+      },
       venue: {
         findUnique: vi.fn(async () => ({
           ianaTimezone: "America/Los_Angeles",

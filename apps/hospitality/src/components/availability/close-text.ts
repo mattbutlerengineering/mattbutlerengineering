@@ -75,7 +75,7 @@ function whenPhrase(
         closedDates({
           startsOn: when.from,
           endsOn: when.to,
-          repeat: { version: 1, weekdays: [...when.weekdays] },
+          repeatWeekdays: [...when.weekdays],
         }).at(-1) ?? when.to;
       // One occurrence is a date, not a series.
       if (last === firstDate) return t("availability.close.toast.when.date", { date: day(last) });
@@ -136,7 +136,7 @@ export function closeIncompleteText(form: CloseForm, t: TFunction): string | nul
       return closedDates({
         startsOn: when.from,
         endsOn: when.to,
-        repeat: { version: 1, weekdays: [...when.weekdays] },
+        repeatWeekdays: [...when.weekdays],
       }).length === 0
         ? t("availability.close.button.chooseDays")
         : null;

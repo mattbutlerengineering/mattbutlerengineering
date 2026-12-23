@@ -15,7 +15,7 @@ import {
 import {
   GUEST_MESSAGE_MAX_LENGTH,
   type AvailabilityChangeSummary,
-  type AvailabilityConfigState,
+  type AvailabilityConfigV2State,
   type ClosureResult,
 } from "@mbe/types";
 import { useAvailabilityUndo } from "../../hooks/useAvailabilityUndo.js";
@@ -30,8 +30,8 @@ import { DiscardChangesDialog } from "./DiscardChangesDialog.js";
 import { pauseEnd, pauseEndText } from "./pause-end.js";
 import {
   PAUSE_CHOICES,
+  pauseOnlineBlock,
   pauseOnlineProblem,
-  pauseOnlineRule,
   pauseUntilMax,
   type PauseChoice,
   type PauseDraft,
@@ -45,7 +45,7 @@ const START: PauseDraft = { choice: "tonight", until: "", guestMessage: "" };
 
 export interface PauseOnlineDialogProps {
   readonly venueId: string;
-  readonly state: AvailabilityConfigState;
+  readonly state: AvailabilityConfigV2State;
   /**
    * The venue's service date (`currentServiceDate`): past midnight on a night still running it is
    * yesterday's date, so Tonight pauses the night in progress.
@@ -99,19 +99,26 @@ function usePauseSave(props: PauseOnlineDialogProps, draft: PauseDraft) {
   const refresh = useRefreshAvailability();
   const offerUndo = useAvailabilityUndo();
   const [failure, setFailure] = useState<Failure | null>(null);
-  const attempts = useSaveAttempts(state.config.dateRules, { reload: refresh, onLeave: onClose });
+  const attempts = useSaveAttempts(state.config.availabilityBlocks, {
+    reload: refresh,
+    onLeave: onClose,
+  });
 
   const save = async () => {
-    const rule = pauseOnlineRule(draft, attempts.ruleId, today);
-    if (!rule) return;
+    const block = pauseOnlineBlock(draft, attempts.ruleId, today);
+    if (!block) return;
     setFailure(null);
-    attempts.record("", [rule.id], [rule.startsOn]);
+    attempts.record("", [block.id], [block.startsOn]);
     try {
       const saved = await createOne.mutateAsync({
         venueId,
         idempotencyKey: attempts.idempotencyKey,
         // A pause holds no booking, so there is nothing to decide.
-        body: { expectedVersion: state.version, rule, decisions: [] },
+        body: {
+          expectedVersion: state.version,
+          target: { kind: "block", block },
+          decisions: [],
+        },
       });
       // A pause tells no guest anything, so it is always a change Undo can take back.
       const title = savedText(draft, t, format);

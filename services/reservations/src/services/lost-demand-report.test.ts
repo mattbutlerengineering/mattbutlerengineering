@@ -138,6 +138,7 @@ describe("lostDemandReportService.getLostDemand", () => {
       to: "2026-06-30",
       total: 0,
       byReason: { pacing: 0, tables: 0, hours: 0, closure: 0 },
+      byOutcome: { alternative: 0, completeMiss: 0 },
       cells: [],
       anyTime: [],
     });
@@ -236,5 +237,52 @@ describe("lostDemandReportService.getLostDemand byReason (#9621)", () => {
     });
     expect(result.total).toBe(5);
     expect(result.byReason).toEqual({ pacing: 0, tables: 0, hours: 0, closure: 0 });
+    expect(result.byOutcome).toEqual({ alternative: 0, completeMiss: 0 });
+  });
+});
+
+describe("lostDemandReportService.getLostDemand byOutcome (#13119)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("sums alternative and complete-miss counters separately from total searches", async () => {
+    vi.mocked(prisma.noSlotSearch.groupBy).mockResolvedValueOnce([
+      {
+        date: new Date("2026-06-19T00:00:00.000Z"),
+        requestedMinute: 19 * 60,
+        _sum: {
+          searches: 7,
+          pacingSearches: 2,
+          tablesSearches: 5,
+          hoursSearches: 0,
+          closureSearches: 0,
+          alternativeSearches: 3,
+          completeMissSearches: 4,
+        },
+      },
+      {
+        date: new Date("2026-06-20T00:00:00.000Z"),
+        requestedMinute: -1,
+        _sum: {
+          searches: 2,
+          pacingSearches: 0,
+          tablesSearches: 2,
+          hoursSearches: 0,
+          closureSearches: 0,
+          alternativeSearches: 0,
+          completeMissSearches: 2,
+        },
+      },
+    ] as never);
+
+    const result = await lostDemandReportService.getLostDemand({
+      venueId: "v1",
+      from: "2026-06-01",
+      to: "2026-06-30",
+    });
+
+    expect(result.total).toBe(9);
+    expect(result.byOutcome).toEqual({ alternative: 3, completeMiss: 6 });
   });
 });

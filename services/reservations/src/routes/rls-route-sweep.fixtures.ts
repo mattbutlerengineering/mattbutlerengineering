@@ -1099,9 +1099,6 @@ const availabilityFixtures: Record<string, RouteFixture> = {
     (venueId) =>
       `/api/v1/availability/${venueId}/dates?startDate=2026-10-01&endDate=2026-10-07&partySize=2`
   ),
-  "GET /api/v1/venues/:id/availability/config": okAvailabilityByParam(
-    (venueId) => `${AVAILABILITY_CONFIG_PREFIX}/${venueId}/availability/config`
-  ),
   "GET /api/v1/venues/:id/availability/days": okAvailabilityByParam(
     (venueId) =>
       `${AVAILABILITY_CONFIG_PREFIX}/${venueId}/availability/days?from=2026-10-01&to=2026-10-07`
@@ -1114,27 +1111,6 @@ const availabilityFixtures: Record<string, RouteFixture> = {
     (venueId) =>
       `${AVAILABILITY_CONFIG_PREFIX}/${venueId}/availability/walk?date=2026-10-01&time=19:00&partySize=2`
   ),
-  // Read-only (the draft is never saved), so it may run against the shared
-  // venues. The member leg proves the cross-venue denial; the Manager-role admission
-  // is pinned by `venue-scope-manager.test.ts`.
-  "POST /api/v1/venues/:id/closures/impact": ok(async (ctx) => {
-    const impact = (venueId: string) => ({
-      method: "POST" as const,
-      url: `${AVAILABILITY_CONFIG_PREFIX}/${venueId}/closures/impact`,
-      payload: {
-        rule: {
-          id: "rls-sweep-impact",
-          kind: "closure",
-          targetKind: "venue",
-          startsOn: "2026-12-24",
-          endsOn: "2026-12-24",
-        },
-      },
-    });
-    expectOk(await asAdmin(ctx, impact(ctx.venueA.id)), "admin venue A");
-    expectOk(await asAdmin(ctx, impact(ctx.venueB.id)), "admin venue B");
-    expectDenied(await asMember(ctx, impact(ctx.venueB.id)), "member venue B");
-  }),
   // Read-only: renders a notice from the posted booking and the venue's own name and zone.
   "POST /api/v1/venues/:id/closures/notice-preview": ok(async (ctx) => {
     const preview = (venueId: string) => ({
@@ -1153,122 +1129,6 @@ const availabilityFixtures: Record<string, RouteFixture> = {
     expectOk(await asAdmin(ctx, preview(ctx.venueA.id)), "admin venue A");
     expectOk(await asAdmin(ctx, preview(ctx.venueB.id)), "admin venue B");
     expectDenied(await asMember(ctx, preview(ctx.venueB.id)), "member venue B");
-  }),
-  // A closure save rewrites the venue's operating hours, so it lands only on a
-  // disposable venue, after a config save gives it a week to close. The empty
-  // venue has no bookings to decide on. The reopen is the same venue's rule.
-  "POST /api/v1/venues/:id/closures": ok(async (ctx) => {
-    const { base, version } = await sharedAvailabilityVenue(ctx);
-    const idempotencyKey = `rls-sweep-1-${randomUUID()}`;
-    const closureRuleId = `rls-sweep-closure-${randomUUID()}`;
-    const closure = {
-      expectedVersion: version,
-      rule: {
-        id: closureRuleId,
-        kind: "closure",
-        targetKind: "venue",
-        startsOn: "2026-12-24",
-        endsOn: "2026-12-24",
-      },
-      decisions: [],
-    };
-    const saved = await asAdmin(ctx, {
-      method: "POST",
-      url: `${base}/closures`,
-      headers: { "idempotency-key": idempotencyKey },
-      payload: closure,
-    });
-    expectOk(saved, "admin closure");
-    const replayed = await asAdmin(ctx, {
-      method: "POST",
-      url: `${base}/closures`,
-      headers: { "idempotency-key": idempotencyKey },
-      payload: closure,
-    });
-    expect(JSON.parse(replayed.body), "replay returns the first result").toEqual(
-      JSON.parse(saved.body)
-    );
-    expectDenied(
-      await asMember(ctx, {
-        method: "POST",
-        url: `${AVAILABILITY_CONFIG_PREFIX}/${ctx.venueB.id}/closures`,
-        headers: { "idempotency-key": `${idempotencyKey}-b` },
-        payload: closure,
-      }),
-      "member venue B"
-    );
-  }),
-  // The batch save is the same transaction repeated per item, on the same disposable venue.
-  "POST /api/v1/venues/:id/closures/batch": ok(async (ctx) => {
-    const { base, version } = await sharedAvailabilityVenue(ctx);
-    const item = (date: string) => ({
-      rule: {
-        id: `rls-sweep-batch-${randomUUID()}`,
-        kind: "closure",
-        targetKind: "venue",
-        startsOn: date,
-        endsOn: date,
-      },
-      decisions: [],
-    });
-    const batch = { expectedVersion: version, items: [item("2026-12-26"), item("2026-12-27")] };
-    expectOk(
-      await asAdmin(ctx, {
-        method: "POST",
-        url: `${base}/closures/batch`,
-        headers: { "idempotency-key": `rls-sweep-4-${randomUUID()}` },
-        payload: batch,
-      }),
-      "admin batch"
-    );
-    expectDenied(
-      await asMember(ctx, {
-        method: "POST",
-        url: `${AVAILABILITY_CONFIG_PREFIX}/${ctx.venueB.id}/closures/batch`,
-        headers: { "idempotency-key": `rls-sweep-4b-${randomUUID()}` },
-        payload: batch,
-      }),
-      "member venue B"
-    );
-  }),
-  "DELETE /api/v1/venues/:id/closures/:ruleId": ok(async (ctx) => {
-    const { base, version } = await sharedAvailabilityVenue(ctx);
-    const reopenRuleId = `rls-sweep-reopen-${randomUUID()}`;
-    expectOk(
-      await asAdmin(ctx, {
-        method: "POST",
-        url: `${base}/closures`,
-        headers: { "idempotency-key": `rls-sweep-3-${randomUUID()}` },
-        payload: {
-          expectedVersion: version,
-          rule: {
-            id: reopenRuleId,
-            kind: "closure",
-            targetKind: "venue",
-            startsOn: "2026-12-25",
-            endsOn: "2026-12-25",
-          },
-          decisions: [],
-        },
-      }),
-      "admin closure"
-    );
-    expectOk(
-      await asAdmin(ctx, {
-        method: "DELETE",
-        url: `${base}/closures/${reopenRuleId}`,
-        payload: { tellCancelledGuests: false },
-      }),
-      "admin reopen"
-    );
-    expectDenied(
-      await asMember(ctx, {
-        method: "DELETE",
-        url: `${AVAILABILITY_CONFIG_PREFIX}/${ctx.venueB.id}/closures/${reopenRuleId}`,
-        payload: { tellCancelledGuests: false },
-      }),
-      "member venue B"
-    );
   }),
   // Read-only listings and a retry of a rule with no outcomes (enqueues
   // nothing), so they run against the shared venues; the member leg proves the
@@ -1365,71 +1225,6 @@ const availabilityFixtures: Record<string, RouteFixture> = {
     expectOk(await asMember(ctx, check(ctx.venueA.id)), "member venue A");
     expectDenied(await asMember(ctx, check(ctx.venueB.id)), "member venue B");
   }),
-  // Read-only, but Manager-gated like the save: the member leg proves the
-  // denial. Its stranded scan reads reservations under RLS.
-  "POST /api/v1/venues/:id/availability/preview": ok(async (ctx) => {
-    const request = (venueId: string) => ({
-      method: "POST" as const,
-      url: `${AVAILABILITY_CONFIG_PREFIX}/${venueId}/availability/preview`,
-      payload: {
-        draft: { changes: { upsert: {}, remove: {} }, scopeConflicts: "keep" },
-        scope: { from: "2026-10-01" },
-        focusDate: "2026-10-01",
-      },
-    });
-    const preview = await asAdmin(ctx, request(ctx.venueA.id));
-    expectOk(preview, "admin venue A");
-    expect(JSON.parse(preview.body).data.days).toHaveLength(30);
-    expectOk(await asAdmin(ctx, request(ctx.venueB.id)), "admin venue B");
-    expectDenied(await asMember(ctx, request(ctx.venueB.id)), "member venue B (not a member)");
-  }),
-  // The write lands only on a disposable venue: venue A's operating hours feed
-  // the hold and availability fixtures, and a save rewrites them. The member
-  // leg proves the denial; the Manager-role admission is pinned by
-  // `venue-scope-manager.test.ts`.
-  "PUT /api/v1/venues/:id/availability/config": ok(async (ctx) => {
-    const venueId = await createDisposableVenue(ctx);
-    const url = `${AVAILABILITY_CONFIG_PREFIX}/${venueId}/availability/config`;
-    const changes = sweepConfigChanges();
-    const saved = await asAdmin(ctx, {
-      method: "PUT",
-      url,
-      payload: { expectedVersion: 0, changes, scopeConflicts: "keep" },
-    });
-    expectOk(saved, "admin disposable venue");
-    // The rows, audit row and version bump landed under RLS: the read sees
-    // them, and a second save from the same stale version names the first.
-    const read = await asAdmin(ctx, { method: "GET", url });
-    expect(JSON.parse(read.body).data).toMatchObject({ version: 1, source: "rows" });
-    const stale = await asAdmin(ctx, {
-      method: "PUT",
-      url,
-      payload: { expectedVersion: 0, changes: { upsert: {}, remove: {} }, scopeConflicts: "keep" },
-    });
-    expect(stale.statusCode).toBe(409);
-    expect(JSON.parse(stale.body).winningChange.id).toBe(JSON.parse(saved.body).data.changeId);
-    // Another venue reusing those ids cannot see them (RLS), so the primary
-    // key refuses the write; that is a 422 naming the row, never a 500.
-    const otherVenue = await createDisposableVenue(ctx);
-    const reused = await asAdmin(ctx, {
-      method: "PUT",
-      url: `${AVAILABILITY_CONFIG_PREFIX}/${otherVenue}/availability/config`,
-      payload: { expectedVersion: 0, changes, scopeConflicts: "keep" },
-    });
-    expect(reused.statusCode, reused.body).toBe(422);
-    expect(JSON.parse(reused.body).issues[0]).toMatchObject({
-      path: "schedules[0].id",
-      code: "id_taken",
-    });
-    expectDenied(
-      await asMember(ctx, {
-        method: "PUT",
-        url: `${AVAILABILITY_CONFIG_PREFIX}/${ctx.venueB.id}/availability/config`,
-        payload: { expectedVersion: 0, changes: sweepConfigChanges(), scopeConflicts: "keep" },
-      }),
-      "member venue B"
-    );
-  }),
   "GET /api/v1/venues/:id/availability/changes": okAvailabilityByParam(
     (venueId) => `${AVAILABILITY_CONFIG_PREFIX}/${venueId}/availability/changes`
   ),
@@ -1438,41 +1233,28 @@ const availabilityFixtures: Record<string, RouteFixture> = {
   "POST /api/v1/venues/:id/availability/changes/:changeId/revert": ok(async (ctx) => {
     const { base: venueBase, version } = await sharedAvailabilityVenue(ctx);
     const base = `${venueBase}/availability`;
-    expectOk(
-      await asAdmin(ctx, {
-        method: "PUT",
-        url: `${base}/config`,
-        payload: {
-          expectedVersion: version,
-          changes: sweepConfigChanges({ alternate: true }),
-          scopeConflicts: "keep",
-        },
-      }),
-      "admin first save"
-    );
     const extra = `rls-sweep-vs-${randomUUID()}`;
     const second = await asAdmin(ctx, {
       method: "PUT",
-      url: `${base}/config`,
+      url: `${base}/v2/config`,
       payload: {
-        expectedVersion: version + 1,
+        expectedVersion: version,
         changes: {
           upsert: { venueServices: [{ id: extra, name: "Brunch", position: 1 }] },
           remove: {},
         },
-        scopeConflicts: "keep",
       },
     });
-    expectOk(second, "admin second save");
+    expectOk(second, "admin v2 save");
     const changeId = JSON.parse(second.body).data.changeId as string;
     const revert = (expectedVersion: number) => ({
       method: "POST" as const,
       url: `${base}/changes/${changeId}/revert`,
       payload: { expectedVersion },
     });
-    const reverted = await asAdmin(ctx, revert(version + 2));
+    const reverted = await asAdmin(ctx, revert(version + 1));
     expect(reverted.statusCode, reverted.body).toBe(200);
-    expect(JSON.parse(reverted.body).data.version).toBe(version + 3);
+    expect(JSON.parse(reverted.body).data.version).toBe(version + 2);
     // The inverse landed as rows under RLS, and the original now points at the revert.
     const history = await asAdmin(ctx, { method: "GET", url: `${base}/changes` });
     const items = JSON.parse(history.body).data.items as {
@@ -1482,7 +1264,7 @@ const availabilityFixtures: Record<string, RouteFixture> = {
     expect(items.find((i) => i.id === changeId)?.revertedById).toBe(
       JSON.parse(reverted.body).data.changeId
     );
-    const again = await asAdmin(ctx, revert(version + 3));
+    const again = await asAdmin(ctx, revert(version + 2));
     expect(again.statusCode).toBe(409);
     expect(JSON.parse(again.body).code).toBe("already-reverted");
     expectDenied(
@@ -1760,49 +1542,9 @@ async function sharedAvailabilityVenue(
   ctx: SweepContext
 ): Promise<{ base: string; version: number }> {
   const base = `${AVAILABILITY_CONFIG_PREFIX}/${ctx.venueC.id}`;
-  const read = await asAdmin(ctx, { method: "GET", url: `${base}/availability/config` });
+  const read = await asAdmin(ctx, { method: "GET", url: `${base}/availability/v2/config` });
   expectOk(read, "admin config read");
   return { base, version: JSON.parse(read.body).data.version as number };
-}
-
-/** A one-schedule, one-service week: the smallest config `validateConfig` accepts. Fresh ids per call (they are table-wide keys). `alternate` adds it as a non-regular schedule for a venue that already has a regular week. */
-function sweepConfigChanges(options: { alternate?: boolean } = {}) {
-  const alternate = options.alternate === true;
-  const id = (row: string) => `rls-sweep-${row}-${randomUUID()}`;
-  const [schedule, service] = [id("sch"), id("vs")];
-  return {
-    upsert: {
-      schedules: [
-        alternate
-          ? { id: schedule, name: "Alternate", kind: "alternate", isRegular: false }
-          : { id: schedule, name: "Regular", kind: "regular", isRegular: true },
-      ],
-      venueServices: [{ id: service, name: "Dinner", position: 0 }],
-      scheduleServices: [
-        {
-          id: id("ss"),
-          scheduleId: schedule,
-          venueServiceId: service,
-          opensAt: 1020,
-          lastSeatingAt: 1260,
-          closesAt: 1320,
-          seating: { version: 1, interval: 15 },
-          bookingTypes: ["online", "phone"],
-          weekdays: [],
-          dayHours: { version: 1, sets: [] },
-        },
-      ],
-      assignments: [
-        {
-          id: id("as"),
-          scheduleId: schedule,
-          weekdays: [0, 1, 2, 3, 4, 5, 6],
-          precedence: alternate ? 1 : 0,
-        },
-      ],
-    },
-    remove: {},
-  };
 }
 
 /** A minimal valid `TableShapeMetadata` for the positions/assign fixtures below. */

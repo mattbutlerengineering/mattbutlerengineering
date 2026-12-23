@@ -1,6 +1,6 @@
-import type { DateRule } from "@mbe/types";
+import type { AvailabilityBlock } from "@mbe/types";
 import { addDays } from "../../utils/service-day.js";
-import { buildCloseRule, validateClose, type CloseForm } from "./close-draft.js";
+import { buildCloseBlock, validateClose, type CloseForm } from "./close-draft.js";
 
 /** How long the Pause dialog pauses online booking for (availability-hub ux.md, "Pause"). */
 export type PauseChoice = "tonight" | "untilResume" | "untilDate";
@@ -62,10 +62,12 @@ export function pauseOnlineProblem(
   return problem === null || problem === "guestMessage" ? problem : "until";
 }
 
-/** The one rule the pause saves, or `null` while `pauseOnlineProblem` names a problem. */
-export function pauseOnlineRule(draft: PauseDraft, id: string, today: string): DateRule | null {
+/** The one block the pause saves, or `null` while `pauseOnlineProblem` names a problem. */
+export function pauseOnlineBlock(
+  draft: PauseDraft,
+  id: string,
+  today: string
+): AvailabilityBlock | null {
   if (pauseOnlineProblem(draft, today) !== null) return null;
-  const built = buildCloseRule(pauseOnlineForm(draft, today), id, today);
-  // The mark is what lets the pill and banner show this pause with its end, and Resume it.
-  return built && { ...built, origin: "pause" };
+  return buildCloseBlock(pauseOnlineForm(draft, today), id, today, new Map(), "pause");
 }

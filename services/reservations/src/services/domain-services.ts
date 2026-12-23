@@ -1,8 +1,8 @@
 import { availabilityService } from "./availability.js";
-import { availabilityConfigService } from "./availability-commit.js";
+import { availabilityConfigService } from "./availability-config.js";
 import { availabilityChangesService } from "./availability-changes.js";
 import { holidayDecisionService } from "./holiday-decision.js";
-import { closureImpactService } from "./closure-impact-store.js";
+import { closureImpactService } from "./closure-impact-v2.js";
 import type { ClosureNoticeService } from "./closure-notice-service.js";
 import type { ClosureCommandService, TonightCommandService } from "./closure-verbs.js";
 import { venueService, venueGroupService } from "./venue.js";

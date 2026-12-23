@@ -25,6 +25,34 @@ vi.mock("@mattbutlerengineering/rialto", async (importActual) => ({
   Button: ({ children, ...props }: { children: React.ReactNode } & Record<string, unknown>) => (
     <button {...props}>{children}</button>
   ),
+  Select: ({
+    label,
+    hint,
+    value,
+    onChange,
+    options = [],
+  }: {
+    label?: string;
+    hint?: string;
+    value?: string;
+    onChange?: (value: string) => void;
+    options?: Array<{ value: string; label: string }>;
+  }) => {
+    const id = label?.replace(/\s+/g, "-").toLowerCase() || "select";
+    return (
+      <div>
+        <label htmlFor={id}>{label}</label>
+        <select id={id} value={value ?? ""} onChange={(e) => onChange?.(e.target.value)}>
+          {options.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+        {hint && <p>{hint}</p>}
+      </div>
+    );
+  },
 }));
 
 vi.mock("./EventRequestForm.js", () => ({
@@ -555,6 +583,64 @@ describe("DatePartySelector", () => {
     it("keeps the contact note when there is no request path (staff flows)", () => {
       render(<DatePartySelector {...defaultProps} maxPartySize={10} partySize={24} />);
       expect(screen.getByText(/contact the venue directly/i)).toBeDefined();
+    });
+  });
+
+  describe("optional preferred time and acceptable window (#13119)", () => {
+    afterEach(() => cleanup());
+
+    it("hides the selectors when the caller does not opt in", () => {
+      render(<DatePartySelector {...defaultProps} selectedDate="2026-12-20" />);
+      expect(screen.queryByLabelText(/preferred time/i)).toBeNull();
+      expect(screen.queryByLabelText(/how close is good/i)).toBeNull();
+    });
+
+    it("defaults to Any time, keeps window hidden until a time is chosen, and explains fallback visibility", () => {
+      const onPreferredTimeChange = vi.fn();
+      const onAcceptableWindowMinutesChange = vi.fn();
+      render(
+        <DatePartySelector
+          {...defaultProps}
+          selectedDate="2026-12-20"
+          preferredTime={null}
+          acceptableWindowMinutes={30}
+          onPreferredTimeChange={onPreferredTimeChange}
+          onAcceptableWindowMinutesChange={onAcceptableWindowMinutesChange}
+        />
+      );
+
+      const timeSelect = screen.getByLabelText(/preferred time/i) as HTMLSelectElement;
+      expect(timeSelect.value).toBe("");
+      expect(screen.getByText(/still show every open time/i)).toBeDefined();
+      expect(screen.queryByLabelText(/how close is good/i)).toBeNull();
+
+      fireEvent.change(timeSelect, { target: { value: "19:00" } });
+      expect(onPreferredTimeChange).toHaveBeenCalledWith("19:00");
+    });
+
+    it("shows the acceptable window once a preferred time is selected and clears back to null", () => {
+      const onPreferredTimeChange = vi.fn();
+      const onAcceptableWindowMinutesChange = vi.fn();
+      render(
+        <DatePartySelector
+          {...defaultProps}
+          selectedDate="2026-12-20"
+          preferredTime="19:00"
+          acceptableWindowMinutes={30}
+          onPreferredTimeChange={onPreferredTimeChange}
+          onAcceptableWindowMinutesChange={onAcceptableWindowMinutesChange}
+        />
+      );
+
+      const windowSelect = screen.getByLabelText(/how close is good/i) as HTMLSelectElement;
+      expect(windowSelect.value).toBe("30");
+
+      fireEvent.change(windowSelect, { target: { value: "15" } });
+      expect(onAcceptableWindowMinutesChange).toHaveBeenCalledWith(15);
+
+      const timeSelect = screen.getByLabelText(/preferred time/i);
+      fireEvent.change(timeSelect, { target: { value: "" } });
+      expect(onPreferredTimeChange).toHaveBeenCalledWith(null);
     });
   });
 });

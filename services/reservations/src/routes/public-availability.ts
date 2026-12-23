@@ -1,7 +1,13 @@
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
-import { ANY_TIME_MINUTE, limitingReason, type NoSlotSearchKey } from "../services/lost-demand.js";
+import {
+  ANY_TIME_MINUTE,
+  limitingReason,
+  type MissOutcome,
+  type NoSlotSearchKey,
+} from "../services/lost-demand.js";
 import type { PublicAvailabilityDatesResponse, PublicMemberStatus } from "@mbe/types";
 import {
+  PUBLIC_AVAILABILITY_MAX_WINDOW_MINUTES,
   createProblemDetails,
   publicAvailabilityDatesQueryJsonSchema,
   publicAvailabilityDatesResponseJsonSchema,
@@ -18,20 +24,99 @@ import { bookingWindow } from "../services/slot-rules.js";
 const MAX_DATES_RANGE_DAYS = 60;
 /** Dates ignore party size, so the listing asks the engine as a party of two. */
 const DATES_LISTING_PARTY_SIZE = 2;
+const MINUTES_PER_DAY = 24 * 60;
+const MS_PER_DAY = 86_400_000;
+const HAS_EXPLICIT_OFFSET_RE = /(?:Z|[+-]\d{2}:?\d{2})$/i;
+const NAIVE_LOCAL_ISO_RE = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/;
+
+const localDateTimeFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function getLocalDateTimeFormatter(ianaTimezone: string): Intl.DateTimeFormat {
+  let formatter = localDateTimeFormatters.get(ianaTimezone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone: ianaTimezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    });
+    localDateTimeFormatters.set(ianaTimezone, formatter);
+  }
+  return formatter;
+}
+
+/** Resolves a slot timestamp (UTC ISO or naive venue-local ISO) to its venue-local civil date and minute. */
+function slotLocalDateAndMinute(
+  slotTime: string,
+  ianaTimezone: string
+): { date: string; minute: number } | null {
+  if (HAS_EXPLICIT_OFFSET_RE.test(slotTime)) {
+    const instant = new Date(slotTime);
+    if (Number.isNaN(instant.getTime())) return null;
+    const parts = getLocalDateTimeFormatter(ianaTimezone).formatToParts(instant);
+    const year = parts.find((p) => p.type === "year")?.value;
+    const month = parts.find((p) => p.type === "month")?.value;
+    const day = parts.find((p) => p.type === "day")?.value;
+    const hour = Number(parts.find((p) => p.type === "hour")?.value);
+    const minute = Number(parts.find((p) => p.type === "minute")?.value);
+    if (!year || !month || !day || Number.isNaN(hour) || Number.isNaN(minute)) return null;
+    return { date: `${year}-${month}-${day}`, minute: hour * 60 + minute };
+  }
+  const match = NAIVE_LOCAL_ISO_RE.exec(slotTime);
+  if (!match) return null;
+  const [, date, hh, mm] = match;
+  return { date: date!, minute: Number(hh) * 60 + Number(mm) };
+}
+
+function civilDayOffset(targetDate: string, baseDate: string): number {
+  const targetMs = Date.parse(`${targetDate}T00:00:00.000Z`);
+  const baseMs = Date.parse(`${baseDate}T00:00:00.000Z`);
+  return Math.round((targetMs - baseMs) / MS_PER_DAY);
+}
 
 /**
- * The minute (since local midnight) the guest asked for that had no slot, or
- * `ANY_TIME_MINUTE` when no time was named and the whole day had none; `null`
- * when the search was served. Slot times are `YYYY-MM-DDTHH:mm:ss` local.
+ * Classifies a public availability search for the Lost Demand Ledger (#9484, #13119):
+ * - Returns `null` when served (unspecified time with ≥1 open slot, or exact preferred time open).
+ * - Returns `ANY_TIME_MINUTE` + `"complete_miss"` when no time was named and the whole day had no slot.
+ * - Returns the venue-local requested minute + `"alternative"` when an exact miss has an open slot
+ *   within ±`windowMinutes`, or `"complete_miss"` otherwise.
  */
-function missedMinute(open: ReadonlyArray<{ time: string }>, time: string | undefined) {
-  if (time === undefined) return open.length === 0 ? ANY_TIME_MINUTE : null;
+function classifyMissedSearch(input: {
+  open: ReadonlyArray<{ time: string }>;
+  serviceDate: string;
+  time: string | undefined;
+  windowMinutes: number;
+  ianaTimezone: string;
+}): { requestedMinute: number; outcome: MissOutcome } | null {
+  const { open, serviceDate, time, windowMinutes, ianaTimezone } = input;
+  if (time === undefined) {
+    return open.length === 0
+      ? { requestedMinute: ANY_TIME_MINUTE, outcome: "complete_miss" }
+      : null;
+  }
   const [hours, minutes] = time.split(":").map(Number);
-  const requested = (hours ?? 0) * 60 + (minutes ?? 0);
-  const served = open.some(
-    (s) => Number(s.time.slice(11, 13)) * 60 + Number(s.time.slice(14, 16)) === requested
-  );
-  return served ? null : requested;
+  const requestedMinute = (hours ?? 0) * 60 + (minutes ?? 0);
+  const relativeMinutes: number[] = [];
+  for (const slot of open) {
+    const local = slotLocalDateAndMinute(slot.time, ianaTimezone);
+    if (!local) continue;
+    const dayOffset = civilDayOffset(local.date, serviceDate);
+    if (dayOffset < -1 || dayOffset > 1) continue;
+    relativeMinutes.push(dayOffset * MINUTES_PER_DAY + local.minute);
+  }
+  if (relativeMinutes.some((minute) => minute === requestedMinute)) {
+    return null;
+  }
+  const hasAlternative =
+    windowMinutes > 0 &&
+    relativeMinutes.some((minute) => Math.abs(minute - requestedMinute) <= windowMinutes);
+  return {
+    requestedMinute,
+    outcome: hasAlternative ? "alternative" : "complete_miss",
+  };
 }
 
 export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
@@ -120,7 +205,7 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
       },
       async (request, reply) => {
         const { slug } = request.params;
-        const { date, partySize, time, experienceId, sectionId } = request.query;
+        const { date, partySize, time, windowMinutes, experienceId, sectionId } = request.query;
 
         // ADR-026 §3.3 item 3: resolve via the SECURITY DEFINER function, then
         // run the rest of the lookup (venue re-fetch + slot generation) inside
@@ -147,6 +232,37 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
           return reply
             .status(400)
             .send(createProblemDetails(400, "Invalid Party Size", partySizeResult.error));
+        }
+
+        let parsedWindowMinutes = 0;
+        if (windowMinutes !== undefined) {
+          if (time === undefined) {
+            return reply
+              .status(400)
+              .send(
+                createProblemDetails(
+                  400,
+                  "Invalid Time Window",
+                  "windowMinutes requires a preferred time."
+                )
+              );
+          }
+          parsedWindowMinutes = Number(windowMinutes);
+          if (
+            !Number.isInteger(parsedWindowMinutes) ||
+            parsedWindowMinutes < 0 ||
+            parsedWindowMinutes > PUBLIC_AVAILABILITY_MAX_WINDOW_MINUTES
+          ) {
+            return reply
+              .status(400)
+              .send(
+                createProblemDetails(
+                  400,
+                  "Invalid Time Window",
+                  `windowMinutes must be an integer between 0 and ${PUBLIC_AVAILABILITY_MAX_WINDOW_MINUTES}.`
+                )
+              );
+          }
         }
 
         if (sectionId) {
@@ -188,20 +304,28 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
         const open = slots.filter((s) => s.available);
 
         // Fire-and-forget: a closed or paused day is not turned-away demand.
+        // Searches never grant permission to change a reservation.
         if (!notices.closure && !notices.bookingPaused) {
-          const requestedMinute = missedMinute(open, time);
-          if (requestedMinute !== null) {
+          const missed = classifyMissedSearch({
+            open,
+            serviceDate: date,
+            time,
+            windowMinutes: parsedWindowMinutes,
+            ianaTimezone: venue.ianaTimezone,
+          });
+          if (missed !== null) {
             recordLostDemand(
               {
                 venueId: venue.id,
                 date,
-                requestedMinute,
+                requestedMinute: missed.requestedMinute,
                 partySize: partySizeResult.value,
                 reason: limitingReason({
-                  requestedMinute,
+                  requestedMinute: missed.requestedMinute,
                   hasSeatings: demand?.hasSeatings ?? false,
                   refusals: demand?.refusals ?? [],
                 }),
+                outcome: missed.outcome,
               },
               request
             );

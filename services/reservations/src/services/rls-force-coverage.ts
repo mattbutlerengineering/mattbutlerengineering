@@ -77,13 +77,15 @@ function normalizeSql(sql: string): string {
   return stripSqlComments(sql).toLowerCase().replace(/\s+/g, " ");
 }
 
-function matchTables(sql: string, verb: "enable" | "force"): string[] {
+function matchTables(sql: string, verb: "enable" | "force" | "drop"): string[] {
   // Declared inside the function, not at module scope: these carry the `g` flag,
   // and a shared `lastIndex` across calls would silently skip matches.
   const pattern =
     verb === "enable"
       ? /alter table (?:only )?"?([a-z_][a-z0-9_]*)"? enable row level security/g
-      : /alter table (?:only )?"?([a-z_][a-z0-9_]*)"? force row level security/g;
+      : verb === "force"
+        ? /alter table (?:only )?"?([a-z_][a-z0-9_]*)"? force row level security/g
+        : /drop table (?:if exists )?"?([a-z_][a-z0-9_]*)"?/g;
   return [...sql.matchAll(pattern)].map((match) => match[1] as string);
 }
 
@@ -97,7 +99,8 @@ function matchTables(sql: string, verb: "enable" | "force"): string[] {
  *
  * `NO FORCE ROW LEVEL SECURITY` is not matched (the `no` sits between the table
  * name and `force`), so a later migration turning enforcement back off correctly
- * leaves the table unforced.
+ * leaves the table unforced. Tables removed by a later `DROP TABLE` are removed
+ * from both sets when `sqlFiles` are supplied in migration order.
  */
 export function parseRlsDeclarations(sqlFiles: readonly string[]): RlsDeclarations {
   const enabled = new Set<string>();
@@ -107,6 +110,10 @@ export function parseRlsDeclarations(sqlFiles: readonly string[]): RlsDeclaratio
     const sql = normalizeSql(raw);
     for (const table of matchTables(sql, "enable")) enabled.add(table);
     for (const table of matchTables(sql, "force")) forced.add(table);
+    for (const table of matchTables(sql, "drop")) {
+      enabled.delete(table);
+      forced.delete(table);
+    }
   }
 
   return { enabled, forced };

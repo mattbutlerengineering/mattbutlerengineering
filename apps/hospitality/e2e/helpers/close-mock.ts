@@ -2,16 +2,21 @@ import type { Page } from "@playwright/test";
 import { loadFixture } from "../api-mocks.js";
 
 /**
- * The stateful closure mock (F-close): `GET/PUT …/availability/config`, `…/availability/days`,
- * `…/closures/impact`, `…/closures/notice-preview`, `GET/POST …/closures` and the call-list, lifted
+/**
+ * The stateful closure mock (F-close): `GET/PUT …/availability/v2/config`, `…/availability/days`,
+ * `…/availability/v2/closures/impact`, `…/closures/notice-preview`, `GET …/closures`,
+ * `POST …/availability/v2/closures` and the call-list, lifted
  * out of `availability-close.spec.ts` so the Close scenarios (S5, S7) and the Pause scenario (S10)
  * share it. The config and days answer with the closure once its POST lands. Register it after
  * `mockApi` (the `mockedPage` fixture does): the last-registered route answers first.
  */
 
-/** The shape `GET …/availability/config` returns. */
+/** The shape `GET …/availability/v2/config` returns. */
 export interface AvailabilityConfigResponse {
-  readonly config: Record<string, unknown> & { readonly dateRules?: readonly unknown[] };
+  readonly config: Record<string, unknown> & {
+    readonly dateExceptions?: readonly unknown[];
+    readonly availabilityBlocks?: readonly unknown[];
+  };
   readonly version: number;
   readonly source: string;
 }
@@ -38,8 +43,18 @@ export interface CloseMockOptions {
   readonly connection?: CloseConnection;
 }
 
-/** The accepted POST body: the rule plus `expectedVersion`, `decisions` and the rest as sent. */
-export type SavedClosure = { readonly rule: unknown } & Record<string, unknown>;
+/** The accepted POST body: the V2 target plus `expectedVersion`, `decisions` and the rest as sent. */
+export type SavedClosure = {
+  readonly target: {
+    readonly kind: "exception" | "block";
+    readonly exception?: { readonly id: string; readonly startsOn: string };
+    readonly block?: {
+      readonly id: string;
+      readonly startsOn: string;
+      readonly targetKind: string;
+    };
+  };
+} & Record<string, unknown>;
 
 export interface CloseMock {
   readonly venueId: string;
@@ -57,22 +72,20 @@ const ALL_DAY_CLOSURE = { from: 0, to: 2880 };
 /** The venue `availability-close.spec.ts` was written against: Dinner every day, version 7. */
 export const DINNER_ONLY_CONFIG: AvailabilityConfigResponse = {
   config: {
-    schedules: [{ id: "regular", name: "Regular week", kind: "regular", isRegular: true }],
     venueServices: [{ id: "vs-dinner", name: "Dinner", position: 0 }],
-    scheduleServices: [
-      {
-        id: "ss-dinner",
-        scheduleId: "regular",
-        venueServiceId: "vs-dinner",
-        ...DINNER,
-        seating: { version: 1, interval: 15 },
-        bookingTypes: ["online", "phone"],
-      },
-    ],
-    assignments: [
-      { id: "as", scheduleId: "regular", weekdays: [0, 1, 2, 3, 4, 5, 6], precedence: 0 },
-    ],
-    dateRules: [],
+    weeklySchedules: [{ id: "regular", name: "Regular week", isDefault: true }],
+    weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+      id: `wss-dinner-${weekday}`,
+      weeklyScheduleId: "regular",
+      venueServiceId: "vs-dinner",
+      weekday,
+      ...DINNER,
+      seating: { version: 1, interval: 15 },
+      bookingTypes: ["online", "phone"],
+    })),
+    dateExceptions: [],
+    availabilityBlocks: [],
+    availabilityBlockTables: [],
   },
   version: 7,
   source: "rows",
@@ -115,12 +128,21 @@ export async function mockClosures(page: Page, options: CloseMockOptions = {}): 
     ...base,
     config: {
       ...base.config,
-      dateRules: [...(base.config.dateRules ?? []), ...(saved ? [saved.rule] : [])],
+      dateExceptions: [
+        ...(base.config.dateExceptions ?? []),
+        ...(saved?.target.kind === "exception" && saved.target.exception
+          ? [saved.target.exception]
+          : []),
+      ],
+      availabilityBlocks: [
+        ...(base.config.availabilityBlocks ?? []),
+        ...(saved?.target.kind === "block" && saved.target.block ? [saved.target.block] : []),
+      ],
     },
     version,
   });
 
-  await page.route(`${routeBase}/availability/config`, (route) => {
+  await page.route(`${routeBase}/availability/v2/config`, (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     return route.fulfill(json(configAnswer()));
   });
@@ -141,13 +163,13 @@ export async function mockClosures(page: Page, options: CloseMockOptions = {}): 
     );
     return route.fulfill(json(days));
   });
-  await page.route(`${routeBase}/closures/impact`, (route) => {
-    const rule = route.request().postDataJSON().rule as { startsOn: string; targetKind: string };
+  await page.route(`${routeBase}/availability/v2/closures/impact`, (route) => {
+    const target = (route.request().postDataJSON() as SavedClosure).target;
+    const isVenueTarget = target.kind === "exception" || target.block?.targetKind === "venue";
+    const startsOn =
+      target.kind === "exception" ? target.exception?.startsOn : target.block?.startsOn;
     const affected =
-      closeDate !== undefined &&
-      rule.startsOn === closeDate &&
-      rule.targetKind === "venue" &&
-      bookings > 0;
+      closeDate !== undefined && startsOn === closeDate && isVenueTarget && bookings > 0;
     const reservations = Array.from({ length: affected ? bookings : 0 }, (_, i) => ({
       id: `res-${i}`,
       startTime: `${closeDate}T${String(17 + (i % 5)).padStart(2, "0")}:30:00Z`,
@@ -196,8 +218,15 @@ export async function mockClosures(page: Page, options: CloseMockOptions = {}): 
   await page.route(`${routeBase}/closures`, (route) => {
     // The Special dates tab lists closure outcomes; none exist in these flows.
     if (route.request().method() === "GET") return route.fulfill(json([]));
-    const body = route.request().postDataJSON() as SavedClosure & { rule: { id: string } };
-    posts.push({ key: route.request().headers()["idempotency-key"], ruleId: body.rule.id });
+    return route.fallback();
+  });
+  await page.route(`${routeBase}/availability/v2/closures`, (route) => {
+    const body = route.request().postDataJSON() as SavedClosure;
+    const ruleId =
+      body.target.kind === "exception"
+        ? (body.target.exception?.id ?? "rule-1")
+        : (body.target.block?.id ?? "rule-1");
+    posts.push({ key: route.request().headers()["idempotency-key"], ruleId });
     // A known key answers with the stored result and changes nothing (closure-command.ts replayOf).
     if (saved === null) {
       saved = body;

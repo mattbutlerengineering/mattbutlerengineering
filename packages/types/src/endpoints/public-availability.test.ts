@@ -12,15 +12,71 @@ describe("publicAvailabilityEndpoints.list", () => {
     expect(Object.keys(def.responses).map(Number)).toEqual([200, 400, 404]);
   });
 
-  it("query: date and partySize required, time optional HH:mm", () => {
+  it("query: date and partySize required, time optional HH:mm, windowMinutes optional 0..240", () => {
     expect(def.query.safeParse({ date: "2026-06-15", partySize: "4" }).success).toBe(true);
     expect(def.query.safeParse({ date: "2026-06-15", partySize: "4", time: "19:30" }).success).toBe(
       true
     );
+    expect(
+      def.query.safeParse({
+        date: "2026-06-15",
+        partySize: "4",
+        time: "19:00",
+        windowMinutes: "30",
+      }).success
+    ).toBe(true);
+    expect(
+      def.query.safeParse({
+        date: "2026-06-15",
+        partySize: "4",
+        time: "19:00",
+        windowMinutes: "0",
+      }).success
+    ).toBe(true);
+    expect(
+      def.query.safeParse({
+        date: "2026-06-15",
+        partySize: "4",
+        time: "19:00",
+        windowMinutes: "240",
+      }).success
+    ).toBe(true);
     expect(def.query.safeParse({ date: "2026-06-15" }).success).toBe(false);
     expect(def.query.safeParse({ date: "2026-06-15", partySize: "4", time: "7pm" }).success).toBe(
       false
     );
+    expect(
+      def.query.safeParse({
+        date: "2026-06-15",
+        partySize: "4",
+        time: "19:00",
+        windowMinutes: "241",
+      }).success
+    ).toBe(false);
+    expect(
+      def.query.safeParse({
+        date: "2026-06-15",
+        partySize: "4",
+        time: "19:00",
+        windowMinutes: "-15",
+      }).success
+    ).toBe(false);
+    expect(
+      def.query.safeParse({
+        date: "2026-06-15",
+        partySize: "4",
+        time: "19:00",
+        windowMinutes: "abc",
+      }).success
+    ).toBe(false);
+    expect(
+      def.query.safeParse({
+        date: "2026-06-15",
+        partySize: "4",
+        time: "19:00",
+        windowMinutes: "030",
+      }).success
+    ).toBe(false);
   });
 
   it("200 wire body carries data plus the optional closure, bookingPaused and waitlistTimes", () => {

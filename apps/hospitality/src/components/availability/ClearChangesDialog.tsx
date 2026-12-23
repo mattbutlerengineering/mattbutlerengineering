@@ -1,50 +1,67 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, ConfirmDialog, Dialog } from "@mattbutlerengineering/rialto";
-import type { AvailabilityConfigState } from "@mbe/types";
+import type { AvailabilityConfigV2State } from "@mbe/types";
 import { useAvailabilityUndo } from "../../hooks/useAvailabilityUndo.js";
-import { refusalSentence, useAvailabilitySaver } from "./availability-saver.js";
-import { buildClearChanges, ownSingleDateRules } from "./selection-actions.js";
+import { useSaveAvailabilityConfigV2 } from "../../hooks/useAvailabilityV2.js";
+import { describeApiError } from "../../lib/describe-api-error.js";
 
 export interface ClearChangesDialogProps {
   readonly open: boolean;
   readonly venueId: string;
-  readonly state: AvailabilityConfigState;
+  readonly state: AvailabilityConfigV2State;
   readonly dates: readonly string[];
   readonly onClose: () => void;
   /** The change was saved; the caller drops the selection. */
   readonly onFinished: () => void;
 }
 
+/** Finds live single-date `DateException`s whose date is in `dates`. */
+export function singleDateExceptionsFor(
+  config: AvailabilityConfigV2State["config"],
+  dates: readonly string[]
+) {
+  const picked = new Set(dates);
+  return config.dateExceptions.filter(
+    (ex) => !ex.deletedAt && ex.startsOn === ex.endsOn && picked.has(ex.startsOn)
+  );
+}
+
 /**
- * Clear changes (ux.md F-MS): the selected dates drop their own hours changes and follow their
- * schedule again. Asks first, then offers Undo. A refusal replaces the question with an error
- * Alert in a dialog of its own, so it can be re-read until closed (ADR-057), not a toast.
+ * Clear changes: selected dates drop their own single-date exceptions and follow their schedule
+ * again. Asks first, then offers Undo.
  */
 export function ClearChangesDialog(props: ClearChangesDialogProps) {
   const { open, venueId, state, dates, onClose, onFinished } = props;
   const { t } = useTranslation();
   const [refusal, setRefusal] = useState<string | null>(null);
   const offerUndo = useAvailabilityUndo();
-  const saver = useAvailabilitySaver(venueId, {
-    offerUndo: (title, saved) => offerUndo({ venueId, saved, title }),
-  });
+  const saveV2 = useSaveAvailabilityConfigV2();
 
-  // Only dates with an own change of theirs are touched; say that number, not the selection's.
-  const changing = new Set(ownSingleDateRules(state.config, dates).map((r) => r.startsOn)).size;
+  const matching = singleDateExceptionsFor(state.config, dates);
+  const changing = new Set(matching.map((ex) => ex.startsOn)).size;
 
   const confirm = async () => {
-    const result = await saver.save({
-      changes: buildClearChanges(state.config, dates),
-      baseVersion: state.version,
-      scopeConflicts: "replace",
-      undoTitle: t("availability.selection.clearDialog.saved", { count: changing }),
-    });
-    if (result.kind === "saved") {
+    try {
+      const saved = await saveV2.mutateAsync({
+        venueId,
+        body: {
+          expectedVersion: state.version,
+          changes: {
+            upsert: {},
+            remove: { dateExceptions: matching.map((ex) => ex.id) },
+          },
+        },
+      });
+      offerUndo({
+        venueId,
+        saved,
+        title: t("availability.selection.clearDialog.saved", { count: changing }),
+      });
       onFinished();
-      return;
+    } catch (error) {
+      setRefusal(describeApiError(error, t).detail);
     }
-    setRefusal(refusalSentence(result, t));
   };
 
   const closeRefusal = () => {

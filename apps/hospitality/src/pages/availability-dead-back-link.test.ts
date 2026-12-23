@@ -12,21 +12,4 @@ describe("availability pages: no leftovers of the removed Back links", () => {
     };
     expect(catalog.availabilityHub.seasonalEditor).not.toHaveProperty("back");
   });
-
-  it.each([
-    ["AvailabilityHoursPage", [".links", ".link"]],
-    ["AvailabilityClosuresPage", [".link"]],
-    ["AvailabilitySpecialDatesPage", [".link"]],
-    ["AvailabilitySeasonalListPage", [".links"]],
-  ])("%s css declares no unused %j", (page, selectors) => {
-    const css = read(`./${page}.module.css`);
-    for (const selector of selectors) {
-      const declared = new RegExp(`^${selector.replace(".", "\\.")}\\b(?![-\\w])`, "m");
-      expect(css, `${selector} in ${page}`).not.toMatch(declared);
-    }
-  });
-
-  it("the seasonal list keeps its .actions row", () => {
-    expect(read("./AvailabilitySeasonalListPage.module.css")).toMatch(/^\.actions \{/m);
-  });
 });

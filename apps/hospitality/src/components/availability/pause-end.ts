@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import type { DateRule } from "@mbe/types";
+import type { AvailabilityBlock } from "@mbe/types";
 import type { VenueFormat } from "../../hooks/useVenueFormat.js";
 
 /** When a shown pause ends: with no end, with the service day, or after a later last date. */
@@ -9,12 +9,12 @@ export type PauseEnd =
   | { readonly kind: "date"; readonly date: string };
 
 /**
- * `shownOnlinePause` only returns a rule that is open-ended or marked and not past its last date,
+ * `shownOnlinePause` only returns a block that is open-ended or marked and not past its last date,
  * so a last date of today or earlier is the night in progress: it ends tomorrow.
  */
-export function pauseEnd(rule: DateRule, today: string): PauseEnd {
-  if (rule.endsOn === null || rule.endsOn === undefined) return { kind: "open" };
-  return rule.endsOn <= today ? { kind: "tomorrow" } : { kind: "date", date: rule.endsOn };
+export function pauseEnd(block: Pick<AvailabilityBlock, "endsOn">, today: string): PauseEnd {
+  if (block.endsOn === null || block.endsOn === undefined) return { kind: "open" };
+  return block.endsOn <= today ? { kind: "tomorrow" } : { kind: "date", date: block.endsOn };
 }
 
 /** "Until tomorrow" / "Until Fri, Nov 20" / "No end date", for the pill and banner. */
