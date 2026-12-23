@@ -412,7 +412,7 @@ describe("reportApiError", () => {
     it("strips query strings and fragments from path in apiValidation context so capability tokens never reach Sentry", () => {
       const scope = { setContext: vi.fn(), setTag: vi.fn() };
       mockWithScope.mockImplementation((cb: (s: typeof scope) => void) => cb(scope));
-      const token = "d2FpdGxpc3Q6ZW50cnk6dmVudWU6MTIzNDU2OmFiY2RlZjAxMjM0NTY3ODk";
+      const token = "example-token-waitlist-123";
       const error = Object.assign(new Error("Validation failed"), {
         name: "ApiValidationError" as const,
         method: "GET",
@@ -451,7 +451,7 @@ describe("reportApiError", () => {
   });
 
   it("strips query strings and fragments from path in breadcrumbs so capability tokens never reach Sentry", () => {
-    const token = "cmVzZXJ2YXRpb246YWJjOmd1ZXN0QGV4YW1wbGUuY29tOjE3MDAwMDAwMDA6ZGVhZGJlZWY";
+    const token = "example-token-manage-456";
     const error = makeError({
       statusCode: 500,
       method: "GET",
