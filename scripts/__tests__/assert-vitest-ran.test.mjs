@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { resolve, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertSuitesRan } from "../assert-vitest-ran.mjs";
+import { discoverRlsIntegrationSuites } from "../discover-rls-integration-suites.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
@@ -73,24 +74,25 @@ describe("assertSuitesRan (#5369)", () => {
 });
 
 describe("ci.yml — RLS integration job wiring (#5369)", () => {
-  it("runs the RLS integration suites against a non-superuser owner role", () => {
-    expect(CI_WORKFLOW).toContain("src/routes/rls-owner-enforcement.integration.test.ts");
-    expect(CI_WORKFLOW).toContain("src/routes/rls-isolation.integration.test.ts");
+  it("runs the RLS integration suites against a non-superuser owner role via auto-discovery (#13167)", () => {
+    expect(CI_WORKFLOW).toContain("scripts/discover-rls-integration-suites.mjs");
+    expect(CI_WORKFLOW).toContain("CREATEROLE");
+    const suites = discoverRlsIntegrationSuites(resolve(ROOT, "services/reservations"));
+    expect(suites).toContain("src/routes/rls-owner-enforcement.integration.test.ts");
+    expect(suites).toContain("src/routes/rls-isolation.integration.test.ts");
     // PR 2's route-sweep suite: a real buildApp() against the same owner
     // role, injecting every registered route under RLS_CONTEXT_MODE=throw.
-    expect(CI_WORKFLOW).toContain("src/routes/rls-route-sweep.integration.test.ts");
-    expect(CI_WORKFLOW).toContain("CREATEROLE");
+    expect(suites).toContain("src/routes/rls-route-sweep.integration.test.ts");
   });
 
   it("runs EVERY DATABASE_URL-gated suite in the service, not just the ones that were noticed", () => {
     // The whole point of this job is that a `describe.skipIf(!DATABASE_URL)`
     // suite reads as passing while running nothing. A suite gated that way
-    // and absent from this job's file list is in exactly the state the job
+    // and absent from this job's discovery is in exactly the state the job
     // exists to end — `lapsed-guest-cron.rls.integration.test.ts` was that
     // case, and `rls-route-sweep.integration.test.ts` (PR 2) is the fourth.
-    // Discovered by reading the service, so a fifth such suite added later
-    // fails here instead of silently never running.
-    const serviceRoot = resolve(ROOT, "services/reservations/src");
+    const reservationsRoot = resolve(ROOT, "services/reservations");
+    const serviceRoot = resolve(reservationsRoot, "src");
     const gated = [];
 
     const walk = (dir) => {
@@ -99,18 +101,22 @@ describe("ci.yml — RLS integration job wiring (#5369)", () => {
         if (entry.isDirectory()) {
           walk(full);
         } else if (entry.name.endsWith(".test.ts")) {
-          if (/describe\.skipIf\(\s*!\s*DATABASE_URL\s*\)/.test(readFileSync(full, "utf8"))) {
-            gated.push(relative(resolve(ROOT, "services/reservations"), full));
+          if (
+            /describe\.skipIf\(\s*!\s*(?:process\.env\.)?DATABASE_URL\s*\)/.test(
+              readFileSync(full, "utf8")
+            )
+          ) {
+            gated.push(relative(reservationsRoot, full));
           }
         }
       }
     };
     walk(serviceRoot);
 
+    const discovered = discoverRlsIntegrationSuites(reservationsRoot);
     expect(gated.length).toBeGreaterThan(0);
-    for (const suite of gated) {
-      expect(CI_WORKFLOW, `${suite} is DATABASE_URL-gated but never runs`).toContain(suite);
-    }
+    expect(discovered).toEqual(gated.sort());
+    expect(CI_WORKFLOW).toContain("node scripts/discover-rls-integration-suites.mjs");
   });
 
   it("asserts on the same report path the vitest step writes", () => {
