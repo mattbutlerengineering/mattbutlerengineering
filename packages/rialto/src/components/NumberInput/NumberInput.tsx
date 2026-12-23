@@ -299,6 +299,10 @@ export const NumberInput = forwardRef<HTMLDivElement, NumberInputProps>(
             <input
               {...field.controlProps}
               type="text"
+              role="spinbutton"
+              aria-valuenow={typeof live === "number" && Number.isFinite(live) ? live : undefined}
+              aria-valuemin={min}
+              aria-valuemax={max}
               inputMode={stepPrecision(step) === 0 ? "numeric" : "decimal"}
               className={styles.input}
               value={shown}

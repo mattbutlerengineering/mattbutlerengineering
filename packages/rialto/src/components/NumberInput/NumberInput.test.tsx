@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import { axe } from "vitest-axe";
 
 import { NumberInput } from "./NumberInput";
 
@@ -447,5 +448,39 @@ describe("NumberInput — snap to step on commit", () => {
     fireEvent.blur(input);
     expect(onChange).toHaveBeenLastCalledWith(3.5);
     expect(input.value).toBe("3.5");
+  });
+});
+
+describe("NumberInput — spinbutton ARIA semantics", () => {
+  it("exposes role=spinbutton and aria-valuenow matching value and valid draft", () => {
+    render(<NumberInput label="Quantity" value={5} min={1} max={10} onChange={noop} />);
+    const spinbutton = screen.getByRole("spinbutton", { name: "Quantity" });
+    expect(spinbutton).toHaveAttribute("aria-valuenow", "5");
+
+    fireEvent.change(spinbutton, { target: { value: "8" } });
+    expect(spinbutton).toHaveAttribute("aria-valuenow", "8");
+  });
+
+  it("exposes aria-valuemin and aria-valuemax when provided and omits them when undefined", () => {
+    const { rerender } = render(
+      <NumberInput label="Quantity" value={5} min={1} max={10} onChange={noop} />
+    );
+    const spinbutton = screen.getByRole("spinbutton", { name: "Quantity" });
+    expect(spinbutton).toHaveAttribute("aria-valuemin", "1");
+    expect(spinbutton).toHaveAttribute("aria-valuemax", "10");
+
+    rerender(<NumberInput label="Quantity" value={5} onChange={noop} />);
+    expect(spinbutton).not.toHaveAttribute("aria-valuemin");
+    expect(spinbutton).not.toHaveAttribute("aria-valuemax");
+  });
+
+  it("passes axe with spinbutton attributes", async () => {
+    const { container } = render(
+      <NumberInput label="Quantity" value={5} min={1} max={10} onChange={noop} />
+    );
+    const results = await axe(container, {
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(results).toHaveNoViolations();
   });
 });
