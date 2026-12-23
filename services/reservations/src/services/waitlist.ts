@@ -288,8 +288,9 @@ export const waitlistService = {
           expiresAt: new Date(notifiedAt.getTime() + NOTIFY_CLAIM_WINDOW_MS),
         },
       });
-    } catch {
-      return null;
+    } catch (err) {
+      if (isRecordNotFound(err)) return null;
+      throw err;
     }
     // The notified party left the waiting queue: close the gap behind it.
     await recalculateVenuePositions(entry.venueId, onImproved);
@@ -307,8 +308,9 @@ export const waitlistService = {
         where: { id, status: "notified" },
         data: { status: "waiting", notifiedAt: null, expiresAt: null },
       });
-    } catch {
-      return null;
+    } catch (err) {
+      if (isRecordNotFound(err)) return null;
+      throw err;
     }
     await recalculateVenuePositions(entry.venueId);
     return entry;
@@ -321,8 +323,9 @@ export const waitlistService = {
         where: { id, status: "notified" },
         data: { status: "expired" },
       });
-    } catch {
-      return null;
+    } catch (err) {
+      if (isRecordNotFound(err)) return null;
+      throw err;
     }
   },
 };
