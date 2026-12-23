@@ -2,6 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { render, screen } from "@testing-library/react";
 import { axe } from "vitest-axe";
+import { RialtoLocaleProvider } from "../../i18n/RialtoLocaleProvider";
+import { esMX } from "../../i18n/locales/es-MX";
+import { frCA } from "../../i18n/locales/fr-CA";
 import { Timeline, type TimelineEvent } from "./Timeline";
 
 const events: TimelineEvent[] = [
@@ -196,6 +199,64 @@ describe("Timeline", () => {
         expect(connector).toMatch(/margin-inline:\s*auto/);
         expect(connector).not.toMatch(/translateX|left:|right:/);
       });
+    });
+  });
+
+  describe("status announcements and localization", () => {
+    it("exposes localized status text for each event and hides the visual node from assistive tech", () => {
+      render(<Timeline events={events} />);
+      const items = screen.getAllByRole("listitem");
+      expect(items[0]).toHaveTextContent("Completed");
+      expect(items[1]).toHaveTextContent("Active");
+      expect(items[2]).toHaveTextContent("Error");
+      expect(items[3]).toHaveTextContent("Upcoming");
+      items.forEach((item) => {
+        const node = item.querySelector("[class*='node']");
+        expect(node).toHaveAttribute("aria-hidden", "true");
+      });
+    });
+
+    it("defaults omitted status announcement to Upcoming", () => {
+      render(<Timeline events={[{ title: "Queued" }]} />);
+      expect(screen.getByRole("listitem")).toHaveTextContent("Upcoming");
+    });
+
+    it("localizes status announcements in es-MX and fr-CA", () => {
+      const { rerender } = render(
+        <RialtoLocaleProvider locale="es-MX" messages={esMX}>
+          <Timeline events={events} />
+        </RialtoLocaleProvider>
+      );
+      let items = screen.getAllByRole("listitem");
+      expect(items[0]).toHaveTextContent("Completado");
+      expect(items[1]).toHaveTextContent("Activo");
+      expect(items[2]).toHaveTextContent("Error");
+      expect(items[3]).toHaveTextContent("Próximo");
+
+      rerender(
+        <RialtoLocaleProvider locale="fr-CA" messages={frCA}>
+          <Timeline events={events} />
+        </RialtoLocaleProvider>
+      );
+      items = screen.getAllByRole("listitem");
+      expect(items[0]).toHaveTextContent("Terminé");
+      expect(items[1]).toHaveTextContent("En cours");
+      expect(items[2]).toHaveTextContent("Erreur");
+      expect(items[3]).toHaveTextContent("À venir");
+    });
+  });
+
+  describe("stable event keys", () => {
+    it("preserves listitem DOM nodes across reorders when events have ids", () => {
+      const first: TimelineEvent = { id: "e1", title: "Seated", status: "completed" };
+      const second: TimelineEvent = { id: "e2", title: "Ordered", status: "active" };
+      const { rerender } = render(<Timeline events={[first, second]} />);
+      const [initialFirst, initialSecond] = screen.getAllByRole("listitem");
+
+      rerender(<Timeline events={[second, first]} />);
+      const [reorderedFirst, reorderedSecond] = screen.getAllByRole("listitem");
+      expect(reorderedFirst).toBe(initialSecond);
+      expect(reorderedSecond).toBe(initialFirst);
     });
   });
 

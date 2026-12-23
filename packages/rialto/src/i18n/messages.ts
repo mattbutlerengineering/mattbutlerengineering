@@ -55,6 +55,14 @@ export interface GuestRiskMessages {
   readonly risky: string;
 }
 
+/** Timeline event status words announced to assistive technology. */
+export interface TimelineStatusMessages {
+  readonly completed: string;
+  readonly active: string;
+  readonly upcoming: string;
+  readonly error: string;
+}
+
 /**
  * Every user-visible string Rialto renders by itself, as one typed dictionary
  * (ADR-028). en-US is the inline default; other locales ship as their own
@@ -139,6 +147,8 @@ export interface RialtoMessages {
   readonly wizardSubmitFailed: string;
   /** Accessible name of the Timeline list. */
   readonly timeline: string;
+  /** Visually hidden status labels announced for each Timeline event. */
+  readonly timelineStatus: TimelineStatusMessages;
   /** Accessible name of the Sidebar nav. */
   readonly sidebarNavigation: string;
   /** Sidebar toggle while collapsed. */
@@ -562,6 +572,12 @@ export const enUS: RialtoMessages = {
   wizardStepAnnouncement: (current, total, title) => `Step ${current} of ${total}: ${title}`,
   wizardSubmitFailed: "We could not submit this. Try again.",
   timeline: "Timeline",
+  timelineStatus: {
+    completed: "Completed",
+    active: "Active",
+    upcoming: "Upcoming",
+    error: "Error",
+  },
   sidebarNavigation: "Sidebar navigation",
   expandSidebar: "Expand sidebar",
   collapseSidebar: "Collapse sidebar",

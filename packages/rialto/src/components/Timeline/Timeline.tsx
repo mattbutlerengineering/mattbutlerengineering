@@ -1,5 +1,6 @@
 import { forwardRef } from "react";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
+import { VisuallyHidden } from "../VisuallyHidden";
 import { cn } from "../../utils/class-composer";
 import styles from "./Timeline.module.css";
 
@@ -15,6 +16,8 @@ import styles from "./Timeline.module.css";
  * };
  */
 export interface TimelineEvent {
+  /** Optional stable identifier used as the React list key when events reorder. */
+  id?: string;
   title: string;
   description?: string;
   timestamp?: string;
@@ -60,10 +63,11 @@ export const Timeline = forwardRef<HTMLDivElement, TimelineProps>(
           );
 
           return (
-            <div key={i} className={itemClass} role="listitem">
+            <div key={event.id ?? i} className={itemClass} role="listitem">
               <span className={styles.timestamp}>{event.timestamp ?? ""}</span>
               <div className={styles.track}>
-                <span className={styles.node} />
+                <span className={styles.node} aria-hidden="true" />
+                <VisuallyHidden>{messages.timelineStatus[status]}</VisuallyHidden>
                 {/* Only between two events: the last (or only) one never gets a stub (F31). */}
                 {i < events.length - 1 && (
                   <span
