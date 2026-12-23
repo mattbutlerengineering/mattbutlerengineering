@@ -184,6 +184,34 @@ describe("AddTableDialog", () => {
     });
   });
 
+  it("ignores duplicate submissions while adding a table is in flight and allows retry after failure", async () => {
+    let rejectFirst!: (reason?: unknown) => void;
+    const firstAttempt = new Promise<void>((_, reject) => {
+      rejectFirst = reject;
+    });
+    const onSubmit = vi
+      .fn()
+      .mockImplementationOnce(() => firstAttempt)
+      .mockResolvedValueOnce(undefined);
+    render(<AddTableDialog {...defaultProps} onSubmit={onSubmit} />);
+
+    fireEvent.change(screen.getByLabelText(/Table Name/), { target: { value: "Table 1" } });
+    const button = screen.getByRole("button", { name: "Add Table" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+
+    rejectFirst(new Error("Network error"));
+    await screen.findByRole("alert");
+
+    fireEvent.click(screen.getByRole("button", { name: "Add Table" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
+  });
+
   it("submits with circle shape dimensions", async () => {
     render(<AddTableDialog {...defaultProps} />);
     await userEvent.type(screen.getByLabelText(/Table Name/), "Round Top");

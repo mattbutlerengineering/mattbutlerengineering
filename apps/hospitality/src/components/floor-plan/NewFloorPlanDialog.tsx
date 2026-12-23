@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog, Input, Text } from "@mattbutlerengineering/rialto";
@@ -45,6 +45,7 @@ export function NewFloorPlanDialog({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selection, setSelection] = useState<TemplateSelection>(DEFAULT_SELECTION);
+  const submittingRef = useRef(false);
 
   const {
     register,
@@ -55,6 +56,8 @@ export function NewFloorPlanDialog({
   });
 
   const onSubmit = async (data: NewFloorPlanFormData) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setIsSubmitting(true);
     setError(null);
 
@@ -69,6 +72,7 @@ export function NewFloorPlanDialog({
     } catch (err) {
       setError(describeApiError(err, t).detail);
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -102,7 +106,12 @@ export function NewFloorPlanDialog({
         </div>
       )}
 
-      <form id={FORM_ID} noValidate onSubmit={handleSubmit(onSubmit)} className={styles.form}>
+      <form
+        id={FORM_ID}
+        noValidate
+        onSubmit={(e) => handleSubmit(onSubmit)(e)}
+        className={styles.form}
+      >
         <div className={styles.fieldGroup}>
           <label htmlFor="floor-plan-name" className={styles.label}>
             {t("floorPlan.newDialog.name")} <Text className={styles.required}>*</Text>

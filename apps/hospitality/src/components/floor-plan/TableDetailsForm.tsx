@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Button, Checkbox, Input, Select, Text } from "@mattbutlerengineering/rialto";
@@ -72,6 +72,7 @@ export function TableDetailsForm({
   const [features, setFeatures] = useState<TableFeature[]>(seeded.features);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const submittingRef = useRef(false);
 
   const {
     register,
@@ -98,6 +99,7 @@ export function TableDetailsForm({
   }, [hasChanges, onDirtyChange]);
 
   const onFormSubmit = async (values: TextFieldValues) => {
+    if (submittingRef.current) return;
     const current: TableDetailsFormValues = { ...values, isActive, sectionId, features };
     const changes = buildTableUpdate(initial, current, currency);
 
@@ -109,6 +111,7 @@ export function TableDetailsForm({
       return;
     }
 
+    submittingRef.current = true;
     setIsSubmitting(true);
     setSubmitError(null);
     try {
@@ -118,12 +121,13 @@ export function TableDetailsForm({
     } catch (err) {
       setSubmitError(describeApiError(err, t).detail);
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
 
   return (
-    <form noValidate onSubmit={handleSubmit(onFormSubmit)} className={styles.form}>
+    <form noValidate onSubmit={(e) => handleSubmit(onFormSubmit)(e)} className={styles.form}>
       {submitError && <div className={styles.errorBanner}>{submitError}</div>}
 
       <Input
