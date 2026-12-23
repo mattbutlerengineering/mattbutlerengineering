@@ -16,6 +16,15 @@ function matches(row: Row, where: Row = {}): boolean {
     if (key === "AND" && Array.isArray(cond)) {
       return cond.every((sub) => matches(row, sub));
     }
+    if (key === "OR" && Array.isArray(cond)) {
+      return cond.some((sub) => matches(row, sub));
+    }
+    if (key === "combination" && cond && typeof cond === "object") {
+      const members = row.combination?.members;
+      const some = cond.members?.some;
+      if (!Array.isArray(members) || !some) return false;
+      return members.some((m: Row) => matches(m, some));
+    }
     if (!(key in row)) return true;
     const v = row[key];
     if (cond && typeof cond === "object" && !(cond instanceof Date)) {
@@ -587,6 +596,85 @@ describe("eventWindow and time-windowed holds (#12878)", () => {
 
     expect(m.deposits.refundCaptured).toHaveBeenCalledWith("dep1");
     expect(m.deposits.refund).not.toHaveBeenCalled();
+  });
+
+  it("conflicts when an arrangement table belongs to a combination reservation", async () => {
+    seed([proposal("p1", TOKEN_A, ["t2", "t3"], { startTime: "18:00", endTime: "22:00" })]);
+    state.reservations.push({
+      id: "combo-1",
+      venueId: "venue-1",
+      tableId: "t1",
+      combination: { members: [{ tableId: "t1" }, { tableId: "t2" }] },
+      date: new Date("2027-01-15T00:00:00.000Z"),
+      startTime: new Date("2027-01-16T00:00:00.000Z"),
+      endTime: new Date("2027-01-16T02:00:00.000Z"),
+      status: "CONFIRMED",
+      eventId: null,
+      createdAt: NOW,
+    });
+    const m = makeDeps();
+
+    expect((await acceptProposal(TOKEN_A, m.deps, NOW)).kind).toBe("conflict");
+  });
+
+  it("checks combination members when looking for conflicting reservation holds", async () => {
+    seed([proposal("p1", TOKEN_A, ["t2", "t3"], { startTime: "18:00", endTime: "22:00" })]);
+    const holdFindFirst = vi.mocked(tx.reservationHold.findFirst);
+    holdFindFirst.mockResolvedValueOnce({ id: "hold-combo" });
+    const m = makeDeps();
+
+    expect((await acceptProposal(TOKEN_A, m.deps, NOW)).kind).toBe("conflict");
+    expect(holdFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          OR: [
+            { tableId: { in: ["t2", "t3"] } },
+            { combination: { members: { some: { tableId: { in: ["t2", "t3"] } } } } },
+          ],
+        }),
+      })
+    );
+  });
+
+  it.each(["applied", "held"] as const)(
+    "refunds and returns conflict when acceptProposal replay loses the hold (%s deposit)",
+    async (depositStatus) => {
+      const m = makeDeps();
+      await acceptProposal(TOKEN_A, m.deps, NOW);
+      const eventId = state.proposals[0]!.eventId as string;
+      const anchorId = state.reservations[0]!.id as string;
+      m.depositRows[0]!.status = depositStatus;
+
+      let replayReads = 0;
+      vi.mocked(m.deposits.getByReservationId).mockImplementation(async (id: string) => {
+        replayReads += 1;
+        // On the replay's second read (right before finalizeEventAccept), the hold is lost.
+        if (replayReads === 2 && id === anchorId) {
+          for (const r of state.reservations) {
+            if (r.eventId === eventId) r.status = "CANCELLED";
+          }
+        }
+        return (m.depositRows.find((d) => d.reservationId === id) ?? null) as never;
+      });
+
+      const outcome = await acceptProposal(TOKEN_A, m.deps, NOW);
+
+      expect(outcome).toEqual({ kind: "conflict" });
+      if (depositStatus === "applied") {
+        expect(m.deposits.refundCaptured).toHaveBeenCalledWith("dep1");
+        expect(m.deposits.refund).not.toHaveBeenCalled();
+      } else {
+        expect(m.deposits.refund).toHaveBeenCalledWith("dep1");
+        expect(m.deposits.refundCaptured).not.toHaveBeenCalled();
+      }
+    }
+  );
+
+  it("returns conflict instead of throwing when a proposal has an empty table arrangement", async () => {
+    seed([proposal("p1", TOKEN_A, [])]);
+    const m = makeDeps();
+
+    expect((await acceptProposal(TOKEN_A, m.deps, NOW)).kind).toBe("conflict");
   });
 });
 

@@ -234,9 +234,15 @@ async function anyTableTaken(
   for (const tableId of [...tableIds].sort()) {
     await tx.$executeRaw(tableAdvisoryLockSql(tableId));
   }
+  const tableConflictWhere = {
+    OR: [
+      { tableId: { in: tableIds } },
+      { combination: { members: { some: { tableId: { in: tableIds } } } } },
+    ],
+  };
   const booked = await tx.reservation.findFirst({
     where: {
-      tableId: { in: tableIds },
+      ...tableConflictWhere,
       date: serviceDays,
       status: { notIn: [...NOT_BOOKED_STATUSES] },
       ...overlapWindow(startTime, endTime),
@@ -246,7 +252,7 @@ async function anyTableTaken(
   if (booked) return true;
   const held = await tx.reservationHold.findFirst({
     where: {
-      tableId: { in: tableIds },
+      ...tableConflictWhere,
       date: serviceDays,
       expiresAt: activeHoldWindow(now),
       ...overlapWindow(startTime, endTime),
@@ -282,6 +288,7 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
     if (proposal.status !== "SENT" || lapsed) return { kind: "expired" };
 
     const tableIds = tableIdsOf(proposal.arrangement);
+    if (tableIds.length === 0) return { kind: "conflict" };
     const currency = proposal.venue.currencyCode.toLowerCase();
     const cutoff = new Date(now.getTime() - HOLD_MS);
 
@@ -556,8 +563,16 @@ export async function acceptProposal(
     // The webhook may have landed before this replay: settle without waiting for another event.
     const deposit = await deps.deposits.getByReservationId(held.anchorReservationId);
     if (deposit?.status === "held" || deposit?.status === "applied") {
-      await finalizeEventAccept(held.venueId, held.eventId);
-      return { kind: "accepted" };
+      const settled = await finalizeEventAccept(held.venueId, held.eventId);
+      if (settled === "accepted") return { kind: "accepted" };
+      // Hold lapsed/cancelled between holdTables and finalizeEventAccept: return the funds
+      // rather than falsely reporting ACCEPTED.
+      if (deposit.status === "applied" && deps.deposits.refundCaptured) {
+        await deps.deposits.refundCaptured(deposit.id);
+      } else {
+        await deps.deposits.refund(deposit.id);
+      }
+      return { kind: "conflict" };
     }
     return outcome;
   });
