@@ -531,8 +531,15 @@ describe("waitlistService", () => {
     });
 
     it("returns null when the entry is no longer waiting", async () => {
-      vi.mocked(prisma.waitlistEntry.update).mockRejectedValueOnce(new Error("not found"));
+      vi.mocked(prisma.waitlistEntry.update).mockRejectedValueOnce({ code: "P2025" } as never);
       expect(await waitlistService.markNotified("wl-1")).toBeNull();
+      expect(prisma.waitlistEntry.findMany).not.toHaveBeenCalled();
+    });
+
+    it("rethrows non-P2025 errors instead of reporting them as not found", async () => {
+      vi.mocked(prisma.waitlistEntry.update).mockRejectedValueOnce(new Error("db down") as never);
+
+      await expect(waitlistService.markNotified("wl-1")).rejects.toThrow("db down");
       expect(prisma.waitlistEntry.findMany).not.toHaveBeenCalled();
     });
   });
@@ -582,8 +589,15 @@ describe("waitlistService", () => {
     });
 
     it("returns null when the entry is no longer notified", async () => {
-      vi.mocked(prisma.waitlistEntry.update).mockRejectedValueOnce(new Error("not found"));
+      vi.mocked(prisma.waitlistEntry.update).mockRejectedValueOnce({ code: "P2025" } as never);
       expect(await waitlistService.revertNotified("wl-1")).toBeNull();
+    });
+
+    it("rethrows non-P2025 errors instead of reporting them as not found", async () => {
+      vi.mocked(prisma.waitlistEntry.update).mockRejectedValueOnce(new Error("db down") as never);
+
+      await expect(waitlistService.revertNotified("wl-1")).rejects.toThrow("db down");
+      expect(prisma.waitlistEntry.findMany).not.toHaveBeenCalled();
     });
   });
 
@@ -625,6 +639,12 @@ describe("waitlistService", () => {
       vi.mocked(prisma.waitlistEntry.update).mockRejectedValueOnce({ code: "P2025" } as never);
 
       expect(await waitlistService.expire("wl-seated")).toBeNull();
+    });
+
+    it("rethrows non-P2025 errors instead of reporting them as not found", async () => {
+      vi.mocked(prisma.waitlistEntry.update).mockRejectedValueOnce(new Error("db down") as never);
+
+      await expect(waitlistService.expire("wl-1")).rejects.toThrow("db down");
     });
   });
 });
