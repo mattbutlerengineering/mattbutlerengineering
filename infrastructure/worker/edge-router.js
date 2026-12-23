@@ -27,6 +27,7 @@ import {
 import { isKnownMarketingPath } from "./marketing-routes.js";
 import { isKnownRialtoPath } from "./rialto-routes.js";
 import { isKnownGenPath } from "./gen-routes.js";
+import { isKnownHospitalityPath } from "./hospitality-routes.js";
 import { inviteTokenFrom, injectInviteMeta } from "./invite-og.js";
 import { venueSlugFrom, injectVenueMeta } from "./venue-meta.js";
 import { handleHealthSystem } from "./health/system.js";
@@ -354,11 +355,14 @@ export default {
     // SPA shell and 200. Keep the body (the not-found page renders) but tell
     // crawlers the truth. Only HTML pages; assets keep their own status.
     // Same for /rialto/* (#10000), against the generated rialto route list,
-    // and for /gen/* against the routes in gen-routes.js.
+    // for /gen/* against the routes in gen-routes.js, and for /hospitality/*
+    // (and eat-sheet.com, which serves that app at the host root) against
+    // hospitality-routes.js.
     const isUnknownPage =
       (routeName === "marketing" && !isKnownMarketingPath(url.pathname)) ||
       (routeName === "rialto" && !isKnownRialtoPath(url.pathname)) ||
-      (routeName === "gen" && !isKnownGenPath(url.pathname));
+      (routeName === "gen" && !isKnownGenPath(url.pathname)) ||
+      (routeName === "hospitality" && !isKnownHospitalityPath(url.pathname));
     if (
       isUnknownPage &&
       response.status === 200 &&
@@ -376,7 +380,7 @@ export default {
     // broken in that browser for a year. No asset is ever HTML: answer 404.
     if (
       url.pathname.includes("/assets/") &&
-      // 404 too: the soft-404 rule above has already relabelled marketing and rialto.
+      // 404 too: the soft-404 rule above has already relabelled marketing, rialto, gen, and hospitality.
       (response.status === 200 || response.status === 404) &&
       (response.headers.get("Content-Type") ?? "").includes("text/html")
     ) {

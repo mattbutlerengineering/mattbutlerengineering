@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { isKnownMarketingPath } from "../../infrastructure/worker/marketing-routes.js";
 import { isKnownGenPath } from "../../infrastructure/worker/gen-routes.js";
 import { isKnownRialtoPath } from "../../infrastructure/worker/rialto-routes.js";
+import { isKnownHospitalityPath } from "../../infrastructure/worker/hospitality-routes.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
@@ -55,7 +56,9 @@ describe("post-deploy-check.yml smoke checks", () => {
     ].map((m) => m[1] ?? "/");
     expect(marketingPaths.length).toBeGreaterThan(0);
     const unknown = marketingPaths.filter((path) => {
-      if (path.startsWith("/hospitality")) return false;
+      if (path === "/hospitality" || path.startsWith("/hospitality/")) {
+        return !isKnownHospitalityPath(path);
+      }
       if (path === "/gen" || path.startsWith("/gen/")) return !isKnownGenPath(path);
       if (path === "/rialto" || path.startsWith("/rialto/")) return !isKnownRialtoPath(path);
       return !isKnownMarketingPath(path);
