@@ -56,6 +56,7 @@ export function useReservationDisplay({
     date,
     venueId,
     limit,
+    enabled: Boolean(venueId),
   });
 
   const allReservations = useMemo(() => data ?? [], [data]);

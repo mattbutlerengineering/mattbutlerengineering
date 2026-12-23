@@ -151,4 +151,38 @@ describe("useTables", () => {
     expect(result.current.isLoading).toBe(false);
     expect(mockList).not.toHaveBeenCalled();
   });
+
+  it("does not fetch when venueId is missing or empty", () => {
+    const missing = renderHook(() => useTables({ venueId: undefined }), {
+      wrapper: createWrapper(),
+    });
+    expect(missing.result.current.isLoading).toBe(false);
+
+    const empty = renderHook(() => useTables({ venueId: "" }), {
+      wrapper: createWrapper(),
+    });
+    expect(empty.result.current.isLoading).toBe(false);
+
+    expect(mockList).not.toHaveBeenCalled();
+  });
+
+  it("fetches tables once venueId resolves", async () => {
+    mockList.mockResolvedValue(makePaginatedResponse([]));
+
+    const { rerender } = renderHook(
+      ({ venueId }: { venueId: string | undefined }) => useTables({ venueId }),
+      {
+        initialProps: { venueId: undefined as string | undefined },
+        wrapper: createWrapper(),
+      }
+    );
+    expect(mockList).not.toHaveBeenCalled();
+
+    rerender({ venueId: "v1" });
+
+    await waitFor(() => {
+      expect(mockList).toHaveBeenCalledTimes(1);
+    });
+    expect(mockList).toHaveBeenCalledWith({ venueId: "v1" });
+  });
 });

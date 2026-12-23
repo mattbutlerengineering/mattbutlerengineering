@@ -449,4 +449,46 @@ describe("useReservationDisplay", () => {
       expect(result.current.filteredData).toHaveLength(0);
     });
   });
+
+  describe("venue gating", () => {
+    it("disables useReservations while venueId is undefined", () => {
+      renderHook(
+        () =>
+          useReservationDisplay({
+            date: "2026-01-15",
+            venueId: undefined,
+            statusFilter: "all",
+            searchQuery: "",
+          }),
+        { wrapper: createWrapper() }
+      );
+
+      expect(mockUseReservations).toHaveBeenCalledWith({
+        date: "2026-01-15",
+        venueId: undefined,
+        limit: 100,
+        enabled: false,
+      });
+    });
+
+    it("enables useReservations once venueId is present", () => {
+      renderHook(
+        () =>
+          useReservationDisplay({
+            date: "2026-01-15",
+            venueId: "v1",
+            statusFilter: "all",
+            searchQuery: "",
+          }),
+        { wrapper: createWrapper() }
+      );
+
+      expect(mockUseReservations).toHaveBeenCalledWith({
+        date: "2026-01-15",
+        venueId: "v1",
+        limit: 100,
+        enabled: true,
+      });
+    });
+  });
 });
