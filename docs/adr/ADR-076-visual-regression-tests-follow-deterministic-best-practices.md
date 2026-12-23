@@ -1,11 +1,11 @@
 ---
-id: ADR-074
+id: ADR-076
 title: Visual Regression Tests Follow Deterministic Best Practices, Enforced by repo-audit
 status: active
 date: 2026-12-22
 ---
 
-# ADR-074: Visual Regression Tests Follow Deterministic Best Practices, Enforced by repo-audit
+# ADR-076: Visual Regression Tests Follow Deterministic Best Practices, Enforced by repo-audit
 
 ## Context
 

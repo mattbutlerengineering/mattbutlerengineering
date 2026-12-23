@@ -1855,6 +1855,45 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
   // 10s): answer 204 like the real API so it never falls through to trackUnmocked's catch-all.
   route("**/api/v1/events/presence", (route) => route.fulfill({ status: 204, body: "" }));
 
+  // Time-upgrade pilot endpoints (PR #13170). Default to disabled with no changes so timeline
+  // specs that don't exercise time upgrades never render TimeUpgradeStatusBar's error Retry button
+  // or shift the stats row. Specs exercising time upgrades register their own routes after mockApi.
+  route("**/api/v1/venues/*/time-upgrades/settings*", (route) =>
+    jsonOk(route, {
+      venueId: "venue-1",
+      timeUpgradeMode: "DISABLED",
+      canManage: true,
+      canPause: true,
+      activeAuthorizations: 0,
+      pendingNotifications: 0,
+      failedNotifications: 0,
+      updatedAt: clock.iso(),
+    })
+  );
+  route("**/api/v1/venues/*/time-upgrades/changes*", (route) => jsonOk(route, []));
+  route("**/api/v1/venues/*/time-upgrades/report*", (route) =>
+    jsonOk(route, {
+      venueId: "venue-1",
+      from: clock.day(),
+      to: clock.day(),
+      timeUpgradeMode: "DISABLED",
+      preferredTimeMatches: {
+        moved: 0,
+        observedMatch: 0,
+        observedNoMatch: 0,
+        noMatch: 0,
+        stale: 0,
+        skippedRecursion: 0,
+      },
+      directFills: 0,
+      subsequentReservations: 0,
+      completedCovers: { total: 0, upgraded: 0, direct: 0, subsequent: 0 },
+      authorizations: { active: 0, consumed: 0, withdrawn: 0, expired: 0 },
+      notifications: { pending: 0, processing: 0, sent: 0, failed: 0, cancelled: 0 },
+      byServiceDate: [],
+    })
+  );
+
   // The venue's public table map (#12719). Ordinary venues have it off, a successful answer that
   // sends the guest down the date, time, details flow. Left unrouted it reaches the network, fails
   // and sends the widget through its backoff retries (four windows of 6-7 s in one screenshot

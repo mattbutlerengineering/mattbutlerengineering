@@ -256,11 +256,16 @@ describe("Venue time-upgrade routes (#13124)", () => {
 
     const changesRes = await app.inject({
       method: "GET",
-      url: `/api/v1/venues/${VENUE_A}/time-upgrades/changes?date=2026-07-10`,
+      url: `/api/v1/venues/${VENUE_A}/time-upgrades/changes?date=2026-07-10&reservationId=res-1`,
       headers: BEARER,
     });
     expect(changesRes.statusCode).toBe(200);
     expect(changesRes.json().data).toEqual([]);
+    expect(venueTimeUpgradeService.listChanges).toHaveBeenCalledWith({
+      venueId: VENUE_A,
+      date: "2026-07-10",
+      reservationId: "res-1",
+    });
 
     const reportRes = await app.inject({
       method: "GET",

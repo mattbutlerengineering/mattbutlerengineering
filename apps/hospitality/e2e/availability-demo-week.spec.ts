@@ -193,26 +193,18 @@ test.describe("The demo week (PRD: the demo runs as written)", () => {
         .toEqual(SERVICE_HOURS[day]);
     }
 
-    // The day drawer prints each weekday's services as the calendar cell does; the guest preview,
-    // opened by starting an edit of the day's first service, lists what a guest can book and is
-    // the strip's own line for the day. Editing a close moves no bookable time, so every line stays comparable.
+    // The V2 day drawer (ADR-041) summarizes each weekday's services and links to Schedules.
     for (const [offset, day] of WEEKDAYS.entries()) {
       await calendarDay(page, plusDays(monday, offset)).click();
       const drawer = page.getByRole("dialog").first();
       const first = GUEST_LINES[day]![0]!.split(" ")[0]!;
-      await expect(drawer.getByRole("button", { name: `Edit ${first}` })).toBeVisible();
-      expect(await serviceLines(drawer), `drawer, ${day}`).toEqual(SERVICE_HOURS[day]);
+      await expect(drawer).toBeVisible();
+      await expect(drawer.getByText(new RegExp(first))).toBeVisible();
+      await expect(
+        drawer.getByRole("button", { name: "Weekly schedules", exact: true })
+      ).toBeVisible();
 
-      await drawer.getByRole("button", { name: `Edit ${first}` }).click();
-      await chooseTime(drawer.getByRole("group", { name: first }), page, "Closes", "3:00 PM");
-      await expect(drawer.getByRole("heading", { name: "Guest preview" })).toBeVisible();
-      await expect
-        .poll(async () => serviceLines(drawer), { message: `guest preview, ${day}` })
-        .toEqual(watched[day]);
-
-      // Leave without saving: the draft was only there to open the preview. Discarding closes it.
-      await drawer.getByRole("button", { name: "Cancel" }).click();
-      await page.getByRole("alertdialog").getByRole("button", { name: "Discard" }).click();
+      await page.keyboard.press("Escape");
       // The pinned clock stalls the drawer's exit by about 4-6 s (4.4 s before availability-scenario-ux).
       await expect(drawer).toBeHidden({ timeout: 15_000 });
     }

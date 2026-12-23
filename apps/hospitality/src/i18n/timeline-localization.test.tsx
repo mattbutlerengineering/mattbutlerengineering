@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import type { LapsingGuest, Reservation, Table } from "@mbe/types";
 import type { ReservationEvent } from "../hooks/useSSESync.js";
@@ -59,8 +60,32 @@ vi.mock("../hooks/useDashboardStatsQuery.js", () => ({
 vi.mock("../hooks/useSSESync.js", () => ({
   useSSEStatus: () => ({ isConnected: true }),
   useSSEEventFeed: () => [],
+  useSSEEventListener: () => {},
   useSSESync: () => ({ reconnect: vi.fn() }),
   useGuestSignals: () => new Map(),
+}));
+vi.mock("../hooks/useTimeUpgrades.js", () => ({
+  TIME_UPGRADE_SETTINGS_QUERY_KEY: "timeUpgradeSettings",
+  TIME_UPGRADE_CHANGES_QUERY_KEY: "timeUpgradeChanges",
+  useVenueTimeUpgradeSettings: () => ({
+    data: undefined,
+    isLoading: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+  useSetVenueTimeUpgradeMode: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useVenueTimeUpgradeChanges: () => ({
+    data: [],
+    isLoading: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+  useReservationEvents: () => ({
+    data: undefined,
+    isLoading: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
 }));
 vi.mock("../hooks/useAvailabilityV2.js", () => ({
   useAvailabilityConfigV2: () => ({ data: null }),
@@ -412,11 +437,13 @@ describe("home and timeline in es-MX", () => {
 
   it("translates the Timeline page", () => {
     render(
-      <ToastProvider>
-        <MemoryRouter>
-          <TimelinePage />
-        </MemoryRouter>
-      </ToastProvider>
+      <QueryClientProvider client={new QueryClient()}>
+        <ToastProvider>
+          <MemoryRouter>
+            <TimelinePage />
+          </MemoryRouter>
+        </ToastProvider>
+      </QueryClientProvider>
     );
     expect(screen.getByRole("heading", { name: "Cronograma" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Día anterior" })).toBeInTheDocument();
@@ -456,11 +483,13 @@ describe("home and timeline in fr-CA", () => {
 
   it("translates the Timeline page", () => {
     render(
-      <ToastProvider>
-        <MemoryRouter>
-          <TimelinePage />
-        </MemoryRouter>
-      </ToastProvider>
+      <QueryClientProvider client={new QueryClient()}>
+        <ToastProvider>
+          <MemoryRouter>
+            <TimelinePage />
+          </MemoryRouter>
+        </ToastProvider>
+      </QueryClientProvider>
     );
     expect(screen.getByRole("heading", { name: "Chronologie" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Jour suivant" })).toBeInTheDocument();

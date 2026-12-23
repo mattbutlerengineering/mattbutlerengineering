@@ -383,6 +383,7 @@ describe("REPO_AUDIT_CHECKS is the audit's source of truth", () => {
       "check-prisma-index-coverage",
       "check-observability-coverage",
       "check-adr-index",
+      "check-visual-regression",
     ]);
   });
 

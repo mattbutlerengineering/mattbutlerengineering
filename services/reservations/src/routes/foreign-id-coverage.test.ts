@@ -207,8 +207,12 @@ const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
     provenBy: "routes/venues.test.ts",
   },
 
-  // Availability history, Tonight and closures.
+  // Availability history, Tonight, closures, and time upgrades.
   "GET /api/v1/venues/:id/availability/changes query.actorId": { none: "filter only" },
+  "GET /api/v1/venues/:id/time-upgrades/changes query.reservationId": {
+    guard: "venueTimeUpgradeService.listChanges filters with where { venueId, reservationId }",
+    provenBy: "routes/venue-time-upgrade.test.ts",
+  },
   "POST /api/v1/venues/:id/tonight body.ruleId": { none: "new row id" },
   "POST /api/v1/venues/:id/tonight body.change.tableIds": {
     guard: "commitSave: referenceIssues must find every table in this venue (unknown_reference)",
@@ -309,7 +313,7 @@ function entityIdFields(spec: OpenApiSpec) {
   return [...new Set(found)].sort();
 }
 
-const EXPECTED_FIELD_COUNT = 50;
+const EXPECTED_FIELD_COUNT = 51;
 
 describe("entityIdFields", () => {
   const spec = {
