@@ -173,7 +173,12 @@ export const Checkbox = forwardRef<HTMLDivElement, CheckboxProps>(
                       strokeLinejoin="round"
                       aria-hidden="true"
                     >
-                      <path d="M2 5.5L4 7.5L8 3" />
+                      <motion.path
+                        d="M2 5.5L4 7.5L8 3"
+                        initial={false}
+                        animate={{ pathLength: checked ? 1 : 0 }}
+                        transition={motionPreset.precision}
+                      />
                     </svg>
                   )}
                 </motion.span>

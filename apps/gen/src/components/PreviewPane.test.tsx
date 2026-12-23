@@ -43,6 +43,8 @@ vi.mock("@mbe/rialto-catalog", () => ({
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
   Alert: ({ children }: { children: React.ReactNode }) => <div data-testid="alert">{children}</div>,
+  ContentReveal: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  IconSwap: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
   Button: ({
     children,
     onClick,

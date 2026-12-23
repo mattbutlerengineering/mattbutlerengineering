@@ -8,6 +8,7 @@ export type { UsePointerActivationResult } from "./usePointerActivation";
 export { useDirection } from "./useDirection";
 export { useFocusTrap, FOCUSABLE_SELECTOR } from "./useFocusTrap";
 export { useScrollReveal } from "./useScrollReveal";
+export { useViewTransition } from "./useViewTransition";
 export { useTilt } from "./useTilt";
 export { useThemeState, resolveTheme, THEME_STORAGE_KEY } from "./useThemeState";
 export type { ThemePreference, ThemeState } from "./useThemeState";

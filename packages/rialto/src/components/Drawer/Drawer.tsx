@@ -289,7 +289,7 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
                 className={styles.overlay}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
+                exit={{ opacity: 0, transition: motionPreset.precisionExit }}
                 transition={motionPreset.spring}
                 onClick={dismissDrawer}
               />
@@ -309,7 +309,11 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
                 aria-describedby={description ? descriptionId : undefined}
                 initial={shouldReduceMotion ? {} : slideHidden}
                 animate={shouldReduceMotion ? {} : slideOpen[side]}
-                exit={shouldReduceMotion ? {} : slideHidden}
+                exit={
+                  shouldReduceMotion
+                    ? { transition: motionPreset.precisionExit }
+                    : { ...slideHidden, transition: motionPreset.precisionExit }
+                }
                 transition={motionPreset.spring}
               >
                 {panelBody}

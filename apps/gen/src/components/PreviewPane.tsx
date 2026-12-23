@@ -4,7 +4,9 @@ import { specHasVisibleContent } from "../lib/visible-content.js";
 import {
   Alert,
   Button,
+  ContentReveal,
   Divider,
+  IconSwap,
   Text,
   SegmentedControl,
   useToast,
@@ -178,6 +180,11 @@ export function PreviewPane({
             Download JSON
           </Button>
           <Button variant="ghost" size="sm" onClick={handleCopyJson}>
+            <IconSwap stateKey={copiedJson ? "copied" : "copy"}>
+              <Text as="span" aria-hidden="true">
+                {copiedJson ? "✓" : "⧉"}
+              </Text>
+            </IconSwap>{" "}
             {copiedJson ? "Copied!" : "Copy JSON"}
           </Button>
           {specStats && (
@@ -298,15 +305,17 @@ export function PreviewPane({
               className={styles.viewportFrame}
               style={{ maxInlineSize: VIEWPORT_WIDTHS[viewport] }}
             >
-              <SpecRenderer
-                spec={spec}
-                loading={isStreaming}
-                selectable={selectable}
-                selectedKey={selectedKey}
-                changedKey={changedKey}
-                onSelect={onSelectNode}
-                selectableClassName={styles.selectable}
-              />
+              <ContentReveal>
+                <SpecRenderer
+                  spec={spec}
+                  loading={isStreaming}
+                  selectable={selectable}
+                  selectedKey={selectedKey}
+                  changedKey={changedKey}
+                  onSelect={onSelectNode}
+                  selectableClassName={styles.selectable}
+                />
+              </ContentReveal>
             </div>
           </div>
         )}

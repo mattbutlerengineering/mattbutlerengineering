@@ -1,0 +1,30 @@
+.reveal {
+  opacity: 1;
+  transition: opacity var(--rialto-duration-standard) var(--rialto-ease-precision);
+}
+
+.subtle {
+  transform: translateY(0);
+  transition:
+    opacity var(--rialto-duration-standard) var(--rialto-ease-precision),
+    transform var(--rialto-duration-standard) var(--rialto-ease-precision);
+}
+
+@starting-style {
+  .reveal {
+    opacity: 0;
+  }
+
+  .subtle {
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .subtle {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}

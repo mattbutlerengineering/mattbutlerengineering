@@ -1,5 +1,7 @@
 import { forwardRef } from "react";
+import { motion } from "framer-motion";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
+import { useMotionPreset } from "../../providers/useMotionPreset";
 import { cn } from "../../utils/class-composer";
 import styles from "./Steps.module.css";
 
@@ -66,6 +68,7 @@ export const Steps = forwardRef<HTMLDivElement, StepsProps>(
     ref
   ) => {
     const { messages } = useRialtoLocale();
+    const motionPreset = useMotionPreset();
     const containerClass = cn(
       orientation === "horizontal" ? styles.horizontal : styles.vertical,
       compact && styles.compact,
@@ -95,8 +98,13 @@ export const Steps = forwardRef<HTMLDivElement, StepsProps>(
             <>
               <div className={styles.node}>
                 {state === "completed" ? (
-                  <svg className={styles.checkIcon} viewBox="0 0 14 14">
-                    <polyline points="3 7.5 6 10.5 11 4" />
+                  <svg className={styles.checkIcon} viewBox="0 0 14 14" aria-hidden="true">
+                    <motion.polyline
+                      points="3 7.5 6 10.5 11 4"
+                      initial={motionPreset.reduced ? { pathLength: 1 } : { pathLength: 0 }}
+                      animate={{ pathLength: 1 }}
+                      transition={motionPreset.precision}
+                    />
                   </svg>
                 ) : (
                   i + 1

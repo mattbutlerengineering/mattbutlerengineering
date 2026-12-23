@@ -27,7 +27,7 @@
 import { useContext, useMemo, useState } from "react";
 import { useDeviceContext } from "./useDeviceContext";
 import { UIEnvironmentContext } from "./useUIEnvironment";
-import { boop, precision, spring, springGentle, springTilt } from "../tokens/motion";
+import { boop, precision, precisionExit, spring, springGentle, springTilt } from "../tokens/motion";
 
 /* ── Types ───────────────────────────────────── */
 
@@ -76,6 +76,8 @@ export interface MotionPreset {
   reduced: boolean;
   /** Standard UI transitions, hover states, small movements. */
   precision: EasedTransition | InstantTransition;
+  /** Asymmetric exit transition — 50ms shorter than precision (ADR-074). */
+  precisionExit: EasedTransition | InstantTransition;
   /** Toggles, AI elements, high-interaction components. */
   spring: SpringTransition | InstantTransition;
   /** Larger movements — dialog entrances, card expansions. */
@@ -93,6 +95,7 @@ const INSTANT: InstantTransition = { duration: 0 };
 const REDUCED_PRESET: MotionPreset = {
   reduced: true,
   precision: INSTANT,
+  precisionExit: INSTANT,
   spring: INSTANT,
   springGentle: INSTANT,
   boop: { scale: 1, transition: INSTANT },
@@ -107,6 +110,7 @@ const BOOP: BoopHover = { scale: boop.scale, transition: boop.transition };
 const STANDARD_PRESET: MotionPreset = {
   reduced: false,
   precision,
+  precisionExit,
   spring,
   springGentle,
   boop: BOOP,
@@ -123,6 +127,7 @@ const STANDARD_PRESET: MotionPreset = {
 const GAME_PRESET: MotionPreset = {
   reduced: false,
   precision: { duration: 0.09, ease: [0.16, 1, 0.3, 1] as const },
+  precisionExit: { duration: 0.06, ease: [0.25, 0.1, 0.25, 1] as const },
   spring: { type: "spring" as const, stiffness: 600, damping: 30, mass: 0.6 },
   springGentle: { type: "spring" as const, stiffness: 320, damping: 26, mass: 0.8 },
   boop: BOOP,

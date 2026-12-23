@@ -70,6 +70,13 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  overflow: hidden;
+}
+
+.rowGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .weekdays,

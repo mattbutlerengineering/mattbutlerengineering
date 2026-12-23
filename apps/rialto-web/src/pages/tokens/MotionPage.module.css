@@ -125,6 +125,29 @@
   gap: var(--rialto-space-xs);
 }
 
+.interactiveGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--rialto-space-md);
+  margin-block-start: var(--rialto-space-sm);
+}
+
+.interactiveCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--rialto-space-sm);
+  padding: var(--rialto-space-md);
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-soft);
+  background: var(--rialto-surface-elevated);
+}
+
+.controlsRow {
+  display: flex;
+  gap: var(--rialto-space-xs);
+}
+
 @media (max-width: 40rem) {
   .policyRow {
     grid-template-columns: 1fr;

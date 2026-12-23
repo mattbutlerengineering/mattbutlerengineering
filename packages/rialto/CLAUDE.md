@@ -82,8 +82,9 @@ Decide _whether_ before _which curve_. Policy (purpose test, frequency budget, p
   retime — see [ADR-025](../../docs/adr/ADR-025-motion-presets-through-context.md).
   The statics remain the default the hook returns; import them directly only
   outside a component (e.g. a variants object defined at module scope).
-- Framer Motion for all animations (not CSS transitions for interactive elements)
-- CSS transitions are acceptable for simple hover color changes
+- Framer Motion (`useMotionPreset()`) for springs, coordinated mount/unmount exits (`AnimatePresence`, using `precisionExit` for faster closes), tap feedback, SVG `pathLength` stroke draws, and `layout` animations
+- CSS Modules + `@starting-style` + Rialto duration/easing tokens (`ADR-074`) are allowed for non-spring entry reveals, hover color transitions, calm running-step shimmers, compositor `scaleX` connector fills, and progressive root View Transitions (`ADR-075`). Never animate `filter: blur()` or use SVG gooey filters.
+- Gate pointer-hover transitions behind `@media (hover: hover) and (pointer: fine)` where appropriate for tablets and phones
 - Never animate layout properties directly (use Framer Motion `layout` prop)
 - Disabled elements have no motion
 

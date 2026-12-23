@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MotionPage } from "./MotionPage.js";
 import { MOTION_FREQUENCY_BUDGET, MOTION_GROUPS, MOTION_TOKEN_NAMES } from "./token-catalog.js";
 
@@ -9,6 +9,31 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   ),
   Divider: () => <hr />,
   Stack: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
+  Button: ({ children, onClick }: { children?: React.ReactNode; onClick?: () => void }) => (
+    <button type="button" onClick={onClick}>
+      {children}
+    </button>
+  ),
+  ContentReveal: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
+  AnimatedNumber: ({ value, format }: { value: number; format?: (v: number) => string }) => (
+    <span>{format ? format(value) : String(value)}</span>
+  ),
+  IconSwap: ({ children }: { children?: React.ReactNode }) => <span>{children}</span>,
+  Steps: ({
+    steps,
+    onStepClick,
+  }: {
+    steps: { label: string }[];
+    onStepClick?: (i: number) => void;
+  }) => (
+    <div>
+      {steps.map((s, i) => (
+        <button key={s.label} type="button" onClick={() => onStepClick?.(i)}>
+          {s.label}
+        </button>
+      ))}
+    </div>
+  ),
 }));
 
 const LIGHT: Record<string, string> = {
@@ -96,5 +121,15 @@ describe("MotionPage", () => {
     });
     // Motion tokens are theme-invariant, so the value persists across the flip.
     expect(screen.getByText("0.1s")).toBeInTheDocument();
+  });
+
+  it("showcases interactive transition primitives (ADR-074, ADR-075)", () => {
+    render(<MotionPage />);
+    expect(screen.getByRole("heading", { name: /transition primitives/i })).toBeInTheDocument();
+    expect(screen.getByText("42 covers")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "+2" }));
+    expect(screen.getByText("44 covers")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /copy snippet/i }));
+    expect(screen.getByRole("button", { name: /copied/i })).toBeInTheDocument();
   });
 });

@@ -3,7 +3,7 @@ import { useParams, useSearchParams, Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { PublicReservationSourceSchema, type ReservationSource } from "@mbe/types";
-import { EmptyState, Button, Text } from "@mattbutlerengineering/rialto";
+import { EmptyState, Button, ContentReveal, Text } from "@mattbutlerengineering/rialto";
 import {
   BookingWidget,
   WidgetLocaleScope,
@@ -260,7 +260,7 @@ function PublicBookingPageContent() {
                 </Text>
                 {menus && menus.length > 0 ? (
                   <Text variant="body">
-                    <Link className={styles.menuLink} to={`/menu/${venueSlug}`}>
+                    <Link className={styles.menuLink} to={`/menu/${venueSlug}`} viewTransition>
                       {t("publicMenu.viewMenu")}
                     </Link>
                   </Text>
@@ -270,38 +270,40 @@ function PublicBookingPageContent() {
           />
         </header>
 
-        <VenueHero
-          name={venue.name}
-          profile={venueConfig?.profile}
-          operatingHours={venue.operatingHours}
-          ianaTimezone={venue.ianaTimezone}
-        />
-
-        <div className={styles.widgetWrapper}>
-          <BookingWidget
-            venueId={venue.id}
-            venueSlug={venue.slug}
-            apiBaseUrl={BASE_URL}
-            hasOperatingHours={hasOperatingHours(venue.operatingHours)}
-            maxPartySize={venue.settings?.maxPartySize}
-            phone={venue.phone}
-            venueTimezone={venue.ianaTimezone}
-            memberToken={memberToken}
-            waitlistClaimToken={waitlistClaimToken}
-            bookingSource={bookingSource}
-            slotAlertClaimToken={slotAlertClaimToken}
-            prefill={prefill}
-            onHoldChange={(info) => {
-              activeHoldRef.current = info;
-            }}
+        <ContentReveal>
+          <VenueHero
+            name={venue.name}
+            profile={venueConfig?.profile}
+            operatingHours={venue.operatingHours}
+            ianaTimezone={venue.ianaTimezone}
           />
-        </div>
 
-        {floorPlanPeek?.enabled && floorPlanPeek.tables.length > 0 ? (
           <div className={styles.widgetWrapper}>
-            <FloorPlanPeek tables={floorPlanPeek.tables} />
+            <BookingWidget
+              venueId={venue.id}
+              venueSlug={venue.slug}
+              apiBaseUrl={BASE_URL}
+              hasOperatingHours={hasOperatingHours(venue.operatingHours)}
+              maxPartySize={venue.settings?.maxPartySize}
+              phone={venue.phone}
+              venueTimezone={venue.ianaTimezone}
+              memberToken={memberToken}
+              waitlistClaimToken={waitlistClaimToken}
+              bookingSource={bookingSource}
+              slotAlertClaimToken={slotAlertClaimToken}
+              prefill={prefill}
+              onHoldChange={(info) => {
+                activeHoldRef.current = info;
+              }}
+            />
           </div>
-        ) : null}
+
+          {floorPlanPeek?.enabled && floorPlanPeek.tables.length > 0 ? (
+            <div className={styles.widgetWrapper}>
+              <FloorPlanPeek tables={floorPlanPeek.tables} />
+            </div>
+          ) : null}
+        </ContentReveal>
 
         <footer className={styles.footer}>
           <Text variant="caption" color="tertiary" align="center">
