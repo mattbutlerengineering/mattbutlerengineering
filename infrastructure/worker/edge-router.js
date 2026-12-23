@@ -326,7 +326,7 @@ export default {
     if (location) {
       try {
         const loc = new URL(location, url.origin);
-        if (loc.pathname !== url.pathname) {
+        if (loc.origin === url.origin && loc.pathname !== url.pathname) {
           const rewritten = new Headers(response.headers);
           rewritten.set("Location", `https://${url.host}${prefix}${loc.pathname}${loc.search}`);
           return addHeaders(

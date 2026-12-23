@@ -542,6 +542,20 @@ describe("Edge Router", () => {
       const slashBody = await slashRequest.text();
       expect(bareBody).toBe(slashBody);
     });
+
+    it("preserves external Location redirects from static-site bindings unchanged", async () => {
+      env.HOSPITALITY.fetch.mockResolvedValueOnce(
+        new Response(null, {
+          status: 302,
+          headers: { Location: "https://external.example.com/auth?next=1" },
+        })
+      );
+
+      const response = await edgeRouter.fetch(makeRequest("/hospitality/login"), env);
+
+      expect(response.status).toBe(302);
+      expect(response.headers.get("Location")).toBe("https://external.example.com/auth?next=1");
+    });
   });
 
   describe("Security headers", () => {
