@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { AgentMemoryNote } from "@mbe/api-client";
 import { AgentMemoryCard } from "./AgentMemoryCard.js";
@@ -9,8 +9,10 @@ const mockCreate = vi.fn();
 const mockUpdate = vi.fn();
 const mockDelete = vi.fn();
 
+let currentVenueId = "venue-1";
+
 vi.mock("../../contexts/VenueContext.js", () => ({
-  useVenue: () => ({ selectedVenueId: "venue-1" }),
+  useVenue: () => ({ selectedVenueId: currentVenueId }),
 }));
 
 vi.mock("../../hooks/useApiClient.js", () => ({
@@ -44,6 +46,7 @@ function renderCard() {
 describe("AgentMemoryCard (#12055)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    currentVenueId = "venue-1";
   });
 
   it("lists, adds, edits, and deletes memory notes with confirmation", async () => {
@@ -79,5 +82,105 @@ describe("AgentMemoryCard (#12055)", () => {
     await waitFor(() => {
       expect(mockDelete).toHaveBeenCalledWith("venue-1", "mem_1");
     });
+  });
+
+  it("ignores synchronous double-click while adding a memory note", async () => {
+    const resolvers: Array<(value: AgentMemoryNote) => void> = [];
+    mockList.mockResolvedValue([]);
+    mockCreate.mockImplementation(
+      () =>
+        new Promise<AgentMemoryNote>((resolve) => {
+          resolvers.push(resolve);
+        })
+    );
+
+    renderCard();
+
+    const input = await screen.findByLabelText(/add a memory note/i);
+    fireEvent.change(input, { target: { value: "Hold booth 4" } });
+    const saveBtn = screen.getByRole("button", { name: /save note/i });
+    act(() => {
+      saveBtn.click();
+      saveBtn.click();
+    });
+
+    await waitFor(() => expect(mockCreate.mock.calls.length).toBeGreaterThanOrEqual(1));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolvers[0]!({ ...NOTE, id: "mem_2", content: "Hold booth 4" });
+    });
+    await waitFor(() => expect(screen.getByLabelText(/add a memory note/i)).toHaveValue(""));
+
+    fireEvent.change(screen.getByLabelText(/add a memory note/i), {
+      target: { value: "Hold booth 5" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /save note/i }));
+    await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(2));
+  });
+
+  it("ignores synchronous double-click while confirming note deletion", async () => {
+    const resolvers: Array<() => void> = [];
+    mockList.mockResolvedValue([NOTE]);
+    mockDelete.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolvers.push(resolve);
+        })
+    );
+
+    renderCard();
+    expect(await screen.findByText(NOTE.content)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^delete$/i }));
+    const btns = screen.getAllByRole("button", { name: /^delete$/i });
+    const confirmBtn = btns[btns.length - 1]!;
+    act(() => {
+      confirmBtn.click();
+      confirmBtn.click();
+    });
+
+    await waitFor(() => expect(mockDelete.mock.calls.length).toBeGreaterThanOrEqual(1));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(mockDelete).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolvers[0]!();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /^delete$/i }));
+    const nextBtns = screen.getAllByRole("button", { name: /^delete$/i });
+    fireEvent.click(nextBtns[nextBtns.length - 1]!);
+    await waitFor(() => expect(mockDelete).toHaveBeenCalledTimes(2));
+  });
+
+  it("resets draft and edit state when the selected venue changes", async () => {
+    mockList.mockResolvedValue([NOTE]);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { rerender } = render(
+      <QueryClientProvider client={qc}>
+        <AgentMemoryCard />
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText(NOTE.content)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/add a memory note/i), {
+      target: { value: "Venue 1 draft" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^edit$/i }));
+    expect(screen.getByLabelText(/edit memory note/i)).toBeInTheDocument();
+
+    currentVenueId = "venue-2";
+    rerender(
+      <QueryClientProvider client={qc}>
+        <AgentMemoryCard />
+      </QueryClientProvider>
+    );
+
+    expect(screen.getByLabelText(/add a memory note/i)).toHaveValue("");
+    expect(screen.queryByLabelText(/edit memory note/i)).toBeNull();
   });
 });

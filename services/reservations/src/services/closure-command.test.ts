@@ -108,23 +108,55 @@ function world(patch: Partial<World> = {}): World {
 
 interface Where {
   id: string & { in: string[]; not: string };
-  tableId: string;
+  tableId?: string | { in: string[] };
   status: string;
   startTime: { lt: Date };
   endTime: { gt: Date };
   dateExceptionId?: string;
   availabilityBlockId?: string;
-  OR?: Array<Record<string, unknown>>;
+  OR?: Array<{
+    dateExceptionId?: string;
+    availabilityBlockId?: string;
+    tableId?: string | { in: string[] };
+  }>;
   action: string;
   reservation: { startTime: { gt: Date }; date?: { gte: Date; lte?: Date } };
   inverse: { path: string[]; equals: unknown };
 }
 
 interface HoldWhere {
-  tableId: string;
+  tableId?: string | { in: string[] };
+  OR?: Array<{ tableId?: string | { in: string[] } }>;
   expiresAt: { gt: Date };
-  startTime: { lt: Date };
-  endTime: { gt: Date };
+  startTime?: { lt: Date };
+  endTime?: { gt: Date };
+}
+
+function matchesTableId(
+  tableId: string,
+  where: {
+    tableId?: string | { in: string[] };
+    OR?: Array<{ tableId?: string | { in: string[] } }>;
+  }
+): boolean {
+  if (typeof where.tableId === "string") return tableId === where.tableId;
+  if (where.tableId && "in" in where.tableId) return where.tableId.in.includes(tableId);
+  if (Array.isArray(where.OR)) {
+    return where.OR.some((branch) => {
+      if (typeof branch.tableId === "string") return tableId === branch.tableId;
+      if (branch.tableId && "in" in branch.tableId) return branch.tableId.in.includes(tableId);
+      return false;
+    });
+  }
+  return true;
+}
+
+function hasTableFilter(where: {
+  tableId?: string | { in: string[] };
+  OR?: Array<{ tableId?: string | { in: string[] } }>;
+}): boolean {
+  if (where.tableId !== undefined) return true;
+  return Array.isArray(where.OR) && where.OR.some((branch) => branch.tableId !== undefined);
 }
 
 function reservationDelegate(w: World) {
@@ -133,20 +165,20 @@ function reservationDelegate(w: World) {
       w.reservations.filter((r) => {
         if (where.id?.in) return where.id.in.includes(r.id);
         if (r.status === "CANCELLED") return false;
-        if (typeof where.tableId !== "string") return true;
-        return (
-          r.id !== where.id.not &&
-          r.tableId === where.tableId &&
-          r.startTime < where.startTime.lt &&
-          r.endTime > where.endTime.gt
-        );
+        if (!hasTableFilter(where)) return true;
+        if (!matchesTableId(r.tableId, where)) return false;
+        if (where.id?.not && r.id === where.id.not) return false;
+        if (where.startTime && where.endTime) {
+          return r.startTime < where.startTime.lt && r.endTime > where.endTime.gt;
+        }
+        return true;
       })
     ),
     findFirst: vi.fn(async ({ where }: { where: Where }) => {
       const clash = w.reservations.find(
         (r) =>
           r.id !== where.id.not &&
-          r.tableId === where.tableId &&
+          matchesTableId(r.tableId, where) &&
           r.status !== "CANCELLED" &&
           r.startTime < where.startTime.lt &&
           r.endTime > where.endTime.gt
@@ -405,29 +437,25 @@ function fakeClient(w: World) {
     floorPlanSection: { findMany: vi.fn(async () => []) },
     reservation: reservationDelegate(w),
     reservationHold: {
-      findMany: vi.fn(
-        async ({
-          where,
-        }: {
-          where: HoldWhere | { tableId: { in: string[] }; expiresAt: { gt: Date } };
-        }) =>
-          w.holds
-            .filter(
-              (h) =>
-                h.expiresAt > where.expiresAt.gt &&
-                ("startTime" in where
-                  ? h.tableId === where.tableId &&
-                    h.startTime < where.startTime.lt &&
-                    h.endTime > where.endTime.gt
-                  : where.tableId.in.includes(h.tableId))
-            )
-            .map((h, i) => ({ ...h, id: `hold-${i}`, partySize: 2 }))
+      findMany: vi.fn(async ({ where }: { where: HoldWhere }) =>
+        w.holds
+          .filter(
+            (h) =>
+              h.expiresAt > where.expiresAt.gt &&
+              matchesTableId(h.tableId, where) &&
+              (!where.startTime ||
+                !where.endTime ||
+                (h.startTime < where.startTime.lt && h.endTime > where.endTime.gt))
+          )
+          .map((h, i) => ({ ...h, id: `hold-${i}`, partySize: 2 }))
       ),
       findFirst: vi.fn(async ({ where }: { where: HoldWhere }) => {
         const hold = w.holds.find(
           (h) =>
-            h.tableId === where.tableId &&
+            matchesTableId(h.tableId, where) &&
             h.expiresAt > where.expiresAt.gt &&
+            where.startTime !== undefined &&
+            where.endTime !== undefined &&
             h.startTime < where.startTime.lt &&
             h.endTime > where.endTime.gt
         );

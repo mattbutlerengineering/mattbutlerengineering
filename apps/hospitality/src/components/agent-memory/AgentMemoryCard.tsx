@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Card, ConfirmDialog, Input, Stack, Text } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../../contexts/VenueContext.js";
@@ -24,24 +24,43 @@ export function AgentMemoryCard() {
   const [editingText, setEditingText] = useState("");
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const addingRef = useRef(false);
+  const savingEditRef = useRef(false);
+  const deletingRef = useRef(false);
+
+  const [seededVenueId, setSeededVenueId] = useState(selectedVenueId);
+  if (selectedVenueId !== seededVenueId) {
+    setSeededVenueId(selectedVenueId);
+    setDraft("");
+    setEditingId(null);
+    setEditingText("");
+    setPendingDeleteId(null);
+    setError(null);
+  }
 
   if (!selectedVenueId) return null;
 
   const handleAdd = async () => {
+    if (addingRef.current) return;
     const content = draft.trim();
     if (!content) return;
+    addingRef.current = true;
     setError(null);
     try {
       await createNote.mutateAsync({ venueId: selectedVenueId, content });
       setDraft("");
     } catch (err) {
       setError(describeApiError(err, t).detail);
+    } finally {
+      addingRef.current = false;
     }
   };
 
   const handleSaveEdit = async () => {
+    if (savingEditRef.current) return;
     const content = editingText.trim();
     if (!editingId || !content) return;
+    savingEditRef.current = true;
     setError(null);
     try {
       await updateNote.mutateAsync({ venueId: selectedVenueId, id: editingId, content });
@@ -49,18 +68,23 @@ export function AgentMemoryCard() {
       setEditingText("");
     } catch (err) {
       setError(describeApiError(err, t).detail);
+    } finally {
+      savingEditRef.current = false;
     }
   };
 
   const handleConfirmDelete = async () => {
-    if (!pendingDeleteId) return;
+    if (deletingRef.current || !pendingDeleteId) return;
     const id = pendingDeleteId;
+    deletingRef.current = true;
     setPendingDeleteId(null);
     setError(null);
     try {
       await deleteNote.mutateAsync({ venueId: selectedVenueId, id });
     } catch (err) {
       setError(describeApiError(err, t).detail);
+    } finally {
+      deletingRef.current = false;
     }
   };
 

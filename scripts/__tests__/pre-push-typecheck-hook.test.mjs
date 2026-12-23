@@ -418,4 +418,43 @@ describe("pre-push-typecheck.sh target tree (#12008)", () => {
     expect(result.stderr).toContain("pnpm bootstrap:worktree");
     expect(result.stderr).not.toContain("pnpm install --frozen-lockfile");
   });
+
+  it("enables MBE_TYPECHECK_ENGINE=tsgo locally when node_modules/.bin/tsgo is executable, and honors explicit override", () => {
+    fixture = makeMutatingFixture(shared);
+    const wt = fixture.worktree;
+    const envLog = join(fixture.root, "pnpm-engine.log");
+    writeFileSync(
+      join(fixture.bin, "pnpm"),
+      `#!/usr/bin/env bash\nprintf '%s\\n' "\${MBE_TYPECHECK_ENGINE:-<unset>}" >> "${envLog}"\nexit 0\n`
+    );
+    chmodSync(join(fixture.bin, "pnpm"), 0o755);
+
+    // Without tsgo binary, leave MBE_TYPECHECK_ENGINE unset.
+    const withoutTsgo = runHook(fixture, `cd ${wt} && git push origin HEAD`, {
+      env: { MBE_TYPECHECK_ENGINE: "" },
+    });
+    expect(withoutTsgo.status).toBe(0);
+    expect(readFileSync(envLog, "utf8").trim()).toBe("<unset>");
+
+    // With executable node_modules/.bin/tsgo, enable tsgo automatically.
+    rmSync(envLog, { force: true });
+    const tsgoBin = join(wt, "node_modules", ".bin", "tsgo");
+    mkdirSync(join(wt, "node_modules", ".bin"), { recursive: true });
+    writeFileSync(tsgoBin, "#!/usr/bin/env bash\nexit 0\n");
+    chmodSync(tsgoBin, 0o755);
+
+    const withTsgo = runHook(fixture, `cd ${wt} && git push origin HEAD`, {
+      env: { MBE_TYPECHECK_ENGINE: "" },
+    });
+    expect(withTsgo.status).toBe(0);
+    expect(readFileSync(envLog, "utf8").trim()).toBe("tsgo");
+
+    // Explicit MBE_TYPECHECK_ENGINE=tsc overrides auto-enablement.
+    rmSync(envLog, { force: true });
+    const forcedTsc = runHook(fixture, `cd ${wt} && git push origin HEAD`, {
+      env: { MBE_TYPECHECK_ENGINE: "tsc" },
+    });
+    expect(forcedTsc.status).toBe(0);
+    expect(readFileSync(envLog, "utf8").trim()).toBe("tsc");
+  });
 });

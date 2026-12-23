@@ -286,6 +286,206 @@ describe("applyTransitions", () => {
       expect(tx.reservation.updateMany).toHaveBeenCalledTimes(1);
       expect(tx.reservation.updateMany.mock.calls[0]![0].where.id).toBe("r2");
     });
+
+    it("does not write reservation events when any move in the batch conflicts", async () => {
+      const tx = makeTx([row("r1"), row("r2", { tableId: "table-2" })]);
+      tx.reservation.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: "other" });
+      const result = await apply(tx, [move("r1"), move("r2")]);
+      expect(result).toEqual({ kind: "move_conflict", reservationIds: ["r2"] });
+      expect(tx.reservationEvent.createMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("move safety guards (#13433)", () => {
+    it.each(["COMPLETED", "CANCELLED", "NO_SHOW"])(
+      "rejects moving a %s reservation without locking, querying, updating, or writing events",
+      async (status) => {
+        const tx = makeTx([row("r1", { status })]);
+        const result = await apply(tx, [move("r1")]);
+        expect(result).toEqual({ kind: "move_conflict", reservationIds: ["r1"] });
+        expect(tx.$executeRaw).not.toHaveBeenCalled();
+        expect(tx.reservation.findFirst).not.toHaveBeenCalled();
+        expect(tx.reservation.updateMany).not.toHaveBeenCalled();
+        expect(tx.reservationTimeUpgradeAuthorization.updateMany).not.toHaveBeenCalled();
+        expect(tx.reservationEvent.createMany).not.toHaveBeenCalled();
+      }
+    );
+
+    it("checks combination members and scopes hold lookup by venueId for single-table moves", async () => {
+      const tx = makeTx([row("r1", { tableId: "table-1" })]);
+      const result = await apply(tx, [move("r1")]);
+      expect(result).toEqual({ kind: "ok" });
+      const expectedConflict = {
+        OR: [
+          { tableId: "table-1" },
+          { combination: { members: { some: { tableId: "table-1" } } } },
+        ],
+      };
+      expect(tx.reservation.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ venueId: VENUE, ...expectedConflict }),
+        })
+      );
+      expect(tx.reservationHold.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ venueId: VENUE, ...expectedConflict }),
+        })
+      );
+    });
+
+    it("locks combination member tables in ascending sorted order and checks all members", async () => {
+      const tx = makeTx([
+        row("r1", {
+          tableId: "table-2",
+          combination: { members: [{ tableId: "table-2" }, { tableId: "table-1" }] },
+        }),
+      ]);
+      const result = await apply(tx, [move("r1")]);
+      expect(result).toEqual({ kind: "ok" });
+      expect(tx.$executeRaw.mock.calls).toEqual([[{ lock: "table-1" }], [{ lock: "table-2" }]]);
+      expect(tx.$executeRaw.mock.invocationCallOrder[1]).toBeLessThan(
+        tx.reservation.findFirst.mock.invocationCallOrder[0]!
+      );
+      const expectedConflict = {
+        OR: [
+          { tableId: { in: ["table-1", "table-2"] } },
+          { combination: { members: { some: { tableId: { in: ["table-1", "table-2"] } } } } },
+        ],
+      };
+      expect(tx.reservation.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ venueId: VENUE, ...expectedConflict }),
+        })
+      );
+      expect(tx.reservationHold.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ venueId: VENUE, ...expectedConflict }),
+        })
+      );
+    });
+
+    it("detects buffered combination reservation and hold conflicts in both directions", async () => {
+      const bufferedSnapshot = {
+        timezone: "UTC",
+        config: {
+          venueServices: [{ id: "vs-dinner", name: "Dinner", position: 0 }],
+          weeklySchedules: [{ id: "ws-default", name: "Regular", isDefault: true }],
+          weeklyScheduleServices: [
+            {
+              id: "wss-0",
+              weeklyScheduleId: "ws-default",
+              venueServiceId: "vs-dinner",
+              weekday: 0,
+              opensAt: 1020,
+              lastSeatingAt: 1260,
+              closesAt: 1380,
+              seating: { version: 1 as const, interval: 30 },
+              bookingTypes: ["online", "phone"],
+              rules: { bufferMinutes: 30 },
+            },
+          ],
+          dateExceptions: [],
+          availabilityBlocks: [],
+          availabilityBlockTables: [],
+        },
+      };
+      const now = new Date("2026-11-01T12:00:00Z");
+
+      // Single-table move into buffered window next to a combination reservation
+      // whose primary tableId is table-2, with table-1 as a member.
+      const txResConflict = {
+        reservation: {
+          findMany: vi
+            .fn()
+            .mockResolvedValueOnce([row("r1", { tableId: "table-1" })])
+            .mockResolvedValueOnce([
+              {
+                id: "combo-res",
+                tableId: "table-2",
+                combination: { members: [{ tableId: "table-1" }, { tableId: "table-2" }] },
+                startTime: new Date("2026-11-01T18:15:00Z"),
+                endTime: new Date("2026-11-01T19:45:00Z"),
+                partySize: 6,
+              },
+            ]),
+          findFirst: vi.fn().mockResolvedValue(null),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        },
+        reservationEvent: {
+          create: vi.fn().mockResolvedValue(undefined),
+          createMany: vi.fn().mockResolvedValue({ count: 0 }),
+        },
+        reservationHold: {
+          findFirst: vi.fn().mockResolvedValue(null),
+          findMany: vi.fn().mockResolvedValue([]),
+        },
+        reservationTimeUpgradeAuthorization: {
+          updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+        },
+        $executeRaw: vi.fn().mockResolvedValue(1),
+      };
+      const resOutcome = await applyTransitions(
+        txResConflict as never,
+        VENUE,
+        ACTOR,
+        bufferedSnapshot as never,
+        [move("r1", new Date("2026-11-01T20:00:00Z"))],
+        undefined,
+        now
+      );
+      expect(resOutcome).toEqual({ kind: "move_conflict", reservationIds: ["r1"] });
+      expect(txResConflict.reservation.updateMany).not.toHaveBeenCalled();
+
+      // Combination move (table-1 + table-2) into buffered window next to a hold on table-2.
+      const txHoldConflict = {
+        reservation: {
+          findMany: vi
+            .fn()
+            .mockResolvedValueOnce([
+              row("r1", {
+                tableId: "table-1",
+                combination: { members: [{ tableId: "table-1" }, { tableId: "table-2" }] },
+              }),
+            ])
+            .mockResolvedValueOnce([]),
+          findFirst: vi.fn().mockResolvedValue(null),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        },
+        reservationEvent: {
+          create: vi.fn().mockResolvedValue(undefined),
+          createMany: vi.fn().mockResolvedValue({ count: 0 }),
+        },
+        reservationHold: {
+          findFirst: vi.fn().mockResolvedValue(null),
+          findMany: vi.fn().mockResolvedValue([
+            {
+              id: "hold-2",
+              tableId: "table-2",
+              combination: null,
+              startTime: new Date("2026-11-01T18:15:00Z"),
+              endTime: new Date("2026-11-01T19:45:00Z"),
+              partySize: 2,
+              expiresAt: new Date("2026-11-01T12:15:00Z"),
+            },
+          ]),
+        },
+        reservationTimeUpgradeAuthorization: {
+          updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+        },
+        $executeRaw: vi.fn().mockResolvedValue(1),
+      };
+      const holdOutcome = await applyTransitions(
+        txHoldConflict as never,
+        VENUE,
+        ACTOR,
+        bufferedSnapshot as never,
+        [move("r1", new Date("2026-11-01T20:00:00Z"))],
+        undefined,
+        now
+      );
+      expect(holdOutcome).toEqual({ kind: "move_conflict", reservationIds: ["r1"] });
+      expect(txHoldConflict.reservation.updateMany).not.toHaveBeenCalled();
+    });
   });
 });
 
