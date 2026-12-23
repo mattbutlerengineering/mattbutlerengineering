@@ -3,7 +3,7 @@ import type { AvailabilityBlock, DateException } from "@mbe/types";
 
 const LOOKAHEAD_DAYS = 366;
 
-export function coversOn(rule: AvailabilityBlock | DateException, date: string): boolean {
+function coversOn(rule: AvailabilityBlock | DateException, date: string): boolean {
   if (rule.deletedAt != null) return false;
   if ("targetKind" in rule) return blockCoversDate(rule, date);
   return rule.startsOn <= date && (rule.endsOn == null || date <= rule.endsOn);

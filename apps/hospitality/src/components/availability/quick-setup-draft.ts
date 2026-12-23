@@ -452,7 +452,7 @@ function clockTimes(hours: ServiceHours): DraftTimes {
 /**
  * The weekdays a schedule's rows cover, ascending.
  */
-export function scheduleDays(config: AvailabilityConfigV2, scheduleId: string): number[] {
+function scheduleDays(config: AvailabilityConfigV2, scheduleId: string): number[] {
   return [
     ...new Set(
       config.weeklyScheduleServices

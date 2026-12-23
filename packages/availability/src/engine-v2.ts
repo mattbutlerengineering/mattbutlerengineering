@@ -8,7 +8,6 @@ import type {
 } from "@mbe/types";
 import { addDays } from "./civil-date.js";
 import {
-  MINUTES_PER_DAY,
   WHOLE_DAY,
   type Layer,
   type ResolvedDay,
@@ -16,14 +15,12 @@ import {
   type ServiceDate,
 } from "./types.js";
 import { formatMinute } from "./format-minute.js";
-import { localDateTimeOf, serviceDayInstant } from "./instant.js";
+import { serviceDayInstant } from "./instant.js";
 import {
   createPipelineV2,
   createSlotPipelineV2,
-  resolveDaySummaryV2,
   resolveDayV2,
   type AvailabilityConfigV2WithExpandedBlocks,
-  type AvailabilitySnapshotV2,
   type BookingSnapshotV2,
   type LayerV2,
 } from "./resolve-day-v2.js";
@@ -48,7 +45,6 @@ import { blockCoversDate } from "./validate-config-v2.js";
  * Pure V2 engine helpers (ADR-041 Stage 4, #12838):
  *   - `listSlotsV2` (backed by `createPipelineV2`, ADR-037)
  *   - `traceDayV2` (backed by `createPipelineV2`, ADR-037)
- *   - `currentServiceDateV2`
  *   - `diffDaysV2`
  *   - `rebookOffersV2`
  *   - `applyChangesV2`
@@ -120,19 +116,6 @@ export function applyChangesV2(
     availabilityBlocks,
     availabilityBlockTables,
   };
-}
-
-// ── Service date ─────────────────────────────────────────────────────────────
-
-export function currentServiceDateV2(snapshot: AvailabilitySnapshotV2, now: Date): ServiceDate {
-  const local = localDateTimeOf(now, snapshot.timezone);
-  const isOpen = (date: ServiceDate, minute: number): boolean =>
-    resolveDaySummaryV2(snapshot, date).services.some(
-      (s) => s.opensAt <= minute && minute < s.closesAt
-    );
-  if (isOpen(local.date, local.minute)) return local.date;
-  const yesterday = addDays(local.date, -1);
-  return isOpen(yesterday, local.minute + MINUTES_PER_DAY) ? yesterday : local.date;
 }
 
 // ── Slot listing (8-gate pipeline, ADR-037) ──────────────────────────────────

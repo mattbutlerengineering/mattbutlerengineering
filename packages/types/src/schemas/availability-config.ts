@@ -106,13 +106,13 @@ export const DurationRuleSchema = z
 
 // ── Versioned JSONB payloads ────────────────────────────────────────────────
 
-export const SeatingV2Schema = z.union([
+const SeatingV2Schema = z.union([
   z.strictObject({ version: z.literal(1), interval: z.number().int().min(1).max(240) }),
   z.strictObject({ version: z.literal(1), fixed: z.array(MinuteSchema).min(1) }),
 ]);
 export const SeatingSchema = SeatingV2Schema;
 
-export const BlockWindowV2Schema = z.strictObject({
+const BlockWindowV2Schema = z.strictObject({
   version: z.literal(1),
   from: MinuteSchema,
   to: MinuteSchema,
@@ -125,7 +125,7 @@ export const WindowSchema = BlockWindowV2Schema;
  * `bufferMinutes` (`0..120`, absent reads as `0`), and `#12842` `partyRange`
  * and `durationRules`.
  */
-export const ServiceRulesV2Schema = z.strictObject({
+const ServiceRulesV2Schema = z.strictObject({
   version: z.literal(1).optional(),
   pacing: z
     .strictObject({
@@ -280,7 +280,6 @@ export const AvailabilityConfigV2Schema = z.object({
   availabilityBlocks: z.array(AvailabilityBlockSchema),
   availabilityBlockTables: z.array(AvailabilityBlockTableSchema).default([]),
 });
-export const AvailabilityConfigSchema = AvailabilityConfigV2Schema;
 
 export type ClosureTargetKind = z.infer<typeof ClosureTargetKindSchema>;
 export type ClosureAction = z.infer<typeof ClosureActionSchema>;

@@ -85,18 +85,6 @@ import { loadSectionIndex, type SectionIndex } from "./section-index.js";
 
 export type StoreDbV2 = StoreDb & ConfigRowV2WriteDb;
 
-export function hasV2WriteDelegates(db: unknown): db is StoreDbV2 {
-  if (typeof db !== "object" || db === null) return false;
-  const d = db as Record<string, unknown>;
-  return (
-    d["weeklySchedule"] != null &&
-    d["weeklyScheduleService"] != null &&
-    d["dateException"] != null &&
-    d["availabilityBlock"] != null &&
-    d["availabilityBlockTable"] != null
-  );
-}
-
 export interface ConfigStateV2 {
   stored: AvailabilityConfigV2;
   effective: AvailabilityConfigV2;

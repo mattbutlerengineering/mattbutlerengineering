@@ -1,15 +1,6 @@
 import { addDays } from "./civil-date.js";
 import { localDateTimeOf } from "./instant.js";
-import {
-  checkTableConflict,
-  type ConflictBuffer,
-  estimateDurationForService,
-  filterSuitableTables,
-  type EngineSettings,
-  type HoldSlim,
-  type ReservationSlim,
-  type TableFilter,
-} from "./slot-rules.js";
+import { type TableFilter } from "./slot-rules.js";
 import {
   MINUTES_PER_DAY,
   type ResolvedClosure,
@@ -22,8 +13,6 @@ import {
  * Capacity, service-day ownership, and booking-request primitives shared by the
  * eight-gate V2 availability pipeline (ADR-037, ADR-041).
  */
-
-const MS_PER_MINUTE = 60_000;
 
 export type BookingChannel = "online" | "phone";
 
@@ -77,9 +66,6 @@ export type HardReason =
   | "table_blocked"
   | "table_unavailable"
   | "conflict";
-
-/** Capacity-gate table refusal detail recorded in Gate 8 facts. */
-export type TableIssue = "table_blocked" | "table_unavailable" | "conflict";
 
 export interface BookingRequest {
   start: Date;
@@ -215,14 +201,3 @@ export function keptThroughClosureWith(
     closesSeating(b, from.minute, from.planned.venueServiceId, request.channel)
   );
 }
-
-export {
-  checkTableConflict,
-  estimateDurationForService,
-  filterSuitableTables,
-  type ConflictBuffer,
-  type EngineSettings,
-  type HoldSlim,
-  type ReservationSlim,
-};
-export { MS_PER_MINUTE };

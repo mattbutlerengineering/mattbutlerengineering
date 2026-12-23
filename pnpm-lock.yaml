@@ -781,9 +781,6 @@ importers:
       '@vitest/coverage-v8':
         specifier: 'catalog:'
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
-      fast-check:
-        specifier: ^4
-        version: 4.11.0
       typescript:
         specifier: 'catalog:'
         version: 6.0.3

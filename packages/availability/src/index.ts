@@ -1,11 +1,6 @@
 export { addDays, weekdayIndexOf, weekdayOf } from "./civil-date.js";
 export { SCOPE_HORIZON_DAYS, coversDate } from "./scope-reach.js";
-export {
-  currentServiceDate,
-  currentServiceDateV2,
-  lastServiceDate,
-  lastServiceDateV2,
-} from "./current-service-date.js";
+export { currentServiceDateV2, lastServiceDateV2 } from "./current-service-date.js";
 export { firstOccurrenceOnOrAfter, type OccurrenceRule } from "./first-occurrence.js";
 export {
   diffDays,

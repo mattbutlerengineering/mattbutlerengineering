@@ -1,5 +1,3 @@
-import { useSyncExternalStore } from "react";
-
 /**
  * Whether a day editor is open anywhere. Once an editor has pinned the version it will save
  * against, any other save (Copy, the nudge, an Undo) moves the version on and makes the
@@ -26,10 +24,3 @@ export function markEditorOpen(): () => void {
 }
 
 export const isEditorOpen = (): boolean => openCount > 0;
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-export const useEditorOpen = (): boolean => useSyncExternalStore(subscribe, isEditorOpen);

@@ -34,14 +34,6 @@ export const sameSeating = (a: SeatingV2, b: SeatingV2) => seatingKey(a) === sea
 export const sameBookingTypes = (a: BookingTypes, b: BookingTypes) =>
   bookingTypesKey(a) === bookingTypesKey(b);
 
-/** Seating and booking types as one string that ignores order, for telling two weeks apart. */
-export function optionsKey(options: {
-  readonly seating: SeatingV2;
-  readonly bookingTypes: BookingTypes;
-}): string {
-  return `${seatingKey(options.seating)}${bookingTypesKey(options.bookingTypes)}`;
-}
-
 /** Which "Booked by" choice a stored list is; one that matches none reads as walk-in only. */
 export function bookedById(types: BookingTypes): BookedById {
   return BOOKED_BY.find((option) => sameBookingTypes(option.types, types))?.id ?? "walkIn";

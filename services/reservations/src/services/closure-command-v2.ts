@@ -1011,4 +1011,4 @@ export async function reopenClosureV2(
   });
 }
 
-export { commitV2, type DbV2 };
+export { type DbV2 };
