@@ -196,6 +196,15 @@
 }
 
 /* ── Countdown bar ───────────────────────────── */
+@keyframes toastCountdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
 .countdown {
   position: absolute;
   bottom: 0;
@@ -204,9 +213,16 @@
   background: var(--rialto-accent);
   border-radius: 0 var(--rialto-radius-round) var(--rialto-radius-round) 0;
   transform-origin: left;
+  animation-name: toastCountdown;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
 }
 
-[dir="rtl"] .timerBar {
+.toast[data-paused="true"] .countdown {
+  animation-play-state: paused;
+}
+
+[dir="rtl"] .countdown {
   transform-origin: right;
 }
 

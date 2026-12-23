@@ -8196,7 +8196,7 @@
           "action": "Dismisses, on a toast's dismiss button"
         }
       ],
-      "focus": "A new toast takes none; after dismissing, moves to the next toast or back"
+      "focus": "A new toast takes none; while focus is inside or hovered, auto-dismiss pauses; after dismissing, moves to the next toast or back"
     },
     {
       "name": "Toggle",

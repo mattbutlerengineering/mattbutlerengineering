@@ -18,6 +18,7 @@ Variants `default`, `success`, `error`, `accent`. `default` shows no icon. `dura
 
 - `ToastProvider` always mounts two live regions inside a `role="region"` labelled with the localized "Notifications" name. Every variant except `error` goes to the polite region (`aria-live="polite"`); `error` goes to the assertive one.
 - Each toast has a dismiss button with a localized `aria-label`. Enter or Space dismisses. A new toast takes no focus. After a dismiss from the keyboard, focus moves to the next toast's dismiss button, else the previous one, else back to where it was before it entered the region.
+- Auto-dismiss pauses on pointer hover and while keyboard focus is inside a toast, and resumes the remaining duration once both leave.
 - An optional `action` (`{ label, onClick }`, for example Undo) renders as a button before the dismiss button. Invoking it runs `onClick` and dismisses the toast.
 - Under reduced motion the toast fades with no movement. The countdown bar still runs.
 - Colour is not the only cue: `success`, `error` and `accent` carry an icon, and the text states the result.
@@ -36,7 +37,6 @@ Variants `default`, `success`, `error`, `accent`. `default` shows no icon. `dura
 
 ## Gaps
 
-- The auto-dismiss timer does not pause on hover or keyboard focus, so a toast can leave while a user is reading it or reaching its action.
 - `error` toasts auto-dismiss after the same 4000 ms unless the caller passes a longer `duration`.
 
 Decision: [ADR-057](../../../../docs/adr/ADR-057-loading-success-and-failure-have-one-pattern-each.md) sets how loading, success and failure show.
