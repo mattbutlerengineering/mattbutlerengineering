@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, within, fireEvent } from "@testing-library/react";
 import type { ElementType, ReactNode } from "react";
@@ -8,7 +11,10 @@ import {
   nextStageId,
   moveCardToNextStage,
   cardsByStage,
+  focusTargetAfterMove,
 } from "./ReservationKanbanExamplePage.js";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
 
 // ---------------------------------------------------------------------------
 // Behavioral mock of @mattbutlerengineering/rialto.
@@ -92,6 +98,50 @@ describe("ReservationKanbanExamplePage — pure helpers", () => {
     const result = moveCardToNextStage(KANBAN_CARDS, target.id);
     expect(result.find((c) => c.id === target.id)?.stage).toBe("checkout");
   });
+
+  it("focusTargetAfterMove follows the card while it can still advance", () => {
+    const target = KANBAN_CARDS.find((c) => c.guest === "Elena Marchetti")!;
+    expect(focusTargetAfterMove(KANBAN_CARDS, target.id)).toEqual({
+      id: target.id,
+      kind: "button",
+    });
+  });
+
+  it("focusTargetAfterMove lands on the next remaining move button when a card reaches checkout", () => {
+    const luca = KANBAN_CARDS.find((c) => c.guest === "Luca Ferreira")!;
+    const sophie = KANBAN_CARDS.find((c) => c.guest === "Sophie Laurent")!;
+    expect(focusTargetAfterMove(KANBAN_CARDS, luca.id)).toEqual({
+      id: sophie.id,
+      kind: "button",
+    });
+  });
+
+  it("focusTargetAfterMove wraps to the first remaining move button after the last unfinished card", () => {
+    const tariq = KANBAN_CARDS.find((c) => c.guest === "Tariq Al-Rashid")!;
+    const elena = KANBAN_CARDS.find((c) => c.guest === "Elena Marchetti")!;
+    expect(focusTargetAfterMove(KANBAN_CARDS, tariq.id)).toEqual({
+      id: elena.id,
+      kind: "button",
+    });
+  });
+
+  it("focusTargetAfterMove keeps focus on the arrived card when no move buttons remain", () => {
+    const last = KANBAN_CARDS.find((c) => c.guest === "Tariq Al-Rashid")!;
+    let almostDone = KANBAN_CARDS;
+    for (const card of KANBAN_CARDS) {
+      if (card.id === last.id || !nextStageId(card.stage)) continue;
+      almostDone = moveCardToNextStage(almostDone, card.id);
+      if (card.stage === "pre-arrival") {
+        almostDone = moveCardToNextStage(almostDone, card.id);
+      }
+    }
+    expect(almostDone.find((c) => c.id === last.id)?.stage).toBe("in-progress");
+    expect(almostDone.filter((c) => nextStageId(c.stage)).map((c) => c.id)).toEqual([last.id]);
+    expect(focusTargetAfterMove(almostDone, last.id)).toEqual({
+      id: last.id,
+      kind: "card",
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -151,17 +201,54 @@ describe("ReservationKanbanExamplePage — composition", () => {
     expect(moved).toHaveFocus();
   });
 
-  it("moves focus to the card itself when the card reaches the last column", () => {
+  it("moves focus to the next remaining card button when a card reaches the last column", () => {
     render(<ReservationKanbanExamplePage />);
-    const target = KANBAN_CARDS.find((c) => c.guest === "Elena Marchetti")!;
-    const name = `Move to next stage → ${target.guest}`;
-    fireEvent.click(screen.getByRole("button", { name }));
-    fireEvent.click(screen.getByRole("button", { name }));
+    const luca = KANBAN_CARDS.find((c) => c.guest === "Luca Ferreira")!;
+    const sophie = KANBAN_CARDS.find((c) => c.guest === "Sophie Laurent")!;
+    fireEvent.click(screen.getByRole("button", { name: `Move to next stage → ${luca.guest}` }));
 
-    expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
-    expect(document.activeElement).toHaveAttribute("data-kanban-card", target.id);
-    expect(within(screen.getByLabelText("Checkout")).getByText(target.guest)).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent(`${target.guest} moved to Checkout`);
+    expect(
+      screen.queryByRole("button", { name: `Move to next stage → ${luca.guest}` })
+    ).not.toBeInTheDocument();
+    expect(within(screen.getByLabelText("Checkout")).getByText(luca.guest)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: `Move to next stage → ${sophie.guest}` })
+    ).toHaveFocus();
+    expect(screen.getByRole("status")).toHaveTextContent(`${luca.guest} moved to Checkout`);
+  });
+
+  it("moves focus to the arrived card when the last remaining card reaches checkout", () => {
+    render(<ReservationKanbanExamplePage />);
+    const movable = KANBAN_CARDS.filter((c) => nextStageId(c.stage));
+    for (const card of movable) {
+      const button = screen.queryByRole("button", {
+        name: `Move to next stage → ${card.guest}`,
+      });
+      if (button) fireEvent.click(button);
+      const again = screen.queryByRole("button", {
+        name: `Move to next stage → ${card.guest}`,
+      });
+      if (again) fireEvent.click(again);
+    }
+
+    const last = movable[movable.length - 1]!;
+    expect(screen.queryByRole("button", { name: /Move to next stage/ })).not.toBeInTheDocument();
+    expect(document.activeElement).toHaveAttribute("data-kanban-card", last.id);
+    expect(document.activeElement).toHaveAttribute("tabindex", "-1");
+  });
+
+  it("paints the checkout card focus ring on :focus so programmatic focus stays visible", () => {
+    const css = readFileSync(
+      join(__dirname, "ReservationKanbanExamplePage.module.css"),
+      "utf8"
+    ).replace(/\/\*[\s\S]*?\*\//g, "");
+    const focusRule =
+      /\.cardTarget:focus(?:-visible)?\s*,\s*\.cardTarget:focus(?:-visible)?\s*\{([^}]*)\}/.exec(
+        css
+      )?.[1];
+    const focusOnly = /\.cardTarget:focus\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    const ring = `${focusRule ?? ""} ${focusOnly}`;
+    expect(ring).toContain("var(--rialto-shadow-focus)");
   });
 
   it("announces the move in a polite live region", () => {
