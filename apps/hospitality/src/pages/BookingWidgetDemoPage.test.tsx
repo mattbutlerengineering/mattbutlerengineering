@@ -243,7 +243,7 @@ describe("BookingWidgetDemoPage (Direct Booking & Share Kit #12873)", () => {
     await waitFor(() => {
       expect(navigator.clipboard.writeText).toHaveBeenCalledWith(expect.stringContaining("<a"));
     });
-    expect(screen.getByText(/embed code copied/i)).toBeDefined();
+    expect(await screen.findByText(/embed code copied/i)).toBeDefined();
   });
 
   it("escapes HTML special characters in venue names when generating the button snippet", async () => {
