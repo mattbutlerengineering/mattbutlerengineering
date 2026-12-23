@@ -17,7 +17,7 @@ Static. It has no hover, focus, disabled, loading, error or empty state.
 ## Accessibility
 
 - `role="separator"` with `aria-orientation` set to `orientation`.
-- The `label` is plain text inside the separator; it is not the separator's accessible name.
+- When `label` is set, `aria-labelledby` links the separator to the label span so screen readers announce it as the separator's accessible name.
 - Not focusable. Keyboard, touch target and reduced motion: none.
 - The rule is a visual cue only; do not rely on it to carry meaning that the headings do not.
 
@@ -37,4 +37,4 @@ Static. It has no hover, focus, disabled, loading, error or empty state.
 
 ## Gaps
 
-- The label is not exposed as the separator's name, so a screen reader may read it as plain text next to the separator.
+None found.

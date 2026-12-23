@@ -61,13 +61,14 @@ The rule is drawn using `::before`/`::after` pseudo-elements with gradient backg
 
 ## Accessibility
 
-| Attribute          | Value                        | Notes                     |
-| ------------------ | ---------------------------- | ------------------------- |
-| `role="separator"` | root div                     | Semantic separator role   |
-| `aria-orientation` | `"horizontal" \| "vertical"` | Reflects orientation prop |
+| Attribute          | Value                        | Notes                                                  |
+| ------------------ | ---------------------------- | ------------------------------------------------------ |
+| `role="separator"` | root div                     | Semantic separator role                                |
+| `aria-orientation` | `"horizontal" \| "vertical"` | Reflects orientation prop                              |
+| `aria-labelledby`  | label span `id`              | Set when `label` is provided so it names the separator |
 
 **Keyboard:** Not applicable (non-interactive).
-**Screen reader:** `role="separator"` is typically not announced unless focus lands on it. Labels are decorative text within the separator element.
+**Screen reader:** When `label` is set, `aria-labelledby` exposes it as the separator's accessible name. Unlabeled dividers remain unnamed separators.
 
 ## Composition Examples
 
