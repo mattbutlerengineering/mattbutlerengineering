@@ -6,6 +6,7 @@ import { useState } from "react";
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { render, screen, act, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { axe } from "vitest-axe";
 import { DatePicker } from "./DatePicker";
 
 const user = userEvent.setup();
@@ -501,5 +502,57 @@ describe("DatePicker placement at a phone viewport", () => {
     );
     await user.click(screen.getByLabelText("Date"));
     expect(document.querySelector<HTMLElement>("[data-scrollport]")?.scrollTop).toBe(0);
+  });
+});
+
+describe("DatePicker — field parity", () => {
+  it("renders required marker and sets required on the combobox input", () => {
+    render(<DatePicker label="Date" value={null} onChange={vi.fn()} required />);
+    expect(screen.getByRole("combobox", { name: /Date/ })).toBeRequired();
+    expect(screen.getByText("*")).toBeInTheDocument();
+  });
+
+  it("shows optional marker only when showOptional is set and required is false", () => {
+    const { rerender } = render(
+      <DatePicker label="Date" value={null} onChange={vi.fn()} showOptional />
+    );
+    expect(screen.getByText("(optional)")).toBeInTheDocument();
+
+    rerender(<DatePicker label="Date" value={null} onChange={vi.fn()} showOptional required />);
+    expect(screen.queryByText("(optional)")).not.toBeInTheDocument();
+  });
+
+  it("disables the field and blocks opening the calendar popover", async () => {
+    const { rerender } = render(
+      <DatePicker label="Date" value={null} onChange={vi.fn()} disabled />
+    );
+    const input = screen.getByRole("combobox", { name: "Date" });
+    expect(input).toBeDisabled();
+    await user.click(input);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    rerender(<DatePicker label="Date" value={null} onChange={vi.fn()} editable disabled />);
+    const editableInput = screen.getByRole("combobox", { name: "Date" });
+    expect(editableInput).toBeDisabled();
+    expect(screen.getByRole("button", { name: /choose date/i })).toBeDisabled();
+    await user.type(editableInput, "{ArrowDown}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("renders a lock icon with DisabledTooltip when disabled with disabledReason", async () => {
+    const { container } = render(
+      <DatePicker
+        label="Date"
+        value={null}
+        onChange={vi.fn()}
+        disabled
+        disabledReason="Locked after confirmation"
+      />
+    );
+    expect(screen.getByRole("combobox", { name: "Date" })).toBeDisabled();
+    expect(container.querySelector('[class*="lockIcon"]')).toBeInTheDocument();
+    expect(
+      await axe(container, { rules: { "color-contrast": { enabled: false } } })
+    ).toHaveNoViolations();
   });
 });

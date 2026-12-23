@@ -105,6 +105,14 @@ export interface DatePickerProps {
   placement?: Placement;
   /** Trigger input id (associates the label). */
   id?: string;
+  /** Disables the field and prevents opening the calendar popover. */
+  disabled?: boolean;
+  /** Explains why the field is disabled. Shown in a tooltip; requires `disabled` to be true. */
+  disabledReason?: string;
+  /** Marks the field required and shows the required marker on the label. */
+  required?: boolean;
+  /** When true and not required, shows "(optional)" after the label. */
+  showOptional?: boolean;
   className?: string;
 }
 
@@ -123,6 +131,10 @@ export const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(function D
     placeholder,
     placement = "bottom",
     id,
+    disabled,
+    disabledReason,
+    required,
+    showOptional,
     className,
     hint,
     error,
@@ -148,6 +160,7 @@ export const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(function D
   // trigger. A field being typed into keeps those for itself, and opens the
   // calendar on ArrowDown or from the calendar button instead.
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (disabled) return;
     if (event.key === "ArrowDown") {
       event.preventDefault();
       // Read the text first, so the calendar opens on the date just typed.
@@ -176,6 +189,7 @@ export const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(function D
         endIcon: (
           <button
             type="button"
+            disabled={disabled}
             // ArrowDown in the field is the keyboard path; this keeps one tab stop.
             tabIndex={-1}
             className={styles.calendarButton}
@@ -193,6 +207,10 @@ export const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(function D
       label={label}
       value={typed.text}
       placeholder={placeholder}
+      disabled={disabled}
+      disabledReason={disabledReason}
+      required={required}
+      showOptional={showOptional}
       role="combobox"
       aria-label={label ? undefined : messages.chooseDate}
       {...typing}
@@ -201,7 +219,15 @@ export const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(function D
 
   return (
     <div ref={ref} className={cn(styles.wrapper, className)}>
-      <Popover solid open={open} onOpenChange={setOpen} trigger={trigger} placement={placement}>
+      <Popover
+        solid
+        open={disabled ? false : open}
+        onOpenChange={(next) => {
+          if (!disabled) setOpen(next);
+        }}
+        trigger={trigger}
+        placement={placement}
+      >
         <CalendarSheet fitBelow={placement === "bottom"}>
           <Calendar
             value={value}
