@@ -134,7 +134,7 @@ function truncateLog(text) {
 /**
  * Format deployment diagnostics as markdown suitable for logs and step summary.
  * @param {ReturnType<typeof summarizeDeployment>} summary
- * @param {Record<string, string>} logsByComponent
+ * @param {Record<string, string>} logsByComponent keyed by `${component}:${logType}`
  * @returns {string}
  */
 export function formatDiagnosticsMarkdown(summary, logsByComponent = {}) {
@@ -162,7 +162,7 @@ export function formatDiagnosticsMarkdown(summary, logsByComponent = {}) {
     lines.push("#### Component Logs", "");
     for (const { component, logType } of summary.componentsToInspect) {
       lines.push(`##### \`${component}\` (${logType})`);
-      const raw = logsByComponent[component];
+      const raw = logsByComponent[`${component}:${logType}`];
       if (!raw || !String(raw).trim()) {
         lines.push("_No logs available._", "");
       } else {
@@ -257,8 +257,9 @@ export function runDiagnostics(argv, deps = {}) {
     const summary = summarizeDeployment(deployment);
     const logsByComponent = {};
     for (const { component, logType } of summary.componentsToInspect) {
+      const key = `${component}:${logType}`;
       try {
-        logsByComponent[component] = execDoctl([
+        logsByComponent[key] = execDoctl([
           "apps",
           "logs",
           appId,
@@ -271,7 +272,7 @@ export function runDiagnostics(argv, deps = {}) {
           String(tail),
         ]);
       } catch (err) {
-        logsByComponent[component] = `(unable to fetch logs: ${err?.message ?? err})`;
+        logsByComponent[key] = `(unable to fetch logs: ${err?.message ?? err})`;
       }
     }
 
