@@ -75,6 +75,7 @@ import { revokeInvitesForReservation } from "./reservation-invite.js";
 import type { VenuePolicy } from "./venue.js";
 import {
   DepositCaptureAmbiguousError,
+  DepositRefundLegIncompleteError,
   DepositWrittenOffUncollectableError,
   DepositConcurrentUpdateError,
   DepositService,
@@ -547,6 +548,115 @@ describe("cancelReservationWithDeposit", () => {
     const result = await cancelReservationWithDeposit(reservation, "token123", makeDeps());
 
     expect(result.success).toBe(false);
+    expect(reservationService.update).not.toHaveBeenCalled();
+  });
+
+  it("proceeds with cancellation when a late-cancel capture leaves the deposit uncollectable (#13227)", async () => {
+    const reservation = makeReservation({
+      startTime: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+    });
+    const deps = makeDeps();
+    vi.mocked(depositService.getByReservationId).mockResolvedValueOnce(heldDeposit as never);
+    vi.mocked(venueService.getPolicyById).mockResolvedValueOnce(venuePolicy);
+    vi.mocked(depositService.refundPartial).mockRejectedValueOnce(
+      new Error("authorization expired")
+    );
+    vi.mocked(depositService.getById).mockResolvedValueOnce({
+      ...heldDeposit,
+      status: "uncollectable",
+    } as never);
+    vi.mocked(reservationService.update).mockResolvedValueOnce({
+      ...reservation,
+      status: "CANCELLED",
+    } as never);
+
+    const result = await cancelReservationWithDeposit(reservation, "token123", deps);
+
+    expect(result.success).toBe(true);
+    expect(deps.logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ reservationId: "res_1", depositId: "dep_1" }),
+      expect.stringMatching(/uncollectable/i)
+    );
+    expect(reservationService.update).toHaveBeenCalledWith(
+      "res_1",
+      { status: "CANCELLED" },
+      undefined
+    );
+  });
+
+  it("returns Cancellation Incomplete (not generic failure) when late-cancel refundPartial throws DepositRefundLegIncompleteError (#13227)", async () => {
+    const reservation = makeReservation({
+      startTime: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+    });
+    const deps = makeDeps();
+    vi.mocked(depositService.getByReservationId).mockResolvedValueOnce(heldDeposit as never);
+    vi.mocked(venueService.getPolicyById).mockResolvedValueOnce(venuePolicy);
+    vi.mocked(depositService.refundPartial).mockRejectedValueOnce(
+      new DepositRefundLegIncompleteError("dep_1", new Error("stripe refund boom"))
+    );
+
+    const result = await cancelReservationWithDeposit(reservation, "token123", deps);
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.status).toBe(500);
+      expect(result.title).toBe("Cancellation Incomplete");
+      expect(result.detail).toMatch(/captured.*refund/i);
+    }
+    expect(deps.logger.error).toHaveBeenCalledTimes(1);
+    expect(reservationService.update).not.toHaveBeenCalled();
+  });
+
+  it("returns Cancellation Incomplete with intentStatus logged when late-cancel forfeit throws DepositCaptureAmbiguousError (#13227)", async () => {
+    const reservation = makeReservation({
+      startTime: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+    });
+    const deps = makeDeps();
+    vi.mocked(depositService.getByReservationId).mockResolvedValueOnce(heldDeposit as never);
+    vi.mocked(venueService.getPolicyById).mockResolvedValueOnce(venuePolicy);
+    vi.mocked(depositService.forfeit).mockRejectedValueOnce(
+      new DepositCaptureAmbiguousError("dep_1", "processing", new Error("timeout"))
+    );
+
+    const result = await cancelReservationWithDeposit(reservation, "token123", deps);
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.status).toBe(500);
+      expect(result.title).toBe("Cancellation Incomplete");
+      expect(result.detail).toMatch(/could not be verified/i);
+    }
+    expect(deps.logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reservationId: "res_1",
+        depositId: "dep_1",
+        intentStatus: "processing",
+      }),
+      expect.stringMatching(/could not be confirmed/i)
+    );
+    expect(reservationService.update).not.toHaveBeenCalled();
+  });
+
+  it("returns refund-leg-incomplete detail when partial_refunded retry throws DepositRefundLegIncompleteError (#13227)", async () => {
+    const reservation = makeReservation();
+    const deps = makeDeps();
+    vi.mocked(depositService.getByReservationId).mockResolvedValueOnce({
+      ...heldDeposit,
+      status: "partial_refunded",
+      refundAmountCents: 4000,
+    } as never);
+    vi.mocked(depositService.refundPartial).mockRejectedValueOnce(
+      new DepositRefundLegIncompleteError("dep_1", new Error("stripe refund boom"))
+    );
+
+    const result = await cancelReservationWithDeposit(reservation, "token123", deps);
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.status).toBe(500);
+      expect(result.title).toBe("Cancellation Incomplete");
+      expect(result.detail).toMatch(/captured.*refund/i);
+    }
     expect(reservationService.update).not.toHaveBeenCalled();
   });
 
