@@ -137,5 +137,17 @@ describe("DataList", () => {
       expect(cls).toMatch(/vertical/);
       expect(cls).toMatch(/striped/);
     });
+
+    it("preserves row DOM nodes across reorders when items have ids", () => {
+      const first: DataListItem = { id: "team", label: "Team", value: "Red Bull Racing" };
+      const second: DataListItem = { id: "engine", label: "Engine", value: "Honda RBPT" };
+      const { rerender } = render(<DataList items={[first, second]} />);
+      const initialFirstRow = screen.getByText("Team").parentElement;
+      const initialSecondRow = screen.getByText("Engine").parentElement;
+
+      rerender(<DataList items={[second, first]} />);
+      expect(screen.getByText("Engine").parentElement).toBe(initialSecondRow);
+      expect(screen.getByText("Team").parentElement).toBe(initialFirstRow);
+    });
   });
 });

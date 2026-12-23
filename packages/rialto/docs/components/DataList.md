@@ -37,4 +37,4 @@ Default only. No hover, focus, disabled, loading, error or empty state. With no 
 
 ## Gaps
 
-- Items are keyed by index, so reordering does not preserve state in `value` children.
+None found.

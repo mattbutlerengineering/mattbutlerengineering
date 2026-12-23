@@ -56,6 +56,7 @@ DataList (dl)
 
 ```ts
 interface DataListItem {
+  id?: string; // Optional stable key when items reorder
   label: string; // Key name rendered as <dt>
   value: ReactNode; // Value rendered as <dd> — can be a string, number, or element
 }

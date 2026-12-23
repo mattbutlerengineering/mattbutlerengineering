@@ -9,6 +9,8 @@ import styles from "./DataList.module.css";
  * const item: DataListItem = { label: "Team", value: "Red Bull Racing" };
  */
 export interface DataListItem {
+  /** Optional stable identifier used as the React list key when items reorder. */
+  id?: string;
   label: string;
   value: ReactNode;
 }
@@ -47,7 +49,7 @@ export const DataList = forwardRef<HTMLDListElement, DataListProps>(
     return (
       <dl ref={ref} className={classes} {...props}>
         {items.map((item, i) => (
-          <div key={i} className={styles.row}>
+          <div key={item.id ?? i} className={styles.row}>
             <dt className={styles.label}>{item.label}</dt>
             <dd className={styles.value}>{item.value}</dd>
           </div>
