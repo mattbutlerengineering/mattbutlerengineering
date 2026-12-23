@@ -397,6 +397,37 @@ describe("WalkInDialog", () => {
     resolvePromise!(undefined);
   });
 
+  it("ignores duplicate submissions while walk-in seating is in flight and allows retry after failure", async () => {
+    let rejectFirst!: (reason?: unknown) => void;
+    const firstAttempt = new Promise<void>((_, reject) => {
+      rejectFirst = reject;
+    });
+    const onConfirm = vi
+      .fn()
+      .mockImplementationOnce(() => firstAttempt)
+      .mockResolvedValueOnce(undefined);
+    render(<WalkInDialog {...defaultProps} onConfirm={onConfirm} />);
+
+    const button = screen.getByRole("button", { name: "Seat now" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+
+    await waitFor(() => {
+      expect(onConfirm).toHaveBeenCalledTimes(1);
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+
+    rejectFirst(new Error("Network error"));
+    await screen.findByRole("alert");
+
+    fireEvent.click(screen.getByRole("button", { name: "Seat now" }));
+    await waitFor(() => {
+      expect(onConfirm).toHaveBeenCalledTimes(2);
+    });
+  });
+
   it("should disable party size buttons while loading", async () => {
     let resolvePromise: (value: void | PromiseLike<void>) => void;
     const onConfirm = vi.fn(

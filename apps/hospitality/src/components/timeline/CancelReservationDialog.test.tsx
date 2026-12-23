@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { FOCUSABLE_SELECTOR } from "@mattbutlerengineering/rialto/hooks";
 import { ApiClientError } from "@mbe/api-client";
 import { CancelReservationDialog } from "./CancelReservationDialog.js";
@@ -194,6 +194,34 @@ describe("CancelReservationDialog", () => {
 
     await waitFor(() => {
       resolveConfirm!(undefined);
+    });
+  });
+
+  it("ignores duplicate clicks while cancellation is in flight and allows retry after failure", async () => {
+    let rejectFirst!: (reason?: unknown) => void;
+    const firstAttempt = new Promise<void>((_, reject) => {
+      rejectFirst = reject;
+    });
+    const onConfirm = vi
+      .fn()
+      .mockImplementationOnce(() => firstAttempt)
+      .mockResolvedValueOnce(undefined);
+    render(<CancelReservationDialog {...defaultProps} onConfirm={onConfirm} />);
+
+    const button = screen.getByRole("button", { name: "Cancel Reservation" });
+    act(() => {
+      button.click();
+      button.click();
+    });
+
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+
+    rejectFirst(new Error("Network error"));
+    await screen.findByRole("alert");
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel Reservation" }));
+    await waitFor(() => {
+      expect(onConfirm).toHaveBeenCalledTimes(2);
     });
   });
 
