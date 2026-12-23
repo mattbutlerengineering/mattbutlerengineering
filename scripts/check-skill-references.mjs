@@ -78,6 +78,9 @@ export const DECLARED_NON_REPO_REFERENCES = Object.freeze({
   // --- Claude Code built-in commands referenced in docs/scheduled-tasks.md
   loop: "Claude Code built-in recurring interval command, not a repo skill",
 
+  // --- Antigravity Web built-in commands referenced in docs/scheduled-tasks.md
+  automation: "Antigravity Web built-in command for creating Cloud Automations, not a repo skill",
+
   // --- claude-mem commands, documented as unavailable until `npx claude-mem
   // install` is run. CLAUDE.md already says so at the point of use.
   babysit: "claude-mem command; unavailable until `npx claude-mem install`",
