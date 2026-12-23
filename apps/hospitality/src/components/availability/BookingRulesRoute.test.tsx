@@ -195,8 +195,9 @@ describe("BookingRulesRoute", () => {
     expect(router.state.historyAction).toBe("REPLACE");
     expect(prompt()).not.toBeInTheDocument();
     expect(await screen.findByText("Booking rules saved")).toBeInTheDocument();
-    // Undo outlives the page: it puts back the 30 days the save replaced.
-    expect(screen.queryByTestId("booking-rules-page")).not.toBeInTheDocument();
+    // Undo outlives the page: wait for React Router's transition commit to unmount it,
+    // then verify Undo puts back the 30 days the save replaced.
+    await waitFor(() => expect(screen.queryByTestId("booking-rules-page")).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2));
     expect(mutateAsync.mock.calls[1]?.[0]).toEqual({
