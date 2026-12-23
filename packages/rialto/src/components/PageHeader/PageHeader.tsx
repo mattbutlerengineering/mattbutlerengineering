@@ -1,6 +1,6 @@
 import { forwardRef, type HTMLAttributes, type ReactNode } from "react";
 import { Breadcrumb, type BreadcrumbItem } from "../Breadcrumb/Breadcrumb";
-import { Heading } from "../Heading/Heading";
+import { Heading, type HeadingLevel } from "../Heading/Heading";
 import { cn } from "../../utils/class-composer";
 import styles from "./PageHeader.module.css";
 
@@ -22,6 +22,8 @@ import styles from "./PageHeader.module.css";
 export interface PageHeaderProps extends HTMLAttributes<HTMLElement> {
   /** Page title. */
   title: string;
+  /** Semantic heading level for the page title. @default 1 */
+  headingLevel?: HeadingLevel;
   /** Breadcrumb trail rendered above the title. */
   breadcrumbs?: BreadcrumbItem[];
   /**
@@ -30,7 +32,7 @@ export interface PageHeaderProps extends HTMLAttributes<HTMLElement> {
    * @default "Breadcrumb" (localized)
    */
   breadcrumbLabel?: string;
-  /** Right-aligned action buttons. Hidden on narrow screens. */
+  /** Right-aligned action buttons. Wraps below the title on narrow screens. */
   actions?: ReactNode;
   /** Badges or avatars displayed beside the title. */
   meta?: ReactNode;
@@ -44,7 +46,20 @@ export type { BreadcrumbItem };
 /* ── Component ───────────────────────────────── */
 
 export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(
-  ({ title, breadcrumbs, breadcrumbLabel, actions, meta, children, className, ...props }, ref) => {
+  (
+    {
+      title,
+      headingLevel = 1,
+      breadcrumbs,
+      breadcrumbLabel,
+      actions,
+      meta,
+      children,
+      className,
+      ...props
+    },
+    ref
+  ) => {
     const classes = cn(styles.header, className);
 
     return (
@@ -61,7 +76,7 @@ export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(
           )}
 
           <div className={styles.titleRow}>
-            <Heading level={1} size={3} className={styles.title}>
+            <Heading level={headingLevel} size={3} className={styles.title}>
               {title}
             </Heading>
             {meta && <div className={styles.meta}>{meta}</div>}

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { render, screen } from "@testing-library/react";
 import { axe } from "vitest-axe";
 import { PageHeader } from "./PageHeader";
@@ -9,9 +11,16 @@ describe("PageHeader", () => {
       expect(screen.getByRole("banner")).toBeInTheDocument();
     });
 
-    it("renders title", () => {
+    it("renders title as h1 by default", () => {
       render(<PageHeader title="Account Settings" />);
-      expect(screen.getByRole("heading", { name: "Account Settings" })).toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { level: 1, name: "Account Settings" })
+      ).toBeInTheDocument();
+    });
+
+    it("renders title with the provided headingLevel", () => {
+      render(<PageHeader title="Settings" headingLevel={2} />);
+      expect(screen.getByRole("heading", { level: 2, name: "Settings" })).toBeInTheDocument();
     });
 
     it("renders breadcrumbs when provided", () => {
@@ -71,6 +80,20 @@ describe("PageHeader", () => {
       const ref = { current: null as HTMLElement | null };
       render(<PageHeader ref={ref} title="Settings" />);
       expect(ref.current).toBeInstanceOf(HTMLElement);
+    });
+  });
+
+  describe("mobile actions", () => {
+    it("wraps actions on narrow screens instead of hiding them", () => {
+      const css = readFileSync(path.join(__dirname, "PageHeader.module.css"), "utf8");
+      const mediaMatch = /@media\s*\(max-width:\s*768px\)\s*\{([\s\S]*?)\n\}/.exec(css);
+      expect(mediaMatch?.[1]).toBeTruthy();
+      const actionsMatch = /\.actions\s*\{([^}]*)\}/.exec(mediaMatch![1]!);
+      expect(actionsMatch?.[1]).toBeTruthy();
+      const actionsBlock = actionsMatch![1]!;
+      expect(actionsBlock).not.toMatch(/display:\s*none/);
+      expect(actionsBlock).toMatch(/margin-inline-start:\s*0/);
+      expect(actionsBlock).toMatch(/flex-wrap:\s*wrap/);
     });
   });
 
