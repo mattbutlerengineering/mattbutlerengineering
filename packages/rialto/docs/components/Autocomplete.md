@@ -12,7 +12,7 @@ Noun-phrase `label`; suggestions are short `label` strings; `emptyText` override
 
 ## States
 
-Default, focus, open, empty, disabled, error (`error` plus `hint`), optional marker (`showOptional`; with `required` only the required mark shows). Native input props are forwarded.
+Default, focus, open, empty, disabled (`disabledReason` shows a lock and tooltip), error (`error` plus `hint`), optional marker (`showOptional`; with `required` only the required mark shows). Native input props are forwarded.
 
 ## Accessibility
 
@@ -37,4 +37,3 @@ Default, focus, open, empty, disabled, error (`error` plus `hint`), optional mar
 ## Gaps
 
 - No async loading state and no way to turn the built-in filter off (Combobox has `loading` and `filter`).
-- No `disabledReason`.

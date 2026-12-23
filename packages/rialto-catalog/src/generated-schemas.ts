@@ -29,6 +29,7 @@ export const generatedSchemas = {
     options: z.array(z.object({ value: z.string(), label: z.string() })),
     value: z.string().optional(),
     emptyText: z.string().max(60).optional(),
+    disabledReason: z.string().optional(),
     showOptional: z.boolean().optional(),
   }),
   Avatar: z.object({

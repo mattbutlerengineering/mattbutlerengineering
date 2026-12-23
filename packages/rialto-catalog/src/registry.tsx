@@ -321,6 +321,8 @@ interface AutocompleteSpecProps {
   hint?: string;
   options: { value: string; label: string }[];
   emptyText?: string;
+  disabled?: boolean;
+  disabledReason?: string;
   showOptional?: boolean;
 }
 
@@ -1071,6 +1073,8 @@ export const { registry, handlers, executeAction } = defineRegistry(catalog, {
           hint={props.hint}
           options={props.options}
           emptyText={props.emptyText}
+          disabled={props.disabled}
+          disabledReason={props.disabledReason}
           showOptional={props.showOptional}
           onChange={() => emit("change")}
           onSelect={() => emit("select")}
