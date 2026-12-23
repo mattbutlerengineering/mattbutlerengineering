@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
@@ -188,6 +188,7 @@ export function ReopenClosureDialog(props: ReopenClosureDialogProps) {
   const [failure, setFailure] = useState<Failure | null>(null);
   // The closure changed under this dialog: its copy is stale, so it cannot be reopened from here.
   const [stale, setStale] = useState(false);
+  const reopeningRef = useRef(false);
   const format = useVenueFormat();
   // One date of a range, or "" for all of it. Only a bounded range can give a date back.
   const [date, setDate] = useState("");
@@ -210,7 +211,8 @@ export function ReopenClosureDialog(props: ReopenClosureDialogProps) {
     overlapLines(overlap, "stays", props.services, t, format);
 
   const reopen = async () => {
-    if (cancelled === null) return;
+    if (cancelled === null || reopeningRef.current) return;
+    reopeningRef.current = true;
     setFailure(null);
     try {
       const told = !isSeriesEdit && !stays.everyDate && reachable > 0 && tell;
@@ -260,6 +262,8 @@ export function ReopenClosureDialog(props: ReopenClosureDialogProps) {
         return;
       }
       setFailure(failureOf(error, t));
+    } finally {
+      reopeningRef.current = false;
     }
   };
 

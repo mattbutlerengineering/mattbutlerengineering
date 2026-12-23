@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
 import type { AvailabilityBlock, AvailabilityConfigV2State } from "@mbe/types";
 
@@ -116,6 +116,37 @@ describe("OnlinePausedBanner Resume (#7978)", () => {
     await waitFor(() =>
       expect(within(region).queryByText("Couldn't resume online booking")).toBeNull()
     );
+  });
+
+  it("ignores synchronous double-click while resuming online booking", async () => {
+    const resolvers: Array<(value: unknown) => void> = [];
+    fakeApi.availability.reopenClosureV2.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvers.push(resolve);
+        })
+    );
+    renderBanner(pause(["online"]));
+    const btn = screen.getByRole("button", { name: "Resume" });
+    act(() => {
+      btn.click();
+      btn.click();
+    });
+
+    await waitFor(() =>
+      expect(fakeApi.availability.reopenClosureV2.mock.calls.length).toBeGreaterThanOrEqual(1)
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(fakeApi.availability.reopenClosureV2).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolvers[0]!({ version: 8, changeId: "c", notified: 0 });
+    });
+    expect(await screen.findByText("Online booking resumed")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+    await waitFor(() => expect(fakeApi.availability.reopenClosureV2).toHaveBeenCalledTimes(2));
   });
 });
 

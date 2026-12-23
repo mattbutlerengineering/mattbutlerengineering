@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Banner, Button, Text, useToast } from "@mattbutlerengineering/rialto";
 import type { AvailabilityBlock, AvailabilityConfigV2State } from "@mbe/types";
@@ -38,6 +38,7 @@ export function OnlinePausedBanner({ venueId, state, rule, canResume }: OnlinePa
   const refresh = useRefreshAvailability();
   const [resuming, setResuming] = useState(false);
   const [failure, setFailure] = useState<{ title: string; text: string } | null>(null);
+  const resumingRef = useRef(false);
   const format = useVenueFormat();
   const now = useNow();
   const { timeZone } = format;
@@ -59,6 +60,8 @@ export function OnlinePausedBanner({ venueId, state, rule, canResume }: OnlinePa
     });
 
   const resume = async () => {
+    if (resumingRef.current) return;
+    resumingRef.current = true;
     setResuming(true);
     setFailure(null);
     try {
@@ -89,6 +92,7 @@ export function OnlinePausedBanner({ venueId, state, rule, canResume }: OnlinePa
       if (conflictOf(error)?.code === "version-conflict") refresh();
       refused(describeApiError(error).detail);
     } finally {
+      resumingRef.current = false;
       setResuming(false);
     }
   };
