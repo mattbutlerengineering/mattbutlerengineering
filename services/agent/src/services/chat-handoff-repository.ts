@@ -125,18 +125,21 @@ export const prismaChatHandoffRepository: ChatHandoffRepository = {
   },
 
   async resolve(venueId, id, userId) {
-    const existing = await prisma.chatHandoff.findFirst({ where: { id, venueId } });
-    if (!existing) return null;
-    const updated = await prisma.chatHandoff.updateMany({
-      where: { id, venueId },
-      data: {
-        status: "resolved",
-        claimedByUserId: existing.claimedByUserId ?? userId,
-      },
+    return prisma.$transaction(async (tx) => {
+      const claimedAndResolved = await tx.chatHandoff.updateMany({
+        where: { id, venueId, claimedByUserId: null },
+        data: { status: "resolved", claimedByUserId: userId },
+      });
+      if (claimedAndResolved.count === 0) {
+        const resolvedExistingClaim = await tx.chatHandoff.updateMany({
+          where: { id, venueId, claimedByUserId: { not: null } },
+          data: { status: "resolved" },
+        });
+        if (resolvedExistingClaim.count === 0) return null;
+      }
+      const row = await tx.chatHandoff.findFirst({ where: { id, venueId } });
+      return row ? toRecord(row) : null;
     });
-    if (updated.count === 0) return null;
-    const row = await prisma.chatHandoff.findFirst({ where: { id, venueId } });
-    return row ? toRecord(row) : null;
   },
 };
 
