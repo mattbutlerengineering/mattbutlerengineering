@@ -446,8 +446,8 @@ export const floorPlanService = {
     // predicate on the statement itself, a member of one venue can name another
     // venue's tables and re-point them at their own floor plan. Resolve the
     // owning venue here so the UPDATE below can be scoped to it.
-    const floorPlan = await prisma.floorPlan.findUnique({
-      where: { id: floorPlanId },
+    const floorPlan = await prisma.floorPlan.findFirst({
+      where: { id: floorPlanId, archivedAt: null },
       select: { venueId: true },
     });
     if (!floorPlan) {
@@ -471,9 +471,15 @@ export const floorPlanService = {
     // `set_config` around — so it runs inside
     // `inVenueTransaction` (ADR-026 part 6).
     const tables = await inVenueTransaction(prisma, floorPlan.venueId, async (tx) => {
-      return tx.$queryRaw<PrismaTable[]>`
+      const rows = await tx.$queryRaw<PrismaTable[]>`
         UPDATE tables AS t
-        SET floor_plan_id = ${floorPlanId}, shape_metadata = v.shape_metadata
+        SET
+          floor_plan_id = ${floorPlanId},
+          section_id = CASE
+            WHEN t.floor_plan_id IS DISTINCT FROM ${floorPlanId} THEN NULL
+            ELSE t.section_id
+          END,
+          shape_metadata = v.shape_metadata
         FROM (VALUES ${values}) AS v(id, shape_metadata)
         WHERE t.id = v.id AND t.venue_id = ${floorPlan.venueId}
         RETURNING
@@ -496,17 +502,18 @@ export const floorPlanService = {
           t.created_at AS "createdAt",
           t.updated_at AS "updatedAt"
       `;
-    });
 
-    // An unknown/deleted tableId — or, since the venue predicate above, one
-    // belonging to another venue — simply doesn't match any row: the UPDATE
-    // doesn't error, it just returns fewer rows. Fail loudly on a partial
-    // match so this restores the pre-#3892 contract: throw the same P2025
-    // shape isPrismaNotFound/classifyError already map to a 404, triggering
-    // the client's rollback path instead of a silent 200.
-    if (tables.length !== positions.length) {
-      throw Object.assign(new Error("One or more tables not found"), { code: "P2025" });
-    }
+      // An unknown/deleted tableId — or, since the venue predicate above, one
+      // belonging to another venue — simply doesn't match any row: the UPDATE
+      // doesn't error, it just returns fewer rows. Fail loudly INSIDE the
+      // transaction so Prisma rolls back any partial moves before returning
+      // the P2025 shape that maps to 404 and triggers the client rollback path.
+      if (rows.length !== positions.length) {
+        throw Object.assign(new Error("One or more tables not found"), { code: "P2025" });
+      }
+
+      return rows;
+    });
 
     return tables.map(toTable);
   },
@@ -523,8 +530,14 @@ export const floorPlanService = {
     // no venue is refused too: it can never match a floor plan's venue, and
     // adopting an orphan row is the same leak by another route.
     const [existing, floorPlan] = await Promise.all([
-      prisma.table.findUnique({ where: { id: tableId }, select: { venueId: true } }),
-      prisma.floorPlan.findUnique({ where: { id: floorPlanId }, select: { venueId: true } }),
+      prisma.table.findUnique({
+        where: { id: tableId },
+        select: { venueId: true, floorPlanId: true },
+      }),
+      prisma.floorPlan.findFirst({
+        where: { id: floorPlanId, archivedAt: null },
+        select: { venueId: true },
+      }),
     ]);
     if (!existing?.venueId || !floorPlan || existing.venueId !== floorPlan.venueId) {
       return null;
@@ -535,6 +548,7 @@ export const floorPlanService = {
         where: { id: tableId },
         data: {
           floorPlanId,
+          ...(existing.floorPlanId !== floorPlanId ? { sectionId: null } : {}),
           shapeMetadata: shapeMetadata
             ? (shapeMetadata as unknown as Prisma.InputJsonValue)
             : undefined,
