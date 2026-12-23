@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import {
   bookingHistoryUrl,
   isLaterHistoryStep,
@@ -104,7 +104,7 @@ export function useBookingStepHistory({
     }, 0);
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     stepRef.current = step;
     onPopRef.current = onPop;
     skipSyncRef.current = skipSync;
