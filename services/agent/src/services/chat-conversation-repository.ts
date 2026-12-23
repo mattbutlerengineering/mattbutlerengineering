@@ -189,6 +189,14 @@ export const prismaChatConversationRepository: ChatConversationRepository = {
     for (let attempt = 0; attempt < 4; attempt++) {
       try {
         return await prisma.$transaction(async (tx) => {
+          if (typeof tx.$queryRaw === "function") {
+            const locked = await tx.$queryRaw<{ id: string }[]>`
+              SELECT id FROM chat_conversations
+              WHERE id = ${id} AND user_id = ${userId} AND venue_id = ${venueId}
+              FOR UPDATE
+            `;
+            if (locked.length === 0) return "not-found" as const;
+          }
           const conversation = await tx.chatConversation.findFirst({
             where: { id, userId, venueId },
             select: { title: true, recentEntities: true },
@@ -304,7 +312,8 @@ export const prismaChatConversationRepository: ChatConversationRepository = {
         select: { id: true },
       });
       if (!found) return false;
-      await tx.chatConversation.deleteMany({ where: { id, venueId } });
+      const deleted = await tx.chatConversation.deleteMany({ where: { id, venueId } });
+      if (deleted.count === 0) return false;
       await tx.chatPurgeAudit.create({ data: { venueId, conversationId: id, purgedByUserId } });
       return true;
     });

@@ -109,6 +109,54 @@ describe("prismaChatConversationRepository", () => {
       delete (tx as Record<string, unknown>).$queryRaw;
     }
   });
+
+  it("locks the conversation row FOR UPDATE inside append before reading and merging recentEntities", async () => {
+    const queryRaw = vi.fn().mockResolvedValue([{ id: "c1" }]);
+    (tx as Record<string, unknown>).$queryRaw = queryRaw;
+    tx.chatConversation.findFirst.mockResolvedValue({
+      title: "Existing",
+      recentEntities: [{ kind: "guest", id: "g1", label: "Ada" }],
+    });
+    tx.chatConversationMessage.findUnique.mockResolvedValue(null);
+    tx.chatConversationMessage.findFirst.mockResolvedValue({ position: 0 });
+    tx.chatConversationMessage.create.mockResolvedValue({ id: "m2" });
+    tx.chatConversation.update.mockResolvedValue({ id: "c1" });
+    try {
+      const result = await repo.append(scope, "k2", {
+        role: "assistant",
+        content: "Done",
+        recentEntities: [{ kind: "reservation", id: "r1", label: "Ada (19:30)" }],
+      });
+      expect(result).toBe("ok");
+      expect(queryRaw).toHaveBeenCalledTimes(1);
+      const sqlStrings = queryRaw.mock.calls[0]![0] as TemplateStringsArray;
+      expect(sqlStrings.join(" ")).toMatch(/FOR UPDATE/i);
+      expect(tx.chatConversation.update).toHaveBeenCalledWith({
+        where: { id: "c1" },
+        data: expect.objectContaining({
+          recentEntities: [
+            { kind: "reservation", id: "r1", label: "Ada (19:30)" },
+            { kind: "guest", id: "g1", label: "Ada" },
+          ],
+        }),
+      });
+    } finally {
+      delete (tx as Record<string, unknown>).$queryRaw;
+    }
+  });
+
+  it("returns not-found from append without writing when FOR UPDATE locks zero rows", async () => {
+    const queryRaw = vi.fn().mockResolvedValue([]);
+    (tx as Record<string, unknown>).$queryRaw = queryRaw;
+    try {
+      const result = await repo.append(scope, "k3", { role: "user", content: "Hi" });
+      expect(result).toBe("not-found");
+      expect(tx.chatConversationMessage.create).not.toHaveBeenCalled();
+      expect(tx.chatConversation.update).not.toHaveBeenCalled();
+    } finally {
+      delete (tx as Record<string, unknown>).$queryRaw;
+    }
+  });
 });
 
 describe("canMoveProposal", () => {
@@ -167,6 +215,16 @@ describe("retention and owner purge", () => {
 
     expect(done).toBe(false);
     expect(tx.chatConversation.deleteMany).not.toHaveBeenCalled();
+    expect(tx.chatPurgeAudit.create).not.toHaveBeenCalled();
+  });
+
+  it("owner purge writes no audit row and returns false when a concurrent delete already removed the conversation", async () => {
+    tx.chatConversation.findFirst.mockResolvedValue({ id: "c1" });
+    tx.chatConversation.deleteMany.mockResolvedValue({ count: 0 });
+
+    const done = await repo.purgeAsOwner({ id: "c1", venueId: "v1", purgedByUserId: "owner-2" });
+
+    expect(done).toBe(false);
     expect(tx.chatPurgeAudit.create).not.toHaveBeenCalled();
   });
 });
