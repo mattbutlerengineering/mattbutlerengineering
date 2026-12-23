@@ -252,17 +252,22 @@ export function Dashboard() {
 
           {/* Best Lap */}
           <Card variant="elevated">
-            <Text variant="label">Best Lap</Text>
-            <Tooltip content="Set on lap 5, soft compound" placement="bottom">
-              <Text variant="display">1:24.892</Text>
-            </Tooltip>
-            <Stack direction="row" gap="xs" align="center">
-              <Badge variant="success" size="sm">
-                -0.342s
-              </Badge>
-              <Badge variant="neutral" size="sm">
-                Qualifying
-              </Badge>
+            {/* Label is an inline span and Tooltip's wrapper is inline-flex, so
+                without a column Stack they share one line (BEST LAP1:24.892).
+                align="start" keeps the tooltip trigger content-sized. */}
+            <Stack gap="xs" align="start">
+              <Text variant="label">Best Lap</Text>
+              <Tooltip content="Set on lap 5, soft compound" placement="bottom">
+                <Text variant="display">1:24.892</Text>
+              </Tooltip>
+              <Stack direction="row" gap="xs" align="center">
+                <Badge variant="success" size="sm">
+                  -0.342s
+                </Badge>
+                <Badge variant="neutral" size="sm">
+                  Qualifying
+                </Badge>
+              </Stack>
             </Stack>
           </Card>
 
