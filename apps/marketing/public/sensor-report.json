@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-22T11:07:32.933Z",
+  "generated_at": "2026-12-23T11:18:45.745Z",
   "period": {
-    "start": "2026-12-15",
-    "end": "2026-12-22"
+    "start": "2026-12-16",
+    "end": "2026-12-23"
   },
   "sensors": {
     "acmm": {
@@ -11,7 +11,7 @@
       "level_name": "Fully Autonomous",
       "criteria_met": 83,
       "criteria_total": 83,
-      "last_run": "2026-12-22T11:07:31.683Z",
+      "last_run": "2026-12-23T11:18:44.604Z",
       "capped": false,
       "failing_gates": []
     },
@@ -42,92 +42,92 @@
         {
           "metric": "review-burden",
           "state": "fresh",
-          "age_days": 0.61,
-          "latest": "2026-12-21T20:23:57.914Z",
+          "age_days": 0.72,
+          "latest": "2026-12-22T18:05:09.072Z",
           "max_age_days": 3
         },
         {
           "metric": "queue-telemetry",
           "state": "fresh",
-          "age_days": 1.13,
-          "latest": "2026-12-21T08:02:21.000Z",
+          "age_days": 1.84,
+          "latest": "2026-12-21T15:10:05.000Z",
           "max_age_days": 3
         },
         {
           "metric": "queueEfficiency",
           "state": "fresh",
-          "age_days": 1.46,
-          "latest": "2026-12-21T00:00:00.000Z",
+          "age_days": 1.47,
+          "latest": "2026-12-22T00:00:00.000Z",
           "max_age_days": 5
         },
         {
           "metric": "sdlcSpeed",
           "state": "fresh",
-          "age_days": 1.46,
+          "age_days": 2.47,
           "latest": "2026-12-21T00:00:00.000Z",
           "max_age_days": 14
         },
         {
           "metric": "lighthouse",
           "state": "fresh",
-          "age_days": 1.46,
+          "age_days": 2.47,
           "latest": "2026-12-21T00:00:00.000Z",
           "max_age_days": 21
         },
         {
           "metric": "sentry-errors",
           "state": "fresh",
-          "age_days": 1.46,
-          "latest": "2026-12-21T00:00:00.000Z",
+          "age_days": 1.47,
+          "latest": "2026-12-22T00:00:00.000Z",
           "max_age_days": 5
         },
         {
           "metric": "audit-coverage",
           "state": "fresh",
-          "age_days": 1.46,
+          "age_days": 2.47,
           "latest": "2026-12-21T00:00:00.000Z",
           "max_age_days": 21
         },
         {
           "metric": "mutation-score",
           "state": "fresh",
-          "age_days": 1.46,
+          "age_days": 2.47,
           "latest": "2026-12-21T00:00:00.000Z",
           "max_age_days": 21
         },
         {
           "metric": "ai-issue-feedback",
           "state": "fresh",
-          "age_days": 0.61,
-          "latest": "2026-12-21T20:28:53.258Z",
+          "age_days": 0.72,
+          "latest": "2026-12-22T18:06:43.500Z",
           "max_age_days": 5
         },
         {
           "metric": "shipped-features",
           "state": "fresh",
-          "age_days": 1.42,
-          "latest": "2026-12-21T00:56:04.000Z",
+          "age_days": 1.58,
+          "latest": "2026-12-21T21:23:51.000Z",
           "max_age_days": 14
         },
         {
           "metric": "marketing-metrics",
           "state": "fresh",
           "age_days": 0,
-          "latest": "2026-12-22T11:07:32.869Z",
+          "latest": "2026-12-23T11:18:45.671Z",
           "max_age_days": 3
         },
         {
           "metric": "search-console",
           "state": "fresh",
-          "age_days": 0.61,
-          "latest": "2026-12-21T20:28:53.304Z",
+          "age_days": 0.72,
+          "latest": "2026-12-22T18:06:43.546Z",
           "max_age_days": 5
         }
       ]
     },
     "reviewBurden": {
       "available": true,
-      "collected_at": "2026-12-21T20:23:57.914Z",
+      "collected_at": "2026-12-22T18:05:09.072Z",
       "window_days": 7,
       "total_closed_prs": 100,
       "total_reviewers": 0,
@@ -140,74 +140,59 @@
     },
     "productionHealth": {
       "available": true,
-      "collected_at": "2026-12-22T00:03:34Z",
+      "collected_at": "2026-12-23T04:50:54Z",
       "endpoints": [
         {
           "name": "users-health",
           "status": "healthy",
           "http_code": 200,
-          "latency_ms": 389
+          "latency_ms": 264
         },
         {
           "name": "marketing-site",
           "status": "healthy",
           "http_code": 200,
-          "latency_ms": 278
+          "latency_ms": 268
         },
         {
           "name": "hospitality-site",
           "status": "healthy",
           "http_code": 200,
-          "latency_ms": 152
+          "latency_ms": 136
         },
         {
           "name": "rialto-storybook",
           "status": "healthy",
           "http_code": 200,
-          "latency_ms": 192
+          "latency_ms": 174
         }
       ]
     },
     "prCategoryMetrics": {
       "available": true,
       "total_prs": 99,
-      "total_merged": 92,
-      "total_closed_without_merge": 7,
+      "total_merged": 96,
+      "total_closed_without_merge": 3,
       "by_category": {
-        "tier:standard": {
-          "merged": 34,
-          "closed_without_merge": 4,
-          "acceptance_rate": 0.89
-        },
         "tier:sensitive": {
-          "merged": 22,
+          "merged": 28,
+          "closed_without_merge": 2,
+          "acceptance_rate": 0.93
+        },
+        "tier:standard": {
+          "merged": 42,
+          "closed_without_merge": 1,
+          "acceptance_rate": 0.98
+        },
+        "tier:trivial": {
+          "merged": 2,
           "closed_without_merge": 0,
           "acceptance_rate": 1
         },
         "tier:critical": {
-          "merged": 28,
+          "merged": 24,
           "closed_without_merge": 0,
           "acceptance_rate": 1
-        },
-        "audit": {
-          "merged": 0,
-          "closed_without_merge": 1,
-          "acceptance_rate": 0
-        },
-        "dependencies": {
-          "merged": 5,
-          "closed_without_merge": 0,
-          "acceptance_rate": 1
-        },
-        "tier:trivial": {
-          "merged": 3,
-          "closed_without_merge": 0,
-          "acceptance_rate": 1
-        },
-        "priority:critical": {
-          "merged": 0,
-          "closed_without_merge": 2,
-          "acceptance_rate": 0
         }
       }
     },
@@ -216,35 +201,29 @@
       "attribution_only": true,
       "spend_today_usd": 0,
       "spend_7d_usd": 0,
-      "sessions_7d": 15,
+      "sessions_7d": 10,
       "avg_cost_per_session": 0,
       "total_input_tokens_7d": 0,
       "total_output_tokens_7d": 0,
-      "avg_turns_per_session": 0,
-      "queue": {
-        "sessions_7d": 3,
-        "sessions_without_usage_7d": 153,
-        "tokens_7d": 726059,
-        "cost_7d_usd": null,
-        "cost_known_sessions_7d": 0
-      }
+      "avg_turns_per_session": 0
     },
     "ccusageCost": {
-      "available": false
+      "available": false,
+      "reason": "no_ccusage_data"
     },
     "ciHealth": {
       "available": true,
       "total_runs": 30,
-      "completed": 29,
-      "passed": 20,
+      "completed": 28,
+      "passed": 17,
       "failed": 0,
       "phantom": 0,
       "pass_rate_pct": 100,
       "most_recent": {
-        "conclusion": "",
-        "createdAt": "2026-12-22T11:01:13Z",
-        "name": "ACMM Regression Detection",
-        "status": "in_progress"
+        "conclusion": "success",
+        "createdAt": "2026-12-23T11:15:47Z",
+        "name": "Reviewed Merge",
+        "status": "completed"
       }
     },
     "lighthouse": {
@@ -451,32 +430,46 @@
     },
     "issues": {
       "available": true,
-      "open": 12,
+      "open": 42,
       "created_7d": 200,
       "closed_7d": 200,
       "closure_rate": 100,
-      "queue_depth": 8,
+      "queue_depth": 7,
       "agent_failed": 0
     },
     "issueFeedback": {
       "available": true,
-      "collected_at": "2026-12-21T20:28:53.258Z",
-      "category_count": 6,
+      "collected_at": "2026-12-22T18:06:43.500Z",
+      "category_count": 7,
       "unhealthy_categories": [],
       "categories": {
+        "feature": {
+          "total": 140,
+          "accepted": 112,
+          "rejected": 0,
+          "wontfix": 28,
+          "rejection_rate": 0
+        },
+        "audit": {
+          "total": 6,
+          "accepted": 3,
+          "rejected": 0,
+          "wontfix": 3,
+          "rejection_rate": 0
+        },
         "ci-fix": {
-          "total": 44,
+          "total": 45,
           "accepted": 16,
           "rejected": 1,
-          "wontfix": 27,
-          "rejection_rate": 0.022727272727272728
+          "wontfix": 28,
+          "rejection_rate": 0.022222222222222223
         },
-        "feature": {
-          "total": 145,
-          "accepted": 113,
-          "rejected": 5,
-          "wontfix": 27,
-          "rejection_rate": 0.034482758620689655
+        "acmm": {
+          "total": 1,
+          "accepted": 0,
+          "rejected": 0,
+          "wontfix": 1,
+          "rejection_rate": 0
         },
         "meta-improvement": {
           "total": 6,
@@ -484,13 +477,6 @@
           "rejected": 1,
           "wontfix": 0,
           "rejection_rate": 0.16666666666666666
-        },
-        "audit": {
-          "total": 3,
-          "accepted": 1,
-          "rejected": 0,
-          "wontfix": 2,
-          "rejection_rate": 0
         },
         "sentry": {
           "total": 1,
@@ -528,9 +514,9 @@
     },
     "codeChurn": {
       "available": true,
-      "churn_rate": 0.212,
-      "total_lines_added_7d": 169437,
-      "lines_churned_7d": 35897,
+      "churn_rate": 0.606,
+      "total_lines_added_7d": 201179,
+      "lines_churned_7d": 121939,
       "window_days": 7,
       "churn_threshold": 0.3
     },
@@ -589,7 +575,7 @@
     },
     "sentryErrors": {
       "available": true,
-      "collected_at": "2026-12-21T21:52:05.232Z",
+      "collected_at": "2026-12-22T20:02:39.328Z",
       "window_days": 7,
       "projects": [
         {
@@ -598,15 +584,15 @@
         },
         {
           "project": "hospitality",
-          "errors": 18
+          "errors": 19
         },
         {
           "project": "mattbutlerengineering",
-          "errors": 18
+          "errors": 17
         },
         {
           "project": "reservations-api",
-          "errors": 64
+          "errors": 63
         },
         {
           "project": "users-api",
@@ -614,15 +600,15 @@
         }
       ],
       "previous": {
-        "collected_at": "2026-12-20T17:57:13.652Z",
+        "collected_at": "2026-12-21T21:52:05.232Z",
         "projects": [
           {
             "project": "agent-api",
-            "errors": 13
+            "errors": 11
           },
           {
             "project": "hospitality",
-            "errors": 21
+            "errors": 18
           },
           {
             "project": "mattbutlerengineering",
@@ -630,102 +616,108 @@
           },
           {
             "project": "reservations-api",
-            "errors": 33
+            "errors": 64
           },
           {
             "project": "users-api",
-            "errors": 8
+            "errors": 9
           }
         ]
       }
     },
     "flakyTests": {
       "available": true,
-      "flaky_count": 3,
+      "flaky_count": 4,
       "flaky_tests": [
         {
-          "testName": "scripts/__tests__/guest-phone-single-source.test.mjs > isValidGuestPhone has a single source > no other file reimplements the digit-count phone check",
-          "sha": "88b92d11382ce321a387503bfd3dc764098b0391",
+          "testName": "src/components/availability/BookingRulesRoute.test.tsx > BookingRulesRoute > saves, returns to the hub without asking, and offers Undo",
+          "sha": "d7fb2118b197630cfe00faa8af92f2f801085d08",
           "passCount": 1,
           "failCount": 1
         },
         {
-          "testName": "src/components/manage-reservation/ChangeBookingDialog.test.tsx > ChangeBookingDialog > shows a distinct message for SLOT_UNAVAILABLE",
-          "sha": "c8064bec4e75449e67016983062c1dd5af76a1a2",
+          "testName": "src/components/availability/BookingRulesRoute.test.tsx > BookingRulesRoute > saves, returns to the hub without asking, and offers Undo",
+          "sha": "42ddb6deca98e0e2e0e5060053f3186a9e448847",
           "passCount": 1,
           "failCount": 1
         },
         {
-          "testName": "src/test/route-schemas-compile.test.ts > every route schema compiles > builds a validator and a serializer for every schema the app registered",
-          "sha": "1f6cecb68ec0c6439ccd552880e809117ffba6dc",
+          "testName": "src/pages/AvailabilityPage.test.tsx > AvailabilityPage > the entry contract (?tab=, ?closeSection=, ?from=setup) > opens a Manager's Close dialog on the section ?close=section: names",
+          "sha": "bc221048ad4165470139fed1d59e2d923338d7c5",
+          "passCount": 1,
+          "failCount": 1
+        },
+        {
+          "testName": "src/pages/AvailabilityPage.test.tsx > AvailabilityPage > the entry contract (?tab=, ?closeSection=, ?from=setup) > opens a Manager's Close dialog on the section ?close=section: names",
+          "sha": "6c8d63d3da8fe6c7b6cfdb47ddd07e261261c0a2",
           "passCount": 1,
           "failCount": 1
         }
       ],
-      "total_runs": 1655051,
-      "window_shas": 85
+      "total_runs": 1959312,
+      "window_shas": 96
     },
     "e2eStability": {
       "available": true,
       "consecutive_failures": 0,
       "total_runs": 30,
-      "total_non_frontend_runs": 7,
-      "summary": "E2E stable: no consecutive failures on non-frontend runs (7 runs checked)"
+      "total_non_frontend_runs": 8,
+      "summary": "E2E stable: no consecutive failures on non-frontend runs (8 runs checked)"
     },
     "queueEfficiency": {
       "available": true,
-      "composite": 0.885,
+      "composite": 0.909,
       "sub_metrics": {
-        "issues_merged": 248,
-        "first_pass_success_rate": 0.827,
-        "median_time_to_merge_hours": 0.4,
+        "issues_merged": 235,
+        "first_pass_success_rate": 0.864,
+        "median_time_to_merge_hours": 0.3,
         "median_rework_cycles": 0,
         "cost_per_issue_usd": null,
         "cost_coverage_n": 0,
-        "review_coverage": 0.735,
-        "review_coverage_n": 155,
-        "review_coverage_unmeasured_n": 39,
-        "review_coverage_unmeasured_share": 0.252,
+        "review_coverage": 0.414,
+        "review_coverage_n": 169,
+        "review_coverage_unmeasured_n": 33,
+        "review_coverage_unmeasured_share": 0.195,
         "review_coverage_trail": [
-          {
-            "value": 0.756,
-            "n": 250
-          },
           {
             "value": 0.75,
             "n": 192
           },
           {
-            "value": 0.735,
-            "n": 155
+            "value": 0.733,
+            "n": 150
+          },
+          {
+            "value": 0.414,
+            "n": 169
           }
         ]
       },
       "distribution": {
-        "size:xl": {
-          "count": 14,
-          "avg_commits": 4.3,
-          "avg_ttm_hours": 2.9
-        },
-        "size:xs": {
-          "count": 198,
-          "avg_commits": 1.8,
-          "avg_ttm_hours": 1.7
-        },
         "size:s": {
-          "count": 23,
-          "avg_commits": 1.7,
-          "avg_ttm_hours": 1.5
-        },
-        "size:l": {
-          "count": 4,
-          "avg_commits": 2.3,
-          "avg_ttm_hours": 2.8
+          "count": 26,
+          "avg_commits": 1.1,
+          "avg_ttm_hours": 0.2
         },
         "size:m": {
-          "count": 9,
-          "avg_commits": 2,
-          "avg_ttm_hours": 1.9
+          "count": 8,
+          "avg_commits": 1.3,
+          "avg_ttm_hours": 0.2
+        },
+        "size:xs": {
+          "count": 190,
+          "avg_commits": 1.8,
+          "avg_ttm_hours": 2
+        },
+        "size:l": {
+          "count": 5,
+          "avg_commits": 3.6,
+          "avg_ttm_hours": 0.8
+        },
+        "size:xl": {
+          "count": 6,
+          "avg_commits": 2.8,
+          "avg_ttm_hours": 0.7
         }
       },
       "baseline": null,
@@ -743,11 +735,28 @@
     "queue_efficiency_fps_drop": 0.1,
     "queue_efficiency_review_coverage_trend_drop": 0.08
   },
-  "regressions": [],
+  "regressions": [
+    {
+      "sensor": "codeChurn",
+      "metric": "churn_rate",
+      "current": 0.606,
+      "previous": 0.212,
+      "delta": 0.394,
+      "severity": "high"
+    },
+    {
+      "sensor": "queueEfficiency",
+      "metric": "review_coverage_trend",
+      "current": 0.414,
+      "previous": 0.75,
+      "delta": -0.336,
+      "severity": "high"
+    }
+  ],
   "summary": {
     "sensors_available": 19,
     "sensors_total": 20,
-    "regressions_detected": 0,
-    "status": "healthy"
+    "regressions_detected": 2,
+    "status": "regressions_detected"
   }
 }
