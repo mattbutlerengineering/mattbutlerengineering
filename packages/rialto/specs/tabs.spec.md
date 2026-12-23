@@ -64,6 +64,7 @@ interface Tab {
 | Prop          | Type                      | Default          | Required | Description                                                                 |
 | ------------- | ------------------------- | ---------------- | -------- | --------------------------------------------------------------------------- |
 | `tabs`        | `Tab[]`                   | —                | Yes      | Array of tab objects with `id`, `label`, `content`, and optional `disabled` |
+| `value`       | `string`                  | `undefined`      | No       | Controlled active tab `id`                                                  |
 | `defaultTab`  | `string`                  | First tab's `id` | No       | Tab `id` to show on first render                                            |
 | `onTabChange` | `(tabId: string) => void` | `undefined`      | No       | Called when active tab changes                                              |
 

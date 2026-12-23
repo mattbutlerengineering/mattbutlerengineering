@@ -782,7 +782,9 @@ export const { registry, handlers, executeAction } = defineRegistry(catalog, {
       // `items` / `defaultValue` aliases are declared in Tabs.catalog.ts and
       // normalized at the seam (see withAliasNormalization), so this adapter
       // reads only the canonical props.
-      Tabs: ({ props }: any) => <Tabs tabs={props.tabs} defaultTab={props.defaultTab} />,
+      Tabs: ({ props }: any) => (
+        <Tabs tabs={props.tabs} value={props.value} defaultTab={props.defaultTab} />
+      ),
 
       Breadcrumb: ({ props }: any) => <Breadcrumb items={props.items} maxItems={props.maxItems} />,
 

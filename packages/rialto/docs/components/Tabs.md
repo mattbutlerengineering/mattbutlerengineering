@@ -12,7 +12,7 @@ Each tab `label` is a noun, parallel with its siblings, two words or fewer ([com
 
 ## States
 
-Default, hover, focus, selected and disabled. The panel content owns loading, error and empty; the tab itself never shows them. `defaultTab` picks the first selected tab; the component keeps the selection after that and reports changes through `onTabChange`.
+Default, hover, focus, selected and disabled. The panel content owns loading, error and empty; the tab itself never shows them. Pass `value` with `onTabChange` for controlled selection, or use `defaultTab` to pick the first selected tab while letting the component manage selection and report changes through `onTabChange`.
 
 ## Accessibility
 
@@ -28,7 +28,7 @@ Default, hover, focus, selected and disabled. The panel content owns loading, er
 ## Consistency
 
 - One Tabs per region; do not nest Tabs inside a tab panel.
-- Selection is uncontrolled: there is no `value` prop. Keep the tab ids stable, since the indicator is tracked by id.
+- Selection supports both controlled (`value` + `onTabChange`) and uncontrolled (`defaultTab`) usage. Keep the tab ids stable, since the indicator is tracked by id.
 - Use it for the same job everywhere on a screen; do not mix with a `Navbar` strip that looks alike.
 
 ## Do and don't
@@ -42,5 +42,4 @@ Default, hover, focus, selected and disabled. The panel content owns loading, er
 
 ## Gaps
 
-- No controlled `value` prop, so a parent cannot set the active tab after first render.
 - Only the active panel is mounted; panel state is lost when switching tabs.
