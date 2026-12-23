@@ -198,6 +198,49 @@ describe("hospitality PR spec selection", () => {
     );
   });
 
+  it("maps remaining non-E2E hospitality helpers, harnesses, and meta configs to core smoke only (#13331, #13336)", () => {
+    const coreSpecs = HOSPITALITY_CORE_SMOKE.map((s) => `e2e/${s}`).sort();
+    for (const path of [
+      "apps/hospitality/e2e/launch-demo/availability-tour.ts",
+      "apps/hospitality/e2e/ui-quality.capture.ts",
+      "apps/hospitality/e2e/noise-floor-perturbation.css",
+      "apps/hospitality/e2e/__rule-fixture__.ts",
+      "apps/hospitality/e2e/cancelled-message-locator.test.ts",
+      "apps/hospitality/e2e/mid-month-clock.test.ts",
+      "apps/hospitality/e2e/ui-quality-invite-mock.test.ts",
+      "apps/hospitality/e2e/ui-quality-proposal-mock.test.ts",
+      "apps/hospitality/e2e/fixtures/floor-plan-detail-visual.json",
+      "apps/hospitality/playwright.journey.config.ts",
+      "apps/hospitality/playwright.responsive.config.ts",
+      "apps/hospitality/src/test/setup.ts",
+      "apps/hospitality/.claude/settings.json",
+      "apps/hospitality/.coverage-thresholds.json",
+      "apps/hospitality/.cursorrules",
+      "apps/hospitality/.env.example",
+      "apps/hospitality/.gitignore",
+    ]) {
+      const plan = selectSpecsForPaths([path]);
+      expect(plan.hospitality.mode, path).toBe("subset");
+      expect(plan.hospitality.shards, path).toEqual([1]);
+      expect(plan.hospitality.domains, path).toEqual(["core"]);
+      expect(plan.hospitality.specs, path).toEqual(coreSpecs);
+    }
+    expect(selectSpecsForPaths(["apps/hospitality/playwright.config.ts"]).hospitality.mode).toBe(
+      "full"
+    );
+  });
+
+  it("maps hospitality public floor-plan textures to floor-plan domain (#13331, #13336)", () => {
+    const plan = selectSpecsForPaths(["apps/hospitality/public/floor-plan/textures/hardwood.png"]);
+    expect(plan.hospitality.mode).toBe("subset");
+    expect(plan.hospitality.domains).toEqual(["floor-plan"]);
+    expect(plan.hospitality.specs).toContain("e2e/floor-plan.spec.ts");
+    expect(plan.hospitality.specs).toContain("e2e/floor-plan-status.spec.ts");
+    expect(plan.hospitality.specs).toContain("e2e/a11y.test.ts");
+    expect(plan.hospitality.specs).not.toContain("e2e/availability-v2.spec.ts");
+    expect(plan.hospitality.specs).not.toContain("e2e/locale-sweep.spec.ts");
+  });
+
   it("maps visual-scroll.ts helper to availability domain only (#13176, #13213)", () => {
     const plan = selectSpecsForPaths(["apps/hospitality/e2e/helpers/visual-scroll.ts"]);
     expect(plan.hospitality.mode).toBe("subset");
@@ -371,6 +414,23 @@ describe("marketing and gen PR spec selection", () => {
 
     expect(selectSpecsForPaths(["apps/gen/src/App.tsx"]).gen.mode).toBe("full");
     expect(selectSpecsForPaths(["packages/api-client/src/index.ts"]).gen.mode).toBe("full");
+  });
+
+  it("maps non-E2E gen fixture tests, lint configs, and static meta files to core smoke only (#13331, #13336)", () => {
+    const coreSpecs = GEN_CORE_SMOKE.map((s) => `e2e/${s}`).sort();
+    for (const path of [
+      "apps/gen/e2e/fixtures/auth-helpers.test.ts",
+      "apps/gen/eslint.config.js",
+      "apps/gen/eslint-suppressions.json",
+      "apps/gen/.env.example",
+      "apps/gen/public/robots.txt",
+    ]) {
+      const plan = selectSpecsForPaths([path]);
+      expect(plan.gen.mode, path).toBe("subset");
+      expect(plan.gen.domains, path).toEqual(["core"]);
+      expect(plan.gen.specs, path).toEqual(coreSpecs);
+    }
+    expect(selectSpecsForPaths(["apps/gen/playwright.config.ts"]).gen.mode).toBe("full");
   });
 });
 
