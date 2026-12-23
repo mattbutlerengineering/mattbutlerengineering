@@ -190,7 +190,17 @@ pins_pid=""
 api_mock_pid=""
 
 if (( needs_code_check )); then
-  pnpm exec turbo run typecheck lint --continue "--filter=...[${base}]" >&2 &
+  # Opt into tsgo locally when installed (CI static-checks stays on tsc during soak; #13295).
+  # An explicit MBE_TYPECHECK_ENGINE (e.g. MBE_TYPECHECK_ENGINE=tsc) always wins.
+  typecheck_engine="${MBE_TYPECHECK_ENGINE:-}"
+  if [[ -z "$typecheck_engine" && ( -x "$repo_root/node_modules/.bin/tsgo" || -x "$repo_root/node_modules/@typescript/native-preview/bin/tsgo" ) ]]; then
+    typecheck_engine="tsgo"
+  fi
+  if [[ -n "$typecheck_engine" ]]; then
+    MBE_TYPECHECK_ENGINE="$typecheck_engine" pnpm exec turbo run typecheck lint --continue "--filter=...[${base}]" >&2 &
+  else
+    pnpm exec turbo run typecheck lint --continue "--filter=...[${base}]" >&2 &
+  fi
   code_pid=$!
 fi
 

@@ -63,6 +63,7 @@
     },
     "typecheck": {
       "dependsOn": ["^build", "db:generate"],
+      "env": ["MBE_TYPECHECK_ENGINE"],
       "inputs": [
         "src/**",
         "scripts/**",
