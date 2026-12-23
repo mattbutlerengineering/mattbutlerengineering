@@ -158,4 +158,136 @@ describe("useChangeBooking", () => {
 
     expect(mockReleaseForVenue).not.toHaveBeenCalled();
   });
+
+  it("ignores a stale selectSlot resolution and releases its late hold when a newer slot already succeeded", async () => {
+    let resolveA!: (value: { hold: { id: string }; sessionId: string }) => void;
+    const pendingA = new Promise<{ hold: { id: string }; sessionId: string }>((resolve) => {
+      resolveA = resolve;
+    });
+    mockCreateForVenue.mockReturnValueOnce(pendingA).mockResolvedValueOnce(holdFor("h2"));
+    const { result } = setup();
+
+    let selectAPromise!: Promise<void>;
+    await act(async () => {
+      selectAPromise = result.current.selectSlot(slotA);
+      await Promise.resolve();
+    });
+    expect(mockCreateForVenue).toHaveBeenCalledTimes(1);
+    await act(() => result.current.selectSlot(slotB));
+    expect(result.current.status).toBe("held");
+
+    await act(async () => {
+      resolveA(holdFor("h1"));
+      await selectAPromise;
+    });
+
+    expect(mockReleaseForVenue).toHaveBeenCalledWith("oak", "h1");
+    expect(result.current.status).toBe("held");
+
+    await act(() => result.current.confirm());
+    expect(mockModifyManaged).toHaveBeenCalledWith("tok", slotB, {
+      holdId: "h2",
+      sessionId: "sess_1",
+    });
+  });
+
+  it("ignores a stale selectSlot rejection after a newer slot succeeded", async () => {
+    let rejectA!: (reason: unknown) => void;
+    const pendingA = new Promise<{ hold: { id: string }; sessionId: string }>((_, reject) => {
+      rejectA = reject;
+    });
+    mockCreateForVenue.mockReturnValueOnce(pendingA).mockResolvedValueOnce(holdFor("h2"));
+    const { result } = setup();
+
+    let selectAPromise!: Promise<void>;
+    await act(async () => {
+      selectAPromise = result.current.selectSlot(slotA);
+      await Promise.resolve();
+    });
+    expect(mockCreateForVenue).toHaveBeenCalledTimes(1);
+    await act(() => result.current.selectSlot(slotB));
+
+    await act(async () => {
+      rejectA(problem(409, "SLOT_UNAVAILABLE"));
+      await selectAPromise;
+    });
+
+    expect(result.current.status).toBe("held");
+    expect(result.current.error).toBeNull();
+  });
+
+  it("releases a late-resolving hold and stays idle when abandon runs mid-request", async () => {
+    let resolveA!: (value: { hold: { id: string }; sessionId: string }) => void;
+    const pendingA = new Promise<{ hold: { id: string }; sessionId: string }>((resolve) => {
+      resolveA = resolve;
+    });
+    mockCreateForVenue.mockReturnValueOnce(pendingA);
+    const { result } = setup();
+
+    let selectAPromise!: Promise<void>;
+    await act(async () => {
+      selectAPromise = result.current.selectSlot(slotA);
+      await Promise.resolve();
+    });
+    expect(mockCreateForVenue).toHaveBeenCalledTimes(1);
+    await act(() => result.current.abandon());
+
+    await act(async () => {
+      resolveA(holdFor("h1"));
+      await selectAPromise;
+    });
+
+    expect(mockReleaseForVenue).toHaveBeenCalledWith("oak", "h1");
+    expect(result.current.status).toBe("idle");
+  });
+
+  it("releases a late-resolving hold when unmounted mid-request", async () => {
+    let resolveA!: (value: { hold: { id: string }; sessionId: string }) => void;
+    const pendingA = new Promise<{ hold: { id: string }; sessionId: string }>((resolve) => {
+      resolveA = resolve;
+    });
+    mockCreateForVenue.mockReturnValueOnce(pendingA);
+    const { result, unmount } = setup();
+
+    let selectAPromise!: Promise<void>;
+    await act(async () => {
+      selectAPromise = result.current.selectSlot(slotA);
+      await Promise.resolve();
+    });
+    expect(mockCreateForVenue).toHaveBeenCalledTimes(1);
+    unmount();
+
+    await act(async () => {
+      resolveA(holdFor("h1"));
+      await selectAPromise;
+    });
+
+    expect(mockReleaseForVenue).toHaveBeenCalledWith("oak", "h1");
+  });
+
+  it("ignores a second confirm call while modifyManaged is already in flight", async () => {
+    let resolveModify!: (value: { id: string }) => void;
+    const pendingModify = new Promise<{ id: string }>((resolve) => {
+      resolveModify = resolve;
+    });
+    mockCreateForVenue.mockResolvedValueOnce(holdFor("h1"));
+    mockModifyManaged.mockReturnValueOnce(pendingModify);
+    const { result } = setup();
+    await act(() => result.current.selectSlot(slotA));
+
+    let first!: Promise<unknown>;
+    let second!: Promise<unknown>;
+    act(() => {
+      first = result.current.confirm();
+      second = result.current.confirm();
+    });
+
+    await act(async () => {
+      resolveModify({ id: "res_1" });
+      await Promise.all([first, second]);
+    });
+
+    expect(mockModifyManaged).toHaveBeenCalledTimes(1);
+    expect(result.current.status).toBe("done");
+  });
 });

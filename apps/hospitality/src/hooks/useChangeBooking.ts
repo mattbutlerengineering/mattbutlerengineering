@@ -37,6 +37,8 @@ export function useChangeBooking({ token, venueSlug }: UseChangeBookingOptions) 
   const [status, setStatus] = useState<ChangeBookingStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const holdRef = useRef<{ holdId: string; slot: ChangeBookingSlot } | null>(null);
+  const requestIdRef = useRef(0);
+  const confirmingRef = useRef(false);
 
   const release = useCallback(async () => {
     const held = holdRef.current;
@@ -48,18 +50,25 @@ export function useChangeBooking({ token, venueSlug }: UseChangeBookingOptions) 
 
   const selectSlot = useCallback(
     async (slot: ChangeBookingSlot) => {
+      const requestId = ++requestIdRef.current;
       setError(null);
       setStatus("holding");
       await release();
+      if (requestId !== requestIdRef.current) return;
       try {
         const { hold } = await api.holds.createForVenue(venueSlug, {
           date: slot.date,
           startTime: slot.startTime,
           partySize: slot.partySize,
         });
+        if (requestId !== requestIdRef.current) {
+          void api.holds.releaseForVenue(venueSlug, hold.id).catch(reportApiError);
+          return;
+        }
         holdRef.current = { holdId: hold.id, slot };
         setStatus("held");
       } catch (err) {
+        if (requestId !== requestIdRef.current) return;
         setError(problemCode(err));
         setStatus("error");
       }
@@ -69,7 +78,8 @@ export function useChangeBooking({ token, venueSlug }: UseChangeBookingOptions) 
 
   const confirm = useCallback(async (): Promise<ManagedReservation | undefined> => {
     const held = holdRef.current;
-    if (!held) return undefined;
+    if (!held || confirmingRef.current) return undefined;
+    confirmingRef.current = true;
     setError(null);
     setStatus("confirming");
     const changes: ManagedReservationChanges = held.slot;
@@ -86,10 +96,13 @@ export function useChangeBooking({ token, venueSlug }: UseChangeBookingOptions) 
       setError(problemCode(err));
       setStatus("error");
       return undefined;
+    } finally {
+      confirmingRef.current = false;
     }
   }, [api, token]);
 
   const abandon = useCallback(async () => {
+    requestIdRef.current += 1;
     await release();
     setError(null);
     setStatus("idle");
@@ -98,6 +111,7 @@ export function useChangeBooking({ token, venueSlug }: UseChangeBookingOptions) 
   // Release on unmount (and under the old venue if the slug ever changes).
   useEffect(
     () => () => {
+      requestIdRef.current += 1;
       void release();
     },
     [release]
