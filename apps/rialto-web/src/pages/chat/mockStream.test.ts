@@ -161,4 +161,42 @@ describe("mockStream", () => {
     const lines = await collect({ ...say("Book"), actionConfirm: { actionId: "demo-1" } });
     expect(lines.find((l) => l.type === "text")?.content).toMatch(/party of 4.*7:00 PM/);
   });
+
+  it("reports the confirmed booking fields after the proposal card was edited", async () => {
+    const lines = await collect({
+      ...say("Book a table"),
+      actionConfirm: {
+        actionId: "demo-1",
+        toolName: "make_reservation",
+        toolInput: {
+          guestName: "Jordan Hale",
+          partySize: 8,
+          date: "2026-12-19",
+          time: "18:30",
+        },
+      },
+    });
+    expect(lines.find((l) => l.type === "text")?.content).toBe(
+      "Booked. Jordan Hale, party of 8, Saturday at 6:30 PM."
+    );
+  });
+
+  it("reports the confirmed change fields after edits and a revert", async () => {
+    const lines = await collect({
+      ...say("Change Avery's booking to 6 people at 8"),
+      actionConfirm: {
+        actionId: "demo-2",
+        toolName: "make_reservation",
+        toolInput: {
+          guestName: "Avery Chen",
+          partySize: 2,
+          date: "2026-12-18",
+          time: "19:00",
+        },
+      },
+    });
+    expect(lines.find((l) => l.type === "text")?.content).toBe(
+      "Changed. Avery Chen, party of 2, Friday at 7:00 PM."
+    );
+  });
 });
