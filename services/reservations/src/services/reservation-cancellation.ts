@@ -8,6 +8,7 @@ import { revokeInvitesForReservation } from "./reservation-invite.js";
 import {
   type DepositService,
   DepositCaptureAmbiguousError,
+  DepositRefundLegIncompleteError,
   DepositWrittenOffUncollectableError,
   DepositConcurrentUpdateError,
   DepositTransitionError,
@@ -110,6 +111,19 @@ const DEPOSIT_CAPTURE_UNVERIFIED_RESULT: CancelReservationResult = {
   title: "Cancellation Incomplete",
   detail:
     "A previous deposit capture could not be verified with Stripe. This requires manual reconciliation before cancelling.",
+};
+
+/**
+ * `refundPartial`'s capture leg succeeded but its refund leg failed — the
+ * guest was charged the full deposit but never received the promised
+ * partial refund. Mirrors `reservation-no-show.ts`'s identical result.
+ */
+const DEPOSIT_REFUND_LEG_INCOMPLETE_RESULT: CancelReservationResult = {
+  success: false,
+  status: 500,
+  title: "Cancellation Incomplete",
+  detail:
+    "The deposit was captured but the guest's refund could not be completed. This requires manual reconciliation or a retry.",
 };
 
 /**
@@ -224,6 +238,7 @@ async function resolveHeldDeposit(
   const feeResult = evaluateCancellationFee(policy, new Date(reservation.startTime), new Date());
 
   let stripeOp: DepositStripeOp;
+  let attemptedCapture = false;
   try {
     // A 0%/null-fee late cancel still resolves to "refund_partial" from
     // evaluateCancellationFee, with a refund equal to the whole deposit —
@@ -242,15 +257,50 @@ async function resolveHeldDeposit(
       await deposits.refund(deposit.id);
       stripeOp = "refund";
     } else if (feeResult.depositAction === "forfeit" || forfeitsWholeDeposit) {
+      attemptedCapture = true;
       await deposits.forfeit(deposit.id, "cancellation");
       stripeOp = "forfeit";
     } else {
       // refund_partial: capture then partially refund (also covers a partial
       // no-show where noShowFeePercent < 100).
+      attemptedCapture = true;
       await deposits.refundPartial(deposit.id, feeResult.refundAmountCents);
       stripeOp = "refund_partial";
     }
   } catch (err) {
+    if (err instanceof DepositRefundLegIncompleteError) {
+      logger.error(
+        { err, reservationId: reservation.id, depositId: deposit.id },
+        "Deposit was captured on late cancellation but the guest's refund failed; aborting cancel so a retry can complete the refund"
+      );
+      return { ok: false, failure: DEPOSIT_REFUND_LEG_INCOMPLETE_RESULT };
+    }
+    if (err instanceof DepositCaptureAmbiguousError) {
+      logger.error(
+        {
+          err,
+          reservationId: reservation.id,
+          depositId: deposit.id,
+          intentStatus: err.intentStatus,
+        },
+        "Deposit capture status could not be confirmed on cancellation; aborting cancel to avoid a ghost charge"
+      );
+      return { ok: false, failure: DEPOSIT_CAPTURE_UNVERIFIED_RESULT };
+    }
+    if (
+      attemptedCapture &&
+      !(err instanceof DepositConcurrentUpdateError) &&
+      !(err instanceof DepositTransitionError)
+    ) {
+      const current = await deposits.getById(deposit.id);
+      if (current?.status === "uncollectable") {
+        logger.warn(
+          { err, reservationId: reservation.id, depositId: deposit.id },
+          "Deposit authorization expired before late-cancel capture; marked uncollectable and proceeding with cancellation"
+        );
+        return { ok: true, resolved: null };
+      }
+    }
     return {
       ok: false,
       failure: classifyDepositFailure(
@@ -394,9 +444,11 @@ async function resolveDeposit(
       return {
         ok: false,
         failure:
-          err instanceof DepositCaptureAmbiguousError
-            ? DEPOSIT_CAPTURE_UNVERIFIED_RESULT
-            : DEPOSIT_FAILURE_RESULT,
+          err instanceof DepositRefundLegIncompleteError
+            ? DEPOSIT_REFUND_LEG_INCOMPLETE_RESULT
+            : err instanceof DepositCaptureAmbiguousError
+              ? DEPOSIT_CAPTURE_UNVERIFIED_RESULT
+              : DEPOSIT_FAILURE_RESULT,
       };
     }
     return { ok: true, resolved: { depositId: deposit.id, stripeOp: "refund_partial" } };
