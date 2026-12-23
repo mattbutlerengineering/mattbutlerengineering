@@ -527,6 +527,7 @@ export const generatedSchemas = {
     selected: z.boolean().optional(),
     icon: z.string().optional(),
     title: z.string().optional(),
+    removeLabel: z.string().optional(),
   }),
   TagsInput: z.object({
     label: z.string().max(40),

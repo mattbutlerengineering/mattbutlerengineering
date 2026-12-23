@@ -65,17 +65,18 @@ Tag renders as a `button` when `onClick` is provided, otherwise as a `span`. The
 
 > See `registry.json` for authoritative prop types.
 
-| Prop          | Type                                            | Default     | Required | Description                           |
-| ------------- | ----------------------------------------------- | ----------- | -------- | ------------------------------------- |
-| `children`    | `string`                                        | —           | Yes      | Label text                            |
-| `variant`     | `"default" \| "accent" \| "success" \| "error"` | `"default"` | No       | Color variant                         |
-| `dismissible` | `boolean`                                       | `false`     | No       | Show dismiss button                   |
-| `onDismiss`   | `() => void`                                    | `undefined` | No       | Called when dismiss button is clicked |
-| `onClick`     | `() => void`                                    | `undefined` | No       | Makes tag an interactive button       |
-| `selected`    | `boolean`                                       | `false`     | No       | Gold fill treatment                   |
-| `icon`        | `ReactNode`                                     | `undefined` | No       | Icon rendered before label            |
-| `title`       | `string`                                        | `undefined` | No       | Full label when the text may wrap     |
-| `className`   | `string`                                        | —           | No       | Extra class on the root element       |
+| Prop          | Type                                            | Default     | Required | Description                                   |
+| ------------- | ----------------------------------------------- | ----------- | -------- | --------------------------------------------- |
+| `children`    | `string`                                        | —           | Yes      | Label text                                    |
+| `variant`     | `"default" \| "accent" \| "success" \| "error"` | `"default"` | No       | Color variant                                 |
+| `dismissible` | `boolean`                                       | `false`     | No       | Show dismiss button                           |
+| `onDismiss`   | `() => void`                                    | `undefined` | No       | Called when dismiss button is clicked         |
+| `onClick`     | `() => void`                                    | `undefined` | No       | Makes tag an interactive button               |
+| `selected`    | `boolean`                                       | `false`     | No       | Gold fill treatment                           |
+| `icon`        | `ReactNode`                                     | `undefined` | No       | Icon rendered before label                    |
+| `title`       | `string`                                        | `undefined` | No       | Full label when the text may wrap             |
+| `removeLabel` | `string`                                        | `undefined` | No       | Custom accessible name for the dismiss button |
+| `className`   | `string`                                        | —           | No       | Extra class on the root element               |
 
 ## Props — AnimatedTag
 
@@ -87,10 +88,10 @@ Extends `TagProps` with:
 
 ## Accessibility
 
-| Attribute                   | Value                 | Notes                                      |
-| --------------------------- | --------------------- | ------------------------------------------ |
-| Dismiss button `aria-label` | `"Remove {children}"` | Unique accessible name per tag             |
-| `type`                      | `"button"`            | On both interactive tag and dismiss button |
+| Attribute                   | Value                 | Notes                                                                                                                                   |
+| --------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Dismiss button `aria-label` | `"Remove {children}"` | Unique accessible name per tag; overridden by `removeLabel`, and falls back to `title` or localized `"Dismiss"` for non-string children |
+| `type`                      | `"button"`            | On both interactive tag and dismiss button                                                                                              |
 
 **Keyboard:** Interactive tags (`onClick`) respond to `Enter` and `Space`. Dismiss button is a separate focusable button within the tag. Activating it moves focus to the next chip's remove button, or the previous one when the dismissed chip is last. When that chip was the only one in a `TagGroup`, focus moves to the group. A chip outside a group moves focus to the next focusable control, or the previous one when nothing follows.
 **Screen reader:** Static tags are read as text. Interactive tags are announced as buttons with the label text. Dismiss button announces as "Remove [label]". When using `AnimatedTag` with `onDismiss`, removal is visually animated but content is immediately removed from the DOM (screen reader reads deletion naturally).

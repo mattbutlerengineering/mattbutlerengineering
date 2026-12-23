@@ -8,7 +8,7 @@ Filters, categories and chosen values the user can add or remove. A read-only st
 
 ## Content
 
-One or two words, sentence case. The remove button's name is built from the Tag text (`Remove <text>`), so the text must be meaningful alone ([accessibility of text](../content/accessibility.md)).
+One or two words, sentence case. The remove button's name is built from the Tag text (`Remove <text>`), so the text must be meaningful alone ([accessibility of text](../content/accessibility.md)). Pass `removeLabel` to override it when the visible text is abbreviated or needs more context.
 
 ## States
 
@@ -18,7 +18,7 @@ Variants `default`, `accent`, `success`, `error`, `selected` (gold fill), static
 
 - With `onClick` it renders a real `<button>`; otherwise a static `<span>`.
 - `selected` set (true or false) adds `aria-pressed`; leave it undefined for a non-toggle Tag.
-- Dismissible renders a sibling remove `<button>`, not a nested one, with a localized `aria-label` naming the Tag. Enter or Space remove it.
+- Dismissible renders a sibling remove `<button>`, not a nested one, with a localized `aria-label` naming the Tag (`removeLabel` overrides it; non-string children fall back to `title` or the localized `"Dismiss"` label rather than `String(children)`). Enter or Space remove it.
 - After removal, focus moves to a neighbouring tag or the group.
 - A selected state is also visible as fill; do not rely on colour alone for variants.
 
@@ -35,4 +35,4 @@ Use `variant` for meaning, `selected` for state. Do not make a status out of a T
 
 ## Gaps
 
-- The remove label uses `String(children)`, so a non-string child yields a poor name.
+None found.
