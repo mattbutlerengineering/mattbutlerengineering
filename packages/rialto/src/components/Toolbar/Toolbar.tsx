@@ -20,8 +20,57 @@ const CONTROL_SELECTOR = [
   "[tabindex]",
 ].join(",");
 
+const NON_TEXT_INPUT_TYPES = new Set([
+  "button",
+  "checkbox",
+  "color",
+  "file",
+  "hidden",
+  "image",
+  "radio",
+  "range",
+  "reset",
+  "submit",
+]);
+
 function isEnabled(el: HTMLElement): boolean {
   return !el.hasAttribute("disabled") && el.getAttribute("aria-disabled") !== "true";
+}
+
+function isTextEditable(el: HTMLElement): boolean {
+  if (el.isContentEditable || el.tagName === "TEXTAREA") return true;
+  if (el.tagName === "INPUT") {
+    return !NON_TEXT_INPUT_TYPES.has((el as HTMLInputElement).type.toLowerCase());
+  }
+  return false;
+}
+
+function shouldPreserveTextEditingKey(
+  el: HTMLElement,
+  key: string,
+  orientation: "horizontal" | "vertical",
+  forwardKey: string,
+  backKey: string
+): boolean {
+  if (!isTextEditable(el)) return false;
+  if (key === "Home" || key === "End") return true;
+  if (orientation === "vertical") {
+    return (
+      el.isContentEditable ||
+      el.tagName === "TEXTAREA" ||
+      (el.tagName === "INPUT" && (el as HTMLInputElement).type.toLowerCase() === "number")
+    );
+  }
+  if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") {
+    const field = el as HTMLInputElement | HTMLTextAreaElement;
+    const { selectionStart, selectionEnd } = field;
+    if (selectionStart === null || selectionEnd === null || selectionStart !== selectionEnd) {
+      return true;
+    }
+    if (key === backKey) return selectionStart > 0;
+    if (key === forwardKey) return selectionEnd < field.value.length;
+  }
+  return true;
 }
 
 /* ── Toolbar ─────────────────────────────────── */
@@ -104,6 +153,18 @@ export const Toolbar = forwardRef<HTMLDivElement, ToolbarProps>(
       const horizontal = orientation === "horizontal";
       const forwardKey = horizontal ? (dir === "rtl" ? "ArrowLeft" : "ArrowRight") : "ArrowDown";
       const backKey = horizontal ? (dir === "rtl" ? "ArrowRight" : "ArrowLeft") : "ArrowUp";
+
+      if (
+        shouldPreserveTextEditingKey(
+          event.target as HTMLElement,
+          event.key,
+          orientation,
+          forwardKey,
+          backKey
+        )
+      ) {
+        return;
+      }
 
       let target: HTMLElement | undefined;
       if (event.key === forwardKey) target = enabled[(index + 1) % enabled.length];

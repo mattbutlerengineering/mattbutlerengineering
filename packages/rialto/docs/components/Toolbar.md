@@ -19,6 +19,7 @@ The toolbar itself has only default. Each control keeps its own states. A disabl
 - Root is `role="toolbar"` with `aria-orientation` set. A name is required but not enforced: pass `aria-label` or `aria-labelledby`.
 - One tab stop: the last focused enabled control, else the first, has `tabindex` 0 and the rest `-1`.
 - Keyboard: ArrowRight and ArrowLeft move in a horizontal toolbar, ArrowDown and ArrowUp in a vertical one, wrapping at the ends. Home and End jump to the first and last. Horizontal arrows are mirrored in RTL.
+- Text inputs preserve caret movement (`Home`/`End`, non-edge arrows, and collapsing an active selection) and move focus out of the field when pressing an arrow key at the collapsed start or end edge. Vertical toolbars also preserve `ArrowUp`/`ArrowDown` in `<textarea>`, `contentEditable`, and `input[type="number"]`.
 - Controls found: `button`, `a[href]`, `input`, `select`, `textarea`, `[role="button"]` and `[tabindex]`.
 - `ToolbarSeparator` is `role="separator"` and is drawn across the toolbar's axis.
 - Reduced motion, announcements: none.
@@ -27,7 +28,7 @@ The toolbar itself has only default. Each control keeps its own states. A disabl
 
 - Pass `toolbarOrientation` to `ToolbarSeparator` when the toolbar is vertical.
 - Use the same control type and size in one toolbar, such as [IconButton](IconButton.md) throughout.
-- Do not put text inputs in a toolbar: an input needs the arrow keys for the caret, and the toolbar takes them.
+- Text inputs keep caret movement for `Home`/`End`, selection collapsing, and non-edge arrows; arrows at the collapsed start or end edge move focus to the adjacent toolbar control.
 - Keep a toolbar to a handful of controls; split long ones into several named toolbars.
 
 ## Do and don't
@@ -43,5 +44,4 @@ The toolbar itself has only default. Each control keeps its own states. A disabl
 ## Gaps
 
 - Nothing enforces an accessible name on the toolbar.
-- Text inputs inside a toolbar lose arrow-key caret movement.
 - Controls added after mount are picked up on the next render only.

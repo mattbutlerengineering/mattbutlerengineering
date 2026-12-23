@@ -129,4 +129,165 @@ describe("Toolbar", () => {
     );
     expect(screen.getByRole("separator")).toHaveAttribute("aria-orientation", "vertical");
   });
+
+  describe("text-input caret preservation", () => {
+    function renderWithInput(value = "hello", extraProps: { dir?: "ltr" | "rtl" } = {}) {
+      return render(
+        <div dir={extraProps.dir} style={{ direction: extraProps.dir ?? "ltr" }}>
+          <Toolbar aria-label="Filter">
+            <button type="button">Before</button>
+            <input type="text" aria-label="Search" defaultValue={value} />
+            <button type="button">After</button>
+          </Toolbar>
+        </div>
+      );
+    }
+
+    it("keeps focus and does not preventDefault for ArrowLeft/ArrowRight/Home/End in the middle of text", async () => {
+      const user = userEvent.setup();
+      renderWithInput("hello");
+      const input = screen.getByRole("textbox", { name: "Search" }) as HTMLInputElement;
+      const prevented: string[] = [];
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.defaultPrevented) prevented.push(e.key);
+      };
+      input.addEventListener("keydown", onKeyDown);
+
+      input.focus();
+      input.setSelectionRange(2, 2);
+      await user.keyboard("{ArrowLeft}");
+      expect(input).toHaveFocus();
+
+      input.setSelectionRange(2, 2);
+      await user.keyboard("{ArrowRight}");
+      expect(input).toHaveFocus();
+
+      input.setSelectionRange(2, 2);
+      await user.keyboard("{Home}");
+      expect(input).toHaveFocus();
+
+      input.setSelectionRange(2, 2);
+      await user.keyboard("{End}");
+      expect(input).toHaveFocus();
+
+      expect(prevented).toEqual([]);
+      input.removeEventListener("keydown", onKeyDown);
+    });
+
+    it("keeps focus in the input when a text selection is active", async () => {
+      const user = userEvent.setup();
+      renderWithInput("hello");
+      const input = screen.getByRole("textbox", { name: "Search" }) as HTMLInputElement;
+      input.focus();
+      input.setSelectionRange(0, 5);
+      await user.keyboard("{ArrowLeft}");
+      expect(input).toHaveFocus();
+
+      input.setSelectionRange(0, 5);
+      await user.keyboard("{ArrowRight}");
+      expect(input).toHaveFocus();
+    });
+
+    it("exits on ArrowLeft at collapsed start and stays on ArrowRight", async () => {
+      const user = userEvent.setup();
+      renderWithInput("hello");
+      const input = screen.getByRole("textbox", { name: "Search" }) as HTMLInputElement;
+      const before = screen.getByRole("button", { name: "Before" });
+
+      input.focus();
+      input.setSelectionRange(0, 0);
+      await user.keyboard("{ArrowRight}");
+      expect(input).toHaveFocus();
+
+      input.setSelectionRange(0, 0);
+      await user.keyboard("{ArrowLeft}");
+      expect(before).toHaveFocus();
+    });
+
+    it("exits on ArrowRight at collapsed end and stays on ArrowLeft", async () => {
+      const user = userEvent.setup();
+      renderWithInput("hello");
+      const input = screen.getByRole("textbox", { name: "Search" }) as HTMLInputElement;
+      const after = screen.getByRole("button", { name: "After" });
+
+      input.focus();
+      input.setSelectionRange(5, 5);
+      await user.keyboard("{ArrowLeft}");
+      expect(input).toHaveFocus();
+
+      input.setSelectionRange(5, 5);
+      await user.keyboard("{ArrowRight}");
+      expect(after).toHaveFocus();
+    });
+
+    it("exits in either direction when input is empty", async () => {
+      const user = userEvent.setup();
+      renderWithInput("");
+      const input = screen.getByRole("textbox", { name: "Search" }) as HTMLInputElement;
+      const before = screen.getByRole("button", { name: "Before" });
+      const after = screen.getByRole("button", { name: "After" });
+
+      input.focus();
+      await user.keyboard("{ArrowRight}");
+      expect(after).toHaveFocus();
+
+      input.focus();
+      await user.keyboard("{ArrowLeft}");
+      expect(before).toHaveFocus();
+    });
+
+    it("mirrors edge exits in RTL horizontal toolbars", async () => {
+      const user = userEvent.setup();
+      renderWithInput("hello", { dir: "rtl" });
+      const input = screen.getByRole("textbox", { name: "Search" }) as HTMLInputElement;
+      const before = screen.getByRole("button", { name: "Before" });
+      const after = screen.getByRole("button", { name: "After" });
+
+      input.focus();
+      input.setSelectionRange(0, 0);
+      await user.keyboard("{ArrowRight}");
+      expect(before).toHaveFocus();
+
+      input.focus();
+      input.setSelectionRange(5, 5);
+      await user.keyboard("{ArrowLeft}");
+      expect(after).toHaveFocus();
+    });
+
+    it("preserves vertical arrows for textarea and number inputs, while moving out of text inputs", async () => {
+      const user = userEvent.setup();
+      render(
+        <Toolbar aria-label="Vertical" orientation="vertical">
+          <textarea aria-label="Notes" defaultValue={"a\nb"} />
+          <input type="number" aria-label="Count" defaultValue={3} />
+          <input type="text" aria-label="Label" defaultValue="hi" />
+          <button type="button">Done</button>
+        </Toolbar>
+      );
+      const notes = screen.getByRole("textbox", { name: "Notes" });
+      const count = screen.getByRole("spinbutton", { name: "Count" });
+      const label = screen.getByRole("textbox", { name: "Label" });
+      const done = screen.getByRole("button", { name: "Done" });
+
+      notes.focus();
+      await user.keyboard("{ArrowDown}");
+      expect(notes).toHaveFocus();
+      await user.keyboard("{ArrowUp}");
+      expect(notes).toHaveFocus();
+
+      count.focus();
+      await user.keyboard("{ArrowDown}");
+      expect(count).toHaveFocus();
+      await user.keyboard("{ArrowUp}");
+      expect(count).toHaveFocus();
+
+      label.focus();
+      await user.keyboard("{Home}");
+      expect(label).toHaveFocus();
+      await user.keyboard("{End}");
+      expect(label).toHaveFocus();
+      await user.keyboard("{ArrowDown}");
+      expect(done).toHaveFocus();
+    });
+  });
 });
