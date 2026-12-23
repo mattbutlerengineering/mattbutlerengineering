@@ -258,8 +258,8 @@ describe("hospitality visual spec — every row lands where it asked, on a popul
       spec.indexOf("function specialDatesConfigFixture()"),
       spec.indexOf("/** A route whose populated state needs a query string")
     );
-    expect(fixture).toMatch(/kind: "closure"/);
-    expect(fixture).toMatch(/kind: "special_hours"/);
+    expect(fixture).toMatch(/kind: "closed"/);
+    expect(fixture).toMatch(/kind: "different_hours"/);
     // Fixed dates after FIXED_NOW's day: an upcoming row, the same on every run.
     const day = resolveFixedNow("hospitality", spec).slice(0, 10);
     const dates = [...fixture.matchAll(/(?:startsOn|endsOn): "(\d{4}-\d{2}-\d{2})"/g)].map(

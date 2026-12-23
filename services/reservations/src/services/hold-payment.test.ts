@@ -162,7 +162,14 @@ describe("hold payment lifecycle", () => {
 
       expect(prisma.reservationHold.findMany).toHaveBeenCalledWith({
         where: { expiresAt: { lt: NOW } },
-        select: { id: true, venueId: true },
+        select: {
+          id: true,
+          venueId: true,
+          date: true,
+          startTime: true,
+          endTime: true,
+          tableId: true,
+        },
         orderBy: { expiresAt: "asc" },
         take: 50,
       });

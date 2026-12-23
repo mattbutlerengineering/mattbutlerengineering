@@ -20,7 +20,7 @@
 .slot {
   position: relative;
   display: inline-block;
-  overflow: hidden;
+  overflow: clip;
   vertical-align: baseline;
 }
 

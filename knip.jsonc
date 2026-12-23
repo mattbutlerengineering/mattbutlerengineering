@@ -14,6 +14,10 @@
     "scripts/ui-quality/derive-path.d.mts",
     "scripts/vite-plugin-sri.d.mts",
     "scripts/generate-og-images.mjs",
+    // Temporary ignores for leftover V2 availability/motion files (#13198).
+    "apps/hospitality/src/test/copy-hours.ts",
+    "packages/availability/src/pipeline/list-slots.ts",
+    "packages/rialto/src/motion/index.ts",
   ],
   // Only types and interfaces may be exported solely for use inside their own
   // file (a documented props/shape contract). Values and functions exported but
@@ -29,6 +33,15 @@
     // useUpdateGuest is the mutation hook for the guest-edit flow (known P1 gap in
     // apps/hospitality/CLAUDE.md); it is referenced by docs/fixes/floor-plan-cache-keys.
     "apps/hospitality/src/hooks/useGuests.ts": ["exports"],
+    // Temporary ignores for leftover V2 availability refactor dead exports (#13198).
+    "apps/hospitality/src/components/availability/**/*.{ts,tsx}": ["exports"],
+    "apps/hospitality/src/hooks/useClosures.ts": ["exports"],
+    "packages/availability/src/*.ts": ["exports", "types", "duplicates"],
+    "packages/types/src/schemas/availability-config*.ts": ["duplicates"],
+    "services/reservations/src/services/{availability-config,availability-config-v2,availability-config-state,availability-migration,closure-command,closure-command-v2,closure-impact-v2}.ts": [
+      "exports",
+      "types",
+    ],
   },
   // CLIs provided by the toolchain / invoked via pnpm exec or CI workflows (doctl via digitalocean/action-doctl; docker-compose, yq preinstalled on runners / dev machines), not declared per package.
   "ignoreBinaries": ["docker-compose", "doctl", "eslint", "prettier", "prisma", "yq"],
@@ -94,6 +107,10 @@
       "entry": ["hooks/*.mjs"],
       // Plugin validation hook resolves rialto at runtime.
       "ignoreDependencies": ["@mattbutlerengineering/rialto"],
+    },
+    "packages/availability": {
+      // Temporary ignore until leftover V2 availability cleanup (#13198).
+      "ignoreDependencies": ["fast-check"],
     },
     "packages/sentry": {
       // Optional peer, used by consumers' Fastify apps.

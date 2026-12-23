@@ -23,7 +23,12 @@ describe("CurtainCall", () => {
     expect(screen.getByText("142")).toBeInTheDocument();
     expect(screen.getByText("78 min")).toBeInTheDocument();
     expect(screen.getByText("7 PM")).toBeInTheDocument();
-    expect(screen.getByText("3")).toBeInTheDocument();
+    // Single-digit AnimatedNumber renders identical srOnly and aria-hidden glyph nodes.
+    expect(
+      screen
+        .getByRole("group", { name: "Tables that never sat" })
+        .querySelector("[aria-hidden='true']")
+    ).toHaveTextContent(/^3$/);
     expect(screen.getByText("25 min")).toBeInTheDocument();
   });
 

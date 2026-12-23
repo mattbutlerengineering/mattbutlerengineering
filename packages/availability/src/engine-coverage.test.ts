@@ -94,7 +94,7 @@ function baseSnapshot(
     ],
     reservations: [],
     holds: [],
-    settings: { maxPartySize: 6, maxCoversPerWindow: 20, pacingWindowMinutes: 30 },
+    settings: { maxPartySize: 6, pacingRules: [{ maxCoversPerSlot: 20, timeWindowMinutes: 30 }] },
     ...overrides,
   };
 }

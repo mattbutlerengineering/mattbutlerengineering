@@ -162,16 +162,6 @@
       "limit": "6 kB"
     },
     {
-      "name": "Closure actions (useClosureActions with the Reopen dialog, shared by the day drawer, the hub's Resume, the Closures page and Special dates, #11387; the SeriesEditDialog and rule-subjects chunks, 3.5 kB and 2.55 kB, folded into it; 5.78 kB (5,781 B) brotlied measured)",
-      "path": "dist/assets/closure-actions-*.js",
-      "limit": "7.5 kB"
-    },
-    {
-      "name": "Day summary text (hoisted out of today's page at availability-hub E4.4, shared with the hub and Regular hours; 1.86 kB (1,863 B) measured)",
-      "path": "dist/assets/day-summary-*.js",
-      "limit": "3 kB"
-    },
-    {
       "name": "Closure band + weekday summary + schedule changes (hoisted at availability-hub H1.6, when the hub's wording began sharing minute and weekday text with today's page; 3.01 kB measured; at availability-hub C2.4 the Close dialog left the chunks it shared, and rollup names this one for weekday-summary, 3.06 kB (3,058 B) measured, limit unchanged; at availability-hub C2.6 History left today's page for its own route and the closure band went to a chunk of its own below the coverage floor, 2.55 kB (2,547 B) measured, limit unchanged)",
       "path": "dist/assets/weekday-summary-*.js",
       "limit": "4 kB"
@@ -185,6 +175,16 @@
       "name": "Pause dialog (lazy chunk: availability-hub A0.2, loaded by the layout's host; crossed the 5 kB raw coverage floor at A0.2b, 5,204 B raw, for the already-paused warning and the pause's end wording)",
       "path": "dist/assets/PauseOnlineDialog-*.js",
       "limit": "3 kB"
+    },
+    {
+      "name": "Resume pause dialog (shared lazy chunk; 3.20 kB gzip measured, #13178)",
+      "path": "dist/assets/ResumePauseDialog-*.js",
+      "limit": "4.5 kB"
+    },
+    {
+      "name": "Tonight state helpers (shared chunk; 2.97 kB gzip measured, #13178)",
+      "path": "dist/assets/tonight-state-*.js",
+      "limit": "4.5 kB"
     },
     {
       "name": "Availability layout (lazy chunk: the scope every Availability route reads, Undo, and since availability-hub C2.4 the Close and Pause host, which loads both dialogs only when an address names one; 2.06 kB (2,063 B) measured; 2.25 kB (2,254 B) once the layout became the one mount of the blocked-undo dialog, after the dialogs it hosts, and the phone's 44 px targets moved into a module both it and today's page compose; +1.29 kB at #9944 S1 for the Availability rail the layout portals into the sidebar: its tree model, the nested-link nav, the floor plans read that lists each plan, and the calendar and regular hours following a new address, 3.54 kB measured; 3,903 B once resource-icons put a chip on every rail node and the Availability tint resolver into the layout)",

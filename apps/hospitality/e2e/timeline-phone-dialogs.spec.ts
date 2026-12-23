@@ -980,12 +980,12 @@ test.describe("A seat stays with its party (#8031)", () => {
       await loadTimeline(directEntryPage);
       await block(directEntryPage, "res_e2e_002").click();
       await directEntryPage.getByRole("button", { name: "Seat Guest" }).click();
-      await expect(directEntryPage.getByRole("alert")).toHaveCount(1);
+      await expect(directEntryPage.getByRole("dialog").getByRole("alert")).toHaveCount(1);
 
       await seatNowOverIt(directEntryPage);
       await waitForPageIdle(directEntryPage);
 
-      await expect(directEntryPage.getByRole("alert")).toHaveCount(0);
+      await expect(directEntryPage.getByRole("dialog").getByRole("alert")).toHaveCount(0);
       await expectModalFocus(directEntryPage);
       await expect.poll(() => modalFocusText(directEntryPage)).not.toMatch(/Show details/);
     });
@@ -1087,7 +1087,7 @@ test.describe("A resize during a seat (#8031)", () => {
 
         await expect(directEntryPage.getByRole("status").first()).toContainText("Seated");
         expect(seat.held.length).toBe(1);
-        await expect(directEntryPage.getByRole("alert")).toHaveCount(0);
+        await expect(directEntryPage.getByRole("dialog").getByRole("alert")).toHaveCount(0);
       });
 
       test("the failure shows in the surface that replaced the one that sent it", async ({

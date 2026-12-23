@@ -63,7 +63,7 @@ async function mockFormFill(page: Page, form: FormUnderTest["id"], data: Record<
  * closure impact and guest-notice reads.
  */
 const READ_ONLY_POST =
-  /^\/api\/v1\/venues\/[^/]+\/(availability\/(check|preview)|closures\/(impact|notice-preview))$/;
+  /^\/api\/v1\/venues\/[^/]+\/(availability\/(check|preview|v2\/closures\/(impact|notice-preview))|closures\/(impact|notice-preview))$/;
 
 const isReadOnlyPost = (request: Request) =>
   request.method() === "POST" && READ_ONLY_POST.test(new URL(request.url()).pathname);

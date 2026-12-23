@@ -174,7 +174,10 @@ test.describe("Availability close dialog (F5)", () => {
     ).toBeVisible();
     expect(state.saved()).toMatchObject({
       expectedVersion: 7,
-      rule: { kind: "closure", targetKind: "venue", startsOn: CLOSE_DATE, endsOn: CLOSE_DATE },
+      target: {
+        kind: "block",
+        block: { targetKind: "venue", startsOn: CLOSE_DATE, endsOn: CLOSE_DATE },
+      },
       decisions: [{ groupKey: `${CLOSE_DATE}:closed`, action: "cancel" }],
     });
     // The cell is quiet: a "Closed" chip (+1 for the paused booking); the accessible name keeps
@@ -267,7 +270,10 @@ test.describe("Availability close dialog (F5)", () => {
       await expect.poll(() => state.saved()).not.toBeNull();
       expect(one.count()).toBeLessThanOrEqual(5);
       expect(state.saved()).toMatchObject({
-        rule: { kind: "closure", startsOn: CLOSE_DATE, endsOn: CLOSE_DATE },
+        target: {
+          kind: "block",
+          block: { targetKind: "venue", startsOn: CLOSE_DATE, endsOn: CLOSE_DATE },
+        },
       });
     });
 
@@ -294,7 +300,10 @@ test.describe("Availability close dialog (F5)", () => {
       await expect.poll(() => state.saved()).not.toBeNull();
       expect(week.count()).toBeLessThanOrEqual(7);
       expect(state.saved()).toMatchObject({
-        rule: { kind: "closure", startsOn: WEEK_START, endsOn: WEEK_END },
+        target: {
+          kind: "block",
+          block: { targetKind: "venue", startsOn: WEEK_START, endsOn: WEEK_END },
+        },
       });
     });
 

@@ -7,7 +7,12 @@ export {
   lastServiceDateV2,
 } from "./current-service-date.js";
 export { firstOccurrenceOnOrAfter, type OccurrenceRule } from "./first-occurrence.js";
-export { diffDays, type DayDiff, type DiffDaysOptions } from "./diff-days.js";
+export {
+  diffDays,
+  diffDays as diffDaysV2,
+  type DayDiff,
+  type DiffDaysOptions,
+} from "./diff-days.js";
 export {
   type DayTrace,
   type TraceOptions,
@@ -104,6 +109,7 @@ export {
   REBOOK_WINDOW_DAYS,
   rebookOfferId,
   rebookOffers,
+  rebookOffers as rebookOffersV2,
   type RebookReservation,
   type RebookResult,
 } from "./rebook.js";
@@ -178,10 +184,8 @@ export {
   ARCHIVED_ON_REMOVE_V2 as ARCHIVED_ON_REMOVE,
   applyChangesV2,
   applyChangesV2 as applyChanges,
-  diffDaysV2,
   listSlotsV2,
   listSlotsV2 as listSlots,
-  rebookOffersV2,
   stillClosedAfterReopenV2,
   stillClosedAfterReopenV2 as stillClosedAfterReopen,
   traceDayV2,

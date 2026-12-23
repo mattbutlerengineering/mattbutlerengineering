@@ -340,7 +340,9 @@ test.describe("Availability V2 (ADR-041)", () => {
 
     await page.goto("availability/blocks");
     await expect(page.getByTestId("blocks-v2-page")).toBeVisible();
-    await expect(page.getByText("Online booking paused")).toBeVisible();
+    await expect(
+      page.getByTestId("blocks-v2-page").getByText("Online booking paused", { exact: true })
+    ).toBeVisible();
 
     await page.getByRole("button", { name: `Restore ${skip}` }).click();
     await page.getByRole("button", { name: "Resume online" }).click();

@@ -42,6 +42,12 @@ vi.mock("../services/resolve-venue.js", () => ({
   resolveVenueId: vi.fn().mockResolvedValue("venue_1"),
 }));
 
+vi.mock("../services/venue-time-upgrade.js", () => ({
+  venueTimeUpgradeService: {
+    getManagedSummary: vi.fn().mockResolvedValue(null),
+  },
+}));
+
 const mockReservation = {
   id: "res_1",
   venueId: "venue_1",

@@ -17,13 +17,6 @@ import {
 } from "./types.js";
 import { formatMinute } from "./format-minute.js";
 import { localDateTimeOf, serviceDayInstant } from "./instant.js";
-import type { DayDiff, DiffDaysOptions } from "./diff-days.js";
-import {
-  MAX_REBOOK_OFFERS,
-  REBOOK_WINDOW_DAYS,
-  type RebookReservation,
-  type RebookResult,
-} from "./rebook.js";
 import {
   createPipelineV2,
   createSlotPipelineV2,
@@ -34,7 +27,7 @@ import {
   type BookingSnapshotV2,
   type LayerV2,
 } from "./resolve-day-v2.js";
-import type { PipelineFacts, TraceWindow } from "./pipeline/run-pipeline.js";
+import type { PipelineFacts } from "./pipeline/run-pipeline.js";
 import { filterSuitableTables } from "./slot-rules.js";
 import {
   filterSuitableCombinations,
@@ -296,95 +289,6 @@ export function traceDayV2(
     })
   );
   return { day, times };
-}
-
-// ── Diff days ────────────────────────────────────────────────────────────────
-
-const minutesOnV2 = (snapshot: BookingSnapshotV2, date: ServiceDate, o: DiffDaysOptions) =>
-  new Set(
-    listSlotsV2(snapshot, date, o.partySize, o.channel, o.now)
-      .filter((s) => !o.bookableOnly || s.available)
-      .map((s) => s.minute)
-  );
-
-const onlyIn = (a: Set<number>, b: Set<number>): number[] =>
-  [...a].filter((m) => !b.has(m)).sort((x, y) => x - y);
-
-export function diffDaysV2(
-  before: BookingSnapshotV2,
-  after: BookingSnapshotV2,
-  dates: readonly ServiceDate[],
-  options: DiffDaysOptions
-): DayDiff[] {
-  return dates.map((serviceDate) => {
-    const was = minutesOnV2(before, serviceDate, options);
-    const now = minutesOnV2(after, serviceDate, options);
-    return { serviceDate, added: onlyIn(now, was), removed: onlyIn(was, now) };
-  });
-}
-
-// ── Rebook offers ────────────────────────────────────────────────────────────
-
-function timeOfDayDistance(a: number, b: number): number {
-  const diff = Math.abs(a - b) % MINUTES_PER_DAY;
-  return Math.min(diff, MINUTES_PER_DAY - diff);
-}
-
-interface RankedV2 {
-  slot: Slot;
-  distance: number;
-  dayRank: number;
-}
-
-function compareRanked(a: RankedV2, b: RankedV2): number {
-  return (
-    a.dayRank - b.dayRank ||
-    a.distance - b.distance ||
-    a.slot.start.getTime() - b.slot.start.getTime()
-  );
-}
-
-export function rebookOffersV2(
-  snapshot: BookingSnapshotV2,
-  reservation: RebookReservation,
-  now: Date,
-  window?: TraceWindow
-): RebookResult {
-  const { timezone } = snapshot;
-  const originalMinute = localDateTimeOf(reservation.startTime, timezone).minute;
-  const today = localDateTimeOf(now, timezone).date;
-  const facts = window ? { window } : undefined;
-  const isOffer = (s: Slot) =>
-    s.available &&
-    s.start.getTime() > now.getTime() &&
-    s.start.getTime() !== reservation.startTime.getTime();
-
-  const chosen = Array.from({ length: REBOOK_WINDOW_DAYS + 1 }, (_, i) => addDays(today, i - 1))
-    .flatMap((date) => {
-      const open = listSlotsV2(
-        snapshot,
-        date,
-        reservation.partySize,
-        "online",
-        now,
-        undefined,
-        facts
-      ).filter(isOffer);
-      return open
-        .map((slot) => ({
-          slot,
-          distance: timeOfDayDistance(localDateTimeOf(slot.start, timezone).minute, originalMinute),
-          dayRank: 0,
-        }))
-        .sort(compareRanked)
-        .map((ranked, dayRank) => ({ ...ranked, dayRank }));
-    })
-    .sort(compareRanked)
-    .slice(0, MAX_REBOOK_OFFERS)
-    .map((r) => r.slot)
-    .sort((a, b) => a.start.getTime() - b.start.getTime());
-
-  return chosen.length === 0 ? { kind: "picker" } : { kind: "offers", slots: chosen };
 }
 
 // ── Still-closed-after-reopen (V2) ───────────────────────────────────────────
