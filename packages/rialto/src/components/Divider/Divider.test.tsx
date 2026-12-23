@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { render, screen } from "@testing-library/react";
+import { axe } from "vitest-axe";
 import { Divider } from "./Divider";
 
 const dividerCss = readFileSync(
@@ -41,6 +42,19 @@ describe("Divider", () => {
     it("renders label text when provided", () => {
       render(<Divider label="Or" />);
       expect(screen.getByText("Or")).toBeInTheDocument();
+    });
+
+    it("exposes label as the separator accessible name via aria-labelledby", () => {
+      render(<Divider label="Or" />);
+      const separator = screen.getByRole("separator", { name: "Or" });
+      const label = screen.getByText("Or");
+      expect(label).toHaveAttribute("id");
+      expect(separator).toHaveAttribute("aria-labelledby", label.getAttribute("id"));
+    });
+
+    it("omits aria-labelledby when no label is provided", () => {
+      render(<Divider />);
+      expect(screen.getByRole("separator")).not.toHaveAttribute("aria-labelledby");
     });
 
     it("does not render label span when label is absent", () => {
@@ -98,6 +112,21 @@ describe("Divider", () => {
       const ref = { current: null as HTMLDivElement | null };
       render(<Divider ref={ref} />);
       expect(ref.current).toBeInstanceOf(HTMLDivElement);
+    });
+  });
+
+  describe("accessibility", () => {
+    it("passes axe without and with a label", async () => {
+      const { container } = render(
+        <div>
+          <Divider />
+          <Divider label="Or" />
+        </div>
+      );
+      const results = await axe(container, {
+        rules: { "color-contrast": { enabled: false } },
+      });
+      expect(results).toHaveNoViolations();
     });
   });
 });

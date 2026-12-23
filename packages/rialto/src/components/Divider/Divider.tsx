@@ -1,4 +1,4 @@
-import { forwardRef } from "react";
+import { forwardRef, useId } from "react";
 import { cn, variantClass } from "../../utils/class-composer";
 import styles from "./Divider.module.css";
 
@@ -32,6 +32,7 @@ export const Divider = forwardRef<HTMLDivElement, DividerProps>(
     { orientation = "horizontal", label, accent = false, spacing = "default", className = "" },
     ref
   ) => {
+    const labelId = useId();
     const classes = cn(
       orientation === "horizontal" ? styles.horizontal : styles.vertical,
       accent && styles.accent,
@@ -40,8 +41,18 @@ export const Divider = forwardRef<HTMLDivElement, DividerProps>(
     );
 
     return (
-      <div ref={ref} className={classes} role="separator" aria-orientation={orientation}>
-        {label && <span className={styles.label}>{label}</span>}
+      <div
+        ref={ref}
+        className={classes}
+        role="separator"
+        aria-orientation={orientation}
+        aria-labelledby={label ? labelId : undefined}
+      >
+        {label && (
+          <span id={labelId} className={styles.label}>
+            {label}
+          </span>
+        )}
       </div>
     );
   }
