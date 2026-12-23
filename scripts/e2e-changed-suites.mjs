@@ -26,6 +26,7 @@ const SELF_WORKFLOWS = [
   ".github/workflows/e2e.yml",
   ".github/workflows/e2e-after-ci.yml",
   "scripts/e2e-select-specs.mjs",
+  "scripts/merge-origin-main.mjs",
 ];
 
 /**
