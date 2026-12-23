@@ -28,6 +28,33 @@
   scroll-padding-inline: var(--rialto-space-xs);
 }
 
+/* Opt-in wrap: keep a fitting control shrink-to-content. When the one-row
+   labels cannot fit, stack every segment so a narrow card never hides an
+   option or strands one alone on the next row. */
+.wrap .track {
+  display: flex;
+  flex-wrap: wrap;
+  inline-size: 100%;
+}
+
+.wrap:has(.track[data-stacked="true"]) {
+  inline-size: 100%;
+}
+
+.wrap .track[data-stacked="true"] {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  /* A pill radius on a three-row track reads as a circle; keep a card-like corner. */
+  border-radius: var(--rialto-radius-soft);
+}
+
+.wrap .track[data-stacked="true"] .segment,
+.wrap .track[data-stacked="true"] .indicator {
+  border-radius: var(--rialto-radius-default);
+  inline-size: 100%;
+}
+
 /* ── Indicator ──────────────────────────────── */
 
 .indicator {

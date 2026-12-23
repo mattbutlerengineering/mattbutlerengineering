@@ -207,6 +207,70 @@ test("guest profile does not scroll sideways at 375px in dark mode", async ({ pa
   expect(after.main).toBeLessThanOrEqual(1);
 });
 
+test("onboarding property type options stay inside the card at 320px", async ({ page }) => {
+  await openExample(page, "examples/onboarding", 320, "light");
+
+  const group = page.getByRole("radiogroup", { name: "Property type" });
+  // Scroll the page, not the segmented track: a track scroll would hide overflow.
+  await page.evaluate(() => {
+    const main = document.querySelector("main");
+    const groupEl = document.querySelector('[role="radiogroup"][aria-label="Property type"]');
+    if (!main || !groupEl) return;
+    main.scrollTop += groupEl.getBoundingClientRect().top - 160;
+    if (groupEl instanceof HTMLElement) groupEl.scrollLeft = 0;
+  });
+
+  const cardBox = await group.evaluate((el) => {
+    let node: HTMLElement | null = el.parentElement;
+    while (node && node.tagName !== "MAIN") {
+      const style = getComputedStyle(node);
+      if (parseFloat(style.paddingTop) >= 16 && parseFloat(style.borderTopLeftRadius) >= 8) {
+        const rect = node.getBoundingClientRect();
+        return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+      }
+      node = node.parentElement;
+    }
+    return null;
+  });
+  expect(cardBox).not.toBeNull();
+
+  for (const name of ["Boutique hotel", "Resort", "Inn"] as const) {
+    const option = page.getByRole("radio", { name });
+    await expect(option).toBeVisible();
+    const box = await option.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(cardBox!.x - 1);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width + 1);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(320 + 1);
+    const hittable = await option.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const top = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      return top === el || el.contains(top);
+    });
+    expect(hittable, `${name} should be hittable inside the card`).toBe(true);
+  }
+
+  const overflow = await horizontalOverflow(page);
+  expect(overflow.main).toBeLessThanOrEqual(1);
+  expect(overflow.doc).toBeLessThanOrEqual(1);
+
+  await page.getByRole("radio", { name: "Inn" }).click();
+  await expect(page.getByRole("radio", { name: "Inn" })).toHaveAttribute("aria-checked", "true");
+});
+
+test("onboarding property type stays a single row at 1280px", async ({ page }) => {
+  await openExample(page, "examples/onboarding", 1280, "light");
+  const boxes = await Promise.all(
+    (["Boutique hotel", "Resort", "Inn"] as const).map(async (name) => {
+      const box = await page.getByRole("radio", { name }).boundingBox();
+      expect(box).not.toBeNull();
+      return box!;
+    })
+  );
+  expect(Math.abs(boxes[0]!.y - boxes[1]!.y)).toBeLessThan(4);
+  expect(Math.abs(boxes[1]!.y - boxes[2]!.y)).toBeLessThan(4);
+});
+
 for (const width of [768, 1024, 1280]) {
   test(`guest profile stays in the column at ${width}px`, async ({ page }) => {
     await openExample(page, "examples/guest-profile", width, "light");

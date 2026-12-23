@@ -6289,6 +6289,13 @@
             "md",
             "sm"
           ]
+        },
+        {
+          "name": "wrap",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "When the segments cannot fit on one row, stack them instead of scrolling\nthe track. The sliding indicator follows the selected segment onto\nwhichever row it lands on. Off by default so existing one-row controls\nkeep horizontal overflow scrolling.",
+          "default": "false"
         }
       ],
       "slots": [

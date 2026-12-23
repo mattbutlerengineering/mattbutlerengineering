@@ -126,6 +126,31 @@ describe("SegmentedControl", () => {
     });
   });
 
+  describe("wrap", () => {
+    it("does not wrap by default", () => {
+      const { container } = render(
+        <SegmentedControl segments={segments} value="day" onChange={vi.fn()} />
+      );
+      expect(container.firstElementChild?.className).not.toMatch(/wrap/);
+    });
+
+    it("marks the control as wrapping when wrap is set", () => {
+      const { container } = render(
+        <SegmentedControl segments={segments} value="day" onChange={vi.fn()} wrap />
+      );
+      expect(container.firstElementChild?.className).toMatch(/wrap/);
+    });
+
+    it("keeps radiogroup keyboard selection when wrap is set", async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(<SegmentedControl segments={segments} value="day" onChange={onChange} wrap />);
+      screen.getByRole("radio", { name: "Day" }).focus();
+      await user.keyboard("{ArrowRight}");
+      expect(onChange).toHaveBeenCalledWith("week");
+    });
+  });
+
   describe("ref forwarding", () => {
     it("forwards ref to the wrapper div", () => {
       const ref = { current: null as HTMLDivElement | null };
