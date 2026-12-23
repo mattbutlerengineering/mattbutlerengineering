@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Dialog, Select, Stack } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigV2State, DateException } from "@mbe/types";
@@ -33,6 +33,7 @@ export function UseScheduleDialog(props: UseScheduleDialogProps) {
   );
   const [chosenSchedule, setChosenSchedule] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  const submittingRef = useRef(false);
   const scheduleId = chosenSchedule ?? schedules[0]?.id ?? null;
 
   const oneDate = dates.length === 1 && dates[0] ? dates[0] : null;
@@ -46,7 +47,8 @@ export function UseScheduleDialog(props: UseScheduleDialogProps) {
   };
 
   const submit = async () => {
-    if (!scheduleId || dates.length === 0) return;
+    if (!scheduleId || dates.length === 0 || submittingRef.current) return;
+    submittingRef.current = true;
     setFailure(null);
     const picked = new Set(dates);
     const replacedIds = state.config.dateExceptions
@@ -79,6 +81,8 @@ export function UseScheduleDialog(props: UseScheduleDialogProps) {
       onFinished();
     } catch (error) {
       setFailure(describeApiError(error, t).detail);
+    } finally {
+      submittingRef.current = false;
     }
   };
 

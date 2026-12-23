@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, ConfirmDialog, Dialog } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigV2State } from "@mbe/types";
@@ -35,6 +35,7 @@ export function ClearChangesDialog(props: ClearChangesDialogProps) {
   const { open, venueId, state, dates, onClose, onFinished } = props;
   const { t } = useTranslation();
   const [refusal, setRefusal] = useState<string | null>(null);
+  const confirmingRef = useRef(false);
   const offerUndo = useAvailabilityUndo();
   const saveV2 = useSaveAvailabilityConfigV2();
 
@@ -42,6 +43,8 @@ export function ClearChangesDialog(props: ClearChangesDialogProps) {
   const changing = new Set(matching.map((ex) => ex.startsOn)).size;
 
   const confirm = async () => {
+    if (confirmingRef.current) return;
+    confirmingRef.current = true;
     try {
       const saved = await saveV2.mutateAsync({
         venueId,
@@ -61,6 +64,8 @@ export function ClearChangesDialog(props: ClearChangesDialogProps) {
       onFinished();
     } catch (error) {
       setRefusal(describeApiError(error, t).detail);
+    } finally {
+      confirmingRef.current = false;
     }
   };
 
