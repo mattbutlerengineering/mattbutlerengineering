@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Card, Heading, Input, Text } from "@mattbutlerengineering/rialto";
 import type {
@@ -69,6 +69,7 @@ export function ProposalBuilder({
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const submittingRef = useRef(false);
 
   const activePlan = plans.find((plan) => plan.isActive) ?? plans[0];
   const seatCount = tables
@@ -104,10 +105,12 @@ export function ProposalBuilder({
   });
 
   const run = async (andSend: boolean) => {
+    if (submittingRef.current) return;
     if (timeError) {
       setError(timeError);
       return;
     }
+    submittingRef.current = true;
     setBusy(true);
     setError(null);
     setCopied(false);
@@ -126,6 +129,7 @@ export function ProposalBuilder({
     } catch (failure) {
       setError(describeApiError(failure).detail);
     } finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   };

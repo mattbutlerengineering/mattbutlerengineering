@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js";
 // "/pure" does not inject js.stripe.com on import; only loadStripe() does, at the payment step.
 import { loadStripe } from "@stripe/stripe-js/pure";
@@ -59,8 +59,12 @@ export function ProposalAccept({
   const [declining, setDeclining] = useState(false);
   const [declineNote, setDeclineNote] = useState("");
   const [declineBusy, setDeclineBusy] = useState(false);
+  const acceptingRef = useRef(false);
+  const decliningRef = useRef(false);
 
   const accept = useCallback(async () => {
+    if (acceptingRef.current) return;
+    acceptingRef.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -74,6 +78,7 @@ export function ProposalAccept({
         setError({ detail: t("proposalPage.acceptConflict"), retryable: false, action: "accept" });
       } else setError(failureOf(err, t, "accept"));
     } finally {
+      acceptingRef.current = false;
       setBusy(false);
     }
   }, [onAccept, onSettled, t]);
@@ -81,7 +86,8 @@ export function ProposalAccept({
   const reloadDeclined = onDeclined ?? onSettled;
 
   const submitDecline = useCallback(async () => {
-    if (!onDecline) return;
+    if (!onDecline || decliningRef.current) return;
+    decliningRef.current = true;
     setDeclineBusy(true);
     setError(null);
     try {
@@ -92,6 +98,7 @@ export function ProposalAccept({
       if (status === 410 || status === 409) reloadDeclined();
       else setError(failureOf(err, t, "decline"));
     } finally {
+      decliningRef.current = false;
       setDeclineBusy(false);
     }
   }, [onDecline, declineNote, reloadDeclined, t]);
@@ -185,6 +192,7 @@ function PaymentForm({ due, onPaid }: { due: PaymentDue; onPaid: () => void }) {
   const elements = useElements();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Failure | null>(null);
+  const payingRef = useRef(false);
   const amount = formatCurrencyFromCents(
     due.amountCents,
     due.currency.toUpperCase(),
@@ -192,7 +200,8 @@ function PaymentForm({ due, onPaid }: { due: PaymentDue; onPaid: () => void }) {
   );
 
   const pay = useCallback(async () => {
-    if (!stripe || !elements) return;
+    if (!stripe || !elements || payingRef.current) return;
+    payingRef.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -205,6 +214,7 @@ function PaymentForm({ due, onPaid }: { due: PaymentDue; onPaid: () => void }) {
     } catch (err) {
       setError(failureOf(err, t, "accept"));
     } finally {
+      payingRef.current = false;
       setBusy(false);
     }
   }, [stripe, elements, onPaid, t]);
