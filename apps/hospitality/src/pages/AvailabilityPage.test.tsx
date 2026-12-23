@@ -301,6 +301,16 @@ function renderPage(url?: string) {
 
 beforeEach(resetFakeApi);
 
+// Pre-warm the lazy dialog modules hosted by AvailabilityDialogHost so the first test opening
+// CloseDialog or PauseOnlineDialog does not pay cold Vite module-transform time inside
+// findByRole's 1 s timeout under CI load (#13211).
+beforeAll(async () => {
+  await Promise.all([
+    import("../components/availability/CloseDialog.js"),
+    import("../components/availability/PauseOnlineDialog.js"),
+  ]);
+});
+
 describe("AvailabilityPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
