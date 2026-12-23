@@ -195,7 +195,7 @@ describe("ratchet allowlist semantics", () => {
 });
 
 describe("live repository", () => {
-  it("satisfies ADR-074 with no unlisted violations and no stale allowlist entries", () => {
+  it("satisfies ADR-076 with no unlisted violations and no stale allowlist entries", () => {
     expect(findVisualRegressionGaps()).toEqual({ newViolations: [], staleEntries: [] });
   });
 });
