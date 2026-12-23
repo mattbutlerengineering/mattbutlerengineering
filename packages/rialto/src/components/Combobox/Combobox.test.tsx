@@ -604,3 +604,26 @@ describe("Combobox — touch floor and popup naming", () => {
     expect(await screen.findByRole("listbox", { name: "Search guests" })).toBeInTheDocument();
   });
 });
+
+describe("Combobox — disabledReason", () => {
+  it("renders a lock icon and accessible tooltip when disabled with disabledReason", async () => {
+    const { container } = render(
+      <Combobox label="Guest" options={options} disabled disabledReason="Needs Pro plan" />
+    );
+    expect(screen.getByRole("combobox")).toBeDisabled();
+    expect(container.querySelector('[class*="lockIcon"]')).toBeInTheDocument();
+    expect(
+      await axe(container, { rules: { "color-contrast": { enabled: false } } })
+    ).toHaveNoViolations();
+  });
+
+  it("omits lock icon when not disabled or when disabledReason is omitted", () => {
+    const { container, rerender } = render(
+      <Combobox label="Guest" options={options} disabledReason="Needs Pro plan" />
+    );
+    expect(container.querySelector('[class*="lockIcon"]')).not.toBeInTheDocument();
+
+    rerender(<Combobox label="Guest" options={options} disabled />);
+    expect(container.querySelector('[class*="lockIcon"]')).not.toBeInTheDocument();
+  });
+});

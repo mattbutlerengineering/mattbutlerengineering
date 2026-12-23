@@ -4,6 +4,7 @@
 import { describe, it, expect, vi, beforeAll } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { axe } from "vitest-axe";
 import { Autocomplete } from "./Autocomplete";
 
 const user = userEvent.setup();
@@ -369,6 +370,34 @@ describe("Autocomplete — caret keys", () => {
 
       await user.keyboard("{Escape}");
       expect(statusRegion).toHaveTextContent("");
+    });
+  });
+
+  describe("disabledReason", () => {
+    it("renders a lock icon and has no axe violations when disabled with disabledReason", async () => {
+      const { container } = render(
+        <Autocomplete
+          label="Street"
+          options={options}
+          disabled
+          disabledReason="Managed by venue profile"
+        />
+      );
+      expect(screen.getByRole("combobox", { name: "Street" })).toBeDisabled();
+      expect(container.querySelector('[class*="lockIcon"]')).toBeInTheDocument();
+      expect(
+        await axe(container, { rules: { "color-contrast": { enabled: false } } })
+      ).toHaveNoViolations();
+    });
+
+    it("omits lock icon when not disabled or when disabledReason is omitted", () => {
+      const { container, rerender } = render(
+        <Autocomplete label="Street" options={options} disabledReason="Managed by venue profile" />
+      );
+      expect(container.querySelector('[class*="lockIcon"]')).not.toBeInTheDocument();
+
+      rerender(<Autocomplete label="Street" options={options} disabled />);
+      expect(container.querySelector('[class*="lockIcon"]')).not.toBeInTheDocument();
     });
   });
 });

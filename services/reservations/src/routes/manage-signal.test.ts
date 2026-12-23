@@ -158,16 +158,19 @@ describe("POST /public/v1/reservations/manage/signal", () => {
     vi.mocked(venueService.getById).mockResolvedValue(mockVenue as never);
     priorSignals.late = 0;
     priorSignals.arrived = 0;
-    vi.mocked(recordGuestSignalIfAllowed).mockImplementation(async (input) =>
-      canSignal({
-        status: input.status,
-        startTime: input.startTime,
+    vi.mocked(recordGuestSignalIfAllowed).mockImplementation(async (input) => {
+      const current = await reservationService.getById(input.reservationId);
+      if (!current) return { ok: false, reason: "not-confirmed" };
+      const verdict = canSignal({
+        status: current.status,
+        startTime: current.startTime,
         timezone: input.timezone,
         now: input.now,
         kind: input.kind,
         priorSignals: { ...priorSignals },
-      })
-    );
+      });
+      return verdict.ok ? { ok: true, startTime: current.startTime } : verdict;
+    });
   });
 
   afterEach(() => {
@@ -265,5 +268,22 @@ describe("POST /public/v1/reservations/manage/signal", () => {
     const res = await post({ kind: "running-late", minutes: 5 });
     expect(res.statusCode).toBe(429);
     expect(events).toEqual([]);
+  });
+
+  it("computes running-late eta from the live startTime returned by recordGuestSignalIfAllowed", async () => {
+    vi.mocked(recordGuestSignalIfAllowed).mockResolvedValueOnce({
+      ok: true,
+      startTime: "2026-07-10T22:30:00.000Z",
+    } as never);
+    const events = captureEvents();
+    const res = await post({ kind: "running-late", minutes: 15 });
+    expect(res.statusCode).toBe(200);
+    expect(events).toHaveLength(1);
+    expect(events[0]?.data).toMatchObject({
+      reservationId: "res_1",
+      kind: "running-late",
+      minutes: 15,
+      eta: "2026-07-10T22:45:00.000Z",
+    });
   });
 });

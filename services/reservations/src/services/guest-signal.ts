@@ -47,30 +47,43 @@ export async function recordGuestSignal(input: {
   });
 }
 
+type RecordGuestSignalResult =
+  { ok: true; startTime: string } | Extract<CanSignalResult, { ok: false }>;
+
 /**
- * Serializes cap check + insert for a reservation inside one venue transaction
- * so concurrent POSTs cannot bypass MAX_LATE_SIGNALS / MAX_ARRIVED_SIGNALS.
+ * Serializes live-row check, cap check, and insert for a reservation inside one
+ * venue transaction so concurrent status/time changes or POSTs cannot bypass
+ * canSignal or MAX_LATE_SIGNALS / MAX_ARRIVED_SIGNALS.
  */
 export async function recordGuestSignalIfAllowed(input: {
   reservationId: string;
   venueId: string;
   guestId: string | null;
-  status: string;
-  startTime: string;
   timezone: string;
   now: Date;
   kind: GuestSignalKind;
   minutes?: number;
-}): Promise<CanSignalResult> {
+}): Promise<RecordGuestSignalResult> {
   return inVenueTransaction(prisma, input.venueId, async (tx) => {
-    await tx.$queryRaw`SELECT id FROM reservations WHERE id = ${input.reservationId} FOR UPDATE`;
+    const locked = await tx.$queryRaw<Array<{ status: string; start_time: Date | string }>>`
+      SELECT status::text AS status, start_time
+      FROM reservations
+      WHERE id = ${input.reservationId} AND venue_id = ${input.venueId}
+      FOR UPDATE
+    `;
+    const liveRow = locked[0];
+    if (!liveRow) return { ok: false, reason: "not-confirmed" };
+    const liveStartTime =
+      liveRow.start_time instanceof Date
+        ? liveRow.start_time.toISOString()
+        : new Date(liveRow.start_time).toISOString();
     const rows = await tx.reservationEvent.findMany({
       where: { reservationId: input.reservationId, kind: "guest_signal" },
       select: { toState: true },
     });
     const verdict = canSignal({
-      status: input.status,
-      startTime: input.startTime,
+      status: liveRow.status,
+      startTime: liveStartTime,
       timezone: input.timezone,
       now: input.now,
       kind: input.kind,
@@ -87,6 +100,6 @@ export async function recordGuestSignalIfAllowed(input: {
         ...(input.minutes === undefined ? {} : { minutes: input.minutes }),
       },
     });
-    return verdict;
+    return { ok: true, startTime: liveStartTime };
   });
 }

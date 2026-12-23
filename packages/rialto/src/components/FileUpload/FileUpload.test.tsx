@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { axe } from "vitest-axe";
 import { FileUpload } from "./FileUpload";
 
 function createFile(name: string, size: number, type: string): File {
@@ -219,5 +220,39 @@ describe("FileUpload", () => {
     const ref = { current: null as HTMLDivElement | null };
     render(<FileUpload label="Files" ref={ref} />);
     expect(ref.current).toBeInstanceOf(HTMLDivElement);
+  });
+
+  it("renders required marker and sets required and aria-required on the input", () => {
+    const { container } = render(<FileUpload label="Menus" required />);
+    const input = container.querySelector('input[type="file"]');
+    expect(input).toBeRequired();
+    expect(input).toHaveAttribute("aria-required", "true");
+    expect(screen.getByText("*")).toBeInTheDocument();
+  });
+
+  it("shows optional marker only when showOptional is set and required is false", () => {
+    const { rerender } = render(<FileUpload label="Menus" showOptional />);
+    expect(screen.getByText("(optional)")).toBeInTheDocument();
+
+    rerender(<FileUpload label="Menus" showOptional required />);
+    expect(screen.queryByText("(optional)")).not.toBeInTheDocument();
+  });
+
+  it("renders a lock icon with DisabledTooltip when disabled with disabledReason", async () => {
+    const { container, rerender } = render(
+      <FileUpload label="Menus" disabled disabledReason="Upgrade plan to upload menus" />
+    );
+    expect(screen.getByRole("button", { name: /choose files/i })).toBeDisabled();
+    expect(container.querySelector('input[type="file"]')).toBeDisabled();
+    expect(container.querySelector('[class*="lockIcon"]')).toBeInTheDocument();
+    expect(
+      await axe(container, { rules: { "color-contrast": { enabled: false } } })
+    ).toHaveNoViolations();
+
+    rerender(<FileUpload label="Menus" disabledReason="Upgrade plan to upload menus" />);
+    expect(container.querySelector('[class*="lockIcon"]')).not.toBeInTheDocument();
+
+    rerender(<FileUpload label="Menus" disabled />);
+    expect(container.querySelector('[class*="lockIcon"]')).not.toBeInTheDocument();
   });
 });

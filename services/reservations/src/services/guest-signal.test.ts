@@ -1,8 +1,11 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
 const calls: string[] = [];
+const defaultLockedRow = () => [
+  { status: "CONFIRMED", start_time: new Date("2026-07-10T22:00:00.000Z") },
+];
 const tx = {
-  $queryRaw: vi.fn(async () => (calls.push("lock"), [])),
+  $queryRaw: vi.fn(async () => (calls.push("lock"), defaultLockedRow())),
   reservationEvent: {
     findMany: vi.fn(async () => (calls.push("findMany"), [])),
     create: vi.fn(async () => (calls.push("create"), {})),
@@ -73,6 +76,7 @@ describe("recordGuestSignalIfAllowed", () => {
   beforeEach(() => {
     calls.length = 0;
     vi.clearAllMocks();
+    tx.$queryRaw.mockImplementation(async () => (calls.push("lock"), defaultLockedRow()));
     tx.reservationEvent.findMany.mockImplementation(async () => (calls.push("findMany"), []));
   });
 
@@ -81,14 +85,12 @@ describe("recordGuestSignalIfAllowed", () => {
       reservationId: "res_1",
       venueId: "venue_1",
       guestId: "guest_1",
-      status: "CONFIRMED",
-      startTime: "2026-07-10T22:00:00.000Z",
       timezone: "America/New_York",
       now: new Date("2026-07-10T21:00:00.000Z"),
       kind: "running-late",
       minutes: 15,
     });
-    expect(verdict).toEqual({ ok: true });
+    expect(verdict).toEqual({ ok: true, startTime: "2026-07-10T22:00:00.000Z" });
     expect(setVenueContext).toHaveBeenCalledWith(tx, "venue_1");
     expect(calls).toEqual(["setVenueContext", "lock", "findMany", "create"]);
     expect(tx.reservationEvent.create).toHaveBeenCalledWith({
@@ -111,8 +113,6 @@ describe("recordGuestSignalIfAllowed", () => {
       reservationId: "res_1",
       venueId: "venue_1",
       guestId: null,
-      status: "CONFIRMED",
-      startTime: "2026-07-10T22:00:00.000Z",
       timezone: "America/New_York",
       now: new Date("2026-07-10T21:00:00.000Z"),
       kind: "running-late",
@@ -128,13 +128,57 @@ describe("recordGuestSignalIfAllowed", () => {
       reservationId: "res_1",
       venueId: "venue_1",
       guestId: null,
-      status: "CONFIRMED",
-      startTime: "2026-07-10T22:00:00.000Z",
       timezone: "America/New_York",
       now: new Date("2026-07-10T21:00:00.000Z"),
       kind: "arrived",
     });
     expect(arrivedVerdict).toEqual({ ok: false, reason: "cap-reached" });
+    expect(tx.reservationEvent.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects with not-confirmed when the locked reservation row is no longer CONFIRMED", async () => {
+    tx.$queryRaw.mockResolvedValueOnce([
+      { status: "CANCELLED", start_time: new Date("2026-07-10T22:00:00.000Z") },
+    ] as never);
+    const verdict = await recordGuestSignalIfAllowed({
+      reservationId: "res_1",
+      venueId: "venue_1",
+      guestId: "guest_1",
+      timezone: "America/New_York",
+      now: new Date("2026-07-10T21:00:00.000Z"),
+      kind: "arrived",
+    });
+    expect(verdict).toEqual({ ok: false, reason: "not-confirmed" });
+    expect(tx.reservationEvent.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects with outside-window when the locked reservation start_time moved outside the signal window", async () => {
+    tx.$queryRaw.mockResolvedValueOnce([
+      { status: "CONFIRMED", start_time: new Date("2026-07-11T22:00:00.000Z") },
+    ] as never);
+    const verdict = await recordGuestSignalIfAllowed({
+      reservationId: "res_1",
+      venueId: "venue_1",
+      guestId: "guest_1",
+      timezone: "America/New_York",
+      now: new Date("2026-07-10T21:00:00.000Z"),
+      kind: "arrived",
+    });
+    expect(verdict).toEqual({ ok: false, reason: "outside-window" });
+    expect(tx.reservationEvent.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects with not-confirmed when the locked reservation row no longer exists", async () => {
+    tx.$queryRaw.mockResolvedValueOnce([] as never);
+    const verdict = await recordGuestSignalIfAllowed({
+      reservationId: "res_1",
+      venueId: "venue_1",
+      guestId: "guest_1",
+      timezone: "America/New_York",
+      now: new Date("2026-07-10T21:00:00.000Z"),
+      kind: "arrived",
+    });
+    expect(verdict).toEqual({ ok: false, reason: "not-confirmed" });
     expect(tx.reservationEvent.create).not.toHaveBeenCalled();
   });
 });

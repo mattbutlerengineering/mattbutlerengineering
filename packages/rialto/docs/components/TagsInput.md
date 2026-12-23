@@ -12,7 +12,7 @@ Open-ended notes the guest or venue types themselves (dietary needs, venue tags)
 
 ## States
 
-Default, focus, with tags, at the `maxTags` limit, disabled (chips lose their dismiss button), error (`error` plus `hint`). Value and draft text can each be controlled or uncontrolled.
+Default, focus, with tags, at the `maxTags` limit, disabled (`disabledReason` shows a lock and tooltip; chips lose their dismiss button), required or optional marker (`required`, `showOptional`), error (`error` plus `hint`). Value and draft text can each be controlled or uncontrolled.
 
 ## Accessibility
 
@@ -37,5 +37,4 @@ Duplicates are rejected, compared case-insensitively, unless `allowDuplicates`. 
 
 ## Gaps
 
-- No `disabledReason`, `required` or `showOptional` props, unlike [Input](Input.md).
 - The hint is the only error slot; a tag-level error cannot be shown.

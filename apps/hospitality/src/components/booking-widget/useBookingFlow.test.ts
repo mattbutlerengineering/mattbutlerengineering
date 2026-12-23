@@ -698,6 +698,46 @@ describe("useBookingFlow", () => {
       act(() => result.current.actions.setPartySize(3));
       expect(result.current.data.tableChoice).toBeNull();
     });
+
+    it("switching tables while a hold is in flight releases the stale hold and keeps the newer table", async () => {
+      let resolveA!: (value: { hold: typeof mockHold }) => void;
+      let resolveB!: (value: { hold: typeof mockHold }) => void;
+      const holdA = new Promise<{ hold: typeof mockHold }>((resolve) => {
+        resolveA = resolve;
+      });
+      const holdB = new Promise<{ hold: typeof mockHold }>((resolve) => {
+        resolveB = resolve;
+      });
+      const fakeApi = makeFakeApi();
+      const { result } = await toChoice(fakeApi);
+      fakeApi.holds.createForVenue
+        .mockImplementationOnce(() => holdA)
+        .mockImplementationOnce(() => holdB);
+
+      let pA!: Promise<void>;
+      let pB!: Promise<void>;
+      act(() => {
+        pA = result.current.actions.chooseTable("t9");
+      });
+      await act(async () => {
+        await Promise.resolve();
+      });
+      act(() => {
+        pB = result.current.actions.chooseTable("t10");
+      });
+
+      await act(async () => {
+        resolveB({ hold: { ...mockHold, id: "hold-b" } });
+        await pB;
+      });
+      await act(async () => {
+        resolveA({ hold: { ...mockHold, id: "hold-a" } });
+        await pA;
+      });
+
+      expect(fakeApi.holds.releaseForVenue).toHaveBeenCalledWith(DEFAULT_SLUG, "hold-a");
+      expect(result.current.data.hold?.id).toBe("hold-b");
+    });
   });
 
   describe("transition: guest-details -> confirmation (Hold confirm owned by the hook)", () => {
@@ -789,6 +829,76 @@ describe("useBookingFlow", () => {
       expect(result.current.data.confirmError).not.toContain("failed: 500");
       expect(result.current.state).toBe("guest-details");
       expect(result.current.data.confirmLoading).toBe(false);
+    });
+
+    it("confirmReservation ignores synchronous duplicate calls for the same hold and allows retry after failure", async () => {
+      let rejectFirst!: (reason?: unknown) => void;
+      const firstAttempt = new Promise<never>((_, reject) => {
+        rejectFirst = reject;
+      });
+      const fakeApi = makeFakeApi();
+      fakeApi.holds.confirmForVenue
+        .mockImplementationOnce(() => firstAttempt)
+        .mockResolvedValueOnce({ reservation: mockReservation, manageToken: "tok-1" });
+      const { result } = renderBookingFlow(fakeApi);
+
+      act(() => result.current.actions.setSelectedDate("2026-05-20"));
+      await act(async () => {
+        await result.current.actions.selectSlotAndHold(mockSlot);
+      });
+
+      let p1!: Promise<void>;
+      let p2!: Promise<void>;
+      act(() => {
+        p1 = result.current.actions.confirmReservation(guestDetails);
+        p2 = result.current.actions.confirmReservation(guestDetails);
+      });
+
+      expect(fakeApi.holds.confirmForVenue).toHaveBeenCalledTimes(1);
+
+      rejectFirst(serverError("POST", "/public/v1/venues/the-oak-table/holds/hold-1/confirm"));
+      await act(async () => {
+        await Promise.all([p1, p2]);
+      });
+
+      expect(result.current.data.confirmError).toBe(ERROR_COPY.serverError.detail);
+      await act(async () => {
+        await result.current.actions.confirmReservation(guestDetails);
+      });
+
+      expect(fakeApi.holds.confirmForVenue).toHaveBeenCalledTimes(2);
+      expect(result.current.state).toBe("confirmation");
+    });
+
+    it("confirmReservation ignores a stale rejection after navigating back to time-slot", async () => {
+      let rejectFirst!: (reason?: unknown) => void;
+      const firstAttempt = new Promise<never>((_, reject) => {
+        rejectFirst = reject;
+      });
+      const fakeApi = makeFakeApi();
+      fakeApi.holds.confirmForVenue.mockImplementationOnce(() => firstAttempt);
+      const { result } = renderBookingFlow(fakeApi);
+
+      act(() => result.current.actions.setSelectedDate("2026-05-20"));
+      await act(async () => {
+        await result.current.actions.selectSlotAndHold(mockSlot);
+      });
+
+      let p!: Promise<void>;
+      act(() => {
+        p = result.current.actions.confirmReservation(guestDetails);
+      });
+      await act(async () => {
+        result.current.actions.goToTimeSlot();
+      });
+
+      rejectFirst(serverError("POST", "/public/v1/venues/the-oak-table/holds/hold-1/confirm"));
+      await act(async () => {
+        await p;
+      });
+
+      expect(result.current.state).toBe("time-slot");
+      expect(result.current.data.confirmError).toBeNull();
     });
   });
 

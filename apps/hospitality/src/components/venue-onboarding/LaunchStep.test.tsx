@@ -160,6 +160,33 @@ describe("LaunchStep", () => {
     expect(onLaunch).toHaveBeenCalledOnce();
   });
 
+  it("ignores synchronous double-clicks on Launch Venue while launch is in flight and allows retry after failure", async () => {
+    let rejectFirst!: (reason?: unknown) => void;
+    const firstAttempt = new Promise<void>((_, reject) => {
+      rejectFirst = reject;
+    });
+    const onLaunch = vi
+      .fn()
+      .mockImplementationOnce(() => firstAttempt)
+      .mockResolvedValueOnce(undefined);
+    renderLaunchStep({ onLaunch });
+
+    const button = screen.getByRole("button", { name: "Launch Venue" });
+    act(() => {
+      button.click();
+      button.click();
+    });
+
+    expect(onLaunch).toHaveBeenCalledTimes(1);
+
+    rejectFirst(new Error("boom"));
+    await flushMicrotasks();
+
+    fireEvent.click(screen.getByRole("button", { name: "Launch Venue" }));
+    await flushMicrotasks();
+    expect(onLaunch).toHaveBeenCalledTimes(2);
+  });
+
   it("shows the celebration state after a successful launch, then calls onCelebrationDone", async () => {
     vi.useFakeTimers();
     const { onCelebrationDone } = renderLaunchStep();
