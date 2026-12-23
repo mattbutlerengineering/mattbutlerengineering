@@ -64,8 +64,6 @@ export const manageSignalRoutes: FastifyPluginAsync = async (fastify) => {
           reservationId: reservation.id,
           venueId,
           guestId: reservation.guestId,
-          status: reservation.status,
-          startTime: reservation.startTime,
           timezone: venue.ianaTimezone,
           now: new Date(),
           kind,
@@ -85,7 +83,7 @@ export const manageSignalRoutes: FastifyPluginAsync = async (fastify) => {
             : {
                 minutes,
                 eta: new Date(
-                  new Date(reservation.startTime).getTime() + minutes * 60_000
+                  new Date(verdict.startTime).getTime() + minutes * 60_000
                 ).toISOString(),
               }),
         });
