@@ -302,6 +302,25 @@ describe("booking window on guest modify (ADR-037 gate 2)", () => {
     expect(moveReservationToHold).toHaveBeenCalled();
   });
 
+  it("maps STATE_CONFLICT from moveReservationToHold to 409 RESERVATION_CHANGED", async () => {
+    vi.mocked(moveReservationToHold).mockResolvedValueOnce({
+      success: false,
+      error:
+        "This reservation was updated or cancelled while you were modifying it. Please refresh and try again.",
+      errorCode: "STATE_CONFLICT",
+    });
+
+    const result = await modifyHeld(makeReservation(), { startTime: iso(7) });
+
+    expect(result).toMatchObject({
+      success: false,
+      status: 409,
+      title: "Reservation Changed",
+      code: "RESERVATION_CHANGED",
+      detail: expect.stringContaining("updated or cancelled"),
+    });
+  });
+
   it("allows a move inside the window", async () => {
     vi.mocked(moveReservationToHold).mockResolvedValueOnce({
       success: true,

@@ -1,10 +1,12 @@
 import { Prisma } from "../generated/prisma/index.js";
+import { isPrismaNotFound } from "@mbe/database";
 import { checkExperience } from "./golden-hour.js";
 import type { Reservation } from "@mbe/types";
 import { prisma } from "./database.js";
 import { bookSlot } from "./book-slot.js";
 import type { GateRejection } from "./assert-bookable.js";
 import { toReservation } from "./serializers.js";
+import { NOT_BOOKED_STATUSES } from "./slot-rules.js";
 import { expireActiveTimeUpgradeAuthorizations } from "./time-upgrade-authorization.js";
 import {
   SYSTEM_ACTOR,
@@ -14,7 +16,13 @@ import {
 } from "./reservation-events.js";
 
 type MoveToHoldErrorCode =
-  "NOT_FOUND" | "EXPIRED" | "SESSION_MISMATCH" | "CONFLICT" | "PACING_EXCEEDED" | "NOT_BOOKABLE";
+  | "NOT_FOUND"
+  | "EXPIRED"
+  | "SESSION_MISMATCH"
+  | "CONFLICT"
+  | "STATE_CONFLICT"
+  | "PACING_EXCEEDED"
+  | "NOT_BOOKABLE";
 
 export interface MoveToHoldInput {
   /** The existing reservation to move. Its status is never changed. */
@@ -55,6 +63,14 @@ export type MoveToHoldResult =
  */
 export async function moveReservationToHold(input: MoveToHoldInput): Promise<MoveToHoldResult> {
   const { reservation, holdId, sessionId, venueId, notes, actor = SYSTEM_ACTOR } = input;
+
+  if (NOT_BOOKED_STATUSES.includes(reservation.status) || reservation.status === "COMPLETED") {
+    return {
+      success: false,
+      error: "This reservation can no longer be modified.",
+      errorCode: "STATE_CONFLICT",
+    };
+  }
 
   const hold = await prisma.reservationHold.findUnique({
     where: { id: holdId },
@@ -98,43 +114,56 @@ export async function moveReservationToHold(input: MoveToHoldInput): Promise<Mov
       return undefined;
     },
     write: async (tx) => {
-      const updated = await tx.reservation.update({
-        where: { id: reservation.id },
-        data: {
-          experience: hold.experience ?? Prisma.DbNull,
-          date: hold.date,
-          startTime: hold.startTime,
-          endTime: hold.endTime,
-          tableId: hold.tableId,
-          combinationId: hold.combinationId ?? null,
-          partySize: hold.partySize,
-          ...(notes !== undefined && { notes }),
-        },
-        include: {
-          table: true,
-          guest: { select: { visitCount: true, communicationPreference: true } },
-        },
-      });
-      await recordReservationEvent(tx, {
-        reservationId: reservation.id,
-        venueId: reservation.venueId,
-        kind: "moved",
-        actor,
-        from: toEventState({
-          ...reservation,
-          date: new Date(reservation.date),
-          startTime: new Date(reservation.startTime),
-          endTime: new Date(reservation.endTime),
-        }),
-        to: toEventState(updated),
-      });
-      await tx.reservationHold.delete({ where: { id: holdId } });
-      await expireActiveTimeUpgradeAuthorizations(tx, {
-        venueId: reservation.venueId,
-        reservationId: reservation.id,
-        reason: "manual_edit",
-      });
-      return updated;
+      try {
+        const updated = await tx.reservation.update({
+          // Status + start CAS (matching reservation.ts#updateWithConflictCheck):
+          // a closure, cancellation, or concurrent edit that changed this booking
+          // since `reservation` was loaded misses with P2025 instead of overwriting
+          // a cancelled/moved booking and deleting the hold.
+          where: {
+            id: reservation.id,
+            status: reservation.status,
+            startTime: new Date(reservation.startTime),
+          },
+          data: {
+            experience: hold.experience ?? Prisma.DbNull,
+            date: hold.date,
+            startTime: hold.startTime,
+            endTime: hold.endTime,
+            tableId: hold.tableId,
+            combinationId: hold.combinationId ?? null,
+            partySize: hold.partySize,
+            ...(notes !== undefined && { notes }),
+          },
+          include: {
+            table: true,
+            guest: { select: { visitCount: true, communicationPreference: true } },
+          },
+        });
+        await recordReservationEvent(tx, {
+          reservationId: reservation.id,
+          venueId: reservation.venueId,
+          kind: "moved",
+          actor,
+          from: toEventState({
+            ...reservation,
+            date: new Date(reservation.date),
+            startTime: new Date(reservation.startTime),
+            endTime: new Date(reservation.endTime),
+          }),
+          to: toEventState(updated),
+        });
+        await tx.reservationHold.delete({ where: { id: holdId } });
+        await expireActiveTimeUpgradeAuthorizations(tx, {
+          venueId: reservation.venueId,
+          reservationId: reservation.id,
+          reason: "manual_edit",
+        });
+        return updated;
+      } catch (err: unknown) {
+        if (isPrismaNotFound(err)) return null;
+        throw err;
+      }
     },
   });
 
@@ -148,6 +177,15 @@ export async function moveReservationToHold(input: MoveToHoldInput): Promise<Mov
       return { success: false, error: "Hold has expired", errorCode: "EXPIRED" };
     }
     return { success: false, error: "Time slot is no longer available", errorCode: "CONFLICT" };
+  }
+
+  if (!result.value) {
+    return {
+      success: false,
+      error:
+        "This reservation was updated or cancelled while you were modifying it. Please refresh and try again.",
+      errorCode: "STATE_CONFLICT",
+    };
   }
 
   return { success: true, reservation: toReservation(result.value) };

@@ -126,7 +126,11 @@ describe("moveReservationToHold", () => {
     expect(result.success).toBe(true);
     if (result.success) expect(result.reservation.partySize).toBe(4);
     const arg = tx.reservation.update.mock.calls[0]![0];
-    expect(arg.where).toEqual({ id: "res-1" });
+    expect(arg.where).toEqual({
+      id: "res-1",
+      status: "CONFIRMED",
+      startTime: new Date(reservation.startTime),
+    });
     expect(arg.data).toEqual({
       experience: Prisma.DbNull,
       date: hold.date,
@@ -333,4 +337,51 @@ describe("moveReservationToHold", () => {
     await moveReservationToHold(input);
     expect(expiredTx.reservationEvent.create).not.toHaveBeenCalled();
   });
+
+  it("returns STATE_CONFLICT without side effects when the reservation changed concurrently (P2025)", async () => {
+    const hold = makeHold();
+    vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(hold as never);
+    const tx = makeTx();
+    tx.reservation.update.mockRejectedValueOnce(
+      Object.assign(new Error("Record to update not found"), { code: "P2025" })
+    );
+    useTx(tx);
+
+    const result = await moveReservationToHold(input);
+
+    expect(result).toMatchObject({
+      success: false,
+      errorCode: "STATE_CONFLICT",
+    });
+    expect(tx.reservationEvent.create).not.toHaveBeenCalled();
+    expect(tx.reservationHold.delete).not.toHaveBeenCalled();
+    expect(tx.reservationTimeUpgradeAuthorization.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("rethrows non-P2025 errors from tx.reservation.update", async () => {
+    const hold = makeHold();
+    vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(hold as never);
+    const tx = makeTx();
+    tx.reservation.update.mockRejectedValueOnce(new Error("db connection lost"));
+    useTx(tx);
+
+    await expect(moveReservationToHold(input)).rejects.toThrow("db connection lost");
+  });
+
+  it.each(["CANCELLED", "NO_SHOW", "COMPLETED"] as const)(
+    "rejects %s reservation with STATE_CONFLICT before reading the hold",
+    async (status) => {
+      const result = await moveReservationToHold({
+        ...input,
+        reservation: { ...reservation, status },
+      });
+
+      expect(result).toMatchObject({
+        success: false,
+        errorCode: "STATE_CONFLICT",
+      });
+      expect(prisma.reservationHold.findUnique).not.toHaveBeenCalled();
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    }
+  );
 });
