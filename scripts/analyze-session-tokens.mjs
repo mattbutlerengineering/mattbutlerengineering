@@ -174,7 +174,7 @@ export function formatMarkdownReport(s) {
   ].join("\n");
 }
 
-export function collectSessionFiles({
+function collectSessionFiles({
   projectsDir = join(homedir(), ".claude", "projects"),
   filter = "mattbutlerengineering",
   limit = 30,
