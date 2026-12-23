@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { requireAuth, requireAdmin } from "@mbe/auth/fastify";
+import { validateDateString } from "@mbe/database";
 import { registerEndpoint } from "@mbe/service-bootstrap";
 import { createProblemDetails, depositEndpoints } from "@mbe/types";
 import { resolveVenueId } from "../services/resolve-venue.js";
@@ -19,12 +20,19 @@ async function requireDepositSelector(
   reply: FastifyReply
 ): Promise<void> {
   const { reservationId, venueId, date } = request.query;
-  if (reservationId || (venueId && date)) return;
-  reply
-    .code(400)
-    .send(
-      createProblemDetails(400, "Bad Request", "reservationId, or venueId and date, is required")
-    );
+  if (reservationId) return;
+  if (!venueId || !date) {
+    reply
+      .code(400)
+      .send(
+        createProblemDetails(400, "Bad Request", "reservationId, or venueId and date, is required")
+      );
+    return;
+  }
+  const dateResult = validateDateString(date);
+  if (!dateResult.valid) {
+    reply.code(400).send(createProblemDetails(400, "Bad Request", dateResult.error));
+  }
 }
 
 /**
@@ -154,13 +162,17 @@ export const depositRoutes: FastifyPluginAsync = async (fastify) => {
           notFound: "Reservation not found",
         },
       },
-      async (request, _reply, { venueId }) => {
+      async (request, reply, { venueId }) => {
         const { reservationId, date } = request.query;
         if (reservationId) {
           const deposit = await depositService.getByReservationId(reservationId);
           return { data: deposit && depositToWire(deposit) };
         }
-        const deposits = await depositService.listByVenueAndDate(venueId, new Date(date!));
+        const parsedDate = validateDateString(date);
+        if (!parsedDate.valid) {
+          return reply.code(400).send(createProblemDetails(400, "Bad Request", parsedDate.error));
+        }
+        const deposits = await depositService.listByVenueAndDate(venueId, parsedDate.value);
         return { data: deposits.map(depositToWire) };
       }
     ),
