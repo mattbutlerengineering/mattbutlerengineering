@@ -141,6 +141,36 @@ describe("useDecisionsSession submit", () => {
     });
     expect(h.hook.result.current.state.kind).toBe("saved");
   });
+
+  it("ignores synchronous duplicate submit calls while a save is in flight and allows retry after failure", async () => {
+    let rejectFirst!: (reason?: unknown) => void;
+    const firstAttempt = new Promise<string>((_, reject) => {
+      rejectFirst = reject;
+    });
+    const send = vi
+      .fn()
+      .mockImplementationOnce(() => firstAttempt)
+      .mockResolvedValueOnce("out");
+    const h = setup({ impact: [NO_GROUPS], send });
+
+    let p1!: Promise<void>;
+    let p2!: Promise<void>;
+    act(() => {
+      p1 = h.hook.result.current.submit();
+      p2 = h.hook.result.current.submit();
+    });
+
+    expect(send).toHaveBeenCalledTimes(1);
+
+    rejectFirst(REFUSALS.other());
+    await act(async () => {
+      await Promise.all([p1, p2]);
+    });
+
+    await submit(h);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(h.hook.result.current.state.kind).toBe("saved");
+  });
 });
 
 describe("useDecisionsSession refusals (kind x next state x ids)", () => {
