@@ -8,7 +8,7 @@ import type { EventProposal } from "../generated/prisma/index.js";
 import { resolveManageBaseUrl } from "../config/manage-base-url.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
-import { EVENT_HOLD_MINUTES } from "./eventAccept.js";
+import { cancelPendingEvents, EVENT_HOLD_MINUTES } from "./eventAccept.js";
 
 /** A sent proposal's link stops working this long after it goes out. */
 const LINK_TTL_MS = 14 * 24 * 60 * 60 * 1000;
@@ -111,8 +111,10 @@ export const eventProposalService = {
       const request = await tx.eventRequest.findFirst({ where: { id: requestId, venueId } });
       if (!request) return { ok: false, reason: "request_not_found" };
 
-      // Serialise saves per request: without it two concurrent first saves both see no
-      // proposal and each create one (no unique constraint on requestId).
+      // Lock proposals in id order BEFORE the request row to match declineProposal/finalizeEventAccept
+      // and eventRequestService.decline lock ordering, serialising saves against concurrent accepts
+      // and preventing two concurrent first saves from both creating a draft.
+      await tx.$queryRaw`SELECT id FROM event_proposals WHERE request_id = ${requestId} AND venue_id = ${venueId} ORDER BY id FOR UPDATE`;
       await tx.$queryRaw`SELECT id FROM event_requests WHERE id = ${requestId} FOR UPDATE`;
 
       const tables = await tx.table.findMany({
@@ -130,6 +132,15 @@ export const eventProposalService = {
         orderBy: { createdAt: "desc" },
       });
       if (existing?.status === "ACCEPTED") return { ok: false, reason: "already_accepted" };
+
+      if (existing?.eventId) {
+        await cancelPendingEvents(
+          tx,
+          venueId,
+          { eventId: existing.eventId },
+          "event_proposal_revised"
+        );
+      }
 
       const seatCount = tables.reduce((sum, t) => sum + t.capacity, 0);
       const terms = {
@@ -152,6 +163,7 @@ export const eventProposalService = {
               tokenHash: null,
               expiresAt: null,
               declineNote: null,
+              eventId: null,
             },
           })
         : await tx.eventProposal.create({ data: { venueId, requestId, ...terms } });

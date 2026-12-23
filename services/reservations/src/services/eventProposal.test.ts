@@ -13,7 +13,8 @@ const tx = {
     update: vi.fn(),
     updateMany: vi.fn(),
   },
-  reservation: { findFirst: vi.fn() },
+  reservation: { findFirst: vi.fn(), findMany: vi.fn().mockResolvedValue([]), update: vi.fn() },
+  reservationEvent: { create: vi.fn() },
   table: { findMany: vi.fn() },
 };
 
@@ -87,10 +88,17 @@ describe("eventProposalService.save", () => {
     );
   });
 
-  it("locks the request row so two first saves cannot both create a draft", async () => {
+  it("locks proposals in id order before the request row so saves serialize with accepts", async () => {
     await eventProposalService.save("v1", "evr-1", body);
-    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(2);
+    const firstLockSql = String(tx.$queryRaw.mock.calls[0]?.[0]?.[0] ?? "");
+    const secondLockSql = String(tx.$queryRaw.mock.calls[1]?.[0]?.[0] ?? "");
+    expect(firstLockSql).toContain("event_proposals");
+    expect(secondLockSql).toContain("event_requests");
     expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.$queryRaw.mock.invocationCallOrder[1] ?? Infinity
+    );
+    expect(tx.$queryRaw.mock.invocationCallOrder[1]).toBeLessThan(
       tx.eventProposal.findFirst.mock.invocationCallOrder[0] ?? Infinity
     );
   });
@@ -144,7 +152,45 @@ describe("eventProposalService.save", () => {
     expect(tx.eventProposal.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: "evp-1" },
-        data: expect.objectContaining({ status: "DRAFT", tokenHash: null }),
+        data: expect.objectContaining({ status: "DRAFT", tokenHash: null, eventId: null }),
+      })
+    );
+  });
+
+  it("cancels pending event holds and clears eventId when revising a proposal with an active hold", async () => {
+    const pendingReservation = {
+      id: "r1",
+      venueId: "v1",
+      eventId: "evt_old",
+      status: "PENDING",
+      tableId: "t1",
+      date: new Date("2027-01-15"),
+      startTime: new Date("2027-01-15T23:00:00Z"),
+      endTime: new Date("2027-01-16T03:00:00Z"),
+      partySize: 8,
+    };
+    tx.eventProposal.findFirst.mockResolvedValue(row({ status: "SENT", eventId: "evt_old" }));
+    tx.reservation.findMany.mockResolvedValue([pendingReservation]);
+    tx.eventProposal.update.mockResolvedValue(row({ eventId: null }));
+
+    const result = await eventProposalService.save("v1", "evr-1", body);
+
+    expect(result.ok).toBe(true);
+    expect(tx.reservation.update).toHaveBeenCalledWith({
+      where: { id: "r1" },
+      data: { status: "CANCELLED", cancellationReason: "event_proposal_revised" },
+    });
+    expect(tx.reservationEvent.create).toHaveBeenCalledTimes(1);
+    expect(tx.eventProposal.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "evp-1" },
+        data: expect.objectContaining({
+          status: "DRAFT",
+          tokenHash: null,
+          expiresAt: null,
+          declineNote: null,
+          eventId: null,
+        }),
       })
     );
   });
