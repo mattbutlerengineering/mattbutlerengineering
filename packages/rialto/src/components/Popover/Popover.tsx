@@ -112,6 +112,7 @@ export const Popover = forwardRef<HTMLDivElement, PopoverProps>(function Popover
   const motionPreset = useMotionPreset();
   const shouldReduceMotion = motionPreset.reduced;
   const panelId = useId();
+  const titleId = useId();
 
   const setOpen = useCallback(
     (next: boolean) => {
@@ -191,7 +192,8 @@ export const Popover = forwardRef<HTMLDivElement, PopoverProps>(function Popover
           className={cn(styles.panel, styles[placement], (dialogLayer || solid) && styles.floating)}
           role="dialog"
           aria-modal="true"
-          aria-label={title ?? messages.popover}
+          aria-labelledby={title ? titleId : undefined}
+          aria-label={title ? undefined : messages.popover}
           initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, ...origin }}
           animate={{ opacity: 1, y: 0, x: 0, scale: 1 }}
           exit={
@@ -203,7 +205,9 @@ export const Popover = forwardRef<HTMLDivElement, PopoverProps>(function Popover
         >
           {title && (
             <div className={styles.header}>
-              <span className={styles.title}>{title}</span>
+              <span id={titleId} className={styles.title}>
+                {title}
+              </span>
               <button
                 type="button"
                 className={styles.close}

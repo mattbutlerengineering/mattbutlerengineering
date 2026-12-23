@@ -16,7 +16,7 @@ Closed by default. Uncontrolled it opens from its trigger; controlled, pass `ope
 
 ## Accessibility
 
-- The panel is `role="dialog"` with `aria-modal="true"`. Its name is `title`, else the built-in "Popover" label. The trigger gets `aria-haspopup="dialog"`, `aria-expanded` and `aria-controls`.
+- The panel is `role="dialog"` with `aria-modal="true"`. When `title` is provided, the dialog is named via `aria-labelledby` pointing to the visible title element; otherwise it falls back to `aria-label` with the built-in "Popover" label. The trigger gets `aria-haspopup="dialog"`, `aria-expanded` and `aria-controls`.
 - Enter or Space on the trigger opens and closes it. Escape closes it. Tab and Shift+Tab cycle inside the panel (focus trap).
 - Focus moves into the panel on open and returns to the trigger on close.
 - Reduced motion follows the motion preset.
@@ -35,4 +35,4 @@ Give the panel a `title` when it has more than one control. One Popover open at 
 
 ## Gaps
 
-- No `aria-labelledby`; the name is a plain `aria-label`.
+None found.
