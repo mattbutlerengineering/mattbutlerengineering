@@ -339,6 +339,9 @@ export const generatedSchemas = {
     label: z.string().max(40).optional(),
     hint: z.string().max(120).optional(),
     disabled: z.boolean().optional(),
+    disabledReason: z.string().optional(),
+    required: z.boolean().optional(),
+    showOptional: z.boolean().optional(),
   }),
   Input: z.object({
     label: z.string().max(40).optional(),

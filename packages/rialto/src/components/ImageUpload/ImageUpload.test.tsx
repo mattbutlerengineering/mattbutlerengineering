@@ -212,6 +212,55 @@ describe("ImageUpload", () => {
     });
   });
 
+  describe("field metadata and disabledReason", () => {
+    it("renders required marker on label and native required on file input without aria-required on button tile", () => {
+      render(<ImageUpload label="Logo" required />);
+      const labelEl = screen.getByText("Logo");
+      const marker = labelEl.querySelector('[aria-hidden="true"]');
+      expect(marker).toHaveTextContent("*");
+
+      const input = document.querySelector("input[type='file']") as HTMLInputElement;
+      expect(input).toBeRequired();
+
+      const tile = screen.getByRole("button", { name: "Add image Logo" });
+      expect(tile).not.toHaveAttribute("aria-required");
+    });
+
+    it("renders optional text when showOptional is true and not required", () => {
+      render(<ImageUpload label="Logo" showOptional />);
+      expect(screen.getByText("(optional)")).toBeInTheDocument();
+    });
+
+    it("suppresses optional text when required is also true", () => {
+      render(<ImageUpload label="Logo" required showOptional />);
+      expect(screen.queryByText("(optional)")).not.toBeInTheDocument();
+    });
+
+    it("shows disabledReason tooltip on hover and renders lock icon when disabled", async () => {
+      const user = userEvent.setup();
+      const { container } = render(
+        <ImageUpload label="Logo" disabled disabledReason="Locked during publish" />
+      );
+      expect(container.querySelector("svg.lucide-lock")).toBeInTheDocument();
+
+      const tile = screen.getByRole("button", { name: "Add image Logo" });
+      await user.hover(tile);
+      expect(await screen.findByRole("tooltip")).toHaveTextContent("Locked during publish");
+    });
+
+    it("ignores disabledReason when not disabled", async () => {
+      const user = userEvent.setup();
+      const { container } = render(
+        <ImageUpload label="Logo" disabledReason="Locked during publish" />
+      );
+      expect(container.querySelector("svg.lucide-lock")).not.toBeInTheDocument();
+
+      const tile = screen.getByRole("button", { name: "Add image Logo" });
+      await user.hover(tile);
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    });
+  });
+
   describe("accessibility", () => {
     it("has role button on the tile", () => {
       render(<ImageUpload />);

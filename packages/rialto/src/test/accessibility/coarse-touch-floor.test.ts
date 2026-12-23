@@ -44,4 +44,12 @@ describe("ADR-054 coarse-pointer 44px touch-target floor", () => {
     expect(block).toMatch(/min-inline-size:\s*44px/);
     expect(block).toMatch(/min-block-size:\s*44px/);
   });
+
+  it("keeps ImageUpload .replaceButton visible and at least 44px on coarse pointers", () => {
+    const block = readCoarseBlock("ImageUpload/ImageUpload.module.css");
+    expect(block).toContain(".replaceButton");
+    expect(block).toMatch(/opacity:\s*1/);
+    expect(block).toMatch(/min-inline-size:\s*44px/);
+    expect(block).toMatch(/min-block-size:\s*44px/);
+  });
 });

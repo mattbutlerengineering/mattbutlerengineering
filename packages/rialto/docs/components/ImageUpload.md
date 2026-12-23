@@ -12,7 +12,7 @@ One picture with a known shape (logo, dish photo). Documents or several files: [
 
 ## States
 
-Empty, drag over, preview, uploading (progress bar from `progress`), done (check mark), error, disabled. `onChange` gets the `File`, or null on Replace; `onValidationError` gets size and type failures.
+Empty, drag over, preview, uploading (progress bar from `progress`), done (check mark), error, disabled (with optional `disabledReason` tooltip and lock icon). `required` marks the label with `*` and sets native `required` on the hidden file input; `showOptional` adds `(optional)` when not required. `onChange` gets the `File`, or null on Replace; `onValidationError` gets size and type failures.
 
 ## Accessibility
 
@@ -22,6 +22,8 @@ Empty, drag over, preview, uploading (progress bar from `progress`), done (check
 - Progress is `role="progressbar"` with `aria-valuenow`, min and max; completion is `role="status"` with `aria-live="polite"`.
 - The error is `role="alert"` with `aria-live="assertive"`, linked with `aria-describedby`, and has an icon as well as colour.
 - The hidden file input is `aria-hidden` and not focusable.
+- When `disabled` and `disabledReason` are both set, `DisabledTooltip` wraps the tile and exposes the reason on hover or keyboard focus, with a decorative lock icon outside the `role="button"` tile.
+- On coarse pointers (`@media (pointer: coarse)`), the `Replace` button stays visible (`opacity: 1`) and enforces a 44×44px minimum target size (the `sm` tile itself is already 80×80px).
 
 ## Consistency
 
@@ -37,5 +39,3 @@ Sizes `sm`, `md`, `lg`. Error and hint sit below the tile. Validate size and typ
 ## Gaps
 
 - Nothing sets `aria-invalid` on the tile; the error is announced as an alert instead.
-- No `disabledReason`, `required` or `showOptional`.
-- No 44px touch floor rule found in its CSS for the `sm` tile (ADR-054 covers Button, Input, IconButton).
