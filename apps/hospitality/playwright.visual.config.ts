@@ -52,6 +52,8 @@ export default defineConfig({
       // noise-floor-values: threshold=0 maxDiffPixels=202
       threshold: 0,
       maxDiffPixels: 202,
+      animations: "disabled",
+      caret: "hide",
     },
   },
   use: {

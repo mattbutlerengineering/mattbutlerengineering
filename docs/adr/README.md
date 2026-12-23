@@ -81,6 +81,7 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-073](ADR-073-joined-controls-share-a-surface-contract.md)                          | Joined Controls Share a Surface Contract                                                         | active                        | 2026-12-22 |
 | [ADR-074](ADR-074-css-starting-style-and-asymmetric-transition-primitives.md)           | Allow CSS @starting-style Reveals, Add Asymmetric Exit Preset, and Enforce Zero-Blur Motion      | active                        | 2026-12-22 |
 | [ADR-075](ADR-075-progressive-view-transitions-for-route-continuity.md)                 | Use Progressive View Transitions API for Guest, Marketing, and Showcase Route Continuity         | active                        | 2026-12-22 |
+| [ADR-076](ADR-076-visual-regression-tests-follow-deterministic-best-practices.md)       | Visual Regression Tests Follow Deterministic Best Practices, Enforced by repo-audit              | active                        | 2026-12-22 |
 
 ## Format
 

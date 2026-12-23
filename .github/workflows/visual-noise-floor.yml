@@ -130,9 +130,10 @@ jobs:
           VITE_API_URL: ${{ env.APP == 'hospitality' && 'http://localhost:3002' || '' }}
         run: |
           set -o pipefail
+          read -r -a SPECS <<< "${PLAYWRIGHT_SPEC}"
           pnpm exec playwright test \
             --config "${PLAYWRIGHT_CONFIG}" \
-            "${PLAYWRIGHT_SPEC}" \
+            "${SPECS[@]}" \
             --update-snapshots=all
 
       - name: Record provenance

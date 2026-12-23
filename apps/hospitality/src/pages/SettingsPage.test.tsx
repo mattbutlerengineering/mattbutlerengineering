@@ -89,6 +89,9 @@ vi.mock("../components/settings/VenueKnowledgeCard.js", () => ({
 vi.mock("../components/settings/GuestBotSettingsCard.js", () => ({
   GuestBotSettingsCard: () => <div data-testid="guest-bot-settings-card" />,
 }));
+vi.mock("../components/settings/TimeUpgradeModeCard.js", () => ({
+  TimeUpgradeModeCard: () => <div data-testid="time-upgrade-settings-card" />,
+}));
 
 vi.mock("../components/PageHeader", () => ({
   PageHeader: ({ title, description }: { title: string; description?: string }) => (

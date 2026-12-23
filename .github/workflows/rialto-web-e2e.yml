@@ -155,8 +155,8 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
             ${{ runner.os }}-turbo-
-      - name: Build rialto (styles + dist export required by rialto-web)
-        run: pnpm build --filter @mattbutlerengineering/rialto
+      - name: Build rialto-web's workspace dependencies (dist exports)
+        run: pnpm build --filter '@mbe/rialto-web^...'
       - name: Install Playwright browsers
         run: pnpm --dir apps/rialto-web exec playwright install --with-deps --only-shell chromium
       - name: Fetch the main-derived baseline
@@ -186,7 +186,7 @@ jobs:
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/visual-report/report.json
           UPDATE_FLAG: ${{ github.event_name == 'push' && '--update-snapshots=all' || '' }}
-        run: pnpm exec playwright test --reporter=github,json ${UPDATE_FLAG:+"$UPDATE_FLAG"} --config apps/rialto-web/playwright.config.ts apps/rialto-web/e2e/visual.spec.ts
+        run: pnpm exec playwright test --reporter=github,json ${UPDATE_FLAG:+"$UPDATE_FLAG"} --config apps/rialto-web/playwright.visual.config.ts apps/rialto-web/e2e/visual.spec.ts
       - name: Upload the captured baseline
         if: success() && github.event_name == 'push'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

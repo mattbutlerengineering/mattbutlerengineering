@@ -31,6 +31,7 @@ import {
 } from "../components/timeline";
 import { AutopilotPanel } from "../components/timeline/AutopilotPanel.js";
 import { TimelineClosureNotice } from "../components/timeline/TimelineClosureNotice.js";
+import { TimeUpgradeStatusBar } from "../components/timeline/TimeUpgradeStatusBar.js";
 import { CancelReservationDialog } from "../components/timeline/CancelReservationDialog";
 import { MarkNoShowDialog } from "../components/timeline/MarkNoShowDialog.js";
 import { EditReservationDrawer } from "../components/timeline/EditReservationDrawer";
@@ -774,6 +775,15 @@ function LiveTimelinePage() {
             onDismissNight={handleDismissAutopilotNight}
           />
           <TimelineClosureNotice venueId={selectedVenueId ?? null} date={selectedDate} />
+          <TimeUpgradeStatusBar
+            venueId={selectedVenueId ?? null}
+            date={selectedDate}
+            tables={tables}
+            onSelectReservation={(reservationId) => {
+              const target = reservations.find((r) => r.id === reservationId);
+              if (target) selectReservation(target);
+            }}
+          />
           {selectedVenue?.settings?.goldenHourExperiences?.length ? (
             <GoldenHour
               key={selectedVenue.id}

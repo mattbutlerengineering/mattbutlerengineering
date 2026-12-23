@@ -1,0 +1,12 @@
+{
+  "_comment": "Ratchet allowlist for scripts/check-visual-regression.mjs (ADR-074). Entries may only be removed as burn-down completes; stale entries fail the check. packages/rialto awaits its CI run of rialto-visual-noise-floor.yml.",
+  "config-explicit-threshold": {
+    "packages/rialto/playwright.visual.config.ts": ["threshold"]
+  },
+  "config-absolute-budget": {
+    "packages/rialto/playwright.visual.config.ts": ["maxDiffPixels"]
+  },
+  "config-provenance": {
+    "packages/rialto/playwright.visual.config.ts": ["provenance"]
+  }
+}

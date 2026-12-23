@@ -180,6 +180,10 @@ vi.mock("../components/timeline", () => ({
 // The dialog stand-ins honour the rethrow contract (architecture § Dialog contracts): like the
 // real dialogs they consume the promise the page hands back, reporting its outcome so the page's
 // rethrow can be asserted — and so a rejection never escapes as an unhandled error.
+vi.mock("../components/timeline/TimeUpgradeStatusBar.js", () => ({
+  TimeUpgradeStatusBar: () => null,
+}));
+
 vi.mock("../components/timeline/CancelReservationDialog", async () => {
   const { useState } = await vi.importActual<typeof React>("react");
   return {

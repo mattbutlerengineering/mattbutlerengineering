@@ -26,6 +26,7 @@ import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { LiveStatus } from "../components/LiveStatus.js";
 import { ChevronLeftIcon, ChevronRightIcon } from "./timeline-icons.js";
 import { PageHeader } from "../components/PageHeader.js";
+import { TimeUpgradePilotReport } from "../components/dashboard/TimeUpgradePilotReport.js";
 import styles from "./NightSummaryPage.module.css";
 
 function NightLoadingSkeleton() {
@@ -251,6 +252,12 @@ export function NightSummaryPage() {
           </div>
         </PaperReceipt>
       )}
+
+      <TimeUpgradePilotReport
+        venueId={selectedVenueId ?? null}
+        date={selectedDate}
+        locale={fmt.locale}
+      />
     </div>
   );
 }

@@ -1,15 +1,15 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "@playwright/test";
-import baseConfig from "./playwright.config";
+import visualConfig from "./playwright.visual.config";
 
 /**
  * The perturbed capture leg of the noise-floor measurement. See
  * docs/fixes/visual-tolerance-threshold/architecture.md § Components 3.
  *
- * Identical to the production config in every way that affects rendering,
- * plus one injected stylesheet that dims every screenshot subject. Run with
- * `--update-snapshots=all`, so it never compares — it writes actuals that
- * scripts/visual-noise-floor.mjs differences offline.
+ * Identical to the production visual config in every way that affects
+ * rendering, plus one injected stylesheet that dims every screenshot subject.
+ * Run with `--update-snapshots=all`, so it never compares — it writes actuals
+ * that scripts/visual-noise-floor.mjs differences offline.
  *
  * A second config file rather than an env-var branch inside the production
  * config, on the precedent of playwright.csp.config.ts: a production config
@@ -26,14 +26,14 @@ const PERTURBATION_CSS = fileURLToPath(
 );
 
 export default defineConfig({
-  ...baseConfig,
+  ...visualConfig,
   // Deliberately NOT reset the way playwright.csp.config.ts resets it: this
-  // config must enumerate exactly the production test set, csp.spec.ts
-  // included in the ignore, so the measured snapshots are the production ones.
+  // config must enumerate exactly the production visual test set, so the
+  // measured snapshots are the production ones.
   expect: {
-    ...baseConfig.expect,
+    ...visualConfig.expect,
     toHaveScreenshot: {
-      ...baseConfig.expect?.toHaveScreenshot,
+      ...visualConfig.expect?.toHaveScreenshot,
       stylePath: PERTURBATION_CSS,
     },
   },

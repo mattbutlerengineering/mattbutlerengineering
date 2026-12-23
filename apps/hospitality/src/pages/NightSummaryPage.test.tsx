@@ -4,9 +4,31 @@ import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const api = vi.hoisted(() => ({ getEndOfServiceSummary: vi.fn() }));
+const timeUpgradesApi = vi.hoisted(() => ({
+  getReport: vi.fn().mockResolvedValue({
+    venueId: "v1",
+    from: "2026-11-20",
+    to: "2026-11-20",
+    timeUpgradeMode: "DISABLED",
+    preferredTimeMatches: {
+      moved: 0,
+      observedMatch: 0,
+      observedNoMatch: 0,
+      noMatch: 0,
+      stale: 0,
+      skippedRecursion: 0,
+    },
+    directFills: 0,
+    subsequentReservations: 0,
+    completedCovers: { total: 0, upgraded: 0, direct: 0, subsequent: 0 },
+    authorizations: { active: 0, consumed: 0, withdrawn: 0, expired: 0 },
+    notifications: { pending: 0, processing: 0, sent: 0, failed: 0, cancelled: 0 },
+    byServiceDate: [],
+  }),
+}));
 
 vi.mock("../hooks/useApiClient.js", () => ({
-  useApiClient: vi.fn(() => ({ reservations: api })),
+  useApiClient: vi.fn(() => ({ reservations: api, timeUpgrades: timeUpgradesApi })),
 }));
 vi.mock("../contexts/VenueContext.js", () => ({
   useVenue: vi.fn(() => ({

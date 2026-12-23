@@ -16,6 +16,7 @@ import type {
   TimeUpgradeAuthorizationView,
   CreateTimeUpgradeAuthorizationRequest,
   RevokeTimeUpgradeAuthorizationRequest,
+  ManagedTimeUpgradeSummary,
 } from "@mbe/types";
 import {
   ReservationSchema,
@@ -146,6 +147,8 @@ export interface ManageReservationData {
   venueCancellation?: ManagedVenueCancellation | null;
   /** Guest-safe deposit status when the reservation has a deposit; absent from an older API. */
   deposit?: ManagedDeposit | null;
+  /** Latest guest-safe time-upgrade summary when applicable; absent from an older API. */
+  timeUpgrade?: ManagedTimeUpgradeSummary | null;
   /** Night-of signals this booking has already sent (caps: 3 late, 1 arrived); absent from an older API. */
   guestSignals?: { late: number; arrived: number };
 }
