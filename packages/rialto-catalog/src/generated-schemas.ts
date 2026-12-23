@@ -38,6 +38,7 @@ export const generatedSchemas = {
     size: z.enum(["lg", "md", "sm", "xl"]).optional(),
     status: z.enum(["away", "busy", "offline", "online"]).optional(),
     transition: z.enum(["fade", "splitflap"]).optional(),
+    title: z.string().optional(),
   }),
   Badge: z.object({
     variant: z.enum(["accent", "error", "neutral", "success", "warning"]).optional(),

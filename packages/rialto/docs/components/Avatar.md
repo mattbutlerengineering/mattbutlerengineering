@@ -8,7 +8,7 @@ Showing who someone is beside their name: a guest card, a booking row, a staff l
 
 ## Content
 
-Pass `name` so initials work: the first letter of the first two words, uppercased. `alt` overrides the name for the accessible label; leave it out when the name is already shown beside the avatar's own label. Keep `src` to a square photo ([component text](../content/component-text.md)).
+Pass `name` so initials work: the first letter of the first two words, uppercased. `alt` overrides the name for the accessible label; leave it out when the name is already shown beside the avatar's own label. `title` defaults to `name` so hovering reveals the full name; pass `title` to override it or `title=""` to suppress it. Keep `src` to a square photo ([component text](../content/component-text.md)).
 
 ## States
 
@@ -40,4 +40,4 @@ Image, initials, and a generic person icon, in that order of preference. A `src`
 
 ## Gaps
 
-- No `title` or tooltip with the full name.
+None found.

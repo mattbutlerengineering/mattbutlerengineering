@@ -154,3 +154,23 @@ describe("AvatarGroup", () => {
     style.remove();
   });
 });
+
+describe("Avatar title tooltip", () => {
+  it("defaults title to name so hovering shows the full name", () => {
+    const { container } = render(<Avatar name="Max Verstappen" />);
+    expect(container.firstElementChild).toHaveAttribute("title", "Max Verstappen");
+  });
+
+  it("uses explicit title override and suppresses title when empty string is passed", () => {
+    const { container, rerender } = render(<Avatar name="Max Verstappen" title="Team Lead" />);
+    expect(container.firstElementChild).toHaveAttribute("title", "Team Lead");
+
+    rerender(<Avatar name="Max Verstappen" title="" />);
+    expect(container.firstElementChild).not.toHaveAttribute("title");
+  });
+
+  it("omits title when neither name nor title is provided", () => {
+    const { container } = render(<Avatar />);
+    expect(container.firstElementChild).not.toHaveAttribute("title");
+  });
+});
