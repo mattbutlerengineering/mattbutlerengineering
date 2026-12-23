@@ -15,6 +15,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { extractClosedIssue } from "./collect-queue-telemetry-from-github.mjs";
+import { decodeHtmlEntities } from "./lib/decode-html-entities.mjs";
 
 const TASK_LINE_RE = /^\s*[-*]\s+\[[ xX]\]\s+#(\d+)\b/;
 const PROPOSAL_RE = /\bproposal(?:\s+issue)?\s+#(\d+)/i;
@@ -140,10 +141,14 @@ export function extractProposalIssue(body) {
 }
 
 function cleanTitle(title) {
-  return String(title ?? "")
+  return decodeHtmlEntities(String(title ?? ""))
     .replace(/^\s*\[Feature\]\s*/i, "")
     .replace(/:\s*tracking issue\s*$/i, "")
     .trim();
+}
+
+function decodeTitle(title) {
+  return decodeHtmlEntities(String(title ?? ""));
 }
 
 /** Deterministic kebab-case slug, suffixed with the issue number. @param {{number: number, title?: string}} issue */
@@ -200,7 +205,7 @@ function derivePr(raw) {
   if (!mergedAt || typeof raw.merge_commit_sha !== "string") return null;
   return {
     number: raw.number,
-    title: raw.title,
+    title: decodeTitle(raw.title),
     mergedAt,
     mergeCommit: raw.merge_commit_sha,
     reviewVerdict:
@@ -236,7 +241,8 @@ function deriveFeature(tracking, childIssuesByNumber, prsByIssue, proposalsByNum
     for (const p of prs) allFiles.push(...p.files);
     children.push({
       issue,
-      title: isObj(child) && typeof child.title === "string" ? child.title : `#${issue}`,
+      title:
+        isObj(child) && typeof child.title === "string" ? decodeTitle(child.title) : `#${issue}`,
       prs: prs.map(({ files: _files, ...pr }) => pr),
     });
   }
@@ -432,11 +438,39 @@ export function parseArgs(argv) {
   return opts;
 }
 
+function decodeExistingFeature(feature) {
+  if (!isObj(feature)) return feature;
+  const children = Array.isArray(feature.children)
+    ? feature.children.map((child) => {
+        if (!isObj(child)) return child;
+        const prs = Array.isArray(child.prs)
+          ? child.prs.map((pr) =>
+              isObj(pr) && typeof pr.title === "string"
+                ? { ...pr, title: decodeTitle(pr.title) }
+                : pr
+            )
+          : child.prs;
+        return {
+          ...child,
+          title: typeof child.title === "string" ? decodeTitle(child.title) : child.title,
+          prs,
+        };
+      })
+    : feature.children;
+  return {
+    ...feature,
+    title: typeof feature.title === "string" ? decodeTitle(feature.title) : feature.title,
+    children,
+  };
+}
+
 /** Features of the snapshot at `path`; [] when missing or malformed (falls back to a full walk). */
 function readExistingFeatures(read, path) {
   try {
     const features = JSON.parse(read(path, "utf8"))?.features;
-    return Array.isArray(features) ? features.filter((f) => isIssueNumber(f?.trackingIssue)) : [];
+    return Array.isArray(features)
+      ? features.filter((f) => isIssueNumber(f?.trackingIssue)).map(decodeExistingFeature)
+      : [];
   } catch {
     return [];
   }

@@ -250,6 +250,63 @@ describe("ShippedStoryPage", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("404");
   });
 
+  it("renders decoded ampersands in decomposition link names", () => {
+    mockData.feature = feature({
+      children: [
+        {
+          issue: 9516,
+          title:
+            "[Feature] Rialto catalog widening [1/8]: form & composite input catalogs (TextArea, Autocomplete, DateRangePicker, InputGroup, Collapsible)",
+          prs: [
+            {
+              number: 9529,
+              title:
+                "feat(gen): catalog form & composite components for AI generation (mbe-feature-drain #9516)",
+              mergedAt: "2026-11-24T18:04:15.000Z",
+              mergeCommit: "d95e7e48c4df5e7642c05c36946c70fdc64e5c8d",
+              reviewVerdict: null,
+              ciGate: "success",
+            },
+          ],
+        },
+      ],
+    });
+    renderPage();
+    const link = screen.getByRole("link", {
+      name: /#9516 .*form & composite input catalogs/,
+    });
+    expect(link).toHaveAccessibleName(
+      "#9516 [Feature] Rialto catalog widening [1/8]: form & composite input catalogs (TextArea, Autocomplete, DateRangePicker, InputGroup, Collapsible)"
+    );
+    expect(link.textContent).not.toContain("&amp;");
+  });
+
+  it("renders decoded markup in titles as text, not HTML", () => {
+    mockData.feature = feature({
+      children: [
+        {
+          issue: 11,
+          title: '<img src="x" onerror="alert(1)"> & more',
+          prs: [
+            {
+              number: 21,
+              title: "pr one",
+              mergedAt: "2026-10-02T00:00:00Z",
+              mergeCommit: "abc",
+              reviewVerdict: "pass",
+              ciGate: "success",
+            },
+          ],
+        },
+      ],
+    });
+    const { container } = renderPage();
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getByRole("link", { name: /#11 <img src="x"/ })).toHaveTextContent(
+      '#11 <img src="x" onerror="alert(1)"> & more'
+    );
+  });
+
   it("renders title, proposal, children in order and PR badges", () => {
     renderPage();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);

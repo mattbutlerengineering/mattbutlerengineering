@@ -2157,7 +2157,7 @@
       "children": [
         {
           "issue": 9516,
-          "title": "[Feature] Rialto catalog widening [1/8]: form &amp; composite input catalogs (TextArea, Autocomplete, DateRangePicker, InputGroup, Collapsible)",
+          "title": "[Feature] Rialto catalog widening [1/8]: form & composite input catalogs (TextArea, Autocomplete, DateRangePicker, InputGroup, Collapsible)",
           "prs": [
             {
               "number": 9529,
@@ -2171,7 +2171,7 @@
         },
         {
           "issue": 9517,
-          "title": "[Feature] Rialto catalog widening [2/8]: status &amp; progress catalogs (Progress, Meter, Steps, Pagination)",
+          "title": "[Feature] Rialto catalog widening [2/8]: status & progress catalogs (Progress, Meter, Steps, Pagination)",
           "prs": [
             {
               "number": 9534,
@@ -2185,7 +2185,7 @@
         },
         {
           "issue": 9518,
-          "title": "[Feature] Rialto catalog widening [3/8]: overlay &amp; interaction catalogs (ConfirmDialog, HoverCard, ContextMenu, CommandPalette)",
+          "title": "[Feature] Rialto catalog widening [3/8]: overlay & interaction catalogs (ConfirmDialog, HoverCard, ContextMenu, CommandPalette)",
           "prs": [
             {
               "number": 9539,
@@ -2199,7 +2199,7 @@
         },
         {
           "issue": 9519,
-          "title": "[Feature] Rialto catalog widening [4/8]: navigation &amp; page-structure catalogs (Navbar, GlobalNav, PageHeader, Heading, Hero)",
+          "title": "[Feature] Rialto catalog widening [4/8]: navigation & page-structure catalogs (Navbar, GlobalNav, PageHeader, Heading, Hero)",
           "prs": [
             {
               "number": 9546,
@@ -5827,7 +5827,7 @@
         },
         {
           "issue": 6597,
-          "title": "[Proposal] hospitality: persist occasion &amp; seating preference on every reservation write path — the Briefing badge and \"Prefers:\" line have never shown real data",
+          "title": "[Proposal] hospitality: persist occasion & seating preference on every reservation write path — the Briefing badge and \"Prefers:\" line have never shown real data",
           "prs": [
             {
               "number": 6686,
@@ -8607,7 +8607,7 @@
         },
         {
           "issue": 3661,
-          "title": "[Feature] AI-health page tells the truth [3/5]: \"As of\" timestamp + stale-data banner (&gt;48h)",
+          "title": "[Feature] AI-health page tells the truth [3/5]: \"As of\" timestamp + stale-data banner (>48h)",
           "prs": [
             {
               "number": 3707,
