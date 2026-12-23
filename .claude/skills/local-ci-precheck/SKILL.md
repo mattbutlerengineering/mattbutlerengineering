@@ -23,17 +23,17 @@ This skill closes that gap: run it before push, get the same red/green CI gives 
 
 In parallel, from the repo root:
 
-| Step | Command                                                                                                                | Mirrors CI job                       |
-| ---- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| 1    | `pnpm install --frozen-lockfile`                                                                                       | `prepare`                            |
-| 2    | `pnpm turbo run lint typecheck --continue`                                                                             | `static-checks` (Lint and Typecheck) |
-| 3    | `pnpm check:knip` (own lane; memory-heavy, skip with `--skip-knip`)                                                    | `static-checks` (knip step)          |
-| 3b   | `pnpm check:mcp-servers` (seconds; ADR-052 MCP conformance and `.mcp.json` pins)                                       | `static-checks` (MCP servers step)   |
-| 4    | `pnpm build --filter @mbe/cli... && pnpm --filter @mbe/cli start check-adr && pnpm --filter @mbe/cli start check-deps` | `static-checks` (Arch. Audit)        |
-| 5    | dep-graph regen + `git diff --exit-code` (see Drift lane)                                                              | `build` / `integrity` drift          |
-| 6    | `pnpm turbo run size:check --filter='...[origin/main]'` (affected packages only; see Size lane)                        | `build` bundle size budgets          |
-| 7    | `pnpm repo-audit` (~23 s)                                                                                              | `build` (Run Full Repository Audit)  |
-| 8    | Opt-in `--include-tests`: `pnpm --dir scripts test` plus affected packages' tests (see Test lane)                      | `test` (all legs)                    |
+| Step | Command                                                                                                                | Mirrors CI job                                           |
+| ---- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| 1    | `pnpm install --frozen-lockfile`                                                                                       | `prepare`                                                |
+| 2    | `pnpm turbo run lint typecheck --continue`                                                                             | `static-checks` (Lint and Typecheck)                     |
+| 3    | `pnpm check:knip` (own lane; memory-heavy, skip with `--skip-knip`)                                                    | `static-checks` (knip step)                              |
+| 3b   | `pnpm check:mcp-servers` (seconds; ADR-052 MCP conformance and `.mcp.json` pins)                                       | `static-checks` (MCP servers step)                       |
+| 4    | `pnpm build --filter @mbe/cli... && pnpm --filter @mbe/cli start check-adr && pnpm --filter @mbe/cli start check-deps` | `static-checks` (Arch. Audit)                            |
+| 5    | dep-graph regen + `git diff --exit-code` (see Drift lane)                                                              | `build` / `integrity` drift                              |
+| 6    | `pnpm turbo run size:check --filter='...[origin/main]'` (affected packages only; see Size lane)                        | `build` bundle size budgets                              |
+| 7    | `pnpm repo-audit` + `scripts/__tests__/run-repo-audit.test.mjs` (~24 s)                                                | `build` (Run Full Repository Audit) + audit manifest pin |
+| 8    | Opt-in `--include-tests`: `pnpm --dir scripts test` plus affected packages' tests (see Test lane)                      | `test` (all legs)                                        |
 
 Steps 2–8 run in parallel after step 1 completes. `scripts/__tests__/local-ci-precheck-mirror.test.mjs` fails when a `pnpm` command in CI's `static-checks` job is missing from this file. Total time on a warm cache: ~30s (vs ~5 min for a CI round-trip); the size lane measured 18.5 s for a branch touching `apps/hospitality`, build included.
 
@@ -124,8 +124,11 @@ fail=0
     size_pid=$!
   fi
 
-  # repo-audit is CI's Build-job audit step; ~23 s, so always on.
-  pnpm repo-audit 2>&1 | sed 's/^/[repo-audit] /' &
+  # repo-audit is CI's Build-job audit step (~23 s) plus its manifest pin (~1 s), so always on.
+  ( s1=0 s2=0
+    pnpm repo-audit || s1=$?
+    pnpm exec vitest run --config scripts/vitest.config.mjs scripts/__tests__/run-repo-audit.test.mjs || s2=$?
+    exit $(( s1 || s2 )) ) 2>&1 | sed 's/^/[repo-audit] /' &
   audit_pid=$!
 
   # Opt-in (~5 min). The scripts suite always runs: its pin tests read the whole
@@ -210,6 +213,6 @@ Local noise: on a clean worktree 3 scripts test files failed locally (`check-dep
 
 ## Pairs with
 
-- The `pre-push-typecheck.sh` Bash hook in `.claude/settings.json` — it auto-fires on `git push`, but only the typecheck lane (changed packages only); it doesn't run lint, architecture-audit, drift, or bundle-size. Run `/local-ci-precheck` manually for the full set anytime mid-iteration without committing.
+- The `pre-push-typecheck.sh` Bash hook in `.claude/settings.json` — it auto-fires on `git push` and runs affected lint+typecheck, knip, repo-audit + `run-repo-audit.test.mjs`, targeted pin tests, and hospitality API-mock coverage on relevant diffs. Run `/local-ci-precheck` manually for the full set (including drift and bundle-size) anytime mid-iteration without committing.
 - `/site-audit` — covers the runtime/UX dimension; this covers the build-time/types dimension.
 - `/ci-monitor` — for after the push, when you need to check what CI is doing on the remote.

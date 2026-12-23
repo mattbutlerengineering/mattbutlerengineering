@@ -130,5 +130,9 @@ jobs:
               else
                 echo "::warning::#$pr merge refused (head moved, conflict, or branch rules)"
               fi
+            else
+              # Serialize merges: at most one immediate merge per sweep so subsequent
+              # PRs are re-checked against the new main by merge-guard.mjs (#13178).
+              break
             fi
           done

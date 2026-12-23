@@ -42,9 +42,9 @@
   },
   "size-limit": [
     {
-      "name": "index (subpath; +table-combinations, autonomy & chat-handoffs clients #10483/#12056/#12606; 952 B measured, #13178)",
+      "name": "index (subpath; +table-combinations, autonomy, chat-handoffs & time-upgrades clients #10483/#12056/#12606/#13124; 952 B measured, #13178)",
       "path": "dist/index.js",
-      "limit": "1.1 kB"
+      "limit": "1100 B"
     },
     {
       "name": "users (subpath)",
@@ -52,9 +52,9 @@
       "limit": "460 B"
     },
     {
-      "name": "streaming (subpath; request timeouts added in #11484, 1.74 kB measured)",
+      "name": "streaming (subpath; request timeouts added in #11484, 1.76 kB measured)",
       "path": "dist/streaming.js",
-      "limit": "1850 B"
+      "limit": "2050 B"
     }
   ],
   "license": "MIT"

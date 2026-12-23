@@ -20,6 +20,7 @@ const SKILL = readFileSync(
   join(REPO_ROOT, ".claude", "skills", "local-ci-precheck", "SKILL.md"),
   "utf8"
 );
+const PRECHECK = readFileSync(join(REPO_ROOT, "scripts", "precheck.mjs"), "utf8");
 const MIRRORED_JOBS = ["static-checks"];
 const CI = loadWorkflow("ci.yml");
 
@@ -60,9 +61,12 @@ describe("local-ci-precheck mirrors CI's blocking jobs (#8882)", () => {
  * is opt-in (`--include-tests`, ~5 min for the scripts suite).
  */
 describe("local-ci-precheck covers repo-audit and tests", () => {
-  it("build job still runs `pnpm repo-audit`, and the skill runs it as a lane", () => {
+  it("build job still runs `pnpm repo-audit`, and both SKILL.md and precheck.mjs run it with run-repo-audit.test.mjs", () => {
     expect(pnpmCommands("build")).toContain("pnpm repo-audit");
     expect(SKILL).toContain("pnpm repo-audit");
+    expect(SKILL).toContain("scripts/__tests__/run-repo-audit.test.mjs");
+    expect(PRECHECK).toContain("pnpm repo-audit");
+    expect(PRECHECK).toContain("scripts/__tests__/run-repo-audit.test.mjs");
     expect(SKILL).toMatch(/audit_pid=\$!/);
     expect(SKILL).toMatch(/wait \$audit_pid \|\| fail=1/);
   });

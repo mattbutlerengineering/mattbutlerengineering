@@ -1855,12 +1855,13 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
   // 10s): answer 204 like the real API so it never falls through to trackUnmocked's catch-all.
   route("**/api/v1/events/presence", (route) => route.fulfill({ status: 204, body: "" }));
 
-  // Time-upgrade pilot endpoints (PR #13170). Default to disabled with no changes so timeline
-  // specs that don't exercise time upgrades never render TimeUpgradeStatusBar's error Retry button
-  // or shift the stats row. Specs exercising time upgrades register their own routes after mockApi.
-  route("**/api/v1/venues/*/time-upgrades/settings*", (route) =>
+  // Time-upgrade pilot endpoints (PR #13170). Default to disabled/empty so specs that don't
+  // exercise time upgrades never render TimeUpgradeStatusBar's error Retry button, shift the
+  // stats row, or leave NightSummaryPage / reservation history failing. Specs exercising time
+  // upgrades register their own routes after mockApi.
+  route(/\/api\/v1\/venues\/[^/?]+\/time-upgrades\/settings(\?.*)?$/, (route) =>
     jsonOk(route, {
-      venueId: "venue-1",
+      venueId: seededVenueId,
       timeUpgradeMode: "DISABLED",
       canManage: true,
       canPause: true,
@@ -1870,12 +1871,12 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
       updatedAt: clock.iso(),
     })
   );
-  route("**/api/v1/venues/*/time-upgrades/changes*", (route) => jsonOk(route, []));
-  route("**/api/v1/venues/*/time-upgrades/report*", (route) =>
+  route(/\/api\/v1\/venues\/[^/?]+\/time-upgrades\/changes(\?.*)?$/, (route) => jsonOk(route, []));
+  route(/\/api\/v1\/venues\/[^/?]+\/time-upgrades\/report(\?.*)?$/, (route) =>
     jsonOk(route, {
-      venueId: "venue-1",
-      from: clock.day(),
-      to: clock.day(),
+      venueId: seededVenueId,
+      from: clock.day(-6),
+      to: clock.day(0),
       timeUpgradeMode: "DISABLED",
       preferredTimeMatches: {
         moved: 0,
@@ -1892,6 +1893,19 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
       notifications: { pending: 0, processing: 0, sent: 0, failed: 0, cancelled: 0 },
       byServiceDate: [],
     })
+  );
+  route(/\/api\/v1\/reservations\/[^/?]+\/events(\?.*)?$/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ data: [], nextCursor: null }),
+    })
+  );
+
+  // Golden Hour report (mounted on TimelinePage & HostStandPage). Default empty so specs
+  // that don't exercise Golden Hour never surface the error status span.
+  route(/\/api\/v1\/availability\/[^/?]+\/golden-hour(\?.*)?$/, (route) =>
+    jsonOk(route, { openings: [], commitments: [], history: [] })
   );
 
   // The venue's public table map (#12719). Ordinary venues have it off, a successful answer that

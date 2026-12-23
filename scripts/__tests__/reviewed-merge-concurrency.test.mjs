@@ -37,6 +37,11 @@ describe("reviewed-merge.yml concurrency (#10192)", () => {
     expect(mergeStep.run).toContain('gh pr merge "$pr" --auto --squash --match-head-commit "$sha"');
   });
 
+  it("serializes immediate merges to at most one PR per sweep (#13178)", () => {
+    const mergeStep = wf.jobs.merge.steps.find((s) => s.name === "Merge");
+    expect(mergeStep.run).toMatch(/\n\s+else\n[\s\S]*?\n\s+break\n/);
+  });
+
   it("a cancelled CI completion cannot displace a queued sweep", () => {
     const cancelled = {
       ...sweep,

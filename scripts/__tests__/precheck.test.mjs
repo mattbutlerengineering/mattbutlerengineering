@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it, expect } from "vitest";
@@ -95,6 +95,45 @@ describe("precheck lanes", () => {
     expect(lane.cmd).toContain("node scripts/select-targeted-pin-tests.mjs --run");
     expect(lane.cmd).toContain("--filter='...[origin/main]'");
     expect(lane.cmd).not.toContain("pnpm --dir scripts test");
+  });
+
+  it("runs repo-audit and its manifest pin test in the repo-audit lane", () => {
+    const lane = buildLanes(parseArgs([])).find((l) => l.name === "repo-audit");
+    expect(lane).toBeDefined();
+    expect(lane.cmd).toContain("pnpm repo-audit");
+    expect(lane.cmd).toContain("scripts/__tests__/run-repo-audit.test.mjs");
+  });
+
+  it("recordPrecheckPassStamp does not write a stamp when --skip-knip is passed", () => {
+    const dir = mkdtempSync(join(tmpdir(), "precheck-stamp-skip-knip-"));
+    const env = {
+      ...process.env,
+      GIT_AUTHOR_NAME: "t",
+      GIT_AUTHOR_EMAIL: "t@example.com",
+      GIT_COMMITTER_NAME: "t",
+      GIT_COMMITTER_EMAIL: "t@example.com",
+    };
+    const git = (...args) => {
+      const r = spawnSync("git", ["-C", dir, ...args], { encoding: "utf8", env });
+      if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
+      return r.stdout.trim();
+    };
+    try {
+      git("init", "--initial-branch=main");
+      writeFileSync(join(dir, "a.ts"), "export const a = 1;\n");
+      git("add", "a.ts");
+      git("commit", "-m", "init");
+      git("update-ref", "refs/remotes/origin/main", "HEAD");
+
+      recordPrecheckPassStamp(
+        buildLanes(parseArgs(["--affected", "--targeted-tests", "--skip-knip"])),
+        dir
+      );
+      const gitDir = git("rev-parse", "--path-format=absolute", "--git-dir");
+      expect(existsSync(join(gitDir, "precheck-pass-sha"))).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("recordPrecheckPassStamp writes a working-tree hash stamp even before git commit that matches HEAD^{tree} after commit", () => {
