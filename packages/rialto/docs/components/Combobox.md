@@ -12,7 +12,7 @@ Noun-phrase `label`; `placeholder` is a prompt, not the label. `loadingText` and
 
 ## States
 
-Default, focus, open, loading (a status row), empty (`emptyText`), disabled, error (`error` plus `hint`), required or optional marker, per-option `disabled`. Single mode uses `value` and `onChange`; `multiple` uses `values` and `onValuesChange` (the other pair is ignored).
+Default, focus, open, loading (a status row), empty (`emptyText`), disabled (`disabledReason` shows a lock and tooltip), error (`error` plus `hint`), required or optional marker, per-option `disabled`. Single mode uses `value` and `onChange`; `multiple` uses `values` and `onValuesChange` (the other pair is ignored).
 
 ## Accessibility
 
@@ -36,4 +36,4 @@ Filtering is a case-insensitive label substring match; set `filter={false}` and 
 
 ## Gaps
 
-- No `disabledReason`, unlike [Select](Select.md) and [Input](Input.md).
+None found.
