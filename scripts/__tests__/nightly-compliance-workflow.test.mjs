@@ -256,6 +256,21 @@ describe("nightly-compliance.yml Run gating scripts step", () => {
     expect(excludedNames).toContain("check-sri-built");
   });
 
+  // Live-credential and argument-required scripts run in their dedicated
+  // workflows (infra-drift-audit.yml, ci.yml Build, check-provider-scopes.yml);
+  // invoking them bare in nightly-compliance creates permanent false drift (#13354).
+  it("excludes live-credential and arg-required scripts that run in dedicated workflows (#13354)", () => {
+    const excludedBlock = step.match(/excluded=\(([\s\S]*?)\n\s*\)/);
+    const excludedNames = [...excludedBlock[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    expect(excludedNames).toEqual(
+      expect.arrayContaining([
+        "check-live-infra-drift",
+        "check-prisma-migrate-diff",
+        "check-provider-scopes",
+      ])
+    );
+  });
+
   it("still captures each script's exit status via if, not a masked bare call", () => {
     expect(step).toMatch(/if node "\$script"[^\n]*; then/);
   });
