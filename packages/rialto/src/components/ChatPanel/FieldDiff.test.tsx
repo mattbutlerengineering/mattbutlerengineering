@@ -165,7 +165,7 @@ describe("ProposalCard with previous", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "Revert Party size" }));
     expect(onEditsChange).toHaveBeenLastCalledWith(expect.objectContaining({ partySize: 2 }));
-    expect(screen.getByRole("textbox", { name: /Party size/ })).toHaveValue("2");
+    expect(screen.getByRole("spinbutton", { name: /Party size/ })).toHaveValue("2");
     await userEvent.click(screen.getByRole("button", { name: "Confirm action" }));
     expect(onConfirm).toHaveBeenCalledWith({ partySize: 2, guestName: "Ada" });
   });

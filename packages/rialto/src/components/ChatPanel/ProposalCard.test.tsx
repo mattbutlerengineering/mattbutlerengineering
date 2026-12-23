@@ -43,7 +43,7 @@ describe("ProposalCard", () => {
 
   it("includes a number typed just before Confirm", async () => {
     const { onConfirm } = renderCard();
-    const party = screen.getByRole("textbox", { name: /Party size/ });
+    const party = screen.getByRole("spinbutton", { name: /Party size/ });
     await userEvent.clear(party);
     await userEvent.type(party, "6");
     await userEvent.click(confirmButton());
