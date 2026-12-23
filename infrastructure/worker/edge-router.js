@@ -81,8 +81,12 @@ function isAuditRequest(request, env) {
  * @param {string} pathname `url.pathname` only — the query is excluded, and
  *   matching is case-sensitive. Both unchanged from the hardcoded branch.
  */
+function matchesPrefix(pathname, prefix) {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
 function isOriginRoute(pathname) {
-  return topologyConfig.originRoutes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  return topologyConfig.originRoutes.some((p) => matchesPrefix(pathname, p));
 }
 
 /**
@@ -100,12 +104,12 @@ function resolveStaticRoute(url) {
   if (hostRoute) {
     const route = topologyConfig.staticRoutes.find((r) => r.routeName === hostRoute.routeName);
     const p = route.prefix;
-    const underPrefix = url.pathname === p || url.pathname.startsWith(`${p}/`);
+    const underPrefix = matchesPrefix(url.pathname, p);
     const strippedPath = underPrefix ? url.pathname.slice(p.length) || "/" : url.pathname;
     return { route, strippedPath, publicPrefix: "" };
   }
   const route = topologyConfig.staticRoutes.find((r) =>
-    r.prefix ? url.pathname.startsWith(r.prefix) : true
+    r.prefix ? matchesPrefix(url.pathname, r.prefix) : true
   );
   const strippedPath = route.prefix ? url.pathname.slice(route.prefix.length) || "/" : url.pathname;
   return { route, strippedPath, publicPrefix: route.prefix };
@@ -220,10 +224,10 @@ export default {
     }
 
     // Redirect legacy /dashboard → /hospitality (path-routed hosts only)
-    if (url.pathname.startsWith("/dashboard") && !isHostRouted(url)) {
+    if (matchesPrefix(url.pathname, "/dashboard") && !isHostRouted(url)) {
       const rest = url.pathname.slice("/dashboard".length);
       return addHeaders(
-        Response.redirect(`https://${url.hostname}/hospitality${rest}`, 301),
+        Response.redirect(`https://${url.hostname}/hospitality${rest}${url.search}`, 301),
         url.pathname,
         nonce,
         kvPolicy,
