@@ -37,6 +37,3 @@ export function lastServiceDateV2(snapshot: AvailabilitySnapshotV2, now: Date): 
   }
   return addDays(local.date, -1);
 }
-
-export const currentServiceDate = currentServiceDateV2;
-export const lastServiceDate = lastServiceDateV2;

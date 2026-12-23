@@ -47,7 +47,7 @@ function tonightText(change: HubTonightChange, { t, format }: HubTextContext): s
 }
 
 /** What is closed. A section or service whose name is not known is never worded as the venue. */
-export function whatText(target: HubClosureTarget, { t, format }: HubTextContext): string {
+function whatText(target: HubClosureTarget, { t, format }: HubTextContext): string {
   switch (target.kind) {
     case "venue":
       return t("availabilityHub.hub.closures.what.venue");
@@ -122,7 +122,7 @@ function windowText(closure: HubClosure, reading: Reading, ctx: HubTextContext):
       });
 }
 
-export function detailText(closure: HubClosure, reading: Reading, ctx: HubTextContext): string {
+function detailText(closure: HubClosure, reading: Reading, ctx: HubTextContext): string {
   return [whenText(closure, reading, ctx), windowText(closure, reading, ctx)]
     .filter((part): part is string => part !== null)
     .join(", ");

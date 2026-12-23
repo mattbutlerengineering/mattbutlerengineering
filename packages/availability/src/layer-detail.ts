@@ -59,9 +59,6 @@ export function targetOfBlock(block: AvailabilityBlock, serviceName?: string): L
   };
 }
 
-/** How far past its start an open-ended scope is settled, date by date. */
-export const SCOPE_HORIZON_DAYS = 366;
-
 /** Whether a DateException covers `date`. */
 export function exceptionCoversDate(exc: DateException, date: string): boolean {
   if (exc.deletedAt != null) return false;

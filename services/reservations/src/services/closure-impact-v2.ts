@@ -573,7 +573,7 @@ export async function impactInTransactionV2(
   return { kind: "ok", impact };
 }
 
-export async function impactWithGivenBackV2(
+async function impactWithGivenBackV2(
   db: StoreDbV2 & ImpactDbV2,
   venueId: string,
   state: ConfigStateV2,

@@ -8,18 +8,7 @@ import {
   saveAvailabilityConfigV2,
 } from "./availability-config-v2.js";
 
-export type { ConfigState, LegacyNotes } from "./availability-config-state.js";
-export {
-  futureBookings,
-  refuseSeriesChanged,
-  stillToServeWhere,
-  toDbDate,
-  toSummary,
-  type SavedChange,
-  type SaveOutcome,
-  type StoreClient,
-  type StoreDb,
-} from "./availability-config-shared.js";
+export { toDbDate, type StoreClient } from "./availability-config-shared.js";
 
 /**
  * Availability config domain service facade (ADR-041): delegates all reads,
@@ -38,7 +27,6 @@ export const availabilityConfigService = {
 
 export {
   getAvailabilityConfigV2 as getAvailabilityConfig,
-  listAvailabilityDaysV2 as listAvailabilityDays,
   previewAvailabilityConfigV2 as previewAvailabilityConfig,
   saveAvailabilityConfigV2 as saveAvailabilityConfig,
 };
