@@ -29,6 +29,7 @@ function createEnv() {
   return {
     API_ORIGIN: "https://api.mattbutlerengineering.com",
     HEALTH_STATE: createStatefulKv(),
+    ANALYTICS: { writeDataPoint: vi.fn() },
     MARKETING: { fetch: vi.fn(async () => new Response("<html></html>")) },
   };
 }
@@ -179,6 +180,63 @@ describe("origin proxy circuit breaker", () => {
       const recoveryOk = await get(RESERVATIONS_PATH);
       expect(recoveryOk.status).toBe(200);
       expect(await recoveryOk.json()).toEqual({ ok: true });
+    } finally {
+      errSpy.mockRestore();
+    }
+  });
+
+  it("records analytics for origin 5xx, unreachable 503, and circuit-breaker-open 503 responses", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      // 1. Origin 500 problem+json
+      const res500 = await get(RESERVATIONS_PATH);
+      expect(res500.status).toBe(500);
+      expect(env.ANALYTICS.writeDataPoint).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          blobs: expect.arrayContaining(["api"]),
+          doubles: expect.arrayContaining([500]),
+        })
+      );
+
+      // 2. Origin non-problem 502
+      globalThis.fetch = vi.fn(
+        async () =>
+          new Response("<html>bad gateway</html>", {
+            status: 502,
+            headers: { "Content-Type": "text/html" },
+          })
+      );
+      const res502 = await get(RESERVATIONS_PATH);
+      expect(res502.status).toBe(502);
+      expect(env.ANALYTICS.writeDataPoint).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          blobs: expect.arrayContaining(["api"]),
+          doubles: expect.arrayContaining([502]),
+        })
+      );
+
+      // 3. Unreachable origin (fetch throws -> 503, opens circuit on 3rd failure)
+      globalThis.fetch = vi.fn(async () => {
+        throw new Error("connect refused");
+      });
+      const resUnreachable = await get(RESERVATIONS_PATH);
+      expect(resUnreachable.status).toBe(503);
+      expect(env.ANALYTICS.writeDataPoint).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          blobs: expect.arrayContaining(["api"]),
+          doubles: expect.arrayContaining([503]),
+        })
+      );
+
+      // 4. Circuit breaker open fast-fail -> 503 (no upstream fetch)
+      const callsBefore = env.ANALYTICS.writeDataPoint.mock.calls.length;
+      const fetchCallsBefore = globalThis.fetch.mock.calls.length;
+      const resOpen = await get(RESERVATIONS_PATH);
+      expect(resOpen.status).toBe(503);
+      expect(globalThis.fetch).toHaveBeenCalledTimes(fetchCallsBefore);
+      expect(env.ANALYTICS.writeDataPoint).toHaveBeenCalledTimes(callsBefore + 1);
+      expect(env.ANALYTICS.writeDataPoint.mock.calls[callsBefore][0].blobs[0]).toBe("api");
+      expect(env.ANALYTICS.writeDataPoint.mock.calls[callsBefore][0].doubles[0]).toBe(503);
     } finally {
       errSpy.mockRestore();
     }
