@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @eslint-react/no-array-index-key */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -459,6 +459,53 @@ describe("ProfilePage", () => {
       await user.click(screen.getByText("Edit Profile"));
       const revertedInput = screen.getByPlaceholderText("Your name") as HTMLInputElement;
       expect(revertedInput.value).toBe("Test User");
+    });
+
+    it("ignores rapid duplicate submissions while profile save is in flight", async () => {
+      const resolvers: Array<(value: typeof mockUser) => void> = [];
+      mockApiClient.users.update.mockImplementation(
+        () =>
+          new Promise<typeof mockUser>((resolve) => {
+            resolvers.push(resolve);
+          })
+      );
+
+      const user = userEvent.setup();
+      renderPage();
+
+      await waitFor(() => {
+        expect(screen.getByText("Edit Profile")).toBeDefined();
+      });
+
+      await user.click(screen.getByText("Edit Profile"));
+      const saveButton = screen.getByText("Save Changes");
+      act(() => {
+        saveButton.click();
+        saveButton.click();
+      });
+
+      await waitFor(() => {
+        expect(mockApiClient.users.update.mock.calls.length).toBeGreaterThanOrEqual(1);
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(mockApiClient.users.update).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        resolvers[0]!(mockUser);
+      });
+      await waitFor(() => {
+        expect(mockToast).toHaveBeenCalledWith(
+          expect.objectContaining({ title: "Profile updated", variant: "success" })
+        );
+      });
+
+      await user.click(screen.getByText("Edit Profile"));
+      await user.click(screen.getByText("Save Changes"));
+      await waitFor(() => {
+        expect(mockApiClient.users.update).toHaveBeenCalledTimes(2);
+      });
     });
   });
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Card, Stack, TextArea, useToast } from "@mattbutlerengineering/rialto";
 import { TONIGHT_NOTE_MAX_LENGTH } from "@mbe/types/schemas";
@@ -24,6 +24,7 @@ export function TonightNoteCard() {
   const [note, setNote] = useState(selectedVenue?.settings?.tonightNote ?? "");
   const [phase, setPhase] = useState<SavePhase>("idle");
   const [saveError, setSaveError] = useState<string | null>(null);
+  const savingRef = useRef(false);
 
   const [seededVenueId, setSeededVenueId] = useState(selectedVenueId);
   if (selectedVenueId !== seededVenueId) {
@@ -36,6 +37,8 @@ export function TonightNoteCard() {
   if (!selectedVenueId || !isOwner) return null;
 
   const handleSave = async () => {
+    if (savingRef.current) return;
+    savingRef.current = true;
     setPhase("saving");
     setSaveError(null);
     try {
@@ -52,6 +55,8 @@ export function TonightNoteCard() {
     } catch (err) {
       setSaveError(describeApiError(err).detail);
       setPhase("failed");
+    } finally {
+      savingRef.current = false;
     }
   };
 
