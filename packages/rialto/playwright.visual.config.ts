@@ -4,7 +4,7 @@ import { defineConfig, devices } from "@playwright/test";
  * Playwright config for Rialto visual regression tests.
  *
  * Each Storybook story is screenshotted against the baseline main
- * produced (scripts/visual-baselines.mjs), planted in src/test/visual/__screenshots__/. Pixel-diff tolerance: 1%.
+ * produced (scripts/visual-baselines.mjs), planted in src/test/visual/__screenshots__/. Pixel-diff tolerance: threshold 0, maxDiffPixels 4 (measured).
  *
  * Run tests:
  *   pnpm --dir packages/rialto test:visual
@@ -35,7 +35,15 @@ export default defineConfig({
 
   expect: {
     toHaveScreenshot: {
-      maxDiffPixelRatio: 0.01,
+      // MEASURED, not chosen: scripts/visual-tolerance-rule.mjs's verdict `ok`
+      // over the three-leg Linux capture named below
+      // (rialto-visual-noise-floor.yml, artifact 17700421836). An absolute
+      // pixel budget, never a ratio; `threshold` is explicit so Playwright's
+      // 0.2 default cannot hide a whole-page shift. Re-measure to re-tune.
+      // noise-floor: run 51422233628 · ubuntu26 20261214.36.1 · playwright 1.65.2
+      // noise-floor-values: threshold=0 maxDiffPixels=4
+      threshold: 0,
+      maxDiffPixels: 4,
       animations: "disabled",
       caret: "hide",
     },
