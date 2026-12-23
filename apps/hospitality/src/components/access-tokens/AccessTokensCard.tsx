@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -157,13 +157,17 @@ export function AccessTokensCard() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [minted, setMinted] = useState<MintedAccessToken | null>(null);
   const [pendingRevoke, setPendingRevoke] = useState<AccessToken | null>(null);
+  const mintingRef = useRef(false);
+  const revokingRef = useRef(false);
 
   const handleMint = async () => {
+    if (mintingRef.current) return;
     const trimmed = name.trim();
     if (!trimmed) {
       setActionError(t("settings.accessTokens.nameRequired"));
       return;
     }
+    mintingRef.current = true;
     setIsMinting(true);
     setActionError(null);
     try {
@@ -183,19 +187,24 @@ export function AccessTokensCard() {
           : describeApiError(err).detail
       );
     } finally {
+      mintingRef.current = false;
       setIsMinting(false);
     }
   };
 
   const confirmRevoke = async () => {
+    if (revokingRef.current) return;
     const target = pendingRevoke;
-    setPendingRevoke(null);
     if (!target) return;
+    revokingRef.current = true;
+    setPendingRevoke(null);
     setActionError(null);
     try {
       await revoke.mutateAsync(target.id);
     } catch (err) {
       setActionError(describeApiError(err).detail);
+    } finally {
+      revokingRef.current = false;
     }
   };
 
