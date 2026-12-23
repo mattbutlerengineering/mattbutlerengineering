@@ -3,7 +3,7 @@
 /**
  * Architecture fitness test: every visual regression Playwright config and spec
  * follows the deterministic best practices codified in
- * docs/adr/ADR-074-visual-regression-tests-follow-deterministic-best-practices.md.
+ * docs/adr/ADR-076-visual-regression-tests-follow-deterministic-best-practices.md.
  *
  * Config rules (`apps/<app>/playwright.visual.config.ts`,
  * `packages/<pkg>/playwright.visual.config.ts`):
@@ -273,16 +273,16 @@ if (isMain) {
 
   process.exit(
     runCheck({
-      name: "visual regression best practices (ADR-074)",
+      name: "visual regression best practices (ADR-076)",
       findings,
       formatFinding: (f) =>
         f.kind === "violation"
           ? `${f.file}: [${f.rule}] ${f.message}`
           : `${f.file}: [${f.rule}] allowlist entry "${f.identifier}" no longer matches a real gap — remove it`,
       passMessage:
-        "PASS: All visual regression configs and specs satisfy ADR-074 or are allowlisted.",
+        "PASS: All visual regression configs and specs satisfy ADR-076 or are allowlisted.",
       failMessage:
-        "FAIL: visual regression check found ADR-074 violations.\n" +
+        "FAIL: visual regression check found ADR-076 violations.\n" +
         `Fix the config/spec, or remove stale entries from ${ALLOWLIST_PATH}.`,
     })
   );
