@@ -31,6 +31,40 @@ describe("Avatar", () => {
     expect(screen.getByRole("img", { name: "online" })).toBeInTheDocument();
   });
 
+  it("exposes role='img' on labeled initials without putting aria-label on the roleless wrapper", async () => {
+    const { container } = render(<Avatar name="Ada Lovelace" />);
+    expect(screen.getByRole("img", { name: "Ada Lovelace" })).toHaveTextContent("AL");
+    expect(container.firstElementChild).not.toHaveAttribute("aria-label");
+    expect(
+      await axe(container, { rules: { "color-contrast": { enabled: false } } })
+    ).toHaveNoViolations();
+  });
+
+  it("keeps Avatar and StatusLED role='img' as siblings when status is set", async () => {
+    const { container } = render(<Avatar name="Ada Lovelace" status="online" />);
+    const avatarImg = screen.getByRole("img", { name: "Ada Lovelace" });
+    const statusImg = screen.getByRole("img", { name: "online" });
+    expect(avatarImg.contains(statusImg)).toBe(false);
+    expect(
+      await axe(container, { rules: { "color-contrast": { enabled: false } } })
+    ).toHaveNoViolations();
+  });
+
+  it("names image avatars via native img alt with no redundant wrapper aria-label", () => {
+    const { container } = render(<Avatar src="/a.jpg" name="Ada Lovelace" />);
+    expect(container.firstElementChild).not.toHaveAttribute("aria-label");
+    expect(container.querySelector("img")).toHaveAttribute("alt", "Ada Lovelace");
+  });
+
+  it("exposes role='img' on labeled fallback icon and hides unlabeled fallback icon", () => {
+    const { container, rerender } = render(<Avatar alt="Guest" />);
+    expect(container.firstElementChild).not.toHaveAttribute("aria-label");
+    expect(screen.getByRole("img", { name: "Guest" }).tagName.toLowerCase()).toBe("svg");
+
+    rerender(<Avatar />);
+    expect(container.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  });
+
   describe("splitflap transition", () => {
     it("does not render the flap stage on initial mount", () => {
       render(<Avatar src="/a.jpg" name="A" transition="splitflap" />);

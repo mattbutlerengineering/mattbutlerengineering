@@ -82,19 +82,16 @@ export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
 
     const showImage = Boolean(src) && failedSrc !== src;
     const initials = name ? getInitials(name) : undefined;
+    const label = alt ?? name;
 
     return (
-      <div
-        ref={ref}
-        className={cn(styles.avatar, styles[size], className)}
-        aria-label={alt ?? name}
-      >
+      <div ref={ref} className={cn(styles.avatar, styles[size], className)}>
         {showImage ? (
           <>
             <img
               className={styles.image}
               src={src}
-              alt={alt ?? name ?? ""}
+              alt={label ?? ""}
               onError={() => setFailedSrc(src ?? null)}
             />
             {flapState && (
@@ -106,7 +103,9 @@ export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
             )}
           </>
         ) : initials ? (
-          <span className={styles.initials}>{initials}</span>
+          <span className={styles.initials} role={label ? "img" : undefined} aria-label={label}>
+            {initials}
+          </span>
         ) : (
           <svg
             width="60%"
@@ -116,7 +115,9 @@ export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
             stroke="currentColor"
             strokeWidth="1.2"
             strokeLinecap="round"
-            aria-hidden="true"
+            role={label ? "img" : undefined}
+            aria-label={label}
+            aria-hidden={label ? undefined : true}
             style={{ color: "var(--rialto-text-tertiary)" }}
           >
             <circle cx="8" cy="6" r="2.5" />
