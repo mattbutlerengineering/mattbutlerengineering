@@ -98,6 +98,25 @@ describe("Rate Limiter", () => {
       const rule = findRateLimit("/api/flags/test");
       expect(rule.pattern).toBe("/api/flags/");
     });
+
+    it.each([
+      ["/api", "/api/", 100],
+      ["/public", "/public/", 100],
+      ["/api/flags", "/api/flags/", 5],
+      ["/api/flags2", "/api/", 100],
+    ])("matches %s to %s (limit %i) on segment boundaries", (path, expected, maxRequests) => {
+      const rule = findRateLimit(path);
+      expect(rule).not.toBeNull();
+      expect(rule.pattern).toBe(expected);
+      expect(rule.maxRequests).toBe(maxRequests);
+    });
+
+    it.each(["/apiary", "/publicity", "/csp-report-info", "/health/system-status"])(
+      "does not match sibling path %s",
+      (path) => {
+        expect(findRateLimit(path)).toBeNull();
+      }
+    );
   });
 
   describe("rateLimitKey", () => {
@@ -208,8 +227,12 @@ describe("originRoutes coverage", () => {
   it("gives every proxied origin prefix an edge rate limit", async () => {
     const env = createEnv();
     for (const prefix of topologyConfig.originRoutes) {
-      // Probe a path below the prefix, which is the shape real traffic takes
-      // and the shape the /api/ pattern already matches.
+      // Both the bare prefix (proxied by isOriginRoute) and paths below it must be bounded.
+      const bareResult = await checkRateLimit(env, prefix, "1.2.3.4");
+      expect(
+        bareResult.limit,
+        `bare ${prefix} is proxied to the origin with no edge bound`
+      ).toBeGreaterThan(0);
       const result = await checkRateLimit(env, `${prefix}/probe`, "1.2.3.4");
       expect(
         result.limit,
