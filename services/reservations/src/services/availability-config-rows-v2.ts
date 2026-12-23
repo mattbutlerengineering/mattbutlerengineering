@@ -8,7 +8,6 @@ import type {
 } from "@mbe/types";
 import { Prisma, type PrismaClient } from "../generated/prisma/index.js";
 import type { ConfigDiffV2, ConfigTableV2 } from "./availability-config-plan-v2.js";
-import type { ConfigRowV2Db } from "./availability-snapshot-v2.js";
 
 /**
  * Prisma reads and writes for the five ADR-041 V2 tables:
@@ -17,6 +16,15 @@ import type { ConfigRowV2Db } from "./availability-snapshot-v2.js";
  *
  * The caller owns the transaction and the venue's RLS context.
  */
+
+export type ConfigRowV2Db = Pick<
+  PrismaClient,
+  | "venueService"
+  | "weeklySchedule"
+  | "weeklyScheduleService"
+  | "dateException"
+  | "availabilityBlock"
+>;
 
 export type ConfigRowV2WriteDb = ConfigRowV2Db & Pick<PrismaClient, "availabilityBlockTable">;
 

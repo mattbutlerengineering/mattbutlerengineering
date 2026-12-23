@@ -28,6 +28,7 @@ import type {
   WeeklyScheduleService as WeeklyScheduleServiceRow,
 } from "../generated/prisma/index.js";
 import { planVenueMigration } from "./availability-migration.js";
+import type { ConfigRowV2Db } from "./availability-config-rows-v2.js";
 import { bookableTableWhere, ENGINE_TABLE_SELECT } from "./bookable-tables.js";
 import { prisma } from "./database.js";
 import { NOT_BOOKED_STATUSES } from "./slot-rules.js";
@@ -58,14 +59,7 @@ const SECTION_BLOCK_INCLUDE = {
   section: { select: { tables: { select: { id: true } } } },
 } as const;
 
-export type ConfigRowV2Db = Pick<
-  PrismaClient,
-  | "venueService"
-  | "weeklySchedule"
-  | "weeklyScheduleService"
-  | "dateException"
-  | "availabilityBlock"
->;
+export type { ConfigRowV2Db };
 
 export type SnapshotDbV2 = ConfigRowV2Db &
   Pick<PrismaClient, "venue" | "table" | "reservation" | "reservationHold"> & {
