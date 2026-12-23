@@ -57,4 +57,24 @@ describe("handleHealthPerformance", () => {
     // (returns message shape instead)
     expect(body.message).toBeDefined();
   });
+
+  it("skips keys that fail to read from KV and returns remaining latency stats", async () => {
+    const now = new Date();
+    const currentHour = `latency/${now.toISOString().slice(0, 13).replace("T", "-")}`;
+    const prevHour = `latency/${new Date(now.getTime() - 3600_000).toISOString().slice(0, 13).replace("T", "-")}`;
+    const kv = {
+      get: vi.fn(async (key) => {
+        if (key === prevHour) throw new Error("KV transient failure");
+        if (key === currentHour) {
+          return { services: { reservations: { latency: 90 } } };
+        }
+        return null;
+      }),
+    };
+    const response = await handleHealthPerformance({ HEALTH_STATE: kv });
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.samplesCollected).toBe(1);
+    expect(body.services.reservations.avgMs).toBe(90);
+  });
 });

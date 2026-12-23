@@ -5,6 +5,7 @@
  */
 
 import { parseHealthSnapshot } from "./snapshot.js";
+import { readKvJson } from "./kv-access.js";
 
 /**
  * Handle GET /health/performance — 7-day latency trends per service.
@@ -23,7 +24,7 @@ async function handleHealthPerformance(env) {
   const samples = [];
   for (let i = 0; i < keys.length; i += 50) {
     const batch = keys.slice(i, i + 50);
-    const results = await Promise.all(batch.map((key) => env.HEALTH_STATE.get(key, "json")));
+    const results = await Promise.all(batch.map((key) => readKvJson(env.HEALTH_STATE, key)));
     for (const r of results) {
       if (r) samples.push(r);
     }
