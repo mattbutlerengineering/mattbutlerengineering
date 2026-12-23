@@ -40,6 +40,8 @@ export interface TagProps {
   icon?: ReactNode;
   /** Full label when the visible text may wrap or clip, such as a long tag. */
   title?: string;
+  /** Custom accessible name for the dismiss button. Overrides the default localized "Remove {children}" label. */
+  removeLabel?: string;
   className?: string;
 }
 
@@ -55,6 +57,7 @@ export const Tag = forwardRef<HTMLElement, TagProps>(
       selected,
       icon,
       title,
+      removeLabel,
       className = "",
     },
     ref
@@ -73,6 +76,9 @@ export const Tag = forwardRef<HTMLElement, TagProps>(
     // Wrap only when a title is set, so chips that can clip get a shrinkable label
     // and every other tag keeps its original text node.
     const label = title === undefined ? children : <TagLabel>{children}</TagLabel>;
+    const dismissTarget = typeof children === "string" ? children : title;
+    const dismissAriaLabel =
+      removeLabel ?? (dismissTarget ? messages.removeItem(dismissTarget) : messages.dismiss);
 
     function handleDismiss(event: MouseEvent<HTMLButtonElement>) {
       focusAfterTagDismiss(event.currentTarget);
@@ -99,7 +105,7 @@ export const Tag = forwardRef<HTMLElement, TagProps>(
             className={styles.dismiss}
             onClick={handleDismiss}
             data-rialto-tag-dismiss=""
-            aria-label={messages.removeItem(String(children))}
+            aria-label={dismissAriaLabel}
             type="button"
           >
             <svg
@@ -152,7 +158,7 @@ export const Tag = forwardRef<HTMLElement, TagProps>(
               handleDismiss(e);
             }}
             data-rialto-tag-dismiss=""
-            aria-label={messages.removeItem(String(children))}
+            aria-label={dismissAriaLabel}
             type="button"
           >
             <svg

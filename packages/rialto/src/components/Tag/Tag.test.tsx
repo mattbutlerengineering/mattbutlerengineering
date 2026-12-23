@@ -485,3 +485,36 @@ describe("TagGroup", () => {
     expect(container.firstChild).toHaveClass("custom-group");
   });
 });
+
+describe("Tag removeLabel and non-string fallback", () => {
+  it("uses removeLabel for static and interactive dismissible tags", async () => {
+    const { container } = render(
+      <>
+        <Tag dismissible removeLabel="Remove VIP guest filter">
+          VIP
+        </Tag>
+        <Tag onClick={() => {}} dismissible removeLabel="Clear patio filter">
+          Patio
+        </Tag>
+      </>
+    );
+    expect(screen.getByRole("button", { name: "Remove VIP guest filter" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Clear patio filter" })).toBeInTheDocument();
+    expect(
+      await axe(container, { rules: { "color-contrast": { enabled: false } } })
+    ).toHaveNoViolations();
+  });
+
+  it("falls back to title or localized dismiss text instead of String(children) for non-string children", () => {
+    const nonStringChild = (<span>Gluten-free</span>) as unknown as string;
+    const { rerender } = render(
+      <Tag dismissible title="Gluten-free">
+        {nonStringChild}
+      </Tag>
+    );
+    expect(screen.getByRole("button", { name: "Remove Gluten-free" })).toBeInTheDocument();
+
+    rerender(<Tag dismissible>{nonStringChild}</Tag>);
+    expect(screen.getByRole("button", { name: "Dismiss" })).toBeInTheDocument();
+  });
+});

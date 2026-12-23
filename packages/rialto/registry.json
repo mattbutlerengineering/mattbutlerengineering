@@ -304,6 +304,12 @@
           "description": "Full label when the visible text may wrap or clip, such as a long tag."
         },
         {
+          "name": "removeLabel",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Custom accessible name for the dismiss button. Overrides the default localized \"Remove {children}\" label."
+        },
+        {
           "name": "className",
           "type": "string | undefined",
           "required": false
@@ -7486,6 +7492,12 @@
           "type": "string | undefined",
           "required": false,
           "description": "Full label when the visible text may wrap or clip, such as a long tag."
+        },
+        {
+          "name": "removeLabel",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Custom accessible name for the dismiss button. Overrides the default localized \"Remove {children}\" label."
         },
         {
           "name": "className",
