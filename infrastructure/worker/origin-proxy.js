@@ -91,7 +91,10 @@ function buildForwardRequest(request, url, env, requestId) {
 async function proxyToOrigin(request, url, env, ctx) {
   const { requestId, nonce, kvPolicy, onResponse } = ctx;
   const key = `${CIRCUIT_BREAKER_KEY_PREFIX}${serviceFor(url.pathname)}`;
-  const finish = (response) => addHeaders(response, url.pathname, nonce, kvPolicy);
+  const finish = (response) => {
+    onResponse?.(response.status);
+    return addHeaders(response, url.pathname, nonce, kvPolicy);
+  };
 
   const stored = await getCircuitState(env.HEALTH_STATE, key);
   const { allowed, updatedState } = shouldAllowRequest(stored, Date.now());
@@ -124,7 +127,6 @@ async function proxyToOrigin(request, url, env, ctx) {
   }
 
   // 4xx passes through so the app can render its own error pages.
-  onResponse?.(response.status);
   return finish(response);
 }
 
