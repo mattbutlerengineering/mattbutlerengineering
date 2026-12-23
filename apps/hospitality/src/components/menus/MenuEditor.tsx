@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { MenuItem, MenuSection, MenuStatus } from "@mbe/types";
 import { ApiClientError } from "@mbe/api-client";
@@ -78,6 +78,7 @@ export function MenuEditor({
   const [failure, setFailure] = useState<Failure | null>(null);
   const [liveMessage, setLiveMessage] = useState("");
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
+  const deletingRef = useRef(false);
 
   const sections = menu?.sections ?? [];
   const sectionDrag = useDragReorder(
@@ -129,20 +130,28 @@ export function MenuEditor({
   }
 
   const confirmDelete = async () => {
+    if (deletingRef.current) return;
     const target = pendingDelete;
-    setPendingDelete(null);
     if (!target) return;
-    if (target.kind === "section") {
-      await run(() => deleteSection.mutateAsync({ venueId, menuId, sectionId: target.section.id }));
-    } else {
-      await run(() =>
-        deleteItem.mutateAsync({
-          venueId,
-          menuId,
-          sectionId: target.section.id,
-          itemId: target.item.id,
-        })
-      );
+    deletingRef.current = true;
+    setPendingDelete(null);
+    try {
+      if (target.kind === "section") {
+        await run(() =>
+          deleteSection.mutateAsync({ venueId, menuId, sectionId: target.section.id })
+        );
+      } else {
+        await run(() =>
+          deleteItem.mutateAsync({
+            venueId,
+            menuId,
+            sectionId: target.section.id,
+            itemId: target.item.id,
+          })
+        );
+      }
+    } finally {
+      deletingRef.current = false;
     }
   };
 
@@ -320,6 +329,7 @@ function MenuDetailsForm(props: MenuDetailsFormProps) {
   const [name, setName] = useState(props.name);
   const [slug, setSlug] = useState(props.slug);
   const [status, setStatus] = useState<MenuStatus>(props.status);
+  const savingRef = useRef(false);
   const slugValid = SLUG_PATTERN.test(slug);
   const canSave = name.trim().length > 0 && slugValid;
 
@@ -329,7 +339,11 @@ function MenuDetailsForm(props: MenuDetailsFormProps) {
       aria-label={t("menus.editor.details")}
       onSubmit={(event) => {
         event.preventDefault();
-        if (canSave) void props.onSave({ name: name.trim(), slug, status });
+        if (!canSave || savingRef.current) return;
+        savingRef.current = true;
+        void props.onSave({ name: name.trim(), slug, status }).finally(() => {
+          savingRef.current = false;
+        });
       }}
     >
       <Input
@@ -521,6 +535,7 @@ function AddItemForm(props: {
   const [priceCents, setPriceCents] = useState<number | null>(null);
   const [priceInputKey, setPriceInputKey] = useState(0);
   const [adding, setAdding] = useState(false);
+  const addingRef = useRef(false);
   const canAdd = name.trim().length > 0 && priceCents !== null;
 
   return (
@@ -529,7 +544,8 @@ function AddItemForm(props: {
       aria-label={t("menus.editor.addItemTo", { name: props.sectionName })}
       onSubmit={(event) => {
         event.preventDefault();
-        if (!canAdd || priceCents === null || adding) return;
+        if (!canAdd || priceCents === null || adding || addingRef.current) return;
+        addingRef.current = true;
         setAdding(true);
         void props
           .onAdd({ name: name.trim(), description: null, priceCents })
@@ -540,7 +556,10 @@ function AddItemForm(props: {
               setPriceInputKey((k) => k + 1);
             }
           })
-          .finally(() => setAdding(false));
+          .finally(() => {
+            addingRef.current = false;
+            setAdding(false);
+          });
       }}
     >
       <Input
@@ -566,22 +585,33 @@ function AddItemForm(props: {
 function AddSectionForm(props: { onAdd: (name: string) => Promise<boolean> }) {
   const { t } = useTranslation();
   const [name, setName] = useState("");
+  const [adding, setAdding] = useState(false);
+  const addingRef = useRef(false);
 
   return (
     <form
       className={styles.inline}
       onSubmit={(event) => {
         event.preventDefault();
-        if (name.trim() === "") return;
-        void props.onAdd(name.trim()).then((ok) => ok && setName(""));
+        if (name.trim() === "" || adding || addingRef.current) return;
+        addingRef.current = true;
+        setAdding(true);
+        void props
+          .onAdd(name.trim())
+          .then((ok) => ok && setName(""))
+          .finally(() => {
+            addingRef.current = false;
+            setAdding(false);
+          });
       }}
     >
       <Input
         label={t("menus.editor.sectionName")}
         value={name}
+        disabled={adding}
         onChange={(event) => setName(event.target.value)}
       />
-      <Button type="submit" variant="secondary" disabled={name.trim() === ""}>
+      <Button type="submit" variant="secondary" disabled={name.trim() === "" || adding}>
         {t("menus.editor.addSection")}
       </Button>
     </form>
