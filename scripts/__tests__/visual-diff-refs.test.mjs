@@ -1,10 +1,12 @@
 import { describe, it, expect } from "vitest";
 import {
+  COMMIT_DATE_CONCURRENCY,
   MIN_AGE_HOURS,
   REF_PREFIX,
   REF_ROOT,
   buildRefName,
   fullRef,
+  mapWithConcurrency,
   parseRefName,
   planRefSweep,
   selectRefsToDelete,
@@ -419,3 +421,118 @@ describe("suite-scoped ref names (ui-quality-loop M1)", () => {
     ]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// mapWithConcurrency (#13185, #13207)
+// ---------------------------------------------------------------------------
+
+function createDeferred() {
+  let resolve;
+  const promise = new Promise((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+
+describe("mapWithConcurrency (#13185, #13207)", () => {
+  it("exports a positive integer COMMIT_DATE_CONCURRENCY", () => {
+    expect(Number.isInteger(COMMIT_DATE_CONCURRENCY)).toBe(true);
+    expect(COMMIT_DATE_CONCURRENCY).toBeGreaterThan(0);
+  });
+
+  it("returns [] without invoking fn for empty input", async () => {
+    let called = false;
+    const result = await mapWithConcurrency([], 4, async () => {
+      called = true;
+      return "unexpected";
+    });
+    expect(result).toEqual([]);
+    expect(called).toBe(false);
+  });
+
+  it("preserves input ordering and passes (item, index) under out-of-order completion", async () => {
+    const items = ["a", "b", "c", "d"];
+    const deferreds = items.map(() => createDeferred());
+    const seen = [];
+
+    const promise = mapWithConcurrency(items, 4, async (item, index) => {
+      seen.push({ item, index });
+      return deferreds[index].promise;
+    });
+
+    // Wait for all workers to start, then resolve strictly in reverse order.
+    await Promise.resolve();
+    for (let i = items.length - 1; i >= 0; i -= 1) {
+      deferreds[i].resolve(`${items[i]}-${i}`);
+      await Promise.resolve();
+    }
+
+    expect(await promise).toEqual(["a-0", "b-1", "c-2", "d-3"]);
+    expect(seen).toEqual([
+      { item: "a", index: 0 },
+      { item: "b", index: 1 },
+      { item: "c", index: 2 },
+      { item: "d", index: 3 },
+    ]);
+  });
+
+  it("never exceeds the requested concurrency cap", async () => {
+    const items = [0, 1, 2, 3, 4, 5, 6];
+    const deferreds = items.map(() => createDeferred());
+    let inFlight = 0;
+    let maxInFlight = 0;
+
+    const promise = mapWithConcurrency(items, 2, async (item) => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      try {
+        return await deferreds[item].promise;
+      } finally {
+        inFlight -= 1;
+      }
+    });
+
+    for (let i = 0; i < items.length; i += 1) {
+      await Promise.resolve();
+      expect(inFlight).toBeLessThanOrEqual(2);
+      deferreds[i].resolve(itemValue(i));
+    }
+
+    expect(await promise).toEqual(items.map(itemValue));
+    expect(maxInFlight).toBe(2);
+  });
+
+  it.each([0, -3, Number.NaN])(
+    "clamps non-positive concurrency (%o) to 1 (sequential execution)",
+    async (concurrency) => {
+      const items = [0, 1, 2, 3];
+      const deferreds = items.map(() => createDeferred());
+      let inFlight = 0;
+      let maxInFlight = 0;
+
+      const promise = mapWithConcurrency(items, concurrency, async (item) => {
+        inFlight += 1;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        try {
+          return await deferreds[item].promise;
+        } finally {
+          inFlight -= 1;
+        }
+      });
+
+      for (let i = 0; i < items.length; i += 1) {
+        await Promise.resolve();
+        expect(inFlight).toBe(1);
+        deferreds[i].resolve(itemValue(i));
+        await Promise.resolve();
+      }
+
+      expect(await promise).toEqual(items.map(itemValue));
+      expect(maxInFlight).toBe(1);
+    }
+  );
+});
+
+function itemValue(i) {
+  return `v${i}`;
+}
