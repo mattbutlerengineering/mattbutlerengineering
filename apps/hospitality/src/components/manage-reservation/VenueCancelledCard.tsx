@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Card, Stack, Text } from "@mattbutlerengineering/rialto";
 import { ApiClientError, type ManagedVenueCancellation } from "@mbe/api-client";
@@ -63,6 +63,7 @@ export function VenueCancelledCard({
   const api = usePublicApiClient({ baseUrl: API_BASE });
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
+  const rebookingRef = useRef(false);
 
   const { offers, refundStatus, rebooked } = cancellation;
   const preferredMissing =
@@ -73,6 +74,8 @@ export function VenueCancelledCard({
   const shownNotice: Notice = notice ?? (preferredMissing ? "taken" : null);
 
   const rebook = async (offer: ManagedVenueCancellation["offers"][number]): Promise<void> => {
+    if (rebookingRef.current) return;
+    rebookingRef.current = true;
     setBusyId(offer.id);
     setNotice(null);
     try {
@@ -86,6 +89,7 @@ export function VenueCancelledCard({
         setNotice("failed");
       }
     } finally {
+      rebookingRef.current = false;
       setBusyId(null);
     }
   };
