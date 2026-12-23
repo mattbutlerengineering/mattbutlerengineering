@@ -202,7 +202,8 @@ export const LoyaltyCard = forwardRef<HTMLDivElement, LoyaltyCardProps>(
     const { locale, messages } = useRialtoLocale();
     const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
 
-    const showLogo = Boolean(logoUrl) && failedLogoUrl !== logoUrl;
+    const normalizedLogoUrl = logoUrl?.trim() || undefined;
+    const showLogo = Boolean(normalizedLogoUrl) && failedLogoUrl !== normalizedLogoUrl;
     const monogram = getVenueMonogram(venueName);
     const formattedPoints =
       points !== undefined ? new Intl.NumberFormat(locale).format(points) : null;
@@ -220,10 +221,10 @@ export const LoyaltyCard = forwardRef<HTMLDivElement, LoyaltyCardProps>(
             <div className={styles.brand}>
               {showLogo ? (
                 <img
-                  src={logoUrl}
+                  src={normalizedLogoUrl}
                   alt=""
                   className={styles.logo}
-                  onError={() => setFailedLogoUrl(logoUrl ?? null)}
+                  onError={() => setFailedLogoUrl(normalizedLogoUrl ?? null)}
                 />
               ) : (
                 <span className={styles.monogram} aria-hidden="true">

@@ -14,8 +14,22 @@
 
 .velvet {
   background: var(--rialto-surface-velvet);
-  color: var(--rialto-plum-text-on);
-  border-color: color-mix(in srgb, var(--rialto-plum-text-on) 22%, transparent);
+  color: var(--rialto-text-primary);
+  border-color: color-mix(in srgb, var(--rialto-text-primary) 22%, transparent);
+}
+
+.velvet .signatureStrip {
+  background: color-mix(in srgb, var(--rialto-text-primary) 92%, var(--rialto-surface));
+  color: var(--rialto-surface);
+}
+
+.velvet .cvcBox {
+  background: var(--rialto-text-primary);
+  color: var(--rialto-surface);
+}
+
+.velvet .cvcLabel {
+  color: color-mix(in srgb, var(--rialto-surface) 78%, transparent);
 }
 
 .elevated {

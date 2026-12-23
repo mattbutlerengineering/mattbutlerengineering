@@ -1,4 +1,4 @@
-import { forwardRef, useId, type HTMLAttributes } from "react";
+import { forwardRef, useId, useState, type HTMLAttributes } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Wifi } from "lucide-react";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
@@ -189,8 +189,41 @@ export const PaymentCard = forwardRef<HTMLDivElement, PaymentCardProps>(
         ? cvc.replace(/\D/g, "").slice(0, cvcLength)
         : Array.from({ length: cvcLength }, () => BULLET).join("");
 
-    const effectiveFlipped =
-      flipped !== undefined ? flipped : activeField === "cvc" ? true : undefined;
+    const cvcHint =
+      resolvedNetwork === "amex" ? messages.paymentCard.cvcHintAmex : messages.paymentCard.cvcHint;
+
+    const [uncontrolledFlipped, setUncontrolledFlipped] = useState(
+      () => activeField === "cvc" || defaultFlipped
+    );
+    const [syncedActiveField, setSyncedActiveField] = useState<PaymentCardField | null>(
+      activeField
+    );
+
+    // Sync activeField === "cvc" transitions into uncontrolled flip state
+    // during render (no effect lag / react-hooks/set-state-in-effect) while
+    // keeping the flip button interactive afterward.
+    if (syncedActiveField !== activeField) {
+      const prevActiveField = syncedActiveField;
+      setSyncedActiveField(activeField);
+      if (flipped === undefined) {
+        if (activeField === "cvc") {
+          setUncontrolledFlipped(true);
+        } else if (prevActiveField === "cvc") {
+          setUncontrolledFlipped(false);
+        }
+      }
+    }
+
+    const isControlled = flipped !== undefined;
+    const effectiveFlipped = isControlled ? flipped : uncontrolledFlipped;
+    const surfaceAttr = variant === "velvet" ? "velvet" : undefined;
+
+    const handleFlipChange = (next: boolean) => {
+      if (!isControlled) {
+        setUncontrolledFlipped(next);
+      }
+      onFlipChange?.(next);
+    };
 
     const variantClass =
       variant === "elevated"
@@ -209,7 +242,7 @@ export const PaymentCard = forwardRef<HTMLDivElement, PaymentCardProps>(
     );
 
     const frontFace = (
-      <div className={cn(styles.surface, variantClass)}>
+      <div className={cn(styles.surface, variantClass)} data-surface={surfaceAttr}>
         <div className={styles.meshLayer} aria-hidden="true" />
         <div className={styles.frontLayout}>
           <div className={styles.topRow}>
@@ -270,7 +303,7 @@ export const PaymentCard = forwardRef<HTMLDivElement, PaymentCardProps>(
     );
 
     const backFace = (
-      <div className={cn(styles.surface, variantClass)}>
+      <div className={cn(styles.surface, variantClass)} data-surface={surfaceAttr}>
         <div className={styles.meshLayer} aria-hidden="true" />
         <div className={styles.backLayout}>
           <div className={styles.magStripe} aria-hidden="true" />
@@ -298,7 +331,7 @@ export const PaymentCard = forwardRef<HTMLDivElement, PaymentCardProps>(
                 <p className={styles.policyText}>{policySummary}</p>
               </div>
             ) : (
-              <p className={styles.policyText}>{messages.paymentCard.cvcHint}</p>
+              <p className={styles.policyText}>{cvcHint}</p>
             )}
             <NetworkEmblem network={resolvedNetwork} label={networkLabel} />
           </div>
@@ -314,7 +347,7 @@ export const PaymentCard = forwardRef<HTMLDivElement, PaymentCardProps>(
         back={backFace}
         flipped={effectiveFlipped}
         defaultFlipped={defaultFlipped}
-        onFlipChange={onFlipChange}
+        onFlipChange={handleFlipChange}
         tilt={tilt}
         showFlipButton={showFlipButton}
         className={className}

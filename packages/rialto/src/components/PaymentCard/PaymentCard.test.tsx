@@ -1,5 +1,5 @@
 import { createRef } from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, it, expect } from "vitest";
 import { axe } from "vitest-axe";
 import { RialtoLocaleProvider } from "../../i18n/RialtoLocaleProvider";
@@ -58,8 +58,19 @@ describe("PaymentCard", () => {
     expect(document.querySelector("[data-network='visa']")).toBeInTheDocument();
   });
 
-  it("auto-flips to the back face when activeField is cvc in uncontrolled mode", () => {
-    const { container } = render(
+  it("applies data-surface='velvet' on both faces only for the velvet variant", () => {
+    const { container, rerender } = render(<PaymentCard cardNumber="4242 4242 4242 4242" />);
+    expect(container.querySelectorAll("[data-surface='velvet']")).toHaveLength(2);
+
+    rerender(<PaymentCard cardNumber="4242 4242 4242 4242" variant="elevated" />);
+    expect(container.querySelectorAll("[data-surface='velvet']")).toHaveLength(0);
+
+    rerender(<PaymentCard cardNumber="4242 4242 4242 4242" variant="tinted" />);
+    expect(container.querySelectorAll("[data-surface='velvet']")).toHaveLength(0);
+  });
+
+  it("auto-flips to the back face when activeField is cvc in uncontrolled mode and still lets the user flip back", () => {
+    const { container, rerender } = render(
       <PaymentCard
         cardNumber="5500 0000 0000 0004"
         cardholderName="Jordan Lee"
@@ -72,6 +83,57 @@ describe("PaymentCard", () => {
     expect(container.querySelector("[data-flipped='true']")).toBeInTheDocument();
     expect(screen.getByText("Held for 24 hours before service.")).toBeInTheDocument();
     expect(screen.getByText("•••")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Flip card to front" }));
+    expect(container.querySelector("[data-flipped='false']")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Flip card to back" }));
+    expect(container.querySelector("[data-flipped='true']")).toBeInTheDocument();
+
+    rerender(
+      <PaymentCard
+        cardNumber="5500 0000 0000 0004"
+        cardholderName="Jordan Lee"
+        expiry="12/29"
+        activeField="number"
+        policySummary="Held for 24 hours before service."
+      />
+    );
+    expect(container.querySelector("[data-flipped='false']")).toBeInTheDocument();
+
+    rerender(
+      <PaymentCard
+        cardNumber="5500 0000 0000 0004"
+        cardholderName="Jordan Lee"
+        expiry="12/29"
+        activeField="cvc"
+        policySummary="Held for 24 hours before service."
+      />
+    );
+    expect(container.querySelector("[data-flipped='true']")).toBeInTheDocument();
+  });
+
+  it("shows a 4-digit security code hint for Amex cards instead of the 3-digit hint", () => {
+    const { rerender } = render(<PaymentCard cardNumber="378282246310005" defaultFlipped />);
+    expect(screen.getByText("4-digit security code on front")).toBeInTheDocument();
+    expect(screen.queryByText("3-digit security code on back")).not.toBeInTheDocument();
+
+    rerender(<PaymentCard cardNumber="4242424242424242" defaultFlipped />);
+    expect(screen.getByText("3-digit security code on back")).toBeInTheDocument();
+
+    rerender(
+      <RialtoLocaleProvider locale="es-MX" messages={esMX}>
+        <PaymentCard cardNumber="378282246310005" defaultFlipped />
+      </RialtoLocaleProvider>
+    );
+    expect(screen.getByText("Código de 4 dígitos al frente")).toBeInTheDocument();
+
+    rerender(
+      <RialtoLocaleProvider locale="fr-CA" messages={frCA}>
+        <PaymentCard cardNumber="378282246310005" defaultFlipped />
+      </RialtoLocaleProvider>
+    );
+    expect(screen.getByText("Code de 4 chiffres au recto")).toBeInTheDocument();
   });
 
   it("renders active-field highlight frame for number, name, expiry, and cvc", () => {

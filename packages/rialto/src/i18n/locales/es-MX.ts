@@ -318,6 +318,7 @@ export const esMX: RialtoMessages = {
     placeholderName: "Nombre del titular",
     placeholderExpiry: "MM/AA",
     cvcHint: "Código de 3 dígitos al reverso",
+    cvcHintAmex: "Código de 4 dígitos al frente",
     policyHeading: "Política de retención",
   },
   loyaltyCard: {

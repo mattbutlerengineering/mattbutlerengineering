@@ -62,6 +62,15 @@ describe("LoyaltyCard", () => {
     expect(screen.getByText("HG")).toBeInTheDocument();
   });
 
+  it("falls back to monogram when logoUrl is whitespace-only", () => {
+    const { container } = render(
+      <LoyaltyCard venueName="Harbor Grill" logoUrl="   " memberName="Marcus Hill" />
+    );
+
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getByText("HG")).toBeInTheDocument();
+  });
+
   it("renders a deterministic QR pass code placeholder on the back", () => {
     render(
       <LoyaltyCard

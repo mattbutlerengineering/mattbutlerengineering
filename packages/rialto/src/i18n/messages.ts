@@ -561,6 +561,7 @@ export interface RialtoMessages {
     readonly placeholderName: string;
     readonly placeholderExpiry: string;
     readonly cvcHint: string;
+    readonly cvcHintAmex: string;
     readonly policyHeading: string;
   };
   /** LoyaltyCard default labels and back-of-card copy. */
@@ -886,6 +887,7 @@ export const enUS: RialtoMessages = {
     placeholderName: "Guest name",
     placeholderExpiry: "MM/YY",
     cvcHint: "3-digit security code on back",
+    cvcHintAmex: "4-digit security code on front",
     policyHeading: "Hold policy",
   },
   loyaltyCard: {

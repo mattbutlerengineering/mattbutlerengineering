@@ -319,6 +319,7 @@ export const frCA: RialtoMessages = {
     placeholderName: "Nom du titulaire",
     placeholderExpiry: "MM/AA",
     cvcHint: "Code de 3 chiffres au verso",
+    cvcHintAmex: "Code de 4 chiffres au recto",
     policyHeading: "Politique de retenue",
   },
   loyaltyCard: {
