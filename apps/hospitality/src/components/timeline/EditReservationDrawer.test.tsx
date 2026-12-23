@@ -245,6 +245,37 @@ describe("EditReservationDrawer", () => {
     expect(data.tableId).toBe("table-1");
   });
 
+  it("ignores duplicate submissions while saving changes is in flight and allows retry after failure", async () => {
+    let rejectFirst!: (reason?: unknown) => void;
+    const firstAttempt = new Promise<void>((_, reject) => {
+      rejectFirst = reject;
+    });
+    const onSave = vi
+      .fn()
+      .mockImplementationOnce(() => firstAttempt)
+      .mockResolvedValueOnce(undefined);
+    render(<EditReservationDrawer {...defaultProps} onSave={onSave} />);
+
+    const button = screen.getByRole("button", { name: "Save Changes" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledTimes(1);
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(onSave).toHaveBeenCalledTimes(1);
+
+    rejectFirst(new Error("Network error"));
+    await screen.findByRole("alert");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledTimes(2);
+    });
+  });
+
   it("saves the chosen occasion and seating preference (#6597)", async () => {
     render(<EditReservationDrawer {...defaultProps} />);
 

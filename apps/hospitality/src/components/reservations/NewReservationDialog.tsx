@@ -113,6 +113,7 @@ export function NewReservationDialog({
 
   const formRef = useRef<HTMLFormElement>(null);
   const tableFieldRef = useRef<HTMLDivElement>(null);
+  const submittingRef = useRef(false);
   const formId = useId();
 
   // A save in flight can only be left when it ends: closing now would hide a failure.
@@ -322,6 +323,7 @@ export function NewReservationDialog({
   const showChat = chat.open || chat.asideReason !== undefined;
 
   const onFormSubmit = async (data: NewReservationFormData) => {
+    if (submittingRef.current) return;
     if (!tableId) {
       setError(t("newReservation.selectTable"));
       return;
@@ -357,6 +359,7 @@ export function NewReservationDialog({
     const startDate = serviceDayStartInstant(tonight.config, timeZone, data.date, data.startTime);
     const endDate = new Date(startDate.getTime() + DEFAULT_DURATION_MINUTES * 60_000);
 
+    submittingRef.current = true;
     setIsLoading(true);
     setError(null);
     try {
@@ -379,6 +382,8 @@ export function NewReservationDialog({
     } catch (err) {
       setError(describeApiError(err).detail);
       setIsLoading(false);
+    } finally {
+      submittingRef.current = false;
     }
   };
 

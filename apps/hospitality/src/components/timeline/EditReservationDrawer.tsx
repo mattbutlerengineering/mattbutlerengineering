@@ -89,6 +89,7 @@ export function EditReservationDrawer({
   const [isLoading, setIsLoading] = useState(false);
   const [failure, setFailure] = useState<ApiErrorDescription | null>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
+  const submittingRef = useRef(false);
   const tableFieldRef = useRef<HTMLDivElement>(null);
   const startFieldRef = useRef<HTMLDivElement>(null);
   const { focusAfter } = useFocusAfter();
@@ -222,6 +223,7 @@ export function EditReservationDrawer({
   const showChat = chat.open || chat.asideReason !== undefined;
 
   const onFormSubmit = async (data: EditReservationFormData) => {
+    if (submittingRef.current) return;
     // The note beside a cleared field may be off-screen: take the user to it.
     const blocked = !selectedStartTime ? startFieldRef : !selectedTableId ? tableFieldRef : null;
     if (blocked) {
@@ -247,6 +249,7 @@ export function EditReservationDrawer({
       seatingPreference,
     };
 
+    submittingRef.current = true;
     setIsLoading(true);
     setFailure(null);
     try {
@@ -256,6 +259,7 @@ export function EditReservationDrawer({
       if (saveRef.current)
         focusAfter({ kind: "element", element: saveRef.current }, UNLESS_COVERED);
     } finally {
+      submittingRef.current = false;
       setIsLoading(false);
     }
   };

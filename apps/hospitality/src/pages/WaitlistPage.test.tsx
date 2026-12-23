@@ -824,6 +824,39 @@ describe("WaitlistPage", () => {
       });
     });
 
+    it("ignores duplicate submissions while adding to waitlist is in flight and allows retry after failure", async () => {
+      let rejectFirst!: (reason?: unknown) => void;
+      const firstAttempt = new Promise<WaitlistEntry>((_, reject) => {
+        rejectFirst = reject;
+      });
+      const mutateAsync = vi
+        .fn()
+        .mockImplementationOnce(() => firstAttempt)
+        .mockResolvedValueOnce(makeEntry());
+      mockMutationHooks({ create: { mutateAsync } });
+      renderPage();
+
+      fillForm();
+      const button = screen.getByRole("button", { name: "Add to Waitlist" });
+      fireEvent.click(button);
+      fireEvent.click(button);
+
+      await waitFor(() => {
+        expect(mutateAsync).toHaveBeenCalledTimes(1);
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(mutateAsync).toHaveBeenCalledTimes(1);
+
+      rejectFirst(new Error("Network error"));
+      await screen.findByRole("alert");
+
+      fireEvent.click(screen.getByRole("button", { name: "Add to Waitlist" }));
+      await waitFor(() => {
+        expect(mutateAsync).toHaveBeenCalledTimes(2);
+      });
+    });
+
     it("adds a party larger than the 8 presets via the other-party-size input", async () => {
       const mutateAsync = vi.fn().mockResolvedValue(makeEntry());
       mockMutationHooks({ create: { mutateAsync } });
