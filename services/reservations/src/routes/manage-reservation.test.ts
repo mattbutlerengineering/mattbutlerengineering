@@ -78,6 +78,12 @@ vi.mock("../services/guest-signal.js", () => ({
   countGuestSignals: vi.fn().mockResolvedValue({ late: 0, arrived: 0 }),
 }));
 
+vi.mock("../services/venue-time-upgrade.js", () => ({
+  venueTimeUpgradeService: {
+    getManagedSummary: vi.fn().mockResolvedValue(null),
+  },
+}));
+
 const mockReservation = {
   id: "res_1",
   venueId: "venue_1",

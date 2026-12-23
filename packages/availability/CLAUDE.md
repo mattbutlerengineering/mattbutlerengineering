@@ -11,12 +11,10 @@ src/
 ├── index.ts            # Barrel export
 ├── types.ts            # ServiceDate, Weekday, WEEKDAYS, MINUTES_PER_DAY
 ├── civil-date.ts       # addDays, weekdayOf, weekdayIndexOf (0 = Sunday, as stored) — via Date.UTC
-├── date-rules.ts       # which date rules apply to a day (range, repeat, skips, Tonight) and their labels
 ├── scope-reach.ts      # coversDate, isHoursRule, SCOPE_HORIZON_DAYS — a stored rule's reach, shared by service and client
 ├── current-service-date.ts # currentServiceDate — the service day "tonight" means (ADR-029)
 ├── format-minute.ts    # "10:30 PM" for a service-day minute
-├── resolve-day.ts      # resolveDay — the layer stack for one service day, with "Why this day"
-├── apply-draft.ts      # applyDraft / applyChanges — a config save's row operations applied purely, for the preview and the save
+├── resolve-day-v2.ts   # resolveDayV2 — the layer stack for one service day, with "Why this day"
 ├── diff-days.ts        # diffDays — per-date seating minutes added/removed between two snapshots (preview)
 ├── slot-rules.ts       # duration, table fit, conflict, pacing — moved from the reservations service
 ├── slots.ts            # Capacity, service-day ownership, and booking-request primitives shared by the pipeline
@@ -25,9 +23,9 @@ src/
 ├── rebook.ts           # rebookOffers — ≤3 open slots in 14 days nearest the original time, else picker
 ├── legacy-hours.ts     # normalizeLegacyHours — reads the legacy operatingHours shapes; unknown shape/version is a typed failure
 ├── legacy-migration.ts # buildLegacyConfig — legacy hours + interval + buffer → validated config rows (pure)
-├── legacy-projection.ts # projectLegacyOperatingHours — the legacy column as a derived projection of the regular week
+├── legacy-projection-v2.ts # projectLegacyOperatingHoursV2 — the legacy column as a derived projection of the regular week
 ├── instant.ts          # serviceDayInstant, localDateTimeOf — the only wall-clock ↔ instant crossing
-└── validate-config.ts  # validateConfig — cross-row invariants over the @mbe/types config schemas
+└── validate-config-v2.ts # validateConfigV2 — cross-row invariants over the @mbe/types config schemas
 ```
 
 ## Gotchas
