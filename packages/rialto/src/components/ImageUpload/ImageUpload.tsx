@@ -1,10 +1,11 @@
 import { forwardRef, useCallback, useId, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { Check, Plus } from "lucide-react";
+import { Check, Lock, Plus } from "lucide-react";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 import { cn } from "../../utils/class-composer";
 import { formatBytes, matchesAccept } from "../../utils/file-validation";
+import { DisabledTooltip } from "../DisabledTooltip/DisabledTooltip";
 import styles from "./ImageUpload.module.css";
 
 /**
@@ -49,6 +50,12 @@ export interface ImageUploadProps {
   /** Hint text rendered below the label */
   hint?: string;
   disabled?: boolean;
+  /** Explains why the uploader is disabled. Shown in a tooltip; requires `disabled` to be true. */
+  disabledReason?: string;
+  /** Marks the field required and shows the required marker on the label. */
+  required?: boolean;
+  /** When true and not required, shows "(optional)" after the label. */
+  showOptional?: boolean;
   className?: string;
 }
 
@@ -67,6 +74,9 @@ export const ImageUpload = forwardRef<HTMLDivElement, ImageUploadProps>(
       label,
       hint,
       disabled,
+      disabledReason,
+      required,
+      showOptional,
       className,
     },
     ref
@@ -174,146 +184,163 @@ export const ImageUpload = forwardRef<HTMLDivElement, ImageUploadProps>(
     const wrapperClass = cn(styles.wrapper, className);
 
     return (
-      <div ref={ref} className={wrapperClass}>
-        <div className={styles.frame}>
-          <motion.div
-            className={tileClass}
-            // Only the empty tile is a control. The preview tile holds the Replace
-            // button, so it must not be a role=button itself (nested-interactive).
-            role={hasPreview ? undefined : "button"}
-            tabIndex={hasPreview ? undefined : disabled ? -1 : 0}
-            // The name is built from the visible "Add image" text (plus the label),
-            // so it always contains what sighted users read (label-content-name-mismatch).
-            aria-labelledby={
-              hasPreview ? undefined : label ? `${autoId}-add ${autoId}-label` : `${autoId}-add`
-            }
-            aria-describedby={error ? `${autoId}-error` : undefined}
-            aria-disabled={hasPreview ? undefined : disabled || undefined}
-            onClick={hasPreview ? undefined : openPicker}
-            onKeyDown={hasPreview ? undefined : handleKeyDown}
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-            animate={
-              error && !shouldReduceMotion
-                ? { x: [0, -4, 4, -4, 4, 0] }
-                : dragOver && !shouldReduceMotion
-                  ? { scale: 1.02 }
-                  : { scale: 1, x: 0 }
-            }
-            transition={error && !shouldReduceMotion ? { duration: 0.4 } : spring}
-          >
-            {hasPreview ? (
-              <>
-                <img
-                  className={styles.preview}
-                  src={value}
-                  alt={label ?? messages.uploadedImage}
-                  width="100%"
-                  height="100%"
-                  style={isUploading ? { opacity: 0.5 } : undefined}
-                />
-                {isUploading && (
-                  <div className={styles.progressContainer}>
-                    <div
-                      className={styles.progressBar}
-                      role="progressbar"
-                      aria-valuenow={progress}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-label={messages.uploadProgress}
-                      style={{ width: `${progress}%` }}
-                    />
+      <DisabledTooltip disabled={disabled} disabledReason={disabledReason}>
+        <div ref={ref} className={wrapperClass}>
+          <div className={styles.frame}>
+            <motion.div
+              className={tileClass}
+              // Only the empty tile is a control. The preview tile holds the Replace
+              // button, so it must not be a role=button itself (nested-interactive).
+              role={hasPreview ? undefined : "button"}
+              tabIndex={hasPreview ? undefined : disabled ? -1 : 0}
+              // The name is built from the visible "Add image" text (plus the label),
+              // so it always contains what sighted users read (label-content-name-mismatch).
+              aria-labelledby={
+                hasPreview ? undefined : label ? `${autoId}-add ${autoId}-label` : `${autoId}-add`
+              }
+              aria-describedby={error ? `${autoId}-error` : undefined}
+              aria-disabled={hasPreview ? undefined : disabled || undefined}
+              onClick={hasPreview ? undefined : openPicker}
+              onKeyDown={hasPreview ? undefined : handleKeyDown}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              animate={
+                error && !shouldReduceMotion
+                  ? { x: [0, -4, 4, -4, 4, 0] }
+                  : dragOver && !shouldReduceMotion
+                    ? { scale: 1.02 }
+                    : { scale: 1, x: 0 }
+              }
+              transition={error && !shouldReduceMotion ? { duration: 0.4 } : spring}
+            >
+              {hasPreview ? (
+                <>
+                  <img
+                    className={styles.preview}
+                    src={value}
+                    alt={label ?? messages.uploadedImage}
+                    width="100%"
+                    height="100%"
+                    style={isUploading ? { opacity: 0.5 } : undefined}
+                  />
+                  {isUploading && (
+                    <div className={styles.progressContainer}>
+                      <div
+                        className={styles.progressBar}
+                        role="progressbar"
+                        aria-valuenow={progress}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-label={messages.uploadProgress}
+                        style={{ width: `${progress}%` }}
+                      />
+                    </div>
+                  )}
+                  {done && (
+                    <span
+                      className={styles.checkmark}
+                      role="status"
+                      aria-live="polite"
+                      aria-label={messages.uploadComplete}
+                    >
+                      <Check size={14} aria-hidden="true" />
+                    </span>
+                  )}
+                  {!isUploading && !done && (
+                    <button
+                      type="button"
+                      className={styles.replaceButton}
+                      onClick={handleReplace}
+                      disabled={disabled}
+                    >
+                      {messages.replaceImage}
+                    </button>
+                  )}
+                </>
+              ) : (
+                <div className={styles.emptyContent}>
+                  <div className={styles.addIcon}>
+                    <Plus size={20} aria-hidden="true" />
                   </div>
-                )}
-                {done && (
-                  <span
-                    className={styles.checkmark}
-                    role="status"
-                    aria-live="polite"
-                    aria-label={messages.uploadComplete}
-                  >
-                    <Check size={14} aria-hidden="true" />
+                  <span id={`${autoId}-add`} className={styles.addLabel}>
+                    {messages.addImage}
                   </span>
-                )}
-                {!isUploading && !done && (
-                  <button
-                    type="button"
-                    className={styles.replaceButton}
-                    onClick={handleReplace}
-                    disabled={disabled}
-                  >
-                    {messages.replaceImage}
-                  </button>
-                )}
-              </>
-            ) : (
-              <div className={styles.emptyContent}>
-                <div className={styles.addIcon}>
-                  <Plus size={20} aria-hidden="true" />
                 </div>
-                <span id={`${autoId}-add`} className={styles.addLabel}>
-                  {messages.addImage}
+              )}
+            </motion.div>
+            {/* Outside the role=button tile: its text would otherwise count as part of the
+                tile's visible label and trip label-content-name-mismatch. */}
+            {error && !hasPreview && (
+              <div
+                className={styles.errorOverlay}
+                id={`${autoId}-error`}
+                role="alert"
+                aria-live="assertive"
+              >
+                <span className={styles.errorIcon} aria-hidden="true">
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 12 12"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                  >
+                    <path d="M2 2l8 8M10 2l-8 8" />
+                  </svg>
                 </span>
+                <span className={styles.errorText}>{error}</span>
               </div>
             )}
-          </motion.div>
-          {/* Outside the role=button tile: its text would otherwise count as part of the
-              tile's visible label and trip label-content-name-mismatch. */}
-          {error && !hasPreview && (
-            <div
-              className={styles.errorOverlay}
-              id={`${autoId}-error`}
-              role="alert"
-              aria-live="assertive"
-            >
-              <span className={styles.errorIcon} aria-hidden="true">
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 12 12"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                >
-                  <path d="M2 2l8 8M10 2l-8 8" />
-                </svg>
+            {disabled && disabledReason && (
+              <span className={styles.lockIcon} aria-hidden="true">
+                <Lock size={12} aria-hidden="true" />
               </span>
-              <span className={styles.errorText}>{error}</span>
+            )}
+          </div>
+
+          <input
+            ref={inputRef}
+            type="file"
+            accept={accept}
+            disabled={disabled}
+            required={required}
+            onChange={handleInputChange}
+            className={styles.hiddenInput}
+            tabIndex={-1}
+            aria-hidden="true"
+            id={`${autoId}-input`}
+          />
+
+          {(label || hint || (error && hasPreview)) && (
+            <div className={styles.meta}>
+              {label && (
+                <span id={`${autoId}-label`} className={styles.label}>
+                  {label}
+                  {required && (
+                    <span className={styles.required} aria-hidden="true">
+                      {" "}
+                      *
+                    </span>
+                  )}
+                  {showOptional && !required && (
+                    <span className={styles.optional}> {messages.optional}</span>
+                  )}
+                </span>
+              )}
+              {error && hasPreview ? (
+                <span id={`${autoId}-error`} className={styles.hintError}>
+                  {error}
+                </span>
+              ) : (
+                hint && <span className={styles.hint}>{hint}</span>
+              )}
             </div>
           )}
         </div>
-
-        <input
-          ref={inputRef}
-          type="file"
-          accept={accept}
-          disabled={disabled}
-          onChange={handleInputChange}
-          className={styles.hiddenInput}
-          tabIndex={-1}
-          aria-hidden="true"
-          id={`${autoId}-input`}
-        />
-
-        {(label || hint || (error && hasPreview)) && (
-          <div className={styles.meta}>
-            {label && (
-              <span id={`${autoId}-label`} className={styles.label}>
-                {label}
-              </span>
-            )}
-            {error && hasPreview ? (
-              <span id={`${autoId}-error`} className={styles.hintError}>
-                {error}
-              </span>
-            ) : (
-              hint && <span className={styles.hint}>{hint}</span>
-            )}
-          </div>
-        )}
-      </div>
+      </DisabledTooltip>
     );
   }
 );
