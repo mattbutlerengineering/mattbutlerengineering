@@ -16,7 +16,7 @@ Default, hover, focus, disabled (`disabledReason` shows a lock and tooltip), rea
 
 ## Accessibility
 
-- The field is `type="text"` with `inputMode` numeric for whole-number steps and decimal for fractional steps; it is not a native spinbutton, and no `role="spinbutton"` or `aria-valuenow` is set.
+- The field is `type="text"` with `role="spinbutton"`, `aria-valuenow`, `aria-valuemin` / `aria-valuemax` when set, and `inputMode` numeric for whole-number steps and decimal for fractional steps.
 - The steppers are `type="button"` with `aria-label` from the locale messages (decrease, increase) and are not tab stops (`tabIndex=-1`).
 - Keyboard (from JSDoc): ArrowUp and ArrowDown step the value.
 - `onChange` fires on commit (blur), a stepper press or an arrow key, not for each keystroke; typed text is snapped to the `step` grid and clamped to `min` and `max`.
@@ -36,7 +36,6 @@ Sizes `small`, `default`, `large`; the `large` stepper is 44px wide. Use a fract
 
 ## Gaps
 
-- No `role="spinbutton"` or `aria-valuenow`; assistive tech reads a plain text field.
 - No announcement when a typed value is clamped or snapped on blur.
 - No 44px touch floor for the `small` and `default` sizes found in its CSS (only `large` sets a 44px stepper width; ADR-054 covers Button, Input, IconButton).
 - The steppers are not keyboard reachable; only the arrow keys step.
