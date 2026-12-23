@@ -87,3 +87,13 @@ export function redactSignal(value: unknown): unknown {
 
   return value;
 }
+
+/**
+ * The request path with the query string and fragment removed. Guest
+ * capability tokens (manage / waitlist-status / unsubscribe) travel in
+ * `?token=` and are single base64url blobs that no redaction pattern can
+ * recognise, so the query must never reach a Sentry tag, breadcrumb or context.
+ */
+export function pathOnly(url: string): string {
+  return url.split(/[?#]/)[0] ?? "";
+}
