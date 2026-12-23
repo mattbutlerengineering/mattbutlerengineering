@@ -15,6 +15,7 @@ export const useTables = createQueryHook<Table[], UseTablesParams>({
     const response = await api.tables.list(params ?? {});
     return response.data;
   },
+  getEnabled: (params) => Boolean(params?.venueId),
 });
 
 /** Transitions a table's operational status (`AVAILABLE` / `OCCUPIED` / `DIRTY` / `READY`). */
