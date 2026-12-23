@@ -257,10 +257,10 @@ const HOSPITALITY_NARROW_RULES = [
     domains: ["i18n"],
   },
   { pattern: /^apps\/hospitality\/e2e\/fixtures\/chat-stream\//, domains: ["chat"] },
-  // testIgnored specs/harnesses and lint-only configs (never executed by e2e.yml)
+  // testIgnored specs/harnesses, visual-only configs, build scripts, and lint-only configs (never executed by e2e.yml)
   {
     pattern:
-      /^apps\/hospitality\/(e2e\/(journeys\/|screenshots\/|fixtures\/visual\/|helpers\/visual-capture\.ts$|visual\.spec\.ts$|chat-visual\.spec\.ts$|responsive-.*|workflow-coverage\.test\.ts$|fixtures\/.*\.test\.tsx?$)|eslint\.config\.js$|eslint-suppressions\.json$)/,
+      /^apps\/hospitality\/(e2e\/(journeys\/|screenshots\/|fixtures\/visual\/|helpers\/visual-capture\.ts$|visual\.spec\.ts$|chat-visual\.spec\.ts$|responsive-.*|workflow-coverage\.test\.ts$|fixtures\/.*\.test\.tsx?$)|playwright\.(visual|noise-floor)\.config\.ts$|scripts\/|eslint\.config\.js$|eslint-suppressions\.json$)/,
     domains: ["core"],
   },
   // Chat constants and timeline utils
@@ -385,6 +385,18 @@ const HOSPITALITY_BACKEND_PREFIXES = [
 ];
 
 const MARKETING_NARROW_RULES = [
+  // testIgnored visual specs/assets, visual-only configs, and lint-only configs (never executed by e2e.yml)
+  {
+    pattern:
+      /^apps\/marketing\/(e2e\/(visual\.spec\.ts$|screenshots\/|fixtures\/visual\/|noise-floor-perturbation\.css$|ui-quality\.capture\.ts$|workflow-coverage\.test\.ts$)|playwright\.(visual|noise-floor)\.config\.ts$|eslint\.config\.js$|eslint-suppressions\.json$)/,
+    domains: ["core"],
+  },
+  { pattern: /^apps\/marketing\/src\/data\/ai-health\.ts$/, domains: ["ai-health", "status"] },
+  {
+    pattern: /^apps\/marketing\/src\/data\/ai-health-trends\.ts$/,
+    domains: ["ai-health", "observability"],
+  },
+  { pattern: /^apps\/marketing\/public\/(sitemap\.xml|robots\.txt)$/, domains: ["seo"] },
   { pattern: /^apps\/marketing\/src\/pages\/StatusPage/, domains: ["status"] },
   { pattern: /^apps\/marketing\/src\/pages\/AiHealthPage/, domains: ["ai-health"] },
   {
