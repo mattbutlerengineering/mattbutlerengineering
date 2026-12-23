@@ -1,6 +1,6 @@
 # AI Tooling Workflow Audit
 
-**Date:** 2026-06-25
+**Date:** 2026-12-23
 **Source:** [`mattbutlerengineering/ai-tooling`](https://github.com/mattbutlerengineering/ai-tooling) — STACK.md + WORKFLOW.md
 **Adoption gate:** Run `/evaluate-tool <repo-url>` before adopting any new tool, skill, or MCP server.
 
@@ -11,10 +11,19 @@
 | Metric                  | Value |
 | ----------------------- | ----- |
 | STACK recommended tools | 31    |
-| Installed (any form)    | 22    |
-| Coverage                | 71%   |
-| Genuine gaps            | 6     |
-| Redundancies / overlaps | 3     |
+| Installed (any form)    | 24    |
+| Coverage                | 77%   |
+| Genuine gaps            | 4     |
+| Redundancies / overlaps | 2     |
+
+### Shipped Context & Tooling Controls (since 2026-06-25)
+
+- **`bashOutputMaxChars: 8000`** in `.claude/settings.json` (`#11365`) caps oversized shell tool output before it enters prompt context.
+- **Lean `.mcp.json`** (`#11000`): trimmed to `sentry` (`@sentry/mcp-server@4.8.0`) and `playwright` (`@playwright/mcp@0.0.87`), removing duplicate `github` and unused project MCP entries (`semgrep` runs via `.husky/pre-commit` CLI; Langfuse runs via SDK/API).
+- **User-level context-trimming controls:** `skillListingMaxDescChars: 250` + `skillOverrides` trim skill-listing overhead.
+- **Consolidated `PostToolUse` hook:** `.claude/hooks/post-edit.sh` replaces fragmented per-check edit hooks.
+- **Stryker mutation testing active:** `stryker.config.mjs`, `stryker.agent.config.mjs`, `stryker.reservations.config.mjs`, `.github/workflows/mutation-testing.yml`, and `scripts/collect-mutation-score.mjs` (plus `patches/@stryker-mutator__vitest-runner@10.1.1.patch`).
+- **`claude-code-action` active:** `.github/workflows/claude.yml` is present for async `@claude` PR/issue review.
 
 ---
 
@@ -45,41 +54,37 @@
 
 ### Project-level MCP servers (`.mcp.json`)
 
-| Server         | Purpose                           | Notes                                                    |
-| -------------- | --------------------------------- | -------------------------------------------------------- |
-| `semgrep`      | Security scanning (SAST)          | Project-specific; covers supply-chain rule               |
-| `langfuse`     | LLM observability + cost tracking | Covers Observability STACK requirement                   |
-| `root-signals` | Eval quality signals              | Project-specific                                         |
-| `github`       | GitHub API                        | Duplicates global `github` plugin                        |
-| `sentry`       | Error monitoring                  | Covers error monitoring requirement                      |
-| `playwright`   | Browser automation                | Duplicates global `playwright` plugin (see Redundancies) |
-| `stripe`       | Stripe API                        | Project-specific (conditional)                           |
+| Server       | Package / Version          | Purpose            | Notes                                                      |
+| ------------ | -------------------------- | ------------------ | ---------------------------------------------------------- |
+| `sentry`     | `@sentry/mcp-server@4.8.0` | Error monitoring   | Covers error monitoring requirement                        |
+| `playwright` | `@playwright/mcp@0.0.87`   | Browser automation | Canonical source; keep global `playwright` plugin disabled |
+
+> `#11000` removed `github`, `semgrep`, `langfuse`, `root-signals`, and `stripe` from `.mcp.json`. SAST runs via the `semgrep` CLI in `.husky/pre-commit`, and LLM tracing runs via the Langfuse SDK/API.
 
 ### Project-level skills (`.claude/skills/`)
 
-| Skill                               | STACK stage                                        |
-| ----------------------------------- | -------------------------------------------------- |
-| `caveman`                           | Implement (Cost Efficiency — Layer 2 prose output) |
-| `graphify`                          | Plan (deep structural analysis)                    |
-| `tdd`                               | Implement + Verify                                 |
-| `implement-queue`                   | Ship + Outer Loop (monorepo-specific)              |
-| `site-audit`                        | Outer Loop (monorepo-specific)                     |
-| `ci-monitor`                        | Ship (monorepo-specific)                           |
-| `sentry-triage`                     | Outer Loop / Reflect                               |
-| `learning-loop`                     | Outer Loop / Reflect                               |
-| `progress-tracker`                  | Outer Loop / Reflect                               |
-| `to-issues`                         | Decompose                                          |
-| `improve`                           | Review                                             |
-| `improve-codebase-architecture`     | Architect                                          |
-| `diagnose`                          | Verify                                             |
-| `revert-rca-loop`                   | Reflect                                            |
-| `triage`                            | Discover                                           |
-| `decompose`                         | Decompose                                          |
-| `gotcha-harvest`                    | Reflect                                            |
-| `grill-with-docs`                   | Discover / Plan                                    |
-| `new-adr`                           | Architect                                          |
-| `perf-budget`                       | Verify                                             |
-| `new-service` / `new-service-route` | Architect                                          |
+The repo ships 18 project-level skills in `.claude/skills/`, and enables the `idea-to-prod@skills` plugin in `.claude/settings.json` (`extraKnownMarketplaces.skills`):
+
+| Skill                           | STACK stage                               |
+| ------------------------------- | ----------------------------------------- |
+| `chaos-agent`                   | Verify / Outer Loop (synthetic bug audit) |
+| `ci-monitor`                    | Ship (monorepo-specific)                  |
+| `claude-automation-recommender` | Reflect / Meta-audit                      |
+| `claude-md-improver`            | Reflect / Meta-audit                      |
+| `decompose`                     | Decompose                                 |
+| `dep-bump`                      | Maintenance / Dependencies                |
+| `ideate`                        | Discover                                  |
+| `langfuse-triage`               | Outer Loop / Observability                |
+| `learning-loop`                 | Outer Loop / Reflect                      |
+| `local-ci-precheck`             | Verify (local mirror of `static-checks`)  |
+| `md-audit`                      | Review / Docs audit                       |
+| `optimize-implement-queue`      | Ship / Outer Loop                         |
+| `progress-tracker`              | Outer Loop / Reflect                      |
+| `prune-tests`                   | Verify / Maintenance                      |
+| `revert-rca-loop`               | Reflect                                   |
+| `sentry-triage`                 | Outer Loop / Reflect                      |
+| `ship-pr`                       | Ship                                      |
+| `site-audit`                    | Outer Loop (monorepo-specific)            |
 
 ---
 
@@ -87,35 +92,35 @@
 
 ### Inner Loop
 
-| Stage         | STACK Tool                                 | Status              | Notes                                                                                               |
-| ------------- | ------------------------------------------ | ------------------- | --------------------------------------------------------------------------------------------------- |
-| **Plan**      | context7                                   | INSTALLED           |                                                                                                     |
-|               | GSD / superpowers                          | INSTALLED           | superpowers includes GSD                                                                            |
-|               | feature-dev                                | INSTALLED           |                                                                                                     |
-|               | github-mcp-server                          | INSTALLED           | global plugin + `.mcp.json` entry (duplicate — see Redundancies)                                    |
-|               | graphify                                   | INSTALLED           | project skill                                                                                       |
-|               | codegraph                                  | MISSING             | not installed; graphify covers deep analysis but codegraph adds live always-on indexing             |
-|               | markitdown                                 | MISSING             | no PDF/Office-to-Markdown converter                                                                 |
-| **Implement** | caveman                                    | INSTALLED           | project skill                                                                                       |
-|               | mattpocock/skills                          | INSTALLED           | global skill collection                                                                             |
-|               | agent-skills                               | MISSING             | addyosmani/agent-skills — `/spec → /ship` lifecycle; ships `documentation-and-adrs`                 |
-|               | headroom                                   | MISSING             | Layer-1 tool-output compression (60–95%); caveman covers Layer-2 prose but not tool output          |
-|               | claude-squad                               | MISSING             | parallel session TUI; implement-queue workers use `mbe agent run` instead                           |
-|               | beads                                      | MISSING             | work-coordination ledger; overlap risk given `implement-queue` already prevents duplicate effort    |
-| **Verify**    | playwright                                 | INSTALLED           | global plugin + `.mcp.json` (redundant — see Redundancies)                                          |
-|               | stryker-js                                 | MISSING             | mutation testing; referenced in issue #2526 W5 as a deliberate gap                                  |
-|               | superpowers verification-before-completion | INSTALLED           | part of superpowers plugin                                                                          |
-|               | web-quality-skills                         | INSTALLED (partial) | `perf-budget`, `site-audit` cover some; full `addyosmani/web-quality-skills` not installed globally |
-| **Review**    | code-review                                | INSTALLED           |                                                                                                     |
-|               | pr-review-toolkit                          | INSTALLED           |                                                                                                     |
-|               | security-guidance                          | INSTALLED           | first-party security review                                                                         |
-|               | trailofbits/skills                         | MISSING             | professional security audit; STACK Tier 2 (REVIEW, not run hands-on)                                |
-| **Ship**      | commit-commands                            | INSTALLED           |                                                                                                     |
-|               | claude-code-action                         | MISSING             | `@claude` in PRs/issues for async review; `.github/workflows/claude.yml` not present                |
-|               | resolving-merge-conflicts                  | INSTALLED           | mattpocock/skills includes this                                                                     |
-| **Reflect**   | claude-reflect                             | INSTALLED           |                                                                                                     |
-|               | claude-mem                                 | INSTALLED           |                                                                                                     |
-|               | documentation-and-adrs                     | MISSING             | ships in agent-skills (not installed); ADR workflow handled by `new-adr` skill instead              |
+| Stage         | STACK Tool                                 | Status              | Notes                                                                                                                                                                              |
+| ------------- | ------------------------------------------ | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Plan**      | context7                                   | INSTALLED           |                                                                                                                                                                                    |
+|               | GSD / superpowers                          | INSTALLED           | superpowers includes GSD                                                                                                                                                           |
+|               | feature-dev                                | INSTALLED           |                                                                                                                                                                                    |
+|               | github-mcp-server                          | INSTALLED           | global plugin only; duplicate `.mcp.json` entry removed in `#11000`                                                                                                                |
+|               | graphify                                   | INSTALLED           | project skill                                                                                                                                                                      |
+|               | codegraph                                  | MISSING             | not installed; graphify covers deep analysis but codegraph adds live always-on indexing                                                                                            |
+|               | markitdown                                 | MISSING             | no PDF/Office-to-Markdown converter                                                                                                                                                |
+| **Implement** | caveman                                    | INSTALLED           | project skill                                                                                                                                                                      |
+|               | mattpocock/skills                          | INSTALLED           | global skill collection                                                                                                                                                            |
+|               | agent-skills                               | MISSING             | addyosmani/agent-skills — `/spec → /ship` lifecycle; ships `documentation-and-adrs`                                                                                                |
+|               | headroom                                   | DEFERRED (Low)      | `bashOutputMaxChars: 8000` (`#11365`) + `skillListingMaxDescChars: 250` cap Layer-1 bloat; revisit only after `#13267`                                                             |
+|               | claude-squad                               | MISSING             | parallel session TUI; implement-queue workers use `mbe agent run` instead                                                                                                          |
+|               | beads                                      | MISSING             | work-coordination ledger; overlap risk given `implement-queue` already prevents duplicate effort                                                                                   |
+| **Verify**    | playwright                                 | INSTALLED           | `.mcp.json` (`@playwright/mcp@0.0.87`); global plugin disabled (see Redundancies)                                                                                                  |
+|               | stryker-js                                 | INSTALLED           | active via `stryker.config.mjs`, `stryker.agent.config.mjs`, `stryker.reservations.config.mjs`, `.github/workflows/mutation-testing.yml`, and `scripts/collect-mutation-score.mjs` |
+|               | superpowers verification-before-completion | INSTALLED           | part of superpowers plugin                                                                                                                                                         |
+|               | web-quality-skills                         | INSTALLED (partial) | `perf-budget`, `site-audit` cover some; full `addyosmani/web-quality-skills` not installed globally                                                                                |
+| **Review**    | code-review                                | INSTALLED           |                                                                                                                                                                                    |
+|               | pr-review-toolkit                          | INSTALLED           |                                                                                                                                                                                    |
+|               | security-guidance                          | INSTALLED           | first-party security review                                                                                                                                                        |
+|               | trailofbits/skills                         | MISSING             | professional security audit; STACK Tier 2 (REVIEW, not run hands-on)                                                                                                               |
+| **Ship**      | commit-commands                            | INSTALLED           |                                                                                                                                                                                    |
+|               | claude-code-action                         | INSTALLED           | `.github/workflows/claude.yml` present for async `@claude` PR/issue review                                                                                                         |
+|               | resolving-merge-conflicts                  | INSTALLED           | mattpocock/skills includes this                                                                                                                                                    |
+| **Reflect**   | claude-reflect                             | INSTALLED           |                                                                                                                                                                                    |
+|               | claude-mem                                 | INSTALLED           |                                                                                                                                                                                    |
+|               | documentation-and-adrs                     | MISSING             | ships in agent-skills (not installed); ADR workflow handled by `new-adr` skill instead                                                                                             |
 
 ### Outer Loop
 
@@ -133,16 +138,16 @@
 
 ### Cross-Cutting
 
-| Area                                        | STACK Tool           | Status    | Notes                                                     |
-| ------------------------------------------- | -------------------- | --------- | --------------------------------------------------------- |
-| **Cost Efficiency — prose (Layer 2)**       | caveman              | INSTALLED | ~60-75% output reduction                                  |
-| **Cost Efficiency — tool output (Layer 1)** | headroom             | MISSING   | 60-95% tool-output compression; no Layer-1 tool installed |
-| **Observability — live**                    | abtop                | MISSING   | real-time TUI; not installed                              |
-| **Observability — historical**              | ccusage              | MISSING   | session cost reports; Langfuse partially covers this      |
-| **Observability — LLM tracing**             | langfuse             | PARTIAL   | public API only, no MCP server; agent sessions are traced |
-| **Security — skill supply-chain**           | SkillSpector         | MISSING   | conditional; relevant now that skill ecosystem is growing |
-| **Memory**                                  | claude-mem           | INSTALLED | primary memory system                                     |
-|                                             | OMEGA (omega-memory) | REDUNDANT | see Redundancies; W4 in #2526 tracks formal retirement    |
+| Area                                        | STACK Tool           | Status         | Notes                                                                                                                                                                    |
+| ------------------------------------------- | -------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Cost Efficiency — prose (Layer 2)**       | caveman              | INSTALLED      | ~60-75% output reduction                                                                                                                                                 |
+| **Cost Efficiency — tool output (Layer 1)** | headroom             | DEFERRED (Low) | `bashOutputMaxChars: 8000` (`#11365`) + `skillListingMaxDescChars: 250` + `skillOverrides` cover baseline cap; revisit only if `#13267` shows remaining Layer-1 overhead |
+| **Observability — live**                    | abtop                | MISSING        | real-time TUI; not installed                                                                                                                                             |
+| **Observability — historical**              | ccusage              | MISSING        | session cost reports; Langfuse partially covers this                                                                                                                     |
+| **Observability — LLM tracing**             | langfuse             | PARTIAL        | public API only, no MCP server; agent sessions are traced                                                                                                                |
+| **Security — skill supply-chain**           | SkillSpector         | MISSING        | conditional; relevant now that skill ecosystem is growing                                                                                                                |
+| **Memory**                                  | claude-mem           | INSTALLED      | primary memory system                                                                                                                                                    |
+|                                             | OMEGA (omega-memory) | REDUNDANT      | see Redundancies; W4 in #2526 tracks formal retirement                                                                                                                   |
 
 ---
 
@@ -155,12 +160,9 @@
 
 WORKFLOW.md says: "Multiple tools solving the same problem." The global plugin is disabled, so no functional conflict today, but the double entry creates confusion. **Recommendation:** keep `.mcp.json` as the canonical source; confirm the global plugin stays disabled.
 
-### 2. `github` MCP registered twice
+### 2. `github` MCP registered twice — Resolved (`#11000`)
 
-- `github@claude-plugins-official` (global plugin, **enabled**)
-- `.mcp.json` entry `github: npx -y @modelcontextprotocol/server-github` (project-level)
-
-Two separate GitHub MCP server binaries (`@modelcontextprotocol/server-github` vs Copilot MCP at `https://api.githubcopilot.com/mcp/`) loaded simultaneously. These aren't strictly identical — the Copilot endpoint from STACK adds code-search; the `@modelcontextprotocol/server-github` is the OSS community version. But both answer GitHub API calls. **Recommendation:** evaluate whether both are providing distinct value; if not, consolidate to one.
+Removed from `.mcp.json` in `#11000` alongside unused project MCP servers (`semgrep`, `langfuse`, `root-signals`, `stripe`). `.mcp.json` now contains only `sentry` and `playwright`.
 
 ### 3. OMEGA memory vs claude-mem
 
@@ -173,14 +175,14 @@ WORKFLOW.md anti-pattern: _"Multiple tools solving the same problem — e.g., bo
 
 ## Genuine Gaps (prioritized)
 
-| Priority | Gap                                           | STACK Stage         | Effort | Notes                                                                                                       |
-| -------- | --------------------------------------------- | ------------------- | ------ | ----------------------------------------------------------------------------------------------------------- |
-| **1**    | `headroom` (Layer-1 tool-output compression)  | Implement           | Low    | pip/npm install; fills the only Layer-1 slot; caveman covers Layer-2 already                                |
-| **2**    | `agent-skills` (addyosmani/agent-skills)      | Implement + Reflect | Low    | also delivers `documentation-and-adrs` skill                                                                |
-| **3**    | `claude-code-action` (async `@claude` in PRs) | Ship                | Medium | requires `.github/workflows/claude.yml`; adds async PR review                                               |
-| **4**    | `stryker-js` mutation testing                 | Verify              | Medium | W5 in #2526; mutation score as sensor                                                                       |
-| **5**    | `codegraph`                                   | Plan                | Medium | always-on code graph; trial with kill-switch per #2526 W8                                                   |
-| **6**    | `abtop` / `ccusage`                           | Observability       | Low    | real-time + historical cost monitoring; Langfuse covers LLM-layer tracing but not per-session CLI summaries |
+| Priority | Gap                                          | STACK Stage         | Effort | Notes                                                                                                                                                                                          |
+| -------- | -------------------------------------------- | ------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1**    | `agent-skills` (addyosmani/agent-skills)     | Implement + Reflect | Low    | also delivers `documentation-and-adrs` skill                                                                                                                                                   |
+| **2**    | `codegraph`                                  | Plan                | Medium | always-on code graph; revisit only after `#13267` session token audit establishes exploration share                                                                                            |
+| **3**    | `abtop` / `ccusage`                          | Observability       | Low    | real-time + historical cost monitoring; Langfuse covers LLM-layer tracing but not per-session CLI summaries                                                                                    |
+| **Low**  | `headroom` (Layer-1 tool-output compression) | Implement           | Low    | downgraded/deferred: `bashOutputMaxChars: 8000` (`#11365`) + `skillListingMaxDescChars: 250` + `skillOverrides` already cap Layer-1 output; revisit only if `#13267` proves remaining overhead |
+
+> **Closed since 2026-06-25:** `stryker-js` (active via `stryker*.config.mjs`, `.github/workflows/mutation-testing.yml`, `scripts/collect-mutation-score.mjs`) and `claude-code-action` (`.github/workflows/claude.yml` active).
 
 **Not gaps (covered by alternatives):**
 
@@ -197,13 +199,13 @@ Per WORKFLOW.md's checklist:
 
 | Loop                                     | Status    | Notes                                                                            |
 | ---------------------------------------- | --------- | -------------------------------------------------------------------------------- |
-| Coverage gating in CI                    | PARTIAL   | Tests run in CI but no hard coverage gate enforced                               |
+| Coverage gating in CI                    | INSTALLED | `scripts/check-coverage-ratchet.mjs` runs inside `repo-audit`                    |
 | PR acceptance rate tracking              | INSTALLED | `.claude/acmm/report.md` tracks agent PR outcomes (section: "Agent PR outcomes") |
 | Flaky test detection                     | PARTIAL   | `learning-loop` skill tracks CI flake rate; no weekly automated scrub            |
 | Error monitoring → auto-issue creation   | INSTALLED | Sentry MCP + `sentry-triage` skill                                               |
 | Merge conflict frequency                 | MISSING   | not tracked                                                                      |
 | AI code churn rate (% rewritten ≤7 days) | MISSING   | W6 in #2526                                                                      |
-| Mutation score sensor                    | MISSING   | W5 in #2526                                                                      |
+| Mutation score sensor                    | INSTALLED | `scripts/collect-mutation-score.mjs` + `.github/workflows/mutation-testing.yml`  |
 | PR acceptance rate by category           | MISSING   | ACMM tracks aggregate; no category breakdown                                     |
 
 ---
@@ -225,12 +227,18 @@ The marketplace entry is added to `extraKnownMarketplaces` in `~/.claude/setting
 
 ---
 
+## Tool Evaluation Verdicts
+
+| Tool                                                                                    | Date       | Verdict  | Rationale                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| --------------------------------------------------------------------------------------- | ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`cloudspannerecosystem/spannercg`](https://github.com/cloudspannerecosystem/spannercg) | 2026-12-23 | **SKIP** | (1) **Repo scale (~336k–344k source TS/TSX LOC):** independent benchmarks at this scale show a +8–24% median token increase rather than net savings. (2) **CCR & `PRODUCT.md` guardrails:** CCR cloud sessions lack Docker for local Spanner Omni, and provisioning Cloud Spanner violates `PRODUCT.md` ("no new paid infra / no multi-cloud"). (3) **License:** Spanner Omni Developer Edition is restricted to non-commercial / non-production use only. (4) **No branch/worktree/dirty-diff awareness:** does not track concurrent branches, worktrees (`.claude/worktrees/`), or uncommitted diffs. |
+
+---
+
 ## Next Actions
 
-1. **Fix Redundancy 3 (OMEGA vs claude-mem)** — W4 in #2526; open ADR-012, retire OMEGA hooks from `~/.claude/settings.json`. `ready-for-human`.
-2. **Install `headroom`** — fills Layer-1 tool-output compression gap (highest token-efficiency ROI). File as `ready` issue.
-3. **Install `agent-skills`** — delivers `/spec → /ship` lifecycle + `documentation-and-adrs`. File as `ready` issue.
-4. **Add `claude-code-action` workflow** — async `@claude` in PRs. File as `ready` issue.
-5. **Activate `stryker-js`** — W5 in #2526. File as `ready` issue.
-6. **Consolidate duplicate `github` MCP** — evaluate which server is providing distinct value.
-7. **Resolve `playwright` double-registration** — confirm global plugin stays disabled; keep `.mcp.json` as canonical.
+1. **Audit session token spend (`#13267`)** — measure exploration vs. edit/test/typecheck retry spend before trialing `typescript-lsp`, `codegraph`, or revisiting `headroom`.
+2. **Benchmark `tsgo` (`#13266`)** — evaluate deterministic wall-clock wins for workspace `typecheck` and `.claude/hooks/pre-push-typecheck.sh`.
+3. **Fix Redundancy 3 (OMEGA vs claude-mem)** — W4 in #2526; open ADR-012, retire OMEGA hooks from `~/.claude/settings.json`. `ready-for-human`.
+4. **Resolve `playwright` double-registration** — confirm global plugin stays disabled; keep `.mcp.json` (`@playwright/mcp@0.0.87`) as canonical.
+5. **Evaluate `agent-skills`** — only if needed alongside `idea-to-prod@skills` and existing repo skills.
