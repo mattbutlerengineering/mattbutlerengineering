@@ -425,6 +425,27 @@ describe("Deposit API routes", () => {
       expect(mockDepositDb.findMany).not.toHaveBeenCalled();
     });
 
+    it.each(["not-a-date", "2026-01-25T10:00:00Z", "2026-02-31"])(
+      "returns 400 Problem Details for invalid date '%s' without querying deposits (#13324)",
+      async (badDate) => {
+        const response = await app.inject({
+          method: "GET",
+          url: `${DEPOSITS_URL}?venueId=${VENUE_ID}&date=${encodeURIComponent(badDate)}`,
+          headers: { authorization: ADMIN_TOKEN },
+        });
+
+        expect(response.statusCode).toBe(400);
+        const body = JSON.parse(response.body) as {
+          status: number;
+          title: string;
+          detail: string;
+        };
+        expect(body).toMatchObject({ status: 400, title: "Bad Request" });
+        expect(body.detail).toMatch(/date/i);
+        expect(mockDepositDb.findMany).not.toHaveBeenCalled();
+      }
+    );
+
     it("runs inside the requested venue's context (ADR-026)", async () => {
       const observed: { current: string | null | undefined } = { current: undefined };
       mockDepositDb.findMany.mockImplementationOnce(async () => {
