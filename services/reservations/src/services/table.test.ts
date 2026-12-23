@@ -13,7 +13,9 @@ vi.mock("./database.js", async () => {
         delete: vi.fn(),
         count: vi.fn(),
       },
+      tableCombination: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
       reservation: { findFirst: vi.fn() },
+      reservationTimeUpgradeAuthorization: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
       tableEvent: { create: vi.fn() },
     },
   });
@@ -515,11 +517,53 @@ describe("tableService", () => {
         tableService.updateStatus("table-1", "OCCUPIED", "user-9", null, reservationId)
       ).rejects.toThrow(TableConcurrentUpdateError);
       expect(prisma.reservation.findFirst).toHaveBeenCalledWith({
-        where: { id: reservationId, tableId: "table-1", venueId: "venue-1", status: "CONFIRMED" },
+        where: {
+          id: reservationId,
+          OR: [
+            { tableId: "table-1" },
+            { combination: { members: { some: { tableId: "table-1" } } } },
+          ],
+          venueId: "venue-1",
+          status: "CONFIRMED",
+        },
         select: { id: true },
       });
       expect(prisma.table.updateMany).not.toHaveBeenCalled();
       expect(prisma.tableEvent.create).not.toHaveBeenCalled();
+    });
+
+    it("allows seating a non-anchor member table of a TableCombination reservation", async () => {
+      vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(
+        makePrismaTable({ id: "table-2", status: "AVAILABLE" }) as never
+      );
+      vi.mocked(prisma.reservation.findFirst).mockResolvedValueOnce({ id: "res-combo" } as never);
+      vi.mocked(prisma.table.updateMany).mockResolvedValueOnce({ count: 1 } as never);
+      vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(
+        makePrismaTable({ id: "table-2", status: "OCCUPIED" }) as never
+      );
+
+      const result = await tableService.updateStatus(
+        "table-2",
+        "OCCUPIED",
+        "user-9",
+        null,
+        "res-combo"
+      );
+
+      expect(result!.status).toBe("OCCUPIED");
+      expect(prisma.reservation.findFirst).toHaveBeenCalledWith({
+        where: {
+          id: "res-combo",
+          OR: [
+            { tableId: "table-2" },
+            { combination: { members: { some: { tableId: "table-2" } } } },
+          ],
+          venueId: "venue-1",
+          status: "CONFIRMED",
+        },
+        select: { id: true },
+      });
+      expect(prisma.tableEvent.create).toHaveBeenCalledTimes(1);
     });
     it("throws TableConcurrentUpdateError when the compare-and-set loses the race", async () => {
       vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(
@@ -758,6 +802,45 @@ describe("tableService", () => {
       vi.mocked(prisma.table.delete).mockRejectedValueOnce(new Error("FK constraint") as never);
 
       await expect(tableService.delete("table-1")).rejects.toThrow("FK constraint");
+    });
+
+    it("deactivates containing table combinations and deletes the table inside one transaction", async () => {
+      vi.mocked(prisma.tableCombination.updateMany).mockResolvedValueOnce({ count: 1 } as never);
+      vi.mocked(prisma.table.delete).mockResolvedValueOnce(undefined as never);
+
+      const result = await tableService.delete("table-1");
+
+      expect(result).toBe(true);
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(prisma.tableCombination.updateMany).toHaveBeenCalledWith({
+        where: { members: { some: { tableId: "table-1" } } },
+        data: { isActive: false },
+      });
+      expect(
+        vi.mocked(prisma.tableCombination.updateMany).mock.invocationCallOrder[0]!
+      ).toBeLessThan(vi.mocked(prisma.table.delete).mock.invocationCallOrder[0]!);
+    });
+
+    it("runs combination deactivation on the transaction client so delete failures roll it back", async () => {
+      const txDeactivate = vi.fn().mockResolvedValue({ count: 1 });
+      const txDelete = vi.fn().mockRejectedValue(new Error("FK constraint"));
+      vi.mocked(prisma.$transaction).mockImplementationOnce((async (
+        fn: (tx: unknown) => Promise<unknown>
+      ) =>
+        fn({
+          $executeRaw: vi.fn().mockResolvedValue(0),
+          $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+          tableCombination: { updateMany: txDeactivate },
+          table: { delete: txDelete },
+        })) as never);
+
+      await expect(tableService.delete("table-1")).rejects.toThrow("FK constraint");
+      expect(txDeactivate).toHaveBeenCalledWith({
+        where: { members: { some: { tableId: "table-1" } } },
+        data: { isActive: false },
+      });
+      expect(txDelete).toHaveBeenCalledWith({ where: { id: "table-1" } });
+      expect(prisma.tableCombination.updateMany).not.toHaveBeenCalled();
     });
   });
 });

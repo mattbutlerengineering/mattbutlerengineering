@@ -235,7 +235,7 @@ export const tableService = {
           !(await tx.reservation.findFirst({
             where: {
               id: reservationId,
-              tableId: id,
+              OR: [{ tableId: id }, { combination: { members: { some: { tableId: id } } } }],
               venueId: current.venueId,
               status: "CONFIRMED",
             },
@@ -271,13 +271,15 @@ export const tableService = {
 
   async delete(id: string): Promise<boolean> {
     try {
-      if (prisma.tableCombination) {
-        await prisma.tableCombination.updateMany({
-          where: { members: { some: { tableId: id } } },
-          data: { isActive: false },
-        });
-      }
-      await prisma.table.delete({ where: { id } });
+      await inVenueTransaction(prisma, getCurrentVenueId(), async (tx) => {
+        if (tx.tableCombination) {
+          await tx.tableCombination.updateMany({
+            where: { members: { some: { tableId: id } } },
+            data: { isActive: false },
+          });
+        }
+        await tx.table.delete({ where: { id } });
+      });
       return true;
     } catch (err: unknown) {
       if (isPrismaNotFound(err)) return false;
