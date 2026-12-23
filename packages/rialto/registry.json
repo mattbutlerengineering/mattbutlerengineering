@@ -25,6 +25,18 @@
           "default": "[]"
         },
         {
+          "name": "openIds",
+          "type": "string[] | undefined",
+          "required": false,
+          "description": "Controlled list of open item `id`s. Omit to let `Accordion` manage state via `defaultOpen`."
+        },
+        {
+          "name": "onOpenChange",
+          "type": "((openIds: string[]) => void) | undefined",
+          "required": false,
+          "description": "Called with the next list of open item `id`s when a section is toggled."
+        },
+        {
           "name": "headingLevel",
           "type": "\"h2\" | \"h3\" | \"h4\" | \"h5\" | \"h6\" | undefined",
           "required": false,

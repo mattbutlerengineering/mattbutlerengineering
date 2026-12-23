@@ -51,6 +51,10 @@ export interface AccordionProps {
   /** Allow multiple items open at once */
   multiple?: boolean;
   defaultOpen?: string[];
+  /** Controlled list of open item `id`s. Omit to let `Accordion` manage state via `defaultOpen`. */
+  openIds?: string[];
+  /** Called with the next list of open item `id`s when a section is toggled. */
+  onOpenChange?: (openIds: string[]) => void;
   /** Heading level for triggers — provides document structure for screen readers (default h3) */
   headingLevel?: "h2" | "h3" | "h4" | "h5" | "h6";
   className?: string;
@@ -58,20 +62,36 @@ export interface AccordionProps {
 
 /* ── Component ───────────────────────────────── */
 export const Accordion = forwardRef<HTMLDivElement, AccordionProps>(
-  ({ items, multiple = false, defaultOpen = [], headingLevel = "h3", className }, ref) => {
-    const [openIds, setOpenIds] = useState<Set<string>>(new Set(defaultOpen));
+  (
+    {
+      items,
+      multiple = false,
+      defaultOpen = [],
+      openIds: openIdsProp,
+      onOpenChange,
+      headingLevel = "h3",
+      className,
+    },
+    ref
+  ) => {
+    const [uncontrolledOpenIds, setUncontrolledOpenIds] = useState<Set<string>>(
+      () => new Set(defaultOpen)
+    );
+    const isControlled = openIdsProp !== undefined;
+    const openIds = isControlled ? new Set(openIdsProp) : uncontrolledOpenIds;
     const containerRef = useRef<HTMLDivElement | null>(null);
 
     const toggle = (id: string) => {
-      setOpenIds((prev) => {
-        const next = new Set(multiple ? prev : []);
-        if (prev.has(id)) {
-          next.delete(id);
-        } else {
-          next.add(id);
-        }
-        return next;
-      });
+      const next = new Set(multiple ? openIds : []);
+      if (openIds.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      if (!isControlled) {
+        setUncontrolledOpenIds(next);
+      }
+      onOpenChange?.(Array.from(next));
     };
 
     const handleKeyDown = useCallback((e: KeyboardEvent) => {

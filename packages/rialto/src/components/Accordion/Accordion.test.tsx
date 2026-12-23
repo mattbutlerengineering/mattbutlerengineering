@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Accordion } from "./Accordion";
 import type { AccordionItem } from "./Accordion";
@@ -278,6 +278,64 @@ describe("Accordion", () => {
       expect(controls).toBeTruthy();
       const region = screen.getByRole("region", { name: "Section A" });
       expect(region.id).toBe(controls);
+    });
+  });
+
+  describe("controlled openIds", () => {
+    it("renders panels matching openIds even when defaultOpen differs", () => {
+      render(<Accordion items={items} openIds={["b"]} defaultOpen={["a"]} />);
+      expect(screen.queryByText("Content A")).not.toBeInTheDocument();
+      expect(screen.getByText("Content B")).toBeInTheDocument();
+    });
+
+    it("updates open panels when controlled openIds change", async () => {
+      const { rerender } = render(<Accordion items={items} openIds={["a"]} />);
+      expect(screen.getByText("Content A")).toBeInTheDocument();
+
+      rerender(<Accordion items={items} openIds={["b"]} />);
+      expect(screen.getByRole("button", { name: "Section A" })).toHaveAttribute(
+        "aria-expanded",
+        "false"
+      );
+      expect(screen.getByRole("button", { name: "Section B" })).toHaveAttribute(
+        "aria-expanded",
+        "true"
+      );
+      expect(screen.getByText("Content B")).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByText("Content A")).not.toBeInTheDocument());
+    });
+
+    it("calls onOpenChange without mutating open panels in controlled single and multiple modes", async () => {
+      const user = userEvent.setup();
+      const onOpenChange = vi.fn();
+      const { rerender } = render(
+        <Accordion items={items} openIds={["a"]} onOpenChange={onOpenChange} />
+      );
+
+      await user.click(screen.getByRole("button", { name: "Section B" }));
+      expect(onOpenChange).toHaveBeenLastCalledWith(["b"]);
+      expect(screen.getByText("Content A")).toBeInTheDocument();
+      expect(screen.queryByText("Content B")).not.toBeInTheDocument();
+
+      rerender(<Accordion items={items} openIds={["a"]} multiple onOpenChange={onOpenChange} />);
+      await user.click(screen.getByRole("button", { name: "Section B" }));
+      expect(onOpenChange).toHaveBeenLastCalledWith(["a", "b"]);
+      expect(screen.getByText("Content A")).toBeInTheDocument();
+      expect(screen.queryByText("Content B")).not.toBeInTheDocument();
+    });
+
+    it("calls onOpenChange in uncontrolled mode when toggling", async () => {
+      const user = userEvent.setup();
+      const onOpenChange = vi.fn();
+      render(<Accordion items={items} onOpenChange={onOpenChange} />);
+
+      await user.click(screen.getByRole("button", { name: "Section A" }));
+      expect(onOpenChange).toHaveBeenLastCalledWith(["a"]);
+      expect(screen.getByText("Content A")).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Section A" }));
+      expect(onOpenChange).toHaveBeenLastCalledWith([]);
+      expect(screen.queryByText("Content A")).not.toBeInTheDocument();
     });
   });
 });

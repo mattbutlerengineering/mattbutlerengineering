@@ -12,7 +12,7 @@ Each `title` is a short noun phrase or question, parallel with its siblings ([co
 
 ## States
 
-Each section is closed or open, with hover, focus and disabled (`disabled` on an item). `defaultOpen` lists the ids open at first. By default opening one closes the rest; set `multiple` to allow several. Open state is held inside the component: there is no controlled prop. Loading, error and empty belong to the content.
+Each section is closed or open, with hover, focus and disabled (`disabled` on an item). Pass `openIds` with `onOpenChange` for controlled state, or use `defaultOpen` to list the ids open at first while letting the component manage state. By default opening one closes the rest; set `multiple` to allow several. Loading, error and empty belong to the content.
 
 ## Accessibility
 
@@ -42,5 +42,4 @@ Each section is closed or open, with hover, focus and disabled (`disabled` on an
 
 ## Gaps
 
-- No controlled open state, so a parent cannot open a section after first render.
 - Open state is lost when the Accordion unmounts, and content is unmounted when a section closes.
