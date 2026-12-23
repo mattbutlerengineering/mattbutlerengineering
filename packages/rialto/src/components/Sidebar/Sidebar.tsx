@@ -131,6 +131,7 @@ function ItemElement({ item, collapsed }: { item: SidebarItem; collapsed: boolea
       <motion.a
         className={classes}
         href={item.href}
+        title={collapsed ? item.label : undefined}
         aria-current={item.active ? "page" : undefined}
         aria-disabled={item.disabled || undefined}
         tabIndex={item.disabled ? -1 : undefined}
@@ -146,6 +147,7 @@ function ItemElement({ item, collapsed }: { item: SidebarItem; collapsed: boolea
     <motion.button
       type="button"
       className={classes}
+      title={collapsed ? item.label : undefined}
       onClick={item.onClick}
       disabled={item.disabled}
       aria-current={item.active ? "page" : undefined}
@@ -217,6 +219,7 @@ export const Sidebar = forwardRef<HTMLElement, SidebarProps>(
             type="button"
             className={styles.collapseToggle}
             onClick={() => onCollapse(!collapsed)}
+            aria-expanded={!collapsed}
             aria-label={collapsed ? messages.expandSidebar : messages.collapseSidebar}
             layout={shouldReduceMotion ? false : "position"}
             transition={motionPreset.spring}

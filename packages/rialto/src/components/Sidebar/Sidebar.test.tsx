@@ -4,6 +4,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { axe } from "vitest-axe";
 import { Sidebar } from "./Sidebar";
 
 const user = userEvent.setup();
@@ -171,5 +172,49 @@ describe("Sidebar", () => {
   it("marks disabled items", () => {
     render(<Sidebar items={[{ id: "disabled", label: "Disabled Item", disabled: true }]} />);
     expect(screen.getByRole("button", { name: /disabled item/i })).toBeDisabled();
+  });
+
+  it("shows native title tooltips on collapsed rail items and omits them when expanded", () => {
+    const items = [
+      { id: "dashboard", label: "Dashboard", href: "/dashboard" },
+      { id: "logout", label: "Logout", onClick: vi.fn() },
+    ];
+    const { rerender } = render(<Sidebar items={items} collapsed={false} />);
+    expect(screen.getByRole("link", { name: /dashboard/i })).not.toHaveAttribute("title");
+    expect(screen.getByRole("button", { name: /logout/i })).not.toHaveAttribute("title");
+
+    rerender(<Sidebar items={items} collapsed />);
+    expect(screen.getByRole("link", { name: /dashboard/i })).toHaveAttribute("title", "Dashboard");
+    expect(screen.getByRole("button", { name: /logout/i })).toHaveAttribute("title", "Logout");
+  });
+
+  it("exposes aria-expanded on the collapse toggle matching the sidebar state", () => {
+    const { rerender } = render(
+      <Sidebar items={flatItems} collapsed={false} onCollapse={vi.fn()} />
+    );
+    expect(screen.getByRole("button", { name: /collapse sidebar/i })).toHaveAttribute(
+      "aria-expanded",
+      "true"
+    );
+
+    rerender(<Sidebar items={flatItems} collapsed onCollapse={vi.fn()} />);
+    expect(screen.getByRole("button", { name: /expand sidebar/i })).toHaveAttribute(
+      "aria-expanded",
+      "false"
+    );
+  });
+
+  it("has no axe violations in expanded or collapsed states", async () => {
+    const { container, rerender } = render(
+      <Sidebar items={flatItems} collapsed={false} onCollapse={vi.fn()} />
+    );
+    expect(
+      await axe(container, { rules: { "color-contrast": { enabled: false } } })
+    ).toHaveNoViolations();
+
+    rerender(<Sidebar items={flatItems} collapsed onCollapse={vi.fn()} />);
+    expect(
+      await axe(container, { rules: { "color-contrast": { enabled: false } } })
+    ).toHaveNoViolations();
   });
 });
