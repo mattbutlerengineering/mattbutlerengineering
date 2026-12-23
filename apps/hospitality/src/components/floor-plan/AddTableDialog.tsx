@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog, Input, Text } from "@mattbutlerengineering/rialto";
@@ -46,6 +46,7 @@ export function AddTableDialog({
   const [shape, setShape] = useState<TableShape>("rectangle");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const submittingRef = useRef(false);
 
   const {
     register,
@@ -56,6 +57,8 @@ export function AddTableDialog({
   });
 
   const onFormSubmit = async (data: AddTableFormData) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     const dims = SHAPE_DEFAULTS[shape];
     const pos = placeNewTable(canvas, dims, existingTables);
     const request: CreateTableRequest = {
@@ -81,6 +84,7 @@ export function AddTableDialog({
     } catch (err) {
       setError(describeApiError(err, t).detail);
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -116,7 +120,12 @@ export function AddTableDialog({
         </div>
       )}
 
-      <form id={FORM_ID} noValidate onSubmit={handleSubmit(onFormSubmit)} className={styles.form}>
+      <form
+        id={FORM_ID}
+        noValidate
+        onSubmit={(e) => handleSubmit(onFormSubmit)(e)}
+        className={styles.form}
+      >
         <div className={styles.fieldGroup}>
           <label htmlFor="table-name" className={styles.label}>
             {t("floorPlan.addTableDialog.name")} <Text className={styles.required}>*</Text>
