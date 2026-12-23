@@ -73,6 +73,15 @@ vi.mock("../hooks/useVenueKnowledge.js", () => ({
   useUpdateVenueKnowledgeEntry: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useDeleteVenueKnowledgeEntry: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
+vi.mock("../hooks/useTimeUpgrades.js", () => ({
+  useVenueTimeUpgradeSettings: () => ({
+    data: undefined,
+    isLoading: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+  useSetVenueTimeUpgradeMode: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
 vi.mock("../contexts/VenueContext.js", () => ({
   useVenue: () => ({ selectedVenue: null, selectedVenueId: null }),
 }));
