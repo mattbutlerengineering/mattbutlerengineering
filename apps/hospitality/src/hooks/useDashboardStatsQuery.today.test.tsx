@@ -3,16 +3,18 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
+const venueState = vi.hoisted(() => ({ selectedVenueId: "venue-1" as string | null }));
 const list = vi.fn();
+const waitlistList = vi.fn();
 const listByVenueAndDate = vi.fn();
 
 vi.mock("../contexts/VenueContext.js", () => ({
-  useVenue: () => ({ selectedVenueId: "venue-1" }),
+  useVenue: () => ({ selectedVenueId: venueState.selectedVenueId }),
 }));
 vi.mock("./useApiClient.js", () => ({
   useApiClient: () => ({
     reservations: { list },
-    waitlist: { list: vi.fn().mockResolvedValue([]) },
+    waitlist: { list: waitlistList },
     deposits: { listByVenueAndDate },
   }),
 }));
@@ -29,7 +31,9 @@ function wrapper({ children }: { children: ReactNode }) {
 
 describe("useDashboardStatsQuery today", () => {
   beforeEach(() => {
+    venueState.selectedVenueId = "venue-1";
     list.mockResolvedValue({ data: [] });
+    waitlistList.mockResolvedValue([]);
     listByVenueAndDate.mockResolvedValue([]);
   });
   afterEach(() => {
@@ -61,5 +65,38 @@ describe("useDashboardStatsQuery today", () => {
 
     expect(list).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-09-03" }));
     expect(listByVenueAndDate).toHaveBeenCalledWith("venue-1", "2026-09-03");
+  });
+});
+
+describe("useDashboardStatsQuery venue gating", () => {
+  beforeEach(() => {
+    venueState.selectedVenueId = null;
+    list.mockResolvedValue({ data: [] });
+    waitlistList.mockResolvedValue([]);
+    listByVenueAndDate.mockResolvedValue([]);
+  });
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("does not fetch reservations, waitlist, or deposits before selectedVenueId resolves", () => {
+    const { result } = renderHook(() => useDashboardStatsQuery(), { wrapper });
+
+    expect(result.current.isLoading).toBe(false);
+    expect(list).not.toHaveBeenCalled();
+    expect(waitlistList).not.toHaveBeenCalled();
+    expect(listByVenueAndDate).not.toHaveBeenCalled();
+  });
+
+  it("fetches reservations with venueId once selectedVenueId resolves", async () => {
+    const { result, rerender } = renderHook(() => useDashboardStatsQuery(), { wrapper });
+    expect(list).not.toHaveBeenCalled();
+
+    venueState.selectedVenueId = "venue-42";
+    rerender();
+
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(1));
+    expect(list).toHaveBeenCalledWith(expect.objectContaining({ venueId: "venue-42", limit: 100 }));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
   });
 });

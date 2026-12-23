@@ -137,6 +137,7 @@ export function useDashboardStatsQuery(): UseDashboardStatsQueryResult {
       });
       return response.data;
     },
+    enabled: Boolean(selectedVenueId),
   });
 
   const waitlistQuery = useQuery({
