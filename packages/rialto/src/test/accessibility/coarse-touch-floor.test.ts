@@ -1,0 +1,47 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const componentsDir = resolve(import.meta.dirname, "../../components");
+
+function readCoarseBlock(relativePath: string): string {
+  const css = readFileSync(resolve(componentsDir, relativePath), "utf8");
+  const match = css.match(/@media\s*\(pointer:\s*coarse\)\s*\{([\s\S]*?\n\})/);
+  return match?.[1] ?? "";
+}
+
+describe("ADR-054 coarse-pointer 44px touch-target floor", () => {
+  it("enforces min-block-size: 44px on Slider .trackArea", () => {
+    const block = readCoarseBlock("Slider/Slider.module.css");
+    expect(block).toContain(".trackArea");
+    expect(block).toMatch(/min-block-size:\s*44px/);
+  });
+
+  it("enforces 44px inline and block minimums on Toggle .wrapper", () => {
+    const block = readCoarseBlock("Toggle/Toggle.module.css");
+    expect(block).toContain(".wrapper");
+    expect(block).toMatch(/min-inline-size:\s*44px/);
+    expect(block).toMatch(/min-block-size:\s*44px/);
+  });
+
+  it("enforces min-block-size: 44px on Autocomplete .input and .option", () => {
+    const block = readCoarseBlock("Autocomplete/Autocomplete.module.css");
+    expect(block).toContain(".input");
+    expect(block).toContain(".option");
+    expect(block).toMatch(/min-block-size:\s*44px/);
+  });
+
+  it("enforces min-block-size: 44px on TagsInput .box", () => {
+    const block = readCoarseBlock("TagsInput/TagsInput.module.css");
+    expect(block).toContain(".box");
+    expect(block).toMatch(/min-block-size:\s*44px/);
+  });
+
+  it("enforces 44px touch floors on FileUpload .browse and .remove", () => {
+    const block = readCoarseBlock("FileUpload/FileUpload.module.css");
+    expect(block).toContain(".browse");
+    expect(block).toContain(".remove");
+    expect(block).toMatch(/min-inline-size:\s*44px/);
+    expect(block).toMatch(/min-block-size:\s*44px/);
+  });
+});
