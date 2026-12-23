@@ -1,4 +1,4 @@
-import { Component } from "react";
+import { Component, useEffect, useRef } from "react";
 import type { ErrorInfo, ReactNode } from "react";
 import { Heading, type HeadingLevel } from "../Heading/Heading";
 import styles from "./ErrorBoundary.module.css";
@@ -6,6 +6,7 @@ import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 
 /**
  * @keyboard Enter / Space - Reloads, on the fallback's refresh button
+ * @keyboard focus - Moves to the default fallback container on render error
  */
 export interface ErrorBoundaryProps {
   /** Content to render when no error has occurred. */
@@ -32,8 +33,14 @@ function ErrorFallback({
   readonly onRefresh: () => void;
 }) {
   const { messages } = useRialtoLocale();
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    containerRef.current?.focus();
+  }, []);
+
   return (
-    <div className={styles.container} role="alert">
+    <div ref={containerRef} tabIndex={-1} className={styles.container} role="alert">
       <Heading level={headingLevel} size={3} className={styles.heading}>
         {messages.errorTitle}
       </Heading>
