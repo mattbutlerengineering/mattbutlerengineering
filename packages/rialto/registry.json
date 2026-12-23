@@ -3249,7 +3249,8 @@
           "press": "Enter / Space",
           "action": "Reloads, on the fallback's refresh button"
         }
-      ]
+      ],
+      "focus": "Moves to the default fallback container on render error"
     },
     {
       "name": "FeedbackButton",

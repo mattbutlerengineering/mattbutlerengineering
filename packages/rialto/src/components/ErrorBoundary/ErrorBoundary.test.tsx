@@ -64,6 +64,21 @@ describe("ErrorBoundary", () => {
     expect(screen.getByRole("alert")).toBeInTheDocument();
   });
 
+  it("moves focus to the default fallback container on error and Tab lands on Refresh", async () => {
+    const user = userEvent.setup();
+    render(
+      <ErrorBoundary>
+        <ThrowingChild shouldThrow />
+      </ErrorBoundary>
+    );
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveAttribute("tabindex", "-1");
+    expect(alert).toHaveFocus();
+
+    await user.tab();
+    expect(screen.getByRole("button", { name: /refresh/i })).toHaveFocus();
+  });
+
   it("renders the default fallback heading as an h1", () => {
     render(
       <ErrorBoundary>

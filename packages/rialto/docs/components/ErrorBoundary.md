@@ -19,7 +19,7 @@ No error: renders `children`. Error: renders `fallback`, or the default title, m
 - The default fallback is `role="alert"`, so it is announced when it replaces the page.
 - The title is a Heading at `headingLevel` (default 1). Set it so the page keeps one h1 and no skipped level.
 - The refresh control is a native `<button>`: Enter or Space.
-- Focus is not moved to the fallback. When the boundary replaces focused content, focus is lost to the document; a custom fallback may move it.
+- The default fallback container (`tabIndex={-1}`) receives programmatic focus on mount so keyboard users can `Tab` directly to the refresh button instead of restarting at the top of the document. Custom fallbacks manage their own focus.
 - Reduced motion and touch target: none specific; the button follows its own styles.
 
 ## Consistency
@@ -35,5 +35,4 @@ Use `onError` to report to the error service; do not log in the fallback. One bo
 
 ## Gaps
 
-- No focus management on the fallback; keyboard users can land back at the top of the document.
 - The default button reloads the whole page; there is no reset of the boundary state.
