@@ -22,7 +22,7 @@ Default, hover, focus, current page and disabled. Previous is disabled on page 1
 - A visually hidden `role="status"` region (polite) announces the page and total after each change.
 - Ellipses are `aria-hidden`.
 - Focus ring from `--rialto-shadow-focus`. Reduced motion: no springs.
-- Touch target: page buttons are 32 px, under the 44 px floor; see Gaps.
+- Touch target: page and arrow buttons are 32 px on desktop and expand to a 44 px minimum (`@media (pointer: coarse)`) on touch devices (ADR-054).
 
 ## Consistency
 
@@ -40,5 +40,4 @@ Default, hover, focus, current page and disabled. Previous is disabled on page 1
 
 ## Gaps
 
-- Page buttons are 32 px, below the 44 px touch floor.
 - No page-size selector or jump-to-page field.

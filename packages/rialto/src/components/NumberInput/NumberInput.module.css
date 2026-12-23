@@ -202,3 +202,17 @@
   font-size: var(--rialto-text-xs);
   font-weight: var(--rialto-weight-regular);
 }
+
+/* Touch devices: steppers and input row meet the 44px WCAG 2.5.8 target-size
+   floor across all sizes (ADR-054); mouse/trackpad density is untouched. */
+@media (pointer: coarse) {
+  .control {
+    min-block-size: 44px;
+  }
+
+  .stepper,
+  .small .stepper {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}

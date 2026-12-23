@@ -124,3 +124,14 @@
   white-space: nowrap;
   border: 0;
 }
+
+/* Touch devices: page and arrow buttons meet the 44px WCAG 2.5.8 target-size
+   floor (ADR-054); mouse/trackpad density is untouched. */
+@media (pointer: coarse) {
+  .page,
+  .arrow {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    block-size: auto;
+  }
+}

@@ -21,6 +21,7 @@ Default, focus (the list), active option, selected, disabled option, empty. Cont
 - Keyboard (from JSDoc): ArrowDown and ArrowUp move (single select selects as it goes); Shift with arrows extends a multiple selection; Home and End jump; Space selects or toggles; Ctrl or Cmd with A selects all when multiple; printable characters jump to a match.
 - The active option scrolls into view.
 - Reduced motion, announcements: none.
+- On coarse pointers (`@media (pointer: coarse)`), option rows enforce `min-block-size: 44px` (ADR-054).
 
 ## Consistency
 
@@ -36,5 +37,4 @@ Option shape matches [Select](Select.md): `value`, `label`, `disabled`. Keep lab
 ## Gaps
 
 - No `label`, `hint` or `error` props, so it has no field chrome; the caller names it with `aria-label`.
-- Option rows have only padding, no 44px minimum height rule found in its CSS (ADR-054 covers Button, Input, IconButton).
 - No announcement when the selection changes; screen readers rely on `aria-selected`.

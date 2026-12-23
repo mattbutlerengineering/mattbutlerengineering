@@ -22,6 +22,7 @@ Default, focus (per cell), filled, complete, error (`error` plus `hint`), disabl
 - `error` sets `aria-invalid` on every cell, and the hint is a `role="alert"`. `required` sets `aria-required`.
 - A polite status region announces when all cells are filled; `onComplete` fires once with the full value.
 - Reduced motion: the pop animation follows the motion preset.
+- On coarse pointers (`@media (pointer: coarse)`), cells enforce `min-block-size: 44px` and `.sm .cell` expands to 44px while preserving `min-width: 0` so narrow cards do not overflow (ADR-054).
 
 ## Consistency
 
@@ -36,6 +37,5 @@ Sizes `sm`, `md`, `lg`; `type` is `numeric` (default) or `alphanumeric`. Cells a
 
 ## Gaps
 
-- No 44px touch floor rule found in its CSS: cell height comes from padding with `min-height: 0` (ADR-054 covers Button, Input, IconButton).
 - `showOptional` is not offered; only `required` shows a marker.
 - No error slot separate from `hint`: the hint text is the error message when `error` is set.
