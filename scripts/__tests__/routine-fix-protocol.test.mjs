@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseVerdict } from "../reviewed-merge.mjs";
+import { readTablesDoc } from "../check-claude-md-table-drift.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const read = (rel) => readFileSync(resolve(ROOT, rel), "utf8");
@@ -196,7 +197,7 @@ describe("fix protocol (#9947)", () => {
  */
 describe("labels table covers the protocol's labels (#10816)", () => {
   const protocol = read(PROTOCOL);
-  const reference = read("docs/claude-reference.md");
+  const reference = readTablesDoc(ROOT);
   const protocolLabels = new Set([
     ...[...protocol.matchAll(/`([a-z][a-z-]*)` label\b/g)].map((m) => m[1]),
     ...[...protocol.matchAll(/labeled ((?:`[a-z-]+`(?:, | or )?)+)/g)].flatMap((m) =>

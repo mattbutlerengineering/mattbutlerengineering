@@ -280,6 +280,11 @@ export function collectInstructionFiles(root = DEFAULT_ROOT) {
   ]) {
     if (existsSync(join(root, top))) files.push(top);
   }
+  for (const topic of existsSync(join(root, "docs/claude-reference"))
+    ? readdirSync(join(root, "docs/claude-reference")).sort()
+    : []) {
+    if (topic.endsWith(".md")) files.push(`docs/claude-reference/${topic}`);
+  }
   for (const routine of existsSync(join(root, "docs/routines"))
     ? readdirSync(join(root, "docs/routines"))
     : []) {

@@ -35,7 +35,7 @@ pnpm clean          # Wipe artifacts and node_modules
 
 ## Development Flow with Metrics & Continuous Improvement
 
-The continuous-improvement loop (audit → fix → ship → verify) runs as **slash-skills** for Claude Code, or `mbe` CLI subcommands for other tools. Claude Code loads project skills from `.claude/skills/` (both project automation and general engineering advice). See [docs/claude-reference.md](./docs/claude-reference.md) for the full skill catalog and [CLAUDE.md](./CLAUDE.md#continuous-improvement-loop) for scheduling.
+The continuous-improvement loop (audit → fix → ship → verify) runs as **slash-skills** for Claude Code, or `mbe` CLI subcommands for other tools. Claude Code loads project skills from `.claude/skills/` (both project automation and general engineering advice). See [docs/claude-reference/skills.md](./docs/claude-reference/skills.md) for the full skill catalog and [CLAUDE.md](./CLAUDE.md#continuous-improvement-loop) for scheduling.
 
 Skill quick reference, ACMM audit commands, the synthetic-bug audit and the `mbe` subcommand list: [docs/agents-reference.md](./docs/agents-reference.md#continuous-improvement-quick-reference). Multi-repo coordination is manual: [docs/agents-reference.md § Multi-Repo Orchestration](./docs/agents-reference.md#multi-repo-orchestration).
 
