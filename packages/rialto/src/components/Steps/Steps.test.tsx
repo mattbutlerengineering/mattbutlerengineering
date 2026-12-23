@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { axe } from "vitest-axe";
 import { Steps } from "./Steps";
 
 const user = userEvent.setup();
@@ -188,5 +189,33 @@ describe("Steps", () => {
     expect(a?.querySelector("svg")).not.toBeNull();
     expect(b?.querySelector("svg")).toBeNull();
     expect(b).toHaveTextContent("2");
+  });
+
+  it("enforces a 44px coarse-pointer touch-target floor on clickable steps", () => {
+    const css = readFileSync(resolve(import.meta.dirname, "./Steps.module.css"), "utf8");
+    const coarseMatch = css.match(/@media\s*\(pointer:\s*coarse\)\s*\{([\s\S]*?\n\})/);
+    const block = coarseMatch?.[1] ?? "";
+    expect(block).toContain(".stepButton");
+    expect(block).toMatch(/min-inline-size:\s*44px/);
+    expect(block).toMatch(/min-block-size:\s*44px/);
+  });
+
+  it("renders no live region by default", () => {
+    render(<Steps steps={steps} currentStep={0} />);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("announces currentStep changes via a sibling polite status region when announce is true", async () => {
+    const { container, rerender } = render(<Steps steps={steps} currentStep={0} announce />);
+    const region = screen.getByRole("status");
+    expect(region).toHaveAttribute("aria-live", "polite");
+    expect(region).toHaveTextContent("");
+    expect(screen.getByRole("list")).not.toContainElement(region);
+    expect(
+      await axe(container, { rules: { "color-contrast": { enabled: false } } })
+    ).toHaveNoViolations();
+
+    rerender(<Steps steps={steps} currentStep={1} announce />);
+    expect(screen.getByRole("status")).toHaveTextContent("Step 2 of 4: Shipping");
   });
 });
