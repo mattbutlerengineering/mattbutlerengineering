@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, beforeAll } from "vitest";
-import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 import type { AccessToken, MintedAccessToken } from "@mbe/types";
@@ -186,5 +186,65 @@ describe("AccessTokensCard", () => {
   it("has no axe violations", async () => {
     const { container } = renderCard();
     expect((await axe(container, AXE_OPTIONS)).violations).toEqual([]);
+  });
+
+  it("ignores synchronous double-submit while minting a token", async () => {
+    const resolvers: Array<(value: MintedAccessToken) => void> = [];
+    mint.mockImplementation(
+      () =>
+        new Promise<MintedAccessToken>((resolve) => {
+          resolvers.push(resolve);
+        })
+    );
+    renderCard();
+
+    await userEvent.type(screen.getByLabelText("Token name"), "Cursor");
+    const btn = screen.getByRole("button", { name: "Create token" });
+    act(() => {
+      btn.click();
+      btn.click();
+    });
+
+    expect(mint).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolvers[0]!(minted);
+    });
+    expect(await screen.findByDisplayValue("mbe_pat_ef56_fake")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    await userEvent.type(screen.getByLabelText("Token name"), "Cursor 2");
+    await userEvent.click(screen.getByRole("button", { name: "Create token" }));
+    await waitFor(() => expect(mint).toHaveBeenCalledTimes(2));
+  });
+
+  it("ignores synchronous double-click while revoking a token", async () => {
+    const resolvers: Array<() => void> = [];
+    revoke.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolvers.push(resolve);
+        })
+    );
+    renderCard();
+
+    await userEvent.click(screen.getByRole("button", { name: "Revoke Claude Desktop" }));
+    const dialog = await screen.findByRole("alertdialog");
+    const confirmBtn = within(dialog).getByRole("button", { name: "Revoke" });
+    act(() => {
+      confirmBtn.click();
+      confirmBtn.click();
+    });
+
+    expect(revoke).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolvers[0]!();
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "Revoke Laptop" }));
+    const nextDialog = await screen.findByRole("alertdialog");
+    await userEvent.click(within(nextDialog).getByRole("button", { name: "Revoke" }));
+    await waitFor(() => expect(revoke).toHaveBeenCalledTimes(2));
   });
 });
