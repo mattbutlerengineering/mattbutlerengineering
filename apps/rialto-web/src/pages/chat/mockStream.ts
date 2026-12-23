@@ -39,6 +39,57 @@ const CHANGE_FIELDS = [
   { field: "time", kind: "time", label: "Time", value: "20:00", previous: "19:00" },
 ] as const;
 
+const BOOKING_DEFAULTS = {
+  guestName: "Avery Chen",
+  partySize: 4,
+  date: "2026-12-18",
+  time: "19:00",
+} as const;
+
+const CHANGE_DEFAULTS = {
+  guestName: "Avery Chen",
+  partySize: 6,
+  date: "2026-12-18",
+  time: "20:00",
+} as const;
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+}
+
+function weekdayOf(iso: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return iso;
+  return new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" }).format(
+    new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
+  );
+}
+
+function clockOf(hhmm: string): string {
+  const match = /^(\d{2}):(\d{2})/.exec(hhmm);
+  if (!match) return hhmm;
+  return new Intl.DateTimeFormat("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(1970, 0, 1, Number(match[1]), Number(match[2]))));
+}
+
+/** Confirmation copy from the values Confirm actually sent, not the original draft. */
+function confirmationReply(actionId: unknown, toolInput: unknown): string {
+  const isChange = actionId === "demo-2";
+  const defaults = isChange ? CHANGE_DEFAULTS : BOOKING_DEFAULTS;
+  const input = { ...defaults, ...asRecord(toolInput) };
+  const guest = String(input.guestName ?? defaults.guestName);
+  const party = Number(input.partySize);
+  const partySize = Number.isFinite(party) ? party : defaults.partySize;
+  const date = String(input.date ?? defaults.date);
+  const time = String(input.time ?? defaults.time);
+  const lead = isChange ? "Changed." : "Booked.";
+  return `${lead} ${guest}, party of ${partySize}, ${weekdayOf(date)} at ${clockOf(time)}.`;
+}
+
 const GUEST_SOURCES = [
   { id: "res-42", label: "Reservation for Avery Chen", href: "/reservations/42" },
   { id: "note-7", label: "Guest note from Avery Chen" },
@@ -63,13 +114,10 @@ export const mockStream: ChatStreamFn = async function* mockStream(request) {
       status: "complete",
       undoableUntil: new Date(Date.now() + UNDO_WINDOW_MS).toISOString(),
     };
-    const confirmed = body.actionConfirm as { actionId?: unknown };
+    const confirmed = body.actionConfirm as { actionId?: unknown; toolInput?: unknown };
     yield {
       type: "text",
-      content:
-        confirmed.actionId === "demo-2"
-          ? "Changed. Avery Chen, party of 6, Friday at 8:00 PM."
-          : "Booked. Avery Chen, party of 4, Friday at 7:00 PM.",
+      content: confirmationReply(confirmed.actionId, confirmed.toolInput),
     };
     yield { type: "suggestions", items: ["Email Avery the details", "Hold table 12 for them"] };
     return;
