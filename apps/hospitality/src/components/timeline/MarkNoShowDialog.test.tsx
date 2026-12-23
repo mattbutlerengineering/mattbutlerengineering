@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
 import { MarkNoShowDialog } from "./MarkNoShowDialog.js";
 import { ERROR_COPY } from "../../lib/describe-api-error.js";
@@ -130,6 +130,34 @@ describe("MarkNoShowDialog", () => {
 
     await waitFor(() => {
       resolveConfirm!(undefined);
+    });
+  });
+
+  it("ignores duplicate clicks while mark-no-show is in flight and allows retry after failure", async () => {
+    let rejectFirst!: (reason?: unknown) => void;
+    const firstAttempt = new Promise<void>((_, reject) => {
+      rejectFirst = reject;
+    });
+    const onConfirm = vi
+      .fn()
+      .mockImplementationOnce(() => firstAttempt)
+      .mockResolvedValueOnce(undefined);
+    render(<MarkNoShowDialog {...defaultProps} onConfirm={onConfirm} />);
+
+    const button = screen.getByRole("button", { name: "Mark No-Show" });
+    act(() => {
+      button.click();
+      button.click();
+    });
+
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+
+    rejectFirst(new Error("Network error"));
+    await screen.findByRole("alert");
+
+    fireEvent.click(screen.getByRole("button", { name: "Mark No-Show" }));
+    await waitFor(() => {
+      expect(onConfirm).toHaveBeenCalledTimes(2);
     });
   });
 

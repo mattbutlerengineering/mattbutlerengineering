@@ -94,6 +94,7 @@ export function WalkInDialog({
   const pressedRef = useRef<HTMLButtonElement>(null);
   const tableFieldRef = useRef<HTMLDivElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
+  const submittingRef = useRef(false);
   const noTableCaptionId = useId();
   const formId = useId();
   const { focusAfter } = useFocusAfter();
@@ -197,7 +198,8 @@ export function WalkInDialog({
 
   const onFormSubmit = async (data: WalkInFormData) => {
     // Invariant: `tableId` is empty exactly when no table fits, and Seat now is disabled then.
-    if (!tableId) return;
+    if (!tableId || submittingRef.current) return;
+    submittingRef.current = true;
 
     setIsLoading(true);
     setFailure(null);
@@ -223,6 +225,7 @@ export function WalkInDialog({
       const element = tableControl ?? submitRef.current;
       if (element) focusAfter({ kind: "element", element }, UNLESS_COVERED);
     } finally {
+      submittingRef.current = false;
       setIsLoading(false);
     }
   };

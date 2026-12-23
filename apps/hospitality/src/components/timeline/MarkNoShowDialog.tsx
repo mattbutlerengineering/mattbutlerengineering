@@ -40,6 +40,7 @@ export function MarkNoShowDialog({ guestName, onConfirm, onClose }: MarkNoShowDi
   const [failure, setFailure] = useState<ApiErrorDescription | null>(null);
 
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const confirmingRef = useRef(false);
   const { focusAfter } = useFocusAfter();
 
   // A save in flight can only be left when it ends: closing now would hide a failure.
@@ -50,6 +51,8 @@ export function MarkNoShowDialog({ guestName, onConfirm, onClose }: MarkNoShowDi
   const displayName = guestName ?? t("timeline.guest");
 
   const handleConfirm = async () => {
+    if (confirmingRef.current) return;
+    confirmingRef.current = true;
     setIsLoading(true);
     setFailure(null);
     try {
@@ -59,6 +62,7 @@ export function MarkNoShowDialog({ guestName, onConfirm, onClose }: MarkNoShowDi
       if (confirmRef.current)
         focusAfter({ kind: "element", element: confirmRef.current }, UNLESS_COVERED);
     } finally {
+      confirmingRef.current = false;
       setIsLoading(false);
     }
   };
