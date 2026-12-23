@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ProposalPage } from "./ProposalPage.js";
 
@@ -389,5 +389,108 @@ describe("ProposalPage", () => {
 
     await screen.findByRole("alert");
     expect(screen.getByRole("button", { name: /pay \$500\.00 deposit/i })).not.toBeDisabled();
+  });
+
+  it("ignores synchronous double-taps on proposal accept and Stripe confirmPayment and allows retry after failure", async () => {
+    let resolveAccept!: (value: Response) => void;
+    const acceptDeferred = new Promise<Response>((resolve) => {
+      resolveAccept = resolve;
+    });
+    let rejectPay!: (reason?: unknown) => void;
+    const payDeferred = new Promise<never>((_, reject) => {
+      rejectPay = reject;
+    });
+    mockConfirmPayment
+      .mockImplementationOnce(() => payDeferred)
+      .mockResolvedValueOnce({ paymentIntent: { id: "pi_prop_dup" } });
+    mockFetch
+      .mockResolvedValueOnce(json(200, { data: proposal }))
+      .mockImplementationOnce(() => acceptDeferred)
+      .mockResolvedValueOnce(json(200, { data: { ...proposal, status: "ACCEPTED" } }));
+    renderPage();
+
+    const acceptBtn = await screen.findByRole("button", { name: /accept & pay deposit/i });
+    act(() => {
+      acceptBtn.click();
+      acceptBtn.click();
+    });
+
+    await waitFor(() => {
+      const acceptPosts = mockFetch.mock.calls.filter(([u]) =>
+        new URL(String(u), "http://localhost").pathname.endsWith("/accept")
+      );
+      expect(acceptPosts.length).toBeGreaterThanOrEqual(1);
+    });
+    const acceptPosts = mockFetch.mock.calls.filter(([u]) =>
+      new URL(String(u), "http://localhost").pathname.endsWith("/accept")
+    );
+    expect(acceptPosts).toHaveLength(1);
+
+    resolveAccept(
+      json(200, {
+        data: {
+          status: "PAYMENT_REQUIRED",
+          clientSecret: "pi_prop_secret_dup",
+          amountCents: 50000,
+          currency: "usd",
+        },
+      })
+    );
+    await screen.findByTestId("payment-element");
+
+    const payBtn = screen.getByRole("button", { name: /pay \$500\.00 deposit/i });
+    act(() => {
+      payBtn.click();
+      payBtn.click();
+    });
+
+    expect(mockConfirmPayment).toHaveBeenCalledTimes(1);
+
+    rejectPay(new Error("Stripe timeout"));
+    await screen.findByRole("alert");
+
+    fireEvent.click(screen.getByRole("button", { name: /pay \$500\.00 deposit/i }));
+    await waitFor(() => expect(mockConfirmPayment).toHaveBeenCalledTimes(2));
+  });
+
+  it("ignores synchronous double-taps on proposal decline and allows retry after failure", async () => {
+    let resolveDecline!: (value: Response) => void;
+    const declineDeferred = new Promise<Response>((resolve) => {
+      resolveDecline = resolve;
+    });
+    mockFetch
+      .mockResolvedValueOnce(json(200, { data: proposal }))
+      .mockImplementationOnce(() => declineDeferred)
+      .mockResolvedValueOnce(json(200, { data: { status: "DECLINED" } }))
+      .mockResolvedValueOnce(
+        json(200, { data: { ...proposal, status: "DECLINED", floorPlan: null, tables: [] } })
+      );
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /decline \/ request changes/i }));
+    const sendBtn = screen.getByRole("button", { name: /send response/i });
+    act(() => {
+      sendBtn.click();
+      sendBtn.click();
+    });
+
+    await waitFor(() => {
+      const declinePosts = mockFetch.mock.calls.filter(([u]) =>
+        new URL(String(u), "http://localhost").pathname.endsWith("/decline")
+      );
+      expect(declinePosts.length).toBeGreaterThanOrEqual(1);
+    });
+    const declinePosts = mockFetch.mock.calls.filter(([u]) =>
+      new URL(String(u), "http://localhost").pathname.endsWith("/decline")
+    );
+    expect(declinePosts).toHaveLength(1);
+
+    resolveDecline(
+      json(500, { type: "about:blank", title: "Boom", status: 500, detail: "db timeout" })
+    );
+    await screen.findByRole("alert");
+
+    fireEvent.click(screen.getByRole("button", { name: /send response/i }));
+    await screen.findByText(/this proposal was declined/i);
   });
 });
