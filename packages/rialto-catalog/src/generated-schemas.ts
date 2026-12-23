@@ -180,6 +180,10 @@ export const generatedSchemas = {
     label: z.string().optional(),
     placeholder: z.string().optional(),
     placement: z.enum(["bottom", "left", "right", "top"]).optional(),
+    disabled: z.boolean().optional(),
+    disabledReason: z.string().optional(),
+    required: z.boolean().optional(),
+    showOptional: z.boolean().optional(),
   }),
   DateRange: z.object({
     min: z.string().optional(),

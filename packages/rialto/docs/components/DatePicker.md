@@ -12,7 +12,7 @@ One date (check-in, event day). A start and end: DateRange or DateRangePicker. A
 
 ## States
 
-Default, open, selected, empty, typing (`editable`), error (`error` plus `hint`), days disabled by `min`, `max` or `isDateDisabled`. Always controlled: `value` and `onChange`. Typed text that is not a date, or is refused, stays in the field with a message and `onChange(null)`.
+Default, open, selected, empty, typing (`editable`), disabled (`disabledReason` shows a lock and tooltip), required or optional marker (`required`, `showOptional`), error (`error` plus `hint`), days disabled by `min`, `max` or `isDateDisabled`. Always controlled: `value` and `onChange`. Typed text that is not a date, or is refused, stays in the field with a message and `onChange(null)`.
 
 ## Accessibility
 
@@ -34,6 +34,4 @@ Default, open, selected, empty, typing (`editable`), error (`error` plus `hint`)
 
 ## Gaps
 
-- No `disabled`, `required` or `disabledReason` props.
-- No `showOptional` marker.
 - The calendar grid's own touch target size is not covered here; see the Calendar CSS.

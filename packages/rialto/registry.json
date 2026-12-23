@@ -2497,6 +2497,30 @@
           "description": "Trigger input id (associates the label)."
         },
         {
+          "name": "disabled",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Disables the field and prevents opening the calendar popover."
+        },
+        {
+          "name": "disabledReason",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Explains why the field is disabled. Shown in a tooltip; requires `disabled` to be true."
+        },
+        {
+          "name": "required",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Marks the field required and shows the required marker on the label."
+        },
+        {
+          "name": "showOptional",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "When true and not required, shows \"(optional)\" after the label."
+        },
+        {
           "name": "className",
           "type": "string | undefined",
           "required": false
