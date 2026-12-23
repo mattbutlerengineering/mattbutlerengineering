@@ -1192,10 +1192,72 @@ describe("BookingWidget", () => {
       await confirmBooking();
       showPage(true);
 
-      expect(await screen.findByRole("heading", { name: "Reservation Confirmed!" })).toBeDefined();
-      expect(screen.getByText(/7:30\s*PM/)).toBeDefined();
+      expect(await screen.findByText(/7:30\s*PM/)).toBeDefined();
+      expect(screen.getByRole("heading", { name: "Reservation Confirmed!" })).toBeDefined();
       expect(screen.queryByText(/6:00\s*PM/)).toBeNull();
       expect(screen.getByText("Manage Reservation")).toBeDefined();
+    });
+
+    it("revalidates when pageshow fires immediately on confirmation DOM commit before passive effects flush", async () => {
+      mockApi.availability.getPublicAvailability.mockResolvedValue({ data: slots });
+      mockApi.holds.createForVenue.mockResolvedValue({
+        hold: { id: "hold-1", expiresAt: new Date(Date.now() + 600000).toISOString() },
+      });
+      mockApi.holds.confirmForVenue.mockResolvedValue({
+        reservation: {
+          id: "res-back-1",
+          status: "CONFIRMED",
+          date: "2026-05-20",
+          startTime: "2026-05-20T18:00:00.000Z",
+          endTime: "2026-05-20T19:30:00.000Z",
+          partySize: 2,
+          guestName: "Back Guest",
+          guestEmail: "back@example.com",
+          notes: null,
+        },
+        manageToken: "tok_back",
+        depositRequired: false,
+      });
+      mockApi.reservations.manageReservation.mockResolvedValue({
+        reservation: {
+          id: "res-back-1",
+          date: "2026-05-20",
+          startTime: "2026-05-20T19:30:00.000Z",
+          endTime: "2026-05-20T21:00:00.000Z",
+          partySize: 2,
+          guestName: "Back Guest",
+          guestEmail: "back@example.com",
+          status: "CONFIRMED",
+          notes: null,
+        },
+        venue: null,
+      });
+
+      const { container } = renderWidget();
+      const observer = new MutationObserver(() => {
+        if (container.textContent?.includes("Reservation Confirmed!")) {
+          observer.disconnect();
+          const event = new Event("pageshow");
+          Object.defineProperty(event, "persisted", { value: true });
+          window.dispatchEvent(event);
+        }
+      });
+      observer.observe(container, { childList: true, subtree: true, characterData: true });
+
+      try {
+        fireEvent.change(screen.getByLabelText("Date"), { target: { value: FUTURE_DATE } });
+        fireEvent.click(screen.getByText("Find Available Times"));
+        fireEvent.click(await screen.findByText(/6:00 PM/i));
+        await screen.findByLabelText("Name");
+        fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Back Guest" } });
+        fireEvent.change(screen.getByLabelText("Email"), { target: { value: "back@example.com" } });
+        fireEvent.click(screen.getByText("Complete Reservation"));
+
+        expect(await screen.findByText(/7:30\s*PM/)).toBeDefined();
+        expect(mockApi.reservations.manageReservation).toHaveBeenCalledWith("tok_back");
+      } finally {
+        observer.disconnect();
+      }
     });
   });
 

@@ -1,4 +1,4 @@
-import { useReducer, useCallback, useEffect, useRef } from "react";
+import { useReducer, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import enUS from "../../i18n/catalogs/en-US.json";
 import {
@@ -1066,7 +1066,7 @@ export function useBookingFlow({
   const confirmInFlightRef = useRef<string | null>(null);
   const paymentConfirmInFlightRef = useRef<string | null>(null);
   const flowRef = useRef(flowState);
-  useEffect(() => {
+  useLayoutEffect(() => {
     flowRef.current = flowState;
   }, [flowState]);
 

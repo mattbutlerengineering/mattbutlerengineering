@@ -1,5 +1,5 @@
 import { ExperiencePicker } from "../golden-hour/experience-picker.js";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { ReservationSource, TimeSlot } from "@mbe/types";
 import type { PublicTableMapTable } from "@mbe/api-client";
@@ -197,7 +197,7 @@ export function BookingWidget({
     tableId: string | null;
   } | null>(null);
   const flowRef = useRef({ state, data, actions });
-  useEffect(() => {
+  useLayoutEffect(() => {
     flowRef.current = { state, data, actions };
   }, [state, data, actions]);
 
