@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decideMerge, evaluateMergeGuard } from "../merge-guard.mjs";
+import { decideMerge, evaluateMergeGuard, sharedInvariantMatches } from "../merge-guard.mjs";
 
 const SHA = "a".repeat(40);
 const OTHER_SHA = "b".repeat(40);
@@ -87,5 +87,66 @@ describe("evaluateMergeGuard", () => {
       expectedSha: OTHER_SHA,
     });
     expect(d.allow).toBe(false);
+  });
+
+  it("refuses a behind PR touching shared-invariant paths and allows up-to-date or ordinary PRs", async () => {
+    const rollup = [{ name: "CI Gate", status: "COMPLETED", conclusion: "SUCCESS" }];
+    const makeDeps = (behindBy, files) => ({
+      ...view(rollup, ["tier:trivial"]),
+      fetchBehindBy: () => behindBy,
+      fetchFiles: () => files,
+    });
+
+    const blocked = await evaluateMergeGuard(
+      "1",
+      makeDeps(2, ["docs/adr/ADR-074-example.md", "apps/hospitality/src/pages/TimelinePage.tsx"])
+    );
+    expect(blocked.allow).toBe(false);
+    expect(blocked.reason).toContain("behind main by 2");
+    expect(blocked.reason).toContain("docs/adr/ADR-074-example.md");
+
+    const unknownBehind = await evaluateMergeGuard("1", makeDeps(null, ["docs/adr/ADR-074.md"]));
+    expect(unknownBehind.allow).toBe(false);
+    expect(unknownBehind.reason).toContain("could not determine");
+
+    const upToDate = await evaluateMergeGuard("1", makeDeps(0, ["docs/adr/ADR-074.md"]));
+    expect(upToDate.allow).toBe(true);
+
+    const ordinary = await evaluateMergeGuard(
+      "1",
+      makeDeps(3, ["apps/hospitality/src/pages/TimelinePage.tsx"])
+    );
+    expect(ordinary.allow).toBe(true);
+  });
+});
+
+describe("sharedInvariantMatches (#13178)", () => {
+  it("matches every shared-invariant surface and ignores ordinary feature files", () => {
+    const matched = sharedInvariantMatches([
+      "docs/adr/ADR-074-visual-regression.md",
+      "scripts/run-repo-audit.mjs",
+      "scripts/check-visual-regression.mjs",
+      "apps/hospitality/e2e/api-mocks.ts",
+      "packages/api-client/src/time-upgrades.ts",
+      "packages/rialto/src/motion/AnimatedNumber.tsx",
+      "packages/types/src/time-upgrade.ts",
+      "knip.jsonc",
+      ".github/workflows/ci.yml",
+      "apps/hospitality/src/pages/TimelinePage.tsx",
+      "docs/adr/ADR-074-visual-regression.md",
+    ]);
+    expect(matched).toEqual(
+      [
+        ".github/workflows/ci.yml",
+        "apps/hospitality/e2e/api-mocks.ts",
+        "docs/adr/ADR-074-visual-regression.md",
+        "knip.jsonc",
+        "packages/api-client/src/time-upgrades.ts",
+        "packages/rialto/src/motion/AnimatedNumber.tsx",
+        "packages/types/src/time-upgrade.ts",
+        "scripts/check-visual-regression.mjs",
+        "scripts/run-repo-audit.mjs",
+      ].sort()
+    );
   });
 });

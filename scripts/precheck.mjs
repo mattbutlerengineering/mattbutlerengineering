@@ -44,6 +44,9 @@ const BUILD_CLI = "pnpm build --filter '@mbe/cli...'";
 const DRIFT =
   "pnpm graph >/dev/null && pnpm generate:dep-graph >/dev/null && git diff --exit-code --stat -- docs/architecture/dependency-graph.md infrastructure/worker/dep-graph.json";
 
+const RUN_REPO_AUDIT_MANIFEST_TEST =
+  "pnpm exec vitest run --config scripts/vitest.config.mjs scripts/__tests__/run-repo-audit.test.mjs";
+
 export function buildLanes(flags) {
   const affectedFilter = flags.has("--affected") ? " --filter='...[origin/main]'" : "";
 
@@ -69,7 +72,10 @@ export function buildLanes(flags) {
       name: "size",
       cmd: "pnpm turbo run size:check --filter='...[origin/main]'",
     });
-  lanes.push({ name: "repo-audit", cmd: "pnpm repo-audit" });
+  lanes.push({
+    name: "repo-audit",
+    cmd: `s1=0; s2=0; pnpm repo-audit || s1=$?; ${RUN_REPO_AUDIT_MANIFEST_TEST} || s2=$?; exit $((s1 || s2))`,
+  });
   if (flags.has("--include-tests")) {
     lanes.push({
       name: "tests",
@@ -178,7 +184,7 @@ export function computeWorkingTreeHash(cwd = ROOT) {
 /**
  * Records pass stamps in `<git-dir>/precheck-pass-sha` when a precheck run
  * passed all lanes that `.claude/hooks/pre-push-typecheck.sh` checks
- * (`lint+typecheck`, `repo-audit`, and `tests` or `targeted-tests`):
+ * (`lint+typecheck`, `knip`, `repo-audit`, and `tests` or `targeted-tests`):
  *   - `tree:<working-tree-hash>|<origin/main>` — survives a clean `git commit`
  *     of the exact verified working tree so workers running precheck before
  *     commit still hit the cache on `git push` (and fail closed on any edit).
@@ -188,6 +194,7 @@ export function recordPrecheckPassStamp(lanes, cwd = ROOT) {
   const names = new Set(lanes.map((l) => l.name));
   const coversPushHook =
     names.has("lint+typecheck") &&
+    names.has("knip") &&
     names.has("repo-audit") &&
     (names.has("tests") || names.has("targeted-tests"));
   if (!coversPushHook) return;

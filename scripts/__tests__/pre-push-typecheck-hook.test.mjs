@@ -337,6 +337,77 @@ describe("pre-push-typecheck.sh target tree (#12008)", () => {
     expect(ranIn(fixture)).toEqual([wt]);
   });
 
+  it("runs knip with heap bump when knip.jsonc exists and blocks on failure, unless SKIP_PUSH_KNIP=1", () => {
+    fixture = makeMutatingFixture(shared);
+    const wt = fixture.worktree;
+    writeFileSync(join(wt, "knip.jsonc"), "{}\n");
+    git(wt, "add", "knip.jsonc");
+    git(wt, "commit", "-m", "add knip config");
+
+    const argvLog = join(fixture.root, "knip-argv.log");
+    writeFileSync(
+      join(fixture.bin, "pnpm"),
+      `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> "${argvLog}"\nif [[ "$*" == "check:knip" ]]; then echo "knip boom" >&2; exit 1; fi\nexit 0\n`
+    );
+    chmodSync(join(fixture.bin, "pnpm"), 0o755);
+
+    const blocked = runHook(fixture, `cd ${wt} && git push origin HEAD`);
+    expect(blocked.status).toBe(2);
+    expect(blocked.stderr).toContain("knip");
+    expect(readFileSync(argvLog, "utf8")).toContain("check:knip");
+
+    rmSync(argvLog, { force: true });
+    const skipped = runHook(fixture, `cd ${wt} && git push origin HEAD`, {
+      env: { SKIP_PUSH_KNIP: "1" },
+    });
+    expect(skipped.status).toBe(0);
+    expect(readFileSync(argvLog, "utf8")).not.toContain("check:knip");
+  });
+
+  it("runs run-repo-audit.test.mjs when scripts/run-repo-audit.mjs and the test exist, blocking on failure", () => {
+    fixture = makeMutatingFixture(shared);
+    const wt = fixture.worktree;
+    mkdirSync(join(wt, "scripts", "__tests__"), { recursive: true });
+    writeFileSync(join(wt, "scripts", "run-repo-audit.mjs"), "process.exit(0);\n");
+    writeFileSync(join(wt, "scripts", "__tests__", "run-repo-audit.test.mjs"), "// stub\n");
+    git(wt, "add", "scripts");
+    git(wt, "commit", "-m", "add audit manifest test");
+
+    writeFileSync(
+      join(fixture.bin, "pnpm"),
+      `#!/usr/bin/env bash\nif [[ "$*" == *"run-repo-audit.test.mjs"* ]]; then echo "manifest drift" >&2; exit 1; fi\nexit 0\n`
+    );
+    chmodSync(join(fixture.bin, "pnpm"), 0o755);
+
+    const result = runHook(fixture, `cd ${wt} && git push origin HEAD`);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("repo-audit-manifest");
+  });
+
+  it("runs api-mocks-staff-get-coverage.test.ts when hospitality src changes, blocking on failure", () => {
+    fixture = makeMutatingFixture(shared);
+    const wt = fixture.worktree;
+    mkdirSync(join(wt, "apps", "hospitality", "src"), { recursive: true });
+    mkdirSync(join(wt, "apps", "hospitality", "e2e", "fixtures"), { recursive: true });
+    writeFileSync(join(wt, "apps", "hospitality", "src", "hook.ts"), "export const h = 1;\n");
+    writeFileSync(
+      join(wt, "apps", "hospitality", "e2e", "fixtures", "api-mocks-staff-get-coverage.test.ts"),
+      "// stub\n"
+    );
+    git(wt, "add", "apps");
+    git(wt, "commit", "-m", "add hospitality hook and api-mock guard");
+
+    writeFileSync(
+      join(fixture.bin, "pnpm"),
+      `#!/usr/bin/env bash\nif [[ "$*" == *"api-mocks-staff-get-coverage.test.ts"* ]]; then echo "unmocked endpoint" >&2; exit 1; fi\nexit 0\n`
+    );
+    chmodSync(join(fixture.bin, "pnpm"), 0o755);
+
+    const result = runHook(fixture, `cd ${wt} && git push origin HEAD`);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("hospitality-api-mocks");
+  });
+
   it("tells the user to run pnpm bootstrap:worktree when node_modules is missing", () => {
     fixture = makeMutatingFixture(shared);
     const wt = fixture.worktree;

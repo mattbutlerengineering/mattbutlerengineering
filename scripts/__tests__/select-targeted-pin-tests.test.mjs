@@ -23,6 +23,7 @@ const SAMPLE_TESTS = [
   "check-hospitality-e2e-specs.test.mjs",
   "check-i18n-catalogs.test.mjs",
   "check-fitness-check-wiring.test.mjs",
+  "run-repo-audit.test.mjs",
   "check-claude-md-table-drift.test.mjs",
   "check-instruction-budget.test.mjs",
   "check-dep-versions.test.mjs",
@@ -93,6 +94,15 @@ describe("selectTargetedPinTests", () => {
     const selected = selectTargetedPinTests(["CLAUDE.md"], SAMPLE_TESTS);
     expect(selected).toContain("scripts/__tests__/check-claude-md-table-drift.test.mjs");
     expect(selected).toContain("scripts/__tests__/check-instruction-budget.test.mjs");
+  });
+
+  it("selects run-repo-audit.test.mjs when a check-*.mjs script or root package.json changes", () => {
+    expect(selectTargetedPinTests(["scripts/check-visual-regression.mjs"], SAMPLE_TESTS)).toContain(
+      "scripts/__tests__/run-repo-audit.test.mjs"
+    );
+    expect(selectTargetedPinTests(["package.json"], SAMPLE_TESTS)).toContain(
+      "scripts/__tests__/run-repo-audit.test.mjs"
+    );
   });
 
   it("deduplicates and sorts selected tests deterministically", () => {

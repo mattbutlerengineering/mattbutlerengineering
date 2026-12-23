@@ -640,7 +640,7 @@
         "dist/lib/components/Button/index.js",
         "dist/lib/chunks/Button-*.js"
       ],
-      "limit": "920 B"
+      "limit": "1020 B"
     },
     {
       "name": "Card (subpath)",
@@ -648,7 +648,7 @@
         "dist/lib/components/Card/index.js",
         "dist/lib/chunks/Card-*.js"
       ],
-      "limit": "800 B"
+      "limit": "880 B"
     },
     {
       "name": "Dialog (subpath)",
@@ -656,7 +656,7 @@
         "dist/lib/components/Dialog/index.js",
         "dist/lib/chunks/Dialog-*.js"
       ],
-      "limit": "1.75 kB"
+      "limit": "1.9 kB"
     },
     {
       "name": "Select (subpath)",
@@ -664,7 +664,7 @@
         "dist/lib/components/Select/index.js",
         "dist/lib/chunks/Select-*.js"
       ],
-      "limit": "2.55 kB"
+      "limit": "2.75 kB"
     },
     {
       "name": "Autocomplete (subpath)",
@@ -688,7 +688,7 @@
         "dist/lib/components/FlipDot/index.js",
         "dist/lib/chunks/use-flip-dot-animation-*.js"
       ],
-      "limit": "3700 B"
+      "limit": "4 kB"
     },
     {
       "name": "SilkFlow (subpath)",

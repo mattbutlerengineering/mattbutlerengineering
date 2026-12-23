@@ -33,6 +33,39 @@ import { TIER_LABEL_PREFIX } from "./merge-queue-eligibility.mjs";
 
 const SHA_PATTERN = /^[0-9a-f]{40}$/;
 
+/**
+ * Shared-invariant paths where two independently green PRs can collide and
+ * break `main` when merged out of order (#13178: dual ADR-074, unmocked API
+ * hook, repo-audit manifest drift, shared client/design-system changes).
+ * PRs touching any of these must be up to date with `main` before merging.
+ */
+export const SHARED_INVARIANT_PATTERNS = [
+  /^docs\/adr\//,
+  /^scripts\/run-repo-audit\.mjs$/,
+  /^scripts\/check-.*\.(?:mjs|js)$/,
+  /^apps\/hospitality\/e2e\/api-mocks\.ts$/,
+  /^packages\/api-client\/src\//,
+  /^packages\/rialto\/src\//,
+  /^packages\/types\/src\//,
+  /^knip\.jsonc$/,
+  /^\.github\/workflows\/ci\.yml$/,
+];
+
+/**
+ * Returns sorted unique file paths matching {@link SHARED_INVARIANT_PATTERNS}.
+ * @param {readonly string[] | null | undefined} files
+ * @returns {string[]}
+ */
+export function sharedInvariantMatches(files) {
+  if (!Array.isArray(files)) return [];
+  const matches = new Set();
+  for (const file of files) {
+    if (typeof file !== "string") continue;
+    if (SHARED_INVARIANT_PATTERNS.some((re) => re.test(file))) matches.add(file);
+  }
+  return [...matches].sort();
+}
+
 const missingVerdictReason = (headSha) =>
   `agent-authored PR is not fast-path eligible and has no passing review verdict for ${headSha}. ` +
   "Run the `reviewer` subagent on the diff, then post a PR comment as the repo owner whose first " +
@@ -50,6 +83,8 @@ const missingVerdictReason = (headSha) =>
  *   agentAuthored?: boolean,
  *   fastPath?: boolean,
  *   verdict?: "pass"|"flag"|null,
+ *   behindBy?: number,
+ *   sharedInvariantFiles?: string[],
  * }} input `gate` is a `classifyCiGateStatus` result; `gateSha` is the SHA it
  *   was computed on; `headSha` is the SHA being merged; `verdict` is the newest
  *   review verdict on it.
@@ -63,6 +98,8 @@ export function decideMerge({
   agentAuthored,
   fastPath,
   verdict,
+  behindBy,
+  sharedInvariantFiles,
 } = {}) {
   const state = gate?.state ?? "unknown";
   if (state !== "green") {
@@ -83,16 +120,28 @@ export function decideMerge({
   if (agentAuthored && !fastPath && verdict !== "pass") {
     return { allow: false, reason: missingVerdictReason(headSha) };
   }
+  if (
+    typeof behindBy === "number" &&
+    behindBy > 0 &&
+    Array.isArray(sharedInvariantFiles) &&
+    sharedInvariantFiles.length > 0
+  ) {
+    return {
+      allow: false,
+      reason: `PR is behind main by ${behindBy} commit(s) and touches shared-invariant path(s) (${sharedInvariantFiles.join(", ")}) — update branch onto main and re-run CI before merging (#13178)`,
+    };
+  }
   return { allow: true, reason: "CI Gate green on the current head, tier label present" };
 }
 
 /** What the review rule needs; each fetch runs only if the previous leaves it open. */
-async function reviewFacts(prNumber, view, headSha, deps) {
+async function reviewFacts(prNumber, view, headSha, deps, cachedFiles) {
   const agentAuthored = isAgentAuthoredPr(view, deps.fetchCommitMessages(prNumber));
   if (!agentAuthored) return { agentAuthored };
   const verdict = findReviewVerdict(deps.fetchComments(prNumber), headSha);
   if (verdict === "pass") return { agentAuthored, verdict };
-  const fastPath = await deps.isFastPath(deps.fetchFiles(prNumber), view.labels);
+  const files = cachedFiles.get();
+  const fastPath = await deps.isFastPath(files, view.labels);
   return { agentAuthored, verdict, fastPath };
 }
 
@@ -106,6 +155,7 @@ async function reviewFacts(prNumber, view, headSha, deps) {
  *   fetchComments: (pr: string) => object[],
  *   fetchFiles: (pr: string) => string[],
  *   isFastPath: (files: string[], labels: string[]) => Promise<boolean>,
+ *   fetchBehindBy?: (headSha: string) => number | null,
  * }} deps
  * @param {{ expectedSha?: string }} [options] SHA the caller reviewed or built the merge body for
  */
@@ -119,7 +169,34 @@ export async function evaluateMergeGuard(prNumber, deps, options = {}) {
   };
   const gated = decideMerge(input);
   if (!gated.allow) return gated;
-  return decideMerge({ ...input, ...(await reviewFacts(prNumber, view, input.headSha, deps)) });
+  let filesValue;
+  let filesLoaded = false;
+  const cachedFiles = {
+    get: () => {
+      if (!filesLoaded) {
+        filesValue = deps.fetchFiles(prNumber);
+        filesLoaded = true;
+      }
+      return filesValue;
+    },
+  };
+  const fullInput = {
+    ...input,
+    ...(await reviewFacts(prNumber, view, input.headSha, deps, cachedFiles)),
+  };
+  const reviewed = decideMerge(fullInput);
+  if (!reviewed.allow) return reviewed;
+  if (typeof deps.fetchBehindBy === "function") {
+    const behindBy = deps.fetchBehindBy(input.headSha);
+    if (behindBy === null) {
+      return { allow: false, reason: "could not determine how far PR head is behind main" };
+    }
+    if (behindBy > 0) {
+      const sharedInvariantFiles = sharedInvariantMatches(cachedFiles.get());
+      return decideMerge({ ...fullInput, behindBy, sharedInvariantFiles });
+    }
+  }
+  return reviewed;
 }
 
 const gh = (args) =>
@@ -173,6 +250,11 @@ const realDeps = {
     ),
   fetchFiles: makePrReaders(gh).getFiles,
   isFastPath: isFastPathDiff,
+  fetchBehindBy: (headSha) => {
+    const out = gh(["api", `repos/{owner}/{repo}/compare/main...${headSha}`, "--jq", ".behind_by"]);
+    const n = Number(out.trim());
+    return Number.isInteger(n) && n >= 0 ? n : null;
+  },
 };
 
 function readFlag(args, name) {

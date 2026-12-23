@@ -140,9 +140,19 @@ if printf '%s\n' "$changed_files" | grep -qE '\.(ts|tsx|js|jsx|mjs|cjs)$'; then
   needs_code_check=1
 fi
 
+needs_knip=0
+if (( needs_code_check )) && [[ "${SKIP_PUSH_KNIP:-}" != "1" ]] && [[ -f "$repo_root/knip.jsonc" ]]; then
+  needs_knip=1
+fi
+
 needs_repo_audit=0
 if [[ -f "$repo_root/scripts/run-repo-audit.mjs" ]]; then
   needs_repo_audit=1
+fi
+
+needs_audit_manifest=0
+if (( needs_repo_audit )) && [[ -f "$repo_root/scripts/__tests__/run-repo-audit.test.mjs" ]]; then
+  needs_audit_manifest=1
 fi
 
 needs_pin_tests=0
@@ -150,7 +160,13 @@ if [[ "${SKIP_PUSH_PIN_TESTS:-}" != "1" ]] && [[ -f "$repo_root/scripts/select-t
   needs_pin_tests=1
 fi
 
-if (( needs_code_check == 0 && needs_repo_audit == 0 && needs_pin_tests == 0 )); then
+needs_api_mock_guard=0
+if printf '%s\n' "$changed_files" | grep -qE '^(apps/hospitality/src/|apps/hospitality/e2e/api-mocks\.ts|packages/api-client/src/)' &&
+   [[ -f "$repo_root/apps/hospitality/e2e/fixtures/api-mocks-staff-get-coverage.test.ts" ]]; then
+  needs_api_mock_guard=1
+fi
+
+if (( needs_code_check == 0 && needs_knip == 0 && needs_repo_audit == 0 && needs_audit_manifest == 0 && needs_pin_tests == 0 && needs_api_mock_guard == 0 )); then
   exit 0
 fi
 
@@ -167,12 +183,24 @@ fi
 echo "[pre-push] running affected CI mirror checks since ${base} in parallel…" >&2
 
 code_pid=""
+knip_pid=""
 audit_pid=""
+audit_manifest_pid=""
 pins_pid=""
+api_mock_pid=""
 
 if (( needs_code_check )); then
   pnpm exec turbo run typecheck lint --continue "--filter=...[${base}]" >&2 &
   code_pid=$!
+fi
+
+if (( needs_knip )); then
+  knip_node_opts="${NODE_OPTIONS:-}"
+  if [[ "$knip_node_opts" != *"--max-old-space-size"* ]]; then
+    knip_node_opts="${knip_node_opts:+${knip_node_opts} }--max-old-space-size=4096"
+  fi
+  NODE_OPTIONS="$knip_node_opts" pnpm check:knip >&2 &
+  knip_pid=$!
 fi
 
 if (( needs_repo_audit )); then
@@ -180,9 +208,19 @@ if (( needs_repo_audit )); then
   audit_pid=$!
 fi
 
+if (( needs_audit_manifest )); then
+  pnpm exec vitest run --config scripts/vitest.config.mjs scripts/__tests__/run-repo-audit.test.mjs >&2 &
+  audit_manifest_pid=$!
+fi
+
 if (( needs_pin_tests )); then
   node "$repo_root/scripts/select-targeted-pin-tests.mjs" --base "${base}" --run >&2 &
   pins_pid=$!
+fi
+
+if (( needs_api_mock_guard )); then
+  pnpm --dir apps/hospitality exec vitest run e2e/fixtures/api-mocks-staff-get-coverage.test.ts >&2 &
+  api_mock_pid=$!
 fi
 
 failed_lanes=""
@@ -191,11 +229,20 @@ if [[ -n "$code_pid" ]] && ! wait "$code_pid"; then
   code_failed=1
   failed_lanes="${failed_lanes:+$failed_lanes, }lint+typecheck"
 fi
+if [[ -n "$knip_pid" ]] && ! wait "$knip_pid"; then
+  failed_lanes="${failed_lanes:+$failed_lanes, }knip"
+fi
 if [[ -n "$audit_pid" ]] && ! wait "$audit_pid"; then
   failed_lanes="${failed_lanes:+$failed_lanes, }repo-audit"
 fi
+if [[ -n "$audit_manifest_pid" ]] && ! wait "$audit_manifest_pid"; then
+  failed_lanes="${failed_lanes:+$failed_lanes, }repo-audit-manifest"
+fi
 if [[ -n "$pins_pid" ]] && ! wait "$pins_pid"; then
   failed_lanes="${failed_lanes:+$failed_lanes, }targeted-pin-tests"
+fi
+if [[ -n "$api_mock_pid" ]] && ! wait "$api_mock_pid"; then
+  failed_lanes="${failed_lanes:+$failed_lanes, }hospitality-api-mocks"
 fi
 
 if [[ -n "$failed_lanes" ]]; then

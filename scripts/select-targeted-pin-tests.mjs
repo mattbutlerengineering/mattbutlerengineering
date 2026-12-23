@@ -44,7 +44,7 @@ const RULES = [
         t === `${stem}.test.ts` ||
         t.startsWith(`${stem}-`) ||
         ((f === "scripts/run-repo-audit.mjs" || stem.startsWith("check-")) &&
-          t.startsWith("check-fitness-check-wiring"))
+          (t.startsWith("check-fitness-check-wiring") || t === "run-repo-audit.test.mjs"))
       );
     },
   },
@@ -142,11 +142,12 @@ const RULES = [
       f === "pnpm-workspace.yaml" ||
       f === "turbo.json" ||
       f.endsWith("/package.json"),
-    select: (t) =>
+    select: (t, f) =>
       t.startsWith("check-dep-") ||
       t.startsWith("check-package-") ||
       t.startsWith("check-fitness-check-wiring") ||
-      t.startsWith("ci-test-shards"),
+      t.startsWith("ci-test-shards") ||
+      (f === "package.json" && t === "run-repo-audit.test.mjs"),
   },
 ];
 
