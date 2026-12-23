@@ -1,4 +1,5 @@
 import committedSnapshot from "./shipped-features.json";
+import { decodeHtmlEntities } from "./decode-html-entities.js";
 
 /**
  * "Shipped by the factory" story data. The snapshot is generated from GitHub
@@ -116,10 +117,24 @@ export function isShippedFeaturesSnapshot(value: unknown): value is ShippedFeatu
  */
 export function selectShippedFeatures(raw: unknown): readonly ShippedFeature[] {
   if (!isShippedFeaturesSnapshot(raw)) return [];
-  return [...raw.features].sort(
-    (a, b) =>
-      Date.parse(b.lastMergedAt) - Date.parse(a.lastMergedAt) || b.trackingIssue - a.trackingIssue
-  );
+  return [...raw.features]
+    .sort(
+      (a, b) =>
+        Date.parse(b.lastMergedAt) - Date.parse(a.lastMergedAt) || b.trackingIssue - a.trackingIssue
+    )
+    .map(decodeFeatureTitles);
+}
+
+function decodeFeatureTitles(feature: ShippedFeature): ShippedFeature {
+  return {
+    ...feature,
+    title: decodeHtmlEntities(feature.title),
+    children: feature.children.map((child) => ({
+      ...child,
+      title: decodeHtmlEntities(child.title),
+      prs: child.prs.map((pr) => ({ ...pr, title: decodeHtmlEntities(pr.title) })),
+    })),
+  };
 }
 
 /** Validated, sorted features from the committed snapshot. */

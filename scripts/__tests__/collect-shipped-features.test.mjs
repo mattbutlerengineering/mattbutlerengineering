@@ -193,6 +193,41 @@ describe("deriveShippedFeatures", () => {
     });
   });
 
+  it("decodes HTML entities in GitHub titles once before writing the snapshot", () => {
+    const { snapshot } = deriveShippedFeatures(
+      input({
+        trackingIssues: [tracking({ title: "[Feature] Catalog &amp; forms: tracking issue" })],
+        childIssuesByNumber: {
+          101: { number: 101, title: "form &amp; composite input catalogs" },
+          102: { number: 102, title: "stale-data banner (&gt;48h)" },
+        },
+        prsByIssue: {
+          101: [pr({ title: "feat: catalog &amp; forms" })],
+          102: [pr({ number: 202, merged_at: "2026-10-06T00:00:00Z", merge_commit_sha: "def" })],
+        },
+      })
+    );
+    const [feature] = snapshot.features;
+    expect(feature.title).toBe("Catalog & forms");
+    expect(feature.slug).toBe("catalog-forms-100");
+    expect(feature.children[0].title).toBe("form & composite input catalogs");
+    expect(feature.children[1].title).toBe("stale-data banner (>48h)");
+    expect(feature.children[0].prs[0].title).toBe("feat: catalog & forms");
+  });
+
+  it("does not double-decode titles that already contain a decoded ampersand", () => {
+    const { snapshot } = deriveShippedFeatures(
+      input({
+        childIssuesByNumber: {
+          101: { number: 101, title: "form & composite" },
+          102: { number: 102, title: "keep &amp;amp; literal" },
+        },
+      })
+    );
+    expect(snapshot.features[0].children[0].title).toBe("form & composite");
+    expect(snapshot.features[0].children[1].title).toBe("keep &amp; literal");
+  });
+
   it("falls back to the tracking created_at when there is no proposal", () => {
     const { snapshot } = deriveShippedFeatures(
       input({ trackingIssues: [tracking({ body: "- [x] #101 — one\n" })] })
@@ -487,6 +522,47 @@ describe("runCli (injected gh runner)", () => {
       expect(seen.some((p) => p.includes("/issues/51"))).toBe(false);
       const snap = JSON.parse(writes[0]);
       expect(snap.features.map((f) => f.trackingIssue)).toEqual([100, 50]);
+    });
+
+    it("decodes HTML entities on reused snapshot titles without refetching", () => {
+      const escapedPrior = JSON.stringify({
+        generatedAt: "2026-09-02T00:00:00.000Z",
+        features: [
+          {
+            ...priorFeature,
+            title: "Old &amp; thing",
+            children: [
+              {
+                issue: 51,
+                title: "form &amp; composite",
+                prs: [
+                  {
+                    number: 9,
+                    title: "feat: old &amp; thing",
+                    mergedAt: "2026-09-02T00:00:00.000Z",
+                    mergeCommit: "abc",
+                    reviewVerdict: null,
+                    ciGate: null,
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      });
+      const writes = [];
+      const code = runCli(["--out", "/tmp/x.json"], {
+        gh: (args) => JSON.stringify(withOld(args.at(-1))),
+        read: () => escapedPrior,
+        write: (p, c) => writes.push(c),
+        log: () => {},
+        err: () => {},
+      });
+      expect(code).toBe(0);
+      const reused = JSON.parse(writes[0]).features.find((f) => f.trackingIssue === 50);
+      expect(reused.title).toBe("Old & thing");
+      expect(reused.children[0].title).toBe("form & composite");
+      expect(reused.children[0].prs[0].title).toBe("feat: old & thing");
     });
 
     it("--full ignores the existing snapshot", () => {

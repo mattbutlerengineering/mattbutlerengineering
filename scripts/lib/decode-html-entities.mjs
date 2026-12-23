@@ -1,0 +1,36 @@
+const NAMED_ENTITIES = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+};
+
+const ENTITY_RE = /&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);/g;
+
+function fromCodePoint(code, fallback) {
+  if (!Number.isInteger(code) || code < 0 || code > 0x10ffff) return fallback;
+  try {
+    return String.fromCodePoint(code);
+  } catch {
+    return fallback;
+  }
+}
+
+/**
+ * Decode HTML entities in a single left-to-right pass.
+ * Replacements are not rescanned, so `&amp;amp;` becomes `&amp;` rather than `&`.
+ * @param {string} input
+ * @returns {string}
+ */
+export function decodeHtmlEntities(input) {
+  return input.replace(ENTITY_RE, (match, body) => {
+    if (body.startsWith("#x") || body.startsWith("#X")) {
+      return fromCodePoint(Number.parseInt(body.slice(2), 16), match);
+    }
+    if (body.startsWith("#")) {
+      return fromCodePoint(Number.parseInt(body.slice(1), 10), match);
+    }
+    return NAMED_ENTITIES[body.toLowerCase()] ?? match;
+  });
+}

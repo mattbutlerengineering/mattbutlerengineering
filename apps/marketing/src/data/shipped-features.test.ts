@@ -150,6 +150,44 @@ describe("findShippedFeature", () => {
   });
 });
 
+describe("selectShippedFeatures HTML entities", () => {
+  it("decodes GitHub-escaped titles once so story pages render plain text", () => {
+    const escaped = {
+      ...FEATURE,
+      title: "Catalog &amp; forms",
+      children: [
+        {
+          issue: 101,
+          title: "form &amp; composite input catalogs",
+          prs: [{ ...PR, title: "feat: catalog &amp; forms" }],
+        },
+      ],
+    };
+    const [feature] = selectShippedFeatures(snapshot([escaped]));
+    expect(feature?.title).toBe("Catalog & forms");
+    expect(feature?.children[0]?.title).toBe("form & composite input catalogs");
+    expect(feature?.children[0]?.prs[0]?.title).toBe("feat: catalog & forms");
+  });
+
+  it("does not double-decode titles that are already plain text", () => {
+    const plain = {
+      ...FEATURE,
+      title: "Catalog & forms",
+      children: [
+        {
+          issue: 101,
+          title: "keep &amp;amp; as a single escape after one decode",
+          prs: [{ ...PR, title: "feat: catalog & forms" }],
+        },
+      ],
+    };
+    const [feature] = selectShippedFeatures(snapshot([plain]));
+    expect(feature?.title).toBe("Catalog & forms");
+    expect(feature?.children[0]?.title).toBe("keep &amp; as a single escape after one decode");
+    expect(feature?.children[0]?.prs[0]?.title).toBe("feat: catalog & forms");
+  });
+});
+
 describe("committed snapshot", () => {
   const raw: unknown = JSON.parse(
     readFileSync(resolve(__dirname, "./shipped-features.json"), "utf8")
@@ -161,6 +199,35 @@ describe("committed snapshot", () => {
 
   it("is what SHIPPED_FEATURES exposes", () => {
     expect(SHIPPED_FEATURES).toEqual(selectShippedFeatures(raw));
+  });
+
+  it("exposes decoded child titles for the rialto catalog widening story", () => {
+    const feature = findShippedFeature("rialto-catalog-widening-9524");
+    expect(feature).toBeDefined();
+    const first = feature?.children.find((child) => child.issue === 9516);
+    expect(first?.title).toContain("form & composite");
+    expect(first?.title).not.toContain("&amp;");
+    for (const child of feature?.children ?? []) {
+      expect(child.title).not.toMatch(/&(?:amp|lt|gt|quot|#39|#x27);/);
+    }
+  });
+
+  it("stores decoded titles in the committed snapshot JSON", () => {
+    const snapshot = raw as {
+      features: Array<{
+        title: string;
+        children: Array<{ title: string; prs: Array<{ title: string }> }>;
+      }>;
+    };
+    for (const feature of snapshot.features) {
+      expect(feature.title).not.toMatch(/&(?:amp|lt|gt|quot|#39|#x27);/);
+      for (const child of feature.children) {
+        expect(child.title).not.toMatch(/&(?:amp|lt|gt|quot|#39|#x27);/);
+        for (const pr of child.prs) {
+          expect(pr.title).not.toMatch(/&(?:amp|lt|gt|quot|#39|#x27);/);
+        }
+      }
+    }
   });
 });
 
