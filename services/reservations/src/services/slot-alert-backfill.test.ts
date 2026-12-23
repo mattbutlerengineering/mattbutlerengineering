@@ -245,7 +245,11 @@ describe("createSlotAlertService", () => {
 
   function buildService(
     store: SlotAlertStore,
-    options: { nowRef?: { value: Date }; ianaTimezone?: string } = {}
+    options: {
+      nowRef?: { value: Date };
+      ianaTimezone?: string;
+      voidHoldDeposit?: (holdId: string, venueId: string) => Promise<boolean>;
+    } = {}
   ) {
     const nowRef = options.nowRef ?? { value: fixedNow };
     const ianaTimezone = options.ianaTimezone ?? "UTC";
@@ -271,10 +275,12 @@ describe("createSlotAlertService", () => {
               startTime: h.startTime,
               partySize: h.partySize,
               sessionId: h.sessionId,
+              expiresAt: new Date(h.expiresAt),
             }
           : null;
       },
       releaseHold,
+      ...(options.voidHoldDeposit ? { voidHoldDeposit: options.voidHoldDeposit } : {}),
       scheduleExpiry,
       sendEmail,
       sendSms,
@@ -617,5 +623,164 @@ describe("createSlotAlertService", () => {
     expect(store.rows.get("alert-1")?.status).toBe("EXPIRED");
     expect(store.rows.get("alert-2")?.status).toBe("NOTIFIED");
     expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "second@example.com" }));
+  });
+
+  it("preserves a payment-extended hold and reschedules expiry instead of cascading", async () => {
+    const first = makeAlert({
+      id: "alert-1",
+      guestEmail: "first@example.com",
+      createdAt: new Date("2026-07-10T09:00:00Z"),
+    });
+    const second = makeAlert({
+      id: "alert-2",
+      guestEmail: "second@example.com",
+      createdAt: new Date("2026-07-10T10:00:00Z"),
+    });
+    const store = makeInMemoryStore([first, second]);
+    const nowRef = { value: fixedNow };
+    const service = buildService(store, { nowRef });
+
+    const initial = await service.backfillCancelledReservation({
+      venueId: "venue-1",
+      date: "2026-07-18",
+      startTime: "2026-07-18T19:00:00.000Z",
+      tableId: "table-7",
+      partySize: 4,
+    });
+    expect(initial.matched).toBe(true);
+    if (!initial.matched) return;
+
+    const extendedExpiresAt = new Date(fixedNow.getTime() + 22 * 60 * 1000);
+    holds.set(initial.hold.id, { ...initial.hold, expiresAt: extendedExpiresAt.toISOString() });
+
+    nowRef.value = new Date(fixedNow.getTime() + 16 * 60 * 1000);
+    scheduleExpiry.mockClear();
+    releaseHold.mockClear();
+
+    const outcome = await service.handleAlertExpiry("venue-1", initial.alert.id);
+
+    expect(outcome).toEqual({ expired: false, cascaded: false });
+    expect(store.rows.get("alert-1")?.status).toBe("NOTIFIED");
+    expect(store.rows.get("alert-2")?.status).toBe("WAITING");
+    expect(holds.has(initial.hold.id)).toBe(true);
+    expect(releaseHold).not.toHaveBeenCalled();
+    expect(scheduleExpiry).toHaveBeenCalledWith({
+      alertId: "alert-1",
+      venueId: "venue-1",
+      delayMs: 6 * 60 * 1000,
+    });
+  });
+
+  it("allows claimByToken to succeed while a payment-extended hold is still live", async () => {
+    const store = makeInMemoryStore([makeAlert({ id: "alert-1" })]);
+    const nowRef = { value: fixedNow };
+    const service = buildService(store, { nowRef });
+
+    const initial = await service.backfillCancelledReservation({
+      venueId: "venue-1",
+      date: "2026-07-18",
+      startTime: "2026-07-18T19:00:00.000Z",
+      tableId: "table-7",
+      partySize: 4,
+    });
+    expect(initial.matched).toBe(true);
+    if (!initial.matched) return;
+
+    const extendedExpiresAt = new Date(fixedNow.getTime() + 22 * 60 * 1000).toISOString();
+    holds.set(initial.hold.id, { ...initial.hold, expiresAt: extendedExpiresAt });
+
+    nowRef.value = new Date(fixedNow.getTime() + 16 * 60 * 1000);
+
+    const claimOutcome = await service.claimByToken("venue-1", initial.alert.claimToken!);
+
+    expect(claimOutcome.ok).toBe(true);
+    if (claimOutcome.ok) {
+      expect(claimOutcome.hold.expiresAt).toBe(extendedExpiresAt);
+    }
+    expect(store.rows.get("alert-1")?.status).toBe("NOTIFIED");
+  });
+
+  it("voids any hold deposit before releasing an expired slot-alert hold", async () => {
+    const first = makeAlert({
+      id: "alert-1",
+      guestEmail: "first@example.com",
+      createdAt: new Date("2026-07-10T09:00:00Z"),
+    });
+    const second = makeAlert({
+      id: "alert-2",
+      guestEmail: "second@example.com",
+      createdAt: new Date("2026-07-10T10:00:00Z"),
+    });
+    const store = makeInMemoryStore([first, second]);
+    const nowRef = { value: fixedNow };
+    const voidHoldDeposit = vi.fn().mockResolvedValue(true);
+    const service = buildService(store, { nowRef, voidHoldDeposit });
+
+    const initial = await service.backfillCancelledReservation({
+      venueId: "venue-1",
+      date: "2026-07-18",
+      startTime: "2026-07-18T19:00:00.000Z",
+      tableId: "table-7",
+      partySize: 4,
+    });
+    expect(initial.matched).toBe(true);
+    if (!initial.matched) return;
+
+    nowRef.value = new Date(fixedNow.getTime() + 16 * 60 * 1000);
+    releaseHold.mockClear();
+
+    const outcome = await service.handleAlertExpiry("venue-1", initial.alert.id);
+
+    expect(outcome).toEqual({ expired: true, cascaded: true });
+    expect(voidHoldDeposit).toHaveBeenCalledWith(initial.hold.id, "venue-1");
+    expect(releaseHold).toHaveBeenCalledWith(initial.hold.id, initial.hold.sessionId);
+    expect(voidHoldDeposit.mock.invocationCallOrder[0]).toBeLessThan(
+      releaseHold.mock.invocationCallOrder[0]!
+    );
+  });
+
+  it("keeps the expired hold row if voiding its deposit fails or throws", async () => {
+    const first = makeAlert({
+      id: "alert-1",
+      guestEmail: "first@example.com",
+      createdAt: new Date("2026-07-10T09:00:00Z"),
+    });
+    const second = makeAlert({
+      id: "alert-2",
+      guestEmail: "second@example.com",
+      createdAt: new Date("2026-07-10T10:00:00Z"),
+    });
+
+    for (const stub of [
+      () => vi.fn().mockResolvedValue(false),
+      () => vi.fn().mockRejectedValue(new Error("Stripe unavailable")),
+    ]) {
+      holds.clear();
+      const store = makeInMemoryStore([first, second]);
+      const nowRef = { value: fixedNow };
+      const voidHoldDeposit = stub();
+      const service = buildService(store, { nowRef, voidHoldDeposit });
+
+      const initial = await service.backfillCancelledReservation({
+        venueId: "venue-1",
+        date: "2026-07-18",
+        startTime: "2026-07-18T19:00:00.000Z",
+        tableId: "table-7",
+        partySize: 4,
+      });
+      expect(initial.matched).toBe(true);
+      if (!initial.matched) return;
+
+      nowRef.value = new Date(fixedNow.getTime() + 16 * 60 * 1000);
+      releaseHold.mockClear();
+
+      const outcome = await service.handleAlertExpiry("venue-1", initial.alert.id);
+
+      expect(outcome).toEqual({ expired: true, cascaded: true });
+      expect(voidHoldDeposit).toHaveBeenCalledWith(initial.hold.id, "venue-1");
+      expect(releaseHold).not.toHaveBeenCalled();
+      expect(holds.has(initial.hold.id)).toBe(true);
+      expect(store.rows.get("alert-1")?.status).toBe("EXPIRED");
+    }
   });
 });
