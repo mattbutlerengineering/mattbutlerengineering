@@ -85,6 +85,24 @@ describe("Circuit Breaker", () => {
         expirationTtl: 120,
       });
     });
+
+    it("fails open and logs when KV put throws", async () => {
+      const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const kv = {
+          put: vi.fn(async () => {
+            throw new Error("KV PUT limit exceeded (10048)");
+          }),
+        };
+        await expect(saveCircuitState(kv, TEST_KEY, defaultState())).resolves.toBeUndefined();
+        expect(errSpy).toHaveBeenCalledWith(
+          "Circuit breaker KV write failed:",
+          "KV PUT limit exceeded (10048)"
+        );
+      } finally {
+        errSpy.mockRestore();
+      }
+    });
   });
 
   describe("shouldAllowRequest", () => {
