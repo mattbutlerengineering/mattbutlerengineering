@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { GuestCard } from "./GuestCard.js";
 import type { Guest, Reservation } from "@mbe/types";
 import { VenueContext, type VenueContextValue } from "../../contexts/venue-context-object.js";
@@ -504,6 +504,66 @@ describe("GuestCard", () => {
       fireEvent.click(screen.getByRole("button", { name: /add note/i }));
       await screen.findByPlaceholderText(/type a note/i);
       expect(screen.getByRole("button", { name: /save note/i })).toBeDisabled();
+    });
+
+    it("surfaces an error alert and preserves the draft when saving a note fails", async () => {
+      mockAddStaffNoteMutateAsync.mockRejectedValueOnce(new Error("Network error"));
+      render(<GuestCard guestId="guest-1" />);
+      fireEvent.click(screen.getByRole("button", { name: /add note/i }));
+      const textarea = await screen.findByPlaceholderText(/type a note/i);
+      fireEvent.change(textarea, { target: { value: "Nut allergy" } });
+      fireEvent.click(screen.getByRole("button", { name: /save note/i }));
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+      expect(screen.getByPlaceholderText(/type a note/i)).toHaveValue("Nut allergy");
+    });
+
+    it("ignores synchronous double-click while saving a note", async () => {
+      const resolvers: Array<(value: Guest) => void> = [];
+      mockAddStaffNoteMutateAsync.mockImplementation(
+        () =>
+          new Promise<Guest>((resolve) => {
+            resolvers.push(resolve);
+          })
+      );
+      render(<GuestCard guestId="guest-1" />);
+      fireEvent.click(screen.getByRole("button", { name: /add note/i }));
+      const textarea = await screen.findByPlaceholderText(/type a note/i);
+      fireEvent.change(textarea, { target: { value: "Window table" } });
+      const saveBtn = screen.getByRole("button", { name: /save note/i });
+      act(() => {
+        saveBtn.click();
+        saveBtn.click();
+      });
+
+      expect(mockAddStaffNoteMutateAsync).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        resolvers[0]!(makeGuest());
+      });
+      await waitFor(() => {
+        expect(screen.queryByPlaceholderText(/type a note/i)).toBeNull();
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: /add note/i }));
+      const nextTextarea = await screen.findByPlaceholderText(/type a note/i);
+      fireEvent.change(nextTextarea, { target: { value: "Second note" } });
+      fireEvent.click(screen.getByRole("button", { name: /save note/i }));
+      await waitFor(() => {
+        expect(mockAddStaffNoteMutateAsync).toHaveBeenCalledTimes(2);
+      });
+    });
+
+    it("resets the note draft and expanded notes state when guestId changes", async () => {
+      const { rerender } = render(<GuestCard guestId="guest-1" />);
+      fireEvent.click(screen.getByRole("button", { name: /add note/i }));
+      const textarea = await screen.findByPlaceholderText(/type a note/i);
+      fireEvent.change(textarea, { target: { value: "Draft for Alice" } });
+
+      rerender(<GuestCard guestId="guest-2" />);
+      expect(screen.queryByPlaceholderText(/type a note/i)).toBeNull();
+
+      fireEvent.click(screen.getByRole("button", { name: /add note/i }));
+      expect(await screen.findByPlaceholderText(/type a note/i)).toHaveValue("");
     });
   });
 
