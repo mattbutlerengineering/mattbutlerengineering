@@ -129,6 +129,71 @@ function patchUpdateData(data: UpdateGuestRequest): Prisma.GuestUpdateInput {
   return updateData;
 }
 
+function isPrismaUniqueViolation(err: unknown): boolean {
+  return (
+    err !== null &&
+    typeof err === "object" &&
+    "code" in err &&
+    (err as { code: string }).code === "P2002"
+  );
+}
+
+interface FindOrCreateGuestInput {
+  email?: string;
+  phone?: string;
+  name: string;
+  notes?: string;
+  dietaryRestrictions?: string[];
+}
+
+async function findGuestByContact(
+  venueId: string,
+  data: Pick<FindOrCreateGuestInput, "email" | "phone">
+) {
+  // Resolve identity: email takes precedence over phone. Email matches
+  // case-insensitively, same as findByEmail.
+  return (
+    (data.email
+      ? await prisma.guest.findFirst({
+          where: { venueId, email: { equals: data.email, mode: "insensitive" } },
+        })
+      : null) ??
+    (data.phone
+      ? await prisma.guest.findUnique({
+          where: { venueId_phone: { venueId, phone: data.phone } },
+        })
+      : null)
+  );
+}
+
+async function mergeGuestRecord(
+  existing: {
+    id: string;
+    name: string;
+    email: string | null;
+    phone: string | null;
+    dietaryRestrictions: unknown;
+    notes: string | null;
+    [key: string]: unknown;
+  },
+  data: FindOrCreateGuestInput
+): Promise<Guest> {
+  const snapshot = {
+    id: existing.id,
+    name: existing.name,
+    email: existing.email,
+    phone: existing.phone,
+    dietaryRestrictions: existing.dietaryRestrictions as string[] | null,
+    notes: existing.notes,
+  };
+  const updateData = buildGuestUpdateData(snapshot, data);
+  if (Object.keys(updateData).length > 0) {
+    const updated = await prisma.guest.update({ where: { id: existing.id }, data: updateData });
+    return mapPrismaGuest(updated);
+  }
+  return mapPrismaGuest(existing as Parameters<typeof mapPrismaGuest>[0]);
+}
+
 export const guestService = {
   async list(venueId: string, page: number, limit: number): Promise<PaginatedResponse<Guest>> {
     const [guests, total] = await Promise.all([
@@ -172,61 +237,33 @@ export const guestService = {
    * Identity resolution: Find existing guest by email or phone, or create new one.
    * Merges dietary restrictions (union, no duplicates) when updating an existing guest.
    */
-  async findOrCreate(
-    venueId: string,
-    data: {
-      email?: string;
-      phone?: string;
-      name: string;
-      notes?: string;
-      dietaryRestrictions?: string[];
-    }
-  ): Promise<Guest> {
-    // Resolve identity: email takes precedence over phone. Email matches
-    // case-insensitively, same as findByEmail.
-    const existing =
-      (data.email
-        ? await prisma.guest.findFirst({
-            where: { venueId, email: { equals: data.email, mode: "insensitive" } },
-          })
-        : null) ??
-      (data.phone
-        ? await prisma.guest.findUnique({
-            where: { venueId_phone: { venueId, phone: data.phone } },
-          })
-        : null);
+  async findOrCreate(venueId: string, data: FindOrCreateGuestInput): Promise<Guest> {
+    const existing = await findGuestByContact(venueId, data);
+    if (existing) return mergeGuestRecord(existing, data);
 
-    if (existing) {
-      const snapshot = {
-        id: existing.id,
-        name: existing.name,
-        email: existing.email,
-        phone: existing.phone,
-        dietaryRestrictions: existing.dietaryRestrictions as string[] | null,
-        notes: existing.notes,
-      };
-      const updateData = buildGuestUpdateData(snapshot, data);
-      if (Object.keys(updateData).length > 0) {
-        const updated = await prisma.guest.update({ where: { id: existing.id }, data: updateData });
-        return mapPrismaGuest(updated);
+    // Create new guest — no no-shows yet. If a concurrent request inserted
+    // the same email/phone first (P2002), re-read and merge the winning row.
+    try {
+      const guest = await prisma.guest.create({
+        data: {
+          venueId,
+          email: data.email,
+          phone: data.phone,
+          name: data.name,
+          ...(data.notes ? { notes: data.notes } : {}),
+          ...(data.dietaryRestrictions && data.dietaryRestrictions.length > 0
+            ? { dietaryRestrictions: data.dietaryRestrictions }
+            : {}),
+        },
+      });
+      return mapPrismaGuest(guest);
+    } catch (err: unknown) {
+      if (isPrismaUniqueViolation(err)) {
+        const raced = await findGuestByContact(venueId, data);
+        if (raced) return mergeGuestRecord(raced, data);
       }
-      return mapPrismaGuest(existing);
+      throw err;
     }
-
-    // Create new guest — no no-shows yet
-    const guest = await prisma.guest.create({
-      data: {
-        venueId,
-        email: data.email,
-        phone: data.phone,
-        name: data.name,
-        ...(data.notes ? { notes: data.notes } : {}),
-        ...(data.dietaryRestrictions && data.dietaryRestrictions.length > 0
-          ? { dietaryRestrictions: data.dietaryRestrictions }
-          : {}),
-      },
-    });
-    return mapPrismaGuest(guest);
   },
 
   async create(data: CreateGuestRequest): Promise<Guest> {
@@ -303,11 +340,15 @@ export const guestService = {
    * Notes are stored as a JSON array; the service always returns them newest-first.
    */
   async addNote(id: string, text: string, createdBy: string): Promise<Guest | null> {
-    try {
-      const existing = await prisma.guest.findUnique({ where: { id } });
-      if (!existing) return null;
+    return inVenueTransaction(prisma, getCurrentVenueId(), async (tx) => {
+      const [current] = await tx.$queryRaw<Array<{ staff_notes: unknown }>>`
+        SELECT staff_notes FROM guests WHERE id = ${id} FOR UPDATE
+      `;
+      if (!current) return null;
 
-      const existingNotes = (existing.staffNotes as StaffNote[] | null) ?? [];
+      const existingNotes = Array.isArray(current.staff_notes)
+        ? (current.staff_notes as StaffNote[])
+        : [];
       const newNote: StaffNote = {
         text,
         createdBy,
@@ -315,15 +356,12 @@ export const guestService = {
       };
       const updatedNotes: StaffNote[] = [...existingNotes, newNote];
 
-      const guest = await prisma.guest.update({
+      const guest = await tx.guest.update({
         where: { id },
         data: { staffNotes: updatedNotes as unknown as Prisma.InputJsonValue },
       });
       return mapPrismaGuest(guest);
-    } catch (err: unknown) {
-      if (isPrismaNotFound(err)) return null;
-      throw err;
-    }
+    });
   },
 
   /**
