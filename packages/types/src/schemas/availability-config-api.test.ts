@@ -4,7 +4,7 @@ import {
   AvailabilityChangesPageSchema,
   AvailabilityCheckBodySchema,
   AvailabilityCheckResultSchema,
-  AvailabilityConfigChangesSchema,
+  AvailabilityConfigV2ChangesSchema,
   AvailabilityConfigProblemSchema,
   AvailabilityDaySummarySchema,
   CONFLICT_CHANGES_MAX,
@@ -12,9 +12,9 @@ import {
   ClosureImpactSchema,
   CreateClosureV2BodySchema,
   DaySummaryServiceSchema,
-  PreviewAvailabilityBodySchema,
+  PreviewAvailabilityV2BodySchema,
   PreviewResultSchema,
-  PutAvailabilityConfigBodySchema,
+  PutAvailabilityConfigV2BodySchema,
   ReopenClosureV2BodySchema,
   ReopenResultSchema,
   SetTonightBodySchema,
@@ -61,25 +61,25 @@ describe("ClosureImpactV2BodySchema", () => {
   });
 });
 
-describe("PutAvailabilityConfigBodySchema", () => {
+describe("PutAvailabilityConfigV2BodySchema", () => {
   it("defaults upsert and remove to empty objects", () => {
-    const parsed = PutAvailabilityConfigBodySchema.parse({ expectedVersion: 2, changes: {} });
+    const parsed = PutAvailabilityConfigV2BodySchema.parse({ expectedVersion: 2, changes: {} });
     expect(parsed.changes.upsert).toEqual({});
     expect(parsed.changes.remove).toEqual({});
   });
 
-  it("parses canonical AvailabilityConfigChangesSchema", () => {
+  it("parses canonical AvailabilityConfigV2ChangesSchema", () => {
     expect(
-      AvailabilityConfigChangesSchema.parse({
+      AvailabilityConfigV2ChangesSchema.parse({
         remove: { dateExceptions: ["de-1"], availabilityBlocks: ["ab-1"] },
       }).remove
     ).toEqual({ dateExceptions: ["de-1"], availabilityBlocks: ["ab-1"] });
   });
 });
 
-describe("PreviewAvailabilityBodySchema", () => {
+describe("PreviewAvailabilityV2BodySchema", () => {
   it("applies defaults for optional preview fields", () => {
-    const parsed = PreviewAvailabilityBodySchema.parse({
+    const parsed = PreviewAvailabilityV2BodySchema.parse({
       draft: { changes: {} },
       scope: ["2026-12-25"],
       focusDate: "2026-12-25",

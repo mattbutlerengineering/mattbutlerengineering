@@ -64,7 +64,7 @@ export interface Clock extends ClosuresRowInput {
   readonly lateMinute: number | null;
 }
 
-export function clockOf(input: ClosuresRowInput): Clock {
+function clockOf(input: ClosuresRowInput): Clock {
   const { config, timezone, today, nowMinute } = input;
   const yesterday = addDays(today, -1);
   const lastClose = Math.max(
@@ -80,7 +80,7 @@ export function clockOf(input: ClosuresRowInput): Clock {
   };
 }
 
-export function isOnlinePause(block: AvailabilityBlock): boolean {
+function isOnlinePause(block: AvailabilityBlock): boolean {
   return (
     !block.deletedAt &&
     block.source !== "tonight" &&
@@ -143,7 +143,7 @@ function tonightPauses(clock: Clock): HubOnlinePause[] {
     .map(({ pause }) => pause);
 }
 
-export function onlinePause(clock: Clock): HubOnlinePause | null {
+function onlinePause(clock: Clock): HubOnlinePause | null {
   const pauses = [...blockPauses(clock), ...tonightPauses(clock)];
   return pauses.find((p) => p.inForce) ?? [...pauses].sort(soonestFirst)[0] ?? null;
 }
@@ -164,7 +164,7 @@ function tonightChanges(clock: Clock): HubTonightChange[] {
   });
 }
 
-export function inForceOn(block: AvailabilityBlock, clock: Clock): string | null {
+function inForceOn(block: AvailabilityBlock, clock: Clock): string | null {
   const { today, yesterday, nowMinute, lateMinute } = clock;
   const from = block.window?.from ?? 0;
   const to = block.window?.to ?? END_OF_SERVICE_DAY;
@@ -177,14 +177,14 @@ export function inForceOn(block: AvailabilityBlock, clock: Clock): string | null
   return runsLate ? yesterday : null;
 }
 
-export function waitingOn(block: AvailabilityBlock, clock: Clock): string | null {
+function waitingOn(block: AvailabilityBlock, clock: Clock): string | null {
   const { today, nowMinute } = clock;
   const first = nextDateOn(block, today);
   const passedToday = first === today && block.window != null && block.window.to <= nowMinute;
   return passedToday ? nextDateOn(block, addDays(today, 1)) : first;
 }
 
-export function targetOf(block: AvailabilityBlock, clock: Clock): HubClosureTarget {
+function targetOf(block: AvailabilityBlock, clock: Clock): HubClosureTarget {
   if (block.targetKind === "service") {
     const service = clock.config.venueServices.find((s) => s.id === block.venueServiceId);
     return {

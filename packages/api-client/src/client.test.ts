@@ -1351,3 +1351,102 @@ describe("ApiClient.call — execute an endpoint definition", () => {
     });
   });
 });
+
+describe("ApiValidationError — safe message path", () => {
+  function makeZodError(): z.ZodError {
+    const result = z.string().safeParse(123);
+    if (result.success) throw new Error("expected zod validation to fail");
+    return result.error;
+  }
+
+  beforeEach(() => {
+    mockFetch.mockReset();
+  });
+
+  it("strips query strings from the message while keeping the path-only prefix", () => {
+    const zodError = makeZodError();
+    const err = new ApiValidationError(
+      zodError,
+      "GET",
+      "/public/v1/reservations/manage?token=secret-tok"
+    );
+
+    expect(err.message).toBe(
+      `GET /public/v1/reservations/manage failed validation: ${zodError.message}`
+    );
+    expect(err.message).not.toContain("?token=");
+    expect(err.message).not.toContain("secret-tok");
+    expect(err.path).toBe("/public/v1/reservations/manage?token=secret-tok");
+  });
+
+  it("strips fragments from the message", () => {
+    const zodError = makeZodError();
+    const err = new ApiValidationError(
+      zodError,
+      "GET",
+      "/public/v1/reservations/manage#secret-frag"
+    );
+
+    expect(err.message).toBe(
+      `GET /public/v1/reservations/manage failed validation: ${zodError.message}`
+    );
+    expect(err.message).not.toContain("#");
+    expect(err.message).not.toContain("secret-frag");
+  });
+
+  it("strips both query strings and fragments regardless of order", () => {
+    const zodError = makeZodError();
+    const queryThenFrag = new ApiValidationError(
+      zodError,
+      "GET",
+      "/public/v1/reservations/manage?token=secret-tok#frag"
+    );
+    const fragThenQuery = new ApiValidationError(
+      zodError,
+      "GET",
+      "/public/v1/reservations/manage#frag?token=secret-tok"
+    );
+
+    for (const err of [queryThenFrag, fragThenQuery]) {
+      expect(err.message).toBe(
+        `GET /public/v1/reservations/manage failed validation: ${zodError.message}`
+      );
+      expect(err.message).not.toContain("secret-tok");
+      expect(err.message).not.toContain("frag");
+    }
+  });
+
+  it("omits the prefix when path contains only a query string or fragment", () => {
+    const zodError = makeZodError();
+
+    expect(new ApiValidationError(zodError, "GET", "?token=secret-tok").message).toBe(
+      zodError.message
+    );
+    expect(new ApiValidationError(zodError, "GET", "#frag").message).toBe(zodError.message);
+  });
+
+  it("keeps a plain path prefix unchanged", () => {
+    const zodError = makeZodError();
+    const err = new ApiValidationError(zodError, "GET", "/v1/venues");
+
+    expect(err.message).toBe(`GET /v1/venues failed validation: ${zodError.message}`);
+  });
+
+  it("excludes query string from message when ApiClient.get throws ApiValidationError", async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ id: 7 }));
+    const client = new ApiClient({ baseUrl: "https://api.test.com", maxRetries: 0 });
+
+    const error = await client
+      .get("/public/v1/reservations/manage", { token: "secret-tok" }, z.object({ id: z.string() }))
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiValidationError);
+    const validationError = error as ApiValidationError;
+    expect(validationError.message).toBe(
+      `GET /public/v1/reservations/manage failed validation: ${validationError.error.message}`
+    );
+    expect(validationError.message).not.toContain("?token=");
+    expect(validationError.message).not.toContain("secret-tok");
+    expect(validationError.path).toBe("/public/v1/reservations/manage?token=secret-tok");
+  });
+});

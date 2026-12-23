@@ -88,22 +88,6 @@ export const useClosureNoticePreview = createQueryHook<
   getEnabled: (params) => !!params?.venueId && params.enabled !== false,
 });
 
-export type PreviewClosureImpactVariables = {
-  venueId: string;
-  target: ClosureTargetV2;
-  alongside?: ClosureAlongsideV2;
-};
-
-/** The same impact, asked when a Manager saves (not on every render). */
-export const usePreviewClosureImpact = createMutationHook<
-  PreviewClosureImpactVariables,
-  ClosureImpact
->({
-  invalidateKeys: [],
-  mutationFn: (api, { venueId, target, alongside }) =>
-    api.availability.getClosureImpactV2(venueId, target, alongside),
-});
-
 type CreateClosureRequest = Parameters<AvailabilityClient["createClosureV2"]>[1];
 
 export type CreateClosureVariables = {
@@ -184,21 +168,6 @@ export const useReopenClosure = createMutationHook<ReopenClosureVariables, Reope
     trackOwnSave(venueId, () =>
       api.availability.reopenClosureV2(venueId, ruleId, tellCancelledGuests, undefined, seen, date)
     ),
-});
-
-export type PreviewClosureImpactsVariables = {
-  venueId: string;
-  targets: readonly ClosureTargetV2[];
-};
-
-/** Which bookings each draft V2 closure target would affect, asked when moving on. */
-export const usePreviewClosureImpacts = createMutationHook<
-  PreviewClosureImpactsVariables,
-  ClosureImpact[]
->({
-  invalidateKeys: [],
-  mutationFn: (api, { venueId, targets }) =>
-    Promise.all(targets.map((target) => api.availability.getClosureImpactV2(venueId, target))),
 });
 
 type CreateClosuresRequest = Parameters<AvailabilityClient["createClosuresV2"]>[1];

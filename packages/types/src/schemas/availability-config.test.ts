@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   AvailabilityBlockSchema,
-  AvailabilityConfigSchema,
   AvailabilityConfigV2Schema,
-  BlockWindowV2Schema,
   DateExceptionSchema,
   SeatingSchema,
   ServiceRulesSchema,
@@ -64,10 +62,9 @@ describe("SeatingSchema", () => {
   });
 });
 
-describe("WindowSchema / BlockWindowV2Schema", () => {
+describe("WindowSchema", () => {
   it("accepts minutes past the service day's midnight, including past midnight", () => {
     expect(WindowSchema.safeParse({ version: 1, from: 1320, to: 1500 }).success).toBe(true);
-    expect(BlockWindowV2Schema.safeParse({ version: 1, from: 1320, to: 1500 }).success).toBe(true);
   });
 
   it("rejects a minute beyond two days", () => {
@@ -199,14 +196,13 @@ describe("AvailabilityBlockSchema", () => {
   });
 });
 
-describe("AvailabilityConfigSchema / AvailabilityConfigV2Schema", () => {
-  it("accepts a whole folded configuration via both canonical and V2 names", () => {
-    expect(AvailabilityConfigSchema.safeParse(VALID_CONFIG).success).toBe(true);
+describe("AvailabilityConfigV2Schema", () => {
+  it("accepts a whole folded configuration", () => {
     expect(AvailabilityConfigV2Schema.safeParse(VALID_CONFIG).success).toBe(true);
   });
 
   it("reports an unknown payload version at its field path", () => {
-    const result = AvailabilityConfigSchema.safeParse({
+    const result = AvailabilityConfigV2Schema.safeParse({
       ...VALID_CONFIG,
       weeklyScheduleServices: [{ ...DINNER_SVC, seating: { version: 9, interval: 15 } }],
     });

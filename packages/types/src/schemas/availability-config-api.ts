@@ -863,13 +863,11 @@ export const AvailabilityConfigV2ChangesSchema = z.object({
     })
     .default({}),
 });
-export const AvailabilityConfigChangesSchema = AvailabilityConfigV2ChangesSchema;
 
 export const PutAvailabilityConfigV2BodySchema = z.object({
   expectedVersion: z.number().int().min(0),
   changes: AvailabilityConfigV2ChangesSchema,
 });
-export const PutAvailabilityConfigBodySchema = PutAvailabilityConfigV2BodySchema;
 
 export const AvailabilityConfigV2StateSchema = z.object({
   config: AvailabilityConfigV2Schema,
@@ -881,7 +879,6 @@ export const AvailabilityConfigV2StateSchema = z.object({
     .optional(),
   legacyProblem: z.object({ reason: z.string(), detail: z.string() }).optional(),
 });
-export const AvailabilityConfigStateSchema = AvailabilityConfigV2StateSchema;
 
 export const PreviewAvailabilityV2BodySchema = z.object({
   draft: z.object({
@@ -893,7 +890,6 @@ export const PreviewAvailabilityV2BodySchema = z.object({
   compareWith: PreviewCompareWithSchema.default("saved"),
   partySize: z.number().int().min(1).max(PREVIEW_PARTY_MAX).default(PREVIEW_PARTY_DEFAULT),
 });
-export const PreviewAvailabilityBodySchema = PreviewAvailabilityV2BodySchema;
 
 /** One V2 closure target: either a DateException or an AvailabilityBlock. */
 export const ClosureTargetV2Schema = z.discriminatedUnion("kind", [

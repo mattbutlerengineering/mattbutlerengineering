@@ -6,7 +6,7 @@ import type { VenueFormat } from "../../hooks/useVenueFormat.js";
 const MONDAY_FIRST: readonly number[] = [1, 2, 3, 4, 5, 6, 0];
 
 /** Consecutive weekdays as `[first, last]` pairs, Monday first ("Mon–Thu", "Sat–Sun"). */
-export function weekdayRuns(weekdays: readonly number[]): [number, number][] {
+function weekdayRuns(weekdays: readonly number[]): [number, number][] {
   const positions = MONDAY_FIRST.flatMap((d, i) => (weekdays.includes(d) ? [i] : []));
   const runs: [number, number][] = [];
   let start = -1;

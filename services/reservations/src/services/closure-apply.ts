@@ -52,14 +52,47 @@ export type ApplyResult =
   | { kind: "move_conflict"; reservationIds: string[] }
   | { kind: "cannot_cancel"; reservationId: string; detail: string };
 
+const MOVABLE_STATUSES = new Set<string>(["PENDING", "CONFIRMED"]);
+
 interface Existing {
   id: string;
   status: string;
   tableId: string | null;
+  combination?: { members: { tableId: string }[] } | null;
   date: Date;
   startTime: Date;
   endTime: Date;
   partySize: number;
+}
+
+function occupiedTableIdsOf(row: {
+  tableId: string | null;
+  combination?: { members: { tableId: string }[] } | null;
+}): string[] {
+  const ids = new Set<string>();
+  if (row.tableId) ids.add(row.tableId);
+  for (const member of row.combination?.members ?? []) {
+    ids.add(member.tableId);
+  }
+  return [...ids].sort();
+}
+
+function tableConflictWhere(tableIds: readonly string[]) {
+  if (tableIds.length === 1) {
+    return {
+      OR: [
+        { tableId: tableIds[0] },
+        { combination: { members: { some: { tableId: tableIds[0] } } } },
+      ],
+    };
+  }
+  const ids = [...tableIds];
+  return {
+    OR: [
+      { tableId: { in: ids } },
+      { combination: { members: { some: { tableId: { in: ids } } } } },
+    ],
+  };
 }
 
 const stateOf = (r: Existing, patch: Partial<Existing> = {}): EventState =>
@@ -138,13 +171,16 @@ async function targetTaken(
   tx: Tx,
   venueId: string,
   r: Existing,
+  lockTableIds: readonly string[],
   startTime: Date,
   endTime: Date,
   snapshot: AvailabilitySnapshotV2,
   now: Date
 ): Promise<boolean> {
-  const tableId = r.tableId as string;
-  await tx.$executeRaw(tableAdvisoryLockSql(tableId));
+  for (const lockId of lockTableIds) {
+    await tx.$executeRaw(tableAdvisoryLockSql(lockId));
+  }
+  const conflictWhere = tableConflictWhere(lockTableIds);
   const buffer = conflictBufferAtV2(snapshot, startTime);
   const window = buffer
     ? overlapWindow(
@@ -154,13 +190,14 @@ async function targetTaken(
     : overlapWindow(startTime, endTime);
   const bookingWhere = {
     venueId,
-    tableId,
+    ...conflictWhere,
     id: { not: r.id },
     status: { notIn: [...NOT_BOOKED_STATUSES] },
     ...window,
   };
   const holdWhere = {
-    tableId,
+    venueId,
+    ...conflictWhere,
     date: serviceDayConflictWindow(r.date),
     expiresAt: activeHoldWindow(now),
     ...window,
@@ -170,17 +207,34 @@ async function targetTaken(
     const select = {
       id: true,
       tableId: true,
+      combination: { select: { members: { select: { tableId: true } } } },
       startTime: true,
       endTime: true,
       partySize: true,
     } as const;
-    const reservations = await tx.reservation.findMany({ where: bookingWhere, select });
-    if (checkTableConflict(tableId, startTime, endTime, reservations, [], now, buffer)) return true;
-    const holds = await tx.reservationHold.findMany({
+    const rawReservations = await tx.reservation.findMany({ where: bookingWhere, select });
+    const reservations = rawReservations.map((row) => ({
+      ...row,
+      occupiedTableIds: occupiedTableIdsOf(row),
+    }));
+    if (
+      lockTableIds.some((tableId) =>
+        checkTableConflict(tableId, startTime, endTime, reservations, [], now, buffer)
+      )
+    ) {
+      return true;
+    }
+    const rawHolds = await tx.reservationHold.findMany({
       where: holdWhere,
       select: { ...select, expiresAt: true },
     });
-    return checkTableConflict(tableId, startTime, endTime, [], holds, now, buffer);
+    const holds = rawHolds.map((row) => ({
+      ...row,
+      occupiedTableIds: occupiedTableIdsOf(row),
+    }));
+    return lockTableIds.some((tableId) =>
+      checkTableConflict(tableId, startTime, endTime, [], holds, now, buffer)
+    );
   }
 
   const clash = await tx.reservation.findFirst({ where: bookingWhere, select: { id: true } });
@@ -201,9 +255,15 @@ async function moveInTx(
   snapshot: AvailabilitySnapshotV2,
   now: Date
 ): Promise<boolean> {
+  if (!MOVABLE_STATUSES.has(r.status)) return false;
   const endTime = new Date(startTime.getTime() + (r.endTime.getTime() - r.startTime.getTime()));
-  if (r.tableId && (await targetTaken(tx, venueId, r, startTime, endTime, snapshot, now)))
+  const lockTableIds = occupiedTableIdsOf(r);
+  if (
+    lockTableIds.length > 0 &&
+    (await targetTaken(tx, venueId, r, lockTableIds, startTime, endTime, snapshot, now))
+  ) {
     return false;
+  }
   const { count } = await tx.reservation.updateMany({
     where: { id: r.id, venueId, status: r.status as never, startTime: expectedStartTime },
     data: { startTime, endTime },
@@ -244,6 +304,7 @@ export async function applyTransitions(
       id: true,
       status: true,
       tableId: true,
+      combination: { select: { members: { select: { tableId: true } } } },
       date: true,
       startTime: true,
       endTime: true,
@@ -278,10 +339,11 @@ export async function applyTransitions(
       conflicts.push(r.id);
     }
   }
+  if (conflicts.length > 0) {
+    return { kind: "move_conflict", reservationIds: conflicts };
+  }
   if (events.length > 0) {
     await tx.reservationEvent.createMany({ data: events });
   }
-  return conflicts.length > 0
-    ? { kind: "move_conflict", reservationIds: conflicts }
-    : { kind: "ok" };
+  return { kind: "ok" };
 }

@@ -9,7 +9,7 @@ import {
 } from "@mbe/availability";
 import type { AvailabilityConfigV2, VenueSettings } from "@mbe/types";
 import type { PrismaClient } from "../generated/prisma/index.js";
-import { writeInitialV2Config, type ConfigRowV2WriteDb } from "./availability-config-rows-v2.js";
+import { writeInitialV2Config } from "./availability-config-rows-v2.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 
 /**
@@ -122,8 +122,6 @@ export type VenueMigrationOutcome =
       operatingHours: unknown;
     }
   | { venueId: string; outcome: "not_found" };
-
-export type AvailabilityRowWriter = ConfigRowV2WriteDb;
 
 const countRows = (c: AvailabilityConfigV2): number =>
   c.weeklySchedules.length +

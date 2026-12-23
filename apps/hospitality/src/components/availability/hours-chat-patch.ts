@@ -62,8 +62,6 @@ export function weekdayLabel(
   return formatCalendarDate(date, { weekday: style }, locale);
 }
 
-export const HOURS_SERVICE_FIELDS = ["service", "opens", "lastSeating", "closes", "days"] as const;
-
 /** What the model may read of the draft: each service, its times and its days. At most 200 chars. */
 export function hoursDraftSummary(draft: QuickSetupDraft): string {
   const text = draft.services

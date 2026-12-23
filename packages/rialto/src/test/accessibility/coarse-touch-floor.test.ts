@@ -52,4 +52,35 @@ describe("ADR-054 coarse-pointer 44px touch-target floor", () => {
     expect(block).toMatch(/min-inline-size:\s*44px/);
     expect(block).toMatch(/min-block-size:\s*44px/);
   });
+
+  it("enforces 44px touch floors on Pagination .page and .arrow", () => {
+    const block = readCoarseBlock("Pagination/Pagination.module.css");
+    expect(block).toContain(".page");
+    expect(block).toContain(".arrow");
+    expect(block).toMatch(/min-inline-size:\s*44px/);
+    expect(block).toMatch(/min-block-size:\s*44px/);
+  });
+
+  it("enforces 44px touch floors on NumberInput .control, .stepper, and .small .stepper", () => {
+    const block = readCoarseBlock("NumberInput/NumberInput.module.css");
+    expect(block).toContain(".control");
+    expect(block).toContain(".stepper");
+    expect(block).toContain(".small .stepper");
+    expect(block).toMatch(/min-inline-size:\s*44px/);
+    expect(block).toMatch(/min-block-size:\s*44px/);
+  });
+
+  it("enforces 44px block floor on PinInput .cell and 44px .sm .cell", () => {
+    const block = readCoarseBlock("PinInput/PinInput.module.css");
+    expect(block).toContain(".cell");
+    expect(block).toContain(".sm .cell");
+    expect(block).toMatch(/min-block-size:\s*44px/);
+    expect(block).toMatch(/width:\s*44px/);
+  });
+
+  it("enforces min-block-size: 44px on Listbox .option", () => {
+    const block = readCoarseBlock("Listbox/Listbox.module.css");
+    expect(block).toContain(".option");
+    expect(block).toMatch(/min-block-size:\s*44px/);
+  });
 });

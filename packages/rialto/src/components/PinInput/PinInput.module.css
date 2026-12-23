@@ -122,3 +122,18 @@
 .error .hint {
   color: var(--rialto-error);
 }
+
+/* Touch devices: cells meet the 44px WCAG 2.5.8 block target-size floor
+   (ADR-054) while still allowing narrow cards to shrink inline without overflow;
+   mouse/trackpad density is untouched. */
+@media (pointer: coarse) {
+  .cell {
+    min-block-size: 44px;
+  }
+
+  .sm .cell {
+    flex-basis: 44px;
+    width: 44px;
+    max-width: 44px;
+  }
+}

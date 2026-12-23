@@ -157,10 +157,6 @@ const HOURS = `${ROUTE}/hours`;
 export const readHoursService = (location: { readonly search: string }): string | null =>
   new URLSearchParams(location.search).get("service") || null;
 
-/** The seasonal hours set `?copy=` names on `seasonal/new`, or `null`. */
-export const readSeasonalCopy = (location: { readonly search: string }): string | null =>
-  new URLSearchParams(location.search).get("copy") || null;
-
 /** History, a page of its own. */
 const HISTORY = `${ROUTE}/history`;
 
@@ -172,12 +168,6 @@ const FLOOR_PLANS = `${ROUTE}/floor-plans`;
 
 /** Special dates and holidays, a page of its own (#9944 S2c). */
 const SPECIAL_DATES = `${ROUTE}/special-dates`;
-
-/** The service date `?editDate=` names on Special dates (e.g. from AddSeatingWhatIf, #12873), or `null`. */
-export function readSpecialDatesEditDate(location: { readonly search: string }): string | null {
-  const value = new URLSearchParams(location.search).get("editDate");
-  return value !== null && isDate(value) ? value : null;
-}
 
 /** Closures and pauses, a page of its own. */
 const CLOSURES = `${ROUTE}/closures`;

@@ -97,9 +97,6 @@ describe("Edge Router — eat-sheet.com host routing", () => {
     ["/hospitality", "/"],
     ["/book/some-venue", "/book/some-venue"],
     ["/reservations/manage", "/reservations/manage"],
-    ["/rialto", "/rialto"],
-    ["/gen/whatever", "/gen/whatever"],
-    ["/about", "/about"],
   ])("serves %s from the hospitality binding as %s", async (path, forwarded) => {
     const response = await edgeRouter.fetch(request(EAT_SHEET, path), env);
     expect(response.status).toBe(200);
@@ -107,6 +104,18 @@ describe("Edge Router — eat-sheet.com host routing", () => {
     expect(env.MARKETING.fetch).not.toHaveBeenCalled();
     expect(env.RIALTO.fetch).not.toHaveBeenCalled();
     expect(env.GEN.fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["/rialto", "/rialto"],
+    ["/gen/whatever", "/gen/whatever"],
+    ["/about", "/about"],
+    ["/does-not-exist", "/does-not-exist"],
+  ])("forwards unknown host-root page %s and answers 404", async (path, forwarded) => {
+    const response = await edgeRouter.fetch(request(EAT_SHEET, path), env);
+    expect(response.status).toBe(404);
+    expect(hospitalityPath(env)).toBe(forwarded);
+    expect(env.MARKETING.fetch).not.toHaveBeenCalled();
   });
 
   it("does not strip a prefix that only shares leading characters (/hospitalityx)", async () => {

@@ -38,10 +38,6 @@ export interface AddDatesForm {
  */
 export type RowField = "dateMissing" | "date" | "hours" | "message";
 
-/** DOM id of a row's field, so a failed Next or a new row can move focus to it. */
-export const rowFieldId = (rowKey: string, field: "date" | "message"): string =>
-  `add-date-${rowKey}-${field}`;
-
 export const emptyRow = (key: string, date: string, name?: string): DateRow => ({
   key,
   date,

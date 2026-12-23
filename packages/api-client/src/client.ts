@@ -492,6 +492,11 @@ export class ApiClientError extends Error {
   }
 }
 
+/** Path without query string or fragment so capability tokens never leak into error messages. */
+function pathOnly(path: string): string {
+  return path.split(/[?#]/)[0] ?? "";
+}
+
 export class ApiValidationError extends Error {
   override readonly name = "ApiValidationError" as const;
 
@@ -500,7 +505,8 @@ export class ApiValidationError extends Error {
     public method?: string,
     public path?: string
   ) {
-    const prefix = method && path ? `${method} ${path} failed validation: ` : "";
+    const safePath = path ? pathOnly(path) : "";
+    const prefix = method && safePath ? `${method} ${safePath} failed validation: ` : "";
     super(`${prefix}${error.message}`);
   }
 }

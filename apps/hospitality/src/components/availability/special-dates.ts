@@ -4,7 +4,7 @@ export type SpecialDatesFilter = "all" | "closures" | "special_hours" | "repeati
 
 export type SpecialDateRule = AvailabilityBlock | DateException;
 
-export function isBlockRule(rule: SpecialDateRule): rule is AvailabilityBlock {
+function isBlockRule(rule: SpecialDateRule): rule is AvailabilityBlock {
   return "targetKind" in rule;
 }
 
@@ -44,10 +44,6 @@ export function specialDateRows(
     a.rule.startsOn.localeCompare(b.rule.startsOn);
   return [...rows].sort(filter === "past" ? (a, b) => byStart(b, a) : byStart);
 }
-
-/** Whether a row stands for more than one date: a range, an open-ended rule, or a repeat. */
-export const coversManyDates = (rule: SpecialDateRule): boolean =>
-  (isBlockRule(rule) && (rule.repeatWeekdays?.length ?? 0) > 0) || rule.endsOn !== rule.startsOn;
 
 /**
  * "Rivera ($40.00)": a failed refund's guest and amount, in the deposit's own currency.

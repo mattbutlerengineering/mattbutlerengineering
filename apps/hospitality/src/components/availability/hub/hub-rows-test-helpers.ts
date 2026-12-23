@@ -33,7 +33,7 @@ export const TODAY = "2026-11-12";
 /** 10:00 AM, before Dinner opens. */
 const NOW = 600;
 
-export const dinnerRows = (
+const dinnerRows = (
   weeklyScheduleId: string,
   closesAt = 1320,
   weekdays: readonly number[] = EVERY_DAY
