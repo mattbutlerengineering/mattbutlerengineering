@@ -281,4 +281,51 @@ describe("Tabs", () => {
       expect(screen.getByRole("tab", { name: "History" })).toHaveFocus();
     });
   });
+
+  describe("controlled value", () => {
+    it("selects the controlled value even when defaultTab differs", () => {
+      render(<Tabs tabs={tabs} value="details" defaultTab="overview" />);
+      expect(screen.getByRole("tab", { name: "Details" })).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByText("Details content")).toBeInTheDocument();
+    });
+
+    it("switches active tab and panel when controlled value changes", () => {
+      const { rerender } = render(<Tabs tabs={tabs} value="overview" />);
+      expect(screen.getByText("Overview content")).toBeInTheDocument();
+
+      rerender(<Tabs tabs={tabs} value="history" />);
+      expect(screen.getByRole("tab", { name: "History" })).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByText("History content")).toBeInTheDocument();
+    });
+
+    it("calls onTabChange on click without changing active panel until value updates", async () => {
+      const user = userEvent.setup();
+      const onTabChange = vi.fn();
+      render(<Tabs tabs={tabs} value="overview" onTabChange={onTabChange} />);
+
+      await user.click(screen.getByRole("tab", { name: "Details" }));
+      expect(onTabChange).toHaveBeenCalledWith("details");
+      expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute(
+        "aria-selected",
+        "true"
+      );
+      expect(screen.getByText("Overview content")).toBeInTheDocument();
+    });
+
+    it("calls onTabChange on ArrowRight, Home, and End in controlled mode", async () => {
+      const user = userEvent.setup();
+      const onTabChange = vi.fn();
+      render(<Tabs tabs={tabs} value="details" onTabChange={onTabChange} />);
+      screen.getByRole("tab", { name: "Details" }).focus();
+
+      await user.keyboard("{ArrowRight}");
+      expect(onTabChange).toHaveBeenLastCalledWith("history");
+
+      await user.keyboard("{Home}");
+      expect(onTabChange).toHaveBeenLastCalledWith("overview");
+
+      await user.keyboard("{End}");
+      expect(onTabChange).toHaveBeenLastCalledWith("history");
+    });
+  });
 });

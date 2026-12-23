@@ -55,6 +55,8 @@ export interface Tab {
  */
 export interface TabsProps extends Omit<HTMLAttributes<HTMLDivElement>, "children"> {
   tabs: Tab[];
+  /** Controlled active tab `id`. Omit to let `Tabs` manage selection via `defaultTab`. */
+  value?: string;
   /** Tab `id` to show on first render. Defaults to the first tab. */
   defaultTab?: string;
   onTabChange?: (tabId: string) => void;
@@ -65,6 +67,7 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
   (
     {
       tabs,
+      value,
       defaultTab,
       onTabChange,
       className,
@@ -74,7 +77,9 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
     },
     ref
   ) => {
-    const [activeId, setActiveId] = useState(defaultTab ?? tabs[0]?.id ?? "");
+    const [uncontrolledId, setUncontrolledId] = useState(defaultTab ?? tabs[0]?.id ?? "");
+    const isControlled = value !== undefined;
+    const activeId = isControlled ? value : uncontrolledId;
     const [indicator, setIndicator] = useState({ left: 0, width: 0 });
     const tabRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
     const listRef = useRef<HTMLDivElement>(null);
@@ -146,7 +151,7 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
 
     const selectTab = (id: string) => {
       revealActiveTabRef.current = true;
-      setActiveId(id);
+      if (!isControlled) setUncontrolledId(id);
       onTabChange?.(id);
     };
 

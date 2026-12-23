@@ -7360,6 +7360,12 @@
           "required": true
         },
         {
+          "name": "value",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Controlled active tab `id`. Omit to let `Tabs` manage selection via `defaultTab`."
+        },
+        {
           "name": "defaultTab",
           "type": "string | undefined",
           "required": false,

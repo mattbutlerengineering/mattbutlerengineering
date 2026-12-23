@@ -515,6 +515,7 @@ export const generatedSchemas = {
   }),
   Tabs: z.object({
     tabs: z.array(z.object({ id: z.string(), label: z.string(), disabled: z.boolean().optional(), content: z.string() })),
+    value: z.string().optional(),
     defaultTab: z.string().optional(),
   }),
   Tag: z.object({
