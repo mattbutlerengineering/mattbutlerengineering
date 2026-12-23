@@ -326,6 +326,7 @@ function ManageReservationPageContent() {
 
             {venue && data.venueCancellation && (
               <VenueCancelledCard
+                key={`venue-cancelled-${token}`}
                 venue={venue}
                 token={token}
                 cancellation={data.venueCancellation}
@@ -357,6 +358,7 @@ function ManageReservationPageContent() {
 
             {isNightOf && venue && (
               <NightOfCard
+                key={`night-of-${token}`}
                 token={token}
                 reservation={reservation}
                 venue={venue}
@@ -458,7 +460,7 @@ function ManageReservationPageContent() {
               </Card>
             )}
 
-            {canCancel && <PartyInviteCard token={token} />}
+            {canCancel && <PartyInviteCard key={`party-invite-${token}`} token={token} />}
 
             {venue && !isNightOf && reservation.status !== "CANCELLED" && (
               <Card>

@@ -110,6 +110,58 @@ describe("PartyInviteCard", () => {
     expect(screen.queryByText(/confirmed/)).toBeNull();
   });
 
+  it("mints a fresh invite and clears stale summary and copied state when token changes", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    setClipboard(writeText);
+    getManagedInviteSummary.mockImplementation((tok: string) =>
+      Promise.resolve(
+        tok === "tok-a"
+          ? { invited: true, confirmed: 2, declined: 0, partySize: 4 }
+          : { invited: false, confirmed: 0, declined: 0, partySize: 2 }
+      )
+    );
+    createManagedInvite.mockResolvedValueOnce("invite-a").mockResolvedValueOnce("invite-b");
+
+    const { rerender } = render(<PartyInviteCard token="tok-a" />);
+    expect(await screen.findByText("2 of 4 confirmed")).toBeDefined();
+
+    fireEvent.click(shareButton());
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(inviteUrl("invite-a")));
+    expect(await screen.findByRole("status")).toHaveTextContent("Link copied");
+
+    rerender(<PartyInviteCard token="tok-b" />);
+    expect(screen.queryByText(/2 of 4 confirmed/)).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("");
+
+    fireEvent.click(shareButton());
+    await waitFor(() => expect(createManagedInvite).toHaveBeenCalledWith("tok-b"));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(inviteUrl("invite-b")));
+  });
+
+  it("ignores an in-flight invite creation if token changes before it resolves", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    setClipboard(writeText);
+    let resolveInviteA!: (value: string) => void;
+    createManagedInvite.mockReturnValueOnce(
+      new Promise<string>((resolve) => {
+        resolveInviteA = resolve;
+      })
+    );
+
+    const { rerender } = render(<PartyInviteCard token="tok-a" />);
+    fireEvent.click(shareButton());
+    expect(shareButton()).toBeDisabled();
+
+    rerender(<PartyInviteCard token="tok-b" />);
+    expect(shareButton()).not.toBeDisabled();
+
+    resolveInviteA("invite-a");
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
   it("has no axe violations", async () => {
     const { container } = render(
       <main>
