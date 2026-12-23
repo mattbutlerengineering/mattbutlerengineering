@@ -198,6 +198,33 @@ describe("Popover", () => {
     expect(screen.getByRole("dialog")).toHaveAttribute("aria-modal", "true");
   });
 
+  it("names the dialog via aria-labelledby pointing to the visible title when title is provided", async () => {
+    render(
+      <Popover trigger={<Button>Open</Button>} title="Filter Options">
+        <p>Content</p>
+      </Popover>
+    );
+    await user.click(screen.getByRole("button", { name: /open/i }));
+    const dialog = screen.getByRole("dialog", { name: "Filter Options" });
+    const titleEl = screen.getByText("Filter Options");
+    const labelledBy = dialog.getAttribute("aria-labelledby");
+    expect(labelledBy).toBeTruthy();
+    expect(titleEl).toHaveAttribute("id", labelledBy as string);
+    expect(dialog).not.toHaveAttribute("aria-label");
+  });
+
+  it("falls back to aria-label without aria-labelledby when title is omitted", async () => {
+    render(
+      <Popover trigger={<Button>Open</Button>}>
+        <p>Content</p>
+      </Popover>
+    );
+    await user.click(screen.getByRole("button", { name: /open/i }));
+    const dialog = screen.getByRole("dialog", { name: "Popover" });
+    expect(dialog).not.toHaveAttribute("aria-labelledby");
+    expect(dialog).toHaveAttribute("aria-label", "Popover");
+  });
+
   it("traps focus inside the panel (Tab wraps from last to first focusable element)", async () => {
     render(
       <Popover trigger={<Button>Open</Button>} title="Options">
