@@ -35,9 +35,19 @@
  * and report separately.
  */
 
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
+
+/**
+ * Maximum concurrent read-only `gh api` commit-date lookups during a sweep.
+ * Keeps daily retention sweeps well under GitHub secondary rate limits while
+ * avoiding the ~300 sequential round-trips observed in run 51024194796.
+ */
+export const COMMIT_DATE_CONCURRENCY = 8;
 
 /**
  * Ref root. Milestone 5 of the run's breakdown probes whether a custom
@@ -428,6 +438,34 @@ function listRemoteRefs(prefix) {
 }
 
 /**
+ * Pure: map `items` through async `fn` with at most `concurrency` calls in
+ * flight, preserving input ordering.
+ *
+ * @template T, R
+ * @param {readonly T[]} items
+ * @param {number} concurrency
+ * @param {(item: T, index: number) => Promise<R>} fn
+ * @returns {Promise<R[]>}
+ */
+export async function mapWithConcurrency(items, concurrency, fn) {
+  if (items.length === 0) return [];
+  const limit = Math.max(1, Math.min(Math.trunc(concurrency) || 1, items.length));
+  const results = new Array(items.length);
+  let nextIndex = 0;
+
+  async function worker() {
+    while (nextIndex < items.length) {
+      const current = nextIndex;
+      nextIndex += 1;
+      results[current] = await fn(items[current], current);
+    }
+  }
+
+  await Promise.all(Array.from({ length: limit }, () => worker()));
+  return results;
+}
+
+/**
  * The commit's own timestamp, read from the git database endpoint rather than
  * fetched — the sweep has no use for the images, and a shallow checkout has no
  * objects to read `git log` from.
@@ -435,23 +473,28 @@ function listRemoteRefs(prefix) {
  * An unreadable date returns `null`, which `planRefSweep` retains as
  * `undated`. Failing to date a ref must never be a reason to delete it.
  */
-function commitDate(repo, sha) {
+async function commitDate(repo, sha) {
   try {
-    return execFileSync(
+    const { stdout } = await execFileAsync(
       "gh",
       ["api", `repos/${repo}/git/commits/${sha}`, "--jq", ".committer.date"],
       {
         encoding: "utf8",
       }
-    ).trim();
+    );
+    return stdout.trim();
   } catch {
     return null;
   }
 }
 
 /** Every ref under `prefix`, dated for a sweep plan to judge. */
-function datedRefs(prefix, repo) {
-  return listRemoteRefs(prefix).map((ref) => ({ ...ref, committedAt: commitDate(repo, ref.sha) }));
+async function datedRefs(prefix, repo) {
+  const refs = listRemoteRefs(prefix);
+  return mapWithConcurrency(refs, COMMIT_DATE_CONCURRENCY, async (ref) => ({
+    ...ref,
+    committedAt: await commitDate(repo, ref.sha),
+  }));
 }
 
 /** Numbers of every currently-open pull request. */
@@ -554,18 +597,18 @@ export function sweepExitCode(outcomes) {
   return outcomes.some((result) => result.outcome === "failed") ? 1 : 0;
 }
 
-/** @returns {number} the process exit code. */
-function main() {
+/** @returns {Promise<number>} the process exit code. */
+async function main() {
   const dryRun = resolveDryRun();
   const repo = process.env.GITHUB_REPOSITORY;
   const now = new Date();
 
   const diffPlan = planRefSweep({
-    refs: datedRefs(REF_PREFIX, repo),
+    refs: await datedRefs(REF_PREFIX, repo),
     openPrNumbers: listOpenPrNumbers(),
     now,
   });
-  const baselinePlan = planBaselineSweep({ refs: datedRefs(BASELINE_PREFIX, repo), now });
+  const baselinePlan = planBaselineSweep({ refs: await datedRefs(BASELINE_PREFIX, repo), now });
 
   // Delete FIRST, then report — the summary is a record of what happened, and
   // the two must not be able to disagree.
@@ -591,10 +634,12 @@ function main() {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  try {
-    process.exitCode = main();
-  } catch (err) {
-    console.error(`[visual-diff-refs] Error: ${err.message}`);
-    process.exitCode = 1;
-  }
+  main()
+    .then((code) => {
+      process.exitCode = code;
+    })
+    .catch((err) => {
+      console.error(`[visual-diff-refs] Error: ${err.message}`);
+      process.exitCode = 1;
+    });
 }
