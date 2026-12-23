@@ -80,6 +80,11 @@ const MOVE_ERROR_RESULTS = {
   SESSION_MISMATCH: { status: 403, title: "Forbidden", code: "HOLD_SESSION_MISMATCH" },
   EXPIRED: { status: 410, title: "Hold Expired", code: "HOLD_EXPIRED" },
   CONFLICT: { status: 409, title: "Slot Unavailable", code: "SLOT_UNAVAILABLE" },
+  STATE_CONFLICT: {
+    status: 409,
+    title: "Reservation Changed",
+    code: "RESERVATION_CHANGED",
+  },
   PACING_EXCEEDED: { status: 422, title: "Pacing Exceeded", code: "PACING_EXCEEDED" },
   NOT_BOOKABLE: { status: 422, title: "Outside Availability", code: "NOT_BOOKABLE" },
 } as const;
