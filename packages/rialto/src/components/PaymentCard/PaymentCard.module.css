@@ -1,0 +1,311 @@
+/* ── PaymentCard — token-driven 3D payment card surface ── */
+
+.surface {
+  position: relative;
+  inline-size: 100%;
+  block-size: 100%;
+  box-sizing: border-box;
+  border-radius: inherit;
+  border: 1px solid var(--rialto-border);
+  overflow: hidden;
+  font-family: var(--rialto-font-sans);
+  transform-style: preserve-3d;
+}
+
+.velvet {
+  background: var(--rialto-surface-velvet);
+  color: var(--rialto-plum-text-on);
+  border-color: color-mix(in srgb, var(--rialto-plum-text-on) 22%, transparent);
+}
+
+.elevated {
+  background: var(--rialto-surface-elevated);
+  color: var(--rialto-text-primary);
+}
+
+.tinted {
+  background: var(--rialto-surface-tinted);
+  color: var(--rialto-text-primary);
+}
+
+.meshLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 85% 75% at 15% 10%,
+      color-mix(in srgb, var(--rialto-accent-glow) 32%, transparent) 0%,
+      transparent 65%
+    ),
+    radial-gradient(
+      ellipse 70% 70% at 90% 95%,
+      color-mix(in srgb, var(--rialto-accent-muted) 80%, transparent) 0%,
+      transparent 65%
+    );
+}
+
+/* ── Front layout ── */
+.frontLayout {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  block-size: 100%;
+  padding-block: var(--rialto-space-md);
+  padding-inline: var(--rialto-space-lg);
+  box-sizing: border-box;
+  transform: translateZ(12px);
+}
+
+.topRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rialto-space-xs);
+  padding-inline-end: var(--rialto-space-xl);
+}
+
+.hardware {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rialto-space-xs);
+}
+
+.chip {
+  color: currentColor;
+  opacity: 0.85;
+}
+
+.contactless {
+  color: currentColor;
+  opacity: 0.72;
+  transform: rotate(90deg);
+}
+
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  padding-block: 2px;
+  padding-inline: var(--rialto-space-xs);
+  border-radius: var(--rialto-radius-round);
+  font-size: var(--rialto-text-xs);
+  font-weight: var(--rialto-weight-medium);
+  letter-spacing: var(--rialto-tracking-wide);
+  border: 1px solid currentColor;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  white-space: nowrap;
+}
+
+.numberField {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding-block: var(--rialto-space-2xs);
+  padding-inline: var(--rialto-space-xs);
+  margin-inline-start: calc(var(--rialto-space-xs) * -1);
+  border-radius: var(--rialto-radius-default);
+}
+
+.number {
+  font-family: var(--rialto-font-mono);
+  font-size: clamp(0.95rem, 4.2vw, 1.15rem);
+  font-weight: var(--rialto-weight-medium);
+  letter-spacing: var(--rialto-tracking-wide);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bottomRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: end;
+  gap: var(--rialto-space-sm);
+}
+
+.metaField {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+  padding-block: 2px;
+  padding-inline: var(--rialto-space-2xs);
+  margin-inline-start: calc(var(--rialto-space-2xs) * -1);
+  border-radius: var(--rialto-radius-default);
+}
+
+.metaLabel {
+  font-size: var(--rialto-text-xs);
+  font-weight: var(--rialto-weight-medium);
+  letter-spacing: var(--rialto-tracking-wide);
+  text-transform: uppercase;
+  opacity: 0.78;
+}
+
+.metaValue {
+  font-size: var(--rialto-text-sm);
+  font-weight: var(--rialto-weight-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.network {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rialto-space-2xs);
+  justify-self: end;
+}
+
+.networkMark {
+  color: currentColor;
+}
+
+.networkText {
+  font-family: var(--rialto-font-display);
+  font-size: var(--rialto-text-sm);
+  font-weight: var(--rialto-weight-medium);
+  letter-spacing: var(--rialto-tracking-tight);
+  white-space: nowrap;
+}
+
+/* ── Active-field gliding focus frame ── */
+.focusFrame {
+  position: absolute;
+  inset: -2px;
+  border-radius: var(--rialto-radius-default);
+  border: 1.5px solid var(--rialto-focus-ring);
+  box-shadow: 0 0 0 2px var(--rialto-accent-glow);
+  pointer-events: none;
+}
+
+/* ── Back layout ── */
+.backLayout {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  block-size: 100%;
+  padding-block-end: var(--rialto-space-md);
+  box-sizing: border-box;
+  transform: translateZ(12px);
+}
+
+.magStripe {
+  margin-block-start: var(--rialto-space-md);
+  block-size: 38px;
+  inline-size: 100%;
+  background: color-mix(in srgb, currentColor 82%, transparent);
+  opacity: 0.85;
+}
+
+.signatureRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--rialto-space-sm);
+  padding-inline: var(--rialto-space-lg);
+}
+
+.signatureStrip {
+  display: flex;
+  align-items: center;
+  block-size: 32px;
+  padding-inline: var(--rialto-space-xs);
+  border-radius: var(--rialto-radius-sharp);
+  background: var(--rialto-surface-recessed);
+  color: var(--rialto-text-secondary);
+  font-size: var(--rialto-text-xs);
+}
+
+.signatureLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cvcBox {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  min-inline-size: 56px;
+  padding-block: 4px;
+  padding-inline: var(--rialto-space-xs);
+  border-radius: var(--rialto-radius-sharp);
+  background: var(--rialto-surface-elevated);
+  color: var(--rialto-text-primary);
+}
+
+.cvcLabel {
+  font-size: var(--rialto-text-xs);
+  letter-spacing: var(--rialto-tracking-wide);
+  text-transform: uppercase;
+  color: var(--rialto-text-secondary);
+}
+
+.cvcValue {
+  font-family: var(--rialto-font-mono);
+  font-size: var(--rialto-text-sm);
+  font-weight: var(--rialto-weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.backFooter {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--rialto-space-sm);
+  padding-inline: var(--rialto-space-lg);
+}
+
+.policyBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.policyText {
+  margin: 0;
+  font-size: var(--rialto-text-xs);
+  line-height: var(--rialto-leading-normal);
+  opacity: 0.85;
+}
+
+.srLabel {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (forced-colors: active) {
+  .surface {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid CanvasText;
+  }
+
+  .meshLayer {
+    display: none;
+  }
+
+  .focusFrame {
+    border-color: Highlight;
+    box-shadow: none;
+  }
+
+  .magStripe {
+    background: CanvasText;
+  }
+}

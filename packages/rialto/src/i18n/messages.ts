@@ -532,6 +532,48 @@ export interface RialtoMessages {
   readonly guests: string;
   /** TapeChart default labels; its `strings` prop overrides them. */
   readonly tapeChart: TapeChartMessages;
+  /** TiltCard default labels for the flip control. */
+  readonly tiltCard: {
+    readonly flipToBack: string;
+    readonly flipToFront: string;
+  };
+  /** PaymentCard default labels and status copy. */
+  readonly paymentCard: {
+    readonly regionLabel: string;
+    readonly cardholderLabel: string;
+    readonly expiresLabel: string;
+    readonly securityCodeLabel: string;
+    readonly cardNumberLabel: string;
+    readonly authorizedSignature: string;
+    readonly statusLabels: {
+      readonly active: string;
+      readonly depositHeld: string;
+      readonly cardOnFile: string;
+      readonly expired: string;
+    };
+    readonly networkLabels: {
+      readonly visa: string;
+      readonly mastercard: string;
+      readonly amex: string;
+      readonly discover: string;
+      readonly generic: string;
+    };
+    readonly placeholderName: string;
+    readonly placeholderExpiry: string;
+    readonly cvcHint: string;
+    readonly policyHeading: string;
+  };
+  /** LoyaltyCard default labels and back-of-card copy. */
+  readonly loyaltyCard: {
+    readonly regionLabel: (venueName: string) => string;
+    readonly memberLabel: string;
+    readonly tierLabel: string;
+    readonly pointsLabel: string;
+    readonly memberIdLabel: string;
+    readonly perksHeading: string;
+    readonly qrLabel: (memberId: string) => string;
+    readonly scanPrompt: string;
+  };
 }
 
 export const enUS: RialtoMessages = {
@@ -816,5 +858,44 @@ export const enUS: RialtoMessages = {
     partySizeLabel: (count) => (count === 1 ? `${count} guest` : `${count} guests`),
     viaSource: (source) => `via ${source}`,
     blockedReason: (reason) => `reason: ${reason}`,
+  },
+  tiltCard: {
+    flipToBack: "Flip card to back",
+    flipToFront: "Flip card to front",
+  },
+  paymentCard: {
+    regionLabel: "Payment card",
+    cardholderLabel: "Cardholder",
+    expiresLabel: "Expires",
+    securityCodeLabel: "CVC",
+    cardNumberLabel: "Card number",
+    authorizedSignature: "Authorized signature",
+    statusLabels: {
+      active: "Active",
+      depositHeld: "Deposit held",
+      cardOnFile: "Card on file",
+      expired: "Expired",
+    },
+    networkLabels: {
+      visa: "Visa",
+      mastercard: "Mastercard",
+      amex: "American Express",
+      discover: "Discover",
+      generic: "Card",
+    },
+    placeholderName: "Guest name",
+    placeholderExpiry: "MM/YY",
+    cvcHint: "3-digit security code on back",
+    policyHeading: "Hold policy",
+  },
+  loyaltyCard: {
+    regionLabel: (venueName) => `${venueName} loyalty card`,
+    memberLabel: "Member",
+    tierLabel: "Tier",
+    pointsLabel: "Points",
+    memberIdLabel: "Member ID",
+    perksHeading: "Member perks",
+    qrLabel: (memberId) => `Member pass code for ${memberId}`,
+    scanPrompt: "Show at host stand",
   },
 };

@@ -77,6 +77,9 @@ import { GlobalNav } from "../../components/GlobalNav/GlobalNav";
 import { GuestCards } from "../../components/GuestCards/GuestCards";
 import { Handshake } from "../../components/Handshake/Handshake";
 import { HospitalityScene } from "../../components/HospitalityScene/HospitalityScene";
+import { TiltCard } from "../../components/TiltCard/TiltCard";
+import { PaymentCard } from "../../components/PaymentCard/PaymentCard";
+import { LoyaltyCard } from "../../components/LoyaltyCard/LoyaltyCard";
 import { PaperFold } from "../../components/PaperFold/PaperFold";
 import { PaperTicket } from "../../components/PaperTicket/PaperTicket";
 import { PaperStamp } from "../../components/PaperStamp/PaperStamp";
@@ -212,6 +215,9 @@ export type BarrelExportName =
   | "GuestCards"
   | "Handshake"
   | "HospitalityScene"
+  | "TiltCard"
+  | "PaymentCard"
+  | "LoyaltyCard"
   | "PaperFold"
   | "PaperTicket"
   | "PaperStamp"
@@ -746,6 +752,33 @@ export const COMPONENT_FIXTURES: Record<string, ComponentFixture> = {
   },
   HospitalityScene: {
     element: <HospitalityScene scene="door" aria-label="Welcoming you inside" />,
+  },
+  TiltCard: {
+    element: (
+      <TiltCard aria-label="Interactive card" front={<span>Front</span>} back={<span>Back</span>} />
+    ),
+  },
+  PaymentCard: {
+    element: (
+      <PaymentCard
+        cardNumber="4242 4242 4242 4242"
+        cardholderName="Avery Chen"
+        expiry="09/28"
+        status="depositHeld"
+      />
+    ),
+  },
+  LoyaltyCard: {
+    element: (
+      <LoyaltyCard
+        venueName="Osteria Rialto"
+        memberName="Elena Rossi"
+        tier="Gold"
+        points={2450}
+        visits={12}
+        memberId="OR-88412"
+      />
+    ),
   },
   PaperReceipt: {
     element: <PaperReceipt>84 covers</PaperReceipt>,
