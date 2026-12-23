@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { axe } from "vitest-axe";
 import { ApiClientError } from "@mbe/api-client";
 import { NightOfCard, type NightOfCardProps } from "./NightOfCard.js";
@@ -126,6 +126,30 @@ describe("NightOfCard", () => {
     expect(signalManaged).toHaveBeenCalledTimes(1);
     resolve({ kind: "running-late", minutes: 15 });
     await waitFor(() => expect(screen.getByRole("status").textContent).not.toContain("Sending"));
+  });
+
+  it("ignores synchronous double-taps across signal buttons before pending state commits and allows retry after failure", async () => {
+    let rejectFirst!: (reason?: unknown) => void;
+    const firstAttempt = new Promise<never>((_, reject) => {
+      rejectFirst = reject;
+    });
+    signalManaged
+      .mockImplementationOnce(() => firstAttempt)
+      .mockResolvedValueOnce({ kind: "running-late", minutes: 15 });
+    renderCard();
+
+    act(() => {
+      lateButton().click();
+      hereButton().click();
+    });
+
+    expect(signalManaged).toHaveBeenCalledTimes(1);
+
+    rejectFirst(problem(500));
+    await screen.findByRole("alert");
+
+    fireEvent.click(lateButton());
+    await waitFor(() => expect(signalManaged).toHaveBeenCalledTimes(2));
   });
 
   it("disables running-late after the third late signal", async () => {

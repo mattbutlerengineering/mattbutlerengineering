@@ -80,6 +80,7 @@ export function EventRequestForm({
   const partySizeRef = useRef<HTMLInputElement>(null);
   const startTimeRef = useRef<HTMLInputElement>(null);
   const endTimeRef = useRef<HTMLInputElement>(null);
+  const submittingRef = useRef(false);
 
   const requestedDate = dateInput ?? date ?? "";
   const minPartySize = maxPartySize + 1;
@@ -119,7 +120,7 @@ export function EventRequestForm({
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
-      if (phase === "sending") return;
+      if (submittingRef.current || phase === "sending") return;
       const errors = validate();
       setFieldErrors(errors);
       setSubmitError(null);
@@ -144,6 +145,7 @@ export function EventRequestForm({
           : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
       };
+      submittingRef.current = true;
       setPhase("sending");
       try {
         await api.publicVenue.requestEvent(venueSlug, body);
@@ -181,6 +183,8 @@ export function EventRequestForm({
         if (Object.keys(serverErrors).length === 0) {
           setSubmitError(t("bookingWidget.eventRequest.failed"));
         }
+      } finally {
+        submittingRef.current = false;
       }
     },
     [

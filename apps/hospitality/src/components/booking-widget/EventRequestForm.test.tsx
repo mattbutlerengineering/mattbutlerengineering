@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
 import { EventRequestForm } from "./EventRequestForm.js";
 import enUS from "../../i18n/catalogs/en-US.json";
@@ -218,6 +218,33 @@ describe("EventRequestForm", () => {
     expect(requestEvent).toHaveBeenCalledTimes(1);
     resolve({ id: "evr-1", status: "NEW" });
     await screen.findByRole("status");
+  });
+
+  it("ignores synchronous double-taps before sending state commits and allows retry after failure", async () => {
+    let rejectFirst!: (reason?: unknown) => void;
+    const firstAttempt = new Promise<never>((_, reject) => {
+      rejectFirst = reject;
+    });
+    requestEvent
+      .mockImplementationOnce(() => firstAttempt)
+      .mockResolvedValueOnce({ id: "evr-1", status: "NEW" });
+    renderForm();
+    fill(copy.name, "Ada");
+    fill(copy.email, "ada@example.com");
+
+    const submit = screen.getByRole("button", { name: copy.submit });
+    act(() => {
+      submit.click();
+      submit.click();
+    });
+
+    expect(requestEvent).toHaveBeenCalledTimes(1);
+
+    rejectFirst(apiError(500));
+    await screen.findByRole("alert");
+
+    fireEvent.click(screen.getByRole("button", { name: copy.submit }));
+    await waitFor(() => expect(requestEvent).toHaveBeenCalledTimes(2));
   });
 
   it("submits optional startTime and endTime when provided", async () => {

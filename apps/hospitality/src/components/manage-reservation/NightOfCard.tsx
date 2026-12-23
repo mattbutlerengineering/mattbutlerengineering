@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Card, Stack, Text } from "@mattbutlerengineering/rialto";
 import { ApiClientError, type GuestSignal, type ManagedVenueAddress } from "@mbe/api-client";
@@ -80,6 +80,7 @@ export function NightOfCard({
   const [pending, setPending] = useState<GuestSignal["kind"] | null>(null);
   const [sent, setSent] = useState<GuestSignal["kind"] | null>(null);
   const [error, setError] = useState<SignalError | null>(null);
+  const sendingRef = useRef(false);
 
   const availability = guestSignalAvailability({
     status: reservation.status,
@@ -90,6 +91,8 @@ export function NightOfCard({
   });
 
   const send = async (signal: GuestSignal): Promise<void> => {
+    if (sendingRef.current) return;
+    sendingRef.current = true;
     setPending(signal.kind);
     setSent(null);
     setError(null);
@@ -114,6 +117,7 @@ export function NightOfCard({
         if (fresh) setCounts(fresh);
       }
     } finally {
+      sendingRef.current = false;
       setPending(null);
     }
   };
