@@ -15,8 +15,10 @@ vi.mock("../../hooks/useRegularsClub.js", () => ({
   useInviteMember: () => ({ mutateAsync: mockInvite, isPending: false }),
   useRevokeMember: () => ({ mutateAsync: mockRevoke, isPending: false }),
 }));
+let selectedVenueId = "venue-1";
+
 vi.mock("../../contexts/VenueContext.js", () => ({
-  useVenue: () => ({ selectedVenueId: "venue-1" }),
+  useVenue: () => ({ selectedVenueId }),
 }));
 vi.mock("../../hooks/useVenueFormat.js", () => ({
   useVenueFormat: () => ({ formatInstant: () => "Nov 1, 2026" }),
@@ -39,6 +41,7 @@ function member(overrides: Partial<GuestMember> = {}): GuestMember {
 describe("RegularsClubPanel", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    selectedVenueId = "venue-1";
     mockUseMembers.mockReturnValue({ data: [member()], isLoading: false, error: null });
   });
 
@@ -145,5 +148,82 @@ describe("RegularsClubPanel", () => {
     mockUseMembers.mockReturnValue({ data: [], isLoading: false, error: null });
     render(<RegularsClubPanel />, { wrapper: ToastProvider });
     expect(screen.getByText(/No members yet/)).toBeInTheDocument();
+  });
+
+  it("ignores synchronous double-submit while an invitation is in flight", async () => {
+    const resolvers: Array<(value: GuestMember) => void> = [];
+    mockInvite.mockImplementation(
+      () =>
+        new Promise<GuestMember>((resolve) => {
+          resolvers.push(resolve);
+        })
+    );
+    const user = userEvent.setup();
+    render(<RegularsClubPanel />, { wrapper: ToastProvider });
+
+    await user.type(screen.getByLabelText("Name"), "Cara");
+    await user.type(screen.getByLabelText("Email"), "cara@example.com");
+    const submitBtn = screen.getByRole("button", { name: "Send invitation" });
+    act(() => {
+      submitBtn.click();
+      submitBtn.click();
+    });
+
+    expect(mockInvite).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolvers[0]!(member());
+    });
+    expect(await screen.findByText("Invitation sent to cara@example.com")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Name"), "Dan");
+    await user.type(screen.getByLabelText("Email"), "dan@example.com");
+    await user.click(screen.getByRole("button", { name: "Send invitation" }));
+    await waitFor(() => {
+      expect(mockInvite).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it("ignores synchronous double-click while a revoke is in flight", async () => {
+    const resolvers: Array<(value: { revoked: boolean }) => void> = [];
+    mockRevoke.mockImplementation(
+      () =>
+        new Promise<{ revoked: boolean }>((resolve) => {
+          resolvers.push(resolve);
+        })
+    );
+    render(<RegularsClubPanel />, { wrapper: ToastProvider });
+
+    const revokeBtn = screen.getByRole("button", { name: "Revoke Alice" });
+    act(() => {
+      revokeBtn.click();
+      revokeBtn.click();
+    });
+
+    expect(mockRevoke).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolvers[0]!({ revoked: true });
+    });
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Revoke Alice" }));
+    await waitFor(() => {
+      expect(mockRevoke).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it("clears the invite draft and error when the selected venue changes", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<RegularsClubPanel />, { wrapper: ToastProvider });
+
+    await user.type(screen.getByLabelText("Name"), "Cara");
+    await user.type(screen.getByLabelText("Email"), "cara@example.com");
+
+    selectedVenueId = "venue-2";
+    rerender(<RegularsClubPanel />);
+
+    expect(screen.getByLabelText("Name")).toHaveValue("");
+    expect(screen.getByLabelText("Email")).toHaveValue("");
   });
 });

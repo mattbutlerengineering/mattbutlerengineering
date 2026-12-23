@@ -266,8 +266,22 @@ function createPrismaTimeWaitlistStore(): TimeWaitlistStore {
         });
         return { entry, previousStatus: existing.status };
       } catch (err) {
-        if (isRecordNotFound(err)) return null;
-        throw err;
+        if (!isRecordNotFound(err)) throw err;
+        // A WAITING entry may have transitioned to OFFERED concurrently; cancel the
+        // live offer and report previousStatus = "OFFERED" so the caller passes the slot on.
+        if (existing.status === "WAITING") {
+          try {
+            const entry = await prisma.timeWaitlistEntry.update({
+              where: { id, status: "OFFERED" },
+              data: { status: "CANCELLED", claimToken: null, offerExpiresAt: null },
+            });
+            return { entry, previousStatus: "OFFERED" };
+          } catch (retryErr) {
+            if (isRecordNotFound(retryErr)) return null;
+            throw retryErr;
+          }
+        }
+        return null;
       }
     },
     async expirePastDates(venueId, todayDate) {
@@ -634,16 +648,30 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
       return { ok: false, reason: "no_longer_available" };
     }
 
-    const claimed = await store.markClaimed(entry.id);
+    const rollbackHold = async (msg: string) => {
+      if (!releaseHold) return;
+      await releaseHold(holdResult.hold.id, sessionId).catch((releaseErr) => {
+        serviceLog().warn(
+          {
+            err: releaseErr,
+            venueId,
+            holdId: holdResult.hold.id,
+            timeWaitlistEntryId: entry.id,
+          },
+          msg
+        );
+      });
+    };
+
+    let claimed: TimeWaitlistEntryRecord | null;
+    try {
+      claimed = await store.markClaimed(entry.id);
+    } catch (err) {
+      await rollbackHold("failed to release hold after time-waitlist claim error");
+      throw err;
+    }
     if (!claimed) {
-      if (releaseHold) {
-        await releaseHold(holdResult.hold.id, sessionId).catch((err) => {
-          serviceLog().warn(
-            { err, venueId, holdId: holdResult.hold.id, timeWaitlistEntryId: entry.id },
-            "failed to release hold after time-waitlist claim race"
-          );
-        });
-      }
+      await rollbackHold("failed to release hold after time-waitlist claim race");
       return { ok: false, reason: "not_offered" };
     }
 

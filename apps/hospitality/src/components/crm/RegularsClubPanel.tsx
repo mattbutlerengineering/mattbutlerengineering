@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import {
@@ -64,6 +64,17 @@ export function RegularsClubPanel() {
   const [email, setEmail] = useState("");
   const [failure, setFailure] = useState<string | null>(null);
   const [submitAttempted, setSubmitAttempted] = useState(false);
+  const invitingRef = useRef(false);
+  const revokingRef = useRef(false);
+
+  const [seededVenueId, setSeededVenueId] = useState(selectedVenueId);
+  if (selectedVenueId !== seededVenueId) {
+    setSeededVenueId(selectedVenueId);
+    setName("");
+    setEmail("");
+    setFailure(null);
+    setSubmitAttempted(false);
+  }
 
   const trimmedEmail = email.trim();
   const emailInvalid = trimmedEmail.length > 0 && !isValidEmail(trimmedEmail);
@@ -71,10 +82,11 @@ export function RegularsClubPanel() {
 
   const handleInvite = async (event: FormEvent) => {
     event.preventDefault();
-    if (!selectedVenueId) return;
+    if (!selectedVenueId || invitingRef.current) return;
     setFailure(null);
     setSubmitAttempted(true);
-    if (emailInvalid) return;
+    if (name.trim().length === 0 || trimmedEmail.length === 0 || emailInvalid) return;
+    invitingRef.current = true;
     try {
       await invite.mutateAsync({
         venueId: selectedVenueId,
@@ -87,15 +99,21 @@ export function RegularsClubPanel() {
       setSubmitAttempted(false);
     } catch (err) {
       setFailure(failureMessage(err));
+    } finally {
+      invitingRef.current = false;
     }
   };
 
   const handleRevoke = async (guestId: string) => {
+    if (revokingRef.current) return;
+    revokingRef.current = true;
     setFailure(null);
     try {
       await revoke.mutateAsync(guestId);
     } catch (err) {
       setFailure(failureMessage(err));
+    } finally {
+      revokingRef.current = false;
     }
   };
 
