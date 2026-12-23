@@ -214,7 +214,7 @@ export function checkTrackedBaselines(paths) {
 }
 
 /** Reads the ratchet allowlist; an absent file means no tolerated gaps. */
-export function loadAllowlist(root = DEFAULT_ROOT) {
+function loadAllowlist(root = DEFAULT_ROOT) {
   const path = join(root, ALLOWLIST_PATH);
   if (!existsSync(path)) return {};
   const parsed = JSON.parse(readFileSync(path, "utf8"));

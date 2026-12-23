@@ -14,11 +14,12 @@ test.describe("CF-6: Reservations page with filtering", () => {
     ).toBeVisible();
 
     // Four KPI groups, named by label (rialto Stat); the fixture holds 4 reservations.
+    // AnimatedNumber exposes one accessible text node plus an aria-hidden visual twin.
     await expect(mockedPage.getByRole("group", { name: "Total", exact: true })).toHaveText(
-      /^Total\s*4$/
+      /^Total\s*44?$/
     );
     await expect(mockedPage.getByRole("group", { name: "Cancelled", exact: true })).toHaveText(
-      /^Cancelled\s*1$/
+      /^Cancelled\s*11?$/
     );
     await mockedPage.screenshot({ path: "e2e/screenshots/reservations-list.png", fullPage: true });
   });
@@ -130,7 +131,7 @@ test.describe("CF-6: Reservations page with filtering", () => {
     await expect(mockedPage.getByRole("row").filter({ hasText: "Alice Johnson" })).toBeVisible();
     await expect(alert).toHaveCount(0);
     await expect(mockedPage.getByRole("group", { name: "Total", exact: true })).toHaveText(
-      /^Total\s*4$/
+      /^Total\s*44?$/
     );
     await expect(mockedPage.getByRole("group", { name: /unavailable/ })).toHaveCount(0);
     await expect(
