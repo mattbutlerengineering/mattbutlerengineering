@@ -101,3 +101,11 @@
   margin: var(--rialto-space-2xs) 0;
   background: var(--rialto-border);
 }
+
+/* Touch devices: menu items meet the 44px WCAG 2.5.8 target-size floor
+   (ADR-054); mouse/trackpad density is untouched. */
+@media (pointer: coarse) {
+  .item {
+    min-block-size: 44px;
+  }
+}
