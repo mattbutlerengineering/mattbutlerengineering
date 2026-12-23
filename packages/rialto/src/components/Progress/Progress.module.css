@@ -155,10 +155,9 @@
   animation: trace 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
-/* The light point — sharp gold trace */
+/* The light point — sharp gold trace (stroke set per instance via SVG attribute) */
 .tracePath {
   fill: none;
-  stroke: url(#rialto-trace-gradient);
   stroke-width: 3;
   stroke-linecap: round;
   stroke-dasharray: 15 85;

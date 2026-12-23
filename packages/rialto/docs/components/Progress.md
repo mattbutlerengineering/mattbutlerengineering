@@ -37,4 +37,3 @@ Size names match [Meter](Meter.md) where they overlap (`sm`, `md`). Pass a numbe
 ## Gaps
 
 - Value changes are not announced; only the initial focus read exposes the percentage.
-- The Spinner SVG gradient uses a fixed id (`rialto-trace-gradient`), so two Spinners share one definition. Harmless today; fragile if the gradient ever varies per instance.
