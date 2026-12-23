@@ -1,0 +1,293 @@
+import { describe, it, expect, vi } from "vitest";
+import type { AvailabilityConfigV2, ClosureTargetV2 } from "@mbe/types";
+import type { ConfigStateV2 } from "./availability-config-v2.js";
+import { impactInTransactionV2 } from "./closure-impact-v2.js";
+
+const VENUE_ID = "venue-1";
+const NOW = new Date("2026-11-01T12:00:00.000Z");
+const SERVICE_DATE = new Date("2026-11-01T00:00:00.000Z");
+const PROPOSED_START = "2026-11-01T17:30:00.000Z";
+
+function makeConfig(): AvailabilityConfigV2 {
+  return {
+    venueServices: [{ id: "vs-dinner", name: "Dinner", position: 0 }],
+    weeklySchedules: [{ id: "ws-default", name: "Regular", isDefault: true }],
+    weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+      id: `wss-${weekday}`,
+      weeklyScheduleId: "ws-default",
+      venueServiceId: "vs-dinner",
+      weekday,
+      opensAt: 1020,
+      lastSeatingAt: 1260,
+      closesAt: 1380,
+      seating: { version: 1 as const, interval: 15 },
+      bookingTypes: ["online", "phone"],
+    })),
+    dateExceptions: [],
+    availabilityBlocks: [],
+    availabilityBlockTables: [],
+  };
+}
+
+function makeState(): ConfigStateV2 {
+  const config = makeConfig();
+  return {
+    stored: config,
+    effective: config,
+    sectionMembership: new Map(),
+    source: "rows",
+    version: 1,
+    timezone: "UTC",
+    operatingHours: null,
+    venueMaxPartySize: null,
+  };
+}
+
+const SHORTENED_TARGET: ClosureTargetV2 = {
+  kind: "exception",
+  exception: {
+    id: "exc-shorten",
+    kind: "different_hours",
+    source: "manual",
+    startsOn: "2026-11-01",
+    endsOn: "2026-11-01",
+    services: {
+      version: 1,
+      services: [
+        {
+          venueServiceId: "vs-dinner",
+          opensAt: 1020,
+          lastSeatingAt: 1050,
+          closesAt: 1140,
+          seating: { version: 1, interval: 15 },
+          bookingTypes: ["online", "phone"],
+        },
+      ],
+    },
+  },
+};
+
+function makeBookingRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "r1",
+    tableId: "table-1",
+    combination: null,
+    date: SERVICE_DATE,
+    startTime: new Date("2026-11-01T19:00:00.000Z"),
+    endTime: new Date("2026-11-01T20:30:00.000Z"),
+    partySize: 2,
+    guestName: "Alex",
+    originHost: null,
+    locale: "en-US",
+    deposit: null,
+    ...overrides,
+  };
+}
+
+function makeTx(input: {
+  bookings: ReturnType<typeof makeBookingRow>[];
+  occupancyReservations?: Record<string, unknown>[];
+  occupancyHolds?: Record<string, unknown>[];
+}) {
+  return {
+    table: {
+      findMany: vi.fn().mockResolvedValue([{ id: "table-1" }, { id: "table-2" }]),
+    },
+    floorPlanSection: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    reservation: {
+      findMany: vi
+        .fn()
+        .mockResolvedValueOnce(input.bookings)
+        .mockResolvedValueOnce(input.occupancyReservations ?? []),
+    },
+    reservationHold: {
+      findMany: vi.fn().mockResolvedValue(input.occupancyHolds ?? []),
+    },
+  };
+}
+
+describe("impactInTransactionV2 table-combination occupancy (#13449)", () => {
+  it("blocks a single-table move when an overlapping combination reservation includes it as a member", async () => {
+    const tx = makeTx({
+      bookings: [makeBookingRow({ id: "r1", tableId: "table-1" })],
+      occupancyReservations: [
+        {
+          id: "combo-res",
+          tableId: "table-2",
+          combination: { members: [{ tableId: "table-1" }, { tableId: "table-2" }] },
+          startTime: new Date("2026-11-01T17:30:00.000Z"),
+          endTime: new Date("2026-11-01T19:00:00.000Z"),
+          partySize: 6,
+        },
+      ],
+    });
+
+    const outcome = await impactInTransactionV2(
+      tx as never,
+      VENUE_ID,
+      makeState(),
+      SHORTENED_TARGET,
+      NOW
+    );
+
+    const expectedTableFilter = {
+      OR: [
+        { tableId: { in: ["table-1"] } },
+        { combination: { members: { some: { tableId: { in: ["table-1"] } } } } },
+      ],
+    };
+    expect(tx.reservation.findMany).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        where: expect.objectContaining(expectedTableFilter),
+      })
+    );
+    expect(tx.reservationHold.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining(expectedTableFilter),
+      })
+    );
+    expect(outcome.kind).toBe("ok");
+    if (outcome.kind === "ok") {
+      expect(outcome.impact.groups[0]?.reservations[0]?.proposedStart).toBeNull();
+    }
+  });
+
+  it("blocks a combination booking move when an active hold occupies a non-primary member table", async () => {
+    const tx = makeTx({
+      bookings: [
+        makeBookingRow({
+          id: "r1",
+          tableId: "table-1",
+          combination: { members: [{ tableId: "table-1" }, { tableId: "table-2" }] },
+          partySize: 6,
+        }),
+      ],
+      occupancyHolds: [
+        {
+          id: "hold-2",
+          tableId: "table-2",
+          combination: null,
+          startTime: new Date("2026-11-01T17:30:00.000Z"),
+          endTime: new Date("2026-11-01T19:00:00.000Z"),
+          partySize: 2,
+          expiresAt: new Date("2026-11-01T12:15:00.000Z"),
+        },
+      ],
+    });
+
+    const outcome = await impactInTransactionV2(
+      tx as never,
+      VENUE_ID,
+      makeState(),
+      SHORTENED_TARGET,
+      NOW
+    );
+
+    const expectedTableFilter = {
+      OR: [
+        { tableId: { in: ["table-1", "table-2"] } },
+        { combination: { members: { some: { tableId: { in: ["table-1", "table-2"] } } } } },
+      ],
+    };
+    expect(tx.reservation.findMany).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        where: expect.objectContaining(expectedTableFilter),
+      })
+    );
+    expect(tx.reservationHold.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining(expectedTableFilter),
+      })
+    );
+    expect(outcome.kind).toBe("ok");
+    if (outcome.kind === "ok") {
+      expect(outcome.impact.groups[0]?.reservations[0]?.proposedStart).toBeNull();
+    }
+  });
+
+  it("proposes a start time for a combination booking when all member tables are free", async () => {
+    const tx = makeTx({
+      bookings: [
+        makeBookingRow({
+          id: "r1",
+          tableId: "table-1",
+          combination: { members: [{ tableId: "table-1" }, { tableId: "table-2" }] },
+          partySize: 6,
+        }),
+      ],
+    });
+
+    const outcome = await impactInTransactionV2(
+      tx as never,
+      VENUE_ID,
+      makeState(),
+      SHORTENED_TARGET,
+      NOW
+    );
+
+    expect(outcome.kind).toBe("ok");
+    if (outcome.kind === "ok") {
+      expect(outcome.impact.groups[0]?.reservations[0]?.proposedStart).toBe(PROPOSED_START);
+    }
+  });
+
+  it("prevents two moving bookings sharing a table via combination from proposing the same slot", async () => {
+    const comboBooking = makeBookingRow({
+      id: "r1",
+      tableId: "table-1",
+      combination: { members: [{ tableId: "table-1" }, { tableId: "table-2" }] },
+      startTime: new Date("2026-11-01T19:00:00.000Z"),
+      endTime: new Date("2026-11-01T20:30:00.000Z"),
+      partySize: 6,
+    });
+    const singleBooking = makeBookingRow({
+      id: "r2",
+      tableId: "table-2",
+      startTime: new Date("2026-11-01T19:15:00.000Z"),
+      endTime: new Date("2026-11-01T20:45:00.000Z"),
+      partySize: 2,
+    });
+    const tx = makeTx({
+      bookings: [comboBooking, singleBooking],
+      occupancyReservations: [
+        {
+          id: "r1",
+          tableId: "table-1",
+          combination: { members: [{ tableId: "table-1" }, { tableId: "table-2" }] },
+          startTime: comboBooking.startTime,
+          endTime: comboBooking.endTime,
+          partySize: 6,
+        },
+        {
+          id: "r2",
+          tableId: "table-2",
+          combination: null,
+          startTime: singleBooking.startTime,
+          endTime: singleBooking.endTime,
+          partySize: 2,
+        },
+      ],
+    });
+
+    const outcome = await impactInTransactionV2(
+      tx as never,
+      VENUE_ID,
+      makeState(),
+      SHORTENED_TARGET,
+      NOW
+    );
+
+    expect(outcome.kind).toBe("ok");
+    if (outcome.kind === "ok") {
+      const byId = new Map(
+        (outcome.impact.groups[0]?.reservations ?? []).map((r) => [r.id, r.proposedStart])
+      );
+      expect(byId.get("r1")).toBe(PROPOSED_START);
+      expect(byId.get("r2")).toBeNull();
+    }
+  });
+});
