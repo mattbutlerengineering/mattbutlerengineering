@@ -521,6 +521,33 @@ describe("Edge Router", () => {
       expect(location).toBe("https://mattbutlerengineering.com/hospitality/settings");
     });
 
+    it("preserves query string on legacy /dashboard redirect", async () => {
+      const response = await edgeRouter.fetch(makeRequest("/dashboard/settings?tab=hours"), env);
+      expect(response.status).toBe(301);
+      expect(response.headers.get("Location")).toBe(
+        "https://mattbutlerengineering.com/hospitality/settings?tab=hours"
+      );
+    });
+
+    it("does not redirect /dashboards as legacy /dashboard — routes to MARKETING", async () => {
+      const response = await edgeRouter.fetch(makeRequest("/dashboards"), env);
+      expect(response.status).toBe(404);
+      expect(env.MARKETING.fetch).toHaveBeenCalled();
+      expect(env.HOSPITALITY.fetch).not.toHaveBeenCalled();
+    });
+
+    it.each(["/general", "/hospitality-about", "/rialtos"])(
+      "routes sibling prefix %s to MARKETING (404), not the app Worker",
+      async (path) => {
+        const response = await edgeRouter.fetch(makeRequest(path), env);
+        expect(response.status).toBe(404);
+        expect(env.MARKETING.fetch).toHaveBeenCalled();
+        expect(env.GEN.fetch).not.toHaveBeenCalled();
+        expect(env.HOSPITALITY.fetch).not.toHaveBeenCalled();
+        expect(env.RIALTO.fetch).not.toHaveBeenCalled();
+      }
+    );
+
     it("serves /hospitality (no trailing slash) directly with no redirect hop", async () => {
       const response = await edgeRouter.fetch(makeRequest("/hospitality"), env);
       expect(response.status).toBe(200);
