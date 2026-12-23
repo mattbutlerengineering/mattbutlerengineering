@@ -498,14 +498,9 @@ describe.skipIf(!DATABASE_URL)("RLS route sweep (#5369 PR 2)", () => {
         "availability_block_tables",
         "availability_blocks",
         "date_exceptions",
-        "date_rule_tables",
-        "date_rules",
         "availability_changes",
         "weekly_schedule_services",
         "weekly_schedules",
-        "schedule_assignments",
-        "schedule_services",
-        "schedules",
         "venue_services",
       ]) {
         await seedClient.query(`DELETE FROM ${table} WHERE venue_id = $1`, [ctx.venueC.id]);

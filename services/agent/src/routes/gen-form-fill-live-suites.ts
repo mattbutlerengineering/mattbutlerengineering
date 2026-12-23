@@ -30,10 +30,10 @@ const SOURCES = [
 ] as const;
 
 async function load(name: string): Promise<Record<string, unknown>> {
-  const url = new URL(
-    `../../../../apps/hospitality/src/components/${name}.fixture.ts`,
-    import.meta.url
-  );
+  const url =
+    name === "availability/availability-chat"
+      ? new URL("./availability-chat.fixture.ts", import.meta.url)
+      : new URL(`../../../../apps/hospitality/src/components/${name}.fixture.ts`, import.meta.url);
   return (await import(/* @vite-ignore */ fileURLToPath(url))) as Record<string, unknown>;
 }
 
