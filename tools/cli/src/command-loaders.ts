@@ -18,6 +18,7 @@ const LOADERS: ReadonlyArray<readonly [string, CommandLoader]> = [
   ["check-adr", async () => (await import("./commands/adr.js")).checkAdrCommand],
   ["check-deps", async () => (await import("./commands/check-deps.js")).checkDepsCommand],
   ["issue", async () => (await import("./commands/issue.js")).issueCommand],
+  ["lanes", async () => (await import("./commands/lanes.js")).lanesCommand],
 ];
 
 export const COMMAND_NAMES: readonly string[] = LOADERS.map(([name]) => name);

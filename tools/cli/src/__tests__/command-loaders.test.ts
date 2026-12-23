@@ -18,7 +18,7 @@ import { COMMAND_NAMES, registerCommands } from "../command-loaders.js";
 const registered = (program: Command) => program.commands.map((c) => c.name());
 
 describe("registerCommands", () => {
-  it.each(["check-adr", "check-deps"])(
+  it.each(["check-adr", "check-deps", "lanes"])(
     "loads %s without touching workspace packages",
     async (name) => {
       const program = new Command();
@@ -41,6 +41,7 @@ describe("registerCommands", () => {
         "check-adr",
         "check-deps",
         "issue",
+        "lanes",
       ].sort()
     );
   });
