@@ -257,6 +257,65 @@ describe("useOnboardingWizard", () => {
       expect(result.current.errors.basicInfo.slug).toBe("A venue with this slug already exists");
     });
 
+    it("ignores an out-of-order earlier slug check that resolves after a newer check", async () => {
+      let resolve1!: (value: Venue) => void;
+      let reject2!: (reason?: unknown) => void;
+      const check1 = new Promise<Venue>((resolve) => {
+        resolve1 = resolve;
+      });
+      const check2 = new Promise<Venue>((_, reject) => {
+        reject2 = reject;
+      });
+      const { result } = renderHook(() => useOnboardingWizard());
+
+      let p1!: Promise<void>;
+      let p2!: Promise<void>;
+      act(() => {
+        p1 = result.current.actions.checkSlugAvailability(check1);
+        p2 = result.current.actions.checkSlugAvailability(check2);
+      });
+
+      reject2(new Error("404 Not Found"));
+      await act(async () => {
+        await p2;
+      });
+      expect(result.current.slugStatus).toBe("available");
+
+      resolve1(mockVenue);
+      await act(async () => {
+        await p1;
+      });
+      expect(result.current.slugStatus).toBe("available");
+      expect(result.current.errors.basicInfo.slug).toBeUndefined();
+    });
+
+    it("ignores a stale slug check that settles after basicInfo is edited", async () => {
+      let resolve1!: (value: Venue) => void;
+      const check1 = new Promise<Venue>((resolve) => {
+        resolve1 = resolve;
+      });
+      const { result } = renderHook(() => useOnboardingWizard());
+
+      let p1!: Promise<void>;
+      act(() => {
+        p1 = result.current.actions.checkSlugAvailability(check1);
+      });
+      act(() => {
+        result.current.actions.setStepData("basicInfo", {
+          name: "New Name",
+          slug: "new-name",
+          venueGroupId: "",
+        });
+      });
+
+      resolve1(mockVenue);
+      await act(async () => {
+        await p1;
+      });
+      expect(result.current.slugStatus).toBe("idle");
+      expect(result.current.errors.basicInfo.slug).toBeUndefined();
+    });
+
     it("rejected check (404) marks slugStatus available and clears the slug error", async () => {
       const { result } = renderHook(() => useOnboardingWizard());
       await act(async () => {
