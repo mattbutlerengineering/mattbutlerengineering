@@ -599,6 +599,15 @@ export async function cancelReservationWithDeposit(
       }
       throw err;
     }
+    const current = await reservationService.getById(reservation.id);
+    if (current?.status === "CANCELLED") {
+      return {
+        success: false,
+        status: 409,
+        title: "Conflict",
+        detail: "Reservation was already cancelled by a concurrent request",
+      };
+    }
     // The deposit has ALREADY been resolved against Stripe (money moved) but
     // the status did not change: a ghost state. Log it explicitly (naming the
     // resolved deposit + Stripe op) so ops/finance can reconcile, and return a
@@ -616,6 +625,15 @@ export async function cancelReservationWithDeposit(
   }
   if (!updated) {
     if (resolved !== null) {
+      const current = await reservationService.getById(reservation.id);
+      if (current?.status === "CANCELLED") {
+        return {
+          success: false,
+          status: 409,
+          title: "Conflict",
+          detail: "Reservation was already cancelled by a concurrent request",
+        };
+      }
       deps.logger.error(
         {
           reservationId: reservation.id,

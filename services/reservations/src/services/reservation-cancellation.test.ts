@@ -55,6 +55,7 @@ vi.mock("../middleware/venue-context.js", () => ({ setVenueContext: vi.fn() }));
 vi.mock("./reservation.js", () => ({
   reservationService: {
     update: vi.fn(),
+    getById: vi.fn(),
   },
 }));
 
@@ -1289,6 +1290,62 @@ describe("cancelReservationWithDeposit", () => {
       }),
       expect.stringContaining("returned null AFTER the deposit was already resolved")
     );
+  });
+
+  it("returns 409 without error log when update() throws ReservationTransitionError after resolving a deposit and re-read shows CANCELLED (#13252)", async () => {
+    const reservation = makeReservation({
+      status: "CONFIRMED",
+      startTime: new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString(),
+    });
+    vi.mocked(venueService.getPolicyById).mockResolvedValueOnce(venuePolicy);
+    vi.mocked(depositService.getByReservationId).mockResolvedValueOnce(heldDeposit as never);
+    vi.mocked(depositService.refund).mockResolvedValueOnce(undefined as never);
+    vi.mocked(reservationService.update).mockRejectedValueOnce(
+      new ReservationTransitionError("CANCELLED", "CANCELLED", [], "reservation")
+    );
+    vi.mocked(reservationService.getById).mockResolvedValueOnce({
+      ...reservation,
+      status: "CANCELLED",
+    } as never);
+
+    const onCancelledBackfill = vi.fn();
+    const deps = { ...makeDeps(), onCancelledBackfill };
+    const result = await cancelReservationWithDeposit(reservation, "tok", deps, {
+      initiator: "guest",
+    });
+
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.status).toBe(409);
+    expect(deps.logger.error).not.toHaveBeenCalled();
+    expect(revokeInvitesForReservation).not.toHaveBeenCalled();
+    expect(onCancelledBackfill).not.toHaveBeenCalled();
+  });
+
+  it("returns 409 without error log when update() returns null after resolving a deposit and re-read shows CANCELLED (#13252)", async () => {
+    const reservation = makeReservation({
+      status: "CONFIRMED",
+      startTime: new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString(),
+    });
+    vi.mocked(venueService.getPolicyById).mockResolvedValueOnce(venuePolicy);
+    vi.mocked(depositService.getByReservationId).mockResolvedValueOnce(heldDeposit as never);
+    vi.mocked(depositService.refund).mockResolvedValueOnce(undefined as never);
+    vi.mocked(reservationService.update).mockResolvedValueOnce(null);
+    vi.mocked(reservationService.getById).mockResolvedValueOnce({
+      ...reservation,
+      status: "CANCELLED",
+    } as never);
+
+    const onCancelledBackfill = vi.fn();
+    const deps = { ...makeDeps(), onCancelledBackfill };
+    const result = await cancelReservationWithDeposit(reservation, "tok", deps, {
+      initiator: "guest",
+    });
+
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.status).toBe(409);
+    expect(deps.logger.error).not.toHaveBeenCalled();
+    expect(revokeInvitesForReservation).not.toHaveBeenCalled();
+    expect(onCancelledBackfill).not.toHaveBeenCalled();
   });
 
   it("triggers slot-alert cancellation backfill best-effort on CANCELLED and never fails cancellation if backfill throws (#12877)", async () => {
