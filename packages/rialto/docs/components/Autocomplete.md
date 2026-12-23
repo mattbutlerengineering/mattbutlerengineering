@@ -18,6 +18,7 @@ Default, focus, open, empty, disabled, error (`error` plus `hint`), optional mar
 
 - The input is `role="combobox"` with `aria-expanded`, `aria-controls`, `aria-activedescendant`, `aria-autocomplete="list"` and `aria-invalid`; the list is `role="listbox"` named by the label (or `aria-label`).
 - Keyboard (from JSDoc): ArrowDown and ArrowUp open, then move, wrapping; Enter picks the highlighted suggestion; Escape closes; Tab closes and moves on. Focus stays on the field.
+- A polite live region announces the matching result count while the popup is open (and clears when closed).
 - With `error`, the hint renders as `role="alert"`.
 - Reduced motion: the popup follows the motion preset.
 
@@ -36,5 +37,4 @@ Default, focus, open, empty, disabled, error (`error` plus `hint`), optional mar
 
 - No async loading state and no way to turn the built-in filter off (Combobox has `loading` and `filter`).
 - No `disabledReason`.
-- No polite announcement of the result count (Combobox has one).
 - No 44px touch floor rule found in its CSS (ADR-054 covers Button, Input, IconButton).

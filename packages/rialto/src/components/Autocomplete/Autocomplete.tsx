@@ -17,6 +17,7 @@ import { useFloatingPortal } from "../../hooks/useFloatingPortal";
 import { useLayerFloating, placeListbox } from "../../hooks/useLayerFloating";
 import styles from "./Autocomplete.module.css";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
+import { VisuallyHidden } from "../VisuallyHidden";
 
 /**
  * One suggestion offered by `Autocomplete`: a stored value and its label.
@@ -164,6 +165,7 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(
     const hintId = hint ? `${inputId}-hint` : undefined;
     const labelId = label ? `${inputId}-label` : undefined;
     const describedBy = [ariaDescribedBy, hintId].filter(Boolean).join(" ") || undefined;
+    const liveMessage = open ? messages.resultsAvailable(filtered.length) : "";
 
     const listbox = (
       <AnimatePresence>
@@ -270,6 +272,10 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(
         </div>
 
         {portalTarget ? createPortal(listbox, portalTarget) : listbox}
+
+        <VisuallyHidden role="status" aria-live="polite" aria-atomic="true">
+          {liveMessage}
+        </VisuallyHidden>
 
         {hint &&
           (error ? (

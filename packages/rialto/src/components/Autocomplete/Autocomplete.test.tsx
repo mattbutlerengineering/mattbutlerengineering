@@ -346,4 +346,29 @@ describe("Autocomplete — caret keys", () => {
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
   });
+
+  describe("result count live region", () => {
+    it("announces matching result counts politely while open and clears on Escape", async () => {
+      render(<Autocomplete label="Fruit" options={options} emptyText="No fruits found" />);
+      const statusRegion = screen.getByRole("status");
+      expect(statusRegion).toHaveAttribute("aria-live", "polite");
+      expect(statusRegion).toHaveTextContent("");
+
+      const input = screen.getByLabelText("Fruit");
+      await user.type(input, "a");
+      expect(statusRegion).toHaveTextContent("3 results available");
+
+      await user.clear(input);
+      await user.type(input, "ban");
+      expect(statusRegion).toHaveTextContent("1 result available");
+
+      await user.clear(input);
+      await user.type(input, "xyz");
+      expect(statusRegion).toHaveTextContent("0 results available");
+      expect(screen.getByText("No fruits found")).toBeInTheDocument();
+
+      await user.keyboard("{Escape}");
+      expect(statusRegion).toHaveTextContent("");
+    });
+  });
 });
