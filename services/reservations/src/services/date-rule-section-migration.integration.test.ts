@@ -18,6 +18,9 @@ const MIGRATIONS = join(import.meta.dirname, "../../prisma/migrations");
 /** All ~100 migrations apply here, well past the default 15s hook limit. */
 const HOOK_TIMEOUT_MS = 120_000;
 const SECTION_MIGRATION = "20261107120000_add_date_rule_section";
+// ADR-041 Stage 7 (#12841) dropped V1 `date_rules`; stop before that migration
+// so this historical forward-migration proof checks `section_id` while the table exists.
+const DROP_V1_MIGRATION = "20261222000100_adr041_drop_v1_availability_tables";
 
 const folders = readdirSync(MIGRATIONS, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
@@ -63,7 +66,7 @@ describe.skipIf(!DATABASE_URL)("add_date_rule_section migration (scratch databas
          VALUES ('dr-before', $1, 'closure', 'venue', '2026-12-24', 'actor')`,
       [venueId]
     );
-    for (const folder of folders.filter((f) => f >= SECTION_MIGRATION)) {
+    for (const folder of folders.filter((f) => f >= SECTION_MIGRATION && f < DROP_V1_MIGRATION)) {
       await scratch.query(sqlOf(folder));
     }
   }, HOOK_TIMEOUT_MS);
