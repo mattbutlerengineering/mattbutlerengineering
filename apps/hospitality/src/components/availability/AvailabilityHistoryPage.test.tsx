@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, within, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, within, fireEvent, waitFor } from "@testing-library/react";
 import { axe } from "vitest-axe";
 import { ApiClientError } from "@mbe/api-client";
 import type { AvailabilityChangeEntry } from "@mbe/types";
@@ -490,5 +490,34 @@ describe("AvailabilityHistoryPage", () => {
   it("has no axe violations", async () => {
     renderPage();
     expect((await axe(document.body, AXE_OPTIONS)).violations).toEqual([]);
+  });
+
+  it("ignores synchronous double-click while reverting an entry", async () => {
+    const resolvers: Array<(value: unknown) => void> = [];
+    mutateAsync.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvers.push(resolve);
+        })
+    );
+    renderPage();
+
+    const btn = screen.getByRole("button", { name: "Undo" });
+    act(() => {
+      btn.click();
+      btn.click();
+    });
+
+    expect(mutateAsync).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolvers[0]!({ version: 8, changeId: "chg-3" });
+    });
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Change undone" }))
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2));
   });
 });

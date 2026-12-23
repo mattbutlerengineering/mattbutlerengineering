@@ -19,7 +19,7 @@ Default, open, selected, empty, typing (`editable`), disabled (`disabledReason` 
 - The trigger is an [Input](Input.md) with `role="combobox"`; with no `label` it is named by the locale "choose date" message. The calendar opens in a popover, and in `editable` mode a calendar button has its own accessible name.
 - Keyboard (from JSDoc): Enter or Space opens from a read-only field; ArrowDown opens from an editable field; Enter commits typed text; Escape closes. Focus moves into the calendar on open (selected day, else today), stays trapped, and returns to the trigger on close.
 - `error` announces the hint as an alert.
-- Touch: the trigger inherits the Input 44px floor (ADR-054).
+- Touch: the trigger inherits the Input 44px floor (ADR-054), and the Calendar grid expands day cells and month navigation buttons to 44px under `@media (pointer: coarse)` while shrinking inline if needed.
 
 ## Consistency
 
@@ -34,4 +34,4 @@ Default, open, selected, empty, typing (`editable`), disabled (`disabledReason` 
 
 ## Gaps
 
-- The calendar grid's own touch target size is not covered here; see the Calendar CSS.
+None found.
