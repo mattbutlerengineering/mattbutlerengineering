@@ -12,14 +12,14 @@ One primary navigation for an app shell that needs a link tree with nesting, sea
 
 ## States
 
-Default, hover and focus on links and the expand button. A link with `children` shows a chevron button and is open or closed; it starts closed. There is no disabled, loading, error or empty state, and no active-page state: the component does not mark the current page. The caller supplies `links`; an empty list renders an empty panel.
+Default, hover, active (`current` sets `aria-current="page"`) and focus on links and the expand button. A link with `children` shows a chevron button and is open or closed; it starts closed. There is no disabled, loading, error or empty state. The caller supplies `links`; an empty list renders an empty panel.
 
 ## Accessibility
 
 - Root is a `nav` named by `label`, else the localized "Main navigation". A consumer `aria-labelledby` replaces the name.
 - Links are native `a` elements. Keyboard: Tab moves through links in order; Enter follows the focused link.
 - The expand button has `aria-expanded` and the localized name "Toggle submenu"; Enter or Space toggles it. `aria-controls` is set only while open.
-- The search icon is `aria-hidden`. The search field is a text input named by its placeholder only; there is no `label`.
+- The search icon is `aria-hidden`. The search field gets `aria-label` from `search.label`, else `search.placeholder`, else the localized search label.
 - The "Ctrl K" hint is text in a `kbd`. The component does not bind that shortcut.
 - Chevron rotation uses the motion preset, which honours reduced motion.
 - Announcements: none when a submenu opens or the search value changes.
@@ -43,7 +43,5 @@ Default, hover and focus on links and the expand button. A link with `children` 
 
 ## Gaps
 
-- No active or current-page state: links never get `aria-current="page"`.
-- The search input has no accessible name beyond its placeholder.
 - The "Ctrl K" hint is shown but the shortcut is not wired.
 - Opening a submenu is not announced beyond `aria-expanded`.

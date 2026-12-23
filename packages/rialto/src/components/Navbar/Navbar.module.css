@@ -186,6 +186,12 @@
   color: var(--rialto-text-primary);
 }
 
+.linkActive {
+  color: var(--rialto-text-primary);
+  background: var(--rialto-surface-recessed);
+  font-weight: var(--rialto-weight-medium);
+}
+
 .linkIcon {
   display: flex;
   align-items: center;

@@ -24,6 +24,8 @@ export interface NavbarLink {
   href?: string;
   /** Numeric badge shown to the right of the label (e.g., unread count). */
   badge?: number;
+  /** Marks this link as the current page (`aria-current="page"`). */
+  current?: boolean;
   /** Nested links revealed by an inline expand toggle. */
   children?: NavbarLink[];
 }
@@ -56,6 +58,8 @@ export interface NavbarProps extends HTMLAttributes<HTMLElement> {
   /** Search input configuration. Renders a search field when provided. */
   search?: {
     placeholder?: string;
+    /** Accessible name for the search input (defaults to placeholder or localized search label). */
+    label?: string;
     onSearch?: (value: string) => void;
   };
   links: NavbarLink[];
@@ -87,7 +91,8 @@ function NavbarLinkItem({ link, level }: NavbarLinkItemProps) {
       <div className={styles.linkRow}>
         <a
           href={link.href || "#"}
-          className={styles.link}
+          className={cn(styles.link, link.current && styles.linkActive)}
+          aria-current={link.current ? "page" : undefined}
           style={{ paddingInlineStart: `${level * 16 + 12}px` }}
         >
           {link.icon && <span className={styles.linkIcon}>{link.icon}</span>}
@@ -175,6 +180,7 @@ export const Navbar = forwardRef<HTMLElement, NavbarProps>(
               <input
                 type="text"
                 className={styles.searchInput}
+                aria-label={search.label ?? (search.placeholder || messages.searchPlaceholder)}
                 placeholder={search.placeholder || messages.searchPlaceholder}
                 value={searchValue}
                 onChange={handleSearchChange}

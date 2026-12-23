@@ -4865,7 +4865,7 @@
         },
         {
           "name": "search",
-          "type": "{ placeholder?: string | undefined; onSearch?: ((value: string) => void) | undefined; } | undefined",
+          "type": "{ placeholder?: string | undefined; label?: string | undefined; onSearch?: ((value: string) => void) | undefined; } | undefined",
           "required": false,
           "description": "Search input configuration. Renders a search field when provided."
         },

@@ -191,6 +191,45 @@ describe("Navbar", () => {
       expect(ids.every(Boolean)).toBe(true);
       expect(new Set(ids).size).toBe(ids.length);
     });
+
+    it("gives the search input an accessible name from label, placeholder, or locale default", async () => {
+      const { container, rerender } = render(
+        <Navbar links={links} search={{ label: "Filter navigation", placeholder: "Find…" }} />
+      );
+      expect(screen.getByRole("textbox", { name: "Filter navigation" })).toBeInTheDocument();
+      expect(
+        await axe(container, { rules: { "color-contrast": { enabled: false } } })
+      ).toHaveNoViolations();
+
+      rerender(<Navbar links={links} search={{ placeholder: "Find…" }} />);
+      expect(screen.getByRole("textbox", { name: "Find…" })).toBeInTheDocument();
+
+      rerender(<Navbar links={links} search={{}} />);
+      expect(screen.getByRole("textbox", { name: "Search..." })).toBeInTheDocument();
+    });
+
+    it("sets aria-current='page' on active top-level and nested links only", async () => {
+      const user = userEvent.setup();
+      const withCurrent: NavbarLink[] = [
+        { id: "home", label: "Home", href: "/", current: true },
+        {
+          id: "products",
+          label: "Products",
+          href: "/products",
+          children: [
+            { id: "widgets", label: "Widgets", href: "/widgets", current: true },
+            { id: "gadgets", label: "Gadgets", href: "/gadgets" },
+          ],
+        },
+      ];
+      render(<Navbar links={withCurrent} />);
+      expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+      expect(screen.getByRole("link", { name: "Products" })).not.toHaveAttribute("aria-current");
+
+      await user.click(screen.getByRole("button", { name: /toggle submenu/i }));
+      expect(screen.getByRole("link", { name: "Widgets" })).toHaveAttribute("aria-current", "page");
+      expect(screen.getByRole("link", { name: "Gadgets" })).not.toHaveAttribute("aria-current");
+    });
   });
 
   it("fills its frame and scrolls the link list so the footer stays put", () => {
