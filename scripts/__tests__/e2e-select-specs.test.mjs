@@ -164,6 +164,57 @@ describe("hospitality PR spec selection", () => {
     expect(plan.hospitality.specs).not.toContain("e2e/timeline-phone-dialogs.spec.ts");
   });
 
+  it("maps visual-only screenshots and capture helper to core smoke only (#13176, #13213)", () => {
+    const coreSpecs = HOSPITALITY_CORE_SMOKE.map((s) => `e2e/${s}`).sort();
+    for (const path of [
+      "apps/hospitality/e2e/screenshots/dashboard-loaded.png",
+      "apps/hospitality/e2e/helpers/visual-capture.ts",
+    ]) {
+      const plan = selectSpecsForPaths([path]);
+      expect(plan.hospitality.mode, path).toBe("subset");
+      expect(plan.hospitality.shards, path).toEqual([1]);
+      expect(plan.hospitality.domains, path).toEqual(["core"]);
+      expect(plan.hospitality.specs, path).toEqual(coreSpecs);
+      expect(plan.hospitality.specs, path).not.toContain("e2e/availability-v2.spec.ts");
+      expect(plan.hospitality.specs, path).not.toContain("e2e/timeline.spec.ts");
+    }
+  });
+
+  it("maps visual-scroll.ts helper to availability domain only (#13176, #13213)", () => {
+    const plan = selectSpecsForPaths(["apps/hospitality/e2e/helpers/visual-scroll.ts"]);
+    expect(plan.hospitality.mode).toBe("subset");
+    expect(plan.hospitality.domains).toEqual(["availability"]);
+    expect(plan.hospitality.specs).toContain("e2e/visual-scroll.spec.ts");
+    expect(plan.hospitality.specs).toContain("e2e/availability-v2.spec.ts");
+    expect(plan.hospitality.specs).toContain("e2e/a11y.test.ts");
+    expect(plan.hospitality.specs).not.toContain("e2e/settings.spec.ts");
+    expect(plan.hospitality.specs).not.toContain("e2e/timeline-phone-dialogs.spec.ts");
+  });
+
+  it("maps choose-radio.ts helper to availability and settings domains (#13176, #13213)", () => {
+    const plan = selectSpecsForPaths(["apps/hospitality/e2e/helpers/choose-radio.ts"]);
+    expect(plan.hospitality.mode).toBe("subset");
+    expect(plan.hospitality.domains).toEqual(["availability", "settings"]);
+    expect(plan.hospitality.specs).toContain("e2e/availability-v2.spec.ts");
+    expect(plan.hospitality.specs).toContain("e2e/settings.spec.ts");
+    expect(plan.hospitality.specs).toContain("e2e/a11y.test.ts");
+    expect(plan.hospitality.specs).not.toContain("e2e/timeline-phone-dialogs.spec.ts");
+  });
+
+  it("maps useTimeUpgrades.ts hook to briefing-dashboard, settings, and timeline (#13176, #13213)", () => {
+    const plan = selectSpecsForPaths(["apps/hospitality/src/hooks/useTimeUpgrades.ts"]);
+    expect(plan.hospitality.mode).toBe("subset");
+    expect(plan.hospitality.domains).toEqual(["briefing-dashboard", "settings", "timeline"]);
+    expect(plan.hospitality.specs).toContain("e2e/briefing.spec.ts");
+    expect(plan.hospitality.specs).toContain("e2e/dashboard.spec.ts");
+    expect(plan.hospitality.specs).toContain("e2e/settings.spec.ts");
+    expect(plan.hospitality.specs).toContain("e2e/time-upgrades.spec.ts");
+    expect(plan.hospitality.specs).toContain("e2e/timeline.spec.ts");
+    expect(plan.hospitality.specs).toContain("e2e/a11y.test.ts");
+    expect(plan.hospitality.specs).not.toContain("e2e/availability-v2.spec.ts");
+    expect(plan.hospitality.specs).not.toContain("e2e/locale-sweep.spec.ts");
+  });
+
   it.each([
     "packages/rialto/src/components/Button/Button.tsx",
     "apps/hospitality/src/App.tsx",
