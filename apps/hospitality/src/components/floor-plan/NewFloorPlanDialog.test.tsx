@@ -85,6 +85,34 @@ describe("NewFloorPlanDialog", () => {
     });
   });
 
+  it("ignores duplicate submissions while creating a floor plan is in flight and allows retry after failure", async () => {
+    let rejectFirst!: (reason?: unknown) => void;
+    const firstAttempt = new Promise<never>((_, reject) => {
+      rejectFirst = reject;
+    });
+    const onCreate = vi
+      .fn()
+      .mockImplementationOnce(() => firstAttempt)
+      .mockResolvedValueOnce({ id: "fp-1", name: "Main Dining" });
+    render(<NewFloorPlanDialog {...defaultProps} onCreate={onCreate} />);
+
+    fireEvent.change(screen.getByLabelText(/Name/), { target: { value: "Main Dining" } });
+    const button = screen.getByRole("button", { name: "Create" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+
+    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(onCreate).toHaveBeenCalledTimes(1);
+
+    rejectFirst(new Error("Network error"));
+    await screen.findByRole("alert");
+
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(2));
+  });
+
   it("offers the room templates and sizes", () => {
     render(<NewFloorPlanDialog {...defaultProps} />);
 

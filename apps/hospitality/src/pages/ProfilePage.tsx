@@ -1,5 +1,5 @@
 import { useVenueFormat, type VenueFormat } from "../hooks/useVenueFormat.js";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -149,6 +149,7 @@ export function ProfilePage() {
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const savingRef = useRef(false);
 
   const { handleSubmit, watch, reset, setValue } = useForm<ProfileFormData>({
     defaultValues: { name: "", picture: "" },
@@ -159,8 +160,9 @@ export function ProfilePage() {
   const isNameEmpty = watchedName.trim().length === 0;
 
   async function onFormSubmit(data: ProfileFormData) {
-    if (!user) return;
+    if (!user || savingRef.current) return;
 
+    savingRef.current = true;
     try {
       setIsSaving(true);
       setSaveError(null);
@@ -180,6 +182,7 @@ export function ProfilePage() {
     } catch (err) {
       setSaveError(describeApiError(err).detail);
     } finally {
+      savingRef.current = false;
       setIsSaving(false);
     }
   }
@@ -344,7 +347,7 @@ export function ProfilePage() {
         <div className={`${styles.editPanel} ${isEditing ? styles.editPanelOpen : ""}`}>
           {isEditing && (
             <Card>
-              <form noValidate onSubmit={handleSubmit(onFormSubmit)}>
+              <form noValidate onSubmit={(e) => void handleSubmit(onFormSubmit)(e)}>
                 <div className={styles.editHeader}>
                   <Text variant="label" color="primary">
                     {t("profile.edit")}

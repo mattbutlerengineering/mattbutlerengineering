@@ -12,7 +12,7 @@ Documents or several files (menus as PDF, CSV imports). A single picture shown a
 
 ## States
 
-Default, dragging over the zone, with files, rejected files (listed with the reason), disabled, error. `accept`, `maxSize`, `multiple` and `maxFiles` set the checks. Without `multiple`, a new file replaces the old one. Controlled (`value`) or uncontrolled (`defaultValue`).
+Default, dragging over the zone, with files, rejected files (listed with the reason), disabled (`disabledReason` shows a lock and tooltip), required or optional marker (`required`, `showOptional`), error. `accept`, `maxSize`, `multiple` and `maxFiles` set the checks. Without `multiple`, a new file replaces the old one. Controlled (`value`) or uncontrolled (`defaultValue`).
 
 ## Accessibility
 
@@ -22,6 +22,7 @@ Default, dragging over the zone, with files, rejected files (listed with the rea
 - A live region announces files added, rejected and removed.
 - After a file is removed, focus returns to the Choose button.
 - Rejection reasons are listed as text (too large, type not accepted, too many files), not colour alone.
+- Touch: under `@media (pointer: coarse)`, `.browse` enforces a 44px `min-block-size` floor and `.remove` enforces 44px `min-inline-size` and `min-block-size` floors (ADR-054) without altering desktop density.
 
 ## Consistency
 
@@ -37,5 +38,3 @@ Error is a message string, unlike the boolean `error` plus `hint` on [Input](Inp
 ## Gaps
 
 - No upload progress or per-file status; the caller must show one.
-- No `disabledReason`, `required` or `showOptional`.
-- No 44px touch floor rule found in its CSS for the Choose or remove buttons (ADR-054 covers Button, Input, IconButton).

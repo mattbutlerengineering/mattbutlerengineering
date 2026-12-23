@@ -343,6 +343,43 @@ describe("guestService", () => {
       expect(result).not.toBeNull();
       expect(prisma.guest.create).toHaveBeenCalled();
     });
+
+    it("recovers from a P2002 create race by re-reading and merging the winning guest", async () => {
+      vi.mocked(prisma.guest.findFirst)
+        .mockResolvedValueOnce(null as never)
+        .mockResolvedValueOnce(makePrismaGuest({ id: "guest-raced", notes: "VIP" }) as never);
+      vi.mocked(prisma.guest.findUnique).mockResolvedValueOnce(null as never);
+      vi.mocked(prisma.guest.create).mockRejectedValueOnce({ code: "P2002" } as never);
+      vi.mocked(prisma.guest.update).mockResolvedValueOnce(
+        makePrismaGuest({ id: "guest-raced", notes: "VIP\nwindow seat" }) as never
+      );
+
+      const result = await guestService.findOrCreate("venue-1", {
+        email: "guest@example.com",
+        phone: "+15551234567",
+        name: "Jane Doe",
+        notes: "window seat",
+      });
+
+      expect(result.id).toBe("guest-raced");
+      expect(result.notes).toBe("VIP\nwindow seat");
+      expect(prisma.guest.update).toHaveBeenCalledWith({
+        where: { id: "guest-raced" },
+        data: expect.objectContaining({ notes: "VIP\nwindow seat" }),
+      });
+    });
+
+    it("rethrows non-P2002 errors from create", async () => {
+      vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce(null as never);
+      vi.mocked(prisma.guest.create).mockRejectedValueOnce(new Error("DB error") as never);
+
+      await expect(
+        guestService.findOrCreate("venue-1", {
+          email: "new@example.com",
+          name: "New Guest",
+        })
+      ).rejects.toThrow("DB error");
+    });
   });
 
   describe("create", () => {
@@ -488,6 +525,93 @@ describe("guestService", () => {
       vi.mocked(prisma.guest.delete).mockRejectedValueOnce({ code: "P2025" } as never);
 
       expect(await guestService.delete("missing")).toBe(false);
+    });
+  });
+
+  describe("addNote", () => {
+    function makeTx(overrides: Record<string, unknown> = {}) {
+      return {
+        $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+        $executeRaw: vi.fn().mockResolvedValue(0),
+        $queryRaw: vi.fn().mockResolvedValue([{ staff_notes: [] }]),
+        guest: { update: vi.fn().mockResolvedValue(makePrismaGuest()) },
+        ...overrides,
+      };
+    }
+
+    function useTxOnce(tx: unknown): void {
+      vi.mocked(prisma.$transaction).mockImplementationOnce(((
+        fn: (client: unknown) => Promise<unknown>
+      ) => fn(tx)) as never);
+    }
+
+    it("locks the guest row (FOR UPDATE) inside a venue transaction and appends the note without using the un-transacted singleton", async () => {
+      const existingNote = {
+        text: "Prefers corner",
+        createdBy: "u1",
+        createdAt: "2026-05-01T10:00:00.000Z",
+      };
+      const tx = makeTx({
+        $queryRaw: vi.fn().mockResolvedValue([{ staff_notes: [existingNote] }]),
+        guest: {
+          update: vi.fn().mockResolvedValue(
+            makePrismaGuest({
+              staffNotes: [
+                existingNote,
+                { text: "Shellfish allergy", createdBy: "u2", createdAt: NOW.toISOString() },
+              ],
+            })
+          ),
+        },
+      });
+      useTxOnce(tx);
+
+      const result = await guestService.addNote("guest-1", "Shellfish allergy", "u2");
+
+      expect(result).not.toBeNull();
+      expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+      expect(tx.guest.update).toHaveBeenCalledWith({
+        where: { id: "guest-1" },
+        data: {
+          staffNotes: [
+            existingNote,
+            { text: "Shellfish allergy", createdBy: "u2", createdAt: expect.any(String) },
+          ],
+        },
+      });
+      expect(prisma.guest.findUnique).not.toHaveBeenCalled();
+      expect(prisma.guest.update).not.toHaveBeenCalled();
+    });
+
+    it("returns null without updating when the guest row is missing at lock time", async () => {
+      const tx = makeTx({ $queryRaw: vi.fn().mockResolvedValue([]) });
+      useTxOnce(tx);
+
+      expect(await guestService.addNote("missing", "Note", "u1")).toBeNull();
+      expect(tx.guest.update).not.toHaveBeenCalled();
+    });
+
+    it("handles null staff_notes safely when appending the first note", async () => {
+      const tx = makeTx({
+        $queryRaw: vi.fn().mockResolvedValue([{ staff_notes: null }]),
+        guest: {
+          update: vi.fn().mockResolvedValue(
+            makePrismaGuest({
+              staffNotes: [{ text: "First note", createdBy: "u1", createdAt: NOW.toISOString() }],
+            })
+          ),
+        },
+      });
+      useTxOnce(tx);
+
+      await guestService.addNote("guest-1", "First note", "u1");
+
+      expect(tx.guest.update).toHaveBeenCalledWith({
+        where: { id: "guest-1" },
+        data: {
+          staffNotes: [{ text: "First note", createdBy: "u1", createdAt: expect.any(String) }],
+        },
+      });
     });
   });
 

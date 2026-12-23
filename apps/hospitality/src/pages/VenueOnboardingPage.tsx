@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@mbe/auth/react";
@@ -46,6 +46,7 @@ export function VenueOnboardingPage() {
   // celebration timer's captured onCelebrationDone callback is never stale.
   const [celebrationDone, setCelebrationDone] = useState(false);
   const [rehearseAfterLaunch, setRehearseAfterLaunch] = useState(false);
+  const launchingRef = useRef(false);
 
   const { step, data, errors, highestStepReached, slugStatus, launch, actions } =
     useOnboardingWizardContext();
@@ -103,39 +104,45 @@ export function VenueOnboardingPage() {
   // propagate so LaunchStep knows not to celebrate — the failure is already
   // visible via launch.failedStage, updated live through onProgress.
   const handleLaunch = async () => {
-    const result = await runLaunchSequence(
-      api,
-      data.floorPlan,
-      buildOnboardingPayload(data),
-      launch,
-      actions.setLaunchProgress,
-      data.hoursDraft
-    );
+    if (launchingRef.current) return;
+    launchingRef.current = true;
+    try {
+      const result = await runLaunchSequence(
+        api,
+        data.floorPlan,
+        buildOnboardingPayload(data),
+        launch,
+        actions.setLaunchProgress,
+        data.hoursDraft
+      );
 
-    if (result.failedStage !== null) {
-      throw new Error(result.errorMessage ?? t("onboarding.errors.generic"));
+      if (result.failedStage !== null) {
+        throw new Error(result.errorMessage ?? t("onboarding.errors.generic"));
+      }
+
+      await refetchVenues();
+
+      const venueName = data.basicInfo.name.trim();
+      const planName = data.floorPlan.planName;
+      const tableCount = data.floorPlan.tables.length;
+      const description =
+        tableCount > 0
+          ? t("onboarding.page.toastReady", {
+              name: venueName,
+              tables: layoutCounts(t, data.floorPlan.tables).tables,
+              plan: planName,
+            })
+          : t("onboarding.page.toastReadyEmpty", { name: venueName, plan: planName });
+
+      toast({
+        title: t("onboarding.page.toastTitle"),
+        description,
+        variant: "success",
+        duration: 5000,
+      });
+    } finally {
+      launchingRef.current = false;
     }
-
-    await refetchVenues();
-
-    const venueName = data.basicInfo.name.trim();
-    const planName = data.floorPlan.planName;
-    const tableCount = data.floorPlan.tables.length;
-    const description =
-      tableCount > 0
-        ? t("onboarding.page.toastReady", {
-            name: venueName,
-            tables: layoutCounts(t, data.floorPlan.tables).tables,
-            plan: planName,
-          })
-        : t("onboarding.page.toastReadyEmpty", { name: venueName, plan: planName });
-
-    toast({
-      title: t("onboarding.page.toastTitle"),
-      description,
-      variant: "success",
-      duration: 5000,
-    });
   };
 
   // Called by LaunchStep once its brief success celebration finishes.
@@ -158,6 +165,7 @@ export function VenueOnboardingPage() {
   // the venue is live. Marking celebrationDone directly on retry success
   // closes that gap without touching LaunchStep.
   const handleRetry = async () => {
+    if (launchingRef.current) return;
     try {
       await handleLaunch();
       setCelebrationDone(true);

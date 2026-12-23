@@ -8,10 +8,12 @@ import {
   type KeyboardEvent,
 } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { Lock } from "lucide-react";
 import { useField } from "../../hooks/useField";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 import { cn } from "../../utils/class-composer";
+import { DisabledTooltip } from "../DisabledTooltip/DisabledTooltip";
 import { Tag } from "../Tag/Tag";
 import styles from "./TagsInput.module.css";
 
@@ -43,6 +45,12 @@ export interface TagsInputProps {
   allowDuplicates?: boolean;
   placeholder?: string;
   disabled?: boolean;
+  /** Explains why the field is disabled. Shown in a tooltip; requires `disabled` to be true. */
+  disabledReason?: string;
+  /** Marks the field required and shows the required marker on the label. */
+  required?: boolean;
+  /** When true and not required, shows "(optional)" after the label. */
+  showOptional?: boolean;
   /** Applies error styling and sets `aria-invalid` */
   error?: boolean;
   /** Helper text; doubles as the error message when `error` is set */
@@ -63,6 +71,9 @@ export const TagsInput = forwardRef<HTMLInputElement, TagsInputProps>(
       allowDuplicates = false,
       placeholder,
       disabled,
+      disabledReason,
+      required,
+      showOptional,
       error,
       hint,
       className,
@@ -71,7 +82,7 @@ export const TagsInput = forwardRef<HTMLInputElement, TagsInputProps>(
   ) => {
     const { messages } = useRialtoLocale();
     const motionPreset = useMotionPreset();
-    const field = useField({ hint, error });
+    const field = useField({ hint, error, required, showOptional });
     const inputRef = useRef<HTMLInputElement>(null);
     useImperativeHandle(ref, () => inputRef.current as HTMLInputElement);
 
@@ -163,67 +174,74 @@ export const TagsInput = forwardRef<HTMLInputElement, TagsInputProps>(
     });
 
     return (
-      <div className={cn(styles.wrapper, error && styles.error, className)}>
-        <label {...field.labelProps} className={styles.label}>
-          {label}
-        </label>
-        <div className={cn(styles.box, disabled && styles.disabled)}>
-          {tags.length > 0 && (
-            // role kept: `display: contents` drops list semantics in Safari/VoiceOver
-            // eslint-disable-next-line jsx-a11y/no-redundant-roles
-            <ul role="list" className={styles.list}>
-              <AnimatePresence initial={false}>
-                {tags.map((tag, i) => (
-                  <motion.li
-                    key={chipKeys[i]}
-                    className={styles.item}
-                    initial={motionPreset.reduced ? { opacity: 0 } : { opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={motionPreset.reduced ? { opacity: 0 } : { opacity: 0, scale: 0.9 }}
-                    transition={motionPreset.spring}
-                  >
-                    <Tag
-                      className={styles.chip}
-                      title={tag}
-                      dismissible={!disabled}
-                      onDismiss={() => removeAt(i)}
+      <DisabledTooltip disabled={disabled} disabledReason={disabledReason}>
+        <div className={cn(styles.wrapper, error && styles.error, className)}>
+          <label {...field.labelProps} className={styles.label}>
+            {label}
+            {field.requiredMarker}
+            {field.showOptional && <span className={styles.optional}> {messages.optional}</span>}
+          </label>
+          <div className={cn(styles.box, disabled && styles.disabled)}>
+            {tags.length > 0 && (
+              // role kept: `display: contents` drops list semantics in Safari/VoiceOver
+              // eslint-disable-next-line jsx-a11y/no-redundant-roles
+              <ul role="list" className={styles.list}>
+                <AnimatePresence initial={false}>
+                  {tags.map((tag, i) => (
+                    <motion.li
+                      key={chipKeys[i]}
+                      className={styles.item}
+                      initial={motionPreset.reduced ? { opacity: 0 } : { opacity: 0, scale: 0.9 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={motionPreset.reduced ? { opacity: 0 } : { opacity: 0, scale: 0.9 }}
+                      transition={motionPreset.spring}
                     >
-                      {tag}
-                    </Tag>
-                  </motion.li>
-                ))}
-              </AnimatePresence>
-            </ul>
-          )}
-          <input
-            ref={inputRef}
-            {...field.controlProps}
-            className={styles.input}
-            type="text"
-            value={draft}
-            placeholder={placeholder}
-            disabled={disabled || undefined}
-            aria-disabled={atLimit || undefined}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={onKeyDown}
-            onPaste={onPaste}
-          />
+                      <Tag
+                        className={styles.chip}
+                        title={tag}
+                        dismissible={!disabled}
+                        onDismiss={() => removeAt(i)}
+                      >
+                        {tag}
+                      </Tag>
+                    </motion.li>
+                  ))}
+                </AnimatePresence>
+              </ul>
+            )}
+            <input
+              ref={inputRef}
+              {...field.controlProps}
+              className={styles.input}
+              type="text"
+              value={draft}
+              placeholder={placeholder}
+              disabled={disabled || undefined}
+              aria-disabled={atLimit || undefined}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={onKeyDown}
+              onPaste={onPaste}
+            />
+            {disabled && disabledReason && (
+              <Lock size={12} aria-hidden className={styles.lockIcon} />
+            )}
+          </div>
+          {hint &&
+            (error ? (
+              <span key="error" {...field.errorProps} className={styles.hint}>
+                {hint}
+              </span>
+            ) : (
+              <span key="hint" {...field.descriptionProps} className={styles.hint}>
+                {hint}
+              </span>
+            ))}
+          <span {...field.liveRegionProps}>
+            {announcement.text}
+            {announcement.flip ? "\u00a0" : ""}
+          </span>
         </div>
-        {hint &&
-          (error ? (
-            <span key="error" {...field.errorProps} className={styles.hint}>
-              {hint}
-            </span>
-          ) : (
-            <span key="hint" {...field.descriptionProps} className={styles.hint}>
-              {hint}
-            </span>
-          ))}
-        <span {...field.liveRegionProps}>
-          {announcement.text}
-          {announcement.flip ? "\u00a0" : ""}
-        </span>
-      </div>
+      </DisabledTooltip>
     );
   }
 );

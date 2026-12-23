@@ -22,6 +22,7 @@ Default, hover, focus, dragging (knob `data-dragging`), disabled (`disabledReaso
 - The knob and track are pointer-only; drag uses pointer capture.
 - Reduced motion: the knob spring follows the motion preset; while dragging it has no transition.
 - Announcements: none beyond the native range value change.
+- Touch: under `@media (pointer: coarse)`, `.trackArea` enforces a 44px `min-block-size` floor (ADR-054) without altering desktop density.
 
 ## Consistency
 
@@ -36,6 +37,5 @@ Defaults come from the props `min`, `max`, `step`. Pair with `showValue` so the 
 
 ## Gaps
 
-- The pointer area is 32px tall and the knob 24px; no 44px touch floor in its CSS (ADR-054 covers Button, Input, IconButton).
 - No error, hint or required slot, so it cannot join a [Form](Form.md) validation.
 - No two-thumb range mode.

@@ -813,6 +813,31 @@ node scripts/routines/install-launchd.mjs --agent agy --profile all
 node scripts/routines/install-launchd.mjs --uninstall
 ```
 
+### Antigravity Cloud Automations (Remote Agents)
+
+To run the routines remotely in Google-managed Remote Agent VMs instead of
+claude.ai RemoteTriggers or a local machine:
+
+- [`.agents/environment.json`](../.agents/environment.json) installs workspace
+  dependencies and builds `@mbe/cli...` when the Remote Agent container boots.
+- One-time setup at https://antigravity.google: create a Remote Project
+  connected to this GitHub repository via OAuth, then add a GitHub PAT under
+  **Project Settings > Environment > Network secrets** (bound to
+  `api.github.com` as a Bearer token) or as `GH_TOKEN` in **Environment
+  variables** so `gh api` works headlessly.
+- Print the ready-to-paste summary table and `/automation` prompts (supports
+  `--profile`, `--only`, `--exclude`, and `--format json`):
+
+```bash
+node scripts/routines/export-antigravity.mjs --profile daily
+# Include hourly/3-hourly routines too (watch 5-hour quota):
+node scripts/routines/export-antigravity.mjs --profile all
+```
+
+- Once the automations are live, remove `paused` for the active routines in
+  `scripts/routine-manifest.mjs` and `scripts/routines/*.json` (reversing
+  `#13088`) so `routine-liveness.yml` tracks them again.
+
 ## Editing a routine
 
 Call the discrete Claude Code Remote MCP trigger tools directly, e.g.

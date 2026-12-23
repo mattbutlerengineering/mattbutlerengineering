@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { axe } from "vitest-axe";
 import { describe, expect, it, vi } from "vitest";
 import { TagsInput } from "./TagsInput";
 import styles from "./TagsInput.module.css";
@@ -156,5 +157,36 @@ describe("TagsInput", () => {
     fireEvent.keyDown(input, { key: "Enter", isComposing: true });
     expect(onValueChange).not.toHaveBeenCalled();
     expect(input).toHaveValue("ベジ");
+  });
+
+  it("renders required marker and sets required on the input", () => {
+    render(<TagsInput label="Dietary" required />);
+    expect(screen.getByLabelText(/Dietary/)).toBeRequired();
+    expect(screen.getByText("*")).toBeInTheDocument();
+  });
+
+  it("shows optional marker only when showOptional is set and required is false", () => {
+    const { rerender } = render(<TagsInput label="Dietary" showOptional />);
+    expect(screen.getByText("(optional)")).toBeInTheDocument();
+
+    rerender(<TagsInput label="Dietary" showOptional required />);
+    expect(screen.queryByText("(optional)")).not.toBeInTheDocument();
+  });
+
+  it("renders a lock icon with DisabledTooltip when disabled with disabledReason", async () => {
+    const { container, rerender } = render(
+      <TagsInput label="Dietary" disabled disabledReason="Locked during service" />
+    );
+    expect(screen.getByRole("textbox", { name: "Dietary" })).toBeDisabled();
+    expect(container.querySelector('[class*="lockIcon"]')).toBeInTheDocument();
+    expect(
+      await axe(container, { rules: { "color-contrast": { enabled: false } } })
+    ).toHaveNoViolations();
+
+    rerender(<TagsInput label="Dietary" disabledReason="Locked during service" />);
+    expect(container.querySelector('[class*="lockIcon"]')).not.toBeInTheDocument();
+
+    rerender(<TagsInput label="Dietary" disabled />);
+    expect(container.querySelector('[class*="lockIcon"]')).not.toBeInTheDocument();
   });
 });

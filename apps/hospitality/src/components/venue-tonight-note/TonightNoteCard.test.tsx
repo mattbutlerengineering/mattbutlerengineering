@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import type { Venue, VenueSettings } from "@mbe/types";
 
 const mutateAsync = vi.fn();
@@ -76,5 +76,34 @@ describe("TonightNoteCard", () => {
     render(<TonightNoteCard />, { wrapper: ToastProvider });
     fireEvent.click(screen.getByRole("button", { name: "Save note" }));
     expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
+
+  it("ignores synchronous double-click while a save is in flight", async () => {
+    const resolvers: Array<(value: { id: string }) => void> = [];
+    mutateAsync.mockImplementation(
+      () =>
+        new Promise<{ id: string }>((resolve) => {
+          resolvers.push(resolve);
+        })
+    );
+    render(<TonightNoteCard />, { wrapper: ToastProvider });
+
+    const saveButton = screen.getByRole("button", { name: "Save note" });
+    act(() => {
+      saveButton.click();
+      saveButton.click();
+    });
+
+    expect(mutateAsync).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolvers[0]!({ id: "venue-1" });
+    });
+    expect(await screen.findByText("Tonight note saved.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save note" }));
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledTimes(2);
+    });
   });
 });

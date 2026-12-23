@@ -64,6 +64,7 @@ export function LaunchStep({
   const [revealing, setRevealing] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const unmountedRef = useRef(false);
+  const launchingRef = useRef(false);
 
   // Resets the flag on (re)mount and cancels a pending navigate if this step
   // unmounts (e.g. the user clicks Back) before the celebration timer fires,
@@ -86,6 +87,8 @@ export function LaunchStep({
   }, []);
 
   const handleLaunch = async () => {
+    if (launchingRef.current) return;
+    launchingRef.current = true;
     try {
       await onLaunch();
       if (unmountedRef.current) return;
@@ -94,6 +97,8 @@ export function LaunchStep({
       timeoutRef.current = setTimeout(() => setRevealing(true), delay);
     } catch {
       // launch.failedStage/errorMessage already reflect the failure; nothing to celebrate.
+    } finally {
+      launchingRef.current = false;
     }
   };
 

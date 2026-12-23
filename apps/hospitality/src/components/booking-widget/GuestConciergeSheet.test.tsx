@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { GuestConciergeSheet } from "./GuestConciergeSheet.js";
 
@@ -282,5 +282,58 @@ describe("GuestConciergeSheet (#12949)", () => {
     expect(capturedSignal?.aborted).toBe(false);
     unmount();
     expect(capturedSignal?.aborted).toBe(true);
+  });
+
+  it("ignores synchronous double-submit while a question is in flight", async () => {
+    const user = userEvent.setup();
+    const resolvers: Array<(value: Response) => void> = [];
+    vi.mocked(globalThis.fetch).mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolvers.push(resolve);
+        })
+    );
+
+    render(
+      <GuestConciergeSheet
+        venueSlug="the-oak"
+        venueName="The Oak Table"
+        apiBaseUrl="https://api.example.com"
+        open
+        onClose={vi.fn()}
+      />
+    );
+
+    const input = screen.getByPlaceholderText("Ask about tables or menu…");
+    await user.type(input, "Patio open?");
+    const askButton = screen.getByRole("button", { name: "Ask" });
+    act(() => {
+      askButton.click();
+      askButton.click();
+    });
+
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolvers[0]!(
+        new Response(
+          JSON.stringify({
+            reply: "Yes, patio is open.",
+            slotChips: [],
+            citations: [],
+            allergenDisclaimer: null,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      );
+    });
+
+    expect(await screen.findByText("Yes, patio is open.")).toBeInTheDocument();
+
+    await user.type(input, "Any bar seats?");
+    await user.click(screen.getByRole("button", { name: "Ask" }));
+    await waitFor(() => {
+      expect(globalThis.fetch).toHaveBeenCalledTimes(2);
+    });
   });
 });

@@ -99,6 +99,7 @@ export function useDecisionsSession<Out>(options: DecisionsSessionOptions<Out>) 
   >({ kind: "idle" });
   // Per-row ids for the attempt's key; only touched from handlers, never during render.
   const rowIds = useRef<{ key: string; ids: Map<string, string> }>({ key: "", ids: new Map() });
+  const submittingRef = useRef(false);
 
   const impacts = impact.data ?? [];
   const groups = impacts.flatMap((i) => i.groups);
@@ -144,10 +145,13 @@ export function useDecisionsSession<Out>(options: DecisionsSessionOptions<Out>) 
     // An attempt that may have saved can be sent again: the same request replays its truth, and a
     // changed one is a new attempt. Only one already in the config ends the sending.
     const open = state.kind === "settled" ? state.reason === "maybeSaved" : true;
-    if (state.kind === "sending" || state.kind === "saved" || !open) return;
+    if (submittingRef.current || state.kind === "sending" || state.kind === "saved" || !open) {
+      return;
+    }
     const sent = found ?? impacts;
     const groups = sent.flatMap((i) => i.groups);
     if (!sent.every((i) => decisionsReady(i.groups, choices))) return;
+    submittingRef.current = true;
     setFailure(null);
     setUnconfirmed(false);
     setWinner(null);
@@ -188,6 +192,8 @@ export function useDecisionsSession<Out>(options: DecisionsSessionOptions<Out>) 
         onVersionConflict?.(refusal);
       }
       setPhase({ kind: "refused", refusal: refusal.kind });
+    } finally {
+      submittingRef.current = false;
     }
   };
 

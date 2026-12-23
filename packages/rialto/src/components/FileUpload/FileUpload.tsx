@@ -1,9 +1,10 @@
 import { forwardRef, useCallback, useId, useRef, useState } from "react";
 import type { ChangeEvent, DragEvent, HTMLAttributes } from "react";
-import { X } from "lucide-react";
+import { Lock, X } from "lucide-react";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { cn } from "../../utils/class-composer";
 import { formatBytes, matchesAccept } from "../../utils/file-validation";
+import { DisabledTooltip } from "../DisabledTooltip/DisabledTooltip";
 import styles from "./FileUpload.module.css";
 
 /** A file already listed: same name, size and last-modified time. */
@@ -48,6 +49,12 @@ export interface FileUploadProps extends Omit<
   /** Called with the full accepted list after files are added or removed. */
   onFilesChange?: (files: File[]) => void;
   disabled?: boolean;
+  /** Explains why the uploader is disabled. Shown in a tooltip; requires `disabled` to be true. */
+  disabledReason?: string;
+  /** Marks the field required and shows the required marker on the label. */
+  required?: boolean;
+  /** When true and not required, shows "(optional)" after the label. */
+  showOptional?: boolean;
   /** Error message; sets `aria-invalid` on the input. */
   error?: string;
   hint?: string;
@@ -65,6 +72,9 @@ export const FileUpload = forwardRef<HTMLDivElement, FileUploadProps>(
       defaultValue,
       onFilesChange,
       disabled,
+      disabledReason,
+      required,
+      showOptional,
       error,
       hint,
       className,
@@ -157,84 +167,100 @@ export const FileUpload = forwardRef<HTMLDivElement, FileUploadProps>(
     const describedBy = [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(" ");
 
     return (
-      <div ref={ref} className={cn(styles.root, className)}>
-        <label htmlFor={`${autoId}-input`} className={styles.label}>
-          {label}
-        </label>
-        <div
-          {...zoneProps}
-          className={cn(styles.zone, error && styles.error, disabled && styles.disabled)}
-          data-dragging={dragging ? "true" : undefined}
-          onDragOver={handleDragOver}
-          onDragLeave={() => setDragging(false)}
-          onDrop={handleDrop}
-        >
-          <button
-            ref={browseRef}
-            type="button"
-            className={styles.browse}
-            disabled={disabled}
-            onClick={() => inputRef.current?.click()}
+      <DisabledTooltip disabled={disabled} disabledReason={disabledReason}>
+        <div ref={ref} className={cn(styles.root, className)}>
+          <label htmlFor={`${autoId}-input`} className={styles.label}>
+            {label}
+            {required && (
+              <span className={styles.required} aria-hidden="true">
+                {" "}
+                *
+              </span>
+            )}
+            {showOptional && !required && (
+              <span className={styles.optional}> {messages.optional}</span>
+            )}
+          </label>
+          <div
+            {...zoneProps}
+            className={cn(styles.zone, error && styles.error, disabled && styles.disabled)}
+            data-dragging={dragging ? "true" : undefined}
+            onDragOver={handleDragOver}
+            onDragLeave={() => setDragging(false)}
+            onDrop={handleDrop}
           >
-            {messages.chooseFiles}
-          </button>
-          <span className={styles.prompt}>{messages.dropFilesHint}</span>
-          <input
-            ref={inputRef}
-            id={`${autoId}-input`}
-            type="file"
-            className={styles.input}
-            accept={accept}
-            multiple={multiple}
-            disabled={disabled}
-            tabIndex={-1}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={describedBy || undefined}
-            onChange={handleInputChange}
-          />
-        </div>
-        {hint && (
-          <span id={hintId} className={styles.hint}>
-            {hint}
-          </span>
-        )}
-        {error && (
-          <span id={errorId} className={styles.errorText}>
-            {error}
-          </span>
-        )}
-        {rejections.length > 0 && (
-          <div className={styles.rejections}>
-            {rejections.map((line) => (
-              <p key={line} className={styles.rejection}>
-                {line}
-              </p>
-            ))}
+            <button
+              ref={browseRef}
+              type="button"
+              className={styles.browse}
+              disabled={disabled}
+              onClick={() => inputRef.current?.click()}
+            >
+              {messages.chooseFiles}
+            </button>
+            <span className={styles.prompt}>{messages.dropFilesHint}</span>
+            {disabled && disabledReason && (
+              <Lock size={12} aria-hidden className={styles.lockIcon} />
+            )}
+            <input
+              ref={inputRef}
+              id={`${autoId}-input`}
+              type="file"
+              className={styles.input}
+              accept={accept}
+              multiple={multiple}
+              disabled={disabled}
+              required={required}
+              aria-required={required || undefined}
+              tabIndex={-1}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={describedBy || undefined}
+              onChange={handleInputChange}
+            />
           </div>
-        )}
-        {files.length > 0 && (
-          <ul className={styles.list}>
-            {files.map((file, index) => (
-              <li key={`${file.name}-${index}`} className={styles.item}>
-                <span className={styles.name}>{file.name}</span>
-                <span className={styles.size}>{formatBytes(file.size)}</span>
-                <button
-                  type="button"
-                  className={styles.remove}
-                  disabled={disabled}
-                  aria-label={messages.removeItem(file.name)}
-                  onClick={() => handleRemove(index)}
-                >
-                  <X size={14} aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <div role="status" aria-live="polite" className={styles.live}>
-          {announcement}
+          {hint && (
+            <span id={hintId} className={styles.hint}>
+              {hint}
+            </span>
+          )}
+          {error && (
+            <span id={errorId} className={styles.errorText}>
+              {error}
+            </span>
+          )}
+          {rejections.length > 0 && (
+            <div className={styles.rejections}>
+              {rejections.map((line) => (
+                <p key={line} className={styles.rejection}>
+                  {line}
+                </p>
+              ))}
+            </div>
+          )}
+          {files.length > 0 && (
+            <ul className={styles.list}>
+              {files.map((file, index) => (
+                <li key={`${file.name}-${index}`} className={styles.item}>
+                  <span className={styles.name}>{file.name}</span>
+                  <span className={styles.size}>{formatBytes(file.size)}</span>
+                  <button
+                    type="button"
+                    className={styles.remove}
+                    disabled={disabled}
+                    aria-label={messages.removeItem(file.name)}
+                    onClick={() => handleRemove(index)}
+                  >
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div role="status" aria-live="polite" className={styles.live}>
+            {announcement}
+          </div>
         </div>
-      </div>
+      </DisabledTooltip>
     );
   }
 );

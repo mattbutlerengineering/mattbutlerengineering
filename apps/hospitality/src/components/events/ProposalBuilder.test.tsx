@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { EventRequestSummary } from "@mbe/types/schemas";
 
@@ -193,5 +193,31 @@ describe("ProposalBuilder", () => {
         .getAllByRole("alert")
         .some((el) => /End time must be after start time/i.test(el.textContent ?? ""))
     ).toBe(true);
+  });
+
+  it("ignores synchronous double-taps across Save draft and Send proposal and allows retry after failure", async () => {
+    let rejectSave!: (reason?: unknown) => void;
+    const firstSave = new Promise<never>((_, reject) => {
+      rejectSave = reject;
+    });
+    saveProposal.mockImplementationOnce(() => firstSave).mockResolvedValueOnce({ id: "evp-1" });
+    renderBuilder();
+
+    fireEvent.click(screen.getByRole("button", { name: /Table 1/ }));
+    const sendBtn = screen.getByRole("button", { name: "Send proposal" });
+    const saveBtn = screen.getByRole("button", { name: "Save draft" });
+    act(() => {
+      sendBtn.click();
+      saveBtn.click();
+    });
+
+    expect(saveProposal).toHaveBeenCalledTimes(1);
+
+    rejectSave(new Error("500"));
+    await waitFor(() => expect(screen.getAllByRole("alert").length).toBeGreaterThan(0));
+
+    fireEvent.click(screen.getByRole("button", { name: "Send proposal" }));
+    await waitFor(() => expect(saveProposal).toHaveBeenCalledTimes(2));
+    expect(sendProposal).toHaveBeenCalledTimes(1);
   });
 });

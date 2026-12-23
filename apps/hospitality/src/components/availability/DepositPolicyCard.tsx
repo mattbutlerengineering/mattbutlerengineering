@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -175,6 +175,7 @@ export function DepositPolicyCard({ onDirtyChange }: DepositPolicyCardProps = {}
   );
   const [draft, setDraft] = useState<DepositPolicyDraft>(saved);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const savingRef = useRef(false);
 
   if (!selectedVenueId) return null;
 
@@ -209,7 +210,8 @@ export function DepositPolicyCard({ onDirtyChange }: DepositPolicyCardProps = {}
   };
 
   const handleSave = async () => {
-    if (!selectedVenueId || hasInvalid) return;
+    if (!selectedVenueId || hasInvalid || savingRef.current) return;
+    savingRef.current = true;
     setSaveError(null);
 
     const data: UpdateVenueRequest = draft.depositEnabled
@@ -232,6 +234,8 @@ export function DepositPolicyCard({ onDirtyChange }: DepositPolicyCardProps = {}
       toast({ title: t("availability.depositPolicy.saved"), variant: "success" });
     } catch (error) {
       setSaveError(describeApiError(error).detail);
+    } finally {
+      savingRef.current = false;
     }
   };
 

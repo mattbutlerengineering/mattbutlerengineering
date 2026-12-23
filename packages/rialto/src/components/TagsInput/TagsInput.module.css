@@ -110,3 +110,24 @@
 .error .hint {
   color: var(--rialto-error);
 }
+
+.optional {
+  color: var(--rialto-text-tertiary);
+  font-size: var(--rialto-text-xs);
+  font-weight: var(--rialto-weight-regular);
+}
+
+.lockIcon {
+  flex-shrink: 0;
+  opacity: 0.5;
+  color: var(--rialto-text-tertiary);
+  pointer-events: none;
+}
+
+/* Touch devices: tag input container meets the 44px WCAG 2.5.8 target-size
+   floor (ADR-054); mouse/trackpad density is untouched. */
+@media (pointer: coarse) {
+  .box {
+    min-block-size: 44px;
+  }
+}

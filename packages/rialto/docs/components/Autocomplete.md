@@ -12,7 +12,7 @@ Noun-phrase `label`; suggestions are short `label` strings; `emptyText` override
 
 ## States
 
-Default, focus, open, empty, disabled, error (`error` plus `hint`), optional marker (`showOptional`; with `required` only the required mark shows). Native input props are forwarded.
+Default, focus, open, empty, disabled (`disabledReason` shows a lock and tooltip), error (`error` plus `hint`), optional marker (`showOptional`; with `required` only the required mark shows). Native input props are forwarded.
 
 ## Accessibility
 
@@ -21,6 +21,7 @@ Default, focus, open, empty, disabled, error (`error` plus `hint`), optional mar
 - A polite live region announces the matching result count while the popup is open (and clears when closed).
 - With `error`, the hint renders as `role="alert"`.
 - Reduced motion: the popup follows the motion preset.
+- Touch: under `@media (pointer: coarse)`, `.input` and `.option` enforce a 44px `min-block-size` floor (ADR-054) without altering desktop density.
 
 ## Consistency
 
@@ -36,5 +37,3 @@ Default, focus, open, empty, disabled, error (`error` plus `hint`), optional mar
 ## Gaps
 
 - No async loading state and no way to turn the built-in filter off (Combobox has `loading` and `filter`).
-- No `disabledReason`.
-- No 44px touch floor rule found in its CSS (ADR-054 covers Button, Input, IconButton).
