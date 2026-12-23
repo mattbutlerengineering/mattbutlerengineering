@@ -1066,6 +1066,35 @@ describe("Edge Router", () => {
       expect(response.status).toBe(200);
       expect(envWithBrokenAnalytics.ANALYTICS.writeDataPoint).toHaveBeenCalledTimes(1);
     });
+
+    it("writes analytics data point when a static-site binding returns 5xx", async () => {
+      env.HOSPITALITY.fetch.mockResolvedValueOnce(new Response("boom", { status: 502 }));
+
+      const response = await edgeRouter.fetch(makeRequest("/hospitality/dashboard"), env);
+
+      expect(response.status).toBe(502);
+      expect(env.ANALYTICS.writeDataPoint).toHaveBeenCalledTimes(1);
+      const call = env.ANALYTICS.writeDataPoint.mock.calls[0][0];
+      expect(call.blobs[0]).toBe("hospitality");
+      expect(call.doubles[0]).toBe(502);
+    });
+
+    it("writes analytics data point when a static-site binding throws (503)", async () => {
+      const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        env.HOSPITALITY.fetch.mockRejectedValueOnce(new Error("binding down"));
+
+        const response = await edgeRouter.fetch(makeRequest("/hospitality/dashboard"), env);
+
+        expect(response.status).toBe(503);
+        expect(env.ANALYTICS.writeDataPoint).toHaveBeenCalledTimes(1);
+        const call = env.ANALYTICS.writeDataPoint.mock.calls[0][0];
+        expect(call.blobs[0]).toBe("hospitality");
+        expect(call.doubles[0]).toBe(503);
+      } finally {
+        errSpy.mockRestore();
+      }
+    });
   });
 
   describe("CSP report endpoint (#8895)", () => {
