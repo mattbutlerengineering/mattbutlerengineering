@@ -5,6 +5,7 @@
  */
 
 import { parseHealthSnapshot, isUpStatus } from "./snapshot.js";
+import { readKvJson } from "./kv-access.js";
 
 /**
  * Handle GET /health/uptime — compute uptime percentages from daily snapshots.
@@ -20,7 +21,7 @@ async function handleHealthUptime(env) {
     keys.push(`uptime/${d.toISOString().slice(0, 10)}`);
   }
 
-  const snapshots = await Promise.all(keys.map(async (key) => env.HEALTH_STATE.get(key, "json")));
+  const snapshots = await Promise.all(keys.map((key) => readKvJson(env.HEALTH_STATE, key)));
 
   const valid = snapshots.filter(Boolean);
   const totalDays = valid.length;
