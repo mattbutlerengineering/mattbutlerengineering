@@ -125,3 +125,11 @@
   border-color: var(--rialto-accent);
   box-shadow: var(--rialto-shadow-focus);
 }
+
+/* Touch devices: slider track hit area meets the 44px WCAG 2.5.8 target-size
+   floor (ADR-054); mouse/trackpad density is untouched. */
+@media (pointer: coarse) {
+  .trackArea {
+    min-block-size: 44px;
+  }
+}
