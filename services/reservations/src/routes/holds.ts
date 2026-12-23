@@ -10,6 +10,7 @@ import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
 import { generateManageToken } from "./public-reservations.js";
 import { staffActor } from "../services/reservation-events.js";
 import { resolveGuestLink } from "../services/guest-link.js";
+import { createHoldDepositVoider } from "../services/hold-deposit.js";
 import { notifyHoldsReleased } from "../services/hold-expiry.js";
 
 type HoldIdRoute = { Params: { id: string } };
@@ -60,7 +61,12 @@ const holdVenue = <RG extends HoldIdRoute>(
  * per-IP active-hold cap. This file stays as the staff surface.
  */
 export const holdRoutes: FastifyPluginAsync = async (fastify) => {
-  const { holdService } = fastify.services;
+  const { holdService, depositService } = fastify.services;
+  const holdDepositVoider = createHoldDepositVoider({
+    deposits: depositService,
+    payments: fastify.payments,
+    logger: fastify.log,
+  });
 
   // Opportunistic cleanup hook. A failed sweep is maintenance, not the
   // caller's request: log it and carry on rather than answer 500.
@@ -155,6 +161,16 @@ export const holdRoutes: FastifyPluginAsync = async (fastify) => {
           typeof holdService.peekSlot === "function"
             ? await holdService.peekSlot(request.params.id, sessionId).catch(() => null)
             : null;
+        if (slot) {
+          const voided = await holdDepositVoider.onHoldsExpiring([
+            { id: request.params.id, venueId: slot.venueId },
+          ]);
+          // Keep the hold row if releasing its deposit failed so cleanup can retry
+          // instead of stranding the authorised intent under RLS (mirrors public-holds.ts).
+          if (!voided.includes(request.params.id)) {
+            return { success: true };
+          }
+        }
         const released = await holdService.release(request.params.id, sessionId);
 
         if (!released) {
@@ -244,6 +260,7 @@ export const holdRoutes: FastifyPluginAsync = async (fastify) => {
             sessionId,
             guestDetails: request.body,
             venueId,
+            voidDeposit: holdDepositVoider.voidDeposit,
             actor: staffActor(request.user?.id, request.actedVia),
           },
           { door: "staff-hold" }
