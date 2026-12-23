@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { axe } from "vitest-axe";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ErrorBoundary } from "./ErrorBoundary";
 
@@ -117,5 +118,47 @@ describe("ErrorBoundary", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /refresh/i }));
     expect(reloadMock).toHaveBeenCalledOnce();
+  });
+
+  it("renders Try again and resets the boundary in place when onReset is provided", async () => {
+    const user = userEvent.setup();
+    const reloadMock = vi.fn();
+    Object.defineProperty(window, "location", {
+      value: { reload: reloadMock },
+      writable: true,
+    });
+
+    let shouldThrow = true;
+    function FlakyChild() {
+      if (shouldThrow) throw new Error("boom");
+      return <div>recovered content</div>;
+    }
+
+    const onReset = vi.fn(() => {
+      shouldThrow = false;
+    });
+
+    const { container } = render(
+      <ErrorBoundary onReset={onReset}>
+        <FlakyChild />
+      </ErrorBoundary>
+    );
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveFocus();
+    expect(
+      await axe(container, { rules: { "color-contrast": { enabled: false } } })
+    ).toHaveNoViolations();
+
+    const tryAgain = screen.getByRole("button", { name: /try again/i });
+    expect(screen.queryByRole("button", { name: /refresh/i })).not.toBeInTheDocument();
+
+    await user.tab();
+    expect(tryAgain).toHaveFocus();
+
+    await user.click(tryAgain);
+    expect(onReset).toHaveBeenCalledOnce();
+    expect(reloadMock).not.toHaveBeenCalled();
+    expect(screen.getByText("recovered content")).toBeInTheDocument();
   });
 });
