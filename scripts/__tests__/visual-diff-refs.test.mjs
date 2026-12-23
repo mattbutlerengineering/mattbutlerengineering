@@ -1,10 +1,12 @@
 import { describe, it, expect } from "vitest";
 import {
   COMMIT_DATE_CONCURRENCY,
+  DELETE_BATCH_SIZE,
   MIN_AGE_HOURS,
   REF_PREFIX,
   REF_ROOT,
   buildRefName,
+  deleteRefs,
   fullRef,
   mapWithConcurrency,
   parseRefName,
@@ -536,3 +538,113 @@ describe("mapWithConcurrency (#13185, #13207)", () => {
 function itemValue(i) {
   return `v${i}`;
 }
+
+// ---------------------------------------------------------------------------
+// deleteRefs (#13327)
+// ---------------------------------------------------------------------------
+
+describe("deleteRefs", () => {
+  const refNames = (count) =>
+    Array.from({ length: count }, (_, i) => `visual-diffs/pr-1/rialto-web/run-${i + 1}-attempt-1`);
+
+  it("exports DELETE_BATCH_SIZE as 25", () => {
+    expect(DELETE_BATCH_SIZE).toBe(25);
+  });
+
+  it("returns [] with zero calls for empty input", () => {
+    const batchCalls = [];
+    const singleCalls = [];
+    const outcomes = deleteRefs([], {
+      deleteBatch: (batch) => batchCalls.push(batch),
+      deleteSingle: (name) => {
+        singleCalls.push(name);
+        return { name, outcome: "deleted" };
+      },
+    });
+    expect(outcomes).toEqual([]);
+    expect(batchCalls).toEqual([]);
+    expect(singleCalls).toEqual([]);
+  });
+
+  it("calls deleteSingle directly for a single item without calling deleteBatch", () => {
+    const [only] = refNames(1);
+    const batchCalls = [];
+    const singleCalls = [];
+    const outcomes = deleteRefs([only], {
+      deleteBatch: (batch) => batchCalls.push(batch),
+      deleteSingle: (name) => {
+        singleCalls.push(name);
+        return { name, outcome: "already-absent" };
+      },
+    });
+    expect(batchCalls).toEqual([]);
+    expect(singleCalls).toEqual([only]);
+    expect(outcomes).toEqual([{ name: only, outcome: "already-absent" }]);
+  });
+
+  it("splits 58 items into [25, 25, 8] batches preserving input order", () => {
+    const input = refNames(58);
+    const batchCalls = [];
+    const singleCalls = [];
+    const outcomes = deleteRefs(input, {
+      deleteBatch: (batch) => batchCalls.push([...batch]),
+      deleteSingle: (name) => {
+        singleCalls.push(name);
+        return { name, outcome: "deleted" };
+      },
+    });
+    expect(batchCalls.map((batch) => batch.length)).toEqual([25, 25, 8]);
+    expect(batchCalls.flat()).toEqual(input);
+    expect(singleCalls).toEqual([]);
+    expect(outcomes).toEqual(input.map((name) => ({ name, outcome: "deleted" })));
+  });
+
+  it("falls back to deleteSingle for a failed batch and continues subsequent batches", () => {
+    const input = refNames(6);
+    const batchCalls = [];
+    const singleCalls = [];
+    const outcomes = deleteRefs(input, {
+      batchSize: 2,
+      deleteBatch: (batch) => {
+        batchCalls.push([...batch]);
+        if (batchCalls.length === 2) throw new Error("rejected");
+      },
+      deleteSingle: (name) => {
+        singleCalls.push(name);
+        if (name === input[2]) return { name, outcome: "already-absent" };
+        return { name, outcome: "failed", error: "hook declined" };
+      },
+    });
+    expect(batchCalls).toEqual([
+      [input[0], input[1]],
+      [input[2], input[3]],
+      [input[4], input[5]],
+    ]);
+    expect(singleCalls).toEqual([input[2], input[3]]);
+    expect(outcomes).toEqual([
+      { name: input[0], outcome: "deleted" },
+      { name: input[1], outcome: "deleted" },
+      { name: input[2], outcome: "already-absent" },
+      { name: input[3], outcome: "failed", error: "hook declined" },
+      { name: input[4], outcome: "deleted" },
+      { name: input[5], outcome: "deleted" },
+    ]);
+  });
+
+  it.each([0, -5, Number.NaN])("clamps non-positive batchSize (%o) to 1", (batchSize) => {
+    const input = refNames(3);
+    const batchCalls = [];
+    const singleCalls = [];
+    const outcomes = deleteRefs(input, {
+      batchSize,
+      deleteBatch: (batch) => batchCalls.push(batch),
+      deleteSingle: (name) => {
+        singleCalls.push(name);
+        return { name, outcome: "deleted" };
+      },
+    });
+    expect(batchCalls).toEqual([]);
+    expect(singleCalls).toEqual(input);
+    expect(outcomes).toEqual(input.map((name) => ({ name, outcome: "deleted" })));
+  });
+});
