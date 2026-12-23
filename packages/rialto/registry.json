@@ -7220,6 +7220,13 @@
           "description": "Callback when a step is clicked — enables clickable navigation"
         },
         {
+          "name": "announce",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Announce `currentStep` changes through a polite live region. Off by default (e.g. `Wizard` announces steps itself).",
+          "default": "false"
+        },
+        {
           "name": "className",
           "type": "string | undefined",
           "required": false,

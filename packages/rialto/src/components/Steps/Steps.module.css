@@ -305,6 +305,20 @@
   }
 }
 
+/* Touch devices: clickable steps meet the 44px WCAG 2.5.8 target-size floor (ADR-054);
+   mouse/trackpad density is untouched. */
+@media (pointer: coarse) {
+  .stepButton {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    justify-content: center;
+  }
+
+  .vertical .stepButton {
+    align-items: center;
+  }
+}
+
 /* Provider-free reduced-motion fallback for connector fill transitions. */
 @media (prefers-reduced-motion: reduce) {
   .horizontal .step:not(:last-child)::after,

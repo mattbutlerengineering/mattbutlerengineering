@@ -1161,6 +1161,7 @@ export const { registry, handlers, executeAction } = defineRegistry(catalog, {
           currentStep: number;
           orientation?: "horizontal" | "vertical";
           compact?: boolean;
+          announce?: boolean;
         }>) => <Steps {...props} />
       ),
 

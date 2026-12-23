@@ -21,7 +21,7 @@ Complete (check mark), current (accent), upcoming, and not complete (a number, s
 - With `onStepClick`, each step is a button: Enter or Space goes to it. Without it, steps are not focusable.
 - Complete and current are distinguished by the check mark, number and label weight as well as colour.
 - Focus ring on the step node from `--rialto-shadow-focus`.
-- Reduced motion: none beyond CSS transitions. Touch target: the step button is the whole step; the node is 24 to 28 px. Announcements: none; move focus to the new step's heading in the caller.
+- Reduced motion: none beyond CSS transitions. Touch target: clickable step buttons enforce a 44 px minimum target floor under `@media (pointer: coarse)` (ADR-054) without changing desktop density; the visual node stays 24 to 28 px. Announcements: off by default so wrappers such as `Wizard` keep a single live region; pass `announce` to render a sibling polite `role="status"` region that announces `currentStep` changes.
 
 ## Consistency
 
@@ -39,5 +39,4 @@ Complete (check mark), current (accent), upcoming, and not complete (a number, s
 
 ## Gaps
 
-- No live announcement when `currentStep` changes.
-- The step node is 28 px (24 px when `compact`) and there is no `(pointer: coarse)` rule, so it is below the 44 px touch floor.
+None found.

@@ -501,6 +501,7 @@ export const generatedSchemas = {
     currentStep: z.number(),
     orientation: z.enum(["horizontal", "vertical"]).optional(),
     compact: z.boolean().optional(),
+    announce: z.boolean().optional(),
   }),
   Table: z.object({
     columns: z.array(z.object({ key: z.string(), header: z.string(), sortable: z.boolean().optional(), align: z.enum(["left", "center", "right"]).optional(), width: z.string().optional() })),

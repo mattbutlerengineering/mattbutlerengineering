@@ -1,8 +1,9 @@
-import { forwardRef } from "react";
+import { forwardRef, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 import { cn } from "../../utils/class-composer";
+import { VisuallyHidden } from "../VisuallyHidden";
 import styles from "./Steps.module.css";
 
 /* ── Types ───────────────────────────────────── */
@@ -51,6 +52,8 @@ export interface StepsProps {
   compact?: boolean;
   /** Callback when a step is clicked — enables clickable navigation */
   onStepClick?: (index: number) => void;
+  /** Announce `currentStep` changes through a polite live region. Off by default (e.g. `Wizard` announces steps itself). */
+  announce?: boolean;
   className?: string;
 }
 
@@ -63,19 +66,40 @@ export const Steps = forwardRef<HTMLDivElement, StepsProps>(
       orientation = "horizontal",
       compact = false,
       onStepClick,
+      announce = false,
       className = "",
     },
     ref
   ) => {
     const { messages } = useRialtoLocale();
     const motionPreset = useMotionPreset();
+    const prevStepRef = useRef(currentStep);
+    const [announcement, setAnnouncement] = useState("");
+
+    useEffect(() => {
+      if (!announce) {
+        prevStepRef.current = currentStep;
+        setAnnouncement("");
+        return;
+      }
+      if (prevStepRef.current !== currentStep) {
+        prevStepRef.current = currentStep;
+        const activeStep = steps[currentStep];
+        if (activeStep) {
+          setAnnouncement(
+            messages.wizardStepAnnouncement(currentStep + 1, steps.length, activeStep.label)
+          );
+        }
+      }
+    }, [announce, currentStep, steps, messages]);
+
     const containerClass = cn(
       orientation === "horizontal" ? styles.horizontal : styles.vertical,
       compact && styles.compact,
       className
     );
 
-    return (
+    const list = (
       <div ref={ref} className={containerClass} role="list" aria-label={messages.progressSteps}>
         {steps.map((step, i) => {
           const state =
@@ -144,6 +168,17 @@ export const Steps = forwardRef<HTMLDivElement, StepsProps>(
           );
         })}
       </div>
+    );
+
+    if (!announce) return list;
+
+    return (
+      <>
+        {list}
+        <VisuallyHidden role="status" aria-live="polite">
+          {announcement}
+        </VisuallyHidden>
+      </>
     );
   }
 );
