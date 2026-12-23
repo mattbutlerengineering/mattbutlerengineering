@@ -58,6 +58,9 @@
         ".claude/hooks/secret-scan.mjs",
         ".claude/skills/sentry-triage/scripts/fetch-issues.mjs",
       ],
+      // Resolved dynamically by scripts/run-typecheck.mjs (createRequire) when
+      // MBE_TYPECHECK_ENGINE=tsgo and probed by .claude/hooks/pre-push-typecheck.sh (#13295).
+      "ignoreDependencies": ["@typescript/native-preview"],
     },
     "apps/*": {
       "entry": ["playwright*.config.ts", "e2e/**/*.{ts,tsx}"],
