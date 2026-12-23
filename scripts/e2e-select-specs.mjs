@@ -237,8 +237,12 @@ const HOSPITALITY_NARROW_RULES = [
   { pattern: /^apps\/hospitality\/e2e\/pages\/availability/, domains: ["availability"] },
   {
     pattern:
-      /^apps\/hospitality\/e2e\/helpers\/(close-mock|demo-venue|editor-surfaces|empty-venue-mock|engine-days-mock|first-paint|quick-setup-scenarios|scenario-fixtures|shared-config-mock|week-dates)\.ts$/,
+      /^apps\/hospitality\/e2e\/helpers\/(close-mock|demo-venue|editor-surfaces|empty-venue-mock|engine-days-mock|first-paint|quick-setup-scenarios|scenario-fixtures|shared-config-mock|visual-scroll|week-dates)\.ts$/,
     domains: ["availability"],
+  },
+  {
+    pattern: /^apps\/hospitality\/e2e\/helpers\/choose-radio\.ts$/,
+    domains: ["availability", "settings"],
   },
   {
     pattern: /^apps\/hospitality\/e2e\/helpers\/interaction-counter\.ts$/,
@@ -256,7 +260,7 @@ const HOSPITALITY_NARROW_RULES = [
   // testIgnored specs/harnesses and lint-only configs (never executed by e2e.yml)
   {
     pattern:
-      /^apps\/hospitality\/(e2e\/(journeys\/|fixtures\/visual\/|visual\.spec\.ts$|chat-visual\.spec\.ts$|responsive-.*|workflow-coverage\.test\.ts$|fixtures\/.*\.test\.tsx?$)|eslint\.config\.js$|eslint-suppressions\.json$)/,
+      /^apps\/hospitality\/(e2e\/(journeys\/|screenshots\/|fixtures\/visual\/|helpers\/visual-capture\.ts$|visual\.spec\.ts$|chat-visual\.spec\.ts$|responsive-.*|workflow-coverage\.test\.ts$|fixtures\/.*\.test\.tsx?$)|eslint\.config\.js$|eslint-suppressions\.json$)/,
     domains: ["core"],
   },
   // Chat constants and timeline utils
@@ -359,6 +363,12 @@ const HOSPITALITY_NARROW_RULES = [
     pattern:
       /^apps\/hospitality\/src\/(components\/(showcase|error-page|FeedbackControl)[^/]*|pages\/(NotFoundPage|AuthFailurePage|SignOutPage)[^/]*$)/,
     domains: ["showcase-errors"],
+  },
+
+  // Time upgrades (pilot report, settings mode card, history & status bar)
+  {
+    pattern: /^apps\/hospitality\/src\/hooks\/useTimeUpgrades[^/]*$/,
+    domains: ["briefing-dashboard", "settings", "timeline"],
   },
 
   // Localization catalogs & locale helpers
