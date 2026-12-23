@@ -99,7 +99,7 @@ async function openCloseDialog(page: Page): Promise<Locator> {
   return dialog;
 }
 
-const writesClosure = isWrite("POST", /\/api\/v1\/venues\/[^/]+\/closures$/);
+const writesClosure = isWrite("POST", /\/api\/v1\/venues\/[^/]+\/(?:availability\/v2\/)?closures$/);
 
 export const FORMS: FormUnderTest[] = [
   {
