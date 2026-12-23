@@ -7619,6 +7619,24 @@
           "required": false
         },
         {
+          "name": "disabledReason",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Explains why the field is disabled. Shown in a tooltip; requires `disabled` to be true."
+        },
+        {
+          "name": "required",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Marks the field required and shows the required marker on the label."
+        },
+        {
+          "name": "showOptional",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "When true and not required, shows \"(optional)\" after the label."
+        },
+        {
           "name": "error",
           "type": "boolean | undefined",
           "required": false,
