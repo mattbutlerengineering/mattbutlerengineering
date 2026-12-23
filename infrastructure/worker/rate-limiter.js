@@ -80,8 +80,16 @@ const RATE_LIMITS = Object.freeze([
  * Find the matching rate limit config for a given pathname.
  * Returns the first match (most specific patterns listed first).
  */
+function matchesRateLimitPattern(pathname, pattern) {
+  if (pattern.endsWith("/")) {
+    const bare = pattern.slice(0, -1);
+    return pathname === bare || pathname.startsWith(pattern);
+  }
+  return pathname === pattern || pathname.startsWith(`${pattern}/`);
+}
+
 function findRateLimit(pathname) {
-  return RATE_LIMITS.find((rule) => pathname.startsWith(rule.pattern)) || null;
+  return RATE_LIMITS.find((rule) => matchesRateLimitPattern(pathname, rule.pattern)) || null;
 }
 
 /**
