@@ -600,6 +600,17 @@ export async function recordNoShow(
     return DEPOSIT_RESOLVED_STATUS_WRITE_FAILED_RESULT;
   }
   if (!updated) {
+    if (forfeitedDepositId !== null) {
+      const current = await reservationService.getById(reservation.id);
+      if (current?.status === "NO_SHOW") {
+        return { success: true, reservation: current, ...(depositWarning && { depositWarning }) };
+      }
+      logger.error(
+        { reservationId: reservation.id, depositId: forfeitedDepositId },
+        "Reservation status update returned null AFTER the deposit was already forfeited against Stripe; deposit and reservation status now diverge and require manual reconciliation"
+      );
+      return DEPOSIT_RESOLVED_STATUS_WRITE_FAILED_RESULT;
+    }
     return {
       success: false,
       status: 409,

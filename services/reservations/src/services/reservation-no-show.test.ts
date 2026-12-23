@@ -679,6 +679,72 @@ describe("recordNoShow", () => {
     expect(logger.error).not.toHaveBeenCalled();
   });
 
+  it("logs divergence and returns 500 when update() returns null AFTER the deposit was forfeited and re-read is not NO_SHOW (#13197)", async () => {
+    const reservation = makeReservation();
+    const logger = makeLogger();
+    vi.mocked(depositService.getByReservationId).mockResolvedValueOnce(heldDeposit as never);
+    vi.mocked(venueService.getPolicyById).mockResolvedValueOnce(fullNoShowFeeVenuePolicy);
+    vi.mocked(depositService.forfeit).mockResolvedValueOnce({
+      ...heldDeposit,
+      status: "forfeited",
+    } as never);
+    vi.mocked(reservationService.update).mockResolvedValueOnce(null);
+    vi.mocked(reservationService.getById).mockResolvedValueOnce({
+      ...reservation,
+      status: "CANCELLED",
+    } as never);
+
+    const result = await recordNoShow(reservation, logger, deposits);
+
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    const [logContext] = vi.mocked(logger.error).mock.calls[0] as [Record<string, unknown>];
+    expect(logContext).toMatchObject({ reservationId: "res_1", depositId: "dep_1" });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.status).toBe(500);
+    }
+  });
+
+  it("returns success without error log when update() returns null AFTER forfeit and re-read shows NO_SHOW (#13197)", async () => {
+    const reservation = makeReservation();
+    const logger = makeLogger();
+    vi.mocked(depositService.getByReservationId).mockResolvedValueOnce(heldDeposit as never);
+    vi.mocked(venueService.getPolicyById).mockResolvedValueOnce(fullNoShowFeeVenuePolicy);
+    vi.mocked(depositService.forfeit).mockResolvedValueOnce({
+      ...heldDeposit,
+      status: "forfeited",
+    } as never);
+    vi.mocked(reservationService.update).mockResolvedValueOnce(null);
+    vi.mocked(reservationService.getById).mockResolvedValueOnce({
+      ...reservation,
+      status: "NO_SHOW",
+    } as never);
+
+    const result = await recordNoShow(reservation, logger, deposits);
+
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.reservation.status).toBe("NO_SHOW");
+    }
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
+  it("returns 409 without error log or getById when update() returns null and no deposit was forfeited (#13197)", async () => {
+    const reservation = makeReservation();
+    const logger = makeLogger();
+    vi.mocked(depositService.getByReservationId).mockResolvedValueOnce(null);
+    vi.mocked(reservationService.update).mockResolvedValueOnce(null);
+
+    const result = await recordNoShow(reservation, logger, deposits);
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.status).toBe(409);
+    }
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(reservationService.getById).not.toHaveBeenCalled();
+  });
+
   it("replays a stuck partial_refunded deposit's refund on retry instead of silently skipping it (#5719 H1)", async () => {
     // A prior attempt captured the card but failed on the refund leg (or the
     // status write after it) — the deposit is left `partial_refunded`, not
