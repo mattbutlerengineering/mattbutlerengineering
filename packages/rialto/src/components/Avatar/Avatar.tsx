@@ -36,6 +36,8 @@ export interface AvatarProps {
    *   `prefers-reduced-motion` by snapping directly.
    */
   transition?: "fade" | "splitflap";
+  /** Native tooltip text. Defaults to `name` when provided; pass `""` to suppress. */
+  title?: string;
   className?: string;
 }
 
@@ -57,7 +59,10 @@ const FLAP_DURATION_MS = 280;
 const FLAP_CASCADE_MS = 80;
 
 export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
-  ({ src, alt, name, size = "md", status, transition = "fade", className }, ref) => {
+  (
+    { src, alt, name, size = "md", status, transition = "fade", title: titleProp, className },
+    ref
+  ) => {
     // Record which src failed so a new URL can try again without a cleanup
     // effect. Comparing against the current `src` is pure derivation.
     const [failedSrc, setFailedSrc] = useState<string | null>(null);
@@ -83,9 +88,10 @@ export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
     const showImage = Boolean(src) && failedSrc !== src;
     const initials = name ? getInitials(name) : undefined;
     const label = alt ?? name;
+    const resolvedTitle = titleProp === undefined ? name : titleProp || undefined;
 
     return (
-      <div ref={ref} className={cn(styles.avatar, styles[size], className)}>
+      <div ref={ref} className={cn(styles.avatar, styles[size], className)} title={resolvedTitle}>
         {showImage ? (
           <>
             <img

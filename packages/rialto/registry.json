@@ -530,6 +530,12 @@
           ]
         },
         {
+          "name": "title",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Native tooltip text. Defaults to `name` when provided; pass `\"\"` to suppress."
+        },
+        {
           "name": "className",
           "type": "string | undefined",
           "required": false

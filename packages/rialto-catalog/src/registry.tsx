@@ -670,6 +670,7 @@ export const { registry, handlers, executeAction } = defineRegistry(catalog, {
           name={props.name}
           size={props.size}
           status={props.status}
+          title={props.title}
         />
       ),
 
