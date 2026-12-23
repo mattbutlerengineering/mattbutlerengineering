@@ -151,7 +151,7 @@ export const generatedSchemas = {
     items: z.array(z.object({ type: z.enum(["item", "divider", "label"]).optional(), id: z.string().optional(), label: z.string().max(40).optional(), shortcut: z.string().max(12).optional(), disabled: z.boolean().optional(), destructive: z.boolean().optional() })),
   }),
   DataList: z.object({
-    items: z.array(z.object({ label: z.string(), value: z.string() })),
+    items: z.array(z.object({ id: z.string().optional(), label: z.string(), value: z.string() })),
     orientation: z.enum(["horizontal", "vertical"]).optional(),
     striped: z.boolean().optional(),
   }),
