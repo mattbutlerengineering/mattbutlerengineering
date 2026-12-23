@@ -10,11 +10,13 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
+import { Lock } from "lucide-react";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 import { cn } from "../../utils/class-composer";
 import { useCombobox } from "../../hooks/useCombobox";
 import { useFloatingPortal } from "../../hooks/useFloatingPortal";
 import { useLayerFloating, placeListbox } from "../../hooks/useLayerFloating";
+import { DisabledTooltip } from "../DisabledTooltip/DisabledTooltip";
 import styles from "./Autocomplete.module.css";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { VisuallyHidden } from "../VisuallyHidden";
@@ -52,6 +54,8 @@ export interface AutocompleteProps extends Omit<
   onSelect?: (option: AutocompleteOption) => void;
   /** Text shown when no options match */
   emptyText?: string;
+  /** Explains why the field is disabled. Shown in a tooltip; requires `disabled` to be true. */
+  disabledReason?: string;
   showOptional?: boolean;
 }
 
@@ -70,6 +74,8 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(
       className,
       id,
       required,
+      disabled,
+      disabledReason,
       placeholder,
       "aria-label": ariaLabel,
       "aria-describedby": ariaDescribedBy,
@@ -213,81 +219,87 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(
     );
 
     return (
-      <div ref={wrapperRef} className={cn(styles.wrapper, error && styles.error, className)}>
-        {label && (
-          <label id={labelId} htmlFor={inputId} className={styles.label}>
-            {label}
-            {required && (
-              <span className={styles.required} aria-hidden="true">
-                {" "}
-                *
+      <DisabledTooltip disabled={disabled} disabledReason={disabledReason}>
+        <div ref={wrapperRef} className={cn(styles.wrapper, error && styles.error, className)}>
+          {label && (
+            <label id={labelId} htmlFor={inputId} className={styles.label}>
+              {label}
+              {required && (
+                <span className={styles.required} aria-hidden="true">
+                  {" "}
+                  *
+                </span>
+              )}
+              {showOptional && !required && (
+                <span className={styles.optional}> {messages.optional}</span>
+              )}
+            </label>
+          )}
+
+          <div ref={containerRef} className={styles.inputContainer}>
+            <span className={styles.searchIcon} aria-hidden>
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              >
+                <circle cx="7" cy="7" r="4.5" />
+                <path d="M10.5 10.5L14 14" />
+              </svg>
+            </span>
+            <input
+              ref={(node) => {
+                inputRef.current = node;
+                if (typeof ref === "function") ref(node);
+                else if (ref) ref.current = node;
+              }}
+              id={inputId}
+              className={styles.input}
+              role="combobox"
+              aria-expanded={open}
+              aria-controls={listboxId}
+              aria-activedescendant={activeOptionId}
+              aria-autocomplete="list"
+              aria-invalid={error ? true : undefined}
+              aria-label={ariaLabel}
+              aria-describedby={describedBy}
+              autoComplete="off"
+              value={inputValue}
+              onChange={handleInputChange}
+              onKeyDown={handleKeyDown}
+              onFocus={() => inputValue && openWithFocus()}
+              placeholder={placeholder}
+              required={required}
+              disabled={disabled}
+              {...props}
+            />
+            {disabled && disabledReason && (
+              <Lock size={12} aria-hidden className={styles.lockIcon} />
+            )}
+          </div>
+
+          {portalTarget ? createPortal(listbox, portalTarget) : listbox}
+
+          <VisuallyHidden role="status" aria-live="polite" aria-atomic="true">
+            {liveMessage}
+          </VisuallyHidden>
+
+          {hint &&
+            (error ? (
+              <span key="error" id={hintId} role="alert" aria-atomic="true" className={styles.hint}>
+                {hint}
               </span>
-            )}
-            {showOptional && !required && (
-              <span className={styles.optional}> {messages.optional}</span>
-            )}
-          </label>
-        )}
-
-        <div ref={containerRef} className={styles.inputContainer}>
-          <span className={styles.searchIcon} aria-hidden>
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            >
-              <circle cx="7" cy="7" r="4.5" />
-              <path d="M10.5 10.5L14 14" />
-            </svg>
-          </span>
-          <input
-            ref={(node) => {
-              inputRef.current = node;
-              if (typeof ref === "function") ref(node);
-              else if (ref) ref.current = node;
-            }}
-            id={inputId}
-            className={styles.input}
-            role="combobox"
-            aria-expanded={open}
-            aria-controls={listboxId}
-            aria-activedescendant={activeOptionId}
-            aria-autocomplete="list"
-            aria-invalid={error ? true : undefined}
-            aria-label={ariaLabel}
-            aria-describedby={describedBy}
-            autoComplete="off"
-            value={inputValue}
-            onChange={handleInputChange}
-            onKeyDown={handleKeyDown}
-            onFocus={() => inputValue && openWithFocus()}
-            placeholder={placeholder}
-            required={required}
-            {...props}
-          />
+            ) : (
+              <span key="hint" id={hintId} className={styles.hint}>
+                {hint}
+              </span>
+            ))}
         </div>
-
-        {portalTarget ? createPortal(listbox, portalTarget) : listbox}
-
-        <VisuallyHidden role="status" aria-live="polite" aria-atomic="true">
-          {liveMessage}
-        </VisuallyHidden>
-
-        {hint &&
-          (error ? (
-            <span key="error" id={hintId} role="alert" aria-atomic="true" className={styles.hint}>
-              {hint}
-            </span>
-          ) : (
-            <span key="hint" id={hintId} className={styles.hint}>
-              {hint}
-            </span>
-          ))}
-      </div>
+      </DisabledTooltip>
     );
   }
 );

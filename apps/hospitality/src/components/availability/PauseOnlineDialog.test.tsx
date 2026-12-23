@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import { ApiClientError } from "@mbe/api-client";
 import { GUEST_MESSAGE_MAX_LENGTH, type AvailabilityConfigV2State } from "@mbe/types";
@@ -324,5 +324,34 @@ describe("PauseOnlineDialog", () => {
     fireEvent.click(primary(dialog));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(opener).toHaveFocus());
+  });
+
+  it("ignores synchronous double-taps on Pause before pending state commits and allows retry after failure", async () => {
+    let rejectFirst!: (reason?: unknown) => void;
+    const firstAttempt = new Promise<typeof SAVED>((_, reject) => {
+      rejectFirst = reject;
+    });
+    fakeApi.availability.createClosureV2
+      .mockImplementationOnce(() => firstAttempt)
+      .mockResolvedValueOnce(SAVED);
+    const { dialog, onClose } = renderDialog();
+
+    const btn = primary(dialog);
+    act(() => {
+      btn.click();
+      btn.click();
+    });
+
+    await waitFor(() =>
+      expect(fakeApi.availability.createClosureV2.mock.calls.length).toBeGreaterThanOrEqual(1)
+    );
+    expect(fakeApi.availability.createClosureV2).toHaveBeenCalledTimes(1);
+
+    rejectFirst(problem(500));
+    await within(dialog).findByRole("alert");
+
+    fireEvent.click(primary(dialog));
+    await waitFor(() => expect(fakeApi.availability.createClosureV2).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 });

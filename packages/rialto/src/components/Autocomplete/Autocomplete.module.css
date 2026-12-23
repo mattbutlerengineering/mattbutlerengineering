@@ -76,6 +76,16 @@
   align-items: center;
 }
 
+.lockIcon {
+  position: absolute;
+  inset-inline-end: var(--rialto-space-xs);
+  top: 50%;
+  transform: translateY(-50%);
+  opacity: 0.5;
+  color: var(--rialto-text-tertiary);
+  pointer-events: none;
+}
+
 /* ── Dropdown ────────────────────────────────── */
 .dropdown {
   composes: glass from "../../styles/surfaces.module.css";

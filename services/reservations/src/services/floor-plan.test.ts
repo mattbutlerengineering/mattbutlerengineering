@@ -663,7 +663,7 @@ describe("floorPlanService", () => {
 
     it("issues exactly one database call for multiple positions", async () => {
       const tables = [makePrismaTable({ id: "t1" }), makePrismaTable({ id: "t2" })];
-      vi.mocked(prisma.floorPlan.findUnique).mockResolvedValueOnce({
+      vi.mocked(prisma.floorPlan.findFirst).mockResolvedValueOnce({
         venueId: "venue-1",
       } as never);
       const queryRaw = vi.fn().mockResolvedValueOnce(tables as never);
@@ -694,13 +694,31 @@ describe("floorPlanService", () => {
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
-    it("throws a P2025 not-found error when a tableId does not match any row", async () => {
+    it("throws a P2025 not-found error inside the transaction (rolling back partial updates) when a tableId does not match any row", async () => {
       // Only one of the two requested tableIds actually exists — simulates a
       // deleted/unknown tableId in the batch.
-      vi.mocked(prisma.floorPlan.findUnique).mockResolvedValueOnce({
+      vi.mocked(prisma.floorPlan.findFirst).mockResolvedValueOnce({
         venueId: "venue-1",
       } as never);
-      mockTransaction(vi.fn().mockResolvedValueOnce([makePrismaTable({ id: "t1" })] as never));
+      let callbackRejected = false;
+      vi.mocked(prisma.$transaction).mockImplementationOnce((async (
+        fn: (tx: {
+          $executeRaw: ReturnType<typeof vi.fn>;
+          $executeRawUnsafe: ReturnType<typeof vi.fn>;
+          $queryRaw: ReturnType<typeof vi.fn>;
+        }) => unknown
+      ) => {
+        try {
+          return await fn({
+            $executeRaw: vi.fn().mockResolvedValue(0),
+            $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+            $queryRaw: vi.fn().mockResolvedValueOnce([makePrismaTable({ id: "t1" })] as never),
+          });
+        } catch (err) {
+          callbackRejected = true;
+          throw err;
+        }
+      }) as never);
 
       const positions = [
         {
@@ -716,6 +734,46 @@ describe("floorPlanService", () => {
       await expect(
         floorPlanService.bulkUpdateTablePositions("fp-1", positions)
       ).rejects.toMatchObject({ code: "P2025" });
+      expect(callbackRejected).toBe(true);
+    });
+
+    it("queries for a non-archived floor plan (archivedAt: null)", async () => {
+      vi.mocked(prisma.floorPlan.findFirst).mockResolvedValueOnce(null as never);
+
+      await expect(
+        floorPlanService.bulkUpdateTablePositions("archived-fp", [
+          {
+            tableId: "t1",
+            shapeMetadata: { x: 10, y: 20, width: 80, height: 80, shape: "rectangle" as const },
+          },
+        ])
+      ).rejects.toMatchObject({ code: "P2025" });
+      expect(prisma.floorPlan.findFirst).toHaveBeenCalledWith({
+        where: { id: "archived-fp", archivedAt: null },
+        select: { venueId: true },
+      });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("clears section_id in SQL only when floor_plan_id changes", async () => {
+      vi.mocked(prisma.floorPlan.findFirst).mockResolvedValueOnce({
+        venueId: "venue-1",
+      } as never);
+      const queryRaw = vi.fn().mockResolvedValueOnce([makePrismaTable({ id: "t1" })] as never);
+      mockTransaction(queryRaw);
+
+      await floorPlanService.bulkUpdateTablePositions("fp-2", [
+        {
+          tableId: "t1",
+          shapeMetadata: { x: 10, y: 20, width: 80, height: 80, shape: "rectangle" as const },
+        },
+      ]);
+
+      const call = queryRaw.mock.calls[0] as unknown as [string[], ...unknown[]];
+      const [fragments] = call;
+      const sql = fragments.join("?").replace(/\s+/g, " ");
+      expect(sql).toContain("section_id = CASE WHEN t.floor_plan_id IS DISTINCT FROM");
+      expect(sql).toContain("THEN NULL ELSE t.section_id END");
     });
 
     it("scopes the UPDATE to the floor plan's own venue", async () => {
@@ -723,7 +781,7 @@ describe("floorPlanService", () => {
       // caller-supplied, so the statement itself must carry the tenant
       // predicate — otherwise a member of one venue can re-point another
       // venue's tables into their own floor plan.
-      vi.mocked(prisma.floorPlan.findUnique).mockResolvedValueOnce({
+      vi.mocked(prisma.floorPlan.findFirst).mockResolvedValueOnce({
         venueId: "venue-1",
       } as never);
       const queryRaw = vi.fn().mockResolvedValueOnce([makePrismaTable({ id: "t1" })] as never);
@@ -743,7 +801,7 @@ describe("floorPlanService", () => {
     });
 
     it("throws a P2025 not-found error when the floor plan does not exist", async () => {
-      vi.mocked(prisma.floorPlan.findUnique).mockResolvedValueOnce(null as never);
+      vi.mocked(prisma.floorPlan.findFirst).mockResolvedValueOnce(null as never);
 
       await expect(
         floorPlanService.bulkUpdateTablePositions("missing-fp", [
@@ -759,9 +817,9 @@ describe("floorPlanService", () => {
 
   describe("assignTableToFloorPlan", () => {
     /** Both entities resolve to the same venue — the ordinary, permitted case. */
-    function mockSameVenue(venueId = "venue-1") {
-      vi.mocked(prisma.table.findUnique).mockResolvedValueOnce({ venueId } as never);
-      vi.mocked(prisma.floorPlan.findUnique).mockResolvedValueOnce({ venueId } as never);
+    function mockSameVenue(venueId = "venue-1", floorPlanId = "fp-1") {
+      vi.mocked(prisma.table.findUnique).mockResolvedValueOnce({ venueId, floorPlanId } as never);
+      vi.mocked(prisma.floorPlan.findFirst).mockResolvedValueOnce({ venueId } as never);
     }
 
     it("assigns table to floor plan with shape metadata", async () => {
@@ -805,7 +863,7 @@ describe("floorPlanService", () => {
       // caller-controlled and unchecked — without this guard a member of
       // venue-1 can pull venue-2's table onto their own floor plan.
       vi.mocked(prisma.table.findUnique).mockResolvedValueOnce({ venueId: "venue-2" } as never);
-      vi.mocked(prisma.floorPlan.findUnique).mockResolvedValueOnce({ venueId: "venue-1" } as never);
+      vi.mocked(prisma.floorPlan.findFirst).mockResolvedValueOnce({ venueId: "venue-1" } as never);
 
       const result = await floorPlanService.assignTableToFloorPlan("foreign-table", "fp-1");
 
@@ -815,7 +873,7 @@ describe("floorPlanService", () => {
 
     it("refuses to assign a table that belongs to no venue", async () => {
       vi.mocked(prisma.table.findUnique).mockResolvedValueOnce({ venueId: null } as never);
-      vi.mocked(prisma.floorPlan.findUnique).mockResolvedValueOnce({ venueId: "venue-1" } as never);
+      vi.mocked(prisma.floorPlan.findFirst).mockResolvedValueOnce({ venueId: "venue-1" } as never);
 
       expect(await floorPlanService.assignTableToFloorPlan("orphan-table", "fp-1")).toBeNull();
       expect(prisma.table.update).not.toHaveBeenCalled();
@@ -823,7 +881,7 @@ describe("floorPlanService", () => {
 
     it("returns null when the target floor plan does not exist", async () => {
       vi.mocked(prisma.table.findUnique).mockResolvedValueOnce({ venueId: "venue-1" } as never);
-      vi.mocked(prisma.floorPlan.findUnique).mockResolvedValueOnce(null as never);
+      vi.mocked(prisma.floorPlan.findFirst).mockResolvedValueOnce(null as never);
 
       expect(await floorPlanService.assignTableToFloorPlan("table-1", "missing-fp")).toBeNull();
       expect(prisma.table.update).not.toHaveBeenCalled();
@@ -831,9 +889,61 @@ describe("floorPlanService", () => {
 
     it("returns null when the table does not exist", async () => {
       vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(null as never);
-      vi.mocked(prisma.floorPlan.findUnique).mockResolvedValueOnce({ venueId: "venue-1" } as never);
+      vi.mocked(prisma.floorPlan.findFirst).mockResolvedValueOnce({ venueId: "venue-1" } as never);
 
       expect(await floorPlanService.assignTableToFloorPlan("missing-table", "fp-1")).toBeNull();
+      expect(prisma.table.update).not.toHaveBeenCalled();
+    });
+
+    it("clears sectionId when moving a table to a different floor plan", async () => {
+      vi.mocked(prisma.table.findUnique).mockResolvedValueOnce({
+        venueId: "venue-1",
+        floorPlanId: "fp-1",
+      } as never);
+      vi.mocked(prisma.floorPlan.findFirst).mockResolvedValueOnce({ venueId: "venue-1" } as never);
+      vi.mocked(prisma.table.update).mockResolvedValueOnce(
+        makePrismaTable({ floorPlanId: "fp-2", sectionId: null }) as never
+      );
+
+      await floorPlanService.assignTableToFloorPlan("table-1", "fp-2");
+
+      expect(prisma.table.update).toHaveBeenCalledWith({
+        where: { id: "table-1" },
+        data: expect.objectContaining({
+          floorPlanId: "fp-2",
+          sectionId: null,
+        }),
+      });
+    });
+
+    it("preserves sectionId when re-assigning a table within the same floor plan", async () => {
+      vi.mocked(prisma.table.findUnique).mockResolvedValueOnce({
+        venueId: "venue-1",
+        floorPlanId: "fp-2",
+      } as never);
+      vi.mocked(prisma.floorPlan.findFirst).mockResolvedValueOnce({ venueId: "venue-1" } as never);
+      vi.mocked(prisma.table.update).mockResolvedValueOnce(
+        makePrismaTable({ floorPlanId: "fp-2" }) as never
+      );
+
+      await floorPlanService.assignTableToFloorPlan("table-1", "fp-2");
+
+      const updateCall = vi.mocked(prisma.table.update).mock.calls[0]?.[0];
+      expect(updateCall?.data).not.toHaveProperty("sectionId");
+    });
+
+    it("refuses to assign a table to an archived floor plan", async () => {
+      vi.mocked(prisma.table.findUnique).mockResolvedValueOnce({
+        venueId: "venue-1",
+        floorPlanId: "fp-1",
+      } as never);
+      vi.mocked(prisma.floorPlan.findFirst).mockResolvedValueOnce(null as never);
+
+      expect(await floorPlanService.assignTableToFloorPlan("table-1", "fp-archived")).toBeNull();
+      expect(prisma.floorPlan.findFirst).toHaveBeenCalledWith({
+        where: { id: "fp-archived", archivedAt: null },
+        select: { venueId: true },
+      });
       expect(prisma.table.update).not.toHaveBeenCalled();
     });
   });

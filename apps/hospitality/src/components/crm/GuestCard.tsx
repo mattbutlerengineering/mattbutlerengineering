@@ -1,5 +1,5 @@
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -28,6 +28,7 @@ import {
   dietaryRestrictionText,
 } from "./guest-signals.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
+import { describeApiError } from "../../lib/describe-api-error.js";
 import styles from "./GuestCard.module.css";
 
 /* ── Constants ───────────────────────────────────────── */
@@ -76,16 +77,46 @@ export function GuestCard({ guestId, onEditProfile }: GuestCardProps) {
   const [showAllNotes, setShowAllNotes] = useState(false);
   const [addingNote, setAddingNote] = useState(false);
   const [noteText, setNoteText] = useState("");
+  const [noteError, setNoteError] = useState<string | null>(null);
+  const savingNoteRef = useRef(false);
+  const activeGuestIdRef = useRef(guestId);
+
+  useEffect(() => {
+    activeGuestIdRef.current = guestId;
+  }, [guestId]);
+
+  const [prevGuestId, setPrevGuestId] = useState(guestId);
+  if (guestId !== prevGuestId) {
+    setPrevGuestId(guestId);
+    setShowAllNotes(false);
+    setAddingNote(false);
+    setNoteText("");
+    setNoteError(null);
+  }
 
   const handleSaveNote = useCallback(async () => {
-    if (!guestId || !noteText.trim()) return;
-    await addNoteMutation.mutateAsync({ guestId, text: noteText.trim() });
-    setNoteText("");
-    setAddingNote(false);
+    if (!guestId || !noteText.trim() || savingNoteRef.current) return;
+    savingNoteRef.current = true;
+    setNoteError(null);
+    const targetGuestId = guestId;
+    try {
+      await addNoteMutation.mutateAsync({ guestId: targetGuestId, text: noteText.trim() });
+      if (activeGuestIdRef.current === targetGuestId) {
+        setNoteText("");
+        setAddingNote(false);
+      }
+    } catch (err) {
+      if (activeGuestIdRef.current === targetGuestId) {
+        setNoteError(describeApiError(err).detail);
+      }
+    } finally {
+      savingNoteRef.current = false;
+    }
   }, [guestId, noteText, addNoteMutation]);
 
   const handleCancelNote = useCallback(() => {
     setNoteText("");
+    setNoteError(null);
     setAddingNote(false);
   }, []);
 
@@ -263,6 +294,11 @@ export function GuestCard({ guestId, onEditProfile }: GuestCardProps) {
         <Divider />
         {addingNote ? (
           <Stack gap="sm">
+            {noteError && (
+              <Alert variant="error" title={t("alertTitle.saveFailed")}>
+                {noteError}
+              </Alert>
+            )}
             <TextArea
               label={t("crm.card.newNote")}
               placeholder={t("crm.card.notePlaceholder")}

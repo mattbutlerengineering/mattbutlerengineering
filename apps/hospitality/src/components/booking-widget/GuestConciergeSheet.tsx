@@ -45,6 +45,7 @@ export function GuestConciergeSheet({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const submittingRef = useRef(false);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -61,7 +62,8 @@ export function GuestConciergeSheet({
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     const question = input.trim();
-    if (!question || loading) return;
+    if (!question || loading || submittingRef.current) return;
+    submittingRef.current = true;
 
     const userTurn: Turn = { id: `u-${Date.now()}`, role: "user", content: question };
     const nextTurns = [...turns, userTurn];
@@ -123,6 +125,7 @@ export function GuestConciergeSheet({
       }
       rollback(t("guestBot.error"));
     } finally {
+      submittingRef.current = false;
       if (abortRef.current === controller) {
         abortRef.current = null;
       }

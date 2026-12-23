@@ -1063,6 +1063,7 @@ export function useBookingFlow({
   // Bumped on every slot fetch so rapid section switches never paint stale times.
   const slotsGenerationRef = useRef(0);
   const tableChoiceGenerationRef = useRef(0);
+  const confirmInFlightRef = useRef<string | null>(null);
   const paymentConfirmInFlightRef = useRef<string | null>(null);
   const flowRef = useRef(flowState);
   useEffect(() => {
@@ -1254,6 +1255,7 @@ export function useBookingFlow({
   }, [api, venueSlug, venueTimezone]);
 
   const goToTimeSlot = useCallback(() => {
+    confirmInFlightRef.current = null;
     tableChoiceGenerationRef.current += 1;
     const holdId = flowState.data.hold?.id;
     // Do not release a pre-held claimed backfill hold if the guest steps back;
@@ -1360,6 +1362,7 @@ export function useBookingFlow({
   }, [prefill, api, venueSlug, stripePublishableKey, releaseHold, i18n]);
 
   const goToDateParty = useCallback(() => {
+    confirmInFlightRef.current = null;
     slotsGenerationRef.current += 1;
     tableChoiceGenerationRef.current += 1;
     const holdId = flowState.data.hold?.id;
@@ -1560,6 +1563,7 @@ export function useBookingFlow({
     async (tableId: string | null): Promise<void> => {
       const choice = flowState.data.tableChoice;
       if (!choice) return;
+      tableChoiceGenerationRef.current += 1;
       const chosen = tableId ? choice.tables.find((table) => table.id === tableId) : undefined;
       const upgradeFeeCents =
         chosen?.upgradeFeeCents && chosen.upgradeFeeCents > 0 ? chosen.upgradeFeeCents : null;
@@ -1570,6 +1574,7 @@ export function useBookingFlow({
 
   /** The hold ran out while the guest was deciding or paying: end the flow, show fresh times. */
   const endExpiredHold = useCallback(() => {
+    confirmInFlightRef.current = null;
     paymentConfirmInFlightRef.current = null;
     const generation = ++slotsGenerationRef.current;
     dispatch({ type: "EXPIRE_HOLD", error: i18n.t("bookingWidget.errors.holdExpired") });
@@ -1600,6 +1605,9 @@ export function useBookingFlow({
         return;
       }
 
+      if (confirmInFlightRef.current === holdId) return;
+      confirmInFlightRef.current = holdId;
+
       dispatch({ type: "CONFIRM_START" });
       try {
         const { reservation, manageToken } = await api.holds.confirmForVenue(
@@ -1607,12 +1615,14 @@ export function useBookingFlow({
           holdId,
           confirmBody(details, i18n.language, bookingSource)
         );
+        if (flowRef.current.data.hold?.id !== holdId) return;
         dispatch({
           type: "CONFIRM_SUCCESS_NO_DEPOSIT",
           reservation,
           manageToken: manageToken ?? null,
         });
       } catch (err) {
+        if (flowRef.current.data.hold?.id !== holdId) return;
         // The server's verdict, from the contact just submitted (a guest the venue requires a
         // deposit from included): 402 says a deposit is owed and not yet authorised.
         if (err instanceof ApiClientError && err.statusCode === 402) {
@@ -1662,6 +1672,10 @@ export function useBookingFlow({
               error: i18n.t("bookingWidget.errors.reloadFailed"),
             });
           });
+      } finally {
+        if (confirmInFlightRef.current === holdId) {
+          confirmInFlightRef.current = null;
+        }
       }
     },
     [
@@ -1746,6 +1760,7 @@ export function useBookingFlow({
   );
 
   const resetFlow = useCallback(() => {
+    confirmInFlightRef.current = null;
     paymentConfirmInFlightRef.current = null;
     slotsGenerationRef.current += 1;
     tableChoiceGenerationRef.current += 1;

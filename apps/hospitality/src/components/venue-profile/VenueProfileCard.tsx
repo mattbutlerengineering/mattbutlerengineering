@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
@@ -123,6 +123,7 @@ export function VenueProfileCard() {
   const [errors, setErrors] = useState<VenueProfileFormErrors>({});
   const [phase, setPhase] = useState<SavePhase>("idle");
   const [saveError, setSaveError] = useState<string | null>(null);
+  const savingRef = useRef(false);
 
   // Re-seed during render when the venue switches while this card stays
   // mounted — React's documented reset-on-prop-change pattern, and the one
@@ -143,7 +144,7 @@ export function VenueProfileCard() {
   };
 
   const handleSave = async () => {
-    if (!selectedVenueId) return;
+    if (!selectedVenueId || savingRef.current) return;
 
     const result = parseVenueProfileForm(form);
     if (!result.ok) {
@@ -152,6 +153,7 @@ export function VenueProfileCard() {
       return;
     }
 
+    savingRef.current = true;
     setErrors({});
     setPhase("saving");
     setSaveError(null);
@@ -169,6 +171,8 @@ export function VenueProfileCard() {
     } catch (err) {
       setSaveError(describeApiError(err).detail);
       setPhase("failed");
+    } finally {
+      savingRef.current = false;
     }
   };
 

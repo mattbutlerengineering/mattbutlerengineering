@@ -1,10 +1,37 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { AvailabilityConfig, VenueSettings } from "@mbe/types";
 import type { BookingSnapshot, EngineTable } from "@mbe/availability";
+
+vi.mock("./database.js", async () => {
+  const { createMockDatabaseService } = await import("@mbe/database/testing");
+  return createMockDatabaseService({
+    prisma: {
+      timeWaitlistEntry: {
+        findUnique: vi.fn(),
+        update: vi.fn(),
+      },
+      venue: {
+        findUnique: vi.fn(),
+      },
+      floorPlan: { findFirst: vi.fn().mockResolvedValue(null) },
+      venueService: { findMany: vi.fn().mockResolvedValue([]) },
+      weeklySchedule: { findMany: vi.fn().mockResolvedValue([]) },
+      weeklyScheduleService: { findMany: vi.fn().mockResolvedValue([]) },
+      dateException: { findMany: vi.fn().mockResolvedValue([]) },
+      availabilityBlock: { findMany: vi.fn().mockResolvedValue([]) },
+      table: { findMany: vi.fn().mockResolvedValue([]) },
+      reservation: { findMany: vi.fn().mockResolvedValue([]) },
+      reservationHold: { findMany: vi.fn().mockResolvedValue([]) },
+    },
+  });
+});
+
+import { prisma } from "./database.js";
 import {
   TIME_WAITLIST_CLAIM_WINDOW_MS,
   evaluateTimeWaitlistEligibility,
   createTimeWaitlistService,
+  createDefaultTimeWaitlistService,
   type TimeWaitlistEntryRecord,
   type TimeWaitlistServiceDeps,
   type TimeWaitlistStore,
@@ -955,5 +982,120 @@ describe("createTimeWaitlistService (lifecycle, pipeline re-run, FIFO, expiry, c
     expect(claim).toEqual({ ok: false, reason: "not_offered" });
     expect(createHold).toHaveBeenCalledTimes(1);
     expect(releaseHold).toHaveBeenCalledWith("hold-claimed-1", expect.any(String));
+  });
+
+  it("releases the newly created hold and rethrows if markClaimed throws during claimOffer", async () => {
+    const { store, rows } = createInMemoryStore();
+    const releaseHold = vi.fn().mockResolvedValue(true);
+    const service = createTimeWaitlistService({
+      store,
+      loadSnapshot: async () => ({
+        snapshot: snapshotRef,
+        venueSettings: venueSettingsRef,
+        venueName: "The Oak Table",
+        venueSlug: "the-oak-table",
+      }),
+      notifyOffer,
+      scheduleExpiry,
+      createHold,
+      releaseHold,
+    });
+
+    await service.join(
+      VENUE_ID,
+      {
+        serviceDate: SERVICE_DATE,
+        requestedTime: REQUESTED_TIME,
+        partySize: 2,
+        guestName: "Alice",
+        guestPhone: "+15550000001",
+      },
+      NOW
+    );
+    snapshotRef = makeSnapshot({ reservations: [] });
+    await service.processFreedTime(VENUE_ID, SERVICE_DATE, REQUESTED_TIME, NOW);
+    const claimToken = rows[0]!.claimToken!;
+
+    vi.spyOn(store, "markClaimed").mockRejectedValueOnce(new Error("db connection lost"));
+
+    await expect(
+      service.claimOffer(VENUE_ID, claimToken, new Date(NOW.getTime() + 5 * 60 * 1000))
+    ).rejects.toThrow("db connection lost");
+    expect(createHold).toHaveBeenCalledTimes(1);
+    expect(releaseHold).toHaveBeenCalledWith("hold-claimed-1", expect.any(String));
+  });
+});
+
+describe("createDefaultTimeWaitlistService markCancelled race", () => {
+  afterEach(() => {
+    vi.mocked(prisma.timeWaitlistEntry.findUnique).mockReset();
+    vi.mocked(prisma.timeWaitlistEntry.update).mockReset();
+    vi.mocked(prisma.venue.findUnique).mockReset();
+  });
+
+  const waitingEntry = (): TimeWaitlistEntryRecord => ({
+    id: "tw-race-1",
+    venueId: VENUE_ID,
+    serviceDate: SERVICE_DATE,
+    requestedTime: REQUESTED_TIME,
+    partySize: 2,
+    guestName: "Alice",
+    guestPhone: "+15550000001",
+    status: "WAITING",
+    claimToken: null,
+    offerExpiresAt: null,
+    createdAt: NOW,
+    updatedAt: NOW,
+  });
+
+  it("retries against OFFERED and triggers processFreedTime when a WAITING entry is offered mid-leave", async () => {
+    const entry = waitingEntry();
+    const p2025 = Object.assign(new Error("Not found"), { code: "P2025" });
+    vi.spyOn(prisma.timeWaitlistEntry, "findUnique").mockResolvedValue(entry as never);
+    const updateSpy = vi
+      .spyOn(prisma.timeWaitlistEntry, "update")
+      .mockRejectedValueOnce(p2025)
+      .mockResolvedValueOnce({
+        ...entry,
+        status: "CANCELLED",
+        claimToken: null,
+        offerExpiresAt: null,
+      } as never);
+    const venueSpy = vi.spyOn(prisma.venue, "findUnique").mockResolvedValue(null as never);
+
+    const service = createDefaultTimeWaitlistService({
+      notifyOffer: vi.fn().mockResolvedValue(undefined),
+      scheduleExpiry: vi.fn().mockResolvedValue(undefined),
+    });
+
+    const result = await service.leave(VENUE_ID, "tw-race-1", NOW);
+
+    expect(result?.status).toBe("CANCELLED");
+    expect(updateSpy).toHaveBeenCalledTimes(2);
+    expect(updateSpy).toHaveBeenNthCalledWith(1, {
+      where: { id: "tw-race-1", status: "WAITING" },
+      data: { status: "CANCELLED", claimToken: null, offerExpiresAt: null },
+    });
+    expect(updateSpy).toHaveBeenNthCalledWith(2, {
+      where: { id: "tw-race-1", status: "OFFERED" },
+      data: { status: "CANCELLED", claimToken: null, offerExpiresAt: null },
+    });
+    expect(venueSpy).toHaveBeenCalled();
+  });
+
+  it("returns null when both WAITING and OFFERED CAS updates hit P2025", async () => {
+    const entry = waitingEntry();
+    const p2025 = Object.assign(new Error("Not found"), { code: "P2025" });
+    vi.spyOn(prisma.timeWaitlistEntry, "findUnique").mockResolvedValue(entry as never);
+    vi.spyOn(prisma.timeWaitlistEntry, "update")
+      .mockRejectedValueOnce(p2025)
+      .mockRejectedValueOnce(p2025);
+
+    const service = createDefaultTimeWaitlistService({
+      notifyOffer: vi.fn().mockResolvedValue(undefined),
+      scheduleExpiry: vi.fn().mockResolvedValue(undefined),
+    });
+
+    expect(await service.leave(VENUE_ID, "tw-race-1", NOW)).toBeNull();
   });
 });

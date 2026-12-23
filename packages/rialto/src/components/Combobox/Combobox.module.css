@@ -44,6 +44,13 @@
   pointer-events: none;
 }
 
+.lockIcon {
+  flex-shrink: 0;
+  opacity: 0.5;
+  color: var(--rialto-text-tertiary);
+  pointer-events: none;
+}
+
 .input {
   flex: 1;
   min-width: 60px;

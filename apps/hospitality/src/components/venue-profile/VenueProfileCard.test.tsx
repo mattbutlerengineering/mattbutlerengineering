@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { axe } from "vitest-axe";
 import type { Venue, VenueSettings } from "@mbe/types";
 import type { VenueContextValue } from "../../contexts/venue-context-object.js";
@@ -209,5 +209,34 @@ describe("VenueProfileCard", () => {
     await screen.findByText("Check the highlighted fields and try again.");
 
     expect((await axe(document.body, AXE_OPTIONS)).violations).toEqual([]);
+  });
+
+  it("ignores synchronous double-click while a save is in flight", async () => {
+    const resolvers: Array<(value: Venue) => void> = [];
+    mutateAsync.mockImplementation(
+      () =>
+        new Promise<Venue>((resolve) => {
+          resolvers.push(resolve);
+        })
+    );
+    renderCard();
+
+    const saveButton = screen.getByRole("button", { name: "Save profile" });
+    act(() => {
+      saveButton.click();
+      saveButton.click();
+    });
+
+    expect(mutateAsync).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolvers[0]!(makeVenue({}));
+    });
+    expect(await screen.findByText("Venue profile saved")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledTimes(2);
+    });
   });
 });
