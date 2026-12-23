@@ -12,7 +12,7 @@ Each `label` is one short word or two, parallel across segments. When a label is
 
 ## States
 
-Default, hover, focus, selected (a sliding indicator), per-segment `disabled`. Always controlled: `value` and `onChange` are required. When many segments overflow, the track scrolls horizontally.
+Default, hover, focus, selected (a sliding indicator), per-segment `disabled`. Always controlled: `value` and `onChange` are required. When many segments overflow, the track scrolls horizontally. Pass `wrap` to stack the segments instead when they cannot fit on one row, so every option stays visible in a narrow column.
 
 ## Accessibility
 
@@ -29,10 +29,11 @@ Sizes `sm` and `md`. Use the same size as neighbouring controls in a row (ADR-05
 
 ## Do and don't
 
-| Do                                                                                       | Don't                                 |
-| ---------------------------------------------------------------------------------------- | ------------------------------------- |
-| `<SegmentedControl aria-label="View" segments={segs} value={view} onChange={setView} />` | Six or more segments                  |
-| `{ id: "wk", label: "Wk", ariaLabel: "Week" }`                                           | A shortened label with no `ariaLabel` |
+| Do                                                                                       | Don't                                  |
+| ---------------------------------------------------------------------------------------- | -------------------------------------- |
+| `<SegmentedControl aria-label="View" segments={segs} value={view} onChange={setView} />` | Six or more segments                   |
+| `<SegmentedControl wrap … />` when a narrow card cannot fit the labels                   | A scrolling track that hides an option |
+| `{ id: "wk", label: "Wk", ariaLabel: "Week" }`                                           | A shortened label with no `ariaLabel`  |
 
 ## Gaps
 

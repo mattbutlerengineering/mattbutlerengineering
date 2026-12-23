@@ -102,6 +102,7 @@ function PropertyPanel({ answers, errors, onChange }: PanelProps) {
           segments={PROPERTY_TYPES}
           value={answers.propertyType}
           onChange={(id) => onChange({ propertyType: id as PropertyType })}
+          wrap
         />
       </div>
     </Stack>

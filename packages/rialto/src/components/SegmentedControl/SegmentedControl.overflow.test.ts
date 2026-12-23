@@ -22,4 +22,18 @@ describe("SegmentedControl narrow-column overflow", () => {
     expect(source).toMatch(/scrollWidth\s*>\s*container\.clientWidth/);
     expect(source).toMatch(/scrollLeft/);
   });
+
+  it("wraps segments onto the next row when wrap is set", () => {
+    expect(css).toMatch(/\.wrap\s+\.track\s*\{[^}]*flex-wrap:\s*wrap/);
+    expect(css).toMatch(
+      /\.wrap\s+\.track\[data-stacked="true"\]\s*\{[^}]*flex-direction:\s*column/
+    );
+    expect(css).toMatch(
+      /\.wrap\s+\.track\[data-stacked="true"\]\s*\{[^}]*border-radius:\s*var\(--rialto-radius-soft\)/
+    );
+    expect(source).toMatch(/wrap\s*=\s*false/);
+    expect(source).toMatch(/wrap && styles\.wrap/);
+    expect(source).toMatch(/dataset\.stacked/);
+    expect(source).toMatch(/flexWrap = "nowrap"/);
+  });
 });

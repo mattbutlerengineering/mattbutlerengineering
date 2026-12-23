@@ -54,6 +54,13 @@ export interface SegmentedControlProps extends Omit<HTMLAttributes<HTMLDivElemen
   /** Selection change callback */
   onChange: (id: string) => void;
   size?: "sm" | "md";
+  /**
+   * When the segments cannot fit on one row, stack them instead of scrolling
+   * the track. The sliding indicator follows the selected segment onto
+   * whichever row it lands on. Off by default so existing one-row controls
+   * keep horizontal overflow scrolling.
+   */
+  wrap?: boolean;
 }
 
 export const SegmentedControl = forwardRef<HTMLDivElement, SegmentedControlProps>(
@@ -63,6 +70,7 @@ export const SegmentedControl = forwardRef<HTMLDivElement, SegmentedControlProps
       value,
       onChange,
       size = "md",
+      wrap = false,
       className,
       "aria-label": ariaLabel,
       "aria-labelledby": ariaLabelledBy,
@@ -76,16 +84,32 @@ export const SegmentedControl = forwardRef<HTMLDivElement, SegmentedControlProps
     const shouldReduceMotion = motionPreset.reduced;
     const dir = useDirection(containerRef);
 
-    const [indicator, setIndicator] = useState({ offset: 0, width: 0 });
+    const [indicator, setIndicator] = useState({ offset: 0, width: 0, top: 0, height: 0 });
 
     const measure = useCallback(() => {
       const container = containerRef.current;
       if (!container) return;
       // Overflow stays visible until the segments actually exceed the track,
       // so a fitting control does not clip its focus glow.
+      // Wrap measures the one-row width: a wrapping track already fits, so
+      // scrollWidth would hide the overflow that stacking is meant to solve.
+      const previousWrap = container.style.flexWrap;
+      const previousDirection = container.style.flexDirection;
+      if (wrap) {
+        container.style.flexWrap = "nowrap";
+        container.style.flexDirection = "row";
+      }
       const overflowing = container.scrollWidth > container.clientWidth + 1;
-      const next = overflowing ? "true" : "false";
-      if (container.dataset.overflowing !== next) container.dataset.overflowing = next;
+      if (wrap) {
+        container.style.flexWrap = previousWrap;
+        container.style.flexDirection = previousDirection;
+        const stacked = overflowing ? "true" : "false";
+        if (container.dataset.stacked !== stacked) container.dataset.stacked = stacked;
+        if (container.dataset.overflowing !== "false") container.dataset.overflowing = "false";
+      } else {
+        const next = overflowing ? "true" : "false";
+        if (container.dataset.overflowing !== next) container.dataset.overflowing = next;
+      }
       const el = segmentRefs.current.get(value);
       if (!el) return;
       const cRect = container.getBoundingClientRect();
@@ -101,8 +125,10 @@ export const SegmentedControl = forwardRef<HTMLDivElement, SegmentedControlProps
           (dir === "rtl" ? cRect.right - eRect.right : eRect.left - cRect.left) + scrollAdjust
         ),
         width: Math.round(eRect.width),
+        top: Math.round(eRect.top - cRect.top),
+        height: Math.round(eRect.height),
       });
-    }, [value, dir]);
+    }, [value, dir, wrap]);
 
     useLayoutEffect(() => {
       measure();
@@ -162,7 +188,12 @@ export const SegmentedControl = forwardRef<HTMLDivElement, SegmentedControlProps
     return (
       <div
         ref={ref}
-        className={cn(styles.container, variantClass(styles, size, "md"), className)}
+        className={cn(
+          styles.container,
+          variantClass(styles, size, "md"),
+          wrap && styles.wrap,
+          className
+        )}
         {...props}
       >
         <div
@@ -182,6 +213,13 @@ export const SegmentedControl = forwardRef<HTMLDivElement, SegmentedControlProps
               style={{
                 insetInlineStart: indicator.offset,
                 width: indicator.width,
+                ...(wrap
+                  ? {
+                      top: indicator.top,
+                      height: indicator.height,
+                      bottom: "auto",
+                    }
+                  : {}),
               }}
               transition={motionPreset.spring}
             />

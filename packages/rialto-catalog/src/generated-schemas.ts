@@ -426,6 +426,7 @@ export const generatedSchemas = {
     segments: z.array(z.object({ id: z.string(), label: z.string(), disabled: z.boolean().optional() })),
     value: z.string(),
     size: z.enum(["md", "sm"]).optional(),
+    wrap: z.boolean().optional(),
   }),
   Select: z.object({
     options: z.array(z.object({ value: z.string(), label: z.string(), disabled: z.boolean().optional() })),
