@@ -408,6 +408,92 @@ describe("reportApiError", () => {
         issues: error.error.issues,
       });
     });
+
+    it("strips query strings and fragments from path in apiValidation context so capability tokens never reach Sentry", () => {
+      const scope = { setContext: vi.fn(), setTag: vi.fn() };
+      mockWithScope.mockImplementation((cb: (s: typeof scope) => void) => cb(scope));
+      const token = "d2FpdGxpc3Q6ZW50cnk6dmVudWU6MTIzNDU2OmFiY2RlZjAxMjM0NTY3ODk";
+      const error = Object.assign(new Error("Validation failed"), {
+        name: "ApiValidationError" as const,
+        method: "GET",
+        path: `/public/v1/venues/oak/waitlist/status?token=${token}#frag`,
+        error: { issues: [{ path: ["id"], message: "Required", code: "invalid_type" }] },
+      });
+
+      reportApiError(error);
+
+      expect(scope.setContext).toHaveBeenCalledWith("apiValidation", {
+        method: "GET",
+        path: "/public/v1/venues/oak/waitlist/status",
+        issues: error.error.issues,
+      });
+      const sent = JSON.stringify(scope.setContext.mock.calls);
+      expect(sent).not.toContain(token);
+      expect(sent).not.toContain("token=");
+    });
+
+    it("leaves path undefined in apiValidation context when error.path is omitted", () => {
+      const scope = { setContext: vi.fn(), setTag: vi.fn() };
+      mockWithScope.mockImplementation((cb: (s: typeof scope) => void) => cb(scope));
+      const error = Object.assign(new Error("Validation failed"), {
+        name: "ApiValidationError" as const,
+        method: "GET",
+        error: { issues: [{ path: ["id"], message: "Required", code: "invalid_type" }] },
+      });
+
+      expect(() => reportApiError(error)).not.toThrow();
+      expect(scope.setContext).toHaveBeenCalledWith("apiValidation", {
+        method: "GET",
+        path: undefined,
+        issues: error.error.issues,
+      });
+    });
+  });
+
+  it("strips query strings and fragments from path in breadcrumbs so capability tokens never reach Sentry", () => {
+    const token = "cmVzZXJ2YXRpb246YWJjOmd1ZXN0QGV4YW1wbGUuY29tOjE3MDAwMDAwMDA6ZGVhZGJlZWY";
+    const error = makeError({
+      statusCode: 500,
+      method: "GET",
+      path: `/public/v1/reservations/manage?token=${token}#frag`,
+      message: "Internal Server Error",
+    });
+
+    reportApiError(error);
+
+    expect(mockAddBreadcrumb).toHaveBeenCalledWith(
+      expect.objectContaining({
+        category: "api",
+        message: "GET /public/v1/reservations/manage → 500",
+        data: expect.objectContaining({
+          statusCode: 500,
+          method: "GET",
+          path: "/public/v1/reservations/manage",
+        }),
+      })
+    );
+    const sent = JSON.stringify(mockAddBreadcrumb.mock.calls);
+    expect(sent).not.toContain(token);
+    expect(sent).not.toContain("token=");
+  });
+
+  it("handles undefined error.path in breadcrumbs without throwing", () => {
+    const error: { statusCode: number; message: string; method?: string; path?: string } = {
+      statusCode: 404,
+      method: "GET",
+      message: "Not Found",
+    };
+
+    expect(() => reportApiError(error)).not.toThrow();
+    expect(mockAddBreadcrumb).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          statusCode: 404,
+          method: "GET",
+          path: undefined,
+        }),
+      })
+    );
   });
 });
 

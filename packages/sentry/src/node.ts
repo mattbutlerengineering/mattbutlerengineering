@@ -1,7 +1,7 @@
 import * as Sentry from "@sentry/node";
 import fp from "fastify-plugin";
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
-import { redactSignal } from "./redact.js";
+import { pathOnly, redactSignal } from "./redact.js";
 import { resolveConfig } from "./config.js";
 import { exemptHeartbeatFromDedupe } from "./heartbeat-dedupe.js";
 
@@ -116,16 +116,6 @@ export function initSentry(options: InitOptions): void {
     // @mbe/service-bootstrap's telemetry's own OTel SDK and is out of scope for this run
     // (M2/M3, deferred).
   });
-}
-
-/**
- * The request path with the query string and fragment removed. Guest
- * capability tokens (manage / waitlist-status / unsubscribe) travel in
- * `?token=` and are single base64url blobs that no redaction pattern can
- * recognise, so the query must never reach a Sentry tag or message.
- */
-function pathOnly(url: string): string {
-  return url.split(/[?#]/)[0] ?? "";
 }
 
 /**

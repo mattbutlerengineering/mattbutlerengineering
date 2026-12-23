@@ -2,7 +2,7 @@ import * as Sentry from "@sentry/react";
 import type { ErrorInfo } from "react";
 import { UNKNOWN_BUILD } from "./build-info.js";
 import { resolveConfig } from "./config.js";
-import { redactSignal } from "./redact.js";
+import { pathOnly, redactSignal } from "./redact.js";
 
 /**
  * Structural error type accepted by reportApiError.
@@ -92,11 +92,13 @@ export function handleErrorBoundary(error: Error, errorInfo: ErrorInfo): void {
  *   captureException with method, path and zod issues
  */
 export function reportApiError(error: ReportableApiError | ReportableValidationError): void {
+  const safePath = error.path !== undefined ? pathOnly(error.path) : undefined;
+
   if (isValidationError(error)) {
     Sentry.withScope((scope) => {
       scope.setContext("apiValidation", {
         method: error.method,
-        path: error.path,
+        path: safePath,
         issues: error.error.issues,
       });
       Sentry.captureException(error);
@@ -108,9 +110,9 @@ export function reportApiError(error: ReportableApiError | ReportableValidationE
 
   Sentry.addBreadcrumb({
     category: "api",
-    message: `${error.method} ${error.path} → ${code}`,
+    message: `${error.method} ${safePath} → ${code}`,
     level: code >= 500 ? "error" : "warning",
-    data: { statusCode: code, method: error.method, path: error.path },
+    data: { statusCode: code, method: error.method, path: safePath },
   });
 
   if (code >= 500) {
