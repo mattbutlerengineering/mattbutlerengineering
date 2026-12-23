@@ -234,6 +234,31 @@ describe("TableDetailsForm", () => {
         expect(screen.getByRole("button", { name: "Save Table" })).toBeDisabled();
       });
     });
+
+    it("ignores duplicate submissions while saving table details is in flight and allows retry after failure", async () => {
+      let rejectFirst!: (reason?: unknown) => void;
+      const firstAttempt = new Promise<void>((_, reject) => {
+        rejectFirst = reject;
+      });
+      onSave.mockImplementationOnce(() => firstAttempt).mockResolvedValueOnce(undefined);
+      renderForm();
+
+      fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Table A2" } });
+      const button = screen.getByRole("button", { name: "Save Table" });
+      fireEvent.click(button);
+      fireEvent.click(button);
+
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(onSave).toHaveBeenCalledTimes(1);
+
+      rejectFirst(new Error("Network error"));
+      await screen.findByText(ERROR_COPY.unknown.detail);
+
+      fireEvent.click(screen.getByRole("button", { name: "Save Table" }));
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
+    });
   });
 
   describe("validation", () => {

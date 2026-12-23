@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import {
@@ -123,6 +123,7 @@ function NewEventInquiryDialog({ open, venueId, onClose }: NewEventInquiryDialog
   const [budgetBand, setBudgetBand] = useState("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const submittingRef = useRef(false);
 
   const reset = () => {
     setGuestName("");
@@ -144,6 +145,7 @@ function NewEventInquiryDialog({ open, venueId, onClose }: NewEventInquiryDialog
   };
 
   const handleSubmit = async () => {
+    if (submittingRef.current) return;
     const trimmedName = guestName.trim();
     const trimmedEmail = guestEmail.trim();
     const parsedSize = /^\d+$/.test(partySize.trim()) ? Number(partySize) : NaN;
@@ -181,11 +183,14 @@ function NewEventInquiryDialog({ open, venueId, onClose }: NewEventInquiryDialog
       ...(notes.trim() ? { notes: notes.trim() } : {}),
     };
 
+    submittingRef.current = true;
     try {
       await createRequest.mutateAsync({ venueId, body });
       handleClose();
     } catch (err) {
       setError(describeApiError(err, t).detail);
+    } finally {
+      submittingRef.current = false;
     }
   };
 

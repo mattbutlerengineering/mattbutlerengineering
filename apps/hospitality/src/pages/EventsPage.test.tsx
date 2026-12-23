@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import type {
   EventPipelineSummary,
@@ -144,6 +144,38 @@ describe("EventsPage", () => {
         }),
       })
     );
+  });
+
+  it("ignores synchronous double-taps on Add inquiry and allows retry after failure", async () => {
+    let rejectFirst!: (reason?: unknown) => void;
+    const firstAttempt = new Promise<EventRequestSummary>((_, reject) => {
+      rejectFirst = reject;
+    });
+    useEventRequests.mockReturnValue(result(page([])));
+    createRequest.mockImplementationOnce(() => firstAttempt).mockResolvedValueOnce(request());
+    renderPage();
+
+    fireEvent.click(screen.getByRole("button", { name: "+ New Event Inquiry" }));
+    fireEvent.change(screen.getByLabelText(/^Guest/i), { target: { value: "Grace Hopper" } });
+    fireEvent.change(screen.getByLabelText(/^Email/i), { target: { value: "grace@example.com" } });
+    fireEvent.change(screen.getByLabelText(/^Party size/i), { target: { value: "30" } });
+    fireEvent.change(screen.getByLabelText(/^Requested date/i), {
+      target: { value: "2027-06-20" },
+    });
+
+    const submitBtn = screen.getByRole("button", { name: "Add inquiry" });
+    act(() => {
+      submitBtn.click();
+      submitBtn.click();
+    });
+
+    expect(createRequest).toHaveBeenCalledTimes(1);
+
+    rejectFirst(new Error("Network error"));
+    await screen.findByRole("alert");
+
+    fireEvent.click(screen.getByRole("button", { name: "Add inquiry" }));
+    await waitFor(() => expect(createRequest).toHaveBeenCalledTimes(2));
   });
 
   it("explains what a request is when there are none", () => {

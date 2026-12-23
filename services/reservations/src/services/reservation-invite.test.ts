@@ -150,6 +150,15 @@ describe("reservation invite", () => {
       await revokeInvitesForReservation({ venueId: "v1", reservationId: "r1" });
       expect((await getInvitePublicView(token, now)).kind).toBe("gone");
     });
+
+    it.each(["NO_SHOW", "COMPLETED"])(
+      "is gone when reservation status is %s before endTime",
+      async (resStatus) => {
+        const { token } = await createInvite({ venueId: "v1", reservationId: "r1" });
+        reservation.current!.status = resStatus;
+        expect((await getInvitePublicView(token, now)).kind).toBe("gone");
+      }
+    );
   });
 
   describe("addInviteRsvp", () => {
@@ -193,5 +202,17 @@ describe("reservation invite", () => {
       expect((await addInviteRsvp(token, { firstName: "A", status: "IN" }, now)).kind).toBe("gone");
       expect(rsvpRows).toHaveLength(0);
     });
+
+    it.each(["NO_SHOW", "COMPLETED"])(
+      "is gone and stores no RSVP when reservation status is %s before endTime",
+      async (resStatus) => {
+        const { token } = await createInvite({ venueId: "v1", reservationId: "r1" });
+        reservation.current!.status = resStatus;
+        expect((await addInviteRsvp(token, { firstName: "A", status: "IN" }, now)).kind).toBe(
+          "gone"
+        );
+        expect(rsvpRows).toHaveLength(0);
+      }
+    );
   });
 });

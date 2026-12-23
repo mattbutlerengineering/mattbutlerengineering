@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { axe } from "vitest-axe";
 import { ApiClientError } from "@mbe/api-client";
 import type { ManagedVenueCancellation } from "@mbe/api-client";
@@ -168,6 +168,41 @@ describe("VenueCancelledCard", () => {
 
     await waitFor(() => expect(onRebooked).toHaveBeenCalledWith("new-token"));
     expect(rebookManaged).toHaveBeenCalledWith("old-token", "2026-11-08T02:00:00.000Z");
+  });
+
+  it("ignores synchronous double-taps across rebook offers before busy state commits and allows retry after failure", async () => {
+    let rejectFirst!: (reason?: unknown) => void;
+    const firstAttempt = new Promise<never>((_, reject) => {
+      rejectFirst = reject;
+    });
+    rebookManaged
+      .mockImplementationOnce(() => firstAttempt)
+      .mockResolvedValueOnce({
+        reservationId: "res_2",
+        startTime: OFFERS[1]!.startTime,
+        manageToken: "new-token",
+      });
+    renderCard({
+      refundStatus: "none",
+      closureDate: "2026-11-05",
+      closureMessage: null,
+      offers: OFFERS,
+      rebooked: null,
+    });
+
+    const buttons = screen.getAllByRole("button", { name: /^Rebook/ });
+    act(() => {
+      buttons[0]!.click();
+      buttons[1]!.click();
+    });
+
+    expect(rebookManaged).toHaveBeenCalledTimes(1);
+
+    rejectFirst(problem(500));
+    await screen.findByRole("alert");
+
+    fireEvent.click(screen.getAllByRole("button", { name: /^Rebook/ })[1]!);
+    await waitFor(() => expect(rebookManaged).toHaveBeenCalledTimes(2));
   });
 
   it.each([409, 422])(

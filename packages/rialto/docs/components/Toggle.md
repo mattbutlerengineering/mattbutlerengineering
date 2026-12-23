@@ -23,6 +23,7 @@ Default, hover (unchecked track only), focus, on, off, disabled (`disabledReason
 - The knob moves toward the end edge, and flips in right-to-left layouts.
 - Reduced motion: the knob follows the motion preset spring.
 - Announcements: none beyond the native switch state change.
+- Touch: under `@media (pointer: coarse)`, `.wrapper` enforces 44px `min-inline-size` and `min-block-size` floors (ADR-054) without altering desktop density.
 
 ## Consistency
 
@@ -37,6 +38,5 @@ Track is 44px by 24px. Keep the label to the right. Use `onCheckedChange` for th
 
 ## Gaps
 
-- The track is 24px tall and its CSS has no 44px touch floor (ADR-054 covers Button, Input, IconButton); the label is part of the click target, which softens this.
 - No error or `aria-invalid` styling; a failed save must be shown by the caller with an [Alert](Alert.md).
 - No `aria-describedby` or hint slot.

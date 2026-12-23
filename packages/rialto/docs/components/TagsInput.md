@@ -22,6 +22,7 @@ Default, focus, with tags, at the `maxTags` limit, disabled (chips lose their di
 - A live region announces added, removed, duplicate and limit-reached events from the locale messages.
 - After removing a tag, focus returns to the text input.
 - Reduced motion: chip enter and exit become an opacity fade.
+- Touch: under `@media (pointer: coarse)`, `.box` enforces a 44px `min-block-size` floor (ADR-054) without altering desktop density.
 
 ## Consistency
 
@@ -37,5 +38,4 @@ Duplicates are rejected, compared case-insensitively, unless `allowDuplicates`. 
 ## Gaps
 
 - No `disabledReason`, `required` or `showOptional` props, unlike [Input](Input.md).
-- No 44px touch floor rule found in its CSS (ADR-054 covers Button, Input, IconButton).
 - The hint is the only error slot; a tag-level error cannot be shown.
