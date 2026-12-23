@@ -25,6 +25,7 @@ import {
 import { canSeat } from "../../utils/seating.js";
 import { StaffDepositSection } from "./StaffDepositSection.js";
 import { SpecialRequestsTicket } from "./SpecialRequestsTicket.js";
+import { TimeUpgradeHistorySection } from "./TimeUpgradeHistorySection.js";
 import { reservationSheetSize } from "./sheet-size.js";
 import styles from "./ReservationSheet.module.css";
 
@@ -164,6 +165,8 @@ export function ReservationSheet({
         )}
 
         <SpecialRequestsTicket notes={reservation.notes} />
+
+        <TimeUpgradeHistorySection venueId={reservation.venueId} reservationId={reservation.id} />
 
         {failure && (
           <ErrorRetryBanner

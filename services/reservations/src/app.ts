@@ -50,6 +50,7 @@ import { cancelReservationRoutes } from "./routes/cancel-reservation.js";
 import { manageSignalRoutes } from "./routes/manage-signal.js";
 import { manageInviteRoutes } from "./routes/manage-invite.js";
 import { manageTimeUpgradeRoutes } from "./routes/manage-time-upgrade.js";
+import { venueTimeUpgradeRoutes } from "./routes/venue-time-upgrade.js";
 import { publicInviteRoutes } from "./routes/public-invites.js";
 import { publicProposalRoutes } from "./routes/public-proposals.js";
 import { modifyReservationRoutes } from "./routes/modify-reservation.js";
@@ -437,6 +438,25 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   // injected one), events over the single live emitter — and the venue effect
   // policy source is chosen in this one place. Decorated before route
   // registration so child route plugins inherit it.
+  const emitTimeUpgradeMoved = async (
+    venueId: string,
+    result: Awaited<ReturnType<typeof evaluateTimeUpgradeOpening>>
+  ) => {
+    if (!result.moved || !result.matchedReservationId) return result;
+    const updated = await runWithVenueContext(venueId, () =>
+      baseServices.reservationService.getById(result.matchedReservationId!)
+    );
+    if (updated) {
+      fastify.reservationEvents.emitChange({
+        type: "reservation:updated",
+        venueId,
+        timestamp: new Date().toISOString(),
+        data: updated,
+      });
+    }
+    return result;
+  };
+
   const transitions = createReservationTransitions({
     ports: {
       messaging: createDispatcherMessaging({
@@ -470,8 +490,12 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
       runWithVenueContext(venueId, () =>
         baseServices.slotAlertService.markClaimedByHoldId(venueId, holdId)
       ),
-    onOpeningFreed: (event) =>
-      runWithVenueContext(event.venueId, () => evaluateTimeUpgradeOpening(event)),
+    onOpeningFreed: async (event) => {
+      const result = await runWithVenueContext(event.venueId, () =>
+        evaluateTimeUpgradeOpening(event)
+      );
+      await emitTimeUpgradeMoved(event.venueId, result);
+    },
   });
   fastify.decorate("transitions", transitions);
 
@@ -490,7 +514,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   setHoldReleasedHandler(async (holds) => {
     for (const hold of holds) {
       try {
-        await runWithVenueContext(hold.venueId, () =>
+        const result = await runWithVenueContext(hold.venueId, () =>
           evaluateTimeUpgradeOpening({
             eventKey: `${hold.source}:${hold.id}`,
             venueId: hold.venueId,
@@ -503,6 +527,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
             occurredAt: hold.occurredAt,
           })
         );
+        await emitTimeUpgradeMoved(hold.venueId, result);
       } catch (err) {
         fastify.log.warn(
           { err, holdId: hold.id, venueId: hold.venueId, source: hold.source },
@@ -551,6 +576,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   await fastify.register(venueRoutes, { prefix: venuesPrefix });
   await fastify.register(venueTeamRoutes, { prefix: venuesPrefix });
   await fastify.register(venueThemeRoutes, { prefix: venuesPrefix });
+  await fastify.register(venueTimeUpgradeRoutes, { prefix: venuesPrefix });
   await fastify.register(accessTokenRoutes, { prefix: ACCESS_TOKENS_PREFIX });
   await fastify.register(currentAccessTokenRoutes, { prefix: CURRENT_ACCESS_TOKEN_PATH });
   await fastify.register(availabilityConfigRoutes, { prefix: AVAILABILITY_CONFIG_PREFIX });

@@ -1,10 +1,45 @@
 /**
- * Reservation time-upgrade authorization contracts (#13118).
+ * Reservation time-upgrade authorization contracts (#13118) and host/operator
+ * control, live-view, and aggregate pilot reporting contracts (#13124).
  *
  * A reservation-scoped, revocable opt-in authorizing exactly ONE approved time
  * change for a confirmed reservation. Existing reservations carry no row and
  * remain unchanged.
  */
+
+export const TIME_UPGRADE_MODES = ["DISABLED", "OBSERVATION", "ACTIVE"] as const;
+
+export type TimeUpgradeMode = (typeof TIME_UPGRADE_MODES)[number];
+
+export const TIME_UPGRADE_NOTIFICATION_STATUSES = [
+  "PENDING",
+  "PROCESSING",
+  "SENT",
+  "FAILED",
+  "CANCELLED",
+] as const;
+
+export type TimeUpgradeNotificationStatus = (typeof TIME_UPGRADE_NOTIFICATION_STATUSES)[number];
+
+export const TIME_UPGRADE_OPENING_OUTCOMES = [
+  "MATCHED_MOVED",
+  "OBSERVED_MATCH",
+  "OBSERVED_NO_MATCH",
+  "NO_MATCH",
+  "STALE",
+  "SKIPPED_RECURSION",
+] as const;
+
+export type TimeUpgradeOpeningEventOutcome = (typeof TIME_UPGRADE_OPENING_OUTCOMES)[number];
+
+export const TIME_UPGRADE_CHANGE_REASONS = [
+  "time_upgrade_moved",
+  "time_upgrade_authorized",
+  "time_upgrade_withdrawn",
+  "time_upgrade_expired",
+] as const;
+
+export type TimeUpgradeChangeReason = (typeof TIME_UPGRADE_CHANGE_REASONS)[number];
 
 export const RESERVATION_TIME_UPGRADE_STATUSES = [
   "ACTIVE",
@@ -82,4 +117,121 @@ export interface CreateTimeUpgradeAuthorizationRequest {
 export interface RevokeTimeUpgradeAuthorizationRequest {
   reason?: string;
   expectedVersion?: number;
+}
+
+export interface VenueTimeUpgradeSettings {
+  venueId: string;
+  timeUpgradeMode: TimeUpgradeMode;
+  /** Whether the caller can change mode between DISABLED / OBSERVATION / ACTIVE. */
+  canManage: boolean;
+  /** Whether the caller can pause upgrades to DISABLED (true for managers or emergency-close-enabled hosts). */
+  canPause: boolean;
+  activeAuthorizations: number;
+  pendingNotifications: number;
+  failedNotifications: number;
+  updatedAt: string;
+}
+
+export interface SetVenueTimeUpgradeModeRequest {
+  timeUpgradeMode: TimeUpgradeMode;
+}
+
+export interface TimeUpgradeNotificationSummary {
+  status: TimeUpgradeNotificationStatus;
+  attempts: number;
+  lastError: string | null;
+  sentAt: string | null;
+  updatedAt: string;
+}
+
+export interface TimeUpgradeChangeSummary {
+  authorizationId: string;
+  reservationId: string;
+  serviceDate: string;
+  status: ReservationTimeUpgradeStatus;
+  originalStartTime: string;
+  originalEndTime: string;
+  currentStartTime: string;
+  currentEndTime: string;
+  targetStartTime: string;
+  targetEndTime: string;
+  targetLocalTime: string;
+  ianaTimezone: string;
+  partySize: number;
+  durationMinutes: number;
+  originalTableId: string | null;
+  currentTableId: string;
+  reservationStatus: string;
+  reason: TimeUpgradeChangeReason;
+  detailReason: string | null;
+  changedAt: string;
+  /** True when a consumed move's current reservation times still match the approved target. */
+  consistent: boolean;
+  notification: TimeUpgradeNotificationSummary | null;
+}
+
+export interface TimeUpgradePreferredMatchCounts {
+  moved: number;
+  observedMatch: number;
+  observedNoMatch: number;
+  noMatch: number;
+  stale: number;
+  skippedRecursion: number;
+}
+
+export interface TimeUpgradeCompletedCoverCounts {
+  total: number;
+  upgraded: number;
+  direct: number;
+  subsequent: number;
+}
+
+export interface TimeUpgradeAuthorizationCounts {
+  active: number;
+  consumed: number;
+  withdrawn: number;
+  expired: number;
+}
+
+export interface TimeUpgradeNotificationCounts {
+  pending: number;
+  processing: number;
+  sent: number;
+  failed: number;
+  cancelled: number;
+}
+
+export interface TimeUpgradePilotDayReport {
+  serviceDate: string;
+  preferredTimeMatches: TimeUpgradePreferredMatchCounts;
+  directFills: number;
+  subsequentReservations: number;
+  completedCovers: TimeUpgradeCompletedCoverCounts;
+  authorizations: TimeUpgradeAuthorizationCounts;
+  notifications: TimeUpgradeNotificationCounts;
+}
+
+export interface TimeUpgradePilotReport {
+  venueId: string;
+  from: string;
+  to: string;
+  timeUpgradeMode: TimeUpgradeMode;
+  preferredTimeMatches: TimeUpgradePreferredMatchCounts;
+  directFills: number;
+  subsequentReservations: number;
+  completedCovers: TimeUpgradeCompletedCoverCounts;
+  authorizations: TimeUpgradeAuthorizationCounts;
+  notifications: TimeUpgradeNotificationCounts;
+  byServiceDate: TimeUpgradePilotDayReport[];
+}
+
+export interface ManagedTimeUpgradeSummary {
+  status: "moved" | "active" | "withdrawn" | "expired";
+  originalStartTime: string;
+  originalEndTime: string;
+  targetStartTime: string;
+  targetEndTime: string;
+  targetLocalTime: string;
+  ianaTimezone: string;
+  changedAt: string;
 }

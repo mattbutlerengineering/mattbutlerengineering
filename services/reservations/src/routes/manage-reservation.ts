@@ -3,6 +3,7 @@ import { serializeManagedReservation } from "../services/serializers.js";
 import { loadVenueCancellation } from "../services/manage-rebook.js";
 import { countGuestSignals } from "../services/guest-signal.js";
 import { nightOfVenueFields } from "../services/night-of-venue.js";
+import { venueTimeUpgradeService } from "../services/venue-time-upgrade.js";
 import { manageTokenScoped } from "./manage-token-scope.js";
 import { reservationNotFoundProblem } from "./load-reservation-for-manage.js";
 import { generateManageToken } from "./public-reservations.js";
@@ -53,6 +54,10 @@ export const manageReservationRoutes: FastifyPluginAsync = async (fastify) => {
             reservation: serializeManagedReservation(reservation),
             deposit,
             venueCancellation,
+            timeUpgrade: await venueTimeUpgradeService.getManagedSummary({
+              venueId,
+              reservationId: reservation.id,
+            }),
             // Only a confirmed booking can signal, so only it pays for the history read.
             guestSignals:
               reservation.status === "CONFIRMED"

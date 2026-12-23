@@ -132,16 +132,35 @@ export type {
   ClaimSlotAlertResponse,
 } from "./slot-alert.js";
 
-// Reservation time-upgrade authorization types (#13118)
+// Reservation time-upgrade authorization types (#13118) and host controls/reporting (#13124)
 export type {
+  TimeUpgradeMode,
+  TimeUpgradeNotificationStatus,
+  TimeUpgradeOpeningEventOutcome,
+  TimeUpgradeChangeReason,
   ReservationTimeUpgradeStatus,
   ReservationTimeUpgradeExpiredReason,
   ReservationTimeUpgradeAuthorization,
   TimeUpgradeAuthorizationView,
   CreateTimeUpgradeAuthorizationRequest,
   RevokeTimeUpgradeAuthorizationRequest,
+  VenueTimeUpgradeSettings,
+  SetVenueTimeUpgradeModeRequest,
+  TimeUpgradeNotificationSummary,
+  TimeUpgradeChangeSummary,
+  TimeUpgradePreferredMatchCounts,
+  TimeUpgradeCompletedCoverCounts,
+  TimeUpgradeAuthorizationCounts,
+  TimeUpgradeNotificationCounts,
+  TimeUpgradePilotDayReport,
+  TimeUpgradePilotReport,
+  ManagedTimeUpgradeSummary,
 } from "./time-upgrade.js";
 export {
+  TIME_UPGRADE_MODES,
+  TIME_UPGRADE_NOTIFICATION_STATUSES,
+  TIME_UPGRADE_OPENING_OUTCOMES,
+  TIME_UPGRADE_CHANGE_REASONS,
   RESERVATION_TIME_UPGRADE_STATUSES,
   RESERVATION_TIME_UPGRADE_EXPIRED_REASONS,
 } from "./time-upgrade.js";

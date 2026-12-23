@@ -6437,5 +6437,93 @@
         "durationRuleOrder": "De convives ne peut pas dépasser à convives."
       }
     }
+  },
+  "timeUpgrades": {
+    "mode": {
+      "DISABLED": "Désactivé",
+      "OBSERVATION": "Observation",
+      "ACTIVE": "Pilote actif"
+    },
+    "actions": {
+      "pause": "Mettre en pause"
+    },
+    "reasons": {
+      "time_upgrade_moved": "Déplacée plus tôt",
+      "time_upgrade_authorized": "Autorisée",
+      "time_upgrade_withdrawn": "Retirée",
+      "time_upgrade_expired": "Expirée"
+    },
+    "notification": {
+      "PENDING": "Avis en attente",
+      "PROCESSING": "Envoi de l’avis",
+      "SENT": "Avis envoyé",
+      "FAILED": "Échec de l’avis",
+      "CANCELLED": "Avis annulé"
+    },
+    "settings": {
+      "title": "Changements d’heure de réservation",
+      "description": "Contrôlez si les clients confirmés peuvent être déplacés automatiquement vers des places plus tôt.",
+      "loadError": "Impossible de charger les paramètres de changement d’heure",
+      "modeLabel": "Mode du restaurant",
+      "savedToast": "Mode réglé sur {{mode}}",
+      "pausedToast": "Changements d’heure mis en pause",
+      "activeAuthorizations": "{{count}} autorisations actives",
+      "pendingNotifications": "{{count}} avis en attente",
+      "failedNotifications": "{{count}} avis échoués",
+      "readOnlyHint": "Seul un gestionnaire peut modifier ce mode.",
+      "pauseGuarantee": "La pause bloque les changements en file et nouveaux. Les confirmations, retraits des clients et suivis d’avis continuent."
+    },
+    "timeline": {
+      "regionLabel": "État en direct des changements d’heure",
+      "changedCount": "{{count}} déplacées",
+      "driftCount": "{{count}} modifiées après",
+      "openChanges": "Voir les changements ({{count}})"
+    },
+    "changes": {
+      "drawerTitle": "Changements d’heure",
+      "drawerDescription": "Liste en direct des réservations autorisées et déplacées pour cette date.",
+      "loadError": "Impossible de charger les changements d’heure",
+      "emptyHeading": "Aucun changement d’heure",
+      "emptyDescription": "Les réservations déplacées plus tôt apparaîtront ici.",
+      "timeShift": "{{original}} -> {{current}}",
+      "tableShift": "Table {{from}} -> Table {{to}}",
+      "targetPreview": "Cible {{target}} · Table {{table}}",
+      "detailReason": "Motif : {{reason}}",
+      "modifiedAfterUpgrade": "Modifiée après",
+      "deliveryFailure": "Échec d’envoi après {{attempts}} tentatives ({{error}}).",
+      "unknownError": "erreur inconnue",
+      "viewReservation": "Ouvrir la réservation"
+    },
+    "details": {
+      "heading": "Historique de changement d’heure",
+      "eventHistory": "Historique des événements",
+      "eventMovedBySystem": "Déplacée plus tôt automatiquement"
+    },
+    "report": {
+      "title": "Résultats du pilote de changements d’heure",
+      "description": "Chiffres agrégés seulement (aucune donnée client). Correspondances, réservations directes, réservations subséquentes et couverts complétés sont séparés.",
+      "loadError": "Impossible de charger les résultats du pilote",
+      "emptyHeading": "Aucune activité pour cette date",
+      "emptyDescription": "Les totaux agrégés apparaîtront ici.",
+      "preferredMoved": "Déplacements préférés",
+      "observedMatches": "Correspondances observées",
+      "directFills": "Réservations directes",
+      "subsequentReservations": "Réservations subséquentes",
+      "completedCoversTitle": "Couverts complétés (répartition disjointe)",
+      "coversTotal": "Total complétés",
+      "coversUpgraded": "Couverts déplacés",
+      "coversDirect": "Couverts directs",
+      "coversSubsequent": "Couverts subséquents",
+      "authorizationsAndFollowUp": "Autorisations et suivi",
+      "authActive": "Actives",
+      "authWithdrawn": "Retirées",
+      "notifPending": "Avis en attente",
+      "notifSent": "Avis envoyés",
+      "notifFailed": "Avis échoués"
+    },
+    "guest": {
+      "movedTitle": "Heure de réservation mise à jour",
+      "movedDescription": "Votre réservation est passée de {{original}} à {{current}} selon votre préférence."
+    }
   }
 }

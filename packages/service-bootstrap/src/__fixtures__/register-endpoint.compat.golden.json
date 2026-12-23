@@ -1404,6 +1404,53 @@
     "requestSha256": "d0d6beec9b6384be8574f45e8dbfc79e408c3a9137d6b337220ba2c3856264bf",
     "responseSha256": "006fc52ba334e7efdcce5d70d0bbdcb4cedc9a22bf13f2559c8f1c028e688079"
   },
+  "venueTimeUpgradeEndpoints.getSettings": {
+    "method": "GET",
+    "url": "/api/v1/venues/:id/time-upgrades/settings",
+    "request": {
+      "params": ["id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "c1ac07819dfd51c40ba80d9b899347844bdd7ba76133935b33b7e275670243be",
+    "responseSha256": "638d243b31a819d4677d9f014f50483c0bbca3caa259553d69ed42df60d071be"
+  },
+  "venueTimeUpgradeEndpoints.setMode": {
+    "method": "PATCH",
+    "url": "/api/v1/venues/:id/time-upgrades/mode",
+    "request": {
+      "params": ["id"],
+      "body": ["timeUpgradeMode"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "dc479ff325ee0de51e6058895a3fc5cb8b9c7facfe99e3f7db4e6ccc463a7665",
+    "responseSha256": "dc82437cf997b78cbff08262cd77adda17a401fdf97fafbd4f92fd333cf839cd"
+  },
+  "venueTimeUpgradeEndpoints.listChanges": {
+    "method": "GET",
+    "url": "/api/v1/venues/:id/time-upgrades/changes",
+    "request": {
+      "params": ["id"],
+      "querystring": ["date", "notificationStatus", "reservationId", "status"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "cc5c1f54db409973a5172e5f8469de8d80214439e5dc73b1592fd00470eefef1",
+    "responseSha256": "66c5752efe604a1afe4418ef67dd15bdc47afce2420e609a9f84bc57b6d12d5d"
+  },
+  "venueTimeUpgradeEndpoints.getReport": {
+    "method": "GET",
+    "url": "/api/v1/venues/:id/time-upgrades/report",
+    "request": {
+      "params": ["id"],
+      "querystring": ["from", "to"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "49842dc43320838d89d916522a3609eebc4e48742aed5e633dbbd7659e1d9ef4",
+    "responseSha256": "c97cf73aad02a89dc4a51475150ef80b9b21ae73d81333ad247c89c2a86aa91e"
+  },
   "reservationsEndpoints.list": {
     "method": "GET",
     "url": "/api/v1/reservations",

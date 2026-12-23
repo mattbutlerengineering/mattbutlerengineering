@@ -6437,5 +6437,93 @@
         "durationRuleOrder": "Desde comensales no puede superar a hasta comensales."
       }
     }
+  },
+  "timeUpgrades": {
+    "mode": {
+      "DISABLED": "Desactivado",
+      "OBSERVATION": "Observación",
+      "ACTIVE": "Piloto activo"
+    },
+    "actions": {
+      "pause": "Pausar cambios"
+    },
+    "reasons": {
+      "time_upgrade_moved": "Movida antes",
+      "time_upgrade_authorized": "Autorizada",
+      "time_upgrade_withdrawn": "Retirada",
+      "time_upgrade_expired": "Vencida"
+    },
+    "notification": {
+      "PENDING": "Aviso pendiente",
+      "PROCESSING": "Enviando aviso",
+      "SENT": "Aviso enviado",
+      "FAILED": "Aviso fallido",
+      "CANCELLED": "Aviso cancelado"
+    },
+    "settings": {
+      "title": "Mejoras de horario de reservaciones",
+      "description": "Controla si los comensales confirmados pueden moverse automáticamente a horarios anteriores.",
+      "loadError": "No se pudo cargar la configuración de mejoras de horario",
+      "modeLabel": "Modo del restaurante",
+      "savedToast": "Modo de mejoras de horario: {{mode}}",
+      "pausedToast": "Cambios de horario pausados",
+      "activeAuthorizations": "{{count}} autorizaciones activas",
+      "pendingNotifications": "{{count}} avisos pendientes",
+      "failedNotifications": "{{count}} avisos fallidos",
+      "readOnlyHint": "Solo un Gerente puede cambiar el modo de mejoras de horario.",
+      "pauseGuarantee": "Pausar detiene cambios nuevos y en cola. Las reservaciones confirmadas, retiros de comensales y avisos pendientes siguen funcionando."
+    },
+    "timeline": {
+      "regionLabel": "Estado en vivo de mejoras de horario",
+      "changedCount": "{{count}} movidas",
+      "driftCount": "{{count}} editadas después",
+      "openChanges": "Ver cambios ({{count}})"
+    },
+    "changes": {
+      "drawerTitle": "Cambios de horario",
+      "drawerDescription": "Lista en vivo de reservaciones autorizadas y movidas para esta fecha.",
+      "loadError": "No se pudieron cargar los cambios de horario",
+      "emptyHeading": "Sin cambios de horario",
+      "emptyDescription": "Las reservaciones autorizadas o movidas antes aparecerán aquí.",
+      "timeShift": "{{original}} -> {{current}}",
+      "tableShift": "Mesa {{from}} -> Mesa {{to}}",
+      "targetPreview": "Objetivo {{target}} · Mesa {{table}}",
+      "detailReason": "Motivo: {{reason}}",
+      "modifiedAfterUpgrade": "Editada después",
+      "deliveryFailure": "Falló la entrega tras {{attempts}} intentos ({{error}}).",
+      "unknownError": "error desconocido",
+      "viewReservation": "Abrir reservación"
+    },
+    "details": {
+      "heading": "Historial de mejora de horario",
+      "eventHistory": "Historial de eventos",
+      "eventMovedBySystem": "Movida antes automáticamente"
+    },
+    "report": {
+      "title": "Resultados del piloto de mejoras de horario",
+      "description": "Solo conteos agregados (sin datos de comensales). Coincidencias, llenados directos, reservaciones subsecuentes y comensales completados se separan.",
+      "loadError": "No se pudieron cargar los resultados del piloto",
+      "emptyHeading": "Sin actividad del piloto en esta fecha",
+      "emptyDescription": "Los conteos agregados aparecerán aquí cuando haya reservaciones.",
+      "preferredMoved": "Cambios por horario preferido",
+      "observedMatches": "Coincidencias observadas",
+      "directFills": "Llenados directos",
+      "subsequentReservations": "Reservaciones subsecuentes",
+      "completedCoversTitle": "Comensales completados (desglose disjunto)",
+      "coversTotal": "Total completados",
+      "coversUpgraded": "Comensales movidos",
+      "coversDirect": "Comensales directos",
+      "coversSubsequent": "Comensales subsecuentes",
+      "authorizationsAndFollowUp": "Autorizaciones y seguimiento",
+      "authActive": "Activas",
+      "authWithdrawn": "Retiradas",
+      "notifPending": "Avisos pendientes",
+      "notifSent": "Avisos enviados",
+      "notifFailed": "Avisos fallidos"
+    },
+    "guest": {
+      "movedTitle": "Horario de reservación actualizado",
+      "movedDescription": "Tu reservación se movió de {{original}} a {{current}} según tu preferencia."
+    }
   }
 }

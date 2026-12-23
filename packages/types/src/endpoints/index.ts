@@ -49,7 +49,11 @@ export {
   ManagedReservationViewSchema,
   ManageReservationLookupSchema,
 } from "./manage-reservation.js";
-export { timeUpgradeEndpoints, MANAGE_TIME_UPGRADE_PATH } from "./time-upgrade.js";
+export {
+  timeUpgradeEndpoints,
+  venueTimeUpgradeEndpoints,
+  MANAGE_TIME_UPGRADE_PATH,
+} from "./time-upgrade.js";
 export { confirmAttendanceEndpoint, CONFIRM_ATTENDANCE_PATH } from "./confirm-attendance.js";
 export { reservationsEndpoints, RESERVATIONS_PREFIX } from "./reservations.js";
 export { venueGroupEndpoints, VENUE_GROUPS_PREFIX } from "./venue-groups.js";
