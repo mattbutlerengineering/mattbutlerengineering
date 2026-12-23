@@ -23,8 +23,6 @@ export const IconSwap = forwardRef<HTMLSpanElement, IconSwapProps>(function Icon
   ref
 ) {
   const motionPreset = useMotionPreset();
-  const initial = motionPreset.reduced ? { opacity: 0 } : { opacity: 0, scale: 0.92 };
-  const exit = motionPreset.reduced ? { opacity: 0 } : { opacity: 0, scale: 0.92 };
 
   return (
     <span
@@ -33,17 +31,21 @@ export const IconSwap = forwardRef<HTMLSpanElement, IconSwapProps>(function Icon
       data-reduced-motion={motionPreset.reduced ? "true" : undefined}
       {...rest}
     >
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span
-          key={stateKey}
-          className={styles.icon}
-          initial={initial}
-          animate={{ opacity: 1, scale: 1, transition: motionPreset.precision }}
-          exit={{ ...exit, transition: motionPreset.precisionExit }}
-        >
-          {children}
-        </motion.span>
-      </AnimatePresence>
+      {motionPreset.reduced ? (
+        <span className={styles.icon}>{children}</span>
+      ) : (
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.span
+            key={stateKey}
+            className={styles.icon}
+            initial={{ opacity: 0, scale: 0.92 }}
+            animate={{ opacity: 1, scale: 1, transition: motionPreset.precision }}
+            exit={{ opacity: 0, scale: 0.92, transition: motionPreset.precisionExit }}
+          >
+            {children}
+          </motion.span>
+        </AnimatePresence>
+      )}
     </span>
   );
 });

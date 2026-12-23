@@ -23,7 +23,16 @@ export function useViewTransition() {
       }
       const doc = document as ViewTransitionDocument;
       if (typeof doc.startViewTransition === "function") {
-        doc.startViewTransition(update);
+        let ran = false;
+        try {
+          const transition = doc.startViewTransition(() => {
+            ran = true;
+            return update();
+          }) as { finished?: Promise<unknown> } | undefined;
+          transition?.finished?.catch(() => {});
+        } catch {
+          if (!ran) void update();
+        }
         return;
       }
       void update();

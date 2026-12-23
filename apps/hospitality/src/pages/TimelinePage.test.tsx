@@ -466,6 +466,9 @@ vi.mock("@mattbutlerengineering/rialto", async () => {
       </div>
     ),
     Collapsible: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+    AnimatedNumber: ({ value, format }: { value: number; format?: (value: number) => string }) => (
+      <span>{format ? format(value) : String(value)}</span>
+    ),
     Stat: ({
       label,
       value,

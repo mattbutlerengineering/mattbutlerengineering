@@ -26,9 +26,9 @@ This run evaluates all 66 transitions in `transitions.dev/library.html` (see [`a
 | `precisionExit`     | `packages/rialto/src/tokens/motion.ts` + `useMotionPreset.ts` | Faster exit transition (100ms std / 60ms `game` / 0ms reduced)                             | `{ duration: 0 }`                              |
 | `transitions.css`   | `packages/rialto/src/tokens/transitions.css`                  | Progressive root `::view-transition-*` cross-fade using tokens                             | `animation-duration: 0s !important`            |
 | `useViewTransition` | `packages/rialto/src/hooks/useViewTransition.ts`              | Provider-free safe wrapper around `document.startViewTransition`                           | Calls `update()` synchronously                 |
-| `ContentReveal`     | `packages/rialto/src/components/ContentReveal/`               | Zero-JS CSS `@starting-style` opacity fade (optional 4px subtle lift)                      | Instant (tokens zeroed by `reduced-motion.ts`) |
-| `AnimatedNumber`    | `packages/rialto/src/components/AnimatedNumber/`              | Per-digit `tabular-nums` subtle cross-fade on changed digits only; single accessible label | Instant single-frame update                    |
-| `IconSwap`          | `packages/rialto/src/components/IconSwap/`                    | Blur-free `scale: 0.92 -> 1` + `opacity` swap for copy/status icon transitions             | Instant swap                                   |
+| `ContentReveal`     | `packages/rialto/src/motion/ContentReveal.tsx`                | Zero-JS CSS `@starting-style` opacity fade (optional 4px subtle lift)                      | Instant (tokens zeroed by `reduced-motion.ts`) |
+| `AnimatedNumber`    | `packages/rialto/src/motion/AnimatedNumber.tsx`               | Per-digit `tabular-nums` subtle cross-fade on changed digits only; single accessible label | Instant single-frame update                    |
+| `IconSwap`          | `packages/rialto/src/motion/IconSwap.tsx`                     | Blur-free `scale: 0.92 -> 1` + `opacity` swap for copy/status icon transitions             | Instant swap                                   |
 
 ### Upgraded Components
 

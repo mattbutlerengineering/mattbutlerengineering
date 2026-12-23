@@ -19,7 +19,7 @@ Ordered vertical slices executed on branch `feat/motion-transitions`:
 4. **Slice 4 — `apps/hospitality` Guest & Operator Integrations**
    - `PublicBookingPage` / booking flow: `ContentReveal` after skeletons, `AnimatedNumber` where counts change dynamically
    - `KpiStat`: `AnimatedNumber` for numeric values (preserving existing accessible text)
-   - `BookingWidgetDemoPage`: `IconSwap` for embed-code copy feedback
+   - `BookingWidgetDemoPage`: `IconSwap` for embed-code copy feedback _(deferred follow-up)_
    - Verify: `rialto-token-references`, `style-scales`, `loading-state-ratchet`, `no-decorative-gradient`, `page-anatomy`
 5. **Slice 5 — `apps/gen` & `apps/marketing` Integrations**
    - `apps/gen`: `ContentReveal` in `PreviewPane`, `IconSwap` in `JsonInspector`

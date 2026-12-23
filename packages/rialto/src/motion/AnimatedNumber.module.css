@@ -18,6 +18,7 @@
 }
 
 .slot {
+  position: relative;
   display: inline-block;
   overflow: hidden;
   vertical-align: baseline;

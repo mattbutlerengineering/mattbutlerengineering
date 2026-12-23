@@ -146,7 +146,7 @@ export const Calendar = forwardRef<HTMLDivElement, CalendarProps>(function Calen
   const [focusedDate, setFocusedDate] = useState<string>(() =>
     initialFocus(opening, monthOfIso(opening ?? today), today)
   );
-  const [monthDirection, setMonthDirection] = useState<1 | -1>(1);
+  const [monthDirection, setMonthDirection] = useState<1 | -1 | 0>(0);
 
   const isDisabled = useCallback(
     (iso: string): boolean => {
@@ -324,9 +324,10 @@ export const Calendar = forwardRef<HTMLDivElement, CalendarProps>(function Calen
 
         <motion.div
           role="rowgroup"
+          className={styles.rowGroup}
           key={`${visibleMonth.year}-${visibleMonth.month}`}
           initial={
-            motionPreset.reduced
+            motionPreset.reduced || monthDirection === 0
               ? false
               : { opacity: 0.7, x: monthDirection * (dir === "rtl" ? -10 : 10) }
           }

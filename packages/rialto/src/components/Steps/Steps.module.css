@@ -239,12 +239,14 @@
   display: none;
 }
 
+.horizontal.compact .step:not(:last-child)::before,
 .horizontal.compact .step:not(:last-child)::after {
   top: 11px;
   inset-inline-start: calc(50% + 15px);
   inset-inline-end: calc(-50% + 15px);
 }
 
+.vertical.compact .step:not(:last-child)::before,
 .vertical.compact .step:not(:last-child)::after {
   top: 26px;
   inset-inline-start: 10px;
@@ -300,5 +302,13 @@
     border-color: Highlight;
     border-width: 2px;
     color: Highlight;
+  }
+}
+
+/* Provider-free reduced-motion fallback for connector fill transitions. */
+@media (prefers-reduced-motion: reduce) {
+  .horizontal .step:not(:last-child)::after,
+  .vertical .step:not(:last-child)::after {
+    transition: none;
   }
 }

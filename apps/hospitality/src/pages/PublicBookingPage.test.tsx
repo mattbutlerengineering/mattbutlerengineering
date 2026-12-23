@@ -8,7 +8,19 @@ import type { Venue } from "@mbe/types";
 vi.mock("react-router", () => ({
   useParams: vi.fn(),
   useSearchParams: vi.fn(() => [new URLSearchParams()]),
-  Link: ({ to, children }: { to: string; children?: ReactNode }) => <a href={to}>{children}</a>,
+  Link: ({
+    to,
+    viewTransition,
+    children,
+  }: {
+    to: string;
+    viewTransition?: boolean;
+    children?: ReactNode;
+  }) => (
+    <a href={to} data-view-transition={viewTransition ? "true" : undefined}>
+      {children}
+    </a>
+  ),
 }));
 
 // Hoisted mock for the seam hook — the public booking page resolves the venue
@@ -112,7 +124,9 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   ),
   PaperStamp: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
   PaperEnvelope: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  ContentReveal: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  ContentReveal: ({ children }: { children: React.ReactNode }) => (
+    <div data-testid="content-reveal">{children}</div>
+  ),
   Text: ({ children, as: As = "span" }: { children?: ReactNode; as?: "span" | "h1" }) => (
     <As>{children}</As>
   ),
@@ -291,6 +305,10 @@ describe("PublicBookingPage", () => {
       renderPage();
       const link = await screen.findByRole("link", { name: "View menu" });
       expect(link.getAttribute("href")).toBe("/menu/the-grand-table");
+      expect(link).toHaveAttribute("data-view-transition", "true");
+      expect(screen.getByTestId("content-reveal")).toContainElement(
+        screen.getByTestId("booking-widget")
+      );
     });
 
     it("shows no menu link when the venue has no active menus", async () => {

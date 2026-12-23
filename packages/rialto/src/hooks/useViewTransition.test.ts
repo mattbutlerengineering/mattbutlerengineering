@@ -58,4 +58,31 @@ describe("useViewTransition", () => {
     expect(startViewTransition).not.toHaveBeenCalled();
     expect(update).toHaveBeenCalledTimes(1);
   });
+
+  it("falls back to direct update if startViewTransition throws synchronously before callback", () => {
+    const startViewTransition = vi.fn(() => {
+      throw new Error("transition unavailable");
+    });
+    setStartViewTransition(startViewTransition);
+    const update = vi.fn();
+
+    const { result } = renderHook(() => useViewTransition());
+    act(() => result.current.startTransition(update));
+    expect(startViewTransition).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+
+  it("swallows rejected transition.finished promises without unhandled rejection", async () => {
+    const startViewTransition = vi.fn((cb: () => void) => {
+      cb();
+      return { finished: Promise.reject(new Error("aborted")) };
+    });
+    setStartViewTransition(startViewTransition);
+    const update = vi.fn();
+
+    const { result } = renderHook(() => useViewTransition());
+    act(() => result.current.startTransition(update));
+    expect(update).toHaveBeenCalledTimes(1);
+    await Promise.resolve();
+  });
 });

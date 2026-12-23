@@ -1,4 +1,4 @@
-import { forwardRef, useRef, type HTMLAttributes } from "react";
+import { forwardRef, useEffect, useRef, type HTMLAttributes } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useMotionPreset } from "../providers/useMotionPreset";
 import { cn } from "../utils/class-composer";
@@ -23,7 +23,10 @@ export const AnimatedNumber = forwardRef<HTMLSpanElement, AnimatedNumberProps>(
     const motionPreset = useMotionPreset();
     const prevValueRef = useRef<number>(value);
     const direction = value >= prevValueRef.current ? 1 : -1;
-    prevValueRef.current = value;
+
+    useEffect(() => {
+      prevValueRef.current = value;
+    }, [value]);
 
     const formatted = format ? format(value) : String(value);
     const chars = Array.from(formatted);
