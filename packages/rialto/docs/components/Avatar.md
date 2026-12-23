@@ -16,7 +16,7 @@ Image, initials, and a generic person icon, in that order of preference. A `src`
 
 ## Accessibility
 
-- The wrapper carries `aria-label` from `alt`, else `name`; the image `alt` follows the same rule. With neither, the image `alt` is empty and the wrapper has no name.
+- When showing an image, the native `<img>` carries `alt` from `alt`, else `name`. When showing initials or the fallback icon, that element carries `role="img"` and `aria-label` from `alt`, else `name` (an unlabeled fallback icon stays `aria-hidden`). The outer wrapper carries no roleless `aria-label`, and any status LED stays a sibling `role="img"`.
 - The status LED has `role="img"` and its label is the status word, so `online` is announced.
 - The status is also shown by a colour dot; the word is the non-colour cue for screen readers only. Sighted users rely on colour, so say the state in text nearby when it matters.
 - Not interactive: no focus stop or keyboard map. Wrap it in a button or link when it should be clickable.
@@ -40,5 +40,4 @@ Image, initials, and a generic person icon, in that order of preference. A `src`
 
 ## Gaps
 
-- The wrapper is a `div` with `aria-label` but no role, so some screen readers ignore the label. Prefer a visible name beside it.
 - No `title` or tooltip with the full name.
