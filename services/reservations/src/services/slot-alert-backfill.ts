@@ -9,6 +9,7 @@ import {
 } from "@mbe/types";
 import { prisma } from "./database.js";
 import { holdService, type CreateHoldResult } from "./hold.js";
+import { releaseExpiringHolds } from "./hold-expiry.js";
 import { serviceLog } from "./service-log.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 import { buildSlotAlertClaimUrl } from "../notifications/manage-url.js";
@@ -138,6 +139,7 @@ export interface PeekedHoldSlot {
   startTime: string;
   partySize: number;
   sessionId: string;
+  expiresAt?: Date;
 }
 
 export interface SlotAlertNotificationPayload {
@@ -168,6 +170,7 @@ export interface SlotAlertServiceDeps {
   getHoldById(holdId: string): Promise<ReservationHold | null>;
   peekHold(holdId: string): Promise<PeekedHoldSlot | null>;
   releaseHold(holdId: string, sessionId: string): Promise<boolean>;
+  voidHoldDeposit?: (holdId: string, venueId: string) => Promise<boolean>;
   scheduleExpiry?: (input: { alertId: string; venueId: string; delayMs: number }) => Promise<void>;
   sendEmail?: (input: { to: string; subject: string; html: string }) => Promise<void>;
   sendSms?: (input: { to: string; body: string }) => Promise<void>;
@@ -348,6 +351,7 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     getHoldById,
     peekHold,
     releaseHold,
+    voidHoldDeposit = async () => true,
     scheduleExpiry,
     sendEmail,
     sendSms,
@@ -582,13 +586,42 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     }
 
     const holdSlot = existing.holdId ? await peekHold(existing.holdId) : null;
+    if (holdSlot?.expiresAt && holdSlot.expiresAt > currentNow) {
+      if (scheduleExpiry) {
+        const delayMs = Math.max(0, holdSlot.expiresAt.getTime() - currentNow.getTime());
+        try {
+          await scheduleExpiry({ alertId: existing.id, venueId, delayMs });
+        } catch (err) {
+          serviceLog().warn(
+            { err, alertId: existing.id, venueId },
+            "slot-alert expiry reschedule failed"
+          );
+        }
+      }
+      return { expired: false, cascaded: false };
+    }
+
     const expired = await store.markExpired(existing.id);
     if (!expired) {
       return { expired: false, cascaded: false };
     }
 
     if (holdSlot) {
-      await releaseHold(holdSlot.id, holdSlot.sessionId).catch(() => false);
+      let depositReleased = false;
+      try {
+        depositReleased = await voidHoldDeposit(holdSlot.id, venueId);
+      } catch (err) {
+        serviceLog().warn(
+          { err, alertId: existing.id, holdId: holdSlot.id, venueId },
+          "could not release deposit of expired slot-alert hold"
+        );
+      }
+      // Only delete the hold row once its deposit (if any) is voided: a deposit is visible
+      // to its venue under RLS only through its hold row, so keeping an expired hold lets
+      // cleanupExpired() retry instead of stranding an authorised Stripe intent (ADR-040).
+      if (depositReleased) {
+        await releaseHold(holdSlot.id, holdSlot.sessionId).catch(() => false);
+      }
     }
 
     const startTime = existing.offeredStartTime?.toISOString() ?? holdSlot?.startTime;
@@ -634,7 +667,7 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     if (alert.status !== "NOTIFIED") {
       return { ok: false, reason: "expired" };
     }
-    if (!alert.holdId || (alert.expiresAt && alert.expiresAt <= currentNow)) {
+    if (!alert.holdId) {
       await handleAlertExpiry(venueId, alert.id, currentNow).catch(() => undefined);
       return { ok: false, reason: "expired" };
     }
@@ -727,6 +760,7 @@ export function createDefaultSlotAlertService(
           startTime: true,
           partySize: true,
           sessionId: true,
+          expiresAt: true,
         },
       });
       if (!hold) return null;
@@ -738,9 +772,12 @@ export function createDefaultSlotAlertService(
         startTime: hold.startTime.toISOString(),
         partySize: hold.partySize,
         sessionId: hold.sessionId,
+        expiresAt: hold.expiresAt,
       };
     },
     releaseHold: (holdId, sessionId) => holdService.release(holdId, sessionId),
+    voidHoldDeposit: async (holdId, venueId) =>
+      (await releaseExpiringHolds([{ id: holdId, venueId }])).includes(holdId),
     scheduleExpiry,
     sendEmail: dispatcher ? (input) => dispatcher.sendClosureEmail(input) : undefined,
     sendSms: smsAdapter
