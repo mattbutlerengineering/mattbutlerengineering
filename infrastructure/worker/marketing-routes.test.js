@@ -122,7 +122,7 @@ describe("edge router marketing status", () => {
 
   it("leaves other apps alone", async () => {
     const env = envWith(html("<html>SPA</html>"));
-    const res = await get("/hospitality/anything", env);
+    const res = await get("/hospitality/", env);
     expect(res.status).toBe(200);
   });
 });
