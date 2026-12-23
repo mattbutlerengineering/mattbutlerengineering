@@ -12,7 +12,10 @@ const CONFIG_SOURCE = readFileSync(
   resolve(FIXTURES, "playwright-config-commented-ratio.txt"),
   "utf8"
 );
-const LIVE_CONFIG = readFileSync(resolve(ROOT, "apps/rialto-web/playwright.config.ts"), "utf8");
+const LIVE_CONFIG = readFileSync(
+  resolve(ROOT, "apps/rialto-web/playwright.visual.config.ts"),
+  "utf8"
+);
 const MODULE_SOURCE = readFileSync(resolve(ROOT, "scripts/visual-tolerance.mjs"), "utf8");
 const REPORT_SOURCE = readFileSync(resolve(ROOT, "scripts/visual-diff-report.mjs"), "utf8");
 

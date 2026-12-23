@@ -12,6 +12,10 @@ import { defineConfig, devices } from "@playwright/test";
  * Baselines are not tracked, and merging an intentional change approves it.
  * For a local before/after, run test:visual:update on the base branch first.
  */
+const BASE_URL = "http://localhost:6006";
+
+process.env.TZ = "UTC";
+
 export default defineConfig({
   testDir: "./src/test/visual",
   // Restrict to *.spec.ts — this dir also holds *.test.ts vitest unit tests
@@ -32,11 +36,14 @@ export default defineConfig({
   expect: {
     toHaveScreenshot: {
       maxDiffPixelRatio: 0.01,
+      animations: "disabled",
+      caret: "hide",
     },
   },
 
   use: {
-    baseURL: "http://localhost:6006",
+    baseURL: BASE_URL,
+    timezoneId: "UTC",
     screenshot: "off",
     video: "off",
   },
@@ -52,9 +59,10 @@ export default defineConfig({
   ],
 
   webServer: {
-    command: "pnpm exec storybook dev -p 6006 --no-open",
-    url: "http://localhost:6006",
+    command:
+      "pnpm exec storybook build --quiet && pnpm exec vite preview --outDir storybook-static --port 6006 --strictPort",
+    url: BASE_URL,
     reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
+    timeout: 180_000,
   },
 });

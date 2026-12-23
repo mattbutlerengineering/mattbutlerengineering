@@ -77,7 +77,7 @@ function resolveSubject(expression: string, source: string): string {
 
 /** The CSS selector that must perturb this subject, or `null` if unrecognised. */
 function selectorFor(expression: string): string | null {
-  if (/^page\.getByTestId\([\s\S]*\)$/.test(expression)) return "[data-testid]";
+  if (/^(?:page|sharedPage)\.getByTestId\([\s\S]*\)$/.test(expression)) return "[data-testid]";
   const locator = expression.match(/^page\.locator\(\s*(["'`])([^"'`]*)\1\s*\)$/);
   if (locator) return locator[2]!;
   return null;
@@ -201,7 +201,7 @@ describe("the perturbation config actually loads the CSS", () => {
   it("leaves the production config free of any perturbation branch", () => {
     // A production config that renders differently when an env var is set is a
     // production config that can be perturbed in silence.
-    const production = readFileSync(resolve(__dirname, "../playwright.config.ts"), "utf8");
+    const production = readFileSync(resolve(__dirname, "../playwright.visual.config.ts"), "utf8");
     expect(production).not.toContain("stylePath");
     expect(production).not.toContain("noise-floor-perturbation");
 

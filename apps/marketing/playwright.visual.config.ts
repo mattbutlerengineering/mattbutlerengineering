@@ -15,10 +15,13 @@ import baseConfig from "./playwright.config";
 
 const BASE_URL = "http://localhost:4176/";
 
+process.env.TZ = "UTC";
+
 export default defineConfig({
   ...baseConfig,
   testIgnore: [],
   testMatch: /visual\.spec\.ts$/,
+  workers: 1,
   snapshotPathTemplate: "{testDir}/screenshots/{arg}{ext}",
   expect: {
     toHaveScreenshot: {
@@ -32,6 +35,8 @@ export default defineConfig({
       // noise-floor-values: threshold=0 maxDiffPixels=304
       threshold: 0,
       maxDiffPixels: 304,
+      animations: "disabled",
+      caret: "hide",
     },
   },
   use: {

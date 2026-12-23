@@ -178,6 +178,7 @@ for (const { route } of pages) {
       // `/`'s Projects and Elsewhere reveal on scroll, and a fullPage shot never
       // scrolls: without this they baseline empty (review M2).
       await revealLazyContent(page);
+      await page.evaluate(() => document.fonts.ready);
       expect(unmockedApi, `${route} reached API requests no mock answered`).toEqual([]);
       // Every player must have settled into the same no-source state (its
       // media request was aborted above) before the shot.

@@ -76,7 +76,7 @@
     "clean": "turbo run clean && rm -rf node_modules",
     "changeset": "changeset",
     "version-packages": "changeset version",
-    "test:visual": "playwright test --config apps/rialto-web/playwright.config.ts",
+    "test:visual": "playwright test --config apps/rialto-web/playwright.visual.config.ts",
     "test:e2e:hospitality": "playwright test --config apps/hospitality/playwright.config.ts",
     "lighthouse": "lhci autorun",
     "size": "turbo run size",

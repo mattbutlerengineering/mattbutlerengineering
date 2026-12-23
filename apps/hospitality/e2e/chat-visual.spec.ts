@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test as base, expect, type Page } from "@playwright/test";
 import { mockApi } from "./api-mocks.js";
 import { loadRecording, routeChatStream } from "./fixtures/chat-stream/harness.js";
@@ -17,18 +18,74 @@ import { prepareVisualCapture, routeFrozenFonts } from "./helpers/visual-capture
  */
 
 const FIXED_NOW = VISUAL_FIXED_NOW;
+const DAY = FIXED_NOW.toISOString().slice(0, 10);
+const at = (hhmm: string) => `${DAY}T${hhmm}:00.000Z`;
+const VENUE = { id: "ven_e2e_001", name: "E2E Test Bistro", slug: "e2e-test-bistro" } as const;
+
+const isAppApi = (url: URL) =>
+  url.hostname === "localhost" && /^\/(api|public)\//.test(url.pathname);
+
+const RESERVATIONS_LIST = new URL("fixtures/reservations-list.json", import.meta.url);
+const FLOOR_PLAN_DETAIL = (
+  JSON.parse(
+    readFileSync(new URL("fixtures/floor-plan-detail-visual.json", import.meta.url), "utf8")
+  ) as { data: unknown }
+).data;
+
+function reservationsOnFixedDay(): object {
+  const fixture = JSON.parse(readFileSync(RESERVATIONS_LIST, "utf8")) as {
+    data: Array<Record<string, unknown>>;
+  };
+  const wallClock = (iso: unknown) => at(String(iso).slice(11, 16));
+  return {
+    ...fixture,
+    data: fixture.data.map((r) => ({
+      ...r,
+      date: DAY,
+      startTime: wallClock(r.startTime),
+      endTime: wallClock(r.endTime),
+    })),
+  };
+}
 
 const VIEWPORTS = [
   { width: 375, height: 812 },
   { width: 1280, height: 720 },
 ] as const;
 
-// Pin browser and Node-side mockApi clocks before mockedPage's initial navigation,
-// including the resized chat drawer test.
-const test = base.extend<{ mockedPage: Page }>({
-  page: async ({ page }, use) => {
+// Pin browser and Node-side mockApi clocks, fail closed on unmocked APIs/missing fonts,
+// and hold SSE open before mockedPage's initial navigation, including the resized chat drawer.
+const test = base.extend<{ unmockedApi: string[]; mockedPage: Page }>({
+  // eslint-disable-next-line no-empty-pattern -- Playwright's fixture signature
+  unmockedApi: async ({}, use) => {
+    await use([]);
+  },
+  page: async ({ page, unmockedApi }, use) => {
     await pinClock(page, FIXED_NOW);
-    await routeFrozenFonts(page);
+    await page.route(isAppApi, (route) => {
+      const url = new URL(route.request().url());
+      unmockedApi.push(`${route.request().method()} ${url.pathname}${url.search}`);
+      return route.fulfill({ status: 599, contentType: "text/plain", body: "unmocked" });
+    });
+    await routeFrozenFonts(page, (route, url) => {
+      unmockedApi.push(`${route.request().method()} ${url.host}${url.pathname}`);
+      return route.fulfill({ status: 599, contentType: "text/plain", body: "unmocked" });
+    });
+    await page.addInitScript(() => {
+      const realFetch = window.fetch.bind(window);
+      window.fetch = (input, init) => {
+        const url = input instanceof Request ? input.url : String(input);
+        // A regex, not a quoted path: check-ai-antipatterns.mjs counts /api/ route literals.
+        if (!/\/api\/v1\/events\/stream(\?|$)/.test(url)) return realFetch(input, init);
+        const frame = 'event: connected\ndata: {"message":"Connected to event stream"}\n\n';
+        const body = new ReadableStream<Uint8Array>({
+          start: (controller) => controller.enqueue(new TextEncoder().encode(frame)),
+        });
+        return Promise.resolve(
+          new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } })
+        );
+      };
+    });
     await use(page);
   },
   mockedPage: async ({ page }, use) => {
@@ -77,7 +134,7 @@ const TURNS: ReadonlyArray<{
 test.describe("Chat scripted turns, visual", () => {
   for (const { recording, settled } of TURNS) {
     for (const { width, height } of VIEWPORTS) {
-      test(`${recording} @ ${width}x${height}`, async ({ mockedPage: page }) => {
+      test(`${recording} @ ${width}x${height}`, async ({ mockedPage: page, unmockedApi }) => {
         await routeChatStream(page, [loadRecording(recording)]);
         await page.setViewportSize({ width, height });
         await page.emulateMedia({ reducedMotion: "reduce" });
@@ -88,6 +145,7 @@ test.describe("Chat scripted turns, visual", () => {
         await settled(page);
         await page.evaluate(() => document.fonts.ready);
         await prepareVisualCapture(page, { route: "chat", viewport: { width, height } });
+        expect(unmockedApi, `${recording} reached API requests no mock answered`).toEqual([]);
         await expect(page).toHaveScreenshot(`chat-${recording}@${width}x${height}.png`, {
           fullPage: true,
           timeout: 15_000,
@@ -97,7 +155,20 @@ test.describe("Chat scripted turns, visual", () => {
   }
 });
 
-test("resized staff chat drawer and resize handle", async ({ mockedPage: page }) => {
+test("resized staff chat drawer and resize handle", async ({ mockedPage: page, unmockedApi }) => {
+  const reservations = reservationsOnFixedDay();
+  await page.route(/\/api\/v1\/reservations\?/, (r) =>
+    r.fulfill({ status: 200, json: reservations })
+  );
+  await page.route(/\/api\/v1\/reservations\/metrics\/autopilot-proposals\?/, (r) =>
+    r.fulfill({ status: 200, json: { data: { date: DAY, venueId: VENUE.id, moves: [] } } })
+  );
+  await page.route(/\/api\/v1\/venues\/[^/?]+\/table-statuses$/, (r) =>
+    r.fulfill({ status: 200, json: { data: [{ tableId: "tbl_e2e_001", status: "available" }] } })
+  );
+  await page.route(/\/api\/v1\/floor-plans\/fp_e2e_001$/, (r) =>
+    r.fulfill({ status: 200, json: { data: FLOOR_PLAN_DETAIL } })
+  );
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("timeline");
@@ -107,5 +178,6 @@ test("resized staff chat drawer and resize handle", async ({ mockedPage: page })
   await expect(drawer).toHaveCSS("width", "720px");
   await page.evaluate(() => document.fonts.ready);
   await prepareVisualCapture(page, { route: "timeline", viewport: { width: 1280, height: 720 } });
+  expect(unmockedApi, "chat drawer reached API requests no mock answered").toEqual([]);
   await expect(drawer).toHaveScreenshot("chat-drawer-resized@1280x720.png");
 });

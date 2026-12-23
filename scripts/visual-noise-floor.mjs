@@ -111,10 +111,12 @@ export function appPaths(app) {
   }
   const dir = `apps/${app}`;
   return {
-    spec: `${dir}/e2e/visual.spec.ts`,
+    spec:
+      app === "hospitality"
+        ? `${dir}/e2e/visual.spec.ts ${dir}/e2e/chat-visual.spec.ts`
+        : `${dir}/e2e/visual.spec.ts`,
     screenshots: `${dir}/e2e/screenshots`,
-    config:
-      app === "rialto-web" ? `${dir}/playwright.config.ts` : `${dir}/playwright.visual.config.ts`,
+    config: `${dir}/playwright.visual.config.ts`,
     perturbedConfig: `${dir}/playwright.noise-floor.config.ts`,
     packageJson: `${dir}/package.json`,
   };

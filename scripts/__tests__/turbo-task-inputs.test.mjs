@@ -44,7 +44,7 @@ import { discoverPrismaServices } from "../discover-prisma-services.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const TURBO_BIN = join(ROOT, "node_modules", ".bin", "turbo");
-const PLAYWRIGHT_CONFIG = join(ROOT, "apps/rialto-web/playwright.config.ts");
+const PLAYWRIGHT_CONFIG = join(ROOT, "apps/rialto-web/playwright.visual.config.ts");
 const OWN_SOURCE = join(ROOT, "scripts/visual-tolerance.mjs");
 const OWN_README = join(ROOT, "scripts/README.md");
 // typecheck-covers-tests.test.mjs reads every package's tsconfig*.json.

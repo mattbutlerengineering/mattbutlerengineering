@@ -60,7 +60,7 @@ function keyPattern(key) {
  * @param {string} source
  * @returns {string|null}
  */
-function stripComments(source) {
+export function stripComments(source) {
   let out = "";
   let quote = null;
   for (let i = 0; i < source.length; i++) {
