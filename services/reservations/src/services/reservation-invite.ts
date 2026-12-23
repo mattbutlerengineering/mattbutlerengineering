@@ -112,7 +112,9 @@ type LiveInvite =
   | { kind: "gone" }
   | { kind: "missing" };
 
-/** Must run inside the venue context. Unknown: `missing`. Revoked, cancelled or past: `gone`. */
+const ENDED_RESERVATION_STATUSES = new Set(["CANCELLED", "COMPLETED", "NO_SHOW"]);
+
+/** Must run inside the venue context. Unknown: `missing`. Revoked, cancelled, completed, no-show or past: `gone`. */
 async function resolveLiveInvite(token: string, venueId: string, now: Date): Promise<LiveInvite> {
   const invite = await prisma.reservationInvite.findFirst({
     where: { tokenHash: hashInviteToken(token) },
@@ -130,7 +132,10 @@ async function resolveLiveInvite(token: string, venueId: string, now: Date): Pro
     },
   });
   if (!reservation?.venue) return { kind: "missing" };
-  if (reservation.status === "CANCELLED" || reservation.endTime.getTime() < now.getTime()) {
+  if (
+    ENDED_RESERVATION_STATUSES.has(reservation.status) ||
+    reservation.endTime.getTime() < now.getTime()
+  ) {
     return { kind: "gone" };
   }
   return {
@@ -143,8 +148,8 @@ async function resolveLiveInvite(token: string, venueId: string, now: Date): Pro
 
 /**
  * Resolves an invite token to its public view (The Invitation, #8662). Unknown or malformed
- * token: `missing`. Revoked, cancelled or past reservation: `gone`. RSVPs are first name and
- * status only (#8663).
+ * token: `missing`. Revoked, cancelled, completed, no-show or past reservation: `gone`. RSVPs are
+ * first name and status only (#8663).
  */
 export async function getInvitePublicView(
   token: string,
