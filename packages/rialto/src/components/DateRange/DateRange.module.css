@@ -220,3 +220,21 @@
     outline-color: CanvasText;
   }
 }
+
+/* Touch devices: month navigation buttons and day cells meet the 44px WCAG 2.5.8
+   target-size floor (ADR-054) while respecting max-inline-size: 100%;
+   mouse/trackpad density is untouched. */
+@media (pointer: coarse) {
+  .calendar {
+    --date-range-cell: 44px;
+  }
+
+  .navButton {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+
+  .day {
+    min-block-size: 44px;
+  }
+}

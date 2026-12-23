@@ -57,11 +57,25 @@ const toolGroupsSource = readFileSync(
   join(root, "services/agent/src/routes/gen-agent-tool-groups.ts"),
   "utf-8"
 );
+const tableStateMachineSource = readFileSync(
+  join(root, "services/reservations/src/services/table-state-machine.ts"),
+  "utf-8"
+);
 
 function parseStringArrayConst(source, name) {
   const match = source.match(new RegExp(`export const ${name}[^=]*=\\s*\\[([\\s\\S]*?)\\]`));
   if (!match) throw new Error(`Could not find ${name}`);
   return [...match[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+}
+
+function parseTableTransitions(source) {
+  const match = source.match(/const TABLE_TRANSITIONS[^=]*=\s*\{([\s\S]*?)\};/);
+  if (!match) throw new Error("Could not find TABLE_TRANSITIONS");
+  const transitions = {};
+  for (const entry of match[1].matchAll(/\b([A-Z]+)\s*:\s*\[([^\]]*)\]/g)) {
+    transitions[entry[1]] = [...entry[2].matchAll(/"([A-Z]+)"/g)].map((m) => m[1]);
+  }
+  return transitions;
 }
 
 describe("PROBE_PROMPTS", () => {
@@ -88,7 +102,7 @@ describe("PROBE_PROMPTS", () => {
     expect(confirmProbes).toEqual([
       {
         id: "table-status-confirm-cancelled",
-        prompt: "Mark any available table as dirty right now.",
+        prompt: "Update any available table's status to occupied right now.",
         expect: "confirm",
       },
     ]);
@@ -98,6 +112,20 @@ describe("PROBE_PROMPTS", () => {
       expect(p.prompt).not.toMatch(/\bwalk[- ]in\b/i);
       expect(p.prompt).not.toMatch(/\b(?:create|book|make)\b.*\breservation\b/i);
     }
+  });
+
+  it("uses a table status transition allowed by TABLE_TRANSITIONS (#13404)", () => {
+    const transitions = parseTableTransitions(tableStateMachineSource);
+    const confirmProbe = PROBE_PROMPTS.find((p) => p.id === "table-status-confirm-cancelled");
+    expect(confirmProbe).toBeDefined();
+
+    const match = confirmProbe.prompt.match(
+      /\b(available|occupied|dirty|ready)\b[\s\S]*?\b(?:to|as)\s+(available|occupied|dirty|ready)\b/i
+    );
+    expect(match).not.toBeNull();
+    const fromStatus = match[1].toUpperCase();
+    const toStatus = match[2].toUpperCase();
+    expect(transitions[fromStatus]).toContain(toStatus);
   });
 
   it("fits inside the cost ceiling", () => {

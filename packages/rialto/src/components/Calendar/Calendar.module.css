@@ -177,3 +177,27 @@
     outline-color: CanvasText;
   }
 }
+
+/* Touch devices: month navigation buttons and day cells meet the 44px WCAG 2.5.8
+   target-size floor (ADR-054) while shrinking inline if a card is narrower than
+   7 columns; mouse/trackpad density is untouched. */
+@media (pointer: coarse) {
+  .calendar {
+    max-inline-size: 100%;
+  }
+
+  .navButton {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+
+  .weekdays,
+  .week {
+    grid-template-columns: repeat(7, minmax(0, 44px));
+  }
+
+  .day {
+    inline-size: 100%;
+    min-block-size: 44px;
+  }
+}
