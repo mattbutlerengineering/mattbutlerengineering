@@ -50,6 +50,13 @@ const execFileAsync = promisify(execFile);
 export const COMMIT_DATE_CONCURRENCY = 8;
 
 /**
+ * Maximum number of refs deleted in a single `git push origin --delete` call.
+ * Cuts the 58 sequential pushes (~65 s) seen in run 51295434909 down to 3
+ * while keeping per-ref fallback cheap if one ref in a batch fails.
+ */
+export const DELETE_BATCH_SIZE = 25;
+
+/**
  * Ref root. Milestone 5 of the run's breakdown probes whether a custom
  * namespace (`refs/visual-diffs/…`) is pushable under `GITHUB_TOKEN`; if it
  * is, flipping this one constant to `"refs"` is the whole change. Deliberately
@@ -530,6 +537,51 @@ function deleteRef(name) {
   }
 }
 
+function deleteRefBatch(names) {
+  execFileSync(
+    "git",
+    ["push", "origin", "--delete", ...names.map((name) => `${REF_ROOT}/${name}`)],
+    { encoding: "utf8" }
+  );
+}
+
+/**
+ * Delete refs in bounded batches with per-ref fallback on batch failure so a
+ * single rejected or already-absent ref never hides outcomes for its peers.
+ *
+ * @param {readonly string[]} names
+ * @param {{
+ *   batchSize?: number,
+ *   deleteBatch?: (batch: string[]) => void,
+ *   deleteSingle?: (name: string) => { name: string, outcome: string, error?: string },
+ * }} [options]
+ * @returns {Array<{ name: string, outcome: string, error?: string }>}
+ */
+export function deleteRefs(
+  names,
+  { batchSize = DELETE_BATCH_SIZE, deleteBatch = deleteRefBatch, deleteSingle = deleteRef } = {}
+) {
+  if (names.length === 0) return [];
+  const size = Math.max(1, Math.trunc(batchSize) || 1);
+  const outcomes = [];
+
+  for (let i = 0; i < names.length; i += size) {
+    const batch = names.slice(i, i + size);
+    if (batch.length === 1) {
+      outcomes.push(deleteSingle(batch[0]));
+      continue;
+    }
+    try {
+      deleteBatch(batch);
+      for (const name of batch) outcomes.push({ name, outcome: "deleted" });
+    } catch {
+      for (const name of batch) outcomes.push(deleteSingle(name));
+    }
+  }
+
+  return outcomes;
+}
+
 /**
  * Pure: the human-readable verdict for one sweep.
  *
@@ -612,8 +664,8 @@ async function main() {
 
   // Delete FIRST, then report — the summary is a record of what happened, and
   // the two must not be able to disagree.
-  const diffOutcomes = dryRun ? [] : diffPlan.toDelete.map((ref) => deleteRef(ref.name));
-  const baselineOutcomes = dryRun ? [] : baselinePlan.toDelete.map((ref) => deleteRef(ref.name));
+  const diffOutcomes = dryRun ? [] : deleteRefs(diffPlan.toDelete.map((ref) => ref.name));
+  const baselineOutcomes = dryRun ? [] : deleteRefs(baselinePlan.toDelete.map((ref) => ref.name));
 
   const diffVerdict = formatSweepSummary(diffPlan, dryRun, diffOutcomes);
   const baselineVerdict = formatSweepSummary(
