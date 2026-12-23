@@ -30,9 +30,10 @@ describe("workflow-lint.yml actionlint pin (ADR-064, #12089)", () => {
     expect(WORKFLOW).toContain('-version | head -n 1 | grep -Fx "$ACTIONLINT_VERSION"');
   });
 
-  it("runs on every PR to main (no path filter) and never floats to latest", () => {
+  it("runs on every PR to main (no path filter), supports workflow_dispatch, and never floats to latest", () => {
     const trigger = WORKFLOW.slice(WORKFLOW.indexOf("\non:"), WORKFLOW.indexOf("\nconcurrency:"));
     expect(trigger).toContain("branches: [main]");
+    expect(trigger).toContain("workflow_dispatch:");
     expect(trigger).not.toMatch(/paths(-ignore)?:/);
     expect(WORKFLOW).not.toMatch(/releases\/latest/);
     expect(WORKFLOW).not.toMatch(/rhysd\/actionlint@/);

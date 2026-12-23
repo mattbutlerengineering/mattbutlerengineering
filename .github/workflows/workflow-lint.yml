@@ -10,9 +10,13 @@ name: Workflow lint
 on:
   pull_request:
     branches: [main]
+  # ADR-074 (#13167): GITHUB_TOKEN-authored PRs never trigger pull_request
+  # workflows, so ci.yml's e2e-dispatch job dispatches this workflow on the
+  # branch to satisfy the required `actionlint` check.
+  workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:

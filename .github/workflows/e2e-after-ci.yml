@@ -1,8 +1,9 @@
 name: E2E After CI
 
-# Starts the E2E suites (e2e.yml) in parallel with CI as soon as a pull_request
-# CI run is requested (not after CI completes), cutting ~8-10 min of serial
-# wait from every app/service PR while runner queue wait is ~0.1m.
+# Starts the E2E suites (e2e.yml) only after a pull_request CI run completes
+# with success (ADR-074, #13166; parent #10009/#13171). Triggering on
+# `requested` overlapped multi-shard E2E runs with CI and saturated the
+# 20-runner cap (PR CI p90 hit 31.2 min on 2026-12-22).
 #
 # Security: `workflow_run` workflows run from the DEFAULT branch with secrets
 # and a write token, so this one must never check out, build or run PR code.
@@ -22,12 +23,12 @@ name: E2E After CI
 # fires no `workflow_run` at all, so ci.yml's own `e2e-dispatch` job starts
 # E2E for every dispatched CI run instead.
 #
-# No job here waits for CI: the trigger fires when CI is requested.
+# No job here waits for CI: the trigger fires when CI has completed.
 
 on:
   workflow_run:
     workflows: [CI]
-    types: [requested]
+    types: [completed]
 
 permissions: {}
 
@@ -35,6 +36,7 @@ jobs:
   dispatch:
     name: Dispatch advisory E2E
     if: >-
+      github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.actor.login != 'dependabot[bot]'
@@ -164,6 +166,7 @@ jobs:
   exempt:
     name: Publish exempt Hospitality E2E status
     if: >-
+      github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'pull_request' &&
       (github.event.workflow_run.head_repository.full_name != github.repository ||
       github.event.workflow_run.actor.login == 'dependabot[bot]')

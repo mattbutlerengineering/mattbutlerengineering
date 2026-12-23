@@ -249,6 +249,13 @@ jobs:
           node-version: 22
           cache: pnpm
 
+      # ADR-074 (#13166): dispatched E2E runs execute on the PR branch, not
+      # refs/pull/N/merge. Ephemerally merge origin/main before install so E2E
+      # validates the same combined tree as CI and fails fast on conflicts.
+      - name: Merge origin/main into PR head (match CI merge ref)
+        if: inputs.head_sha != ''
+        run: node scripts/merge-origin-main.mjs
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -681,6 +688,10 @@ jobs:
           node-version: 22
           cache: pnpm
 
+      - name: Merge origin/main into PR head (match CI merge ref)
+        if: inputs.head_sha != ''
+        run: node scripts/merge-origin-main.mjs
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -788,6 +799,10 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+
+      - name: Merge origin/main into PR head (match CI merge ref)
+        if: inputs.head_sha != ''
+        run: node scripts/merge-origin-main.mjs
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

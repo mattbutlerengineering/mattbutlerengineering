@@ -184,3 +184,13 @@ describe("two dispatches for one SHA end on the second run's status (#11272 case
     expect(publish.run).toContain("result=pending");
   });
 });
+
+describe("dispatched CI runs also dispatch workflow-lint.yml (ADR-074, #13167)", () => {
+  it("dispatches workflow-lint.yml on the branch when an open PR is found", () => {
+    const step = getStep(job, "Dispatch workflow-lint.yml on the branch");
+    expect(step).not.toBeNull();
+    expect(step.if).toContain("!cancelled()");
+    expect(step.if).toContain("steps.pr.outputs.number != ''");
+    expect(step.run).toContain('gh workflow run workflow-lint.yml --repo "$REPO" --ref "$BRANCH"');
+  });
+});

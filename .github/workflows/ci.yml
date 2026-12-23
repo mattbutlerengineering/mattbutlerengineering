@@ -80,6 +80,7 @@ jobs:
       has_container_changes: ${{ steps.filter.outputs.has_container_changes }}
       has_worker: ${{ steps.filter.outputs.has_worker }}
       has_backend: ${{ steps.filter.outputs.has_backend }}
+      has_dep_changes: ${{ steps.filter.outputs.has_dep_changes }}
       dep_sync_scope: ${{ steps.dep-sync-scope.outputs.scope }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
@@ -183,6 +184,16 @@ jobs:
             infrastructure/worker/
             .github/workflows/ci.yml
           )
+          # Dependency audit inputs (ADR-074, #13166): scoped on pull_request
+          # so upstream advisories do not halt unrelated code PRs. Non-PR events
+          # (push to main, merge_group, workflow_dispatch) always run it.
+          DEP_AUDIT_PATHS=(
+            pnpm-lock.yaml
+            pnpm-workspace.yaml
+            ':(glob)**/package.json'
+            patches/
+            .npmrc
+          )
           # Weekly rescan (#12393): only Container Checks runs, whatever
           # changed. Every other scope is false so no test, deploy or
           # migration job starts on the scheduled run.
@@ -192,13 +203,17 @@ jobs:
               echo "has_backend=false"
               echo "has_rialto=false"
               echo "has_worker=false"
+              echo "has_dep_changes=false"
               echo "has_container_changes=true"
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [ "$EVENT_NAME" != "pull_request" ]; then
-            echo "has_code=true" >> "$GITHUB_OUTPUT"
-            echo "has_backend=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "has_code=true"
+              echo "has_backend=true"
+              echo "has_dep_changes=true"
+            } >> "$GITHUB_OUTPUT"
             # `Container Checks` ran on EVERY push to main while the
             # pull_request arm has always scoped it. Measured 2026-12-15 over
             # the 700 newest main commits (8.85 d, 79.1 commits/day): only 37,
@@ -361,6 +376,13 @@ jobs:
             echo "has_backend=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_backend=false" >> "$GITHUB_OUTPUT"
+          fi
+          # Dependency audit scope on pull_request (ADR-074, #13166).
+          DEP_CHANGES=$(git diff --name-only --no-renames "origin/$BASE_REF"...HEAD -- "${DEP_AUDIT_PATHS[@]}" | wc -l | tr -d ' ')
+          if [ "$DEP_CHANGES" -gt 0 ]; then
+            echo "has_dep_changes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_dep_changes=false" >> "$GITHUB_OUTPUT"
           fi
           CODE_CHANGES=$(git diff --name-only --no-renames "origin/$BASE_REF"...HEAD -- . ':!*.md' ':!docs/' ':!*.png' ':!.gitignore' ':!LICENSE' | wc -l | tr -d ' ')
           if [ "$CODE_CHANGES" -gt 0 ]; then
@@ -1149,6 +1171,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Run pnpm audit (network-resilient)
+        if: ${{ !cancelled() && needs.prepare.outputs.has_dep_changes == 'true' }}
         # #4993: `pnpm audit --audit-level=high` lives in its own step, not
         # inside `repo-audit`'s chain, specifically so this outer retry loop
         # wraps ONLY the network-dependent registry call — never masking a
@@ -1437,36 +1460,16 @@ jobs:
         env:
           DATABASE_URL: postgresql://rls_owner:rls_owner_ci_pw@localhost:5432/rls_scratch
         run: |
-          set -o pipefail
+          set -euo pipefail
+          mapfile -t SUITES < <(node scripts/discover-rls-integration-suites.mjs)
+          if [ "${#SUITES[@]}" -eq 0 ]; then
+            echo "::error::No DATABASE_URL-gated integration suites discovered"
+            exit 1
+          fi
+          echo "Running ${#SUITES[@]} DATABASE_URL-gated integration suites:"
+          printf '  %s\n' "${SUITES[@]}"
           pnpm --filter @mbe/reservations-service exec vitest run \
-            src/routes/rls-owner-enforcement.integration.test.ts \
-            src/routes/rls-app-reservations.integration.test.ts \
-            src/routes/rls-isolation.integration.test.ts \
-            src/services/lapsed-guest-cron.rls.integration.test.ts \
-            src/routes/rls-route-sweep.integration.test.ts \
-            src/routes/rls-venue-resolution.integration.test.ts \
-            src/services/availability-snapshot.integration.test.ts \
-            src/services/venue-share-lock.integration.test.ts \
-            src/services/time-upgrade-authorization.integration.test.ts \
-            src/services/time-upgrade-matcher.integration.test.ts \
-            src/services/availability-conflict.integration.test.ts \
-            src/services/availability-conflict-series.integration.test.ts \
-            src/services/closure-impact.integration.test.ts \
-            src/services/availability-undo-order.integration.test.ts \
-            src/services/closure-notice-refund.integration.test.ts \
-            src/services/series-edit-carry.integration.test.ts \
-            src/services/closure-reopen-date.integration.test.ts \
-            src/services/availability-day-scope.integration.test.ts \
-            src/services/floor-plan-lifecycle.integration.test.ts \
-            src/services/floor-plan-proposal.integration.test.ts \
-            src/services/bookable-tables.integration.test.ts \
-            src/services/venue-delete-availability-cascade.integration.test.ts \
-            src/services/date-rule-section-migration.integration.test.ts \
-            src/services/round-table-shape-migration.integration.test.ts \
-            src/services/section-closure-delete.integration.test.ts \
-            src/services/holiday-decision.integration.test.ts \
-            src/scripts/collapse-day-named-schedules.integration.test.ts \
-            src/services/availability-fold-migration.integration.test.ts \
+            "${SUITES[@]}" \
             --reporter=default --reporter=json --outputFile=rls-integration-results.json
 
       # `describe.skipIf` reports as a file-level PASS when its guard is
@@ -2190,6 +2193,18 @@ jobs:
             -f state=success \
             -f context="Hospitality E2E" \
             -f description="Hospitality E2E skipped: Dependabot branch has no secrets"
+      # ADR-074 (#13167): GITHUB_TOKEN-authored PRs never fire pull_request
+      # workflows, so workflow-lint.yml (required `actionlint` check) is
+      # dispatched here on the branch alongside E2E.
+      - name: Dispatch workflow-lint.yml on the branch
+        if: ${{ !cancelled() && steps.pr.outputs.number != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          gh workflow run workflow-lint.yml --repo "$REPO" --ref "$BRANCH" ||
+            echo "::warning::Could not dispatch workflow-lint.yml on $BRANCH"
       # #11688: a run dispatched by GITHUB_TOKEN fires no workflow_run, so
       # auto-merge.yml, which refused while CI Gate was pending, is asked again
       # from here. `--ref main`: never this branch's copy of that workflow.

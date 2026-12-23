@@ -15,15 +15,16 @@ const E2E = loadWorkflow("e2e.yml");
 const dispatch = getJob(DISPATCHER, "dispatch");
 
 describe("e2e-after-ci.yml dispatcher", () => {
-  it("triggers when CI runs are requested so E2E overlaps CI instead of running serially", () => {
+  it("triggers after CI completes so E2E does not starve CI Gate of runners (ADR-074)", () => {
     expect(Object.keys(DISPATCHER.on)).toEqual(["workflow_run"]);
     expect(DISPATCHER.on.workflow_run.workflows).toEqual(["CI"]);
-    expect(DISPATCHER.on.workflow_run.types).toEqual(["requested"]);
+    expect(DISPATCHER.on.workflow_run.types).toEqual(["completed"]);
   });
 
-  it("runs only for a pull_request CI run from this repo (non-Dependabot)", () => {
+  it("runs only for a successful pull_request CI run from this repo (non-Dependabot)", () => {
     expect(normalise(dispatch.if)).toBe(
-      "github.event.workflow_run.event == 'pull_request' && " +
+      "github.event.workflow_run.conclusion == 'success' && " +
+        "github.event.workflow_run.event == 'pull_request' && " +
         "github.event.workflow_run.head_repository.full_name == github.repository && " +
         "github.event.workflow_run.actor.login != 'dependabot[bot]'"
     );
@@ -73,7 +74,8 @@ describe("e2e-after-ci.yml exempt job (required Hospitality E2E status, #9834)",
 
   it("covers exactly the PRs the dispatcher skips: forks and Dependabot", () => {
     expect(normalise(exempt.if)).toBe(
-      "github.event.workflow_run.event == 'pull_request' && " +
+      "github.event.workflow_run.conclusion == 'success' && " +
+        "github.event.workflow_run.event == 'pull_request' && " +
         "(github.event.workflow_run.head_repository.full_name != github.repository || " +
         "github.event.workflow_run.actor.login == 'dependabot[bot]')"
     );

@@ -295,6 +295,27 @@ describe("check-adr command", () => {
     expect(out).toContain('"date"');
   });
 
+  it("accepts proposed and provisional statuses to match docs/adr/README.md", async () => {
+    setupCorpus([
+      {
+        file: "ADR-001-proposed.md",
+        id: "ADR-001",
+        title: "Proposed Decision",
+        status: "proposed",
+        date: "2026-01-01",
+      },
+      {
+        file: "ADR-002-provisional.md",
+        id: "ADR-002",
+        title: "Provisional Decision",
+        status: "provisional",
+        date: "2026-01-02",
+      },
+    ]);
+
+    await expect(runCheckAdr()).resolves.toBeUndefined();
+  });
+
   it("reports an invalid status", async () => {
     setupCorpus([
       {

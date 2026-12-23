@@ -79,6 +79,8 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-071](ADR-071-every-concept-wears-its-own-sticker-one-icon-language-in-the-app.md)  | Every Concept Wears Its Own Sticker, One Icon Language in the App                                | active                        | 2026-12-15 |
 | [ADR-072](ADR-072-controls-keep-one-quiet-line-icon-style-concepts-wear-stickers.md)    | Controls Keep One Quiet Line-Icon Style; Concepts Wear Stickers                                  | active                        | 2026-12-15 |
 | [ADR-073](ADR-073-joined-controls-share-a-surface-contract.md)                          | Joined Controls Share a Surface Contract                                                         | active                        | 2026-12-22 |
+| [ADR-074](ADR-074-required-ci-and-e2e-are-staged-and-test-the-merged-tree.md)           | Required CI and E2E Are Staged and Test the Merged Tree                                          | active                        | 2026-12-22 |
+| [ADR-075](ADR-075-batched-merge-serialization-over-nonstrict-burst-merges.md)           | Batched Merge Serialization Over Non-Strict Burst Merges                                         | proposed                      | 2026-12-22 |
 
 ## Format
 

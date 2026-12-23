@@ -18,7 +18,7 @@ interface AdrFields {
   prohibited_patterns?: unknown;
 }
 
-const VALID_STATUSES = ["active", "superseded", "deprecated"];
+const VALID_STATUSES = ["active", "proposed", "provisional", "superseded", "deprecated"];
 const REQUIRED_FIELDS = ["id", "title", "status", "date"] as const;
 const ID_PATTERN = /^ADR-\d{3}$/;
 const README_ROW_PATTERN = /\[(ADR-\d+)\]\(([^)]+)\)/g;
