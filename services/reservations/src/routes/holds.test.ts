@@ -11,10 +11,17 @@ const holdService = {
   getById: vi.fn(),
   getVenueId: vi.fn(),
   getBySessionId: vi.fn(),
+  peekSlot: vi.fn(),
   release: vi.fn(),
   cleanupExpired: vi.fn(),
   maybeCleanup: vi.fn(),
 } as unknown as DomainServices["holdService"];
+
+const depositService = {
+  getById: vi.fn(),
+  getByHoldId: vi.fn(),
+  refund: vi.fn(),
+} as unknown as DomainServices["depositService"];
 
 // Mock the confirm-hold orchestrator
 vi.mock("../services/confirm-hold.js", () => ({
@@ -184,7 +191,7 @@ describe("Hold Routes", () => {
     process.env.AUTH_AUTHORITY = "https://test.auth0.com";
     process.env.AUTH_AUDIENCE = "https://api.example.com";
     process.env.AUTH_BYPASS_IN_TESTS = "true";
-    app = await buildApp({ logger: false, services: { holdService } });
+    app = await buildApp({ logger: false, services: { holdService, depositService } });
     await app.ready();
     ({ nextTest } = perTestClientIp(app));
   });
@@ -199,6 +206,9 @@ describe("Hold Routes", () => {
     vi.mocked(holdService.maybeCleanup).mockResolvedValue(false);
     // Every hold in this file belongs to venue-123 unless a test says otherwise.
     vi.mocked(holdService.getVenueId).mockResolvedValue("venue-123");
+    vi.mocked(holdService.peekSlot).mockResolvedValue(null);
+    vi.mocked(depositService.getByHoldId).mockResolvedValue(null);
+    vi.mocked(depositService.getById).mockResolvedValue(null);
   });
 
   afterAll(async () => {
@@ -520,6 +530,68 @@ describe("Hold Routes", () => {
 
       expect(response.statusCode).toBe(404);
     });
+
+    it("voids an attached hold deposit before releasing the hold (#13273)", async () => {
+      vi.mocked(holdService.peekSlot).mockResolvedValueOnce({
+        venueId: "venue-123",
+        serviceDate: "2024-02-15",
+        startTime: new Date("2024-02-15T18:00:00.000Z"),
+      });
+      vi.mocked(depositService.getByHoldId).mockResolvedValueOnce({
+        id: "dep-1",
+        reservationId: null,
+        status: "held",
+      } as never);
+      vi.mocked(depositService.getById).mockResolvedValueOnce({
+        id: "dep-1",
+        reservationId: null,
+        status: "held",
+      } as never);
+      vi.mocked(depositService.refund).mockResolvedValueOnce({
+        id: "dep-1",
+        status: "refunded",
+      } as never);
+      vi.mocked(holdService.release).mockResolvedValueOnce(true);
+
+      const response = await authInject({
+        method: "DELETE",
+        url: HOLD_URL,
+        headers: { "x-session-id": "session-abc" },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(depositService.getByHoldId).toHaveBeenCalledWith("hold-123");
+      expect(depositService.refund).toHaveBeenCalledWith("dep-1", { onlyUnlinked: true });
+      expect(holdService.release).toHaveBeenCalledWith("hold-123", "session-abc");
+    });
+
+    it("keeps the hold row when voiding its attached deposit fails (#13273)", async () => {
+      vi.mocked(holdService.peekSlot).mockResolvedValueOnce({
+        venueId: "venue-123",
+        serviceDate: "2024-02-15",
+        startTime: new Date("2024-02-15T18:00:00.000Z"),
+      });
+      vi.mocked(depositService.getByHoldId).mockResolvedValueOnce({
+        id: "dep-1",
+        reservationId: null,
+        status: "held",
+      } as never);
+      vi.mocked(depositService.getById).mockResolvedValueOnce({
+        id: "dep-1",
+        reservationId: null,
+        status: "held",
+      } as never);
+      vi.mocked(depositService.refund).mockRejectedValueOnce(new Error("Stripe down"));
+
+      const response = await authInject({
+        method: "DELETE",
+        url: HOLD_URL,
+        headers: { "x-session-id": "session-abc" },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(holdService.release).not.toHaveBeenCalled();
+    });
   });
 
   describe("POST /v1/holds/:id/confirm", () => {
@@ -556,8 +628,14 @@ describe("Hold Routes", () => {
           guestEmail: "john@example.com",
         },
         venueId: "venue-123",
+        voidDeposit: expect.any(Function),
         actor: { type: "staff", id: "auth0|user-123" },
       });
+      const confirmInput = vi.mocked(confirmHold).mock.calls[0]![0] as {
+        voidDeposit?: (depositId: string) => Promise<void>;
+      };
+      await confirmInput.voidDeposit?.("dep-1");
+      expect(depositService.getById).toHaveBeenCalledWith("dep-1");
     });
 
     // A manage token is signed with the guestEmail it was minted with, but a
