@@ -7274,6 +7274,30 @@
           "name": "onSortChange",
           "type": "((sort: { key: string; direction: SortDirection; }) => void) | undefined",
           "required": false
+        },
+        {
+          "name": "caption",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Table caption rendered in a native `<caption>` element"
+        },
+        {
+          "name": "captionHidden",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Visually hide the caption while keeping it available to screen readers"
+        },
+        {
+          "name": "aria-label",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Accessible name for the table when no visible caption or external heading is used"
+        },
+        {
+          "name": "aria-labelledby",
+          "type": "string | undefined",
+          "required": false,
+          "description": "ID of an element that labels the table"
         }
       ],
       "slots": [],
