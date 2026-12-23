@@ -180,6 +180,24 @@ describe("hospitality PR spec selection", () => {
     }
   });
 
+  it("maps hospitality visual-only configs and build scripts to core smoke only (#13225, #13232)", () => {
+    const coreSpecs = HOSPITALITY_CORE_SMOKE.map((s) => `e2e/${s}`).sort();
+    for (const path of [
+      "apps/hospitality/playwright.visual.config.ts",
+      "apps/hospitality/playwright.noise-floor.config.ts",
+      "apps/hospitality/scripts/check-chunk-coverage.mjs",
+    ]) {
+      const plan = selectSpecsForPaths([path]);
+      expect(plan.hospitality.mode, path).toBe("subset");
+      expect(plan.hospitality.shards, path).toEqual([1]);
+      expect(plan.hospitality.domains, path).toEqual(["core"]);
+      expect(plan.hospitality.specs, path).toEqual(coreSpecs);
+    }
+    expect(selectSpecsForPaths(["apps/hospitality/playwright.config.ts"]).hospitality.mode).toBe(
+      "full"
+    );
+  });
+
   it("maps visual-scroll.ts helper to availability domain only (#13176, #13213)", () => {
     const plan = selectSpecsForPaths(["apps/hospitality/e2e/helpers/visual-scroll.ts"]);
     expect(plan.hospitality.mode).toBe("subset");
@@ -280,6 +298,58 @@ describe("marketing and gen PR spec selection", () => {
     expect(plan.marketing.specs).toContain("e2e/status.spec.ts");
     expect(plan.marketing.specs).toContain("e2e/a11y.test.ts");
     expect(plan.marketing.specs).not.toContain("e2e/ai-health.spec.ts");
+  });
+
+  it("maps marketing visual-only specs, configs, and capture helpers to core smoke only (#13225, #13232)", () => {
+    const coreSpecs = MARKETING_CORE_SMOKE.map((s) => `e2e/${s}`).sort();
+    for (const path of [
+      "apps/marketing/e2e/visual.spec.ts",
+      "apps/marketing/playwright.visual.config.ts",
+      "apps/marketing/playwright.noise-floor.config.ts",
+      "apps/marketing/e2e/ui-quality.capture.ts",
+    ]) {
+      const plan = selectSpecsForPaths([path]);
+      expect(plan.marketing.mode, path).toBe("subset");
+      expect(plan.marketing.domains, path).toEqual(["core"]);
+      expect(plan.marketing.specs, path).toEqual(coreSpecs);
+    }
+    expect(selectSpecsForPaths(["apps/marketing/playwright.config.ts"]).marketing.mode).toBe(
+      "full"
+    );
+  });
+
+  it("maps marketing ai-health.ts to ai-health and status domains (#13225, #13232)", () => {
+    const plan = selectSpecsForPaths(["apps/marketing/src/data/ai-health.ts"]);
+    expect(plan.marketing.mode).toBe("subset");
+    expect(plan.marketing.domains).toEqual(["ai-health", "status"]);
+    expect(plan.marketing.specs).toContain("e2e/ai-health.spec.ts");
+    expect(plan.marketing.specs).toContain("e2e/status.spec.ts");
+    expect(plan.marketing.specs).toContain("e2e/a11y.test.ts");
+    expect(plan.marketing.specs).not.toContain("e2e/seo.spec.ts");
+    expect(plan.marketing.specs).not.toContain("e2e/observability-narrow.spec.ts");
+  });
+
+  it("maps marketing ai-health-trends.ts to ai-health and observability domains (#13225, #13232)", () => {
+    const plan = selectSpecsForPaths(["apps/marketing/src/data/ai-health-trends.ts"]);
+    expect(plan.marketing.mode).toBe("subset");
+    expect(plan.marketing.domains).toEqual(["ai-health", "observability"]);
+    expect(plan.marketing.specs).toContain("e2e/ai-health.spec.ts");
+    expect(plan.marketing.specs).toContain("e2e/observability-narrow.spec.ts");
+    expect(plan.marketing.specs).toContain("e2e/a11y.test.ts");
+    expect(plan.marketing.specs).not.toContain("e2e/status.spec.ts");
+    expect(plan.marketing.specs).not.toContain("e2e/seo.spec.ts");
+  });
+
+  it("maps marketing sitemap.xml and robots.txt to seo domain (#13225, #13232)", () => {
+    for (const path of ["apps/marketing/public/sitemap.xml", "apps/marketing/public/robots.txt"]) {
+      const plan = selectSpecsForPaths([path]);
+      expect(plan.marketing.mode, path).toBe("subset");
+      expect(plan.marketing.domains, path).toEqual(["seo"]);
+      expect(plan.marketing.specs, path).toContain("e2e/seo.spec.ts");
+      expect(plan.marketing.specs, path).toContain("e2e/a11y.test.ts");
+      expect(plan.marketing.specs, path).not.toContain("e2e/ai-health.spec.ts");
+      expect(plan.marketing.specs, path).not.toContain("e2e/status.spec.ts");
+    }
   });
 
   it("fails open to full marketing suite for shared layout or rialto edits", () => {
