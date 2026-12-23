@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import type { Venue } from "@mbe/types";
@@ -192,6 +192,30 @@ describe("DepositPolicyCard", () => {
     fireEvent.click(screen.getByRole("button", { name: /save deposit policy/i }));
 
     expect(await screen.findByText(/couldn't save deposit policy/i)).toBeVisible();
+  });
+
+  it("ignores synchronous double-taps on Save deposit policy before pending state commits and allows retry after failure", async () => {
+    let rejectFirst!: (reason?: unknown) => void;
+    const firstAttempt = new Promise<void>((_, reject) => {
+      rejectFirst = reject;
+    });
+    mutateAsync.mockImplementationOnce(() => firstAttempt).mockResolvedValueOnce(undefined);
+    renderCard({ depositEnabled: false });
+
+    fireEvent.click(screen.getByRole("button", { name: /standard peak protection/i }));
+    const saveBtn = screen.getByRole("button", { name: /save deposit policy/i });
+    act(() => {
+      saveBtn.click();
+      saveBtn.click();
+    });
+
+    expect(mutateAsync).toHaveBeenCalledTimes(1);
+
+    rejectFirst(new Error("Server error"));
+    await screen.findByText(/couldn't save deposit policy/i);
+
+    fireEvent.click(screen.getByRole("button", { name: /save deposit policy/i }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2));
   });
 
   it("handles 0-decimal currencies (JPY) without dividing or multiplying by 100 and rejects decimals", async () => {

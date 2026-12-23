@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
@@ -99,14 +99,17 @@ function usePauseSave(props: PauseOnlineDialogProps, draft: PauseDraft) {
   const refresh = useRefreshAvailability();
   const offerUndo = useAvailabilityUndo();
   const [failure, setFailure] = useState<Failure | null>(null);
+  const savingRef = useRef(false);
   const attempts = useSaveAttempts(state.config.availabilityBlocks, {
     reload: refresh,
     onLeave: onClose,
   });
 
   const save = async () => {
+    if (savingRef.current) return;
     const block = pauseOnlineBlock(draft, attempts.ruleId, today);
     if (!block) return;
+    savingRef.current = true;
     setFailure(null);
     attempts.record("", [block.id], [block.startsOn]);
     try {
@@ -136,6 +139,8 @@ function usePauseSave(props: PauseOnlineDialogProps, draft: PauseDraft) {
       attempts.failed(refused);
       // The version that lost must not be sent again; a pause that exists must show.
       if (exists || refused.kind === "version-conflict") refresh();
+    } finally {
+      savingRef.current = false;
     }
   };
   return { save, attempts, failure, pending: createOne.isPending };
