@@ -228,7 +228,7 @@ test.describe("Reservation time upgrades — tablet host & operator controls (#1
     const report = mockedPage.getByTestId("time-upgrade-pilot-report");
     await expect(report).toBeVisible();
     await expect(report.getByText("Preferred-time moves")).toBeVisible();
-    await expect(report.getByText("Direct fills")).toBeVisible();
+    await expect(report.getByText("Direct fills", { exact: true })).toBeVisible();
     await expect(report.getByText("Subsequent reservations")).toBeVisible();
     await expect(report.getByText("Total completed covers")).toBeVisible();
   });

@@ -1871,6 +1871,28 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
     })
   );
   route("**/api/v1/venues/*/time-upgrades/changes*", (route) => jsonOk(route, []));
+  route("**/api/v1/venues/*/time-upgrades/report*", (route) =>
+    jsonOk(route, {
+      venueId: "venue-1",
+      from: clock.day(),
+      to: clock.day(),
+      timeUpgradeMode: "DISABLED",
+      preferredTimeMatches: {
+        moved: 0,
+        observedMatch: 0,
+        observedNoMatch: 0,
+        noMatch: 0,
+        stale: 0,
+        skippedRecursion: 0,
+      },
+      directFills: 0,
+      subsequentReservations: 0,
+      completedCovers: { total: 0, upgraded: 0, direct: 0, subsequent: 0 },
+      authorizations: { active: 0, consumed: 0, withdrawn: 0, expired: 0 },
+      notifications: { pending: 0, processing: 0, sent: 0, failed: 0, cancelled: 0 },
+      byServiceDate: [],
+    })
+  );
 
   // The venue's public table map (#12719). Ordinary venues have it off, a successful answer that
   // sends the guest down the date, time, details flow. Left unrouted it reaches the network, fails
