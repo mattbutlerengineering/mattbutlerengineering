@@ -200,7 +200,9 @@ test.describe("The demo week (PRD: the demo runs as written)", () => {
       const first = GUEST_LINES[day]![0]!.split(" ")[0]!;
       await expect(drawer).toBeVisible();
       await expect(drawer.getByText(new RegExp(first))).toBeVisible();
-      await expect(drawer.getByRole("button", { name: "Schedules", exact: true })).toBeVisible();
+      await expect(
+        drawer.getByRole("button", { name: "Weekly schedules", exact: true })
+      ).toBeVisible();
 
       await page.keyboard.press("Escape");
       // The pinned clock stalls the drawer's exit by about 4-6 s (4.4 s before availability-scenario-ux).
