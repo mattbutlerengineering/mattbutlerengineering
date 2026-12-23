@@ -80,6 +80,7 @@ jobs:
       has_container_changes: ${{ steps.filter.outputs.has_container_changes }}
       has_worker: ${{ steps.filter.outputs.has_worker }}
       has_backend: ${{ steps.filter.outputs.has_backend }}
+      has_dep_changes: ${{ steps.filter.outputs.has_dep_changes }}
       dep_sync_scope: ${{ steps.dep-sync-scope.outputs.scope }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
@@ -183,6 +184,15 @@ jobs:
             infrastructure/worker/
             .github/workflows/ci.yml
           )
+          # Dependency inputs for Build's `Run pnpm audit (network-resilient)` step (#13166).
+          DEP_PATHS=(
+            pnpm-lock.yaml
+            pnpm-workspace.yaml
+            package.json
+            ':(glob)**/package.json'
+            patches/
+            .npmrc
+          )
           # Weekly rescan (#12393): only Container Checks runs, whatever
           # changed. Every other scope is false so no test, deploy or
           # migration job starts on the scheduled run.
@@ -190,6 +200,7 @@ jobs:
             {
               echo "has_code=false"
               echo "has_backend=false"
+              echo "has_dep_changes=false"
               echo "has_rialto=false"
               echo "has_worker=false"
               echo "has_container_changes=true"
@@ -320,6 +331,7 @@ jobs:
               fi
             fi
             echo "has_worker=$HAS_WORKER" >> "$GITHUB_OUTPUT"
+            echo "has_dep_changes=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # Edge router workerd bundle smoke test (#13109).
@@ -361,6 +373,14 @@ jobs:
             echo "has_backend=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_backend=false" >> "$GITHUB_OUTPUT"
+          fi
+          # Scope Build's `Run pnpm audit` on pull requests to dependency inputs (#13166);
+          # push to main, merge_group, and workflow_dispatch stay unconditional above.
+          DEP_CHANGES=$(git diff --name-only --no-renames "origin/$BASE_REF"...HEAD -- "${DEP_PATHS[@]}" | wc -l | tr -d ' ')
+          if [ "$DEP_CHANGES" -gt 0 ]; then
+            echo "has_dep_changes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_dep_changes=false" >> "$GITHUB_OUTPUT"
           fi
           CODE_CHANGES=$(git diff --name-only --no-renames "origin/$BASE_REF"...HEAD -- . ':!*.md' ':!docs/' ':!*.png' ':!.gitignore' ':!LICENSE' | wc -l | tr -d ' ')
           if [ "$CODE_CHANGES" -gt 0 ]; then
@@ -1149,6 +1169,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Run pnpm audit (network-resilient)
+        if: needs.prepare.outputs.has_dep_changes == 'true'
         # #4993: `pnpm audit --audit-level=high` lives in its own step, not
         # inside `repo-audit`'s chain, specifically so this outer retry loop
         # wraps ONLY the network-dependent registry call — never masking a

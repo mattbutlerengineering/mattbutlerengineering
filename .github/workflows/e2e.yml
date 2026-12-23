@@ -226,6 +226,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Merge origin/main into PR branch
+        if: inputs.head_sha != ''
+        run: node scripts/merge-origin-main.mjs
 
       # Fails fast, before any install/build work, if the secret is anything
       # other than empty (not yet provisioned) or a publishable key. Guards
@@ -672,6 +678,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Merge origin/main into PR branch
+        if: inputs.head_sha != ''
+        run: node scripts/merge-origin-main.mjs
 
       - name: Install pnpm
         uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
@@ -780,6 +792,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Merge origin/main into PR branch
+        if: inputs.head_sha != ''
+        run: node scripts/merge-origin-main.mjs
 
       - name: Install pnpm
         uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
