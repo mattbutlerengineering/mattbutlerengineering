@@ -5,7 +5,7 @@ import styles from "./ErrorBoundary.module.css";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 
 /**
- * @keyboard Enter / Space - Reloads, on the fallback's refresh button
+ * @keyboard Enter / Space - Reloads, or resets in place when `onReset` is set, on the fallback's button
  * @keyboard focus - Moves to the default fallback container on render error
  */
 export interface ErrorBoundaryProps {
@@ -15,6 +15,8 @@ export interface ErrorBoundaryProps {
   readonly fallback?: ReactNode;
   /** Optional callback invoked when an error is caught. Use to report errors to external services. */
   readonly onError?: (error: Error, errorInfo: ErrorInfo) => void;
+  /** Optional callback to reset the boundary in place instead of reloading the page. When provided, the fallback button shows "Try again", clears the error state, and calls `onReset`. */
+  readonly onReset?: () => void;
   /** Semantic heading level for the default fallback title. @default 1 */
   readonly headingLevel?: HeadingLevel;
 }
@@ -27,10 +29,12 @@ interface ErrorBoundaryState {
 // A function component so the class boundary can read the locale from context.
 function ErrorFallback({
   headingLevel,
-  onRefresh,
+  canReset,
+  onAction,
 }: {
   readonly headingLevel: HeadingLevel;
-  readonly onRefresh: () => void;
+  readonly canReset: boolean;
+  readonly onAction: () => void;
 }) {
   const { messages } = useRialtoLocale();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -45,8 +49,8 @@ function ErrorFallback({
         {messages.errorTitle}
       </Heading>
       <p className={styles.message}>{messages.errorMessage}</p>
-      <button type="button" className={styles.button} onClick={onRefresh}>
-        {messages.refreshPage}
+      <button type="button" className={styles.button} onClick={onAction}>
+        {canReset ? messages.tryAgain : messages.refreshPage}
       </button>
     </div>
   );
@@ -74,8 +78,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     this.props.onError?.(error, info);
   }
 
-  private handleRefresh = (): void => {
-    window.location.reload();
+  private handleAction = (): void => {
+    if (this.props.onReset) {
+      this.setState({ hasError: false });
+      this.props.onReset();
+    } else {
+      window.location.reload();
+    }
   };
 
   override render(): ReactNode {
@@ -85,7 +94,11 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       }
 
       return (
-        <ErrorFallback headingLevel={this.props.headingLevel ?? 1} onRefresh={this.handleRefresh} />
+        <ErrorFallback
+          headingLevel={this.props.headingLevel ?? 1}
+          canReset={Boolean(this.props.onReset)}
+          onAction={this.handleAction}
+        />
       );
     }
 

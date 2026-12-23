@@ -3244,6 +3244,12 @@
           "description": "Optional callback invoked when an error is caught. Use to report errors to external services."
         },
         {
+          "name": "onReset",
+          "type": "(() => void) | undefined",
+          "required": false,
+          "description": "Optional callback to reset the boundary in place instead of reloading the page. When provided, the fallback button shows \"Try again\", clears the error state, and calls `onReset`."
+        },
+        {
           "name": "headingLevel",
           "type": "HeadingLevel | undefined",
           "required": false,
@@ -3265,7 +3271,7 @@
       "keyboard": [
         {
           "press": "Enter / Space",
-          "action": "Reloads, on the fallback's refresh button"
+          "action": "Reloads, or resets in place when `onReset` is set, on the fallback's button"
         }
       ],
       "focus": "Moves to the default fallback container on render error"
