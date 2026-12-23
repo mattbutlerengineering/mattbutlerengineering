@@ -107,11 +107,48 @@ describe("useFloorPlans", () => {
   });
 
   it("does not fetch when enabled is false", () => {
-    const { result } = renderHook(() => useFloorPlans({ enabled: false }), {
+    const { result } = renderHook(() => useFloorPlans({ venueId: "venue-1", enabled: false }), {
       wrapper: createWrapper(),
     });
     expect(result.current.isLoading).toBe(false);
     expect(mockList).not.toHaveBeenCalled();
+  });
+
+  it("does not fetch when venueId is missing, null, or empty", () => {
+    const missing = renderHook(() => useFloorPlans({ venueId: undefined }), {
+      wrapper: createWrapper(),
+    });
+    expect(missing.result.current.isLoading).toBe(false);
+
+    const nullVenue = renderHook(() => useFloorPlans({ venueId: null }), {
+      wrapper: createWrapper(),
+    });
+    expect(nullVenue.result.current.isLoading).toBe(false);
+
+    const empty = renderHook(() => useFloorPlans({ venueId: "" }), {
+      wrapper: createWrapper(),
+    });
+    expect(empty.result.current.isLoading).toBe(false);
+
+    expect(mockList).not.toHaveBeenCalled();
+  });
+
+  it("fetches floor plans once venueId resolves", async () => {
+    mockList.mockResolvedValue({ data: [], pagination: {} });
+
+    const { rerender } = renderHook(
+      ({ venueId }: { venueId: string | null }) => useFloorPlans({ venueId }),
+      {
+        initialProps: { venueId: null as string | null },
+        wrapper: createWrapper(),
+      }
+    );
+    expect(mockList).not.toHaveBeenCalled();
+
+    rerender({ venueId: "venue-1" });
+
+    await waitFor(() => expect(mockList).toHaveBeenCalledTimes(1));
+    expect(mockList).toHaveBeenCalledWith({ venueId: "venue-1", limit: 50 });
   });
 });
 

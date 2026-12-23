@@ -34,6 +34,7 @@ export const useFloorPlans = createQueryHook<FloorPlan[], UseFloorPlansParams>({
     });
     return response.data;
   },
+  getEnabled: (params) => Boolean(params?.venueId),
 });
 
 /* ── useFloorPlan (single) ───────────────────────────── */
