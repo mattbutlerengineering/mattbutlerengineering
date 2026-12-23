@@ -21,8 +21,8 @@ Default, hover and focus on items. `active` marks the current page with the acce
 - A disabled link has `aria-disabled` and leaves the tab order; a disabled button is natively disabled.
 - A section is a `role="group"` named by its visible heading; with no heading, or when collapsed, the group has no name.
 - Keyboard: Tab moves through items; Enter follows a link; Enter or Space activates a button.
-- The collapse toggle, when `onCollapse` is passed, is a button named "Collapse sidebar" or "Expand sidebar" by state. Its chevron is `aria-hidden`.
-- Collapsed, labels fade out visually but stay in the DOM, so they remain the accessible name of each icon.
+- The collapse toggle, when `onCollapse` is passed, is a button named "Collapse sidebar" or "Expand sidebar" by state with `aria-expanded` (`true` when expanded, `false` when collapsed). Its chevron is `aria-hidden`.
+- Collapsed, labels fade out visually but stay in the DOM, so they remain the accessible name of each icon; each item also sets a native `title` attribute to `item.label` while collapsed so hovering an icon-only rail item shows its visible name.
 - Reduced motion: width, layout and rotation animations are off when the user prefers reduced motion.
 
 ## Consistency
@@ -44,6 +44,4 @@ Default, hover and focus on items. `active` marks the current page with the acce
 
 ## Gaps
 
-- The collapsed rail has no tooltips, so icon-only items show no visible name on hover.
-- Collapsing or expanding is not announced.
 - A sidebar with no `onCollapse` cannot be collapsed by the user.
