@@ -27,6 +27,15 @@
   text-align: start;
 }
 
+.caption {
+  caption-side: top;
+  text-align: start;
+  font-size: var(--rialto-text-sm);
+  font-weight: var(--rialto-weight-medium);
+  color: var(--rialto-text-secondary);
+  padding: var(--rialto-space-xs) var(--rialto-space-sm);
+}
+
 /* ── Header ──────────────────────────────────── */
 .thead {
   background:

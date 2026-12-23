@@ -74,6 +74,14 @@ interface TablePropsGeneric<T> {
   sort?: { key: string; direction: SortDirection } | null;
   /** Next sort after a sortable header is activated. */
   onSortChange?: (sort: { key: string; direction: SortDirection }) => void;
+  /** Table caption rendered in a native `<caption>` element */
+  caption?: ReactNode;
+  /** Visually hide the caption while keeping it available to screen readers */
+  captionHidden?: boolean;
+  /** Accessible name for the table when no visible caption or external heading is used */
+  "aria-label"?: string;
+  /** ID of an element that labels the table */
+  "aria-labelledby"?: string;
 }
 
 /**
@@ -92,6 +100,14 @@ export interface TableProps {
   manualSort?: boolean;
   sort?: { key: string; direction: SortDirection } | null;
   onSortChange?: (sort: { key: string; direction: SortDirection }) => void;
+  /** Table caption rendered in a native `<caption>` element */
+  caption?: ReactNode;
+  /** Visually hide the caption while keeping it available to screen readers */
+  captionHidden?: boolean;
+  /** Accessible name for the table when no visible caption or external heading is used */
+  "aria-label"?: string;
+  /** ID of an element that labels the table */
+  "aria-labelledby"?: string;
 }
 
 /* ── Sort icon ──────────────────────────────── */
@@ -142,6 +158,10 @@ function TableInner<T extends Record<string, unknown>>(
     manualSort = false,
     sort: sortProp = null,
     onSortChange,
+    caption,
+    captionHidden = false,
+    "aria-label": ariaLabel,
+    "aria-labelledby": ariaLabelledBy,
   }: TablePropsGeneric<T>,
   ref: React.ForwardedRef<HTMLDivElement>
 ) {
@@ -220,7 +240,14 @@ function TableInner<T extends Record<string, unknown>>(
         ? { tabIndex: 0, role: "group", "aria-label": messages.scrollableContent }
         : {})}
     >
-      <table className={cn(styles.table, densityClass)}>
+      <table
+        className={cn(styles.table, densityClass)}
+        aria-label={ariaLabel}
+        aria-labelledby={ariaLabelledBy}
+      >
+        {caption && (
+          <caption className={captionHidden ? styles.srOnly : styles.caption}>{caption}</caption>
+        )}
         <thead className={styles.thead}>
           <tr>
             {columns.map((col) => (

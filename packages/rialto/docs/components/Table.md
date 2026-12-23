@@ -16,7 +16,7 @@ Default, hover, focus and sorted are shown. A sorted header shows an arrow. Empt
 
 ## Accessibility
 
-- Native `table` with `thead`, `tbody` and `columnheader` cells. It has no caption or label prop; name it with a heading above it.
+- Native `table` with `thead`, `tbody` and `columnheader` cells. Name it with `caption` (visible, or screen-reader-only via `captionHidden`), `aria-label`, or `aria-labelledby` (e.g. pointing to a heading above it).
 - A sortable header is a button inside the `th`, with `aria-sort` set to ascending, descending or none.
 - Keyboard: Enter or Space sorts the focused header; arrow keys scroll when the table overflows and is focused.
 - Only an overflowing table becomes a tab stop, as a `group` named by the localized "scrollable content" text.
@@ -40,5 +40,4 @@ Default, hover, focus and sorted are shown. A sorted header shows an arrow. Empt
 
 ## Gaps
 
-- No `caption` or accessible-name prop.
 - No loading or error state, no selection.

@@ -506,6 +506,10 @@ export const generatedSchemas = {
     striped: z.boolean().optional(),
     emptyMessage: z.string().max(60).optional(),
     manualSort: z.boolean().optional(),
+    caption: z.string().optional(),
+    captionHidden: z.boolean().optional(),
+    "aria-label": z.string().optional(),
+    "aria-labelledby": z.string().optional(),
   }),
   Tabs: z.object({
     tabs: z.array(z.object({ id: z.string(), label: z.string(), disabled: z.boolean().optional(), content: z.string() })),

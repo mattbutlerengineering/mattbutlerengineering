@@ -76,18 +76,22 @@ The `Column<T>` interface defines each column's behavior:
 
 > See `registry.json` for authoritative prop types.
 
-| Prop           | Type                                   | Default     | Required | Description                                                                                   |
-| -------------- | -------------------------------------- | ----------- | -------- | --------------------------------------------------------------------------------------------- |
-| `columns`      | `Column<T>[]`                          | —           | Yes      | Column definitions array                                                                      |
-| `data`         | `T[]`                                  | —           | Yes      | Array of row data objects                                                                     |
-| `rowKey`       | `(row: T) => string \| number`         | —           | Yes      | Unique key extractor per row — NOT optional                                                   |
-| `density`      | `"compact" \| "default" \| "spacious"` | `"default"` | No       | Row padding density                                                                           |
-| `striped`      | `boolean`                              | `false`     | No       | Alternating row tints                                                                         |
-| `emptyMessage` | `string`                               | `"No data"` | No       | Text shown when data array is empty                                                           |
-| `manualSort`   | `boolean`                              | `false`     | No       | Keep `data` order. Sort the full list, then pass one page. Header clicks call `onSortChange`. |
-| `sort`         | `{ key, direction } \| null`           | `null`      | No       | Header indicator used with `manualSort`                                                       |
-| `onSortChange` | `(sort) => void`                       | —           | No       | Next asc/desc sort after a header click                                                       |
-| `className`    | `string`                               | —           | No       | Extra class on the root element                                                               |
+| Prop              | Type                                   | Default     | Required | Description                                                                                   |
+| ----------------- | -------------------------------------- | ----------- | -------- | --------------------------------------------------------------------------------------------- |
+| `columns`         | `Column<T>[]`                          | —           | Yes      | Column definitions array                                                                      |
+| `data`            | `T[]`                                  | —           | Yes      | Array of row data objects                                                                     |
+| `rowKey`          | `(row: T) => string \| number`         | —           | Yes      | Unique key extractor per row — NOT optional                                                   |
+| `density`         | `"compact" \| "default" \| "spacious"` | `"default"` | No       | Row padding density                                                                           |
+| `striped`         | `boolean`                              | `false`     | No       | Alternating row tints                                                                         |
+| `emptyMessage`    | `string`                               | `"No data"` | No       | Text shown when data array is empty                                                           |
+| `manualSort`      | `boolean`                              | `false`     | No       | Keep `data` order. Sort the full list, then pass one page. Header clicks call `onSortChange`. |
+| `sort`            | `{ key, direction } \| null`           | `null`      | No       | Header indicator used with `manualSort`                                                       |
+| `onSortChange`    | `(sort) => void`                       | —           | No       | Next asc/desc sort after a header click                                                       |
+| `caption`         | `ReactNode`                            | —           | No       | Table caption rendered in a native `<caption>` element                                        |
+| `captionHidden`   | `boolean`                              | `false`     | No       | Visually hide the caption while keeping it available to screen readers                        |
+| `aria-label`      | `string`                               | —           | No       | Accessible name for the table when no visible caption or external heading is used             |
+| `aria-labelledby` | `string`                               | —           | No       | ID of an element that labels the table                                                        |
+| `className`       | `string`                               | —           | No       | Extra class on the root element                                                               |
 
 ## Accessibility
 

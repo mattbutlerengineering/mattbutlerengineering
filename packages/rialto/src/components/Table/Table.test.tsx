@@ -82,6 +82,63 @@ describe("Table", () => {
       });
       expect(results.violations.map((v) => v.id)).not.toContain("empty-table-header");
     });
+
+    it("renders a visible native caption that names the table", () => {
+      render(
+        <Table
+          columns={columns}
+          data={data}
+          rowKey={(r) => r.name}
+          caption="Upcoming reservations"
+        />
+      );
+      const table = screen.getByRole("table", { name: "Upcoming reservations" });
+      const caption = table.querySelector("caption");
+      expect(caption).toBeInTheDocument();
+      expect(caption).toHaveTextContent("Upcoming reservations");
+      expect(caption?.className).toMatch(/caption/);
+      expect(caption?.className).not.toMatch(/srOnly/);
+    });
+
+    it("visually hides caption with srOnly while keeping the accessible table name", () => {
+      render(
+        <Table
+          columns={columns}
+          data={data}
+          rowKey={(r) => r.name}
+          caption="Upcoming reservations"
+          captionHidden
+        />
+      );
+      const table = screen.getByRole("table", { name: "Upcoming reservations" });
+      const caption = table.querySelector("caption");
+      expect(caption).toBeInTheDocument();
+      expect(caption?.className).toMatch(/srOnly/);
+    });
+
+    it("names the table with aria-label without rendering a caption", () => {
+      render(
+        <Table columns={columns} data={data} rowKey={(r) => r.name} aria-label="Daily covers" />
+      );
+      const table = screen.getByRole("table", { name: "Daily covers" });
+      expect(table.querySelector("caption")).toBeNull();
+    });
+
+    it("names the table with aria-labelledby referencing an external heading", () => {
+      render(
+        <>
+          <h2 id="drivers-heading">Championship standings</h2>
+          <Table
+            columns={columns}
+            data={data}
+            rowKey={(r) => r.name}
+            aria-labelledby="drivers-heading"
+          />
+        </>
+      );
+      const table = screen.getByRole("table", { name: "Championship standings" });
+      expect(table).toHaveAttribute("aria-labelledby", "drivers-heading");
+    });
   });
 
   describe("custom render", () => {
