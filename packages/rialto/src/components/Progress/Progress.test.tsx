@@ -160,6 +160,27 @@ describe("Spinner", () => {
     const { container } = render(<Spinner />);
     expect(container.querySelector("svg")).toBeInTheDocument();
   });
+
+  it("gives each Spinner instance a unique SVG gradient ID and matching stroke reference", () => {
+    const { container } = render(
+      <>
+        <Spinner />
+        <Spinner />
+      </>
+    );
+    const gradients = Array.from(container.querySelectorAll("linearGradient"));
+    expect(gradients).toHaveLength(2);
+    const ids = gradients.map((g) => g.getAttribute("id"));
+    expect(ids[0]).toBeTruthy();
+    expect(ids[1]).toBeTruthy();
+    expect(ids[0]).not.toBe(ids[1]);
+
+    const svgs = Array.from(container.querySelectorAll("svg"));
+    svgs.forEach((svg, index) => {
+      const tracePath = svg.querySelectorAll("circle")[2];
+      expect(tracePath?.getAttribute("stroke")).toBe(`url(#${ids[index]})`);
+    });
+  });
 });
 
 describe("Progress — additional coverage", () => {

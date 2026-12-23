@@ -1,4 +1,4 @@
-import { forwardRef, type HTMLAttributes } from "react";
+import { forwardRef, useId, type HTMLAttributes } from "react";
 import { motion } from "framer-motion";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 import { cn } from "../../utils/class-composer";
@@ -94,6 +94,7 @@ export interface SpinnerProps extends HTMLAttributes<HTMLDivElement> {
 export const Spinner = forwardRef<HTMLDivElement, SpinnerProps>(
   ({ size = "md", label: labelProp, className, ...props }, ref) => {
     const { messages } = useRialtoLocale();
+    const gradientId = useId();
     const label = labelProp ?? messages.loading;
     const sizeClass =
       size === "sm" ? styles.traceSm : size === "lg" ? styles.traceLg : styles.traceMd;
@@ -110,7 +111,7 @@ export const Spinner = forwardRef<HTMLDivElement, SpinnerProps>(
         <div className={cn(styles.trace, sizeClass)} aria-hidden="true">
           <svg className={styles.traceSvg} viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
             <defs>
-              <linearGradient id="rialto-trace-gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+              <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="0%">
                 <stop offset="0%" stopColor="var(--rialto-accent)" stopOpacity="0" />
                 <stop offset="50%" stopColor="var(--rialto-accent-hover)" stopOpacity="1" />
                 <stop offset="100%" stopColor="var(--rialto-accent)" stopOpacity="0.3" />
@@ -121,7 +122,14 @@ export const Spinner = forwardRef<HTMLDivElement, SpinnerProps>(
             {/* Glow — soft gold halo behind the light point */}
             <circle className={styles.traceGlow} cx="50" cy="50" r="46" pathLength="100" />
             {/* Light point — the sharp gold trace */}
-            <circle className={styles.tracePath} cx="50" cy="50" r="46" pathLength="100" />
+            <circle
+              className={styles.tracePath}
+              cx="50"
+              cy="50"
+              r="46"
+              pathLength="100"
+              stroke={`url(#${gradientId})`}
+            />
           </svg>
         </div>
         {labelProp ? <span className={styles.spinnerLabel}>{labelProp}</span> : null}
