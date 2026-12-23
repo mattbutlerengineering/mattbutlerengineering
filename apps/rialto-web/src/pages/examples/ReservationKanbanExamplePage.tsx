@@ -129,6 +129,46 @@ export function cardsByStage(cards: KanbanCard[], stage: ReservationStage): Kanb
   return cards.filter((card) => card.stage === stage);
 }
 
+/** Cards in column-major board order: Pre-Arrival, then In Progress, then Checkout. */
+function cardsInBoardOrder(cards: KanbanCard[]): KanbanCard[] {
+  return STAGES.flatMap((stage) => cardsByStage(cards, stage.id));
+}
+
+export type KanbanFocusTarget = { id: string; kind: "button" | "card" };
+
+/**
+ * Where keyboard focus should land after `movedId` advances.
+ *
+ * Follow the card while it still has a move button, so a keyboard user can
+ * send the same reservation through the pipeline. Once the card reaches
+ * Checkout the button unmounts; parking focus on the card (`tabIndex={-1}`)
+ * would sit at the end of the board, and the next Tab would skip every
+ * remaining move button and land on the footer. Hand focus to the next
+ * unfinished card instead. When none remain, keep focus on the arrived card.
+ */
+export function focusTargetAfterMove(
+  previousCards: KanbanCard[],
+  movedId: string
+): KanbanFocusTarget {
+  const nextCards = moveCardToNextStage(previousCards, movedId);
+  const moved = nextCards.find((card) => card.id === movedId);
+  if (!moved) return { id: movedId, kind: "card" };
+  if (nextStageId(moved.stage)) return { id: movedId, kind: "button" };
+
+  const order = cardsInBoardOrder(previousCards).map((card) => card.id);
+  const start = order.indexOf(movedId);
+  const remaining = new Set(
+    nextCards.filter((card) => nextStageId(card.stage)).map((card) => card.id)
+  );
+  if (start >= 0) {
+    for (let step = 1; step <= order.length; step += 1) {
+      const id = order[(start + step) % order.length];
+      if (id && remaining.has(id)) return { id, kind: "button" };
+    }
+  }
+  return { id: movedId, kind: "card" };
+}
+
 /* ── Source snippet + composition notes ──────── */
 
 const SOURCE_JSX = `import { Card, Badge, Button, Stack, Text } from "@mattbutlerengineering/rialto";
@@ -185,7 +225,8 @@ function KanbanCardItem({
       className={styles.cardTarget}
       data-kanban-card={card.id}
       // The move button is the tab stop while the card can still advance.
-      // Checkout has no button, so the card itself can take focus when it lands there.
+      // Checkout has no button, so the card itself can take focus when it is
+      // the last unfinished reservation to arrive.
       tabIndex={next ? undefined : -1}
     >
       <Card className={styles.card}>
@@ -219,13 +260,13 @@ export function ReservationKanbanExamplePage() {
   const [cards, setCards] = useState<KanbanCard[]>(KANBAN_CARDS);
   const [announcement, setAnnouncement] = useState("");
   const boardRef = useRef<HTMLDivElement>(null);
-  const pendingFocusIdRef = useRef<string | null>(null);
+  const pendingFocusRef = useRef<KanbanFocusTarget | null>(null);
 
   const handleAdvance = (id: string) => {
     const card = cards.find((item) => item.id === id);
     const next = card ? nextStageId(card.stage) : null;
     if (card && next) {
-      pendingFocusIdRef.current = id;
+      pendingFocusRef.current = focusTargetAfterMove(cards, id);
       const label = STAGES.find((stage) => stage.id === next)?.label ?? next;
       setAnnouncement(`${card.guest} moved to ${label}.`);
     }
@@ -233,17 +274,22 @@ export function ReservationKanbanExamplePage() {
   };
 
   // The button that was activated unmounts with the card's old column. Put
-  // focus on the card's new button, or on the card once it has nowhere to go.
+  // focus on the card's new button, the next unfinished card at checkout, or
+  // the arrived card once every reservation is done.
   useEffect(() => {
-    const id = pendingFocusIdRef.current;
-    if (!id || !boardRef.current) return;
-    pendingFocusIdRef.current = null;
+    const target = pendingFocusRef.current;
+    if (!target || !boardRef.current) return;
+    pendingFocusRef.current = null;
     const cardEl = boardRef.current.querySelector<HTMLElement>(
-      `[data-kanban-card="${CSS.escape(id)}"]`
+      `[data-kanban-card="${CSS.escape(target.id)}"]`
     );
     if (!cardEl) return;
-    const button = cardEl.querySelector<HTMLButtonElement>("button");
-    focusWithRing(button ?? cardEl);
+    if (target.kind === "button") {
+      const button = cardEl.querySelector<HTMLButtonElement>("button");
+      focusWithRing(button ?? cardEl);
+      return;
+    }
+    focusWithRing(cardEl);
   }, [cards]);
 
   return (

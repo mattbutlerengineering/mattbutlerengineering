@@ -83,4 +83,28 @@ describe("ADR-054 coarse-pointer 44px touch-target floor", () => {
     expect(block).toContain(".option");
     expect(block).toMatch(/min-block-size:\s*44px/);
   });
+
+  it("enforces 44px touch floors on Calendar .navButton and .day", () => {
+    const block = readCoarseBlock("Calendar/Calendar.module.css");
+    expect(block).toContain(".navButton");
+    expect(block).toContain(".day");
+    expect(block).toMatch(/min-inline-size:\s*44px/);
+    expect(block).toMatch(/min-block-size:\s*44px/);
+    expect(block).toMatch(/grid-template-columns:\s*repeat\(7,\s*minmax\(0,\s*44px\)\)/);
+  });
+
+  it("enforces 44px touch floors on DateRange .navButton, --date-range-cell, and .day", () => {
+    const block = readCoarseBlock("DateRange/DateRange.module.css");
+    expect(block).toContain(".navButton");
+    expect(block).toContain(".day");
+    expect(block).toMatch(/--date-range-cell:\s*44px/);
+    expect(block).toMatch(/min-inline-size:\s*44px/);
+    expect(block).toMatch(/min-block-size:\s*44px/);
+  });
+
+  it("enforces min-block-size: 44px on TimePicker .option", () => {
+    const block = readCoarseBlock("TimePicker/TimePicker.module.css");
+    expect(block).toContain(".option");
+    expect(block).toMatch(/min-block-size:\s*44px/);
+  });
 });
