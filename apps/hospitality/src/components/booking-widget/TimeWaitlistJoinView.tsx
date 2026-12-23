@@ -41,6 +41,7 @@ export function TimeWaitlistJoinView({
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
+  const submittingRef = useRef(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -57,6 +58,7 @@ export function TimeWaitlistJoinView({
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
+      if (submittingRef.current) return;
       setSubmitAttempted(true);
       setSubmitError(null);
 
@@ -69,6 +71,7 @@ export function TimeWaitlistJoinView({
         return;
       }
 
+      submittingRef.current = true;
       setIsLoading(true);
       try {
         const result = await api.publicVenue.joinTimeWaitlist(venueSlug, {
@@ -82,6 +85,7 @@ export function TimeWaitlistJoinView({
       } catch (err) {
         setSubmitError(describeApiError(err, t).detail);
       } finally {
+        submittingRef.current = false;
         setIsLoading(false);
       }
     },

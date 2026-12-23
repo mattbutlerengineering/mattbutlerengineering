@@ -111,6 +111,7 @@ export function WaitlistJoinView({
   const nameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
+  const submittingRef = useRef(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [createdAlert, setCreatedAlert] = useState<SlotAlertResponse | null>(null);
@@ -147,6 +148,7 @@ export function WaitlistJoinView({
   const handleWalkInSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
+      if (submittingRef.current) return;
       setSubmitAttempted(true);
       setSubmitError(null);
 
@@ -159,6 +161,7 @@ export function WaitlistJoinView({
         return;
       }
 
+      submittingRef.current = true;
       setIsLoading(true);
       try {
         const result = await api.publicVenue.joinWaitlist(venueSlug, {
@@ -171,6 +174,7 @@ export function WaitlistJoinView({
       } catch (err) {
         setSubmitError(describeApiError(err, t).detail);
       } finally {
+        submittingRef.current = false;
         setIsLoading(false);
       }
     },
@@ -180,6 +184,7 @@ export function WaitlistJoinView({
   const handleSlotAlertSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
+      if (submittingRef.current) return;
       setSubmitAttempted(true);
       setSubmitError(null);
 
@@ -205,6 +210,7 @@ export function WaitlistJoinView({
       const chosenWindow =
         SLOT_ALERT_WINDOWS.find((w) => w.id === windowId) ?? SLOT_ALERT_WINDOWS[1];
 
+      submittingRef.current = true;
       setIsLoading(true);
       try {
         const result = await api.publicVenue.createSlotAlert(venueSlug, {
@@ -224,6 +230,7 @@ export function WaitlistJoinView({
       } catch (err) {
         setSubmitError(describeApiError(err, t).detail);
       } finally {
+        submittingRef.current = false;
         setIsLoading(false);
       }
     },

@@ -383,5 +383,65 @@ describe("WaitlistJoinView", () => {
       expect(screen.getByTestId("input-error")).toBeDefined();
       expect(mockApi.publicVenue.createSlotAlert).not.toHaveBeenCalled();
     });
+
+    it("ignores duplicate form submissions while walk-in joinWaitlist is in flight", async () => {
+      let resolveJoin!: (value: {
+        statusToken: string;
+        position: number;
+        estimatedWaitMinutes: number | null;
+      }) => void;
+      mockApi.publicVenue.joinWaitlist.mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveJoin = resolve;
+        })
+      );
+      const onJoined = vi.fn();
+      const { container } = render(<WaitlistJoinView {...DEFAULT_PROPS} onJoined={onJoined} />);
+      fireEvent.change(screen.getByTestId("input-name"), { target: { value: "Jane Doe" } });
+      fireEvent.change(screen.getByTestId("input-phone"), { target: { value: "+15551234567" } });
+
+      const form = container.querySelector("form")!;
+      fireEvent.submit(form);
+      fireEvent.submit(form);
+
+      expect(mockApi.publicVenue.joinWaitlist).toHaveBeenCalledTimes(1);
+
+      resolveJoin({ statusToken: "tok-1", position: 1, estimatedWaitMinutes: 20 });
+      await waitFor(() => expect(onJoined).toHaveBeenCalledTimes(1));
+    });
+
+    it("ignores duplicate form submissions while future-date createSlotAlert is in flight", async () => {
+      let resolveAlert!: (value: Record<string, unknown>) => void;
+      mockApi.publicVenue.createSlotAlert.mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveAlert = resolve;
+        })
+      );
+      const onSlotAlertCreated = vi.fn();
+      const { container } = render(
+        <WaitlistJoinView {...FUTURE_PROPS} onSlotAlertCreated={onSlotAlertCreated} />
+      );
+      fireEvent.change(screen.getByTestId("input-name"), { target: { value: "Alex Rivera" } });
+      fireEvent.change(screen.getByTestId("input-email"), {
+        target: { value: "alex@example.com" },
+      });
+
+      const form = container.querySelector("form")!;
+      fireEvent.submit(form);
+      fireEvent.submit(form);
+
+      expect(mockApi.publicVenue.createSlotAlert).toHaveBeenCalledTimes(1);
+
+      resolveAlert({
+        id: "alert-1",
+        date: "2099-07-18",
+        windowStartMin: 1140,
+        windowEndMin: 1260,
+        partySize: 2,
+        status: "WAITING",
+        createdAt: "2026-12-20T00:00:00.000Z",
+      });
+      await waitFor(() => expect(onSlotAlertCreated).toHaveBeenCalledTimes(1));
+    });
   });
 });
