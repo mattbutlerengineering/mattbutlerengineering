@@ -232,10 +232,16 @@ async function resolveHeldDeposit(
     const refundsWholeDeposit =
       feeResult.depositAction === "refund_partial" &&
       feeResult.refundAmountCents >= deposit.amountCents;
+    // Mirror the 0% case for a 100% late-cancellation fee: evaluateCancellationFee
+    // returns "refund_partial" with refundAmountCents === 0, so without this guard
+    // a full-fee late cancel records partial_refunded ($0.00 refunded) instead of
+    // forfeiting with forfeitOrigin: "cancellation" (#13173).
+    const forfeitsWholeDeposit =
+      feeResult.depositAction === "refund_partial" && feeResult.refundAmountCents <= 0;
     if (feeResult.depositAction === "refund_full" || refundsWholeDeposit) {
       await deposits.refund(deposit.id);
       stripeOp = "refund";
-    } else if (feeResult.depositAction === "forfeit") {
+    } else if (feeResult.depositAction === "forfeit" || forfeitsWholeDeposit) {
       await deposits.forfeit(deposit.id, "cancellation");
       stripeOp = "forfeit";
     } else {
