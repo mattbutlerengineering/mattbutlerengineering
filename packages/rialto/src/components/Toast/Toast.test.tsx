@@ -1,5 +1,5 @@
 import { useContext } from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 import { ToastProvider } from "./Toast";
@@ -417,6 +417,155 @@ describe("ToastProvider", () => {
         rules: { "color-contrast": { enabled: false } },
       });
       expect(results).toHaveNoViolations();
+    });
+  });
+
+  describe("pause on hover and focus", () => {
+    beforeAll(async () => {
+      // Preload the lazy ToastAnimated module so fake-timer tests mount it deterministically.
+      await import("./ToastAnimated");
+    });
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    async function showToast(props: React.ComponentProps<typeof ToastTrigger>) {
+      render(
+        <>
+          <ToastProvider>
+            <ToastTrigger {...props} />
+          </ToastProvider>
+          <button type="button">Outside</button>
+        </>
+      );
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Show Toast" }));
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      const dismiss = screen.getByRole("button", { name: "Dismiss notification" });
+      const toastEl = dismiss.closest("[data-toast-id]") as HTMLElement;
+      expect(toastEl).not.toBeNull();
+      return { toastEl, dismiss, outside: screen.getByRole("button", { name: "Outside" }) };
+    }
+
+    it("auto-dismisses after duration when neither hovered nor focused", async () => {
+      await showToast({ title: "Leaving soon", duration: 2000 });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1999);
+      });
+      expect(screen.getByText("Leaving soon")).toBeInTheDocument();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(screen.queryByText("Leaving soon")).not.toBeInTheDocument();
+    });
+
+    it("pauses on hover, sets data-paused, and resumes only the remaining time", async () => {
+      const { toastEl } = await showToast({ title: "Hover me", duration: 4000 });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1500);
+      });
+
+      fireEvent.mouseEnter(toastEl);
+      expect(toastEl).toHaveAttribute("data-paused", "true");
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(6000);
+      });
+      expect(screen.getByText("Hover me")).toBeInTheDocument();
+
+      fireEvent.mouseLeave(toastEl);
+      expect(toastEl).not.toHaveAttribute("data-paused");
+
+      // Only 2500ms should remain (4000 - 1500).
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2499);
+      });
+      expect(screen.getByText("Hover me")).toBeInTheDocument();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(screen.queryByText("Hover me")).not.toBeInTheDocument();
+    });
+
+    it("pauses while focus is inside the toast, stays paused when moving between controls, and resumes on blur", async () => {
+      const { toastEl, dismiss, outside } = await showToast({
+        title: "Focus me",
+        duration: 4000,
+        action: { label: "Undo", onClick: vi.fn() },
+      });
+      const actionBtn = screen.getByRole("button", { name: "Undo" });
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+
+      fireEvent.focus(actionBtn);
+      expect(toastEl).toHaveAttribute("data-paused", "true");
+
+      // Moving focus inside the same toast keeps it paused.
+      fireEvent.blur(actionBtn, { relatedTarget: dismiss });
+      fireEvent.focus(dismiss);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+      expect(toastEl).toHaveAttribute("data-paused", "true");
+      expect(screen.getByText("Focus me")).toBeInTheDocument();
+
+      // Leaving the toast resumes the remaining 3000ms.
+      fireEvent.blur(dismiss, { relatedTarget: outside });
+      expect(toastEl).not.toHaveAttribute("data-paused");
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2999);
+      });
+      expect(screen.getByText("Focus me")).toBeInTheDocument();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(screen.queryByText("Focus me")).not.toBeInTheDocument();
+    });
+
+    it("stays paused until both hover and focus have left", async () => {
+      const { toastEl, dismiss, outside } = await showToast({
+        title: "Both active",
+        duration: 3000,
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+
+      fireEvent.mouseEnter(toastEl);
+      fireEvent.focus(dismiss);
+      fireEvent.mouseLeave(toastEl);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+      expect(toastEl).toHaveAttribute("data-paused", "true");
+      expect(screen.getByText("Both active")).toBeInTheDocument();
+
+      fireEvent.blur(dismiss, { relatedTarget: outside });
+      expect(toastEl).not.toHaveAttribute("data-paused");
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1999);
+      });
+      expect(screen.getByText("Both active")).toBeInTheDocument();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(screen.queryByText("Both active")).not.toBeInTheDocument();
     });
   });
 });

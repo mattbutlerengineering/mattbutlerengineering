@@ -17,13 +17,21 @@ const ToastAnimated = lazy(() =>
   import("./ToastAnimated").then((m) => ({ default: m.ToastAnimated }))
 );
 
+interface ToastTimer {
+  timeout: ReturnType<typeof setTimeout> | null;
+  remaining: number;
+  startedAt: number | null;
+  hovered: boolean;
+  focused: boolean;
+}
+
 /* ── Provider ────────────────────────────────── */
 /**
  * Hosts toast notifications; wrap the app once and raise them with `useToast()`.
  *
  * Not for: messages that must stay or be acted on (use Alert, Banner or Dialog).
  * @keyboard Enter / Space - Dismisses, on a toast's dismiss button
- * @keyboard focus - A new toast takes none; after dismissing, moves to the next toast or back
+ * @keyboard focus - A new toast takes none; while focus is inside or hovered, auto-dismiss pauses; after dismissing, moves to the next toast or back
  */
 export function ToastProvider({
   children,
@@ -37,7 +45,7 @@ export function ToastProvider({
   const [toasts, setToasts] = useState<ToastData[]>([]);
   // Once true, keeps ToastAnimated mounted so exit animations play correctly.
   const [everHadToasts, setEverHadToasts] = useState(false);
-  const timers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const timers = useRef<Map<string, ToastTimer>>(new Map());
   const counter = useRef(0);
   const regionRef = useRef<HTMLDivElement>(null);
   const toastsRef = useRef(toasts);
@@ -78,12 +86,44 @@ export function ToastProvider({
     }
 
     setToasts((prev) => prev.filter((t) => t.id !== id));
-    const timer = timers.current.get(id);
-    if (timer) {
-      clearTimeout(timer);
+    const entry = timers.current.get(id);
+    if (entry) {
+      if (entry.timeout) clearTimeout(entry.timeout);
       timers.current.delete(id);
     }
   }, []);
+
+  const pauseTimer = useCallback((id: string, reason: "hover" | "focus") => {
+    const entry = timers.current.get(id);
+    if (!entry) return;
+    if (reason === "hover") entry.hovered = true;
+    else entry.focused = true;
+    if (entry.timeout) {
+      clearTimeout(entry.timeout);
+      entry.timeout = null;
+    }
+    if (entry.startedAt !== null) {
+      entry.remaining = Math.max(0, entry.remaining - (Date.now() - entry.startedAt));
+      entry.startedAt = null;
+    }
+  }, []);
+
+  const resumeTimer = useCallback(
+    (id: string, reason: "hover" | "focus") => {
+      const entry = timers.current.get(id);
+      if (!entry) return;
+      if (reason === "hover") entry.hovered = false;
+      else entry.focused = false;
+      if (entry.hovered || entry.focused || entry.timeout !== null) return;
+      if (entry.remaining <= 0) {
+        dismiss(id);
+        return;
+      }
+      entry.startedAt = Date.now();
+      entry.timeout = setTimeout(() => dismiss(id), entry.remaining);
+    },
+    [dismiss]
+  );
 
   useLayoutEffect(() => {
     toastsRef.current = toasts;
@@ -114,8 +154,14 @@ export function ToastProvider({
       setToasts((prev) => [...prev, newToast]);
 
       if (duration > 0) {
-        const timer = setTimeout(() => dismiss(id), duration);
-        timers.current.set(id, timer);
+        const timeout = setTimeout(() => dismiss(id), duration);
+        timers.current.set(id, {
+          timeout,
+          remaining: duration,
+          startedAt: Date.now(),
+          hovered: false,
+          focused: false,
+        });
       }
     },
     [dismiss]
@@ -125,7 +171,10 @@ export function ToastProvider({
   useEffect(() => {
     const timersRef = timers.current;
     return () => {
-      timersRef.forEach((timer) => clearTimeout(timer));
+      timersRef.forEach((entry) => {
+        if (entry.timeout) clearTimeout(entry.timeout);
+      });
+      timersRef.clear();
     };
   }, []);
 
@@ -150,7 +199,12 @@ export function ToastProvider({
         <div className={styles.stack} aria-live="polite" aria-atomic="false">
           {everHadToasts && (
             <Suspense fallback={null}>
-              <ToastAnimated toasts={politeToasts} onDismiss={dismiss} />
+              <ToastAnimated
+                toasts={politeToasts}
+                onDismiss={dismiss}
+                onPause={pauseTimer}
+                onResume={resumeTimer}
+              />
             </Suspense>
           )}
         </div>
@@ -158,7 +212,12 @@ export function ToastProvider({
         <div className={styles.stack} aria-live="assertive" aria-atomic="false">
           {everHadToasts && (
             <Suspense fallback={null}>
-              <ToastAnimated toasts={assertiveToasts} onDismiss={dismiss} />
+              <ToastAnimated
+                toasts={assertiveToasts}
+                onDismiss={dismiss}
+                onPause={pauseTimer}
+                onResume={resumeTimer}
+              />
             </Suspense>
           )}
         </div>
