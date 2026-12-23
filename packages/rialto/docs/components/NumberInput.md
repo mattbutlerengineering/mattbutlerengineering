@@ -22,6 +22,7 @@ Default, hover, focus, disabled (`disabledReason` shows a lock and tooltip), rea
 - `onChange` fires on commit (blur), a stepper press or an arrow key, not for each keystroke; typed text is snapped to the `step` grid and clamped to `min` and `max`.
 - Hold-to-repeat starts after 400ms and repeats every 80ms.
 - Error and hint wiring follows [Input](Input.md).
+- On coarse pointers (`@media (pointer: coarse)`), `.control`, `.stepper`, and `.small .stepper` enforce a 44px minimum target floor across all sizes (ADR-054).
 
 ## Consistency
 
@@ -37,5 +38,4 @@ Sizes `small`, `default`, `large`; the `large` stepper is 44px wide. Use a fract
 ## Gaps
 
 - No announcement when a typed value is clamped or snapped on blur.
-- No 44px touch floor for the `small` and `default` sizes found in its CSS (only `large` sets a 44px stepper width; ADR-054 covers Button, Input, IconButton).
 - The steppers are not keyboard reachable; only the arrow keys step.
