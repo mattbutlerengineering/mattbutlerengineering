@@ -21,42 +21,61 @@ export interface PartyInviteCardProps {
 export function PartyInviteCard({ token }: PartyInviteCardProps) {
   const { t } = useTranslation();
   const api = usePublicApiClient({ baseUrl: API_BASE });
-  const [summary, setSummary] = useState<ManagedInviteSummary | null>(null);
-  const [pending, setPending] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const inviteUrlRef = useRef<string | null>(null);
+  const [summaryEntry, setSummaryEntry] = useState<{
+    token: string;
+    data: ManagedInviteSummary;
+  } | null>(null);
+  const [pendingToken, setPendingToken] = useState<string | null>(null);
+  const [shareOutcome, setShareOutcome] = useState<{
+    token: string;
+    kind: "copied" | "failed";
+  } | null>(null);
+  const inviteCacheRef = useRef<{ token: string; url: string } | null>(null);
+  const activeTokenRef = useRef<string | null>(token);
+
+  const summary = summaryEntry?.token === token ? summaryEntry.data : null;
+  const pending = pendingToken === token;
+  const copied = shareOutcome?.token === token && shareOutcome.kind === "copied";
+  const failed = shareOutcome?.token === token && shareOutcome.kind === "failed";
 
   useEffect(() => {
     let live = true;
+    activeTokenRef.current = token;
     api.reservations
       .getManagedInviteSummary(token)
       .then((s) => {
-        if (live) setSummary(s);
+        if (live) setSummaryEntry({ token, data: s });
       })
       .catch(() => {
         // The count is a nicety; the share action still works without it.
       });
     return () => {
       live = false;
+      activeTokenRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the client is rebuilt each render; the token is the only input
   }, [token]);
 
   const share = async (): Promise<void> => {
-    setPending(true);
-    setFailed(false);
-    setCopied(false);
+    const shareToken = token;
+    setPendingToken(shareToken);
+    setShareOutcome((prev) => (prev?.token === shareToken ? null : prev));
     try {
-      if (inviteUrlRef.current === null) {
-        const inviteToken = await api.reservations.createManagedInvite(token);
-        inviteUrlRef.current = appUrl(`/i/${encodeURIComponent(inviteToken)}`);
+      let url = inviteCacheRef.current?.token === shareToken ? inviteCacheRef.current.url : null;
+      if (url === null) {
+        const inviteToken = await api.reservations.createManagedInvite(shareToken);
+        if (activeTokenRef.current !== shareToken) return;
+        url = appUrl(`/i/${encodeURIComponent(inviteToken)}`);
+        inviteCacheRef.current = { token: shareToken, url };
         api.reservations
-          .getManagedInviteSummary(token)
-          .then(setSummary)
+          .getManagedInviteSummary(shareToken)
+          .then((s) => {
+            if (activeTokenRef.current === shareToken) {
+              setSummaryEntry({ token: shareToken, data: s });
+            }
+          })
           .catch(() => undefined);
       }
-      const url = inviteUrlRef.current;
       if (typeof navigator.share === "function") {
         try {
           await navigator.share({ title: t("partyInvite.shareTitle"), url });
@@ -66,12 +85,16 @@ export function PartyInviteCard({ token }: PartyInviteCardProps) {
         }
       } else {
         await navigator.clipboard.writeText(url);
-        setCopied(true);
+        if (activeTokenRef.current === shareToken) {
+          setShareOutcome({ token: shareToken, kind: "copied" });
+        }
       }
     } catch {
-      setFailed(true);
+      if (activeTokenRef.current === shareToken) {
+        setShareOutcome({ token: shareToken, kind: "failed" });
+      }
     } finally {
-      setPending(false);
+      setPendingToken((prev) => (prev === shareToken ? null : prev));
     }
   };
 
