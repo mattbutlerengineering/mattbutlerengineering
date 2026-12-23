@@ -41,13 +41,19 @@ async function getCircuitState(kv, key) {
 /**
  * Persist circuit breaker state to KV with TTL.
  * Open circuits expire after OPEN_DURATION_SECONDS so they auto-close
- * even if no half-open probe runs.
+ * even if no half-open probe runs. Fails open on KV write errors
+ * (e.g. Workers KV free-tier quota exhaustion, error 10048) so an
+ * uncaught throw never replaces an upstream response with Cloudflare 1101.
  */
 async function saveCircuitState(kv, key, circuitState) {
   const ttl = circuitState.state === "open" ? OPEN_DURATION_SECONDS + 10 : 120;
-  await kv.put(key, JSON.stringify(circuitState), {
-    expirationTtl: ttl,
-  });
+  try {
+    await kv.put(key, JSON.stringify(circuitState), {
+      expirationTtl: ttl,
+    });
+  } catch (error) {
+    console.error("Circuit breaker KV write failed:", error?.message ?? error);
+  }
 }
 
 /**

@@ -123,4 +123,64 @@ describe("origin proxy circuit breaker", () => {
     expect((await get(RESERVATIONS_PATH)).status).toBe(200);
     expect((await get(RESERVATIONS_PATH)).status).toBe(200);
   });
+
+  it("fails open when KV writes fail across all proxy transitions", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const putError = async () => {
+        throw new Error("KV PUT limit exceeded (10048)");
+      };
+
+      // 1. Origin 5xx write failure still returns the service's problem+json 500
+      env.HEALTH_STATE.put.mockImplementation(putError);
+      const fiveXx = await get(RESERVATIONS_PATH);
+      expect(fiveXx.status).toBe(500);
+      expect(fiveXx.headers.get("Content-Type")).toContain(PROBLEM_JSON);
+      expect((await fiveXx.json()).title).toBe("Boom");
+
+      // 2. Origin fetch error write failure still returns problem+json 503
+      globalThis.fetch.mockImplementation(async () => {
+        throw new Error("connect refused");
+      });
+      const unreachable = await get(RESERVATIONS_PATH);
+      expect(unreachable.status).toBe(503);
+      expect((await unreachable.json()).title).toBe("Service unreachable");
+
+      // 3. Half-open transition write failure still probes and returns 200 OK
+      env.HEALTH_STATE.store.set(
+        "circuit-breaker:reservations",
+        JSON.stringify({
+          state: "open",
+          failures: 3,
+          lastFailure: Date.now(),
+          openedAt: Date.now(),
+        })
+      );
+      vi.setSystemTime(new Date("2026-01-01T00:00:31Z"));
+      globalThis.fetch.mockImplementation(
+        async () => new Response(JSON.stringify({ ok: true }), { status: 200 })
+      );
+      const halfOpenOk = await get(RESERVATIONS_PATH);
+      expect(halfOpenOk.status).toBe(200);
+      expect(await halfOpenOk.json()).toEqual({ ok: true });
+
+      // 4. Recovery reset write failure on closed-with-failures still returns 200 OK
+      env.HEALTH_STATE.store.set(
+        "circuit-breaker:reservations",
+        JSON.stringify({
+          state: "closed",
+          failures: 2,
+          lastFailure: Date.now(),
+          openedAt: null,
+        })
+      );
+      const recoveryOk = await get(RESERVATIONS_PATH);
+      expect(recoveryOk.status).toBe(200);
+      expect(await recoveryOk.json()).toEqual({ ok: true });
+    } finally {
+      errSpy.mockRestore();
+    }
+  });
 });
