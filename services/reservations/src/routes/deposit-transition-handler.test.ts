@@ -10,6 +10,7 @@ vi.mock("../services/resolve-venue.js", () => ({
 }));
 
 import {
+  DepositAlreadyCapturedError,
   DepositConcurrentUpdateError,
   DepositTransitionError,
   type DepositService,
@@ -118,6 +119,24 @@ describe("depositTransitionHandler", () => {
     expect(transition).not.toHaveBeenCalled();
   });
 
+  it("returns 404 without calling the transition when the deposit belongs to an unconfirmed hold (#13332)", async () => {
+    vi.mocked(depositService.getById).mockResolvedValueOnce({
+      id: "dep-hold",
+      reservationId: null,
+      holdId: "hold-1",
+    } as never);
+    const transition = vi.fn();
+    const reply = makeReply();
+
+    await handlerFor(transition)(makeRequest("dep-hold"), reply);
+
+    expect(reply.code).toHaveBeenCalledWith(404);
+    expect(reply.send).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 404, title: "Not Found", detail: "Deposit not found" })
+    );
+    expect(transition).not.toHaveBeenCalled();
+  });
+
   it("runs the load and the transition inside the resolved venue context", async () => {
     vi.mocked(depositService.getById).mockResolvedValueOnce({
       id: "dep-1",
@@ -135,7 +154,10 @@ describe("depositTransitionHandler", () => {
   });
 
   it("returns 422 when the transition throws DepositTransitionError", async () => {
-    vi.mocked(depositService.getById).mockResolvedValueOnce({ id: "dep-1" } as never);
+    vi.mocked(depositService.getById).mockResolvedValueOnce({
+      id: "dep-1",
+      reservationId: "res-1",
+    } as never);
     const transitionError = new DepositTransitionError("held", "applied", ["refunded"], "Deposit");
     const transition = vi.fn().mockRejectedValueOnce(transitionError);
     const reply = makeReply();
@@ -153,7 +175,10 @@ describe("depositTransitionHandler", () => {
   });
 
   it("returns 409 when refunding an already refunded deposit (#11899)", async () => {
-    vi.mocked(depositService.getById).mockResolvedValueOnce({ id: "dep-1" } as never);
+    vi.mocked(depositService.getById).mockResolvedValueOnce({
+      id: "dep-1",
+      reservationId: "res-1",
+    } as never);
     const transitionError = new DepositTransitionError("refunded", "refunded", [], "Deposit");
     const transition = vi.fn().mockRejectedValueOnce(transitionError);
     const reply = makeReply();
@@ -167,7 +192,10 @@ describe("depositTransitionHandler", () => {
   });
 
   it("returns 409 when capturing an already applied deposit (same class as #11899)", async () => {
-    vi.mocked(depositService.getById).mockResolvedValueOnce({ id: "dep-1" } as never);
+    vi.mocked(depositService.getById).mockResolvedValueOnce({
+      id: "dep-1",
+      reservationId: "res-1",
+    } as never);
     const transitionError = new DepositTransitionError("applied", "applied", [], "Deposit");
     const transition = vi.fn().mockRejectedValueOnce(transitionError);
     const reply = makeReply();
@@ -181,7 +209,10 @@ describe("depositTransitionHandler", () => {
   });
 
   it("returns 409 when forfeiting an already forfeited deposit (same class as #11899)", async () => {
-    vi.mocked(depositService.getById).mockResolvedValueOnce({ id: "dep-1" } as never);
+    vi.mocked(depositService.getById).mockResolvedValueOnce({
+      id: "dep-1",
+      reservationId: "res-1",
+    } as never);
     const transitionError = new DepositTransitionError("forfeited", "forfeited", [], "Deposit");
     const transition = vi.fn().mockRejectedValueOnce(transitionError);
     const reply = makeReply();
@@ -195,7 +226,10 @@ describe("depositTransitionHandler", () => {
   });
 
   it("returns 409 when the transition throws DepositConcurrentUpdateError", async () => {
-    vi.mocked(depositService.getById).mockResolvedValueOnce({ id: "dep-1" } as never);
+    vi.mocked(depositService.getById).mockResolvedValueOnce({
+      id: "dep-1",
+      reservationId: "res-1",
+    } as never);
     const raceError = new DepositConcurrentUpdateError("dep-1", "capture");
     const transition = vi.fn().mockRejectedValueOnce(raceError);
     const reply = makeReply();
@@ -208,8 +242,33 @@ describe("depositTransitionHandler", () => {
     );
   });
 
+  it("returns 409 when the transition throws DepositAlreadyCapturedError (#13332)", async () => {
+    vi.mocked(depositService.getById).mockResolvedValueOnce({
+      id: "dep-1",
+      reservationId: "res-1",
+    } as never);
+    const capturedError = new DepositAlreadyCapturedError(
+      "dep-1",
+      "pi_1",
+      "succeeded",
+      new Error("already captured")
+    );
+    const transition = vi.fn().mockRejectedValueOnce(capturedError);
+    const reply = makeReply();
+
+    await handlerFor(transition)(makeRequest("dep-1"), reply);
+
+    expect(reply.code).toHaveBeenCalledWith(409);
+    expect(reply.send).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 409, title: "Conflict", detail: capturedError.message })
+    );
+  });
+
   it("rethrows errors that are not DepositTransitionError", async () => {
-    vi.mocked(depositService.getById).mockResolvedValueOnce({ id: "dep-1" } as never);
+    vi.mocked(depositService.getById).mockResolvedValueOnce({
+      id: "dep-1",
+      reservationId: "res-1",
+    } as never);
     const transition = vi.fn().mockRejectedValueOnce(new Error("boom"));
     const reply = makeReply();
 
@@ -217,7 +276,10 @@ describe("depositTransitionHandler", () => {
   });
 
   it("returns the transitioned deposit on success", async () => {
-    vi.mocked(depositService.getById).mockResolvedValueOnce({ id: "dep-1" } as never);
+    vi.mocked(depositService.getById).mockResolvedValueOnce({
+      id: "dep-1",
+      reservationId: "res-1",
+    } as never);
     const transition = vi.fn().mockResolvedValueOnce(APPLIED_DEPOSIT as never);
     const reply = makeReply();
 

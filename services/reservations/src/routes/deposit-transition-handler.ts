@@ -1,5 +1,6 @@
 import { createProblemDetails, type depositEndpoints, type EndpointRouteGeneric } from "@mbe/types";
 import {
+  DepositAlreadyCapturedError,
   DepositConcurrentUpdateError,
   DepositTransitionError,
   type DepositService,
@@ -44,7 +45,11 @@ export function depositTransitionHandler(
       venue: {
         entity: "deposit",
         key: (request) => request.params.id,
-        load: (id) => deposits.getById(id),
+        // A hold's deposit (ADR-040) is not a staff-visible deposit until it is confirmed.
+        load: async (id: string) => {
+          const deposit = await deposits.getById(id);
+          return deposit?.reservationId ? deposit : null;
+        },
         notFound: "Deposit not found",
       },
     },
@@ -67,7 +72,10 @@ export function depositTransitionHandler(
             .code(422)
             .send(createProblemDetails(422, "Unprocessable Entity", err.message));
         }
-        if (err instanceof DepositConcurrentUpdateError) {
+        if (
+          err instanceof DepositConcurrentUpdateError ||
+          err instanceof DepositAlreadyCapturedError
+        ) {
           return reply.code(409).send(createProblemDetails(409, "Conflict", err.message));
         }
         throw err;
