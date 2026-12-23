@@ -20,7 +20,8 @@ Default, focus, open, loading (a status row), empty (`emptyText`), disabled, err
 - Keyboard (from JSDoc): ArrowDown and ArrowUp open, then move; Home and End jump while open; Enter picks the highlighted option; Escape closes and drops the typed text; Backspace on empty text removes the last chip in `multiple`; Tab closes and moves on. Focus stays on the text field.
 - A polite live region announces results, loading and empty states.
 - Chip remove buttons have an accessible name and are not tab stops.
-- Name: `label`. Error and hint wiring is shared with [Input](Input.md).
+- Name: `label`, or `aria-label` when no visible `label` is rendered (applied to both the combobox input and the listbox popup). When both are omitted, the listbox popup falls back to `placeholder`. Error and hint wiring is shared with [Input](Input.md).
+- Touch: under `@media (pointer: coarse)`, `.control` and `.option` enforce a 44px `min-block-size` floor (ADR-054) without altering desktop density.
 
 ## Consistency
 
@@ -36,5 +37,3 @@ Filtering is a case-insensitive label substring match; set `filter={false}` and 
 ## Gaps
 
 - No `disabledReason`, unlike [Select](Select.md) and [Input](Input.md).
-- No 44px touch floor rule found in its CSS (ADR-054 covers Button, Input, IconButton).
-- The popup has no name beyond `label`; with no `label` it is unnamed.

@@ -1875,6 +1875,12 @@
           "type": "string | undefined",
           "required": false,
           "description": "Text shown when no options match."
+        },
+        {
+          "name": "aria-label",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Accessible name when no visible `label` is rendered; applied to both the combobox input and its listbox popup."
         }
       ],
       "slots": [],

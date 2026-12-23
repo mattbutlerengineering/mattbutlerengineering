@@ -744,6 +744,7 @@ export const { registry, handlers, executeAction } = defineRegistry(catalog, {
           placeholder?: string;
           value?: string;
           multiple?: boolean;
+          "aria-label"?: string;
         };
         return (
           <Combobox
@@ -752,6 +753,7 @@ export const { registry, handlers, executeAction } = defineRegistry(catalog, {
             placeholder={p.placeholder}
             value={p.value}
             multiple={p.multiple}
+            aria-label={p["aria-label"]}
             onChange={() => emit("change")}
             onValuesChange={() => emit("change")}
           />

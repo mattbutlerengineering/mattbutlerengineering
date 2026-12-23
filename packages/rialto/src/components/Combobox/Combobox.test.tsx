@@ -1,6 +1,8 @@
 /**
  * Unit tests for the Combobox component.
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { Profiler } from "react";
 import { describe, it, expect, vi, beforeAll } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -572,5 +574,33 @@ describe("Combobox — IME (#11584)", () => {
     expect(onChange).not.toHaveBeenCalled();
     fireEvent.keyDown(input, { key: "Enter" });
     expect(onChange).toHaveBeenCalledWith("apple");
+  });
+});
+
+describe("Combobox — touch floor and popup naming", () => {
+  it("enforces a 44px coarse-pointer touch-target floor on control and options", () => {
+    const css = readFileSync(resolve(import.meta.dirname, "./Combobox.module.css"), "utf8");
+    const coarseMatch = css.match(/@media\s*\(pointer:\s*coarse\)\s*\{([\s\S]*?\n\})/);
+    const block = coarseMatch?.[1] ?? "";
+    expect(block).toContain(".control");
+    expect(block).toContain(".option");
+    expect(block).toMatch(/min-block-size:\s*44px/);
+  });
+
+  it("names both the combobox and listbox popup via aria-label when label is omitted", async () => {
+    const { container } = render(<Combobox aria-label="Filter guests" options={options} />);
+    const input = screen.getByRole("combobox", { name: "Filter guests" });
+    input.focus();
+    const listbox = await screen.findByRole("listbox", { name: "Filter guests" });
+    expect(listbox).toBeInTheDocument();
+    expect(
+      await axe(container, { rules: { "color-contrast": { enabled: false } } })
+    ).toHaveNoViolations();
+  });
+
+  it("falls back to placeholder for the listbox popup name when label and aria-label are omitted", async () => {
+    render(<Combobox placeholder="Search guests" options={options} />);
+    screen.getByRole("combobox").focus();
+    expect(await screen.findByRole("listbox", { name: "Search guests" })).toBeInTheDocument();
   });
 });

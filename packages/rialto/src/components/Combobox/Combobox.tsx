@@ -98,6 +98,8 @@ export interface ComboboxProps {
   loadingText?: string;
   /** Text shown when no options match. */
   emptyText?: string;
+  /** Accessible name when no visible `label` is rendered; applied to both the combobox input and its listbox popup. */
+  "aria-label"?: string;
 }
 
 /* ── Chip subcomponent ───────────────────────── */
@@ -190,6 +192,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
       loading = false,
       loadingText: loadingTextProp,
       emptyText: emptyTextProp,
+      "aria-label": ariaLabel,
     },
     ref
   ) => {
@@ -405,6 +408,8 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
       messages.resultsAvailable
     );
 
+    const popupLabel = label ?? ariaLabel ?? placeholder;
+
     const listbox = (
       <AnimatePresence>
         {open && (
@@ -412,7 +417,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
             ref={listRef}
             id={listboxId}
             role="listbox"
-            aria-label={label}
+            aria-label={popupLabel}
             aria-multiselectable={multiple || undefined}
             dir={dir}
             className={cn(styles.dropdown, styles.floating)}
@@ -497,6 +502,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
             id={field.id}
             className={styles.input}
             role="combobox"
+            aria-label={ariaLabel}
             aria-expanded={open}
             aria-controls={listboxId}
             aria-activedescendant={activeOptionId}

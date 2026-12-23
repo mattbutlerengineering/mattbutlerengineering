@@ -133,6 +133,7 @@ export const generatedSchemas = {
     loading: z.boolean().optional(),
     loadingText: z.string().optional(),
     emptyText: z.string().optional(),
+    "aria-label": z.string().optional(),
   }),
   CommandPalette: z.object({
     open: z.boolean(),
