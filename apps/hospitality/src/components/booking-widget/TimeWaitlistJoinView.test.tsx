@@ -113,4 +113,34 @@ describe("TimeWaitlistJoinView", () => {
       expect.objectContaining({ guestName: "Jane Doe", guestPhone: "+15551234567" })
     );
   });
+
+  it("ignores duplicate form submissions while joinTimeWaitlist is in flight", async () => {
+    let resolveJoin!: (value: Record<string, unknown>) => void;
+    mockApi.publicVenue.joinTimeWaitlist.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveJoin = resolve;
+      })
+    );
+    const onJoined = vi.fn();
+    const { container } = render(<TimeWaitlistJoinView {...DEFAULT_PROPS} onJoined={onJoined} />);
+    fireEvent.change(screen.getByTestId("input-name"), { target: { value: "Jane Doe" } });
+    fireEvent.change(screen.getByTestId("input-phone"), { target: { value: "+15551234567" } });
+
+    const form = container.querySelector("form")!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+
+    expect(mockApi.publicVenue.joinTimeWaitlist).toHaveBeenCalledTimes(1);
+
+    resolveJoin({
+      statusToken: "tok-1",
+      serviceDate: "2026-05-20",
+      requestedTime: "19:00",
+      partySize: 2,
+      status: "WAITING",
+    });
+    await vi.waitFor(() => {
+      expect(onJoined).toHaveBeenCalledTimes(1);
+    });
+  });
 });
