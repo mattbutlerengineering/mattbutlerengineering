@@ -126,6 +126,7 @@ export const generatedSchemas = {
     showOptional: z.boolean().optional(),
     placeholder: z.string().optional(),
     disabled: z.boolean().optional(),
+    disabledReason: z.string().optional(),
     multiple: z.boolean().optional(),
     value: z.string().optional(),
     inputValue: z.string().optional(),

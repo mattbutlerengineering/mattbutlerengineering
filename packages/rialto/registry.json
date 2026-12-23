@@ -1798,6 +1798,12 @@
           "required": false
         },
         {
+          "name": "disabledReason",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Explains why the combobox is disabled. Shown in a tooltip; requires `disabled` to be true."
+        },
+        {
           "name": "className",
           "type": "string | undefined",
           "required": false

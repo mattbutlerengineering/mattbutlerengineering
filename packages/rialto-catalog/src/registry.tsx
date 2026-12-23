@@ -744,6 +744,8 @@ export const { registry, handlers, executeAction } = defineRegistry(catalog, {
           placeholder?: string;
           value?: string;
           multiple?: boolean;
+          disabled?: boolean;
+          disabledReason?: string;
           "aria-label"?: string;
         };
         return (
@@ -753,6 +755,8 @@ export const { registry, handlers, executeAction } = defineRegistry(catalog, {
             placeholder={p.placeholder}
             value={p.value}
             multiple={p.multiple}
+            disabled={p.disabled}
+            disabledReason={p.disabledReason}
             aria-label={p["aria-label"]}
             onChange={() => emit("change")}
             onValuesChange={() => emit("change")}

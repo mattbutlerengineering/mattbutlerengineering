@@ -9,13 +9,14 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { X } from "lucide-react";
+import { Lock, X } from "lucide-react";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 import { cn } from "../../utils/class-composer";
 import { useCombobox } from "../../hooks/useCombobox";
 import { useField } from "../../hooks/useField";
 import { useFloatingPortal } from "../../hooks/useFloatingPortal";
 import { useLayerFloating, placeListbox } from "../../hooks/useLayerFloating";
+import { DisabledTooltip } from "../DisabledTooltip/DisabledTooltip";
 import styles from "./Combobox.module.css";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 
@@ -70,6 +71,8 @@ export interface ComboboxProps {
   showOptional?: boolean;
   placeholder?: string;
   disabled?: boolean;
+  /** Explains why the combobox is disabled. Shown in a tooltip; requires `disabled` to be true. */
+  disabledReason?: string;
   className?: string;
   id?: string;
   /** Enables multiple selection with removable chips. */
@@ -179,6 +182,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
       showOptional,
       placeholder,
       disabled,
+      disabledReason,
       className,
       id,
       multiple = false,
@@ -469,76 +473,81 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
     );
 
     return (
-      <div ref={wrapperRef} className={cn(styles.wrapper, className)}>
-        {label && (
-          <label htmlFor={field.id} className={styles.label}>
-            {label}
-            {field.showRequired && (
-              <span className={styles.required} aria-hidden="true">
-                {" "}
-                *
-              </span>
-            )}
-            {field.showOptional && <span className={styles.optional}> {messages.optional}</span>}
-          </label>
-        )}
+      <DisabledTooltip disabled={disabled} disabledReason={disabledReason}>
+        <div ref={wrapperRef} className={cn(styles.wrapper, className)}>
+          {label && (
+            <label htmlFor={field.id} className={styles.label}>
+              {label}
+              {field.showRequired && (
+                <span className={styles.required} aria-hidden="true">
+                  {" "}
+                  *
+                </span>
+              )}
+              {field.showOptional && <span className={styles.optional}> {messages.optional}</span>}
+            </label>
+          )}
 
-        <div
-          ref={controlRef}
-          className={styles.control}
-          data-open={open}
-          data-disabled={disabled || undefined}
-        >
-          {chips.map((opt) => (
-            <ComboboxChip
-              key={opt.value}
-              label={opt.label}
+          <div
+            ref={controlRef}
+            className={styles.control}
+            data-open={open}
+            data-disabled={disabled || undefined}
+          >
+            {chips.map((opt) => (
+              <ComboboxChip
+                key={opt.value}
+                label={opt.label}
+                disabled={disabled}
+                onRemove={() => removeValue(opt.value)}
+              />
+            ))}
+            <input
+              ref={setInputRef}
+              id={field.id}
+              className={styles.input}
+              role="combobox"
+              aria-label={ariaLabel}
+              aria-expanded={open}
+              aria-controls={listboxId}
+              aria-activedescendant={activeOptionId}
+              aria-autocomplete="list"
+              aria-haspopup="listbox"
+              aria-required={field.controlProps.required}
+              aria-invalid={field.controlProps["aria-invalid"]}
+              aria-describedby={field.controlProps["aria-describedby"]}
+              autoComplete="off"
               disabled={disabled}
-              onRemove={() => removeValue(opt.value)}
+              value={query}
+              placeholder={chips.length === 0 ? placeholder : undefined}
+              onChange={handleInputChange}
+              onKeyDown={handleKeyDown}
+              onBlur={revertQuery}
+              onFocus={() => !open && openList()}
             />
-          ))}
-          <input
-            ref={setInputRef}
-            id={field.id}
-            className={styles.input}
-            role="combobox"
-            aria-label={ariaLabel}
-            aria-expanded={open}
-            aria-controls={listboxId}
-            aria-activedescendant={activeOptionId}
-            aria-autocomplete="list"
-            aria-haspopup="listbox"
-            aria-required={field.controlProps.required}
-            aria-invalid={field.controlProps["aria-invalid"]}
-            aria-describedby={field.controlProps["aria-describedby"]}
-            autoComplete="off"
-            disabled={disabled}
-            value={query}
-            placeholder={chips.length === 0 ? placeholder : undefined}
-            onChange={handleInputChange}
-            onKeyDown={handleKeyDown}
-            onBlur={revertQuery}
-            onFocus={() => !open && openList()}
-          />
+            {disabled && disabledReason && (
+              <Lock size={12} aria-hidden className={styles.lockIcon} />
+            )}
+          </div>
+
+          {portalTarget ? createPortal(listbox, portalTarget) : listbox}
+
+          <div id={liveId} className={styles.srOnly} role="status" aria-live="polite">
+            {liveMessage}
+          </div>
+
+          {hint &&
+            (error ? (
+              <span key="error" {...field.errorProps} className={styles.hint}>
+                {hint}
+              </span>
+            ) : (
+              <span key="hint" {...field.descriptionProps} className={styles.hint}>
+                {hint}
+              </span>
+            ))}
         </div>
-
-        {portalTarget ? createPortal(listbox, portalTarget) : listbox}
-
-        <div id={liveId} className={styles.srOnly} role="status" aria-live="polite">
-          {liveMessage}
-        </div>
-
-        {hint &&
-          (error ? (
-            <span key="error" {...field.errorProps} className={styles.hint}>
-              {hint}
-            </span>
-          ) : (
-            <span key="hint" {...field.descriptionProps} className={styles.hint}>
-              {hint}
-            </span>
-          ))}
-      </div>
+      </DisabledTooltip>
     );
   }
 );
