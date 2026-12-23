@@ -297,6 +297,7 @@ export default {
       response = await binding.fetch(appRequest);
     } catch (error) {
       console.error(`Static site error (${routeName}):`, error.message);
+      writeAnalytics(env, request, routeName, 503, startTime);
       return brandedErrorPage(
         503,
         "Service temporarily unavailable",
@@ -309,6 +310,7 @@ export default {
 
     // If static site returns 5xx, show branded error
     if (response.status >= 500) {
+      writeAnalytics(env, request, routeName, response.status, startTime);
       return brandedErrorPage(
         response.status,
         "Service error",
