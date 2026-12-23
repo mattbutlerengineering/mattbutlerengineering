@@ -1412,7 +1412,9 @@ jobs:
 
       # All SEVEN `DATABASE_URL`-gated suites, listed explicitly rather than
       # globbed: a glob fails silently in both directions (quietly picking up
-      # or dropping files), and the coverage test below pins this list.
+      # or dropping files), and the coverage test below pins discovery.
+      # Auto-discovered via scripts/discover-rls-integration-suites.mjs (#13167)
+      # so new DATABASE_URL-gated suites run automatically without editing ci.yml.
       # rls-app-reservations.integration.test.ts proves SET LOCAL ROLE
       # app_reservations against the same owner connection.
       # lapsed-guest-cron.rls.integration.test.ts was the third suite nobody
@@ -1437,37 +1439,16 @@ jobs:
         env:
           DATABASE_URL: postgresql://rls_owner:rls_owner_ci_pw@localhost:5432/rls_scratch
         run: |
-          set -o pipefail
+          set -euo pipefail
+          SUITE_LIST=$(node scripts/discover-rls-integration-suites.mjs)
+          mapfile -t SUITES <<< "$SUITE_LIST"
+          if [ "${#SUITES[@]}" -eq 0 ] || [ -z "${SUITES[0]}" ]; then
+            echo "::error::discover-rls-integration-suites.mjs returned 0 suites"
+            exit 1
+          fi
+          echo "Discovered ${#SUITES[@]} DATABASE_URL-gated reservations integration suites"
           pnpm --filter @mbe/reservations-service exec vitest run \
-            src/routes/rls-owner-enforcement.integration.test.ts \
-            src/routes/rls-app-reservations.integration.test.ts \
-            src/routes/rls-isolation.integration.test.ts \
-            src/services/lapsed-guest-cron.rls.integration.test.ts \
-            src/routes/rls-route-sweep.integration.test.ts \
-            src/routes/rls-venue-resolution.integration.test.ts \
-            src/services/availability-snapshot.integration.test.ts \
-            src/services/venue-share-lock.integration.test.ts \
-            src/services/time-upgrade-authorization.integration.test.ts \
-            src/services/time-upgrade-matcher.integration.test.ts \
-            src/services/availability-conflict.integration.test.ts \
-            src/services/availability-conflict-series.integration.test.ts \
-            src/services/closure-impact.integration.test.ts \
-            src/services/availability-undo-order.integration.test.ts \
-            src/services/closure-notice-refund.integration.test.ts \
-            src/services/series-edit-carry.integration.test.ts \
-            src/services/closure-reopen-date.integration.test.ts \
-            src/services/availability-day-scope.integration.test.ts \
-            src/services/floor-plan-lifecycle.integration.test.ts \
-            src/services/floor-plan-proposal.integration.test.ts \
-            src/services/bookable-tables.integration.test.ts \
-            src/services/venue-delete-availability-cascade.integration.test.ts \
-            src/services/date-rule-section-migration.integration.test.ts \
-            src/services/round-table-shape-migration.integration.test.ts \
-            src/services/section-closure-delete.integration.test.ts \
-            src/services/holiday-decision.integration.test.ts \
-            src/services/closure-outcome-xor.integration.test.ts \
-            src/scripts/collapse-day-named-schedules.integration.test.ts \
-            src/services/availability-fold-migration.integration.test.ts \
+            "${SUITES[@]}" \
             --reporter=default --reporter=json --outputFile=rls-integration-results.json
 
       # `describe.skipIf` reports as a file-level PASS when its guard is
@@ -2191,6 +2172,24 @@ jobs:
             -f state=success \
             -f context="Hospitality E2E" \
             -f description="Hospitality E2E skipped: Dependabot branch has no secrets"
+      # #13167: GITHUB_TOKEN-authored PRs (e.g. changeset-release/main) never
+      # trigger `pull_request` workflows, leaving the required `actionlint`
+      # check permanently missing. Dispatch workflow-lint.yml on the branch so
+      # the required check reports on the PR head SHA.
+      - name: Dispatch workflow-lint.yml on the branch
+        if: ${{ !cancelled() && steps.pr.outputs.number != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          set -euo pipefail
+          if gh workflow run workflow-lint.yml --repo "$REPO" --ref "$BRANCH"; then
+            echo "Dispatched workflow-lint.yml on $BRANCH (PR #$PR_NUMBER)"
+          else
+            echo "::warning::Could not dispatch workflow-lint.yml on $BRANCH. Its workflow-lint.yml may predate workflow_dispatch; rebase onto main."
+          fi
       # #11688: a run dispatched by GITHUB_TOKEN fires no workflow_run, so
       # auto-merge.yml, which refused while CI Gate was pending, is asked again
       # from here. `--ref main`: never this branch's copy of that workflow.

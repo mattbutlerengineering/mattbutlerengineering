@@ -38,6 +38,17 @@ describe("workflow-lint.yml actionlint pin (ADR-064, #12089)", () => {
     expect(WORKFLOW).not.toMatch(/rhysd\/actionlint@/);
   });
 
+  it("supports workflow_dispatch with per-branch concurrency so bot PRs report actionlint (#13167)", () => {
+    const trigger = WORKFLOW.slice(WORKFLOW.indexOf("\non:"), WORKFLOW.indexOf("\nconcurrency:"));
+    expect(trigger).toContain("workflow_dispatch:");
+    const concurrency = WORKFLOW.slice(
+      WORKFLOW.indexOf("\nconcurrency:"),
+      WORKFLOW.indexOf("\npermissions:")
+    );
+    expect(concurrency).toContain("github.event.pull_request.number");
+    expect(concurrency).toContain("github.ref_name");
+  });
+
   it("runs the linter with the committed config", () => {
     expect(WORKFLOW).toContain("-config-file .github/actionlint.yaml");
   });

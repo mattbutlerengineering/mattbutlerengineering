@@ -184,3 +184,38 @@ describe("two dispatches for one SHA end on the second run's status (#11272 case
     expect(publish.run).toContain("result=pending");
   });
 });
+
+describe("workflow-lint dispatch for bot PRs (#13167)", () => {
+  const STEP = "Dispatch workflow-lint.yml on the branch";
+
+  it("is gated with !cancelled() and an open PR number", () => {
+    const step = getStep(job, STEP);
+    expect(step).not.toBeNull();
+    expect(step.if).toContain("!cancelled()");
+    expect(step.if).toContain("steps.pr.outputs.number != ''");
+  });
+
+  it("dispatches workflow-lint.yml on the PR branch", () => {
+    const { calls } = runStep(STEP, { PR_NUMBER: "7" });
+    expect(calls).toContain("workflow run workflow-lint.yml --repo owner/repo --ref feature");
+  });
+
+  it("emits a warning and exits 0 when gh workflow run fails on an older branch", () => {
+    const dir = mkdtempSync(join(tmpdir(), "e2e-dispatch-"));
+    dirs.push(dir);
+    const gh = join(dir, "gh");
+    writeFileSync(gh, "#!/usr/bin/env bash\necho 'HTTP 422' >&2\nexit 1\n");
+    chmodSync(gh, 0o755);
+    const output = execFileSync("bash", ["-e", "-c", getStep(job, STEP).run], {
+      env: {
+        PATH: `${dir}:${process.env.PATH}`,
+        REPO: "owner/repo",
+        BRANCH: "older-branch",
+        PR_NUMBER: "7",
+      },
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    expect(output).toContain("::warning::Could not dispatch workflow-lint.yml on older-branch");
+  });
+});
