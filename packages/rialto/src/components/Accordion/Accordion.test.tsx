@@ -166,6 +166,88 @@ describe("Accordion", () => {
       fireEvent.keyDown(buttons[0]!, { key: "Tab" });
       expect(document.activeElement).toBe(buttons[0]);
     });
+
+    describe("skipping disabled triggers", () => {
+      const mixedItems: AccordionItem[] = [
+        { id: "a", title: "Section A", content: <p>A</p>, disabled: true },
+        { id: "b", title: "Section B", content: <p>B</p> },
+        { id: "c", title: "Section C", content: <p>C</p>, disabled: true },
+        { id: "d", title: "Section D", content: <p>D</p> },
+        { id: "e", title: "Section E", content: <p>E</p>, disabled: true },
+      ];
+
+      it("ArrowDown skips disabled triggers and wraps", () => {
+        render(<Accordion items={mixedItems} />);
+        const buttons = screen.getAllByRole("button");
+        buttons[1]!.focus();
+        fireEvent.keyDown(buttons[1]!, { key: "ArrowDown" });
+        expect(document.activeElement).toBe(buttons[3]);
+
+        fireEvent.keyDown(buttons[3]!, { key: "ArrowDown" });
+        expect(document.activeElement).toBe(buttons[1]);
+      });
+
+      it("ArrowUp skips disabled triggers and wraps", () => {
+        render(<Accordion items={mixedItems} />);
+        const buttons = screen.getAllByRole("button");
+        buttons[3]!.focus();
+        fireEvent.keyDown(buttons[3]!, { key: "ArrowUp" });
+        expect(document.activeElement).toBe(buttons[1]);
+
+        fireEvent.keyDown(buttons[1]!, { key: "ArrowUp" });
+        expect(document.activeElement).toBe(buttons[3]);
+      });
+
+      it("Home moves focus to first enabled trigger", () => {
+        render(<Accordion items={mixedItems} />);
+        const buttons = screen.getAllByRole("button");
+        buttons[3]!.focus();
+        fireEvent.keyDown(buttons[3]!, { key: "Home" });
+        expect(document.activeElement).toBe(buttons[1]);
+      });
+
+      it("End moves focus to last enabled trigger", () => {
+        render(<Accordion items={mixedItems} />);
+        const buttons = screen.getAllByRole("button");
+        buttons[1]!.focus();
+        fireEvent.keyDown(buttons[1]!, { key: "End" });
+        expect(document.activeElement).toBe(buttons[3]);
+      });
+
+      it("moves from a focused disabled trigger to the nearest enabled trigger", () => {
+        render(<Accordion items={mixedItems} />);
+        const buttons = screen.getAllByRole("button");
+        buttons[2]!.focus();
+        fireEvent.keyDown(buttons[2]!, { key: "ArrowDown" });
+        expect(document.activeElement).toBe(buttons[3]);
+
+        buttons[2]!.focus();
+        fireEvent.keyDown(buttons[2]!, { key: "ArrowUp" });
+        expect(document.activeElement).toBe(buttons[1]);
+
+        buttons[2]!.focus();
+        fireEvent.keyDown(buttons[2]!, { key: "Home" });
+        expect(document.activeElement).toBe(buttons[1]);
+
+        buttons[2]!.focus();
+        fireEvent.keyDown(buttons[2]!, { key: "End" });
+        expect(document.activeElement).toBe(buttons[3]);
+      });
+
+      it("keeps focus unchanged when all items are disabled", () => {
+        const allDisabled: AccordionItem[] = [
+          { id: "a", title: "Section A", content: <p>A</p>, disabled: true },
+          { id: "b", title: "Section B", content: <p>B</p>, disabled: true },
+        ];
+        render(<Accordion items={allDisabled} />);
+        const buttons = screen.getAllByRole("button");
+        for (const key of ["ArrowDown", "ArrowUp", "Home", "End"]) {
+          buttons[0]!.focus();
+          fireEvent.keyDown(buttons[0]!, { key });
+          expect(document.activeElement).toBe(buttons[0]);
+        }
+      });
+    });
   });
 
   describe("disabled items", () => {

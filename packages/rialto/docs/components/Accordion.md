@@ -20,7 +20,7 @@ Each section is closed or open, with hover, focus and disabled (`disabled` on an
 - Triggers sit in a heading; set `headingLevel` (`h2` to `h6`, default `h3`) to fit the page outline.
 - Keyboard: Enter or Space opens or closes the focused section. ArrowDown and ArrowUp move to the next or previous header, wrapping. Home and End jump to the first or last header.
 - Every header is its own tab stop; arrows are an addition, not a roving tab index.
-- Disabled sections carry `aria-disabled`. Arrow keys still land on them because they are not removed from the focus list.
+- Disabled sections carry `aria-disabled`. ArrowDown, ArrowUp, Home and End skip disabled triggers (including when starting from a Tab-focused disabled trigger).
 - The chevron rotates and the state is in `aria-expanded`, so colour is not the only cue.
 - Reduced motion: the spring is dropped, as in Collapsible.
 - Touch target and announcements: none beyond the expanded state.
@@ -43,5 +43,4 @@ Each section is closed or open, with hover, focus and disabled (`disabled` on an
 ## Gaps
 
 - No controlled open state, so a parent cannot open a section after first render.
-- Arrow keys do not skip disabled sections.
 - Open state is lost when the Accordion unmounts, and content is unmounted when a section closes.

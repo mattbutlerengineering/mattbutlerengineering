@@ -78,32 +78,43 @@ export const Accordion = forwardRef<HTMLDivElement, AccordionProps>(
       const container = containerRef.current;
       if (!container) return;
 
-      const triggers = Array.from(
+      const allTriggers = Array.from(
         container.querySelectorAll<HTMLButtonElement>("button[aria-expanded]")
       );
-      const currentIndex = triggers.indexOf(e.target as HTMLButtonElement);
+      const currentIndex = allTriggers.indexOf(e.target as HTMLButtonElement);
       if (currentIndex === -1) return;
+
+      const isEnabled = (btn: HTMLButtonElement) =>
+        !btn.disabled && btn.getAttribute("aria-disabled") !== "true";
 
       let target: HTMLButtonElement | undefined;
       switch (e.key) {
         case "ArrowDown":
-          target = triggers[(currentIndex + 1) % triggers.length];
+        case "ArrowUp": {
+          const step = e.key === "ArrowDown" ? 1 : -1;
+          for (let i = 1; i <= allTriggers.length; i++) {
+            const idx = (currentIndex + step * i + allTriggers.length) % allTriggers.length;
+            const candidate = allTriggers[idx];
+            if (candidate && isEnabled(candidate)) {
+              target = candidate;
+              break;
+            }
+          }
           break;
-        case "ArrowUp":
-          target = triggers[(currentIndex - 1 + triggers.length) % triggers.length];
-          break;
+        }
         case "Home":
-          target = triggers[0];
+          target = allTriggers.find(isEnabled);
           break;
         case "End":
-          target = triggers[triggers.length - 1];
+          target = [...allTriggers].reverse().find(isEnabled);
           break;
         default:
           return;
       }
 
+      if (!target) return;
       e.preventDefault();
-      target?.focus();
+      target.focus();
     }, []);
 
     const setRefs = useCallback(
