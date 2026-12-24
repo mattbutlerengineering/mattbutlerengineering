@@ -104,4 +104,78 @@ describe("floorPlanProposalService.propose removing tables", () => {
     expect(deletedIds).toContain(withoutHistory.id);
     expect(deletedIds).not.toContain(withHistory.id);
   });
+
+  it("blocks removing a secondary table occupied by an upcoming combination booking", async () => {
+    vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([
+      {
+        id: "res-combo",
+        tableId: withHistory.id,
+        guestName: "Group Party",
+        date: NOW,
+        startTime: NOW,
+        partySize: 6,
+        combination: { members: [{ tableId: withHistory.id }, { tableId: withoutHistory.id }] },
+      },
+    ] as any);
+
+    const outcome = await floorPlanProposalService.propose(
+      PLAN_ID,
+      [{ op: "remove", tableId: withoutHistory.id, baseUpdatedAt: NOW.toISOString() }],
+      { dryRun: false }
+    );
+
+    expect(outcome).toEqual({
+      kind: "blocked",
+      blocked: [
+        expect.objectContaining({
+          tableId: withoutHistory.id,
+          tableName: withoutHistory.name,
+          reason: "has_upcoming",
+          bookings: [expect.objectContaining({ reservationId: "res-combo" })],
+        }),
+      ],
+    });
+    expect(prisma.table.update).not.toHaveBeenCalled();
+    expect(prisma.table.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("blocks removing a secondary table occupied by an active combination hold", async () => {
+    vi.mocked(prisma.reservationHold.findMany).mockResolvedValueOnce([
+      {
+        tableId: withHistory.id,
+        partySize: 6,
+        combination: { members: [{ tableId: withHistory.id }, { tableId: withoutHistory.id }] },
+      },
+    ] as any);
+
+    const outcome = await floorPlanProposalService.propose(
+      PLAN_ID,
+      [{ op: "remove", tableId: withoutHistory.id, baseUpdatedAt: NOW.toISOString() }],
+      { dryRun: false }
+    );
+
+    expect(outcome).toEqual({
+      kind: "blocked",
+      blocked: [
+        {
+          tableId: withoutHistory.id,
+          tableName: withoutHistory.name,
+          reason: "being_booked",
+          bookings: [],
+        },
+      ],
+    });
+    expect(prisma.reservationHold.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          OR: [
+            { tableId: { in: [withoutHistory.id] } },
+            { combination: { members: { some: { tableId: { in: [withoutHistory.id] } } } } },
+          ],
+        }),
+      })
+    );
+    expect(prisma.table.update).not.toHaveBeenCalled();
+    expect(prisma.table.deleteMany).not.toHaveBeenCalled();
+  });
 });
