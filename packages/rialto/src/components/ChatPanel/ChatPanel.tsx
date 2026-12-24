@@ -929,7 +929,12 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
           (() => {
             const custom = toolSkeleton?.(activeTool);
             const node = custom === undefined ? defaultToolSkeleton(activeTool) : custom;
-            return node ? <div className={styles.card}>{node}</div> : null;
+            return node ? (
+              // Purely visual: ChatPanel keeps one live region (<VisuallyHidden role="status">).
+              <div className={styles.card} aria-hidden="true">
+                {node}
+              </div>
+            ) : null;
           })()}
         {plan && (
           <div className={styles.card}>
