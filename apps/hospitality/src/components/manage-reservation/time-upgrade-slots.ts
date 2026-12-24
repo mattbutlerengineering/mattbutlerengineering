@@ -74,7 +74,8 @@ export function computeTargetTimeCandidates(input: {
   const nowMs = (input.now ?? new Date()).getTime();
   const startLocal = localDateTimeOf(new Date(originalMs), input.ianaTimezone);
   // Overnight service continues past minute 1439 on the same service date.
-  const overnight = startLocal.date === addDays(input.serviceDate, 1);
+  const nextCivilDate = addDays(input.serviceDate, 1);
+  const overnight = startLocal.date === nextCivilDate;
   const startMinute = startLocal.minute + (overnight ? MINUTES_PER_DAY : 0);
   const byIso = new Map<string, string>();
 
@@ -88,6 +89,8 @@ export function computeTargetTimeCandidates(input: {
     );
     if (!effective || Date.parse(effective) <= nowMs) return;
     const local = localDateTimeOf(date, input.ianaTimezone);
+    // Match the time-upgrade API's venue-local bounds for search offers.
+    if (local.date !== input.serviceDate && local.date !== nextCivilDate) return;
     const iso = date.toISOString();
     if (!byIso.has(iso)) {
       byIso.set(iso, formatClock(local.minute));

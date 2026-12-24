@@ -6,6 +6,25 @@ import {
 } from "./time-upgrade-slots.js";
 
 describe("time-upgrade-slots", () => {
+  it("excludes search slots before the venue service date while keeping overnight slots", () => {
+    const candidates = computeTargetTimeCandidates({
+      serviceDate: "2026-07-10",
+      originalStartTime: "2026-07-11T05:00:00.000Z", // 01:00 EDT
+      ianaTimezone: "America/New_York",
+      now: new Date("2026-07-09T18:00:00.000Z"),
+      candidateSlots: [
+        { time: "2026-07-10T03:15:00.000Z", available: true }, // July 9, 23:15 EDT
+        { time: "2026-07-11T03:15:00.000Z", available: true }, // July 10, 23:15 EDT
+        { time: "2026-07-11T04:15:00.000Z", available: true }, // July 11, 00:15 EDT
+      ],
+    });
+
+    expect(candidates.filter((c) => c.localTime.endsWith(":15")).map((c) => c.iso)).toEqual([
+      "2026-07-11T03:15:00.000Z",
+      "2026-07-11T04:15:00.000Z",
+    ]);
+  });
+
   it("keeps earlier choices on both sides of midnight for overnight service", () => {
     const candidates = computeTargetTimeCandidates({
       serviceDate: "2026-07-10",
