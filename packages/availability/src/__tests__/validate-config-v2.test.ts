@@ -836,4 +836,103 @@ describe("validateConfigV2", () => {
       expect(issues).toEqual([]);
     });
   });
+
+  describe("calendar-impossible dates", () => {
+    it("refuses calendar-impossible startsOn and endsOn on live DateExceptions", () => {
+      const issues = validateConfigV2(
+        baseConfig({
+          dateExceptions: [
+            {
+              id: "de-bad",
+              kind: "closed",
+              startsOn: "2026-02-31",
+              endsOn: "2026-04-31",
+              source: "manual",
+            },
+          ],
+        })
+      );
+      expect(issues).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            path: "dateExceptions[0].startsOn",
+            code: "invalid",
+          }),
+          expect.objectContaining({
+            path: "dateExceptions[0].endsOn",
+            code: "invalid",
+          }),
+        ])
+      );
+      expect(issues.some((i) => i.code === "ends_before_start")).toBe(false);
+    });
+
+    it("refuses calendar-impossible startsOn, endsOn, and excludedDates on live AvailabilityBlocks", () => {
+      const issues = validateConfigV2(
+        baseConfig({
+          availabilityBlocks: [
+            {
+              id: "blk-bad",
+              targetKind: "venue",
+              startsOn: "2026-02-29",
+              endsOn: "2026-06-31",
+              repeatWeekdays: [],
+              excludedDates: ["2026-03-15", "2026-04-31"],
+              source: "manual",
+            },
+          ],
+        })
+      );
+      expect(issues).toEqual([
+        expect.objectContaining({
+          path: "availabilityBlocks[0].startsOn",
+          code: "invalid",
+        }),
+        expect.objectContaining({
+          path: "availabilityBlocks[0].endsOn",
+          code: "invalid",
+        }),
+        expect.objectContaining({
+          path: "availabilityBlocks[0].excludedDates[1]",
+          code: "invalid",
+        }),
+      ]);
+    });
+
+    it("accepts valid leap-day dates and ignores soft-deleted rows", () => {
+      const issues = validateConfigV2(
+        baseConfig({
+          dateExceptions: [
+            {
+              id: "de-leap",
+              kind: "closed",
+              startsOn: "2028-02-29",
+              endsOn: "2028-02-29",
+              source: "manual",
+            },
+            {
+              id: "de-deleted-bad",
+              kind: "closed",
+              startsOn: "2026-02-31",
+              endsOn: "2026-02-31",
+              source: "manual",
+              deletedAt: "2026-01-01T00:00:00.000Z",
+            },
+          ],
+          availabilityBlocks: [
+            {
+              id: "blk-leap",
+              targetKind: "venue",
+              startsOn: "2028-02-29",
+              endsOn: "2028-02-29",
+              repeatWeekdays: [],
+              excludedDates: [],
+              source: "manual",
+            },
+          ],
+        })
+      );
+      expect(issues).toEqual([]);
+    });
+  });
 });
