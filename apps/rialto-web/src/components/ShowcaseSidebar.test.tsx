@@ -349,6 +349,61 @@ describe("ShowcaseSidebar", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it("does not steal focus when another control outside the sidebar receives focus before closing", () => {
+    const { rerender } = render(
+      <MemoryRouter>
+        <button type="button">Open sidebar</button>
+        <button type="button">Open menu</button>
+        <ShowcaseSidebar
+          sections={MOCK_SECTIONS}
+          demoPages={MOCK_DEMO_PAGES}
+          activePath="/components/button"
+          onNavigate={vi.fn()}
+          isMobileOpen={false}
+        />
+      </MemoryRouter>
+    );
+
+    const openSidebar = screen.getByRole("button", { name: "Open sidebar" });
+    const openMenu = screen.getByRole("button", { name: "Open menu" });
+    openSidebar.focus();
+
+    rerender(
+      <MemoryRouter>
+        <button type="button">Open sidebar</button>
+        <button type="button">Open menu</button>
+        <ShowcaseSidebar
+          sections={MOCK_SECTIONS}
+          demoPages={MOCK_DEMO_PAGES}
+          activePath="/components/button"
+          onNavigate={vi.fn()}
+          isMobileOpen={true}
+        />
+      </MemoryRouter>
+    );
+    expect(screen.getByLabelText("Component navigation").contains(document.activeElement)).toBe(
+      true
+    );
+
+    openMenu.focus();
+    expect(document.activeElement).toBe(openMenu);
+
+    rerender(
+      <MemoryRouter>
+        <button type="button">Open sidebar</button>
+        <button type="button">Open menu</button>
+        <ShowcaseSidebar
+          sections={MOCK_SECTIONS}
+          demoPages={MOCK_DEMO_PAGES}
+          activePath="/components/button"
+          onNavigate={vi.fn()}
+          isMobileOpen={false}
+        />
+      </MemoryRouter>
+    );
+    expect(document.activeElement).toBe(openMenu);
+  });
+
   it('announces empty filter results with role="status"', () => {
     renderSidebar();
     fireEvent.change(screen.getByLabelText("Filter components"), {
