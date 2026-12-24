@@ -69,7 +69,7 @@ export function validatePartySize(value: string | undefined): ValidationResult<n
     return { valid: false, error: "Invalid party size. Must be a positive integer." };
   }
   const n = parseInt(value, 10);
-  if (n < 1) {
+  if (!Number.isSafeInteger(n) || n < 1) {
     return { valid: false, error: "Invalid party size. Must be a positive integer." };
   }
   return { valid: true, value: n };
