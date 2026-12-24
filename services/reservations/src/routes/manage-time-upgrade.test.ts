@@ -235,6 +235,31 @@ describe("manage-token time-upgrade authorization routes", () => {
         code: "EXCLUDED_DEPOSIT",
       });
     });
+
+    it("returns RFC 7807 409 Conflict when venue timeUpgradeMode is DISABLED or OBSERVATION (#13625)", async () => {
+      vi.mocked(createTimeUpgradeAuthorization).mockResolvedValue({
+        ok: false,
+        status: 409,
+        code: "TIME_UPGRADES_DISABLED",
+        title: "Time Upgrades Unavailable",
+        detail: "Time upgrades are not currently enabled for this venue",
+      });
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/public/v1/reservations/manage/time-upgrade",
+        headers: { authorization: `Bearer ${token()}` },
+        payload: validBody,
+      });
+
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toMatchObject({
+        type: "about:blank",
+        status: 409,
+        title: "Time Upgrades Unavailable",
+        code: "TIME_UPGRADES_DISABLED",
+      });
+    });
   });
 
   describe("GET /public/v1/reservations/manage/time-upgrade", () => {

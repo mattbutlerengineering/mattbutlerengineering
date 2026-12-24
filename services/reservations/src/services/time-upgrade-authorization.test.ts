@@ -176,6 +176,8 @@ vi.mock("./assume-app-role.js", () => ({
 
 import {
   resolveVenueTargetTime,
+  computeTimeUpgradeCutoff,
+  computeTimeUpgradeEligibility,
   createTimeUpgradeAuthorization,
   getTimeUpgradeAuthorizations,
   revokeTimeUpgradeAuthorization,
@@ -209,6 +211,7 @@ function baseReservation(overrides: Record<string, unknown> = {}) {
     venue: {
       id: "venue_1",
       ianaTimezone: "America/New_York",
+      timeUpgradeMode: "ACTIVE",
     },
     ...overrides,
   };
@@ -430,6 +433,140 @@ describe("time-upgrade authorization service", () => {
     expect(
       await createTimeUpgradeAuthorization(baseCreateInput({ requestedVenueId: "venue_2" }))
     ).toMatchObject({ ok: false, status: 403, code: "VENUE_MISMATCH" });
+  });
+
+  it("enforces venue timeUpgradeMode gate on createTimeUpgradeAuthorization (#13625)", async () => {
+    state.reservation = baseReservation({
+      venue: { id: "venue_1", ianaTimezone: "America/New_York", timeUpgradeMode: "DISABLED" },
+    });
+    expect(await createTimeUpgradeAuthorization(baseCreateInput())).toMatchObject({
+      ok: false,
+      status: 409,
+      code: "TIME_UPGRADES_DISABLED",
+    });
+
+    state.reservation = baseReservation({
+      venue: { id: "venue_1", ianaTimezone: "America/New_York", timeUpgradeMode: "OBSERVATION" },
+    });
+    expect(await createTimeUpgradeAuthorization(baseCreateInput())).toMatchObject({
+      ok: false,
+      status: 409,
+      code: "TIME_UPGRADES_DISABLED",
+    });
+    expect(state.rows).toHaveLength(0);
+  });
+
+  it("computes UTC cutoff 2h before startTime across DST boundaries and clamps to targetStartTime (#13625)", () => {
+    // Spring-forward: 2026-03-08 03:00 EDT is 07:00Z; 01:00 EST is 06:00Z (wall clock jumps 2h, UTC is 1h).
+    // 2h before 2026-03-08T08:00:00.000Z MUST be 2026-03-08T06:00:00.000Z (exact 7,200,000 ms).
+    const springStart = "2026-03-08T08:00:00.000Z";
+    const springCutoff = computeTimeUpgradeCutoff(springStart);
+    expect(springCutoff?.toISOString()).toBe("2026-03-08T06:00:00.000Z");
+
+    // Fall-back: 2026-11-01 01:30 EST is 06:30Z; 2h earlier in UTC is 04:30Z (23:30 EDT prior night).
+    const fallStart = "2026-11-01T06:30:00.000Z";
+    const fallCutoff = computeTimeUpgradeCutoff(fallStart);
+    expect(fallCutoff?.toISOString()).toBe("2026-11-01T04:30:00.000Z");
+
+    // Target slot earlier than startTime - 2h clamps cutoff to targetStartTime.
+    const clamped = computeTimeUpgradeCutoff(
+      "2026-07-10T23:00:00.000Z",
+      "2026-07-10T20:30:00.000Z"
+    );
+    expect(clamped?.toISOString()).toBe("2026-07-10T20:30:00.000Z");
+  });
+
+  it("evaluates eligibility, reasons, cutoffAt, and notificationChannels (#13625)", () => {
+    const start = new Date("2026-07-10T23:00:00.000Z");
+    const base = {
+      status: "CONFIRMED",
+      startTime: start,
+      guestEmail: "jane@example.com",
+      guestPhone: null as string | null,
+      eventId: null,
+      combinationId: null,
+      preferredSectionId: null,
+      seatingPreference: null,
+      deposit: null,
+      experience: null,
+      table: { features: [], upgradeFeeCents: null, minimumSpendCents: null },
+    };
+
+    // Eligible email-only guest
+    expect(
+      computeTimeUpgradeEligibility({
+        venueTimeUpgradeMode: "ACTIVE",
+        reservation: base,
+        now: new Date("2026-07-10T20:59:59.000Z"),
+      })
+    ).toEqual({
+      eligible: true,
+      cutoffAt: "2026-07-10T21:00:00.000Z",
+      notificationChannels: ["email"],
+    });
+
+    // Both email and SMS
+    expect(
+      computeTimeUpgradeEligibility({
+        venueTimeUpgradeMode: "ACTIVE",
+        reservation: { ...base, guestPhone: "+15550001111" },
+        now: new Date("2026-07-10T18:00:00.000Z"),
+      }).notificationChannels
+    ).toEqual(["email", "sms"]);
+
+    // Inside cutoff window (exact boundary counts as passed)
+    expect(
+      computeTimeUpgradeEligibility({
+        venueTimeUpgradeMode: "ACTIVE",
+        reservation: base,
+        now: new Date("2026-07-10T21:00:00.000Z"),
+      })
+    ).toEqual({
+      eligible: false,
+      reason: "CUTOFF_PASSED",
+      cutoffAt: "2026-07-10T21:00:00.000Z",
+      notificationChannels: ["email"],
+    });
+
+    // Venue DISABLED and OBSERVATION
+    for (const mode of ["DISABLED", "OBSERVATION"] as const) {
+      expect(
+        computeTimeUpgradeEligibility({
+          venueTimeUpgradeMode: mode,
+          reservation: base,
+          now: new Date("2026-07-10T18:00:00.000Z"),
+        })
+      ).toMatchObject({
+        eligible: false,
+        reason: "TIME_UPGRADES_DISABLED",
+        cutoffAt: "2026-07-10T21:00:00.000Z",
+      });
+    }
+
+    // Terminal statuses
+    expect(
+      computeTimeUpgradeEligibility({
+        venueTimeUpgradeMode: "ACTIVE",
+        reservation: { ...base, status: "CANCELLED" },
+        now: new Date("2026-07-10T18:00:00.000Z"),
+      })
+    ).toMatchObject({ eligible: false, reason: "RESERVATION_CANCELLED" });
+
+    expect(
+      computeTimeUpgradeEligibility({
+        venueTimeUpgradeMode: "ACTIVE",
+        reservation: { ...base, status: "COMPLETED" },
+        now: new Date("2026-07-10T18:00:00.000Z"),
+      })
+    ).toMatchObject({ eligible: false, reason: "RESERVATION_COMPLETED" });
+
+    expect(
+      computeTimeUpgradeEligibility({
+        venueTimeUpgradeMode: "ACTIVE",
+        reservation: { ...base, status: "NO_SHOW" },
+        now: new Date("2026-07-10T18:00:00.000Z"),
+      })
+    ).toMatchObject({ eligible: false, reason: "RESERVATION_NO_SHOW" });
   });
 
   it("excludes non-confirmed reservations, linked groups, table requirements, deposits, and experiences", async () => {

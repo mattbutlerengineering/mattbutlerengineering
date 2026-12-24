@@ -4,6 +4,7 @@ import { loadVenueCancellation } from "../services/manage-rebook.js";
 import { countGuestSignals } from "../services/guest-signal.js";
 import { nightOfVenueFields } from "../services/night-of-venue.js";
 import { venueTimeUpgradeService } from "../services/venue-time-upgrade.js";
+import { getTimeUpgradeEligibility } from "../services/time-upgrade-authorization.js";
 import { manageTokenScoped } from "./manage-token-scope.js";
 import { reservationNotFoundProblem } from "./load-reservation-for-manage.js";
 import { generateManageToken } from "./public-reservations.js";
@@ -49,15 +50,25 @@ export const manageReservationRoutes: FastifyPluginAsync = async (fastify) => {
             }
           : loaded;
 
+        const timeUpgrade = await venueTimeUpgradeService.getManagedSummary({
+          venueId,
+          reservationId: reservation.id,
+        });
+        const timeUpgradeEligibility = await getTimeUpgradeEligibility({
+          venueId,
+          reservationId: reservation.id,
+          ...(timeUpgrade?.status === "active"
+            ? { targetStartTime: timeUpgrade.targetStartTime }
+            : {}),
+        });
+
         return reply.status(200).send({
           data: {
             reservation: serializeManagedReservation(reservation),
             deposit,
             venueCancellation,
-            timeUpgrade: await venueTimeUpgradeService.getManagedSummary({
-              venueId,
-              reservationId: reservation.id,
-            }),
+            timeUpgrade,
+            timeUpgradeEligibility,
             // Only a confirmed booking can signal, so only it pays for the history read.
             guestSignals:
               reservation.status === "CONFIRMED"

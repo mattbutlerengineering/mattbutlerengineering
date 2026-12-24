@@ -48,6 +48,14 @@ vi.mock("../services/venue-time-upgrade.js", () => ({
   },
 }));
 
+vi.mock("../services/time-upgrade-authorization.js", () => ({
+  getTimeUpgradeEligibility: vi.fn().mockResolvedValue({
+    eligible: false,
+    reason: "TIME_UPGRADES_DISABLED",
+    notificationChannels: ["email"],
+  }),
+}));
+
 const mockReservation = {
   id: "res_1",
   venueId: "venue_1",
