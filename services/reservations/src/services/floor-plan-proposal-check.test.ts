@@ -124,4 +124,30 @@ describe("checkProposalRows", () => {
 
     expect(checkProposalRows([add], [TABLE], [booking("r1", 4)])).toEqual([]);
   });
+
+  it.each([
+    ["removing", remove, "has_upcoming"],
+    ["moving", move, "has_upcoming"],
+    ["shrinking", seats(2), "seats_below_party"],
+  ] as const)(
+    "blocks %s a secondary member table of an upcoming combination booking",
+    (_label, row, expectedReason) => {
+      const comboBooking = { ...booking("r-combo", 6, "t1"), occupiedTableIds: ["t1", "t7"] };
+      expect(checkProposalRows([row], [TABLE], [comboBooking])).toEqual([
+        expect.objectContaining({
+          tableId: "t7",
+          tableName: "T7",
+          reason: expectedReason,
+          bookings: [expect.objectContaining({ reservationId: "r-combo", partySize: 6 })],
+        }),
+      ]);
+    }
+  );
+
+  it("blocks removing a secondary member table of an active combination hold", () => {
+    const comboHold = { tableId: "t1", occupiedTableIds: ["t1", "t7"], partySize: 6 };
+    expect(checkProposalRows([remove], [TABLE], [], [comboHold])).toEqual([
+      { tableId: "t7", tableName: "T7", reason: "being_booked", bookings: [] },
+    ]);
+  });
 });

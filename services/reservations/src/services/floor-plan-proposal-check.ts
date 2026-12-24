@@ -12,6 +12,7 @@ export interface CheckedTable {
 export interface CheckedBooking {
   readonly id: string;
   readonly tableId: string;
+  readonly occupiedTableIds?: readonly string[];
   readonly guestName: string | null;
   readonly date: Date;
   readonly startTime: Date;
@@ -21,7 +22,15 @@ export interface CheckedBooking {
 /** An unexpired checkout hold on one of those tables: a booking not made yet. */
 export interface CheckedHold {
   readonly tableId: string;
+  readonly occupiedTableIds?: readonly string[];
   readonly partySize: number;
+}
+
+function affectsTable(
+  item: { readonly tableId: string; readonly occupiedTableIds?: readonly string[] },
+  tableId: string
+): boolean {
+  return item.tableId === tableId || Boolean(item.occupiedTableIds?.includes(tableId));
 }
 
 type UpdateRow = Extract<FloorPlanProposalRow, { op: "update" }>;
@@ -67,10 +76,10 @@ export function checkProposalRows(
     const { reason, affected } = refusalOf(
       row,
       table,
-      bookings.filter((b) => b.tableId === table.id)
+      bookings.filter((b) => affectsTable(b, table.id))
     );
     if (affected.length === 0) {
-      const held = holds.filter((h) => h.tableId === table.id);
+      const held = holds.filter((h) => affectsTable(h, table.id));
       return refusalOf(row, table, held).affected.length === 0
         ? []
         : [{ tableId: table.id, tableName: table.name, reason: "being_booked", bookings: [] }];

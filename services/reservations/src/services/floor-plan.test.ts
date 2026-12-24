@@ -510,7 +510,10 @@ describe("floorPlanService", () => {
       expect(await floorPlanService.delete("fp-1", ACTOR)).toBe("has_upcoming");
       expect(tx.reservation.count).toHaveBeenCalledWith({
         where: {
-          tableId: { in: ["t-1"] },
+          OR: [
+            { tableId: { in: ["t-1"] } },
+            { combination: { members: { some: { tableId: { in: ["t-1"] } } } } },
+          ],
           status: { notIn: ["CANCELLED", "NO_SHOW", "COMPLETED"] },
           endTime: { gt: expect.any(Date) },
         },
