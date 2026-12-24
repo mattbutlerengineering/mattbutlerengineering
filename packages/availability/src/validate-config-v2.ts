@@ -1,5 +1,6 @@
 import {
   AvailabilityConfigV2Schema,
+  isRealServiceDate,
   type AvailabilityBlock,
   type AvailabilityConfigV2,
   type DateException,
@@ -312,7 +313,29 @@ function dateExceptionIssues(
     if (exc.deletedAt != null) continue;
     live.push({ index: i, exc });
 
-    if (exc.endsOn != null && exc.endsOn < exc.startsOn) {
+    const validStart = isRealServiceDate(exc.startsOn);
+    if (!validStart) {
+      issues.push(
+        issue(
+          `dateExceptions[${i}].startsOn`,
+          "invalid",
+          "Start date must be a real calendar date (YYYY-MM-DD)."
+        )
+      );
+    }
+
+    const validEnd = exc.endsOn == null || isRealServiceDate(exc.endsOn);
+    if (!validEnd) {
+      issues.push(
+        issue(
+          `dateExceptions[${i}].endsOn`,
+          "invalid",
+          "End date must be a real calendar date (YYYY-MM-DD)."
+        )
+      );
+    }
+
+    if (validStart && validEnd && exc.endsOn != null && exc.endsOn < exc.startsOn) {
       issues.push(
         issue(
           `dateExceptions[${i}].endsOn`,
@@ -372,7 +395,11 @@ function dateExceptionIssues(
   }
 
   // Filter to valid intervals for pairwise laminar checks.
-  const validIntervals = live.filter(({ exc }) => exc.endsOn == null || exc.endsOn >= exc.startsOn);
+  const validIntervals = live.filter(
+    ({ exc }) =>
+      isRealServiceDate(exc.startsOn) &&
+      (exc.endsOn == null || (isRealServiceDate(exc.endsOn) && exc.endsOn >= exc.startsOn))
+  );
 
   // Invariants E1 (laminar family) and E2 (at most one open-ended use_schedule).
   for (let bIdx = 0; bIdx < validIntervals.length; bIdx++) {
@@ -555,7 +582,41 @@ function availabilityBlockIssues(config: AvailabilityConfigV2): ConfigIssueV2[] 
     if (block.deletedAt != null) continue;
     live.push({ index: i, block });
 
-    if (block.endsOn != null && block.endsOn < block.startsOn) {
+    const validStart = isRealServiceDate(block.startsOn);
+    if (!validStart) {
+      issues.push(
+        issue(
+          `availabilityBlocks[${i}].startsOn`,
+          "invalid",
+          "Start date must be a real calendar date (YYYY-MM-DD)."
+        )
+      );
+    }
+
+    const validEnd = block.endsOn == null || isRealServiceDate(block.endsOn);
+    if (!validEnd) {
+      issues.push(
+        issue(
+          `availabilityBlocks[${i}].endsOn`,
+          "invalid",
+          "End date must be a real calendar date (YYYY-MM-DD)."
+        )
+      );
+    }
+
+    for (let j = 0; j < block.excludedDates.length; j++) {
+      if (!isRealServiceDate(block.excludedDates[j]!)) {
+        issues.push(
+          issue(
+            `availabilityBlocks[${i}].excludedDates[${j}]`,
+            "invalid",
+            "Excluded date must be a real calendar date (YYYY-MM-DD)."
+          )
+        );
+      }
+    }
+
+    if (validStart && validEnd && block.endsOn != null && block.endsOn < block.startsOn) {
       issues.push(
         issue(
           `availabilityBlocks[${i}].endsOn`,
@@ -578,7 +639,9 @@ function availabilityBlockIssues(config: AvailabilityConfigV2): ConfigIssueV2[] 
 
   const validBlocks = live.filter(
     ({ block }) =>
-      (block.endsOn == null || block.endsOn >= block.startsOn) &&
+      isRealServiceDate(block.startsOn) &&
+      (block.endsOn == null ||
+        (isRealServiceDate(block.endsOn) && block.endsOn >= block.startsOn)) &&
       (block.window == null || block.window.to > block.window.from)
   );
 
