@@ -48,6 +48,9 @@ export interface TiltCardProps extends Omit<HTMLAttributes<HTMLDivElement>, "chi
   flipToFrontLabel?: string;
 }
 
+const concealedFaceProps = (hidden: boolean) =>
+  hidden ? ({ inert: true, "aria-hidden": true } as const) : {};
+
 export const TiltCard = forwardRef<HTMLDivElement, TiltCardProps>(
   (
     {
@@ -162,19 +165,13 @@ export const TiltCard = forwardRef<HTMLDivElement, TiltCardProps>(
             animate={{ rotateY: isFlipped ? 180 : 0 }}
             transition={motionPreset.springGentle}
           >
-            <div
-              className={cn(styles.face, styles.front)}
-              aria-hidden={isFlipped ? true : undefined}
-            >
+            <div className={cn(styles.face, styles.front)} {...concealedFaceProps(isFlipped)}>
               {front}
               <div className={styles.glare} aria-hidden="true" />
             </div>
 
             {hasBack && (
-              <div
-                className={cn(styles.face, styles.back)}
-                aria-hidden={isFlipped ? undefined : true}
-              >
+              <div className={cn(styles.face, styles.back)} {...concealedFaceProps(!isFlipped)}>
                 {back}
                 <div className={styles.glare} aria-hidden="true" />
               </div>
