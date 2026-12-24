@@ -815,6 +815,23 @@ function checkStaleProblems(root, page, git, dirCache) {
     ),
   ];
   if (insideFiles.length === 0) return { problems: [], warnings: [] };
+  // Under squash-merge, a PR updating both a cited source and its KB page
+  // cannot record the future squash SHA in `verified`. When the KB page itself
+  // changed in `sha..HEAD`, diff cited sources from that latest page commit.
+  let diffBase = sha;
+  try {
+    const pageTip = git([...base, "rev-list", "-n", "1", `${sha}..HEAD`, "--", page.path]).trim();
+    if (pageTip && SHA_RE.test(pageTip)) {
+      diffBase = pageTip;
+    }
+  } catch (error) {
+    return {
+      problems: [
+        `${label} page history could not be read: ${error instanceof Error ? error.message : String(error)}`,
+      ],
+      warnings: [],
+    };
+  }
   let out;
   try {
     out = git([
@@ -823,7 +840,7 @@ function checkStaleProblems(root, page, git, dirCache) {
       "-z",
       "--name-only",
       "--no-renames",
-      sha,
+      diffBase,
       "HEAD",
       "--",
       ...insideFiles,
@@ -855,7 +872,7 @@ function checkStaleProblems(root, page, git, dirCache) {
   if (stale.length === 0) return { problems: [], warnings: [] };
   return {
     problems: [
-      `${label} is stale: ${stale.join(", ")} changed since verified ${sha.slice(0, 7)} — re-verify it`,
+      `${label} is stale: ${stale.join(", ")} changed since verified ${diffBase.slice(0, 7)} — re-verify it`,
     ],
     warnings: [],
   };
