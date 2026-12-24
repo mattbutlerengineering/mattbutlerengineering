@@ -1,0 +1,285 @@
+/* ── LoyaltyCard — procedural venue-themed 3D loyalty card ── */
+
+.card {
+  position: relative;
+}
+
+.surface {
+  position: relative;
+  inline-size: 100%;
+  block-size: 100%;
+  box-sizing: border-box;
+  border-radius: inherit;
+  border: 1px solid var(--rialto-border);
+  background: linear-gradient(
+    145deg,
+    var(--rialto-surface-elevated) 0%,
+    var(--rialto-surface) 100%
+  );
+  color: var(--rialto-text-primary);
+  font-family: var(--rialto-font-sans);
+  overflow: hidden;
+  transform-style: preserve-3d;
+}
+
+.ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 80% 70% at 88% 12%,
+      color-mix(in srgb, var(--rialto-accent) 22%, transparent) 0%,
+      transparent 62%
+    ),
+    radial-gradient(
+      ellipse 65% 65% at 8% 92%,
+      color-mix(in srgb, var(--rialto-accent-glow) 34%, transparent) 0%,
+      transparent 60%
+    );
+}
+
+.pattern {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+  color: var(--rialto-text-primary);
+}
+
+.accentBar {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 4px;
+  background: var(--rialto-accent);
+  pointer-events: none;
+}
+
+/* ── Front layout ── */
+.frontLayout {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  block-size: 100%;
+  padding-block: var(--rialto-space-md);
+  padding-inline: var(--rialto-space-lg);
+  box-sizing: border-box;
+  transform: translateZ(12px);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rialto-space-xs);
+  padding-inline-end: var(--rialto-space-xl);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rialto-space-xs);
+  min-inline-size: 0;
+}
+
+.logo {
+  inline-size: 32px;
+  block-size: 32px;
+  object-fit: cover;
+  border-radius: var(--rialto-radius-round);
+  border: 1px solid var(--rialto-border);
+  flex-shrink: 0;
+}
+
+.monogram {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: var(--rialto-radius-round);
+  background: var(--rialto-accent);
+  color: var(--rialto-text-on-accent);
+  font-family: var(--rialto-font-display);
+  font-size: var(--rialto-text-xs);
+  font-weight: var(--rialto-weight-medium);
+  letter-spacing: var(--rialto-tracking-wide);
+  flex-shrink: 0;
+}
+
+.venueName {
+  font-family: var(--rialto-font-display);
+  font-size: var(--rialto-text-md);
+  font-weight: var(--rialto-weight-medium);
+  letter-spacing: var(--rialto-tracking-tight);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tierBadge {
+  display: inline-flex;
+  align-items: center;
+  padding-block: 2px;
+  padding-inline: var(--rialto-space-xs);
+  border-radius: var(--rialto-radius-round);
+  border: 1px solid var(--rialto-border);
+  background: var(--rialto-accent-muted);
+  color: var(--rialto-text-primary);
+  font-size: var(--rialto-text-xs);
+  font-weight: var(--rialto-weight-medium);
+  letter-spacing: var(--rialto-tracking-wide);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.memberBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.metaLabel {
+  font-size: var(--rialto-text-xs);
+  font-weight: var(--rialto-weight-medium);
+  letter-spacing: var(--rialto-tracking-wide);
+  text-transform: uppercase;
+  color: var(--rialto-text-secondary);
+}
+
+.memberName {
+  font-family: var(--rialto-font-display);
+  font-size: var(--rialto-text-lg);
+  font-weight: var(--rialto-weight-medium);
+  letter-spacing: var(--rialto-tracking-tight);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--rialto-space-md);
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.statValue {
+  font-family: var(--rialto-font-mono);
+  font-size: var(--rialto-text-sm);
+  font-weight: var(--rialto-weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Back layout ── */
+.backLayout {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--rialto-space-md);
+  block-size: 100%;
+  padding-block: var(--rialto-space-md);
+  padding-inline: var(--rialto-space-lg);
+  padding-inline-end: calc(var(--rialto-space-lg) + var(--rialto-space-md));
+  box-sizing: border-box;
+  transform: translateZ(12px);
+}
+
+.passColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--rialto-space-2xs);
+}
+
+.qrFrame {
+  display: inline-flex;
+  padding: var(--rialto-space-2xs);
+  border-radius: var(--rialto-radius-default);
+  border: 1px solid var(--rialto-border);
+  background: var(--rialto-surface-elevated);
+  color: var(--rialto-text-primary);
+}
+
+.qr {
+  display: block;
+}
+
+.scanPrompt {
+  font-size: var(--rialto-text-xs);
+  color: var(--rialto-text-secondary);
+  text-align: center;
+  max-inline-size: 88px;
+}
+
+.detailsColumn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+  min-inline-size: 0;
+}
+
+.memberIdBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.memberId {
+  font-family: var(--rialto-font-mono);
+  font-size: var(--rialto-text-sm);
+  font-weight: var(--rialto-weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.perksBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.perksList {
+  margin: 0;
+  padding-inline-start: var(--rialto-space-md);
+  font-size: var(--rialto-text-xs);
+  line-height: var(--rialto-leading-normal);
+  color: var(--rialto-text-secondary);
+}
+
+.perkItem {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (forced-colors: active) {
+  .surface {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid CanvasText;
+  }
+
+  .ambient,
+  .pattern {
+    display: none;
+  }
+
+  .accentBar {
+    background: CanvasText;
+  }
+
+  .monogram {
+    background: CanvasText;
+    color: Canvas;
+  }
+}

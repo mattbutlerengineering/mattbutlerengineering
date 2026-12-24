@@ -28,8 +28,34 @@ import { runCheck } from "./lib/fitness-check.mjs";
 
 const CLI_COMMANDS_DIR = "tools/cli/src/commands";
 const CLI_INDEX_FILE = "tools/cli/src/command-loaders.ts";
-/** The doc that holds the drift-checked tables, relative to the repo root. */
+/** The doc index (and split topic directory) that hold the drift-checked tables. */
 export const TABLES_DOC = "docs/claude-reference.md";
+export const TABLES_DIR = "docs/claude-reference";
+
+/**
+ * Read `docs/claude-reference.md` plus every `*.md` file inside
+ * `docs/claude-reference/` (sorted) so both the split repo layout and
+ * single-file test fixtures work identically.
+ *
+ * @param {string} root
+ * @returns {string}
+ */
+export function readTablesDoc(root) {
+  const parts = [];
+  const indexPath = path.join(root, TABLES_DOC);
+  if (fs.existsSync(indexPath)) parts.push(fs.readFileSync(indexPath, "utf-8"));
+  const topicDir = path.join(root, TABLES_DIR);
+  if (fs.existsSync(topicDir)) {
+    const topicFiles = fs
+      .readdirSync(topicDir)
+      .filter((f) => f.endsWith(".md"))
+      .sort();
+    for (const f of topicFiles) {
+      parts.push(fs.readFileSync(path.join(topicDir, f), "utf-8"));
+    }
+  }
+  return parts.join("\n\n");
+}
 const CLI_HEADING = "## mbe CLI Commands";
 const SKILLS_HEADINGS = ["### Skills", "### Scaffolding Skills"];
 const SUBAGENTS_HEADING = "### Subagents";
@@ -362,9 +388,8 @@ function diffSets({ table, documented, actual }) {
  * @returns {{ table: string; kind: string; name: string }[]}
  */
 export function findTableDrift(root) {
-  const claudeMdPath = path.join(root, TABLES_DOC);
-  if (!fs.existsSync(claudeMdPath)) return [];
-  const claudeMdContent = fs.readFileSync(claudeMdPath, "utf-8");
+  const claudeMdContent = readTablesDoc(root);
+  if (!claudeMdContent) return [];
 
   return [
     ...findCliCommandDrift(root, claudeMdContent),

@@ -33,7 +33,7 @@ Bias toward **caution over speed** (adapted from [Karpathy's CLAUDE.md](https://
 
 Automated system that audits the live site, finds and fixes issues, builds features, and verifies deploys.
 
-- **Modes** (Scheduled, Implement Queue, Conductor), Conductor setup and upgrades, and where skills, plugins and subagents come from: [docs/claude-reference.md § Continuous Improvement Loop](./docs/claude-reference.md#continuous-improvement-loop).
+- **Modes** (Scheduled, Implement Queue, Conductor), Conductor setup and upgrades, and where skills, plugins and subagents come from: [docs/claude-reference/continuous-improvement.md](./docs/claude-reference/continuous-improvement.md).
 - **Conductor:** `standing_consent` is off, so every merge needs the Owner's in-session answer. Never edit `.github/factory.json` or `docs/factory/` as part of an upgrade.
 - **Plugin skills** (`idea-to-prod`) load in local sessions only — cloud routines and Actions don't (#6332). Retired user-level skills (`/caveman`, `/tdd`, `/diagnose`, `/reflect`) resolve nowhere; caveman _mode_ is a standing instruction, not a skill call.
 - **RemoteTriggers** are managed at https://claude.ai/code/routines ([docs/scheduled-tasks.md](./docs/scheduled-tasks.md)). `docs/routines/<name>.md` is the authoritative, agent-neutral prompt of each `mbe-*` routine (run on any CLI: `scripts/routines/run.mjs`): merge a docs PR editing it first. A live trigger holds only the stub; one that still holds a copy is synced after merge, then `get_trigger` to verify. Never edit a live trigger directly.
@@ -76,9 +76,9 @@ GH Actions runs on this account (verify with `gh run list --limit 5`). To ship w
 
 ## MCP Servers & Observability
 
-- **Langfuse, Semgrep, Playwright:** [docs/claude-reference.md § MCP Servers & Observability](./docs/claude-reference.md#mcp-servers--observability).
+- **Langfuse, Semgrep, Playwright:** [docs/claude-reference/mcp-and-observability.md](./docs/claude-reference/mcp-and-observability.md).
 - **Stripe:** from the user-level `stripe` plugin. Test-mode keys only (`sk_test_…`, prefer read-only RAKs); **never** `sk_live_…`.
 
 ## Session Learning
 
-`.claude/memory/` (corrections and reinforcements, hand-written — there is no `/reflect` skill), `.claude/reflections/` (synthesis and RCAs), `.claude/improvement-loop/` (loop telemetry) and `.claude/sessions/` (archived session summaries) feed lessons back into `gotchas.md`. Mechanics, the promotion path, and how to capture a correction by hand: [docs/claude-reference.md § Session Learning](./docs/claude-reference.md#session-learning--feedback-loop).
+`.claude/memory/` (corrections and reinforcements, hand-written — there is no `/reflect` skill), `.claude/reflections/` (synthesis and RCAs), `.claude/improvement-loop/` (loop telemetry) and `.claude/sessions/` (archived session summaries) feed lessons back into `gotchas.md`. Mechanics, the promotion path, and how to capture a correction by hand: [docs/claude-reference/session-learning.md](./docs/claude-reference/session-learning.md).
