@@ -1,5 +1,19 @@
 import { createContext, useContext } from "react";
 
+/* ── Constants + Duration Resolution ─────────── */
+const DEFAULT_TOAST_DURATION_MS = 4000;
+const DEFAULT_ERROR_TOAST_DURATION_MS = 8000;
+
+/** Resolves a toast's effective auto-dismiss duration in ms (`0` = manual dismiss). */
+export function resolveToastDuration(variant?: ToastVariant, duration?: number): number {
+  const fallback =
+    variant === "error" ? DEFAULT_ERROR_TOAST_DURATION_MS : DEFAULT_TOAST_DURATION_MS;
+  if (duration === undefined || !Number.isFinite(duration) || duration < 0) {
+    return fallback;
+  }
+  return duration;
+}
+
 /* ── Types ───────────────────────────────────── */
 export type ToastVariant = "default" | "success" | "error" | "accent";
 
@@ -18,7 +32,7 @@ export interface ToastData {
   title: string;
   description?: string;
   variant?: ToastVariant;
-  /** Auto-dismiss in ms. 0 = manual dismiss only. */
+  /** Auto-dismiss in ms. Default 4000 (8000 for error). 0 = manual dismiss only. */
   duration?: number;
   /** Optional action button (e.g. Undo) rendered in the toast; dismisses on click. */
   action?: ToastAction;

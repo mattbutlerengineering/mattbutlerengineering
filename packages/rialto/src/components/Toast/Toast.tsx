@@ -9,7 +9,12 @@ import {
   Suspense,
   type ReactNode,
 } from "react";
-import { ToastContext, type ToastData, type ToastInput } from "./ToastContext";
+import {
+  ToastContext,
+  resolveToastDuration,
+  type ToastData,
+  type ToastInput,
+} from "./ToastContext";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import styles from "./Toast.module.css";
 
@@ -147,7 +152,7 @@ export function ToastProvider({
   const toast = useCallback(
     (data: ToastInput) => {
       const id = `toast-${++counter.current}`;
-      const duration = data.duration ?? 4000;
+      const duration = resolveToastDuration(data.variant, data.duration);
       const newToast: ToastData = { ...data, id, duration };
 
       setEverHadToasts(true);
