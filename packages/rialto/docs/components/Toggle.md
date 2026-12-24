@@ -19,7 +19,7 @@ Default, hover (unchecked track only), focus, on, off, disabled (`disabledReason
 - A native checkbox with `role="switch"`; the visual track is `aria-hidden`.
 - `label` is the accessible name. Without `label` the switch has no name unless you pass `aria-label` (it is forwarded to the input).
 - Keyboard (from JSDoc): Space turns it on or off.
-- When controlled, `aria-checked` mirrors `checked`.
+- `aria-checked` mirrors the switch state in both controlled and uncontrolled modes.
 - The knob moves toward the end edge, and flips in right-to-left layouts.
 - Reduced motion: the knob follows the motion preset spring.
 - Announcements: none beyond the native switch state change.
