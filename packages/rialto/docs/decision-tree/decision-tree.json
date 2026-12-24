@@ -579,6 +579,11 @@
           "need": "A low-fidelity hospitality vignette for a guest welcome, wait or confirmation",
           "use": ["HospitalityScene"],
           "notThis": "Dense staff tables or beside a field being filled in."
+        },
+        {
+          "need": "A 3D interactive physical card for a payment preview or venue loyalty pass",
+          "use": ["TiltCard", "PaymentCard", "LoyaltyCard"],
+          "notThis": "Standard layout panels (use Card) or collecting raw card numbers."
         }
       ]
     }

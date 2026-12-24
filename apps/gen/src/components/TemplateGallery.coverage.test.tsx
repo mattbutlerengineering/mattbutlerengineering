@@ -159,7 +159,7 @@ const IMPLIED = ["Divider", "Stack", "Text"] as const;
 
 // On the catalog, and no template prompt reaches for it. The audit doc gives
 // the reason for each. Moving a name out of here means adding a REACHED claim.
-const UNREACHED = [] as readonly string[];
+const UNREACHED = ["LoyaltyCard", "PaymentCard"] as readonly string[];
 
 // What #9655 set out to do: the gallery now asks for each of these, where
 // before it asked for none of them.
@@ -210,7 +210,7 @@ describe("TEMPLATES coverage of the offered catalog", () => {
       templates: TEMPLATES.length,
       covered: Object.keys(REACHED).length + IMPLIED.length,
       unreached: UNREACHED.length,
-    }).toEqual({ catalog: 77, templates: 45, covered: 77, unreached: 0 });
+    }).toEqual({ catalog: 79, templates: 45, covered: 77, unreached: 2 });
   });
 
   it("keeps the audit doc on the same numbers and the same unreached list", () => {
