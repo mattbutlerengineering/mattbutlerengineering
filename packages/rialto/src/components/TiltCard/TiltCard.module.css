@@ -1,0 +1,142 @@
+/* ── TiltCard — ISO/IEC 7810 ID-1 (1.586:1) 3D card primitive ── */
+
+.root {
+  position: relative;
+  display: inline-block;
+  inline-size: 100%;
+  max-inline-size: 360px;
+  aspect-ratio: 1.586 / 1;
+  perspective: 1000px;
+}
+
+.scene {
+  position: relative;
+  inline-size: 100%;
+  block-size: 100%;
+  transform-style: preserve-3d;
+  border-radius: var(--rialto-radius-soft);
+}
+
+.rotor {
+  position: relative;
+  inline-size: 100%;
+  block-size: 100%;
+  transform-style: preserve-3d;
+  border-radius: inherit;
+}
+
+.face {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  box-shadow: var(--rialto-shadow-md);
+}
+
+.front {
+  transform: rotateY(0deg);
+}
+
+.back {
+  transform: rotateY(180deg);
+}
+
+/* ── Multi-layer glare / sheen (fine pointer hover only) ── */
+.glare {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateZ(18px);
+  background:
+    radial-gradient(
+      circle 260px at var(--tilt-glow-x, 50%) var(--tilt-glow-y, 50%),
+      color-mix(in srgb, var(--rialto-surface-elevated) 28%, transparent) 0%,
+      transparent 60%
+    ),
+    linear-gradient(
+      var(--tilt-angle, 135deg),
+      transparent 28%,
+      color-mix(in srgb, var(--rialto-accent-glow) 45%, transparent) 48%,
+      transparent 68%
+    );
+  transition: opacity var(--rialto-duration-slow) var(--rialto-ease-precision);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .scene[data-tilt="true"]:hover .glare {
+    opacity: 1;
+  }
+
+  .scene[data-tilt="true"]:hover .face {
+    box-shadow: var(--rialto-shadow-luminous);
+  }
+}
+
+/* ── Accessible flip toggle button ── */
+.flipButton {
+  composes: focusRing from "../../styles/surfaces.module.css";
+  position: absolute;
+  inset-block-start: var(--rialto-space-xs);
+  inset-inline-end: var(--rialto-space-xs);
+  z-index: var(--rialto-z-local);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 28px;
+  block-size: 28px;
+  padding: 0;
+  border-radius: var(--rialto-radius-round);
+  border: 1px solid var(--rialto-border);
+  background: color-mix(in srgb, var(--rialto-surface-elevated) 88%, transparent);
+  color: var(--rialto-text-primary);
+  cursor: pointer;
+  transition:
+    background var(--rialto-duration-fast) var(--rialto-ease-precision),
+    border-color var(--rialto-duration-fast) var(--rialto-ease-precision);
+}
+
+/* Expanded hit area for touch without enlarging the visual badge. */
+.flipButton::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .flipButton:hover {
+    background: var(--rialto-surface-elevated);
+    border-color: var(--rialto-border-strong);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glare {
+    display: none;
+  }
+
+  .flipButton {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .face {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+
+  .glare {
+    display: none;
+  }
+
+  .flipButton {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+}

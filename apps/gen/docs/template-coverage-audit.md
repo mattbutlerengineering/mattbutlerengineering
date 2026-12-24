@@ -10,9 +10,9 @@ are in `git log`; none of their numbers carry over.
 ## Result
 
 `apps/gen/src/components/TemplateGallery.tsx` ships **45** templates. They reach
-**77 of 77** catalog components.
+**77 of 79** catalog components.
 
-Unreached (0): none.
+Unreached (2): LoyaltyCard, PaymentCard.
 
 Before #9655 the gallery had 38 templates reaching 54 of 77. The 15 components it gained
 are CommandPalette, ContextMenu, FileUpload, HoverCard, ImageUpload, Meter, Progress,
@@ -83,7 +83,7 @@ The usage column is one signal: occurrences of `\b<ComponentName>\b` across
 this pass. It shows which components are proven in shipping product surfaces, and it is
 what ranks the unreached list.
 
-## Coverage table (all 77 catalog components)
+## Coverage table (all 79 catalog components)
 
 | Component        | Reached?     | Template and the phrase the claim rests on                                                                                     | Usage |
 | ---------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------ | ----- |
@@ -130,12 +130,14 @@ what ranks the unreached list.
 | InputGroup       | Yes          | checkout-form ("shipping, payment"), _semantic_                                                                                | 22    |
 | Kbd              | Yes          | keyboard-shortcuts ("physical keyboard key")                                                                                   | 67    |
 | Listbox          | Yes          | host-stand-sections ("Listbox")                                                                                                | 7     |
+| LoyaltyCard      | No (#13420)  | not yet reached by a template prompt (added in #13420)                                                                         | 0     |
 | Meter            | Yes (#9655)  | capacity-monitor ("as meters")                                                                                                 | 54    |
 | Navbar           | Yes (#12579) | app-shell ("a Navbar pinned to the bottom")                                                                                    | 5     |
 | NavigationMenu   | Yes          | app-shell ("NavigationMenu")                                                                                                   | 6     |
 | NumberInput      | Yes          | inventory-editor ("stepper-based number inputs")                                                                               | 32    |
 | PageHeader       | Yes          | docs-wiki-page ("a page header")                                                                                               | 208   |
 | Pagination       | Yes          | data-table ("pagination")                                                                                                      | 42    |
+| PaymentCard      | No (#13420)  | not yet reached by a template prompt (added in #13420)                                                                         | 0     |
 | PinInput         | Yes          | secure-verification ("6-digit PinInput")                                                                                       | 26    |
 | Popover          | Yes          | appointment-scheduler ("a Popover")                                                                                            | 19    |
 | Progress         | Yes (#9655)  | survey-form and guest-list-import ("a progress bar")                                                                           | 56    |
@@ -165,7 +167,7 @@ what ranks the unreached list.
 | Tooltip          | Yes          | help-center-page ("help Tooltips")                                                                                             | 54    |
 | Tree             | Yes (#9655)  | floor-plan-browser ("as a tree")                                                                                               | 12    |
 
-Reached: 74 by a claim, plus 3 implied primitives, makes 77. Unreached: 0.
+Reached: 74 by a claim, plus 3 implied primitives, makes 77. Unreached: 2.
 
 ## The unreached one
 
