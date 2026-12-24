@@ -62,10 +62,12 @@ export const Meter = forwardRef<HTMLDivElement, MeterProps>(
   ) => {
     const motionPreset = useMotionPreset();
     const shouldReduceMotion = motionPreset.reduced;
-    const indeterminate = value === null;
-    const range = max - min;
+    const safeMin = Number.isFinite(min) ? min : 0;
+    const safeMax = Number.isFinite(max) ? max : 100;
+    const indeterminate = value === null || !Number.isFinite(value);
+    const range = safeMax - safeMin;
     const fraction =
-      indeterminate || range <= 0 ? 0 : Math.min(1, Math.max(0, (value - min) / range));
+      indeterminate || range <= 0 ? 0 : Math.min(1, Math.max(0, (value - safeMin) / range));
     const percent = Math.round(fraction * 100);
 
     const trackClass = cn(
@@ -90,8 +92,8 @@ export const Meter = forwardRef<HTMLDivElement, MeterProps>(
           className={trackClass}
           role={indeterminate ? "progressbar" : "meter"}
           aria-valuenow={indeterminate ? undefined : value}
-          aria-valuemin={min}
-          aria-valuemax={max}
+          aria-valuemin={safeMin}
+          aria-valuemax={safeMax}
           aria-label={label}
         >
           {!indeterminate && (

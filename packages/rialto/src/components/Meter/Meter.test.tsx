@@ -205,6 +205,37 @@ describe("Meter", () => {
       expect(screen.getByText("0%")).toBeInTheDocument();
       expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     });
+
+    it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+      "treats non-finite value %s as indeterminate no-data",
+      (nonFiniteValue) => {
+        const { container } = render(<Meter value={nonFiniteValue} label="Capacity" showValue />);
+        expect(screen.queryByRole("meter")).not.toBeInTheDocument();
+        expect(screen.getByRole("progressbar", { name: "Capacity" })).not.toHaveAttribute(
+          "aria-valuenow"
+        );
+        expect(screen.queryByText("NaN%")).not.toBeInTheDocument();
+        expect(screen.getByText("\u2013\u2013")).toBeInTheDocument();
+        expect(container.querySelector("[class*='indeterminate']")).toBeInTheDocument();
+      }
+    );
+
+    it("falls back to default bounds (0..100) when min or max is non-finite", () => {
+      render(<Meter value={50} min={Number.NaN} max={Number.POSITIVE_INFINITY} showValue />);
+      const meter = screen.getByRole("meter");
+      expect(meter).toHaveAttribute("aria-valuemin", "0");
+      expect(meter).toHaveAttribute("aria-valuemax", "100");
+      expect(meter).toHaveAttribute("aria-valuenow", "50");
+      expect(screen.getByText("50%")).toBeInTheDocument();
+    });
+
+    it("has no a11y violations when value is NaN", async () => {
+      const { container } = render(<Meter value={Number.NaN} label="Capacity" showValue />);
+      const results = await axe(container, {
+        rules: { "color-contrast": { enabled: false } },
+      });
+      expect(results.violations).toHaveLength(0);
+    });
   });
 
   it("does not emit 'undefined' in wrapper or track className", () => {
