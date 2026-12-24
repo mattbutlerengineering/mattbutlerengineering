@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
 import { createProblemDetails } from "@mbe/types";
 import { localDay } from "./local-day.js";
+import { setCheckbox } from "./helpers/choose-radio.js";
 
 const MANAGE_TOKEN = "e2e-time-upgrade-token";
 const VENUE_SLUG = "e2e-test-bistro";
@@ -195,7 +196,7 @@ test.describe("Reservation time upgrades — guest UI (#13120)", () => {
     const saveButton = card.getByRole("button", { name: "Save time-upgrade request" });
     await expect(saveButton).toBeDisabled();
 
-    await checkbox.check();
+    await setCheckbox(card, checkbox, /^I authorize one automatic move/, true);
     await expect(saveButton).toBeEnabled();
     await saveButton.click();
 
@@ -305,7 +306,7 @@ test.describe("Reservation time upgrades — guest UI (#13120)", () => {
     const card = directEntryPage.getByTestId("time-upgrade-card");
     await card.getByRole("combobox").click();
     await directEntryPage.getByRole("option", { name: /6:30\s?PM/i }).click();
-    await card.getByRole("checkbox").check();
+    await setCheckbox(card, card.getByRole("checkbox"), /^I authorize one automatic move/, true);
     await card.getByRole("button", { name: "Save time-upgrade request" }).click();
 
     await expect(card.getByRole("alert")).toContainText(
