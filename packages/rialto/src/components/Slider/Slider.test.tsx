@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
+import { Form } from "../Form/Form";
+import { FormField } from "../FormField/FormField";
 import { Slider } from "./Slider";
 
 describe("Slider", () => {
@@ -329,5 +331,84 @@ describe("Slider", () => {
   it("does not emit 'undefined' in wrapper className", () => {
     const { container } = render(<Slider label="Volume" />);
     expect(container.firstElementChild?.className).not.toMatch(/undefined/);
+  });
+
+  describe("form field parity", () => {
+    it("associates <label htmlFor> with id and forwards name", () => {
+      render(<Slider id="cap" name="spendCap" label="Spend cap" />);
+      const slider = screen.getByLabelText("Spend cap");
+      expect(slider).toHaveAttribute("type", "range");
+      expect(slider).toHaveAttribute("id", "cap");
+      expect(slider).toHaveAttribute("name", "spendCap");
+    });
+
+    it("wires hint via aria-describedby", () => {
+      render(<Slider label="Volume" hint="0 to 100%" />);
+      const slider = screen.getByLabelText("Volume");
+      const hintId = slider.getAttribute("aria-describedby");
+      expect(hintId).toBeTruthy();
+      expect(document.getElementById(hintId as string)).toHaveTextContent("0 to 100%");
+    });
+
+    it("sets aria-invalid, alert role, aria-describedby, and error class when error is true", () => {
+      const { container } = render(<Slider label="Volume" error hint="Must be at least 10" />);
+      const slider = screen.getByLabelText("Volume");
+      expect(slider).toHaveAttribute("aria-invalid", "true");
+      const alert = screen.getByRole("alert");
+      expect(alert).toHaveTextContent("Must be at least 10");
+      expect(slider).toHaveAttribute("aria-describedby", alert.id);
+      expect(container.firstElementChild?.className).toMatch(/error/);
+    });
+
+    it("renders required marker and sets required attribute", () => {
+      render(<Slider label="Volume" required />);
+      const slider = screen.getByRole("slider");
+      expect(slider).toHaveAttribute("required");
+      const marker = screen.getByText("*", { exact: false });
+      expect(marker).toHaveAttribute("aria-hidden", "true");
+    });
+
+    it("renders optional marker only when showOptional is true and required is false", () => {
+      const { rerender } = render(<Slider label="Volume" showOptional />);
+      expect(screen.getByText("(optional)")).toBeInTheDocument();
+
+      rerender(<Slider label="Volume" showOptional required />);
+      expect(screen.queryByText("(optional)")).not.toBeInTheDocument();
+      expect(screen.getByText("*", { exact: false })).toBeInTheDocument();
+    });
+
+    it("integrates with Form and FormField without duplicating role=alert", async () => {
+      const user = userEvent.setup();
+      const onValidSubmit = vi.fn();
+      render(
+        <Form onValidSubmit={onValidSubmit}>
+          <FormField name="cap" validate={() => "Spend cap is required"}>
+            <Slider label="Spend cap" />
+          </FormField>
+          <button type="submit">Save</button>
+        </Form>
+      );
+
+      await user.click(screen.getByRole("button", { name: "Save" }));
+      expect(onValidSubmit).not.toHaveBeenCalled();
+
+      const slider = screen.getByLabelText("Spend cap");
+      expect(slider).toHaveAttribute("aria-invalid", "true");
+      const hintId = slider.getAttribute("aria-describedby");
+      expect(hintId).toBeTruthy();
+      const hintEl = document.getElementById(hintId as string);
+      expect(hintEl).toHaveTextContent("Spend cap is required");
+      expect(hintEl).not.toHaveAttribute("role", "alert");
+      expect(screen.getAllByText("Spend cap is required")).toHaveLength(2);
+    });
+
+    it("passes axe with required, error, hint, and showValue", async () => {
+      const { container } = render(
+        <Slider label="Spend cap" required error hint="Must be at least 25" showValue />
+      );
+      expect(
+        await axe(container, { rules: { "color-contrast": { enabled: false } } })
+      ).toHaveNoViolations();
+    });
   });
 });
