@@ -11,6 +11,8 @@ import { prismaConfirmedRunStore } from "./gen-confirmed-run-store.js";
 describe("prismaConfirmedRunStore", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(prisma.$executeRaw).mockReset();
+    vi.mocked(prisma.$queryRaw).mockReset();
   });
 
   describe("claim", () => {
@@ -55,6 +57,23 @@ describe("prismaConfirmedRunStore", () => {
       expect(result).toEqual({ claimed: true });
       expect(prisma.$executeRaw).toHaveBeenCalledTimes(4);
       expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    });
+
+    it("fails after a bounded number of retries instead of recursing forever under churn", async () => {
+      vi.mocked(prisma.$executeRaw).mockResolvedValue(0);
+      vi.mocked(prisma.$queryRaw)
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([])
+        .mockRejectedValueOnce(new Error("unbounded retry detected"));
+
+      await expect(prismaConfirmedRunStore.claim("key-churn", "input-1")).rejects.toThrow(
+        /after 5 attempts/
+      );
+      expect(prisma.$executeRaw).toHaveBeenCalledTimes(10);
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(5);
     });
   });
 

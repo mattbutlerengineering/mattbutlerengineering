@@ -7,17 +7,19 @@
  * directly, which is a perturbation one bad `git add` away from being
  * committed.
  *
- * These two selectors target the screenshot SUBJECT rather than a list of
- * sections: visual.spec.ts builds a subject in exactly two ways —
- * `page.getByTestId(id)` for the harness sections and
- * `page.locator("[data-feed-state]")` for the telemetry HUD.
- * e2e/noise-floor-coverage.test.ts asserts that, and fails closed on a third
+ * These three selectors target the screenshot SUBJECT rather than a list of
+ * sections: visual.spec.ts builds a subject in exactly three ways —
+ * `getByTestId(id)` for the harness sections,
+ * `page.locator("[data-feed-state]")` for the telemetry HUD, and
+ * `sharedPage.getByRole("dialog", ...)` for modal overlay snapshots.
+ * e2e/noise-floor-coverage.test.ts asserts that, and fails closed on any other
  * form. Do not add a `:not(:has(...))` refinement: it would silently
  * under-perturb any future nested subject, the dangerous direction.
  *
  * The value is the prior run's, unchanged (defect.md § Reproduction).
  */
 [data-testid],
-[data-feed-state] {
+[data-feed-state],
+[role="dialog"] {
   opacity: 0.55;
 }

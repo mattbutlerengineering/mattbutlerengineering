@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Text } from "@mattbutlerengineering/rialto";
 import styles from "./VisualTest.module.css";
 
 /**
@@ -16,7 +17,9 @@ export function Section({
 }) {
   return (
     <div className={styles.section} data-testid={id}>
-      <div className={styles.sectionTitle}>{title}</div>
+      <Text as="h2" variant="label" className={styles.sectionTitle}>
+        {title}
+      </Text>
       {children}
     </div>
   );
