@@ -202,9 +202,12 @@ export async function dispatchAutoWinBacksForVenue(
     log,
   };
 
+  const byId = new Map(loaded.guests.map((g) => [g.id, g]));
   let attempted = 0;
-  for (const row of loaded.guests) {
+  for (const id of candidateIds) {
     if (attempted >= maxPerRun) break;
+    const row = byId.get(id);
+    if (!row) continue;
     const guest: Guest = {
       id: row.id,
       venueId: row.venueId,
@@ -339,11 +342,15 @@ export function createLapsedGuestMonitor(config: LapsedGuestMonitorConfig): Laps
 
   let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
   let intervalHandle: ReturnType<typeof setInterval> | null = null;
+  let inFlight = false;
 
   return {
     start(log: FastifyBaseLogger): void {
+      if (timeoutHandle !== null || intervalHandle !== null) return;
       activeLog = log;
       const scan = async () => {
+        if (inFlight) return;
+        inFlight = true;
         try {
           const venueIds = await getVenueIds();
           const results = await Promise.allSettled(venueIds.map((venueId) => runScan(venueId)));
@@ -360,6 +367,8 @@ export function createLapsedGuestMonitor(config: LapsedGuestMonitorConfig): Laps
           });
         } catch (err) {
           log.error({ err }, "lapsed guest scan: error");
+        } finally {
+          inFlight = false;
         }
       };
 

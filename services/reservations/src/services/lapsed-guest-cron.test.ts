@@ -490,6 +490,50 @@ describe("createLapsedGuestMonitor (legacy callback interface)", () => {
     await vi.advanceTimersByTimeAsync(120);
     expect(runScan.mock.calls.length).toBe(callsAfterStop);
   });
+
+  it("ignores duplicate start() calls without leaking timers", async () => {
+    const deps = makeDeps({ startupDelayMs: 0, intervalMs: 100 });
+    const log = makeLogger();
+    const monitor = createLapsedGuestMonitor(deps);
+
+    monitor.start(log);
+    monitor.start(log);
+    await vi.advanceTimersByTimeAsync(SCAN_SETTLE_MS);
+    monitor.stop();
+
+    expect(deps.getVenueIds).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips overlapping scan ticks while a previous scan is still in flight", async () => {
+    let releaseFirstScan!: (ids: string[]) => void;
+    const getVenueIds = vi
+      .fn<() => Promise<string[]>>()
+      .mockImplementationOnce(
+        () =>
+          new Promise<string[]>((resolve) => {
+            releaseFirstScan = resolve;
+          })
+      )
+      .mockResolvedValue(["venue-1"]);
+    const deps = makeDeps({ startupDelayMs: 0, intervalMs: 50, getVenueIds });
+    const log = makeLogger();
+    const monitor = createLapsedGuestMonitor(deps);
+
+    monitor.start(log);
+    await vi.advanceTimersByTimeAsync(SCAN_SETTLE_MS);
+    expect(getVenueIds).toHaveBeenCalledTimes(1);
+
+    // Advance past two interval ticks while the first scan is still pending.
+    await vi.advanceTimersByTimeAsync(120);
+    expect(getVenueIds).toHaveBeenCalledTimes(1);
+
+    releaseFirstScan(["venue-1"]);
+    await vi.advanceTimersByTimeAsync(SCAN_SETTLE_MS);
+    await vi.advanceTimersByTimeAsync(20);
+    monitor.stop();
+
+    expect(getVenueIds).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("dispatchAutoWinBacksForVenue (#12879)", () => {
@@ -657,5 +701,52 @@ describe("dispatchAutoWinBacksForVenue (#12879)", () => {
       "both"
     );
     expect(markSent).toHaveBeenCalledTimes(2);
+  });
+
+  it("preserves lapsing priority order when guest.findMany returns rows out of order", async () => {
+    const now = new Date("2026-12-20T12:00:00Z");
+    const makeRow = (id: string, email: string) => ({
+      id,
+      venueId: "v1",
+      name: `Guest ${id}`,
+      email,
+      phone: null,
+      communicationPreference: "both" as const,
+      unsubscribed: false,
+      visitCount: 4,
+      noShowCount: 0,
+    });
+    // DB returns rows in reverse order relative to lapsing priority [g1, g2, g3].
+    const { client } = makeAutoPrisma(
+      { name: "The Oak Table", slug: "the-oak-table", settings: { autoWinBackEnabled: true } },
+      [
+        makeRow("g3", "g3@example.com"),
+        makeRow("g2", "g2@example.com"),
+        makeRow("g1", "g1@example.com"),
+      ]
+    );
+    const sendWinBack = vi.fn().mockResolvedValue(undefined);
+    const port = {
+      smsEnabled: true,
+      sendWinBack,
+      sendWinBackSms: vi.fn(),
+    } as unknown as NotificationDispatcher;
+    const claim = vi.fn().mockResolvedValue({ claimed: true as const, previousClaimedAt: null });
+
+    const result = await dispatchAutoWinBacksForVenue(
+      client,
+      "v1",
+      [makeLapsing("g1"), makeLapsing("g2"), makeLapsing("g3")],
+      port,
+      makeLogger(),
+      { maxPerRun: 1, winBackDeps: { claim, markSent: vi.fn(), release: vi.fn(), now: () => now } }
+    );
+
+    expect(result.sent).toBe(1);
+    expect(sendWinBack).toHaveBeenCalledOnce();
+    expect(sendWinBack).toHaveBeenCalledWith(
+      expect.objectContaining({ guestEmail: "g1@example.com" }),
+      "both"
+    );
   });
 });
