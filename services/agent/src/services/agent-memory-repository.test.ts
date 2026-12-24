@@ -1,10 +1,35 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+const txMock = vi.hoisted(() => ({
+  $executeRaw: vi.fn().mockResolvedValue(1),
+  agentMemoryNote: {
+    findMany: vi.fn().mockResolvedValue([]),
+    count: vi.fn().mockResolvedValue(0),
+    create: vi.fn(),
+    updateMany: vi.fn(),
+    findFirst: vi.fn(),
+    deleteMany: vi.fn(),
+  },
+}));
+
+const prismaMock = vi.hoisted(() => ({
+  $transaction: vi.fn(async (fn: (tx: typeof txMock) => unknown) => fn(txMock)),
+  agentMemoryNote: txMock.agentMemoryNote,
+}));
+
+vi.mock("./database.js", () => ({ prisma: prismaMock }));
+
 import {
   createMemoryAgentMemoryRepository,
+  prismaAgentMemoryRepository,
   MAX_MEMORY_CONTENT_CHARS,
   MAX_MEMORY_NOTES_PER_SCOPE,
 } from "./agent-memory-repository.js";
 import { createMemoryTools, memoryEventOfResult } from "../routes/gen-agent-memory-tools.js";
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
 
 describe("agentMemoryRepository", () => {
   it("scopes notes strictly to (userId, venueId) and supports CRUD", async () => {
@@ -78,5 +103,58 @@ describe("save_memory_note tool", () => {
     expect(result).toEqual({ error: expect.stringContaining("incognito") });
     expect(memoryEventOfResult("save_memory_note", result)).toBeUndefined();
     expect(await repo.list("u1", "v1")).toHaveLength(0);
+  });
+});
+
+describe("prismaAgentMemoryRepository", () => {
+  it("acquires a scoped advisory lock inside a transaction before counting and creating", async () => {
+    const callOrder: string[] = [];
+    txMock.$executeRaw.mockImplementationOnce(async () => {
+      callOrder.push("lock");
+      return 1;
+    });
+    txMock.agentMemoryNote.count.mockImplementationOnce(async () => {
+      callOrder.push("count");
+      return 0;
+    });
+    txMock.agentMemoryNote.create.mockImplementationOnce(async () => {
+      callOrder.push("create");
+      return {
+        id: "mem-1",
+        venueId: "v1",
+        scope: "personal",
+        content: "VIP prefers booth 4",
+        createdAt: new Date("2026-12-20T00:00:00Z"),
+        updatedAt: new Date("2026-12-20T00:00:00Z"),
+      };
+    });
+
+    const result = await prismaAgentMemoryRepository.create("u1", "v1", "VIP prefers booth 4");
+
+    expect(result.ok).toBe(true);
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+    const [lockSql, lockKey] = txMock.$executeRaw.mock.calls[0] as [TemplateStringsArray, string];
+    expect(lockSql.join("?")).toContain("pg_advisory_xact_lock");
+    expect(lockKey).toBe("agent_memory:v1:u1");
+    expect(callOrder).toEqual(["lock", "count", "create"]);
+  });
+
+  it("returns limit_reached without creating when count hits MAX_MEMORY_NOTES_PER_SCOPE", async () => {
+    txMock.agentMemoryNote.count.mockResolvedValueOnce(MAX_MEMORY_NOTES_PER_SCOPE);
+
+    const result = await prismaAgentMemoryRepository.create("u1", "v1", "Overflow note");
+
+    expect(result).toEqual({ ok: false, error: "limit_reached" });
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+    expect(txMock.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(txMock.agentMemoryNote.create).not.toHaveBeenCalled();
+  });
+
+  it("returns empty without opening a transaction for whitespace-only content", async () => {
+    const result = await prismaAgentMemoryRepository.create("u1", "v1", "   ");
+
+    expect(result).toEqual({ ok: false, error: "empty" });
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    expect(txMock.$executeRaw).not.toHaveBeenCalled();
   });
 });
