@@ -8,11 +8,11 @@ A short code of known length: verification code, door PIN. Free text or a variab
 
 ## Content
 
-Label says what the code is and where it came from: `Verification code`. Use `hint` for help or the error text ([component text](../content/component-text.md)).
+Label says what the code is and where it came from: `Verification code`. Use `hint` for help or the error text ([component text](../content/component-text.md)). `showOptional` adds "(optional)".
 
 ## States
 
-Default, focus (per cell), filled, complete, error (`error` plus `hint`), disabled (`disabledReason` shows a lock and tooltip), required marker, masked (`mask`). Works controlled (`value`, `onChange`) or uncontrolled.
+Default, focus (per cell), filled, complete, error (`error` plus `hint`), disabled (`disabledReason` shows a lock and tooltip), required marker, optional marker (`showOptional`), masked (`mask`). Works controlled (`value`, `onChange`) or uncontrolled.
 
 ## Accessibility
 
@@ -37,5 +37,4 @@ Sizes `sm`, `md`, `lg`; `type` is `numeric` (default) or `alphanumeric`. Cells a
 
 ## Gaps
 
-- `showOptional` is not offered; only `required` shows a marker.
 - No error slot separate from `hint`: the hint text is the error message when `error` is set.

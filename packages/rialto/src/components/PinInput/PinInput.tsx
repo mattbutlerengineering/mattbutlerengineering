@@ -43,6 +43,8 @@ export interface PinInputProps {
   error?: boolean;
   /** When true, the field is required; renders the required marker */
   required?: boolean;
+  /** When true and not required, shows "(optional)" after the label */
+  showOptional?: boolean;
   disabled?: boolean;
   /** Explains why the pin input is disabled. Shown in a tooltip; requires `disabled` to be true. */
   disabledReason?: string;
@@ -64,6 +66,7 @@ export const PinInput = forwardRef<HTMLDivElement, PinInputProps>(function PinIn
     hint,
     error = false,
     required,
+    showOptional,
     disabled = false,
     disabledReason,
     value: valueProp,
@@ -74,7 +77,7 @@ export const PinInput = forwardRef<HTMLDivElement, PinInputProps>(function PinIn
   ref
 ) {
   const { messages } = useRialtoLocale();
-  const field = useField({ error, required, hint });
+  const field = useField({ error, required, hint, showOptional });
   const cellRefs = useRef<(HTMLInputElement | null)[]>([]);
   const { spring, reduced: shouldReduceMotion } = useMotionPreset();
   // Omitting `value` is uncontrolled, which is how the docs demos are written.
@@ -205,6 +208,7 @@ export const PinInput = forwardRef<HTMLDivElement, PinInputProps>(function PinIn
           <label id={`${field.id}-label`} className={styles.label}>
             {label}
             {field.requiredMarker}
+            {field.showOptional && <span className={styles.optional}> {messages.optional}</span>}
             {disabled && disabledReason && (
               <Lock size={12} aria-hidden className={styles.lockIcon} />
             )}

@@ -228,6 +228,7 @@ interface PinInputSpecProps {
   hint?: string;
   error?: boolean;
   required?: boolean;
+  showOptional?: boolean;
   disabled?: boolean;
   disabledReason?: string;
   value?: string;
