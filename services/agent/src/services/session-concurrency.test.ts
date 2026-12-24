@@ -78,4 +78,17 @@ describe("session-concurrency", () => {
     expect(gate.acquire("incoming-2")).toBe(false);
     expect(gate.activeCount()).toBe(2);
   });
+
+  it("falls back to default limit (5) when given NaN, non-positive, or non-integer limits", () => {
+    for (const bad of [Number.NaN, 0, -3, Number.POSITIVE_INFINITY, 2.5]) {
+      const gate = createSessionConcurrency(bad);
+      expect(gate.limit).toBe(5);
+      expect(gate.canStart()).toBe(true);
+      for (let i = 1; i <= 5; i++) {
+        expect(gate.acquire(`s-${i}`)).toBe(true);
+      }
+      expect(gate.canStart()).toBe(false);
+      expect(gate.acquire("s-6")).toBe(false);
+    }
+  });
 });

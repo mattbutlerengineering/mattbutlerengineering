@@ -30,17 +30,21 @@ export interface SessionConcurrency {
   activeCount(): number;
 }
 
+const DEFAULT_MAX_CONCURRENT_SESSIONS = 5;
+
 export function createSessionConcurrency(limit: number): SessionConcurrency {
+  const normalizedLimit =
+    Number.isInteger(limit) && limit >= 1 ? limit : DEFAULT_MAX_CONCURRENT_SESSIONS;
   const active = new Set<string>();
 
   return {
-    limit,
+    limit: normalizedLimit,
     canStart() {
-      return active.size < limit;
+      return active.size < normalizedLimit;
     },
     acquire(sessionId: string) {
       if (active.has(sessionId)) return true;
-      if (active.size >= limit) return false;
+      if (active.size >= normalizedLimit) return false;
       active.add(sessionId);
       return true;
     },
@@ -55,7 +59,10 @@ export function createSessionConcurrency(limit: number): SessionConcurrency {
 
 /** Parse the concurrency limit from the environment. Single parse site. */
 function resolveConcurrencyLimit(): number {
-  return parseInt(process.env.MAX_CONCURRENT_SESSIONS ?? "5", 10);
+  const raw = process.env.MAX_CONCURRENT_SESSIONS;
+  if (!raw || raw.trim() === "") return DEFAULT_MAX_CONCURRENT_SESSIONS;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isInteger(parsed) && parsed >= 1 ? parsed : DEFAULT_MAX_CONCURRENT_SESSIONS;
 }
 
 /**
