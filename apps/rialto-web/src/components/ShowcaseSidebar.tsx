@@ -168,7 +168,11 @@ export function ShowcaseSidebar({
     document.addEventListener("keydown", handleKeyDown);
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
-      if (previouslyFocused && previouslyFocused.isConnected) {
+      if (
+        previouslyFocused &&
+        previouslyFocused.isConnected &&
+        sidebar.contains(document.activeElement)
+      ) {
         previouslyFocused.focus();
       }
     };
