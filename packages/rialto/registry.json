@@ -6751,6 +6751,16 @@
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
+          "name": "id",
+          "type": "string | undefined",
+          "required": false
+        },
+        {
+          "name": "name",
+          "type": "string | undefined",
+          "required": false
+        },
+        {
           "name": "min",
           "type": "number | undefined",
           "required": false,
@@ -6787,6 +6797,28 @@
           "name": "label",
           "type": "string | undefined",
           "required": false
+        },
+        {
+          "name": "hint",
+          "type": "string | undefined",
+          "required": false
+        },
+        {
+          "name": "error",
+          "type": "boolean | undefined",
+          "required": false,
+          "default": "false"
+        },
+        {
+          "name": "required",
+          "type": "boolean | undefined",
+          "required": false
+        },
+        {
+          "name": "showOptional",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "When true and not required, shows \"(optional)\" after the label"
         },
         {
           "name": "showValue",

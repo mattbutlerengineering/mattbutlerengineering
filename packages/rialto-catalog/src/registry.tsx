@@ -1108,6 +1108,10 @@ export const { registry, handlers, executeAction } = defineRegistry(catalog, {
           step?: number;
           defaultValue?: number;
           label?: string;
+          hint?: string;
+          error?: boolean;
+          required?: boolean;
+          showOptional?: boolean;
           showValue?: boolean;
           disabled?: boolean;
           disabledReason?: string;
