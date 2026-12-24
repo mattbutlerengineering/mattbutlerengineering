@@ -1,9 +1,11 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
 import { setCheckbox } from "./helpers/choose-radio.js";
+import { pickBookingDate } from "./booking-date.js";
+import { localDay } from "./local-day.js";
 
 const VENUE_SLUG = "e2e-test-bistro";
-const FUTURE_DATE = "2027-06-15";
+const FUTURE_DATE = localDay(7);
 
 function makeStatusView(overrides: Record<string, unknown> = {}) {
   return {
@@ -107,6 +109,7 @@ test.describe("SlotAlert future-opening requests & offer management (#13122)", (
     );
 
     await directEntryPage.goto(`book/${VENUE_SLUG}`);
+    await pickBookingDate(directEntryPage, FUTURE_DATE);
     await directEntryPage.getByRole("button", { name: "Find Available Times" }).click();
 
     await directEntryPage.getByRole("button", { name: "Notify me if a table opens" }).click();
@@ -168,7 +171,7 @@ test.describe("SlotAlert future-opening requests & offer management (#13122)", (
     let currentStatus = makeStatusView({
       status: "NOTIFIED",
       notifiedAt: "2026-12-20T12:00:00.000Z",
-      expiresAt: "2027-06-15T19:15:00.000Z",
+      expiresAt: `${FUTURE_DATE}T19:15:00.000Z`,
     });
 
     await directEntryPage.route(`**/public/v1/venues/${VENUE_SLUG}/slot-alerts/status*`, (route) =>
@@ -224,7 +227,7 @@ test.describe("SlotAlert future-opening requests & offer management (#13122)", (
           data: makeStatusView({
             status: "NOTIFIED",
             notifiedAt: "2026-12-20T12:00:00.000Z",
-            expiresAt: "2027-06-15T19:15:00.000Z",
+            expiresAt: `${FUTURE_DATE}T19:15:00.000Z`,
           }),
         }),
       })
@@ -343,7 +346,7 @@ test.describe("SlotAlert future-opening requests & offer management (#13122)", (
           data: makeStatusView({
             status: "NOTIFIED",
             notifiedAt: "2026-12-20T12:00:00.000Z",
-            expiresAt: "2027-06-15T19:15:00.000Z",
+            expiresAt: `${FUTURE_DATE}T19:15:00.000Z`,
           }),
         }),
       })
