@@ -299,4 +299,91 @@ describe("ShowcaseSidebar", () => {
     fireEvent.click(screen.getByText("Button"));
     expect(onMobileClose).not.toHaveBeenCalled();
   });
+
+  it("restores focus to the triggering element when the mobile drawer closes", () => {
+    const { rerender } = render(
+      <MemoryRouter>
+        <button type="button">Open menu</button>
+        <ShowcaseSidebar
+          sections={MOCK_SECTIONS}
+          demoPages={MOCK_DEMO_PAGES}
+          activePath="/components/button"
+          onNavigate={vi.fn()}
+          isMobileOpen={false}
+        />
+      </MemoryRouter>
+    );
+
+    const trigger = screen.getByRole("button", { name: "Open menu" });
+    trigger.focus();
+    expect(document.activeElement).toBe(trigger);
+
+    rerender(
+      <MemoryRouter>
+        <button type="button">Open menu</button>
+        <ShowcaseSidebar
+          sections={MOCK_SECTIONS}
+          demoPages={MOCK_DEMO_PAGES}
+          activePath="/components/button"
+          onNavigate={vi.fn()}
+          isMobileOpen={true}
+        />
+      </MemoryRouter>
+    );
+    expect(screen.getByLabelText("Component navigation").contains(document.activeElement)).toBe(
+      true
+    );
+
+    rerender(
+      <MemoryRouter>
+        <button type="button">Open menu</button>
+        <ShowcaseSidebar
+          sections={MOCK_SECTIONS}
+          demoPages={MOCK_DEMO_PAGES}
+          activePath="/components/button"
+          onNavigate={vi.fn()}
+          isMobileOpen={false}
+        />
+      </MemoryRouter>
+    );
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('announces empty filter results with role="status"', () => {
+    renderSidebar();
+    fireEvent.change(screen.getByLabelText("Filter components"), {
+      target: { value: "zzzznonexistent" },
+    });
+    expect(screen.getByRole("status")).toHaveTextContent(/No components match "zzzznonexistent"/);
+  });
+
+  it("ignores non-string and corrupt localStorage entries when loading collapsed sections", () => {
+    localStorage.setItem("rialto-showcase-collapsed", JSON.stringify(["Forms", 42, null, {}]));
+    const { unmount } = renderSidebar();
+    expect(screen.queryByText("Button")).not.toBeInTheDocument();
+    expect(screen.getByText("Card")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("Data Display").closest("button")!);
+    const stored = JSON.parse(localStorage.getItem("rialto-showcase-collapsed") ?? "[]");
+    expect(stored).toEqual(["Forms", "Data Display"]);
+    unmount();
+
+    localStorage.setItem("rialto-showcase-collapsed", "{not-json");
+    renderSidebar();
+    expect(screen.getByText("Button")).toBeInTheDocument();
+    expect(screen.getByText("Card")).toBeInTheDocument();
+  });
+
+  it("handles localStorage write failures without throwing", () => {
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Quota exceeded", "QuotaExceededError");
+    });
+    try {
+      renderSidebar();
+      fireEvent.click(screen.getByText("Forms").closest("button")!);
+      expect(screen.queryByText("Button")).not.toBeInTheDocument();
+    } finally {
+      setItemSpy.mockRestore();
+    }
+  });
 });
