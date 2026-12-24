@@ -50,11 +50,13 @@ const PLOT_HEIGHT = VIEW_HEIGHT - PAD_Y * 2;
 const DOT_RADIUS = 3;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-/** A point that carries a measurement, as opposed to a published hole. */
+/** A point that carries a finite measurement, as opposed to a published hole. */
 type MeasuredPoint = TrendPoint & { readonly value: number };
+type IndexedPoint = { readonly point: TrendPoint; readonly index: number };
+type IndexedMeasuredPoint = { readonly point: MeasuredPoint; readonly index: number };
 
 function isMeasured(point: TrendPoint): point is MeasuredPoint {
-  return point.value !== null;
+  return point.value !== null && Number.isFinite(point.value);
 }
 
 /** Whole days from `from` to `to`, both ISO dates, measured in UTC. */
@@ -70,19 +72,19 @@ function daysBetween(from: string, to: string): number {
  * nothing to connect to, and its dot already carries it. Emitting a
  * one-point polyline would draw nothing while implying a segment exists.
  */
-function splitIntoRuns(points: readonly TrendPoint[]): MeasuredPoint[][] {
-  const runs: MeasuredPoint[][] = [];
-  let run: MeasuredPoint[] = [];
+function splitIntoRuns(points: readonly IndexedPoint[]): IndexedMeasuredPoint[][] {
+  const runs: IndexedMeasuredPoint[][] = [];
+  let run: IndexedMeasuredPoint[] = [];
 
-  for (const point of points) {
+  for (const { point, index } of points) {
     const previous = run[run.length - 1];
-    const adjacent = previous !== undefined && daysBetween(previous.date, point.date) === 1;
+    const adjacent = previous !== undefined && daysBetween(previous.point.date, point.date) === 1;
     if (!isMeasured(point) || !adjacent) {
       if (run.length > 0) runs.push(run);
-      run = isMeasured(point) ? [point] : [];
+      run = isMeasured(point) ? [{ point, index }] : [];
       continue;
     }
-    run = [...run, point];
+    run = [...run, { point, index }];
   }
 
   return [...runs, run].filter((candidate) => candidate.length > 1);
@@ -113,24 +115,40 @@ export function TrendChart({
   const lastDate = lastPoint.date;
   const span = daysBetween(firstDate, lastDate);
 
-  // A one-day series has no span to divide by; centre it instead of dividing
-  // by zero, which would put the dot at NaN and drop it from the drawing.
-  const x = (date: string) =>
-    span === 0
-      ? PAD_X + PLOT_WIDTH / 2
-      : PAD_X + (daysBetween(firstDate, date) / span) * PLOT_WIDTH;
+  // A one-day series, non-positive span, or non-ISO date has no valid date
+  // ratio to divide by; fall back to an even index spacing (or centre for a
+  // single point) instead of emitting NaN coordinates.
+  const x = (date: string, index: number) => {
+    const offset = daysBetween(firstDate, date);
+    if (Number.isFinite(span) && span > 0 && Number.isFinite(offset)) {
+      return PAD_X + (offset / span) * PLOT_WIDTH;
+    }
+    if (points.length === 1) return PAD_X + PLOT_WIDTH / 2;
+    return PAD_X + (index / (points.length - 1)) * PLOT_WIDTH;
+  };
 
   const range = max - min;
   const y = (value: number) => {
+    if (!Number.isFinite(range) || range <= 0) {
+      return PAD_Y + PLOT_HEIGHT / 2;
+    }
     const clamped = Math.min(Math.max(value, min), max);
     return PAD_Y + (1 - (clamped - min) / range) * PLOT_HEIGHT;
   };
 
-  const segments = splitIntoRuns(points).map((run) =>
-    run.map((point) => `${x(point.date)},${y(point.value)}`).join(" ")
+  const indexedPoints: IndexedPoint[] = points.map((point, index) => ({ point, index }));
+  const segments = splitIntoRuns(indexedPoints).map((run) =>
+    run.map(({ point, index }) => `${x(point.date, index)},${y(point.value)}`).join(" ")
   );
-  const measured = points.filter(isMeasured);
-  const missing = points.filter((point) => !isMeasured(point));
+  const measured: IndexedMeasuredPoint[] = [];
+  const missing: IndexedPoint[] = [];
+  for (const entry of indexedPoints) {
+    if (isMeasured(entry.point)) {
+      measured.push({ point: entry.point, index: entry.index });
+    } else {
+      missing.push(entry);
+    }
+  }
 
   return (
     <figure className={styles.figure} data-testid={testId}>
@@ -150,31 +168,31 @@ export function TrendChart({
             y2={PAD_Y + fraction * PLOT_HEIGHT}
           />
         ))}
-        {missing.map((point) => (
+        {missing.map(({ point, index }) => (
           <line
-            key={`gap-${point.date}`}
+            key={`gap-${point.date}-${index}`}
             className={styles.gap}
             data-testid="trend-gap"
-            x1={x(point.date)}
-            x2={x(point.date)}
+            x1={x(point.date, index)}
+            x2={x(point.date, index)}
             y1={PAD_Y}
             y2={PAD_Y + PLOT_HEIGHT}
           />
         ))}
-        {segments.map((segment) => (
+        {segments.map((segment, segmentIndex) => (
           <polyline
-            key={segment}
+            key={`line-${segmentIndex}`}
             className={styles.line}
             data-testid="trend-line"
             points={segment}
           />
         ))}
-        {measured.map((point) => (
+        {measured.map(({ point, index }) => (
           <circle
-            key={`dot-${point.date}`}
+            key={`dot-${point.date}-${index}`}
             className={styles.dot}
             data-testid="trend-dot"
-            cx={x(point.date)}
+            cx={x(point.date, index)}
             cy={y(point.value)}
             r={DOT_RADIUS}
           />
@@ -202,11 +220,11 @@ export function TrendChart({
             </tr>
           </thead>
           <tbody>
-            {points.map((point) => (
-              <tr key={point.date}>
+            {points.map((point, index) => (
+              <tr key={`${point.date}-${index}`}>
                 <td>{point.date}</td>
                 <td>
-                  {point.value === null
+                  {!isMeasured(point)
                     ? `No data${point.note === null ? "" : ` (${point.note})`}`
                     : formatValue(point.value)}
                 </td>
