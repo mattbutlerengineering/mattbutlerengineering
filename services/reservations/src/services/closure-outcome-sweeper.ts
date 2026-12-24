@@ -211,7 +211,9 @@ export function createClosureOutcomeSweeper(
 
   return {
     start() {
+      if (startup !== null || interval !== null) return;
       startup = setTimeout(() => {
+        startup = null;
         void tick();
         interval = setInterval(() => void tick(), intervalMs);
       }, startupDelayMs);
