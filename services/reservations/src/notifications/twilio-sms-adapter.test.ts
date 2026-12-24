@@ -74,6 +74,36 @@ describe("TwilioSmsAdapter", () => {
     ).rejects.toThrow("Invalid date string: 2026-06");
   });
 
+  it("sendBookingReminder rejects non-numeric and impossible calendar dates", async () => {
+    const adapter = new TwilioSmsAdapter({
+      client: mockTwilioClient as never,
+      fromNumber: "+15559876543",
+    });
+
+    for (const badDate of ["2026-ab-15", "2026-13-01", "2026-02-29", "2026-02-30", "2026-06-00"]) {
+      await expect(
+        adapter.sendBookingReminder({ ...defaultSmsInput, date: badDate })
+      ).rejects.toThrow(`Invalid date string: ${badDate}`);
+    }
+  });
+
+  it("sendBookingReminder formats SMS dates in UTC without process-timezone drift", async () => {
+    const spy = vi.spyOn(Date.prototype, "toLocaleDateString");
+    try {
+      const adapter = new TwilioSmsAdapter({
+        client: mockTwilioClient as never,
+        fromNumber: "+15559876543",
+      });
+
+      await adapter.sendBookingReminder({ ...defaultSmsInput, date: "2024-02-29" });
+      expect(mockCreate.mock.calls[0]![0].body).toContain("February 29");
+      const lastCall = spy.mock.calls[spy.mock.calls.length - 1];
+      expect(lastCall?.[1]).toEqual({ month: "long", day: "numeric", timeZone: "UTC" });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("sendBookingReminder includes manage link", async () => {
     const adapter = new TwilioSmsAdapter({
       client: mockTwilioClient as never,

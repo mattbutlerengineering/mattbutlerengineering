@@ -35,14 +35,25 @@ export interface TwilioSmsAdapterConfig {
 const MAX_RETRIES = 3;
 const DEFAULT_RETRY_DELAY_MS = 1000;
 
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
 function formatDate(dateStr: string): string {
-  // dateStr is "YYYY-MM-DD" format
-  const [year, month, day] = dateStr.split("-").map(Number);
-  if (year === undefined || month === undefined || day === undefined) {
+  const match = ISO_DATE.exec(dateStr);
+  if (!match) {
     throw new Error(`Invalid date string: ${dateStr}`);
   }
-  const date = new Date(year, month - 1, day);
-  return date.toLocaleDateString("en-US", { month: "long", day: "numeric" });
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    throw new Error(`Invalid date string: ${dateStr}`);
+  }
+  return date.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
 }
 
 const SMS_SEGMENT_LIMIT = 160;
