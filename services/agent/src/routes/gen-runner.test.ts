@@ -1727,4 +1727,21 @@ describe("createGenRunner", () => {
       }
     );
   });
+
+  it("returns toolChoice none when getActiveTools returns an empty array (#13636)", async () => {
+    vi.mocked(streamText).mockReturnValueOnce({
+      fullStream: mockAsyncIterable([]),
+      usage: Promise.resolve({ inputTokens: 1, outputTokens: 1 }),
+      providerMetadata: Promise.resolve({}),
+    } as never);
+    const noToolsRunner = createGenRunner({
+      ...baseConfig,
+      getActiveTools: () => [],
+    });
+    await noToolsRunner.run([{ role: "user", content: "hi" }], {}, async () => {});
+    const { prepareStep } = vi.mocked(streamText).mock.calls[0]![0] as unknown as {
+      prepareStep: (s: unknown) => unknown;
+    };
+    expect(prepareStep({ stepNumber: 0, steps: [] })).toEqual({ toolChoice: "none" });
+  });
 });

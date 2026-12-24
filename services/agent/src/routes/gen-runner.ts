@@ -363,6 +363,9 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
             ? ({ stepNumber, steps }) => {
                 // #11378: only the tools this run needs are sent, when the route scopes them.
                 const active = config.getActiveTools?.(steps);
+                if (active && active.length === 0) {
+                  return { toolChoice: "none" as const };
+                }
                 const scoped = active ? { activeTools: [...active] } : undefined;
                 // #13618: once ask_choice asks a clarifying question, answer in text without
                 // proposing writes on guessed values.

@@ -131,12 +131,18 @@ async function runLive(cases: readonly ChatEvalCase[], modelId: string): Promise
             await pace();
             paceWaitMs += Math.max(0, Date.now() - paceStartedAt);
           }
-          return {
-            activeTools: activeToolNames(
-              { page, incognito: c.context.incognito, autonomy: c.context.autonomy },
-              steps
-            ) as never,
-          };
+          const active = activeToolNames(
+            {
+              page,
+              incognito: c.context.incognito,
+              autonomy: c.context.autonomy,
+              hasVenue: Boolean(c.context.venueId),
+            },
+            steps
+          );
+          return active.length === 0
+            ? { toolChoice: "none" as const }
+            : { activeTools: active as never };
         },
       });
       latencyMs = Math.max(0, Date.now() - attemptStartedAt - paceWaitMs);

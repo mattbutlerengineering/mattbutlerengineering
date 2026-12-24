@@ -78,6 +78,14 @@ describe("activeToolNames", () => {
     );
     for (const line of guidanceFor(["guests"])) expect(prompt).toContain(line);
   });
+
+  it("withholds all tools when hasVenue is false and no action is being confirmed (#13636)", () => {
+    expect(activeToolNames({ hasVenue: false }, [])).toEqual([]);
+    expect(activeToolNames({ page: "night", hasVenue: false }, [])).toEqual([]);
+    expect(activeToolNames({ hasVenue: false, confirmedTool: "cancel_reservation" }, [])).toContain(
+      "cancel_reservation"
+    );
+  });
 });
 
 describe("chat system prompt", () => {
