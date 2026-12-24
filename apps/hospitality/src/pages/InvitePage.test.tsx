@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { InvitePage } from "./InvitePage.js";
 
@@ -296,5 +296,61 @@ describe("InvitePage", () => {
     await waitFor(() => expect(screen.getByText("The Oak Table")).toBeDefined());
 
     expect(screen.getByRole("main").getAttribute("data-ref")).toBe("invite");
+  });
+
+  it("ignores synchronous double-tap while submitting an RSVP", async () => {
+    const resolvers: Array<(value: Response) => void> = [];
+    mockFetch.mockResolvedValueOnce(json(200, { data: invite }));
+    mockFetch.mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolvers.push(resolve);
+        })
+    );
+    renderPage();
+    await waitFor(() => expect(screen.getByText("The Oak Table")).toBeDefined());
+
+    fireEvent.change(screen.getByLabelText(/first name/i), { target: { value: "Jo" } });
+    const btn = screen.getByRole("button", { name: "I'm in" });
+    act(() => {
+      btn.click();
+      btn.click();
+    });
+
+    await waitFor(() => expect(mockFetch.mock.calls.length).toBeGreaterThanOrEqual(2));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      resolvers[0]!(json(201, { data: { ok: true } }));
+    });
+    expect(await screen.findByText("Jo")).toBeDefined();
+
+    fireEvent.change(screen.getByLabelText(/first name/i), { target: { value: "Pat" } });
+    fireEvent.click(screen.getByRole("button", { name: "I'm in" }));
+    await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(3));
+  });
+
+  it("resets firstName and message when the invite token changes", async () => {
+    mockFetch.mockImplementation(async () => json(200, { data: invite }));
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { rerender } = render(
+      <QueryClientProvider client={qc}>
+        <InvitePage />
+      </QueryClientProvider>
+    );
+    await waitFor(() => expect(screen.getByText("The Oak Table")).toBeDefined());
+
+    fireEvent.change(screen.getByLabelText(/first name/i), { target: { value: "Jo" } });
+
+    mockParams.token = "venue_2.other";
+    rerender(
+      <QueryClientProvider client={qc}>
+        <InvitePage />
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByLabelText(/first name/i)).toHaveValue("");
   });
 });

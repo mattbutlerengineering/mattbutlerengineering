@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 import { MemoryRouter, Route, Routes } from "react-router";
@@ -23,6 +23,7 @@ vi.mock("../contexts/VenueContext.js", () => ({
 }));
 
 import { MenusPage } from "./MenusPage.js";
+import { useVenue } from "../contexts/VenueContext.js";
 
 const menu = (id: string, name: string, slug: string, status: string) => ({
   id,
@@ -53,6 +54,10 @@ function renderAt(path: string) {
 describe("MenusPage", () => {
   beforeEach(() => {
     Object.values(api).forEach((fn) => fn.mockReset());
+    vi.mocked(useVenue).mockReturnValue({
+      selectedVenueId: "v1",
+      selectedVenue: { id: "v1", ianaTimezone: "America/Toronto", currencyCode: "CAD" },
+    } as ReturnType<typeof useVenue>);
     api.list.mockResolvedValue([
       menu("m1", "Dinner", "dinner", "ACTIVE"),
       menu("m2", "Brunch", "brunch", "DRAFT"),
@@ -191,5 +196,72 @@ describe("MenusPage", () => {
       expect(screen.queryByRole("form", { name: "New menu" })).not.toBeInTheDocument()
     );
     resolveCreate(menu("m9", "Brunch", "brunch", "DRAFT"));
+  });
+
+  it("ignores synchronous double-submit while creating a menu", async () => {
+    const resolvers: Array<(value: ReturnType<typeof menu>) => void> = [];
+    api.create.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvers.push(resolve);
+        })
+    );
+    const user = userEvent.setup();
+    renderAt("/menus");
+    await screen.findByText("Dinner");
+
+    await user.click(screen.getByRole("button", { name: "New menu" }));
+    await user.type(screen.getByLabelText("Name"), "Late Night");
+    const btn = screen.getByRole("button", { name: "Create menu" });
+    act(() => {
+      btn.click();
+      btn.click();
+    });
+
+    await waitFor(() => expect(api.create.mock.calls.length).toBeGreaterThanOrEqual(1));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(api.create).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolvers[0]!(menu("m3", "Late Night", "late-night", "DRAFT"));
+    });
+    await waitFor(() => expect(screen.getByRole("button", { name: "New menu" })).toBeEnabled());
+
+    await user.click(screen.getByRole("button", { name: "New menu" }));
+    await user.type(screen.getByLabelText("Name"), "Drinks");
+    await user.click(screen.getByRole("button", { name: "Create menu" }));
+    await waitFor(() => expect(api.create).toHaveBeenCalledTimes(2));
+  });
+
+  it("ignores synchronous double-click while confirming menu deletion", async () => {
+    const resolvers: Array<() => void> = [];
+    api.delete.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolvers.push(resolve);
+        })
+    );
+    renderAt("/menus");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Delete Brunch" }));
+    const confirmBtn = await screen.findByRole("button", { name: "Delete" });
+    act(() => {
+      confirmBtn.click();
+      confirmBtn.click();
+    });
+
+    await waitFor(() => expect(api.delete.mock.calls.length).toBeGreaterThanOrEqual(1));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(api.delete).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolvers[0]!();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete Dinner" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(api.delete).toHaveBeenCalledTimes(2));
   });
 });

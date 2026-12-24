@@ -57,6 +57,8 @@ export function MenusPage() {
   const [toDelete, setToDelete] = useState<Menu | null>(null);
   const [prevVenueId, setPrevVenueId] = useState(selectedVenueId);
   const currentVenueIdRef = useRef(selectedVenueId);
+  const creatingRef = useRef(false);
+  const deletingRef = useRef(false);
   useEffect(() => {
     currentVenueIdRef.current = selectedVenueId;
   }, [selectedVenueId]);
@@ -120,6 +122,8 @@ export function MenusPage() {
                 isSubmitting={createMenu.isPending}
                 onCancel={() => setCreating(false)}
                 onCreate={async (data) => {
+                  if (creatingRef.current) return;
+                  creatingRef.current = true;
                   const requestVenueId = selectedVenueId;
                   setFailure(null);
                   try {
@@ -127,6 +131,8 @@ export function MenusPage() {
                     if (currentVenueIdRef.current === requestVenueId) setCreating(false);
                   } catch (err) {
                     if (currentVenueIdRef.current === requestVenueId) fail(err, true);
+                  } finally {
+                    creatingRef.current = false;
                   }
                 }}
               />
@@ -211,14 +217,19 @@ export function MenusPage() {
         cancelLabel={t("menus.deleteConfirm.cancel")}
         onCancel={() => setToDelete(null)}
         onConfirm={async () => {
+          if (deletingRef.current) return;
           const target = toDelete;
-          setToDelete(null);
           if (!target || !selectedVenueId) return;
+          deletingRef.current = true;
+          const requestVenueId = selectedVenueId;
+          setToDelete(null);
           setFailure(null);
           try {
-            await deleteMenu.mutateAsync({ venueId: selectedVenueId, menuId: target.id });
+            await deleteMenu.mutateAsync({ venueId: requestVenueId, menuId: target.id });
           } catch (err) {
-            fail(err);
+            if (currentVenueIdRef.current === requestVenueId) fail(err);
+          } finally {
+            deletingRef.current = false;
           }
         }}
       />
