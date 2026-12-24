@@ -175,4 +175,66 @@ describe("JsonInspector", () => {
 
     execSpy.mockRestore();
   });
+
+  it("preserves collapsed state while streaming the same spec and resets on a new or cleared spec", () => {
+    const line0 = '{"op":"add","path":"/a"}';
+    const line1 = '{"op":"add","path":"/b"}';
+    const line2 = '{"op":"add","path":"/c"}';
+    const otherLine0 = '{"op":"add","path":"/different"}';
+
+    const { rerender } = render(<JsonInspector rawLines={[line0, line1]} isStreaming={true} />);
+
+    fireEvent.click(screen.getAllByLabelText("Collapse block")[0]!);
+    expect(screen.getAllByRole("button")[2]?.getAttribute("aria-expanded")).toBe("false");
+
+    // Appending a line to the same spec keeps block 0 collapsed.
+    rerender(<JsonInspector rawLines={[line0, line1, line2]} isStreaming={true} />);
+    expect(screen.getAllByRole("button")[2]?.getAttribute("aria-expanded")).toBe("false");
+
+    // Switching to a different spec resets block 0 to expanded.
+    rerender(<JsonInspector rawLines={[otherLine0]} isStreaming={false} />);
+    expect(screen.getByLabelText("Collapse block").getAttribute("aria-expanded")).toBe("true");
+
+    // Clearing and starting fresh also resets collapsed state.
+    fireEvent.click(screen.getByLabelText("Collapse block"));
+    expect(screen.getByLabelText("Expand block").getAttribute("aria-expanded")).toBe("false");
+    rerender(<JsonInspector rawLines={[]} isStreaming={false} />);
+    rerender(<JsonInspector rawLines={[otherLine0]} isStreaming={false} />);
+    expect(screen.getByLabelText("Collapse block").getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("re-enables auto-scroll when a new spec loads after manual scroll-up", () => {
+    const line0 = '{"op":"add","path":"/a"}';
+    const line1 = '{"op":"add","path":"/b"}';
+    const otherLine0 = '{"op":"add","path":"/new"}';
+
+    const { rerender } = render(<JsonInspector rawLines={[line0]} isStreaming={true} />);
+    const scrollArea = screen.getByRole("complementary", { name: "JSON inspector" })
+      .lastChild as HTMLDivElement;
+
+    Object.defineProperty(scrollArea, "scrollHeight", { value: 500, configurable: true });
+    Object.defineProperty(scrollArea, "clientHeight", { value: 100, configurable: true });
+    scrollArea.scrollTop = 100;
+    fireEvent.scroll(scrollArea);
+
+    // Appending to the same spec respects manual scroll-up.
+    rerender(<JsonInspector rawLines={[line0, line1]} isStreaming={true} />);
+    expect(scrollArea.scrollTop).toBe(100);
+
+    // Switching to a new spec re-enables auto-scroll to the bottom.
+    rerender(<JsonInspector rawLines={[otherLine0]} isStreaming={true} />);
+    expect(scrollArea.scrollTop).toBe(500);
+  });
+
+  it("announces live search match counts and hides decorative collapse arrows from assistive tech", () => {
+    render(<JsonInspector rawLines={['{"name":"test"}']} isStreaming={false} />);
+    fireEvent.change(screen.getByPlaceholderText("Search..."), { target: { value: "test" } });
+
+    const matchCount = screen.getByText("1 match");
+    expect(matchCount.getAttribute("aria-live")).toBe("polite");
+    expect(matchCount.getAttribute("aria-atomic")).toBe("true");
+
+    const toggle = screen.getByLabelText("Collapse block");
+    expect(toggle.querySelector(".arrow")?.getAttribute("aria-hidden")).toBe("true");
+  });
 });
