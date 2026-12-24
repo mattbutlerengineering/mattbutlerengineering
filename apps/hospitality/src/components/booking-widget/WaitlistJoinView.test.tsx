@@ -340,6 +340,7 @@ describe("WaitlistJoinView", () => {
         partySize: 2,
         guestName: "Alex Rivera",
         guestEmail: "alex@example.com",
+        notificationConsentAt: expect.any(String),
       });
       expect(mockApi.publicVenue.joinWaitlist).not.toHaveBeenCalled();
     });
@@ -372,6 +373,7 @@ describe("WaitlistJoinView", () => {
         partySize: 2,
         guestName: "Alex Rivera",
         guestPhone: "+15551234567",
+        notificationConsentAt: expect.any(String),
       });
     });
 

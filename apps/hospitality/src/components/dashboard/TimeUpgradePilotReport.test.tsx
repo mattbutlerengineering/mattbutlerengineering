@@ -17,6 +17,9 @@ const mocks = vi.hoisted(() => ({
     };
     directFills: number;
     subsequentReservations: number;
+    futureRequestOffers: number;
+    futureRequestClaims: number;
+    futureRequestCompletedCovers: number;
     completedCovers: { total: number; upgraded: number; direct: number; subsequent: number };
     authorizations: { active: number; consumed: number; withdrawn: number; expired: number };
     notifications: {
@@ -62,6 +65,9 @@ describe("TimeUpgradePilotReport (#13124)", () => {
       },
       directFills: 0,
       subsequentReservations: 0,
+      futureRequestOffers: 0,
+      futureRequestClaims: 0,
+      futureRequestCompletedCovers: 0,
       completedCovers: { total: 0, upgraded: 0, direct: 0, subsequent: 0 },
       authorizations: { active: 0, consumed: 0, withdrawn: 0, expired: 0 },
       notifications: { pending: 0, processing: 0, sent: 0, failed: 0, cancelled: 0 },
@@ -88,6 +94,9 @@ describe("TimeUpgradePilotReport (#13124)", () => {
       },
       directFills: 5,
       subsequentReservations: 1,
+      futureRequestOffers: 0,
+      futureRequestClaims: 0,
+      futureRequestCompletedCovers: 0,
       completedCovers: { total: 18, upgraded: 6, direct: 10, subsequent: 2 },
       authorizations: { active: 3, consumed: 2, withdrawn: 1, expired: 0 },
       notifications: { pending: 1, processing: 0, sent: 1, failed: 0, cancelled: 0 },

@@ -15,6 +15,8 @@ export interface CreateSlotAlertBody {
   guestName: string;
   guestPhone?: string;
   guestEmail?: string;
+  /** ISO 8601 timestamp recording explicit guest consent to receive opening notifications (#13626). */
+  notificationConsentAt: string;
 }
 
 /** Public response data for `POST /public/v1/venues/:slug/slot-alerts` (no guest PII). */
@@ -25,6 +27,22 @@ export interface SlotAlertResponse {
   windowEndMin: number;
   partySize: number;
   status: SlotAlertStatus;
+  createdAt: string;
+  /** Signed manage token returned on creation (`201`) for status, decline, and cancel (#13626). */
+  manageToken?: string;
+}
+
+/** Public non-PII status view for a single slot alert (`GET /slot-alerts/status`, #13626). */
+export interface SlotAlertStatusView {
+  id: string;
+  date: string;
+  windowStartMin: number;
+  windowEndMin: number;
+  partySize: number;
+  status: SlotAlertStatus;
+  notifiedAt: string | null;
+  expiresAt: string | null;
+  declinedAt: string | null;
   createdAt: string;
 }
 

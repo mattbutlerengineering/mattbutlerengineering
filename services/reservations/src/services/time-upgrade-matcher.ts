@@ -66,6 +66,28 @@ export type TimeUpgradeOpeningSource = "cancellation" | "move" | "hold_release" 
 
 export type TimeUpgradeMode = "DISABLED" | "OBSERVATION" | "ACTIVE";
 
+/** Original slot vacated when an automated time-upgrade move commits (#13626). */
+export interface VacatedUpgradeSlot {
+  readonly venueId: string;
+  readonly date: string;
+  readonly startTime: string;
+  readonly tableId: string;
+  readonly partySize: number;
+}
+
+export type TimeUpgradeVacatedHandler = (slot: VacatedUpgradeSlot) => Promise<unknown>;
+
+let vacatedSlotHandler: TimeUpgradeVacatedHandler = async () => undefined;
+
+/**
+ * Registers the post-commit handler invoked whenever an automated time-upgrade move
+ * vacates a reservation's original slot (#13626). Wired in `app.ts` so `SlotAlert`
+ * backfill runs before legacy `TimeWaitlist` with no circular service import.
+ */
+export function setTimeUpgradeVacatedHandler(next: TimeUpgradeVacatedHandler): void {
+  vacatedSlotHandler = next;
+}
+
 export interface TimeUpgradeOpeningEventInput {
   /** Stable idempotency key unique within the venue. */
   readonly eventKey: string;
@@ -86,6 +108,8 @@ export interface TimeUpgradeOpeningEventInput {
   readonly occurredAt: Date;
   /** Set when an event originated from a time-upgrade move; always skipped (no recursion). */
   readonly originIsTimeUpgrade?: boolean;
+  /** Optional post-commit callback for the vacated original slot (#13626). */
+  readonly onVacatedSlot?: TimeUpgradeVacatedHandler;
   /** Optional clock override for deterministic tests. */
   readonly now?: Date;
 }
@@ -1335,6 +1359,28 @@ async function evaluateOpeningInner(
       });
 
       if (slotResult.ok) {
+        const vacated: VacatedUpgradeSlot = {
+          venueId: input.venueId,
+          date: candidate.authorization.serviceDate,
+          startTime: candidate.authorization.originalStartTime.toISOString(),
+          tableId: candidate.reservation.tableId,
+          partySize: candidate.authorization.partySize,
+        };
+        const handler = input.onVacatedSlot ?? vacatedSlotHandler;
+        try {
+          await handler(vacated);
+        } catch (err) {
+          serviceLog().warn(
+            {
+              err,
+              venueId: input.venueId,
+              eventKey: input.eventKey,
+              reservationId: slotResult.value.reservationId,
+              vacatedTableId: vacated.tableId,
+            },
+            "slot-alert backfill for upgrade-vacated slot failed"
+          );
+        }
         return {
           outcome: "moved",
           moved: true,

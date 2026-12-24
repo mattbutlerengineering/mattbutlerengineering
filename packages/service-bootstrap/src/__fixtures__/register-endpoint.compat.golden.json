@@ -1248,6 +1248,42 @@
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
     "responseSha256": "1481add4d96a132879e6a7bf3fccddf32651bebd0960228b1a63822ab1e3a868"
   },
+  "slotAlertEndpoints.status": {
+    "method": "GET",
+    "url": "/public/v1/venues/:slug/slot-alerts/status",
+    "request": {
+      "params": ["slug"],
+      "querystring": ["token"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "87337806e25eb9ccf47509c6b270361e35a64c3c442c7bb4551469e61b7472bc",
+    "responseSha256": "676ccb6836604ba0e4490442e00190ac774889d37e799d6578cb040ecd1a457c"
+  },
+  "slotAlertEndpoints.decline": {
+    "method": "POST",
+    "url": "/public/v1/venues/:slug/slot-alerts/decline",
+    "request": {
+      "params": ["slug"],
+      "body": ["token"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "6f69b8ddeded3a593c9980be637dc767dcc3ede190a8c03414767ced3eda170c",
+    "responseSha256": "d3cc3c8ba689ba4ad39c7c5d975efff9473ce5fa123982d15fa7a9eec8b803c6"
+  },
+  "slotAlertEndpoints.cancel": {
+    "method": "DELETE",
+    "url": "/public/v1/venues/:slug/slot-alerts/cancel",
+    "request": {
+      "params": ["slug"],
+      "querystring": ["token"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "87337806e25eb9ccf47509c6b270361e35a64c3c442c7bb4551469e61b7472bc",
+    "responseSha256": "a5b6d5e32b56cbf2256320d5bbe3be1a18562ac641fafefa35ae52af112840a0"
+  },
   "availabilityEndpoints.slots": {
     "method": "GET",
     "url": "/api/v1/availability/:venueId",
@@ -1449,7 +1485,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "49842dc43320838d89d916522a3609eebc4e48742aed5e633dbbd7659e1d9ef4",
-    "responseSha256": "c97cf73aad02a89dc4a51475150ef80b9b21ae73d81333ad247c89c2a86aa91e"
+    "responseSha256": "e831f29446574418d607b9aa8dacbe657420b86f890356ec0d9002df460bd5c0"
   },
   "reservationsEndpoints.list": {
     "method": "GET",

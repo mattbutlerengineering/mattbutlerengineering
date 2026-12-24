@@ -13,6 +13,7 @@ describe("CreateSlotAlertBodySchema", () => {
     partySize: 4,
     guestName: "Alex Rivera",
     guestEmail: "alex@example.com",
+    notificationConsentAt: "2026-07-10T12:00:00.000Z",
   };
 
   it("accepts a valid email-only payload", () => {
@@ -84,6 +85,20 @@ describe("CreateSlotAlertBodySchema", () => {
     expect(
       CreateSlotAlertBodySchema.safeParse({ ...validBase, guestEmail: "not-an-email" }).success
     ).toBe(false);
+  });
+
+  it("requires explicit notificationConsentAt ISO timestamp (#13626)", () => {
+    const { notificationConsentAt: _omit, ...withoutConsent } = validBase;
+    expect(CreateSlotAlertBodySchema.safeParse(withoutConsent).success).toBe(false);
+    expect(
+      CreateSlotAlertBodySchema.safeParse({ ...validBase, notificationConsentAt: "yes" }).success
+    ).toBe(false);
+    expect(
+      CreateSlotAlertBodySchema.safeParse({
+        ...validBase,
+        notificationConsentAt: "2026-07-10T12:00:00.000Z",
+      }).success
+    ).toBe(true);
   });
 });
 
