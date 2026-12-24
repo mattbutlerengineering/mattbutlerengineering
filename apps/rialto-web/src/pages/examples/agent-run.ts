@@ -37,7 +37,7 @@ export const RUN_FRAMES: readonly (readonly AgentActivityStep[])[] = [
 ];
 
 export const PROPOSAL: readonly FieldDescriptor[] = [
-  { field: "workers", kind: "number", label: "Test workers", previous: 1, value: 4 },
+  { field: "workers", kind: "number", label: "Test workers", previous: 1, value: 4, min: 1 },
   {
     field: "database",
     kind: "select",
@@ -49,7 +49,14 @@ export const PROPOSAL: readonly FieldDescriptor[] = [
       { value: "per-worker", label: "One per worker" },
     ],
   },
-  { field: "timeout", kind: "number", label: "Job timeout (minutes)", previous: 30, value: 12 },
+  {
+    field: "timeout",
+    kind: "number",
+    label: "Job timeout (minutes)",
+    previous: 30,
+    value: 12,
+    min: 1,
+  },
 ];
 
 export type Settings = Readonly<Record<string, unknown>>;
