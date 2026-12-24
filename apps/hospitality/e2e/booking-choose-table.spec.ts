@@ -191,6 +191,7 @@ test.describe("Booking widget: choose your table (#12507)", () => {
     });
     await findTimes(directEntryPage);
 
+    await expect(directEntryPage.getByRole("group", { name: "Floor plan canvas" })).toBeVisible();
     const tables = directEntryPage.getByRole("listbox", { name: "Available tables" });
     await tables.getByRole("option", { name: /Booth 2/ }).click();
     await directEntryPage.getByRole("button", { name: "Confirm this table" }).click();
@@ -208,6 +209,7 @@ test.describe("Booking widget: choose your table (#12507)", () => {
     const recorded = await mockChooseTable(directEntryPage, { mapEnabled: true });
     await findTimes(directEntryPage);
 
+    await expect(directEntryPage.getByRole("group", { name: "Floor plan canvas" })).toBeVisible();
     const tables = directEntryPage.getByRole("listbox", { name: "Available tables" });
     await tables.getByRole("option", { name: /Window 1/ }).focus();
     await directEntryPage.keyboard.press("ArrowDown");
