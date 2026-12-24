@@ -432,6 +432,7 @@ export const generatedSchemas = {
     label: z.string().max(40).optional(),
     showValue: z.boolean().optional(),
     size: z.enum(["lg", "md", "sm"]).optional(),
+    announce: z.boolean().optional(),
   }),
   ReservationList: z.object({
     reservations: z.array(z.object({ time: z.string().nullish(), guest: z.string().nullish(), partySize: z.union([z.number(), z.string()]).nullish(), status: z.string().nullish() })),

@@ -1134,6 +1134,7 @@ export const { registry, handlers, executeAction } = defineRegistry(catalog, {
           label?: string;
           showValue?: boolean;
           size?: "sm" | "md" | "lg";
+          announce?: boolean;
         }>) => <Progress {...props} />
       ),
 
