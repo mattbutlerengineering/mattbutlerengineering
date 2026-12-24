@@ -152,4 +152,34 @@ describe("TapeChart default strings come from the locale", () => {
       screen.getAllByLabelText(/Reservation, 101, .*2 nights, Confirmed/).length
     ).toBeGreaterThan(0);
   });
+
+  it.each([
+    ["es-MX", esMX, /\b1 llegada\b/, /\b1 salida\b/],
+    ["fr-CA", frCA, /\b1 arrivée\b/, /\b1 départ\b/],
+  ] as const)(
+    "%s day header speaks a singular arrival and departure",
+    (_tag, messages, arrival, departure) => {
+      render(
+        <RialtoLocaleProvider messages={messages}>
+          <TapeChart
+            reservations={[
+              {
+                id: "a",
+                roomId: "r1",
+                start: "2026-04-21",
+                end: "2026-04-22",
+                status: "confirmed",
+              },
+            ]}
+            rooms={ROOMS}
+            startDate="2026-04-20"
+            endDate="2026-04-24"
+            timeZone="UTC"
+          />
+        </RialtoLocaleProvider>
+      );
+      const header = screen.getByRole("columnheader", { name: arrival });
+      expect(header).toHaveAccessibleName(departure);
+    }
+  );
 });

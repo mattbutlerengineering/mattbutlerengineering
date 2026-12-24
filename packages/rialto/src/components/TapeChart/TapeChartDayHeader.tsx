@@ -40,7 +40,7 @@ export const TapeChartDayHeader = memo(function TapeChartDayHeader(props: TapeCh
         aria-current={isToday ? "date" : undefined}
         aria-label={`${formatters.dayLong(iso)}${isToday ? ", " + strings.todayLabel : ""}${
           counts
-            ? `, ${counts.arrivals} ${strings.arrivalsLabel.toLowerCase()}, ${counts.departures} ${strings.departuresLabel.toLowerCase()}`
+            ? `, ${strings.arrivalsCountLabel(counts.arrivals)}, ${strings.departuresCountLabel(counts.departures)}`
             : ""
         }`}
       >

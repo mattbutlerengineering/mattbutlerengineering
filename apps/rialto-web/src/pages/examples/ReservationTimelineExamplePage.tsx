@@ -4,7 +4,9 @@ import {
   Stack,
   TapeChart,
   Text,
+  enUS,
   type TapeChartReservation,
+  type TapeChartStatus,
 } from "@mattbutlerengineering/rialto";
 import { CompositionNote, ExamplePageLayout } from "./ExamplePageLayout";
 import { defaultDateRange, makeReservations, makeRooms } from "../../data/tapechart-fixtures";
@@ -15,6 +17,11 @@ export const ROOM_COUNT = 10;
 
 /** Fraction of the date range each room's fixture reservations fill. */
 export const RESERVATION_DENSITY = 0.6;
+
+/** Human-readable TapeChart status, matching the bar aria-label and List view. */
+export function reservationTimelineStatusLabel(status: TapeChartStatus): string {
+  return enUS.tapeChart.statusLabels[status];
+}
 
 const SOURCE_JSX = `import { TapeChart } from "@mattbutlerengineering/rialto";
 
@@ -90,7 +97,8 @@ export function ReservationTimelineExamplePage() {
                 {rooms.find((room) => room.id === selected.roomId)?.name}
               </Text>
               <Text variant="caption" color="secondary">
-                {selected.start} → {selected.end} · {selected.source} · {selected.status}
+                {selected.start} → {selected.end} · {selected.source} ·{" "}
+                {reservationTimelineStatusLabel(selected.status)}
               </Text>
             </Stack>
           </Card>

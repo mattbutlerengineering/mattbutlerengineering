@@ -297,6 +297,8 @@ export const esMX: RialtoMessages = {
     overlapLabels: { conflict: "Doble reservación", shared: "Ocupación compartida" },
     nightsLabel: (count) => (count === 1 ? `${count} noche` : `${count} noches`),
     partySizeLabel: (count) => (count === 1 ? `${count} huésped` : `${count} huéspedes`),
+    arrivalsCountLabel: (count) => (count === 1 ? `${count} llegada` : `${count} llegadas`),
+    departuresCountLabel: (count) => (count === 1 ? `${count} salida` : `${count} salidas`),
     viaSource: (source) => `vía ${source}`,
     blockedReason: (reason) => `motivo: ${reason}`,
   },
