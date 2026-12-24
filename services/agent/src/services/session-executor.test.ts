@@ -253,17 +253,24 @@ describe("session-executor", () => {
         await Promise.resolve();
       }
 
-      expect(getActiveSessionCount()).toBe(5);
+      try {
+        expect(getActiveSessionCount()).toBe(5);
 
-      const sixthSession = makeSession({ id: "concurrent-5" });
-      await executeSession(sixthSession);
+        const sixthSession = makeSession({ id: "concurrent-5" });
+        await executeSession(sixthSession);
 
-      expect(sessionLifecycleStore.updateStatus).toHaveBeenCalledWith("concurrent-5", "failed", {
-        errors: [expect.stringContaining("Max concurrent sessions")],
-      });
-
-      resolvers.forEach((r) => r());
-      await Promise.all(promises);
+        expect(sessionLifecycleStore.updateStatus).toHaveBeenCalledWith(
+          "concurrent-5",
+          "failed",
+          {
+            errors: [expect.stringContaining("Max concurrent sessions")],
+          },
+          { fromStatus: ["pending"] }
+        );
+      } finally {
+        resolvers.forEach((r) => r());
+        await Promise.all(promises);
+      }
       expect(getActiveSessionCount()).toBe(0);
     });
 
@@ -496,22 +503,25 @@ describe("session-executor", () => {
         await Promise.resolve();
       }
 
-      expect(tightExecutor.getActiveSessionCount()).toBe(1);
+      try {
+        expect(tightExecutor.getActiveSessionCount()).toBe(1);
 
-      // Second session should be rejected because cap is 1
-      const second = makeSession({ id: "tight-1" });
-      await tightExecutor.executeSession(second);
+        // Second session should be rejected because cap is 1
+        const second = makeSession({ id: "tight-1" });
+        await tightExecutor.executeSession(second);
 
-      expect(sessionLifecycleStore.updateStatus).toHaveBeenCalledWith(
-        "tight-1",
-        "failed",
-        expect.objectContaining({
-          errors: [expect.stringContaining("Max concurrent sessions")],
-        })
-      );
-
-      resolvers.forEach((r) => r());
-      await firstPromise;
+        expect(sessionLifecycleStore.updateStatus).toHaveBeenCalledWith(
+          "tight-1",
+          "failed",
+          expect.objectContaining({
+            errors: [expect.stringContaining("Max concurrent sessions")],
+          }),
+          { fromStatus: ["pending"] }
+        );
+      } finally {
+        resolvers.forEach((r) => r());
+        await firstPromise;
+      }
     });
 
     it("cancelSession on one instance does not affect another instance", async () => {
