@@ -6,6 +6,33 @@ import {
 } from "./time-upgrade-slots.js";
 
 describe("time-upgrade-slots", () => {
+  it("keeps earlier choices on both sides of midnight for overnight service", () => {
+    const candidates = computeTargetTimeCandidates({
+      serviceDate: "2026-07-10",
+      originalStartTime: "2026-07-11T05:00:00.000Z", // 01:00 EDT
+      ianaTimezone: "America/New_York",
+      preferredTime: "00:15",
+      now: new Date("2026-07-09T18:00:00.000Z"),
+    });
+
+    expect(candidates.map((c) => c.localTime)).toEqual([
+      "21:00",
+      "21:30",
+      "22:00",
+      "22:30",
+      "23:00",
+      "23:30",
+      "00:00",
+      "00:15",
+      "00:30",
+    ]);
+    expect(candidates.slice(5, 8).map((c) => c.iso)).toEqual([
+      "2026-07-11T03:30:00.000Z",
+      "2026-07-11T04:00:00.000Z",
+      "2026-07-11T04:15:00.000Z",
+    ]);
+  });
+
   it("builds earlier valid target slots strictly before the reservation start and after now", () => {
     // 2026-07-10 19:30 EDT = 23:30 UTC
     const candidates = computeTargetTimeCandidates({
