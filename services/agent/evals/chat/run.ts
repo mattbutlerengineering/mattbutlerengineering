@@ -58,7 +58,9 @@ function parsePositiveBudget(flag: string, raw: string): number {
 
 function isRateLimitError(err: unknown): boolean {
   if (!(err instanceof Error)) return false;
-  return /429|RESOURCE_EXHAUSTED|rate[- ]limit|quota/i.test(err.message);
+  return /429|503|UNAVAILABLE|high demand|RESOURCE_EXHAUSTED|rate[- ]limit|quota/i.test(
+    err.message
+  );
 }
 
 async function withRateLimitRetry<T>(fn: () => Promise<T>): Promise<T> {
