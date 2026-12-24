@@ -270,6 +270,43 @@ test.describe("Item 16: the now-line, scroll-to-now, and the quiet night", () =>
     await expect(directEntryPage.getByRole("dialog", { name: "Seat walk-in" })).toBeVisible();
   });
 
+  test("tables with reservations sort to the top; empty nights keep default priority order (#13671)", async ({
+    directEntryPage,
+  }) => {
+    await directEntryPage.goto("timeline");
+    const rowIds = () =>
+      directEntryPage
+        .getByTestId(/^table-row-/)
+        .evaluateAll((els) => els.map((el) => el.getAttribute("data-testid")));
+
+    // Fixture priorities descend tbl_e2e_005 → tbl_e2e_001; only tbl_e2e_005 has no reservation.
+    await expect
+      .poll(rowIds)
+      .toEqual([
+        "table-row-tbl_e2e_004",
+        "table-row-tbl_e2e_003",
+        "table-row-tbl_e2e_002",
+        "table-row-tbl_e2e_001",
+        "table-row-tbl_e2e_005",
+      ]);
+
+    // On an empty night, original priority order is preserved unchanged.
+    await directEntryPage.route("**/api/v1/reservations?*", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: EMPTY_RESERVATIONS_BODY })
+    );
+    await directEntryPage.goto("timeline");
+    await expect(directEntryPage.getByTestId("timeline-empty-night")).toBeVisible();
+    await expect
+      .poll(rowIds)
+      .toEqual([
+        "table-row-tbl_e2e_005",
+        "table-row-tbl_e2e_004",
+        "table-row-tbl_e2e_003",
+        "table-row-tbl_e2e_002",
+        "table-row-tbl_e2e_001",
+      ]);
+  });
+
   test("another date with no reservations: the other-date quiet night, Back to today returns to today", async ({
     directEntryPage,
   }) => {

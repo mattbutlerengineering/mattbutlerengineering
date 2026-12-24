@@ -913,6 +913,140 @@ describe("TimelineGrid", () => {
     });
   });
 
+  describe("row sorting (reserved tables to top)", () => {
+    const fourTables = [
+      makeTable({ id: "table-1", name: "Table 1", tableNumber: "T1", status: "DIRTY" }),
+      makeTable({ id: "table-2", name: "Table 2", tableNumber: "T2", status: "AVAILABLE" }),
+      makeTable({ id: "table-3", name: "Table 3", tableNumber: "T3", status: "OCCUPIED" }),
+      makeTable({ id: "table-4", name: "Table 4", tableNumber: "T4", status: "READY" }),
+    ];
+
+    const rowOrder = () =>
+      screen
+        .getAllByTestId(/^table-row-/)
+        .map((el) => el.getAttribute("data-testid")?.replace("table-row-", ""));
+
+    it("sorts tables with reservations above empty tables while preserving relative order in each group", () => {
+      const reservations = [
+        makeReservation({ id: "res-4", tableId: "table-4", guestName: "Fourth" }),
+        makeReservation({ id: "res-2", tableId: "table-2", guestName: "Second" }),
+      ];
+
+      render(<TimelineGrid tables={fourTables} reservations={reservations} date="2026-05-14" />);
+
+      expect(rowOrder()).toEqual(["table-2", "table-4", "table-1", "table-3"]);
+    });
+
+    it("preserves original table order on an empty night", () => {
+      render(<TimelineGrid tables={fourTables} reservations={[]} date="2026-05-14" />);
+      expect(rowOrder()).toEqual(["table-1", "table-2", "table-3", "table-4"]);
+    });
+
+    it("keeps tables with rendered CANCELLED or NO_SHOW reservations at the top", () => {
+      const reservations = [
+        makeReservation({ id: "res-c", tableId: "table-3", status: "CANCELLED" }),
+        makeReservation({ id: "res-n", tableId: "table-4", status: "NO_SHOW" }),
+      ];
+
+      render(<TimelineGrid tables={fourTables} reservations={reservations} date="2026-05-14" />);
+
+      expect(rowOrder()).toEqual(["table-3", "table-4", "table-1", "table-2"]);
+    });
+
+    it("sorts all constituent tables of a combined reservation to the top", () => {
+      const reservations = [
+        makeReservation({
+          id: "res-combo",
+          tableId: "table-2",
+          combinationId: "combo-1",
+          combinedTableIds: ["table-2", "table-4"],
+        }),
+      ];
+
+      render(<TimelineGrid tables={fourTables} reservations={reservations} date="2026-05-14" />);
+
+      expect(rowOrder()).toEqual(["table-2", "table-4", "table-1", "table-3"]);
+    });
+
+    it("keeps TableStatusMenu, openings, and keyboard navigation aligned with reordered rows", () => {
+      const onTableStatusChange = vi.fn();
+      const reservations = [
+        makeReservation({ id: "res-2", tableId: "table-2", guestName: "Second" }),
+        makeReservation({ id: "res-4", tableId: "table-4", guestName: "Fourth" }),
+      ];
+
+      render(
+        <TimelineGrid
+          tables={fourTables}
+          reservations={reservations}
+          date="2026-05-14"
+          onTableStatusChange={onTableStatusChange}
+          openings={[
+            {
+              tableId: "table-1",
+              table: "Table 1",
+              partySize: 2,
+              time: "2026-05-14T17:00:00Z",
+              end: "2026-05-14T18:00:00Z",
+              buffer: 0,
+              experience: {
+                id: "exp-1",
+                name: "Early seating",
+                from: "17:00",
+                until: "18:00",
+                minPartySize: 1,
+                maxPartySize: 2,
+                spend: 50,
+                durationMinutes: 60,
+              },
+            },
+          ]}
+        />
+      );
+
+      // Reordered rows: table-2 (row 0), table-4 (row 1), table-1 (row 2), table-3 (row 3)
+      expect(rowOrder()).toEqual(["table-2", "table-4", "table-1", "table-3"]);
+
+      // Opening stays attached to empty table-1, which was NOT hoisted to top.
+      expect(screen.getByTestId("table-row-table-1")).toContainElement(
+        screen.getByText("Early seating")
+      );
+
+      // Status menu inside row 0 acts on table-2.
+      fireEvent.click(screen.getByTestId("table-status-item-table-2"));
+      expect(onTableStatusChange).toHaveBeenCalledWith("table-2", "DIRTY");
+
+      // Keyboard navigation follows reordered rows: ArrowRight -> table-2's res-2, ArrowDown -> table-4's res-4.
+      const grid = screen.getByRole("grid");
+      fireEvent.keyDown(grid, { key: "ArrowRight" });
+      expect(screen.getByTestId("reservation-res-2").dataset.focused).toBe("true");
+      fireEvent.keyDown(grid, { key: "ArrowDown" });
+      expect(screen.getByTestId("reservation-res-4").dataset.focused).toBe("true");
+      // Active grid cell focus ring moved to row 1, col 1 (aligned with reordered table-4).
+      expect(screen.getByTestId("grid-cell-1-1").className).toContain("hourGridLineActive");
+    });
+
+    it("reorders dynamically when a reservation is added to or moved to a previously empty table", () => {
+      const initialReservations = [makeReservation({ id: "res-4", tableId: "table-4" })];
+      const { rerender } = render(
+        <TimelineGrid tables={fourTables} reservations={initialReservations} date="2026-05-14" />
+      );
+      expect(rowOrder()).toEqual(["table-4", "table-1", "table-2", "table-3"]);
+
+      rerender(
+        <TimelineGrid
+          tables={fourTables}
+          reservations={[
+            ...initialReservations,
+            makeReservation({ id: "res-3", tableId: "table-3" }),
+          ]}
+          date="2026-05-14"
+        />
+      );
+      expect(rowOrder()).toEqual(["table-3", "table-4", "table-1", "table-2"]);
+    });
+  });
+
   describe("reservation positioning", () => {
     it("positions reservation blocks with numeric left and width", () => {
       // Use local-time ISO strings so getHours() works regardless of TZ

@@ -16,6 +16,7 @@ import {
   serviceDayMinute,
   type ReservationLayoutResult,
 } from "./reservationLayout.js";
+import { sortTimelineTables } from "./sortTimelineTables.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { addDays, venueDate } from "../../utils/service-day.js";
 import styles from "./TimelineGrid.module.css";
@@ -121,9 +122,14 @@ export function TimelineGrid({
   const hourWidth = isMobile ? MOBILE_HOUR_WIDTH : HOUR_WIDTH;
   const tableColumnWidth = isMobile ? MOBILE_TABLE_COLUMN_WIDTH : TABLE_COLUMN_WIDTH;
 
+  const sortedTables = useMemo(
+    () => sortTimelineTables(tables, reservations),
+    [tables, reservations]
+  );
+
   const keyboardEntries = useMemo(() => {
     const arr: { reservationId: string; tableIndex: number }[] = [];
-    tables.forEach((table, tableIndex) => {
+    sortedTables.forEach((table, tableIndex) => {
       reservations
         .filter((r) => r.tableId === table.id)
         .forEach((reservation) => {
@@ -131,7 +137,7 @@ export function TimelineGrid({
         });
     });
     return arr;
-  }, [tables, reservations]);
+  }, [sortedTables, reservations]);
 
   const { focusedId: focusedReservationId, handleKeyDown } = useTimelineKeyboard({
     entries: keyboardEntries,
@@ -166,7 +172,7 @@ export function TimelineGrid({
     return result;
   }, [startHour, lastHour]);
 
-  const gridFocus = useGridFocus({ rowCount: tables.length, colCount: hours.length });
+  const gridFocus = useGridFocus({ rowCount: sortedTables.length, colCount: hours.length });
 
   const handleGridKeyDown = (e: React.KeyboardEvent) => {
     handleKeyDown(e);
@@ -236,9 +242,9 @@ export function TimelineGrid({
   }, [onServiceDay, date, startHour, hours.length, currentTime, hourWidth, timeZone]);
 
   const totalWidth = tableColumnWidth + hours.length * hourWidth;
-  const totalHeight = HEADER_HEIGHT + tables.length * ROW_HEIGHT;
+  const totalHeight = HEADER_HEIGHT + sortedTables.length * ROW_HEIGHT;
 
-  const showMobileView = isMobile && tables.length > 0;
+  const showMobileView = isMobile && sortedTables.length > 0;
 
   return (
     <div className={styles.gridFrame} style={GRID_FRAME_STYLE}>
@@ -278,7 +284,7 @@ export function TimelineGrid({
             ))}
           </div>
 
-          {tables.map((table, rowIndex) => (
+          {sortedTables.map((table, rowIndex) => (
             <div
               key={table.id}
               data-testid={`table-row-${table.id}`}

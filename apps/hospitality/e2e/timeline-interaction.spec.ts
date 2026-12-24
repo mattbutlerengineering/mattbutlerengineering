@@ -170,21 +170,22 @@ test.describe("Table status from the row header", () => {
     expect(patches).toEqual([expect.stringMatching(/\/api\/v1\/tables\/tbl_e2e_002\/status$/)]);
   });
 
-  test("the last row's menu opens fully in view — nothing to scroll to reach 'Mark occupied'", async ({
+  test("the last row's menu opens fully in view — nothing to scroll to reach 'Mark ready'", async ({
     mockedPage,
   }) => {
     await mockedPage.goto("timeline");
 
-    // Rows sort by priority; Table 1 (AVAILABLE) is the bottom row of the fixture.
+    // Reserved tables sort to the top, keeping priority order within each group (#13671).
+    // In the fixture, Bar 1 (tbl_e2e_005, DIRTY) has no reservations, so it sits at the bottom.
     // Located by test id, not `getByRole("row", { name: /^Table / })`: every row's aria-label is
     // `Table ${table.name}`, so that filter matched all five rows (Bar 1 included) and narrowed
     // nothing — it read as a row selector while only ever excluding the header (#5279 item 2).
     const rows = mockedPage.getByTestId(/^table-row-/);
     const lastRow = rows.last();
-    await expect(lastRow).toHaveAttribute("data-testid", "table-row-tbl_e2e_001");
+    await expect(lastRow).toHaveAttribute("data-testid", "table-row-tbl_e2e_005");
     // Open the bottom row's own trigger, so the menu under test is provably that row's.
-    await lastRow.getByTestId("table-status-tbl_e2e_001").click();
-    const item = mockedPage.getByRole("menu").getByRole("menuitem", { name: "Mark occupied" });
+    await lastRow.getByTestId("table-status-tbl_e2e_005").click();
+    const item = mockedPage.getByRole("menu").getByRole("menuitem", { name: "Mark ready" });
     await expect(item).toBeVisible();
     const itemBox = await item.boundingBox();
     const gridBox = await mockedPage.getByTestId("timeline-grid").boundingBox();
