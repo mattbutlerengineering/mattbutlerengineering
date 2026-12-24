@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DragEvent } from "react";
 import type { MenuItem } from "@mbe/types";
@@ -46,6 +46,7 @@ export function MenuItemRow({
   const [description, setDescription] = useState(item.description ?? "");
   const [priceCents, setPriceCents] = useState<number | null>(item.priceCents);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const soldOut = item.status === "SOLD_OUT";
 
   const cancelEdit = () => {
@@ -64,7 +65,8 @@ export function MenuItemRow({
           className={styles.editForm}
           onSubmit={(event) => {
             event.preventDefault();
-            if (!canSave || priceCents === null || saving) return;
+            if (!canSave || priceCents === null || saving || savingRef.current) return;
+            savingRef.current = true;
             setSaving(true);
             void onSave(item, {
               name: name.trim(),
@@ -74,7 +76,10 @@ export function MenuItemRow({
               .then((ok) => {
                 if (ok) setEditing(false);
               })
-              .finally(() => setSaving(false));
+              .finally(() => {
+                savingRef.current = false;
+                setSaving(false);
+              });
           }}
         >
           <Input
