@@ -114,4 +114,12 @@ describe("AgentActivity", () => {
     rerender(<AgentActivity steps={[done]} />);
     expect(await axe(container, { rules })).toHaveNoViolations();
   });
+
+  it("renders optional per-step icon and marks running step for shimmer sweep", () => {
+    render(
+      <AgentActivity steps={[{ ...running, icon: <svg data-testid="step-custom-icon" /> }]} />
+    );
+    expect(screen.getByTestId("step-custom-icon")).toBeInTheDocument();
+    expect(screen.getByText("Checking reservations")).toHaveAttribute("data-shimmer", "true");
+  });
 });

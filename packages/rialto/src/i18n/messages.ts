@@ -345,6 +345,12 @@ export interface RialtoMessages {
   readonly chatYouSaid: string;
   /** Accessible name of the agent's message. */
   readonly chatAgentSaid: string;
+  /** ChatPanel header status when waiting on staff to approve a proposal or plan. */
+  readonly chatStatusApproval: string;
+  /** ChatPanel default welcome heading shown on an empty conversation. */
+  readonly chatWelcomeTitle: string;
+  /** ChatPanel default welcome description shown on an empty conversation. */
+  readonly chatWelcomeDescription: string;
   /** ChatPanel accessible name for the starter-suggestion group. */
   readonly chatSuggestions: string;
   /** PromptStarters accessible name for the group of starter cards. */
@@ -731,6 +737,9 @@ export const enUS: RialtoMessages = {
   chatReplyReady: "Reply ready",
   chatYouSaid: "You said",
   chatAgentSaid: "Agent said",
+  chatStatusApproval: "Needs approval",
+  chatWelcomeTitle: "How can I help?",
+  chatWelcomeDescription: "Ask a question or pick a starter below.",
   chatSuggestions: "Suggested questions",
   promptStarters: "Ways to start",
   followUpChips: "Suggested next steps",

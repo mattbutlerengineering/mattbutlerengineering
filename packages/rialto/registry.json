@@ -1511,6 +1511,24 @@
           "type": "(() => void) | undefined",
           "required": false,
           "description": "Called when staff click Manage on a \"Memory updated\" pill (#12055)."
+        },
+        {
+          "name": "headerIcon",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Optional icon or mark rendered in the header inline-start of the title. Defaults to `AgentMark`."
+        },
+        {
+          "name": "headerTitle",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Optional header title. Defaults to the localized chat title (`messages.chat`)."
+        },
+        {
+          "name": "welcome",
+          "type": "{ title?: string | undefined; description?: string | undefined; } | undefined",
+          "required": false,
+          "description": "Optional welcome copy rendered above starters when the conversation is empty."
         }
       ],
       "slots": [],

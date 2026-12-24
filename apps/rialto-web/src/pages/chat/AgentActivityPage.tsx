@@ -1,3 +1,4 @@
+import { CalendarSearch, Users } from "lucide-react";
 import { AgentActivity, DataList, Text } from "@mattbutlerengineering/rialto";
 import type { AgentActivityStep } from "@mattbutlerengineering/rialto";
 import { ComponentPageLayout, Section } from "../components/ComponentPageLayout";
@@ -7,8 +8,18 @@ import { PropsTable } from "../components/PropsTable";
 import styles from "./chat-pages.module.css";
 
 const RUNNING: readonly AgentActivityStep[] = [
-  { id: "1", label: "Looked up tonight's bookings", status: "done" },
-  { id: "2", label: "Checking table availability", status: "running" },
+  {
+    id: "1",
+    label: "Looked up tonight's bookings",
+    status: "done",
+    icon: <CalendarSearch size={14} />,
+  },
+  {
+    id: "2",
+    label: "Checking table availability",
+    status: "running",
+    icon: <Users size={14} />,
+  },
 ];
 
 const DONE: readonly AgentActivityStep[] = [
@@ -71,7 +82,8 @@ export function AgentActivityPage() {
     >
       <Section title="Running">
         <Text variant="body" color="secondary">
-          A step in progress shows a ring. Finished steps stay above it.
+          A vertical progress rail connects each step. Running steps show a plum ring and shimmer
+          sweep, and optional icons add context beside the label.
         </Text>
         <div className={styles.cardFrame}>
           <AgentActivity steps={RUNNING} />

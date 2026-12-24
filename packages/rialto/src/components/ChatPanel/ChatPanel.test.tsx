@@ -776,4 +776,131 @@ describe("ChatPanel", () => {
 
     expect(screen.getByRole("textbox")).toHaveValue("what about table 4?\nalso");
   });
+
+  describe("header slots, welcome state, and AgentMark attribution (#13629)", () => {
+    it("passes custom headerTitle, headerIcon, live status, and active state to Drawer", () => {
+      mockHookReturn = {
+        ...mockHookReturn,
+        isStreaming: true,
+        activeTool: "check_tables",
+        messages: [{ role: "user", content: "Check tables" }],
+      };
+      render(
+        <ChatPanel
+          {...defaultProps}
+          headerTitle="Floor Assistant"
+          headerIcon={<svg data-testid="custom-header-icon" />}
+          describeTool={() => "Checking tables"}
+        />
+      );
+      expect(screen.getByRole("heading", { name: "Floor Assistant" })).toBeInTheDocument();
+      expect(screen.getByTestId("custom-header-icon")).toBeInTheDocument();
+      expect(screen.getByText("Checking tables…")).toBeInTheDocument();
+      expect(screen.getByRole("dialog").querySelector('[data-active="true"]')).not.toBeNull();
+    });
+
+    it("renders matching standalone header bar with derived statuses", () => {
+      const { rerender } = render(
+        <ChatPanel {...defaultProps} standalone headerTitle="Assistant" />
+      );
+      expect(screen.getByText("Assistant")).toBeInTheDocument();
+      expect(screen.getByText("Ready")).toBeInTheDocument();
+
+      mockHookReturn = { ...mockHookReturn, isStreaming: false };
+      rerender(<ChatPanel {...defaultProps} standalone headerTitle="Assistant" incognito />);
+      expect(screen.getByText("Incognito")).toBeInTheDocument();
+
+      mockHookReturn = {
+        ...mockHookReturn,
+        isStreaming: true,
+        messages: [{ role: "user", content: "Hi" }],
+      };
+      rerender(<ChatPanel {...defaultProps} standalone headerTitle="Assistant" />);
+      expect(screen.getAllByText("Thinking…").length).toBeGreaterThanOrEqual(1);
+
+      mockHookReturn = {
+        ...mockHookReturn,
+        isStreaming: false,
+        pendingAction: { actionId: "a1", toolName: "book", toolInput: {} },
+      };
+      rerender(<ChatPanel {...defaultProps} standalone headerTitle="Assistant" />);
+      expect(screen.getByText("Needs approval")).toBeInTheDocument();
+    });
+
+    it("renders welcome empty state above PromptStarters when empty, and hides once messages exist", () => {
+      const { rerender } = render(
+        <ChatPanel
+          {...defaultProps}
+          standalone
+          welcome={{ title: "Welcome aboard", description: "Pick a task to begin." }}
+          suggestions={[{ label: "Covers", description: "Check covers", prompt: "Covers?" }]}
+        />
+      );
+      const title = screen.getByText("Welcome aboard");
+      const starters = screen.getByRole("group", { name: "Ways to start" });
+      expect(
+        title.compareDocumentPosition(starters) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+
+      mockHookReturn = { ...mockHookReturn, messages: [{ role: "user", content: "Hi" }] };
+      rerender(
+        <ChatPanel
+          {...defaultProps}
+          standalone
+          welcome={{ title: "Welcome aboard", description: "Pick a task to begin." }}
+        />
+      );
+      expect(screen.queryByText("Welcome aboard")).toBeNull();
+    });
+
+    it("replaces 3-dot indicator with AgentMark thinking row and shimmering label", () => {
+      mockHookReturn = {
+        ...mockHookReturn,
+        isStreaming: true,
+        messages: [{ role: "user", content: "Hi" }],
+      };
+      const { container } = render(<ChatPanel {...defaultProps} standalone />);
+      expect(container.querySelector('[class*="loading"]')).toBeNull();
+      expect(container.querySelectorAll('[class*="dot"]').length).toBe(0);
+      const thinkingRow = container.querySelector('[class*="thinkingRow"]');
+      expect(thinkingRow).not.toBeNull();
+      expect(thinkingRow?.querySelector('[data-state="thinking"]')).not.toBeNull();
+    });
+
+    it("marks only the in-flight streaming assistant turn as streaming and settles completed turns", () => {
+      mockHookReturn = {
+        ...mockHookReturn,
+        isStreaming: true,
+        messages: [
+          { role: "user", content: "First" },
+          { role: "assistant", content: "Done reply" },
+          { role: "user", content: "Second" },
+          { role: "assistant", content: "Writing…" },
+        ],
+      };
+      const { container } = render(<ChatPanel {...defaultProps} standalone />);
+      const marks = container.querySelectorAll('[class*="assistantMark"]');
+      expect(marks).toHaveLength(2);
+      expect(marks[0]).toHaveAttribute("data-state", "idle");
+      expect(marks[1]).toHaveAttribute("data-state", "streaming");
+      const articles = screen.getAllByRole("article", { name: "Agent said" });
+      expect(articles[0]).not.toHaveAttribute("data-streaming");
+      expect(articles[1]).toHaveAttribute("data-streaming", "true");
+    });
+
+    it("renders inline icons on Send and Stop buttons with accessible labels", () => {
+      const { rerender } = render(<ChatPanel {...defaultProps} standalone />);
+      const sendBtn = screen.getByRole("button", { name: "Send" });
+      expect(sendBtn.querySelector("svg")).not.toBeNull();
+
+      mockHookReturn = {
+        ...mockHookReturn,
+        isStreaming: true,
+        messages: [{ role: "user", content: "Hi" }],
+      };
+      rerender(<ChatPanel {...defaultProps} standalone />);
+      const stopBtn = screen.getByRole("button", { name: "Stop" });
+      expect(stopBtn.querySelector("svg")).not.toBeNull();
+    });
+  });
 });

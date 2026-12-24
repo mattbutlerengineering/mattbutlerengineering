@@ -5,6 +5,102 @@
   flex-direction: column;
 }
 
+.standaloneHeader {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rialto-space-md);
+  padding: var(--rialto-space-md) var(--rialto-space-lg);
+  border-bottom: 1px solid var(--rialto-border);
+  flex-shrink: 0;
+}
+
+.standaloneHeaderActive::after {
+  content: "";
+  position: absolute;
+  inset-block-end: -1px;
+  inset-inline: 0;
+  block-size: 2px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--rialto-plum) 35%,
+    var(--rialto-accent-glow) 65%,
+    transparent 100%
+  );
+  opacity: 0.85;
+  transition: opacity var(--rialto-duration-standard) var(--rialto-ease-smooth);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .standaloneHeaderActive::after {
+    animation: chatHeaderPulse var(--rialto-duration-ambient) var(--rialto-ease-smooth) infinite;
+  }
+}
+
+@keyframes chatHeaderPulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+.standaloneHeaderIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-block-start: 2px;
+  color: var(--rialto-plum);
+}
+
+.standaloneHeaderContent {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-2xs);
+}
+
+.standaloneTitle {
+  font-family: var(--rialto-font-sans);
+  font-size: var(--rialto-text-base);
+  font-weight: var(--rialto-weight-medium);
+  color: var(--rialto-text-primary);
+  line-height: 1.3;
+}
+
+.standaloneStatus {
+  display: flex;
+  align-items: center;
+  gap: var(--rialto-space-xs);
+  font-size: var(--rialto-text-xs);
+  color: var(--rialto-text-secondary);
+}
+
+.headerStatusText {
+  font-size: var(--rialto-text-xs);
+  color: var(--rialto-text-secondary);
+}
+
+.headerStatusText[data-agent-state="working"],
+.headerStatusText[data-agent-state="thinking"] {
+  color: var(--rialto-plum);
+}
+
+.headerStatusText[data-agent-state="streaming"] {
+  color: var(--rialto-verdigris);
+}
+
+.headerStatusText[data-agent-state="awaiting"] {
+  color: var(--rialto-accent);
+  font-weight: var(--rialto-weight-medium);
+}
+
 .body {
   display: flex;
   flex-direction: column;
@@ -51,8 +147,21 @@
 /* The assistant's reply: sits on the page. Its words get a quiet recessed bubble and any
    components it shows (reservations, guests, stats) stack below at full width, so a list is
    never squeezed inside a text bubble. */
-.assistantMessage {
+.assistantRow {
   align-self: stretch;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rialto-space-xs);
+  min-inline-size: 0;
+}
+
+.assistantMark {
+  margin-block-start: var(--rialto-space-2xs);
+}
+
+.assistantMessage {
+  flex: 1;
+  min-inline-size: 0;
   display: flex;
   flex-direction: column;
   gap: var(--rialto-space-sm);
@@ -66,6 +175,45 @@
   border-radius: var(--rialto-radius-soft);
   padding: var(--rialto-space-xs) var(--rialto-space-sm);
   max-width: 100%;
+}
+
+.streamingText {
+  position: relative;
+  padding-block-end: calc(var(--rialto-space-xs) + 4px);
+}
+
+.streamingText::after {
+  content: "";
+  position: absolute;
+  inset-block-end: var(--rialto-space-2xs);
+  inset-inline-start: var(--rialto-space-sm);
+  inline-size: 24px;
+  block-size: 2px;
+  border-radius: var(--rialto-radius-round);
+  background: linear-gradient(90deg, var(--rialto-verdigris), var(--rialto-accent-glow));
+  animation: streamingTail var(--rialto-duration-cinematic) var(--rialto-ease-smooth) infinite;
+}
+
+@keyframes streamingTail {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.streamingText[data-reduced-motion="true"]::after {
+  animation: none;
+  opacity: 0.7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .streamingText::after {
+    animation: none;
+    opacity: 0.7;
+  }
 }
 
 .messageText {
@@ -107,16 +255,47 @@
   color: var(--rialto-text-secondary);
 }
 
+.welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--rialto-space-xs);
+  padding: var(--rialto-space-lg) var(--rialto-space-md) var(--rialto-space-sm);
+  margin-block-start: auto;
+}
+
+.welcomeStandalone {
+  margin-block-end: auto;
+}
+
+.welcomeTitle {
+  margin: 0;
+  font-family: var(--rialto-font-display);
+  font-size: var(--rialto-text-lg);
+  font-weight: var(--rialto-weight-medium);
+  letter-spacing: var(--rialto-tracking-tight);
+  color: var(--rialto-text-primary);
+}
+
+.welcomeDescription {
+  margin: 0;
+  max-inline-size: 32ch;
+  font-family: var(--rialto-font-sans);
+  font-size: var(--rialto-text-sm);
+  color: var(--rialto-text-secondary);
+  line-height: var(--rialto-leading-normal);
+}
+
 .suggestions {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--rialto-space-xs);
-  margin-block-start: auto;
 }
 
 .starters {
-  margin-block-start: auto;
+  margin-block-start: 0;
 }
 
 .followUps {
@@ -146,50 +325,69 @@
   box-shadow: var(--rialto-shadow-focus);
 }
 
-.loading {
+.thinkingRow {
   align-self: flex-start;
   display: inline-flex;
   align-items: center;
-  gap: var(--rialto-space-2xs);
-  color: var(--rialto-text-tertiary);
-  padding: var(--rialto-space-xs) var(--rialto-space-sm);
+  gap: var(--rialto-space-xs);
+  padding: var(--rialto-space-2xs) var(--rialto-space-xs);
 }
 
-/* Three dots that rise in turn while the reply is on its way. Under reduced motion they sit
-   still and the label carries the state. */
-.dot {
-  inline-size: 6px;
-  block-size: 6px;
-  border-radius: var(--rialto-radius-round);
-  background: currentColor;
-  opacity: 0.45;
-  animation: dotRise var(--rialto-duration-cinematic) var(--rialto-ease-smooth) infinite;
+.thinkingLabel {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  font-family: var(--rialto-font-sans);
+  font-size: var(--rialto-text-sm);
+  color: var(--rialto-text-secondary);
 }
 
-.dot:nth-child(2) {
-  animation-delay: calc(var(--rialto-duration-cinematic) / 8);
+.thinkingLabel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    color-mix(in srgb, var(--rialto-accent-glow) 60%, var(--rialto-surface)) 50%,
+    transparent 80%
+  );
+  transform: translateX(-100%);
+  animation: chatThinkingShimmer var(--rialto-duration-cinematic) var(--rialto-ease-smooth) infinite;
 }
 
-.dot:nth-child(3) {
-  animation-delay: calc(var(--rialto-duration-cinematic) / 4);
+:global([dir="rtl"]) .thinkingLabel::after {
+  animation-name: chatThinkingShimmerRtl;
 }
 
-@keyframes dotRise {
-  0%,
-  60%,
+@keyframes chatThinkingShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
   100% {
-    opacity: 0.45;
-    transform: translateY(0);
+    transform: translateX(100%);
   }
-  30% {
-    opacity: 1;
-    transform: translateY(-3px);
+}
+
+@keyframes chatThinkingShimmerRtl {
+  0% {
+    transform: translateX(100%);
   }
+  100% {
+    transform: translateX(-100%);
+  }
+}
+
+.thinkingRow[data-reduced-motion="true"] .thinkingLabel::after {
+  animation: none;
+  opacity: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dot {
+  .thinkingLabel::after {
     animation: none;
+    opacity: 0;
   }
 }
 
@@ -327,6 +525,12 @@
 }
 
 .sendButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--rialto-space-2xs);
+  min-block-size: 2.75rem;
+  flex-shrink: 0;
   background: var(--rialto-accent);
   color: var(--rialto-text-on-accent);
   border: none;
@@ -337,6 +541,17 @@
   font-weight: 500;
   cursor: pointer;
   transition: opacity var(--rialto-duration-standard) var(--rialto-ease-precision);
+}
+
+.stopButton {
+  background: var(--rialto-surface-elevated);
+  color: var(--rialto-text-primary);
+  border: 1px solid var(--rialto-border-strong);
+}
+
+.sendButton:focus-visible {
+  outline: var(--rialto-focus-ring-width) solid transparent;
+  box-shadow: var(--rialto-shadow-focus);
 }
 
 /* Dictation: a large target for one-handed use on the floor. It has no motion of its own, so

@@ -1,5 +1,6 @@
 import { forwardRef, useId, type HTMLAttributes } from "react";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
+import { useMotionPreset } from "../../providers/useMotionPreset";
 import { cn } from "../../utils/class-composer";
 import { Button } from "../Button/Button.js";
 import { Heading } from "../Heading/Heading.js";
@@ -56,6 +57,7 @@ export const PlanPreview = forwardRef<HTMLDivElement, PlanPreviewProps>(function
   ref
 ) {
   const { messages: t } = useRialtoLocale();
+  const { reduced } = useMotionPreset();
   const titleId = useId();
   const heldId = useId();
   const started = progress !== undefined;
@@ -72,6 +74,7 @@ export const PlanPreview = forwardRef<HTMLDivElement, PlanPreviewProps>(function
       role="group"
       aria-labelledby={titleId}
       className={cn(styles.root, className)}
+      data-reduced-motion={reduced ? "true" : undefined}
       {...rest}
     >
       <Heading level={headingLevel} size={6} id={titleId} className={styles.title}>
@@ -88,9 +91,27 @@ export const PlanPreview = forwardRef<HTMLDivElement, PlanPreviewProps>(function
               aria-current={state === "current" ? "step" : undefined}
             >
               <span className={styles.marker} aria-hidden="true">
-                {state === "done" ? "✓" : index + 1}
+                {state === "done" ? (
+                  <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor">
+                    <path
+                      d="M2.5 6.5l2.5 2.5 4.5-5.5"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                ) : state === "current" ? (
+                  <span className={styles.currentRing} />
+                ) : (
+                  index + 1
+                )}
               </span>
-              <span className={styles.label}>{step.label}</span>
+              <span
+                className={cn(styles.label, state === "current" && styles.labelCurrent)}
+                data-shimmer={state === "current" ? "true" : undefined}
+              >
+                {step.label}
+              </span>
               {state && <span className={styles.status}>{words[state]}</span>}
             </li>
           );

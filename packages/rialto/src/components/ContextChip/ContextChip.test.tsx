@@ -38,4 +38,16 @@ describe("ContextChip", () => {
     rerender(<ContextChip label="R" active={false} onActiveChange={() => {}} />);
     expect(screen.getByRole("button")).toHaveFocus();
   });
+
+  it("exposes an active cue when context is attached and removes it when off", () => {
+    const { container, rerender } = render(
+      <ContextChip label="Reservation #123" active onActiveChange={() => {}} />
+    );
+    expect(screen.getByRole("group")).toHaveAttribute("data-active", "true");
+    expect(container.querySelector('[class*="activeDot"]')).not.toBeNull();
+
+    rerender(<ContextChip label="Reservation #123" active={false} onActiveChange={() => {}} />);
+    expect(screen.getByRole("group")).toHaveAttribute("data-active", "false");
+    expect(container.querySelector('[class*="activeDot"]')).toBeNull();
+  });
 });

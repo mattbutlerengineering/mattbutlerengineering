@@ -33,8 +33,10 @@ export const ContextChip = forwardRef<HTMLDivElement, ContextChipProps>(function
       ref={ref}
       role="group"
       aria-label={t.contextChipGroup}
+      data-active={active ? "true" : "false"}
       className={cn(styles.chip, !active && styles.off, className)}
     >
+      {active && <span className={styles.activeDot} aria-hidden="true" />}
       <span className={styles.label}>{label}</span>
       {!active && <span className={styles.note}>{t.contextOff}</span>}
       {/* One button for both states, so focus stays put when it is pressed. */}
