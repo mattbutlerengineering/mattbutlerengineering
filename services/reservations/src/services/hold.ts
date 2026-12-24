@@ -137,7 +137,11 @@ export const holdService = {
     }
 
     // Fetch reservations + holds once for both the conflict and pacing pre-checks.
-    const { reservations, holds } = await availabilityService.fetchConflictData(venueId, date);
+    const { reservations, holds } = await availabilityService.fetchConflictData(
+      venueId,
+      date,
+      sessionId
+    );
 
     // Snapshot the upgrade fee ONLY when the guest explicitly requested a table.
     // "Any table" (tableId omitted) is always free (`null`), even if auto-assigned to a priced table (#12876).
@@ -178,7 +182,8 @@ export const holdService = {
           startTime,
           endTime,
           partySize,
-          sectionId
+          sectionId,
+          sessionId
         );
         if (!combo) {
           return unavailable("No available tables for this time slot");

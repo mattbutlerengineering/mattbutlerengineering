@@ -240,4 +240,74 @@ describe("useGenStream", () => {
     expect(result.current.isStreaming).toBe(false);
     expect(result.current.spec).not.toBeNull();
   });
+
+  it("ignores buffered chunks yielded after stop() and clear()", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    mockStreamNDJSON.mockImplementation(() =>
+      (async function* () {
+        await gate;
+        yield { key: "root", type: "Text", props: { children: "Stale" } };
+      })()
+    );
+
+    const onComplete = vi.fn();
+    const { result } = renderHook(() => useGenStream({ api: "/gen/stream", onComplete }));
+
+    let sendPromise!: Promise<void>;
+    await act(async () => {
+      sendPromise = result.current.send("stale prompt");
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      result.current.stop();
+      result.current.clear();
+      release();
+      await sendPromise;
+    });
+
+    expect(result.current.spec).toBeNull();
+    expect(result.current.rawLines).toEqual([]);
+    expect(result.current.isStreaming).toBe(false);
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  it("aborts an in-flight stream on unmount and ignores late chunks", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let capturedSignal: AbortSignal | undefined;
+    mockStreamNDJSON.mockImplementation((opts: { signal?: AbortSignal }) => {
+      capturedSignal = opts.signal;
+      return (async function* () {
+        await gate;
+        yield { key: "root", type: "Text", props: { children: "Late" } };
+      })();
+    });
+
+    const onComplete = vi.fn();
+    const { result, unmount } = renderHook(() => useGenStream({ api: "/gen/stream", onComplete }));
+
+    let sendPromise!: Promise<void>;
+    await act(async () => {
+      sendPromise = result.current.send("unmount prompt");
+      await Promise.resolve();
+    });
+
+    expect(capturedSignal?.aborted).toBe(false);
+
+    unmount();
+    expect(capturedSignal?.aborted).toBe(true);
+
+    await act(async () => {
+      release();
+      await sendPromise;
+    });
+
+    expect(onComplete).not.toHaveBeenCalled();
+  });
 });

@@ -78,4 +78,70 @@ describe("CircuitBreaker", () => {
     await expect(cb.wrap(() => Promise.reject(new Error("fail")))).rejects.toThrow();
     expect(onStateChange).toHaveBeenCalledWith(CircuitState.Open, expect.any(Error));
   });
+
+  it("admits only one in-flight probe request while HALF_OPEN and resets on completion", async () => {
+    const cb = new CircuitBreaker({ failureThreshold: 1, resetTimeoutMs: 1000 });
+    await expect(cb.wrap(() => Promise.reject(new Error("fail")))).rejects.toThrow("fail");
+    expect(cb.getState()).toBe(CircuitState.Open);
+
+    vi.advanceTimersByTime(1001);
+
+    let resolveProbe!: (value: string) => void;
+    const probePromise = cb.wrap(
+      () =>
+        new Promise<string>((resolve) => {
+          resolveProbe = resolve;
+        })
+    );
+    expect(cb.getState()).toBe(CircuitState.HalfOpen);
+
+    const secondFn = vi.fn().mockResolvedValue("second");
+    await expect(cb.wrap(secondFn)).rejects.toThrow(/HALF_OPEN/);
+    expect(secondFn).not.toHaveBeenCalled();
+
+    resolveProbe("probe-ok");
+    await expect(probePromise).resolves.toBe("probe-ok");
+    expect(cb.getState()).toBe(CircuitState.Closed);
+    await expect(cb.wrap(secondFn)).resolves.toBe("second");
+  });
+
+  it("clears the HALF_OPEN probe flag when a probe fails so a later retry can run", async () => {
+    const cb = new CircuitBreaker({ failureThreshold: 1, resetTimeoutMs: 1000 });
+    await expect(cb.wrap(() => Promise.reject(new Error("fail")))).rejects.toThrow("fail");
+
+    vi.advanceTimersByTime(1001);
+
+    let rejectProbe!: (err: Error) => void;
+    const probePromise = cb.wrap(
+      () =>
+        new Promise<string>((_, reject) => {
+          rejectProbe = reject;
+        })
+    );
+
+    const concurrentFn = vi.fn().mockResolvedValue("concurrent");
+    await expect(cb.wrap(concurrentFn)).rejects.toThrow(/HALF_OPEN/);
+    expect(concurrentFn).not.toHaveBeenCalled();
+
+    rejectProbe(new Error("probe-failed"));
+    await expect(probePromise).rejects.toThrow("probe-failed");
+    expect(cb.getState()).toBe(CircuitState.Open);
+
+    vi.advanceTimersByTime(1001);
+    await expect(cb.wrap(() => Promise.resolve("recovered"))).resolves.toBe("recovered");
+    expect(cb.getState()).toBe(CircuitState.Closed);
+  });
+
+  it("transitions from OPEN to HALF_OPEN when opened at epoch 0", async () => {
+    vi.setSystemTime(0);
+    const cb = new CircuitBreaker({ failureThreshold: 1, resetTimeoutMs: 1000 });
+
+    await expect(cb.wrap(() => Promise.reject(new Error("fail")))).rejects.toThrow("fail");
+    expect(cb.getState()).toBe(CircuitState.Open);
+
+    vi.advanceTimersByTime(1001);
+    expect(cb.getState()).toBe(CircuitState.HalfOpen);
+    await expect(cb.wrap(() => Promise.resolve("ok"))).resolves.toBe("ok");
+    expect(cb.getState()).toBe(CircuitState.Closed);
+  });
 });

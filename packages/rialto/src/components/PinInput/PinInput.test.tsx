@@ -222,6 +222,22 @@ describe("PinInput — required marker + aria-live announcements", () => {
     expect(screen.getByText("*", { exact: false })).toBeInTheDocument();
   });
 
+  it("renders the optional marker only when showOptional is true and required is false", () => {
+    const { rerender } = render(<PinInput label="Door PIN" showOptional />);
+    expect(screen.getByText("(optional)")).toBeInTheDocument();
+
+    rerender(<PinInput label="Door PIN" showOptional required />);
+    expect(screen.queryByText("(optional)")).not.toBeInTheDocument();
+    expect(screen.getByText("*", { exact: false })).toBeInTheDocument();
+  });
+
+  it("passes axe with showOptional", async () => {
+    const { container } = render(<PinInput label="Door PIN" showOptional />);
+    expect(
+      await axe(container, { rules: { "color-contrast": { enabled: false } } })
+    ).toHaveNoViolations();
+  });
+
   it("announces completion via a polite status region when all cells are filled", () => {
     render(<PinInput label="Code" length={4} value="1234" onChange={() => {}} />);
     const status = screen.getByRole("status");
@@ -298,5 +314,67 @@ describe("PinInput — error and required semantics", () => {
     const id = group.getAttribute("aria-describedby");
     expect(id).toBeTruthy();
     expect(document.getElementById(id as string)).toHaveTextContent("Code expired");
+  });
+});
+
+describe("PinInput — OTP autofill, paste, disabled, and length guards", () => {
+  it("spreads multi-character one-time-code autofill across cells and fires onComplete", () => {
+    const onChange = vi.fn();
+    const onComplete = vi.fn();
+    const { container } = render(
+      <PinInput length={6} onChange={onChange} onComplete={onComplete} />
+    );
+    const inputs = getInputs(container);
+    expect(inputs[0]).not.toHaveAttribute("maxLength", "1");
+
+    fireEvent.change(inputs[0]!, { target: { value: "123-456" } });
+    expect(onChange).toHaveBeenCalledWith("123456");
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(onComplete).toHaveBeenCalledWith("123456");
+    const next = getInputs(container);
+    expect(next.map((el) => el.value)).toEqual(["1", "2", "3", "4", "5", "6"]);
+    expect(document.activeElement).toBe(next[5]);
+  });
+
+  it("replaces a filled cell when a single new digit is typed without clearing first", () => {
+    const onChange = vi.fn();
+    const { container } = render(<PinInput value="12" length={4} onChange={onChange} />);
+    const inputs = getInputs(container);
+    fireEvent.change(inputs[0]!, { target: { value: "15" } });
+    expect(onChange).toHaveBeenCalledWith("52");
+  });
+
+  it("does not emit onChange when pasted text has no valid characters", () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <PinInput value="1" length={4} type="numeric" onChange={onChange} />
+    );
+    const inputs = getInputs(container);
+    fireEvent.paste(inputs[0]!, {
+      clipboardData: { getData: () => "abcd" },
+    });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("ignores change, keyDown, and paste events when disabled", () => {
+    const onChange = vi.fn();
+    const onComplete = vi.fn();
+    const { container } = render(
+      <PinInput value="12" length={4} disabled onChange={onChange} onComplete={onComplete} />
+    );
+    const inputs = getInputs(container);
+    fireEvent.change(inputs[2]!, { target: { value: "3" } });
+    fireEvent.keyDown(inputs[1]!, { key: "Backspace" });
+    fireEvent.paste(inputs[0]!, {
+      clipboardData: { getData: () => "9999" },
+    });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  it("normalizes non-positive length to 1 without falsely announcing completion", () => {
+    const { container } = render(<PinInput length={0} value="" onChange={vi.fn()} />);
+    expect(getInputs(container)).toHaveLength(1);
+    expect(screen.getByRole("status")).not.toHaveTextContent("Code complete");
   });
 });

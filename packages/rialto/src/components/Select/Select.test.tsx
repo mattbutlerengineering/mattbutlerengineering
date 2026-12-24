@@ -171,6 +171,118 @@ describe("Select", () => {
     });
   });
 
+  describe("uncontrolled mode", () => {
+    it("shows the chosen option after a mouse click when value is omitted", async () => {
+      const user = userEvent.setup();
+      render(<Select options={options} placeholder="Pick one" aria-label="Country" />);
+      expect(screen.getByRole("combobox")).toHaveTextContent("Pick one");
+      await user.click(screen.getByRole("combobox"));
+      await user.click(screen.getByRole("option", { name: "Canada" }));
+      expect(screen.getByRole("combobox")).toHaveTextContent("Canada");
+      expect(screen.queryByText("Pick one")).not.toBeInTheDocument();
+    });
+
+    it("shows the chosen option after ArrowDown and Enter when value is omitted", async () => {
+      const user = userEvent.setup();
+      render(<Select options={options} placeholder="Pick one" aria-label="Country" />);
+      const trigger = screen.getByRole("combobox");
+      trigger.focus();
+      await user.keyboard("{ArrowDown}");
+      await user.keyboard("{Enter}");
+      expect(trigger).toHaveTextContent("United States");
+      expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    });
+
+    it("marks the chosen option selected after an uncontrolled mouse pick", async () => {
+      const user = userEvent.setup();
+      render(<Select options={options} aria-label="Country" />);
+      await user.click(screen.getByRole("combobox"));
+      await user.click(screen.getByRole("option", { name: "Mexico" }));
+      await user.click(screen.getByRole("combobox"));
+      const chosen = screen.getByRole("option", { name: "Mexico" });
+      expect(chosen).toHaveAttribute("aria-selected", "true");
+      expect(chosen).toHaveAttribute("data-selected", "true");
+      expect(screen.getByRole("option", { name: "Canada" })).toHaveAttribute(
+        "aria-selected",
+        "false"
+      );
+    });
+
+    it("still calls onChange in uncontrolled mode", async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(<Select options={options} onChange={onChange} aria-label="Country" />);
+      await user.click(screen.getByRole("combobox"));
+      await user.click(screen.getByRole("option", { name: "Canada" }));
+      expect(onChange).toHaveBeenCalledWith("ca");
+      expect(screen.getByRole("combobox")).toHaveTextContent("Canada");
+    });
+
+    it("uses defaultValue as the initial uncontrolled selection", () => {
+      render(
+        <Select options={options} defaultValue="ca" placeholder="Pick one" aria-label="Country" />
+      );
+      expect(screen.getByRole("combobox")).toHaveTextContent("Canada");
+    });
+
+    it("lets value win when both value and defaultValue are set", () => {
+      render(
+        <Select
+          options={options}
+          value="mx"
+          defaultValue="ca"
+          onChange={() => {}}
+          aria-label="Country"
+        />
+      );
+      expect(screen.getByRole("combobox")).toHaveTextContent("Mexico");
+    });
+
+    it("returns focus to the trigger after an uncontrolled selection", async () => {
+      const user = userEvent.setup();
+      render(<Select options={options} aria-label="Country" />);
+      const trigger = screen.getByRole("combobox");
+      await user.click(trigger);
+      await user.click(screen.getByRole("option", { name: "Canada" }));
+      expect(trigger).toHaveFocus();
+    });
+  });
+
+  describe("controlled mode", () => {
+    it("keeps the displayed value when the parent does not update value", async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <Select
+          options={options}
+          value="us"
+          onChange={onChange}
+          placeholder="Pick one"
+          aria-label="Country"
+        />
+      );
+      await user.click(screen.getByRole("combobox"));
+      await user.click(screen.getByRole("option", { name: "Canada" }));
+      expect(onChange).toHaveBeenCalledWith("ca");
+      expect(screen.getByRole("combobox")).toHaveTextContent("United States");
+    });
+
+    it("updates the displayed value when the parent updates value", async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(
+        <Select options={options} value="us" onChange={() => {}} aria-label="Country" />
+      );
+      expect(screen.getByRole("combobox")).toHaveTextContent("United States");
+      rerender(<Select options={options} value="ca" onChange={() => {}} aria-label="Country" />);
+      expect(screen.getByRole("combobox")).toHaveTextContent("Canada");
+      await user.click(screen.getByRole("combobox"));
+      expect(screen.getByRole("option", { name: "Canada" })).toHaveAttribute(
+        "aria-selected",
+        "true"
+      );
+    });
+  });
+
   describe("keyboard navigation", () => {
     it("moves focus down with ArrowDown", async () => {
       const user = userEvent.setup();

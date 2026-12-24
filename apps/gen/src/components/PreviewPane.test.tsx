@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import type { Spec } from "@json-render/react";
 import { PreviewPane } from "./PreviewPane.js";
 
@@ -41,6 +41,8 @@ vi.mock("@mbe/rialto-catalog", () => ({
   },
 }));
 
+const mockToast = vi.hoisted(() => vi.fn());
+
 vi.mock("@mattbutlerengineering/rialto", () => ({
   Alert: ({ children }: { children: React.ReactNode }) => <div data-testid="alert">{children}</div>,
   ContentReveal: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -78,7 +80,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       ))}
     </div>
   ),
-  useToast: () => ({ toast: vi.fn() }),
+  useToast: () => ({ toast: mockToast }),
 }));
 
 vi.mock("./PreviewPane.module.css", () => ({
@@ -277,6 +279,95 @@ describe("PreviewPane", () => {
     render(<PreviewPane {...defaultProps} spec={spec} activeSpecId="spec-1" />);
     fireEvent.click(screen.getByText("Copy JSON"));
     expect(writeText).toHaveBeenCalledWith(JSON.stringify(spec, null, 2));
+  });
+
+  it("shows success toast after Copy JSON succeeds and error toast when clipboard write fails", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    const { unmount } = render(
+      <PreviewPane {...defaultProps} spec={FLAT_SPEC} activeSpecId="spec-1" />
+    );
+
+    fireEvent.click(screen.getByText("Copy JSON"));
+    await waitFor(() => {
+      expect(mockToast).toHaveBeenCalledWith({
+        title: "JSON copied to clipboard",
+        variant: "success",
+        duration: 2000,
+      });
+    });
+
+    unmount();
+    mockToast.mockClear();
+    const promptSpy = vi.spyOn(window, "prompt").mockReturnValue(null);
+    Object.assign(navigator, {
+      clipboard: { writeText: vi.fn().mockRejectedValue(new Error("denied")) },
+    });
+    render(<PreviewPane {...defaultProps} spec={FLAT_SPEC} activeSpecId="spec-1" />);
+
+    fireEvent.click(screen.getByText("Copy JSON"));
+    await waitFor(() => {
+      expect(mockToast).toHaveBeenCalledWith({
+        title: "Could not copy JSON",
+        variant: "error",
+        duration: 3000,
+      });
+    });
+    expect(mockToast).not.toHaveBeenCalledWith(
+      expect.objectContaining({ title: "JSON copied to clipboard" })
+    );
+    promptSpy.mockRestore();
+  });
+
+  it("URL-encodes share link, shows success toast on Share success, and error toast on Share clipboard failure", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const onShare = vi.fn();
+    Object.assign(navigator, { clipboard: { writeText } });
+    const { unmount } = render(
+      <PreviewPane
+        {...defaultProps}
+        spec={FLAT_SPEC}
+        activeSpecId="spec with space"
+        onShare={onShare}
+      />
+    );
+
+    fireEvent.click(screen.getByText("Share"));
+    expect(onShare).toHaveBeenCalledWith("spec with space");
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/gen/s/spec%20with%20space`);
+    await waitFor(() => {
+      expect(mockToast).toHaveBeenCalledWith({
+        title: "Link copied!",
+        variant: "success",
+        duration: 2000,
+      });
+    });
+
+    unmount();
+    mockToast.mockClear();
+    const promptSpy = vi.spyOn(window, "prompt").mockReturnValue(null);
+    Object.assign(navigator, {
+      clipboard: { writeText: vi.fn().mockRejectedValue(new Error("denied")) },
+    });
+    render(
+      <PreviewPane
+        {...defaultProps}
+        spec={FLAT_SPEC}
+        activeSpecId="spec with space"
+        onShare={onShare}
+      />
+    );
+
+    fireEvent.click(screen.getByText("Share"));
+    await waitFor(() => {
+      expect(mockToast).toHaveBeenCalledWith({
+        title: "Could not copy link",
+        variant: "error",
+        duration: 3000,
+      });
+    });
+    expect(mockToast).not.toHaveBeenCalledWith(expect.objectContaining({ title: "Link copied!" }));
+    promptSpy.mockRestore();
   });
 
   it("shows viewport segmented control when streaming", () => {

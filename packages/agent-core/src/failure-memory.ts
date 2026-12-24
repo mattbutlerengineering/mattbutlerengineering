@@ -19,11 +19,26 @@ export interface FailureMemory {
 
 const DEFAULT_MEMORY_PATH = ".agent-memory/failures.json";
 
+function isFailureRecord(value: unknown): value is FailureRecord {
+  if (typeof value !== "object" || value === null) return false;
+  const r = value as Record<string, unknown>;
+  return (
+    typeof r.taskDescription === "string" &&
+    typeof r.timestamp === "string" &&
+    Array.isArray(r.errors) &&
+    typeof r.approach === "string"
+  );
+}
+
 async function loadMemory(repoPath: string): Promise<FailureMemory> {
   const filePath = join(repoPath, DEFAULT_MEMORY_PATH);
   try {
     const content = await readFile(filePath, "utf-8");
-    return JSON.parse(content) as FailureMemory;
+    const parsed: unknown = JSON.parse(content);
+    if (typeof parsed !== "object" || parsed === null) return { records: [] };
+    const records = (parsed as { records?: unknown }).records;
+    if (!Array.isArray(records)) return { records: [] };
+    return { records: records.filter(isFailureRecord) };
   } catch {
     return { records: [] };
   }
@@ -127,7 +142,7 @@ export function inferPreventionTactic(failure: FailureRecord): PreventionTactic 
   if (failure.stuckPattern?.includes("max_turns")) {
     return "reduce_scope";
   }
-  if (failure.errors.some((e) => e.includes("permission") || e.includes("unauthorized"))) {
+  if (failure.errors.some((e) => /permission|unauthorized/i.test(e))) {
     return "check_auth";
   }
   if (failure.stuckPattern?.includes("repeated_error") && failure.errors.length > 3) {
@@ -136,7 +151,7 @@ export function inferPreventionTactic(failure: FailureRecord): PreventionTactic 
   if (failure.stuckPattern?.includes("zero_progress")) {
     return "add_context";
   }
-  if (failure.errors.some((e) => e.includes("ContextWindow") || e.includes("token limit"))) {
+  if (failure.errors.some((e) => /context\s*window|token\s*limit/i.test(e))) {
     return "use_sonnet";
   }
   return "increase_budget";

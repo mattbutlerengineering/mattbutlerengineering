@@ -44,8 +44,9 @@ async function lockForApply(tx: Tx, plan: Plan, tableIds: readonly string[]): Pr
   `;
   if (!locked || locked.archivedAt) return false;
   if (tableIds.length > 0) {
+    const sortedIds = [...new Set(tableIds)].sort();
     await tx.$queryRaw`
-      SELECT id FROM "tables" WHERE id IN (${Prisma.join([...tableIds])}) FOR UPDATE
+      SELECT id FROM "tables" WHERE id IN (${Prisma.join(sortedIds)}) ORDER BY id FOR UPDATE
     `;
   }
   return true;
@@ -256,22 +257,47 @@ async function run(
   const detail = await invalidRow(tx, plan, rows);
   if (detail) return { kind: "invalid", detail };
 
-  const bookings = await tx.reservation.findMany({
-    where: upcomingReservationWhere(tableIds),
-    select: {
-      id: true,
-      tableId: true,
-      guestName: true,
-      date: true,
-      startTime: true,
-      partySize: true,
-    },
-    orderBy: { startTime: "asc" },
-  });
-  const holds = await tx.reservationHold.findMany({
-    where: { tableId: { in: tableIds }, expiresAt: { gt: new Date() } },
-    select: { tableId: true, partySize: true },
-  });
+  const [rawBookings, rawHolds] = await Promise.all([
+    tx.reservation.findMany({
+      where: upcomingReservationWhere(tableIds),
+      select: {
+        id: true,
+        tableId: true,
+        guestName: true,
+        date: true,
+        startTime: true,
+        partySize: true,
+        combination: { select: { members: { select: { tableId: true } } } },
+      },
+      orderBy: { startTime: "asc" },
+    }),
+    tx.reservationHold.findMany({
+      where: {
+        OR: [
+          { tableId: { in: tableIds } },
+          { combination: { members: { some: { tableId: { in: tableIds } } } } },
+        ],
+        expiresAt: { gt: new Date() },
+      },
+      select: {
+        tableId: true,
+        partySize: true,
+        combination: { select: { members: { select: { tableId: true } } } },
+      },
+    }),
+  ]);
+  const bookings = rawBookings.map(({ combination, ...b }) => ({
+    ...b,
+    ...(combination?.members.length
+      ? { occupiedTableIds: combination.members.map((m) => m.tableId) }
+      : {}),
+  }));
+  const holds = rawHolds.map(({ combination, ...h }) => ({
+    ...h,
+    ...(combination?.members.length
+      ? { occupiedTableIds: combination.members.map((m) => m.tableId) }
+      : {}),
+  }));
   const blocked = checkProposalRows(rows, tables, bookings, holds);
   if (dryRun) return { kind: "ok", applied: [], blocked };
   if (blocked.length > 0) return { kind: "blocked", blocked };

@@ -15,6 +15,8 @@ export type ReservationPhase = "booked" | "arrived" | "seated" | "done";
 
 export type NightReservation = Pick<Reservation, "id" | "partySize" | "tableId"> & {
   phase: ReservationPhase;
+  /** All table IDs occupied when the reservation spans a table combination. */
+  occupiedTableIds?: readonly string[];
   /** Display label for proposal reasons (for example "the Garcias"). */
   label?: string;
 };

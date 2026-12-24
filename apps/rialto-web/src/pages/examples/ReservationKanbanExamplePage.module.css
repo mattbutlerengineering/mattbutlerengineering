@@ -30,6 +30,10 @@
   border-radius: var(--rialto-radius-soft);
 }
 
+/* :focus as well as :focus-visible — checkout cards are focused from script
+   after the move button unmounts, and programmatic focus does not reliably
+   match :focus-visible in every browser. */
+.cardTarget:focus,
 .cardTarget:focus-visible {
   outline: none;
   box-shadow: var(--rialto-shadow-focus);

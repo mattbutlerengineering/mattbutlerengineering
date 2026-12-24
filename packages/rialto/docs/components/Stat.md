@@ -21,7 +21,7 @@ Default only. There is no loading, error or empty state: the caller shows a [Ske
 - Direction is shown by arrow and by colour, so colour is not the only cue. Whether up is good or bad is not shown: put that in the `delta` text or the label.
 - Not interactive: no focus stop or keyboard map.
 - Reduced motion, touch target: none.
-- Announcements: none. A changing `value` is not announced; wrap it in a live region if it should be.
+- Announcements: silent by default so static dashboard cards stay quiet; pass `announce` to set `aria-live="polite"` and `aria-atomic="true"` on the group so changing values and deltas are announced.
 
 ## Consistency
 
@@ -42,4 +42,3 @@ Default only. There is no loading, error or empty state: the caller shows a [Ske
 
 - No loading or error state.
 - Colour does not say whether a change is good or bad.
-- A changing `value` is not announced.

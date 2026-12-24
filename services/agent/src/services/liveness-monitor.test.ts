@@ -160,6 +160,39 @@ describe("createLivenessMonitor", () => {
       monitor.stop();
     });
 
+    it("skips overlapping sweeps when a prior checkStaleSessions is still in flight", async () => {
+      let resolveFirst!: (ids: string[]) => void;
+      const findStaleSessions = vi
+        .fn<() => Promise<string[]>>()
+        .mockImplementationOnce(
+          () =>
+            new Promise<string[]>((resolve) => {
+              resolveFirst = resolve;
+            })
+        )
+        .mockResolvedValue([]);
+      const config = createMockConfig({
+        sessionService: {
+          findStaleSessions,
+          addEvent: vi.fn().mockResolvedValue(null),
+        },
+      });
+      const monitor = createLivenessMonitor(config);
+      monitor.start(mockLogger);
+
+      await vi.advanceTimersByTimeAsync(120_000);
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(findStaleSessions).toHaveBeenCalledTimes(1);
+
+      resolveFirst([]);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(findStaleSessions).toHaveBeenCalledTimes(2);
+      monitor.stop();
+    });
+
     it("does not add error event when cancellation returns false", async () => {
       const config = createMockConfig({
         sessionService: {

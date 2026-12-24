@@ -50,10 +50,13 @@ function rgbToHex(r: number, g: number, b: number): string {
 }
 
 function hslToHex(h: number, s: number, l: number): string {
-  const c = (1 - Math.abs(2 * l - 1)) * s;
-  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
-  const m = l - c / 2;
-  const sector = Math.floor((((h % 360) + 360) % 360) / 60);
+  const normH = ((h % 360) + 360) % 360;
+  const cs = Math.max(0, Math.min(1, s));
+  const cl = Math.max(0, Math.min(1, l));
+  const c = (1 - Math.abs(2 * cl - 1)) * cs;
+  const x = c * (1 - Math.abs(((normH / 60) % 2) - 1));
+  const m = cl - c / 2;
+  const sector = Math.floor(normH / 60);
   const [r, g, b] = [
     [c, x, 0],
     [x, c, 0],
@@ -73,8 +76,12 @@ function normaliseColor(raw: string): string | null {
     return s.length === 7 ? s : null;
   }
   const nums = (s.match(/-?\d+\.?\d*/g) ?? []).map(Number);
-  if (s.startsWith("rgb") && nums.length >= 3) return rgbToHex(nums[0]!, nums[1]!, nums[2]!);
+  if (s.startsWith("rgb") && nums.length >= 3) {
+    if (nums.length >= 4 && nums[3]! <= 0) return null;
+    return rgbToHex(nums[0]!, nums[1]!, nums[2]!);
+  }
   if (s.startsWith("hsl") && nums.length >= 3) {
+    if (nums.length >= 4 && nums[3]! <= 0) return null;
     return hslToHex(nums[0]!, nums[1]! / 100, nums[2]! / 100);
   }
   return null;
@@ -105,7 +112,12 @@ function extractFonts(html: string): string[] {
     const href = /href\s*=\s*["']([^"']+)["']/i.exec(link)?.[1];
     if (!href || !/fonts\.googleapis\.com/i.test(href)) continue;
     for (const m of href.matchAll(/[?&]family=([^&:;"']+)/g)) {
-      const name = decodeURIComponent(m[1]!.replace(/\+/g, " "));
+      let name: string;
+      try {
+        name = decodeURIComponent(m[1]!.replace(/\+/g, " "));
+      } catch {
+        continue;
+      }
       if (FONT_ALLOW_LIST.includes(name) && !fonts.includes(name)) fonts.push(name);
     }
   }

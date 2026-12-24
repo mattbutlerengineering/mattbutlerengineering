@@ -328,6 +328,22 @@ describe("venue-read-sdk", () => {
     expect(unwrapMcpResult(formatted.text)).toEqual(injected);
   });
 
+  it("serializes BigInt and circular references without throwing", () => {
+    const withBigInt = { count: 123n, nested: [456n] };
+    const formattedBigInt = formatCodeModeOutput(withBigInt);
+    expect(formattedBigInt.truncated).toBe(false);
+    expect(unwrapMcpResult(formattedBigInt.text)).toEqual({ count: "123", nested: ["456"] });
+
+    const circular: Record<string, unknown> = { name: "loop" };
+    circular["self"] = circular;
+    const formattedCircular = formatCodeModeOutput(circular);
+    expect(formattedCircular.truncated).toBe(false);
+    expect(unwrapMcpResult(formattedCircular.text)).toEqual({
+      name: "loop",
+      self: "[Circular]",
+    });
+  });
+
   it("provides a compact .d.ts contract with zero write methods", () => {
     expect(VENUE_READ_SDK_DTS).toContain("declare const venue");
     expect(VENUE_READ_SDK_DTS).toContain("reservations");

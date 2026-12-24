@@ -159,6 +159,20 @@ describe("verifiedWebhook plugin", () => {
 
       expect(response.statusCode).toBe(401);
     });
+
+    it("rejects a multi-byte UTF-8 signature with matching UTF-16 length with 401 (no RangeError)", async () => {
+      const response = await app.inject({
+        method: "POST",
+        url: "/v1/webhooks/remediation",
+        payload: { source: "grafana", alertName: "test", severity: "critical", summary: "test" },
+        headers: {
+          "x-remediation-signature": "é".repeat(64),
+          "content-type": "application/json",
+        },
+      });
+
+      expect(response.statusCode).toBe(401);
+    });
   });
 });
 
@@ -234,6 +248,23 @@ describe("createVerifiedBodyPreHandler (direct unit tests)", () => {
     expect(reply.code).toHaveBeenCalledWith(401);
     expect(reply.send).toHaveBeenCalledWith(
       expect.objectContaining({ status: 401, detail: "Missing raw body" })
+    );
+  });
+
+  it("rejects a non-string (duplicate array) signature header with 401 without throwing", async () => {
+    process.env[secretEnv] = "test-secret";
+    const preHandler = createVerifiedBodyPreHandler({ header, secretEnv, format: "sha256=" });
+    const request = {
+      headers: { [header]: ["sig1", "sig2"] },
+      log: { warn: vi.fn() },
+    } as unknown as FastifyRequest;
+    const reply = createMockReply();
+
+    await invokePreHandler(preHandler, request, reply);
+
+    expect(reply.code).toHaveBeenCalledWith(401);
+    expect(reply.send).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 401, detail: "Invalid webhook signature" })
     );
   });
 });

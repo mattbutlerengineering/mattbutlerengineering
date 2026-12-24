@@ -56,6 +56,11 @@ export function HistoryPanel({
     ? favoriteFiltered.filter((e) => e.prompt.toLowerCase().includes(searchTerm.toLowerCase()))
     : favoriteFiltered;
 
+  const activeFocusedIndex =
+    focusedIndex < 0 || filteredEntries.length === 0
+      ? -1
+      : Math.min(focusedIndex, filteredEntries.length - 1);
+
   const isFiltered = searchTerm || filter === "favorites";
   const countLabel = isFiltered
     ? `${filteredEntries.length} of ${entries.length} specs`
@@ -109,44 +114,55 @@ export function HistoryPanel({
 
   const handleListKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLUListElement>) => {
+      if (e.target !== e.currentTarget) return;
       const count = filteredEntries.length;
       if (count === 0) return;
 
       switch (e.key) {
         case "ArrowDown": {
           e.preventDefault();
-          const next = focusedIndex < count - 1 ? focusedIndex + 1 : 0;
+          const next = activeFocusedIndex < count - 1 ? activeFocusedIndex + 1 : 0;
           setFocusedIndex(next);
           break;
         }
         case "ArrowUp": {
           e.preventDefault();
-          const prev = focusedIndex > 0 ? focusedIndex - 1 : count - 1;
+          const prev = activeFocusedIndex > 0 ? activeFocusedIndex - 1 : count - 1;
           setFocusedIndex(prev);
+          break;
+        }
+        case "Home": {
+          e.preventDefault();
+          setFocusedIndex(0);
+          break;
+        }
+        case "End": {
+          e.preventDefault();
+          setFocusedIndex(count - 1);
           break;
         }
         case "Enter": {
           e.preventDefault();
-          const entry = filteredEntries[focusedIndex];
-          if (focusedIndex >= 0 && focusedIndex < count && entry) {
+          const entry = filteredEntries[activeFocusedIndex];
+          if (activeFocusedIndex >= 0 && activeFocusedIndex < count && entry) {
             onSelect(entry.id);
           }
           break;
         }
       }
     },
-    [filteredEntries, focusedIndex, onSelect]
+    [filteredEntries, activeFocusedIndex, onSelect]
   );
 
   // Scroll focused item into view
   useEffect(() => {
-    if (focusedIndex < 0 || !listRef.current) return;
+    if (activeFocusedIndex < 0 || !listRef.current) return;
     const items = listRef.current.querySelectorAll("[data-history-item]");
-    const target = items[focusedIndex];
-    if (target) {
+    const target = items[activeFocusedIndex];
+    if (target && typeof target.scrollIntoView === "function") {
       target.scrollIntoView({ block: "nearest" });
     }
-  }, [focusedIndex]);
+  }, [activeFocusedIndex]);
 
   const handleSearchChange = useCallback((value: string) => {
     setSearchTerm(value);
@@ -161,9 +177,9 @@ export function HistoryPanel({
     [onFilterChange]
   );
 
-  const focusedEntry = filteredEntries[focusedIndex];
+  const focusedEntry = filteredEntries[activeFocusedIndex];
   const focusedEntryId =
-    focusedIndex >= 0 && focusedEntry ? `history-item-${focusedEntry.id}` : undefined;
+    activeFocusedIndex >= 0 && focusedEntry ? `history-item-${focusedEntry.id}` : undefined;
 
   return (
     <aside className={styles.panel} aria-label="History">
@@ -171,6 +187,7 @@ export function HistoryPanel({
         <button
           type="button"
           className={[styles.filterTab, filter === "all" ? styles.filterTabActive : ""].join(" ")}
+          aria-pressed={filter === "all"}
           onClick={() => handleFilterChange("all")}
         >
           All
@@ -180,6 +197,7 @@ export function HistoryPanel({
           className={[styles.filterTab, filter === "favorites" ? styles.filterTabActive : ""].join(
             " "
           )}
+          aria-pressed={filter === "favorites"}
           onClick={() => handleFilterChange("favorites")}
         >
           Favorites
@@ -250,7 +268,7 @@ export function HistoryPanel({
               : undefined;
             const canReplay = !isRefined || Boolean(entry.refinement);
             const isFailed = kind === "failed";
-            const isFocused = index === focusedIndex;
+            const isFocused = index === activeFocusedIndex;
             const isConfirmingDelete = confirmingDeleteId === entry.id;
 
             return (

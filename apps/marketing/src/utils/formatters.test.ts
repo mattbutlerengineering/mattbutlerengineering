@@ -6,10 +6,13 @@ import {
   formatSensorStatus,
   getSensorVariant,
   formatPercent,
+  clampPercent,
   formatRatio,
+  formatWallClock,
   formatDate,
   formatMeasuredAt,
   formatTimestamp,
+  formatTimestampWithZone,
   isStale,
   isReportStale,
 } from "./formatters.js";
@@ -116,6 +119,22 @@ describe("formatPercent", () => {
   it("rounds to one decimal when not whole", () => {
     expect(formatPercent(95.5)).toBe("95.5%");
   });
+
+  it("returns em dash for non-finite values", () => {
+    expect(formatPercent(Number.NaN)).toBe("—");
+    expect(formatPercent(Number.POSITIVE_INFINITY)).toBe("—");
+    expect(formatPercent(Number.NEGATIVE_INFINITY)).toBe("—");
+  });
+});
+
+describe("clampPercent", () => {
+  it("clamps values into [0, 100] and returns 0 for non-finite inputs", () => {
+    expect(clampPercent(-10)).toBe(0);
+    expect(clampPercent(42.5)).toBe(42.5);
+    expect(clampPercent(150)).toBe(100);
+    expect(clampPercent(Number.NaN)).toBe(0);
+    expect(clampPercent(Number.POSITIVE_INFINITY)).toBe(0);
+  });
 });
 
 describe("formatRatio", () => {
@@ -130,6 +149,27 @@ describe("formatRatio", () => {
   it("formats 1.0 as 100.0%", () => {
     expect(formatRatio(1)).toBe("100.0%");
   });
+
+  it("returns em dash for non-finite values", () => {
+    expect(formatRatio(Number.NaN)).toBe("—");
+    expect(formatRatio(Number.POSITIVE_INFINITY)).toBe("—");
+    expect(formatRatio(Number.NEGATIVE_INFINITY)).toBe("—");
+  });
+});
+
+describe("formatWallClock", () => {
+  it("formats hours and days", () => {
+    expect(formatWallClock(0.4)).toBe("1 hour");
+    expect(formatWallClock(5)).toBe("5 hours");
+    expect(formatWallClock(24)).toBe("1 day");
+    expect(formatWallClock(48)).toBe("2 days");
+  });
+
+  it("returns em dash for non-finite values", () => {
+    expect(formatWallClock(Number.NaN)).toBe("—");
+    expect(formatWallClock(Number.POSITIVE_INFINITY)).toBe("—");
+    expect(formatWallClock(Number.NEGATIVE_INFINITY)).toBe("—");
+  });
 });
 
 describe("formatDate", () => {
@@ -137,6 +177,11 @@ describe("formatDate", () => {
     const result = formatDate("2026-05-09T05:48:08.683Z");
     expect(result).toContain("2026");
     expect(result).toContain("May");
+  });
+
+  it("returns Unknown for invalid date strings", () => {
+    expect(formatDate("not-a-date")).toBe("Unknown");
+    expect(formatDate("")).toBe("Unknown");
   });
 });
 
@@ -149,6 +194,11 @@ describe("formatMeasuredAt", () => {
     // Midnight UTC is the previous day in every negative-offset zone; pinning to
     // UTC keeps the rendered date identical to the one the build recorded.
     expect(formatMeasuredAt("2026-01-01T00:30:00.000Z")).toBe("January 1, 2026");
+  });
+
+  it("returns Unknown instead of throwing RangeError on invalid dates", () => {
+    expect(formatMeasuredAt("not-a-date")).toBe("Unknown");
+    expect(formatMeasuredAt("")).toBe("Unknown");
   });
 });
 
@@ -165,6 +215,27 @@ describe("formatTimestamp", () => {
 
   it("handles undefined gracefully", () => {
     expect(formatTimestamp(undefined)).toBe("Never");
+  });
+
+  it("returns Unknown for invalid date strings", () => {
+    expect(formatTimestamp("not-a-date")).toBe("Unknown");
+    expect(formatTimestamp("")).toBe("Unknown");
+  });
+});
+
+describe("formatTimestampWithZone", () => {
+  it("formats valid timestamps in UTC", () => {
+    expect(formatTimestampWithZone("2026-05-09T05:48:00.000Z")).toContain("UTC");
+  });
+
+  it("handles null and undefined gracefully", () => {
+    expect(formatTimestampWithZone(null)).toBe("Never");
+    expect(formatTimestampWithZone(undefined)).toBe("Never");
+  });
+
+  it("returns Unknown instead of throwing RangeError on invalid dates", () => {
+    expect(formatTimestampWithZone("not-a-date")).toBe("Unknown");
+    expect(formatTimestampWithZone("")).toBe("Unknown");
   });
 });
 
@@ -185,6 +256,13 @@ describe("isStale", () => {
     const now = new Date("2026-07-30T00:00:00Z");
     const generatedAt = new Date(now.getTime() - 15 * 24 * 60 * 60 * 1000).toISOString();
     expect(isStale(generatedAt, now)).toBe(true);
+  });
+
+  it("treats unparseable generatedAt or invalid now as stale", () => {
+    const now = new Date("2026-07-30T00:00:00Z");
+    expect(isStale("not-a-date", now)).toBe(true);
+    expect(isStale("", now)).toBe(true);
+    expect(isStale("2026-07-30T00:00:00Z", new Date("invalid"))).toBe(true);
   });
 });
 
@@ -213,5 +291,13 @@ describe("isReportStale", () => {
     const justOver26h = new Date(now.getTime() - (26 * 60 + 1) * 60 * 1000).toISOString();
     expect(isReportStale(exactly26h, undefined, now)).toBe(false);
     expect(isReportStale(justOver26h, undefined, now)).toBe(true);
+  });
+
+  it("treats unparseable generatedAt, invalid now, or non-finite threshold as stale", () => {
+    const now = new Date("2026-07-30T00:00:00Z");
+    expect(isReportStale("not-a-date", 26, now)).toBe(true);
+    expect(isReportStale("", 26, now)).toBe(true);
+    expect(isReportStale("2026-07-30T00:00:00Z", 26, new Date("invalid"))).toBe(true);
+    expect(isReportStale("2026-07-30T00:00:00Z", Number.NaN, now)).toBe(true);
   });
 });

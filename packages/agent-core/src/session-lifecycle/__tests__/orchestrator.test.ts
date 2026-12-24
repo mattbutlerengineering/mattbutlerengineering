@@ -433,5 +433,72 @@ describe("SessionLifecycleOrchestrator", () => {
       expect(g.activeCount()).toBe(0);
       expect(orchestrator.getActiveSessionCount()).toBe(0);
     });
+
+    it("does not release the slot, delete the active controller, or clobber running status when a duplicate execute is rejected", async () => {
+      let releaseRun!: (result: SessionResult) => void;
+      let entered = false;
+      const g: ConcurrencyGate = {
+        limit: 1,
+        acquire: vi.fn().mockReturnValueOnce(true).mockReturnValueOnce(false),
+        release: vi.fn(),
+        activeCount: () => 1,
+      };
+      const { store, orchestrator } = setup({
+        runSession: () =>
+          new Promise<SessionResult>((resolve) => {
+            entered = true;
+            releaseRun = resolve;
+          }),
+        concurrency: g,
+      });
+
+      const session = await orchestrator.create({ taskDescription: "task" });
+      const firstRun = orchestrator.execute(session.id);
+      while (!entered) {
+        await Promise.resolve();
+      }
+
+      const duplicateResult = await orchestrator.execute(session.id);
+      expect(duplicateResult).toBeNull();
+      expect(g.release).not.toHaveBeenCalled();
+      expect((await store.getById(session.id))?.status).toBe("running");
+
+      const cancelled = await orchestrator.cancel(session.id);
+      expect(cancelled).toBe(true);
+
+      releaseRun(buildResult());
+      await firstRun;
+      expect((await store.getById(session.id))?.status).toBe("cancelled");
+    });
+
+    it("does not register an AbortController before updateStatus('running') succeeds", async () => {
+      const g = gate(1);
+      const store = createInMemorySessionStore();
+      const orchestrator = createSessionLifecycleOrchestrator({
+        store,
+        resolveRepoPath: () => "/repo",
+        runSession: vi.fn(async () => buildResult()),
+        concurrency: g,
+      });
+      const session = await orchestrator.create({ taskDescription: "task" });
+
+      const originalUpdateStatus = store.updateStatus.bind(store);
+      let cancelWhilePending: boolean | undefined;
+      let cancelWriteAttempted = false;
+      store.updateStatus = async (id, status, patch, opts) => {
+        if (status === "cancelled") cancelWriteAttempted = true;
+        if (status === "running") {
+          cancelWhilePending = await orchestrator.cancel(id);
+          throw new Error("db write failed");
+        }
+        return originalUpdateStatus(id, status, patch, opts);
+      };
+
+      const result = await orchestrator.execute(session.id);
+      expect(result).toBeNull();
+      expect(cancelWhilePending).toBe(false);
+      expect(cancelWriteAttempted).toBe(false);
+      expect(g.activeCount()).toBe(0);
+    });
   });
 });

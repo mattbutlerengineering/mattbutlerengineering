@@ -45,6 +45,7 @@ export interface TableCandidate {
 export interface ReservationSlim {
   id: string;
   tableId: string;
+  occupiedTableIds?: readonly string[];
   startTime: Date;
   endTime: Date;
   partySize: number;
@@ -53,6 +54,7 @@ export interface ReservationSlim {
 export interface HoldSlim {
   id: string;
   tableId: string;
+  occupiedTableIds?: readonly string[];
   startTime: Date;
   endTime: Date;
   partySize: number;

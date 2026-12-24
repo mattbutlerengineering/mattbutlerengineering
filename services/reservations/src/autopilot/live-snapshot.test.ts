@@ -144,4 +144,134 @@ describe("live snapshot to proposals", () => {
     expect(harmReason(state, out[0]!)).toBeNull();
     expect(out[0]!.reason).toContain("Table 1");
   });
+
+  it("blocks waitlist offers on secondary member tables of a table-combination reservation", () => {
+    const { state, at } = buildLiveSnapshot({
+      now: NOW,
+      tables: [
+        {
+          id: "T1",
+          name: "Table 1",
+          capacity: 4,
+          minCovers: 1,
+          maxCovers: 4,
+          isActive: true,
+          status: "AVAILABLE",
+        },
+        {
+          id: "T2",
+          name: "Table 2",
+          capacity: 4,
+          minCovers: 1,
+          maxCovers: 4,
+          isActive: true,
+          status: "AVAILABLE",
+        },
+      ],
+      reservations: [
+        {
+          ...reservation("r-combo", "CONFIRMED", "T1", "2026-11-24T20:00:00.000Z"),
+          partySize: 6,
+          occupiedTableIds: ["T1", "T2"],
+        },
+      ],
+      waitlist: [
+        {
+          id: "w1",
+          status: "waiting",
+          partySize: 4,
+          guestName: "Patel",
+          createdAt: "2026-11-24T18:35:00.000Z",
+        },
+      ],
+    });
+
+    expect(proposeMoves(state, at)).toEqual([]);
+    expect(harmReason(state, { kind: "waitlist_offer", entryId: "w1", tableId: "T2" })).toContain(
+      "r-combo"
+    );
+  });
+
+  it("refuses reseating a multi-table combination reservation onto a single table", () => {
+    const { state } = buildLiveSnapshot({
+      now: NOW,
+      tables: [
+        {
+          id: "T1",
+          name: "Table 1",
+          capacity: 4,
+          minCovers: 1,
+          maxCovers: 4,
+          isActive: true,
+          status: "AVAILABLE",
+        },
+        {
+          id: "T2",
+          name: "Table 2",
+          capacity: 4,
+          minCovers: 1,
+          maxCovers: 4,
+          isActive: true,
+          status: "AVAILABLE",
+        },
+        {
+          id: "T3",
+          name: "Table 3",
+          capacity: 2,
+          minCovers: 1,
+          maxCovers: 2,
+          isActive: true,
+          status: "AVAILABLE",
+        },
+      ],
+      reservations: [
+        {
+          ...reservation("r-combo", "CONFIRMED", "T1", "2026-11-24T20:00:00.000Z"),
+          partySize: 2,
+          occupiedTableIds: ["T1", "T2"],
+        },
+      ],
+      waitlist: [],
+    });
+
+    expect(harmReason(state, { kind: "reseat", reservationId: "r-combo", toTableId: "T3" })).toBe(
+      "reservation spans a table combination"
+    );
+  });
+
+  it("maps a started combination reservation to seated when a secondary member table is OCCUPIED", () => {
+    const { state } = buildLiveSnapshot({
+      now: NOW,
+      tables: [
+        {
+          id: "T1",
+          name: "Table 1",
+          capacity: 4,
+          minCovers: 1,
+          maxCovers: 4,
+          isActive: true,
+          status: "AVAILABLE",
+        },
+        {
+          id: "T2",
+          name: "Table 2",
+          capacity: 4,
+          minCovers: 1,
+          maxCovers: 4,
+          isActive: true,
+          status: "OCCUPIED",
+        },
+      ],
+      reservations: [
+        {
+          ...reservation("r-combo", "CONFIRMED", "T1", "2026-11-24T18:30:00.000Z"),
+          partySize: 6,
+          occupiedTableIds: ["T1", "T2"],
+        },
+      ],
+      waitlist: [],
+    });
+
+    expect(state.reservations[0]!.phase).toBe("seated");
+  });
 });

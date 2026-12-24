@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { useApi } from "./useApi.js";
 import type { EntryKind, StoredSpec } from "../types.js";
 import type { SpecDiff } from "../lib/spec-subtree.js";
@@ -41,10 +41,12 @@ export function useSpecsApi(): UseSpecsApiReturn {
   const [specs, setSpecs] = useState<StoredSpec[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
+  const fetchGenRef = useRef(0);
+  const mountedRef = useRef(true);
   // Mirror of specs in a ref so deleteSpec can read the current list without
   // taking specs as a useCallback dependency (which would recreate on every render).
   const specsRef = useRef<StoredSpec[]>(specs);
-  useEffect(() => {
+  useLayoutEffect(() => {
     specsRef.current = specs;
   }, [specs]);
 
@@ -56,15 +58,18 @@ export function useSpecsApi(): UseSpecsApiReturn {
     // renders" rule. Manual refetchers that need a loading indicator can read
     // `isLoading` (which flips to false after first success) and manage their
     // own UI state, or we can introduce a separate `isRefreshing` flag later.
+    const gen = ++fetchGenRef.current;
     try {
       const json = await client.get<{ data: StoredSpec[] }>("/api/gen/specs");
+      if (gen !== fetchGenRef.current) return;
       setSpecs(json.data.map(decodeStored));
       setError(null);
     } catch (err) {
+      if (gen !== fetchGenRef.current) return;
       console.error("[useSpecsApi] fetchSpecs error:", err);
       setError(err instanceof Error ? err : new Error("Failed to load history."));
     } finally {
-      setIsLoading(false);
+      if (gen === fetchGenRef.current) setIsLoading(false);
     }
   }, [client]);
 
@@ -73,7 +78,9 @@ export function useSpecsApi(): UseSpecsApiReturn {
       const json = await client.post<{ data: StoredSpec }>("/api/gen/specs", data);
       const created = decodeStored(json.data);
       // Prepend to local state (immutable update)
-      setSpecs((prev) => [created, ...prev]);
+      if (mountedRef.current) {
+        setSpecs((prev) => [created, ...prev]);
+      }
       return created;
     },
     [client]
@@ -84,12 +91,14 @@ export function useSpecsApi(): UseSpecsApiReturn {
       // Optimistic update — immediately flip isFavorite
       setSpecs((prev) => prev.map((s) => (s.id === id ? { ...s, isFavorite: !s.isFavorite } : s)));
       try {
-        await client.patch(`/api/gen/specs/${id}/favorite`, {});
+        await client.patch(`/api/gen/specs/${encodeURIComponent(id)}/favorite`, {});
       } catch (err) {
         // Revert optimistic update on error
-        setSpecs((prev) =>
-          prev.map((s) => (s.id === id ? { ...s, isFavorite: !s.isFavorite } : s))
-        );
+        if (mountedRef.current) {
+          setSpecs((prev) =>
+            prev.map((s) => (s.id === id ? { ...s, isFavorite: !s.isFavorite } : s))
+          );
+        }
         console.error("[useSpecsApi] toggleFavorite error:", err);
       }
     },
@@ -100,16 +109,22 @@ export function useSpecsApi(): UseSpecsApiReturn {
     async (id: string): Promise<void> => {
       // Read current specs via ref — avoids adding specs to the dep array,
       // keeping deleteSpec identity stable across renders.
-      const itemToDelete = specsRef.current.find((s) => s.id === id);
+      const originalIndex = specsRef.current.findIndex((s) => s.id === id);
+      const itemToDelete = originalIndex >= 0 ? specsRef.current[originalIndex] : undefined;
       // Optimistic removal from local state
       setSpecs((prev) => prev.filter((s) => s.id !== id));
       try {
-        await client.delete(`/api/gen/specs/${id}`);
+        await client.delete(`/api/gen/specs/${encodeURIComponent(id)}`);
       } catch (err) {
         // Revert only the failed item via functional update — concurrent
         // successful deletes are not affected (no stale snapshot overwrite).
-        if (itemToDelete !== undefined) {
-          setSpecs((prev) => (prev.some((s) => s.id === id) ? prev : [...prev, itemToDelete]));
+        if (mountedRef.current && itemToDelete !== undefined) {
+          setSpecs((prev) => {
+            if (prev.some((s) => s.id === id)) return prev;
+            const next = [...prev];
+            next.splice(Math.min(originalIndex, next.length), 0, itemToDelete);
+            return next;
+          });
         }
         console.error("[useSpecsApi] deleteSpec error:", err);
       }
@@ -118,7 +133,16 @@ export function useSpecsApi(): UseSpecsApiReturn {
   );
 
   useEffect(() => {
-    queueMicrotask(() => void fetchSpecs());
+    mountedRef.current = true;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) void fetchSpecs();
+    });
+    return () => {
+      mountedRef.current = false;
+      cancelled = true;
+      fetchGenRef.current += 1;
+    };
   }, [fetchSpecs]);
 
   return { specs, isLoading, error, fetchSpecs, saveSpec, toggleFavorite, deleteSpec };

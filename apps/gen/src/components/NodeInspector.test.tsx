@@ -128,6 +128,40 @@ describe("NodeInspector", () => {
         true
       );
     });
+
+    it("clears the draft instruction when selectedKey changes and stays empty when returning", () => {
+      const { rerender } = render(
+        <NodeInspector
+          spec={SPEC}
+          selectedKey="card"
+          onSelectNode={vi.fn()}
+          onRefineNode={vi.fn()}
+        />
+      );
+      const input = screen.getByLabelText("Change this component") as HTMLInputElement;
+      fireEvent.change(input, { target: { value: "make card a grid" } });
+      expect(input.value).toBe("make card a grid");
+
+      rerender(
+        <NodeInspector
+          spec={SPEC}
+          selectedKey="label"
+          onSelectNode={vi.fn()}
+          onRefineNode={vi.fn()}
+        />
+      );
+      expect((screen.getByLabelText("Change this component") as HTMLInputElement).value).toBe("");
+
+      rerender(
+        <NodeInspector
+          spec={SPEC}
+          selectedKey="card"
+          onSelectNode={vi.fn()}
+          onRefineNode={vi.fn()}
+        />
+      );
+      expect((screen.getByLabelText("Change this component") as HTMLInputElement).value).toBe("");
+    });
   });
 
   describe("last change", () => {
@@ -158,6 +192,14 @@ describe("NodeInspector", () => {
 
     it("shows nothing when no change is supplied", () => {
       render(<NodeInspector spec={SPEC} selectedKey="card" onSelectNode={vi.fn()} />);
+      expect(screen.queryByText(/^Added:/)).toBeNull();
+      expect(screen.queryByText(/^Removed:/)).toBeNull();
+    });
+
+    it("hides the change delta when a different node is selected", () => {
+      render(
+        <NodeInspector spec={SPEC} selectedKey="label" onSelectNode={vi.fn()} change={change} />
+      );
       expect(screen.queryByText(/^Added:/)).toBeNull();
       expect(screen.queryByText(/^Removed:/)).toBeNull();
     });

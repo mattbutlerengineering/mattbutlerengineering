@@ -70,6 +70,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   RialtoProvider: ({ children }: { children?: ReactNode }) => (
     <div data-testid="rialto-provider">{children}</div>
   ),
+  useMotionPreset: () => ({ reduced: false }),
   useThemeState: () => ({ preference: "system", setTheme: vi.fn(), resolved: "light" }),
   resolveTheme: vi.fn((t) => t),
 }));

@@ -1,6 +1,6 @@
 {
   "name": "@mattbutlerengineering/rialto",
-  "version": "3.10.1",
+  "version": "4.0.1",
   "type": "module",
   "main": "./dist/lib/rialto.js",
   "module": "./dist/lib/rialto.js",
@@ -302,6 +302,10 @@
       "types": "./dist/lib/components/Listbox/index.d.ts",
       "import": "./dist/lib/components/Listbox/index.js"
     },
+    "./LoyaltyCard": {
+      "types": "./dist/lib/components/LoyaltyCard/index.d.ts",
+      "import": "./dist/lib/components/LoyaltyCard/index.js"
+    },
     "./Meter": {
       "types": "./dist/lib/components/Meter/index.d.ts",
       "import": "./dist/lib/components/Meter/index.js"
@@ -357,6 +361,10 @@
     "./PaperTicket": {
       "types": "./dist/lib/components/PaperTicket/index.d.ts",
       "import": "./dist/lib/components/PaperTicket/index.js"
+    },
+    "./PaymentCard": {
+      "types": "./dist/lib/components/PaymentCard/index.d.ts",
+      "import": "./dist/lib/components/PaymentCard/index.js"
     },
     "./PinInput": {
       "types": "./dist/lib/components/PinInput/index.d.ts",
@@ -477,6 +485,10 @@
     "./ThemeToggle": {
       "types": "./dist/lib/components/ThemeToggle/index.d.ts",
       "import": "./dist/lib/components/ThemeToggle/index.js"
+    },
+    "./TiltCard": {
+      "types": "./dist/lib/components/TiltCard/index.d.ts",
+      "import": "./dist/lib/components/TiltCard/index.js"
     },
     "./TimePicker": {
       "types": "./dist/lib/components/TimePicker/index.d.ts",
@@ -627,7 +639,7 @@
     {
       "name": "Locale es-MX (subpath)",
       "path": "dist/lib/i18n/locales/es-MX.js",
-      "limit": "4 kB"
+      "limit": "4.1 kB"
     },
     {
       "name": "Locale fr-CA (subpath)",

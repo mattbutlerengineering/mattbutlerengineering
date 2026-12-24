@@ -313,4 +313,17 @@ describe("alignLatestWithSnapshot (#12043)", () => {
     expect(alignLatestWithSnapshot(original, "2026-12-13T00:00:00.000Z", null)).toBe(original);
     expect(alignLatestWithSnapshot(original, null, 0.5)).toBe(original);
   });
+
+  it("leaves the series alone when the snapshot value is non-finite", () => {
+    const original = series();
+    expect(alignLatestWithSnapshot(original, "2026-12-13T00:00:00.000Z", Number.NaN)).toBe(
+      original
+    );
+    expect(
+      alignLatestWithSnapshot(original, "2026-12-13T00:00:00.000Z", Number.POSITIVE_INFINITY)
+    ).toBe(original);
+    expect(
+      alignLatestWithSnapshot(original, "2026-12-13T00:00:00.000Z", Number.NEGATIVE_INFINITY)
+    ).toBe(original);
+  });
 });

@@ -1,7 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { resolveDayV2 } from "@mbe/availability";
 import type { AvailabilityConfigV2 } from "@mbe/types";
-import { findStrandedReservationsV2, summarizeDayV2 } from "./availability-config-checks.js";
+import {
+  findStrandedReservationsV2,
+  strandReasonV2,
+  summarizeDayV2,
+} from "./availability-config-checks.js";
+import { futureBookings } from "./availability-config-shared.js";
 
 const TZ = "America/Los_Angeles";
 
@@ -170,6 +175,106 @@ describe("findStrandedReservationsV2", () => {
         [BOOKING]
       )
     ).toEqual([]);
+  });
+
+  it("reports a combination booking when a change blocks a secondary member table", () => {
+    const blockedSecondary: AvailabilityConfigV2 = {
+      ...CONFIG,
+      availabilityBlocks: [
+        {
+          id: "blk-t2",
+          targetKind: "table",
+          tableIds: ["t-2"],
+          startsOn: "2026-11-06",
+          endsOn: "2026-11-06",
+          repeatWeekdays: [],
+          excludedDates: [],
+          window: null,
+          source: "manual",
+        },
+      ],
+    };
+    const comboBooking = { ...BOOKING, tableId: "t-1", occupiedTableIds: ["t-1", "t-2"] };
+
+    expect(strandReasonV2({ timezone: TZ, config: blockedSecondary }, comboBooking)).toBe(
+      "table_blocked"
+    );
+    const stranded = findStrandedReservationsV2(
+      { timezone: TZ, config: CONFIG },
+      { timezone: TZ, config: blockedSecondary },
+      [comboBooking]
+    );
+    expect(stranded.map((s) => s.reason)).toEqual(["table_blocked"]);
+  });
+
+  it("ignores a combination booking whose secondary member table was already blocked before the change", () => {
+    const blockedSecondary: AvailabilityConfigV2 = {
+      ...CONFIG,
+      availabilityBlocks: [
+        {
+          id: "blk-t2",
+          targetKind: "table",
+          tableIds: ["t-2"],
+          startsOn: "2026-11-06",
+          endsOn: "2026-11-06",
+          repeatWeekdays: [],
+          excludedDates: [],
+          window: null,
+          source: "manual",
+        },
+      ],
+    };
+    const comboBooking = { ...BOOKING, tableId: "t-1", occupiedTableIds: ["t-1", "t-2"] };
+
+    expect(
+      findStrandedReservationsV2(
+        { timezone: TZ, config: blockedSecondary },
+        { timezone: TZ, config: blockedSecondary },
+        [comboBooking]
+      )
+    ).toEqual([]);
+  });
+});
+
+describe("futureBookings", () => {
+  it("selects combination members and returns occupiedTableIds", async () => {
+    const findMany = vi.fn().mockResolvedValueOnce([
+      {
+        id: "res-combo",
+        tableId: "t-1",
+        startTime: new Date("2026-11-07T03:00:00.000Z"),
+        partySize: 6,
+        date: new Date("2026-11-06T00:00:00.000Z"),
+        guestName: "Rivera",
+        combination: { members: [{ tableId: "t-1" }, { tableId: "t-2" }] },
+      },
+    ]);
+
+    const result = await futureBookings(
+      { reservation: { findMany } } as never,
+      "venue-1",
+      "2026-11-06",
+      new Date("2026-11-06T12:00:00.000Z")
+    );
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          combination: { select: { members: { select: { tableId: true } } } },
+        }),
+      })
+    );
+    expect(result).toEqual([
+      {
+        id: "res-combo",
+        tableId: "t-1",
+        startTime: new Date("2026-11-07T03:00:00.000Z"),
+        partySize: 6,
+        date: new Date("2026-11-06T00:00:00.000Z"),
+        guestName: "Rivera",
+        occupiedTableIds: ["t-1", "t-2"],
+      },
+    ]);
   });
 });
 

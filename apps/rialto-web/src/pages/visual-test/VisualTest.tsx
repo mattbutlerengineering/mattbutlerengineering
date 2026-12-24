@@ -6,7 +6,7 @@
  * This page is only used in dev/test — not included in production builds.
  */
 
-import { Divider, Text } from "@mattbutlerengineering/rialto";
+import { Divider, Heading, Text } from "@mattbutlerengineering/rialto";
 import { DarkModeSection } from "./DarkModeSection";
 import { DisplaySections } from "./DisplaySections";
 import { FeedbackOverlaySections } from "./FeedbackOverlaySections";
@@ -18,7 +18,7 @@ import styles from "./VisualTest.module.css";
 export function VisualTest() {
   return (
     <div className={styles.page}>
-      <Text variant="display">Visual Test Harness</Text>
+      <Heading level={1}>Visual Test Harness</Heading>
       <Text variant="caption" color="secondary">
         Stable rendering of core components for screenshot regression tests.
       </Text>

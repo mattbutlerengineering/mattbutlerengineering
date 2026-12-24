@@ -373,4 +373,67 @@ describe("PromptBar", () => {
 
     expect((textarea as HTMLTextAreaElement).value).toBe("B draft");
   });
+
+  it("steps backward and forward through multiple history entries with ArrowUp and ArrowDown", () => {
+    const onSubmit = vi.fn();
+    render(<PromptBar {...defaultProps} onSubmit={onSubmit} />);
+    const textarea = screen.getByRole("textbox", { name: /prompt input/i }) as HTMLTextAreaElement;
+
+    for (const prompt of ["First prompt", "Second prompt", "Third prompt"]) {
+      fireEvent.change(textarea, { target: { value: prompt } });
+      fireEvent.keyDown(textarea, { key: "Enter" });
+    }
+
+    fireEvent.keyDown(textarea, { key: "ArrowUp" });
+    expect(textarea.value).toBe("Third prompt");
+
+    fireEvent.keyDown(textarea, { key: "ArrowUp" });
+    expect(textarea.value).toBe("Second prompt");
+
+    fireEvent.keyDown(textarea, { key: "ArrowUp" });
+    expect(textarea.value).toBe("First prompt");
+
+    // Clamped at oldest entry.
+    fireEvent.keyDown(textarea, { key: "ArrowUp" });
+    expect(textarea.value).toBe("First prompt");
+
+    fireEvent.keyDown(textarea, { key: "ArrowDown" });
+    expect(textarea.value).toBe("Second prompt");
+
+    fireEvent.keyDown(textarea, { key: "ArrowDown" });
+    expect(textarea.value).toBe("Third prompt");
+
+    fireEvent.keyDown(textarea, { key: "ArrowDown" });
+    expect(textarea.value).toBe("");
+  });
+
+  it("exits history recall after editing so ArrowUp does not clobber the user's draft", () => {
+    const onSubmit = vi.fn();
+    render(<PromptBar {...defaultProps} onSubmit={onSubmit} />);
+    const textarea = screen.getByRole("textbox", { name: /prompt input/i }) as HTMLTextAreaElement;
+
+    for (const prompt of ["First", "Second"]) {
+      fireEvent.change(textarea, { target: { value: prompt } });
+      fireEvent.keyDown(textarea, { key: "Enter" });
+    }
+
+    fireEvent.keyDown(textarea, { key: "ArrowUp" });
+    expect(textarea.value).toBe("Second");
+
+    fireEvent.change(textarea, { target: { value: "Second edited" } });
+    fireEvent.keyDown(textarea, { key: "ArrowUp" });
+    expect(textarea.value).toBe("Second edited");
+  });
+
+  it("does not submit or cancel Enter during IME composition", () => {
+    const onSubmit = vi.fn();
+    render(<PromptBar {...defaultProps} onSubmit={onSubmit} />);
+    const textarea = screen.getByRole("textbox", { name: /prompt input/i });
+
+    fireEvent.change(textarea, { target: { value: "にほん" } });
+    const notCanceled = fireEvent.keyDown(textarea, { key: "Enter", isComposing: true });
+
+    expect(notCanceled).toBe(true);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
 });

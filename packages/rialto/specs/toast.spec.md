@@ -31,13 +31,13 @@ Both `aria-live` regions are always mounted — screen readers only register liv
 
 ## States
 
-| State           | Description                                     | Prop/Trigger                        |
-| --------------- | ----------------------------------------------- | ----------------------------------- |
-| Appearing       | Slides in from inline-end (x: 80 → 0), fades in | `toast()` call                      |
-| Visible         | Resting with countdown bar animating            | After appear                        |
-| Auto-dismissing | Removed after duration (default 4000ms)         | Timer expiry                        |
-| Manual dismiss  | Removed immediately                             | Close button click or `dismiss(id)` |
-| Persistent      | No countdown bar, no auto-dismiss               | `duration: 0`                       |
+| State           | Description                                                 | Prop/Trigger                        |
+| --------------- | ----------------------------------------------------------- | ----------------------------------- |
+| Appearing       | Slides in from inline-end (x: 80 → 0), fades in             | `toast()` call                      |
+| Visible         | Resting with countdown bar animating                        | After appear                        |
+| Auto-dismissing | Removed after duration (default 4000ms, 8000ms for `error`) | Timer expiry                        |
+| Manual dismiss  | Removed immediately                                         | Close button click or `dismiss(id)` |
+| Persistent      | No countdown bar, no auto-dismiss                           | `duration: 0`                       |
 
 ## Design Tokens Used
 
@@ -63,7 +63,7 @@ toast({
   title: string;                              // Required
   description?: string;
   variant?: "default" | "success" | "error" | "accent";
-  duration?: number;                          // ms, default 4000; 0 = no auto-dismiss
+  duration?: number;                          // ms, default 4000 (8000 for error); 0 = no auto-dismiss
 });
 
 // Dismiss programmatically
@@ -80,12 +80,12 @@ dismiss(id: string);
 
 ### ToastInput shape (passed to `toast()`)
 
-| Field         | Type                                            | Default     | Required | Description                                   |
-| ------------- | ----------------------------------------------- | ----------- | -------- | --------------------------------------------- |
-| `title`       | `string`                                        | —           | Yes      | Notification heading                          |
-| `description` | `string`                                        | `undefined` | No       | Supporting detail text                        |
-| `variant`     | `"default" \| "success" \| "error" \| "accent"` | `"default"` | No       | Visual treatment and aria-live routing        |
-| `duration`    | `number`                                        | `4000`      | No       | Auto-dismiss in ms. `0` = manual dismiss only |
+| Field         | Type                                            | Default                     | Required | Description                                   |
+| ------------- | ----------------------------------------------- | --------------------------- | -------- | --------------------------------------------- |
+| `title`       | `string`                                        | —                           | Yes      | Notification heading                          |
+| `description` | `string`                                        | `undefined`                 | No       | Supporting detail text                        |
+| `variant`     | `"default" \| "success" \| "error" \| "accent"` | `"default"`                 | No       | Visual treatment and aria-live routing        |
+| `duration`    | `number`                                        | `4000` (`8000` for `error`) | No       | Auto-dismiss in ms. `0` = manual dismiss only |
 
 ## Accessibility
 

@@ -1,8 +1,20 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 
 export function useCopyToClipboard() {
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, []);
 
   const copy = useCallback(async (text: string): Promise<boolean> => {
     if (timerRef.current) {
@@ -20,6 +32,8 @@ export function useCopyToClipboard() {
     } catch {
       window.prompt("Copy to clipboard:", text);
     }
+
+    if (!mountedRef.current) return succeeded;
 
     setCopied(true);
     timerRef.current = setTimeout(() => {

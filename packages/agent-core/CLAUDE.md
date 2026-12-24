@@ -15,19 +15,7 @@ All gates must pass for a non-draft PR. Failure at any gate produces a draft PR.
 3. **LLM evaluation** — Haiku judges whether the diff addresses the task (skipped for <50-line diffs with passing tests, dep bumps, or test-only changes)
 4. **Security review** — AI scans diff for hardcoded secrets, XSS, SQLi, a11y issues
 
-Gate implementation lives in `src/gates/` (individual gate modules) and `src/phases/` (pipeline phase orchestration). Key gate/phase modules:
-
-| Module                          | Responsibility                                     |
-| ------------------------------- | -------------------------------------------------- |
-| `gate-runner.ts`                | Runs all gates in sequence; aggregates results     |
-| `gates/llm-evaluation-gate.ts`  | LLM-as-judge gate implementation                   |
-| `gates/security-review-gate.ts` | AI security review gate implementation             |
-| `gates/static-analysis-gate.ts` | Fast regex static analysis gate implementation     |
-| `phases/verification-phase.ts`  | Turborepo lint/typecheck/test verification phase   |
-| `phases/feedback-phase.ts`      | Post-merge CI polling and auto-fix phase           |
-| `phases/publish-phase.ts`       | PR creation and publish phase                      |
-| `phases/query-phase.ts`         | Claude SDK query phase with stuck detection        |
-| `phases/worktree-phase.ts`      | Worktree lifecycle (create, commit, push, cleanup) |
+Gate implementation lives in `src/gates/` and `src/phases/` (`gate-runner.ts` orchestrates). Module table: [docs/reference.md § Gate & Phase Modules](./docs/reference.md#gate--phase-modules).
 
 ## Tool Permissions
 
@@ -94,25 +82,7 @@ After PR creation, if `feedbackLoop.enabled`:
 
 ## Testing Patterns
 
-Tests use vitest. Key mocking patterns:
-
-```typescript
-// Mock the Claude Agent SDK
-vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
-  query: vi.fn(() => mockAsyncIterable(messages)),
-}));
-
-// Mock child_process for git/gh commands
-vi.mock("node:child_process", () => ({
-  execFile: vi.fn((cmd, args, opts, cb) => cb(null, { stdout: "", stderr: "" })),
-}));
-
-// Test stuck detector by feeding sequences of SDK messages
-const detector = createStuckDetector({ repeatedActionThreshold: 3 });
-const result = detector.ingest(buildAssistantMessage(toolUse));
-```
-
-Run tests: `pnpm test` (or `pnpm test:watch` during development).
+Tests use vitest (`pnpm test`, `pnpm test:watch`). Mocking examples (Claude SDK, `node:child_process`, stuck detector): [docs/reference.md § Testing Patterns](./docs/reference.md#testing-patterns).
 
 ## Environment Variables
 

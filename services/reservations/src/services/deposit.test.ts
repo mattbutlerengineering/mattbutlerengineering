@@ -11,7 +11,9 @@ const { mockDepositDb, mockGuestDb, mockEventDb } = vi.hoisted(() => ({
   },
   mockGuestDb: {
     findUnique: vi.fn(),
+    findFirst: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(),
   },
 }));
 
@@ -2322,6 +2324,26 @@ describe("DepositService", () => {
     });
   });
 
+  describe("findGuestStripeCustomer", () => {
+    it("scopes guestId lookup explicitly by venueId", async () => {
+      mockGuestDb.findFirst.mockResolvedValueOnce({
+        id: "guest-1",
+        stripeCustomerId: "cus_1",
+      });
+
+      const result = await depositService.findGuestStripeCustomer("venue-1", {
+        guestId: "guest-1",
+      });
+
+      expect(result).toEqual({ guestId: "guest-1", stripeCustomerId: "cus_1" });
+      expect(mockGuestDb.findFirst).toHaveBeenCalledWith({
+        where: { id: "guest-1", venueId: "venue-1" },
+        select: { id: true, stripeCustomerId: true },
+      });
+      expect(mockGuestDb.findUnique).not.toHaveBeenCalled();
+    });
+  });
+
   describe("ensureStripeCustomer", () => {
     it("guest with existing stripeCustomerId returns it directly without calling stripe.createCustomer", async () => {
       const guestWithCustomerId = {
@@ -2338,7 +2360,7 @@ describe("DepositService", () => {
 
       expect(result).toBe("cus_existing_123");
       expect(mockStripe.createCustomer).not.toHaveBeenCalled();
-      expect(mockGuestDb.update).not.toHaveBeenCalled();
+      expect(mockGuestDb.updateMany).not.toHaveBeenCalled();
     });
 
     it("guest with no stripeCustomerId creates a new Stripe customer with email, name, and guestId metadata", async () => {
@@ -2350,10 +2372,7 @@ describe("DepositService", () => {
       mockStripe.createCustomer.mockResolvedValueOnce({
         id: "cus_new_456",
       });
-      mockGuestDb.update.mockResolvedValueOnce({
-        id: "guest-123",
-        stripeCustomerId: "cus_new_456",
-      });
+      mockGuestDb.updateMany.mockResolvedValueOnce({ count: 1 });
 
       const result = await depositService.ensureStripeCustomer(
         "guest-123",
@@ -2366,22 +2385,39 @@ describe("DepositService", () => {
         name: "Test Guest",
         metadata: { guestId: "guest-123" },
       });
-      expect(mockGuestDb.update).toHaveBeenCalledWith({
-        where: { id: "guest-123" },
+      expect(mockGuestDb.updateMany).toHaveBeenCalledWith({
+        where: { id: "guest-123", stripeCustomerId: null },
         data: { stripeCustomerId: "cus_new_456" },
       });
       expect(result).toBe("cus_new_456");
     });
 
+    it("returns the concurrently linked Stripe customer ID when CAS loses a race", async () => {
+      mockGuestDb.findUnique
+        .mockResolvedValueOnce({ id: "guest-123", stripeCustomerId: null })
+        .mockResolvedValueOnce({ stripeCustomerId: "cus_winner" });
+      mockStripe.createCustomer.mockResolvedValueOnce({ id: "cus_loser" });
+      mockGuestDb.updateMany.mockResolvedValueOnce({ count: 0 });
+
+      const result = await depositService.ensureStripeCustomer(
+        "guest-123",
+        "test@example.com",
+        "Test Guest"
+      );
+
+      expect(mockGuestDb.updateMany).toHaveBeenCalledWith({
+        where: { id: "guest-123", stripeCustomerId: null },
+        data: { stripeCustomerId: "cus_loser" },
+      });
+      expect(result).toBe("cus_winner");
+    });
+
     it("guest not found falls through to create-customer path without throwing", async () => {
-      mockGuestDb.findUnique.mockResolvedValueOnce(null);
+      mockGuestDb.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
       mockStripe.createCustomer.mockResolvedValueOnce({
         id: "cus_new_789",
       });
-      mockGuestDb.update.mockResolvedValueOnce({
-        id: "guest-not-found",
-        stripeCustomerId: "cus_new_789",
-      });
+      mockGuestDb.updateMany.mockResolvedValueOnce({ count: 0 });
 
       const result = await depositService.ensureStripeCustomer(
         "guest-not-found",
@@ -2394,8 +2430,8 @@ describe("DepositService", () => {
         name: "New Guest",
         metadata: { guestId: "guest-not-found" },
       });
-      expect(mockGuestDb.update).toHaveBeenCalledWith({
-        where: { id: "guest-not-found" },
+      expect(mockGuestDb.updateMany).toHaveBeenCalledWith({
+        where: { id: "guest-not-found", stripeCustomerId: null },
         data: { stripeCustomerId: "cus_new_789" },
       });
       expect(result).toBe("cus_new_789");
@@ -2410,10 +2446,7 @@ describe("DepositService", () => {
       mockStripe.createCustomer.mockResolvedValueOnce({
         id: "cus_minimal_111",
       });
-      mockGuestDb.update.mockResolvedValueOnce({
-        id: "guest-minimal",
-        stripeCustomerId: "cus_minimal_111",
-      });
+      mockGuestDb.updateMany.mockResolvedValueOnce({ count: 1 });
 
       const result = await depositService.ensureStripeCustomer("guest-minimal");
 

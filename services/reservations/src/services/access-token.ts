@@ -55,29 +55,36 @@ export function createAccessTokenService(
     /** Mints a token; the plaintext in the result is never retrievable again. */
     async mint(userSub: string, input: CreateAccessTokenRequest): Promise<MintedAccessToken> {
       const at = now();
-      const active = await client.personalAccessToken.count({
-        where: {
-          userSub,
-          revokedAt: null,
-          OR: [{ expiresAt: null }, { expiresAt: { gt: at } }],
-        },
-      });
-      if (active >= ACCESS_TOKEN_MAX_ACTIVE) throw new TooManyAccessTokensError();
+      const lockKey = `access_token_mint:${userSub}`;
+      return client.$transaction(async (tx) => {
+        // Serialize concurrent mints for the same user so parallel requests
+        // cannot bypass ACCESS_TOKEN_MAX_ACTIVE via a count-then-insert TOCTOU.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey})::bigint)`;
 
-      const token = `${TOKEN_PREFIX}${randomBytes(32).toString("base64url")}`;
-      const row = await client.personalAccessToken.create({
-        data: {
-          userSub,
-          name: input.name,
-          tokenHash: hashAccessToken(token),
-          prefix: token.slice(0, DISPLAY_PREFIX_LENGTH),
-          canWrite: input.write === true,
-          expiresAt: input.expiresInDays
-            ? new Date(at.getTime() + input.expiresInDays * DAY_MS)
-            : null,
-        },
+        const active = await tx.personalAccessToken.count({
+          where: {
+            userSub,
+            revokedAt: null,
+            OR: [{ expiresAt: null }, { expiresAt: { gt: at } }],
+          },
+        });
+        if (active >= ACCESS_TOKEN_MAX_ACTIVE) throw new TooManyAccessTokensError();
+
+        const token = `${TOKEN_PREFIX}${randomBytes(32).toString("base64url")}`;
+        const row = await tx.personalAccessToken.create({
+          data: {
+            userSub,
+            name: input.name,
+            tokenHash: hashAccessToken(token),
+            prefix: token.slice(0, DISPLAY_PREFIX_LENGTH),
+            canWrite: input.write === true,
+            expiresAt: input.expiresInDays
+              ? new Date(at.getTime() + input.expiresInDays * DAY_MS)
+              : null,
+          },
+        });
+        return { ...toAccessToken(row), token };
       });
-      return { ...toAccessToken(row), token };
     },
 
     /** The caller's tokens that are not revoked, newest first. */

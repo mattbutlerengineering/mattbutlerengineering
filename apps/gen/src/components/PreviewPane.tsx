@@ -121,11 +121,15 @@ export function PreviewPane({
   const selectable = selectMode && !isStreaming;
   const specStats = useMemo(() => computeSpecStats(spec), [spec]);
 
-  function handleShare(id: string) {
-    const url = `${window.location.origin}/gen/s/${id}`;
-    void copyLink(url);
-    toast({ title: "Link copied!", variant: "success", duration: 2000 });
+  async function handleShare(id: string) {
     onShare(id);
+    const url = `${window.location.origin}/gen/s/${encodeURIComponent(id)}`;
+    const ok = await copyLink(url);
+    if (ok) {
+      toast({ title: "Link copied!", variant: "success", duration: 2000 });
+    } else {
+      toast({ title: "Could not copy link", variant: "error", duration: 3000 });
+    }
   }
 
   function handleDownload() {
@@ -133,10 +137,14 @@ export function PreviewPane({
     downloadJson(spec);
   }
 
-  function handleCopyJson() {
+  async function handleCopyJson() {
     if (!spec) return;
-    void copyJson(JSON.stringify(spec, null, 2));
-    toast({ title: "JSON copied to clipboard", variant: "success", duration: 2000 });
+    const ok = await copyJson(JSON.stringify(spec, null, 2));
+    if (ok) {
+      toast({ title: "JSON copied to clipboard", variant: "success", duration: 2000 });
+    } else {
+      toast({ title: "Could not copy JSON", variant: "error", duration: 3000 });
+    }
   }
 
   const showActionBar = activeSpecId !== null && !isStreaming;
@@ -163,7 +171,7 @@ export function PreviewPane({
     <section className={styles.pane}>
       {showActionBar ? (
         <div className={styles.actionBar}>
-          <Button variant="ghost" size="sm" onClick={() => handleShare(activeSpecId)}>
+          <Button variant="ghost" size="sm" onClick={() => void handleShare(activeSpecId)}>
             {copiedLink ? "Copied!" : "Share"}
           </Button>
           {isRefinementMode ? (
@@ -179,7 +187,7 @@ export function PreviewPane({
           <Button variant="ghost" size="sm" onClick={handleDownload}>
             Download JSON
           </Button>
-          <Button variant="ghost" size="sm" onClick={handleCopyJson}>
+          <Button variant="ghost" size="sm" onClick={() => void handleCopyJson()}>
             <IconSwap stateKey={copiedJson ? "copied" : "copy"}>
               <Text as="span" aria-hidden="true">
                 {copiedJson ? "✓" : "⧉"}

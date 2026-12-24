@@ -97,6 +97,7 @@ export function createSessionLifecycleOrchestrator(
     // failure anywhere always resolves the session instead of leaving it
     // stranded in `pending` with no error signal (#2886).
     let controller: AbortController | undefined;
+    let acquired = false;
     // Set once runSession resolves. Distinguishes "the pipeline failed" from
     // "the pipeline succeeded but a later storage write threw" in the catch
     // below, so a storage hiccup after a genuine success never masquerades as
@@ -108,17 +109,22 @@ export function createSessionLifecycleOrchestrator(
       if (!session) return null;
 
       // Atomic check-and-reserve through the single gate (when provided).
-      if (concurrency && !concurrency.acquire(sessionId)) {
-        await store.updateStatus(sessionId, "failed", {
-          errors: [`Max concurrent sessions (${concurrency.limit}) reached`],
-        });
-        return null;
+      if (concurrency) {
+        if (!concurrency.acquire(sessionId)) {
+          await store.updateStatus(
+            sessionId,
+            "failed",
+            { errors: [`Max concurrent sessions (${concurrency.limit}) reached`] },
+            { fromStatus: ["pending"] }
+          );
+          return null;
+        }
+        acquired = true;
       }
 
+      await store.updateStatus(sessionId, "running");
       controller = new AbortController();
       activeControllers.set(sessionId, controller);
-
-      await store.updateStatus(sessionId, "running");
       await addEvent(sessionId, "session:start", { message: "Session execution started" });
 
       const onEvent = (event: SessionEvent): void => {
@@ -185,8 +191,12 @@ export function createSessionLifecycleOrchestrator(
       await addEvent(sessionId, "session:error", { message: errorMessage });
       return null;
     } finally {
-      activeControllers.delete(sessionId);
-      concurrency?.release(sessionId);
+      if (controller && activeControllers.get(sessionId) === controller) {
+        activeControllers.delete(sessionId);
+      }
+      if (acquired) {
+        concurrency?.release(sessionId);
+      }
     }
   }
 

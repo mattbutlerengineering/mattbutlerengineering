@@ -23,7 +23,7 @@ Default, hover, focus, selected and disabled. The panel content owns loading, er
 - Disabled tabs carry `aria-disabled` and are skipped by the arrow keys.
 - Focus ring from `--rialto-shadow-focus`. The indicator and the active tab both show selection, so colour is not the only cue.
 - Reduced motion: the indicator moves without the spring.
-- Touch target and announcements: none beyond the native selection announcement.
+- Touch target: tab triggers enforce `min-block-size: 44px` under `@media (pointer: coarse)` (ADR-054). Announcements: none beyond the native selection announcement.
 
 ## Consistency
 

@@ -31,6 +31,7 @@ export function QuickSetupCard({ onSave, errorMessage, onDirtyChange }: QuickSet
   const scopeId = useId();
   const [attempted, setAttempted] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const savingRef = useRef(false);
   const errorRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -40,16 +41,19 @@ export function QuickSetupCard({ onSave, errorMessage, onDirtyChange }: QuickSet
   const issues = attempted ? validateDraft(draft) : [];
 
   const save = async () => {
+    if (savingRef.current) return;
     const found = validateDraft(draft);
     setAttempted(true);
     if (found.length > 0) {
       focusFirstInvalid(found, scopeId);
       return;
     }
+    savingRef.current = true;
     setIsSaving(true);
     try {
       await onSave(draft);
     } finally {
+      savingRef.current = false;
       setIsSaving(false);
     }
   };

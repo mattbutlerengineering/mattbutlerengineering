@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Badge, Button, Card, Heading, Spinner, Text } from "@mattbutlerengineering/rialto";
+import { clampPercent, formatDate, formatRatio } from "../utils/formatters.js";
 import styles from "./AcmmPage.module.css";
 import { DashboardPurpose } from "../components/DashboardPurpose";
 
@@ -57,25 +58,14 @@ function criterionLabels(ids: readonly string[]): ReadonlyMap<string, string> {
   );
 }
 
-function formatPercent(value: number): string {
-  return `${(value * 100).toFixed(1)}%`;
-}
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
-
 /** Trims a gate's raw number to 2 decimal places without trailing zeros. */
 function formatGateNumber(n: number): string {
+  if (!Number.isFinite(n)) return "—";
   return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(2)));
 }
 
 function EvalsSummary({ behavioral }: { behavioral: RepoEntry["behavioral"] }) {
-  if (behavioral.evalsStale) {
+  if (behavioral.evalsStale || behavioral.evalPassRate === null) {
     return (
       <Text>
         Agent evals: not measured{" "}
@@ -88,7 +78,7 @@ function EvalsSummary({ behavioral }: { behavioral: RepoEntry["behavioral"] }) {
     : "";
   return (
     <Text>
-      Agent evals: {formatPercent(behavioral.evalPassRate ?? 0)} pass{measured}
+      Agent evals: {formatRatio(behavioral.evalPassRate)} pass{measured}
     </Text>
   );
 }
@@ -99,22 +89,24 @@ export function AcmmPage() {
   const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     async function load() {
       try {
-        const response = await fetch("/acmm-report.json");
+        const response = await fetch("/acmm-report.json", { signal: controller.signal });
         if (!response.ok) {
           throw new Error(`Failed to load report: ${response.status}`);
         }
         const data: AcmmReport = await response.json();
-        if (!cancelled) setReport(data);
+        if (!controller.signal.aborted) setReport(data);
       } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Unknown error");
+        if (!controller.signal.aborted) {
+          setError(err instanceof Error ? err.message : "Unknown error");
+        }
       }
     }
     void load();
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, []);
 
@@ -122,7 +114,9 @@ export function AcmmPage() {
     return (
       <div className={styles.container}>
         <Heading level={1}>ACMM Dashboard</Heading>
-        <Text className={styles.error}>Error loading report: {error}</Text>
+        <Text role="alert" className={styles.error}>
+          Error loading report: {error}
+        </Text>
       </div>
     );
   }
@@ -184,12 +178,12 @@ export function AcmmPage() {
             <Text>
               {repo.summary.detected}/{repo.summary.total} criteria
             </Text>
-            <Text>{formatPercent(repo.summary.coverage)}</Text>
+            <Text>{formatRatio(repo.summary.coverage)}</Text>
           </div>
           <div className={styles.progressTrack}>
             <div
               className={styles.progressFill}
-              style={{ width: `${repo.summary.coverage * 100}%` }}
+              style={{ width: `${clampPercent(repo.summary.coverage * 100)}%` }}
             />
           </div>
         </div>

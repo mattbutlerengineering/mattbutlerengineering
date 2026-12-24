@@ -1,7 +1,15 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { Banner, Button, Dialog, Toggle, Stack, Divider } from "@mattbutlerengineering/rialto";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Banner,
+  Button,
+  Dialog,
+  Toggle,
+  Stack,
+  Divider,
+  useMotionPreset,
+} from "@mattbutlerengineering/rialto";
 import { precision } from "@mattbutlerengineering/rialto/motion";
 import type { CookiePreferences } from "./useCookieConsent";
 import styles from "./CookieConsent.module.css";
@@ -21,7 +29,7 @@ export function CookieBanner({
   onRejectAll,
   onCustomize,
 }: CookieBannerProps) {
-  const shouldReduceMotion = useReducedMotion();
+  const { reduced: shouldReduceMotion } = useMotionPreset();
 
   return (
     <AnimatePresence>
@@ -31,7 +39,7 @@ export function CookieBanner({
           initial={shouldReduceMotion ? undefined : { opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           exit={shouldReduceMotion ? undefined : { opacity: 0, y: 16 }}
-          transition={precision}
+          transition={shouldReduceMotion ? { duration: 0 } : precision}
         >
           <Banner
             variant="info"
@@ -107,10 +115,30 @@ export function CookiePreferencesDialog({
   onSave,
   onRejectAll,
 }: CookiePreferencesDialogProps) {
-  const [draft, setDraft] = useState<CookiePreferences>(preferences);
+  const [edits, setEdits] = useState<{
+    base: CookiePreferences;
+    values: Partial<Omit<CookiePreferences, "essential">>;
+  }>({ base: preferences, values: {} });
+  if (!open && Object.keys(edits.values).length > 0) {
+    setEdits({ base: preferences, values: {} });
+  }
+  const currentEdits = edits.base === preferences ? edits.values : {};
+  const draft: CookiePreferences = {
+    ...preferences,
+    ...currentEdits,
+    essential: true,
+  };
 
   const handleToggle = (key: keyof Omit<CookiePreferences, "essential">) => {
-    setDraft((prev) => ({ ...prev, [key]: !prev[key] }));
+    setEdits({
+      base: preferences,
+      values: { ...currentEdits, [key]: !draft[key] },
+    });
+  };
+
+  const handleClose = () => {
+    setEdits({ base: preferences, values: {} });
+    onClose();
   };
 
   const handleSave = () => {
@@ -118,18 +146,20 @@ export function CookiePreferencesDialog({
       functional: draft.functional,
       marketing: draft.marketing,
     });
+    setEdits({ base: preferences, values: {} });
     onClose();
   };
 
   const handleReject = () => {
     onRejectAll();
+    setEdits({ base: preferences, values: {} });
     onClose();
   };
 
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={handleClose}
       title="Cookie Preferences"
       description="Choose which cookies you'd like to allow. Essential cookies cannot be disabled."
       footer={

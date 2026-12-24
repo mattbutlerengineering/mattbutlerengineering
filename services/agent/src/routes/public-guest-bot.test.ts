@@ -614,6 +614,84 @@ describe("POST /api/gen/public/venues/:slug/bot (#12949)", () => {
     });
     expect(res.statusCode).toBe(200);
   });
+
+  it("injects the venue-local current date into the system prompt and adds localTime to availability tool slots (#13615)", async () => {
+    vi.mocked(deps.fetchPublicVenue!).mockResolvedValueOnce({
+      id: "venue-1",
+      name: "The Oak Table",
+      slug: "the-oak",
+      ianaTimezone: "America/Los_Angeles",
+      operatingHours: null,
+      settings: { maxPartySize: 8 },
+    });
+    vi.mocked(deps.fetchPublicAvailability!).mockResolvedValueOnce({
+      slots: [{ time: "2026-12-25T03:00:00.000Z", available: true, tablesAvailable: 2 }],
+      offers: [{ time: "2026-12-25T04:30:00.000Z", available: true, tablesAvailable: 1 }],
+    });
+
+    let capturedSystem = "";
+    let capturedToolText = "";
+    generateTextFn.mockImplementationOnce(async (args: Record<string, unknown>) => {
+      capturedSystem = String(args.system ?? "");
+      const tools = args.tools as Record<
+        string,
+        { execute: (input: Record<string, unknown>) => Promise<unknown> }
+      >;
+      capturedToolText = String(
+        await tools.check_public_availability!.execute({ date: "2026-12-24", partySize: 2 })
+      );
+      return {
+        text: "We have 7:00 PM available.",
+        usage: { inputTokens: 100, outputTokens: 20 },
+        providerMetadata: {},
+      };
+    });
+
+    const res = await app.inject({
+      method: "POST",
+      url: BOT_URL("the-oak"),
+      payload: { messages: [{ role: "user", content: "Table for 2 tonight?" }] },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(capturedSystem).toMatch(/Today is [A-Za-z]+, \d{4}-\d{2}-\d{2}/);
+    expect(capturedToolText).toContain('"localTime":"19:00"');
+    expect(capturedToolText).toContain('"localTime":"20:30"');
+  });
+
+  it("attaches the allergen disclaimer for accented and localized ES/FR dietary queries (#13614)", async () => {
+    const prompts = [
+      "Soy alérgico al maní, ¿qué puedo comer?",
+      "¿Tienen opciones sin lácteos ni mariscos?",
+      "Je suis allergique aux noix et aux œufs.",
+      "Je suis céliaque.",
+      "Avez-vous un plat végétalien sans arachides ?",
+      "J'ai une intolérance au lactose.",
+    ];
+    for (const content of prompts) {
+      const res = await app.inject({
+        method: "POST",
+        url: BOT_URL("the-oak"),
+        payload: { messages: [{ role: "user", content }] },
+      });
+      expect(res.statusCode).toBe(200);
+      const body = res.json() as { allergenDisclaimer: string | null; reply: string };
+      expect(body.allergenDisclaimer, `missing disclaimer for: ${content}`).toBe(
+        PUBLIC_GUEST_BOT_ALLERGEN_DISCLAIMER
+      );
+      expect(body.reply).toContain(PUBLIC_GUEST_BOT_ALLERGEN_DISCLAIMER);
+    }
+
+    // Negative check: "table" / "available" / "possible" must NOT trigger allergen disclaimer.
+    const normalRes = await app.inject({
+      method: "POST",
+      url: BOT_URL("the-oak"),
+      payload: { messages: [{ role: "user", content: "Is a table available tonight?" }] },
+    });
+    expect(normalRes.statusCode).toBe(200);
+    expect(
+      (normalRes.json() as { allergenDisclaimer: string | null }).allergenDisclaimer
+    ).toBeNull();
+  });
 });
 
 describe("default upstream fetchers for publicGuestBotRoutes (#12949)", () => {

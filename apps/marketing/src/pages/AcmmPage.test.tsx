@@ -16,7 +16,11 @@ vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
   Card: ({ children, className }: any) => <div className={className}>{children}</div>,
   Heading: ({ children }: any) => <h2>{children}</h2>,
   Spinner: ({ size }: any) => <div data-testid="spinner" data-size={size} />,
-  Text: ({ children, className }: any) => <span className={className}>{children}</span>,
+  Text: ({ children, className, role }: any) => (
+    <span className={className} role={role}>
+      {children}
+    </span>
+  ),
 }));
 
 vi.mock("./AcmmPage.module.css", () => ({
@@ -171,7 +175,11 @@ describe("AcmmPage", () => {
   it("fetches /acmm-report.json", async () => {
     mockFetch.mockResolvedValue({ ok: true, json: async () => STALE_EVALS_REPORT });
     render(<AcmmPage />);
-    await waitFor(() => expect(mockFetch).toHaveBeenCalledWith("/acmm-report.json"));
+    await waitFor(() =>
+      expect(mockFetch).toHaveBeenCalledWith("/acmm-report.json", {
+        signal: expect.any(AbortSignal),
+      })
+    );
   });
 
   it("renders the repo level badge, level name, and role", async () => {
@@ -416,5 +424,139 @@ describe("AcmmPage", () => {
       const link = screen.getByText("View raw JSON");
       expect(link).toHaveAttribute("href", "/acmm-report.json");
     });
+  });
+
+  it("renders 'not measured yet' instead of '0.0% pass' when evalPassRate is null and evalsStale is false", async () => {
+    const nullRateReport = {
+      ...STALE_EVALS_REPORT,
+      repo: {
+        ...STALE_EVALS_REPORT.repo,
+        behavioral: {
+          ...STALE_EVALS_REPORT.repo.behavioral,
+          evalPassRate: null,
+          evalsStale: false,
+          evalsLastRun: null,
+        },
+      },
+    };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => nullRateReport });
+    render(<AcmmPage />);
+    await waitFor(() => {
+      expect(screen.getByText("Agent evals: not measured yet")).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/0\.0% pass/)).not.toBeInTheDocument();
+  });
+
+  it("renders 'not measured since <date>' instead of '0.0% pass' when evalPassRate is null with a lastRun date", async () => {
+    const nullRateDatedReport = {
+      ...STALE_EVALS_REPORT,
+      repo: {
+        ...STALE_EVALS_REPORT.repo,
+        behavioral: {
+          ...STALE_EVALS_REPORT.repo.behavioral,
+          evalPassRate: null,
+          evalsStale: false,
+          evalsLastRun: "2026-05-10T12:00:00.000Z",
+        },
+      },
+    };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => nullRateDatedReport });
+    render(<AcmmPage />);
+    await waitFor(() => {
+      expect(screen.getByText("Agent evals: not measured since May 10, 2026")).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/0\.0% pass/)).not.toBeInTheDocument();
+  });
+
+  it("clamps coverage progress bar width to [0%, 100%] and handles NaN", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ...STALE_EVALS_REPORT,
+        repo: {
+          ...STALE_EVALS_REPORT.repo,
+          summary: { detected: 15, total: 10, coverage: 1.5 },
+        },
+      }),
+    });
+    const { container, unmount } = render(<AcmmPage />);
+    await waitFor(() => screen.getByText("15/10 criteria"));
+    expect(container.querySelector(".progressFill")).toHaveStyle({ width: "100%" });
+    unmount();
+
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ...STALE_EVALS_REPORT,
+        repo: {
+          ...STALE_EVALS_REPORT.repo,
+          summary: { detected: 0, total: 0, coverage: Number.NaN },
+        },
+      }),
+    });
+    const second = render(<AcmmPage />);
+    await waitFor(() => screen.getByText("0/0 criteria"));
+    expect(second.container.querySelector(".progressFill")).toHaveStyle({ width: "0%" });
+  });
+
+  it('announces load errors with role="alert"', async () => {
+    mockFetch.mockRejectedValue(new Error("Network error"));
+    render(<AcmmPage />);
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(/Error loading report.*Network error/);
+    });
+  });
+
+  it("aborts the in-flight report fetch on unmount", () => {
+    let capturedSignal: AbortSignal | undefined;
+    mockFetch.mockImplementation((_url: string, init?: RequestInit) => {
+      capturedSignal = init?.signal as AbortSignal | undefined;
+      return new Promise(() => {});
+    });
+    const { unmount } = render(<AcmmPage />);
+    expect(capturedSignal?.aborted).toBe(false);
+    unmount();
+    expect(capturedSignal?.aborted).toBe(true);
+  });
+
+  it("renders fallback placeholders for malformed dates and non-finite metrics instead of Invalid Date or NaN", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ...STALE_EVALS_REPORT,
+        repo: {
+          ...STALE_EVALS_REPORT.repo,
+          lastRun: "not-a-date",
+          summary: { detected: 0, total: 0, coverage: Number.NaN },
+          behavioral: {
+            ...STALE_EVALS_REPORT.repo.behavioral,
+            evalsLastRun: "bad-date",
+          },
+          behavioralGates: [
+            {
+              level: 3,
+              name: "ci-flake-rate",
+              passed: false,
+              value: Number.NaN,
+              threshold: Number.POSITIVE_INFINITY,
+              unverifiable: false,
+            },
+          ],
+        },
+      }),
+    });
+    render(<AcmmPage />);
+    await waitFor(() => {
+      expect(screen.getByText(/Audited Unknown/)).toBeInTheDocument();
+      expect(screen.getByText(/Agent evals: not measured since Unknown/)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /criteria/i }));
+    await waitFor(() => {
+      expect(screen.getByText("— / —")).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/Invalid Date/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/NaN/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Infinity/)).not.toBeInTheDocument();
   });
 });

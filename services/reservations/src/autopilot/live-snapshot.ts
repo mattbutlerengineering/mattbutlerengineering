@@ -25,6 +25,7 @@ export interface LiveReservation {
   id: string;
   status: ReservationStatus;
   tableId: string;
+  occupiedTableIds?: readonly string[];
   partySize: number;
   startTime: Instant;
   endTime: Instant;
@@ -72,12 +73,15 @@ const toMs = (t: Instant): number => (t instanceof Date ? t.getTime() : Date.par
  */
 function phaseOf(
   r: LiveReservation,
-  table: LiveTable | undefined,
+  byId: ReadonlyMap<string, LiveTable>,
   nowMs: number,
   arrived: ReadonlySet<string>
 ): ReservationPhase {
   if (DONE_STATUSES.has(r.status)) return "done";
-  if (table?.status === "OCCUPIED" && toMs(r.startTime) <= nowMs) return "seated";
+  const tableIds = r.occupiedTableIds?.length ? r.occupiedTableIds : [r.tableId];
+  if (toMs(r.startTime) <= nowMs && tableIds.some((id) => byId.get(id)?.status === "OCCUPIED")) {
+    return "seated";
+  }
   return arrived.has(r.id) ? "arrived" : "booked";
 }
 
@@ -116,7 +120,8 @@ export function buildLiveSnapshot(input: LiveSnapshotInput): LiveSnapshot {
     id: r.id,
     partySize: r.partySize,
     tableId: r.tableId,
-    phase: phaseOf(r, byId.get(r.tableId), nowMs, arrived),
+    phase: phaseOf(r, byId, nowMs, arrived),
+    ...(r.occupiedTableIds?.length ? { occupiedTableIds: r.occupiedTableIds } : {}),
     ...(r.guestName ? { label: r.guestName } : {}),
   }));
   return { at: 0, state: { tables, reservations, waitlist: mapWaitlist(input.waitlist, nowMs) } };

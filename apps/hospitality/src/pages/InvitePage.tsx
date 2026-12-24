@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -98,6 +98,13 @@ function InvitePageContent() {
   const [firstName, setFirstName] = useState("");
   const [message, setMessage] = useState<{ kind: "error" | "success"; text: string } | null>(null);
   const [reveal] = useState(() => (prefersReducedMotion() ? "static" : "animated"));
+  const submittingRef = useRef(false);
+  const [prevToken, setPrevToken] = useState(token);
+  if (token !== prevToken) {
+    setPrevToken(token);
+    setFirstName("");
+    setMessage(null);
+  }
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey,
@@ -144,6 +151,9 @@ function InvitePageContent() {
         text: status === 409 ? t("invite.full") : t("invite.error"),
       });
     },
+    onSettled: () => {
+      submittingRef.current = false;
+    },
   });
 
   useDocumentTitle(
@@ -151,11 +161,13 @@ function InvitePageContent() {
   );
 
   const submit = (status: InviteRsvp["status"]) => {
+    if (submittingRef.current) return;
     const name = firstName.trim();
     if (!name) {
       setMessage({ kind: "error", text: t("invite.firstNameRequired") });
       return;
     }
+    submittingRef.current = true;
     setMessage(null);
     rsvp.mutate({ firstName: name, status });
   };

@@ -716,6 +716,7 @@ export const genAgentRoutes = createGenRoute({
           incognito: parsed.incognito,
           autonomy,
           codeModeEnabled: isCodeModeEnabled(),
+          hasVenue: Boolean(parsed.venueId),
         },
         steps
       );

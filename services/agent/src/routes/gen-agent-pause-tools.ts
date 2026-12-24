@@ -201,7 +201,7 @@ export async function namedTableIds(
   venueId: string,
   names: readonly string[]
 ): Promise<{ ids: string[]; names: string[] } | { error: string }> {
-  const { data } = await api.tables.list({ venueId, limit: TABLES_LIMIT });
+  const { data } = await api.tables.list({ venueId, limit: TABLES_LIMIT, activeOnly: true });
   const found = new Map<string, string>();
   for (const name of names) {
     const resolved = resolveTable(data, name);

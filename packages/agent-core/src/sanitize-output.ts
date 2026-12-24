@@ -70,7 +70,9 @@ export function sanitizeStreamChunk(chunk: string): string {
   // If nothing changed, return original to avoid unnecessary serialization churn
   if (!changed) return chunk;
 
-  return JSON.stringify(sanitized);
+  const leading = chunk.slice(0, chunk.indexOf("{"));
+  const trailing = chunk.slice(chunk.lastIndexOf("}") + 1);
+  return `${leading}${JSON.stringify(sanitized)}${trailing}`;
 }
 
 /**
@@ -113,6 +115,9 @@ function readableStreamFromAsyncIterable(iterable: AsyncIterable<string>): Reada
         return;
       }
       controller.enqueue(value);
+    },
+    async cancel() {
+      await iterator.return?.();
     },
   });
 }

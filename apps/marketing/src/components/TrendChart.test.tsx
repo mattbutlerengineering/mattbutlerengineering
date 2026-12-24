@@ -157,4 +157,96 @@ describe("TrendChart", () => {
     expect(cx).toBeGreaterThan(0);
     expect(cx).not.toBeNaN();
   });
+
+  it("renders finite coordinates when axis bounds are equal or inverted", () => {
+    for (const [min, max] of [
+      [0.5, 0.5],
+      [1, 0],
+    ] as const) {
+      const { container, unmount } = render(
+        <TrendChart
+          series={seriesFrom(CONSECUTIVE)}
+          min={min}
+          max={max}
+          formatValue={format}
+          valueHeader="Composite"
+          testId="qe-trend"
+        />
+      );
+
+      const dots = [...container.querySelectorAll('[data-testid="trend-dot"]')];
+      expect(dots).toHaveLength(3);
+      for (const dot of dots) {
+        expect(Number.isFinite(Number(dot.getAttribute("cx")))).toBe(true);
+        expect(Number.isFinite(Number(dot.getAttribute("cy")))).toBe(true);
+      }
+
+      const lines = [...container.querySelectorAll('[data-testid="trend-line"]')];
+      expect(lines).toHaveLength(1);
+      expect(lines[0]?.getAttribute("points")).not.toContain("NaN");
+      unmount();
+    }
+  });
+
+  it("renders finite x coordinates for series containing non-ISO dates", () => {
+    const { container } = renderChart([
+      { date: "2026-09-10", value: 0.5, note: null },
+      { date: "not-a-date", value: 0.6, note: null },
+      { date: "still-not-a-date", value: null, note: "bad_date" },
+      { date: "2026-09-12", value: 0.7, note: null },
+    ]);
+
+    const dots = [...container.querySelectorAll('[data-testid="trend-dot"]')];
+    expect(dots).toHaveLength(3);
+    for (const dot of dots) {
+      const cx = Number(dot.getAttribute("cx"));
+      expect(Number.isFinite(cx)).toBe(true);
+      expect(cx).toBeGreaterThanOrEqual(0);
+      expect(cx).toBeLessThanOrEqual(600);
+    }
+
+    const gaps = [...container.querySelectorAll('[data-testid="trend-gap"]')];
+    expect(gaps).toHaveLength(1);
+    const x1 = Number(gaps[0]?.getAttribute("x1"));
+    const x2 = Number(gaps[0]?.getAttribute("x2"));
+    expect(Number.isFinite(x1)).toBe(true);
+    expect(Number.isFinite(x2)).toBe(true);
+    expect(x1).toBeGreaterThanOrEqual(0);
+    expect(x1).toBeLessThanOrEqual(600);
+  });
+
+  it("treats non-finite point values as gaps in both the drawing and accessible table", () => {
+    const directSeries: TrendSeries = {
+      label: "Queue efficiency composite",
+      points: [
+        { date: "2026-09-16", value: 0.9, note: null },
+        { date: "2026-09-17", value: Number.NaN, note: null },
+        { date: "2026-09-18", value: Number.POSITIVE_INFINITY, note: "overflow" },
+        { date: "2026-09-19", value: 0.95, note: null },
+      ],
+      reported: 2,
+      missing: 2,
+      first: { date: "2026-09-16", value: 0.9 },
+      latest: { date: "2026-09-19", value: 0.95 },
+    };
+
+    const { container } = render(
+      <TrendChart
+        series={directSeries}
+        min={0}
+        max={1}
+        formatValue={format}
+        valueHeader="Composite"
+        testId="qe-trend"
+      />
+    );
+
+    expect(container.querySelectorAll('[data-testid="trend-dot"]')).toHaveLength(2);
+    expect(container.querySelectorAll('[data-testid="trend-gap"]')).toHaveLength(2);
+    expect(container.querySelectorAll('[data-testid="trend-line"]')).toHaveLength(0);
+
+    const table = screen.getByRole("table", { name: /by day/ });
+    expect(within(table).getByRole("cell", { name: "No data" })).toBeInTheDocument();
+    expect(within(table).getByRole("cell", { name: "No data (overflow)" })).toBeInTheDocument();
+  });
 });

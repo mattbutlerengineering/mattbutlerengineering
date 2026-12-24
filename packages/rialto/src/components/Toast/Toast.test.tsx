@@ -418,6 +418,27 @@ describe("ToastProvider", () => {
       });
       expect(results).toHaveNoViolations();
     });
+
+    it("hides decorative toast SVG icons from assistive tech", async () => {
+      const user = userEvent.setup();
+      for (const variant of ["success", "error", "accent"] as const) {
+        const { unmount } = render(
+          <ToastProvider>
+            <ToastTrigger title={`Toast ${variant}`} variant={variant} duration={0} />
+          </ToastProvider>
+        );
+        await user.click(screen.getByRole("button", { name: "Show Toast" }));
+        const dismiss = await screen.findByRole("button", { name: "Dismiss notification" });
+        const toastEl = dismiss.closest("[data-toast-id]") as HTMLElement;
+        const svgs = [...toastEl.querySelectorAll("svg")];
+        expect(svgs).toHaveLength(2);
+        for (const svg of svgs) {
+          expect(svg).toHaveAttribute("aria-hidden", "true");
+          expect(svg).toHaveAttribute("focusable", "false");
+        }
+        unmount();
+      }
+    });
   });
 
   describe("pause on hover and focus", () => {
@@ -435,7 +456,7 @@ describe("ToastProvider", () => {
     });
 
     async function showToast(props: React.ComponentProps<typeof ToastTrigger>) {
-      render(
+      const { unmount } = render(
         <>
           <ToastProvider>
             <ToastTrigger {...props} />
@@ -451,7 +472,12 @@ describe("ToastProvider", () => {
       const dismiss = screen.getByRole("button", { name: "Dismiss notification" });
       const toastEl = dismiss.closest("[data-toast-id]") as HTMLElement;
       expect(toastEl).not.toBeNull();
-      return { toastEl, dismiss, outside: screen.getByRole("button", { name: "Outside" }) };
+      return {
+        toastEl,
+        dismiss,
+        outside: screen.getByRole("button", { name: "Outside" }),
+        unmount,
+      };
     }
 
     it("auto-dismisses after duration when neither hovered nor focused", async () => {
@@ -566,6 +592,95 @@ describe("ToastProvider", () => {
         await vi.advanceTimersByTimeAsync(1);
       });
       expect(screen.queryByText("Both active")).not.toBeInTheDocument();
+    });
+
+    it("defaults error toasts to 8000ms and non-error toasts to 4000ms", async () => {
+      const errorToast = await showToast({ title: "Save error", variant: "error" });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(4000);
+      });
+      expect(screen.getByText("Save error")).toBeInTheDocument();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3999);
+      });
+      expect(screen.getByText("Save error")).toBeInTheDocument();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(screen.queryByText("Save error")).not.toBeInTheDocument();
+      errorToast.unmount();
+
+      await showToast({ title: "Saved ok", variant: "success" });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3999);
+      });
+      expect(screen.getByText("Saved ok")).toBeInTheDocument();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(screen.queryByText("Saved ok")).not.toBeInTheDocument();
+    });
+
+    it("respects explicit duration overrides on error toasts", async () => {
+      const shortToast = await showToast({
+        title: "Short error",
+        variant: "error",
+        duration: 2000,
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2000);
+      });
+      expect(screen.queryByText("Short error")).not.toBeInTheDocument();
+      shortToast.unmount();
+
+      await showToast({ title: "Sticky error", variant: "error", duration: 0 });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15000);
+      });
+      expect(screen.getByText("Sticky error")).toBeInTheDocument();
+    });
+
+    it("falls back to the variant default on negative or non-finite durations", async () => {
+      for (const badDuration of [-500, Number.NaN, Number.POSITIVE_INFINITY]) {
+        const { unmount } = await (async () => {
+          const result = render(
+            <ToastProvider>
+              <ToastTrigger title="Bad default" duration={badDuration} />
+            </ToastProvider>
+          );
+          await act(async () => {
+            fireEvent.click(screen.getByRole("button", { name: "Show Toast" }));
+            await Promise.resolve();
+            await Promise.resolve();
+          });
+          return result;
+        })();
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(4000);
+        });
+        expect(screen.queryByText("Bad default")).not.toBeInTheDocument();
+        unmount();
+
+        const errorResult = render(
+          <ToastProvider>
+            <ToastTrigger title="Bad error" variant="error" duration={badDuration} />
+          </ToastProvider>
+        );
+        await act(async () => {
+          fireEvent.click(screen.getByRole("button", { name: "Show Toast" }));
+          await Promise.resolve();
+          await Promise.resolve();
+        });
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(4000);
+        });
+        expect(screen.getByText("Bad error")).toBeInTheDocument();
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(4000);
+        });
+        expect(screen.queryByText("Bad error")).not.toBeInTheDocument();
+        errorResult.unmount();
+      }
     });
   });
 });

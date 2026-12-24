@@ -1,6 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
+import { Form } from "../Form/Form";
+import { FormField } from "../FormField/FormField";
 import { Slider } from "./Slider";
 
 describe("Slider", () => {
@@ -240,6 +242,81 @@ describe("Slider", () => {
     });
   });
 
+  describe("RTL and zero-width track", () => {
+    it("mirrors pointer drag values in RTL", () => {
+      const onChange = vi.fn();
+      render(
+        <div dir="rtl">
+          <Slider label="Volume" min={0} max={100} value={50} onChange={onChange} />
+        </div>
+      );
+      const trackArea = screen.getByRole("slider").parentElement as HTMLElement;
+      trackArea.setPointerCapture = vi.fn();
+      vi.spyOn(trackArea, "getBoundingClientRect").mockReturnValue({
+        left: 0,
+        width: 200,
+        right: 200,
+        top: 0,
+        bottom: 32,
+        height: 32,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      });
+
+      fireEvent.pointerDown(trackArea, { clientX: 40, pointerId: 1 });
+      expect(onChange).toHaveBeenLastCalledWith(80);
+
+      fireEvent.pointerDown(trackArea, { clientX: 160, pointerId: 1 });
+      expect(onChange).toHaveBeenLastCalledWith(20);
+    });
+
+    it("ignores pointer drag when track width is zero instead of emitting NaN", () => {
+      const onChange = vi.fn();
+      render(<Slider label="Volume" min={0} max={100} value={50} onChange={onChange} />);
+      const trackArea = screen.getByRole("slider").parentElement as HTMLElement;
+      trackArea.setPointerCapture = vi.fn();
+      vi.spyOn(trackArea, "getBoundingClientRect").mockReturnValue({
+        left: 0,
+        width: 0,
+        right: 0,
+        top: 0,
+        bottom: 32,
+        height: 32,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      });
+
+      fireEvent.pointerDown(trackArea, { clientX: 50, pointerId: 1 });
+      expect(onChange).toHaveBeenCalledWith(50);
+    });
+
+    it("mirrors ArrowLeft and ArrowRight in RTL while keeping ArrowUp and ArrowDown unchanged", async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <div dir="rtl">
+          <Slider label="Volume" min={0} max={100} step={5} value={50} onChange={onChange} />
+        </div>
+      );
+      const slider = screen.getByRole("slider");
+      slider.focus();
+
+      await user.keyboard("{ArrowLeft}");
+      expect(onChange).toHaveBeenLastCalledWith(55);
+
+      await user.keyboard("{ArrowRight}");
+      expect(onChange).toHaveBeenLastCalledWith(45);
+
+      await user.keyboard("{ArrowUp}");
+      expect(onChange).toHaveBeenLastCalledWith(55);
+
+      await user.keyboard("{ArrowDown}");
+      expect(onChange).toHaveBeenLastCalledWith(45);
+    });
+  });
+
   describe("accessibility", () => {
     it("has no a11y violations", async () => {
       const { container } = render(
@@ -254,5 +331,171 @@ describe("Slider", () => {
   it("does not emit 'undefined' in wrapper className", () => {
     const { container } = render(<Slider label="Volume" />);
     expect(container.firstElementChild?.className).not.toMatch(/undefined/);
+  });
+
+  describe("form field parity", () => {
+    it("associates <label htmlFor> with id and forwards name", () => {
+      render(<Slider id="cap" name="spendCap" label="Spend cap" />);
+      const slider = screen.getByLabelText("Spend cap");
+      expect(slider).toHaveAttribute("type", "range");
+      expect(slider).toHaveAttribute("id", "cap");
+      expect(slider).toHaveAttribute("name", "spendCap");
+    });
+
+    it("wires hint via aria-describedby", () => {
+      render(<Slider label="Volume" hint="0 to 100%" />);
+      const slider = screen.getByLabelText("Volume");
+      const hintId = slider.getAttribute("aria-describedby");
+      expect(hintId).toBeTruthy();
+      expect(document.getElementById(hintId as string)).toHaveTextContent("0 to 100%");
+    });
+
+    it("sets aria-invalid, alert role, aria-describedby, and error class when error is true", () => {
+      const { container } = render(<Slider label="Volume" error hint="Must be at least 10" />);
+      const slider = screen.getByLabelText("Volume");
+      expect(slider).toHaveAttribute("aria-invalid", "true");
+      const alert = screen.getByRole("alert");
+      expect(alert).toHaveTextContent("Must be at least 10");
+      expect(slider).toHaveAttribute("aria-describedby", alert.id);
+      expect(container.firstElementChild?.className).toMatch(/error/);
+    });
+
+    it("renders required marker and sets required attribute", () => {
+      render(<Slider label="Volume" required />);
+      const slider = screen.getByRole("slider");
+      expect(slider).toHaveAttribute("required");
+      const marker = screen.getByText("*", { exact: false });
+      expect(marker).toHaveAttribute("aria-hidden", "true");
+    });
+
+    it("renders optional marker only when showOptional is true and required is false", () => {
+      const { rerender } = render(<Slider label="Volume" showOptional />);
+      expect(screen.getByText("(optional)")).toBeInTheDocument();
+
+      rerender(<Slider label="Volume" showOptional required />);
+      expect(screen.queryByText("(optional)")).not.toBeInTheDocument();
+      expect(screen.getByText("*", { exact: false })).toBeInTheDocument();
+    });
+
+    it("integrates with Form and FormField without duplicating role=alert", async () => {
+      const user = userEvent.setup();
+      const onValidSubmit = vi.fn();
+      render(
+        <Form onValidSubmit={onValidSubmit}>
+          <FormField name="cap" validate={() => "Spend cap is required"}>
+            <Slider label="Spend cap" />
+          </FormField>
+          <button type="submit">Save</button>
+        </Form>
+      );
+
+      await user.click(screen.getByRole("button", { name: "Save" }));
+      expect(onValidSubmit).not.toHaveBeenCalled();
+
+      const slider = screen.getByLabelText("Spend cap");
+      expect(slider).toHaveAttribute("aria-invalid", "true");
+      const hintId = slider.getAttribute("aria-describedby");
+      expect(hintId).toBeTruthy();
+      const hintEl = document.getElementById(hintId as string);
+      expect(hintEl).toHaveTextContent("Spend cap is required");
+      expect(hintEl).not.toHaveAttribute("role", "alert");
+      expect(screen.getAllByText("Spend cap is required")).toHaveLength(2);
+    });
+
+    it("passes axe with required, error, hint, and showValue", async () => {
+      const { container } = render(
+        <Slider label="Spend cap" required error hint="Must be at least 25" showValue />
+      );
+      expect(
+        await axe(container, { rules: { "color-contrast": { enabled: false } } })
+      ).toHaveNoViolations();
+    });
+  });
+
+  describe("bounds, step, pointer lifecycle, and disabled guards", () => {
+    it("clamps visual percent to [0%, 100%] for out-of-range values and falls back to 0% when max <= min", () => {
+      const { container, rerender } = render(
+        <Slider aria-label="Degenerate" min={50} max={50} value={50} onChange={vi.fn()} />
+      );
+      const getFill = () => container.querySelector('[style*="width"]') as HTMLElement;
+      expect(getFill().style.width).toBe("0%");
+
+      rerender(<Slider aria-label="Degenerate" min={0} max={100} value={150} onChange={vi.fn()} />);
+      expect(getFill().style.width).toBe("100%");
+
+      rerender(<Slider aria-label="Degenerate" min={0} max={100} value={-20} onChange={vi.fn()} />);
+      expect(getFill().style.width).toBe("0%");
+
+      rerender(
+        <Slider aria-label="Degenerate" min={10} max={100} value={Number.NaN} onChange={vi.fn()} />
+      );
+      expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "10");
+      expect(getFill().style.width).toBe("0%");
+    });
+
+    it("does not overshoot max when (max - min) is not a multiple of step", async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <Slider aria-label="Stepped" min={0} max={8} step={3} value={6} onChange={onChange} />
+      );
+      screen.getByRole("slider").focus();
+      await user.keyboard("{End}");
+      expect(onChange).toHaveBeenCalledWith(8);
+    });
+
+    it("guards non-positive step without emitting NaN", async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <Slider aria-label="Bad step" min={0} max={100} step={0} value={50} onChange={onChange} />
+      );
+      screen.getByRole("slider").focus();
+      await user.keyboard("{End}");
+      expect(onChange).toHaveBeenLastCalledWith(100);
+      await user.keyboard("{ArrowRight}");
+      expect(onChange).toHaveBeenLastCalledWith(50);
+    });
+
+    it("clears dragging state on pointerCancel and lostPointerCapture", () => {
+      const { container } = render(
+        <Slider aria-label="Touch drag" min={0} max={100} defaultValue={50} />
+      );
+      const trackArea = screen.getByRole("slider").parentElement as HTMLElement;
+      trackArea.setPointerCapture = vi.fn();
+      vi.spyOn(trackArea, "getBoundingClientRect").mockReturnValue({
+        left: 0,
+        width: 200,
+        right: 200,
+        top: 0,
+        bottom: 32,
+        height: 32,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      });
+
+      fireEvent.pointerDown(trackArea, { clientX: 100, pointerId: 1 });
+      const knob = container.querySelector("[data-dragging]") as HTMLElement;
+      expect(knob).toHaveAttribute("data-dragging", "true");
+
+      fireEvent.pointerCancel(trackArea, { pointerId: 1 });
+      expect(knob).not.toHaveAttribute("data-dragging");
+
+      fireEvent.pointerDown(trackArea, { clientX: 100, pointerId: 2 });
+      expect(knob).toHaveAttribute("data-dragging", "true");
+
+      fireEvent.lostPointerCapture(trackArea, { pointerId: 2 });
+      expect(knob).not.toHaveAttribute("data-dragging");
+    });
+
+    it("ignores keydown events when disabled", () => {
+      const onChange = vi.fn();
+      render(
+        <Slider aria-label="Locked" min={0} max={100} value={50} disabled onChange={onChange} />
+      );
+      fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowRight" });
+      expect(onChange).not.toHaveBeenCalled();
+    });
   });
 });

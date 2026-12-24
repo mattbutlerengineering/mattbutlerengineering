@@ -31,6 +31,9 @@ export const FieldDescriptorSchema = z.object({
   value: z.unknown(),
   options: z.array(FieldOptionSchema).optional(),
   error: z.string().optional(),
+  min: z.number().optional(),
+  max: z.number().optional(),
+  step: z.number().optional(),
 });
 
 /** Stream event asking the user to confirm a write tool call; `fields` drives the editable proposal card. */

@@ -192,6 +192,40 @@ describe("StuckDetector", () => {
 
       expect(result).toBeNull();
     });
+
+    it("does not classify tool_result blocks with is_error: false as errors", () => {
+      let result = null;
+      for (let i = 0; i < 3; i++) {
+        detector.ingest(makeAssistantToolUse("Read", { file_path: "/a.ts" }));
+        result = detector.ingest({
+          type: "user",
+          message: {
+            content: [
+              { type: "tool_result", tool_use_id: "tu_1", is_error: false, content: `ok ${i}` },
+            ],
+          },
+          parent_tool_use_id: null,
+          uuid: crypto.randomUUID(),
+          session_id: "test-session",
+        } as unknown as SDKMessage);
+      }
+
+      expect(result).toBeNull();
+    });
+
+    it("does not throw when a user message has undefined content and no tool_use_result", () => {
+      detector.ingest(makeAssistantToolUse("Read", { file_path: "/a.ts" }));
+      const msg = {
+        type: "user",
+        message: { content: undefined },
+        parent_tool_use_id: null,
+        uuid: crypto.randomUUID(),
+        session_id: "test-session",
+      } as unknown as SDKMessage;
+
+      expect(() => detector.ingest(msg)).not.toThrow();
+      expect(detector.ingest(msg)).toBeNull();
+    });
   });
 
   describe("self_message_loop", () => {

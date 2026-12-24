@@ -4,10 +4,11 @@ import {
   Text,
   Heading,
   useScrollReveal,
+  useMotionPreset,
   staggerReveal,
   boop,
 } from "@mattbutlerengineering/rialto";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import styles from "../pages/HomePage.module.css";
 
 const EMAIL = "mattbutlerengineering+webapp@gmail.com";
@@ -35,7 +36,7 @@ const LINKS = [
 
 export function ContactSection() {
   const { ref, controls } = useScrollReveal();
-  const shouldReduceMotion = useReducedMotion();
+  const { reduced: shouldReduceMotion } = useMotionPreset();
 
   const hoverEffect = shouldReduceMotion ? undefined : { scale: boop.scale };
 
@@ -68,7 +69,7 @@ export function ContactSection() {
                   className={styles.contactLink}
                   variants={staggerReveal.item}
                   whileHover={hoverEffect}
-                  transition={boop.transition}
+                  transition={shouldReduceMotion ? { duration: 0 } : boop.transition}
                 >
                   {link.label}
                 </motion.a>

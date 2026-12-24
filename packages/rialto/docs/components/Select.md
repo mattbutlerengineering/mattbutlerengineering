@@ -12,7 +12,7 @@ Noun-phrase label; option labels parallel and short. `placeholder` is a prompt s
 
 ## States
 
-Default, hover, focus, open, disabled (`disabledReason`), error (`error` plus hint), required or optional marker, per-option `disabled`.
+Default, hover, focus, open, disabled (`disabledReason`), error (`error` plus hint), required or optional marker, per-option `disabled`. Controlled (`value` and `onChange`) or uncontrolled (`defaultValue`, or neither). `value` wins when both are set.
 
 ## Accessibility
 

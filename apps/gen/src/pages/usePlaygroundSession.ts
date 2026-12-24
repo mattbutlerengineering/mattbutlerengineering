@@ -390,6 +390,12 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
     ) => {
       const subtree = extractSubtree(base, key);
       if (!subtree) return;
+      if (isStreaming) {
+        clearPendingPrompt();
+        stop();
+      }
+      heldIdRef.current = null;
+      setHeldId(null);
       const ancestors = ancestorChain(base, key);
       const basePrompt = createSubtreeRefinementPrompt(subtree, ancestors, instruction);
       const promptToSend = recoveryError
@@ -410,7 +416,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
         { target: { key, type: base.elements[key]?.type ?? "" } }
       );
     },
-    [send]
+    [isStreaming, send, stop]
   );
 
   const refineNode = useCallback(
@@ -467,10 +473,20 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
           if (!rebuilt?.ok) return;
           options?.onNotice?.("The original spec is gone; showing this refinement as saved.");
         }
+        if (isStreaming) {
+          clearPendingPrompt();
+          stop();
+        }
+        heldIdRef.current = null;
+        setHeldId(null);
         resetTo(null);
         setPinnedSpec(rebuilt.spec);
         return;
       }
+      if (isStreaming) stop();
+      heldIdRef.current = null;
+      setHeldId(null);
+      rememberPendingPrompt(prompt);
       promptRef.current = prompt;
       kindRef.current = "generate";
       setRawPrompt(prompt);
@@ -478,7 +494,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
       resetTo(null);
       void send(prompt);
     },
-    [specs, resetTo, send, options]
+    [specs, isStreaming, stop, resetTo, send, options]
   );
 
   // "Retry with error context": when the last attempt failed with a
@@ -507,6 +523,10 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
     }
     const retryPrompt = activeEntry ? resolveEntry(activeEntry).prompt : rawPrompt;
     if (!retryPrompt) return;
+    if (isStreaming) stop();
+    heldIdRef.current = null;
+    setHeldId(null);
+    rememberPendingPrompt(retryPrompt);
     const recoverableError = validationError ?? (error && !isTransportError(error) ? error : null);
     setRawPrompt(retryPrompt);
     promptRef.current = retryPrompt;
@@ -520,7 +540,18 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
     } else {
       void send(retryPrompt);
     }
-  }, [activeEntry, error, refineError, validationError, rawPrompt, resetTo, send, sendNodeRefine]);
+  }, [
+    activeEntry,
+    error,
+    refineError,
+    validationError,
+    rawPrompt,
+    isStreaming,
+    stop,
+    resetTo,
+    send,
+    sendNodeRefine,
+  ]);
 
   const applyDiff = useCallback(
     (diff: SpecDiff | null) => {
@@ -578,12 +609,13 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
   // common case, so resetTo(null) alone is a no-op for it) and the logo
   // click / sign-out "New Generation" action doesn't show the empty state.
   const reset = useCallback(() => {
+    if (isStreaming) stop();
     clearPendingPrompt();
     heldIdRef.current = null;
     setHeldId(null);
     clear();
     resetTo(null);
-  }, [clear, resetTo]);
+  }, [isStreaming, stop, clear, resetTo]);
 
   const stopGeneration = useCallback(() => {
     clearPendingPrompt();

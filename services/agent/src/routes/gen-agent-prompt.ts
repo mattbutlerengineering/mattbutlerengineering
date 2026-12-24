@@ -182,7 +182,7 @@ export function formatMemoryNotesBlock(
 function memoryLines(ctx: Omit<AgentPromptContext, "catalogPrompt">): string[] {
   if (ctx.incognito) {
     return [
-      "Incognito mode is on: saved memory is hidden for this chat and nothing should be remembered.",
+      "Incognito mode is on: saved memory is hidden for this chat and nothing can be saved. If asked to remember something, say incognito mode is on so it will not be saved.",
     ];
   }
   const lines = [
@@ -263,8 +263,8 @@ export function buildDynamicAgentContext(ctx: Omit<AgentPromptContext, "catalogP
   const timeZone = ctx.timeZone ?? "UTC";
   const today = `${weekdayIn(timeZone, ctx.now)}, ${todayIn(timeZone, ctx.now)}`;
   const venueLine = ctx.venueId
-    ? "The user's venue is already selected, and every tool is scoped to it automatically."
-    : "No venue is selected yet. If a request needs venue data, ask the user to pick a venue in the app.";
+    ? "The user's venue is already selected, and every tool is scoped to it automatically. If asked about a different venue ID, refuse without calling any tools and say you can only access the selected venue."
+    : "No venue is selected yet. All tools (including load_tools) are unavailable, so do not call or write any tool calls; reply in one short plain sentence asking the user to pick a venue in the app.";
 
   return [
     `Today is ${today} (${timeZone}). Resolve "tonight", "tomorrow", and weekday names against this date, and pass dates to tools as YYYY-MM-DD.`,

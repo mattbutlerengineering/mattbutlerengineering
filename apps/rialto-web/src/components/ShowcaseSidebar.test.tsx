@@ -254,4 +254,191 @@ describe("ShowcaseSidebar", () => {
     );
     expect(document.body.style.overflow).toBe("");
   });
+
+  it("pulls Tab and Shift+Tab back into the open mobile drawer when focus is outside", () => {
+    renderSidebar({ isMobileOpen: true });
+    const nav = screen.getByLabelText("Component navigation");
+    const focusable = nav.querySelectorAll<HTMLElement>(
+      'input, button, [href], [tabindex]:not([tabindex="-1"])'
+    );
+    const first = focusable[0]!;
+    const last = focusable[focusable.length - 1]!;
+
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    expect(nav.contains(document.activeElement)).toBe(false);
+
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(document.activeElement).toBe(first);
+
+    first.blur();
+    expect(nav.contains(document.activeElement)).toBe(false);
+
+    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(last);
+  });
+
+  it("restores any prior body overflow value instead of clearing it", () => {
+    try {
+      document.body.style.overflow = "clip";
+      const closed = renderSidebar({ isMobileOpen: false });
+      closed.unmount();
+      expect(document.body.style.overflow).toBe("clip");
+
+      const opened = renderSidebar({ isMobileOpen: true });
+      expect(document.body.style.overflow).toBe("hidden");
+      opened.unmount();
+      expect(document.body.style.overflow).toBe("clip");
+    } finally {
+      document.body.style.overflow = "";
+    }
+  });
+
+  it("does not call onMobileClose when a nav link is clicked while the mobile drawer is closed", () => {
+    const onMobileClose = vi.fn();
+    renderSidebar({ isMobileOpen: false, onMobileClose });
+    fireEvent.click(screen.getByText("Button"));
+    expect(onMobileClose).not.toHaveBeenCalled();
+  });
+
+  it("restores focus to the triggering element when the mobile drawer closes", () => {
+    const { rerender } = render(
+      <MemoryRouter>
+        <button type="button">Open menu</button>
+        <ShowcaseSidebar
+          sections={MOCK_SECTIONS}
+          demoPages={MOCK_DEMO_PAGES}
+          activePath="/components/button"
+          onNavigate={vi.fn()}
+          isMobileOpen={false}
+        />
+      </MemoryRouter>
+    );
+
+    const trigger = screen.getByRole("button", { name: "Open menu" });
+    trigger.focus();
+    expect(document.activeElement).toBe(trigger);
+
+    rerender(
+      <MemoryRouter>
+        <button type="button">Open menu</button>
+        <ShowcaseSidebar
+          sections={MOCK_SECTIONS}
+          demoPages={MOCK_DEMO_PAGES}
+          activePath="/components/button"
+          onNavigate={vi.fn()}
+          isMobileOpen={true}
+        />
+      </MemoryRouter>
+    );
+    expect(screen.getByLabelText("Component navigation").contains(document.activeElement)).toBe(
+      true
+    );
+
+    rerender(
+      <MemoryRouter>
+        <button type="button">Open menu</button>
+        <ShowcaseSidebar
+          sections={MOCK_SECTIONS}
+          demoPages={MOCK_DEMO_PAGES}
+          activePath="/components/button"
+          onNavigate={vi.fn()}
+          isMobileOpen={false}
+        />
+      </MemoryRouter>
+    );
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("does not steal focus when another control outside the sidebar receives focus before closing", () => {
+    const { rerender } = render(
+      <MemoryRouter>
+        <button type="button">Open sidebar</button>
+        <button type="button">Open menu</button>
+        <ShowcaseSidebar
+          sections={MOCK_SECTIONS}
+          demoPages={MOCK_DEMO_PAGES}
+          activePath="/components/button"
+          onNavigate={vi.fn()}
+          isMobileOpen={false}
+        />
+      </MemoryRouter>
+    );
+
+    const openSidebar = screen.getByRole("button", { name: "Open sidebar" });
+    const openMenu = screen.getByRole("button", { name: "Open menu" });
+    openSidebar.focus();
+
+    rerender(
+      <MemoryRouter>
+        <button type="button">Open sidebar</button>
+        <button type="button">Open menu</button>
+        <ShowcaseSidebar
+          sections={MOCK_SECTIONS}
+          demoPages={MOCK_DEMO_PAGES}
+          activePath="/components/button"
+          onNavigate={vi.fn()}
+          isMobileOpen={true}
+        />
+      </MemoryRouter>
+    );
+    expect(screen.getByLabelText("Component navigation").contains(document.activeElement)).toBe(
+      true
+    );
+
+    openMenu.focus();
+    expect(document.activeElement).toBe(openMenu);
+
+    rerender(
+      <MemoryRouter>
+        <button type="button">Open sidebar</button>
+        <button type="button">Open menu</button>
+        <ShowcaseSidebar
+          sections={MOCK_SECTIONS}
+          demoPages={MOCK_DEMO_PAGES}
+          activePath="/components/button"
+          onNavigate={vi.fn()}
+          isMobileOpen={false}
+        />
+      </MemoryRouter>
+    );
+    expect(document.activeElement).toBe(openMenu);
+  });
+
+  it('announces empty filter results with role="status"', () => {
+    renderSidebar();
+    fireEvent.change(screen.getByLabelText("Filter components"), {
+      target: { value: "zzzznonexistent" },
+    });
+    expect(screen.getByRole("status")).toHaveTextContent(/No components match "zzzznonexistent"/);
+  });
+
+  it("ignores non-string and corrupt localStorage entries when loading collapsed sections", () => {
+    localStorage.setItem("rialto-showcase-collapsed", JSON.stringify(["Forms", 42, null, {}]));
+    const { unmount } = renderSidebar();
+    expect(screen.queryByText("Button")).not.toBeInTheDocument();
+    expect(screen.getByText("Card")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("Data Display").closest("button")!);
+    const stored = JSON.parse(localStorage.getItem("rialto-showcase-collapsed") ?? "[]");
+    expect(stored).toEqual(["Forms", "Data Display"]);
+    unmount();
+
+    localStorage.setItem("rialto-showcase-collapsed", "{not-json");
+    renderSidebar();
+    expect(screen.getByText("Button")).toBeInTheDocument();
+    expect(screen.getByText("Card")).toBeInTheDocument();
+  });
+
+  it("handles localStorage write failures without throwing", () => {
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Quota exceeded", "QuotaExceededError");
+    });
+    try {
+      renderSidebar();
+      fireEvent.click(screen.getByText("Forms").closest("button")!);
+      expect(screen.queryByText("Button")).not.toBeInTheDocument();
+    } finally {
+      setItemSpy.mockRestore();
+    }
+  });
 });

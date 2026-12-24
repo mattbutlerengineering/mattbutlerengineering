@@ -42,20 +42,31 @@ export const prismaAgentAutonomyRepository: AgentAutonomyRepository = {
   },
 
   async setMany(userId, venueId, updates) {
-    const entries = Object.entries(updates).filter(
-      (entry): entry is [AutonomyTaskType, AutonomyLiveLevel] =>
-        entry[1] !== undefined && VALID_TASKS.has(entry[0]) && VALID_LEVELS.has(entry[1])
-    );
-    await Promise.all(
-      entries.map(([taskType, level]) =>
-        prisma.agentAutonomySetting.upsert({
+    const entries = Object.entries(updates)
+      .filter(
+        (entry): entry is [AutonomyTaskType, AutonomyLiveLevel] =>
+          entry[1] !== undefined && VALID_TASKS.has(entry[0]) && VALID_LEVELS.has(entry[1])
+      )
+      .sort(([a], [b]) => a.localeCompare(b));
+
+    if (entries.length === 0) {
+      return this.get(userId, venueId);
+    }
+
+    return prisma.$transaction(async (tx) => {
+      for (const [taskType, level] of entries) {
+        await tx.agentAutonomySetting.upsert({
           where: { userId_venueId_taskType: { userId, venueId, taskType } },
           create: { userId, venueId, taskType, level },
           update: { level },
-        })
-      )
-    );
-    return this.get(userId, venueId);
+        });
+      }
+      const rows = await tx.agentAutonomySetting.findMany({
+        where: { userId, venueId },
+        select: { taskType: true, level: true },
+      });
+      return mergeRows(rows);
+    });
   },
 };
 

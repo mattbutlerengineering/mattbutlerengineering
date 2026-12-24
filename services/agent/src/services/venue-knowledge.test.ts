@@ -20,6 +20,7 @@ const prismaMock = vi.hoisted(() => ({
 vi.mock("./database.js", () => ({ prisma: prismaMock }));
 
 import {
+  MAX_KNOWLEDGE_ENTRIES_PER_VENUE,
   MAX_PROMPT_MEMORY_CHARS,
   createMemoryVenueKnowledgeRepository,
   prismaVenueKnowledgeRepository,
@@ -164,6 +165,80 @@ describe("venue-knowledge repository (cross-venue and audience isolation, #12946
     expect(hits).toHaveLength(1);
     expect(hits[0]!.title).toBe("Corkage");
     expect(hits[0]!.audience).toBe("guest_public");
+  });
+
+  it("acquires a venue advisory lock after set_config before counting and creating", async () => {
+    const callOrder: string[] = [];
+    txMock.$executeRaw
+      .mockImplementationOnce(async () => {
+        callOrder.push("rls");
+        return 1;
+      })
+      .mockImplementationOnce(async () => {
+        callOrder.push("lock");
+        return 1;
+      });
+    txMock.venueKnowledgeEntry.count.mockImplementationOnce(async () => {
+      callOrder.push("count");
+      return 0;
+    });
+    txMock.venueKnowledgeEntry.create.mockImplementationOnce(async () => {
+      callOrder.push("create");
+      return {
+        id: "vk-1",
+        venueId: "venue-1",
+        audience: "staff_only",
+        category: "policy",
+        title: "Parking",
+        content: "Validated garage across the street.",
+        pinned: false,
+        createdBySub: "user-1",
+        createdAt: new Date("2026-12-20T00:00:00Z"),
+        updatedAt: new Date("2026-12-20T00:00:00Z"),
+      };
+    });
+
+    const result = await prismaVenueKnowledgeRepository.create("venue-1", "user-1", {
+      audience: "staff_only",
+      category: "policy",
+      title: "Parking",
+      content: "Validated garage across the street.",
+    });
+
+    expect(result.ok).toBe(true);
+    expect(callOrder).toEqual(["rls", "lock", "count", "create"]);
+    const [lockSql, lockKey] = txMock.$executeRaw.mock.calls[1] as [TemplateStringsArray, string];
+    expect(lockSql.join("?")).toContain("pg_advisory_xact_lock");
+    expect(lockKey).toBe("venue_knowledge:venue-1");
+  });
+
+  it("returns limit_reached without creating when count hits MAX_KNOWLEDGE_ENTRIES_PER_VENUE", async () => {
+    txMock.venueKnowledgeEntry.count.mockResolvedValueOnce(MAX_KNOWLEDGE_ENTRIES_PER_VENUE);
+
+    const result = await prismaVenueKnowledgeRepository.create("venue-1", "user-1", {
+      audience: "staff_only",
+      category: "policy",
+      title: "Overflow",
+      content: "Too many entries.",
+    });
+
+    expect(result).toEqual({ ok: false, error: "limit_reached" });
+    expect(txMock.$executeRaw).toHaveBeenCalledTimes(2);
+    expect(txMock.venueKnowledgeEntry.create).not.toHaveBeenCalled();
+  });
+
+  it("returns empty without opening a transaction or taking a lock for blank title/content", async () => {
+    const result = await prismaVenueKnowledgeRepository.create("venue-1", "user-1", {
+      audience: "staff_only",
+      category: "policy",
+      title: "   ",
+      content: "Body text",
+    });
+
+    expect(result).toEqual({ ok: false, error: "empty" });
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    expect(txMock.$executeRaw).not.toHaveBeenCalled();
+    expect(txMock.venueKnowledgeEntry.count).not.toHaveBeenCalled();
   });
 });
 

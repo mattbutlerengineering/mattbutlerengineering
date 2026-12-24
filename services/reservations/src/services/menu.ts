@@ -257,7 +257,7 @@ export const menuService = {
     menuId: string,
     ids: string[]
   ): Promise<MenuSection[] | null> {
-    if (new Set(ids).size !== ids.length) return null;
+    if (ids.length === 0 || new Set(ids).size !== ids.length) return null;
     // Explicit transaction: bypasses the per-call auto-wrap, so set the venue ourselves.
     return inVenueTransaction(prisma, venueId, async (tx) => {
       const owned = await tx.menuSection.count({ where: { id: { in: ids }, menuId, venueId } });
@@ -284,7 +284,7 @@ export const menuService = {
     sectionId: string,
     ids: string[]
   ): Promise<MenuItem[] | null> {
-    if (new Set(ids).size !== ids.length) return null;
+    if (ids.length === 0 || new Set(ids).size !== ids.length) return null;
     return inVenueTransaction(prisma, venueId, async (tx) => {
       const section = await tx.menuSection.count({ where: { id: sectionId, menuId, venueId } });
       if (section === 0) return null;

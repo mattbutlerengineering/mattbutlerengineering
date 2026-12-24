@@ -1,8 +1,8 @@
 import { titleForStatus } from "@mbe/types";
 
 interface CustomError extends Error {
-  statusCode?: number;
-  status?: number;
+  statusCode?: unknown;
+  status?: unknown;
   code?: string;
   meta?: Record<string, unknown>;
   validation?: Array<{
@@ -27,7 +27,22 @@ export interface ErrorClassification {
   extensions: Record<string, unknown>;
 }
 
+function validHttpErrorStatus(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isInteger(value) && value >= 400 && value < 600
+    ? value
+    : undefined;
+}
+
 export function classifyError(err: unknown): ErrorClassification {
+  if (!err || typeof err !== "object") {
+    return {
+      status: 500,
+      title: titleForStatus(500),
+      detail: "An unexpected error occurred",
+      extensions: {},
+    };
+  }
+
   const e = err as CustomError;
 
   // AppError (@mbe/types): a deliberately-thrown domain error carrying a
@@ -35,10 +50,11 @@ export function classifyError(err: unknown): ErrorClassification {
   // RFC 9457 extension member so clients keep a stable discriminator that does
   // not collapse into the generic HTTP status title. Guarded on the AppError
   // name so generic Fastify errors (FST_ERR_*) never leak their internal codes.
-  if (e.name === "AppError" && typeof e.code === "string" && typeof e.statusCode === "number") {
+  const appStatus = validHttpErrorStatus(e.statusCode);
+  if (e.name === "AppError" && typeof e.code === "string" && appStatus !== undefined) {
     return {
-      status: e.statusCode,
-      title: titleForStatus(e.statusCode),
+      status: appStatus,
+      title: titleForStatus(appStatus),
       detail: e.message,
       extensions: { code: e.code },
     };
@@ -63,7 +79,12 @@ export function classifyError(err: unknown): ErrorClassification {
     return classifyZodError(e.issues);
   }
 
-  if (typeof e.statusCode === "number" && e.statusCode >= 400 && e.statusCode < 600) {
+  if (
+    typeof e.statusCode === "number" &&
+    Number.isInteger(e.statusCode) &&
+    e.statusCode >= 400 &&
+    e.statusCode < 500
+  ) {
     return classifyHttpError(e);
   }
 
@@ -73,7 +94,7 @@ export function classifyError(err: unknown): ErrorClassification {
   // server-side by the Fastify error handler (error-handler.ts). An error
   // that legitimately wants to surface its message should be thrown as an
   // AppError instead, which has its own branch above.
-  const status = e.statusCode || e.status || 500;
+  const status = validHttpErrorStatus(e.statusCode) ?? validHttpErrorStatus(e.status) ?? 500;
   return {
     status,
     title: titleForStatus(status),

@@ -96,7 +96,18 @@ function fakeClient(rows: Row[] = []) {
       }
     ),
   };
-  return { client: { personalAccessToken } as unknown as PrismaClient, state, personalAccessToken };
+  const $executeRaw = vi.fn().mockResolvedValue(1);
+  const tx = { $executeRaw, personalAccessToken };
+  const $transaction = vi.fn(async <T>(fn: (client: typeof tx) => Promise<T>): Promise<T> =>
+    fn(tx)
+  );
+  return {
+    client: { personalAccessToken, $executeRaw, $transaction } as unknown as PrismaClient,
+    state,
+    personalAccessToken,
+    $executeRaw,
+    $transaction,
+  };
 }
 
 const row = (over: Partial<Row>): Row => ({
@@ -184,6 +195,41 @@ describe("accessTokenService.mint", () => {
     await expect(
       createAccessTokenService(client, () => NOW).mint("auth0|a", { name: "mine" })
     ).resolves.toBeTruthy();
+  });
+
+  it("acquires a per-user advisory lock inside a transaction before counting and creating", async () => {
+    const { client, personalAccessToken, $executeRaw, $transaction } = fakeClient();
+    await createAccessTokenService(client, () => NOW).mint("auth0|a", { name: "locked" });
+
+    expect($transaction).toHaveBeenCalledTimes(1);
+    expect($executeRaw).toHaveBeenCalledTimes(1);
+    const [sqlStrings, ...params] = $executeRaw.mock.calls[0] as [
+      TemplateStringsArray | string[],
+      ...unknown[],
+    ];
+    const sql = Array.isArray(sqlStrings) ? sqlStrings.join("?") : String(sqlStrings);
+    expect(sql).toContain("pg_advisory_xact_lock");
+    expect(params).toContain("access_token_mint:auth0|a");
+
+    const lockOrder = $executeRaw.mock.invocationCallOrder[0]!;
+    const countOrder = personalAccessToken.count.mock.invocationCallOrder[0]!;
+    const createOrder = personalAccessToken.create.mock.invocationCallOrder[0]!;
+    expect(lockOrder).toBeLessThan(countOrder);
+    expect(countOrder).toBeLessThan(createOrder);
+  });
+
+  it("rejects with TooManyAccessTokensError if a concurrent mint fills the last slot before the lock is acquired", async () => {
+    const rows = Array.from({ length: 9 }, (_, i) => row({ id: `t${i}` }));
+    const { client, state, personalAccessToken, $executeRaw } = fakeClient(rows);
+    $executeRaw.mockImplementationOnce(async () => {
+      state.rows.push(row({ id: "concurrent-10th" }));
+      return 1;
+    });
+
+    await expect(
+      createAccessTokenService(client, () => NOW).mint("auth0|a", { name: "11th" })
+    ).rejects.toBeInstanceOf(TooManyAccessTokensError);
+    expect(personalAccessToken.create).not.toHaveBeenCalled();
   });
 });
 

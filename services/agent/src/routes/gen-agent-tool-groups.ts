@@ -229,6 +229,8 @@ export interface ToolContext {
   readonly autonomy?: AutonomySettingsMap | undefined;
   /** When true, exposes the Tier 2 read-only QuickJS Code Mode tool (`run_venue_query`, #12948). */
   readonly codeModeEnabled?: boolean | undefined;
+  /** When explicitly false, withholds all tools unless confirming a pending action (#13636). */
+  readonly hasVenue?: boolean | undefined;
 }
 
 /** Groups active from step 1: the page's, plus the confirmed tool's. */
@@ -255,6 +257,7 @@ function loadedGroupIds(steps: readonly StepCalls[]): readonly unknown[] {
 
 /** The tools to offer on the step that follows `steps`. */
 export function activeToolNames(context: ToolContext, steps: readonly StepCalls[]): string[] {
+  if (context.hasVenue === false && !context.confirmedTool) return [];
   const ids = new Set<unknown>([...initialGroupIds(context), ...loadedGroupIds(steps)]);
   const core = context.incognito
     ? CORE_TOOL_NAMES.filter((name) => !(MEMORY_TOOL_NAMES as readonly string[]).includes(name))

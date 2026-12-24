@@ -1270,6 +1270,55 @@ describe("createGenRunner", () => {
       expect(prepareStep?.({ stepNumber: 4, steps })).toEqual({ toolChoice: "none" });
     });
 
+    it("disables tools after a step emitted an ask_choice question (#13618)", async () => {
+      const prepareStep = await prepareStepOf(
+        { ...baseConfig, maxSteps: 6 },
+        {
+          modify_reservation: {},
+          notify_waitlist_party: {},
+        }
+      );
+      const asked = {
+        text: "",
+        toolCalls: [{ toolName: "ask_choice", toolCallId: "q1" }],
+        toolResults: [{ toolCallId: "q1", output: { event: { type: "question", id: "q-1" } } }],
+      };
+      expect(prepareStep?.({ stepNumber: 2, steps: [readStep, asked] })).toEqual({
+        toolChoice: "none",
+      });
+    });
+
+    it("suppresses action_request when ask_choice already emitted a question in the same turn (#13618)", async () => {
+      const events: GenStreamEvent[] = [];
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([
+          {
+            type: "tool-result",
+            toolCallId: "q1",
+            toolName: "ask_choice",
+            output: { event: { type: "question", id: "q-1", prompt: "Which?", options: [] } },
+          },
+          {
+            type: "tool-call",
+            toolCallId: "w1",
+            toolName: "notify_waitlist_party",
+            input: { guestName: "Patel", partySize: 2 },
+          },
+        ]),
+        usage: Promise.resolve({ inputTokens: 10, outputTokens: 5 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+      await createGenRunner({ ...baseConfig, maxSteps: 6 }).run(
+        [{ role: "user", content: "Text Patel" }],
+        { notify_waitlist_party: {} },
+        async (e) => {
+          events.push(e);
+        }
+      );
+      expect(events.some((e) => e.type === "question")).toBe(true);
+      expect(events.some((e) => e.type === "action_request")).toBe(false);
+    });
+
     it("leaves earlier steps untouched", async () => {
       const prepareStep = await prepareStepOf({ ...baseConfig, maxSteps: 5 });
       expect(prepareStep?.({ stepNumber: 3 })).toBeUndefined();
@@ -1677,5 +1726,22 @@ describe("createGenRunner", () => {
         );
       }
     );
+  });
+
+  it("returns toolChoice none when getActiveTools returns an empty array (#13636)", async () => {
+    vi.mocked(streamText).mockReturnValueOnce({
+      fullStream: mockAsyncIterable([]),
+      usage: Promise.resolve({ inputTokens: 1, outputTokens: 1 }),
+      providerMetadata: Promise.resolve({}),
+    } as never);
+    const noToolsRunner = createGenRunner({
+      ...baseConfig,
+      getActiveTools: () => [],
+    });
+    await noToolsRunner.run([{ role: "user", content: "hi" }], {}, async () => {});
+    const { prepareStep } = vi.mocked(streamText).mock.calls[0]![0] as unknown as {
+      prepareStep: (s: unknown) => unknown;
+    };
+    expect(prepareStep({ stepNumber: 0, steps: [] })).toEqual({ toolChoice: "none" });
   });
 });

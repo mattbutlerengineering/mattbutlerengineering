@@ -298,12 +298,15 @@ Dropdown selection for one option from a list.
 
 ### Props {#select-props}
 
-| Prop          | Type             | Required | Default | Description    |
-| ------------- | ---------------- | -------- | ------- | -------------- |
-| `label`       | `string`         | Yes      | -       | Label text     |
-| `options`     | `SelectOption[]` | Yes      | -       | Options array  |
-| `placeholder` | `string`         | No       | -       | Placeholder    |
-| `disabled`    | `boolean`        | No       | `false` | Disabled state |
+| Prop           | Type                      | Required | Default | Description                                                           |
+| -------------- | ------------------------- | -------- | ------- | --------------------------------------------------------------------- |
+| `label`        | `string`                  | Yes      | -       | Label text                                                            |
+| `options`      | `SelectOption[]`          | Yes      | -       | Options array                                                         |
+| `value`        | `string`                  | No       | -       | Controlled selected value. Omit for uncontrolled use                  |
+| `defaultValue` | `string`                  | No       | -       | Initial selected value when uncontrolled. Ignored when `value` is set |
+| `onChange`     | `(value: string) => void` | No       | -       | Called when a selection is made                                       |
+| `placeholder`  | `string`                  | No       | -       | Placeholder                                                           |
+| `disabled`     | `boolean`                 | No       | `false` | Disabled state                                                        |
 
 ### States {#select-states}
 

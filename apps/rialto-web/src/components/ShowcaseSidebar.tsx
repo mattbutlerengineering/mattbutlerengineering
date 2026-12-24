@@ -6,6 +6,8 @@ import styles from "./ShowcaseSidebar.module.css";
 /* ── Constants ───────────────────────────────── */
 
 const STORAGE_KEY = "rialto-showcase-collapsed";
+const FOCUSABLE_SELECTOR =
+  'input:not([disabled]), button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 
 /* ── Inline SVG icons ────────────────────────── */
 
@@ -70,23 +72,21 @@ function ClearIcon() {
 function loadCollapsed(): Set<string> {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed: unknown = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        return new Set(parsed as string[]);
-      }
-    }
+    if (!raw) return new Set();
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return new Set();
+    return new Set(parsed.filter((item): item is string => typeof item === "string"));
   } catch {
-    // Ignore corrupted data
+    return new Set();
   }
-  return new Set();
 }
 
-function saveCollapsed(collapsed: Set<string>): void {
+function saveCollapsed(collapsed: Set<string>): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(collapsed)));
+    return true;
   } catch {
-    // Ignore storage quota errors
+    return false;
   }
 }
 
@@ -128,27 +128,33 @@ export function ShowcaseSidebar({
     const sidebar = sidebarRef.current;
     if (!sidebar) return;
 
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
     // Move focus into the sidebar when it opens
-    const firstFocusable = sidebar.querySelector<HTMLElement>(
-      'input, button, [href], [tabindex]:not([tabindex="-1"])'
-    );
+    const firstFocusable = sidebar.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
     firstFocusable?.focus();
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        e.preventDefault();
         onMobileClose?.();
         return;
       }
 
       if (e.key !== "Tab") return;
 
-      const focusableElements = sidebar.querySelectorAll<HTMLElement>(
-        'input, button, [href], [tabindex]:not([tabindex="-1"])'
-      );
+      const focusableElements = sidebar.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
       if (focusableElements.length === 0) return;
 
       const first = focusableElements[0]!;
       const last = focusableElements[focusableElements.length - 1]!;
+
+      if (!sidebar.contains(document.activeElement)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+        return;
+      }
 
       if (e.shiftKey && document.activeElement === first) {
         e.preventDefault();
@@ -160,16 +166,25 @@ export function ShowcaseSidebar({
     };
 
     document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      if (
+        previouslyFocused &&
+        previouslyFocused.isConnected &&
+        sidebar.contains(document.activeElement)
+      ) {
+        previouslyFocused.focus();
+      }
+    };
   }, [isMobileOpen, onMobileClose]);
 
   // Prevent body scroll when mobile drawer is open
   useEffect(() => {
-    if (isMobileOpen) {
-      document.body.style.overflow = "hidden";
-    }
+    if (!isMobileOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
-      document.body.style.overflow = "";
+      document.body.style.overflow = previousOverflow;
     };
   }, [isMobileOpen]);
 
@@ -269,7 +284,9 @@ export function ShowcaseSidebar({
         {/* ── Sections ───────────────────────── */}
         <div className={styles.sections}>
           {visibleSections.length === 0 && (
-            <div className={styles.emptyState}>No components match &quot;{filter}&quot;</div>
+            <div role="status" className={styles.emptyState}>
+              No components match &quot;{filter}&quot;
+            </div>
           )}
 
           {visibleSections.map((section) => {
@@ -324,7 +341,9 @@ export function ShowcaseSidebar({
                                   .filter(Boolean)
                                   .join(" ")
                               }
-                              onClick={() => onMobileClose?.()}
+                              onClick={() => {
+                                if (isMobileOpen) onMobileClose?.();
+                              }}
                             >
                               {item.label}
                             </NavLink>
