@@ -135,6 +135,8 @@ export type {
 // Reservation time-upgrade authorization types (#13118) and host controls/reporting (#13124)
 export type {
   TimeUpgradeMode,
+  TimeUpgradeNotificationChannel,
+  TimeUpgradeEligibility,
   TimeUpgradeNotificationStatus,
   TimeUpgradeOpeningEventOutcome,
   TimeUpgradeChangeReason,
@@ -158,6 +160,7 @@ export type {
 } from "./time-upgrade.js";
 export {
   TIME_UPGRADE_MODES,
+  TIME_UPGRADE_NOTIFICATION_CHANNELS,
   TIME_UPGRADE_NOTIFICATION_STATUSES,
   TIME_UPGRADE_OPENING_OUTCOMES,
   TIME_UPGRADE_CHANGE_REASONS,

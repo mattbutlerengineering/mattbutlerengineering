@@ -11,6 +11,17 @@ export const TIME_UPGRADE_MODES = ["DISABLED", "OBSERVATION", "ACTIVE"] as const
 
 export type TimeUpgradeMode = (typeof TIME_UPGRADE_MODES)[number];
 
+export const TIME_UPGRADE_NOTIFICATION_CHANNELS = ["email", "sms"] as const;
+
+export type TimeUpgradeNotificationChannel = (typeof TIME_UPGRADE_NOTIFICATION_CHANNELS)[number];
+
+export interface TimeUpgradeEligibility {
+  eligible: boolean;
+  reason?: string;
+  cutoffAt?: string;
+  notificationChannels: TimeUpgradeNotificationChannel[];
+}
+
 export const TIME_UPGRADE_NOTIFICATION_STATUSES = [
   "PENDING",
   "PROCESSING",

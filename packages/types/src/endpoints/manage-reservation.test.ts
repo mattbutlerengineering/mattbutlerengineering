@@ -135,6 +135,65 @@ describe("manageReservationEndpoints", () => {
     }
   });
 
+  it("accepts timeUpgradeEligibility on the lookup body and rejects unknown channels", () => {
+    const base = {
+      reservation: {
+        id: "r1",
+        date: "2026-12-20",
+        startTime: "2026-12-20T23:00:00.000Z",
+        endTime: "2026-12-21T00:15:00.000Z",
+        partySize: 2,
+        guestName: "Jane Doe",
+        guestEmail: "jane@example.com",
+        status: "CONFIRMED",
+        notes: null,
+      },
+      venue: {
+        id: "v",
+        name: "V",
+        slug: "v",
+        ianaTimezone: "UTC",
+      },
+    };
+
+    const eligible = ManageReservationLookupSchema.safeParse({
+      ...base,
+      timeUpgradeEligibility: {
+        eligible: true,
+        cutoffAt: "2026-12-20T21:00:00.000Z",
+        notificationChannels: ["email"],
+      },
+    });
+    expect(eligible.success).toBe(true);
+    if (eligible.success) {
+      expect(eligible.data.timeUpgradeEligibility).toEqual({
+        eligible: true,
+        cutoffAt: "2026-12-20T21:00:00.000Z",
+        notificationChannels: ["email"],
+      });
+    }
+
+    const ineligible = ManageReservationLookupSchema.safeParse({
+      ...base,
+      timeUpgradeEligibility: {
+        eligible: false,
+        reason: "CUTOFF_PASSED",
+        cutoffAt: "2026-12-20T21:00:00.000Z",
+        notificationChannels: ["email", "sms"],
+      },
+    });
+    expect(ineligible.success).toBe(true);
+
+    const badChannel = ManageReservationLookupSchema.safeParse({
+      ...base,
+      timeUpgradeEligibility: {
+        eligible: true,
+        notificationChannels: ["push"],
+      },
+    });
+    expect(badChannel.success).toBe(false);
+  });
+
   it("allows an empty cancel body", () => {
     expect(manageReservationEndpoints.cancel.body.safeParse({}).success).toBe(true);
   });

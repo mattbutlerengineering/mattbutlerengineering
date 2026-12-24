@@ -58,7 +58,9 @@ export const timeUpgradeEndpoints = {
       401: tokenInvalid,
       403: coded("Manage token or requested venue does not match the reservation"),
       404: coded("Reservation not found"),
-      409: coded("Reservation changed, not confirmed, or an authorization is already active"),
+      409: coded(
+        "Time upgrades disabled for venue, reservation changed, not confirmed, or an authorization is already active"
+      ),
       410: coded("Manage link has expired"),
       422: coded("Reservation or target time is not eligible for a time upgrade"),
     },

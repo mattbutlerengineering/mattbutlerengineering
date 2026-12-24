@@ -84,6 +84,17 @@ vi.mock("../services/venue-time-upgrade.js", () => ({
   },
 }));
 
+vi.mock("../services/time-upgrade-authorization.js", () => ({
+  getTimeUpgradeEligibility: vi.fn().mockResolvedValue({
+    eligible: false,
+    reason: "TIME_UPGRADES_DISABLED",
+    cutoffAt: "2026-06-15T17:00:00.000Z",
+    notificationChannels: ["email"],
+  }),
+}));
+
+import { getTimeUpgradeEligibility } from "../services/time-upgrade-authorization.js";
+
 const mockReservation = {
   id: "res_1",
   venueId: "venue_1",
@@ -175,6 +186,16 @@ describe("GET /public/v1/reservations/manage", () => {
     if (!parsed.success) return;
     expect(parsed.data.venueCancellation).toBeNull();
     expect(parsed.data.guestSignals).toEqual({ late: 0, arrived: 0 });
+    expect(parsed.data.timeUpgradeEligibility).toEqual({
+      eligible: false,
+      reason: "TIME_UPGRADES_DISABLED",
+      cutoffAt: "2026-06-15T17:00:00.000Z",
+      notificationChannels: ["email"],
+    });
+    expect(getTimeUpgradeEligibility).toHaveBeenCalledWith({
+      venueId: "venue_1",
+      reservationId: "res_1",
+    });
     expect(parsed.data.venue?.modificationCutoffHours).toBeNull();
     expect(parsed.data.venue?.maxPartySizeChange).toBeNull();
     expect(parsed.data.reservation).toMatchObject({

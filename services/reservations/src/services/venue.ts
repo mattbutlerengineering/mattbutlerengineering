@@ -541,6 +541,7 @@ export const venueService = {
         freeCancellationHours: true,
         lateCancellationFeePercent: true,
         noShowFeePercent: true,
+        timeUpgradeMode: true,
       },
     });
     if (!venue) return null;
@@ -578,6 +579,7 @@ export const venueService = {
       // an invalid stored theme, so the widget falls back to stock rialto.
       theme: toPublicVenueTheme(settings?.theme),
       ...(experiences.length > 0 ? { experiences } : {}),
+      timeUpgradesEnabled: venue.timeUpgradeMode === "ACTIVE",
     };
   },
 

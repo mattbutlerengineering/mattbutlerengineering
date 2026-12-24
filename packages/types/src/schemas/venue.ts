@@ -275,6 +275,8 @@ export const PublicVenueConfigSchema = z.object({
   theme: VenueThemeSchema.optional(),
   /** Active bookable experiences from `settings.experiences`, through `toPublicBookingExperiences`. */
   experiences: BookingExperiencesSchema.optional(),
+  /** True only when the venue's time-upgrade mode is ACTIVE (#13625). Optional for older API servers. */
+  timeUpgradesEnabled: z.boolean().optional(),
 });
 
 const DepositIntentTypeSchema = z.enum(["payment", "setup"]);

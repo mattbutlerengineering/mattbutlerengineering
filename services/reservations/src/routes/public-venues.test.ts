@@ -62,6 +62,7 @@ const mockPublicConfig: PublicVenueConfig = {
     lateCancellationFeePercent: null,
     noShowFeePercent: null,
   },
+  timeUpgradesEnabled: false,
 };
 
 describe("GET /public/v1/venues/:slug", () => {
@@ -208,7 +209,9 @@ describe("GET /public/v1/venues/:slug", () => {
         profile: PROFILE,
         theme: { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" },
         experiences: [{ id: "chef", name: "Chef's Counter", prepayCents: 9500, active: true }],
+        timeUpgradesEnabled: true,
         // Everything below is an unlisted key a leak would surface.
+        timeUpgradeMode: "ACTIVE",
         depositEnabled: true,
         id: "venue-1",
         venueGroupId: "group-1",
@@ -216,6 +219,8 @@ describe("GET /public/v1/venues/:slug", () => {
       });
 
       expect(Object.keys(data).sort()).toEqual(Object.keys(PublicVenueConfigSchema.shape).sort());
+      expect(data.timeUpgradesEnabled).toBe(true);
+      expect(data.timeUpgradeMode).toBeUndefined();
     });
 
     it("serves the venue theme and drops undeclared keys inside it", async () => {

@@ -5,6 +5,9 @@ import {
   type ReservationTimeUpgradeAuthorization,
   type ReservationTimeUpgradeExpiredReason,
   type TimeUpgradeAuthorizationView,
+  type TimeUpgradeEligibility,
+  type TimeUpgradeMode,
+  type TimeUpgradeNotificationChannel,
 } from "@mbe/types";
 import type { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
@@ -13,6 +16,163 @@ import { runWithVenueContext } from "./venue-context-store.js";
 
 const MS_PER_MINUTE = 60_000;
 const PROBE_MS = 14 * 60 * MS_PER_MINUTE;
+const TIME_UPGRADE_CUTOFF_MS = 2 * 60 * MS_PER_MINUTE;
+
+/**
+ * Computes the server-side time-upgrade cutoff instant (`startTime - 2h`) using
+ * UTC epoch arithmetic so DST clock shifts never alter the 2-hour window. When
+ * a `targetStartTime` is provided, clamps the cutoff so it is never later than
+ * that target slot instant.
+ */
+export function computeTimeUpgradeCutoff(
+  startTime: Date | string,
+  targetStartTime?: Date | string | null
+): Date | null {
+  const start = startTime instanceof Date ? startTime : new Date(startTime);
+  if (Number.isNaN(start.getTime())) return null;
+  let cutoffMs = start.getTime() - TIME_UPGRADE_CUTOFF_MS;
+  if (targetStartTime !== undefined && targetStartTime !== null) {
+    const target = targetStartTime instanceof Date ? targetStartTime : new Date(targetStartTime);
+    if (!Number.isNaN(target.getTime()) && target.getTime() < cutoffMs) {
+      cutoffMs = target.getTime();
+    }
+  }
+  return new Date(cutoffMs);
+}
+
+/**
+ * Derives guest notification channels without exposing contact details (such as
+ * `guestPhone`) on the public manage lookup response.
+ */
+function deriveTimeUpgradeNotificationChannels(reservation: {
+  guestEmail?: string | null;
+  guestPhone?: string | null;
+}): TimeUpgradeNotificationChannel[] {
+  const channels: TimeUpgradeNotificationChannel[] = [];
+  if (typeof reservation.guestEmail === "string" && reservation.guestEmail.trim().length > 0) {
+    channels.push("email");
+  }
+  if (typeof reservation.guestPhone === "string" && reservation.guestPhone.trim().length > 0) {
+    channels.push("sms");
+  }
+  return channels;
+}
+
+type ReservationEligibilityFields = {
+  status: string;
+  eventId: string | null;
+  combinationId: string | null;
+  preferredSectionId: string | null;
+  seatingPreference: string | null;
+  deposit: { id: string; status: string } | null;
+  experience: unknown;
+  table: {
+    features?: readonly string[] | null;
+    upgradeFeeCents?: number | null;
+    minimumSpendCents?: number | null;
+  } | null;
+};
+
+function checkReservationExclusions(
+  reservation: ReservationEligibilityFields
+): { ok: true } | { ok: false; code: string; detail: string } {
+  // Exclude linked groups (Big Table events & combined multi-table reservations).
+  if (reservation.eventId !== null || reservation.combinationId !== null) {
+    return {
+      ok: false,
+      code: "EXCLUDED_LINKED_GROUP",
+      detail: "Linked group and combined-table reservations are not eligible for time upgrades",
+    };
+  }
+
+  // Exclude incompatible table requirements.
+  const hasTableFeatures = (reservation.table?.features?.length ?? 0) > 0;
+  const hasPricedTable =
+    reservation.table?.upgradeFeeCents != null || reservation.table?.minimumSpendCents != null;
+  const hasSeatingRequirement =
+    reservation.preferredSectionId !== null ||
+    (reservation.seatingPreference !== null && reservation.seatingPreference !== "no_preference");
+  if (hasTableFeatures || hasPricedTable || hasSeatingRequirement) {
+    return {
+      ok: false,
+      code: "EXCLUDED_TABLE_REQUIREMENT",
+      detail:
+        "Reservations with specific table or section requirements are not eligible for time upgrades",
+    };
+  }
+
+  // Exclude deposits and experiences unless explicitly supported.
+  if (reservation.deposit !== null) {
+    return {
+      ok: false,
+      code: "EXCLUDED_DEPOSIT",
+      detail: "Reservations with deposits are not eligible for time upgrades",
+    };
+  }
+
+  if (reservation.experience !== null) {
+    return {
+      ok: false,
+      code: "EXCLUDED_EXPERIENCE",
+      detail: "Reservations with experiences are not eligible for time upgrades",
+    };
+  }
+
+  return { ok: true };
+}
+
+/**
+ * Pure eligibility evaluation shared between `GET /public/v1/reservations/manage`
+ * and `POST /public/v1/reservations/manage/time-upgrade` (#13625). Never reveals
+ * whether a non-ACTIVE venue is in `DISABLED` vs `OBSERVATION` mode.
+ */
+export function computeTimeUpgradeEligibility(input: {
+  venueTimeUpgradeMode?: TimeUpgradeMode | null;
+  reservation: ReservationEligibilityFields & {
+    startTime: Date | string;
+    guestEmail?: string | null;
+    guestPhone?: string | null;
+  };
+  targetStartTime?: Date | string | null;
+  now?: Date;
+}): TimeUpgradeEligibility {
+  const now = input.now ?? new Date();
+  const notificationChannels = deriveTimeUpgradeNotificationChannels(input.reservation);
+  const cutoffDate = computeTimeUpgradeCutoff(input.reservation.startTime, input.targetStartTime);
+  const cutoffAt = cutoffDate ? cutoffDate.toISOString() : undefined;
+  const base = {
+    ...(cutoffAt !== undefined ? { cutoffAt } : {}),
+    notificationChannels,
+  };
+
+  if (input.venueTimeUpgradeMode !== "ACTIVE") {
+    return { eligible: false, reason: "TIME_UPGRADES_DISABLED", ...base };
+  }
+
+  if (input.reservation.status === "CANCELLED") {
+    return { eligible: false, reason: "RESERVATION_CANCELLED", ...base };
+  }
+  if (input.reservation.status === "COMPLETED") {
+    return { eligible: false, reason: "RESERVATION_COMPLETED", ...base };
+  }
+  if (input.reservation.status === "NO_SHOW") {
+    return { eligible: false, reason: "RESERVATION_NO_SHOW", ...base };
+  }
+  if (input.reservation.status !== "CONFIRMED") {
+    return { eligible: false, reason: "RESERVATION_NOT_CONFIRMED", ...base };
+  }
+
+  if (cutoffDate !== null && now.getTime() >= cutoffDate.getTime()) {
+    return { eligible: false, reason: "CUTOFF_PASSED", ...base };
+  }
+
+  const exclusions = checkReservationExclusions(input.reservation);
+  if (!exclusions.ok) {
+    return { eligible: false, reason: exclusions.code, ...base };
+  }
+
+  return { eligible: true, ...base };
+}
 
 const pad2 = (n: number): string => (n < 10 ? `0${n}` : `${n}`);
 
@@ -341,12 +501,21 @@ export async function createTimeUpgradeAuthorization(
             minimumSpendCents: true,
           },
         },
-        venue: { select: { id: true, ianaTimezone: true } },
+        venue: { select: { id: true, ianaTimezone: true, timeUpgradeMode: true } },
       },
     });
 
     if (!reservation || !reservation.venue) {
       return fail(404, "RESERVATION_NOT_FOUND", "Reservation Not Found", "Reservation not found");
+    }
+
+    if (reservation.venue.timeUpgradeMode !== "ACTIVE") {
+      return fail(
+        409,
+        "TIME_UPGRADES_DISABLED",
+        "Time Upgrades Unavailable",
+        "Time upgrades are not currently enabled for this venue"
+      );
     }
 
     if (reservation.status !== "CONFIRMED") {
@@ -358,49 +527,9 @@ export async function createTimeUpgradeAuthorization(
       );
     }
 
-    // Exclude linked groups (Big Table events & combined multi-table reservations).
-    if (reservation.eventId !== null || reservation.combinationId !== null) {
-      return fail(
-        422,
-        "EXCLUDED_LINKED_GROUP",
-        "Not Eligible",
-        "Linked group and combined-table reservations are not eligible for time upgrades"
-      );
-    }
-
-    // Exclude incompatible table requirements.
-    const hasTableFeatures = (reservation.table?.features?.length ?? 0) > 0;
-    const hasPricedTable =
-      reservation.table?.upgradeFeeCents != null || reservation.table?.minimumSpendCents != null;
-    const hasSeatingRequirement =
-      reservation.preferredSectionId !== null ||
-      (reservation.seatingPreference !== null && reservation.seatingPreference !== "no_preference");
-    if (hasTableFeatures || hasPricedTable || hasSeatingRequirement) {
-      return fail(
-        422,
-        "EXCLUDED_TABLE_REQUIREMENT",
-        "Not Eligible",
-        "Reservations with specific table or section requirements are not eligible for time upgrades"
-      );
-    }
-
-    // Exclude deposits and experiences unless explicitly supported.
-    if (reservation.deposit !== null) {
-      return fail(
-        422,
-        "EXCLUDED_DEPOSIT",
-        "Not Eligible",
-        "Reservations with deposits are not eligible for time upgrades"
-      );
-    }
-
-    if (reservation.experience !== null) {
-      return fail(
-        422,
-        "EXCLUDED_EXPERIENCE",
-        "Not Eligible",
-        "Reservations with experiences are not eligible for time upgrades"
-      );
+    const exclusions = checkReservationExclusions(reservation);
+    if (!exclusions.ok) {
+      return fail(422, exclusions.code, "Not Eligible", exclusions.detail);
     }
 
     const ianaTimezone = reservation.venue.ianaTimezone;
@@ -553,6 +682,54 @@ export async function createTimeUpgradeAuthorization(
       }
       throw err;
     }
+  });
+}
+
+export async function getTimeUpgradeEligibility(input: {
+  venueId: string;
+  reservationId: string;
+  targetStartTime?: Date | string | null;
+  now?: Date;
+}): Promise<TimeUpgradeEligibility> {
+  return runWithVenueContext(input.venueId, async () => {
+    const reservation = await prisma.reservation.findFirst({
+      where: { id: input.reservationId, venueId: input.venueId },
+      select: {
+        status: true,
+        startTime: true,
+        guestEmail: true,
+        guestPhone: true,
+        experience: true,
+        combinationId: true,
+        eventId: true,
+        preferredSectionId: true,
+        seatingPreference: true,
+        deposit: { select: { id: true, status: true } },
+        table: {
+          select: {
+            features: true,
+            upgradeFeeCents: true,
+            minimumSpendCents: true,
+          },
+        },
+        venue: { select: { timeUpgradeMode: true } },
+      },
+    });
+
+    if (!reservation || !reservation.venue) {
+      return {
+        eligible: false,
+        reason: "RESERVATION_NOT_FOUND",
+        notificationChannels: [],
+      };
+    }
+
+    return computeTimeUpgradeEligibility({
+      venueTimeUpgradeMode: reservation.venue.timeUpgradeMode,
+      reservation,
+      targetStartTime: input.targetStartTime,
+      now: input.now,
+    });
   });
 }
 

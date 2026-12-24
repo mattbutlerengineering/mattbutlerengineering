@@ -230,6 +230,7 @@ export function buildPublicVenueConfigFixture(): PublicVenueConfig {
     profile: toPublicVenueProfile(venues.data[0].settings?.profile),
     theme: toPublicVenueTheme(venues.data[0].settings?.theme),
     experiences: [],
+    timeUpgradesEnabled: false,
     deposit: {
       enabled: false,
       depositType: null,
@@ -258,6 +259,7 @@ export function buildDepositEnabledPublicVenueConfigFixture(): PublicVenueConfig
     profile: toPublicVenueProfile(venues.data[0].settings?.profile),
     theme: toPublicVenueTheme(venues.data[0].settings?.theme),
     experiences: [],
+    timeUpgradesEnabled: false,
     deposit: {
       enabled: true,
       depositType: "flat",

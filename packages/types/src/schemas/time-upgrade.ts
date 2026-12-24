@@ -3,6 +3,7 @@ import {
   RESERVATION_TIME_UPGRADE_EXPIRED_REASONS,
   TIME_UPGRADE_CHANGE_REASONS,
   TIME_UPGRADE_MODES,
+  TIME_UPGRADE_NOTIFICATION_CHANNELS,
   TIME_UPGRADE_NOTIFICATION_STATUSES,
   type CreateTimeUpgradeAuthorizationRequest,
   type ManagedTimeUpgradeSummary,
@@ -13,6 +14,7 @@ import {
   type TimeUpgradeAuthorizationView,
   type TimeUpgradeChangeSummary,
   type TimeUpgradeCompletedCoverCounts,
+  type TimeUpgradeEligibility,
   type TimeUpgradeNotificationCounts,
   type TimeUpgradeNotificationSummary,
   type TimeUpgradePilotDayReport,
@@ -27,6 +29,15 @@ const LOCAL_TIME_REGEX = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const IsoDateTimeSchema = z.string().datetime({ offset: true });
 
 export const TimeUpgradeModeSchema = z.enum(TIME_UPGRADE_MODES);
+
+export const TimeUpgradeNotificationChannelSchema = z.enum(TIME_UPGRADE_NOTIFICATION_CHANNELS);
+
+export const TimeUpgradeEligibilitySchema: z.ZodType<TimeUpgradeEligibility> = z.object({
+  eligible: z.boolean(),
+  reason: z.string().min(1).optional(),
+  cutoffAt: IsoDateTimeSchema.optional(),
+  notificationChannels: z.array(TimeUpgradeNotificationChannelSchema),
+});
 
 export const TimeUpgradeNotificationStatusSchema = z.enum(TIME_UPGRADE_NOTIFICATION_STATUSES);
 

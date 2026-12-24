@@ -80,6 +80,7 @@ function makePrismaVenue(overrides: Record<string, unknown> = {}) {
     freeCancellationHours: 24,
     lateCancellationFeePercent: 50,
     noShowFeePercent: 100,
+    timeUpgradeMode: "DISABLED",
     createdAt: NOW,
     updatedAt: NOW,
     ...overrides,
@@ -725,10 +726,34 @@ describe("venueService", () => {
           lateCancellationFeePercent: 50,
           noShowFeePercent: 100,
         },
+        timeUpgradesEnabled: false,
         // This venue's settings carry no `profile`, so the allow-listed
         // projection is empty rather than absent (#7250).
         profile: {},
       });
+    });
+
+    it("exposes timeUpgradesEnabled strictly when timeUpgradeMode is ACTIVE without leaking the mode (#13625)", async () => {
+      vi.mocked(prisma.venue.findFirst).mockResolvedValueOnce(
+        makePrismaVenue({ timeUpgradeMode: "DISABLED" }) as never
+      );
+      const disabled = await venueService.getPublicConfigBySlug("test-venue");
+      expect(disabled?.timeUpgradesEnabled).toBe(false);
+      expect(disabled).not.toHaveProperty("timeUpgradeMode");
+
+      vi.mocked(prisma.venue.findFirst).mockResolvedValueOnce(
+        makePrismaVenue({ timeUpgradeMode: "OBSERVATION" }) as never
+      );
+      const observation = await venueService.getPublicConfigBySlug("test-venue");
+      expect(observation?.timeUpgradesEnabled).toBe(false);
+      expect(observation).not.toHaveProperty("timeUpgradeMode");
+
+      vi.mocked(prisma.venue.findFirst).mockResolvedValueOnce(
+        makePrismaVenue({ timeUpgradeMode: "ACTIVE" }) as never
+      );
+      const active = await venueService.getPublicConfigBySlug("test-venue");
+      expect(active?.timeUpgradesEnabled).toBe(true);
+      expect(active).not.toHaveProperty("timeUpgradeMode");
     });
 
     it("never exposes id or venueGroupId on the public config", async () => {
