@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 
 type Breakpoint = "mobile" | "tablet" | "desktop";
 
@@ -36,33 +36,41 @@ function getDefaults(bp: Breakpoint): PanelState {
   }
 }
 
-function loadPrefs(bp: Breakpoint): PanelState {
+function readStoredPrefsMap(): Record<string, PanelState> {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return getDefaults(bp);
-    const saved = JSON.parse(raw) as Record<string, PanelState>;
-    const prefs = saved[bp];
-    if (
-      prefs &&
-      typeof prefs.historyVisible === "boolean" &&
-      typeof prefs.inspectorVisible === "boolean"
-    ) {
-      return prefs;
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, PanelState>;
     }
+    return {};
   } catch {
-    // Ignore corrupt data
+    return {};
+  }
+}
+
+function loadPrefs(bp: Breakpoint): PanelState {
+  const saved = readStoredPrefsMap();
+  const prefs = saved[bp];
+  if (
+    prefs &&
+    typeof prefs.historyVisible === "boolean" &&
+    typeof prefs.inspectorVisible === "boolean"
+  ) {
+    return prefs;
   }
   return getDefaults(bp);
 }
 
-function savePrefs(bp: Breakpoint, state: PanelState): void {
+function savePrefs(bp: Breakpoint, state: PanelState): boolean {
+  const existing = readStoredPrefsMap();
+  const updated = { ...existing, [bp]: state };
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    const existing = raw ? (JSON.parse(raw) as Record<string, PanelState>) : {};
-    const updated = { ...existing, [bp]: state };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    return true;
   } catch {
-    // Storage full or unavailable — ignore
+    return false;
   }
 }
 
@@ -73,6 +81,7 @@ function savePrefs(bp: Breakpoint, state: PanelState): void {
 export function usePanelLayout(): PanelLayout {
   const [breakpoint, setBreakpoint] = useState<Breakpoint>(getBreakpoint);
   const [panels, setPanels] = useState<PanelState>(() => loadPrefs(getBreakpoint()));
+  const breakpointRef = useRef<Breakpoint>(breakpoint);
 
   // Listen for breakpoint changes
   useEffect(() => {
@@ -81,12 +90,10 @@ export function usePanelLayout(): PanelLayout {
 
     function handleChange() {
       const newBp = getBreakpoint();
-      setBreakpoint((prev) => {
-        if (prev === newBp) return prev;
-        // Load saved prefs (or defaults) for the new breakpoint
-        setPanels(loadPrefs(newBp));
-        return newBp;
-      });
+      if (breakpointRef.current === newBp) return;
+      breakpointRef.current = newBp;
+      setBreakpoint(newBp);
+      setPanels(loadPrefs(newBp));
     }
 
     mobileQuery.addEventListener("change", handleChange);
