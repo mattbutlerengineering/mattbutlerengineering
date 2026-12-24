@@ -87,26 +87,27 @@ export const PinInput = forwardRef<HTMLDivElement, PinInputProps>(function PinIn
   const isControlled = valueProp !== undefined;
   const value = isControlled ? valueProp : uncontrolledValue;
 
-  const chars = Array.from({ length }, (_, i) => value[i] ?? "");
+  const safeLength = Number.isFinite(length) && length >= 1 ? Math.floor(length) : 1;
+  const chars = Array.from({ length: safeLength }, (_, i) => value[i] ?? "");
 
   const focusCell = useCallback(
     (index: number) => {
-      const clamped = Math.max(0, Math.min(index, length - 1));
+      const clamped = Math.max(0, Math.min(index, safeLength - 1));
       cellRefs.current[clamped]?.focus();
     },
-    [length]
+    [safeLength]
   );
 
   const updateValue = useCallback(
     (newChars: string[]) => {
-      const next = newChars.join("").slice(0, length);
+      const next = newChars.join("").slice(0, safeLength);
       if (!isControlled) setUncontrolledValue(next);
       onChange?.(next);
-      if (next.length === length) {
+      if (next.length === safeLength) {
         onComplete?.(next);
       }
     },
-    [isControlled, length, onChange, onComplete]
+    [isControlled, safeLength, onChange, onComplete]
   );
 
   const isValidChar = useCallback(
@@ -120,22 +121,38 @@ export const PinInput = forwardRef<HTMLDivElement, PinInputProps>(function PinIn
   /* ── Handlers ────────────────────────────── */
   const handleChange = useCallback(
     (index: number) => (e: ChangeEvent<HTMLInputElement>) => {
-      const ch = e.target.value.slice(-1);
-      if (!ch || !isValidChar(ch)) return;
+      if (disabled) return;
+      const raw = e.target.value;
+      const valid = Array.from(raw).filter(isValidChar);
+      if (valid.length === 0) return;
 
       const next = [...chars];
-      next[index] = ch;
-      updateValue(next);
-
-      if (index < length - 1) {
-        focusCell(index + 1);
+      if (valid.length === 1 || (chars[index] !== "" && raw.length === 2 && valid.length === 2)) {
+        const ch =
+          valid.length === 2 ? (valid[0] === chars[index] ? valid[1]! : valid[0]!) : valid[0]!;
+        next[index] = ch;
+        updateValue(next);
+        if (index < safeLength - 1) {
+          focusCell(index + 1);
+        }
+        return;
       }
+
+      let cursor = index;
+      for (const ch of valid) {
+        if (cursor >= safeLength) break;
+        next[cursor] = ch;
+        cursor++;
+      }
+      updateValue(next);
+      focusCell(Math.min(cursor, safeLength - 1));
     },
-    [chars, length, isValidChar, updateValue, focusCell]
+    [disabled, chars, safeLength, isValidChar, updateValue, focusCell]
   );
 
   const handleKeyDown = useCallback(
     (index: number) => (e: KeyboardEvent<HTMLInputElement>) => {
+      if (disabled) return;
       if (e.key === "Backspace") {
         e.preventDefault();
         const next = [...chars];
@@ -155,28 +172,30 @@ export const PinInput = forwardRef<HTMLDivElement, PinInputProps>(function PinIn
         focusCell(index + 1);
       }
     },
-    [chars, updateValue, focusCell]
+    [disabled, chars, updateValue, focusCell]
   );
 
   const handlePaste = useCallback(
     (index: number) => (e: ClipboardEvent<HTMLInputElement>) => {
+      if (disabled) return;
       e.preventDefault();
       const pasted = e.clipboardData.getData("text/plain").trim();
       const next = [...chars];
       let cursor = index;
 
       for (const ch of pasted) {
-        if (cursor >= length) break;
+        if (cursor >= safeLength) break;
         if (isValidChar(ch)) {
           next[cursor] = ch;
           cursor++;
         }
       }
 
+      if (cursor === index) return;
       updateValue(next);
-      focusCell(Math.min(cursor, length - 1));
+      focusCell(Math.min(cursor, safeLength - 1));
     },
-    [chars, length, isValidChar, updateValue, focusCell]
+    [disabled, chars, safeLength, isValidChar, updateValue, focusCell]
   );
 
   /* ── Class names ─────────────────────────── */
@@ -195,7 +214,7 @@ export const PinInput = forwardRef<HTMLDivElement, PinInputProps>(function PinIn
         transition: spring,
       };
 
-  const complete = chars.length === length && chars.every((ch) => ch !== "");
+  const complete = chars.length === safeLength && chars.every((ch) => ch !== "");
   // Completion is announced via the always-mounted polite status region.
   // The error message is handled separately by the errorProps (role="alert")
   // element below so the two are never rendered as duplicate DOM text.
@@ -233,14 +252,14 @@ export const PinInput = forwardRef<HTMLDivElement, PinInputProps>(function PinIn
                 type={mask ? "password" : "text"}
                 inputMode={type === "numeric" ? "numeric" : "text"}
                 pattern={type === "numeric" ? "[0-9]" : undefined}
-                maxLength={1}
+                // Omit maxLength={1} so mobile one-time-code autofill can insert the full code into a cell.
                 value={ch}
                 disabled={disabled}
                 readOnly={disabled}
                 autoComplete="one-time-code"
                 aria-invalid={field.controlProps["aria-invalid"]}
                 aria-required={required || undefined}
-                aria-label={messages.digitOf(i + 1, length)}
+                aria-label={messages.digitOf(i + 1, safeLength)}
                 onChange={handleChange(i)}
                 onKeyDown={handleKeyDown(i)}
                 onPaste={handlePaste(i)}
