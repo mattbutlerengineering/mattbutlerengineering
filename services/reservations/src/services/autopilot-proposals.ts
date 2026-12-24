@@ -91,6 +91,7 @@ async function getProposals(params: GetProposalsParams): Promise<AutopilotPropos
         startTime: true,
         endTime: true,
         guestName: true,
+        combination: { select: { members: { select: { tableId: true } } } },
       },
     }),
     prisma.waitlistEntry.findMany({
@@ -106,7 +107,12 @@ async function getProposals(params: GetProposalsParams): Promise<AutopilotPropos
   const snapshot = buildLiveSnapshot({
     now,
     tables,
-    reservations,
+    reservations: reservations.map((r) => ({
+      ...r,
+      ...(r.combination?.members.length
+        ? { occupiedTableIds: r.combination.members.map((m) => m.tableId) }
+        : {}),
+    })),
     waitlist,
     arrivedReservationIds: arrived,
   });
