@@ -27,12 +27,34 @@
 }
 
 .step {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--rialto-space-sm);
   min-inline-size: 0;
   font-size: var(--rialto-text-sm);
   color: var(--rialto-text-secondary);
+}
+
+/* Vertical progress rail harmonized with AgentActivity. */
+.step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 11px;
+  inset-block-start: 24px;
+  inset-block-end: calc(-1 * var(--rialto-space-xs));
+  inline-size: 2px;
+  border-radius: var(--rialto-radius-round);
+  background: var(--rialto-border);
+  pointer-events: none;
+}
+
+.step[data-state="done"]:not(:last-child)::before {
+  background: color-mix(in srgb, var(--rialto-success) 45%, var(--rialto-border));
+}
+
+.step[data-state="current"]:not(:last-child)::before {
+  background: color-mix(in srgb, var(--rialto-plum) 45%, var(--rialto-border));
 }
 
 .step[data-state="current"] {
@@ -53,8 +75,24 @@
 }
 
 .step[data-state="current"] .marker {
-  box-shadow: var(--rialto-shadow-focus);
-  color: var(--rialto-text-primary);
+  background: color-mix(in srgb, var(--rialto-plum) 10%, var(--rialto-surface-elevated));
+  color: var(--rialto-plum);
+}
+
+.currentRing {
+  display: inline-block;
+  inline-size: 14px;
+  block-size: 14px;
+  border-radius: var(--rialto-radius-round);
+  border: 2px solid color-mix(in srgb, var(--rialto-plum) 25%, var(--rialto-border));
+  border-block-start-color: var(--rialto-plum);
+  animation: planStepSpin var(--rialto-duration-cinematic) linear infinite;
+}
+
+@keyframes planStepSpin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .step[data-state="done"] .marker {
@@ -65,6 +103,69 @@
   flex: 1;
   min-inline-size: 0;
   overflow-wrap: anywhere;
+}
+
+.labelCurrent {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+}
+
+.labelCurrent::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    color-mix(in srgb, var(--rialto-accent-glow) 60%, var(--rialto-surface-elevated)) 50%,
+    transparent 80%
+  );
+  transform: translateX(-100%);
+  animation: planStepShimmer var(--rialto-duration-cinematic) var(--rialto-ease-smooth) infinite;
+}
+
+:global([dir="rtl"]) .labelCurrent::after {
+  animation-name: planStepShimmerRtl;
+}
+
+@keyframes planStepShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes planStepShimmerRtl {
+  0% {
+    transform: translateX(100%);
+  }
+  100% {
+    transform: translateX(-100%);
+  }
+}
+
+.root[data-reduced-motion="true"] .currentRing {
+  animation: none;
+}
+
+.root[data-reduced-motion="true"] .labelCurrent::after {
+  animation: none;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .currentRing {
+    animation: none;
+  }
+
+  .labelCurrent::after {
+    animation: none;
+    opacity: 0;
+  }
 }
 
 .step[data-state="done"] .label {

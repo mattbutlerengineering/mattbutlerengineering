@@ -1,7 +1,7 @@
-import { forwardRef, useId, useState, type HTMLAttributes } from "react";
-import { motion } from "framer-motion";
+import { forwardRef, useId, useState, type HTMLAttributes, type ReactNode } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
-import { useMotionPreset } from "../../providers/useMotionPreset";
+import { useMotionPreset, useStaticReducedMotion } from "../../providers/useMotionPreset";
 import { ContentReveal } from "../../motion/ContentReveal";
 import { cn } from "../../utils/class-composer";
 import styles from "./AgentActivity.module.css";
@@ -16,6 +16,8 @@ export interface AgentActivityStep {
   status: AgentActivityStatus;
   /** What came back, shown behind the step's own toggle. */
   detail?: string;
+  /** Optional icon rendered beside the step marker. */
+  icon?: ReactNode;
 }
 
 /**
@@ -65,7 +67,15 @@ function StepRow({ step }: { step: AgentActivityStep }) {
   const content = (
     <>
       <StepIcon status={step.status} />
-      <span className={cn(styles.label, step.status === "running" && styles.labelRunning)}>
+      {step.icon && (
+        <span className={styles.customIcon} aria-hidden="true">
+          {step.icon}
+        </span>
+      )}
+      <span
+        className={cn(styles.label, step.status === "running" && styles.labelRunning)}
+        data-shimmer={step.status === "running" ? "true" : undefined}
+      >
         {step.label}
       </span>
       <span className={styles.status}>{word}</span>
@@ -102,7 +112,8 @@ export const AgentActivity = forwardRef<HTMLDivElement, AgentActivityProps>(func
   ref
 ) {
   const { messages: t } = useRialtoLocale();
-  const { reduced } = useMotionPreset();
+  const motionPreset = useMotionPreset();
+  const useStatic = useStaticReducedMotion(motionPreset.reduced);
   const listId = useId();
   // Staff's own choice wins; until they make one, a clean finish folds the list.
   const [chosen, setChosen] = useState<boolean | null>(null);
@@ -117,7 +128,7 @@ export const AgentActivity = forwardRef<HTMLDivElement, AgentActivityProps>(func
       role="group"
       aria-label={t.agentActivity}
       className={cn(styles.root, className)}
-      data-reduced-motion={reduced ? "true" : undefined}
+      data-reduced-motion={motionPreset.reduced ? "true" : undefined}
       {...rest}
     >
       {settledClean && (
@@ -131,12 +142,31 @@ export const AgentActivity = forwardRef<HTMLDivElement, AgentActivityProps>(func
           {t.agentActivityDone(steps.length)}
         </button>
       )}
-      {open && (
-        <ol id={listId} className={styles.list}>
-          {steps.map((step) => (
-            <StepRow key={step.id} step={step} />
-          ))}
-        </ol>
+      {useStatic ? (
+        open && (
+          <ol id={listId} className={styles.list}>
+            {steps.map((step) => (
+              <StepRow key={step.id} step={step} />
+            ))}
+          </ol>
+        )
+      ) : (
+        <AnimatePresence initial={false}>
+          {open && (
+            <motion.ol
+              id={listId}
+              className={styles.list}
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4, transition: motionPreset.precisionExit }}
+              transition={motionPreset.precision}
+            >
+              {steps.map((step) => (
+                <StepRow key={step.id} step={step} />
+              ))}
+            </motion.ol>
+          )}
+        </AnimatePresence>
       )}
     </div>
   );

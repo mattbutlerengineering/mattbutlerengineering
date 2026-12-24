@@ -125,6 +125,22 @@ describe("validatePartySize", () => {
     const result = validatePartySize("5e2");
     expect(result.valid).toBe(false);
   });
+
+  it("returns valid for MAX_SAFE_INTEGER", () => {
+    const result = validatePartySize(String(Number.MAX_SAFE_INTEGER));
+    expect(result.valid).toBe(true);
+    expect(result.value).toBe(Number.MAX_SAFE_INTEGER);
+  });
+
+  it("returns invalid for digit strings above MAX_SAFE_INTEGER", () => {
+    const result = validatePartySize(String(Number.MAX_SAFE_INTEGER + 1));
+    expect(result.valid).toBe(false);
+  });
+
+  it("returns invalid for digit strings that overflow to Infinity", () => {
+    const result = validatePartySize("9".repeat(400));
+    expect(result.valid).toBe(false);
+  });
 });
 
 describe("validateDateRange", () => {

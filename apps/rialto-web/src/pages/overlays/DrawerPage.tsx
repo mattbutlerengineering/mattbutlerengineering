@@ -1,4 +1,5 @@
 import {
+  AgentMark,
   Button,
   DataList,
   Divider,
@@ -22,6 +23,7 @@ export function DrawerPage() {
   const [drawerRight, setDrawerRight] = useState(false);
   const [drawerLeft, setDrawerLeft] = useState(false);
   const [drawerBottom, setDrawerBottom] = useState(false);
+  const [drawerAssistant, setDrawerAssistant] = useState(false);
   const [streaming, setStreaming] = useState(true);
   const [tireCompound, setTireCompound] = useState("");
 
@@ -42,7 +44,31 @@ export function DrawerPage() {
           <Button variant="secondary" size="sm" onClick={() => setDrawerBottom(true)}>
             Bottom
           </Button>
+          <Button variant="secondary" size="sm" onClick={() => setDrawerAssistant(true)}>
+            Assistant Header
+          </Button>
         </div>
+
+        {/* Assistant Drawer showcasing header slots */}
+        <Drawer
+          open={drawerAssistant}
+          onClose={() => setDrawerAssistant(false)}
+          title="Service Assistant"
+          icon={<AgentMark state="thinking" size="sm" decorative />}
+          headerStatus={
+            <Text variant="caption" color="secondary">
+              Thinking…
+            </Text>
+          }
+          active
+        >
+          <Stack gap="md">
+            <Text variant="body" color="secondary">
+              Header slots place a presence mark inline-start of the title, show live status below
+              it, and illuminate the bottom hairline while active.
+            </Text>
+          </Stack>
+        </Drawer>
 
         {/* Right Drawer */}
         <Drawer

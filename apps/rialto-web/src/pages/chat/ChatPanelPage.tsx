@@ -185,6 +185,11 @@ export function ChatPanelPage() {
         <div className={styles.panelFrame}>
           <ChatPanel
             standalone
+            headerTitle="Service Assistant"
+            welcome={{
+              title: "How can I help with tonight's service?",
+              description: "Ask about covers, draft a booking, or preview a multi-step change.",
+            }}
             onClose={() => {}}
             api="/mock-agent"
             stream={mockStream}
@@ -249,7 +254,15 @@ export function ChatPanelPage() {
               value:
                 'The message list is a labelled group with no live region. One visually hidden status region says "Generating reply" (or the running tool step) while the agent works, and "Reply ready" once when it ends. Each message is an article named "You said" or "Agent said".',
             },
-            { label: "Motion", value: "Streaming effects follow prefers-reduced-motion." },
+            {
+              label: "Presence & controls",
+              value:
+                "The header renders AgentMark alongside live phase status (Ready, Thinking, Responding, active tool, Needs approval, Incognito). Send and Stop pair inline icons with accessible labels.",
+            },
+            {
+              label: "Motion",
+              value: "Streaming effects follow useMotionPreset() and prefers-reduced-motion.",
+            },
           ]}
         />
       </Section>

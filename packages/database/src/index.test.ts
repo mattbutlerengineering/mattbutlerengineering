@@ -98,6 +98,41 @@ describe("createDatabase", () => {
     expect(capturedPoolOptions?.max).toBe(7);
   });
 
+  it("trims whitespace around valid PRISMA_CONNECTION_LIMIT values", async () => {
+    vi.stubEnv("PRISMA_CONNECTION_LIMIT", " 7 ");
+    const { resolveConnectionLimit } = await import("./index.js");
+
+    expect(resolveConnectionLimit()).toBe(7);
+  });
+
+  it.each([
+    ["empty string", ""],
+    ["whitespace only", "   "],
+    ["zero", "0"],
+    ["leading zeros resolving to zero", "00"],
+    ["negative integer", "-3"],
+    ["fractional value", "2.5"],
+    ["non-numeric string", "abc"],
+    ["trailing garbage", "5abc"],
+    ["scientific notation", "1e2"],
+    ["above MAX_SAFE_INTEGER", String(Number.MAX_SAFE_INTEGER + 1)],
+    ["overflow to Infinity", "9".repeat(400)],
+  ])("falls back to 3 when PRISMA_CONNECTION_LIMIT is %s", async (_label, value) => {
+    vi.stubEnv("PRISMA_CONNECTION_LIMIT", value);
+    const { resolveConnectionLimit, createDatabase } = await import("./index.js");
+
+    expect(resolveConnectionLimit()).toBe(3);
+    createDatabase(createMockPrismaClient() as never);
+    expect(capturedPoolOptions?.max).toBe(3);
+  });
+
+  it("accepts MAX_SAFE_INTEGER for PRISMA_CONNECTION_LIMIT", async () => {
+    vi.stubEnv("PRISMA_CONNECTION_LIMIT", String(Number.MAX_SAFE_INTEGER));
+    const { resolveConnectionLimit } = await import("./index.js");
+
+    expect(resolveConnectionLimit()).toBe(Number.MAX_SAFE_INTEGER);
+  });
+
   it("releases idle connections after 10s and bounds connection acquisition to 5s", async () => {
     const { createDatabase } = await import("./index.js");
     createDatabase(createMockPrismaClient() as never);
@@ -447,6 +482,76 @@ describe("createDatabase", () => {
     const after = db.getSlowQueryStats();
     expect(after.count5min).toBe(before.count5min);
 
+    vi.restoreAllMocks();
+  });
+
+  it("$allOperations prunes expired slow queries before pushing a new entry even without getSlowQueryStats", async () => {
+    const { createDatabase } = await import("./index.js");
+    const db = createDatabase(createMockPrismaClient() as never);
+
+    const allOps = (capturedExtension!.query as Record<string, unknown>).$allOperations as (
+      ctx: Record<string, unknown>
+    ) => Promise<unknown>;
+
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.useFakeTimers();
+
+    const makeSlowQuery = () =>
+      vi.fn().mockImplementation(async () => {
+        await new Promise((r) => setTimeout(r, QUERY_WINDOW_ADVANCE_MS));
+        return [];
+      });
+
+    // Record a slow query at t=0.
+    const p1 = allOps({
+      model: "StaleModel",
+      operation: "findMany",
+      args: {},
+      query: makeSlowQuery(),
+    });
+    await vi.advanceTimersByTimeAsync(QUERY_WINDOW_ADVANCE_MS);
+    await p1;
+
+    // Advance past the 5-minute window without ever calling getSlowQueryStats().
+    const WINDOW_MS = 5 * 60 * 1000;
+    vi.setSystemTime(Date.now() + WINDOW_MS + 1000);
+
+    // Observe the backing array length right when the fresh entry is pushed.
+    const lengthBeforeFreshPush: number[] = [];
+    const origPush = Array.prototype.push;
+    const pushSpy = vi.spyOn(Array.prototype, "push").mockImplementation(function (
+      this: unknown[],
+      ...items: unknown[]
+    ) {
+      const first = items[0];
+      if (
+        typeof first === "object" &&
+        first !== null &&
+        "model" in first &&
+        (first as { model: string }).model === "FreshModel"
+      ) {
+        lengthBeforeFreshPush.push(this.length);
+      }
+      return origPush.apply(this, items);
+    });
+
+    try {
+      const p2 = allOps({
+        model: "FreshModel",
+        operation: "findMany",
+        args: {},
+        query: makeSlowQuery(),
+      });
+      await vi.advanceTimersByTimeAsync(QUERY_WINDOW_ADVANCE_MS);
+      await p2;
+    } finally {
+      pushSpy.mockRestore();
+    }
+
+    expect(lengthBeforeFreshPush).toEqual([0]);
+    expect(db.getSlowQueryStats().count5min).toBe(1);
+
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 

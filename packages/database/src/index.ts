@@ -51,14 +51,18 @@ const MAX_SLOW_QUERIES = 10;
  * Per-service pool size. Three services share the pooler's session limit, so
  * the default leaves headroom for a rolling deploy or a migration job (#9963).
  */
-const DEFAULT_CONNECTION_LIMIT = "3";
+const DEFAULT_CONNECTION_LIMIT = 3;
+const CONNECTION_LIMIT_REGEX = /^\d+$/;
 
 /**
  * The pool cap for this process (`PRISMA_CONNECTION_LIMIT`, default 3). Callers
  * that fan out queries read it here so their concurrency never exceeds the pool.
  */
 export function resolveConnectionLimit(): number {
-  return parseInt(process.env.PRISMA_CONNECTION_LIMIT ?? DEFAULT_CONNECTION_LIMIT, 10);
+  const raw = process.env.PRISMA_CONNECTION_LIMIT?.trim();
+  if (!raw || !CONNECTION_LIMIT_REGEX.test(raw)) return DEFAULT_CONNECTION_LIMIT;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isSafeInteger(parsed) && parsed >= 1 ? parsed : DEFAULT_CONNECTION_LIMIT;
 }
 
 /** Release idle connections back to the pooler instead of holding them. */
@@ -241,6 +245,7 @@ export function createDatabase<T extends PrismaLike>(
             })
           );
 
+          pruneSlowQueries();
           slowQueries.push({
             model: sanitizedModel,
             operation: sanitizedOperation,

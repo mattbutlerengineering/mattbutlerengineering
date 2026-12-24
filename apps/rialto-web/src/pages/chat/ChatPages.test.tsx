@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { AgentActivityPage } from "./AgentActivityPage";
 import { AgentDesignGuidePage } from "./AgentDesignGuidePage";
 import { AgentLabelPage } from "./AgentLabelPage";
+import { AgentMarkPage } from "./AgentMarkPage";
 import { ContextChipPage } from "./ContextChipPage";
 import { ChatHistoryPage } from "./ChatHistoryPage";
 import { UndoToastPage } from "./UndoToastPage";
@@ -33,6 +34,7 @@ const PAGES = [
   { name: "Follow Up Chips", Page: FollowUpChipsPage },
   { name: "Choice Card", Page: ChoiceCardPage },
   { name: "Agent Activity", Page: AgentActivityPage },
+  { name: "Agent Mark", Page: AgentMarkPage },
   { name: "Plan Preview", Page: PlanPreviewPage },
   { name: "Agent Label", Page: AgentLabelPage },
   { name: "Undo Toast", Page: UndoToastPage },

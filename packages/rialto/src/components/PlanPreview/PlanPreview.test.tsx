@@ -118,4 +118,13 @@ describe("PlanPreview", () => {
     rerender(<PlanPreview steps={steps} progress={1} onProceed={() => {}} onCancel={() => {}} />);
     expect(await axe(container, { rules })).toHaveNoViolations();
   });
+
+  it("harmonizes the current step indicator with AgentActivity shimmer and ring", () => {
+    const { container } = render(
+      <PlanPreview steps={steps} progress={1} onProceed={() => {}} onCancel={() => {}} />
+    );
+    expect(screen.getByText("Move them to 8pm")).toHaveAttribute("data-shimmer", "true");
+    expect(container.querySelector('[class*="currentRing"]')).not.toBeNull();
+    expect(container.firstElementChild).toHaveAttribute("data-reduced-motion", "true");
+  });
 });
