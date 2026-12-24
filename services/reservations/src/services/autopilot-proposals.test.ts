@@ -190,4 +190,34 @@ describe("autopilotProposalsService.getProposals", () => {
       startTime: NOW.toISOString(),
     });
   });
+
+  it("does not propose seating a waiting party on a secondary member table of a combination booking", async () => {
+    vi.mocked(prisma.reservation.findMany).mockResolvedValue([
+      {
+        id: "r-combo",
+        status: "CONFIRMED",
+        tableId: "t2",
+        partySize: 6,
+        startTime: new Date("2026-06-19T02:00:00Z"),
+        endTime: new Date("2026-06-19T03:30:00Z"),
+        guestName: "Group",
+        combination: { members: [{ tableId: "t2" }, { tableId: "t6" }] },
+      },
+    ] as never);
+
+    const result = await autopilotProposalsService.getProposals({
+      venueId: "v1",
+      date: "2026-06-19",
+      now: NOW,
+    });
+
+    expect(result.moves).toEqual([]);
+    expect(prisma.reservation.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          combination: { select: { members: { select: { tableId: true } } } },
+        }),
+      })
+    );
+  });
 });
