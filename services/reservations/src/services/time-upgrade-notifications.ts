@@ -744,7 +744,7 @@ export function createPrismaTimeUpgradeNoticeDeps(input: {
           where: {
             id: notificationId,
             venueId,
-            status: { in: ["PENDING", "PROCESSING", "FAILED"] },
+            status: { in: ["PENDING", "FAILED"] },
           },
           data: { status: "PROCESSING" },
         });
