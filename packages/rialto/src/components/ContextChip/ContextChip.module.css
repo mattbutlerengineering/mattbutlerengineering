@@ -20,6 +20,14 @@
   color: var(--rialto-text-secondary);
 }
 
+.activeDot {
+  flex-shrink: 0;
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: var(--rialto-radius-round);
+  background: var(--rialto-verdigris);
+}
+
 .label {
   min-inline-size: 0;
   overflow: hidden;

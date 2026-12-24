@@ -11,9 +11,11 @@ import {
   type WheelEvent,
   type ReactNode,
 } from "react";
+import { ArrowUp, Square } from "lucide-react";
 import { MessageMarkdown } from "./MessageMarkdown.js";
 import { ProposalCard } from "./ProposalCard.js";
 import { AgentActivity } from "../AgentActivity/AgentActivity.js";
+import { AgentMark, type AgentMarkState } from "../AgentMark/AgentMark.js";
 import { PlanPreview } from "../PlanPreview/PlanPreview.js";
 import { ResourceCard } from "./ResourceCard.js";
 import { UndoToast } from "../UndoToast/UndoToast.js";
@@ -42,6 +44,7 @@ import { sanitizeElementProps } from "./sanitize.js";
 import { noteText } from "./noteText.js";
 import type { ActivityStep, ChatNavigationTarget, PlanState } from "./types.js";
 import styles from "./ChatPanel.module.css";
+import { cn } from "../../utils/class-composer";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 
@@ -257,6 +260,12 @@ export interface ChatPanelProps {
   onIncognitoChange?: (incognito: boolean) => void;
   /** Called when staff click Manage on a "Memory updated" pill (#12055). */
   onManageMemory?: () => void;
+  /** Optional icon or mark rendered in the header inline-start of the title. Defaults to `AgentMark`. */
+  headerIcon?: ReactNode;
+  /** Optional header title. Defaults to the localized chat title (`messages.chat`). */
+  headerTitle?: string;
+  /** Optional welcome copy rendered above starters when the conversation is empty. */
+  welcome?: { title?: string; description?: string };
 }
 
 export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function ChatPanel(
@@ -290,6 +299,9 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     incognito = false,
     onIncognitoChange,
     onManageMemory,
+    headerIcon,
+    headerTitle,
+    welcome,
   },
   ref
 ) {
@@ -427,6 +439,38 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   const cardHeadingLevel = standalone ? 2 : 3;
 
   const awaitingReply = isStreaming && !activeTool && messages.at(-1)?.role !== "assistant";
+  const streamingAssistant = isStreaming && messages.at(-1)?.role === "assistant";
+  const needsApproval =
+    Boolean(pendingAction) || proposals.length > 0 || plan?.status === "proposed";
+  const agentState: AgentMarkState = needsApproval
+    ? "awaiting"
+    : activeTool
+      ? "working"
+      : streamingAssistant
+        ? "streaming"
+        : isStreaming
+          ? "thinking"
+          : incognito
+            ? "incognito"
+            : "idle";
+  const headerStatusText = needsApproval
+    ? t.chatStatusApproval
+    : activeTool
+      ? `${sentenceCase(describeTool(activeTool))}…`
+      : streamingAssistant
+        ? `${t.agentState.streaming}…`
+        : isStreaming
+          ? `${t.agentState.thinking}…`
+          : incognito
+            ? t.agentState.incognito
+            : t.agentState.idle;
+  const resolvedHeaderIcon = headerIcon ?? <AgentMark state={agentState} size="sm" decorative />;
+  const resolvedTitle = headerTitle ?? t.chat;
+  const resolvedHeaderStatus = (
+    <span className={styles.headerStatusText} data-agent-state={agentState}>
+      {headerStatusText}
+    </span>
+  );
   const lastMessage = messages.at(-1);
   // A reply can be a card or a question with no text: it is still a reply to announce.
   const repliedWithSomething =
@@ -442,7 +486,10 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     progress: activeTool ? `${describeTool(activeTool)}...` : t.chatGenerating,
     done: repliedWithSomething ? t.chatReplyReady : "",
   });
-  const showSuggestions = messages.length === 0 && !isStreaming && (suggestions?.length ?? 0) > 0;
+  const showEmptyState = messages.length === 0 && !isStreaming;
+  const welcomeTitle = welcome?.title ?? t.chatWelcomeTitle;
+  const welcomeDescription = welcome?.description ?? t.chatWelcomeDescription;
+  const showSuggestions = showEmptyState && (suggestions?.length ?? 0) > 0;
   // The agent's next steps and question belong to the reply that is last, once it has finished.
   const lastReply = !isStreaming && messages.at(-1)?.role === "assistant" ? messages.at(-1) : null;
 
@@ -589,6 +636,15 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
             {t.earlierMessages}
           </button>
         )}
+        {showEmptyState && (
+          <div className={cn(styles.welcome, !showSuggestions && styles.welcomeStandalone)}>
+            <AgentMark state={incognito ? "incognito" : "idle"} size="lg" decorative />
+            <p className={styles.welcomeTitle}>{welcomeTitle}</p>
+            {welcomeDescription && (
+              <p className={styles.welcomeDescription}>{welcomeDescription}</p>
+            )}
+          </div>
+        )}
         {showSuggestions &&
           (suggestions!.some((entry) => typeof entry !== "string") ? (
             <PromptStarters
@@ -610,15 +666,21 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               ))}
             </div>
           ))}
-        {messages.map((msg, i) => (
-          <Fragment key={i}>
+        {messages.map((msg, i) => {
+          const isStreamingTurn =
+            msg.role === "assistant" && isStreaming && i === messages.length - 1;
+          const article = (
             <article
               className={msg.role === "user" ? styles.userMessage : styles.assistantMessage}
               aria-label={msg.role === "user" ? t.chatYouSaid : t.chatAgentSaid}
+              data-streaming={isStreamingTurn ? "true" : undefined}
             >
               {msg.content &&
                 (msg.role === "assistant" ? (
-                  <div className={styles.messageText}>
+                  <div
+                    className={cn(styles.messageText, isStreamingTurn && styles.streamingText)}
+                    data-reduced-motion={reduced ? "true" : undefined}
+                  >
                     <MessageMarkdown text={msg.content} sources={msg.sources} />
                   </div>
                 ) : (
@@ -641,57 +703,74 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                 </div>
               )}
             </article>
-            {msg.cards?.map((card) => (
-              <div key={card.cardId} className={styles.card}>
-                <ResourceCard
-                  headingLevel={cardHeadingLevel}
-                  title={card.title}
-                  fields={card.fields}
-                  icon={resourceIcon?.({
-                    actionId: card.cardId,
-                    toolName: card.toolName,
-                    toolInput: {},
-                    fields: card.fields,
-                  })}
-                />
-              </div>
-            ))}
-            {saved
-              .filter(({ after }) => after === i + 1)
-              .map(({ action, undoableUntil }) => (
-                <div key={action.actionId} className={styles.card}>
+          );
+          return (
+            <Fragment key={i}>
+              {msg.role === "assistant" ? (
+                <div className={styles.assistantRow}>
+                  <AgentMark
+                    state={isStreamingTurn ? "streaming" : "idle"}
+                    size="sm"
+                    decorative
+                    className={styles.assistantMark}
+                  />
+                  {article}
+                </div>
+              ) : (
+                article
+              )}
+              {msg.cards?.map((card) => (
+                <div key={card.cardId} className={styles.card}>
                   <ResourceCard
                     headingLevel={cardHeadingLevel}
-                    title={describeAction(action).title}
-                    fields={action.fields}
-                    icon={resourceIcon?.(action)}
+                    title={card.title}
+                    fields={card.fields}
+                    icon={resourceIcon?.({
+                      actionId: card.cardId,
+                      toolName: card.toolName,
+                      toolInput: {},
+                      fields: card.fields,
+                    })}
                   />
-                  {onUndo && undoableUntil && !dismissedUndo.has(action.actionId) && (
-                    <UndoToast
-                      what={describeAction(action).title}
-                      undoableUntil={undoableUntil}
-                      onUndo={() => onUndo(action.actionId)}
-                      onDismiss={() =>
-                        setDismissedUndo((current) => new Set(current).add(action.actionId))
-                      }
-                    />
-                  )}
                 </div>
               ))}
-            {/* The reply still being written is not rated yet. */}
-            {onFeedback && msg.traceId && !(isStreaming && i === messages.length - 1) && (
-              <ReplyFeedback
-                state={feedback.states[msg.traceId] ?? {}}
-                onVote={(rating) => feedback.vote(msg.traceId!, rating)}
-                onDraftChange={(draft) => feedback.update(msg.traceId!, { draft })}
-                onSendComment={() => {
-                  focusComposer();
-                  feedback.sendComment(msg.traceId!);
-                }}
-              />
-            )}
-          </Fragment>
-        ))}
+              {saved
+                .filter(({ after }) => after === i + 1)
+                .map(({ action, undoableUntil }) => (
+                  <div key={action.actionId} className={styles.card}>
+                    <ResourceCard
+                      headingLevel={cardHeadingLevel}
+                      title={describeAction(action).title}
+                      fields={action.fields}
+                      icon={resourceIcon?.(action)}
+                    />
+                    {onUndo && undoableUntil && !dismissedUndo.has(action.actionId) && (
+                      <UndoToast
+                        what={describeAction(action).title}
+                        undoableUntil={undoableUntil}
+                        onUndo={() => onUndo(action.actionId)}
+                        onDismiss={() =>
+                          setDismissedUndo((current) => new Set(current).add(action.actionId))
+                        }
+                      />
+                    )}
+                  </div>
+                ))}
+              {/* The reply still being written is not rated yet. */}
+              {onFeedback && msg.traceId && !(isStreaming && i === messages.length - 1) && (
+                <ReplyFeedback
+                  state={feedback.states[msg.traceId] ?? {}}
+                  onVote={(rating) => feedback.vote(msg.traceId!, rating)}
+                  onDraftChange={(draft) => feedback.update(msg.traceId!, { draft })}
+                  onSendComment={() => {
+                    focusComposer();
+                    feedback.sendComment(msg.traceId!);
+                  }}
+                />
+              )}
+            </Fragment>
+          );
+        })}
         {proposals.map(({ action, formError, wontResend }) => (
           <div key={action.actionId} className={styles.card}>
             <ProposalCard
@@ -765,10 +844,13 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
           </div>
         )}
         {awaitingReply && (
-          <div className={styles.loading} aria-hidden>
-            <span className={styles.dot} aria-hidden />
-            <span className={styles.dot} aria-hidden />
-            <span className={styles.dot} aria-hidden />
+          <div
+            className={styles.thinkingRow}
+            aria-hidden="true"
+            data-reduced-motion={reduced ? "true" : undefined}
+          >
+            <AgentMark state="thinking" size="sm" decorative />
+            <span className={styles.thinkingLabel}>{`${t.agentState.thinking}…`}</span>
           </div>
         )}
         {activity.length > 0 && (
@@ -965,24 +1047,28 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
         )}
         {isStreaming ? (
           <button
-            className={styles.sendButton}
+            type="button"
+            className={cn(styles.sendButton, styles.stopButton)}
             onClick={() => {
               focusComposer();
               stop();
             }}
             aria-label={t.stop}
           >
-            {t.stop}
+            <Square size={12} fill="currentColor" aria-hidden="true" />
+            <span>{t.stop}</span>
           </button>
         ) : (
           <button
+            type="button"
             className={styles.sendButton}
             onClick={handleSubmit}
             disabled={!inputValue.trim() || isConfirmingElsewhere || handedOff}
             aria-describedby={isConfirmingElsewhere ? elsewhereId : undefined}
             aria-label={t.send}
           >
-            {t.send}
+            <ArrowUp size={16} aria-hidden="true" />
+            <span>{t.send}</span>
           </button>
         )}
       </div>
@@ -992,6 +1078,16 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   if (standalone) {
     return (
       <div ref={ref} className={styles.standalone}>
+        <div
+          className={cn(styles.standaloneHeader, isStreaming && styles.standaloneHeaderActive)}
+          data-active={isStreaming ? "true" : undefined}
+        >
+          <span className={styles.standaloneHeaderIcon}>{resolvedHeaderIcon}</span>
+          <div className={styles.standaloneHeaderContent}>
+            <span className={styles.standaloneTitle}>{resolvedTitle}</span>
+            <div className={styles.standaloneStatus}>{resolvedHeaderStatus}</div>
+          </div>
+        </div>
         {content}
       </div>
     );
@@ -1002,7 +1098,10 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
       ref={ref}
       open={open}
       onClose={onClose}
-      title={t.chat}
+      title={resolvedTitle}
+      icon={resolvedHeaderIcon}
+      headerStatus={resolvedHeaderStatus}
+      active={isStreaming}
       side="right"
       resize={drawerResize}
     >

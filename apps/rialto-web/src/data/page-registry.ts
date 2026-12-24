@@ -268,6 +268,7 @@ const RAW_PAGE_ENTRIES: RawPageEntry[] = [
   { id: "follow-up-chips", label: "Follow Up Chips", category: "Chat & Agent" },
   { id: "choice-card", label: "Choice Card", category: "Chat & Agent" },
   { id: "agent-activity", label: "Agent Activity", category: "Chat & Agent" },
+  { id: "agent-mark", label: "Agent Mark", category: "Chat & Agent" },
   { id: "plan-preview", label: "Plan Preview", category: "Chat & Agent" },
   { id: "agent-label", label: "Agent Label", category: "Chat & Agent" },
   { id: "undo-toast", label: "Undo Toast", category: "Chat & Agent" },

@@ -64,7 +64,8 @@ export function PlanPreviewPage() {
 
       <Section title="Running">
         <Text variant="body" color="secondary">
-          The buttons go once the plan starts, so it cannot start twice.
+          The buttons go once the plan starts, so it cannot start twice. The in-progress step uses
+          the same vertical rail, plum ring, and shimmer sweep as Agent Activity.
         </Text>
         <div className={styles.cardFrame}>
           <PlanPreview steps={STEPS} progress={1} onProceed={noop} onCancel={noop} />

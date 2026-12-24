@@ -23,7 +23,37 @@
 }
 
 .step {
+  position: relative;
   min-inline-size: 0;
+}
+
+/* Vertical progress rail connecting step markers along the inline-start edge. */
+.step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 7px;
+  inset-block-start: 30px;
+  inset-block-end: -14px;
+  inline-size: 2px;
+  border-radius: var(--rialto-radius-round);
+  background: var(--rialto-border);
+  pointer-events: none;
+}
+
+.step[data-status="done"]:not(:last-child)::before {
+  background: color-mix(in srgb, var(--rialto-success) 45%, var(--rialto-border));
+}
+
+.step[data-status="running"]:not(:last-child)::before {
+  background: color-mix(in srgb, var(--rialto-plum) 45%, var(--rialto-border));
+}
+
+.customIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--rialto-text-secondary);
 }
 
 .row,
@@ -68,17 +98,46 @@
 }
 
 .labelRunning {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
   color: var(--rialto-text-secondary);
-  animation: pulseLabel var(--rialto-duration-cinematic) var(--rialto-ease-smooth) infinite
-    alternate;
 }
 
-@keyframes pulseLabel {
-  from {
-    opacity: 0.65;
+.labelRunning::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    color-mix(in srgb, var(--rialto-accent-glow) 60%, var(--rialto-surface-recessed)) 50%,
+    transparent 80%
+  );
+  transform: translateX(-100%);
+  animation: activityShimmer var(--rialto-duration-cinematic) var(--rialto-ease-smooth) infinite;
+}
+
+:global([dir="rtl"]) .labelRunning::after {
+  animation-name: activityShimmerRtl;
+}
+
+@keyframes activityShimmer {
+  0% {
+    transform: translateX(-100%);
   }
-  to {
-    opacity: 1;
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes activityShimmerRtl {
+  0% {
+    transform: translateX(100%);
+  }
+  100% {
+    transform: translateX(-100%);
   }
 }
 
@@ -99,8 +158,8 @@
 }
 
 .running {
-  border: 2px solid var(--rialto-border-strong);
-  border-block-start-color: var(--rialto-text-secondary);
+  border: 2px solid color-mix(in srgb, var(--rialto-plum) 25%, var(--rialto-border));
+  border-block-start-color: var(--rialto-plum);
   animation: spin var(--rialto-duration-cinematic) linear infinite;
 }
 
@@ -127,17 +186,23 @@
   }
 }
 
-/* Under reduced motion the ring sits still; the status word carries the state. */
-.root[data-reduced-motion="true"] .running,
-.root[data-reduced-motion="true"] .labelRunning {
+/* Under reduced motion the ring sits still and shimmer stops; the status word carries the state. */
+.root[data-reduced-motion="true"] .running {
   animation: none;
-  opacity: 1;
+}
+
+.root[data-reduced-motion="true"] .labelRunning::after {
+  animation: none;
+  opacity: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .running,
-  .labelRunning {
+  .running {
     animation: none;
-    opacity: 1;
+  }
+
+  .labelRunning::after {
+    animation: none;
+    opacity: 0;
   }
 }
