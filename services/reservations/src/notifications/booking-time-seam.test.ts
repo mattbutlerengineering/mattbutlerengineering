@@ -41,6 +41,20 @@ describe("venue-local booking time", () => {
     expect(html).not.toContain("T23:00");
   });
 
+  it("labels the venue timezone so guests can reconcile the email with their calendar", () => {
+    const pacificInput: BookingNotificationInput = {
+      ...input,
+      date: "2026-12-27",
+      startTime: "2026-12-27T17:30:00.000Z",
+      endTime: "2026-12-27T19:15:00.000Z",
+      venueTimezone: "America/Los_Angeles",
+    };
+
+    const { html, ical } = buildBookingEmailContent(pacificInput, "confirmation", base);
+    expect(html).toContain("2026-12-27 at 9:30 AM PST");
+    expect(ical).toMatch(/^DTSTART:20261227T173000Z$/m);
+  });
+
   it("ics emits valid DTSTART/DTEND", () => {
     const { ical } = buildBookingEmailContent(input, "confirmation", base);
     expect(ical).toMatch(/^DTSTART:20260510T230000Z$/m);
