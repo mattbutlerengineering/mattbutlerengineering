@@ -1659,8 +1659,8 @@ export class DepositService {
     contact: { guestId?: string | null; email?: string; phone?: string }
   ): Promise<{ guestId: string; stripeCustomerId: string | null } | null> {
     if (contact.guestId) {
-      const guest = await prisma.guest.findUnique({
-        where: { id: contact.guestId },
+      const guest = await prisma.guest.findFirst({
+        where: { id: contact.guestId, venueId },
         select: { id: true, stripeCustomerId: true },
       });
       if (guest) return { guestId: guest.id, stripeCustomerId: guest.stripeCustomerId };
@@ -1709,10 +1709,20 @@ export class DepositService {
       metadata: { guestId },
     });
 
-    await prisma.guest.update({
-      where: { id: guestId },
+    const { count } = await prisma.guest.updateMany({
+      where: { id: guestId, stripeCustomerId: null },
       data: { stripeCustomerId: customer.id },
     });
+
+    if (count === 0) {
+      const latest = await prisma.guest.findUnique({
+        where: { id: guestId },
+        select: { stripeCustomerId: true },
+      });
+      if (latest?.stripeCustomerId) {
+        return latest.stripeCustomerId;
+      }
+    }
 
     return customer.id;
   }
