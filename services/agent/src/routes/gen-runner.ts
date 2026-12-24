@@ -37,6 +37,7 @@ import type { SavedSteps } from "./gen-tool-support.js";
 import { outcomeOfResult } from "./gen-write-outcome.js";
 import {
   createComponentCallScrubber,
+  createHtmlFormScrubber,
   createRestatementFilter,
   createStepJoiner,
 } from "./gen-text-scrub.js";
@@ -362,6 +363,11 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
                 // #11378: only the tools this run needs are sent, when the route scopes them.
                 const active = config.getActiveTools?.(steps);
                 const scoped = active ? { activeTools: [...active] } : undefined;
+                // #13618: once ask_choice asks a clarifying question, answer in text without
+                // proposing writes on guessed values.
+                if (steps?.some(stepAskedQuestion)) {
+                  return { toolChoice: "none" as const };
+                }
                 if (stepNumber !== config.maxSteps - 1 || steps.some(stepShowedOutput)) {
                   return scoped;
                 }
@@ -394,6 +400,11 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
       const shownCards = new Set<string>();
       // F36: a model that writes a component call as prose must not show it.
       const scrubber = createComponentCallScrubber({ knownNames: catalogComponentNames() });
+      // #13619: strip hallucinated raw HTML <form ...> blocks from streamed text.
+      const formScrubber = createHtmlFormScrubber();
+      // #13618: once ask_choice emits a question, suppress any write proposal later in this turn.
+      let questionAsked = false;
+      const suppressedWriteIds = new Set<string>();
       // F35: a later step must not restate a sentence an earlier step already showed.
       const restatements = createRestatementFilter();
       // F29: each step's text starts on its own paragraph.
@@ -438,15 +449,22 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
           }
           renderEmitted = ready.length;
         } else if (event.type === "text-delta") {
-          await emitText(restatements.push(scrubber.push(event.text)));
+          await emitText(restatements.push(formScrubber.push(scrubber.push(event.text))));
         } else if (event.type === "finish-step" && event.finishReason !== "length") {
           // A call cut off in this step must not swallow the next step's prose.
-          await emitText(restatements.push(scrubber.reset()) + restatements.endStep());
+          await emitText(
+            restatements.push(formScrubber.push(scrubber.reset()) + formScrubber.reset()) +
+              restatements.endStep()
+          );
           joiner.endStep();
         } else if (event.type === "tool-call") {
           if (event.toolName === "render_component") {
             if (isExtraRender(event.toolCallId)) continue;
             firstRenderId ??= event.toolCallId;
+          }
+          if (questionAsked && GEN_WRITE_TOOLS.has(event.toolName)) {
+            suppressedWriteIds.add(event.toolCallId);
+            continue;
           }
           const already =
             trackingRender && event.toolName === "render_component" ? renderEmitted : 0;
@@ -458,6 +476,7 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
           }
           if (event.toolName === "render_component") trackingRender = false;
         } else if (event.type === "tool-result") {
+          if (suppressedWriteIds.has(event.toolCallId)) continue;
           const patchType = PATCH_TOOL_EVENTS[event.toolName];
           if (patchType !== undefined) {
             const out = event.output as { ok?: boolean; patch?: unknown } | undefined;
@@ -507,7 +526,10 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
             });
           }
           const conversationEvent = conversationEventOfResult(event.toolName, event.output);
-          if (conversationEvent) await onEvent(conversationEvent);
+          if (conversationEvent) {
+            if (conversationEvent.type === "question") questionAsked = true;
+            await onEvent(conversationEvent);
+          }
           const memoryEvent = memoryEventOfResult(event.toolName, event.output);
           if (memoryEvent) await onEvent(memoryEvent);
           if (event.toolName === "load_tools") continue;
@@ -556,7 +578,10 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
           throw toError(event.error);
         }
       }
-      await emitText(restatements.push(scrubber.flush()) + restatements.flush());
+      await emitText(
+        restatements.push(formScrubber.push(scrubber.flush()) + formScrubber.flush()) +
+          restatements.flush()
+      );
       if (deadEnd.deadEnded()) {
         await onEvent({ type: "text", content: `\n\n${NOTHING_PROPOSED_NOTICE}` });
       }
@@ -569,6 +594,22 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
       }
     },
   };
+}
+
+function stepAskedQuestion(step: {
+  readonly toolCalls: ReadonlyArray<{ readonly toolName: string; readonly toolCallId?: string }>;
+  readonly toolResults?: ReadonlyArray<{ readonly toolCallId: string; readonly output?: unknown }>;
+}): boolean {
+  const questionIds = new Set(
+    step.toolResults
+      ?.filter(
+        (r) => (r.output as { event?: { type?: unknown } } | null)?.event?.type === "question"
+      )
+      .map((r) => r.toolCallId)
+  );
+  return step.toolCalls.some(
+    (call) => call.toolName === "ask_choice" && questionIds.has(call.toolCallId ?? "")
+  );
 }
 
 /**

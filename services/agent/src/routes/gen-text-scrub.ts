@@ -327,3 +327,88 @@ export function createStepJoiner(): StepJoiner {
     },
   };
 }
+
+export interface HtmlFormScrubber {
+  push(chunk: string): string;
+  /** Step boundary: drop an unclosed `<form` block and release any non-form `<` prefix. */
+  reset(): string;
+  flush(): string;
+}
+
+const FORM_OPEN = /<form(?=[\s>/])/i;
+const FORM_CLOSE = /<\/form\s*>/i;
+const FORM_OPEN_TAG = "<form";
+
+/** Length of the longest suffix of `text` that matches a prefix of `<form` (case-insensitive). */
+function trailingFormPrefixLength(text: string): number {
+  const max = Math.min(text.length, FORM_OPEN_TAG.length);
+  for (let len = max; len >= 1; len -= 1) {
+    if (FORM_OPEN_TAG.startsWith(text.slice(-len).toLowerCase())) return len;
+  }
+  return 0;
+}
+
+/**
+ * Strips raw HTML `<form ...>...</form>` blocks from streamed chat prose (#13619).
+ * A model occasionally hallucinates an HTML confirm form instead of relying on
+ * the app's confirm bar; unclosed truncated forms are dropped on reset/flush.
+ */
+export function createHtmlFormScrubber(): HtmlFormScrubber {
+  let held = "";
+  let inForm = false;
+
+  const drain = (input: string, final: boolean): string => {
+    let out = "";
+    let rest = input;
+    while (rest.length > 0) {
+      if (inForm) {
+        const close = FORM_CLOSE.exec(rest);
+        if (!close) {
+          if (final) inForm = false;
+          // Keep tail in case `</form>` is split across chunks.
+          held = final ? "" : rest.slice(-16);
+          return out;
+        }
+        rest = rest.slice(close.index + close[0].length);
+        inForm = false;
+        continue;
+      }
+      const open = FORM_OPEN.exec(rest);
+      if (open) {
+        out += rest.slice(0, open.index);
+        rest = rest.slice(open.index + open[0].length);
+        inForm = true;
+        continue;
+      }
+      if (!final) {
+        const prefixLen = trailingFormPrefixLength(rest);
+        if (prefixLen > 0) {
+          out += rest.slice(0, rest.length - prefixLen);
+          held = rest.slice(rest.length - prefixLen);
+          return out;
+        }
+      }
+      out += rest;
+      break;
+    }
+    return out;
+  };
+
+  return {
+    push(chunk) {
+      const input = held + chunk;
+      held = "";
+      return drain(input, false);
+    },
+    reset() {
+      const input = held;
+      held = "";
+      return drain(input, true);
+    },
+    flush() {
+      const input = held;
+      held = "";
+      return drain(input, true);
+    },
+  };
+}

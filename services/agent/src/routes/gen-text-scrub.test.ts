@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   createComponentCallScrubber,
+  createHtmlFormScrubber,
   createRestatementFilter,
   type ScrubberOptions,
 } from "./gen-text-scrub.js";
@@ -223,5 +224,53 @@ describe("createRestatementFilter", () => {
       PRE,
       "Only Monday, October 26 has a late seating.",
     ]);
+  });
+});
+
+function runFormScrub(chunks: string[]): string {
+  const scrub = createHtmlFormScrubber();
+  return chunks.map((c) => scrub.push(c)).join("") + scrub.flush();
+}
+
+describe("createHtmlFormScrubber (#13619)", () => {
+  it("strips a raw HTML form block in one chunk", () => {
+    expect(
+      runFormScrub([
+        'Please confirm.\n\n<form action="notify_waitlist_party" method="post">\n  <input type="hidden" name="guestName" value="Patel" />\n</form>\nThanks.',
+      ])
+    ).toBe("Please confirm.\n\n\nThanks.");
+  });
+
+  it("strips a raw HTML form block split across arbitrary chunk boundaries", () => {
+    expect(
+      runFormScrub([
+        "Ready. <f",
+        "or",
+        'm action="x">',
+        '<input name="a">',
+        "</fo",
+        "rm>",
+        " Done.",
+      ])
+    ).toBe("Ready.  Done.");
+  });
+
+  it("drops a truncated/unclosed HTML form block on flush and reset", () => {
+    const sample =
+      'Please confirm.\n\n<form action="notify_waitlist_party" method="post">\n  <input type="hidden" ';
+    expect(runFormScrub([sample])).toBe("Please confirm.\n\n");
+
+    const scrub = createHtmlFormScrubber();
+    let out = scrub.push('Step 1 <form action="x"><input>');
+    out += scrub.reset();
+    out += scrub.push("Step 2 is clean (party < 6).");
+    out += scrub.flush();
+    expect(out).toBe("Step 1 Step 2 is clean (party < 6).");
+  });
+
+  it("preserves ordinary prose with angle brackets and unrelated tags", () => {
+    expect(runFormScrub(["Wait < 10 minutes for a table < 6 guests. <formal> note."])).toBe(
+      "Wait < 10 minutes for a table < 6 guests. <formal> note."
+    );
   });
 });
