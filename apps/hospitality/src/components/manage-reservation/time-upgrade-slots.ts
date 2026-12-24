@@ -1,4 +1,4 @@
-import { localDateTimeOf, serviceDayInstant } from "@mbe/availability";
+import { MINUTES_PER_DAY, addDays, localDateTimeOf, serviceDayInstant } from "@mbe/availability";
 import type { TimeSlot, TimeUpgradeNotificationChannel } from "@mbe/types";
 
 const MS_PER_MINUTE = 60_000;
@@ -72,6 +72,10 @@ export function computeTargetTimeCandidates(input: {
   if (Number.isNaN(originalMs) || !input.ianaTimezone) return [];
 
   const nowMs = (input.now ?? new Date()).getTime();
+  const startLocal = localDateTimeOf(new Date(originalMs), input.ianaTimezone);
+  // Overnight service continues past minute 1439 on the same service date.
+  const overnight = startLocal.date === addDays(input.serviceDate, 1);
+  const startMinute = startLocal.minute + (overnight ? MINUTES_PER_DAY : 0);
   const byIso = new Map<string, string>();
 
   const considerInstant = (date: Date) => {
@@ -93,7 +97,8 @@ export function computeTargetTimeCandidates(input: {
   const considerLocalClock = (hhmm: string) => {
     const minute = parseClockMinutes(hhmm);
     if (minute === null) return;
-    const resolved = serviceDayInstant(input.serviceDate, minute, input.ianaTimezone);
+    const date = minute <= startLocal.minute ? startLocal.date : input.serviceDate;
+    const resolved = serviceDayInstant(date, minute, input.ianaTimezone);
     if (resolved) {
       considerInstant(resolved);
     }
@@ -113,8 +118,6 @@ export function computeTargetTimeCandidates(input: {
 
   // Offer standard 30-minute earlier increments up to 4 hours before start.
   const earliestMs = originalMs - MAX_LOOKBACK_MINUTES * MS_PER_MINUTE;
-  const startLocal = localDateTimeOf(new Date(originalMs), input.ianaTimezone);
-  const startMinute = startLocal.minute;
   const roundedStart = Math.floor((startMinute - 1) / STEP_MINUTES) * STEP_MINUTES;
   for (let delta = 0; delta <= MAX_LOOKBACK_MINUTES; delta += STEP_MINUTES) {
     const candidateMinute = roundedStart - delta;
