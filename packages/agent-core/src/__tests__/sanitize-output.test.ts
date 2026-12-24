@@ -101,6 +101,11 @@ describe("sanitizeStreamChunk", () => {
     const result = JSON.parse(sanitizeStreamChunk(ndjson));
     expect(result.message).toBe("&lt;div&gt;injected&lt;/div&gt;");
   });
+
+  it("preserves trailing newline framing when re-serializing sanitized NDJSON", () => {
+    const ndjson = '{"type":"text","text":"<b>hi</b>"}\n';
+    expect(sanitizeStreamChunk(ndjson)).toBe('{"type":"text","text":"&lt;b&gt;hi&lt;/b&gt;"}\n');
+  });
 });
 
 describe("createSanitizedStream", () => {
@@ -148,5 +153,24 @@ describe("createSanitizedStream", () => {
 
     const chunks = await collectStream(createSanitizedStream(source));
     expect(chunks).toEqual([]);
+  });
+
+  it("calls iterator.return() when cancelling a sanitized AsyncIterable stream", async () => {
+    let closed = false;
+    async function* generate(): AsyncIterable<string> {
+      try {
+        yield "<b>first</b>";
+        yield "<b>second</b>";
+      } finally {
+        closed = true;
+      }
+    }
+
+    const reader = createSanitizedStream(generate()).getReader();
+    const first = await reader.read();
+    expect(first).toEqual({ done: false, value: "&lt;b&gt;first&lt;/b&gt;" });
+
+    await reader.cancel();
+    expect(closed).toBe(true);
   });
 });
