@@ -12,7 +12,7 @@ A level inside a range: seats filled, budget used, a rating. Task completion ove
 
 ## States
 
-`variant` `default`, `accent`, `success`, `error`; sizes `sm`, `md`. `value={null}` is the no-data state: the fill is empty and the role changes to `progressbar` without `aria-valuenow`. Hover, focus, disabled, loading and empty-with-copy do not apply.
+`variant` `default`, `accent`, `success`, `error`; sizes `sm`, `md`. `value={null}` (or any non-finite number such as `NaN`, `Infinity`, or `-Infinity`) is the no-data state: the fill is empty and the role changes to `progressbar` without `aria-valuenow`. Non-finite `min` / `max` bounds fall back to `0` / `100`. Hover, focus, disabled, loading and empty-with-copy do not apply.
 
 ## Accessibility
 
