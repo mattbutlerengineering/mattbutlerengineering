@@ -5666,6 +5666,12 @@
           "description": "When true, the field is required; renders the required marker"
         },
         {
+          "name": "showOptional",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "When true and not required, shows \"(optional)\" after the label"
+        },
+        {
           "name": "disabled",
           "type": "boolean | undefined",
           "required": false,

@@ -222,6 +222,22 @@ describe("PinInput — required marker + aria-live announcements", () => {
     expect(screen.getByText("*", { exact: false })).toBeInTheDocument();
   });
 
+  it("renders the optional marker only when showOptional is true and required is false", () => {
+    const { rerender } = render(<PinInput label="Door PIN" showOptional />);
+    expect(screen.getByText("(optional)")).toBeInTheDocument();
+
+    rerender(<PinInput label="Door PIN" showOptional required />);
+    expect(screen.queryByText("(optional)")).not.toBeInTheDocument();
+    expect(screen.getByText("*", { exact: false })).toBeInTheDocument();
+  });
+
+  it("passes axe with showOptional", async () => {
+    const { container } = render(<PinInput label="Door PIN" showOptional />);
+    expect(
+      await axe(container, { rules: { "color-contrast": { enabled: false } } })
+    ).toHaveNoViolations();
+  });
+
   it("announces completion via a polite status region when all cells are filled", () => {
     render(<PinInput label="Code" length={4} value="1234" onChange={() => {}} />);
     const status = screen.getByRole("status");

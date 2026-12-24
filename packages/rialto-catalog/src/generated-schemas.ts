@@ -415,6 +415,7 @@ export const generatedSchemas = {
     hint: z.string().max(120).optional(),
     error: z.boolean().optional(),
     required: z.boolean().optional(),
+    showOptional: z.boolean().optional(),
     disabled: z.boolean().optional(),
     disabledReason: z.string().max(120).optional(),
     value: z.string().optional(),
