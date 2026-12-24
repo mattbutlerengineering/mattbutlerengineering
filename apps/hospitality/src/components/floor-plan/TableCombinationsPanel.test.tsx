@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Table, TableCombination } from "@mbe/types";
 import { TableCombinationsPanel } from "./TableCombinationsPanel.js";
@@ -131,5 +131,71 @@ describe("TableCombinationsPanel", () => {
         maxSeats: 8,
       });
     });
+  });
+
+  it("ignores synchronous double-click while creating a combination", async () => {
+    const resolvers: Array<(value: TableCombination) => void> = [];
+    mockList.mockResolvedValue([]);
+    mockCreate.mockImplementation(
+      () =>
+        new Promise<TableCombination>((resolve) => {
+          resolvers.push(resolve);
+        })
+    );
+
+    renderPanel();
+
+    fireEvent.click(screen.getByRole("button", { name: /add combination/i }));
+    fireEvent.change(screen.getByLabelText(/combination name/i), { target: { value: "Party 8" } });
+    fireEvent.click(screen.getByRole("button", { name: "T1" }));
+    fireEvent.click(screen.getByRole("button", { name: "T2" }));
+    const saveBtn = screen.getByRole("button", { name: /save combination/i });
+    act(() => {
+      saveBtn.click();
+      saveBtn.click();
+    });
+
+    await waitFor(() => expect(mockCreate.mock.calls.length).toBeGreaterThanOrEqual(1));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolvers[0]!(COMBO);
+    });
+    expect(await screen.findByRole("button", { name: /add combination/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /add combination/i }));
+    fireEvent.change(screen.getByLabelText(/combination name/i), { target: { value: "Party 6" } });
+    fireEvent.click(screen.getByRole("button", { name: "T1" }));
+    fireEvent.click(screen.getByRole("button", { name: "T2" }));
+    fireEvent.click(screen.getByRole("button", { name: /save combination/i }));
+    await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(2));
+  });
+
+  it("resets the draft and selected table IDs when venueId changes", () => {
+    mockList.mockResolvedValue([]);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { rerender } = render(
+      <QueryClientProvider client={qc}>
+        <TableCombinationsPanel venueId="v1" tables={TABLES} />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /add combination/i }));
+    fireEvent.change(screen.getByLabelText(/combination name/i), { target: { value: "Party 8" } });
+    fireEvent.click(screen.getByRole("button", { name: "T1" }));
+    fireEvent.click(screen.getByRole("button", { name: "T2" }));
+
+    rerender(
+      <QueryClientProvider client={qc}>
+        <TableCombinationsPanel venueId="v2" tables={TABLES} />
+      </QueryClientProvider>
+    );
+
+    expect(screen.queryByLabelText(/combination name/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /add combination/i }));
+    expect(screen.getByLabelText(/combination name/i)).toHaveValue("");
+    expect(screen.getByRole("button", { name: "T1" })).toHaveAttribute("aria-pressed", "false");
   });
 });

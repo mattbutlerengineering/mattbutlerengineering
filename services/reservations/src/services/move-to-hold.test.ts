@@ -384,4 +384,44 @@ describe("moveReservationToHold", () => {
       expect(prisma.$transaction).not.toHaveBeenCalled();
     }
   );
+
+  it("rolls back the transaction and returns NOT_FOUND when tx.reservationHold.delete throws P2025 (#13438)", async () => {
+    const hold = makeHold();
+    vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(hold as never);
+    const tx = makeTx();
+    tx.reservation.update.mockResolvedValueOnce(makeUpdatedRow(hold));
+    tx.reservationHold.delete.mockRejectedValueOnce(
+      Object.assign(new Error("Record to delete not found"), { code: "P2025" })
+    );
+    let txError: unknown;
+    vi.mocked(prisma.$transaction).mockImplementationOnce(async (fn) => {
+      try {
+        return await fn(tx as never);
+      } catch (err) {
+        txError = err;
+        throw err;
+      }
+    });
+
+    const result = await moveReservationToHold(input);
+
+    expect(txError).toBeInstanceOf(Error);
+    expect(tx.reservationTimeUpgradeAuthorization.updateMany).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      success: false,
+      error: "Hold not found",
+      errorCode: "NOT_FOUND",
+    });
+  });
+
+  it("rethrows non-P2025 errors from tx.reservationHold.delete (#13438)", async () => {
+    const hold = makeHold();
+    vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(hold as never);
+    const tx = makeTx();
+    tx.reservation.update.mockResolvedValueOnce(makeUpdatedRow(hold));
+    tx.reservationHold.delete.mockRejectedValueOnce(new Error("db connection lost"));
+    useTx(tx);
+
+    await expect(moveReservationToHold(input)).rejects.toThrow("db connection lost");
+  });
 });

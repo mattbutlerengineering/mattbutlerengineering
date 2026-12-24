@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import type { VenueSettings } from "@mbe/types";
@@ -20,12 +20,12 @@ vi.mock("../../contexts/VenueContext.js", () => ({ useVenue: () => venueContext.
 
 import { BookingRulesPage } from "./BookingRulesPage.js";
 
-function renderPage(settings: VenueSettings | null) {
-  const venue = {
-    id: "venue-1",
+function makeVenue(id: string, settings: VenueSettings | null) {
+  return {
+    id,
     venueGroupId: null,
-    name: "The Oak Table",
-    slug: "the-oak-table",
+    name: id === "venue-1" ? "The Oak Table" : "The Elm Room",
+    slug: id === "venue-1" ? "the-oak-table" : "the-elm-room",
     ianaTimezone: "America/Los_Angeles",
     currencyCode: "USD",
     operatingHours: null,
@@ -33,20 +33,29 @@ function renderPage(settings: VenueSettings | null) {
     createdAt: "",
     updatedAt: "",
   };
+}
+
+function setVenueContext(id: string, settings: VenueSettings | null) {
+  const venue = makeVenue(id, settings);
   venueContext.value = {
     venues: [venue],
-    selectedVenueId: "venue-1",
+    selectedVenueId: id,
     selectedVenue: venue,
     setVenueId: vi.fn(),
     isLoading: false,
     venuesError: null,
-    isMultiVenue: false,
+    isMultiVenue: true,
     refetchVenues: vi.fn(),
   } satisfies VenueContextValue;
+  return venue;
+}
+
+function renderPage(settings: VenueSettings | null) {
+  const venue = setVenueContext("venue-1", settings);
   const onClose = vi.fn();
   const client = new QueryClient();
   client.setQueryData(["venues", { limit: 100 }], [venue]);
-  render(
+  const utils = render(
     <QueryClientProvider client={client}>
       <ToastProvider>
         <main>
@@ -55,7 +64,7 @@ function renderPage(settings: VenueSettings | null) {
       </ToastProvider>
     </QueryClientProvider>
   );
-  return { onClose };
+  return { ...utils, client, onClose };
 }
 
 const daysAhead = () => screen.getByLabelText(/How far ahead guests can book/);
@@ -168,5 +177,55 @@ describe("BookingRulesPage", () => {
     ).toBeInTheDocument();
     // Playwright's non-exact getByRole('button', { name: 'Cancel' }) must resolve uniquely to the page's Cancel button.
     expect(screen.getAllByRole("button", { name: /cancel/i })).toHaveLength(1);
+  });
+
+  it("re-seeds the form when the selected venue changes", () => {
+    const { rerender, client, onClose } = renderPage({ maxAdvanceBooking: 60, maxPartySize: 10 });
+    expect(daysAhead()).toHaveValue(60);
+    expect(largest()).toHaveValue(10);
+
+    fireEvent.change(daysAhead(), { target: { value: "45" } });
+    const venue2 = setVenueContext("venue-2", { maxAdvanceBooking: 14, maxPartySize: 6 });
+    client.setQueryData(["venues", { limit: 100 }], [venue2]);
+    rerender(
+      <QueryClientProvider client={client}>
+        <ToastProvider>
+          <main>
+            <BookingRulesPage onClose={onClose} />
+          </main>
+        </ToastProvider>
+      </QueryClientProvider>
+    );
+
+    expect(daysAhead()).toHaveValue(14);
+    expect(largest()).toHaveValue(6);
+    expect(save()).toBeDisabled();
+  });
+
+  it("ignores synchronous double-click while saving booking rules", async () => {
+    const rejectors: Array<(reason?: unknown) => void> = [];
+    mutateAsync.mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectors.push(reject);
+        })
+    );
+    renderPage(null);
+    fireEvent.change(daysAhead(), { target: { value: "14" } });
+    const btn = save();
+    act(() => {
+      btn.click();
+      btn.click();
+    });
+
+    expect(mutateAsync).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      rejectors[0]!(new Error("Network down"));
+    });
+    expect(await screen.findByText("Couldn't save booking rules")).toBeInTheDocument();
+
+    fireEvent.click(save());
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2));
   });
 });

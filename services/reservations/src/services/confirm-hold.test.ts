@@ -948,4 +948,114 @@ describe("confirmHold", () => {
       );
     });
   });
+
+  describe("concurrent hold deletion (#13438)", () => {
+    it("ignores P2025 from tx.reservationHold.delete in onUnbookable and returns the refusal", async () => {
+      vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(
+        makePrismaHold({ expiresAt: FIVE_MIN_AGO }) as never
+      );
+      const holdDelete = vi
+        .fn()
+        .mockRejectedValueOnce(
+          Object.assign(new Error("Record to delete not found"), { code: "P2025" })
+        );
+      vi.mocked(prisma.$transaction).mockImplementationOnce(
+        async (fn: (tx: any) => Promise<unknown>) =>
+          fn(
+            makeTxMock({
+              reservationHold: { ...makeTxMock().reservationHold, delete: holdDelete },
+            })
+          )
+      );
+
+      const result = await confirmHold({ holdId: "hold-1", guestDetails: {} });
+
+      expect(result).toMatchObject({ success: false, refusal: { kind: "hold_expired" } });
+    });
+
+    it("rethrows non-P2025 errors from tx.reservationHold.delete in onUnbookable", async () => {
+      vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(
+        makePrismaHold({ expiresAt: FIVE_MIN_AGO }) as never
+      );
+      const holdDelete = vi.fn().mockRejectedValueOnce(new Error("db connection lost"));
+      vi.mocked(prisma.$transaction).mockImplementationOnce(
+        async (fn: (tx: any) => Promise<unknown>) =>
+          fn(
+            makeTxMock({
+              reservationHold: { ...makeTxMock().reservationHold, delete: holdDelete },
+            })
+          )
+      );
+
+      await expect(confirmHold({ holdId: "hold-1", guestDetails: {} })).rejects.toThrow(
+        "db connection lost"
+      );
+    });
+
+    it("rolls back the transaction and returns hold_not_found when tx.reservationHold.delete throws P2025 in write", async () => {
+      const hold = makePrismaHold();
+      vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(hold as never);
+      const holdDelete = vi
+        .fn()
+        .mockRejectedValueOnce(
+          Object.assign(new Error("Record to delete not found"), { code: "P2025" })
+        );
+      const inTransaction = vi.fn();
+      let txError: unknown;
+      vi.mocked(prisma.$transaction).mockImplementationOnce(
+        async (fn: (tx: any) => Promise<unknown>) => {
+          const tx = makeTxMock({
+            reservation: {
+              ...makeTxMock().reservation,
+              create: vi.fn().mockResolvedValue(makeReservationResult(hold)),
+            },
+            reservationHold: { ...makeTxMock().reservationHold, delete: holdDelete },
+          });
+          try {
+            return await fn(tx);
+          } catch (err) {
+            txError = err;
+            throw err;
+          }
+        }
+      );
+
+      const result = await confirmHold({
+        holdId: "hold-1",
+        sessionId: "session-abc",
+        guestDetails: { guestName: "Jane Doe", guestEmail: "jane@example.com" },
+        inTransaction,
+      });
+
+      expect(txError).toBeInstanceOf(Error);
+      expect(inTransaction).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ success: false, refusal: { kind: "hold_not_found" } });
+    });
+
+    it("rethrows non-P2025 errors from tx.reservationHold.delete in write", async () => {
+      const hold = makePrismaHold();
+      vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(hold as never);
+      const holdDelete = vi.fn().mockRejectedValueOnce(new Error("db connection lost"));
+      vi.mocked(prisma.$transaction).mockImplementationOnce(
+        async (fn: (tx: any) => Promise<unknown>) =>
+          fn(
+            makeTxMock({
+              reservation: {
+                ...makeTxMock().reservation,
+                create: vi.fn().mockResolvedValue(makeReservationResult(hold)),
+              },
+              reservationHold: { ...makeTxMock().reservationHold, delete: holdDelete },
+            })
+          )
+      );
+
+      await expect(
+        confirmHold({
+          holdId: "hold-1",
+          sessionId: "session-abc",
+          guestDetails: { guestName: "Jane Doe", guestEmail: "jane@example.com" },
+        })
+      ).rejects.toThrow("db connection lost");
+    });
+  });
 });

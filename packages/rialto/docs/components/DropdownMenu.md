@@ -21,6 +21,7 @@ Closed, open, item default, hover or focus, disabled item, destructive item. Ite
 - Keyboard (from JSDoc): Enter, Space or ArrowDown open from the trigger onto the first enabled item; ArrowDown and ArrowUp move, wrapping; Home and End jump; Enter or Space chooses; Escape closes; Tab closes and moves on.
 - Focus: moves to the first item on open, returns to the trigger on close.
 - A shortcut hint is text only: the menu does not bind it.
+- Touch target: menu items enforce `min-block-size: 44px` under `@media (pointer: coarse)` (ADR-054).
 
 ## Consistency
 

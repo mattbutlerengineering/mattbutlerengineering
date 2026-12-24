@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Button,
@@ -131,6 +131,7 @@ export function AvailabilityHistoryPage(props: AvailabilityHistoryPageProps) {
   const [range, setRange] = useState<DateRangeValue>({ start: null, end: null });
   const [pages, setPages] = useState(1);
   const [revertingId, setRevertingId] = useState<string | null>(null);
+  const revertingRef = useRef(false);
 
   const query: AvailabilityChangesQuery = {
     limit: PAGE_SIZE * pages,
@@ -144,7 +145,8 @@ export function AvailabilityHistoryPage(props: AvailabilityHistoryPageProps) {
   const filtered = kind !== ALL || person !== ALL || range.start !== null;
 
   const onRevert = async (changeId: string) => {
-    if (!config.data) return;
+    if (!config.data || revertingRef.current) return;
+    revertingRef.current = true;
     setRevertingId(changeId);
     try {
       await revert.mutateAsync({ venueId, changeId, expectedVersion: config.data.version });
@@ -152,6 +154,7 @@ export function AvailabilityHistoryPage(props: AvailabilityHistoryPageProps) {
     } catch (error) {
       reportRevertFailure(error, t, toast, venueId);
     } finally {
+      revertingRef.current = false;
       setRevertingId(null);
     }
   };

@@ -136,3 +136,12 @@
     border: 1px solid CanvasText;
   }
 }
+
+/* Touch devices: close button meets the 44px WCAG 2.5.8 target-size floor
+   (ADR-054), matching Drawer; mouse/trackpad density is untouched. */
+@media (pointer: coarse) {
+  .close {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}

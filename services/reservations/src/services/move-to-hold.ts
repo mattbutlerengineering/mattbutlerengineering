@@ -24,6 +24,8 @@ type MoveToHoldErrorCode =
   | "PACING_EXCEEDED"
   | "NOT_BOOKABLE";
 
+class HoldConsumedError extends Error {}
+
 export interface MoveToHoldInput {
   /** The existing reservation to move. Its status is never changed. */
   reservation: Reservation;
@@ -88,58 +90,65 @@ export async function moveReservationToHold(input: MoveToHoldInput): Promise<Mov
   }
 
   const holdTableIds = hold.combination?.members.map((m) => m.tableId);
-  const result = await bookSlot({
-    tableId: hold.tableId,
-    ...(holdTableIds && holdTableIds.length > 0 ? { tableIds: holdTableIds } : {}),
-    ...(hold.combinationId ? { combinationId: hold.combinationId } : {}),
-    venueId: hold.venueId,
-    date: hold.date,
-    window: { startTime: hold.startTime, endTime: hold.endTime },
-    partySize: hold.partySize,
-    excludeReservationId: reservation.id,
-    excludeHoldId: holdId,
-    checkHoldConflict: true,
-    gate: { channel: "online", bookingWindow: { member: hold.memberWindow } },
-    guard: async (tx) => {
-      if (hold.expiresAt <= new Date()) return { code: "EXPIRED", message: "Hold has expired" };
-      if (hold.experience)
-        return checkExperience(
-          tx,
-          venueId,
-          hold.experience,
-          hold.startTime,
-          hold.endTime,
-          hold.partySize
-        );
-      return undefined;
-    },
-    write: async (tx) => {
-      try {
-        const updated = await tx.reservation.update({
-          // Status + start CAS (matching reservation.ts#updateWithConflictCheck):
-          // a closure, cancellation, or concurrent edit that changed this booking
-          // since `reservation` was loaded misses with P2025 instead of overwriting
-          // a cancelled/moved booking and deleting the hold.
-          where: {
-            id: reservation.id,
-            status: reservation.status,
-            startTime: new Date(reservation.startTime),
-          },
-          data: {
-            experience: hold.experience ?? Prisma.DbNull,
-            date: hold.date,
-            startTime: hold.startTime,
-            endTime: hold.endTime,
-            tableId: hold.tableId,
-            combinationId: hold.combinationId ?? null,
-            partySize: hold.partySize,
-            ...(notes !== undefined && { notes }),
-          },
-          include: {
-            table: true,
-            guest: { select: { visitCount: true, communicationPreference: true } },
-          },
-        });
+  let result;
+  try {
+    result = await bookSlot({
+      tableId: hold.tableId,
+      ...(holdTableIds && holdTableIds.length > 0 ? { tableIds: holdTableIds } : {}),
+      ...(hold.combinationId ? { combinationId: hold.combinationId } : {}),
+      venueId: hold.venueId,
+      date: hold.date,
+      window: { startTime: hold.startTime, endTime: hold.endTime },
+      partySize: hold.partySize,
+      excludeReservationId: reservation.id,
+      excludeHoldId: holdId,
+      checkHoldConflict: true,
+      gate: { channel: "online", bookingWindow: { member: hold.memberWindow } },
+      guard: async (tx) => {
+        if (hold.expiresAt <= new Date()) return { code: "EXPIRED", message: "Hold has expired" };
+        if (hold.experience)
+          return checkExperience(
+            tx,
+            venueId,
+            hold.experience,
+            hold.startTime,
+            hold.endTime,
+            hold.partySize
+          );
+        return undefined;
+      },
+      write: async (tx) => {
+        let updated;
+        try {
+          updated = await tx.reservation.update({
+            // Status + start CAS (matching reservation.ts#updateWithConflictCheck):
+            // a closure, cancellation, or concurrent edit that changed this booking
+            // since `reservation` was loaded misses with P2025 instead of overwriting
+            // a cancelled/moved booking and deleting the hold.
+            where: {
+              id: reservation.id,
+              status: reservation.status,
+              startTime: new Date(reservation.startTime),
+            },
+            data: {
+              experience: hold.experience ?? Prisma.DbNull,
+              date: hold.date,
+              startTime: hold.startTime,
+              endTime: hold.endTime,
+              tableId: hold.tableId,
+              combinationId: hold.combinationId ?? null,
+              partySize: hold.partySize,
+              ...(notes !== undefined && { notes }),
+            },
+            include: {
+              table: true,
+              guest: { select: { visitCount: true, communicationPreference: true } },
+            },
+          });
+        } catch (err: unknown) {
+          if (isPrismaNotFound(err)) return null;
+          throw err;
+        }
         await recordReservationEvent(tx, {
           reservationId: reservation.id,
           venueId: reservation.venueId,
@@ -153,19 +162,26 @@ export async function moveReservationToHold(input: MoveToHoldInput): Promise<Mov
           }),
           to: toEventState(updated),
         });
-        await tx.reservationHold.delete({ where: { id: holdId } });
+        try {
+          await tx.reservationHold.delete({ where: { id: holdId } });
+        } catch (err: unknown) {
+          if (isPrismaNotFound(err)) throw new HoldConsumedError();
+          throw err;
+        }
         await expireActiveTimeUpgradeAuthorizations(tx, {
           venueId: reservation.venueId,
           reservationId: reservation.id,
           reason: "manual_edit",
         });
         return updated;
-      } catch (err: unknown) {
-        if (isPrismaNotFound(err)) return null;
-        throw err;
-      }
-    },
-  });
+      },
+    });
+  } catch (err: unknown) {
+    if (err instanceof HoldConsumedError) {
+      return { success: false, error: "Hold not found", errorCode: "NOT_FOUND" };
+    }
+    throw err;
+  }
 
   if (!result.ok) {
     const { conflict } = result;

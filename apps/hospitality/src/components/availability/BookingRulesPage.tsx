@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Input, Stack, Text } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../../contexts/VenueContext.js";
@@ -51,6 +51,18 @@ export function BookingRulesPage({ onClose }: BookingRulesPageProps) {
   const [failure, setFailure] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [depositDirty, setDepositDirty] = useState(false);
+  const savingRef = useRef(false);
+
+  const [seededVenueId, setSeededVenueId] = useState(selectedVenueId);
+  if (selectedVenueId !== seededVenueId) {
+    const next = toBookingRulesForm(selectedVenue?.settings);
+    setSeededVenueId(selectedVenueId);
+    setSaved(next);
+    setForm(next);
+    setFailure(null);
+    setLeaving(false);
+    setDepositDirty(false);
+  }
   const invalid = invalidBookingRules(form);
   const chatAdapter = createBookingRulesChatAdapter({ form, t, setForm });
   const chat = useFormChat(chatAdapter, selectedVenueId);
@@ -60,7 +72,8 @@ export function BookingRulesPage({ onClose }: BookingRulesPageProps) {
 
   /** Saves the draft and offers Undo; false when nothing was saved, with the reason shown. */
   const save = async (): Promise<boolean> => {
-    if (!selectedVenueId || invalid.length > 0) return false;
+    if (!selectedVenueId || invalid.length > 0 || savingRef.current) return false;
+    savingRef.current = true;
     setFailure(null);
     // The three values this save replaces, which Undo puts back.
     const previous = toBookingRulesForm(selectedVenue?.settings);
@@ -72,6 +85,8 @@ export function BookingRulesPage({ onClose }: BookingRulesPageProps) {
     } catch (error) {
       setFailure(describeApiError(error).detail);
       return false;
+    } finally {
+      savingRef.current = false;
     }
     offerUndo({ venueId: selectedVenueId, previous });
     return true;

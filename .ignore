@@ -1,0 +1,73 @@
+# Shipped pipeline run artifacts (#13279)
+#
+# Excludes completed runs (directories containing `retro.md`, per
+# scripts/lib/shipped-runs.mjs) from default ripgrep / fd / Claude Code
+# Grep & Glob searches without moving them out of docs/{features,fixes}/.
+#
+# Why `.ignore` instead of `git mv` to `docs/archive/{features,fixes}/`:
+# - Preserves 238 tracked references across workflows, scripts, apps, tests,
+#   tools/factory/, .claude/, and docs/.
+# - Keeps pipeline artifact discovery (tools/factory/knowledge_plane.py,
+#   protocol.py, conductor_next.py, gates.py), check-doc-freshness.mjs,
+#   audit-markdown.mjs, check-prettier.mjs, tier-escalation.mjs, and
+#   `git log` / tools/factory/trace.py working unchanged.
+# - Avoids moving `**/prd.md` and `**/architecture.md` (gate_paths).
+# - Keeps all live runs (no `retro.md`) searchable by default.
+#
+# To search archived runs explicitly: `rg --no-ignore <pattern> docs/`
+# or `git grep <pattern> docs/features docs/fixes`.
+# Validated by scripts/__tests__/shipped-runs-ignore.test.mjs.
+
+/docs/features/auth-handshake-flows/
+/docs/features/availability-config-usability/
+/docs/features/availability-holidays-copy/
+/docs/features/availability-phone-tonight/
+/docs/features/availability-scenario-ux/
+/docs/features/availability-setup-hierarchy/
+/docs/features/booking-guest-reuse/
+/docs/features/bootstrap-worktree/
+/docs/features/ci-test-matrix-split/
+/docs/features/dependabot-auto-merge/
+/docs/features/first-venue-self-serve/
+/docs/features/gen-ui-elements-2/
+/docs/features/hospitality-above-fold-usability/
+/docs/features/hospitality-animations/
+/docs/features/hospitality-service-ux/
+/docs/features/localization/
+/docs/features/package-consolidation/
+/docs/features/remembered-on-arrival/
+/docs/features/rialto-game-ui/
+/docs/features/sentry-silence-alert/
+/docs/features/ship-pr/
+/docs/features/tape-chart-overlaps/
+/docs/features/tier-escalation-false-positives/
+/docs/features/ui-quality-loop/
+/docs/features/venue-onboarding-floor-plan/
+/docs/features/visual-diffs-in-pr/
+/docs/features/zone-batch-nonstrict-main/
+/docs/fixes/agent-eval-claude-cli-caller/
+/docs/fixes/api-client-route-contract/
+/docs/fixes/backend-observability-blackout/
+/docs/fixes/browser-sentry-env-release/
+/docs/fixes/confirmation-copy-catalog-source/
+/docs/fixes/e2e-behind-edge-csp/
+/docs/fixes/endpoint-definitions-pilot/
+/docs/fixes/floor-plan-cache-keys/
+/docs/fixes/key-gated-workflows-visible-skip/
+/docs/fixes/localization-conditional-literals/
+/docs/fixes/open-security-set/
+/docs/fixes/otlp-localhost-default/
+/docs/fixes/public-ingress-never-applied/
+/docs/fixes/pulumi-refresh-blocks-apply/
+/docs/fixes/reservation-transition-effects/
+/docs/fixes/rialto-web-fonts/
+/docs/fixes/rialto-web-usage-instrumentation/
+/docs/fixes/sentry-dsn-static-builds/
+/docs/fixes/ship-pr-hold-labels/
+/docs/fixes/sse-event-catalog/
+/docs/fixes/static-sentry-dsn-routing/
+/docs/fixes/static-sourcemaps-confirm/
+/docs/fixes/test-typecheck-coverage/
+/docs/fixes/tier-gate-pr-head-code/
+/docs/fixes/venue-scoped-routes/
+/docs/fixes/visual-tolerance-threshold/

@@ -76,11 +76,13 @@ export const PROBE_PROMPTS = Object.freeze([
     expect: "any",
   },
   // The write: must reach the confirm step via a core confirmation-gated tool
-  // (not a FORM_COVERED_TOOL_NAMES tool, which opens a prefilled form instead).
+  // (not a FORM_COVERED_TOOL_NAMES tool, which opens a prefilled form instead)
+  // using a transition TABLE_TRANSITIONS permits
+  // (AVAILABLE -> OCCUPIED -> DIRTY -> READY -> AVAILABLE).
   // The probe never presses Confirm.
   {
     id: "table-status-confirm-cancelled",
-    prompt: "Mark any available table as dirty right now.",
+    prompt: "Update any available table's status to occupied right now.",
     expect: "confirm",
   },
 ]);
