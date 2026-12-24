@@ -67,6 +67,7 @@ test.describe("Chat page viewport fit", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("timeline");
+    await page.getByRole("button", { name: "Open sidebar" }).click();
     await page.getByRole("button", { name: "Chat", exact: true }).click();
     const drawer = page.getByRole("dialog", { name: "Chat" });
     await expect(drawer).toBeVisible();
