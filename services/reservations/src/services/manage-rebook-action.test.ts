@@ -207,4 +207,31 @@ describe("rebookVenueCancelled", () => {
     expect(result).toEqual({ ok: false, reason: "slot-taken" });
     expect(deps.releaseHold).toHaveBeenCalledWith("hold_1", expect.any(String));
   });
+
+  it("still returns already-rebooked when rollback releaseHold rejects", async () => {
+    const deps = makeDeps({
+      linkOutcome: vi.fn().mockResolvedValue(false),
+      releaseHold: vi.fn().mockRejectedValue(new Error("release failed")),
+    });
+    vi.mocked(deps.confirmHold).mockImplementation(async (input) => {
+      await input.inTransaction!({ id: "tx" } as never, "res_2");
+      return { success: true, reservation: newReservation };
+    });
+    const offer = await firstOffer(deps);
+    const result = await rebookVenueCancelled(original, "v1", offer.id, NOW, deps);
+    expect(result).toEqual({ ok: false, reason: "already-rebooked" });
+    expect(deps.releaseHold).toHaveBeenCalledWith("hold_1", expect.any(String));
+  });
+
+  it("rethrows the original confirmHold error when rollback releaseHold also rejects", async () => {
+    const deps = makeDeps({
+      confirmHold: vi.fn().mockRejectedValue(new Error("db down")),
+      releaseHold: vi.fn().mockRejectedValue(new Error("release failed")),
+    });
+    const offer = await firstOffer(deps);
+    await expect(rebookVenueCancelled(original, "v1", offer.id, NOW, deps)).rejects.toThrow(
+      "db down"
+    );
+    expect(deps.releaseHold).toHaveBeenCalledWith("hold_1", expect.any(String));
+  });
 });

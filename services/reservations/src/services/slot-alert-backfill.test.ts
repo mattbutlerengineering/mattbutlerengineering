@@ -783,4 +783,23 @@ describe("createSlotAlertService", () => {
       expect(store.rows.get("alert-1")?.status).toBe("EXPIRED");
     }
   });
+
+  it("releases the created hold when store.markNotified throws", async () => {
+    const store = makeInMemoryStore([makeAlert({ id: "alert-1" })]);
+    store.markNotified = vi.fn().mockRejectedValueOnce(new Error("db write failed"));
+    const service = buildService(store);
+
+    await expect(
+      service.backfillCancelledReservation({
+        venueId: "venue-1",
+        date: "2026-07-18",
+        startTime: "2026-07-18T19:00:00.000Z",
+        tableId: "table-7",
+        partySize: 4,
+      })
+    ).rejects.toThrow("db write failed");
+
+    expect(releaseHold).toHaveBeenCalledWith("hold-1", expect.any(String));
+    expect(holds.size).toBe(0);
+  });
 });
