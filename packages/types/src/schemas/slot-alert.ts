@@ -54,6 +54,7 @@ export const CreateSlotAlertBodySchema = z
       .refine(isValidGuestPhone, "Invalid phone number")
       .optional(),
     guestEmail: z.string().trim().email().max(SLOT_ALERT_GUEST_EMAIL_MAX_LENGTH).optional(),
+    notificationConsentAt: z.string().datetime({ offset: true }),
   })
   .refine((data) => data.windowStartMin < data.windowEndMin, {
     message: "windowStartMin must be less than windowEndMin",
@@ -72,6 +73,28 @@ export const SlotAlertResponseSchema = z.object({
   partySize: z.number().int().min(1),
   status: SlotAlertStatusSchema,
   createdAt: z.string(),
+  manageToken: z.string().min(1).optional(),
+});
+
+export const SlotAlertStatusQuerySchema = z.object({
+  token: z.string().trim().min(1).max(512).optional(),
+});
+
+export const SlotAlertStatusViewSchema = z.object({
+  id: z.string(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  windowStartMin: z.number().int().min(0).max(1439),
+  windowEndMin: z.number().int().min(1).max(1440),
+  partySize: z.number().int().min(1),
+  status: SlotAlertStatusSchema,
+  notifiedAt: z.string().nullable(),
+  expiresAt: z.string().nullable(),
+  declinedAt: z.string().nullable(),
+  createdAt: z.string(),
+});
+
+export const SlotAlertDeclineRequestSchema = z.object({
+  token: z.string().trim().min(1).max(512).optional(),
 });
 
 export const ClaimSlotAlertRequestSchema = z.object({

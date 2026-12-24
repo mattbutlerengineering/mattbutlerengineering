@@ -219,6 +219,7 @@ export function WaitlistJoinView({
           windowEndMin: chosenWindow.endMin,
           partySize,
           guestName: name.trim(),
+          notificationConsentAt: new Date().toISOString(),
           ...(cleanEmail ? { guestEmail: cleanEmail } : {}),
           ...(cleanPhone ? { guestPhone: cleanPhone } : {}),
         });
