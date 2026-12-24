@@ -32,8 +32,9 @@ function freeInMs(
   reservations: readonly EstimateReservation[]
 ): number | null {
   const own = reservations.filter((r) => r.tableId === tableId && OCCUPYING_STATUSES.has(r.status));
-  const current = own.find((r) => r.startTime.getTime() <= now && r.endTime.getTime() > now);
-  const freeAt = current ? current.endTime.getTime() : now;
+  const freeAt = own
+    .filter((r) => r.startTime.getTime() <= now && r.endTime.getTime() > now)
+    .reduce((latest, r) => Math.max(latest, r.endTime.getTime()), now);
   const blocked = own.some(
     (r) => r.startTime.getTime() >= freeAt && r.startTime.getTime() < freeAt + durationMs
   );
@@ -48,6 +49,7 @@ function freeInMs(
  */
 export function estimateWaitFromTurnover(input: EstimateInput): number | null {
   const { position, partySize, now, tables, reservations, settings } = input;
+  if (!Number.isInteger(position) || position < 1) return null;
   const durationMs = estimateDuration(partySize, settings) * MS_PER_MINUTE;
 
   const freeTimes = filterSuitableTables([...tables], partySize)

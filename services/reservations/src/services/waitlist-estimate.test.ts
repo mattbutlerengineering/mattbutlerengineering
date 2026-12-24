@@ -99,4 +99,15 @@ describe("estimateWaitFromTurnover", () => {
       expect(estimates(tables, reservations, [1])).toEqual([120]);
     });
   });
+
+  it("returns null for non-positive or non-integer queue positions", () => {
+    const tables = [table("t1")];
+    expect(estimates(tables, [], [0, -2, Number.NaN])).toEqual([null, null, null]);
+  });
+
+  it("uses the latest endTime when multiple active reservations overlap on the same table", () => {
+    const tables = [table("t1")];
+    const reservations = [reservation("t1", -30, 20), reservation("t1", -10, 60)];
+    expect(estimates(tables, reservations, [1])).toEqual([60]);
+  });
 });
