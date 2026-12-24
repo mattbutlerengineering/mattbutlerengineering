@@ -62,4 +62,29 @@ describe("detectLapse", () => {
     const result = detectLapse([daysAgo(28), daysAgo(14), daysAgo(7)]);
     expect(result.daysSinceLastVisit).toBeCloseTo(7, 0);
   });
+
+  it("ignores invalid date strings before enforcing the 3-visit minimum", () => {
+    expect(detectLapse(["not-a-date", daysAgo(21), daysAgo(14)])).toEqual({
+      avgFrequencyDays: 0,
+      daysSinceLastVisit: 0,
+      isLapsing: false,
+    });
+    const valid = detectLapse(["bad", daysAgo(35), daysAgo(28), daysAgo(21)]);
+    expect(valid.isLapsing).toBe(true);
+    expect(valid.avgFrequencyDays).toBeCloseTo(7, 0);
+    expect(valid.daysSinceLastVisit).toBeCloseTo(21, 0);
+  });
+
+  it("does not flag isLapsing when all visits share the same timestamp", () => {
+    const same = daysAgo(1);
+    const result = detectLapse([same, same, same]);
+    expect(result.avgFrequencyDays).toBe(0);
+    expect(result.isLapsing).toBe(false);
+  });
+
+  it("clamps daysSinceLastVisit to 0 when the latest visit is in the future", () => {
+    const result = detectLapse([daysAgo(14), daysAgo(7), daysAgo(-2)]);
+    expect(result.daysSinceLastVisit).toBe(0);
+    expect(result.isLapsing).toBe(false);
+  });
 });

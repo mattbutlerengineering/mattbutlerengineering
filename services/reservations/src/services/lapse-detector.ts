@@ -18,11 +18,14 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export function detectLapse(visitDates: string[]): LapseResult {
   const LAPSE_MIN_VISITS = 3;
 
-  if (visitDates.length < LAPSE_MIN_VISITS) {
+  const sorted = visitDates
+    .map((d) => Date.parse(d))
+    .filter((ms) => Number.isFinite(ms))
+    .sort((a, b) => a - b);
+
+  if (sorted.length < LAPSE_MIN_VISITS) {
     return { avgFrequencyDays: 0, daysSinceLastVisit: 0, isLapsing: false };
   }
-
-  const sorted = [...visitDates].map((d) => new Date(d).getTime()).sort((a, b) => a - b);
 
   // Average gap between consecutive visits
   let totalGap = 0;
@@ -38,9 +41,9 @@ export function detectLapse(visitDates: string[]): LapseResult {
   if (lastVisit === undefined) {
     return { avgFrequencyDays, daysSinceLastVisit: 0, isLapsing: false };
   }
-  const daysSinceLastVisit = (Date.now() - lastVisit) / DAY_MS;
+  const daysSinceLastVisit = Math.max(0, (Date.now() - lastVisit) / DAY_MS);
 
-  const isLapsing = daysSinceLastVisit > avgFrequencyDays * 2;
+  const isLapsing = avgFrequencyDays > 0 && daysSinceLastVisit > avgFrequencyDays * 2;
 
   return { avgFrequencyDays, daysSinceLastVisit, isLapsing };
 }
