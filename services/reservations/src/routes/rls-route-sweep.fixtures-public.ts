@@ -679,7 +679,7 @@ const publicFunnelFixtures: Record<string, RouteFixture> = {
       );
     },
   },
-  // Date-specific cancellation backfill slot alerts (#12877): publicVenueScoped by slug.
+  // Date-specific cancellation backfill slot alerts (#12877, #13626): publicVenueScoped by slug.
   "POST /public/v1/venues/:slug/slot-alerts": {
     kind: "ok",
     run: async (ctx) => {
@@ -695,6 +695,7 @@ const publicFunnelFixtures: Record<string, RouteFixture> = {
             partySize: 2,
             guestName: "RLS Sweep Slot Alert",
             guestEmail: `rls-sweep-alert-${randomUUID()}@example.com`,
+            notificationConsentAt: new Date().toISOString(),
           },
         }),
         "create slot alert under the slug-resolved venue"
@@ -711,7 +712,140 @@ const publicFunnelFixtures: Record<string, RouteFixture> = {
             partySize: 2,
             guestName: "RLS Sweep Slot Alert",
             guestEmail: `rls-sweep-alert-${randomUUID()}@example.com`,
+            notificationConsentAt: new Date().toISOString(),
           },
+        }),
+        "unknown slug"
+      );
+    },
+  },
+  "GET /public/v1/venues/:slug/slot-alerts/status": {
+    kind: "ok",
+    run: async (ctx) => {
+      const date = inWindowDate(7);
+      const created = await asAdmin(ctx, {
+        method: "POST",
+        url: `/public/v1/venues/${ctx.venueA.slug}/slot-alerts`,
+        payload: {
+          date,
+          windowStartMin: 1080,
+          windowEndMin: 1200,
+          partySize: 2,
+          guestName: "RLS Sweep Slot Alert Status",
+          guestEmail: `rls-sweep-alert-status-${randomUUID()}@example.com`,
+          notificationConsentAt: new Date().toISOString(),
+        },
+      });
+      expectOk(created, "create slot alert to inspect");
+      const { data } = JSON.parse(created.body) as { data: { manageToken: string } };
+
+      expectOk(
+        await asAdmin(ctx, {
+          method: "GET",
+          url: `/public/v1/venues/${ctx.venueA.slug}/slot-alerts/status?token=${encodeURIComponent(data.manageToken)}`,
+        }),
+        "read slot alert status under its own venue slug"
+      );
+      expectDenied(
+        await asAdmin(ctx, {
+          method: "GET",
+          url: `/public/v1/venues/${ctx.venueB.slug}/slot-alerts/status?token=${encodeURIComponent(data.manageToken)}`,
+        }),
+        "slot alert token addressed through another venue's slug"
+      );
+      expectDenied(
+        await asAdmin(ctx, {
+          method: "GET",
+          url: `/public/v1/venues/${UNKNOWN_SLUG}/slot-alerts/status?token=${encodeURIComponent(data.manageToken)}`,
+        }),
+        "unknown slug"
+      );
+    },
+  },
+  "POST /public/v1/venues/:slug/slot-alerts/decline": {
+    kind: "ok",
+    run: async (ctx) => {
+      const date = inWindowDate(7);
+      const created = await asAdmin(ctx, {
+        method: "POST",
+        url: `/public/v1/venues/${ctx.venueA.slug}/slot-alerts`,
+        payload: {
+          date,
+          windowStartMin: 1080,
+          windowEndMin: 1200,
+          partySize: 2,
+          guestName: "RLS Sweep Slot Alert Decline",
+          guestEmail: `rls-sweep-alert-decline-${randomUUID()}@example.com`,
+          notificationConsentAt: new Date().toISOString(),
+        },
+      });
+      expectOk(created, "create slot alert to decline");
+      const { data } = JSON.parse(created.body) as { data: { manageToken: string } };
+
+      expectDenied(
+        await asAdmin(ctx, {
+          method: "POST",
+          url: `/public/v1/venues/${ctx.venueB.slug}/slot-alerts/decline`,
+          payload: { token: data.manageToken },
+        }),
+        "cross-venue decline rejected"
+      );
+      expectOk(
+        await asAdmin(ctx, {
+          method: "POST",
+          url: `/public/v1/venues/${ctx.venueA.slug}/slot-alerts/decline`,
+          payload: { token: data.manageToken },
+        }),
+        "decline slot alert under its own venue slug"
+      );
+      expectDenied(
+        await asAdmin(ctx, {
+          method: "POST",
+          url: `/public/v1/venues/${UNKNOWN_SLUG}/slot-alerts/decline`,
+          payload: { token: data.manageToken },
+        }),
+        "unknown slug"
+      );
+    },
+  },
+  "DELETE /public/v1/venues/:slug/slot-alerts/cancel": {
+    kind: "ok",
+    run: async (ctx) => {
+      const date = inWindowDate(7);
+      const created = await asAdmin(ctx, {
+        method: "POST",
+        url: `/public/v1/venues/${ctx.venueA.slug}/slot-alerts`,
+        payload: {
+          date,
+          windowStartMin: 1080,
+          windowEndMin: 1200,
+          partySize: 2,
+          guestName: "RLS Sweep Slot Alert Cancel",
+          guestEmail: `rls-sweep-alert-cancel-${randomUUID()}@example.com`,
+          notificationConsentAt: new Date().toISOString(),
+        },
+      });
+      expectOk(created, "create slot alert to cancel");
+      const { data } = JSON.parse(created.body) as { data: { manageToken: string } };
+
+      expectDenied(
+        await asAdmin(ctx, {
+          method: "DELETE",
+          url: `/public/v1/venues/${ctx.venueB.slug}/slot-alerts/cancel?token=${encodeURIComponent(data.manageToken)}`,
+        }),
+        "cross-venue cancel rejected"
+      );
+      expectOk(
+        await asAdmin(ctx, {
+          method: "DELETE",
+          url: `/public/v1/venues/${ctx.venueA.slug}/slot-alerts/cancel?token=${encodeURIComponent(data.manageToken)}`,
+        }),
+        "cancel slot alert under its own venue slug"
+      );
+      expectDenied(
+        await asAdmin(ctx, {
+          method: "DELETE",
+          url: `/public/v1/venues/${UNKNOWN_SLUG}/slot-alerts/cancel?token=${encodeURIComponent(data.manageToken)}`,
         }),
         "unknown slug"
       );

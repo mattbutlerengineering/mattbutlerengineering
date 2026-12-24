@@ -130,7 +130,10 @@ import { StripeService } from "./services/stripe.js";
 import { DepositService } from "./services/deposit.js";
 import { createHoldDepositVoider } from "./services/hold-deposit.js";
 import { setHoldExpiryHandler, setHoldReleasedHandler } from "./services/hold-expiry.js";
-import { evaluateTimeUpgradeOpening } from "./services/time-upgrade-matcher.js";
+import {
+  evaluateTimeUpgradeOpening,
+  setTimeUpgradeVacatedHandler,
+} from "./services/time-upgrade-matcher.js";
 import { registerPatWriteAudit } from "./middleware/pat-audit.js";
 import { registerActedVia } from "./middleware/acted-via.js";
 import { createPatAwareVerifier, registerPatReadOnlyGuard } from "./middleware/pat-auth.js";
@@ -510,10 +513,45 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     }).onHoldsExpiring
   );
 
-  // Released or expired holds evaluate time-upgrade openings best-effort (#13121).
+  // When a time-upgrade move commits and vacates its original slot, offer it to
+  // canonical SlotAlert first, then legacy TimeWaitlist only if unmatched (#13626).
+  setTimeUpgradeVacatedHandler(async (vacated) => {
+    await runWithVenueContext(vacated.venueId, async () => {
+      const backfill = await baseServices.slotAlertService.backfillCancelledReservation(vacated);
+      if (backfill.matched) return;
+      await baseServices.timeWaitlistService.onInstantFreed(
+        vacated.venueId,
+        new Date(vacated.startTime),
+        vacated.date
+      );
+    });
+  });
+
+  // Released or expired holds evaluate canonical SlotAlert first (for hold_expiry;
+  // hold_release routes run SlotAlert -> TimeWaitlist -> notifyHoldsReleased in order),
+  // then legacy TimeWaitlist, then time-upgrade openings (#13121, #13626).
   setHoldReleasedHandler(async (holds) => {
     for (const hold of holds) {
       try {
+        if (hold.source === "hold_expiry") {
+          const matched = await runWithVenueContext(hold.venueId, async () => {
+            const backfill = await baseServices.slotAlertService.backfillCancelledReservation({
+              venueId: hold.venueId,
+              date: hold.serviceDate,
+              startTime: hold.startTime.toISOString(),
+              tableId: hold.tableId,
+              partySize: 1,
+            });
+            if (backfill.matched) return true;
+            await baseServices.timeWaitlistService.onInstantFreed(
+              hold.venueId,
+              hold.startTime,
+              hold.serviceDate
+            );
+            return false;
+          });
+          if (matched) continue;
+        }
         const result = await runWithVenueContext(hold.venueId, () =>
           evaluateTimeUpgradeOpening({
             eventKey: `${hold.source}:${hold.id}`,
@@ -531,7 +569,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
       } catch (err) {
         fastify.log.warn(
           { err, holdId: hold.id, venueId: hold.venueId, source: hold.source },
-          "Time-upgrade evaluation after hold release/expiry failed"
+          "Opening evaluation after hold release/expiry failed"
         );
       }
     }

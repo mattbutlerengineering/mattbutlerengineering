@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { localDateTimeOf } from "@mbe/availability";
+import { addDays, localDateTimeOf, runPipeline, runPipelineV2 } from "@mbe/availability";
 import {
   toDateString,
   type CreateSlotAlertBody,
@@ -8,10 +8,14 @@ import {
   type SlotAlertStatus,
 } from "@mbe/types";
 import { prisma } from "./database.js";
+import { loadAvailabilitySnapshot } from "./availability-snapshot.js";
 import { holdService, type CreateHoldResult } from "./hold.js";
 import { releaseExpiringHolds } from "./hold-expiry.js";
+import { secureCompareHex } from "../lib/secure-compare.js";
 import { serviceLog } from "./service-log.js";
+import { bookingWindow } from "./slot-rules.js";
 import { runWithVenueContext } from "./venue-context-store.js";
+import { generateSlotAlertManageToken, hashSlotAlertManageToken } from "./waitlist-status-token.js";
 import { buildSlotAlertClaimUrl } from "../notifications/manage-url.js";
 import { escapeHtml } from "../notifications/sanitize.js";
 import type { NotificationDispatcher } from "../notifications/index.js";
@@ -37,6 +41,9 @@ export interface SlotAlertRecord {
   offeredTableId: string | null;
   notifiedAt: Date | null;
   expiresAt: Date | null;
+  notificationConsentAt?: Date | null;
+  declinedAt?: Date | null;
+  manageTokenHash?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -97,6 +104,7 @@ export interface CreateSlotAlertStoreInput {
   guestName: string;
   guestPhone: string | null;
   guestEmail: string | null;
+  notificationConsentAt?: Date | null;
 }
 
 export interface SlotAlertStore {
@@ -105,6 +113,7 @@ export interface SlotAlertStore {
     input: CreateSlotAlertStoreInput
   ): Promise<SlotAlertRecord | null>;
   create(data: CreateSlotAlertStoreInput): Promise<SlotAlertRecord>;
+  setManageTokenHash?(id: string, manageTokenHash: string): Promise<void>;
   findById(id: string): Promise<SlotAlertRecord | null>;
   findWaitingForDate(venueId: string, date: string): Promise<SlotAlertRecord[]>;
   findByClaimToken(claimToken: string): Promise<SlotAlertRecord | null>;
@@ -119,8 +128,19 @@ export interface SlotAlertStore {
       expiresAt: Date;
     }
   ): Promise<SlotAlertRecord | null>;
+  markClaimed?(id: string): Promise<SlotAlertRecord | null>;
   markClaimedByHoldId(venueId: string, holdId: string): Promise<number>;
+  markCancelled?(
+    id: string,
+    data: { expectedStatuses: SlotAlertStatus[]; declinedAt?: Date }
+  ): Promise<{ alert: SlotAlertRecord; previousStatus: SlotAlertStatus } | null>;
   markExpired(id: string): Promise<SlotAlertRecord | null>;
+  expirePastDates?(venueId: string, todayDate: string): Promise<number>;
+  suppressWaitingForGuest?(
+    venueId: string,
+    date: string,
+    input: { excludeAlertId: string; guestEmail: string | null; guestPhone: string | null }
+  ): Promise<number>;
   findExpiredNotified(venueId: string, now: Date): Promise<SlotAlertRecord[]>;
 }
 
@@ -171,16 +191,27 @@ export interface SlotAlertServiceDeps {
   peekHold(holdId: string): Promise<PeekedHoldSlot | null>;
   releaseHold(holdId: string, sessionId: string): Promise<boolean>;
   voidHoldDeposit?: (holdId: string, venueId: string) => Promise<boolean>;
+  revalidateAvailability?: (input: {
+    venueId: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+    partySize: number;
+    tableId: string;
+    holdId: string;
+    now: Date;
+  }) => Promise<boolean>;
   scheduleExpiry?: (input: { alertId: string; venueId: string; delayMs: number }) => Promise<void>;
   sendEmail?: (input: { to: string; subject: string; html: string }) => Promise<void>;
   sendSms?: (input: { to: string; body: string }) => Promise<void>;
   claimBaseUrl?: string;
   generateClaimToken?: () => string;
+  generateManageToken?: (alertId: string, venueId: string) => string;
   now?: () => Date;
 }
 
 export type CreateSlotAlertResult =
-  | { ok: true; alert: SlotAlertRecord; deduplicated: boolean }
+  | { ok: true; alert: SlotAlertRecord; deduplicated: boolean; manageToken?: string }
   | { ok: false; reason: "past_date" | "venue_not_found" };
 
 export type BackfillSlotResult =
@@ -189,7 +220,11 @@ export type BackfillSlotResult =
 
 export type ClaimSlotAlertResult =
   | { ok: true; alert: SlotAlertRecord; hold: ReservationHold }
-  | { ok: false; reason: "not_found" | "expired" | "already_claimed" };
+  | { ok: false; reason: "not_found" | "expired" | "already_claimed" | "unavailable" };
+
+export type SlotAlertManageResult =
+  | { ok: true; alert: SlotAlertRecord; cascaded: boolean }
+  | { ok: false; reason: "not_found" | "invalid_state" };
 
 export interface HandleAlertExpiryResult {
   expired: boolean;
@@ -250,7 +285,26 @@ function createPrismaSlotAlertStore(): SlotAlertStore {
     },
 
     create(data) {
-      return prisma.slotAlert.create({ data });
+      return prisma.slotAlert.create({
+        data: {
+          venueId: data.venueId,
+          date: data.date,
+          windowStartMin: data.windowStartMin,
+          windowEndMin: data.windowEndMin,
+          partySize: data.partySize,
+          guestName: data.guestName,
+          guestPhone: data.guestPhone,
+          guestEmail: data.guestEmail,
+          notificationConsentAt: data.notificationConsentAt ?? null,
+        },
+      });
+    },
+
+    async setManageTokenHash(id, manageTokenHash) {
+      await prisma.slotAlert.update({
+        where: { id },
+        data: { manageTokenHash },
+      });
     },
 
     findById(id) {
@@ -288,12 +342,62 @@ function createPrismaSlotAlertStore(): SlotAlertStore {
       }
     },
 
+    async markClaimed(id) {
+      try {
+        return await prisma.slotAlert.update({
+          where: { id, status: "NOTIFIED" },
+          data: { status: "CLAIMED" },
+        });
+      } catch (err) {
+        if (isRecordNotFound(err)) return null;
+        throw err;
+      }
+    },
+
     async markClaimedByHoldId(venueId, holdId) {
+      const notified = await prisma.slotAlert.findMany({
+        where: { venueId, holdId, status: "NOTIFIED" },
+        select: { id: true, venueId: true, date: true, guestEmail: true, guestPhone: true },
+      });
       const result = await prisma.slotAlert.updateMany({
         where: { venueId, holdId, status: "NOTIFIED" },
         data: { status: "CLAIMED" },
       });
+      for (const alert of notified) {
+        const email = normalizeEmail(alert.guestEmail);
+        const phone = normalizePhone(alert.guestPhone);
+        if (!email && !phone) continue;
+        const contactOr: Array<Record<string, unknown>> = [];
+        if (email) contactOr.push({ guestEmail: { equals: email, mode: "insensitive" } });
+        if (phone) contactOr.push({ guestPhone: phone });
+        await prisma.slotAlert.updateMany({
+          where: {
+            venueId: alert.venueId,
+            date: alert.date,
+            status: "WAITING",
+            id: { not: alert.id },
+            OR: contactOr,
+          },
+          data: { status: "CANCELLED" },
+        });
+      }
       return result.count;
+    },
+
+    async markCancelled(id, data) {
+      const existing = await prisma.slotAlert.findUnique({ where: { id } });
+      if (!existing || !data.expectedStatuses.includes(existing.status)) return null;
+      const updated = await prisma.slotAlert.updateMany({
+        where: { id, status: { in: data.expectedStatuses } },
+        data: {
+          status: "CANCELLED",
+          claimToken: null,
+          ...(data.declinedAt ? { declinedAt: data.declinedAt } : {}),
+        },
+      });
+      if (updated.count !== 1) return null;
+      const refreshed = await prisma.slotAlert.findUnique({ where: { id } });
+      return refreshed ? { alert: refreshed, previousStatus: existing.status } : null;
     },
 
     async markExpired(id) {
@@ -306,6 +410,37 @@ function createPrismaSlotAlertStore(): SlotAlertStore {
         if (isRecordNotFound(err)) return null;
         throw err;
       }
+    },
+
+    async expirePastDates(venueId, todayDate) {
+      const result = await prisma.slotAlert.updateMany({
+        where: { venueId, status: "WAITING", date: { lt: todayDate } },
+        data: { status: "EXPIRED" },
+      });
+      return result.count;
+    },
+
+    async suppressWaitingForGuest(venueId, date, input) {
+      const contactOr: Array<Record<string, unknown>> = [];
+      if (input.guestEmail) {
+        contactOr.push({ guestEmail: { equals: input.guestEmail, mode: "insensitive" } });
+      }
+      if (input.guestPhone) {
+        contactOr.push({ guestPhone: input.guestPhone });
+      }
+      if (contactOr.length === 0) return 0;
+
+      const result = await prisma.slotAlert.updateMany({
+        where: {
+          venueId,
+          date,
+          status: "WAITING",
+          id: { not: input.excludeAlertId },
+          OR: contactOr,
+        },
+        data: { status: "CANCELLED" },
+      });
+      return result.count;
     },
 
     findExpiredNotified(venueId, now) {
@@ -352,11 +487,13 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     peekHold,
     releaseHold,
     voidHoldDeposit = async () => true,
+    revalidateAvailability,
     scheduleExpiry,
     sendEmail,
     sendSms,
     claimBaseUrl = "",
     generateClaimToken = () => randomBytes(24).toString("base64url"),
+    generateManageToken = generateSlotAlertManageToken,
     now = () => new Date(),
   } = deps;
 
@@ -413,6 +550,9 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
       guestName: input.guestName.trim(),
       guestEmail: normalizeEmail(input.guestEmail),
       guestPhone: normalizePhone(input.guestPhone),
+      notificationConsentAt: input.notificationConsentAt
+        ? new Date(input.notificationConsentAt)
+        : currentNow,
     };
 
     const existing = await store.findDuplicateWaiting(venueId, normalized);
@@ -421,7 +561,17 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     }
 
     const alert = await store.create(normalized);
-    return { ok: true, alert, deduplicated: false };
+    const manageToken = generateManageToken(alert.id, venueId);
+    const manageTokenHash = hashSlotAlertManageToken(manageToken);
+    if (store.setManageTokenHash) {
+      await store.setManageTokenHash(alert.id, manageTokenHash);
+    }
+    return {
+      ok: true,
+      alert: { ...alert, manageTokenHash },
+      deduplicated: false,
+      manageToken,
+    };
   }
 
   async function tryHoldForCandidate(
@@ -478,6 +628,14 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
 
     const venue = await getVenue(input.venueId);
     if (!venue) return { matched: false };
+
+    const venueToday = localDateTimeOf(currentNow, venue.ianaTimezone).date;
+    if (store.expirePastDates) {
+      await store.expirePastDates(input.venueId, venueToday);
+    }
+    if (input.date < venueToday) {
+      return { matched: false };
+    }
 
     const local = localDateTimeOf(startInstant, venue.ianaTimezone);
     const waiting = await store.findWaitingForDate(input.venueId, input.date);
@@ -653,10 +811,141 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     return { expired: true, cascaded: cascaded.matched };
   }
 
+  async function suppressWaitingForFulfillment(
+    alert: Pick<SlotAlertRecord, "id" | "venueId" | "date" | "guestEmail" | "guestPhone">
+  ): Promise<void> {
+    if (!store.suppressWaitingForGuest) return;
+    const guestEmail = normalizeEmail(alert.guestEmail);
+    const guestPhone = normalizePhone(alert.guestPhone);
+    if (!guestEmail && !guestPhone) return;
+    await store.suppressWaitingForGuest(alert.venueId, alert.date, {
+      excludeAlertId: alert.id,
+      guestEmail,
+      guestPhone,
+    });
+  }
+
+  async function releaseOfferAndCascade(
+    venueId: string,
+    alert: SlotAlertRecord,
+    currentNow: Date
+  ): Promise<boolean> {
+    const holdSlot = alert.holdId ? await peekHold(alert.holdId) : null;
+    if (holdSlot) {
+      let depositReleased = false;
+      try {
+        depositReleased = await voidHoldDeposit(holdSlot.id, venueId);
+      } catch (err) {
+        serviceLog().warn(
+          { err, alertId: alert.id, holdId: holdSlot.id, venueId },
+          "could not release deposit of released slot-alert hold"
+        );
+      }
+      if (depositReleased) {
+        await releaseHold(holdSlot.id, holdSlot.sessionId).catch(() => false);
+      }
+    }
+
+    const startTime = alert.offeredStartTime?.toISOString() ?? holdSlot?.startTime;
+    const tableId = alert.offeredTableId ?? holdSlot?.tableId;
+    if (!startTime) return false;
+
+    const tableCapacity = tableId ? await getTableCapacity(tableId) : null;
+    const capacity = Math.max(tableCapacity ?? 0, holdSlot?.partySize ?? 0, alert.partySize);
+
+    const cascaded = await backfillSlot(
+      { venueId, date: alert.date, startTime, tableId, capacity },
+      currentNow
+    );
+    return cascaded.matched;
+  }
+
+  function matchesManageTokenHash(alert: SlotAlertRecord, token: string): boolean {
+    if (!alert.manageTokenHash) return false;
+    return secureCompareHex(hashSlotAlertManageToken(token), alert.manageTokenHash);
+  }
+
+  async function getStatusByManageToken(
+    venueId: string,
+    alertId: string,
+    manageToken: string
+  ): Promise<SlotAlertRecord | null> {
+    const alert = await store.findById(alertId);
+    if (!alert || alert.venueId !== venueId) return null;
+    if (!matchesManageTokenHash(alert, manageToken)) return null;
+    return alert;
+  }
+
+  async function declineByManageToken(
+    venueId: string,
+    alertId: string,
+    manageToken: string,
+    currentNow: Date = now()
+  ): Promise<SlotAlertManageResult> {
+    const alert = await store.findById(alertId);
+    if (!alert || alert.venueId !== venueId || !matchesManageTokenHash(alert, manageToken)) {
+      return { ok: false, reason: "not_found" };
+    }
+    if (alert.status === "CANCELLED" && alert.declinedAt) {
+      return { ok: true, alert, cascaded: false };
+    }
+    if (alert.status !== "NOTIFIED" && alert.status !== "WAITING") {
+      return { ok: false, reason: "invalid_state" };
+    }
+    if (!store.markCancelled) {
+      return { ok: false, reason: "invalid_state" };
+    }
+    const cancelled = await store.markCancelled(alert.id, {
+      expectedStatuses: ["NOTIFIED", "WAITING"],
+      declinedAt: currentNow,
+    });
+    if (!cancelled) {
+      return { ok: false, reason: "invalid_state" };
+    }
+    const cascaded =
+      cancelled.previousStatus === "NOTIFIED"
+        ? await releaseOfferAndCascade(venueId, alert, currentNow)
+        : false;
+    return { ok: true, alert: cancelled.alert, cascaded };
+  }
+
+  async function cancelByManageToken(
+    venueId: string,
+    alertId: string,
+    manageToken: string,
+    currentNow: Date = now()
+  ): Promise<SlotAlertManageResult> {
+    const alert = await store.findById(alertId);
+    if (!alert || alert.venueId !== venueId || !matchesManageTokenHash(alert, manageToken)) {
+      return { ok: false, reason: "not_found" };
+    }
+    if (alert.status === "CANCELLED") {
+      return { ok: true, alert, cascaded: false };
+    }
+    if (alert.status !== "NOTIFIED" && alert.status !== "WAITING") {
+      return { ok: false, reason: "invalid_state" };
+    }
+    if (!store.markCancelled) {
+      return { ok: false, reason: "invalid_state" };
+    }
+    const cancelled = await store.markCancelled(alert.id, {
+      expectedStatuses: ["NOTIFIED", "WAITING"],
+    });
+    if (!cancelled) {
+      return { ok: false, reason: "invalid_state" };
+    }
+    const cascaded =
+      cancelled.previousStatus === "NOTIFIED"
+        ? await releaseOfferAndCascade(venueId, alert, currentNow)
+        : false;
+    return { ok: true, alert: cancelled.alert, cascaded };
+  }
+
   /**
    * Validates a claim token (`POST /slot-alerts/claim`). If the alert or its hold
    * has already expired, triggers `handleAlertExpiry` cleanly so the cascade still
-   * fires before returning `expired`.
+   * fires before returning `expired`. Revalidates availability rules and claims
+   * atomically via CAS so concurrent claims allow exactly one winner.
    */
   async function claimByToken(
     venueId: string,
@@ -684,7 +973,39 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
       return { ok: false, reason: "expired" };
     }
 
-    return { ok: true, alert, hold };
+    const venue = await getVenue(venueId);
+    if (!venue) {
+      return { ok: false, reason: "not_found" };
+    }
+    const venueToday = localDateTimeOf(currentNow, venue.ianaTimezone).date;
+    if (alert.date < venueToday) {
+      await handleAlertExpiry(venueId, alert.id, currentNow).catch(() => undefined);
+      return { ok: false, reason: "expired" };
+    }
+
+    if (revalidateAvailability) {
+      const stillAvailable = await revalidateAvailability({
+        venueId,
+        date: hold.date,
+        startTime: hold.startTime,
+        endTime: hold.endTime,
+        partySize: hold.partySize,
+        tableId: hold.tableId,
+        holdId: hold.id,
+        now: currentNow,
+      });
+      if (!stillAvailable) {
+        return { ok: false, reason: "unavailable" };
+      }
+    }
+
+    const claimed = store.markClaimed ? await store.markClaimed(alert.id) : alert;
+    if (!claimed) {
+      return { ok: false, reason: "already_claimed" };
+    }
+
+    await suppressWaitingForFulfillment(claimed);
+    return { ok: true, alert: claimed, hold };
   }
 
   async function markClaimedByHoldId(venueId: string, holdId: string): Promise<number> {
@@ -695,6 +1016,14 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     venueId: string,
     currentNow: Date = now()
   ): Promise<ExpireAndCascadeResult> {
+    if (store.expirePastDates) {
+      const venue = await getVenue(venueId);
+      if (venue) {
+        const venueToday = localDateTimeOf(currentNow, venue.ianaTimezone).date;
+        await store.expirePastDates(venueId, venueToday);
+      }
+    }
+
     const overdue = await store.findExpiredNotified(venueId, currentNow);
     let expiredCount = 0;
     let cascadedCount = 0;
@@ -713,6 +1042,9 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     backfillSlot,
     backfillCancelledReservation,
     claimByToken,
+    getStatusByManageToken,
+    declineByManageToken,
+    cancelByManageToken,
     handleAlertExpiry,
     markClaimedByHoldId,
     expireAndCascade,
@@ -784,6 +1116,45 @@ export function createDefaultSlotAlertService(
     releaseHold: (holdId, sessionId) => holdService.release(holdId, sessionId),
     voidHoldDeposit: async (holdId, venueId) =>
       (await releaseExpiringHolds([{ id: holdId, venueId }])).includes(holdId),
+    async revalidateAvailability(input) {
+      const start = new Date(input.startTime);
+      const end = new Date(input.endTime);
+      const loaded = await loadAvailabilitySnapshot(
+        input.venueId,
+        addDays(input.date, -1),
+        input.date,
+        input.now
+      );
+      const req = {
+        start,
+        end,
+        partySize: input.partySize,
+        channel: "online" as const,
+        tableId: input.tableId,
+      };
+      if (loaded.snapshotV2) {
+        const snapV2 = {
+          ...loaded.snapshotV2,
+          holds: loaded.snapshotV2.holds.filter((h) => h.id !== input.holdId),
+        };
+        const window = bookingWindow(loaded.venueSettings, input.now, snapV2.timezone);
+        return (
+          runPipelineV2(snapV2, req, input.now, {
+            window: { earliest: window.earliest, latestLocalDate: window.latestLocalDate },
+          }).outcome === "available"
+        );
+      }
+      const snap = {
+        ...loaded.snapshot,
+        holds: loaded.snapshot.holds.filter((h) => h.id !== input.holdId),
+      };
+      const window = bookingWindow(loaded.venueSettings, input.now, snap.timezone);
+      return (
+        runPipeline(snap, req, input.now, {
+          window: { earliest: window.earliest, latestLocalDate: window.latestLocalDate },
+        }).outcome === "available"
+      );
+    },
     scheduleExpiry,
     sendEmail: dispatcher ? (input) => dispatcher.sendClosureEmail(input) : undefined,
     sendSms: smsAdapter

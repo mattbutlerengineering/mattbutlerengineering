@@ -613,7 +613,13 @@ model SlotAlert {
   /// Freed table id offered to this subscriber; persisted so expiry cascade survives hold cleanup.
   offeredTableId   String?         @map("offered_table_id")
   notifiedAt       DateTime?       @map("notified_at")
-  expiresAt        DateTime?       @map("expires_at")
+  expiresAt             DateTime?       @map("expires_at")
+  /// Explicit guest consent timestamp for future-opening notifications (#13626).
+  notificationConsentAt DateTime?       @map("notification_consent_at")
+  /// Set when a guest explicitly declines an offered slot alert (#13626).
+  declinedAt            DateTime?       @map("declined_at")
+  /// SHA-256 hash of the signed manage token used for status, decline, and cancel (#13626).
+  manageTokenHash       String?         @map("manage_token_hash")
   createdAt      DateTime        @default(now()) @map("created_at")
   updatedAt      DateTime        @updatedAt @map("updated_at")
 

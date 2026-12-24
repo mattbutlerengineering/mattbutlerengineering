@@ -19,6 +19,7 @@ import {
   toDateString,
   type ManagedTimeUpgradeSummary,
   type ReservationTimeUpgradeStatus,
+  type SlotAlertStatus,
   type TimeUpgradeAuthorizationCounts,
   type TimeUpgradeChangeReason,
   type TimeUpgradeChangeSummary,
@@ -103,7 +104,13 @@ export interface PilotReportInput {
     endTime: Date;
     partySize: number;
     status: string;
+    source?: string | null;
     createdAt: Date;
+  }>;
+  slotAlerts?: ReadonlyArray<{
+    serviceDate: string;
+    status: SlotAlertStatus;
+    notifiedAt: Date | null;
   }>;
 }
 
@@ -136,6 +143,9 @@ function emptyDayReport(serviceDate: string): TimeUpgradePilotDayReport {
     preferredTimeMatches: emptyPreferredMatches(),
     directFills: 0,
     subsequentReservations: 0,
+    futureRequestOffers: 0,
+    futureRequestClaims: 0,
+    futureRequestCompletedCovers: 0,
     completedCovers: emptyCompletedCovers(),
     authorizations: emptyAuthorizations(),
     notifications: emptyNotifications(),
@@ -246,6 +256,9 @@ export function summarizePilotOutcomes(input: Readonly<PilotReportInput>): TimeU
   const notifications = emptyNotifications();
   let directFills = 0;
   let subsequentReservations = 0;
+  let futureRequestOffers = 0;
+  let futureRequestClaims = 0;
+  let futureRequestCompletedCovers = 0;
 
   for (const event of input.openingEvents) {
     const day = ensureDay(event.serviceDate);
@@ -393,6 +406,22 @@ export function summarizePilotOutcomes(input: Readonly<PilotReportInput>): TimeU
         completedCovers.direct += res.partySize;
         day.completedCovers.direct += res.partySize;
       }
+      if (res.source === "waitlist_backfill") {
+        futureRequestCompletedCovers += res.partySize;
+        day.futureRequestCompletedCovers += res.partySize;
+      }
+    }
+  }
+
+  for (const alert of input.slotAlerts ?? []) {
+    const day = ensureDay(alert.serviceDate);
+    if (alert.notifiedAt !== null || alert.status === "NOTIFIED" || alert.status === "CLAIMED") {
+      futureRequestOffers += 1;
+      day.futureRequestOffers += 1;
+    }
+    if (alert.status === "CLAIMED") {
+      futureRequestClaims += 1;
+      day.futureRequestClaims += 1;
     }
   }
 
@@ -408,6 +437,9 @@ export function summarizePilotOutcomes(input: Readonly<PilotReportInput>): TimeU
     preferredTimeMatches,
     directFills,
     subsequentReservations,
+    futureRequestOffers,
+    futureRequestClaims,
+    futureRequestCompletedCovers,
     completedCovers,
     authorizations,
     notifications,
@@ -687,7 +719,7 @@ async function getReport(input: {
   const fromDate = new Date(`${input.from}T00:00:00.000Z`);
   const toDate = new Date(`${input.to}T00:00:00.000Z`);
 
-  const [openingEvents, authRows, notifRows, resRows] = await Promise.all([
+  const [openingEvents, authRows, notifRows, resRows, slotAlertRows] = await Promise.all([
     prisma.reservationTimeUpgradeOpeningEvent.findMany({
       where: {
         venueId: input.venueId,
@@ -734,7 +766,19 @@ async function getReport(input: {
         endTime: true,
         partySize: true,
         status: true,
+        source: true,
         createdAt: true,
+      },
+    }),
+    prisma.slotAlert.findMany({
+      where: {
+        venueId: input.venueId,
+        date: { gte: input.from, lte: input.to },
+      },
+      select: {
+        date: true,
+        status: true,
+        notifiedAt: true,
       },
     }),
   ]);
@@ -770,7 +814,13 @@ async function getReport(input: {
       endTime: r.endTime,
       partySize: r.partySize,
       status: r.status,
+      source: r.source,
       createdAt: r.createdAt,
+    })),
+    slotAlerts: slotAlertRows.map((a) => ({
+      serviceDate: a.date,
+      status: a.status,
+      notifiedAt: a.notifiedAt,
     })),
   });
 }

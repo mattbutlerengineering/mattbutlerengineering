@@ -306,6 +306,7 @@ describe("PublicVenueClient.createSlotAlert", () => {
     partySize: 4,
     guestName: "Alex Rivera",
     guestEmail: "alex@example.com",
+    notificationConsentAt: "2026-07-10T12:00:00.000Z",
   };
 
   it("POSTs to /public/v1/venues/:slug/slot-alerts and returns the validated alert", async () => {

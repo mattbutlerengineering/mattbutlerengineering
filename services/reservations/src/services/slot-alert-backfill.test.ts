@@ -60,11 +60,18 @@ function makeInMemoryStore(initial: SlotAlertRecord[] = []): SlotAlertStore & {
         offeredTableId: null,
         notifiedAt: null,
         expiresAt: null,
+        notificationConsentAt: data.notificationConsentAt ?? null,
+        declinedAt: null,
+        manageTokenHash: null,
         createdAt: now,
         updatedAt: now,
       };
       rows.set(rec.id, rec);
       return { ...rec };
+    },
+    async setManageTokenHash(id, manageTokenHash) {
+      const row = rows.get(id);
+      if (row) rows.set(id, { ...row, manageTokenHash });
     },
     async findById(id) {
       const row = rows.get(id);
@@ -101,12 +108,86 @@ function makeInMemoryStore(initial: SlotAlertRecord[] = []): SlotAlertStore & {
       rows.set(id, updated);
       return { ...updated };
     },
+    async markClaimed(id) {
+      const row = rows.get(id);
+      if (!row || row.status !== "NOTIFIED") return null;
+      const updated: SlotAlertRecord = { ...row, status: "CLAIMED" };
+      rows.set(id, updated);
+      return { ...updated };
+    },
     async markClaimedByHoldId(venueId, holdId) {
       let count = 0;
+      const matched: SlotAlertRecord[] = [];
       for (const [id, row] of rows.entries()) {
         if (row.venueId === venueId && row.holdId === holdId && row.status === "NOTIFIED") {
-          rows.set(id, { ...row, status: "CLAIMED" });
+          const updated = { ...row, status: "CLAIMED" as const };
+          rows.set(id, updated);
+          matched.push(updated);
           count += 1;
+        }
+      }
+      for (const m of matched) {
+        for (const [id, row] of rows.entries()) {
+          if (
+            id !== m.id &&
+            row.venueId === m.venueId &&
+            row.date === m.date &&
+            row.status === "WAITING"
+          ) {
+            const emailMatch =
+              m.guestEmail &&
+              row.guestEmail &&
+              row.guestEmail.toLowerCase() === m.guestEmail.toLowerCase();
+            const phoneMatch = m.guestPhone && row.guestPhone === m.guestPhone;
+            if (emailMatch || phoneMatch) {
+              rows.set(id, { ...row, status: "CANCELLED" });
+            }
+          }
+        }
+      }
+      return count;
+    },
+    async markCancelled(id, data) {
+      const row = rows.get(id);
+      if (!row || !data.expectedStatuses.includes(row.status)) return null;
+      const previousStatus = row.status;
+      const updated: SlotAlertRecord = {
+        ...row,
+        status: "CANCELLED",
+        claimToken: null,
+        ...(data.declinedAt ? { declinedAt: data.declinedAt } : {}),
+      };
+      rows.set(id, updated);
+      return { alert: { ...updated }, previousStatus };
+    },
+    async expirePastDates(venueId, todayDate) {
+      let count = 0;
+      for (const [id, row] of rows.entries()) {
+        if (row.venueId === venueId && row.status === "WAITING" && row.date < todayDate) {
+          rows.set(id, { ...row, status: "EXPIRED" });
+          count += 1;
+        }
+      }
+      return count;
+    },
+    async suppressWaitingForGuest(venueId, date, input) {
+      let count = 0;
+      for (const [id, row] of rows.entries()) {
+        if (
+          id !== input.excludeAlertId &&
+          row.venueId === venueId &&
+          row.date === date &&
+          row.status === "WAITING"
+        ) {
+          const emailMatch =
+            input.guestEmail &&
+            row.guestEmail &&
+            row.guestEmail.toLowerCase() === input.guestEmail.toLowerCase();
+          const phoneMatch = input.guestPhone && row.guestPhone === input.guestPhone;
+          if (emailMatch || phoneMatch) {
+            rows.set(id, { ...row, status: "CANCELLED" });
+            count += 1;
+          }
         }
       }
       return count;
@@ -249,6 +330,16 @@ describe("createSlotAlertService", () => {
       nowRef?: { value: Date };
       ianaTimezone?: string;
       voidHoldDeposit?: (holdId: string, venueId: string) => Promise<boolean>;
+      revalidateAvailability?: (input: {
+        venueId: string;
+        date: string;
+        startTime: string;
+        endTime: string;
+        partySize: number;
+        tableId: string;
+        holdId: string;
+        now: Date;
+      }) => Promise<boolean>;
     } = {}
   ) {
     const nowRef = options.nowRef ?? { value: fixedNow };
@@ -281,6 +372,9 @@ describe("createSlotAlertService", () => {
       },
       releaseHold,
       ...(options.voidHoldDeposit ? { voidHoldDeposit: options.voidHoldDeposit } : {}),
+      ...(options.revalidateAvailability
+        ? { revalidateAvailability: options.revalidateAvailability }
+        : {}),
       scheduleExpiry,
       sendEmail,
       sendSms,
@@ -306,6 +400,7 @@ describe("createSlotAlertService", () => {
       partySize: 2,
       guestName: "Jane Doe",
       guestEmail: "jane@example.com",
+      notificationConsentAt: fixedNow.toISOString(),
     });
 
     expect(res).toEqual({ ok: false, reason: "past_date" });
@@ -324,6 +419,7 @@ describe("createSlotAlertService", () => {
       guestName: "Jane Doe",
       guestEmail: "Jane@Example.com",
       guestPhone: "+1 (555) 234-5678",
+      notificationConsentAt: fixedNow.toISOString(),
     });
     expect(first.ok).toBe(true);
     if (!first.ok) return;
@@ -337,6 +433,7 @@ describe("createSlotAlertService", () => {
       partySize: 2,
       guestName: "Jane Doe",
       guestPhone: "+1-555-234-5678",
+      notificationConsentAt: fixedNow.toISOString(),
     });
     expect(secondByPhone.ok).toBe(true);
     if (!secondByPhone.ok) return;
@@ -697,7 +794,7 @@ describe("createSlotAlertService", () => {
     if (claimOutcome.ok) {
       expect(claimOutcome.hold.expiresAt).toBe(extendedExpiresAt);
     }
-    expect(store.rows.get("alert-1")?.status).toBe("NOTIFIED");
+    expect(store.rows.get("alert-1")?.status).toBe("CLAIMED");
   });
 
   it("voids any hold deposit before releasing an expired slot-alert hold", async () => {
@@ -801,5 +898,237 @@ describe("createSlotAlertService", () => {
 
     expect(releaseHold).toHaveBeenCalledWith("hold-1", expect.any(String));
     expect(holds.size).toBe(0);
+  });
+
+  it("persists notificationConsentAt and manageTokenHash, and omits manageToken on duplicate 200 (#13626)", async () => {
+    const store = makeInMemoryStore();
+    const service = buildService(store);
+    const consentIso = "2026-07-15T14:55:00.000Z";
+
+    const created = await service.createAlert("venue-1", {
+      date: "2026-07-18",
+      windowStartMin: 1080,
+      windowEndMin: 1200,
+      partySize: 2,
+      guestName: "Jane Doe",
+      guestEmail: "jane@example.com",
+      notificationConsentAt: consentIso,
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    expect(created.manageToken).toBeTruthy();
+    expect(created.alert.notificationConsentAt?.toISOString()).toBe(consentIso);
+    expect(created.alert.manageTokenHash).toMatch(/^[0-9a-f]{64}$/);
+
+    const status = await service.getStatusByManageToken(
+      "venue-1",
+      created.alert.id,
+      created.manageToken!
+    );
+    expect(status?.id).toBe(created.alert.id);
+    expect(
+      await service.getStatusByManageToken("venue-1", created.alert.id, "wrong-token")
+    ).toBeNull();
+
+    const dup = await service.createAlert("venue-1", {
+      date: "2026-07-18",
+      windowStartMin: 1080,
+      windowEndMin: 1200,
+      partySize: 2,
+      guestName: "Jane Doe",
+      guestEmail: "jane@example.com",
+      notificationConsentAt: consentIso,
+    });
+    expect(dup.ok && dup.deduplicated).toBe(true);
+    if (dup.ok) expect(dup.manageToken).toBeUndefined();
+  });
+
+  it("expires stale WAITING alerts for past service dates and never offers them (#13626)", async () => {
+    const stale = makeAlert({ id: "alert-stale", date: "2026-07-14" });
+    const future = makeAlert({ id: "alert-future", date: "2026-07-18" });
+    const store = makeInMemoryStore([stale, future]);
+    const service = buildService(store);
+
+    const res = await service.backfillSlot({
+      venueId: "venue-1",
+      date: "2026-07-14",
+      startTime: "2026-07-14T19:00:00.000Z",
+      tableId: "table-7",
+      capacity: 4,
+    });
+    expect(res.matched).toBe(false);
+
+    // Even when a future slot opens, the past-date WAITING row is swept to EXPIRED.
+    await service.expireAndCascade("venue-1", fixedNow);
+    expect(store.rows.get("alert-stale")?.status).toBe("EXPIRED");
+    expect(store.rows.get("alert-future")?.status).toBe("WAITING");
+  });
+
+  it("allows exactly one winner on concurrent claimByToken calls and suppresses sibling WAITING alerts (#13626)", async () => {
+    const first = makeAlert({
+      id: "alert-1",
+      date: "2026-07-18",
+      guestEmail: "guest@example.com",
+      guestPhone: "+15551112222",
+      createdAt: new Date("2026-07-10T09:00:00Z"),
+    });
+    const siblingSameEmail = makeAlert({
+      id: "alert-2",
+      date: "2026-07-18",
+      windowStartMin: 19 * 60,
+      windowEndMin: 21 * 60,
+      guestEmail: "GUEST@EXAMPLE.COM",
+      guestPhone: null,
+      createdAt: new Date("2026-07-10T10:00:00Z"),
+    });
+    const otherDate = makeAlert({
+      id: "alert-3",
+      date: "2026-07-19",
+      guestEmail: "guest@example.com",
+      createdAt: new Date("2026-07-10T11:00:00Z"),
+    });
+    const store = makeInMemoryStore([first, siblingSameEmail, otherDate]);
+    const service = buildService(store);
+
+    const backfill = await service.backfillCancelledReservation({
+      venueId: "venue-1",
+      date: "2026-07-18",
+      startTime: "2026-07-18T19:00:00.000Z",
+      tableId: "table-7",
+      partySize: 4,
+    });
+    expect(backfill.matched).toBe(true);
+    if (!backfill.matched) return;
+
+    const [a, b] = await Promise.all([
+      service.claimByToken("venue-1", backfill.alert.claimToken!),
+      service.claimByToken("venue-1", backfill.alert.claimToken!),
+    ]);
+    const winners = [a, b].filter((r) => r.ok);
+    const losers = [a, b].filter((r) => !r.ok);
+    expect(winners).toHaveLength(1);
+    expect(losers).toEqual([{ ok: false, reason: "already_claimed" }]);
+
+    // Same (venueId, date, normalized email) WAITING alert is suppressed; other date stays WAITING.
+    expect(store.rows.get("alert-2")?.status).toBe("CANCELLED");
+    expect(store.rows.get("alert-3")?.status).toBe("WAITING");
+  });
+
+  it("rejects claimByToken with unavailable when availability revalidation fails (#13626)", async () => {
+    const store = makeInMemoryStore([makeAlert()]);
+    const revalidateAvailability = vi.fn().mockResolvedValue(false);
+    const service = buildService(store, { revalidateAvailability });
+
+    const backfill = await service.backfillCancelledReservation({
+      venueId: "venue-1",
+      date: "2026-07-18",
+      startTime: "2026-07-18T19:00:00.000Z",
+      tableId: "table-7",
+      partySize: 4,
+    });
+    expect(backfill.matched).toBe(true);
+    if (!backfill.matched) return;
+
+    const outcome = await service.claimByToken("venue-1", backfill.alert.claimToken!);
+    expect(outcome).toEqual({ ok: false, reason: "unavailable" });
+    expect(revalidateAvailability).toHaveBeenCalledTimes(1);
+    expect(store.rows.get("alert-1")?.status).toBe("NOTIFIED");
+  });
+
+  it("declining an offered alert releases its hold, records declinedAt, and cascades to the next WAITING guest (#13626)", async () => {
+    const store = makeInMemoryStore();
+    const service = buildService(store);
+
+    const first = await service.createAlert("venue-1", {
+      date: "2026-07-18",
+      windowStartMin: 1080,
+      windowEndMin: 1200,
+      partySize: 4,
+      guestName: "First",
+      guestEmail: "first@example.com",
+      notificationConsentAt: fixedNow.toISOString(),
+    });
+    const second = await service.createAlert("venue-1", {
+      date: "2026-07-18",
+      windowStartMin: 1080,
+      windowEndMin: 1200,
+      partySize: 4,
+      guestName: "Second",
+      guestEmail: "second@example.com",
+      notificationConsentAt: fixedNow.toISOString(),
+    });
+    expect(first.ok && second.ok).toBe(true);
+    if (!first.ok || !second.ok) return;
+
+    const backfill = await service.backfillCancelledReservation({
+      venueId: "venue-1",
+      date: "2026-07-18",
+      startTime: "2026-07-18T19:00:00.000Z",
+      tableId: "table-7",
+      partySize: 4,
+    });
+    expect(backfill.matched).toBe(true);
+    if (!backfill.matched) return;
+
+    sendEmail.mockClear();
+    const declined = await service.declineByManageToken(
+      "venue-1",
+      first.alert.id,
+      first.manageToken!,
+      fixedNow
+    );
+    expect(declined.ok).toBe(true);
+    if (!declined.ok) return;
+    expect(declined.cascaded).toBe(true);
+    expect(declined.alert.status).toBe("CANCELLED");
+    expect(declined.alert.declinedAt?.toISOString()).toBe(fixedNow.toISOString());
+    expect(store.rows.get(second.alert.id)?.status).toBe("NOTIFIED");
+    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "second@example.com" }));
+  });
+
+  it("cancelling a notified alert releases its hold and cascades cleanly (#13626)", async () => {
+    const store = makeInMemoryStore();
+    const service = buildService(store);
+
+    const first = await service.createAlert("venue-1", {
+      date: "2026-07-18",
+      windowStartMin: 1080,
+      windowEndMin: 1200,
+      partySize: 4,
+      guestName: "First",
+      guestEmail: "first@example.com",
+      notificationConsentAt: fixedNow.toISOString(),
+    });
+    const second = await service.createAlert("venue-1", {
+      date: "2026-07-18",
+      windowStartMin: 1080,
+      windowEndMin: 1200,
+      partySize: 4,
+      guestName: "Second",
+      guestEmail: "second@example.com",
+      notificationConsentAt: fixedNow.toISOString(),
+    });
+    expect(first.ok && second.ok).toBe(true);
+    if (!first.ok || !second.ok) return;
+
+    await service.backfillCancelledReservation({
+      venueId: "venue-1",
+      date: "2026-07-18",
+      startTime: "2026-07-18T19:00:00.000Z",
+      tableId: "table-7",
+      partySize: 4,
+    });
+
+    const cancelled = await service.cancelByManageToken(
+      "venue-1",
+      first.alert.id,
+      first.manageToken!,
+      fixedNow
+    );
+    expect(cancelled.ok).toBe(true);
+    if (!cancelled.ok) return;
+    expect(cancelled.cascaded).toBe(true);
+    expect(cancelled.alert.status).toBe("CANCELLED");
+    expect(store.rows.get(second.alert.id)?.status).toBe("NOTIFIED");
   });
 });

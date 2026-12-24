@@ -159,6 +159,9 @@ describe("summarizePilotOutcomes (pure zero-I/O reporting)", () => {
     // res-cancelled is excluded from fills and completed covers
     expect(report.subsequentReservations).toBe(1);
     expect(report.directFills).toBe(2);
+    expect(report.futureRequestOffers).toBe(0);
+    expect(report.futureRequestClaims).toBe(0);
+    expect(report.futureRequestCompletedCovers).toBe(0);
     expect(report.completedCovers).toEqual({
       total: 9,
       upgraded: 4,
@@ -205,8 +208,82 @@ describe("summarizePilotOutcomes (pure zero-I/O reporting)", () => {
     });
     expect(report.directFills).toBe(0);
     expect(report.subsequentReservations).toBe(0);
+    expect(report.futureRequestOffers).toBe(0);
+    expect(report.futureRequestClaims).toBe(0);
+    expect(report.futureRequestCompletedCovers).toBe(0);
     expect(report.completedCovers).toEqual({ total: 0, upgraded: 0, direct: 0, subsequent: 0 });
     expect(report.byServiceDate).toEqual([]);
+  });
+
+  it("reports futureRequestOffers, futureRequestClaims, and futureRequestCompletedCovers with zero PII (#13626)", () => {
+    const report = summarizePilotOutcomes({
+      venueId: "venue-1",
+      from: "2026-07-10",
+      to: "2026-07-11",
+      timeUpgradeMode: "ACTIVE",
+      openingEvents: [],
+      authorizations: [],
+      notifications: [],
+      reservations: [
+        {
+          id: "res-backfill-done",
+          serviceDate: "2026-07-10",
+          tableId: "tbl-1",
+          startTime: new Date("2026-07-10T22:00:00.000Z"),
+          endTime: new Date("2026-07-10T23:30:00.000Z"),
+          partySize: 4,
+          status: "COMPLETED",
+          source: "waitlist_backfill",
+          createdAt: new Date("2026-07-10T18:00:00.000Z"),
+        },
+        {
+          id: "res-backfill-confirmed",
+          serviceDate: "2026-07-10",
+          tableId: "tbl-2",
+          startTime: new Date("2026-07-10T22:00:00.000Z"),
+          endTime: new Date("2026-07-10T23:30:00.000Z"),
+          partySize: 2,
+          status: "CONFIRMED",
+          source: "waitlist_backfill",
+          createdAt: new Date("2026-07-10T18:00:00.000Z"),
+        },
+        {
+          id: "res-direct-done",
+          serviceDate: "2026-07-10",
+          tableId: "tbl-3",
+          startTime: new Date("2026-07-10T22:00:00.000Z"),
+          endTime: new Date("2026-07-10T23:30:00.000Z"),
+          partySize: 3,
+          status: "COMPLETED",
+          source: "direct",
+          createdAt: new Date("2026-07-10T18:00:00.000Z"),
+        },
+      ],
+      slotAlerts: [
+        { serviceDate: "2026-07-10", status: "WAITING", notifiedAt: null },
+        { serviceDate: "2026-07-10", status: "NOTIFIED", notifiedAt: BASE_TIME },
+        { serviceDate: "2026-07-10", status: "CLAIMED", notifiedAt: BASE_TIME },
+        { serviceDate: "2026-07-11", status: "CANCELLED", notifiedAt: BASE_TIME },
+        { serviceDate: "2026-07-11", status: "EXPIRED", notifiedAt: BASE_TIME },
+      ],
+    });
+
+    expect(report.futureRequestOffers).toBe(4);
+    expect(report.futureRequestClaims).toBe(1);
+    expect(report.futureRequestCompletedCovers).toBe(4);
+    expect(report.completedCovers).toEqual({ total: 7, upgraded: 0, direct: 7, subsequent: 0 });
+    expect(report.byServiceDate[0]).toMatchObject({
+      serviceDate: "2026-07-10",
+      futureRequestOffers: 2,
+      futureRequestClaims: 1,
+      futureRequestCompletedCovers: 4,
+    });
+    expect(report.byServiceDate[1]).toMatchObject({
+      serviceDate: "2026-07-11",
+      futureRequestOffers: 2,
+      futureRequestClaims: 0,
+      futureRequestCompletedCovers: 0,
+    });
   });
 });
 

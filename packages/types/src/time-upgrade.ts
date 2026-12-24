@@ -217,6 +217,9 @@ export interface TimeUpgradePilotDayReport {
   preferredTimeMatches: TimeUpgradePreferredMatchCounts;
   directFills: number;
   subsequentReservations: number;
+  futureRequestOffers: number;
+  futureRequestClaims: number;
+  futureRequestCompletedCovers: number;
   completedCovers: TimeUpgradeCompletedCoverCounts;
   authorizations: TimeUpgradeAuthorizationCounts;
   notifications: TimeUpgradeNotificationCounts;
@@ -230,6 +233,9 @@ export interface TimeUpgradePilotReport {
   preferredTimeMatches: TimeUpgradePreferredMatchCounts;
   directFills: number;
   subsequentReservations: number;
+  futureRequestOffers: number;
+  futureRequestClaims: number;
+  futureRequestCompletedCovers: number;
   completedCovers: TimeUpgradeCompletedCoverCounts;
   authorizations: TimeUpgradeAuthorizationCounts;
   notifications: TimeUpgradeNotificationCounts;

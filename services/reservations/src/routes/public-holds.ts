@@ -251,33 +251,61 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
         if (released) {
           decrementHoldCount(ip);
           if (slot) {
-            void fastify.services.timeWaitlistService
-              .onInstantFreed(slot.venueId, slot.startTime, slot.serviceDate)
-              .catch((err: unknown) =>
+            // Unified opener order (#13626): SlotAlert (pre-hold) -> TimeWaitlist -> time upgrades.
+            const runReleasedSlotOpeners = async () => {
+              if (slot.tableId) {
+                try {
+                  const backfill =
+                    await fastify.services.slotAlertService.backfillCancelledReservation({
+                      venueId: slot.venueId,
+                      date: slot.serviceDate,
+                      startTime: slot.startTime.toISOString(),
+                      tableId: slot.tableId,
+                      partySize: 1,
+                    });
+                  if (backfill.matched) return;
+                } catch (err: unknown) {
+                  request.log.warn(
+                    { err, holdId, venueId: slot.venueId },
+                    "slot-alert trigger after public hold release failed"
+                  );
+                }
+              }
+              try {
+                await fastify.services.timeWaitlistService.onInstantFreed(
+                  slot.venueId,
+                  slot.startTime,
+                  slot.serviceDate
+                );
+              } catch (err: unknown) {
                 request.log.warn(
                   { err, holdId, venueId: slot.venueId },
                   "time-waitlist trigger after public hold release failed"
-                )
-              );
-            if (slot.endTime && slot.tableId) {
-              void notifyHoldsReleased([
-                {
-                  id: holdId,
-                  venueId: slot.venueId,
-                  serviceDate: slot.serviceDate,
-                  startTime: slot.startTime,
-                  endTime: slot.endTime,
-                  tableId: slot.tableId,
-                  source: "hold_release",
-                  occurredAt: new Date(),
-                },
-              ]).catch((err: unknown) =>
-                request.log.warn(
-                  { err, holdId, venueId: slot.venueId },
-                  "time-upgrade trigger after public hold release failed"
-                )
-              );
-            }
+                );
+              }
+              if (slot.endTime && slot.tableId) {
+                try {
+                  await notifyHoldsReleased([
+                    {
+                      id: holdId,
+                      venueId: slot.venueId,
+                      serviceDate: slot.serviceDate,
+                      startTime: slot.startTime,
+                      endTime: slot.endTime,
+                      tableId: slot.tableId,
+                      source: "hold_release",
+                      occurredAt: new Date(),
+                    },
+                  ]);
+                } catch (err: unknown) {
+                  request.log.warn(
+                    { err, holdId, venueId: slot.venueId },
+                    "time-upgrade trigger after public hold release failed"
+                  );
+                }
+              }
+            };
+            void runReleasedSlotOpeners();
           }
         }
 

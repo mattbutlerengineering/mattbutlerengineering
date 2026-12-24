@@ -1021,4 +1021,41 @@ describe("evaluateTimeUpgradeOpening", () => {
     );
     expect(mockTx.reservationTimeUpgradeOpeningEvent.create).not.toHaveBeenCalled();
   });
+
+  it("triggers onVacatedSlot post-commit with the vacated original slot and ignores backfill errors (#13626)", async () => {
+    const row = makeCandidateDbRow({ tableId: "table-orig" });
+    vi.mocked(prisma.venue.findUnique).mockResolvedValue({
+      id: VENUE_ID,
+      timeUpgradeMode: "ACTIVE",
+      hostEmergencyClose: false,
+      ianaTimezone: "America/New_York",
+      settings: null,
+    } as never);
+    vi.mocked(prisma.reservationTimeUpgradeOpeningEvent.findUnique).mockResolvedValue(null);
+    mockTx.reservation.findFirst.mockResolvedValue({ status: "CANCELLED" });
+    vi.mocked(prisma.reservationTimeUpgradeAuthorization.findMany).mockResolvedValue([
+      row,
+    ] as never);
+    vi.mocked(prisma.table.findMany).mockResolvedValue([makeTable()] as never);
+    setupHappyGuardMocks(row);
+
+    vi.mocked(bookSlot).mockImplementation(async (intent) => {
+      const guardConflict = await intent.guard?.(mockTx as never);
+      if (guardConflict) return { ok: false, conflict: guardConflict };
+      const value = await intent.write(mockTx as never, {});
+      return { ok: true, value };
+    });
+
+    const onVacatedSlot = vi.fn().mockRejectedValueOnce(new Error("slot alert boom"));
+    const res = await evaluateTimeUpgradeOpening(makeOpening({ onVacatedSlot }));
+
+    expect(res.outcome).toBe("moved");
+    expect(onVacatedSlot).toHaveBeenCalledWith({
+      venueId: VENUE_ID,
+      date: SERVICE_DATE,
+      startTime: ORIG_START.toISOString(),
+      tableId: "table-orig",
+      partySize: 4,
+    });
+  });
 });
