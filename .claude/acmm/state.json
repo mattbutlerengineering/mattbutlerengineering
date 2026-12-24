@@ -1,5 +1,5 @@
 {
-  "lastRun": "2026-12-23T11:18:44.604Z",
+  "lastRun": "2026-12-24T11:18:13.262Z",
   "currentLevel": 6,
   "checks": {
     "acmm:prereq-test-suite": {
@@ -157,9 +157,9 @@
       "substanceEvidence": null
     },
     "acmm:model-tiering": {
-      "passed": true,
-      "evidence": "AGENTS.md contains: model tiering strategy",
-      "verdict": "pass",
+      "passed": false,
+      "evidence": "AGENTS.md does not contain: model tiering strategy",
+      "verdict": "not-found",
       "substantive": null,
       "substanceEvidence": null
     },
@@ -172,7 +172,7 @@
     },
     "acmm:evidence-antipatterns": {
       "passed": true,
-      "evidence": "75 distinct issue/PR citations found in gotchas.md and its gotchas-*.md siblings",
+      "evidence": "60 distinct issue/PR citations found in gotchas.md and its gotchas-*.md siblings",
       "verdict": "pass",
       "substantive": null,
       "substanceEvidence": null
@@ -333,7 +333,7 @@
     },
     "acmm:auto-issue-gen": {
       "passed": true,
-      "evidence": "144 automation-labeled issue(s) created in the last 30 days",
+      "evidence": "145 automation-labeled issue(s) created in the last 30 days",
       "verdict": "pass",
       "substantive": null,
       "substanceEvidence": null
@@ -543,7 +543,7 @@
     },
     "meta:threshold-tuning": {
       "passed": true,
-      "evidence": "20 threshold adjustment(s) in last 30 days",
+      "evidence": "17 threshold adjustment(s) in last 30 days",
       "verdict": "pass",
       "substantive": null,
       "substanceEvidence": null
@@ -578,7 +578,7 @@
     },
     "meta:audit-freshness": {
       "passed": true,
-      "evidence": "last audit was 1 day(s) ago (within 7-day window)",
+      "evidence": "last audit was 0 day(s) ago (within 7-day window)",
       "verdict": "pass",
       "substantive": null,
       "substanceEvidence": null
@@ -1460,6 +1460,12 @@
       "level": 6,
       "detected": 83,
       "total": 83
+    },
+    {
+      "date": "2026-12-24",
+      "level": 6,
+      "detected": 82,
+      "total": 83
     }
   ],
   "issuesCreated": {
@@ -1479,7 +1485,8 @@
     "local:code-graph": 9165,
     "acmm:context-budget": 11261,
     "fullsend:branch-protection-doc": 12816,
-    "acmm:positive-reinforcement": 13000
+    "acmm:positive-reinforcement": 13000,
+    "acmm:model-tiering": 13649
   },
   "levelName": "Fully Autonomous",
   "role": "Strategist",
@@ -1506,7 +1513,6 @@
     "acmm:quality-dashboard",
     "acmm:ci-matrix",
     "acmm:context-budget",
-    "acmm:model-tiering",
     "acmm:verify-before-reporting",
     "acmm:evidence-antipatterns",
     "acmm:session-summary",
@@ -1618,26 +1624,26 @@
         "name": "ci-flake-rate",
         "description": "CI flake rate must be below 20%",
         "passed": true,
-        "value": 0.05711422845691383,
+        "value": 0.05305305305305305,
         "threshold": 0.2,
         "direction": "below",
         "strict": true,
         "dataAvailable": true,
         "unverifiable": false,
-        "sampleSize": 998
+        "sampleSize": 999
       },
       {
         "level": 4,
         "name": "agent-pr-acceptance",
         "description": "Agent PR acceptance rate must exceed 50%",
         "passed": true,
-        "value": 0.9455882352941176,
+        "value": 0.9529569892473119,
         "threshold": 0.5,
         "direction": "above",
         "strict": true,
         "dataAvailable": true,
         "unverifiable": false,
-        "sampleSize": 680
+        "sampleSize": 745
       },
       {
         "level": 5,
@@ -1657,50 +1663,48 @@
         "name": "agent-pr-revert-rate",
         "description": "Agent PR revert rate must be below 10%",
         "passed": true,
-        "value": 0.003110419906687403,
+        "value": 0.0014104372355430183,
         "threshold": 0.1,
         "direction": "below",
         "strict": true,
         "dataAvailable": true,
         "unverifiable": false,
-        "sampleSize": 680
+        "sampleSize": 745
       },
       {
         "level": 6,
         "name": "human-touch-ratio",
         "description": "Human-touch ratio must be below 50% (merged agent PRs requiring non-author commits, 30-day window)",
         "passed": true,
-        "value": 0.15707620528771385,
+        "value": 0.3624823695345557,
         "threshold": 0.5,
         "direction": "below",
         "strict": true,
         "dataAvailable": true,
         "unverifiable": false,
-        "sampleSize": 680
+        "sampleSize": 745
       }
     ],
     "capped": false
   },
   "behavioral": {
     "flake": {
-      "rate_30d": 0.05711422845691383,
-      "sample_size": 998,
+      "rate_30d": 0.05305305305305305,
+      "sample_size": 999,
       "flaky_shas": [
         "0688dc31d9727dba9ef594903df5d1267112981c",
-        "080a082c6896bb7cbe3a357ffd552459525967ae",
         "080a14500a04ccd6b3896bd19c8df388eeaf4876",
         "10bd96891dc1f1b5a3f66f539a288bdd4ebe7e56",
+        "1562500a113168bb47e173436dab60f364a0fd07",
         "193bf3adf196e89e88e2d986314df088b3d08717",
         "1b810402bc6ed41490342d947e59e0d478894520",
         "2018a9760a57c4852e6d919e8cb7af27bc0b0f4e",
-        "20f28704b4b32dff94316436cc929fb444d8e86e",
         "2219280447d436e175b0faa705fb7e255dbf4fa1",
-        "2c40b04029a02a84297e487b5ffcc315692cdf15",
+        "33ff2e5c7f0b49d4634e3a90cb55301778752cc8",
         "3cbefa7dc542d9ba4949acba63aff3c5ba7cf7b5",
         "3d96ab3ecce3991e51b714e5d36227b6fcf87e76",
         "3dbaabe6299fd82f201e1029c4ddbe947dc307c3",
         "42ddb6deca98e0e2e0e5060053f3186a9e448847",
-        "480261ee576a97dae5fc638215af52c2c57a7905",
         "4d50d3ec398bfc5e98d27dc148ee7e722fdf889b",
         "4de79ef46ab08126b78186363cf7abbae542af2b",
         "4e2df6556a276198e158f2b8038a82a0cea1bc79",
@@ -1726,186 +1730,184 @@
         "b0279bf1d976d9ed85002d9686cf8118a41cb41f",
         "b7e9f022a80ac61d7dbb2cd01f039997daceff60",
         "bc221048ad4165470139fed1d59e2d923338d7c5",
-        "c06dc7e42f66f881dad0a559605e4a367152d3cc",
         "c19bcaea62b942df3efc43c227d8d3affce4822f",
         "c4ac6b09231d5798fa5cbdcbee13c188ab2c2b3d",
         "c8064bec4e75449e67016983062c1dd5af76a1a2",
         "cad14c5f35241547a1c65a69ac0bcc4a74fb4a8d",
-        "d40306d78aea369f8e1a293e0dcdb06abdd0cdec",
         "d7ab7b4eeba1444052a4738ad82c7ccdfb66107c",
         "dc9911c7222d643a53fd6c59d366c5a65c8b0711",
         "e3b6e40db35950093db3a7fa1a9dab086125262c",
         "e76e4802a7a91653406917e82d01f4014fdf4376",
         "eb7a260ad832c6302a8e8eb5942cc7e17502e9cf",
         "f16029a601b1fc3dec38ed7e75ede50432f03ebf",
-        "f311ac383f1668461642efe4b124b239730abb3f",
+        "f4c072704f593324d11a1ceeaf8d2afea2ca859c",
         "f9f2ba316df44a3e5bc4dae15fc05c7bf6f482c8",
         "facf8db16303a7502d423660067785b6beb41559",
         "fe28a498c8b14f08a2a72aee666dcb9d844cf9c2",
         "fe95d82e491c0f89589d3138b1d29dcb9883c272"
       ],
       "insufficient_data": false,
-      "oldest_record_at": "2026-12-08T18:35:40.000Z",
-      "measured_at": "2026-12-23T11:18:44.602Z"
+      "oldest_record_at": "2026-12-10T20:35:13.000Z",
+      "measured_at": "2026-12-24T11:18:13.261Z"
     },
     "agent_pr": {
-      "sample_size": 680,
-      "merged_count": 643,
-      "closed_unmerged_count": 37,
-      "open_count": 0,
-      "acceptance_rate_30d": 0.9455882352941176,
-      "revert_rate_30d": 0.003110419906687403,
+      "sample_size": 745,
+      "merged_count": 709,
+      "closed_unmerged_count": 35,
+      "open_count": 1,
+      "acceptance_rate_30d": 0.9529569892473119,
+      "revert_rate_30d": 0.0014104372355430183,
       "revert_detection_unavailable_reason": null,
-      "median_time_to_merge_hours": 0.3586111111111111,
-      "human_touch_ratio": 0.15707620528771385,
+      "median_time_to_merge_hours": 0.2808333333333333,
+      "human_touch_ratio": 0.3624823695345557,
       "insufficient_data": false,
-      "oldest_record_at": "2026-12-09T16:46:38.000Z",
+      "oldest_record_at": "2026-12-12T22:55:01.000Z",
       "recent_changes": [
         {
-          "number": 13306,
-          "title": "fix(rialto): render Footer column titles as semantic headings and allow ReactNode copyright",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13306",
-          "mergedAt": "2026-12-23T11:06:21Z"
+          "number": 13641,
+          "title": "fix(reservations): clear dedupe on store failure, admit rate limits atomically, and honor tables > pacing precedence",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13641",
+          "mergedAt": "2026-12-24T10:57:42Z"
         },
         {
-          "number": 13304,
-          "title": "fix(rialto): announce Timeline event status to assistive tech and support stable event IDs",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13304",
-          "mergedAt": "2026-12-23T10:45:00Z"
+          "number": 13453,
+          "title": "docs(kb): seed docs/kb with 5 non-inferable cross-service pages",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13453",
+          "mergedAt": "2026-12-24T10:49:23Z"
         },
         {
-          "number": 13302,
-          "title": "fix(rialto): keep PageHeader actions accessible on mobile and add headingLevel prop",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13302",
-          "mergedAt": "2026-12-23T10:12:51Z"
+          "number": 13639,
+          "title": "fix(reservations): guard invalid queue positions and overlapping bookings in estimateWaitFromTurnover",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13639",
+          "mergedAt": "2026-12-24T10:41:30Z"
         },
         {
-          "number": 13300,
-          "title": "fix(rialto): expose valid img role on labeled Avatar instead of roleless div aria-label",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13300",
-          "mergedAt": "2026-12-23T09:53:00Z"
+          "number": 13637,
+          "title": "fix(agent): harden chat agent, Code Mode, guest bot, and eval runner from live red-team sweep",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13637",
+          "mergedAt": "2026-12-24T10:39:59Z"
         },
         {
-          "number": 13298,
-          "title": "fix(rialto): add accessible name to Navbar search input and aria-current support to NavbarLink",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13298",
-          "mergedAt": "2026-12-23T09:38:59Z"
+          "number": 13635,
+          "title": "fix(reservations): guard duplicate start/overlapping scans and preserve priority order in lapsed-guest-cron",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13635",
+          "mergedAt": "2026-12-24T10:25:31Z"
         },
         {
-          "number": 13293,
-          "title": "fix(rialto): move keyboard focus to ErrorBoundary fallback on render error",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13293",
-          "mergedAt": "2026-12-23T09:24:49Z"
+          "number": 13624,
+          "title": "fix(agent): prevent RangeError/TypeError 500s on multi-byte or non-string webhook signatures",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13624",
+          "mergedAt": "2026-12-24T10:10:02Z"
         },
         {
-          "number": 13296,
-          "title": "perf(typecheck): add tsgo vs tsc benchmark script and Go/No-Go report",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13296",
-          "mergedAt": "2026-12-23T09:21:40Z"
+          "number": 13616,
+          "title": "fix(reservations): harden extractBrand against malformed font encodings, negative HSL hues, and transparent colors",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13616",
+          "mergedAt": "2026-12-24T09:58:36Z"
         },
         {
-          "number": 13294,
-          "title": "fix(hospitality): prevent duplicate submissions in WaitlistJoinView and TimeWaitlistJoinView",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13294",
-          "mergedAt": "2026-12-23T09:20:23Z"
+          "number": 13620,
+          "title": "fix(marketing): use Rialto useMotionPreset in ContactSection and FactorySection",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13620",
+          "mergedAt": "2026-12-24T09:54:00Z"
         },
         {
-          "number": 13290,
-          "title": "fix(hospitality): scope PartyInviteCard cache and ManageReservationPage cards to manage token",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13290",
-          "mergedAt": "2026-12-23T08:56:26Z"
+          "number": 13607,
+          "title": "fix(rialto-web): use useMotionPreset in CookieBanner and reset CookiePreferencesDialog edits on close",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13607",
+          "mergedAt": "2026-12-24T09:43:42Z"
         },
         {
-          "number": 13288,
-          "title": "fix(rialto): give each Spinner instance a unique SVG gradient ID",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13288",
-          "mergedAt": "2026-12-23T08:47:12Z"
+          "number": 13604,
+          "title": "fix(agent-core): ignore '\\ No newline at end of file' markers in parseDiff line numbering",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13604",
+          "mergedAt": "2026-12-24T09:43:30Z"
         },
         {
-          "number": 13286,
-          "title": "meta(agent): add session token spend analyzer and baseline audit",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13286",
-          "mergedAt": "2026-12-23T08:46:15Z"
+          "number": 13602,
+          "title": "fix(rialto): support OTP autofill and guard disabled/paste/length in PinInput",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13602",
+          "mergedAt": "2026-12-24T09:32:03Z"
         },
         {
-          "number": 13287,
-          "title": "test(hospitality): await route unmount transition in BookingRulesRoute.test.tsx",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13287",
-          "mergedAt": "2026-12-23T08:40:09Z"
+          "number": 13596,
+          "title": "fix(agent-core): guard finally cleanup and duplicate-execute clobbering in SessionLifecycleOrchestrator",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13596",
+          "mergedAt": "2026-12-24T09:29:50Z"
         },
         {
-          "number": 13272,
-          "title": "fix(rialto): add caption and accessible-name props to Table",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13272",
-          "mergedAt": "2026-12-23T08:25:27Z"
+          "number": 13600,
+          "title": "fix(marketing): handle unverifiable/non-finite gates and add error alert role in MetricsPage",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13600",
+          "mergedAt": "2026-12-24T09:10:17Z"
         },
         {
-          "number": 13275,
-          "title": "fix(reservations): void hold deposits on staff hold release and unbookable confirm",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13275",
-          "mergedAt": "2026-12-23T08:20:38Z"
+          "number": 13598,
+          "title": "fix(rialto-web): avoid stealing focus when ShowcaseSidebar closes for another overlay",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13598",
+          "mergedAt": "2026-12-24T09:01:02Z"
         },
         {
-          "number": 13271,
-          "title": "fix(hospitality): prevent stale slot holds and leaked holds in useChangeBooking",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13271",
-          "mergedAt": "2026-12-23T08:14:11Z"
+          "number": 13594,
+          "title": "fix(rialto-web): restore ShowcaseSidebar drawer focus, announce empty search, and validate storage",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13594",
+          "mergedAt": "2026-12-24T08:51:43Z"
         },
         {
-          "number": 13274,
-          "title": "docs(tooling): refresh docs/ai-tooling-audit.md and record SpannerCG SKIP verdict",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13274",
-          "mergedAt": "2026-12-23T08:12:24Z"
+          "number": 13592,
+          "title": "fix(agent-core): validate persisted JSON shape in loadMemory and match prevention tactics case-insensitively",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13592",
+          "mergedAt": "2026-12-24T08:50:21Z"
         },
         {
-          "number": 13263,
-          "title": "fix(reservations): rethrow non-P2025 errors in waitlistService markNotified, revertNotified, and expire",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13263",
-          "mergedAt": "2026-12-23T08:07:19Z"
+          "number": 13591,
+          "title": "fix(marketing): harden AcmmPage formatters, abort fetch on unmount, and add error alert role",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13591",
+          "mergedAt": "2026-12-24T08:43:45Z"
         },
         {
-          "number": 13262,
-          "title": "test(scripts): pin visual config, build script, and marketing ai-health/seo rules in e2e-select-specs",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13262",
-          "mergedAt": "2026-12-23T07:53:09Z"
+          "number": 13588,
+          "title": "fix(agent-core): avoid misclassifying is_error: false and undefined content in stuck-detector",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13588",
+          "mergedAt": "2026-12-24T08:36:03Z"
         },
         {
-          "number": 13259,
-          "title": "fix(rialto): wire Popover dialog aria-labelledby to visible title element",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13259",
-          "mergedAt": "2026-12-23T07:50:26Z"
+          "number": 13586,
+          "title": "fix(rialto): guard Slider bounds, step quantization, pointer cancel, and disabled keys",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13586",
+          "mergedAt": "2026-12-24T08:34:07Z"
         },
         {
-          "number": 13260,
-          "title": "fix(edge): preserve external Location redirects from static-site bindings",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13260",
-          "mergedAt": "2026-12-23T07:49:01Z"
+          "number": 13584,
+          "title": "fix(agent-core): propagate cancel to async iterators and preserve NDJSON framing in sanitize-output",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13584",
+          "mergedAt": "2026-12-24T08:22:45Z"
         }
       ],
-      "measured_at": "2026-12-23T11:18:44.602Z"
+      "measured_at": "2026-12-24T11:18:13.261Z"
     },
     "evals": {
-      "n": 15,
-      "passRate": 0.8,
+      "n": 17,
+      "passRate": 0.7647,
       "medianScore": 1,
       "medianCostUsd": 0.4067,
       "medianTurns": 10,
       "windowDays": 30,
-      "lastRun": "2026-11-28T05:41:11.853Z",
+      "lastRun": "2026-12-13T01:28:01.197Z",
       "perModel": {
         "claude-cli": {
-          "n": 15,
-          "passRate": 0.8,
+          "n": 17,
+          "passRate": 0.7647,
           "medianScore": 1
         }
       },
-      "status": "green",
+      "status": "yellow",
       "freshness": "current",
-      "measured_at": "2026-12-23T11:18:44.602Z"
+      "measured_at": "2026-12-24T11:18:13.261Z"
     },
     "auto_qa_tuning": {
       "history_count": 77,
-      "measured_at": "2026-12-23T11:18:44.602Z"
+      "measured_at": "2026-12-24T11:18:13.261Z"
     }
   },
   "honestAuditNote": "Verified 2026-05-23: Level cap removed. All 3 original concerns addressed: (1) Strategic Dashboard updated with real autonomous activity audit log (PR #1688). (2) Auto-rollback drill mechanism implemented (PR #1678) — trigger with `gh workflow run auto-rollback.yml -f drill=true`. (3) llms.txt integrity fixed — root cause was Node version mismatch + stale api-versioning refs. Substance checks 5/5, behavioral gates all pass (91% acceptance, 0% reverts). Computed level 6."
