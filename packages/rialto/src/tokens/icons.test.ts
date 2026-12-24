@@ -25,6 +25,10 @@ describe("getIcon", () => {
   it("returns icon for known concept", () => {
     expect(getIcon("home")).toBeDefined();
     expect(getIcon("save")).toBeDefined();
+    expect(getIcon("agent")).toBeDefined();
+    expect(getIcon("sparkles")).toBeDefined();
+    expect(getIcon("stop")).toBeDefined();
+    expect(getIcon("arrow-up")).toBeDefined();
   });
 
   it("returns undefined for unknown concept", () => {

@@ -168,6 +168,61 @@
       ]
     },
     {
+      "name": "AgentMark",
+      "description": "Compact presence mark representing the agent's current state.\nCalm and static when `idle` or `incognito`; uses subtle transform/opacity\nmotion resolved through `useMotionPreset()` while active.\n\nNot for: a generic status indicator dot (use StatusLED) or an \"AI\" disclosure\nbadge with detail popover (use AgentLabel).",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "state",
+          "type": "AgentMarkState | undefined",
+          "required": false,
+          "description": "Current agent activity state.",
+          "default": "\"idle\"",
+          "values": [
+            "awaiting",
+            "idle",
+            "incognito",
+            "streaming",
+            "thinking",
+            "working"
+          ]
+        },
+        {
+          "name": "size",
+          "type": "\"sm\" | \"md\" | \"lg\" | undefined",
+          "required": false,
+          "description": "Visual size preset.",
+          "default": "\"md\"",
+          "values": [
+            "lg",
+            "md",
+            "sm"
+          ]
+        },
+        {
+          "name": "label",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Optional accessible label override. Defaults to the localized state label."
+        },
+        {
+          "name": "decorative",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Hide from assistive technology when adjacent text already names the state.",
+          "default": "false"
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "AgentMarkState",
+      "description": "Activity state reflected by AgentMark: idle, thinking, working, streaming, awaiting, or incognito.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
       "name": "Alert",
       "description": "Props for the Alert component, an inline feedback message used to communicate\ncontextual information, success confirmations, warnings, or errors within a page flow.\n\nDismissible alerts animate out and call `onDismiss` after the exit transition completes.\n\nNot for: a page-wide notice (use Banner) or a passing confirmation (use ToastProvider).",
       "importPath": "@mattbutlerengineering/rialto",
@@ -3026,6 +3081,25 @@
           "name": "description",
           "type": "string | undefined",
           "required": false
+        },
+        {
+          "name": "icon",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Optional icon or mark rendered inline-start of the title. Marked aria-hidden when decorative."
+        },
+        {
+          "name": "headerStatus",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Optional status content rendered beneath the title inside the header."
+        },
+        {
+          "name": "active",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Highlights the bottom edge of the header with a subtle luminous hairline while active.",
+          "default": "false"
         },
         {
           "name": "footer",
