@@ -121,6 +121,10 @@ export function parseDiff(diff: string): ParsedDiff {
       continue;
     }
 
+    if (line.startsWith("\\")) {
+      continue;
+    }
+
     if (line.startsWith("+")) {
       const content = line.slice(1);
       current?.addedLines.push({ line: currentLine, content });
