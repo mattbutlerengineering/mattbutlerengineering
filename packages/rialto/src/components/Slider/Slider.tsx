@@ -1,9 +1,11 @@
-import { forwardRef, useState, useRef, useCallback, useEffect, useId } from "react";
+import { forwardRef, useState, useRef, useCallback, useEffect } from "react";
 import { motion, useMotionValue } from "framer-motion";
 import { Lock } from "lucide-react";
 import { useMotionPreset } from "../../providers/useMotionPreset";
+import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { cn } from "../../utils/class-composer";
 import { useDirection } from "../../hooks/useDirection";
+import { useField } from "../../hooks/useField";
 import { DisabledTooltip } from "../DisabledTooltip/DisabledTooltip";
 import styles from "./Slider.module.css";
 
@@ -20,6 +22,8 @@ import styles from "./Slider.module.css";
  * @keyboard PageUp / PageDown - Changes the value by a larger step
  */
 export interface SliderProps {
+  id?: string;
+  name?: string;
   min?: number;
   max?: number;
   step?: number;
@@ -27,6 +31,11 @@ export interface SliderProps {
   defaultValue?: number;
   onChange?: (value: number) => void;
   label?: string;
+  hint?: string;
+  error?: boolean;
+  required?: boolean;
+  /** When true and not required, shows "(optional)" after the label */
+  showOptional?: boolean;
   /** Display the current numeric value beside the label */
   showValue?: boolean;
   /** Format the displayed value */
@@ -66,6 +75,8 @@ function pageKeyDelta(min: number, max: number, step: number): number {
 export const Slider = forwardRef<HTMLDivElement, SliderProps>(
   (
     {
+      id,
+      name,
       min = 0,
       max = 100,
       step = 1,
@@ -73,6 +84,10 @@ export const Slider = forwardRef<HTMLDivElement, SliderProps>(
       defaultValue,
       onChange,
       label,
+      hint,
+      error = false,
+      required,
+      showOptional,
       showValue,
       formatValue = (v) => String(v),
       disabled,
@@ -82,7 +97,8 @@ export const Slider = forwardRef<HTMLDivElement, SliderProps>(
     },
     ref
   ) => {
-    const autoId = useId();
+    const { messages } = useRialtoLocale();
+    const field = useField({ id, hint, error, required, showOptional });
     const trackRef = useRef<HTMLDivElement>(null);
     const [dragging, setDragging] = useState(false);
     const [internalValue, setInternalValue] = useState(defaultValue ?? min);
@@ -199,12 +215,23 @@ export const Slider = forwardRef<HTMLDivElement, SliderProps>(
 
     return (
       <DisabledTooltip disabled={disabled} disabledReason={disabledReason}>
-        <div ref={ref} className={cn(styles.wrapper, className)}>
-          {(label || showValue) && (
+        <div ref={ref} className={cn(styles.wrapper, error && styles.error, className)}>
+          {(label || showValue || (disabled && disabledReason)) && (
             <div className={styles.labelRow}>
-              {label && <span className={styles.label}>{label}</span>}
-              {disabled && disabledReason && (
-                <Lock size={12} aria-hidden className={styles.lockIcon} />
+              {label ? (
+                <label {...field.labelProps} className={styles.label}>
+                  {label}
+                  {field.requiredMarker}
+                  {field.showOptional && (
+                    <span className={styles.optional}> {messages.optional}</span>
+                  )}
+                  {disabled && disabledReason && (
+                    <Lock size={12} aria-hidden className={styles.lockIcon} />
+                  )}
+                </label>
+              ) : (
+                disabled &&
+                disabledReason && <Lock size={12} aria-hidden className={styles.lockIcon} />
               )}
               {showValue && <span className={styles.value}>{formatValue(currentValue)}</span>}
             </div>
@@ -223,9 +250,10 @@ export const Slider = forwardRef<HTMLDivElement, SliderProps>(
 
             {/* Hidden range input for accessibility */}
             <input
+              {...field.controlProps}
               type="range"
+              name={name}
               className={styles.input}
-              id={autoId}
               min={min}
               max={max}
               step={step}
@@ -233,7 +261,7 @@ export const Slider = forwardRef<HTMLDivElement, SliderProps>(
               disabled={disabled}
               onChange={(e) => setValue(Number(e.target.value))}
               onKeyDown={handleKeyDown}
-              aria-label={ariaLabel ?? label}
+              aria-label={ariaLabel}
               aria-valuemin={min}
               aria-valuemax={max}
               aria-valuenow={currentValue}
@@ -251,6 +279,16 @@ export const Slider = forwardRef<HTMLDivElement, SliderProps>(
               <div className={styles.knob} data-dragging={dragging || undefined} />
             </motion.div>
           </div>
+          {hint &&
+            (error ? (
+              <span key="error" {...field.errorProps} className={styles.hint}>
+                {hint}
+              </span>
+            ) : (
+              <span key="hint" {...field.descriptionProps} className={styles.hint}>
+                {hint}
+              </span>
+            ))}
         </div>
       </DisabledTooltip>
     );
