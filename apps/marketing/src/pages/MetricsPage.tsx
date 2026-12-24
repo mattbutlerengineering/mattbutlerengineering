@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, Badge, Button, Heading, Text, Spinner, Banner } from "@mattbutlerengineering/rialto";
-import { formatRatio, formatDate, isStale } from "../utils/formatters.js";
+import { formatRatio, formatDate, isStale, clampPercent } from "../utils/formatters.js";
 import styles from "./MetricsPage.module.css";
 import { DashboardPurpose } from "../components/DashboardPurpose";
 
@@ -85,15 +85,21 @@ function formatGateNumber(gate: BehavioralGate, n: number): string {
   return !COUNT_GATES.has(gate.name) && n <= 1 ? formatRatio(n) : String(n);
 }
 
+function isEvalStaleOrMissing(behavioral: AcmmMetrics["behavioral"]): boolean {
+  return (
+    behavioral.evalsStale === true ||
+    behavioral.evalPassRate === null ||
+    Boolean(behavioral.evalsLastRun && isStale(behavioral.evalsLastRun))
+  );
+}
+
 function formatEvalPassRate(behavioral: AcmmMetrics["behavioral"]): string {
   const lastRun = behavioral.evalsLastRun;
-  // Reuse the page's 14-day freshness window: a reading older than it is stale
-  // even if the producer did not null it out.
-  if (behavioral.evalPassRate === null || (lastRun && isStale(lastRun))) {
+  if (isEvalStaleOrMissing(behavioral)) {
     if (!lastRun) return "No judged runs yet";
     return `Stale — last measured ${formatDate(lastRun)}`;
   }
-  return formatRatio(behavioral.evalPassRate);
+  return formatRatio(behavioral.evalPassRate as number);
 }
 
 async function fetchMetrics(signal: AbortSignal): Promise<AcmmMetrics> {
@@ -187,7 +193,7 @@ export function MetricsPage() {
             <div className={styles.progressTrack}>
               <div
                 className={styles.progressFill}
-                style={{ width: `${metrics.summary.coverage * 100}%` }}
+                style={{ width: `${clampPercent(metrics.summary.coverage * 100)}%` }}
               />
             </div>
           </div>
@@ -238,13 +244,11 @@ export function MetricsPage() {
           <Card className={styles.statCard}>
             <Text className={styles.statLabel}>Eval Pass Rate</Text>
             <Text className={styles.statValue}>{formatEvalPassRate(metrics.behavioral)}</Text>
-            {metrics.behavioral.evalPassRate !== null &&
-              metrics.behavioral.evalsLastRun &&
-              !isStale(metrics.behavioral.evalsLastRun) && (
-                <Text className={styles.statLabel}>
-                  Last measured {formatDate(metrics.behavioral.evalsLastRun)} (weekly)
-                </Text>
-              )}
+            {!isEvalStaleOrMissing(metrics.behavioral) && metrics.behavioral.evalsLastRun && (
+              <Text className={styles.statLabel}>
+                Last measured {formatDate(metrics.behavioral.evalsLastRun)} (weekly)
+              </Text>
+            )}
           </Card>
         </div>
       </section>
@@ -314,7 +318,9 @@ export function MetricsPage() {
               <div className={styles.levelBarTrack}>
                 <div
                   className={styles.levelBarFill}
-                  style={{ width: `${(count / metrics.summary.total) * 100}%` }}
+                  style={{
+                    width: `${metrics.summary.total > 0 ? clampPercent((count / metrics.summary.total) * 100) : 0}%`,
+                  }}
                 />
               </div>
               <Text className={styles.levelCount}>{count}</Text>

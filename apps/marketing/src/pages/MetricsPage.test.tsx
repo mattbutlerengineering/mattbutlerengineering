@@ -654,4 +654,64 @@ describe("MetricsPage", () => {
       expect(screen.queryByRole("button")).not.toBeInTheDocument();
     });
   });
+
+  describe("eval staleness and bar clamping", () => {
+    it("hides numeric evalPassRate and fresh caption when evalsStale is true with a recent date", async () => {
+      const recent = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          ...MOCK_METRICS,
+          behavioral: {
+            ...MOCK_METRICS.behavioral,
+            evalPassRate: 0.73,
+            evalsStale: true,
+            evalsLastRun: recent,
+          },
+        }),
+      });
+      renderPage();
+
+      await screen.findByText("Current Level");
+      expect(screen.getByText(`Stale — last measured ${formatDate(recent)}`)).toBeInTheDocument();
+      expect(screen.queryByText("73.0%")).not.toBeInTheDocument();
+      expect(screen.queryByText(/Last measured .* \(weekly\)/)).not.toBeInTheDocument();
+    });
+
+    it("renders 'No judged runs yet' when evalsStale is true with evalsLastRun null", async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          ...MOCK_METRICS,
+          behavioral: {
+            ...MOCK_METRICS.behavioral,
+            evalPassRate: 0.73,
+            evalsStale: true,
+            evalsLastRun: null,
+          },
+        }),
+      });
+      renderPage();
+
+      await screen.findByText("Current Level");
+      expect(screen.getByText("No judged runs yet")).toBeInTheDocument();
+      expect(screen.queryByText("73.0%")).not.toBeInTheDocument();
+    });
+
+    it("renders 0% instead of NaN% when summary.total is 0 and clamps coverage above 100%", async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          ...MOCK_METRICS,
+          summary: { detected: 0, total: 0, coverage: 1.5 },
+          detectedByLevel: { "1": 0 },
+        }),
+      });
+      const { container } = renderPage();
+
+      await screen.findByText("Current Level");
+      expect(container.querySelector(".progressFill")).toHaveStyle({ width: "100%" });
+      expect(container.querySelector(".levelBarFill")).toHaveStyle({ width: "0%" });
+    });
+  });
 });
