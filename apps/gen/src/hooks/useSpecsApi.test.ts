@@ -195,6 +195,32 @@ describe("useSpecsApi — saveSpec", () => {
     expect(result.current.specs[0]!.id).toBe("new-1");
     expect(result.current.specs[1]!.id).toBe("old-1");
   });
+
+  it("returns the created spec without updating state if unmounted while saving", async () => {
+    mockGet.mockResolvedValueOnce({ data: [] });
+    let resolvePost!: (val: { data: StoredSpec }) => void;
+    mockPost.mockReturnValueOnce(
+      new Promise<{ data: StoredSpec }>((resolve) => {
+        resolvePost = resolve;
+      })
+    );
+
+    const { result, unmount } = renderHook(() => useSpecsApi());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    const created = makeSpec({ id: "late-1" });
+    let savePromise!: Promise<StoredSpec>;
+    act(() => {
+      savePromise = result.current.saveSpec({ prompt: "Late", spec: {}, rawLines: [] });
+    });
+    unmount();
+
+    const returned = await act(async () => {
+      resolvePost({ data: created });
+      return savePromise;
+    });
+    expect(returned.id).toBe("late-1");
+  });
 });
 
 describe("useSpecsApi — toggleFavorite", () => {
@@ -231,6 +257,47 @@ describe("useSpecsApi — toggleFavorite", () => {
 
     // Should be reverted back to false
     expect(result.current.specs[0]!.isFavorite).toBe(false);
+  });
+
+  it("URL-encodes spec IDs with reserved characters", async () => {
+    const id = "spec/1?a=b#c";
+    mockGet.mockResolvedValueOnce({ data: [makeSpec({ id })] });
+    mockPatch.mockResolvedValueOnce({});
+
+    const { result } = renderHook(() => useSpecsApi());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    await act(async () => {
+      await result.current.toggleFavorite(id);
+    });
+
+    expect(mockPatch).toHaveBeenCalledWith(`/api/gen/specs/${encodeURIComponent(id)}/favorite`, {});
+  });
+
+  it("handles a rejected toggleFavorite after unmount without throwing", async () => {
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockGet.mockResolvedValueOnce({ data: [makeSpec({ id: "spec-1" })] });
+    let rejectPatch!: (err: unknown) => void;
+    mockPatch.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        rejectPatch = reject;
+      })
+    );
+
+    const { result, unmount } = renderHook(() => useSpecsApi());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    let pending!: Promise<void>;
+    act(() => {
+      pending = result.current.toggleFavorite("spec-1");
+    });
+    unmount();
+
+    await act(async () => {
+      rejectPatch(new Error("boom"));
+      await pending;
+    });
+    consoleSpy.mockRestore();
   });
 });
 
@@ -324,6 +391,47 @@ describe("useSpecsApi — deleteSpec", () => {
       await result.current.deleteSpec("spec-2");
     });
     expect(result.current.specs.map((s) => s.id)).toEqual(["spec-1", "spec-2", "spec-3"]);
+  });
+
+  it("URL-encodes spec IDs with reserved characters", async () => {
+    const id = "spec/1?a=b#c";
+    mockGet.mockResolvedValueOnce({ data: [makeSpec({ id })] });
+    mockDelete.mockResolvedValueOnce({});
+
+    const { result } = renderHook(() => useSpecsApi());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    await act(async () => {
+      await result.current.deleteSpec(id);
+    });
+
+    expect(mockDelete).toHaveBeenCalledWith(`/api/gen/specs/${encodeURIComponent(id)}`);
+  });
+
+  it("handles a rejected deleteSpec after unmount without throwing", async () => {
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockGet.mockResolvedValueOnce({ data: [makeSpec({ id: "spec-1" })] });
+    let rejectDelete!: (err: unknown) => void;
+    mockDelete.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        rejectDelete = reject;
+      })
+    );
+
+    const { result, unmount } = renderHook(() => useSpecsApi());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    let pending!: Promise<void>;
+    act(() => {
+      pending = result.current.deleteSpec("spec-1");
+    });
+    unmount();
+
+    await act(async () => {
+      rejectDelete(new Error("boom"));
+      await pending;
+    });
+    consoleSpy.mockRestore();
   });
 });
 
