@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
 import type { AvailabilityConfigV2State } from "@mbe/types";
 
@@ -138,6 +138,39 @@ describe("AvailabilityQuickSetup", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/reservations service hit a snag/);
     expect(toast).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
+  it("ignores rapid double-click on Save and open bookings while a save is in flight", async () => {
+    let resolveSave!: (value: { version: number; changeId: string }) => void;
+    mutateAsync.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveSave = resolve;
+        })
+    );
+    render(
+      <main>
+        <AvailabilityQuickSetup venueId="venue-1" state={EMPTY} />
+      </main>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Dinner" }));
+    fireEvent.click(screen.getByRole("button", { name: "Weekdays" }));
+
+    const saveBtn = screen.getByRole("button", { name: "Save and open bookings" });
+    act(() => {
+      saveBtn.click();
+      saveBtn.click();
+    });
+
+    await waitFor(() => expect(mutateAsync.mock.calls.length).toBeGreaterThanOrEqual(1));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(mutateAsync).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveSave({ version: 5, changeId: "c1" });
+    });
+    await waitFor(() => expect(toast).toHaveBeenCalledTimes(1));
   });
 
   it("toasts the union of the days any service runs", async () => {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiClientError } from "@mbe/api-client";
 import type { FloorPlanBlocked, FloorPlanProposal, FloorPlanProposalRow, Table } from "@mbe/types";
@@ -126,6 +126,7 @@ export function useProposalReview({
   const { t } = useTranslation();
   const { proposal: open, clear } = useFloorPlanProposal();
   const apply = useApplyFloorPlanProposal();
+  const applyingRef = useRef(false);
   const proposal = open && open.floorPlanId === floorPlanId ? open : null;
   const [stored, setChoices] = useState<Choices>(() => fresh(""));
   const proposalId = proposal?.proposalId ?? "";
@@ -147,6 +148,8 @@ export function useProposalReview({
   const removed = new Set(proposal.rows.flatMap((r) => (r.op === "remove" ? [r.tableId] : [])));
 
   const run = async () => {
+    if (applyingRef.current) return;
+    applyingRef.current = true;
     const sent = rowsToSend(rows);
     update((c) => ({ ...c, error: null, staleNotice: false }));
     try {
@@ -162,6 +165,8 @@ export function useProposalReview({
       if (code === "blocked" && held) update((c) => ({ ...c, blocked: held }));
       else if (code === "stale") update((c) => ({ ...c, staleNotice: true }));
       else update((c) => ({ ...c, error: describeApiError(err, t).detail }));
+    } finally {
+      applyingRef.current = false;
     }
   };
 
