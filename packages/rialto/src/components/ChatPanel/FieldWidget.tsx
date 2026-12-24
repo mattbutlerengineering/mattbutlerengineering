@@ -195,6 +195,9 @@ const numberWidget: Widget = {
     <NumberInput
       label={descriptor.label}
       value={asNumber(descriptor.value)}
+      min={descriptor.min}
+      max={descriptor.max}
+      step={descriptor.step}
       error={Boolean(descriptor.error)}
       hint={descriptor.error}
       onChange={onChange}
@@ -208,8 +211,9 @@ const partySizeWidget: Widget = {
     <NumberInput
       label={descriptor.label}
       value={asNumber(descriptor.value)}
-      min={1}
-      step={1}
+      min={descriptor.min ?? 1}
+      max={descriptor.max}
+      step={descriptor.step ?? 1}
       error={Boolean(descriptor.error)}
       hint={descriptor.error}
       onChange={onChange}

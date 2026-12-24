@@ -6,6 +6,7 @@ import {
   formatSensorStatus,
   getSensorVariant,
   formatPercent,
+  clampPercent,
   formatRatio,
   formatDate,
   formatMeasuredAt,
@@ -115,6 +116,16 @@ describe("formatPercent", () => {
 
   it("rounds to one decimal when not whole", () => {
     expect(formatPercent(95.5)).toBe("95.5%");
+  });
+});
+
+describe("clampPercent", () => {
+  it("clamps values into [0, 100] and returns 0 for non-finite inputs", () => {
+    expect(clampPercent(-10)).toBe(0);
+    expect(clampPercent(42.5)).toBe(42.5);
+    expect(clampPercent(150)).toBe(100);
+    expect(clampPercent(Number.NaN)).toBe(0);
+    expect(clampPercent(Number.POSITIVE_INFINITY)).toBe(0);
   });
 });
 

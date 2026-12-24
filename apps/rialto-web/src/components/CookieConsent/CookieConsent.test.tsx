@@ -244,4 +244,76 @@ describe("CookiePreferencesDialog", () => {
     fireEvent.click(screen.getByText("Customize"));
     expect(onCustomize).toHaveBeenCalled();
   });
+
+  it("discards unsaved toggle edits when closed without saving", () => {
+    const prefs = { essential: true as const, functional: false, marketing: false };
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <CookiePreferencesDialog
+        open={true}
+        onClose={onClose}
+        preferences={prefs}
+        onSave={vi.fn()}
+        onRejectAll={vi.fn()}
+      />
+    );
+
+    const toggles = screen.getAllByTestId("toggle");
+    fireEvent.click(toggles[1]!);
+    expect((toggles[1] as HTMLInputElement).checked).toBe(true);
+
+    fireEvent.click(screen.getByText("Close"));
+    expect(onClose).toHaveBeenCalled();
+
+    rerender(
+      <CookiePreferencesDialog
+        open={false}
+        onClose={onClose}
+        preferences={prefs}
+        onSave={vi.fn()}
+        onRejectAll={vi.fn()}
+      />
+    );
+    rerender(
+      <CookiePreferencesDialog
+        open={true}
+        onClose={onClose}
+        preferences={prefs}
+        onSave={vi.fn()}
+        onRejectAll={vi.fn()}
+      />
+    );
+
+    expect((screen.getAllByTestId("toggle")[1] as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("reflects updated preferences prop when saved externally", () => {
+    const onSave = vi.fn();
+    const { rerender } = render(
+      <CookiePreferencesDialog
+        open={true}
+        onClose={vi.fn()}
+        preferences={{ essential: true, functional: false, marketing: false }}
+        onSave={onSave}
+        onRejectAll={vi.fn()}
+      />
+    );
+
+    rerender(
+      <CookiePreferencesDialog
+        open={true}
+        onClose={vi.fn()}
+        preferences={{ essential: true, functional: true, marketing: true }}
+        onSave={onSave}
+        onRejectAll={vi.fn()}
+      />
+    );
+
+    const toggles = screen.getAllByTestId("toggle");
+    expect((toggles[1] as HTMLInputElement).checked).toBe(true);
+    expect((toggles[2] as HTMLInputElement).checked).toBe(true);
+
+    fireEvent.click(screen.getByText("Save Preferences"));
+    expect(onSave).toHaveBeenCalledWith({ functional: true, marketing: true });
+  });
 });

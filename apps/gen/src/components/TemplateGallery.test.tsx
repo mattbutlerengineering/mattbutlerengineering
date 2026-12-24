@@ -353,4 +353,56 @@ describe("TemplateGallery", () => {
     expect(screen.getByText("Analytics Dashboard")).toBeDefined();
     expect(screen.getByText("Registration Form")).toBeDefined();
   });
+
+  it("restores focus to the previously focused trigger element when closed", () => {
+    const { rerender } = render(
+      <>
+        <button type="button">Open Templates</button>
+        <TemplateGallery {...defaultProps} open={false} />
+      </>
+    );
+    const trigger = screen.getByRole("button", { name: "Open Templates" });
+    trigger.focus();
+    expect(document.activeElement).toBe(trigger);
+
+    rerender(
+      <>
+        <button type="button">Open Templates</button>
+        <TemplateGallery {...defaultProps} open={true} />
+      </>
+    );
+    const searchInput = screen.getByRole("textbox", { name: /search templates/i });
+    searchInput.focus();
+    expect(document.activeElement).toBe(searchInput);
+
+    rerender(
+      <>
+        <button type="button">Open Templates</button>
+        <TemplateGallery {...defaultProps} open={false} />
+      </>
+    );
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("pulls Tab and Shift+Tab back into the dialog when focus is outside the panel", () => {
+    render(<TemplateGallery {...defaultProps} open={true} />);
+    const panel = screen.getByRole("dialog");
+    const focusable = panel.querySelectorAll<HTMLElement>(
+      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+    );
+    const first = focusable[0]!;
+    const last = focusable[focusable.length - 1]!;
+
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    expect(panel.contains(document.activeElement)).toBe(false);
+
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(document.activeElement).toBe(first);
+
+    first.blur();
+    expect(panel.contains(document.activeElement)).toBe(false);
+
+    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(last);
+  });
 });

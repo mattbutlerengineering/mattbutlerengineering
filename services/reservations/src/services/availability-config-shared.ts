@@ -85,7 +85,7 @@ export async function futureBookings(
   today: string,
   now: Date
 ): Promise<BookedReservation[]> {
-  return db.reservation.findMany({
+  const rows = await db.reservation.findMany({
     where: {
       venueId,
       // From yesterday's service day: a service running past midnight is still
@@ -101,8 +101,15 @@ export async function futureBookings(
       partySize: true,
       date: true,
       guestName: true,
+      combination: { select: { members: { select: { tableId: true } } } },
     },
   });
+  return rows.map(({ combination, ...row }) => ({
+    ...row,
+    ...(combination?.members.length
+      ? { occupiedTableIds: combination.members.map((m) => m.tableId) }
+      : {}),
+  }));
 }
 
 const CHANGE_SUMMARY_SELECT = {

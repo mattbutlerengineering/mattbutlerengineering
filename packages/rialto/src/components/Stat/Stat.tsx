@@ -25,6 +25,8 @@ export interface StatProps extends HTMLAttributes<HTMLDivElement> {
   trend?: "up" | "down" | "neutral";
   /** Display size */
   size?: "sm" | "md" | "lg";
+  /** Announce value and delta changes to screen readers in a polite live region. Off by default so static dashboard cards stay silent. */
+  announce?: boolean;
 }
 
 function TrendArrow({ trend }: { trend: "up" | "down" }) {
@@ -46,7 +48,7 @@ function TrendArrow({ trend }: { trend: "up" | "down" }) {
 }
 
 export const Stat = forwardRef<HTMLDivElement, StatProps>(
-  ({ value, label, delta, trend = "neutral", size = "md", className, ...props }, ref) => {
+  ({ value, label, delta, trend = "neutral", size = "md", announce, className, ...props }, ref) => {
     const classes = cn(
       styles.stat,
       size === "sm" ? styles.sm : size === "lg" ? styles.lg : false,
@@ -57,7 +59,15 @@ export const Stat = forwardRef<HTMLDivElement, StatProps>(
       trend === "up" ? styles.trendUp : trend === "down" ? styles.trendDown : styles.trendNeutral;
 
     return (
-      <div ref={ref} className={classes} role="group" aria-label={label} {...props}>
+      <div
+        ref={ref}
+        className={classes}
+        role="group"
+        aria-label={label}
+        aria-live={announce ? "polite" : undefined}
+        aria-atomic={announce ? true : undefined}
+        {...props}
+      >
         <span className={styles.label}>{label}</span>
         <span className={styles.value}>{value}</span>
         {delta && (

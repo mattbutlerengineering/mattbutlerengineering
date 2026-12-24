@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import { axe } from "vitest-axe";
 import { Stat } from "./Stat";
 
 describe("Stat", () => {
@@ -145,6 +146,46 @@ describe("Stat", () => {
       const { container } = render(<Stat label="L" value="V" delta="-5" trend="down" />);
       const path = container.querySelector("path");
       expect(path?.getAttribute("d")).toMatch(/M6 2v8/);
+    });
+  });
+
+  describe("announce", () => {
+    it("stays silent by default without aria-live or aria-atomic", () => {
+      render(<Stat label="Covers tonight" value="42" />);
+      const group = screen.getByRole("group", { name: "Covers tonight" });
+      expect(group).not.toHaveAttribute("aria-live");
+      expect(group).not.toHaveAttribute("aria-atomic");
+    });
+
+    it("sets polite atomic live region attributes when announce is true and updates on rerender", () => {
+      const { rerender } = render(
+        <Stat label="Covers tonight" value="42" delta="+4" trend="up" announce />
+      );
+      const group = screen.getByRole("group", { name: "Covers tonight" });
+      expect(group).toHaveAttribute("aria-live", "polite");
+      expect(group).toHaveAttribute("aria-atomic", "true");
+      expect(group).toHaveTextContent("42");
+
+      rerender(<Stat label="Covers tonight" value="46" delta="+8" trend="up" announce />);
+      expect(group).toHaveTextContent("46");
+      expect(group).toHaveTextContent("+8");
+    });
+
+    it("allows callers to override aria-live via props", () => {
+      render(<Stat label="Covers tonight" value="42" announce aria-live="assertive" />);
+      expect(screen.getByRole("group", { name: "Covers tonight" })).toHaveAttribute(
+        "aria-live",
+        "assertive"
+      );
+    });
+
+    it("passes axe with announce enabled", async () => {
+      const { container } = render(
+        <Stat label="Covers tonight" value="42" delta="+4" trend="up" announce />
+      );
+      expect(
+        await axe(container, { rules: { "color-contrast": { enabled: false } } })
+      ).toHaveNoViolations();
     });
   });
 });

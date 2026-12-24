@@ -68,11 +68,13 @@ import {
   Listbox,
   Input,
   Kbd,
+  LoyaltyCard,
   Meter,
   Navbar,
   NavigationMenu,
   NumberInput,
   PageHeader,
+  PaymentCard,
   PinInput,
   Pagination,
   Popover,
@@ -1134,6 +1136,7 @@ export const { registry, handlers, executeAction } = defineRegistry(catalog, {
           label?: string;
           showValue?: boolean;
           size?: "sm" | "md" | "lg";
+          announce?: boolean;
         }>) => <Progress {...props} />
       ),
 
@@ -1240,7 +1243,7 @@ export const { registry, handlers, executeAction } = defineRegistry(catalog, {
       },
 
       Stat: ({ props }: { props: unknown }) => {
-        const p = props as Pick<StatProps, "label" | "trend" | "size"> & {
+        const p = props as Pick<StatProps, "label" | "trend" | "size" | "announce"> & {
           value: string | number;
           delta?: string | number;
         };
@@ -1251,6 +1254,7 @@ export const { registry, handlers, executeAction } = defineRegistry(catalog, {
             delta={p.delta === undefined ? undefined : String(p.delta)}
             trend={p.trend}
             size={p.size}
+            announce={p.announce}
           />
         );
       },
@@ -1439,6 +1443,33 @@ export const { registry, handlers, executeAction } = defineRegistry(catalog, {
           actions={props.actions}
           minHeight={props.minHeight}
           showDivider={props.showDivider}
+        />
+      )),
+
+      PaymentCard: typed(({ props }: AdapterArgs<ComponentProps<typeof PaymentCard>>) => (
+        <PaymentCard
+          cardNumber={props.cardNumber}
+          cardholderName={props.cardholderName}
+          expiry={props.expiry}
+          network={props.network}
+          status={props.status}
+          statusLabel={props.statusLabel}
+          policySummary={props.policySummary}
+          variant={props.variant}
+        />
+      )),
+
+      LoyaltyCard: typed(({ props }: AdapterArgs<ComponentProps<typeof LoyaltyCard>>) => (
+        <LoyaltyCard
+          venueName={props.venueName}
+          logoUrl={props.logoUrl}
+          memberName={props.memberName}
+          tier={props.tier}
+          points={props.points}
+          visits={props.visits}
+          memberId={props.memberId}
+          perks={props.perks}
+          pattern={props.pattern}
         />
       )),
     })

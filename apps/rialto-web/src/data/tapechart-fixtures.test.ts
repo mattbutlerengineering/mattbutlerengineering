@@ -123,6 +123,16 @@ describe("makeReservations", () => {
     }
   });
 
+  it("uses canonical channel names without inserted spaces", () => {
+    const rooms = makeRooms(30);
+    const reservations = makeReservations(rooms, "2026-01-01", "2026-04-01", 1);
+    const sources = new Set(reservations.map((r) => r.source));
+    expect(sources.has("Goibibo")).toBe(true);
+    expect(sources.has("MakeMyTrip")).toBe(true);
+    expect(sources.has("Go ibibo")).toBe(false);
+    expect(sources.has("Make my Trip")).toBe(false);
+  });
+
   it("reservation start is before end", () => {
     const rooms = makeRooms(10);
     const reservations = makeReservations(rooms, "2026-01-01", "2026-01-14");

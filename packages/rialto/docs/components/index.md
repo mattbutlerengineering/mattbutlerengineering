@@ -88,5 +88,8 @@ New component: copy [TEMPLATE.md](TEMPLATE.md) to `<Name>.md`. `scripts/componen
 | [Timeline](Timeline.md)                 | Events in order with status                |
 | [Tree](Tree.md)                         | Nested items to expand and select          |
 | [HospitalityScene](HospitalityScene.md) | Low-fidelity animated hospitality vignette |
+| [TiltCard](TiltCard.md)                 | Physical 3D tilt/flip card primitive       |
+| [PaymentCard](PaymentCard.md)           | 3D masked payment and deposit card preview |
+| [LoyaltyCard](LoyaltyCard.md)           | Venue-themed 3D member loyalty card        |
 
 Every other component is listed in `guidance-baseline.json` and still needs a page, in batches by docs category (form-fields, feedback, layout, data-display, navigation, overlays). Tracking issue: #11925.

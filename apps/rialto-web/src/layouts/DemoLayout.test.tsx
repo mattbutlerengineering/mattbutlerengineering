@@ -265,6 +265,24 @@ describe("DemoLayout", () => {
     expect(windowScrollTo).toHaveBeenCalledWith(0, 0);
     windowScrollTo.mockRestore();
   });
+
+  it("renders and toggles RTL gracefully when localStorage throws", () => {
+    const getSpy = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("SecurityError", "SecurityError");
+    });
+    const setSpy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("SecurityError", "SecurityError");
+    });
+    try {
+      renderDemoLayout();
+      expect(screen.getByTestId("rialto-provider")).toBeInTheDocument();
+      fireEvent.click(screen.getByLabelText("Switch to RTL"));
+      expect(screen.getByLabelText("Switch to LTR")).toBeInTheDocument();
+    } finally {
+      getSpy.mockRestore();
+      setSpy.mockRestore();
+    }
+  });
 });
 
 describe("FloatingControls", () => {
@@ -493,5 +511,32 @@ describe("FloatingControls", () => {
       />
     );
     expect(screen.queryByLabelText("Cookie preferences")).toBeNull();
+  });
+
+  it("sets type=button on all floating control buttons and marks decorative icons aria-hidden", () => {
+    const { container } = render(
+      <FloatingControls
+        darkMode={false}
+        onDarkModeChange={vi.fn()}
+        rtl={false}
+        onRtlChange={vi.fn()}
+        activeVibe="default"
+        onVibeChange={vi.fn()}
+        onOpenCookiePrefs={vi.fn()}
+      />
+    );
+    const buttons = [
+      screen.getByLabelText("Switch to dark mode"),
+      screen.getByLabelText("Switch to RTL"),
+      screen.getByLabelText("Cookie preferences"),
+    ];
+    for (const button of buttons) {
+      expect(button).toHaveAttribute("type", "button");
+    }
+    const svgs = container.querySelectorAll("svg");
+    expect(svgs).toHaveLength(3);
+    for (const svg of svgs) {
+      expect(svg).toHaveAttribute("aria-hidden", "true");
+    }
   });
 });

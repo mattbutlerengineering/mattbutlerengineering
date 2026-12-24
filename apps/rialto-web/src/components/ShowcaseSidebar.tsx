@@ -136,6 +136,7 @@ export function ShowcaseSidebar({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        e.preventDefault();
         onMobileClose?.();
         return;
       }
@@ -149,6 +150,12 @@ export function ShowcaseSidebar({
 
       const first = focusableElements[0]!;
       const last = focusableElements[focusableElements.length - 1]!;
+
+      if (!sidebar.contains(document.activeElement)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+        return;
+      }
 
       if (e.shiftKey && document.activeElement === first) {
         e.preventDefault();
@@ -165,11 +172,11 @@ export function ShowcaseSidebar({
 
   // Prevent body scroll when mobile drawer is open
   useEffect(() => {
-    if (isMobileOpen) {
-      document.body.style.overflow = "hidden";
-    }
+    if (!isMobileOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
-      document.body.style.overflow = "";
+      document.body.style.overflow = previousOverflow;
     };
   }, [isMobileOpen]);
 
@@ -324,7 +331,9 @@ export function ShowcaseSidebar({
                                   .filter(Boolean)
                                   .join(" ")
                               }
-                              onClick={() => onMobileClose?.()}
+                              onClick={() => {
+                                if (isMobileOpen) onMobileClose?.();
+                              }}
                             >
                               {item.label}
                             </NavLink>

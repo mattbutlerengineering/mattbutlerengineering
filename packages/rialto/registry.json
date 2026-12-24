@@ -4877,6 +4877,144 @@
       "slots": []
     },
     {
+      "name": "LoyaltyCard",
+      "description": "Venue-themed 3D interactive loyalty card built on `TiltCard`. Renders a\nbespoke procedural SVG background driven by `--rialto-accent`, `--rialto-surface`,\n`--rialto-surface-elevated`, and `--rialto-text-primary`, with monogram fallback\nwhen `logoUrl` is missing or fails to load, plus a back-of-card member ID,\ndeterministic pass-code placeholder, and perks summary.\n\nNot for payment details — use `PaymentCard` for deposit or card-on-file previews.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "venueName",
+          "type": "string",
+          "required": true,
+          "description": "Venue display name shown on the card header and used for monogram fallback."
+        },
+        {
+          "name": "logoUrl",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Optional venue logo URL; gracefully falls back to monogram initials on load error."
+        },
+        {
+          "name": "memberName",
+          "type": "string",
+          "required": true,
+          "description": "Loyalty member's display name."
+        },
+        {
+          "name": "tier",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Optional membership tier label (e.g., `\"Gold\"`, `\"Cellar Club\"`)."
+        },
+        {
+          "name": "points",
+          "type": "number | undefined",
+          "required": false,
+          "description": "Optional loyalty points balance, formatted with the active locale."
+        },
+        {
+          "name": "pointsLabel",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Custom label for the points value; defaults to the localized string."
+        },
+        {
+          "name": "visits",
+          "type": "number | undefined",
+          "required": false,
+          "description": "Optional lifetime visit count formatted with the active locale's plural rule."
+        },
+        {
+          "name": "memberId",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Member identifier shown on the back face and used to seed the pass code."
+        },
+        {
+          "name": "qrValue",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Optional seed overriding `memberId` for the deterministic QR placeholder."
+        },
+        {
+          "name": "perks",
+          "type": "readonly string[] | undefined",
+          "required": false,
+          "description": "Optional list of member perks shown on the back face."
+        },
+        {
+          "name": "pattern",
+          "type": "LoyaltyCardPattern | undefined",
+          "required": false,
+          "description": "Procedural geometric background pattern.",
+          "default": "\"guilloche\"",
+          "values": [
+            "arch",
+            "contour",
+            "guilloche",
+            "lattice"
+          ]
+        },
+        {
+          "name": "flipped",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Controlled flipped state (`true` shows the back face)."
+        },
+        {
+          "name": "defaultFlipped",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Initial flipped state in uncontrolled mode.",
+          "default": "false"
+        },
+        {
+          "name": "onFlipChange",
+          "type": "((flipped: boolean) => void) | undefined",
+          "required": false,
+          "description": "Called when the card flips between front and back."
+        },
+        {
+          "name": "tilt",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Enable cursor-tracking 3D spring tilt.",
+          "default": "true"
+        },
+        {
+          "name": "showFlipButton",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Render the accessible flip toggle button.",
+          "default": "true"
+        }
+      ],
+      "slots": [],
+      "characterLimits": [
+        {
+          "prop": "memberId",
+          "max": 32
+        },
+        {
+          "prop": "memberName",
+          "max": 48
+        },
+        {
+          "prop": "tier",
+          "max": 24
+        },
+        {
+          "prop": "venueName",
+          "max": 48
+        }
+      ],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Flips between the front and back faces when the flip button is focused"
+        }
+      ]
+    },
+    {
       "name": "MAX_FOLLOW_UPS",
       "description": "More than this many next steps is a menu, not a nudge.",
       "importPath": "@mattbutlerengineering/rialto",
@@ -5596,6 +5734,171 @@
       ]
     },
     {
+      "name": "PaymentCard",
+      "description": "Interactive 3D payment card preview built on `TiltCard`, with masked card\nnumbers, auto-detected network emblem, EMV chip, contactless glyph, status\nbadge, gliding active-field focus frame, and back-of-card CVC/policy face.\n\nNot for collecting raw card input — pair with your payment processor's secure fields.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "cardNumber",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Card number or last 4 digits; masked by default except the trailing 4 digits."
+        },
+        {
+          "name": "maskNumber",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Keep leading digits masked as bullets.",
+          "default": "true"
+        },
+        {
+          "name": "cardholderName",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Cardholder name shown on the front face."
+        },
+        {
+          "name": "expiry",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Expiration date in `MM/YY` format."
+        },
+        {
+          "name": "network",
+          "type": "PaymentCardNetwork | undefined",
+          "required": false,
+          "description": "Explicit card network emblem; auto-detected from `cardNumber` when omitted.",
+          "values": [
+            "amex",
+            "discover",
+            "generic",
+            "mastercard",
+            "visa"
+          ]
+        },
+        {
+          "name": "cvc",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Optional security code shown (masked by default) on the back face."
+        },
+        {
+          "name": "revealCvc",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Reveal `cvc` characters on the back face instead of masking them.",
+          "default": "false"
+        },
+        {
+          "name": "status",
+          "type": "PaymentCardStatus | undefined",
+          "required": false,
+          "description": "Optional short status badge (e.g., `\"depositHeld\"`, `\"cardOnFile\"`).",
+          "values": [
+            "active",
+            "cardOnFile",
+            "depositHeld",
+            "expired"
+          ]
+        },
+        {
+          "name": "statusLabel",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Custom text overriding the localized status badge label."
+        },
+        {
+          "name": "policySummary",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Optional short hold/cancellation policy summary shown on the back face."
+        },
+        {
+          "name": "activeField",
+          "type": "PaymentCardField | null | undefined",
+          "required": false,
+          "description": "Highlights the corresponding slot and flips to the back when `\"cvc\"`.",
+          "default": "null",
+          "values": [
+            "cvc",
+            "expiry",
+            "name",
+            "number"
+          ]
+        },
+        {
+          "name": "variant",
+          "type": "PaymentCardVariant | undefined",
+          "required": false,
+          "description": "Visual surface variant using Rialto semantic tokens.",
+          "default": "\"velvet\"",
+          "values": [
+            "elevated",
+            "tinted",
+            "velvet"
+          ]
+        },
+        {
+          "name": "flipped",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Controlled flipped state (`true` shows the back face)."
+        },
+        {
+          "name": "defaultFlipped",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Initial flipped state in uncontrolled mode.",
+          "default": "false"
+        },
+        {
+          "name": "onFlipChange",
+          "type": "((flipped: boolean) => void) | undefined",
+          "required": false,
+          "description": "Called when the card flips between front and back."
+        },
+        {
+          "name": "tilt",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Enable cursor-tracking 3D spring tilt.",
+          "default": "true"
+        },
+        {
+          "name": "showFlipButton",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Render the accessible flip toggle button.",
+          "default": "true"
+        }
+      ],
+      "slots": [],
+      "characterLimits": [
+        {
+          "prop": "cardholderName",
+          "max": 48
+        },
+        {
+          "prop": "expiry",
+          "max": 7
+        },
+        {
+          "prop": "policySummary",
+          "max": 120
+        },
+        {
+          "prop": "statusLabel",
+          "max": 32
+        }
+      ],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Flips between the front and back faces when the flip button is focused"
+        }
+      ]
+    },
+    {
       "name": "PendingAction",
       "description": "A write the assistant proposed that waits for the user to confirm it.",
       "importPath": "@mattbutlerengineering/rialto",
@@ -5913,6 +6216,12 @@
             "md",
             "sm"
           ]
+        },
+        {
+          "name": "announce",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Announce determinate percentage changes via a polite live region. Off by default so rapidly ticking or decorative bars stay silent."
         }
       ],
       "slots": [
@@ -6467,7 +6776,7 @@
     },
     {
       "name": "Select",
-      "description": "Custom dropdown select with keyboard navigation, animated open/close, and option highlighting.\nRenders a combobox trigger button and an animated listbox — not a native `<select>`.\n\nRequires an accessible name: pass `label` (renders a visible `<label>`) or,\nfor a visually-hidden name, `aria-label`/`aria-labelledby`. A lint rule\n(`mbe-local/require-accessible-field-label`) enforces this at CI time.\n\nNot for: long lists that need typing to filter (use Combobox).",
+      "description": "Custom dropdown select with keyboard navigation, animated open/close, and option highlighting.\nRenders a combobox trigger button and an animated listbox — not a native `<select>`.\nWorks controlled (`value` + `onChange`) or uncontrolled (`defaultValue`, or neither).\n\nRequires an accessible name: pass `label` (renders a visible `<label>`) or,\nfor a visually-hidden name, `aria-label`/`aria-labelledby`. A lint rule\n(`mbe-local/require-accessible-field-label`) enforces this at CI time.\n\nNot for: long lists that need typing to filter (use Combobox).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -6478,7 +6787,14 @@
         {
           "name": "value",
           "type": "string | undefined",
-          "required": false
+          "required": false,
+          "description": "Controlled selected value. Omit for uncontrolled use."
+        },
+        {
+          "name": "defaultValue",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Initial selected value when uncontrolled. Ignored when `value` is set."
         },
         {
           "name": "onChange",
@@ -6588,6 +6904,7 @@
         }
       ],
       "invalidCombinations": [
+        "`defaultValue` with `value`: `value` wins.",
         "`disabledReason` without `disabled`: it is ignored."
       ]
     },
@@ -7206,6 +7523,12 @@
             "md",
             "sm"
           ]
+        },
+        {
+          "name": "announce",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Announce value and delta changes to screen readers in a polite live region. Off by default so static dashboard cards stay silent."
         }
       ],
       "slots": [
@@ -8219,6 +8542,84 @@
         {
           "press": "Enter / Space",
           "action": "Switches the theme"
+        }
+      ]
+    },
+    {
+      "name": "TiltCard",
+      "description": "Physical ISO/IEC 7810 ID-1 card primitive with cursor-tracked 3D spring tilt,\npointer-angle specular glare, multi-layer `preserve-3d` faces, and a smooth\n180° flip choreography. Used as the base for `PaymentCard` and `LoyaltyCard`.\n\nNot for general content panels — use `Card` for standard layout containers.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "front",
+          "type": "ReactNode",
+          "required": true,
+          "description": "Content rendered on the front face of the card."
+        },
+        {
+          "name": "back",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Optional content rendered on the back face; enables flipping when provided."
+        },
+        {
+          "name": "flipped",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Controlled flipped state (`true` shows the back face)."
+        },
+        {
+          "name": "defaultFlipped",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Initial flipped state in uncontrolled mode.",
+          "default": "false"
+        },
+        {
+          "name": "onFlipChange",
+          "type": "((flipped: boolean) => void) | undefined",
+          "required": false,
+          "description": "Called whenever the card flips between front and back."
+        },
+        {
+          "name": "tilt",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Enable cursor-tracking 3D spring tilt on fine-pointer hover.",
+          "default": "true"
+        },
+        {
+          "name": "maxTilt",
+          "type": "number | undefined",
+          "required": false,
+          "description": "Maximum tilt angle in degrees.",
+          "default": "10"
+        },
+        {
+          "name": "showFlipButton",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Render the accessible flip toggle button when `back` is provided.",
+          "default": "true"
+        },
+        {
+          "name": "flipToBackLabel",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Custom accessible label for flipping to the back face."
+        },
+        {
+          "name": "flipToFrontLabel",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Custom accessible label for flipping to the front face."
+        }
+      ],
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Flips between the front and back faces when the flip button is focused"
         }
       ]
     },

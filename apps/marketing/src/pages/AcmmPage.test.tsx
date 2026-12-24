@@ -417,4 +417,77 @@ describe("AcmmPage", () => {
       expect(link).toHaveAttribute("href", "/acmm-report.json");
     });
   });
+
+  it("renders 'not measured yet' instead of '0.0% pass' when evalPassRate is null and evalsStale is false", async () => {
+    const nullRateReport = {
+      ...STALE_EVALS_REPORT,
+      repo: {
+        ...STALE_EVALS_REPORT.repo,
+        behavioral: {
+          ...STALE_EVALS_REPORT.repo.behavioral,
+          evalPassRate: null,
+          evalsStale: false,
+          evalsLastRun: null,
+        },
+      },
+    };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => nullRateReport });
+    render(<AcmmPage />);
+    await waitFor(() => {
+      expect(screen.getByText("Agent evals: not measured yet")).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/0\.0% pass/)).not.toBeInTheDocument();
+  });
+
+  it("renders 'not measured since <date>' instead of '0.0% pass' when evalPassRate is null with a lastRun date", async () => {
+    const nullRateDatedReport = {
+      ...STALE_EVALS_REPORT,
+      repo: {
+        ...STALE_EVALS_REPORT.repo,
+        behavioral: {
+          ...STALE_EVALS_REPORT.repo.behavioral,
+          evalPassRate: null,
+          evalsStale: false,
+          evalsLastRun: "2026-05-10T12:00:00.000Z",
+        },
+      },
+    };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => nullRateDatedReport });
+    render(<AcmmPage />);
+    await waitFor(() => {
+      expect(screen.getByText("Agent evals: not measured since May 10, 2026")).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/0\.0% pass/)).not.toBeInTheDocument();
+  });
+
+  it("clamps coverage progress bar width to [0%, 100%] and handles NaN", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ...STALE_EVALS_REPORT,
+        repo: {
+          ...STALE_EVALS_REPORT.repo,
+          summary: { detected: 15, total: 10, coverage: 1.5 },
+        },
+      }),
+    });
+    const { container, unmount } = render(<AcmmPage />);
+    await waitFor(() => screen.getByText("15/10 criteria"));
+    expect(container.querySelector(".progressFill")).toHaveStyle({ width: "100%" });
+    unmount();
+
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ...STALE_EVALS_REPORT,
+        repo: {
+          ...STALE_EVALS_REPORT.repo,
+          summary: { detected: 0, total: 0, coverage: Number.NaN },
+        },
+      }),
+    });
+    const second = render(<AcmmPage />);
+    await waitFor(() => screen.getByText("0/0 criteria"));
+    expect(second.container.querySelector(".progressFill")).toHaveStyle({ width: "0%" });
+  });
 });

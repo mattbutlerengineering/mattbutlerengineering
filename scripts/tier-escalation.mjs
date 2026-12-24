@@ -100,6 +100,7 @@ const AUTOMATION_OUTPUT_FILES = new Set([
 
 const isAgentInstructionPath = (f) =>
   AGENT_INSTRUCTION_FILES.has(f) ||
+  /^docs\/claude-reference\//.test(f) ||
   /^docs\/routines\//.test(f) ||
   (/^\.claude\//.test(f) && !AUTOMATION_OUTPUT_FILES.has(f));
 

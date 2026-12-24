@@ -685,4 +685,48 @@ describe("time-upgrade authorization service", () => {
       })
     ).toMatchObject({ ok: false, status: 404, code: "TIME_UPGRADE_NOT_FOUND" });
   });
+
+  it("locks the reservation row FOR SHARE before reading eligibility in createTimeUpgradeAuthorization", async () => {
+    const result = await createTimeUpgradeAuthorization(baseCreateInput());
+    expect(result.ok).toBe(true);
+
+    const lockCallIndex = mockPrisma.$executeRaw.mock.calls.findIndex((call) => {
+      const [strings, ...params] = call as [TemplateStringsArray | string[], ...unknown[]];
+      const sql = Array.isArray(strings) ? strings.join("?") : String(strings);
+      return (
+        sql.includes('FROM "reservations"') &&
+        sql.includes("FOR SHARE") &&
+        params.includes("res_1") &&
+        params.includes("venue_1")
+      );
+    });
+    expect(lockCallIndex).toBeGreaterThanOrEqual(0);
+
+    const lockOrder = mockPrisma.$executeRaw.mock.invocationCallOrder[lockCallIndex]!;
+    const readOrder = mockPrisma.reservation.findFirst.mock.invocationCallOrder[0]!;
+    expect(lockOrder).toBeLessThan(readOrder);
+  });
+
+  it("rejects creation when a concurrent cancellation commits while waiting on the reservation FOR SHARE lock", async () => {
+    try {
+      mockPrisma.$executeRaw.mockImplementation(async (strings: unknown) => {
+        const sql = Array.isArray(strings) ? strings.join("?") : String(strings);
+        if (sql.includes('FROM "reservations"') && sql.includes("FOR SHARE")) {
+          state.reservation = baseReservation({ status: "CANCELLED" });
+        }
+        return 1;
+      });
+
+      const result = await createTimeUpgradeAuthorization(baseCreateInput());
+      expect(result).toMatchObject({
+        ok: false,
+        status: 409,
+        code: "RESERVATION_NOT_CONFIRMED",
+      });
+      expect(state.rows).toHaveLength(0);
+    } finally {
+      mockPrisma.$executeRaw.mockReset();
+      mockPrisma.$executeRaw.mockResolvedValue(1);
+    }
+  });
 });

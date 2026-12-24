@@ -307,6 +307,16 @@ export async function createTimeUpgradeAuthorization(
   }
 
   return inVenueTransaction(prisma, input.venueId, async (tx) => {
+    // Share-lock the reservation row before reading eligibility so concurrent
+    // cancellations, edits, seatings, or moves (which UPDATE the reservation
+    // and then expire ACTIVE authorizations) serialize with this insert and
+    // cannot leave an ACTIVE authorization on a mutated reservation.
+    await tx.$executeRaw`
+      SELECT 1 FROM "reservations"
+      WHERE id = ${input.reservationId} AND venue_id = ${input.venueId}
+      FOR SHARE
+    `;
+
     const reservation = await tx.reservation.findFirst({
       where: { id: input.reservationId, venueId: input.venueId },
       select: {

@@ -218,6 +218,7 @@ describe("classifyPaths: agent-instruction files are above T1 (#10174)", () => {
     "docs/routines/fix-protocol.md",
     "docs/routines/mbe-weekly-improve.md",
     "docs/claude-reference.md",
+    "docs/claude-reference/skills.md",
     "docs/agents-reference.md",
   ];
 
