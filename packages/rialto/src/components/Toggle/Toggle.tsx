@@ -1,4 +1,4 @@
-import { forwardRef, useId, useRef, type InputHTMLAttributes } from "react";
+import { forwardRef, useId, useRef, useState, type InputHTMLAttributes } from "react";
 import { motion } from "framer-motion";
 import { useMotionPreset, useStaticReducedMotion } from "../../providers/useMotionPreset";
 import { Lock } from "lucide-react";
@@ -26,8 +26,23 @@ export interface ToggleProps extends Omit<InputHTMLAttributes<HTMLInputElement>,
 }
 
 export const Toggle = forwardRef<HTMLInputElement, ToggleProps>(
-  ({ label, checked, onCheckedChange, disabled, disabledReason, className, ...props }, ref) => {
+  (
+    {
+      label,
+      checked,
+      defaultChecked,
+      onCheckedChange,
+      onChange,
+      disabled,
+      disabledReason,
+      className,
+      ...props
+    },
+    ref
+  ) => {
     const isControlled = checked !== undefined;
+    const [uncontrolledChecked, setUncontrolledChecked] = useState(Boolean(defaultChecked));
+    const isChecked = isControlled ? checked : uncontrolledChecked;
     const autoId = useId();
     const id = props.id ?? autoId;
     const motionPreset = useMotionPreset();
@@ -35,7 +50,7 @@ export const Toggle = forwardRef<HTMLInputElement, ToggleProps>(
     const wrapperRef = useRef<HTMLDivElement>(null);
     const dir = useDirection(wrapperRef);
 
-    const inputProps = isControlled ? { checked, "aria-checked": checked } : {};
+    const inputProps = isControlled ? { checked } : { defaultChecked };
 
     return (
       <DisabledTooltip disabled={disabled} disabledReason={disabledReason}>
@@ -51,30 +66,27 @@ export const Toggle = forwardRef<HTMLInputElement, ToggleProps>(
             id={id}
             className={styles.input}
             disabled={disabled}
-            onChange={(e) => onCheckedChange?.(e.target.checked)}
-            {...inputProps}
+            aria-checked={isChecked}
+            onChange={(e) => {
+              if (!isControlled) setUncontrolledChecked(e.target.checked);
+              onCheckedChange?.(e.target.checked);
+              onChange?.(e);
+            }}
             {...props}
+            {...inputProps}
           />
-          {}
-          <label
-            htmlFor={id}
-            className={styles.track}
-            data-checked={checked ?? false}
-            aria-hidden="true"
-          >
+          <label htmlFor={id} className={styles.track} data-checked={isChecked} aria-hidden="true">
             {useStatic ? (
               <div
                 className={styles.knob}
                 style={
-                  (checked ?? false)
-                    ? { transform: `translateX(${dir === "rtl" ? -20 : 20}px)` }
-                    : undefined
+                  isChecked ? { transform: `translateX(${dir === "rtl" ? -20 : 20}px)` } : undefined
                 }
               />
             ) : (
               <motion.div
                 className={styles.knob}
-                animate={{ x: (checked ?? false) ? (dir === "rtl" ? -20 : 20) : 0 }}
+                animate={{ x: isChecked ? (dir === "rtl" ? -20 : 20) : 0 }}
                 transition={motionPreset.spring}
               />
             )}

@@ -57,6 +57,41 @@ describe("Toggle", () => {
       await user.click(screen.getByRole("switch"));
       expect(onChange).toHaveBeenCalledWith(true);
     });
+
+    it('renders track data-checked="true" and aria-checked="true" when defaultChecked is true', () => {
+      const { container } = render(<Toggle label="Test" defaultChecked={true} />);
+      expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "true");
+      expect(container.querySelector("[data-checked]")).toHaveAttribute("data-checked", "true");
+    });
+
+    it("updates visual track data-checked and aria-checked when clicked in uncontrolled mode", async () => {
+      const user = userEvent.setup();
+      const { container } = render(<Toggle label="Test" />);
+      const input = screen.getByRole("switch");
+      const track = container.querySelector("[data-checked]");
+
+      expect(input).toHaveAttribute("aria-checked", "false");
+      expect(track).toHaveAttribute("data-checked", "false");
+
+      await user.click(input);
+      expect(input).toHaveAttribute("aria-checked", "true");
+      expect(track).toHaveAttribute("data-checked", "true");
+
+      await user.click(input);
+      expect(input).toHaveAttribute("aria-checked", "false");
+      expect(track).toHaveAttribute("data-checked", "false");
+    });
+
+    it("invokes both onCheckedChange and native onChange when both are provided", async () => {
+      const user = userEvent.setup();
+      const onCheckedChange = vi.fn();
+      const onChange = vi.fn();
+      render(<Toggle label="Test" onCheckedChange={onCheckedChange} onChange={onChange} />);
+
+      await user.click(screen.getByRole("switch"));
+      expect(onCheckedChange).toHaveBeenCalledWith(true);
+      expect(onChange).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("accessibility", () => {
