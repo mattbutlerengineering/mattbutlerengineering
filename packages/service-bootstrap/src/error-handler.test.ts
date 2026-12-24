@@ -51,6 +51,15 @@ describe("errorHandlerPlugin", () => {
     app.get("/uncaught", async () => {
       throw new Error("Something blew up");
     });
+    app.get("/sdk-string-status", async () => {
+      const err = Object.assign(new Error("upstream sdk failure"), { status: "failed" });
+      throw err;
+    });
+    app.get("/upstream-502", async () => {
+      const err = new Error("connect ECONNREFUSED 10.0.1.5:5432") as TestError;
+      err.statusCode = 502;
+      throw err;
+    });
     await app.ready();
   });
 
@@ -220,5 +229,30 @@ describe("errorHandlerPlugin", () => {
 
     await app.inject({ method: "GET", url: "/uncaught" });
     expect(captureRequestError).toHaveBeenCalledTimes(1);
+  });
+
+  it("handles non-numeric status and 5xx statusCode errors as problem+json without leaking detail", async () => {
+    vi.mocked(captureRequestError).mockClear();
+
+    const sdkRes = await app.inject({ method: "GET", url: "/sdk-string-status" });
+    expect(sdkRes.statusCode).toBe(500);
+    expect(sdkRes.headers["content-type"]).toContain("application/problem+json");
+    expect(JSON.parse(sdkRes.body)).toMatchObject({
+      status: 500,
+      title: "Internal Server Error",
+      detail: "An unexpected error occurred",
+    });
+
+    const badGatewayRes = await app.inject({ method: "GET", url: "/upstream-502" });
+    expect(badGatewayRes.statusCode).toBe(502);
+    expect(badGatewayRes.headers["content-type"]).toContain("application/problem+json");
+    expect(JSON.parse(badGatewayRes.body)).toMatchObject({
+      status: 502,
+      title: "Internal Server Error",
+      detail: "An unexpected error occurred",
+    });
+    expect(badGatewayRes.body).not.toContain("ECONNREFUSED");
+
+    expect(captureRequestError).toHaveBeenCalledTimes(2);
   });
 });

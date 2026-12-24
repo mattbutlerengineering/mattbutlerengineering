@@ -254,4 +254,49 @@ describe("ShowcaseSidebar", () => {
     );
     expect(document.body.style.overflow).toBe("");
   });
+
+  it("pulls Tab and Shift+Tab back into the open mobile drawer when focus is outside", () => {
+    renderSidebar({ isMobileOpen: true });
+    const nav = screen.getByLabelText("Component navigation");
+    const focusable = nav.querySelectorAll<HTMLElement>(
+      'input, button, [href], [tabindex]:not([tabindex="-1"])'
+    );
+    const first = focusable[0]!;
+    const last = focusable[focusable.length - 1]!;
+
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    expect(nav.contains(document.activeElement)).toBe(false);
+
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(document.activeElement).toBe(first);
+
+    first.blur();
+    expect(nav.contains(document.activeElement)).toBe(false);
+
+    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(last);
+  });
+
+  it("restores any prior body overflow value instead of clearing it", () => {
+    try {
+      document.body.style.overflow = "clip";
+      const closed = renderSidebar({ isMobileOpen: false });
+      closed.unmount();
+      expect(document.body.style.overflow).toBe("clip");
+
+      const opened = renderSidebar({ isMobileOpen: true });
+      expect(document.body.style.overflow).toBe("hidden");
+      opened.unmount();
+      expect(document.body.style.overflow).toBe("clip");
+    } finally {
+      document.body.style.overflow = "";
+    }
+  });
+
+  it("does not call onMobileClose when a nav link is clicked while the mobile drawer is closed", () => {
+    const onMobileClose = vi.fn();
+    renderSidebar({ isMobileOpen: false, onMobileClose });
+    fireEvent.click(screen.getByText("Button"));
+    expect(onMobileClose).not.toHaveBeenCalled();
+  });
 });

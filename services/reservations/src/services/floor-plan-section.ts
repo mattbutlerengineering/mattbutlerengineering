@@ -158,7 +158,7 @@ export const floorPlanSectionService = {
     floorPlanId: string,
     ids: string[]
   ): Promise<FloorPlanSection[] | null> {
-    if (new Set(ids).size !== ids.length) return null;
+    if (ids.length === 0 || new Set(ids).size !== ids.length) return null;
     // Explicit transaction: bypasses the per-call auto-wrap, so set the venue ourselves.
     return inVenueTransaction(prisma, venueId, async (tx) => {
       const owned = await tx.floorPlanSection.count({
@@ -191,13 +191,22 @@ export const floorPlanSectionService = {
     sectionId: string,
     tableIds: string[]
   ): Promise<Table[] | null> {
-    const section = await prisma.floorPlanSection.findFirst({
-      where: { id: sectionId, venueId },
-      select: { floorPlanId: true },
-    });
-    if (!section) return null;
     const ids = [...new Set(tableIds)];
     return inVenueTransaction(prisma, venueId, async (tx) => {
+      const [section] = await tx.$queryRaw<Array<{ floorPlanId: string }>>`
+        SELECT floor_plan_id AS "floorPlanId"
+        FROM "floor_plan_sections"
+        WHERE id = ${sectionId} AND venue_id = ${venueId}
+        FOR SHARE
+      `;
+      if (!section) return null;
+      if (ids.length === 0) {
+        await tx.table.updateMany({
+          where: { venueId, sectionId },
+          data: { sectionId: null },
+        });
+        return [];
+      }
       const where = { id: { in: ids }, venueId, floorPlanId: section.floorPlanId };
       if ((await tx.table.count({ where })) !== ids.length) return null;
       await tx.table.updateMany({

@@ -1,4 +1,13 @@
-import { forwardRef, useMemo, useRef, useEffect, useLayoutEffect, type ReactNode } from "react";
+import {
+  forwardRef,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  useEffect,
+  useLayoutEffect,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useMotionPreset, useStaticReducedMotion } from "../../providers/useMotionPreset";
@@ -33,6 +42,7 @@ export interface SelectOption {
 /**
  * Custom dropdown select with keyboard navigation, animated open/close, and option highlighting.
  * Renders a combobox trigger button and an animated listbox — not a native `<select>`.
+ * Works controlled (`value` + `onChange`) or uncontrolled (`defaultValue`, or neither).
  *
  * Requires an accessible name: pass `label` (renders a visible `<label>`) or,
  * for a visually-hidden name, `aria-label`/`aria-labelledby`. A lint rule
@@ -47,6 +57,8 @@ export interface SelectOption {
  *   onChange={setCountry}
  * />
  * <Select aria-label="Country" options={countryOptions} value={country} onChange={setCountry} />
+ * <Select label="Country" options={countryOptions} defaultValue="us" />
+ * @invalid `defaultValue` with `value`: `value` wins.
  * @keyboard Enter / Space / ArrowDown / ArrowUp - Opens the list
  * @keyboard ArrowDown / ArrowUp - Moves through the options
  * @keyboard Home / End - Moves to the first or last option
@@ -58,7 +70,10 @@ export interface SelectOption {
  */
 export interface SelectProps {
   options: SelectOption[];
+  /** Controlled selected value. Omit for uncontrolled use. */
   value?: string;
+  /** Initial selected value when uncontrolled. Ignored when `value` is set. */
+  defaultValue?: string;
   onChange?: (value: string) => void;
   placeholder?: string;
   label?: string;
@@ -91,6 +106,7 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
     {
       options,
       value,
+      defaultValue,
       onChange,
       placeholder: placeholderProp,
       label,
@@ -133,16 +149,30 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
       [options]
     );
 
+    // Omitting `value` is uncontrolled, matching Combobox and the form demos.
+    // Without this fallback a pick called `onChange` (a no-op when omitted)
+    // while the trigger stayed on the placeholder.
+    const [internalValue, setInternalValue] = useState(defaultValue ?? "");
+    const selectedValue = value ?? internalValue;
+
+    const handleSelect = useCallback(
+      (next: string) => {
+        if (value === undefined) setInternalValue(next);
+        onChange?.(next);
+      },
+      [value, onChange]
+    );
+
     const { open, focusedIndex, toggle, select, setFocusedIndex, handleKeyDown } = useCombobox({
       items: comboboxItems,
-      value,
-      onSelect: onChange,
+      value: selectedValue,
+      onSelect: handleSelect,
       containerRef: wrapperRef,
       extraContainerRefs: [listRef],
       onRequestTriggerFocus: () => triggerRef.current?.focus(),
     });
 
-    const selectedOption = options.find((o) => o.value === value);
+    const selectedOption = options.find((o) => o.value === selectedValue);
 
     // Scroll focused option into view
     useEffect(() => {
@@ -203,9 +233,9 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
         className={styles.option}
         role="option"
         tabIndex={-1}
-        aria-selected={option.value === value}
+        aria-selected={option.value === selectedValue}
         aria-disabled={option.disabled || undefined}
-        data-selected={option.value === value}
+        data-selected={option.value === selectedValue}
         data-focused={index === focusedIndex}
         data-disabled={option.disabled || undefined}
         onClick={option.disabled ? undefined : () => select(option.value)}

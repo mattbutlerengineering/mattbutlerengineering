@@ -23,6 +23,7 @@ Default, hover, focus, disabled (`disabledReason` shows a lock and tooltip), rea
 - Hold-to-repeat starts after 400ms and repeats every 80ms.
 - Error and hint wiring follows [Input](Input.md).
 - On coarse pointers (`@media (pointer: coarse)`), `.control`, `.stepper`, and `.small .stepper` enforce a 44px minimum target floor across all sizes (ADR-054).
+- When a typed value is clamped to `min`/`max` or snapped to `step` on blur, a visually hidden polite live region (`role="status"`, `aria-live="polite"`) announces the adjusted value using the locale's `valueAdjusted` message.
 
 ## Consistency
 
@@ -37,5 +38,4 @@ Sizes `small`, `default`, `large`; the `large` stepper is 44px wide. Use a fract
 
 ## Gaps
 
-- No announcement when a typed value is clamped or snapped on blur.
 - The steppers are not keyboard reachable; only the arrow keys step.

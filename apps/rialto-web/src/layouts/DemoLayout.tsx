@@ -31,6 +31,26 @@ export interface FloatingControlsProps {
   onOpenCookiePrefs?: () => void;
 }
 
+const DIR_STORAGE_KEY = "rialto-dir";
+
+function readStoredRtl(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return localStorage.getItem(DIR_STORAGE_KEY) === "rtl";
+  } catch {
+    return false;
+  }
+}
+
+function persistRtl(rtl: boolean): boolean {
+  try {
+    localStorage.setItem(DIR_STORAGE_KEY, rtl ? "rtl" : "ltr");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function FloatingControls({
   darkMode,
   onDarkModeChange,
@@ -43,6 +63,7 @@ export function FloatingControls({
   return (
     <>
       <button
+        type="button"
         className={styles.controlButton}
         onClick={() => onDarkModeChange(!darkMode)}
         aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
@@ -56,6 +77,7 @@ export function FloatingControls({
           strokeWidth="1.5"
           strokeLinecap="round"
           strokeLinejoin="round"
+          aria-hidden="true"
         >
           {darkMode ? (
             <>
@@ -76,6 +98,7 @@ export function FloatingControls({
       </button>
 
       <button
+        type="button"
         className={styles.controlButton}
         onClick={() => onRtlChange(!rtl)}
         aria-label={rtl ? "Switch to LTR" : "Switch to RTL"}
@@ -89,6 +112,7 @@ export function FloatingControls({
           strokeWidth="1.5"
           strokeLinecap="round"
           strokeLinejoin="round"
+          aria-hidden="true"
         >
           {rtl ? (
             <>
@@ -108,6 +132,7 @@ export function FloatingControls({
 
       {onOpenCookiePrefs && (
         <button
+          type="button"
           className={styles.controlButton}
           onClick={onOpenCookiePrefs}
           aria-label="Cookie preferences"
@@ -121,6 +146,7 @@ export function FloatingControls({
             strokeWidth="1.5"
             strokeLinecap="round"
             strokeLinejoin="round"
+            aria-hidden="true"
           >
             <circle cx="8" cy="8" r="6.5" />
             <circle cx="5.5" cy="6" r="1" fill="currentColor" stroke="none" />
@@ -160,10 +186,7 @@ export function DemoLayout() {
   // so the demo and the root provider can never disagree about <html data-theme>.
   const { theme: demoTheme, setTheme } = useThemeState();
   const darkMode = demoTheme === "dark";
-  const [rtl, setRtl] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return localStorage.getItem("rialto-dir") === "rtl";
-  });
+  const [rtl, setRtl] = useState(readStoredRtl);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [prefsKey, setPrefsKey] = useState(0);
   const cookie = useCookieConsent();
@@ -178,7 +201,7 @@ export function DemoLayout() {
   };
 
   useEffect(() => {
-    localStorage.setItem("rialto-dir", rtl ? "rtl" : "ltr");
+    persistRtl(rtl);
   }, [rtl]);
 
   return (

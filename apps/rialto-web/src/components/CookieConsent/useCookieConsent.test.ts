@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useCookieConsent, DEFAULT_PREFERENCES } from "./useCookieConsent.js";
 
@@ -157,5 +157,53 @@ describe("useCookieConsent", () => {
 
   it("has no analytics preference — edge request logging is server-side and cookie-free", () => {
     expect(DEFAULT_PREFERENCES).toEqual({ essential: true, functional: false, marketing: false });
+  });
+
+  it("handles throwing localStorage gracefully without crashing", () => {
+    const getSpy = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("SecurityError", "SecurityError");
+    });
+    const setSpy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("SecurityError", "SecurityError");
+    });
+    const removeSpy = vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
+      throw new DOMException("SecurityError", "SecurityError");
+    });
+
+    try {
+      const { result } = renderHook(() => useCookieConsent());
+      expect(result.current.consented).toBe(false);
+      expect(result.current.preferences).toEqual(DEFAULT_PREFERENCES);
+
+      act(() => {
+        result.current.acceptAll();
+      });
+      expect(result.current.consented).toBe(true);
+      expect(result.current.preferences.functional).toBe(true);
+
+      act(() => {
+        result.current.rejectAll();
+      });
+      expect(result.current.preferences.functional).toBe(false);
+
+      act(() => {
+        result.current.savePreferences({ functional: true, marketing: false });
+      });
+      expect(result.current.preferences).toEqual({
+        essential: true,
+        functional: true,
+        marketing: false,
+      });
+
+      act(() => {
+        result.current.reset();
+      });
+      expect(result.current.consented).toBe(false);
+      expect(result.current.preferences).toEqual(DEFAULT_PREFERENCES);
+    } finally {
+      getSpy.mockRestore();
+      setSpy.mockRestore();
+      removeSpy.mockRestore();
+    }
   });
 });

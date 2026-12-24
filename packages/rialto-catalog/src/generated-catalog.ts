@@ -305,6 +305,12 @@ export const catalogMeta: Record<string, CatalogMeta> = {
     description:
       "Always-visible list for picking one option, or several with multiple=true. Use for short choices staff scan at a glance, such as a section, shift or table list. Give an aria-label and an options array of value and label.",
   },
+  LoyaltyCard: {
+    name: "LoyaltyCard",
+    description:
+      "Venue-themed 3D interactive loyalty card with procedural geometric background mesh, venue name and logo (with monogram fallback), member name, tier, points, visits, and back-of-card member ID, pass-code placeholder, and perks summary.",
+    charLimits: { venueName: 48, memberName: 48, tier: 24, memberId: 32 },
+  },
   Meter: {
     name: "Meter",
     description:
@@ -340,6 +346,12 @@ export const catalogMeta: Record<string, CatalogMeta> = {
     description:
       "Page navigation for long lists or tables, such as reservations or guests. Give page (starting at 1) and totalPages; use siblingCount to control how many neighbouring page numbers show.",
     charLimits: { ariaLabel: 60 },
+  },
+  PaymentCard: {
+    name: "PaymentCard",
+    description:
+      "Interactive 3D payment card preview showing a masked card number (last 4 digits only), cardholder name, expiry, network emblem, optional status badge, and back-of-card CVC/policy summary. Use for deposit-held or card-on-file confirmation previews, never to collect raw card numbers.",
+    charLimits: { cardholderName: 48, expiry: 7, statusLabel: 32, policySummary: 120 },
   },
   PinInput: {
     name: "PinInput",

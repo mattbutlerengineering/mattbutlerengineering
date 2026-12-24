@@ -126,4 +126,39 @@ describe("useCopyToClipboard", () => {
     });
     expect(result.current.copied).toBe(false);
   });
+
+  it("clears the 2s reset timer on unmount", async () => {
+    const { result, unmount } = renderHook(() => useCopyToClipboard());
+    await act(async () => {
+      await result.current.copy("hello");
+    });
+    expect(vi.getTimerCount()).toBe(1);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("does not schedule timer or update state if unmounted while clipboard write is pending", async () => {
+    let resolveWrite: (() => void) | undefined;
+    const writeText = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveWrite = resolve;
+        })
+    );
+    Object.assign(navigator, { clipboard: { writeText } });
+
+    const { result, unmount } = renderHook(() => useCopyToClipboard());
+    let copyPromise: Promise<boolean>;
+    act(() => {
+      copyPromise = result.current.copy("slow");
+    });
+
+    unmount();
+    await act(async () => {
+      resolveWrite?.();
+      await copyPromise!;
+    });
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });

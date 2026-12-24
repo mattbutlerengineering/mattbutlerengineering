@@ -30,6 +30,9 @@ const mockSpec = {
   updatedAt: new Date("2026-01-01T00:00:00Z"),
 };
 
+const p2025 = () =>
+  Object.assign(new Error("Record to delete/update does not exist"), { code: "P2025" });
+
 describe("stored-spec", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -316,6 +319,22 @@ describe("stored-spec", () => {
         "Not found"
       );
     });
+
+    it("throws Not found when spec is deleted concurrently (P2025)", async () => {
+      vi.mocked(prisma.storedSpec.findUnique).mockResolvedValueOnce(mockSpec);
+      vi.mocked(prisma.storedSpec.update).mockRejectedValueOnce(p2025());
+
+      await expect(storedSpecService.toggleFavorite("spec-1", "user-1")).rejects.toThrow(
+        "Not found"
+      );
+    });
+
+    it("rethrows non-P2025 update errors", async () => {
+      vi.mocked(prisma.storedSpec.findUnique).mockResolvedValueOnce(mockSpec);
+      vi.mocked(prisma.storedSpec.update).mockRejectedValueOnce(new Error("db down"));
+
+      await expect(storedSpecService.toggleFavorite("spec-1", "user-1")).rejects.toThrow("db down");
+    });
   });
 
   describe("delete", () => {
@@ -340,6 +359,20 @@ describe("stored-spec", () => {
       vi.mocked(prisma.storedSpec.findUnique).mockResolvedValueOnce(mockSpec);
 
       await expect(storedSpecService.delete("spec-1", "other-user")).rejects.toThrow("Not found");
+    });
+
+    it("throws Not found on concurrent double-delete (P2025)", async () => {
+      vi.mocked(prisma.storedSpec.findUnique).mockResolvedValueOnce(mockSpec);
+      vi.mocked(prisma.storedSpec.delete).mockRejectedValueOnce(p2025());
+
+      await expect(storedSpecService.delete("spec-1", "user-1")).rejects.toThrow("Not found");
+    });
+
+    it("rethrows non-P2025 delete errors", async () => {
+      vi.mocked(prisma.storedSpec.findUnique).mockResolvedValueOnce(mockSpec);
+      vi.mocked(prisma.storedSpec.delete).mockRejectedValueOnce(new Error("db down"));
+
+      await expect(storedSpecService.delete("spec-1", "user-1")).rejects.toThrow("db down");
     });
   });
 
@@ -373,6 +406,26 @@ describe("stored-spec", () => {
       await storedSpecService._enforceCapForUser("user-1");
 
       expect(prisma.storedSpec.delete).not.toHaveBeenCalled();
+    });
+
+    it("ignores P2025 when a concurrent request already evicted the oldest spec", async () => {
+      vi.mocked(prisma.storedSpec.count).mockResolvedValueOnce(100);
+      vi.mocked(prisma.storedSpec.findFirst).mockResolvedValueOnce({
+        id: "oldest",
+      } as never);
+      vi.mocked(prisma.storedSpec.delete).mockRejectedValueOnce(p2025());
+
+      await expect(storedSpecService._enforceCapForUser("user-1")).resolves.toBeUndefined();
+    });
+
+    it("rethrows non-P2025 errors during eviction", async () => {
+      vi.mocked(prisma.storedSpec.count).mockResolvedValueOnce(100);
+      vi.mocked(prisma.storedSpec.findFirst).mockResolvedValueOnce({
+        id: "oldest",
+      } as never);
+      vi.mocked(prisma.storedSpec.delete).mockRejectedValueOnce(new Error("db down"));
+
+      await expect(storedSpecService._enforceCapForUser("user-1")).rejects.toThrow("db down");
     });
   });
 });

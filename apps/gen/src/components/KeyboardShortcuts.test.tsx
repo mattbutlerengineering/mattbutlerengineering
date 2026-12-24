@@ -72,6 +72,64 @@ describe("KeyboardShortcuts", () => {
     const kbdElements = screen.getAllByTestId("kbd");
     expect(kbdElements.length).toBeGreaterThan(0);
   });
+
+  it("moves focus to the close button on open and restores focus to the trigger on close", () => {
+    const { rerender } = render(
+      <>
+        <HelpButton onClick={() => {}} />
+        <KeyboardShortcuts open={false} onClose={() => {}} />
+      </>
+    );
+    const trigger = screen.getByRole("button", { name: /keyboard shortcuts/i });
+    trigger.focus();
+    expect(document.activeElement).toBe(trigger);
+
+    rerender(
+      <>
+        <HelpButton onClick={() => {}} />
+        <KeyboardShortcuts open={true} onClose={() => {}} />
+      </>
+    );
+    const closeButton = screen.getByRole("button", { name: /^close$/i });
+    expect(document.activeElement).toBe(closeButton);
+
+    rerender(
+      <>
+        <HelpButton onClick={() => {}} />
+        <KeyboardShortcuts open={false} onClose={() => {}} />
+      </>
+    );
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("traps Tab and Shift+Tab inside the dialog including from outside the panel", () => {
+    render(<KeyboardShortcuts open={true} onClose={() => {}} />);
+    const closeButton = screen.getByRole("button", { name: /^close$/i });
+    closeButton.focus();
+
+    const tabEvent = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    document.dispatchEvent(tabEvent);
+    expect(tabEvent.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(closeButton);
+
+    const shiftTabEvent = new KeyboardEvent("keydown", {
+      key: "Tab",
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    document.dispatchEvent(shiftTabEvent);
+    expect(shiftTabEvent.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(closeButton);
+
+    closeButton.blur();
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(document.activeElement).toBe(closeButton);
+
+    closeButton.blur();
+    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(closeButton);
+  });
 });
 
 describe("HelpButton", () => {

@@ -145,6 +145,7 @@ export const NumberInput = forwardRef<HTMLDivElement, NumberInputProps>(
     const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
     /** In-progress text. Null once the field is showing the committed `value`. */
     const [draft, setDraft] = useState<string | null>(null);
+    const [adjustmentAnnouncement, setAdjustmentAnnouncement] = useState("");
     // Mirrors `draft` so a stepper press and the blur it causes can't both commit.
     const draftRef = useRef<string | null>(null);
     // Last value this field emitted. A blur commits before the click that
@@ -192,6 +193,7 @@ export const NumberInput = forwardRef<HTMLDivElement, NumberInputProps>(
       (direction: 1 | -1) => {
         const next = quantize(baseForStep() + direction * step);
         committedRef.current = next;
+        setAdjustmentAnnouncement("");
         onChange(next);
       },
       [onChange, quantize, baseForStep, step]
@@ -224,6 +226,7 @@ export const NumberInput = forwardRef<HTMLDivElement, NumberInputProps>(
         // sanitizes both, which is what made "-5" and "07" clamp a digit at a time.
         const raw = e.target.value;
         if (raw !== "" && !/^[+-]?\d*\.?\d*$/.test(raw)) return;
+        setAdjustmentAnnouncement("");
         setDraftText(raw);
       },
       [setDraftText]
@@ -237,8 +240,9 @@ export const NumberInput = forwardRef<HTMLDivElement, NumberInputProps>(
       if (parsed === null) return;
       const next = quantize(parsed);
       committedRef.current = next;
+      setAdjustmentAnnouncement(next !== parsed ? messages.valueAdjusted(String(next)) : "");
       if (next !== value) onChange(next);
-    }, [quantize, value, onChange, setDraftText]);
+    }, [quantize, value, onChange, setDraftText, messages]);
 
     const handleKeyDown = useCallback(
       (e: React.KeyboardEvent) => {
@@ -342,6 +346,7 @@ export const NumberInput = forwardRef<HTMLDivElement, NumberInputProps>(
                 {hint}
               </span>
             ))}
+          <span {...field.liveRegionProps}>{adjustmentAnnouncement}</span>
         </div>
       </DisabledTooltip>
     );

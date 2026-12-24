@@ -35,13 +35,27 @@ export interface ProposalCardProps {
 /** Where a field's uncommitted tag text lives in `edits`. Not a field, so `valuesOf` never submits it. */
 const draftKey = (field: string) => `${field}:draft`;
 
+/** Keep a confirmed number inside the field's bounds so Confirm cannot apply an out-of-range value. */
+function clampFieldValue(descriptor: FieldDescriptor, value: unknown): unknown {
+  if (descriptor.kind !== "number" && descriptor.kind !== "partySize") return value;
+  if (typeof value !== "number" || !Number.isFinite(value)) return value;
+  const min = descriptor.min ?? (descriptor.kind === "partySize" ? 1 : undefined);
+  let next = value;
+  if (min != null) next = Math.max(min, next);
+  if (descriptor.max != null) next = Math.min(descriptor.max, next);
+  return next;
+}
+
 function valuesOf(
   fields: readonly FieldDescriptor[],
   edits: Readonly<Record<string, unknown>>
 ): Record<string, unknown> {
   return Object.fromEntries(
     fields
-      .map(({ field, value }) => [field, field in edits ? edits[field] : value] as const)
+      .map((descriptor) => {
+        const raw = descriptor.field in edits ? edits[descriptor.field] : descriptor.value;
+        return [descriptor.field, clampFieldValue(descriptor, raw)] as const;
+      })
       .filter(([, value]) => value !== undefined)
   );
 }
