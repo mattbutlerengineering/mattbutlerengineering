@@ -79,6 +79,13 @@ describe("safeFetchPage", () => {
     "0.0.0.0",
     "::1",
     "::",
+    "::127.0.0.1",
+    "::169.254.169.254",
+    "::ffff:0:10.0.0.1",
+    "fec0::1",
+    "2002:7f00:1::",
+    "2001:0:4136:e378:8000:63bf:3fff:fdd2",
+    "100::1",
     "fc00::1",
     "fd12:3456::1",
     "fe80::1",
@@ -234,5 +241,60 @@ describe("safeFetchPage", () => {
     // page is 40 bytes (<80), stylesheet 100 bytes (>80) -> skipped
     const out = await safeFetchPage("https://example.com/", d);
     expect(out.stylesheets).toEqual([]);
+  });
+
+  it("destroys unconsumed body on 302 redirect", async () => {
+    const destroy = vi.fn();
+    const redirectBody = Object.assign(
+      (async function* () {
+        yield enc.encode("redirect");
+      })(),
+      { destroy }
+    );
+    const d = deps(PUB, {
+      "https://example.com/a": { status: 302, headers: { location: "/b" }, body: redirectBody },
+      "https://example.com/b": res(200, "ok"),
+    });
+    const out = await safeFetchPage("https://example.com/a", d);
+    expect(out.html).toBe("ok");
+    expect(destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it("destroys unconsumed body on non-2xx response", async () => {
+    const destroy = vi.fn();
+    const errBody = Object.assign(
+      (async function* () {
+        yield enc.encode("boom");
+      })(),
+      { destroy }
+    );
+    const d = deps(PUB, {
+      "https://example.com/": { status: 500, headers: {}, body: errBody },
+    });
+    expect(await code(safeFetchPage("https://example.com/", d))).toBe("unreachable");
+    expect(destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it("destroys body and aborts signal on too_large", async () => {
+    const destroy = vi.fn();
+    let seenSignal: AbortSignal | undefined;
+    const bigBody = Object.assign(
+      (async function* () {
+        yield new Uint8Array(1024);
+        yield new Uint8Array(1024);
+      })(),
+      { destroy }
+    );
+    const d: SafeFetchDeps = {
+      resolve: async () => ["93.184.216.34"],
+      request: async (_url, { signal }) => {
+        seenSignal = signal;
+        return { status: 200, headers: {}, body: bigBody };
+      },
+      maxBodyBytes: 1500,
+    };
+    expect(await code(safeFetchPage("https://example.com/", d))).toBe("too_large");
+    expect(destroy).toHaveBeenCalledTimes(1);
+    expect(seenSignal?.aborted).toBe(true);
   });
 });
