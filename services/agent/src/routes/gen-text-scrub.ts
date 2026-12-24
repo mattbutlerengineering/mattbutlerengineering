@@ -412,3 +412,107 @@ export function createHtmlFormScrubber(): HtmlFormScrubber {
     },
   };
 }
+
+export interface JsonElementsScrubber {
+  push(chunk: string): string;
+  /** Step boundary: drop a truncated `{"elements":[` JSON block and release any unrelated `{` prefix. */
+  reset(): string;
+  flush(): string;
+}
+
+const ELEMENTS_JSON_OPEN = /\{\s*"elements"\s*:\s*\[/;
+const ELEMENTS_JSON_COMPACT = '{"elements":[';
+const ELEMENTS_JSON_PREFIX_WINDOW = 48;
+
+/** Length of the trailing suffix starting at `{` that could still grow into `{"elements":[`. */
+function trailingElementsJsonPrefixLength(text: string): number {
+  const start = Math.max(0, text.length - ELEMENTS_JSON_PREFIX_WINDOW);
+  for (let i = text.length - 1; i >= start; i -= 1) {
+    if (text[i] !== "{") continue;
+    const compact = text.slice(i).replace(/\s+/g, "");
+    if (compact.length > 0 && ELEMENTS_JSON_COMPACT.startsWith(compact)) {
+      return text.length - i;
+    }
+  }
+  return 0;
+}
+
+/**
+ * Strips raw `{"elements": [...]}` JSON specs from streamed chat prose (#13621).
+ * A model occasionally emits a render payload as text after `toolChoice: "none"`
+ * or instead of calling `render_component`. Unclosed truncated objects are dropped
+ * on reset/flush.
+ */
+export function createJsonElementsScrubber(): JsonElementsScrubber {
+  let held = "";
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+
+  const drain = (input: string, final: boolean): string => {
+    let out = "";
+    let rest = input;
+    while (rest.length > 0) {
+      if (depth > 0) {
+        let i = 0;
+        for (; i < rest.length && depth > 0; i += 1) {
+          const ch = rest[i]!;
+          if (inString) {
+            if (escaped) escaped = false;
+            else if (ch === "\\") escaped = true;
+            else if (ch === '"') inString = false;
+            continue;
+          }
+          if (ch === '"') inString = true;
+          else if (ch === "{") depth += 1;
+          else if (ch === "}") depth -= 1;
+        }
+        rest = rest.slice(i);
+        continue;
+      }
+      const open = ELEMENTS_JSON_OPEN.exec(rest);
+      if (open) {
+        out += rest.slice(0, open.index);
+        depth = 1;
+        inString = false;
+        escaped = false;
+        rest = rest.slice(open.index + 1);
+        continue;
+      }
+      if (!final) {
+        const prefixLen = trailingElementsJsonPrefixLength(rest);
+        if (prefixLen > 0) {
+          out += rest.slice(0, rest.length - prefixLen);
+          held = rest.slice(rest.length - prefixLen);
+          return out;
+        }
+      }
+      out += rest;
+      break;
+    }
+    if (final && depth > 0) {
+      depth = 0;
+      inString = false;
+      escaped = false;
+    }
+    return out;
+  };
+
+  return {
+    push(chunk) {
+      const input = held + chunk;
+      held = "";
+      return drain(input, false);
+    },
+    reset() {
+      const input = held;
+      held = "";
+      return drain(input, true);
+    },
+    flush() {
+      const input = held;
+      held = "";
+      return drain(input, true);
+    },
+  };
+}

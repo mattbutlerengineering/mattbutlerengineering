@@ -38,6 +38,7 @@ import { outcomeOfResult } from "./gen-write-outcome.js";
 import {
   createComponentCallScrubber,
   createHtmlFormScrubber,
+  createJsonElementsScrubber,
   createRestatementFilter,
   createStepJoiner,
 } from "./gen-text-scrub.js";
@@ -402,6 +403,8 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
       const scrubber = createComponentCallScrubber({ knownNames: catalogComponentNames() });
       // #13619: strip hallucinated raw HTML <form ...> blocks from streamed text.
       const formScrubber = createHtmlFormScrubber();
+      // #13621: strip hallucinated raw {"elements": [...]} JSON specs from streamed text.
+      const jsonScrubber = createJsonElementsScrubber();
       // #13618: once ask_choice emits a question, suppress any write proposal later in this turn.
       let questionAsked = false;
       const suppressedWriteIds = new Set<string>();
@@ -449,12 +452,16 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
           }
           renderEmitted = ready.length;
         } else if (event.type === "text-delta") {
-          await emitText(restatements.push(formScrubber.push(scrubber.push(event.text))));
+          await emitText(
+            restatements.push(jsonScrubber.push(formScrubber.push(scrubber.push(event.text))))
+          );
         } else if (event.type === "finish-step" && event.finishReason !== "length") {
           // A call cut off in this step must not swallow the next step's prose.
           await emitText(
-            restatements.push(formScrubber.push(scrubber.reset()) + formScrubber.reset()) +
-              restatements.endStep()
+            restatements.push(
+              jsonScrubber.push(formScrubber.push(scrubber.reset()) + formScrubber.reset()) +
+                jsonScrubber.reset()
+            ) + restatements.endStep()
           );
           joiner.endStep();
         } else if (event.type === "tool-call") {
@@ -579,8 +586,10 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
         }
       }
       await emitText(
-        restatements.push(formScrubber.push(scrubber.flush()) + formScrubber.flush()) +
-          restatements.flush()
+        restatements.push(
+          jsonScrubber.push(formScrubber.push(scrubber.flush()) + formScrubber.flush()) +
+            jsonScrubber.flush()
+        ) + restatements.flush()
       );
       if (deadEnd.deadEnded()) {
         await onEvent({ type: "text", content: `\n\n${NOTHING_PROPOSED_NOTICE}` });

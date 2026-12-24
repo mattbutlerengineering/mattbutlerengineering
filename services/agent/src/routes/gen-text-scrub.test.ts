@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   createComponentCallScrubber,
   createHtmlFormScrubber,
+  createJsonElementsScrubber,
   createRestatementFilter,
   type ScrubberOptions,
 } from "./gen-text-scrub.js";
@@ -271,6 +272,46 @@ describe("createHtmlFormScrubber (#13619)", () => {
   it("preserves ordinary prose with angle brackets and unrelated tags", () => {
     expect(runFormScrub(["Wait < 10 minutes for a table < 6 guests. <formal> note."])).toBe(
       "Wait < 10 minutes for a table < 6 guests. <formal> note."
+    );
+  });
+});
+
+function runJsonScrub(chunks: string[]): string {
+  const scrub = createJsonElementsScrubber();
+  return chunks.map((c) => scrub.push(c)).join("") + scrub.flush();
+}
+
+describe("createJsonElementsScrubber (#13621)", () => {
+  it("strips a balanced raw elements JSON block in one chunk", () => {
+    expect(
+      runJsonScrub([
+        'Which booking?\n\n{\n  "elements": [\n    { "id": "q1", "type": "Stack", "props": { "title": "A } B" } }\n  ]\n}\nDone.',
+      ])
+    ).toBe("Which booking?\n\n\nDone.");
+  });
+
+  it("strips a raw elements JSON block split across arbitrary chunk boundaries", () => {
+    expect(
+      runJsonScrub(["Pick one: {", '\n  "elem', 'ents": [', '{"id":"1"}', "]}", " Thanks."])
+    ).toBe("Pick one:  Thanks.");
+  });
+
+  it("drops a truncated/unclosed elements JSON block on flush and reset", () => {
+    const sample =
+      'I found two reservations.\n\n{\n  "elements": [\n    {\n      "id": "q-1",\n      "type": "Stack",';
+    expect(runJsonScrub([sample])).toBe("I found two reservations.\n\n");
+
+    const scrub = createJsonElementsScrubber();
+    let out = scrub.push('Step 1 {"elements": [{"id": "a"');
+    out += scrub.reset();
+    out += scrub.push("Step 2 is clean.");
+    out += scrub.flush();
+    expect(out).toBe("Step 1 Step 2 is clean.");
+  });
+
+  it("preserves ordinary prose and unrelated braces", () => {
+    expect(runJsonScrub(['Note: {foo: "bar"} and {"count": 2}.'])).toBe(
+      'Note: {foo: "bar"} and {"count": 2}.'
     );
   });
 });
