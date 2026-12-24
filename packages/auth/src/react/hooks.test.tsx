@@ -14,7 +14,13 @@ vi.mock("react-oidc-context", () => ({
   useAuth: () => mockUseAuth(),
 }));
 
-import { useAuth, useAccessToken, useRequireAuth, useStaleSession } from "./hooks.js";
+import {
+  useAuth,
+  useAccessToken,
+  useRequireAuth,
+  useStaleSession,
+  useSessionTiming,
+} from "./hooks.js";
 
 const makeOIDCAuth = (overrides: Record<string, unknown> = {}) => ({
   isLoading: false,
@@ -500,5 +506,122 @@ describe("useStaleSession", () => {
     expect(renderHook(() => useStaleSession()).result.current.expiredForMs).toBeUndefined();
     mockUseAuth.mockReturnValue(makeOIDCAuth());
     expect(renderHook(() => useStaleSession()).result.current.expiredForMs).toBeUndefined();
+  });
+});
+
+function makeFakeJwt(payload: Record<string, unknown>): string {
+  const encode = (value: Record<string, unknown>) =>
+    btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(value))))
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/g, "");
+  return `${encode({ alg: "RS256", typ: "JWT" })}.${encode(payload)}.signature`;
+}
+
+describe("useSessionTiming", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("returns undefined timing when unauthenticated", () => {
+    mockUseAuth.mockReturnValue(makeOIDCAuth());
+
+    const { result } = renderHook(() => useSessionTiming());
+
+    expect(result.current).toEqual({ expiresAt: undefined, issuedAt: undefined });
+  });
+
+  it("updates expiresAt after silent refresh even when profile.exp is stale", () => {
+    const staleIdTokenExp = 1_700_000_000;
+    const firstAccessExp = 1_700_003_600;
+    const firstAccessIat = 1_700_000_000;
+    const renewedAccessExp = 1_700_007_200;
+    const renewedAccessIat = 1_700_003_600;
+
+    mockUseAuth.mockReturnValue(
+      makeOIDCAuth({
+        isAuthenticated: true,
+        user: makeOIDCUser({
+          access_token: makeFakeJwt({ iat: firstAccessIat, exp: firstAccessExp }),
+          expires_at: firstAccessExp,
+          profile: {
+            sub: "auth0|user-123",
+            exp: staleIdTokenExp,
+            iat: staleIdTokenExp - 3600,
+          },
+        }),
+      })
+    );
+
+    const { result, rerender } = renderHook(() => useSessionTiming());
+    expect(result.current).toEqual({ expiresAt: firstAccessExp, issuedAt: firstAccessIat });
+
+    // Simulate silent refresh updating access_token and expires_at while ID token profile stays stale.
+    mockUseAuth.mockReturnValue(
+      makeOIDCAuth({
+        isAuthenticated: true,
+        user: makeOIDCUser({
+          access_token: makeFakeJwt({ iat: renewedAccessIat, exp: renewedAccessExp }),
+          expires_at: renewedAccessExp,
+          profile: {
+            sub: "auth0|user-123",
+            exp: staleIdTokenExp,
+            iat: staleIdTokenExp - 3600,
+          },
+        }),
+      })
+    );
+
+    rerender();
+    expect(result.current).toEqual({ expiresAt: renewedAccessExp, issuedAt: renewedAccessIat });
+  });
+
+  it("returns issuedAt as undefined for opaque access tokens while keeping expiresAt", () => {
+    const accessExp = 1_700_003_600;
+    mockUseAuth.mockReturnValue(
+      makeOIDCAuth({
+        isAuthenticated: true,
+        user: makeOIDCUser({
+          access_token: "opaque-token-value",
+          expires_at: accessExp,
+        }),
+      })
+    );
+
+    const { result } = renderHook(() => useSessionTiming());
+
+    expect(result.current).toEqual({ expiresAt: accessExp, issuedAt: undefined });
+  });
+
+  it("handles UTF-8 claims in JWT payloads and rejects malformed/non-finite timing", () => {
+    const accessExp = 1_700_003_600;
+    const accessIat = 1_700_000_000;
+    mockUseAuth.mockReturnValue(
+      makeOIDCAuth({
+        isAuthenticated: true,
+        user: makeOIDCUser({
+          access_token: makeFakeJwt({ name: "José Café", iat: accessIat }),
+          expires_at: accessExp,
+        }),
+      })
+    );
+    expect(renderHook(() => useSessionTiming()).result.current).toEqual({
+      expiresAt: accessExp,
+      issuedAt: accessIat,
+    });
+
+    mockUseAuth.mockReturnValue(
+      makeOIDCAuth({
+        isAuthenticated: true,
+        user: makeOIDCUser({
+          access_token: makeFakeJwt({ iat: "not-a-number" }),
+          expires_at: Number.NaN,
+        }),
+      })
+    );
+    expect(renderHook(() => useSessionTiming()).result.current).toEqual({
+      expiresAt: undefined,
+      issuedAt: undefined,
+    });
   });
 });

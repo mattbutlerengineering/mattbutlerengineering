@@ -30,7 +30,16 @@ const { defaultAuthUser } = vi.hoisted(() => ({
 }));
 
 vi.mock("@mbe/auth/react", () => ({
-  useAuth: vi.fn(() => ({ user: defaultAuthUser })),
+  useAuth: vi.fn(() => ({
+    user: defaultAuthUser,
+    isAuthenticated: true,
+    isRefreshing: false,
+    sessionExpired: false,
+  })),
+  useSessionTiming: vi.fn(() => ({
+    expiresAt: undefined,
+    issuedAt: undefined,
+  })),
 }));
 
 const mockApiClient = {
@@ -186,7 +195,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
 }));
 
 import { ProfilePage } from "./ProfilePage.js";
-import { useAuth } from "@mbe/auth/react";
+import { useAuth, useSessionTiming } from "@mbe/auth/react";
 
 function createWrapper() {
   const queryClient = new QueryClient({
@@ -592,23 +601,48 @@ describe("ProfilePage", () => {
   });
 
   describe("session panel", () => {
-    function mockSessionClaims(claims: Record<string, unknown> | undefined) {
+    function mockSession(options: {
+      expiresAt?: number;
+      issuedAt?: number;
+      raw?: Record<string, unknown>;
+      isAuthenticated?: boolean;
+      isRefreshing?: boolean;
+      sessionExpired?: boolean;
+    }) {
       vi.mocked(useAuth).mockReturnValue({
-        user: { ...defaultAuthUser, raw: claims },
+        user:
+          options.raw === undefined ? defaultAuthUser : { ...defaultAuthUser, raw: options.raw },
+        isAuthenticated: options.isAuthenticated ?? true,
+        isRefreshing: options.isRefreshing ?? false,
+        sessionExpired: options.sessionExpired ?? false,
       } as unknown as ReturnType<typeof useAuth>);
+      vi.mocked(useSessionTiming).mockReturnValue({
+        expiresAt: options.expiresAt,
+        issuedAt: options.issuedAt,
+      });
     }
 
     afterEach(() => {
-      // Restore the factory default so later tests see the raw-less auth user.
+      // Restore the factory default so later tests see no timing and an active auth user.
       vi.mocked(useAuth).mockImplementation(
-        () => ({ user: defaultAuthUser }) as unknown as ReturnType<typeof useAuth>
+        () =>
+          ({
+            user: defaultAuthUser,
+            isAuthenticated: true,
+            isRefreshing: false,
+            sessionExpired: false,
+          }) as unknown as ReturnType<typeof useAuth>
       );
+      vi.mocked(useSessionTiming).mockImplementation(() => ({
+        expiresAt: undefined,
+        issuedAt: undefined,
+      }));
     });
 
     it("renders the countdown and a pulsing success LED when plenty of life remains", async () => {
       const nowSec = Math.floor(Date.now() / 1000);
       // ~10.5 minutes remaining keeps the minutes reel stable at 10 for the whole test.
-      mockSessionClaims({ exp: nowSec + 630, iat: nowSec - 600 });
+      mockSession({ expiresAt: nowSec + 630, issuedAt: nowSec - 600 });
 
       renderPage();
 
@@ -626,9 +660,29 @@ describe("ProfilePage", () => {
       expect(Number(meter.getAttribute("data-value"))).toBeGreaterThan(0);
     });
 
+    it("uses live access-token timing instead of a stale/expired ID token profile.exp", async () => {
+      const nowSec = Math.floor(Date.now() / 1000);
+      mockSession({
+        raw: { exp: nowSec - 3600, iat: nowSec - 7200 },
+        expiresAt: nowSec + 630,
+        issuedAt: nowSec - 600,
+        isAuthenticated: true,
+        sessionExpired: false,
+      });
+
+      renderPage();
+
+      await waitFor(() => {
+        expect(screen.getByRole("timer")).toBeDefined();
+      });
+      expect(screen.getByRole("timer").textContent).toMatch(/^10:\d{2}$/);
+      expect(screen.getByTestId("status-led-success")).toBeDefined();
+      expect(screen.queryByText("Session expired")).toBeNull();
+    });
+
     it("shows a pulsing warning LED inside the 5-minute refresh window", async () => {
       const nowSec = Math.floor(Date.now() / 1000);
-      mockSessionClaims({ exp: nowSec + 120, iat: nowSec - 600 });
+      mockSession({ expiresAt: nowSec + 120, issuedAt: nowSec - 600 });
 
       renderPage();
 
@@ -638,9 +692,52 @@ describe("ProfilePage", () => {
       expect(screen.getByTestId("status-led-warning").getAttribute("data-pulse")).toBe("true");
     });
 
-    it("shows a steady danger LED and a zeroed countdown when expired", async () => {
+    it("shows the refreshing state while a silent refresh is in flight", async () => {
       const nowSec = Math.floor(Date.now() / 1000);
-      mockSessionClaims({ exp: nowSec - 60, iat: nowSec - 660 });
+      mockSession({
+        expiresAt: nowSec - 10,
+        issuedAt: nowSec - 610,
+        isAuthenticated: true,
+        isRefreshing: true,
+        sessionExpired: false,
+      });
+
+      renderPage();
+
+      await waitFor(() => {
+        expect(screen.getByTestId("status-led-warning")).toBeDefined();
+      });
+      expect(screen.getByTestId("status-led-warning").getAttribute("data-pulse")).toBe("true");
+      expect(screen.queryByText("Session expired")).toBeNull();
+    });
+
+    it("never shows Session expired for an active authenticated session when clock passes expiresAt", async () => {
+      const nowSec = Math.floor(Date.now() / 1000);
+      mockSession({
+        expiresAt: nowSec - 60,
+        issuedAt: nowSec - 660,
+        isAuthenticated: true,
+        isRefreshing: false,
+        sessionExpired: false,
+      });
+
+      renderPage();
+
+      await waitFor(() => {
+        expect(screen.getByText("No active session token to read.")).toBeDefined();
+      });
+      expect(screen.queryByText("Session expired")).toBeNull();
+      expect(screen.queryByTestId("status-led-danger")).toBeNull();
+    });
+
+    it("shows a steady danger LED and a zeroed countdown when sessionExpired is true", async () => {
+      const nowSec = Math.floor(Date.now() / 1000);
+      mockSession({
+        expiresAt: nowSec - 60,
+        issuedAt: nowSec - 660,
+        isAuthenticated: true,
+        sessionExpired: true,
+      });
 
       renderPage();
 
@@ -654,7 +751,7 @@ describe("ProfilePage", () => {
 
     it("renders an indeterminate meter when the issue-time claim is missing", async () => {
       const nowSec = Math.floor(Date.now() / 1000);
-      mockSessionClaims({ exp: nowSec + 630 });
+      mockSession({ expiresAt: nowSec + 630 });
 
       renderPage();
 
@@ -664,8 +761,8 @@ describe("ProfilePage", () => {
       expect(screen.getByTestId("meter").getAttribute("data-value")).toBe("null");
     });
 
-    it("renders a quiet empty state with no NaN when no expiry claim exists", async () => {
-      // Factory default auth user has no raw claims at all.
+    it("renders a quiet empty state with no NaN when no expiry timing exists", async () => {
+      // Factory default has no access-token expiry timing.
       const { container } = renderPage();
 
       await waitFor(() => {
