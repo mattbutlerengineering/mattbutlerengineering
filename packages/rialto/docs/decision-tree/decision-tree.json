@@ -519,11 +519,6 @@
           "notThis": "Badge: it cannot say what the agent did or which data it used."
         },
         {
-          "need": "Show an agent's current presence state (idle, thinking, working, streaming, awaiting, incognito)",
-          "use": ["AgentMark"],
-          "notThis": "StatusLED: it is a generic dot with no agent states or incognito cue. AgentLabel: it discloses what the agent wrote."
-        },
-        {
           "need": "Show which screen the agent can see, with a way to stop sharing it",
           "use": ["ContextChip"],
           "notThis": "Tag: it removes a value, not what the agent is allowed to read."

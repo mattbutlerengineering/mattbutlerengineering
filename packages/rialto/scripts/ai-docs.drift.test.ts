@@ -18,7 +18,6 @@ const SPECS_DIR = path.join(RIALTO_ROOT, "specs");
  * must document its keys with `@keyboard`, so a new component has to pick.
  */
 const NON_INTERACTIVE = new Set([
-  "AgentMark",
   "AppBar",
   "AspectRatio",
   "Avatar",

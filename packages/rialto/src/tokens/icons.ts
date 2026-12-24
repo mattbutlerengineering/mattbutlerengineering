@@ -4,7 +4,6 @@ import {
   Home,
   ArrowLeft,
   ArrowRight,
-  ArrowUp,
   Menu,
   Search,
   ExternalLink,
@@ -29,7 +28,6 @@ import {
   Bell,
   Send,
   Phone,
-  Sparkles,
   // Status
   CircleCheck,
   CircleX,
@@ -64,7 +62,6 @@ import {
   // Media
   Play,
   Pause,
-  Square,
   Camera,
   Video,
   // Commerce
@@ -109,12 +106,6 @@ export const iconVocabulary: readonly IconEntry[] = [
     concept: "forward",
     label: "Forward",
     icon: ArrowRight,
-    category: "navigation",
-  },
-  {
-    concept: "arrow-up",
-    label: "Up",
-    icon: ArrowUp,
     category: "navigation",
   },
   { concept: "menu", label: "Menu", icon: Menu, category: "navigation" },
@@ -183,8 +174,6 @@ export const iconVocabulary: readonly IconEntry[] = [
   },
   { concept: "send", label: "Send", icon: Send, category: "communication" },
   { concept: "phone", label: "Phone", icon: Phone, category: "communication" },
-  { concept: "agent", label: "Agent", icon: Sparkles, category: "communication" },
-  { concept: "sparkles", label: "Sparkles", icon: Sparkles, category: "actions" },
 
   // ── Status ──────────────────────────────────
   {
@@ -264,7 +253,6 @@ export const iconVocabulary: readonly IconEntry[] = [
   // ── Media ───────────────────────────────────
   { concept: "play", label: "Play", icon: Play, category: "media" },
   { concept: "pause", label: "Pause", icon: Pause, category: "media" },
-  { concept: "stop", label: "Stop", icon: Square, category: "media" },
   { concept: "camera", label: "Camera", icon: Camera, category: "media" },
   { concept: "video", label: "Video", icon: Video, category: "media" },
 

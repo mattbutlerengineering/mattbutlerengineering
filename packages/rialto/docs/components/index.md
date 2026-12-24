@@ -48,7 +48,6 @@ New component: copy [TEMPLATE.md](TEMPLATE.md) to `<Name>.md`. `scripts/componen
 | [ChoiceCard](ChoiceCard.md)             | Clarifying question with answers           |
 | [ChatHistory](ChatHistory.md)           | Find and resume past chats                 |
 | [AgentLabel](AgentLabel.md)             | Mark agent-written work                    |
-| [AgentMark](AgentMark.md)               | Compact agent presence state mark          |
 | [ContextChip](ContextChip.md)           | Show what the agent can see                |
 | [UndoToast](UndoToast.md)               | Say the agent saved, with Undo             |
 | [Progress](Progress.md)                 | Show task completion or a wait             |
