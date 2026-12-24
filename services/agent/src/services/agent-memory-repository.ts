@@ -83,14 +83,18 @@ export const prismaAgentMemoryRepository: AgentMemoryRepository = {
   async create(userId, venueId, rawContent, scope = "personal") {
     const content = normalizeContent(rawContent);
     if (!content) return { ok: false, error: "empty" };
-    const existingCount = await prisma.agentMemoryNote.count({ where: { userId, venueId } });
-    if (existingCount >= MAX_MEMORY_NOTES_PER_SCOPE) {
-      return { ok: false, error: "limit_reached" };
-    }
-    const created = await prisma.agentMemoryNote.create({
-      data: { userId, venueId, scope, content },
+    return prisma.$transaction(async (tx) => {
+      const lockKey = `agent_memory:${venueId}:${userId}`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey})::bigint)`;
+      const existingCount = await tx.agentMemoryNote.count({ where: { userId, venueId } });
+      if (existingCount >= MAX_MEMORY_NOTES_PER_SCOPE) {
+        return { ok: false, error: "limit_reached" };
+      }
+      const created = await tx.agentMemoryNote.create({
+        data: { userId, venueId, scope, content },
+      });
+      return { ok: true, note: toRecord(created) };
     });
-    return { ok: true, note: toRecord(created) };
   },
 
   async update(userId, venueId, id, rawContent) {
