@@ -106,10 +106,14 @@ function isBlockedAddress(addr: string): boolean {
     if (mappedPrefix) {
       return blockedV4([g[6]! >> 8, g[6]! & 255, g[7]! >> 8, g[7]! & 255]);
     }
-    if (g.every((x) => x === 0)) return true; // ::
-    if (g.slice(0, 7).every((x) => x === 0) && g[7] === 1) return true; // ::1
+    if (g.slice(0, 6).every((x) => x === 0)) return true; // ::/96 (::, ::1, IPv4-compatible)
+    if (g.slice(0, 4).every((x) => x === 0) && g[4] === 0xffff && g[5] === 0) return true; // ::ffff:0:0:0/96
+    if (g[0] === 0x0100 && g[1] === 0 && g[2] === 0 && g[3] === 0) return true; // 100::/64 discard
+    if (g[0] === 0x2001 && g[1] === 0) return true; // 2001::/32 Teredo
+    if (g[0] === 0x2002) return true; // 2002::/16 6to4
     if ((g[0]! & 0xfe00) === 0xfc00) return true; // fc00::/7
     if ((g[0]! & 0xffc0) === 0xfe80) return true; // fe80::/10
+    if ((g[0]! & 0xffc0) === 0xfec0) return true; // fec0::/10 site-local
     if ((g[0]! & 0xff00) === 0xff00) return true; // multicast
     if (g[0] === 0x64 && g[1] === 0xff9b) return true; // NAT64
     return false;
@@ -146,12 +150,19 @@ async function checkedAddress(url: URL, deps: SafeFetchDeps): Promise<string> {
   return addrs[0]!;
 }
 
+function destroyBody(body: AsyncIterable<Uint8Array>): void {
+  (body as { destroy?: () => void }).destroy?.();
+}
+
 async function readCapped(body: AsyncIterable<Uint8Array>, max: number): Promise<string> {
   const chunks: Uint8Array[] = [];
   let total = 0;
   for await (const chunk of body) {
     total += chunk.byteLength;
-    if (total > max) throw new SafeFetchError("too_large");
+    if (total > max) {
+      destroyBody(body);
+      throw new SafeFetchError("too_large");
+    }
     chunks.push(chunk);
   }
   return Buffer.concat(chunks).toString("utf8");
@@ -168,6 +179,7 @@ async function fetchText(
     const address = await checkedAddress(url, deps);
     const response = await deps.request(url, { address, signal });
     if (response.status >= 300 && response.status < 400 && response.headers.location) {
+      destroyBody(response.body);
       if (hop >= MAX_REDIRECTS) throw new SafeFetchError("blocked", "too many redirects");
       try {
         url = parseHttps(new URL(response.headers.location, url).href);
@@ -180,6 +192,7 @@ async function fetchText(
       continue;
     }
     if (response.status < 200 || response.status >= 300) {
+      destroyBody(response.body);
       throw new SafeFetchError("unreachable", `status ${response.status}`);
     }
     return { finalUrl: url, text: await readCapped(response.body, max) };
@@ -216,6 +229,7 @@ async function withDeadline<T>(ms: number, run: (signal: AbortSignal) => Promise
     throw new SafeFetchError(ctl.signal.aborted ? "timeout" : "unreachable");
   } finally {
     clearTimeout(timer);
+    ctl.abort();
   }
 }
 
