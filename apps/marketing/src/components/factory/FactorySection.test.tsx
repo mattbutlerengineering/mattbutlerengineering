@@ -57,11 +57,11 @@ vi.mock("framer-motion", () => ({
       },
     }
   ),
-  useReducedMotion: () => motionState.reduced,
 }));
 
 vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
+  useMotionPreset: () => ({ reduced: motionState.reduced }),
   Heading: ({ children, level = 2, className }: HeadingMockProps) => {
     const Tag = `h${level}` as "h1" | "h2" | "h3";
     return <Tag className={className}>{children}</Tag>;

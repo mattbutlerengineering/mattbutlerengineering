@@ -4,8 +4,10 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   BUDGET_BYTES,
+  SUBTREE_CLAUDE_BUDGET_BYTES,
   alwaysLoadedRules,
   hasPathsFrontmatter,
+  subtreeClaudeFiles,
 } from "../check-instruction-budget.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -44,5 +46,24 @@ describe("always-loaded instruction budget", () => {
   it("recognises path-scoped rules files", () => {
     expect(hasPathsFrontmatter('---\npaths:\n  - "a/**"\n---\n# x')).toBe(true);
     expect(hasPathsFrontmatter("# Known gotchas\n\npaths: not frontmatter")).toBe(false);
+  });
+
+  it("keeps AGENTS.md within its byte budget", () => {
+    expect(BUDGET_BYTES["AGENTS.md"]).toBe(12_000);
+    const size = Buffer.byteLength(readFileSync(resolve(ROOT, "AGENTS.md"), "utf8"));
+    expect(size).toBeLessThanOrEqual(BUDGET_BYTES["AGENTS.md"]);
+  });
+
+  it("keeps every tracked subtree CLAUDE.md within the subtree budget", () => {
+    const files = subtreeClaudeFiles(ROOT);
+    expect(files.length).toBeGreaterThan(0);
+    expect(files).not.toContain("CLAUDE.md");
+    const over = files
+      .map((rel) => ({
+        rel,
+        size: Buffer.byteLength(readFileSync(resolve(ROOT, rel), "utf8")),
+      }))
+      .filter(({ size }) => size > SUBTREE_CLAUDE_BUDGET_BYTES);
+    expect(over).toEqual([]);
   });
 });

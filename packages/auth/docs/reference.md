@@ -128,3 +128,19 @@ mockJwtVerify.mockResolvedValueOnce({
 // Or reject for auth failure tests
 mockJwtVerify.mockRejectedValueOnce(new Error("Invalid token"));
 ```
+
+### Testing Protected Routes
+
+Register `authPlugin` + routes in a scoped plugin, then use `app.inject()`:
+
+```typescript
+const response = await app.inject({
+  method: "GET",
+  url: "/protected",
+  headers: { authorization: "Bearer valid-token" },
+});
+```
+
+### Testing React Hooks
+
+Mock `react-oidc-context` and provide a fake user object matching the `AuthUser` shape.

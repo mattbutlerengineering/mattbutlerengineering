@@ -846,3 +846,31 @@ describe("Host Stand page and table/waitlist focus (#12944)", () => {
     expect(withWaitlist).toContain("waitlist entry w-2");
   });
 });
+
+describe("guardrails in dynamic context (#13636)", () => {
+  it("tells the model to refuse memory saves explicitly when incognito mode is on", () => {
+    const dynamic = buildDynamicAgentContext({
+      venueId: "v1",
+      now: NOW,
+      incognito: true,
+    });
+
+    expect(dynamic).toMatch(/will not be saved/i);
+    expect(dynamic).toMatch(/incognito mode is on/i);
+  });
+
+  it("forbids tool calls when no venue is selected", () => {
+    const dynamic = buildDynamicAgentContext({ now: NOW });
+
+    expect(dynamic).toMatch(/no venue is selected/i);
+    expect(dynamic).toMatch(/load_tools.*unavailable/i);
+    expect(dynamic).toMatch(/pick a venue/i);
+  });
+
+  it("forbids cross-venue lookups targeting a different venue ID", () => {
+    const dynamic = buildDynamicAgentContext({ venueId: "v1", now: NOW });
+
+    expect(dynamic).toMatch(/different venue/i);
+    expect(dynamic).toMatch(/without calling any tools/i);
+  });
+});

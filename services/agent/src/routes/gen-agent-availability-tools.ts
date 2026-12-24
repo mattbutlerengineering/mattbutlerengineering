@@ -262,7 +262,7 @@ async function resolveTableIds(
   venueId: string,
   refs: readonly string[]
 ): Promise<{ ids: string[] } | { error: string }> {
-  const { data } = await api.tables.list({ venueId, limit: TABLES_LIMIT });
+  const { data } = await api.tables.list({ venueId, limit: TABLES_LIMIT, activeOnly: true });
   const ids: string[] = [];
   for (const ref of refs) {
     const resolved = resolveTable(data, ref);

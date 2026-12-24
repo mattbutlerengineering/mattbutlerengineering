@@ -16,7 +16,7 @@ Supports front/back flipped state (`flipped` controlled or `defaultFlipped` unco
 
 ## Accessibility
 
-- Role and ARIA contract: `role="group"` on the root element; hidden face carries `aria-hidden="true"`; flip toggle button uses `type="button"` and `aria-pressed`.
+- Role and ARIA contract: `role="group"` on the root element; hidden face carries both `aria-hidden="true"` and `inert` so concealed controls cannot receive focus or pointer interaction; flip toggle button uses `type="button"` and `aria-pressed`.
 - Keyboard map: `Enter` / `Space` on the flip toggle button flips between front and back faces.
 - Focus management: the flip button sits outside the rotating container so focus remains visible on both faces.
 - Accessible name: pass `aria-label` naming the card.
@@ -34,7 +34,7 @@ Uses ISO/IEC 7810 ID-1 (`1.586 / 1`) aspect ratio, `--rialto-radius-soft`, `--ri
 | Do                                                           | Don't                                              |
 | ------------------------------------------------------------ | -------------------------------------------------- |
 | Compose `PaymentCard` and `LoyaltyCard` on top of `TiltCard` | Use `TiltCard` for routine content panels or forms |
-| Keep interactive controls off the hidden face                | Hardcode flip button text outside `RialtoMessages` |
+| Let `TiltCard` mark the concealed face `inert` when flipped  | Hardcode flip button text outside `RialtoMessages` |
 
 ## Gaps
 

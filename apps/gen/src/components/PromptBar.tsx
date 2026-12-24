@@ -144,7 +144,7 @@ export function PromptBar({
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
-      if (e.key === "Enter" && !e.shiftKey) {
+      if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
         e.preventDefault();
         if (!isStreaming) {
           handleSubmit();
@@ -152,7 +152,7 @@ export function PromptBar({
         return;
       }
 
-      if (e.key === "ArrowUp" && value === "" && history.length > 0) {
+      if (e.key === "ArrowUp" && (value === "" || historyIndex !== -1) && history.length > 0) {
         e.preventDefault();
         const nextIndex = historyIndex === -1 ? history.length - 1 : Math.max(0, historyIndex - 1);
         const nextValue = history[nextIndex];

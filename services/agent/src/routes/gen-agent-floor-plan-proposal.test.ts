@@ -177,6 +177,24 @@ describe("propose_floor_plan_changes", () => {
     expect(JSON.stringify(forModel)).not.toContain("Ana Ruiz");
   });
 
+  it("passes non-object tool outputs through toModelOutput without throwing (#13623)", async () => {
+    const stub = JSON.stringify({ ok: true, note: "eval stub: no real data" });
+    const forModel = await proposalTool().toModelOutput!({
+      toolCallId: "call-stub",
+      input: {},
+      output: stub,
+    });
+    expect(forModel).toEqual({ type: "json", value: stub });
+
+    expect(
+      await proposalTool().toModelOutput!({
+        toolCallId: "call-null",
+        input: {},
+        output: null,
+      })
+    ).toEqual({ type: "json", value: null });
+  });
+
   it.each([
     ["an unknown table", [{ op: "remove", table: "T9" }], /No table called T9.*T1, P1, P2/],
     ["an unknown section", [{ op: "remove", section: "Bar" }], /No section called Bar.*Patio/],

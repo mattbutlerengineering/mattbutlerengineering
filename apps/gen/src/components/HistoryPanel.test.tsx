@@ -302,4 +302,94 @@ describe("HistoryPanel", () => {
     render(<HistoryPanel {...defaultProps} entries={entries} />);
     expect(screen.getByText("Failed")).toBeDefined();
   });
+
+  it("supports ArrowDown, ArrowUp, Home, End, and Enter navigation on the listbox", () => {
+    const onSelect = vi.fn();
+    const entries = [
+      createMockEntry({ id: "spec-1", prompt: "First" }),
+      createMockEntry({ id: "spec-2", prompt: "Second" }),
+      createMockEntry({ id: "spec-3", prompt: "Third" }),
+    ];
+    render(<HistoryPanel {...defaultProps} entries={entries} onSelect={onSelect} />);
+
+    const listbox = screen.getByRole("listbox", { name: "Prompt history" });
+
+    fireEvent.keyDown(listbox, { key: "ArrowDown" });
+    expect(listbox.getAttribute("aria-activedescendant")).toBe("history-item-spec-1");
+
+    fireEvent.keyDown(listbox, { key: "End" });
+    expect(listbox.getAttribute("aria-activedescendant")).toBe("history-item-spec-3");
+
+    fireEvent.keyDown(listbox, { key: "ArrowUp" });
+    expect(listbox.getAttribute("aria-activedescendant")).toBe("history-item-spec-2");
+
+    fireEvent.keyDown(listbox, { key: "Enter" });
+    expect(onSelect).toHaveBeenCalledWith("spec-2");
+
+    fireEvent.keyDown(listbox, { key: "Home" });
+    expect(listbox.getAttribute("aria-activedescendant")).toBe("history-item-spec-1");
+  });
+
+  it("clamps aria-activedescendant and Enter selection when filteredEntries shrinks", () => {
+    const onSelect = vi.fn();
+    const entries = [
+      createMockEntry({ id: "spec-1", prompt: "First" }),
+      createMockEntry({ id: "spec-2", prompt: "Second" }),
+      createMockEntry({ id: "spec-3", prompt: "Third" }),
+    ];
+    const { rerender } = render(
+      <HistoryPanel {...defaultProps} entries={entries} onSelect={onSelect} />
+    );
+
+    const listbox = screen.getByRole("listbox", { name: "Prompt history" });
+    fireEvent.keyDown(listbox, { key: "ArrowDown" });
+    fireEvent.keyDown(listbox, { key: "ArrowDown" });
+    fireEvent.keyDown(listbox, { key: "ArrowDown" });
+    expect(listbox.getAttribute("aria-activedescendant")).toBe("history-item-spec-3");
+
+    rerender(<HistoryPanel {...defaultProps} entries={entries.slice(0, 2)} onSelect={onSelect} />);
+
+    expect(listbox.getAttribute("aria-activedescendant")).toBe("history-item-spec-2");
+    fireEvent.keyDown(listbox, { key: "Enter" });
+    expect(onSelect).toHaveBeenCalledWith("spec-2");
+  });
+
+  it("does not intercept Enter on descendant delete confirmation buttons", () => {
+    const onSelect = vi.fn();
+    const entries = [
+      createMockEntry({ id: "spec-1", prompt: "First" }),
+      createMockEntry({ id: "spec-2", prompt: "Second" }),
+    ];
+    render(<HistoryPanel {...defaultProps} entries={entries} onSelect={onSelect} />);
+
+    const listbox = screen.getByRole("listbox", { name: "Prompt history" });
+    fireEvent.keyDown(listbox, { key: "ArrowDown" });
+    expect(listbox.getAttribute("aria-activedescendant")).toBe("history-item-spec-1");
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete spec" })[1]!);
+
+    const confirmBtn = screen.getByRole("button", { name: "Confirm delete" });
+    const confirmNotCanceled = fireEvent.keyDown(confirmBtn, { key: "Enter" });
+    expect(confirmNotCanceled).toBe(true);
+    expect(onSelect).not.toHaveBeenCalled();
+
+    const cancelBtn = screen.getByRole("button", { name: "Cancel delete" });
+    const cancelNotCanceled = fireEvent.keyDown(cancelBtn, { key: "Enter" });
+    expect(cancelNotCanceled).toBe(true);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("exposes active filter state via aria-pressed on filter tabs", () => {
+    const { rerender } = render(<HistoryPanel {...defaultProps} filter="all" />);
+    expect(screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Favorites" }).getAttribute("aria-pressed")).toBe(
+      "false"
+    );
+
+    rerender(<HistoryPanel {...defaultProps} filter="favorites" />);
+    expect(screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByRole("button", { name: "Favorites" }).getAttribute("aria-pressed")).toBe(
+      "true"
+    );
+  });
 });

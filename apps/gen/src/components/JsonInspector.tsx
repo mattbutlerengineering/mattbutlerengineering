@@ -150,6 +150,8 @@ function countMatches(text: string, search: string): number {
 // Component
 // ---------------------------------------------------------------------------
 
+const EMPTY_COLLAPSED: ReadonlySet<number> = new Set();
+
 /**
  * Right column showing the raw JSONL spec with syntax highlighting.
  * Features: line numbers, search/filter, collapsible blocks, copy feedback.
@@ -158,9 +160,20 @@ function countMatches(text: string, search: string): number {
 export function JsonInspector({ rawLines, isStreaming, error = null }: JsonInspectorProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const autoScrollRef = useRef(true);
+  const specKey = rawLines[0] ?? "";
+  const prevSpecKeyRef = useRef(specKey);
 
   const [search, setSearch] = useState("");
-  const [collapsed, setCollapsed] = useState<Set<number>>(() => new Set());
+  const [collapsedState, setCollapsedState] = useState<{
+    key: string;
+    indices: Set<number>;
+  }>(() => ({ key: specKey, indices: new Set() }));
+  // Reset collapsed block indices during render when the spec changes or clears
+  // so A -> empty -> A also starts expanded (no effect lag / set-state-in-effect).
+  if (collapsedState.key !== specKey) {
+    setCollapsedState({ key: specKey, indices: new Set() });
+  }
+  const collapsed = collapsedState.key === specKey ? collapsedState.indices : EMPTY_COLLAPSED;
   const { copied, copy } = useCopyToClipboard();
 
   const handleScroll = useCallback(() => {
@@ -171,10 +184,14 @@ export function JsonInspector({ rawLines, isStreaming, error = null }: JsonInspe
   }, []);
 
   useEffect(() => {
+    if (prevSpecKeyRef.current !== specKey) {
+      prevSpecKeyRef.current = specKey;
+      autoScrollRef.current = true;
+    }
     if (autoScrollRef.current && scrollContainerRef.current) {
       scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight;
     }
-  }, [rawLines.length]);
+  }, [rawLines.length, specKey]);
 
   /** Pretty-printed blocks and cumulative line offsets. */
   const blocks = useMemo(() => {
@@ -219,14 +236,15 @@ export function JsonInspector({ rawLines, isStreaming, error = null }: JsonInspe
   }
 
   function toggleCollapsed(index: number) {
-    setCollapsed((prev) => {
-      const next = new Set(prev);
+    setCollapsedState((prev) => {
+      const base = prev.key === specKey ? prev.indices : new Set<number>();
+      const next = new Set(base);
       if (next.has(index)) {
         next.delete(index);
       } else {
         next.add(index);
       }
-      return next;
+      return { key: specKey, indices: next };
     });
   }
 
@@ -244,7 +262,7 @@ export function JsonInspector({ rawLines, isStreaming, error = null }: JsonInspe
             aria-label="Search JSON"
           />
           {search && (
-            <Text className={styles.matchCount}>
+            <Text className={styles.matchCount} aria-live="polite" aria-atomic="true">
               {matchCount} {matchCount === 1 ? "match" : "matches"}
             </Text>
           )}
@@ -293,7 +311,9 @@ export function JsonInspector({ rawLines, isStreaming, error = null }: JsonInspe
                   aria-expanded={!isCollapsed}
                   aria-label={isCollapsed ? "Expand block" : "Collapse block"}
                 >
-                  <Text className={styles.arrow}>{isCollapsed ? "\u25B6" : "\u25BC"}</Text>
+                  <Text className={styles.arrow} aria-hidden="true">
+                    {isCollapsed ? "\u25B6" : "\u25BC"}
+                  </Text>
                 </Button>
 
                 {isCollapsed ? (

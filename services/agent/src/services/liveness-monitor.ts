@@ -32,8 +32,11 @@ export function createLivenessMonitor(config: LivenessMonitorConfig): LivenessMo
 
   let intervalHandle: ReturnType<typeof setInterval> | null = null;
   let activeLogger: FastifyBaseLogger | null = null;
+  let checking = false;
 
   async function checkStaleSessions(): Promise<void> {
+    if (checking) return;
+    checking = true;
     try {
       const staleSessionIds = await sessionService.findStaleSessions(inactivityThresholdMs);
 
@@ -63,6 +66,8 @@ export function createLivenessMonitor(config: LivenessMonitorConfig): LivenessMo
       });
     } catch (error) {
       activeLogger?.error({ err: error }, "[liveness] Error checking stale sessions");
+    } finally {
+      checking = false;
     }
   }
 

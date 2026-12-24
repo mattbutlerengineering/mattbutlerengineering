@@ -389,6 +389,18 @@ describe("createAgentTools", () => {
       expect(localToInstant("2026-02-28", "10:00", undefined)).toBe("2026-02-28T10:00:00.000Z");
     });
 
+    it("localToInstant returns undefined for nonexistent DST spring-forward wall times", () => {
+      // 2026-03-08 jumps from 02:00 PST to 03:00 PDT in America/Los_Angeles.
+      expect(localToInstant("2026-03-08", "02:30", "America/Los_Angeles")).toBeUndefined();
+      // Times right before and after the gap still resolve.
+      expect(localToInstant("2026-03-08", "01:30", "America/Los_Angeles")).toBe(
+        "2026-03-08T09:30:00.000Z"
+      );
+      expect(localToInstant("2026-03-08", "03:30", "America/Los_Angeles")).toBe(
+        "2026-03-08T10:30:00.000Z"
+      );
+    });
+
     it("reports unknown on a 5xx", async () => {
       (api.availability as Record<string, unknown>).checkBooking = vi
         .fn()
@@ -1570,7 +1582,11 @@ describe("createAgentTools", () => {
         toolCtx
       );
 
-      expect(api.tables.list).toHaveBeenCalledWith({ venueId: "v1", limit: 100 });
+      expect(api.tables.list).toHaveBeenCalledWith({
+        venueId: "v1",
+        limit: 100,
+        activeOnly: true,
+      });
       expect(api.tables.updateStatus).toHaveBeenCalledWith("t1", "DIRTY");
       expect(result).toEqual({ outcome: "saved", table: mockTable, undo: NOT_UNDOABLE });
     });

@@ -82,21 +82,36 @@ class Semaphore {
     }
   }
 
-  async acquire(): Promise<void> {
+  async acquire(signal?: AbortSignal): Promise<boolean> {
+    if (signal?.aborted) return false;
     if (this.active < this.maxConcurrent) {
       this.active += 1;
-      return;
+      return true;
     }
-    await new Promise<void>((resolve) => {
-      this.waiters.push(resolve);
+    return new Promise<boolean>((resolve) => {
+      const onAbort = () => {
+        const idx = this.waiters.indexOf(entry);
+        if (idx !== -1) this.waiters.splice(idx, 1);
+        resolve(false);
+      };
+      const entry = () => {
+        signal?.removeEventListener("abort", onAbort);
+        resolve(true);
+      };
+      this.waiters.push(entry);
+      signal?.addEventListener("abort", onAbort, { once: true });
     });
-    this.active += 1;
   }
 
   release(): void {
-    this.active = Math.max(0, this.active - 1);
     const next = this.waiters.shift();
-    if (next) next();
+    if (next) {
+      // Transfer slot ownership atomically so a new acquire() cannot barge in
+      // before the woken waiter resumes its microtask.
+      next();
+      return;
+    }
+    this.active = Math.max(0, this.active - 1);
   }
 }
 
@@ -480,7 +495,14 @@ export class QuickJsSandboxRunner implements CodeSandboxRunner {
       };
     }
 
-    await this.semaphore.acquire();
+    const acquiredSlot = await this.semaphore.acquire(signal);
+    if (!acquiredSlot) {
+      return {
+        ok: false,
+        error: { code: "aborted", message: "Sandbox execution was aborted." },
+        durationMs: Date.now() - startedAt,
+      };
+    }
     let quickJs: QuickJSWASMModule | undefined;
     let poolKey: number | null = null;
     let poisoned = false;

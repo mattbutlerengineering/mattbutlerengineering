@@ -9,8 +9,9 @@ interface BehavioralGate {
   readonly level: number;
   readonly name: string;
   readonly passed: boolean;
-  readonly value: number;
+  readonly value: number | null;
   readonly threshold: number;
+  readonly unverifiable?: boolean;
 }
 
 interface HistoryEntry {
@@ -81,7 +82,8 @@ function formatGateName(name: string): string {
     .join(" ");
 }
 
-function formatGateNumber(gate: BehavioralGate, n: number): string {
+function formatGateNumber(gate: BehavioralGate, n: number | null): string {
+  if (n === null || !Number.isFinite(n)) return "—";
   return !COUNT_GATES.has(gate.name) && n <= 1 ? formatRatio(n) : String(n);
 }
 
@@ -125,7 +127,9 @@ export function MetricsPage() {
     return (
       <div className={styles.container}>
         <Heading level={1}>Quality Metrics</Heading>
-        <Text className={styles.error}>Error loading metrics: {error.message}</Text>
+        <Text role="alert" className={styles.error}>
+          Error loading metrics: {error.message}
+        </Text>
       </div>
     );
   }
@@ -207,8 +211,11 @@ export function MetricsPage() {
             <Card key={gate.name} className={styles.gateCard}>
               <div className={styles.gateHeader}>
                 <Text className={styles.gateName}>{formatGateName(gate.name)}</Text>
-                <Badge variant={gate.passed ? "success" : "error"} size="sm">
-                  {gate.passed ? "Pass" : "Fail"}
+                <Badge
+                  variant={gate.unverifiable ? "neutral" : gate.passed ? "success" : "error"}
+                  size="sm"
+                >
+                  {gate.unverifiable ? "Unverifiable" : gate.passed ? "Pass" : "Fail"}
                 </Badge>
               </div>
               <Text className={styles.gateValue}>

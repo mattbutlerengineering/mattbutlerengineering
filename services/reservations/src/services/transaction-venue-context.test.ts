@@ -25,6 +25,7 @@ type UnscopedReason =
   | "venue resolution by proposal token"
   | "platform admin"
   | "user-scoped cross-venue read"
+  | "user-scoped personal access token"
   | "the scoping wrapper itself";
 
 // Every site below assumes `app_reservations` via `assumeAppRole` and reads
@@ -36,6 +37,7 @@ const UNSCOPED_TRANSACTIONS: Readonly<Record<string, UnscopedReason>> = {
   "services/public-proposal.ts:resolveProposalVenueId": "venue resolution by proposal token",
   "services/venue.ts:list": "platform admin",
   "services/reservation.ts:listByUserId": "user-scoped cross-venue read",
+  "services/access-token.ts:mint": "user-scoped personal access token",
   "services/venue-scoped-prisma.ts:get": "the scoping wrapper itself",
 };
 

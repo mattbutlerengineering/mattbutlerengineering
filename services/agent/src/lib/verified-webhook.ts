@@ -51,12 +51,18 @@ export function createVerifiedBodyPreHandler(
         .send(createProblemDetails(401, "Unauthorized", "Webhook secret not configured"));
     }
 
-    const signature = request.headers[opts.header] as string | undefined;
-    if (!signature) {
+    const rawSignature = request.headers[opts.header];
+    if (rawSignature === undefined || rawSignature === "") {
       return reply
         .code(401)
         .send(createProblemDetails(401, "Unauthorized", "Missing webhook signature"));
     }
+    if (typeof rawSignature !== "string") {
+      return reply
+        .code(401)
+        .send(createProblemDetails(401, "Unauthorized", "Invalid webhook signature"));
+    }
+    const signature = rawSignature;
 
     const rawBody = (request as unknown as Record<string | symbol, unknown>)[kRawBody] as
       Buffer | undefined;
@@ -69,13 +75,9 @@ export function createVerifiedBodyPreHandler(
         ? `sha256=${createHmac("sha256", secret).update(rawBody).digest("hex")}`
         : createHmac("sha256", secret).update(rawBody).digest("hex");
 
-    if (expected.length !== signature.length) {
-      return reply
-        .code(401)
-        .send(createProblemDetails(401, "Unauthorized", "Invalid webhook signature"));
-    }
-
-    if (!timingSafeEqual(Buffer.from(expected), Buffer.from(signature))) {
+    const expectedBuf = Buffer.from(expected, "utf8");
+    const signatureBuf = Buffer.from(signature, "utf8");
+    if (expectedBuf.length !== signatureBuf.length || !timingSafeEqual(expectedBuf, signatureBuf)) {
       return reply
         .code(401)
         .send(createProblemDetails(401, "Unauthorized", "Invalid webhook signature"));

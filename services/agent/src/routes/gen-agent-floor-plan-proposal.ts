@@ -234,7 +234,9 @@ export type ProposalToolResult =
 
 /** What the model is told: counts and table names, never a booking's guest. */
 function summaryForModel(output: ProposalToolResult) {
-  if (!("ok" in output)) return output;
+  if (typeof output !== "object" || output === null || !("ok" in output) || !output.proposal) {
+    return output;
+  }
   const { rows, blocked } = output.proposal;
   return {
     proposed: rows.length,

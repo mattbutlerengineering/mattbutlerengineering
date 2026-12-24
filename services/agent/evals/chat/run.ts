@@ -58,7 +58,9 @@ function parsePositiveBudget(flag: string, raw: string): number {
 
 function isRateLimitError(err: unknown): boolean {
   if (!(err instanceof Error)) return false;
-  return /429|RESOURCE_EXHAUSTED|rate[- ]limit|quota/i.test(err.message);
+  return /429|503|UNAVAILABLE|high demand|RESOURCE_EXHAUSTED|rate[- ]limit|quota/i.test(
+    err.message
+  );
 }
 
 async function withRateLimitRetry<T>(fn: () => Promise<T>): Promise<T> {
@@ -129,12 +131,18 @@ async function runLive(cases: readonly ChatEvalCase[], modelId: string): Promise
             await pace();
             paceWaitMs += Math.max(0, Date.now() - paceStartedAt);
           }
-          return {
-            activeTools: activeToolNames(
-              { page, incognito: c.context.incognito, autonomy: c.context.autonomy },
-              steps
-            ) as never,
-          };
+          const active = activeToolNames(
+            {
+              page,
+              incognito: c.context.incognito,
+              autonomy: c.context.autonomy,
+              hasVenue: Boolean(c.context.venueId),
+            },
+            steps
+          );
+          return active.length === 0
+            ? { toolChoice: "none" as const }
+            : { activeTools: active as never };
         },
       });
       latencyMs = Math.max(0, Date.now() - attemptStartedAt - paceWaitMs);

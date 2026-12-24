@@ -166,10 +166,14 @@ function normalizePoint(raw: unknown): TrendPoint | null {
 }
 
 function summarizeSeries(label: string, points: readonly TrendPoint[]): TrendSeries {
-  const measured = points.filter((point) => point.value !== null);
+  const isFiniteReading = (point: TrendPoint): point is TrendPoint & { readonly value: number } =>
+    point.value !== null && Number.isFinite(point.value);
+  const measured = points.filter(isFiniteReading);
 
   const toReading = (point: TrendPoint | undefined): TrendReading | null =>
-    point === undefined || point.value === null ? null : { date: point.date, value: point.value };
+    point === undefined || !isFiniteReading(point)
+      ? null
+      : { date: point.date, value: point.value };
 
   return {
     label,
@@ -203,7 +207,9 @@ export function alignLatestWithSnapshot(
   snapshotTimestamp: string | null,
   snapshotValue: number | null
 ): TrendSeries {
-  if (snapshotTimestamp === null || snapshotValue === null) return series;
+  if (snapshotTimestamp === null || snapshotValue === null || !Number.isFinite(snapshotValue)) {
+    return series;
+  }
   const day = snapshotTimestamp.slice(0, 10);
   if (!series.points.some((point) => point.date === day)) return series;
 

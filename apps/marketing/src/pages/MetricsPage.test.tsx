@@ -11,7 +11,11 @@ vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
   Card: ({ children, className }: any) => <div className={className}>{children}</div>,
   Badge: ({ children, variant }: any) => <span data-variant={variant}>{children}</span>,
   Heading: ({ children }: any) => <h2>{children}</h2>,
-  Text: ({ children, className }: any) => <span className={className}>{children}</span>,
+  Text: ({ children, className, role }: any) => (
+    <span className={className} role={role}>
+      {children}
+    </span>
+  ),
   Button: ({ children, onClick, "aria-expanded": expanded }: any) => (
     <button type="button" onClick={onClick} aria-expanded={expanded}>
       {children}
@@ -713,5 +717,76 @@ describe("MetricsPage", () => {
       expect(container.querySelector(".progressFill")).toHaveStyle({ width: "100%" });
       expect(container.querySelector(".levelBarFill")).toHaveStyle({ width: "0%" });
     });
+  });
+
+  it('announces load errors with role="alert"', async () => {
+    mockFetch.mockRejectedValue(new Error("Network error"));
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(/Error loading metrics.*Network error/);
+    });
+  });
+
+  it("renders an unverifiable behavioral gate with a neutral badge and em-dash instead of Fail or null", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ...MOCK_METRICS,
+        behavioralGates: [
+          {
+            level: 6,
+            name: "human-touch-ratio",
+            passed: false,
+            value: null,
+            threshold: 0.5,
+            unverifiable: true,
+          },
+          {
+            level: 5,
+            name: "auto-qa-tuning-history",
+            passed: false,
+            value: null,
+            threshold: 1,
+            unverifiable: true,
+          },
+        ],
+      }),
+    });
+    renderPage();
+
+    await screen.findByText("Current Level");
+    const badges = screen.getAllByText("Unverifiable");
+    expect(badges).toHaveLength(2);
+    for (const badge of badges) {
+      expect(badge).toHaveAttribute("data-variant", "neutral");
+    }
+    expect(screen.getByText("L6: — (threshold: 50.0%)")).toBeInTheDocument();
+    expect(screen.getByText("L5: — (threshold: 1)")).toBeInTheDocument();
+    expect(screen.queryByText(/null/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Fail")).not.toBeInTheDocument();
+  });
+
+  it("renders em-dash instead of NaN or Infinity for non-finite gate values and thresholds", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ...MOCK_METRICS,
+        behavioralGates: [
+          {
+            level: 3,
+            name: "ci-flake-rate",
+            passed: false,
+            value: Number.NaN,
+            threshold: Number.POSITIVE_INFINITY,
+          },
+        ],
+      }),
+    });
+    renderPage();
+
+    await screen.findByText("Current Level");
+    expect(screen.getByText("L3: — (threshold: —)")).toBeInTheDocument();
+    expect(screen.queryByText(/NaN|Infinity/)).not.toBeInTheDocument();
   });
 });
