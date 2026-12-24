@@ -64,7 +64,7 @@ const LAST_NAMES = [
   "Bauer",
   "Suzuki",
 ];
-const SOURCES = ["Direct", "Booking.com", "Expedia", "Go ibibo", "Make my Trip", "Agoda"];
+const SOURCES = ["Direct", "Booking.com", "Expedia", "Goibibo", "MakeMyTrip", "Agoda"];
 const ROOM_STATUSES: TapeChartRoomStatus[] = ["ready", "dirty", "outOfOrder", "occupied"];
 
 export function makeRooms(count = 30): TapeChartRoom[] {
