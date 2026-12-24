@@ -389,6 +389,30 @@ export interface FormattedCodeModeOutput {
 }
 
 /**
+ * Converts arbitrary sandbox values into JSON-safe structures before stringifying
+ * or wrapping in `mcpResult`: BigInts become strings and circular references become
+ * `"[Circular]"`, preventing uncaught `TypeError`s in `run_venue_query`.
+ */
+function toJsonSafe(value: unknown, seen = new WeakSet<object>()): unknown {
+  if (typeof value === "bigint") return value.toString();
+  if (value === null || typeof value !== "object") return value;
+  if (seen.has(value)) return "[Circular]";
+  seen.add(value);
+  try {
+    if (Array.isArray(value)) {
+      return value.map((item) => toJsonSafe(item, seen));
+    }
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      out[k] = toJsonSafe(v, seen);
+    }
+    return out;
+  } finally {
+    seen.delete(value);
+  }
+}
+
+/**
  * Caps a Code Mode result at `maxOutputBytes` (default 16 KB UTF-8, including
  * the `mcpResult` notice and random boundary markers) and wraps it with
  * `mcpResult` boundary escaping so untrusted guest notes cannot break out.
@@ -398,9 +422,10 @@ export function formatCodeModeOutput(
   maxOutputBytes: number = MAX_CODE_MODE_OUTPUT_BYTES,
   isError = false
 ): FormattedCodeModeOutput {
-  const rawJson = JSON.stringify(value ?? null) ?? "null";
+  const safeValue = toJsonSafe(value ?? null);
+  const rawJson = JSON.stringify(safeValue) ?? "null";
   const originalBytes = Buffer.byteLength(rawJson, "utf8");
-  const full = mcpResult(value ?? null, isError).content[0]?.text ?? "";
+  const full = mcpResult(safeValue, isError).content[0]?.text ?? "";
   if (Buffer.byteLength(full, "utf8") <= maxOutputBytes) {
     return { text: full, truncated: false, originalBytes };
   }

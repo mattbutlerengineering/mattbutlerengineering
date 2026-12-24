@@ -627,6 +627,11 @@ describe("availability chat tools (ADR-041 V2)", () => {
         tables: ["Patio 2", "3"],
       });
 
+      expect(api.tables.list).toHaveBeenCalledWith({
+        venueId: "v1",
+        limit: 100,
+        activeOnly: true,
+      });
       expect(api.availability.setTonight).toHaveBeenCalledWith("v1", {
         expectedVersion: 7,
         ruleId: expect.any(String),
