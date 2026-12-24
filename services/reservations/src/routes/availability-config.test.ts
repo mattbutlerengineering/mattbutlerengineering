@@ -283,6 +283,8 @@ describe("availability config routes (V2)", () => {
       ["to before from", "from=2026-11-06&to=2026-11-05"],
       ["more than 62 days", "from=2026-01-01&to=2026-03-15"],
       ["not a date", "from=2026-13-01&to=2026-11-05"],
+      ["calendar-impossible from date", "from=2026-02-31&to=2026-03-02"],
+      ["calendar-impossible to date", "from=2026-04-28&to=2026-04-31"],
     ])("400s for %s", async (_label, query) => {
       const res = await app.inject({ method: "GET", url: `${BASE}/days?${query}`, headers: ADMIN });
       expect(res.statusCode).toBe(400);
@@ -498,6 +500,18 @@ describe("availability config routes (V2)", () => {
       expect(svc.traceDay).not.toHaveBeenCalled();
     });
 
+    it("400s a calendar-impossible date", async () => {
+      for (const date of ["2026-02-31", "2026-04-31"]) {
+        const res = await get(`date=${date}&partySize=2`);
+        expect(res.statusCode).toBe(400);
+        expect(res.json()).toMatchObject({
+          status: 400,
+          detail: expect.stringContaining("real date"),
+        });
+      }
+      expect(svc.traceDay).not.toHaveBeenCalled();
+    });
+
     it("404s an unknown venue", async () => {
       svc.traceDay.mockResolvedValueOnce(null);
       expect((await get()).statusCode).toBe(404);
@@ -577,6 +591,16 @@ describe("availability config routes (V2)", () => {
     it("400s a time that does not exist on the venue's clock", async () => {
       svc.walkRequest.mockResolvedValueOnce({ kind: "nonexistent_time" });
       expect((await get()).statusCode).toBe(400);
+    });
+
+    it("400s a calendar-impossible date", async () => {
+      const res = await get("date=2026-02-31&time=19:00&partySize=4&channel=online");
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toMatchObject({
+        status: 400,
+        detail: expect.stringContaining("real date"),
+      });
+      expect(svc.walkRequest).not.toHaveBeenCalled();
     });
 
     it("404s an unknown venue", async () => {

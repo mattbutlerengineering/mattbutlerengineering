@@ -6,6 +6,7 @@ import {
   PutAvailabilityConfigV2BodySchema,
   availabilityConfigEndpoints,
   createProblemDetails,
+  isRealServiceDate,
   type AvailabilityConfigProblem,
 } from "@mbe/types";
 import { SCOPE_HORIZON_DAYS, addDays } from "@mbe/availability";
@@ -53,6 +54,17 @@ export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
     preValidation: requireAuth,
     handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId }) => {
       const { from, to } = request.query;
+      if (!isRealServiceDate(from) || !isRealServiceDate(to)) {
+        return reply
+          .code(400)
+          .send(
+            createProblemDetails(
+              400,
+              "Bad Request",
+              "`from` and `to` must be real dates, YYYY-MM-DD."
+            )
+          );
+      }
       if (to < from || addDays(from, AVAILABILITY_DAYS_MAX_RANGE - 1) < to) {
         return reply
           .code(400)
@@ -83,6 +95,13 @@ export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
     preValidation: requireAuth,
     handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId }) => {
       const { date, partySize } = request.query;
+      if (!isRealServiceDate(date)) {
+        return reply
+          .code(400)
+          .send(
+            createProblemDetails(400, "Bad Request", "`date` must be a real date, YYYY-MM-DD.")
+          );
+      }
       const now = new Date();
       if (addDays(now.toISOString().slice(0, 10), TRACE_MAX_DAYS_AHEAD) < date) {
         return reply
@@ -113,8 +132,16 @@ export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
     },
     preValidation: requireAuth,
     handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId }) => {
+      const query = request.query;
+      if (!isRealServiceDate(query.date)) {
+        return reply
+          .code(400)
+          .send(
+            createProblemDetails(400, "Bad Request", "`date` must be a real date, YYYY-MM-DD.")
+          );
+      }
       const now = new Date();
-      if (addDays(now.toISOString().slice(0, 10), TRACE_MAX_DAYS_AHEAD) < request.query.date) {
+      if (addDays(now.toISOString().slice(0, 10), TRACE_MAX_DAYS_AHEAD) < query.date) {
         return reply
           .code(400)
           .send(
@@ -125,7 +152,7 @@ export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
             )
           );
       }
-      const outcome = await availabilityConfigService.walkRequest(venueId, request.query, now);
+      const outcome = await availabilityConfigService.walkRequest(venueId, query, now);
       if (outcome.kind === "venue_not_found") {
         return reply.code(404).send(createProblemDetails(404, "Not Found", VENUE_NOT_FOUND));
       }
