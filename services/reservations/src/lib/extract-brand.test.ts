@@ -47,4 +47,20 @@ describe("extractBrand", () => {
   it("returns empty candidates, not an error, for a JS-rendered shell", () => {
     expect(extractBrand(fx("js-shell.html"), [])).toEqual({ colors: [], fonts: [], logos: [] });
   });
+
+  it("ignores malformed percent-encoding in Google Fonts links without throwing", () => {
+    const html = '<link href="https://fonts.googleapis.com/css2?family=Inter%ZZ&family=Lato">';
+    expect(extractBrand(html, []).fonts).toEqual(["Lato"]);
+  });
+
+  it("normalises negative HSL hues to match their positive equivalent", () => {
+    const neg = extractBrand("<html></html>", [":root{--primary:hsl(-30, 80%, 50%)}"]);
+    const pos = extractBrand("<html></html>", [":root{--primary:hsl(330, 80%, 50%)}"]);
+    expect(neg.colors[0]?.hex).toBe(pos.colors[0]?.hex);
+  });
+
+  it("ignores fully transparent rgba/hsla colors", () => {
+    const css = ":root{--primary:rgba(255, 0, 0, 0);--accent:hsla(120, 100%, 50%, 0)}";
+    expect(extractBrand("<html></html>", [css]).colors).toEqual([]);
+  });
 });
