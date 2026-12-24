@@ -67,6 +67,8 @@ Pull failed CI runs from the last 7 days on both `main` and PR branches. Group t
 
 Then cross-check every recurring cause against `.claude/rules/gotchas.md`. A failure that has now bitten twice or more and is NOT documented there is itself a finding. Fix its root cause per the protocol when you can; either way the gotchas entry goes in a PR per the protocol (it touches `.claude/rules/**`, so it is held with `needs-review`), and the retro links that PR (the transcript harvest that mines these, `/idea-to-prod:knowledge-base`, is local-only and does not load in this cloud session).
 
+Also run `node scripts/check-gotcha-staleness.mjs` (report-only; exits 0 even when zero `[pinned-by-test]` entries exist) and include its stale candidates (`[missing-path]` and `[pinned-by-test]`) in the Recurring causes section so entries already pinned by tests are retired regularly per `docs/gotchas-lifecycle.md`.
+
 ## Pass 5 — throughput direction
 
 Issues closed versus issues filed over the week: is the backlog shrinking or growing? Read `.metrics-data/process-metrics.jsonl`, `.metrics-data/queue-telemetry.jsonl`, and `.claude/improvement-loop/log.md` for trend where the data exists — but note these were only recreated on 2026-07-30, so early runs will have thin history. Prefer GitHub as the source of truth and say plainly when data is too thin to support a conclusion. Do not manufacture a trend from two points.

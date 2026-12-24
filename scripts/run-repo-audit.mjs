@@ -294,6 +294,7 @@ export const REPO_AUDIT_CHECKS = [
     args: ["scripts/check-observability-coverage.mjs"],
   },
   { name: "check-adr-index", command: "node", args: ["scripts/check-adr-index.mjs"] },
+  { name: "check-kb", command: "node", args: ["scripts/check-kb.mjs"] },
   {
     name: "check-visual-regression",
     command: "node",

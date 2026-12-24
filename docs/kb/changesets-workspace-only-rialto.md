@@ -1,7 +1,7 @@
 ---
 summary: Rialto is versioned workspace-only: non-dev edges to private pkgs or mixed changeset files fail changeset version.
 sources: scripts/check-changeset-tree.mjs, scripts/check-rialto-changeset.mjs, packages/rialto/package.json, .changeset/config.json
-verified: 91c83623b12938e6813cf4aa3ee9b2850216a1c4
+verified: c7a13a03b43c13b570e16d007287ffad9b871bc7
 related:
 ---
 
