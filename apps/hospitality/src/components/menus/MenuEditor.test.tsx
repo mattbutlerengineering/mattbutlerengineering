@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -331,5 +331,106 @@ describe("MenuEditor", () => {
     const results = await axe(container, { rules: { "color-contrast": { enabled: false } } });
 
     expect(results.violations).toEqual([]);
+  });
+
+  it("ignores synchronous double-submit in AddItemForm while creating a dish", async () => {
+    const resolvers: Array<(value: unknown) => void> = [];
+    api.createItem.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvers.push(resolve);
+        })
+    );
+    const user = userEvent.setup();
+    renderEditor();
+
+    const form = await screen.findByRole("form", { name: "Add a dish to Mains" });
+    await user.type(within(form).getByLabelText("Dish name"), "Steak");
+    await user.type(within(form).getByLabelText("Price (USD)"), "12.50");
+    const btn = within(form).getByRole("button", { name: "Add dish" });
+    act(() => {
+      btn.click();
+      btn.click();
+    });
+
+    await waitFor(() => expect(api.createItem.mock.calls.length).toBeGreaterThanOrEqual(1));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(api.createItem).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolvers[0]!(item("i99", "Steak", 1250));
+    });
+    await waitFor(() => expect(within(form).getByLabelText("Dish name")).toHaveValue(""));
+
+    await user.type(within(form).getByLabelText("Dish name"), "Fish");
+    await user.type(within(form).getByLabelText("Price (USD)"), "15.00");
+    await user.click(within(form).getByRole("button", { name: "Add dish" }));
+    await waitFor(() => expect(api.createItem).toHaveBeenCalledTimes(2));
+  });
+
+  it("ignores synchronous double-submit in AddSectionForm while creating a section", async () => {
+    const resolvers: Array<() => void> = [];
+    api.createSection.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolvers.push(resolve);
+        })
+    );
+    const user = userEvent.setup();
+    renderEditor();
+
+    const input = await screen.findByLabelText("Section name");
+    await user.type(input, "Desserts");
+    const btn = screen.getByRole("button", { name: "Add section" });
+    act(() => {
+      btn.click();
+      btn.click();
+    });
+
+    await waitFor(() => expect(api.createSection.mock.calls.length).toBeGreaterThanOrEqual(1));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(api.createSection).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolvers[0]!();
+    });
+    await waitFor(() => expect(screen.getByLabelText("Section name")).toHaveValue(""));
+
+    await user.type(screen.getByLabelText("Section name"), "Drinks");
+    await user.click(screen.getByRole("button", { name: "Add section" }));
+    await waitFor(() => expect(api.createSection).toHaveBeenCalledTimes(2));
+  });
+
+  it("ignores synchronous double-click while confirming section deletion", async () => {
+    const resolvers: Array<() => void> = [];
+    api.deleteSection.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolvers.push(resolve);
+        })
+    );
+    renderEditor();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Delete section Mains" }));
+    const confirmBtn = await screen.findByRole("button", { name: "Delete" });
+    act(() => {
+      confirmBtn.click();
+      confirmBtn.click();
+    });
+
+    await waitFor(() => expect(api.deleteSection.mock.calls.length).toBeGreaterThanOrEqual(1));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(api.deleteSection).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolvers[0]!();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete section Starters" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(api.deleteSection).toHaveBeenCalledTimes(2));
   });
 });
