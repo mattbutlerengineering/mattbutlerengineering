@@ -1,12 +1,13 @@
 import { useId } from "react";
 import { Button, PaperStamp, PaperTicket, Stack, Text } from "@mattbutlerengineering/rialto";
-import type { Reservation, PublicVenueConfig } from "@mbe/types";
+import type { Reservation, PublicVenueConfig, TimeSlot } from "@mbe/types";
 import { useTranslation } from "react-i18next";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { buildReservationIcs, downloadIcsFile } from "../../utils/ics.js";
 import { buildGoogleCalendarUrl, buildOutlookCalendarUrl } from "../../utils/calendarLinks.js";
 import { specialRequestsText } from "../../utils/reservation-display.js";
 import { PartyInviteCard } from "../manage-reservation/PartyInviteCard.js";
+import { TimeUpgradeCard } from "../manage-reservation/TimeUpgradeCard.js";
 import styles from "./ConfirmationView.module.css";
 
 export interface ConfirmationViewProps {
@@ -34,6 +35,10 @@ export interface ConfirmationViewProps {
    * has not been re-read yet. Hide the frozen CONFIRMED stamp until it has.
    */
   revalidating?: boolean;
+  /** Optional preferred venue-local time (`HH:mm`) from the booking search (#13119). */
+  preferredTime?: string | null;
+  /** Search result slots used to suggest earlier time-upgrade targets. */
+  candidateSlots?: readonly TimeSlot[];
 }
 
 /** Builds the .ics content and triggers a same-tab file download. */
@@ -57,6 +62,8 @@ export function ConfirmationView({
   venueConfig,
   venueTimezone,
   revalidating = false,
+  preferredTime = null,
+  candidateSlots,
 }: ConfirmationViewProps) {
   const specialRequestsId = useId();
   const requests = specialRequestsText(reservation.notes);
@@ -278,6 +285,19 @@ export function ConfirmationView({
             </a>
           </div>
         </div>
+      )}
+
+      {active && manageToken && venueConfig?.timeUpgradesEnabled === true && (
+        <TimeUpgradeCard
+          token={manageToken}
+          reservation={reservation}
+          ianaTimezone={venueTimezone ?? venueConfig.ianaTimezone}
+          currencyCode={depositCurrency ?? venueConfig.currencyCode}
+          fetchOnMount
+          preferredTime={preferredTime}
+          candidateSlots={candidateSlots}
+          showDecline
+        />
       )}
 
       {active && manageToken && <PartyInviteCard token={manageToken} />}

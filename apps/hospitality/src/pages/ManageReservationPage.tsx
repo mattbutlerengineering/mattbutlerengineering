@@ -15,6 +15,7 @@ import { PageHeader } from "../components/PageHeader.js";
 import { ChangeBookingDialog } from "../components/manage-reservation/ChangeBookingDialog.js";
 import { NightOfCard } from "../components/manage-reservation/NightOfCard.js";
 import { PartyInviteCard } from "../components/manage-reservation/PartyInviteCard.js";
+import { TimeUpgradeCard } from "../components/manage-reservation/TimeUpgradeCard.js";
 import { VenueCancelledCard } from "../components/manage-reservation/VenueCancelledCard.js";
 import { CancelReservationDialog } from "../components/timeline/CancelReservationDialog.js";
 import { evaluateCancellationQuote, withQuotedFeeNote } from "../hooks/useCancellationQuote.js";
@@ -337,24 +338,20 @@ function ManageReservationPageContent() {
               />
             )}
 
-            {data.timeUpgrade?.status === "moved" &&
-              reservation.status !== "CANCELLED" &&
-              !data.venueCancellation &&
-              data.timeUpgrade.originalStartTime !== reservation.startTime && (
-                <Card data-testid="manage-time-upgrade-notice">
-                  <Stack gap="xs" className={styles.cardInset}>
-                    <Text as="h2" variant="label">
-                      {t("timeUpgrades.guest.movedTitle")}
-                    </Text>
-                    <Text variant="body" color="secondary">
-                      {t("timeUpgrades.guest.movedDescription", {
-                        original: format.formatTime(data.timeUpgrade.originalStartTime),
-                        current: format.formatTime(reservation.startTime),
-                      })}
-                    </Text>
-                  </Stack>
-                </Card>
-              )}
+            {token && (
+              <TimeUpgradeCard
+                key={`time-upgrade-${token}`}
+                token={token}
+                reservation={reservation}
+                ianaTimezone={venue?.ianaTimezone ?? ""}
+                currencyCode={(deposit?.currency ?? currencyCode ?? "USD").toUpperCase()}
+                summary={data.timeUpgrade ?? null}
+                eligibility={data.timeUpgradeEligibility ?? null}
+                hasVenueCancellation={Boolean(data.venueCancellation)}
+                onRefresh={refetch}
+                now={now}
+              />
+            )}
 
             {isNightOf && venue && (
               <NightOfCard
