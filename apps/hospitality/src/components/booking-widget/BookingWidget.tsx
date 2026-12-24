@@ -1,13 +1,13 @@
 import { ExperiencePicker } from "../golden-hour/experience-picker.js";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import type { ReservationSource, TimeSlot } from "@mbe/types";
+import type { ClaimSlotAlertResponse, ReservationSource, TimeSlot } from "@mbe/types";
 import type { PublicTableMapTable } from "@mbe/api-client";
 import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
 import { Alert, Button, EmptyState, Steps, Text } from "@mattbutlerengineering/rialto";
 import type { StepItem } from "@mattbutlerengineering/rialto";
 import { quoteDeposit } from "@mbe/cancellation-policy";
-import { manageReservationUrl } from "../../lib/host-brand.js";
+import { manageReservationUrl, manageSlotAlertUrl } from "../../lib/host-brand.js";
 import { WidgetLocalePicker } from "./WidgetLocalePicker.js";
 import { DatePartySelector } from "./DatePartySelector";
 import { TimeSlotPicker } from "./TimeSlotPicker";
@@ -115,6 +115,11 @@ export interface BookingWidgetProps {
    * to hydrate the pre-held slot and advance directly to guest details.
    */
   slotAlertClaimToken?: string;
+  /**
+   * Already-claimed slot alert passed from ManageSlotAlertPage (#13122) so
+   * guest details hydrate without re-POSTing the non-idempotent claim endpoint.
+   */
+  claimedSlotAlert?: ClaimSlotAlertResponse;
 }
 
 const STEP_LABEL_KEYS = {
@@ -161,6 +166,7 @@ export function BookingWidget({
   waitlistClaimToken,
   bookingSource,
   slotAlertClaimToken,
+  claimedSlotAlert,
   prefill,
 }: BookingWidgetProps) {
   // API client - no auth token for public booking
@@ -187,6 +193,7 @@ export function BookingWidget({
     waitlistClaimToken,
     bookingSource,
     slotAlertClaimToken,
+    claimedSlotAlert,
     prefill,
   });
 
@@ -693,9 +700,19 @@ export function BookingWidget({
             ),
           })}
           action={
-            <Button variant="primary" type="button" onClick={actions.resetFlow}>
-              {t("bookingWidget.slotAlert.browseOtherDates")}
-            </Button>
+            <div className={styles.slotAlertConfirmActions}>
+              {venueSlug && data.slotAlertResult.manageToken && (
+                <a
+                  className={styles.slotAlertManageLink}
+                  href={manageSlotAlertUrl(venueSlug, data.slotAlertResult.manageToken)}
+                >
+                  {t("bookingWidget.slotAlert.manageLink")}
+                </a>
+              )}
+              <Button variant="primary" type="button" onClick={actions.resetFlow}>
+                {t("bookingWidget.slotAlert.browseOtherDates")}
+              </Button>
+            </div>
           }
         />
       )}

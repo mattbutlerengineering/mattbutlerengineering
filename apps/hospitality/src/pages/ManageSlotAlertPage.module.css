@@ -1,0 +1,12 @@
+.page {
+  display: flex;
+  justify-content: center;
+  min-block-size: 100dvh;
+  padding-block: var(--rialto-space-xl);
+  padding-inline: var(--rialto-space-md);
+}
+
+.content {
+  width: 100%;
+  max-width: 600px;
+}

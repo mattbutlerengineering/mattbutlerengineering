@@ -13,6 +13,7 @@ import type {
   PublicMemberStatus,
   CreateSlotAlertBody,
   SlotAlertResponse,
+  SlotAlertStatusView,
   ClaimSlotAlertResponse,
 } from "@mbe/types";
 import type { EventRequestBody, EventRequestResult } from "@mbe/types/schemas";
@@ -27,6 +28,7 @@ import {
   PublicMemberStatusSchema,
   EventRequestResultSchema,
   SlotAlertResponseSchema,
+  SlotAlertStatusViewSchema,
   ClaimSlotAlertResponseSchema,
 } from "@mbe/types";
 import { z } from "zod";
@@ -167,6 +169,46 @@ export class PublicVenueClient {
       { claimToken },
       ClaimSlotAlertResponseSchema
     );
+  }
+
+  /** Read a slot alert's non-PII status using its signed manage token (#13122, #13626). */
+  async slotAlertStatus(slug: string, manageToken: string): Promise<SlotAlertStatusView> {
+    const response = await this.client.request(
+      `/public/v1/venues/${slug}/slot-alerts/status`,
+      {
+        method: "GET",
+        headers: { Authorization: `Bearer ${manageToken}` },
+      },
+      z.object({ data: SlotAlertStatusViewSchema })
+    );
+    return response.data;
+  }
+
+  /** Decline an offered slot alert using its signed manage token and cascade the slot (#13122, #13626). */
+  async declineSlotAlert(slug: string, manageToken: string): Promise<SlotAlertStatusView> {
+    const response = await this.client.request(
+      `/public/v1/venues/${slug}/slot-alerts/decline`,
+      {
+        method: "POST",
+        body: JSON.stringify({}),
+        headers: { Authorization: `Bearer ${manageToken}` },
+      },
+      z.object({ data: SlotAlertStatusViewSchema })
+    );
+    return response.data;
+  }
+
+  /** Cancel a slot alert using its signed manage token (#13122, #13626). */
+  async cancelSlotAlert(slug: string, manageToken: string): Promise<SlotAlertStatusView> {
+    const response = await this.client.request(
+      `/public/v1/venues/${slug}/slot-alerts/cancel`,
+      {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${manageToken}` },
+      },
+      z.object({ data: SlotAlertStatusViewSchema })
+    );
+    return response.data;
   }
 
   /**

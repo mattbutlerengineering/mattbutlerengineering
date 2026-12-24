@@ -72,6 +72,15 @@ export function manageReservationUrl(
   return `${appUrl("/reservations/manage", location)}?token=${encodeURIComponent(token)}`;
 }
 
+/** The guest self-service future-opening request page (route "slot-alerts/manage") (#13122). */
+export function manageSlotAlertUrl(
+  venueSlug: string,
+  token: string,
+  location: Pick<Location, "origin" | "hostname"> = window.location
+): string {
+  return `${appUrl("/slot-alerts/manage", location)}?venue=${encodeURIComponent(venueSlug)}&token=${encodeURIComponent(token)}`;
+}
+
 const LEGACY_BASE = "/hospitality";
 
 /**

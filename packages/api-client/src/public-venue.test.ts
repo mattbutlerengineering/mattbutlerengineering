@@ -395,3 +395,67 @@ describe("PublicVenueClient.claimSlotAlert", () => {
     expect((err as ApiClientError).statusCode).toBe(410);
   });
 });
+
+describe("PublicVenueClient slot-alert manage token endpoints (#13122)", () => {
+  beforeEach(() => {
+    mockFetch.mockReset();
+  });
+
+  const statusView = {
+    id: "alert-1",
+    date: "2026-07-18",
+    windowStartMin: 1140,
+    windowEndMin: 1260,
+    partySize: 2,
+    status: "WAITING" as const,
+    notifiedAt: null,
+    expiresAt: null,
+    declinedAt: null,
+    createdAt: "2026-07-10T12:00:00.000Z",
+  };
+
+  it("slotAlertStatus sends GET with Bearer token and validates SlotAlertStatusView", async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: statusView }));
+
+    const result = await makeClient().slotAlertStatus("the-oak-table", "mgr-tok-1");
+
+    const [url, options] = mockFetch.mock.calls[0]!;
+    expect(url).toBe("https://api.test.com/public/v1/venues/the-oak-table/slot-alerts/status");
+    expect(options?.method).toBe("GET");
+    expect((options?.headers as Record<string, string>)?.Authorization).toBe("Bearer mgr-tok-1");
+    expect(result).toEqual(statusView);
+  });
+
+  it("declineSlotAlert sends POST with Bearer token and returns updated status", async () => {
+    const declined = {
+      ...statusView,
+      status: "CANCELLED" as const,
+      declinedAt: "2026-07-10T12:05:00.000Z",
+    };
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: declined }));
+
+    const result = await makeClient().declineSlotAlert("the-oak-table", "mgr-tok-1");
+
+    const [url, options] = mockFetch.mock.calls[0]!;
+    expect(url).toBe("https://api.test.com/public/v1/venues/the-oak-table/slot-alerts/decline");
+    expect(options?.method).toBe("POST");
+    expect((options?.headers as Record<string, string>)?.Authorization).toBe("Bearer mgr-tok-1");
+    expect(result).toEqual(declined);
+  });
+
+  it("cancelSlotAlert sends DELETE with Bearer token and returns updated status", async () => {
+    const cancelled = {
+      ...statusView,
+      status: "CANCELLED" as const,
+    };
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: cancelled }));
+
+    const result = await makeClient().cancelSlotAlert("the-oak-table", "mgr-tok-1");
+
+    const [url, options] = mockFetch.mock.calls[0]!;
+    expect(url).toBe("https://api.test.com/public/v1/venues/the-oak-table/slot-alerts/cancel");
+    expect(options?.method).toBe("DELETE");
+    expect((options?.headers as Record<string, string>)?.Authorization).toBe("Bearer mgr-tok-1");
+    expect(result).toEqual(cancelled);
+  });
+});
