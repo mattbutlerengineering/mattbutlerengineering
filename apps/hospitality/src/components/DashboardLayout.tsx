@@ -64,6 +64,7 @@ import { PageIdentityScope } from "../resource-identity/PageIdentityScope.js";
 import { resourceForPath } from "../resource-identity/resource-for-path.js";
 import { conceptForPath } from "../resource-identity/concept-for-path.js";
 import { UtilityIcon } from "../resource-identity/UtilityIcon.js";
+import { ResourceChip } from "../resource-identity/ResourceChip.js";
 import { chatResourceIcon } from "../resource-identity/chat-resource-icon.js";
 import styles from "./DashboardLayout.module.css";
 
@@ -611,6 +612,12 @@ function DashboardLayoutInner() {
                 onFeedback={sendChatFeedback}
                 onUndo={onChatUndo}
                 resourceIcon={chatResourceIcon}
+                headerIcon={<ResourceChip resource="chat" size={24} />}
+                headerTitle={t("chat.title")}
+                welcome={{
+                  title: t("chat.welcome.title"),
+                  description: t("chat.welcome.description"),
+                }}
                 onNavigate={onChatNavigate}
                 voiceInput
                 handoffDraft={chatHandoffDraft}

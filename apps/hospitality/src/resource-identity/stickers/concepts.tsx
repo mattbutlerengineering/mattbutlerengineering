@@ -134,22 +134,23 @@ export function EventsSticker(): ReactElement {
   );
 }
 
-/** Two speech bubbles: ours with three dots, and the reply overlapping it. */
+/** An agentic speech bubble carrying a 4-point spark motif and a small companion spark. */
 export function ChatSticker(): ReactElement {
   return (
     <>
       <path
         className={tone("own")}
-        d="M10 5h19a6 6 0 0 1 6 6v10a6 6 0 0 1-6 6H17.500l-7.500 7V27a6 6 0 0 1-6-6V11a6 6 0 0 1 6-6z"
+        d="M11 9h22a7 7 0 0 1 7 7v12a7 7 0 0 1-7 7H19.500l-8 7.500V35H11a7 7 0 0 1-7-7V16a7 7 0 0 1 7-7z"
       />
-      <circle className={tone("ink", "bare")} cx="13.500" cy="16" r="2" />
-      <circle className={tone("ink", "bare")} cx="19.500" cy="16" r="2" />
-      <circle className={tone("ink", "bare")} cx="25.500" cy="16" r="2" />
+      <path className={tone("shine")} d="M9.500 17.500a4 4 0 0 1 3.500-4" />
       <path
-        className={tone("orange")}
-        d="M30 24h10a5 5 0 0 1 5 5v6a5 5 0 0 1-5 5h-1v5l-6-5h-3a5 5 0 0 1-5-5v-6a5 5 0 0 1 5-5z"
+        className={tone("orange", "thin")}
+        d="M22 12.500Q23.800 20.200 31.500 22Q23.800 23.800 22 31.500Q20.200 23.800 12.500 22Q20.200 20.200 22 12.500z"
       />
-      <path className={tone("line", "thin")} d="M30 30h10M30 34.500h6" />
+      <path
+        className={tone("orange", "thin")}
+        d="M39 4.500Q40.100 8.400 44 9.500Q40.100 10.600 39 14.500Q37.900 10.600 34 9.500Q37.900 8.400 39 4.500z"
+      />
     </>
   );
 }

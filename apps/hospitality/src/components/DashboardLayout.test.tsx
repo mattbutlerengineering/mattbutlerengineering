@@ -107,6 +107,9 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     open?: boolean;
     onUndo?: (actionId: string) => Promise<void>;
     resourceIcon?: (action: { toolName: string }) => React.ReactNode;
+    headerIcon?: React.ReactNode;
+    headerTitle?: string;
+    welcome?: { title?: string; description?: string };
     contextLabel?: string;
     screenContext?: Readonly<Record<string, unknown>>;
   }) => (
@@ -114,9 +117,12 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       data-testid="chat-panel"
       data-open={String(props.open)}
       data-has-undo={String(typeof props.onUndo === "function")}
+      data-header-title={props.headerTitle ?? ""}
+      data-welcome={props.welcome ? JSON.stringify(props.welcome) : ""}
       data-context-label={props.contextLabel ?? ""}
       data-screen-context={props.screenContext ? JSON.stringify(props.screenContext) : ""}
     >
+      <div data-testid="chat-header-icon">{props.headerIcon}</div>
       {props.resourceIcon?.({ toolName: "create_reservation" })}
       <button onClick={props.onClose}>Close chat</button>
       Chat Panel Content
@@ -710,6 +716,21 @@ describe("DashboardLayout", () => {
     expect(wrapper).not.toBeNull();
     expect(wrapper.style.zIndex).toBeTruthy();
     expect(screen.getByTestId("chat-panel")).toHaveAttribute("data-has-undo", "true");
+    expect(screen.getByTestId("chat-panel")).toHaveAttribute("data-header-title", "Chat");
+    const headerIcon = screen
+      .getByTestId("chat-header-icon")
+      .querySelector('svg[data-resource="chat"]');
+    expect(headerIcon).not.toBeNull();
+    expect(headerIcon?.getAttribute("width")).toBe("24");
+    const welcome = JSON.parse(
+      screen.getByTestId("chat-panel").getAttribute("data-welcome") || "{}"
+    ) as { title?: string; description?: string };
+    expect(welcome.title).toBeTruthy();
+    expect(welcome.description).toMatch(/reservations/i);
+    expect(welcome.description).toMatch(/tables/i);
+    expect(welcome.description).toMatch(/floor/i);
+    expect(welcome.description).toMatch(/hours/i);
+    expect(welcome.description).toMatch(/guests/i);
   });
 
   describe("session refresh banner", () => {

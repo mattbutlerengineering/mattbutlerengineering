@@ -2364,6 +2364,10 @@
   },
   "chat": {
     "title": "Clavardage",
+    "welcome": {
+      "title": "Comment puis-je vous aider ce soir?",
+      "description": "Posez une question sur les réservations, les tables, la salle, les horaires ou les clients, et confirmez chaque changement avant de l’enregistrer."
+    },
     "tools": {
       "reservations": "Vérification des réservations",
       "availability": "Vérification des disponibilités",

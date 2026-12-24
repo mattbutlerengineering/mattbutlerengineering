@@ -52,6 +52,9 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     requestContext,
     suggestions,
     resourceIcon,
+    headerIcon,
+    headerTitle,
+    welcome,
     storageKey,
     remote: storedCopy,
     describeTool,
@@ -62,6 +65,9 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     requestContext?: Record<string, unknown>;
     suggestions?: readonly string[];
     resourceIcon?: (action: { toolName: string }) => React.ReactNode;
+    headerIcon?: React.ReactNode;
+    headerTitle?: string;
+    welcome?: { title?: string; description?: string };
     storageKey?: string;
     remote?: unknown;
     describeTool?: (toolName: string) => string;
@@ -73,11 +79,14 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       data-has-registry={String(Boolean(registry))}
       data-request-context={JSON.stringify(requestContext)}
       data-suggestions={JSON.stringify(suggestions)}
+      data-header-title={headerTitle ?? ""}
+      data-welcome={welcome ? JSON.stringify(welcome) : ""}
       data-storage-key={storageKey}
       data-has-remote={String(storedCopy === remote)}
       data-has-undo={String(onUndo === mockOnUndo)}
       data-tool-label={describeTool?.("list_today_reservations")}
     >
+      <div data-testid="chat-header-icon">{headerIcon}</div>
       Chat Panel
       {resourceIcon?.({ toolName: "create_reservation" })}
     </div>
@@ -228,5 +237,29 @@ describe("ChatPage", () => {
     );
 
     expect(screen.getByTestId("chat-panel")).toHaveAttribute("data-has-undo", "true");
+  });
+
+  it("passes the matching chat sticker, title, and hospitality welcome copy (#13630)", () => {
+    render(
+      <MemoryRouter>
+        <ChatPage />
+      </MemoryRouter>
+    );
+
+    const panel = screen.getByTestId("chat-panel");
+    expect(panel).toHaveAttribute("data-header-title", "Chat");
+    expect(
+      screen.getByTestId("chat-header-icon").querySelector('svg[data-resource="chat"]')
+    ).not.toBeNull();
+    const welcome = JSON.parse(panel.getAttribute("data-welcome") || "{}") as {
+      title?: string;
+      description?: string;
+    };
+    expect(welcome.title).toBeTruthy();
+    expect(welcome.description).toMatch(/reservations/i);
+    expect(welcome.description).toMatch(/tables/i);
+    expect(welcome.description).toMatch(/floor/i);
+    expect(welcome.description).toMatch(/hours/i);
+    expect(welcome.description).toMatch(/guests/i);
   });
 });

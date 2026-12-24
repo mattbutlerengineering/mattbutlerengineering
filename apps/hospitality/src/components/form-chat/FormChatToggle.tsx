@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Button } from "@mattbutlerengineering/rialto";
+import { ChipBeside } from "../../resource-identity/ChipBeside.js";
 import type { FormChat } from "./useFormChat.js";
 
 /** The "Fill with chat" button for a form's header. Renders nothing when the chat is unavailable. */
@@ -24,7 +25,9 @@ export function FormChatToggle({ chat }: { chat: FormChat }) {
       }
       onClick={toggle}
     >
-      {t("formChat.toggle")}
+      <ChipBeside resource="chat" size={20}>
+        {t("formChat.toggle")}
+      </ChipBeside>
     </Button>
   );
 }

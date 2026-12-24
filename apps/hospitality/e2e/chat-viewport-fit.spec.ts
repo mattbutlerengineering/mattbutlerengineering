@@ -60,4 +60,73 @@ test.describe("Chat page viewport fit", () => {
 
     await expect.poll(() => fit(input)).toEqual(FITS);
   });
+
+  test("the 375px drawer header keeps icon, title, status, and close button unclipped", async ({
+    mockedPage: page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("timeline");
+    await page.getByRole("button", { name: "Chat", exact: true }).click();
+    const drawer = page.getByRole("dialog", { name: "Chat" });
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByTestId("resource-sticker-chat")).toHaveCount(1);
+
+    const metrics = await drawer.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const closeBtn = el.querySelector('button[aria-label="Close"]');
+      const closeBox = closeBtn?.getBoundingClientRect();
+      return {
+        drawerOverflow: el.scrollWidth - el.clientWidth,
+        pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        closeVisible: Boolean(
+          closeBox && closeBox.left >= box.left && closeBox.right <= box.right + 1
+        ),
+      };
+    });
+    expect(metrics).toEqual({ drawerOverflow: 0, pageOverflow: 0, closeVisible: true });
+  });
+
+  test("toggling incognito keeps the matching chat icon and shows Incognito state", async ({
+    mockedPage: page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("timeline");
+    await page.getByRole("button", { name: "Chat", exact: true }).click();
+    const drawer = page.getByRole("dialog", { name: "Chat" });
+    await expect(drawer.getByTestId("resource-sticker-chat")).toHaveCount(1);
+
+    await drawer.getByRole("button", { name: "Incognito" }).click();
+    await expect(drawer.getByTestId("resource-sticker-chat")).toHaveCount(1);
+    await expect(drawer.getByRole("button", { name: "Incognito" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    // Header status span + toggle button both read exact "Incognito".
+    await expect(drawer.getByText("Incognito", { exact: true })).toHaveCount(2);
+  });
+
+  test("runs zero continuous animations under prefers-reduced-motion: reduce", async ({
+    mockedPage: page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("chat");
+    await expect(page.getByRole("textbox", { name: "Chat input" })).toBeVisible();
+    const pageInfinite = await page.evaluate(
+      () =>
+        document.getAnimations().filter((a) => a.effect?.getTiming().iterations === Infinity).length
+    );
+    expect(pageInfinite).toBe(0);
+
+    await page.goto("timeline");
+    await page.getByRole("button", { name: "Chat", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Chat" })).toBeVisible();
+    const drawerInfinite = await page.evaluate(
+      () =>
+        document.getAnimations().filter((a) => a.effect?.getTiming().iterations === Infinity).length
+    );
+    expect(drawerInfinite).toBe(0);
+  });
 });
