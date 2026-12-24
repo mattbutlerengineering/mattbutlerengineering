@@ -35,6 +35,12 @@ export interface DepositQuoteConfig {
 export function quoteDeposit(config: DepositQuoteConfig, partySize: number): number {
   const amountCents = config.amountCents ?? 0;
 
+  if (!Number.isFinite(amountCents)) {
+    throw new Error(`Invalid deposit config: amountCents must be finite (got ${amountCents})`);
+  }
+  if (!Number.isFinite(partySize)) {
+    throw new Error(`Invalid partySize: must be finite (got ${partySize})`);
+  }
   if (amountCents < 0) {
     throw new Error(`Invalid deposit config: amountCents cannot be negative (got ${amountCents})`);
   }
@@ -43,7 +49,11 @@ export function quoteDeposit(config: DepositQuoteConfig, partySize: number): num
   }
 
   if (config.depositType === "per_person") {
-    return amountCents * partySize;
+    const total = amountCents * partySize;
+    if (!Number.isFinite(total)) {
+      throw new Error(`Invalid deposit quote: result must be finite (got ${total})`);
+    }
+    return total;
   }
   return amountCents;
 }
