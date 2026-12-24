@@ -67,6 +67,16 @@ export interface TimelineStatusMessages {
   readonly error: string;
 }
 
+/** AgentMark accessible status words for each state. */
+export interface AgentMarkStatusMessages {
+  readonly idle: string;
+  readonly thinking: string;
+  readonly working: string;
+  readonly streaming: string;
+  readonly awaiting: string;
+  readonly incognito: string;
+}
+
 /**
  * Every user-visible string Rialto renders by itself, as one typed dictionary
  * (ADR-028). en-US is the inline default; other locales ship as their own
@@ -399,6 +409,8 @@ export interface RialtoMessages {
   readonly chatFeedbackFailed: string;
   /** AgentLabel badge text. */
   readonly agentLabel: string;
+  /** AgentMark accessible status label for each state. */
+  readonly agentState: AgentMarkStatusMessages;
   /** AgentLabel button name, given the badge text. */
   readonly agentLabelButton: (label: string) => string;
   /** AgentLabel popover title. */
@@ -751,6 +763,14 @@ export const enUS: RialtoMessages = {
   chatFeedbackSent: "Comment sent",
   chatFeedbackFailed: "Your rating was not saved. Try again.",
   agentLabel: "AI",
+  agentState: {
+    idle: "Ready",
+    thinking: "Thinking",
+    working: "Working",
+    streaming: "Responding",
+    awaiting: "Needs confirmation",
+    incognito: "Incognito",
+  },
   agentLabelButton: (label) => `${label}: what the agent did`,
   agentLabelTitle: "What the agent did",
   agentLabelDataUsed: "Data it used",
