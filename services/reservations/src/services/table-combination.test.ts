@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { Prisma } from "../generated/prisma/index.js";
 
 const mockTx = {
+  $queryRaw: vi.fn().mockResolvedValue([{ id: "comb-1" }]),
   table: { count: vi.fn() },
   tableCombination: {
     findFirst: vi.fn(),
@@ -147,6 +148,7 @@ describe("tableCombinationService", () => {
   });
 
   it("rejects foreign-venue tableIds on update", async () => {
+    mockTx.$queryRaw.mockResolvedValueOnce([{ id: "comb-1" }]);
     mockTx.tableCombination.findFirst.mockResolvedValueOnce(ROW);
     mockTx.table.count.mockResolvedValueOnce(1);
     const res = await tableCombinationService.update("venue-1", "comb-1", {
@@ -154,6 +156,58 @@ describe("tableCombinationService", () => {
     });
     expect(res).toEqual({ ok: false, error: "tables_not_found" });
     expect(mockTx.tableCombinationMember.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("locks the table combination row FOR UPDATE before reading or mutating on update (#13468)", async () => {
+    const callOrder: string[] = [];
+    mockTx.$queryRaw.mockImplementationOnce(async () => {
+      callOrder.push("lock");
+      return [{ id: "comb-1" }];
+    });
+    mockTx.tableCombination.findFirst.mockImplementationOnce(async () => {
+      callOrder.push("findFirst");
+      return ROW;
+    });
+    mockTx.table.count.mockResolvedValueOnce(2);
+    mockTx.tableCombinationMember.deleteMany.mockImplementationOnce(async () => {
+      callOrder.push("deleteMany");
+      return { count: 2 };
+    });
+    mockTx.tableCombinationMember.createMany.mockImplementationOnce(async () => {
+      callOrder.push("createMany");
+      return { count: 2 };
+    });
+    mockTx.tableCombination.update.mockImplementationOnce(async () => {
+      callOrder.push("update");
+      return { ...ROW, members: [{ tableId: "t1" }, { tableId: "t3" }] };
+    });
+
+    const res = await tableCombinationService.update("venue-1", "comb-1", {
+      tableIds: ["t3", "t1"],
+    });
+
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.combination.tableIds).toEqual(["t1", "t3"]);
+    }
+    expect(mockTx.$queryRaw).toHaveBeenCalledTimes(1);
+    const [sqlStrings, ...values] = mockTx.$queryRaw.mock.calls[0]!;
+    expect(sqlStrings.join("?")).toContain('"table_combinations"');
+    expect(sqlStrings.join("?")).toContain("FOR UPDATE");
+    expect(values).toEqual(["comb-1", "venue-1"]);
+    expect(callOrder).toEqual(["lock", "findFirst", "deleteMany", "createMany", "update"]);
+  });
+
+  it("returns not_found immediately when the row lock finds no matching combination", async () => {
+    mockTx.$queryRaw.mockResolvedValueOnce([]);
+    const res = await tableCombinationService.update("venue-1", "missing", {
+      tableIds: ["t1", "t2"],
+    });
+    expect(res).toEqual({ ok: false, error: "not_found" });
+    expect(mockTx.tableCombination.findFirst).not.toHaveBeenCalled();
+    expect(mockTx.table.count).not.toHaveBeenCalled();
+    expect(mockTx.tableCombinationMember.deleteMany).not.toHaveBeenCalled();
+    expect(mockTx.tableCombination.update).not.toHaveBeenCalled();
   });
 
   it("deletes a venue combination and returns false when missing", async () => {
