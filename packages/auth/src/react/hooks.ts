@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth as useOIDCAuth } from "react-oidc-context";
 import type { AuthUser, JWTPayload } from "../types/index.js";
 import { deriveReturnTo } from "./return-to.js";
@@ -109,6 +109,52 @@ export function useStaleSession() {
       expiresAt !== undefined && auth.user?.expired === true ? now - expiresAt * 1000 : undefined,
     clearSession: () => auth.removeUser(),
   };
+}
+
+/** Return shape of {@link useSessionTiming}. */
+export interface SessionTimingState {
+  /** Access token expiry in epoch seconds (updated on every silent renew), or undefined when absent/invalid. */
+  expiresAt: number | undefined;
+  /** Access token issue time (`iat` claim) in epoch seconds when decodable from a JWT, otherwise undefined. */
+  issuedAt: number | undefined;
+}
+
+function readJwtIssuedAt(token: string | undefined): number | undefined {
+  if (!token) return undefined;
+  const parts = token.split(".");
+  if (parts.length !== 3 || !parts[1]) return undefined;
+  try {
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+    const binary = atob(padded);
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    const payload: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    if (typeof payload !== "object" || payload === null) return undefined;
+    const iat = (payload as Record<string, unknown>).iat;
+    return typeof iat === "number" && Number.isFinite(iat) ? iat : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Live access-token timing for UI countdowns and lifetime meters.
+ *
+ * Reads `expiresAt` from `oidc-client-ts`'s `user.expires_at` (updated on every
+ * `userLoaded` / silent renew even when the ID token's `profile.exp` is stale)
+ * and derives `issuedAt` from the active access token's `iat` claim when it is
+ * a decodable JWT (returning `undefined` for opaque tokens). Separate from
+ * {@link useAuth} so that hook's widely-mocked return shape is unchanged.
+ */
+export function useSessionTiming(): SessionTimingState {
+  const auth = useOIDCAuth();
+  const rawExpiresAt = auth.user?.expires_at;
+  const expiresAt =
+    typeof rawExpiresAt === "number" && Number.isFinite(rawExpiresAt) ? rawExpiresAt : undefined;
+  const accessToken = auth.user?.access_token;
+  const issuedAt = useMemo(() => readJwtIssuedAt(accessToken), [accessToken]);
+
+  return { expiresAt, issuedAt };
 }
 
 /** Return shape of {@link useAccessToken}. */

@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { useAuth } from "@mbe/auth/react";
+import { useAuth, useSessionTiming } from "@mbe/auth/react";
 import {
   Alert,
   Avatar,
@@ -31,7 +31,6 @@ import { setArrivalChimeMuted } from "../lib/arrival-chime.js";
 import { useCurrentUser, useUpdateCurrentUser } from "../hooks/useUsers.js";
 import {
   computeElapsedPercent,
-  readEpochClaim,
   useSessionClock,
   type SessionPhase,
 } from "../hooks/useSessionClock.js";
@@ -129,15 +128,17 @@ export function ProfilePage() {
   const { t } = useTranslation();
   const { toast } = useToast();
   const arrivalChimeMuted = useArrivalChimeMuted();
-  const { user: authUser } = useAuth();
-  // Session timing comes from the token claims @mbe/auth/react surfaces via
-  // `user.raw` (`exp`/`iat`, epoch seconds). react-oidc-context's access-token
-  // `expires_at` isn't reachable here without adding a direct dependency on
-  // it, and claims are treated as untrusted data — anything malformed simply
-  // yields the panel's empty state.
-  const sessionExpiresAt = readEpochClaim(authUser?.raw, "exp");
-  const sessionIssuedAt = readEpochClaim(authUser?.raw, "iat");
+  const { user: authUser, isAuthenticated, isRefreshing, sessionExpired } = useAuth();
+  const { expiresAt: sessionExpiresAt, issuedAt: sessionIssuedAt } = useSessionTiming();
   const sessionClock = useSessionClock(sessionExpiresAt);
+  const displayedSessionPhase: SessionPhase | null = (() => {
+    if (sessionClock.phase === null) return null;
+    if (isRefreshing) return "refresh-window";
+    if (sessionClock.phase === "expired" && isAuthenticated && !sessionExpired) {
+      return null;
+    }
+    return sessionClock.phase;
+  })();
   const sessionElapsedPercent = computeElapsedPercent(
     sessionIssuedAt,
     sessionExpiresAt,
@@ -313,14 +314,14 @@ export function ProfilePage() {
               {t("profile.session.title")}
             </Text>
           </div>
-          {sessionClock.phase === null ? (
+          {displayedSessionPhase === null || sessionClock.remainingMs === null ? (
             <Text variant="caption" color="secondary">
               {t("profile.session.none")}
             </Text>
           ) : (
             <SessionCluster
               remainingMs={sessionClock.remainingMs}
-              phase={sessionClock.phase}
+              phase={displayedSessionPhase}
               elapsedPercent={sessionElapsedPercent}
             />
           )}

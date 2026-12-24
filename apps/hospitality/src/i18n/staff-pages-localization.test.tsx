@@ -25,7 +25,15 @@ const USER = {
 };
 
 vi.mock("@mbe/auth/react", () => ({
-  useAuth: () => ({ user: { raw: {} }, isLoading: false, signOut: vi.fn() }),
+  useAuth: () => ({
+    user: { raw: {} },
+    isLoading: false,
+    isAuthenticated: true,
+    isRefreshing: false,
+    sessionExpired: false,
+    signOut: vi.fn(),
+  }),
+  useSessionTiming: () => ({ expiresAt: undefined, issuedAt: undefined }),
 }));
 const CURRENT_USER = { data: USER, isLoading: false, error: null, refetch: vi.fn() };
 const USERS = {
