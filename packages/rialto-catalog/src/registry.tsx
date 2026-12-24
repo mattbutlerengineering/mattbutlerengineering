@@ -1241,7 +1241,7 @@ export const { registry, handlers, executeAction } = defineRegistry(catalog, {
       },
 
       Stat: ({ props }: { props: unknown }) => {
-        const p = props as Pick<StatProps, "label" | "trend" | "size"> & {
+        const p = props as Pick<StatProps, "label" | "trend" | "size" | "announce"> & {
           value: string | number;
           delta?: string | number;
         };
@@ -1252,6 +1252,7 @@ export const { registry, handlers, executeAction } = defineRegistry(catalog, {
             delta={p.delta === undefined ? undefined : String(p.delta)}
             trend={p.trend}
             size={p.size}
+            announce={p.announce}
           />
         );
       },

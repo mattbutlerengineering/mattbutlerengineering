@@ -7212,6 +7212,12 @@
             "md",
             "sm"
           ]
+        },
+        {
+          "name": "announce",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Announce value and delta changes to screen readers in a polite live region. Off by default so static dashboard cards stay silent."
         }
       ],
       "slots": [

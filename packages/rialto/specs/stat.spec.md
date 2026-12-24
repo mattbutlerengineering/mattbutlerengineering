@@ -55,13 +55,14 @@ Stat (div, role="group", aria-label={label})
 
 > See `registry.json` for authoritative prop types.
 
-| Prop    | Type                          | Default     | Required | Description                           |
-| ------- | ----------------------------- | ----------- | -------- | ------------------------------------- |
-| `value` | `ReactNode`                   | —           | Yes      | The metric value (e.g. `"1:25.410"`)  |
-| `label` | `string`                      | —           | Yes      | Descriptive label (e.g. `"Lap Time"`) |
-| `delta` | `string`                      | `undefined` | No       | Change indicator (e.g. `"-0.342"`)    |
-| `trend` | `"up" \| "down" \| "neutral"` | `"neutral"` | No       | Direction of the change               |
-| `size`  | `"sm" \| "md" \| "lg"`        | `"md"`      | No       | Display size                          |
+| Prop       | Type                          | Default     | Required | Description                                              |
+| ---------- | ----------------------------- | ----------- | -------- | -------------------------------------------------------- |
+| `value`    | `ReactNode`                   | —           | Yes      | The metric value (e.g. `"1:25.410"`)                     |
+| `label`    | `string`                      | —           | Yes      | Descriptive label (e.g. `"Lap Time"`)                    |
+| `delta`    | `string`                      | `undefined` | No       | Change indicator (e.g. `"-0.342"`)                       |
+| `trend`    | `"up" \| "down" \| "neutral"` | `"neutral"` | No       | Direction of the change                                  |
+| `size`     | `"sm" \| "md" \| "lg"`        | `"md"`      | No       | Display size                                             |
+| `announce` | `boolean`                     | `undefined` | No       | Announce value and delta changes in a polite live region |
 
 ## Accessibility
 
@@ -69,6 +70,8 @@ Stat (div, role="group", aria-label={label})
 | --------------- | -------------------- | ----------------------------------------------- |
 | `role`          | `"group"`            | Groups label + value + delta semantically       |
 | `aria-label`    | `{label}`            | Announces the metric name as the group label    |
+| `aria-live`     | `"polite"`           | Set on the group when `announce` is true        |
+| `aria-atomic`   | `true`               | Set on the group when `announce` is true        |
 | Trend arrow SVG | `aria-hidden="true"` | Visual decoration; trend conveyed by delta text |
 
 **Keyboard:** Not interactive — no keyboard behavior.

@@ -510,6 +510,7 @@ export const generatedSchemas = {
     delta: z.union([z.string(), z.number()]).optional(),
     trend: z.enum(["down", "neutral", "up"]).optional(),
     size: z.enum(["lg", "md", "sm"]).optional(),
+    announce: z.boolean().optional(),
   }),
   StatusLED: z.object({
     variant: z.enum(["accent", "danger", "neutral", "off", "success", "warning"]).optional(),
