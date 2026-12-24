@@ -203,4 +203,61 @@ describe("classifyError", () => {
     );
     expect(result.extensions).toEqual({ details: { validation: err.issues } });
   });
+
+  it("handles null, undefined, and primitive throws as 500 without throwing", () => {
+    for (const thrown of [null, undefined, "boom", 42]) {
+      expect(classifyError(thrown)).toEqual({
+        status: 500,
+        title: "Internal Server Error",
+        detail: "An unexpected error occurred",
+        extensions: {},
+      });
+    }
+  });
+
+  it("falls back to 500 for non-numeric or out-of-range status and statusCode values", () => {
+    const cases: Array<Record<string, unknown>> = [
+      { status: "failed" },
+      { statusCode: 200 },
+      { status: 999 },
+      { statusCode: 404.5 },
+      { statusCode: Number.NaN },
+    ];
+    for (const extra of cases) {
+      const err = Object.assign(new Error("internal SDK error"), extra);
+      expect(classifyError(err)).toEqual({
+        status: 500,
+        title: "Internal Server Error",
+        detail: "An unexpected error occurred",
+        extensions: {},
+      });
+    }
+  });
+
+  it("preserves 5xx statusCode and title without leaking raw message or details (CWE-209)", () => {
+    const err = new Error("connect ECONNREFUSED 10.0.1.5:5432") as TestError;
+    err.statusCode = 502;
+    err.details = { host: "10.0.1.5" };
+    const result = classifyError(err);
+    expect(result).toEqual({
+      status: 502,
+      title: "Internal Server Error",
+      detail: "An unexpected error occurred",
+      extensions: {},
+    });
+  });
+
+  it("still preserves AppError detail and code for 5xx AppErrors", () => {
+    const err = new Error("Maintenance window active") as TestError;
+    err.name = "AppError";
+    err.code = "SERVICE_UNAVAILABLE";
+    err.statusCode = 503;
+    const result = classifyError(err);
+    expect(result).toEqual({
+      status: 503,
+      title: "Service Unavailable",
+      detail: "Maintenance window active",
+      extensions: { code: "SERVICE_UNAVAILABLE" },
+    });
+  });
 });
