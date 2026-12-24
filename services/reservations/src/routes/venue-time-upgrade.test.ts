@@ -18,6 +18,7 @@ vi.mock("../services/venue-time-upgrade.js", () => ({
     listChanges: vi.fn(),
     getReport: vi.fn(),
     getManagedSummary: vi.fn(),
+    acknowledgeFollowUp: vi.fn(),
   },
 }));
 
@@ -277,5 +278,59 @@ describe("Venue time-upgrade routes (#13124)", () => {
     });
     expect(reportRes.statusCode).toBe(200);
     expect(reportRes.json().data.completedCovers.total).toBe(0);
+  });
+
+  it("records manual host follow-up for a failed or pending notice via POST follow-up", async () => {
+    signIn({ sub: "auth0|host-a", role: "staff", venue: VENUE_A });
+    vi.mocked(venueTimeUpgradeService.acknowledgeFollowUp).mockResolvedValueOnce({
+      ok: true,
+      change: {
+        authorizationId: "auth-1",
+        reservationId: "res-1",
+        serviceDate: "2026-07-10",
+        status: "CONSUMED",
+        originalStartTime: "2026-07-10T23:00:00.000Z",
+        originalEndTime: "2026-07-11T00:30:00.000Z",
+        currentStartTime: "2026-07-10T22:00:00.000Z",
+        currentEndTime: "2026-07-10T23:30:00.000Z",
+        targetStartTime: "2026-07-10T22:00:00.000Z",
+        targetEndTime: "2026-07-10T23:30:00.000Z",
+        targetLocalTime: "18:00",
+        ianaTimezone: "America/New_York",
+        partySize: 4,
+        durationMinutes: 90,
+        originalTableId: "t1",
+        currentTableId: "t2",
+        reservationStatus: "CONFIRMED",
+        reason: "time_upgrade_moved",
+        detailReason: null,
+        changedAt: "2026-07-10T16:00:00.000Z",
+        consistent: true,
+        notification: {
+          status: "FAILED",
+          attempts: 3,
+          lastError: "timeout",
+          sentAt: null,
+          updatedAt: "2026-07-10T16:05:00.000Z",
+          manualFollowUpAt: "2026-07-10T16:10:00.000Z",
+          manualFollowUpNote: "Called guest",
+        },
+      },
+    });
+
+    const res = await app.inject({
+      method: "POST",
+      url: `/api/v1/venues/${VENUE_A}/time-upgrades/auth-1/follow-up`,
+      headers: BEARER,
+      payload: { note: "Called guest" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data.notification.manualFollowUpNote).toBe("Called guest");
+    expect(venueTimeUpgradeService.acknowledgeFollowUp).toHaveBeenCalledWith({
+      venueId: VENUE_A,
+      authorizationId: "auth-1",
+      actorId: "auth0|host-a",
+      note: "Called guest",
+    });
   });
 });

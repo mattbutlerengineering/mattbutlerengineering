@@ -1104,6 +1104,18 @@ const venueFixtures: Record<string, RouteFixture> = {
     expectOk(await asMember(ctx, request(ctx.venueA.id)), "member venue A");
     expectDenied(await asMember(ctx, request(ctx.venueB.id)), "member venue B (not a member)");
   }),
+  "POST /api/v1/venues/:id/time-upgrades/:authorizationId/follow-up": ok(async (ctx) => {
+    const request = (venueId: string) => ({
+      method: "POST" as const,
+      url: venueTimeUpgradeEndpoints.acknowledgeFollowUp.path
+        .replace(":id", venueId)
+        .replace(":authorizationId", "nonexistent-auth-id"),
+      payload: { note: "Called guest" },
+    });
+    expect((await asAdmin(ctx, request(ctx.venueA.id))).statusCode).toBe(404);
+    expect((await asMember(ctx, request(ctx.venueA.id))).statusCode).toBe(404);
+    expectDenied(await asMember(ctx, request(ctx.venueB.id)), "member venue B (not a member)");
+  }),
 };
 
 /**

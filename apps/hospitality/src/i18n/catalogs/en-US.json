@@ -6340,6 +6340,16 @@
       "driftCount": "{{count}} edited after move",
       "openChanges": "View changes ({{count}})"
     },
+    "hostStand": {
+      "regionLabel": "Time-upgrade guest notices",
+      "failedTitle": "{{count}} moved reservation notice failed",
+      "failedDescription": "The move is already confirmed. Contact the guest before service to confirm the new time.",
+      "pendingTitle": "{{count}} moved reservation notice still sending",
+      "pendingDescription": "Delivery is in progress. Follow up manually if the guest has not been notified before service.",
+      "markFollowedUp": "Mark followed up",
+      "markFollowedUpLabel": "Mark manual follow-up complete for move from {{original}} to {{current}}",
+      "followUpSuccess": "Manual follow-up recorded"
+    },
     "changes": {
       "drawerTitle": "Time-upgrade changes",
       "drawerDescription": "Live list of opted-in and moved reservations for this service date, including delivery follow-up state.",

@@ -87,6 +87,26 @@ export function useVenueTimeUpgradeReport(params: {
   });
 }
 
+export function useAcknowledgeTimeUpgradeFollowUp() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      venueId,
+      authorizationId,
+      note,
+    }: {
+      venueId: string;
+      authorizationId: string;
+      note?: string;
+    }) => api.timeUpgrades.acknowledgeFollowUp(venueId, authorizationId, note),
+    onSuccess: (_updated, { venueId }) => {
+      void queryClient.invalidateQueries({ queryKey: [TIME_UPGRADE_CHANGES_QUERY_KEY, venueId] });
+      void queryClient.invalidateQueries({ queryKey: [TIME_UPGRADE_SETTINGS_QUERY_KEY, venueId] });
+    },
+  });
+}
+
 export function useReservationEvents(params: {
   reservationId: string | null | undefined;
   enabled?: boolean;

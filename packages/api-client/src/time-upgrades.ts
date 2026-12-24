@@ -89,4 +89,16 @@ export class TimeUpgradesClient {
       query: { limit: query.limit ?? 50, ...(query.cursor ? { cursor: query.cursor } : {}) },
     });
   }
+
+  async acknowledgeFollowUp(
+    venueId: string,
+    authorizationId: string,
+    note?: string
+  ): Promise<TimeUpgradeChangeSummary> {
+    const { data } = await this.client.call(venueTimeUpgradeEndpoints.acknowledgeFollowUp, {
+      params: { id: venueId, authorizationId },
+      body: note ? { note } : undefined,
+    });
+    return data;
+  }
 }

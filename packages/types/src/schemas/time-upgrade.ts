@@ -5,6 +5,7 @@ import {
   TIME_UPGRADE_MODES,
   TIME_UPGRADE_NOTIFICATION_CHANNELS,
   TIME_UPGRADE_NOTIFICATION_STATUSES,
+  type AcknowledgeTimeUpgradeFollowUpRequest,
   type CreateTimeUpgradeAuthorizationRequest,
   type ManagedTimeUpgradeSummary,
   type ReservationTimeUpgradeAuthorization,
@@ -140,7 +141,19 @@ export const TimeUpgradeNotificationSummarySchema: z.ZodType<TimeUpgradeNotifica
     lastError: z.string().nullable(),
     sentAt: IsoDateTimeSchema.nullable(),
     updatedAt: IsoDateTimeSchema,
+    deliveredChannels: z.array(TimeUpgradeNotificationChannelSchema).optional(),
+    failedChannels: z.array(TimeUpgradeNotificationChannelSchema).optional(),
+    suppressedReason: z.string().nullable().optional(),
+    manualFollowUpAt: IsoDateTimeSchema.nullable().optional(),
+    manualFollowUpNote: z.string().max(240).nullable().optional(),
   });
+
+export const AcknowledgeTimeUpgradeFollowUpBodySchema: z.ZodType<AcknowledgeTimeUpgradeFollowUpRequest> =
+  z
+    .object({
+      note: z.string().trim().min(1).max(240).optional(),
+    })
+    .strict();
 
 export const TimeUpgradeChangeSummarySchema: z.ZodType<TimeUpgradeChangeSummary> = z.object({
   authorizationId: z.string().min(1),

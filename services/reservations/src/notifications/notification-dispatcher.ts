@@ -2,10 +2,17 @@ import type {
   ClosureEmailInput,
   NotificationPort,
   BookingNotificationInput,
+  ProviderDeliveryReceipt,
+  TimeUpgradeEmailInput,
   WinBackNotificationInput,
   ThankYouEmailInput,
 } from "./port.js";
-import type { ClosureSmsInput, SmsPort, SmsNotificationInput } from "./sms-port.js";
+import type {
+  ClosureSmsInput,
+  SmsPort,
+  SmsNotificationInput,
+  TimeUpgradeSmsInput,
+} from "./sms-port.js";
 import { buildVenueBookUrl } from "./manage-url.js";
 import type { CommunicationPreference } from "@mbe/types";
 
@@ -66,6 +73,11 @@ export class NotificationDispatcher {
     this.smsManageBaseUrl = config.smsManageBaseUrl ?? "";
   }
 
+  /** Whether the email adapter is configured. Defaults to true when a port omits the flag. */
+  get emailEnabled(): boolean {
+    return this.emailAdapter.emailEnabled !== false;
+  }
+
   /** Whether an SMS adapter is configured (closure notices skip SMS when not). */
   get smsEnabled(): boolean {
     return this.smsAdapter !== null;
@@ -80,6 +92,23 @@ export class NotificationDispatcher {
   async sendClosureSms(input: ClosureSmsInput): Promise<void> {
     if (!this.smsAdapter) throw new Error("SMS is not configured");
     await this.smsAdapter.sendClosureNotice(input);
+  }
+
+  /** Committed time-upgrade notice by email; returns provider acceptance receipt. */
+  async sendTimeUpgradeEmail(input: TimeUpgradeEmailInput): Promise<ProviderDeliveryReceipt> {
+    if (!this.emailAdapter.sendTimeUpgradeNotice) {
+      throw new Error("Email adapter does not support time-upgrade notices");
+    }
+    return this.emailAdapter.sendTimeUpgradeNotice(input);
+  }
+
+  /** Committed time-upgrade notice by SMS; returns provider acceptance receipt. */
+  async sendTimeUpgradeSms(input: TimeUpgradeSmsInput): Promise<ProviderDeliveryReceipt> {
+    if (!this.smsAdapter) throw new Error("SMS is not configured");
+    if (!this.smsAdapter.sendTimeUpgradeNotice) {
+      throw new Error("SMS adapter does not support time-upgrade notices");
+    }
+    return this.smsAdapter.sendTimeUpgradeNotice(input);
   }
 
   private toSmsInput(input: BookingNotificationInput): SmsNotificationInput {

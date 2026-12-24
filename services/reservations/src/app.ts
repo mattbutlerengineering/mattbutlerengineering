@@ -132,8 +132,14 @@ import { createHoldDepositVoider } from "./services/hold-deposit.js";
 import { setHoldExpiryHandler, setHoldReleasedHandler } from "./services/hold-expiry.js";
 import {
   evaluateTimeUpgradeOpening,
+  setTimeUpgradeChannelAvailability,
   setTimeUpgradeVacatedHandler,
 } from "./services/time-upgrade-matcher.js";
+import {
+  createPrismaTimeUpgradeNoticeDeps,
+  deliverTimeUpgradeNotice,
+  timeUpgradeNoticeJobId,
+} from "./services/time-upgrade-notifications.js";
 import { registerPatWriteAudit } from "./middleware/pat-audit.js";
 import { registerActedVia } from "./middleware/acted-via.js";
 import { createPatAwareVerifier, registerPatReadOnlyGuard } from "./middleware/pat-auth.js";
@@ -441,6 +447,23 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   // injected one), events over the single live emitter — and the venue effect
   // policy source is chosen in this one place. Decorated before route
   // registration so child route plugins inherit it.
+  const hostBrandResolver = createHostBrandResolver(process.env);
+  setTimeUpgradeChannelAvailability({
+    emailEnabled: notificationPort.emailEnabled,
+    smsEnabled: notificationPort.smsEnabled,
+  });
+
+  const timeUpgradeNoticeDeps = createPrismaTimeUpgradeNoticeDeps({
+    sendEmail: (input) => notificationPort.sendTimeUpgradeEmail(input),
+    sendSms: (input) => notificationPort.sendTimeUpgradeSms(input),
+    emailEnabled: notificationPort.emailEnabled,
+    smsEnabled: notificationPort.smsEnabled,
+    generateManageToken,
+    manageBaseUrl: (originHost) => hostBrandResolver(originHost).manageBaseUrl,
+    jobs: options.jobs ?? notifierRuntime.scheduler,
+    logger: fastify.log,
+  });
+
   const emitTimeUpgradeMoved = async (
     venueId: string,
     result: Awaited<ReturnType<typeof evaluateTimeUpgradeOpening>>
@@ -456,6 +479,40 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
         timestamp: new Date().toISOString(),
         data: updated,
       });
+    }
+    if (result.matchedNotificationId) {
+      const notificationId = result.matchedNotificationId;
+      const scheduler = options.jobs ?? notifierRuntime.scheduler;
+      try {
+        await scheduler.schedule(
+          JOB_TYPES.TIME_UPGRADE_NOTICE,
+          { notificationId, venueId },
+          0,
+          timeUpgradeNoticeJobId(notificationId)
+        );
+      } catch (err) {
+        if (err instanceof JobQueueUnavailableError) {
+          fastify.log.warn(
+            { err, venueId, notificationId },
+            "time-upgrade notice queue unavailable; delivering inline"
+          );
+          try {
+            await deliverTimeUpgradeNotice({ notificationId, venueId }, timeUpgradeNoticeDeps, {
+              isFinalAttempt: true,
+            });
+          } catch (inlineErr) {
+            fastify.log.warn(
+              { err: inlineErr, venueId, notificationId },
+              "inline time-upgrade notice delivery failed"
+            );
+          }
+        } else {
+          fastify.log.warn(
+            { err, venueId, notificationId },
+            "failed to enqueue time-upgrade notice job"
+          );
+        }
+      }
     }
     return result;
   };
@@ -723,6 +780,9 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
           },
           handleSlotAlertExpiry: async (input) => {
             await services.slotAlertService.handleAlertExpiry(input.venueId, input.alertId);
+          },
+          handleTimeUpgradeNotice: async (input, opts) => {
+            await deliverTimeUpgradeNotice(input, timeUpgradeNoticeDeps, opts);
           },
           logger: fastify.log,
           runClosureRefund: (payload, opts) =>

@@ -7,6 +7,7 @@ import type {
   JobHandlerMap,
   ReminderPayload,
   SlotAlertExpiryPayload,
+  TimeUpgradeNoticePayload,
   TimeWaitlistExpiryPayload,
   WaitlistExpiryPayload,
 } from "../jobs/index.js";
@@ -63,6 +64,11 @@ export interface ReservationJobHandlerDeps {
   handleTimeWaitlistExpiry?(input: TimeWaitlistExpiryPayload): Promise<void>;
   /** Cancellation-backfill slot alert expiry — expires the alert and cascades to the next waiting subscriber (#12877). */
   handleSlotAlertExpiry?(input: SlotAlertExpiryPayload): Promise<void>;
+  /** Committed time-upgrade notice delivery + reminder/calendar reconciliation (#13123). */
+  handleTimeUpgradeNotice?(
+    input: TimeUpgradeNoticePayload,
+    opts: { isFinalAttempt: boolean }
+  ): Promise<void>;
   /** CLOSURE_NOTICE delivery; the job type is registered only when given. */
   closureNotice?: ClosureNoticeDeps;
   /** Logs the WAITLIST_EXPIRY legacy-payload fallback (see handleWaitlistExpiryJob below). */
@@ -204,7 +210,7 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
     });
   }
 
-  const { handleTimeWaitlistExpiry, handleSlotAlertExpiry } = deps;
+  const { handleTimeWaitlistExpiry, handleSlotAlertExpiry, handleTimeUpgradeNotice } = deps;
   async function handleTimeWaitlistExpiryJob(payload: TimeWaitlistExpiryPayload): Promise<void> {
     if (!handleTimeWaitlistExpiry) return;
     return runWithVenueContext(payload.venueId, () => handleTimeWaitlistExpiry(payload));
@@ -215,6 +221,16 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
     return runWithVenueContext(payload.venueId, () => handleSlotAlertExpiry(payload));
   }
 
+  async function handleTimeUpgradeNoticeJob(
+    payload: TimeUpgradeNoticePayload,
+    ctx: JobContext
+  ): Promise<void> {
+    if (!handleTimeUpgradeNotice) return;
+    return runWithVenueContext(payload.venueId, () =>
+      handleTimeUpgradeNotice(payload, { isFinalAttempt: ctx.isFinalAttempt })
+    );
+  }
+
   return {
     [JOB_TYPES.BOOKING_REMINDER]: deliverReminder,
     [JOB_TYPES.DAY_OF_REMINDER]: deliverReminder,
@@ -223,6 +239,9 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
       ? { [JOB_TYPES.TIME_WAITLIST_EXPIRY]: handleTimeWaitlistExpiryJob }
       : {}),
     ...(handleSlotAlertExpiry ? { [JOB_TYPES.SLOT_ALERT_EXPIRY]: handleSlotAlertExpiryJob } : {}),
+    ...(handleTimeUpgradeNotice
+      ? { [JOB_TYPES.TIME_UPGRADE_NOTICE]: handleTimeUpgradeNoticeJob }
+      : {}),
     ...(deps.closureNotice
       ? { [JOB_TYPES.CLOSURE_NOTICE]: createClosureNoticeHandler(deps.closureNotice) }
       : {}),

@@ -153,6 +153,15 @@ export interface TimeUpgradeNotificationSummary {
   lastError: string | null;
   sentAt: string | null;
   updatedAt: string;
+  deliveredChannels?: TimeUpgradeNotificationChannel[];
+  failedChannels?: TimeUpgradeNotificationChannel[];
+  suppressedReason?: string | null;
+  manualFollowUpAt?: string | null;
+  manualFollowUpNote?: string | null;
+}
+
+export interface AcknowledgeTimeUpgradeFollowUpRequest {
+  note?: string;
 }
 
 export interface TimeUpgradeChangeSummary {
