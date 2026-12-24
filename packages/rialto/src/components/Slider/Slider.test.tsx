@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 import { Slider } from "./Slider";
@@ -237,6 +237,81 @@ describe("Slider", () => {
       const ref = { current: null as HTMLDivElement | null };
       render(<Slider ref={ref} aria-label="Slider" />);
       expect(ref.current).toBeInstanceOf(HTMLDivElement);
+    });
+  });
+
+  describe("RTL and zero-width track", () => {
+    it("mirrors pointer drag values in RTL", () => {
+      const onChange = vi.fn();
+      render(
+        <div dir="rtl">
+          <Slider label="Volume" min={0} max={100} value={50} onChange={onChange} />
+        </div>
+      );
+      const trackArea = screen.getByRole("slider").parentElement as HTMLElement;
+      trackArea.setPointerCapture = vi.fn();
+      vi.spyOn(trackArea, "getBoundingClientRect").mockReturnValue({
+        left: 0,
+        width: 200,
+        right: 200,
+        top: 0,
+        bottom: 32,
+        height: 32,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      });
+
+      fireEvent.pointerDown(trackArea, { clientX: 40, pointerId: 1 });
+      expect(onChange).toHaveBeenLastCalledWith(80);
+
+      fireEvent.pointerDown(trackArea, { clientX: 160, pointerId: 1 });
+      expect(onChange).toHaveBeenLastCalledWith(20);
+    });
+
+    it("ignores pointer drag when track width is zero instead of emitting NaN", () => {
+      const onChange = vi.fn();
+      render(<Slider label="Volume" min={0} max={100} value={50} onChange={onChange} />);
+      const trackArea = screen.getByRole("slider").parentElement as HTMLElement;
+      trackArea.setPointerCapture = vi.fn();
+      vi.spyOn(trackArea, "getBoundingClientRect").mockReturnValue({
+        left: 0,
+        width: 0,
+        right: 0,
+        top: 0,
+        bottom: 32,
+        height: 32,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      });
+
+      fireEvent.pointerDown(trackArea, { clientX: 50, pointerId: 1 });
+      expect(onChange).toHaveBeenCalledWith(50);
+    });
+
+    it("mirrors ArrowLeft and ArrowRight in RTL while keeping ArrowUp and ArrowDown unchanged", async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <div dir="rtl">
+          <Slider label="Volume" min={0} max={100} step={5} value={50} onChange={onChange} />
+        </div>
+      );
+      const slider = screen.getByRole("slider");
+      slider.focus();
+
+      await user.keyboard("{ArrowLeft}");
+      expect(onChange).toHaveBeenLastCalledWith(55);
+
+      await user.keyboard("{ArrowRight}");
+      expect(onChange).toHaveBeenLastCalledWith(45);
+
+      await user.keyboard("{ArrowUp}");
+      expect(onChange).toHaveBeenLastCalledWith(55);
+
+      await user.keyboard("{ArrowDown}");
+      expect(onChange).toHaveBeenLastCalledWith(45);
     });
   });
 

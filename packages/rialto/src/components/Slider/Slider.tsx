@@ -121,10 +121,12 @@ export const Slider = forwardRef<HTMLDivElement, SliderProps>(
         const track = trackRef.current;
         if (!track) return currentValue;
         const rect = track.getBoundingClientRect();
-        const ratio = clamp((clientX - rect.left) / rect.width, 0, 1);
+        if (rect.width <= 0) return currentValue;
+        const rawRatio = (clientX - rect.left) / rect.width;
+        const ratio = clamp(dir === "rtl" ? 1 - rawRatio : rawRatio, 0, 1);
         return min + ratio * (max - min);
       },
-      [min, max, currentValue]
+      [min, max, currentValue, dir]
     );
 
     const handlePointerDown = useCallback(
@@ -152,14 +154,21 @@ export const Slider = forwardRef<HTMLDivElement, SliderProps>(
 
     const handleKeyDown = useCallback(
       (e: React.KeyboardEvent) => {
+        const horizontalStep = dir === "rtl" ? -step : step;
         let newVal: number;
         switch (e.key) {
           case "ArrowRight":
+            e.preventDefault();
+            newVal = currentValue + horizontalStep;
+            break;
+          case "ArrowLeft":
+            e.preventDefault();
+            newVal = currentValue - horizontalStep;
+            break;
           case "ArrowUp":
             e.preventDefault();
             newVal = currentValue + step;
             break;
-          case "ArrowLeft":
           case "ArrowDown":
             e.preventDefault();
             newVal = currentValue - step;
@@ -185,7 +194,7 @@ export const Slider = forwardRef<HTMLDivElement, SliderProps>(
         }
         setValue(newVal);
       },
-      [currentValue, step, min, max, setValue]
+      [currentValue, step, min, max, setValue, dir]
     );
 
     return (
