@@ -610,6 +610,8 @@ export const generatedSchemas = {
   }),
   Toggle: z.object({
     label: z.string().max(30).optional(),
+    hint: z.string().optional(),
+    error: z.boolean().optional(),
     checked: z.boolean().optional(),
     disabledReason: z.string().optional(),
   }),

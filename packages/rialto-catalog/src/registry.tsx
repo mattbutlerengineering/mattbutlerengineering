@@ -769,8 +769,11 @@ export const { registry, handlers, executeAction } = defineRegistry(catalog, {
       Toggle: ({ props, emit }: any) => (
         <Toggle
           label={props.label}
+          hint={props.hint}
+          error={props.error}
           checked={props.checked}
           disabled={props.disabled}
+          disabledReason={props.disabledReason}
           onCheckedChange={() => emit("change")}
         />
       ),
