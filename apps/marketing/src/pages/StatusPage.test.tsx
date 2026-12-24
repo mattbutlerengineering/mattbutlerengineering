@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ElementType, ReactNode } from "react";
@@ -256,5 +256,87 @@ describe("StatusPage", () => {
     const css = readFileSync(join(__dirname, "StatusPage.module.css"), "utf8");
     const linkRule = css.match(/\.independentLink\s*\{([^}]*)\}/)?.[1] ?? "";
     expect(linkRule).toMatch(/color:\s*var\(--rialto-warning\)/);
+  });
+
+  it("aborts in-flight probe fetches on unmount and ignores late resolutions", async () => {
+    const capturedSignals: AbortSignal[] = [];
+    const resolvers: Array<(value: { ok: boolean; json: () => Promise<unknown> }) => void> = [];
+    mockFetch.mockImplementation((_url: string, init?: RequestInit) => {
+      if (init?.signal) capturedSignals.push(init.signal);
+      return new Promise((resolve) => {
+        resolvers.push(resolve);
+      });
+    });
+
+    const { unmount } = render(<StatusPage />);
+    expect(capturedSignals.length).toBeGreaterThan(0);
+    expect(capturedSignals.every((signal) => !signal.aborted)).toBe(true);
+
+    unmount();
+    expect(capturedSignals.every((signal) => signal.aborted)).toBe(true);
+
+    await act(async () => {
+      for (const resolve of resolvers) {
+        resolve({ ok: true, json: async () => ({ status: "ok" }) });
+      }
+      await Promise.resolve();
+    });
+  });
+
+  it("ignores stale poll responses when a newer 30s poll finishes first", async () => {
+    vi.useFakeTimers();
+    try {
+      const poll1Signals: AbortSignal[] = [];
+      const poll1Resolvers: Array<(value: { ok: boolean; json: () => Promise<unknown> }) => void> =
+        [];
+      let isPoll2 = false;
+
+      mockFetch.mockImplementation((url: string, init?: RequestInit) => {
+        if (!isPoll2) {
+          if (init?.signal) poll1Signals.push(init.signal);
+          return new Promise((resolve) => {
+            poll1Resolvers.push(resolve);
+          });
+        }
+        if (url === "/sensor-report.json") {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              sensors: { e2eStability: { available: true } },
+            }),
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ status: "ok", version: "2.0.0" }),
+        });
+      });
+
+      render(<StatusPage />);
+      expect(poll1Signals.length).toBeGreaterThan(0);
+      expect(poll1Signals.every((signal) => !signal.aborted)).toBe(true);
+
+      isPoll2 = true;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
+      });
+
+      expect(poll1Signals.every((signal) => signal.aborted)).toBe(true);
+      expect(screen.getAllByText("Operational").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("v2.0.0").length).toBeGreaterThan(0);
+
+      await act(async () => {
+        for (const resolve of poll1Resolvers) {
+          resolve({ ok: false, json: async () => ({}) });
+        }
+        await Promise.resolve();
+      });
+
+      expect(screen.getAllByText("Operational").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("v2.0.0").length).toBeGreaterThan(0);
+      expect(screen.queryByText("Down")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

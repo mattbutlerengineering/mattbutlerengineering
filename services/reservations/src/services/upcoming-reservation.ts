@@ -12,8 +12,12 @@ export function upcomingReservationWhere(
   tableIds: readonly string[],
   now: Date = new Date()
 ): Prisma.ReservationWhereInput {
+  const ids = [...tableIds];
   return {
-    tableId: { in: [...tableIds] },
+    OR: [
+      { tableId: { in: ids } },
+      { combination: { members: { some: { tableId: { in: ids } } } } },
+    ],
     status: { notIn: [...SETTLED_STATUSES] },
     endTime: { gt: now },
   };

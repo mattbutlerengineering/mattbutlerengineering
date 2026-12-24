@@ -465,28 +465,33 @@ export interface TemplateGalleryProps {
 // ---------------------------------------------------------------------------
 
 export function TemplateGallery({ open, onClose, onSelect }: TemplateGalleryProps) {
+  if (!open) return null;
+  return <TemplateGalleryDialog onClose={onClose} onSelect={onSelect} />;
+}
+
+function TemplateGalleryDialog({ onClose, onSelect }: Omit<TemplateGalleryProps, "open">) {
   const [activeCategory, setActiveCategory] = useState<TemplateCategory | "All">("All");
   const [search, setSearch] = useState("");
   const panelRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
-  // Reset state and focus search when dialog opens.
-  // setState in effect is intentional here — we reset local state when the
-  // parent toggles `open` from false to true, which is the standard dialog
-  // reset pattern (no way to hoist this to the parent).
+  // Move focus into the search field on mount and restore prior focus on close.
   useEffect(() => {
-    if (!open) return;
-    setActiveCategory("All"); // eslint-disable-line react-hooks/set-state-in-effect
-    setSearch("");
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const id = requestAnimationFrame(() => {
       searchRef.current?.focus();
     });
-    return () => cancelAnimationFrame(id);
-  }, [open]);
+    return () => {
+      cancelAnimationFrame(id);
+      if (previousFocus && previousFocus.isConnected && previousFocus !== document.body) {
+        previousFocus.focus();
+      }
+    };
+  }, []);
 
   // Close on Escape
   useEffect(() => {
-    if (!open) return;
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -495,11 +500,10 @@ export function TemplateGallery({ open, onClose, onSelect }: TemplateGalleryProp
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [open, onClose]);
+  }, [onClose]);
 
   // Trap focus inside dialog
   useEffect(() => {
-    if (!open) return;
     const panel = panelRef.current;
     if (!panel) return;
 
@@ -508,8 +512,15 @@ export function TemplateGallery({ open, onClose, onSelect }: TemplateGalleryProp
       const focusable = panel.querySelectorAll<HTMLElement>(
         'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
       );
+      if (focusable.length === 0) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
+
+      if (!panel.contains(document.activeElement)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first)?.focus();
+        return;
+      }
 
       if (e.shiftKey) {
         if (document.activeElement === first) {
@@ -526,7 +537,7 @@ export function TemplateGallery({ open, onClose, onSelect }: TemplateGalleryProp
 
     document.addEventListener("keydown", trap);
     return () => document.removeEventListener("keydown", trap);
-  }, [open]);
+  }, []);
 
   // Filter templates by category and search
   const filteredTemplates = useMemo(() => {
@@ -575,8 +586,6 @@ export function TemplateGallery({ open, onClose, onSelect }: TemplateGalleryProp
     },
     [onClose]
   );
-
-  if (!open) return null;
 
   return (
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- backdrop overlay; Escape key handled separately

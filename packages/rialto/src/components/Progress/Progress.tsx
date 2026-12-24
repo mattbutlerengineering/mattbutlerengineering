@@ -22,14 +22,34 @@ export interface ProgressProps extends HTMLAttributes<HTMLDivElement> {
   /** Show percentage value */
   showValue?: boolean;
   size?: "sm" | "md" | "lg";
+  /** Announce determinate percentage changes via a polite live region. Off by default so rapidly ticking or decorative bars stay silent. */
+  announce?: boolean;
 }
 
 export const Progress = forwardRef<HTMLDivElement, ProgressProps>(
-  ({ value, label, showValue, size = "md", className, "aria-label": ariaLabel, ...props }, ref) => {
+  (
+    {
+      value,
+      label,
+      showValue,
+      size = "md",
+      announce,
+      className,
+      "aria-label": ariaLabel,
+      ...props
+    },
+    ref
+  ) => {
     const motionPreset = useMotionPreset();
     const shouldReduceMotion = motionPreset.reduced;
-    const determinate = value !== undefined;
+    const determinate = typeof value === "number" && Number.isFinite(value);
     const clamped = determinate ? Math.min(100, Math.max(0, value)) : 0;
+    const accessibleName = ariaLabel ?? label;
+    const announcement = determinate
+      ? accessibleName
+        ? `${accessibleName}: ${Math.round(clamped)}%`
+        : `${Math.round(clamped)}%`
+      : "";
 
     const trackClass = cn(
       styles.track,
@@ -52,7 +72,7 @@ export const Progress = forwardRef<HTMLDivElement, ProgressProps>(
           aria-valuenow={determinate ? clamped : undefined}
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-label={ariaLabel ?? label}
+          aria-label={accessibleName}
         >
           {determinate ? (
             <motion.div
@@ -65,6 +85,11 @@ export const Progress = forwardRef<HTMLDivElement, ProgressProps>(
             <div className={styles.indeterminate} />
           )}
         </div>
+        {announce && (
+          <span role="status" aria-live="polite" aria-atomic="true" className={styles.srOnly}>
+            {announcement}
+          </span>
+        )}
       </div>
     );
   }

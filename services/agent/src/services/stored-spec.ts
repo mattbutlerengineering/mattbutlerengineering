@@ -1,3 +1,4 @@
+import { isPrismaNotFound } from "@mbe/database";
 import type { Prisma, StoredSpec } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 
@@ -61,7 +62,11 @@ async function _enforceCapForUser(userId: string): Promise<void> {
     });
 
     if (oldest) {
-      await prisma.storedSpec.delete({ where: { id: oldest.id } });
+      try {
+        await prisma.storedSpec.delete({ where: { id: oldest.id } });
+      } catch (err) {
+        if (!isPrismaNotFound(err)) throw err;
+      }
     }
   }
 }
@@ -116,10 +121,15 @@ export const storedSpecService = {
       throw new Error("Not found");
     }
 
-    return prisma.storedSpec.update({
-      where: { id },
-      data: { isFavorite: !existing.isFavorite },
-    });
+    try {
+      return await prisma.storedSpec.update({
+        where: { id },
+        data: { isFavorite: !existing.isFavorite },
+      });
+    } catch (err) {
+      if (isPrismaNotFound(err)) throw new Error("Not found", { cause: err });
+      throw err;
+    }
   },
 
   async delete(id: string, userId: string): Promise<void> {
@@ -129,7 +139,12 @@ export const storedSpecService = {
       throw new Error("Not found");
     }
 
-    await prisma.storedSpec.delete({ where: { id } });
+    try {
+      await prisma.storedSpec.delete({ where: { id } });
+    } catch (err) {
+      if (isPrismaNotFound(err)) throw new Error("Not found", { cause: err });
+      throw err;
+    }
   },
 
   _enforceCapForUser,

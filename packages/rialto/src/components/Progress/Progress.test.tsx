@@ -3,6 +3,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { axe } from "vitest-axe";
 import { Progress, Spinner } from "./Progress";
 
 describe("Progress", () => {
@@ -219,5 +220,52 @@ describe("Progress — additional coverage", () => {
   it("renders fill div when value is defined (determinate)", () => {
     const { container } = render(<Progress value={60} />);
     expect(container.querySelector("[class*='fill']")).toBeInTheDocument();
+  });
+});
+
+describe("Progress — announce live region", () => {
+  it("stays silent by default without rendering a status region", () => {
+    render(<Progress value={50} label="Uploading menu" />);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("announces determinate percentage changes when announce is true", () => {
+    const { rerender } = render(<Progress value={50} label="Uploading menu" announce />);
+    const live = screen.getByRole("status");
+    expect(live).toHaveAttribute("aria-live", "polite");
+    expect(live).toHaveAttribute("aria-atomic", "true");
+    expect(live).toHaveTextContent("Uploading menu: 50%");
+
+    rerender(<Progress value={75} label="Uploading menu" announce />);
+    expect(live).toHaveTextContent("Uploading menu: 75%");
+
+    rerender(<Progress value={75} label="Uploading menu" aria-label="Upload" announce />);
+    expect(live).toHaveTextContent("Upload: 75%");
+
+    rerender(<Progress value={75} announce />);
+    expect(live).toHaveTextContent("75%");
+  });
+
+  it("mounts an empty status region when indeterminate and announces when determinate arrives", () => {
+    const { rerender } = render(<Progress label="Uploading menu" announce />);
+    const live = screen.getByRole("status");
+    expect(live).toHaveTextContent("");
+
+    rerender(<Progress value={40} label="Uploading menu" announce />);
+    expect(live).toHaveTextContent("Uploading menu: 40%");
+  });
+
+  it("treats non-finite values as indeterminate instead of rendering NaN%", () => {
+    render(<Progress value={Number.NaN} label="Uploading" showValue announce />);
+    expect(screen.getByRole("progressbar")).not.toHaveAttribute("aria-valuenow");
+    expect(screen.queryByText(/NaN/)).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("");
+  });
+
+  it("passes axe with showValue and announce enabled", async () => {
+    const { container } = render(<Progress value={65} label="Uploading menu" showValue announce />);
+    expect(
+      await axe(container, { rules: { "color-contrast": { enabled: false } } })
+    ).toHaveNoViolations();
   });
 });

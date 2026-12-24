@@ -167,6 +167,7 @@ describe("floorPlanSectionService", () => {
   });
 
   it("reorders only distinct sections of the floor plan in this venue", async () => {
+    expect(await floorPlanSectionService.reorder("v1", "f1", [])).toBeNull();
     expect(await floorPlanSectionService.reorder("v1", "f1", ["a", "a"])).toBeNull();
     expect(db.$transaction).not.toHaveBeenCalled();
 
@@ -195,6 +196,7 @@ describe("floorPlanSectionService", () => {
 
   describe("assignTables", () => {
     const tx = {
+      $queryRaw: vi.fn(),
       table: {
         count: vi.fn(),
         updateMany: vi.fn(),
@@ -206,12 +208,37 @@ describe("floorPlanSectionService", () => {
     });
 
     it("returns null for an unknown section", async () => {
-      db.floorPlanSection.findFirst.mockResolvedValue(null);
+      tx.$queryRaw.mockResolvedValueOnce([]);
       expect(await floorPlanSectionService.assignTables("v1", "s9", ["t1"])).toBeNull();
+      expect(tx.table.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("locks the section row FOR SHARE inside the transaction so a concurrent delete returns null", async () => {
+      tx.$queryRaw.mockResolvedValueOnce([]);
+      expect(await floorPlanSectionService.assignTables("v1", "s1", ["t1"])).toBeNull();
+      expect(db.floorPlanSection.findFirst).not.toHaveBeenCalled();
+      expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+      const sqlStrings = (tx.$queryRaw.mock.calls[0]?.[0] as unknown as string[]) ?? [];
+      expect(Array.isArray(sqlStrings) ? sqlStrings.join(" ") : String(sqlStrings)).toContain(
+        "FOR SHARE"
+      );
+    });
+
+    it("clears section membership cleanly for empty tableIds without redundant count or assign writes", async () => {
+      tx.$queryRaw.mockResolvedValueOnce([{ floorPlanId: "f1" }]);
+      tx.table.updateMany.mockResolvedValueOnce({ count: 2 });
+
+      expect(await floorPlanSectionService.assignTables("v1", "s1", [])).toEqual([]);
+      expect(tx.table.count).not.toHaveBeenCalled();
+      expect(tx.table.updateMany).toHaveBeenCalledTimes(1);
+      expect(tx.table.updateMany).toHaveBeenCalledWith({
+        where: { venueId: "v1", sectionId: "s1" },
+        data: { sectionId: null },
+      });
     });
 
     it("refuses tables outside the section's floor plan and venue", async () => {
-      db.floorPlanSection.findFirst.mockResolvedValue(row);
+      tx.$queryRaw.mockResolvedValueOnce([{ floorPlanId: "f1" }]);
       tx.table.count.mockResolvedValue(0);
       expect(await floorPlanSectionService.assignTables("v1", "s1", ["t1"])).toBeNull();
       expect(tx.table.count).toHaveBeenCalledWith({
@@ -221,7 +248,7 @@ describe("floorPlanSectionService", () => {
     });
 
     it("makes the given tables the section's membership and frees the rest", async () => {
-      db.floorPlanSection.findFirst.mockResolvedValue(row);
+      tx.$queryRaw.mockResolvedValueOnce([{ floorPlanId: "f1" }]);
       tx.table.count.mockResolvedValue(2);
       tx.table.findMany.mockResolvedValue([]);
       await floorPlanSectionService.assignTables("v1", "s1", ["t1", "t2"]);

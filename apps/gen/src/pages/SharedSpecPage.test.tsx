@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
   Text: ({
@@ -72,12 +72,13 @@ vi.mock("../contexts/ThemeContext.js", () => ({
 
 // Mock the single seam hook — no component test should mock client construction directly.
 const mockRequest = vi.fn();
+const mockClient = {
+  request: mockRequest,
+  get: mockRequest,
+};
 
 vi.mock("../hooks/useApi.js", () => ({
-  useApi: () => ({
-    request: mockRequest,
-    get: mockRequest,
-  }),
+  useApi: () => mockClient,
 }));
 
 vi.mock("@mbe/api-client", () => {
@@ -273,5 +274,102 @@ describe("SharedSpecPage", () => {
     await waitFor(() => {
       expect(screen.getByTestId("badge")).toBeDefined();
     });
+  });
+
+  it("resets to loading and ignores stale aborted response when route id changes", async () => {
+    const signals = new Map<string, AbortSignal>();
+    let resolveSpec2: ((value: { data: typeof MOCK_SPEC }) => void) | undefined;
+
+    mockRequest.mockImplementation((url: string, init?: { signal?: AbortSignal }) => {
+      if (init?.signal) signals.set(url, init.signal);
+      if (url === "/api/gen/specs/spec-1") {
+        return Promise.resolve({ data: { ...MOCK_SPEC, id: "spec-1", prompt: "First spec" } });
+      }
+      if (url === "/api/gen/specs/spec-2") {
+        return new Promise((resolve) => {
+          resolveSpec2 = resolve;
+        });
+      }
+      return Promise.resolve({ data: { ...MOCK_SPEC, id: "spec-3", prompt: "Third spec" } });
+    });
+
+    function Harness() {
+      const navigate = useNavigate();
+      return (
+        <>
+          <button onClick={() => navigate("/gen/s/spec-2")}>Go 2</button>
+          <button onClick={() => navigate("/gen/s/spec-3")}>Go 3</button>
+          <Routes>
+            <Route path="/gen/s/:id" element={<SharedSpecPage />} />
+          </Routes>
+        </>
+      );
+    }
+
+    render(
+      <MemoryRouter initialEntries={["/gen/s/spec-1"]}>
+        <Harness />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("First spec")).toBeDefined();
+    });
+
+    fireEvent.click(screen.getByText("Go 2"));
+    expect(screen.queryByText("First spec")).toBeNull();
+    expect(screen.getByTestId("skeleton-group")).toBeDefined();
+
+    fireEvent.click(screen.getByText("Go 3"));
+    expect(signals.get("/api/gen/specs/spec-2")?.aborted).toBe(true);
+    await waitFor(() => {
+      expect(screen.getByText("Third spec")).toBeDefined();
+    });
+
+    await act(async () => {
+      resolveSpec2?.({ data: { ...MOCK_SPEC, id: "spec-2", prompt: "Stale second spec" } });
+      await Promise.resolve();
+    });
+
+    expect(screen.getByText("Third spec")).toBeDefined();
+    expect(screen.queryByText("Stale second spec")).toBeNull();
+  });
+
+  it("URL-encodes the spec id in the API request path", async () => {
+    mockRequest.mockResolvedValue({ data: MOCK_SPEC });
+    renderWithRoute("spec%20with%20space");
+    await waitFor(() => {
+      expect(screen.getByText("Build a dashboard")).toBeDefined();
+    });
+    expect(mockRequest).toHaveBeenCalledWith(
+      "/api/gen/specs/spec%20with%20space",
+      expect.objectContaining({ method: "GET", signal: expect.any(AbortSignal) })
+    );
+  });
+
+  it("formats slight future clock-skew dates as Today and far-future dates without negative days", async () => {
+    const slightFuture = new Date(Date.now() + 60_000).toISOString();
+    mockRequest.mockResolvedValue({ data: { ...MOCK_SPEC, createdAt: slightFuture } });
+    const { unmount } = renderWithRoute("future-soon");
+    await waitFor(() => {
+      expect(screen.getByText("Today")).toBeDefined();
+    });
+    expect(screen.queryByText(/-?\d+ days ago/)).toBeNull();
+    unmount();
+
+    const farFutureDate = new Date(Date.now() + 30 * 86_400_000);
+    const expectedFormatted = farFutureDate.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+    mockRequest.mockResolvedValue({
+      data: { ...MOCK_SPEC, createdAt: farFutureDate.toISOString() },
+    });
+    renderWithRoute("future-far");
+    await waitFor(() => {
+      expect(screen.getByText(expectedFormatted)).toBeDefined();
+    });
+    expect(screen.queryByText(/days ago/)).toBeNull();
   });
 });

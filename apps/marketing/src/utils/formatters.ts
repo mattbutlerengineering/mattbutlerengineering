@@ -85,6 +85,15 @@ export function formatPercent(value: number): string {
 }
 
 /**
+ * Clamp a percentage value to `[0, 100]`, returning `0` for non-finite inputs
+ * (e.g. `0 / 0` when a total is zero).
+ */
+export function clampPercent(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.min(100, Math.max(0, value));
+}
+
+/**
  * Format a ratio (0–1 input) as a percentage with one decimal place.
  * e.g. formatRatio(0.951) → "95.1%"
  */

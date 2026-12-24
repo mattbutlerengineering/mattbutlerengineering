@@ -499,14 +499,20 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
 
       const claimToken = generateClaimToken();
       const expiresAt = new Date(hold.expiresAt);
-      const notified = await store.markNotified(candidate.id, {
-        claimToken,
-        holdId: hold.id,
-        offeredStartTime: startInstant,
-        offeredTableId: hold.tableId,
-        notifiedAt: currentNow,
-        expiresAt,
-      });
+      let notified: SlotAlertRecord | null;
+      try {
+        notified = await store.markNotified(candidate.id, {
+          claimToken,
+          holdId: hold.id,
+          offeredStartTime: startInstant,
+          offeredTableId: hold.tableId,
+          notifiedAt: currentNow,
+          expiresAt,
+        });
+      } catch (err) {
+        await releaseHold(hold.id, sessionId).catch(() => false);
+        throw err;
+      }
 
       if (!notified) {
         await releaseHold(hold.id, sessionId).catch(() => false);

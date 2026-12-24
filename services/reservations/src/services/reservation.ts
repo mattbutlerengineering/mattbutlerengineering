@@ -666,9 +666,12 @@ export const reservationService = {
       });
     }
 
-    // A cancelled (e.g. by a venue closure) or no-show booking holds no slot:
-    // a time/table edit would resurrect its window under a dead status.
-    if (isSlotMove(data) && NOT_BOOKED_STATUSES.includes(existing.status)) {
+    // A cancelled (e.g. by a venue closure), no-show, or completed booking holds no slot:
+    // a time/table edit would resurrect its window under a dead status or rewrite history.
+    if (
+      isSlotMove(data) &&
+      (NOT_BOOKED_STATUSES.includes(existing.status) || existing.status === "COMPLETED")
+    ) {
       return refused({ kind: "unavailable", detail: CHANGED_MEANWHILE });
     }
 
@@ -958,14 +961,15 @@ export const reservationService = {
     }
 
     // Shares the same advisory lock key as confirmHold so a walk-in create and
-    // a concurrent hold confirmation on the same table cannot both pass and
-    // double-book. bookSlot re-checks the reservation conflict under the lock.
+    // a concurrent hold creation/confirmation on the same table cannot both pass
+    // and double-book. bookSlot re-checks reservation and hold conflicts under the lock.
     const result = await bookSlot({
       tableId: data.tableId,
       venueId: data.venueId,
       date: dateOnly,
       window: { startTime: now, endTime },
       partySize: data.partySize,
+      checkHoldConflict: true,
       write: async (tx) => {
         // Create the reservation AND flip the table to OCCUPIED in the SAME
         // transaction so the two writes commit or roll back together. If the

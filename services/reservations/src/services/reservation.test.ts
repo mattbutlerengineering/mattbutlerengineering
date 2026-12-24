@@ -1859,6 +1859,25 @@ describe("reservationService", () => {
       expect(detailOf(result)).toBe("Reservation not found");
     });
 
+    it("refuses moving a COMPLETED reservation to another table or time", async () => {
+      vi.mocked(prisma.reservation.findUnique).mockResolvedValueOnce(
+        makePrismaReservation({ status: "COMPLETED" }) as never
+      );
+
+      const result = await reservationService.updateWithConflictCheck("res-1", {
+        tableId: "table-2",
+      });
+
+      expect(result).toEqual({
+        success: false,
+        refusal: {
+          kind: "unavailable",
+          detail: "Reservation changed meanwhile; reload and retry",
+        },
+      });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
     it("rejects a status change combined with a table or time move instead of dropping the status (#6882)", async () => {
       for (const move of [{ tableId: "table-2" }, { startTime: "2026-05-05T19:00:00Z" }]) {
         vi.mocked(prisma.reservation.findUnique).mockResolvedValueOnce(
@@ -2028,6 +2047,7 @@ describe("reservationService", () => {
               findFirst: vi.fn().mockResolvedValue(null),
               create: vi.fn().mockResolvedValue(walkInReservation),
             },
+            reservationHold: { findFirst: vi.fn().mockResolvedValue(null) },
             tableEvent: { create: vi.fn().mockResolvedValue(undefined) },
             table: {
               findUniqueOrThrow: vi.fn().mockResolvedValue(makePrismaTable()),
@@ -2062,6 +2082,7 @@ describe("reservationService", () => {
               findFirst: vi.fn().mockResolvedValue(null),
               create: vi.fn().mockResolvedValue(makePrismaReservation({ status: "CONFIRMED" })),
             },
+            reservationHold: { findFirst: vi.fn().mockResolvedValue(null) },
             tableEvent: { create: vi.fn().mockResolvedValue(undefined) },
             table: {
               findUniqueOrThrow: vi.fn().mockResolvedValue(makePrismaTable()),
@@ -2101,6 +2122,7 @@ describe("reservationService", () => {
               findFirst: vi.fn().mockResolvedValue(null),
               create: vi.fn().mockResolvedValue(makePrismaReservation({ status: "CONFIRMED" })),
             },
+            reservationHold: { findFirst: vi.fn().mockResolvedValue(null) },
             tableEvent: { create: vi.fn().mockResolvedValue(undefined) },
             table: {
               findUniqueOrThrow: vi.fn().mockResolvedValue(makePrismaTable()),
@@ -2149,6 +2171,7 @@ describe("reservationService", () => {
               findFirst: vi.fn().mockResolvedValue(null),
               create: vi.fn().mockResolvedValue(makePrismaReservation({ status: "CONFIRMED" })),
             },
+            reservationHold: { findFirst: vi.fn().mockResolvedValue(null) },
             tableEvent: { create: vi.fn().mockResolvedValue(undefined) },
             table: {
               findUniqueOrThrow: vi.fn().mockResolvedValue(makePrismaTable()),
@@ -2187,6 +2210,7 @@ describe("reservationService", () => {
                 return makePrismaReservation({ status: "CONFIRMED" });
               }),
             },
+            reservationHold: { findFirst: vi.fn().mockResolvedValue(null) },
             tableEvent: { create: vi.fn().mockResolvedValue(undefined) },
             table: {
               findUniqueOrThrow: vi.fn().mockResolvedValue(makePrismaTable()),
@@ -2224,6 +2248,7 @@ describe("reservationService", () => {
                 return makePrismaReservation({ status: "CONFIRMED" });
               }),
             },
+            reservationHold: { findFirst: vi.fn().mockResolvedValue(null) },
             tableEvent: { create: vi.fn().mockResolvedValue(undefined) },
             table: {
               findUniqueOrThrow: vi.fn().mockResolvedValue(makePrismaTable()),
@@ -2266,6 +2291,7 @@ describe("reservationService", () => {
                 });
               }),
             },
+            reservationHold: { findFirst: vi.fn().mockResolvedValue(null) },
             tableEvent: { create: vi.fn().mockResolvedValue(undefined) },
             table: {
               findUniqueOrThrow: vi.fn().mockResolvedValue(makePrismaTable()),
@@ -2315,6 +2341,7 @@ describe("reservationService", () => {
                 return makePrismaReservation({ status: "CONFIRMED", guestName: "Walk-in" });
               }),
             },
+            reservationHold: { findFirst: vi.fn().mockResolvedValue(null) },
             tableEvent: { create: vi.fn().mockResolvedValue(undefined) },
             table: {
               findUniqueOrThrow: vi.fn().mockResolvedValue(makePrismaTable()),
@@ -2448,6 +2475,7 @@ describe("reservationService", () => {
                 });
               }),
             },
+            reservationHold: { findFirst: vi.fn().mockResolvedValue(null) },
             tableEvent: { create: vi.fn().mockResolvedValue(undefined) },
             table: {
               findUniqueOrThrow: vi.fn().mockResolvedValue(makePrismaTable()),
@@ -2496,6 +2524,7 @@ describe("reservationService", () => {
               }),
               create: vi.fn().mockResolvedValue(makePrismaReservation({ status: "CONFIRMED" })),
             },
+            reservationHold: { findFirst: vi.fn().mockResolvedValue(null) },
             tableEvent: { create: vi.fn().mockResolvedValue(undefined) },
             table: {
               findUniqueOrThrow: vi.fn().mockResolvedValue(makePrismaTable()),
@@ -2540,6 +2569,7 @@ describe("reservationService", () => {
               findFirst: vi.fn().mockResolvedValue(null),
               create: reservationCreate,
             },
+            reservationHold: { findFirst: vi.fn().mockResolvedValue(null) },
             tableEvent: { create: tableEventCreate },
             table: {
               findUniqueOrThrow: vi
@@ -2606,6 +2636,7 @@ describe("reservationService", () => {
               findFirst: vi.fn().mockResolvedValue(null),
               create: reservationCreate,
             },
+            reservationHold: { findFirst: vi.fn().mockResolvedValue(null) },
             tableEvent: { create: vi.fn().mockResolvedValue(undefined) },
             table: {
               findUniqueOrThrow: vi
@@ -2658,6 +2689,7 @@ describe("reservationService", () => {
               .fn()
               .mockResolvedValue(makePrismaReservation({ date: new Date("2026-05-04") })),
           },
+          reservationHold: { findFirst: vi.fn().mockResolvedValue(null) },
           tableEvent: { create: vi.fn().mockResolvedValue(undefined) },
           table: {
             findUniqueOrThrow: vi.fn().mockResolvedValue(makePrismaTable()),
@@ -2678,6 +2710,45 @@ describe("reservationService", () => {
       }
 
       expect(availabilityService.fetchConflictData).toHaveBeenCalledWith("venue-1", "2026-05-04");
+    });
+
+    it("refuses a walk-in when an active hold conflicts under the table advisory lock", async () => {
+      vi.mocked(checkTableConflict).mockReturnValueOnce(false);
+      const reservationCreate = vi.fn();
+      const tableUpdate = vi.fn();
+
+      vi.mocked(prisma.$transaction).mockImplementationOnce(
+        async (fn: (tx: any) => Promise<unknown>) => {
+          const tx = {
+            $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+            $executeRaw: vi.fn().mockResolvedValue(0),
+            $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
+            reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
+            reservation: {
+              findFirst: vi.fn().mockResolvedValue(null),
+              create: reservationCreate,
+            },
+            reservationHold: { findFirst: vi.fn().mockResolvedValue({ id: "hold-1" }) },
+            tableEvent: { create: vi.fn().mockResolvedValue(undefined) },
+            table: {
+              findUniqueOrThrow: vi.fn().mockResolvedValue(makePrismaTable()),
+              update: tableUpdate,
+            },
+          };
+          return fn(tx);
+        }
+      );
+
+      const result = await reservationService.createWalkIn({
+        partySize: 2,
+        tableId: "table-1",
+        venueId: "venue-1",
+      });
+
+      expect(result.success).toBe(false);
+      expect(detailOf(result)).toBe("Table is not available");
+      expect(reservationCreate).not.toHaveBeenCalled();
+      expect(tableUpdate).not.toHaveBeenCalled();
     });
   });
 

@@ -90,6 +90,12 @@ describe("menuService", () => {
     expect(db.menuSection.create).not.toHaveBeenCalled();
   });
 
+  it("refuses an empty reorder list without touching the database", async () => {
+    expect(await menuService.reorderSections("v1", "m1", [])).toBeNull();
+    expect(await menuService.reorderItems("v1", "m1", "s1", [])).toBeNull();
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
   it("refuses a reorder with duplicated ids without touching the database", async () => {
     expect(await menuService.reorderSections("v1", "m1", ["a", "a"])).toBeNull();
     expect(db.$transaction).not.toHaveBeenCalled();

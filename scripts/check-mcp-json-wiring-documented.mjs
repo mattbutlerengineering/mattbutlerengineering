@@ -20,6 +20,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { readTablesDoc } from "./check-claude-md-table-drift.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -40,15 +41,16 @@ export function findServersMissingWiringNote({ serverNames, sectionText }) {
 }
 
 function readMcpSection(docsContent) {
-  const start = docsContent.indexOf("## MCP Servers & Observability");
-  if (start === -1) return "";
+  const match = /^## MCP Servers & Observability$/m.exec(docsContent);
+  if (!match) return "";
+  const start = match.index;
   const end = docsContent.indexOf("\n## ", start + 1);
   return docsContent.slice(start, end === -1 ? undefined : end);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const mcpJson = JSON.parse(fs.readFileSync(path.join(ROOT, ".mcp.json"), "utf8"));
-  const docsContent = fs.readFileSync(path.join(ROOT, "docs", "claude-reference.md"), "utf8");
+  const docsContent = readTablesDoc(ROOT);
   const findings = findServersMissingWiringNote({
     serverNames: Object.keys(mcpJson.mcpServers ?? {}),
     sectionText: readMcpSection(docsContent),

@@ -9,6 +9,9 @@ import { prisma } from "./database.js";
 /** Records older than this are ignored on claim and swept on write. */
 const RETENTION_HOURS = 24;
 
+/** Upper bound on retries when a conflicting row vanishes before SELECT. */
+const MAX_CLAIM_ATTEMPTS = 5;
+
 interface Row {
   readonly input: string;
   readonly settled: boolean;
@@ -17,21 +20,27 @@ interface Row {
 
 export const prismaConfirmedRunStore: ConfirmedRunStore = {
   async claim(key, input) {
-    // An expired record is forgotten first, so its action can run again.
-    await prisma.$executeRaw`
-      DELETE FROM gen_confirmed_runs
-      WHERE created_at <= now() - make_interval(hours => ${RETENTION_HOURS}::int)`;
-    const inserted = await prisma.$executeRaw`
-      INSERT INTO gen_confirmed_runs (key, input) VALUES (${key}, ${input})
-      ON CONFLICT (key) DO NOTHING`;
-    if (inserted === 1) return { claimed: true };
-    const rows = await prisma.$queryRaw<Row[]>`
-      SELECT input, settled, outcome FROM gen_confirmed_runs WHERE key = ${key}`;
-    const row = rows[0];
-    // Released between the insert and the read: this attempt is the first again.
-    if (!row) return prismaConfirmedRunStore.claim(key, input);
-    const run: StoredRun = { input: row.input, settled: row.settled, outcome: row.outcome };
-    return { claimed: false, run };
+    for (let attempt = 0; attempt < MAX_CLAIM_ATTEMPTS; attempt++) {
+      // An expired record is forgotten first, so its action can run again.
+      await prisma.$executeRaw`
+        DELETE FROM gen_confirmed_runs
+        WHERE created_at <= now() - make_interval(hours => ${RETENTION_HOURS}::int)`;
+      const inserted = await prisma.$executeRaw`
+        INSERT INTO gen_confirmed_runs (key, input) VALUES (${key}, ${input})
+        ON CONFLICT (key) DO NOTHING`;
+      if (inserted === 1) return { claimed: true };
+      const rows = await prisma.$queryRaw<Row[]>`
+        SELECT input, settled, outcome FROM gen_confirmed_runs WHERE key = ${key}`;
+      const row = rows[0];
+      if (row) {
+        const run: StoredRun = { input: row.input, settled: row.settled, outcome: row.outcome };
+        return { claimed: false, run };
+      }
+      // Released between the insert and the read: retry as a fresh claim.
+    }
+    throw new Error(
+      `Failed to claim confirmed run key "${key}" after ${MAX_CLAIM_ATTEMPTS} attempts`
+    );
   },
   async finish(key, outcome) {
     await prisma.$executeRaw`

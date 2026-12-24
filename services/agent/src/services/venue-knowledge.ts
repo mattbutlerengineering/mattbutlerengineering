@@ -232,11 +232,13 @@ export const prismaVenueKnowledgeRepository: VenueKnowledgeRepository = {
       return rows.map(toRecord);
     }),
 
-  create: (venueId, createdBySub, input) =>
-    inVenue(venueId, async (tx) => {
-      const title = normalizeTitle(input.title);
-      const content = normalizeContent(input.content);
-      if (!title || !content) return { ok: false, error: "empty" };
+  create: (venueId, createdBySub, input) => {
+    const title = normalizeTitle(input.title);
+    const content = normalizeContent(input.content);
+    if (!title || !content) return Promise.resolve({ ok: false, error: "empty" });
+    return inVenue(venueId, async (tx) => {
+      const lockKey = `venue_knowledge:${venueId}`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey})::bigint)`;
       const existingCount = await tx.venueKnowledgeEntry.count({ where: { venueId } });
       if (existingCount >= MAX_KNOWLEDGE_ENTRIES_PER_VENUE) {
         return { ok: false, error: "limit_reached" };
@@ -253,7 +255,8 @@ export const prismaVenueKnowledgeRepository: VenueKnowledgeRepository = {
         },
       });
       return { ok: true, entry: toRecord(created) };
-    }),
+    });
+  },
 
   update: (venueId, id, input) =>
     inVenue(venueId, async (tx) => {

@@ -7,6 +7,13 @@ const finish = () =>
 const proposed = Object.fromEntries(PROPOSAL.map((f) => [f.field, f.value]));
 
 describe("agentRunReducer", () => {
+  it("requires at least one worker and one timeout minute", () => {
+    const workers = PROPOSAL.find((f) => f.field === "workers");
+    const timeout = PROPOSAL.find((f) => f.field === "timeout");
+    expect(workers?.min).toBe(1);
+    expect(timeout?.min).toBe(1);
+  });
+
   it("does not run before Proceed", () => {
     expect(agentRunReducer(initialRun, { type: "advance" })).toBe(initialRun);
   });

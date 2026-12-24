@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Breadcrumb,
   Dialog,
@@ -23,6 +24,9 @@ import styles from "./VisualTest.module.css";
  * Pagination, Dialog, Drawer.
  */
 export function FeedbackOverlaySections() {
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
   return (
     <>
       {/* ── Progress ───────────────────────── */}
@@ -122,9 +126,12 @@ export function FeedbackOverlaySections() {
       {/* ── Dialog ─────────────────────────── */}
       <Section id="dialog-open" title="Dialog — Open">
         <div className={styles.cardColumn} style={{ position: "relative", minHeight: 200 }}>
+          <Button variant="secondary" onClick={() => setDialogOpen(true)}>
+            Open dialog
+          </Button>
           <Dialog
-            open
-            onClose={() => {}}
+            open={dialogOpen}
+            onClose={() => setDialogOpen(false)}
             title="Confirm Action"
             description="Are you sure you want to proceed?"
           >
@@ -136,7 +143,15 @@ export function FeedbackOverlaySections() {
       {/* ── Drawer ─────────────────────────── */}
       <Section id="drawer-open" title="Drawer — Open">
         <div className={styles.cardColumn} style={{ position: "relative", minHeight: 200 }}>
-          <Drawer open onClose={() => {}} title="Settings" description="Manage your preferences">
+          <Button variant="secondary" onClick={() => setDrawerOpen(true)}>
+            Open drawer
+          </Button>
+          <Drawer
+            open={drawerOpen}
+            onClose={() => setDrawerOpen(false)}
+            title="Settings"
+            description="Manage your preferences"
+          >
             <Text>Drawer content goes here.</Text>
           </Drawer>
         </div>

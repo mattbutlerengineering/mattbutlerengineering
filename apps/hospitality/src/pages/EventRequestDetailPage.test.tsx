@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import type { EventProposalSummary, EventRequestSummary } from "@mbe/types/schemas";
@@ -192,6 +192,73 @@ describe("EventRequestDetailPage", () => {
     renderPage();
 
     expect(screen.getByText(/Guest note: Need a later start time/)).toBeInTheDocument();
+  });
+
+  it("ignores rapid double-click on Generate new link while a reissue is in flight", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    let resolveReissue!: (value: { proposal: EventProposalSummary; link: string }) => void;
+    reissueLink.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveReissue = resolve;
+        })
+    );
+    useEventRequest.mockReturnValue(loaded({ ...request, status: "PROPOSED" }));
+    useEventProposals.mockReturnValue({ data: [sentProposal], isLoading: false, error: null });
+
+    renderPage();
+
+    const btn = screen.getByRole("button", { name: "Generate new link" });
+    act(() => {
+      btn.click();
+      btn.click();
+    });
+
+    await waitFor(() => expect(reissueLink.mock.calls.length).toBeGreaterThanOrEqual(1));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(reissueLink).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveReissue({
+        proposal: sentProposal,
+        link: "https://x.test/p/reissued-token",
+      });
+    });
+    expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+  });
+
+  it("ignores rapid double-click on Decline request while a decline is in flight", async () => {
+    let resolveDecline!: (value: EventRequestSummary) => void;
+    declineRequest.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveDecline = resolve;
+        })
+    );
+    useEventRequest.mockReturnValue(loaded(request));
+    renderPage();
+
+    await userEvent.click(screen.getByRole("button", { name: "Decline" }));
+    const confirmBtn = screen.getByRole("button", { name: "Decline request" });
+    act(() => {
+      confirmBtn.click();
+      confirmBtn.click();
+    });
+
+    await waitFor(() => expect(declineRequest.mock.calls.length).toBeGreaterThanOrEqual(1));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(declineRequest).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveDecline({ ...request, status: "DECLINED" });
+    });
+    expect(screen.queryByRole("button", { name: "Decline request" })).not.toBeInTheDocument();
   });
 
   it("says the request wasn't found for a 404", () => {

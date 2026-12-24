@@ -128,6 +128,13 @@ export const tableCombinationService = {
 
     try {
       const result = await inVenueTransaction(prisma, venueId, async (tx) => {
+        const locked = await tx.$queryRaw<Array<{ id: string }>>`
+          SELECT id FROM "table_combinations"
+          WHERE id = ${combinationId} AND venue_id = ${venueId}
+          FOR UPDATE
+        `;
+        if (locked.length === 0) return { ok: false as const, error: "not_found" as const };
+
         const existing = await tx.tableCombination.findFirst({
           where: { id: combinationId, venueId },
           include: INCLUDE_MEMBERS,

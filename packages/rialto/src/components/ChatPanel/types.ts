@@ -126,6 +126,12 @@ export interface FieldDescriptor {
   previous?: unknown;
   options?: { value: string; label: string }[];
   error?: string;
+  /** Inclusive lower bound for `number` and `partySize` fields. Forwarded to NumberInput. */
+  min?: number;
+  /** Inclusive upper bound for `number` and `partySize` fields. Forwarded to NumberInput. */
+  max?: number;
+  /** Stepper increment for `number` and `partySize` fields. Forwarded to NumberInput. */
+  step?: number;
 }
 
 /**

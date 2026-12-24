@@ -5,22 +5,27 @@ const NOW = new Date("2026-05-01T19:00:00Z");
 
 interface Row {
   tableId: string;
+  combinationTableIds?: string[];
   status: string;
   endTime: Date;
 }
 
-/** Evaluates the three clauses the rule uses, the way Postgres would. */
+/** Evaluates the clauses the rule uses, the way Postgres would. */
 function matches(row: Row): boolean {
   const where = upcomingReservationWhere(["t1"], NOW) as {
-    tableId: { in: string[] };
+    OR: [
+      { tableId: { in: string[] } },
+      { combination: { members: { some: { tableId: { in: string[] } } } } },
+    ];
     status: { notIn: string[] };
     endTime: { gt: Date };
   };
-  return (
-    where.tableId.in.includes(row.tableId) &&
-    !where.status.notIn.includes(row.status) &&
-    row.endTime > where.endTime.gt
-  );
+  const [byTable, byCombo] = where.OR;
+  const comboIds = byCombo.combination.members.some.tableId.in;
+  const tableMatches =
+    byTable.tableId.in.includes(row.tableId) ||
+    Boolean(row.combinationTableIds?.some((id) => comboIds.includes(id)));
+  return tableMatches && !where.status.notIn.includes(row.status) && row.endTime > where.endTime.gt;
 }
 
 const later = new Date("2026-05-01T20:00:00Z");
@@ -42,5 +47,16 @@ describe("upcomingReservationWhere", () => {
 
   it("only looks at the named tables", () => {
     expect(matches({ tableId: "t2", status: "CONFIRMED", endTime: later })).toBe(false);
+  });
+
+  it("matches a table occupied as a secondary member of a table combination", () => {
+    expect(
+      matches({
+        tableId: "t2",
+        combinationTableIds: ["t2", "t1"],
+        status: "CONFIRMED",
+        endTime: later,
+      })
+    ).toBe(true);
   });
 });

@@ -433,4 +433,38 @@ describe("MenuEditor", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
     await waitFor(() => expect(api.deleteSection).toHaveBeenCalledTimes(2));
   });
+
+  it("ignores synchronous double-submit in MenuItemRow while saving a dish edit", async () => {
+    const resolvers: Array<(value: unknown) => void> = [];
+    api.updateItem.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvers.push(resolve);
+        })
+    );
+    renderEditor();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Soup" }));
+    const saveBtn = screen.getByRole("button", { name: "Save dish" });
+    act(() => {
+      saveBtn.click();
+      saveBtn.click();
+    });
+
+    await waitFor(() => expect(api.updateItem.mock.calls.length).toBeGreaterThanOrEqual(1));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(api.updateItem).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolvers[0]!(item("i1", "Soup", 850));
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Save dish" })).not.toBeInTheDocument()
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit Soup" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save dish" }));
+    await waitFor(() => expect(api.updateItem).toHaveBeenCalledTimes(2));
+  });
 });

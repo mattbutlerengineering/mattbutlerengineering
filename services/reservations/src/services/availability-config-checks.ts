@@ -15,6 +15,7 @@ import type { AvailabilityConfigV2, AvailabilityDaySummary, StrandedReservation 
 export interface BookedReservation {
   id: string;
   tableId: string | null;
+  occupiedTableIds?: readonly string[];
   startTime: Date;
   partySize: number;
   date?: Date;
@@ -52,16 +53,25 @@ function strandReasonWith(
   evaluate: (request: Parameters<typeof runPipelineV2>[1], now: Date) => PipelineResult,
   booking: BookedReservation
 ): StrandReason | null {
-  const result = evaluate(
-    {
-      start: booking.startTime,
-      partySize: booking.partySize,
-      channel: "phone",
-      ...(booking.tableId ? { tableId: booking.tableId } : {}),
-    },
-    booking.startTime
-  );
-  return strandReasonOf(result);
+  const tableIds: ReadonlyArray<string | undefined> = booking.occupiedTableIds?.length
+    ? booking.occupiedTableIds
+    : booking.tableId
+      ? [booking.tableId]
+      : [undefined];
+  for (const tableId of tableIds) {
+    const result = evaluate(
+      {
+        start: booking.startTime,
+        partySize: booking.partySize,
+        channel: "phone",
+        ...(tableId ? { tableId } : {}),
+      },
+      booking.startTime
+    );
+    const reason = strandReasonOf(result);
+    if (reason !== null) return reason;
+  }
+  return null;
 }
 
 /** The reason the booking's time is no longer served, or null. Table fit is not re-judged. */
