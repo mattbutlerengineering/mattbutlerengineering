@@ -64,9 +64,17 @@ export interface ClosureSmsInput {
   body: string;
 }
 
+export interface TimeUpgradeSmsInput {
+  to: string;
+  /** The whole body: a manage link is never truncated. */
+  body: string;
+  idempotencyKey?: string;
+}
+
 export interface SmsPort {
   /** A closure notice, already rendered (see closure-content.ts). */
   sendClosureNotice(input: ClosureSmsInput): Promise<void>;
+  sendTimeUpgradeNotice?(input: TimeUpgradeSmsInput): Promise<{ providerMessageId: string | null }>;
   sendBookingReminder(input: SmsNotificationInput): Promise<void>;
   sendWaitlistUpdate(input: WaitlistUpdateInput): Promise<void>;
   sendWinbackMessage(input: WinbackMessageInput): Promise<void>;

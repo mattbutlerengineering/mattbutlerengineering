@@ -146,6 +146,7 @@ export type {
   ReservationTimeUpgradeAuthorization,
   TimeUpgradeAuthorizationView,
   CreateTimeUpgradeAuthorizationRequest,
+  AcknowledgeTimeUpgradeFollowUpRequest,
   RevokeTimeUpgradeAuthorizationRequest,
   VenueTimeUpgradeSettings,
   SetVenueTimeUpgradeModeRequest,

@@ -2,6 +2,8 @@ import type {
   ClosureEmailInput,
   NotificationPort,
   BookingNotificationInput,
+  ProviderDeliveryReceipt,
+  TimeUpgradeEmailInput,
   WinBackNotificationInput,
   ThankYouEmailInput,
 } from "./port.js";
@@ -103,6 +105,10 @@ export class ResendNotificationAdapter implements NotificationPort {
       (() => ({ fromAddress: this.fromAddress, manageBaseUrl: this.manageBaseUrl }));
   }
 
+  get emailEnabled(): boolean {
+    return this.resend !== null;
+  }
+
   /**
    * Single send path: converts the SDK's `{ error }` result into a rejection so
    * the dispatcher, retry policy and failure log see a failed email as failed.
@@ -110,9 +116,9 @@ export class ResendNotificationAdapter implements NotificationPort {
   private async send(
     payload: Record<string, unknown>,
     options?: { idempotencyKey: string }
-  ): Promise<void> {
-    if (!this.resend) return;
-    const { error } = options
+  ): Promise<ProviderDeliveryReceipt> {
+    if (!this.resend) return { providerMessageId: null };
+    const { data, error } = options
       ? await this.resend.emails.send(payload, options)
       : await this.resend.emails.send(payload);
     if (error) {
@@ -121,6 +127,33 @@ export class ResendNotificationAdapter implements NotificationPort {
       if (isInvalidRecipient(error)) throw new InvalidRecipientError(message);
       throw isDefiniteRejection(error) ? new ProviderRejectedError(message) : new Error(message);
     }
+    const id =
+      data && typeof data === "object" && typeof (data as { id?: unknown }).id === "string"
+        ? (data as { id: string }).id
+        : null;
+    return { providerMessageId: id };
+  }
+
+  async sendTimeUpgradeNotice(input: TimeUpgradeEmailInput): Promise<ProviderDeliveryReceipt> {
+    // Must not report "sent" without real provider acceptance evidence.
+    if (!this.resend) throw new EmailNotConfiguredError();
+    const brand = this.brandFor(input.originHost ?? null);
+    return this.send(
+      {
+        from: brand.fromAddress,
+        to: input.to,
+        subject: input.subject,
+        html: input.html,
+        attachments: [
+          {
+            filename: "reservation.ics",
+            content: input.ical,
+            contentType: `text/calendar; method=${input.icalMethod ?? "REQUEST"}`,
+          },
+        ],
+      },
+      { idempotencyKey: input.idempotencyKey }
+    );
   }
 
   async sendClosureNotice(input: ClosureEmailInput): Promise<void> {

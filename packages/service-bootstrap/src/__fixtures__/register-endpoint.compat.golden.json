@@ -1473,7 +1473,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "cc5c1f54db409973a5172e5f8469de8d80214439e5dc73b1592fd00470eefef1",
-    "responseSha256": "66c5752efe604a1afe4418ef67dd15bdc47afce2420e609a9f84bc57b6d12d5d"
+    "responseSha256": "00eadc4dfc5d630e6c23ce7c35f1342fb6f21f478665061ee1149b5142fbf152"
   },
   "venueTimeUpgradeEndpoints.getReport": {
     "method": "GET",
@@ -1486,6 +1486,18 @@
     "schemaHeadersAbsent": true,
     "requestSha256": "49842dc43320838d89d916522a3609eebc4e48742aed5e633dbbd7659e1d9ef4",
     "responseSha256": "e831f29446574418d607b9aa8dacbe657420b86f890356ec0d9002df460bd5c0"
+  },
+  "venueTimeUpgradeEndpoints.acknowledgeFollowUp": {
+    "method": "POST",
+    "url": "/api/v1/venues/:id/time-upgrades/:authorizationId/follow-up",
+    "request": {
+      "params": ["authorizationId", "id"],
+      "body": ["note"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "6b5305752fe78ed9b9cdfeccfa45da8325ad543e0c3ed187bba3e51e16aaaf25",
+    "responseSha256": "6bcad8ee08181981c6504add14851b5b29c6f2f58e5267f0b9f7f4fb5f801fee"
   },
   "reservationsEndpoints.list": {
     "method": "GET",

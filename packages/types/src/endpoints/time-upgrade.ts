@@ -6,6 +6,7 @@
 import { z } from "zod";
 import { defineEndpoint, problem } from "./define.js";
 import {
+  AcknowledgeTimeUpgradeFollowUpBodySchema,
   CreateTimeUpgradeAuthorizationBodySchema,
   ReservationTimeUpgradeAuthorizationSchema,
   RevokeTimeUpgradeAuthorizationBodySchema,
@@ -42,6 +43,11 @@ const RevokeParamsSchema = z.object({
 
 const VenueIdParamsSchema = z.object({
   id: z.string().min(1).describe("Venue ID"),
+});
+
+const VenueAuthorizationParamsSchema = z.object({
+  id: z.string().min(1).describe("Venue ID"),
+  authorizationId: z.string().min(1).describe("Time-upgrade authorization ID"),
 });
 
 export const timeUpgradeEndpoints = {
@@ -164,6 +170,23 @@ export const venueTimeUpgradeEndpoints = {
       401: problem("Authentication required"),
       403: problem("No access to this venue"),
       404: problem("Venue not found"),
+    },
+  }),
+  acknowledgeFollowUp: defineEndpoint({
+    method: "POST",
+    path: `${VENUE_TIME_UPGRADES_PATH}/:authorizationId/follow-up`,
+    params: VenueAuthorizationParamsSchema,
+    body: AcknowledgeTimeUpgradeFollowUpBodySchema.optional(),
+    responses: {
+      200: {
+        description: "Manual host follow-up recorded for a failed or pending move notice",
+        body: z.object({ data: TimeUpgradeChangeSummarySchema }),
+      },
+      400: problem("Invalid follow-up request body"),
+      401: problem("Authentication required"),
+      403: problem("No access to this venue"),
+      404: problem("Time-upgrade notification not found"),
+      409: problem("Notification does not require manual follow-up"),
     },
   }),
 };

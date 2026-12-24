@@ -36,6 +36,7 @@ import { LiveStatus } from "../components/LiveStatus.js";
 import { presenceName } from "../components/floor-plan/PresenceOverlay.js";
 import { FloorPlanCanvas } from "../components/floor-plan";
 import { HostStandPanel } from "../components/host-stand/HostStandPanel.js";
+import { TimeUpgradeNoticesAlert } from "../components/host-stand/TimeUpgradeNoticesAlert.js";
 import { SeatDialog } from "../components/host-stand/SeatDialog.js";
 import { TableActionDrawer } from "../components/host-stand/TableActionDrawer.js";
 import { usePickUpPlace, type PickUpEvent } from "../components/host-stand/usePickUpPlace.js";
@@ -619,6 +620,7 @@ export function HostStandPage() {
             onRetry={() => void Promise.all(queries.map((q) => q.refetch()))}
           />
         )}
+        <TimeUpgradeNoticesAlert venueId={selectedVenueId} date={today} />
         <div className={styles.layout}>
           <div className={styles.plan}>
             {plan && planTables.length > 0 ? (

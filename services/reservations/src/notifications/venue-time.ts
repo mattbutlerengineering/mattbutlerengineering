@@ -25,6 +25,13 @@ export interface VenueLocalTime {
   icalUtc: string | null;
 }
 
+export interface VenueLocalTimeWithZone extends VenueLocalTime {
+  /** Short localized timezone abbreviation at this exact instant (e.g. "EDT", "EST"). */
+  timeZoneName: string;
+  /** Guest-facing 12h time with DST-safe zone abbreviation, e.g. "1:30 AM EDT". */
+  displayWithZone: string;
+}
+
 function formatDisplay(hour: number, minute: number): string {
   const suffix = hour >= 12 ? "PM" : "AM";
   const hour12 = hour % 12 === 0 ? 12 : hour % 12;
@@ -77,6 +84,69 @@ export function toVenueLocalTime(
     .replace(/[-:]/g, "")
     .replace(/\.\d{3}/, "");
   return build(date, Number(part("hour")), Number(part("minute")), utc);
+}
+
+/**
+ * DST-safe venue-local wall time paired with its short timezone abbreviation
+ * (e.g. "1:30 AM EDT" vs "1:30 AM EST" on fall-back night) so old/new move
+ * times are never ambiguous.
+ */
+export function formatVenueLocalTimeWithZone(
+  value: string,
+  timezone: string,
+  fallbackDate: string
+): VenueLocalTimeWithZone {
+  const local = toVenueLocalTime(value, timezone, fallbackDate);
+  const bare = LOCAL_TIME.exec(value);
+  if (bare) {
+    return {
+      ...local,
+      timeZoneName: "",
+      displayWithZone: local.display,
+    };
+  }
+  const instant = new Date(value);
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    timeZoneName: "short",
+    hour: "numeric",
+  }).formatToParts(instant);
+  const timeZoneName = parts.find((p) => p.type === "timeZoneName")?.value ?? "";
+  return {
+    ...local,
+    timeZoneName,
+    displayWithZone: timeZoneName ? `${local.display} ${timeZoneName}` : local.display,
+  };
+}
+
+const ISO_SERVICE_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * Formats a YYYY-MM-DD civil service date in UTC so timezone offsets can never
+ * shift the displayed day.
+ */
+export function formatServiceDate(serviceDate: string): string {
+  const match = ISO_SERVICE_DATE.exec(serviceDate);
+  if (!match) {
+    throw new Error(`Invalid service date: ${serviceDate}`);
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    throw new Error(`Invalid service date: ${serviceDate}`);
+  }
+  return date.toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 /**

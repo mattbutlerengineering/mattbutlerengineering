@@ -6479,6 +6479,16 @@
       "driftCount": "{{count}} modifiées après",
       "openChanges": "Voir les changements ({{count}})"
     },
+    "hostStand": {
+      "regionLabel": "Avis clients de changement d’heure",
+      "failedTitle": "{{count}} avis de réservation déplacée a échoué",
+      "failedDescription": "Le déplacement est déjà confirmé. Contactez le client avant le service pour confirmer la nouvelle heure.",
+      "pendingTitle": "{{count}} avis de réservation déplacée en cours d’envoi",
+      "pendingDescription": "L’envoi est en cours. Effectuez un suivi manuel si le client n’est pas avisé avant le service.",
+      "markFollowedUp": "Marquer comme suivi",
+      "markFollowedUpLabel": "Marquer le suivi manuel terminé pour le déplacement de {{original}} à {{current}}",
+      "followUpSuccess": "Suivi manuel enregistré"
+    },
     "changes": {
       "drawerTitle": "Changements d’heure",
       "drawerDescription": "Liste en direct des réservations autorisées et déplacées pour cette date.",

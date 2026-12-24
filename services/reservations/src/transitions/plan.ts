@@ -129,6 +129,14 @@ function cancelReminders(reservationId: string): JobOp[] {
  * `replace-if-present` (D8) replaces a reminder only where one exists, and
  * cancels — never creates — one whose moment has already passed.
  */
+export function buildReminderOps(
+  reservation: Reservation,
+  now: Date,
+  mode: "schedule" | "replace-if-present"
+): JobOp[] {
+  return reminderOps(reservation, now, mode);
+}
+
 function reminderOps(
   reservation: Reservation,
   now: Date,

@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import {
+  AcknowledgeTimeUpgradeFollowUpBodySchema,
   SetVenueTimeUpgradeModeBodySchema,
   TimeUpgradeChangesQuerySchema,
   TimeUpgradeReportQuerySchema,
@@ -199,6 +200,45 @@ export const venueTimeUpgradeRoutes: FastifyPluginAsync = async (fastify) => {
         return reply.code(404).send(createProblemDetails(404, "Not Found", VENUE_NOT_FOUND));
       }
       return { data: report };
+    }),
+  });
+
+  registerEndpoint(fastify, venueTimeUpgradeEndpoints.acknowledgeFollowUp, {
+    docs: {
+      summary: "Record manual host follow-up for a failed or pending time-upgrade notice",
+      operationId: "acknowledgeVenueTimeUpgradeFollowUp",
+      tags: ["Venues"],
+      security: [{ bearerAuth: [] }],
+    },
+    preValidation: requireAuth,
+    handler: venueScoped(venueFromRouteId, async (request, reply, { venueId }) => {
+      const { authorizationId } = request.params;
+      const rawBody = request.body ?? {};
+      const parsed = AcknowledgeTimeUpgradeFollowUpBodySchema.safeParse(rawBody);
+      if (!parsed.success) {
+        return reply
+          .code(400)
+          .send(
+            createProblemDetails(
+              400,
+              "Bad Request",
+              parsed.error.issues[0]?.message ?? "Invalid follow-up body"
+            )
+          );
+      }
+
+      const result = await venueTimeUpgradeService.acknowledgeFollowUp({
+        venueId,
+        authorizationId,
+        actorId: request.user?.raw.sub ?? null,
+        note: parsed.data.note,
+      });
+      if (!result.ok) {
+        return reply
+          .status(result.status)
+          .send(createProblemDetails(result.status, result.title, result.detail));
+      }
+      return { data: result.change };
     }),
   });
 };

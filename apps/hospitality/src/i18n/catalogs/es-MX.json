@@ -6479,6 +6479,16 @@
       "driftCount": "{{count}} editadas después",
       "openChanges": "Ver cambios ({{count}})"
     },
+    "hostStand": {
+      "regionLabel": "Avisos de mejora de horario para comensales",
+      "failedTitle": "{{count}} aviso de reservación movida falló",
+      "failedDescription": "El cambio ya está confirmado. Contacta al comensal antes del servicio para confirmar el nuevo horario.",
+      "pendingTitle": "{{count}} aviso de reservación movida pendiente de envío",
+      "pendingDescription": "La entrega está en curso. Da seguimiento manual si el comensal no recibe aviso antes del servicio.",
+      "markFollowedUp": "Marcar seguimiento listo",
+      "markFollowedUpLabel": "Marcar seguimiento manual listo para el cambio de {{original}} a {{current}}",
+      "followUpSuccess": "Seguimiento manual registrado"
+    },
     "changes": {
       "drawerTitle": "Cambios de horario",
       "drawerDescription": "Lista en vivo de reservaciones autorizadas y movidas para esta fecha.",

@@ -104,3 +104,15 @@ export function closureNoticeChannels(
   if (usable.length > 0) return usable;
   return (["email", "sms"] as const).filter((c) => has[c]);
 }
+
+/**
+ * Channels a committed time-upgrade notice uses. Honors the guest's stored
+ * communication preference and falls back to whichever usable contact exists
+ * so a reachable guest is never left unnotified (#13123).
+ */
+export function timeUpgradeNoticeChannels(
+  preference: CommunicationPreference | null | undefined,
+  contacts: NoticeContacts
+): NoticeChannel[] {
+  return closureNoticeChannels(preference, contacts, false);
+}

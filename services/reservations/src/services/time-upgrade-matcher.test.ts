@@ -126,6 +126,8 @@ function makeReservation(
     memberWindow: false,
     updatedAt: UPDATED_AT,
     hasDeposit: false,
+    guestEmail: "ada@example.com",
+    guestPhone: null,
     ...overrides,
   };
 }
@@ -226,6 +228,8 @@ function makeCandidateDbRow(
       overrideLimits: [],
       memberWindow: false,
       updatedAt: overrides.updatedAt ?? UPDATED_AT,
+      guestEmail: "ada@example.com",
+      guestPhone: null,
       deposit: overrides.hasDeposit ? { id: "dep-1" } : null,
       table: makeTable({ id: origTableId }),
     },
@@ -270,6 +274,8 @@ function setupHappyGuardMocks(
         overrideLimits: row.reservation.overrideLimits,
         memberWindow: row.reservation.memberWindow,
         updatedAt: row.reservation.updatedAt,
+        guestEmail: row.reservation.guestEmail,
+        guestPhone: row.reservation.guestPhone,
       },
     ])
     .mockResolvedValueOnce([
@@ -373,6 +379,40 @@ describe("checkTimeUpgradeCommitTerms", () => {
 
   it("accepts a valid candidate", () => {
     expect(checkTimeUpgradeCommitTerms(baseInput())).toEqual({ ok: true });
+  });
+
+  it("refuses before commit when no supported contact method is available", () => {
+    expect(
+      checkTimeUpgradeCommitTerms({
+        ...baseInput(),
+        reservation: makeReservation({ guestEmail: null, guestPhone: null }),
+        availableChannels: { emailEnabled: true, smsEnabled: true },
+      })
+    ).toEqual({ ok: false, reason: "no_contact_method" });
+
+    expect(
+      checkTimeUpgradeCommitTerms({
+        ...baseInput(),
+        reservation: makeReservation({ guestEmail: null, guestPhone: "+15551234567" }),
+        availableChannels: { emailEnabled: true, smsEnabled: false },
+      })
+    ).toEqual({ ok: false, reason: "no_contact_method" });
+
+    expect(
+      checkTimeUpgradeCommitTerms({
+        ...baseInput(),
+        reservation: makeReservation({ guestEmail: "ada@example.com", guestPhone: null }),
+        availableChannels: { emailEnabled: false, smsEnabled: true },
+      })
+    ).toEqual({ ok: false, reason: "no_contact_method" });
+
+    expect(
+      checkTimeUpgradeCommitTerms({
+        ...baseInput(),
+        reservation: makeReservation({ guestEmail: null, guestPhone: "+15551234567" }),
+        availableChannels: { emailEnabled: false, smsEnabled: true },
+      })
+    ).toEqual({ ok: true });
   });
 
   it.each([
@@ -617,6 +657,7 @@ describe("evaluateTimeUpgradeOpening", () => {
       observed: false,
       matchedAuthorizationId: "auth-1",
       matchedReservationId: "res-1",
+      matchedNotificationId: "notif-1",
       targetTableId: "table-target",
     });
 
@@ -806,6 +847,7 @@ describe("evaluateTimeUpgradeOpening", () => {
       observed: false,
       matchedAuthorizationId: "auth-valid",
       matchedReservationId: "res-2",
+      matchedNotificationId: "notif-1",
       targetTableId: "table-target",
     });
     expect(mockTx.reservationTimeUpgradeAuthorization.updateMany).toHaveBeenCalledWith(

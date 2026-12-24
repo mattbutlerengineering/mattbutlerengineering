@@ -57,9 +57,26 @@ export interface ClosureEmailInput {
   originHost?: string | null;
 }
 
+export interface ProviderDeliveryReceipt {
+  providerMessageId: string | null;
+}
+
+export interface TimeUpgradeEmailInput {
+  to: string;
+  subject: string;
+  html: string;
+  ical: string;
+  icalMethod?: "REQUEST" | "CANCEL";
+  idempotencyKey: string;
+  originHost?: string | null;
+}
+
 export interface NotificationPort {
+  /** True when the underlying email provider is actually configured to send. */
+  readonly emailEnabled?: boolean;
   /** A closure notice, already rendered (see closure-content.ts). */
   sendClosureNotice(input: ClosureEmailInput): Promise<void>;
+  sendTimeUpgradeNotice?(input: TimeUpgradeEmailInput): Promise<ProviderDeliveryReceipt>;
   sendBookingConfirmation(input: BookingNotificationInput): Promise<void>;
   sendBookingReminder(input: BookingNotificationInput): Promise<void>;
   sendBookingModified(input: BookingNotificationInput): Promise<void>;

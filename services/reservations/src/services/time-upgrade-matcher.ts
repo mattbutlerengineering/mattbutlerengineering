@@ -77,7 +77,22 @@ export interface VacatedUpgradeSlot {
 
 export type TimeUpgradeVacatedHandler = (slot: VacatedUpgradeSlot) => Promise<unknown>;
 
+export interface TimeUpgradeChannelAvailability {
+  readonly emailEnabled: boolean;
+  readonly smsEnabled: boolean;
+}
+
 let vacatedSlotHandler: TimeUpgradeVacatedHandler = async () => undefined;
+let configuredChannels: TimeUpgradeChannelAvailability = { emailEnabled: true, smsEnabled: false };
+
+/**
+ * Configures which outbound notification channels can actually deliver
+ * committed time-upgrade notices (#13123). Wired in `app.ts` from the live
+ * email/SMS adapters so automated moves refuse before commit if no channel works.
+ */
+export function setTimeUpgradeChannelAvailability(next: TimeUpgradeChannelAvailability): void {
+  configuredChannels = next;
+}
 
 /**
  * Registers the post-commit handler invoked whenever an automated time-upgrade move
@@ -110,6 +125,8 @@ export interface TimeUpgradeOpeningEventInput {
   readonly originIsTimeUpgrade?: boolean;
   /** Optional post-commit callback for the vacated original slot (#13626). */
   readonly onVacatedSlot?: TimeUpgradeVacatedHandler;
+  /** Optional channel availability override for deterministic tests (#13123). */
+  readonly availableChannels?: TimeUpgradeChannelAvailability;
   /** Optional clock override for deterministic tests. */
   readonly now?: Date;
 }
@@ -132,6 +149,7 @@ export interface TimeUpgradeMatchResult {
   readonly reason?: string;
   readonly matchedAuthorizationId?: string;
   readonly matchedReservationId?: string;
+  readonly matchedNotificationId?: string;
   readonly targetTableId?: string;
 }
 
@@ -167,6 +185,8 @@ export interface TimeUpgradeReservationSnapshot {
   readonly memberWindow: boolean;
   readonly updatedAt: Date;
   readonly hasDeposit: boolean;
+  readonly guestEmail?: string | null;
+  readonly guestPhone?: string | null;
 }
 
 export interface TimeUpgradeAuthorizationSnapshot {
@@ -227,7 +247,8 @@ export type CommitTermsRejection =
   | "target_table_ineligible"
   | "party_does_not_fit"
   | "duration_mismatch"
-  | "duration_policy_exceeded";
+  | "duration_policy_exceeded"
+  | "no_contact_method";
 
 export type CommitTermsCheck =
   { readonly ok: true } | { readonly ok: false; readonly reason: CommitTermsRejection };
@@ -353,6 +374,7 @@ export function checkTimeUpgradeCommitTerms(input: {
   serviceDate: string;
   now: Date;
   requireActiveMode: boolean;
+  availableChannels?: TimeUpgradeChannelAvailability;
 }): CommitTermsCheck {
   const {
     venue,
@@ -367,6 +389,7 @@ export function checkTimeUpgradeCommitTerms(input: {
     serviceDate,
     now,
     requireActiveMode,
+    availableChannels,
   } = input;
 
   if (requireActiveMode && venue.timeUpgradeMode !== "ACTIVE") {
@@ -500,6 +523,14 @@ export function checkTimeUpgradeCommitTerms(input: {
     )
   ) {
     return { ok: false, reason: "party_does_not_fit" };
+  }
+
+  if (availableChannels) {
+    const hasEmail = availableChannels.emailEnabled && Boolean(reservation.guestEmail?.trim());
+    const hasSms = availableChannels.smsEnabled && Boolean(reservation.guestPhone?.trim());
+    if (!hasEmail && !hasSms) {
+      return { ok: false, reason: "no_contact_method" };
+    }
   }
 
   return { ok: true };
@@ -714,6 +745,8 @@ interface LockedReservationRow {
   overrideLimits: string[] | null;
   memberWindow: boolean;
   updatedAt: Date;
+  guestEmail: string | null;
+  guestPhone: string | null;
 }
 
 interface LockedAuthRow {
@@ -888,6 +921,8 @@ async function evaluateOpeningInner(
             overrideLimits: true,
             memberWindow: true,
             updatedAt: true,
+            guestEmail: true,
+            guestPhone: true,
             deposit: { select: { id: true } },
             table: {
               select: {
@@ -966,6 +1001,8 @@ async function evaluateOpeningInner(
       memberWindow: resRow.memberWindow,
       updatedAt: resRow.updatedAt,
       hasDeposit: resRow.deposit !== null,
+      guestEmail: resRow.guestEmail,
+      guestPhone: resRow.guestPhone,
     };
 
     const targetTables = resolveCandidateTargetTables(tableRows, {
@@ -997,6 +1034,8 @@ async function evaluateOpeningInner(
 
   candidates.sort(compareUpgradeCandidates);
 
+  const availableChannels = input.availableChannels ?? configuredChannels;
+
   // Step 5: OBSERVATION mode — strictly read-only evaluation (zero reservation/auth/notification writes).
   if (venue.timeUpgradeMode === "OBSERVATION") {
     const localDay = localDateTimeOf(input.slotStartTime, venue.ianaTimezone).date;
@@ -1021,6 +1060,7 @@ async function evaluateOpeningInner(
           serviceDate: input.serviceDate,
           now,
           requireActiveMode: false,
+          availableChannels,
         });
         if (!terms.ok) continue;
         if (readOnlyAvailabilityEligible(loaded, candidate, now)) {
@@ -1166,7 +1206,9 @@ async function evaluateOpeningInner(
                    override_reason AS "overrideReason",
                    override_limits AS "overrideLimits",
                    member_window AS "memberWindow",
-                   updated_at AS "updatedAt"
+                   updated_at AS "updatedAt",
+                   guest_email AS "guestEmail",
+                   guest_phone AS "guestPhone"
             FROM "reservations"
             WHERE id = ${candidate.reservation.id} AND venue_id = ${input.venueId}
             FOR UPDATE
@@ -1233,6 +1275,7 @@ async function evaluateOpeningInner(
             serviceDate: input.serviceDate,
             now,
             requireActiveMode: true,
+            availableChannels,
           });
           if (!terms.ok) {
             state.abort = { kind: "candidate", reason: terms.reason };
@@ -1312,7 +1355,7 @@ async function evaluateOpeningInner(
           }
 
           // 4. Persist durable notification intent (non-PII scheduling snapshot).
-          await tx.reservationTimeUpgradeNotification.create({
+          const notificationRow = await tx.reservationTimeUpgradeNotification.create({
             data: {
               venueId: input.venueId,
               reservationId: candidate.reservation.id,
@@ -1353,6 +1396,7 @@ async function evaluateOpeningInner(
           return {
             authorizationId: candidate.authorization.id,
             reservationId: candidate.reservation.id,
+            notificationId: notificationRow.id,
             targetTableId: candidate.targetTable.id,
           };
         },
@@ -1387,6 +1431,7 @@ async function evaluateOpeningInner(
           observed: false,
           matchedAuthorizationId: slotResult.value.authorizationId,
           matchedReservationId: slotResult.value.reservationId,
+          matchedNotificationId: slotResult.value.notificationId,
           targetTableId: slotResult.value.targetTableId,
         };
       }
