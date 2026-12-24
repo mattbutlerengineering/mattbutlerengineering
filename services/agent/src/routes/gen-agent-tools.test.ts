@@ -1582,7 +1582,11 @@ describe("createAgentTools", () => {
         toolCtx
       );
 
-      expect(api.tables.list).toHaveBeenCalledWith({ venueId: "v1", limit: 100 });
+      expect(api.tables.list).toHaveBeenCalledWith({
+        venueId: "v1",
+        limit: 100,
+        activeOnly: true,
+      });
       expect(api.tables.updateStatus).toHaveBeenCalledWith("t1", "DIRTY");
       expect(result).toEqual({ outcome: "saved", table: mockTable, undo: NOT_UNDOABLE });
     });

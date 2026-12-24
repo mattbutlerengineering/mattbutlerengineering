@@ -914,7 +914,11 @@ export function createAgentTools(
           async (steps) => {
             if (!venueId) return NO_VENUE;
             log.info({ venueId, tableRef, newStatus }, "update_table_status tool called");
-            const tablesResult = await api.tables.list({ venueId, limit: TABLES_LIMIT });
+            const tablesResult = await api.tables.list({
+              venueId,
+              limit: TABLES_LIMIT,
+              activeOnly: true,
+            });
             const resolved = resolveTable(tablesResult.data, tableRef);
             if ("error" in resolved) return resolved;
             const { table } = resolved;
