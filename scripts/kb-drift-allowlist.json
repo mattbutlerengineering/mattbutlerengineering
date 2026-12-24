@@ -1,0 +1,14 @@
+{
+  "_comment": "ADR-064 ratchet allowlist for pre-existing instruction-file drift findings in scripts/check-kb.mjs. Zero entries permitted for docs/kb/. Remove entries as AGENTS.md items are resolved.",
+  "dangling-path": {
+    "AGENTS.md": [
+      "prisma/migrations/",
+      "foo.ts",
+      "foo.test.ts",
+      "crates/turborepo-cli/src/cli/agent_guidance.rs"
+    ]
+  },
+  "slash-command": {
+    "AGENTS.md": ["/evaluate-tool"]
+  }
+}
