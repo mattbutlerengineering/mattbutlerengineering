@@ -91,8 +91,28 @@ test.describe("visual-test harness", () => {
     await context?.close();
   });
 
+  const overlaySections: Readonly<Record<string, { trigger: string; dialogName: string }>> = {
+    "dialog-open": { trigger: "Open dialog", dialogName: "Confirm Action" },
+    "drawer-open": { trigger: "Open drawer", dialogName: "Settings" },
+  };
+
   for (const id of lightSections) {
     test(`light / ${id}`, async () => {
+      const overlay = overlaySections[id];
+      if (overlay) {
+        await sharedPage.getByRole("button", { name: overlay.trigger }).click();
+        const dialog = sharedPage.getByRole("dialog", { name: overlay.dialogName });
+        await expect(dialog).toBeVisible();
+        try {
+          await expect(dialog).toHaveScreenshot(`light-${id}.png`, {
+            timeout: 15_000,
+          });
+        } finally {
+          await sharedPage.keyboard.press("Escape");
+          await expect(dialog).toBeHidden();
+        }
+        return;
+      }
       const section = sharedPage.getByTestId(id);
       await expect(section).toHaveScreenshot(`light-${id}.png`, {
         timeout: 15_000,
