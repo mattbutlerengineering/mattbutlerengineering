@@ -18,6 +18,7 @@ import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
 import { useChatFeedback } from "../hooks/useChatFeedback.js";
 import { useChatUndo } from "../hooks/useChatUndo.js";
 import { chatResourceIcon } from "../resource-identity/chat-resource-icon.js";
+import { ResourceChip } from "../resource-identity/ResourceChip.js";
 import { useChatHandoffPanel } from "../hooks/useChatHandoff.js";
 import { OpenHandoffsBanner } from "../components/chat/OpenHandoffsBanner.js";
 import { LoadingPage } from "./LoadingPage.js";
@@ -69,6 +70,12 @@ export function ChatPage() {
           suggestions={suggestions}
           describeAction={describeAction}
           resourceIcon={chatResourceIcon}
+          headerIcon={<ResourceChip resource="chat" size={24} />}
+          headerTitle={t("chat.title")}
+          welcome={{
+            title: t("chat.welcome.title"),
+            description: t("chat.welcome.description"),
+          }}
           describeTool={describeTool}
           onFeedback={sendFeedback}
           onUndo={onUndo}

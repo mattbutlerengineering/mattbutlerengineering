@@ -2357,6 +2357,10 @@
   },
   "chat": {
     "title": "Chat",
+    "welcome": {
+      "title": "How can I help tonight?",
+      "description": "Ask about reservations, tables, the floor, hours, or guests — and confirm every change before it saves."
+    },
     "tools": {
       "reservations": "Checking reservations",
       "availability": "Checking availability",

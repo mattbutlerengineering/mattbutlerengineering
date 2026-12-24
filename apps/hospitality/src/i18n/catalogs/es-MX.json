@@ -2407,6 +2407,10 @@
   },
   "chat": {
     "title": "Chat",
+    "welcome": {
+      "title": "¿En qué te ayudo esta noche?",
+      "description": "Pregunta sobre reservas, mesas, la sala, horarios o invitados, y confirma cada cambio antes de guardarlo."
+    },
     "tools": {
       "reservations": "Revisando reservas",
       "availability": "Revisando disponibilidad",

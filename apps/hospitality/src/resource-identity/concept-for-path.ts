@@ -2,7 +2,6 @@
  * Which concept a dashboard page is about, for the sticker in its header (ADR-071). Only the pages
  * `resource-for-path.ts` lists as neutral can name a concept: a page that names a resource wears
  * that resource's sticker, so callers ask `resourceForPath` first. Pure, like its sibling.
- * Chat is a panel, not a route, so it has no entry.
  */
 import type { ConceptId } from "./registry.js";
 
@@ -15,6 +14,7 @@ const CONCEPT_ROUTES: readonly (readonly [string, ConceptId])[] = [
   ["/night", "night"],
   ["/menus", "menus"],
   ["/events", "events"],
+  ["/chat", "chat"],
   ["/profile", "profile"],
   ["/settings", "settings"],
   ["/terminology", "terminology"],

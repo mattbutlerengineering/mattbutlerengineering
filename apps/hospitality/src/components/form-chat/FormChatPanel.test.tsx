@@ -265,4 +265,21 @@ describe("FormChatPanel", () => {
       globalWithSpeech.webkitSpeechRecognition = originalWebkit;
     }
   });
+
+  it("renders the matching chat sticker in the toggle and panel without changing accessible names (#13630)", () => {
+    render(<Host />);
+    const toggleBtn = toggle();
+    const toggleIcon = toggleBtn.querySelector('svg[data-resource="chat"]');
+    expect(toggleIcon).not.toBeNull();
+    expect(toggleIcon?.getAttribute("aria-hidden")).toBe("true");
+    expect(toggleIcon?.getAttribute("width")).toBe("20");
+
+    fireEvent.click(toggleBtn);
+    const region = screen.getByTestId("form-chat-region");
+    const icons = region.querySelectorAll('svg[data-resource="chat"]');
+    expect(icons.length).toBeGreaterThanOrEqual(2);
+    for (const icon of icons) {
+      expect(icon.getAttribute("aria-hidden")).toBe("true");
+    }
+  });
 });

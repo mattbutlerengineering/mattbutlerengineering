@@ -12,6 +12,7 @@ describe("conceptForPath", () => {
     ["/night", "night"],
     ["/menus", "menus"],
     ["/events", "events"],
+    ["/chat", "chat"],
     ["/profile", "profile"],
     ["/settings", "settings"],
     ["/terminology", "terminology"],
@@ -43,9 +44,9 @@ describe("conceptForPath", () => {
     }
   });
 
-  it("reaches every concept that has a page (chat is a panel, not a route)", () => {
+  it("reaches every concept", () => {
     const reached = new Set(NEUTRAL_ROUTES.flatMap((route) => conceptForPath(route) ?? []));
-    for (const concept of CONCEPT_IDS.filter((id) => id !== "chat")) {
+    for (const concept of CONCEPT_IDS) {
       expect(reached.has(concept), concept).toBe(true);
     }
   });

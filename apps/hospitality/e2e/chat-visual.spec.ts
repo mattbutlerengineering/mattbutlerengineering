@@ -181,3 +181,26 @@ test("resized staff chat drawer and resize handle", async ({ mockedPage: page, u
   expect(unmockedApi, "chat drawer reached API requests no mock answered").toEqual([]);
   await expect(drawer).toHaveScreenshot("chat-drawer-resized@1280x720.png");
 });
+
+test("chat page welcome and streaming turn in dark mode", async ({
+  mockedPage: page,
+  unmockedApi,
+}) => {
+  await routeChatStream(page, [loadRecording("streaming-text")]);
+  await page.addInitScript(() => localStorage.setItem("mbe-theme-preference", "dark"));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("chat");
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.dataset["theme"]))
+    .toBe("dark");
+  await expect(page.getByText("How can I help tonight?")).toBeVisible();
+  await expect(page.getByRole("main").getByTestId("resource-sticker-chat")).toHaveCount(2);
+  await page.evaluate(() => document.fonts.ready);
+  await prepareVisualCapture(page, { route: "chat", viewport: { width: 1280, height: 720 } });
+  expect(unmockedApi, "dark chat welcome reached API requests no mock answered").toEqual([]);
+  await expect(page).toHaveScreenshot("chat-welcome-dark@1280x720.png", {
+    fullPage: true,
+    timeout: 15_000,
+  });
+});

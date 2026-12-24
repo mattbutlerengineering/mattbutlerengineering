@@ -50,4 +50,13 @@ describe("resource and concept stickers", () => {
     expect(timeline).toContain(`<path class="${tone("red")}"`);
     expect(timeline).toContain(`<path class="${tone("line")}"`);
   });
+
+  it("draws chat with an agentic 4-point spark motif inside a speech bubble", () => {
+    const chat = renderToStaticMarkup(<svg>{STICKERS.chat()}</svg>);
+    expect(chat).toContain(`class="${tone("own")}"`);
+    expect(chat).toContain(`class="${tone("orange", "thin")}"`);
+    // Curved 4-point sparks use quadratic Beziers (Q) instead of three plain dots.
+    expect(chat).toMatch(/Q[\d.\s,-]+/);
+    expect(chat).not.toContain("<circle");
+  });
 });

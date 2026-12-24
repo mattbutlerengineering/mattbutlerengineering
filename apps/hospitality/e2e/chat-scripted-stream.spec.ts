@@ -63,4 +63,17 @@ test.describe("Chat scripted stream", () => {
     await expect(page.getByText("Tonight you have 42 covers booked.")).toBeVisible();
     expect(bodies).toHaveLength(2);
   });
+
+  test("shows hospitality welcome lockup above suggestions with matching chat icons", async ({
+    mockedPage: page,
+  }) => {
+    await page.goto("chat");
+    await expect(page.getByText("How can I help tonight?")).toBeVisible();
+    await expect(
+      page.getByText(/reservations, tables, the floor, hours, or guests/i)
+    ).toBeVisible();
+    await expect(page.getByRole("group", { name: "Suggested questions" })).toBeVisible();
+    // PageHeader + ChatPanel header both render the matching ADR-071 chat sticker.
+    await expect(page.getByRole("main").getByTestId("resource-sticker-chat")).toHaveCount(2);
+  });
 });
