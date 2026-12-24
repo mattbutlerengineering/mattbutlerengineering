@@ -1,5 +1,11 @@
 name: Post-Merge Reconciliation
 
+# #13169: generated-artifact regeneration and direct `[skip ci]` pushes to
+# `main` were removed. PR and merge_group `CI Gate` (`ci.yml`'s `build` job,
+# "Verify generated artifacts are in sync") catches stale `pnpm regen` /
+# dep-graph drift before merge; `drift-fix.yml` handles any drift repair via a
+# PR. This workflow now keeps only the post-merge blocker sweep (#10009), with
+# no `contents: write` permission.
 on:
   push:
     branches: [main]
@@ -9,69 +15,28 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
-  # For the blocker sweep at the end of the job below, which adds the `ready`
-  # label and nothing else. `issues: write` implies read, and the sweep reads
-  # blockers through `repos/{owner}/{repo}/issues/{number}` — which answers for
-  # pull requests too — so no `pull-requests` scope is needed (see
-  # scripts/promote-unblocked-issues.mjs's own note and
+  contents: read
+  # For the blocker sweep below, which adds the `ready` label (and removes
+  # `blocked`) and nothing else. `issues: write` implies read, and the sweep
+  # reads blockers through `repos/{owner}/{repo}/issues/{number}` — which
+  # answers for pull requests too — so no `pull-requests` scope is needed
+  # (see scripts/promote-unblocked-issues.mjs and
   # scripts/check-workflow-pr-scope.mjs).
   issues: write
 
 jobs:
-  regenerate:
-    name: Regenerate Generated Files
+  promote:
+    name: Promote Unblocked Issues
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          persist-credentials: true
-
-      - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
+          persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-          cache: "pnpm"
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      # Restores the entry ci.yml's `prepare` saves; the exact key carries
-      # `github.sha`, so the `restore-keys` prefix is what hits. Keyed on task
-      # inputs, so a package this commit changed still rebuilds.
-      # Pinned by scripts/__tests__/cli-build-turbo-cache.test.mjs. Refs #10009.
-      - name: Cache for Turbo
-        uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
-
-      - name: Restore turbo local cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .turbo/cache
-          key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
-            ${{ runner.os }}-turbo-
-
-      - name: Build CLI
-        run: pnpm build --filter @mbe/cli...
-
-      - name: Regenerate all committed artifacts
-        # Same entry point as CI and drift-fix: the manifest owns the family
-        # list, so this job cannot miss any new family.
-        run: pnpm regen
-
-      - name: Commit and push if changed
-        run: |
-          mapfile -t paths < <(node scripts/regen-manifest.mjs --paths)
-          git diff --quiet -- "${paths[@]}" && exit 0
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- "${paths[@]}"
-          git commit -m "chore: regenerate generated files [skip ci]"
-          git push
 
       # #10009's sibling arm. `promote-unblocked-issues.yml` used to start a
       # runner of its own on `pull_request: closed` — 140 runs/day measured over
@@ -83,15 +48,9 @@ jobs:
       # open issue carrying `Depends on: #N` — so which close triggered it never
       # mattered. 99 of the 101 PRs closed in that window merged and all 101
       # targeted `main`, against 98 commits landing on `main`, so this push
-      # event covers the same population and already pays for a runner.
-      #
-      # `always()`, because the regen steps above push to `main` and can fail on
-      # their own; a standalone workflow could not be skipped by them. NOT
-      # `continue-on-error`: the job must still go red on exactly the inputs that
-      # reddened the standalone workflow. Pinned by
+      # event covers the same population. Pinned by
       # scripts/__tests__/pr-bookkeeping-triggers.test.mjs.
       - name: Promote issues whose blockers are closed
-        if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/promote-unblocked-issues.mjs

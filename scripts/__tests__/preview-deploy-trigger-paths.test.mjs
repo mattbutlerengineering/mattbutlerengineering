@@ -189,10 +189,14 @@ describe("preview-deploy.yml pull_request paths (#10009)", () => {
   });
 
   it("keeps the closed event, so a deployed preview is still torn down", () => {
-    expect(workflow.on.pull_request.types).toContain("closed");
+    expect(workflow.on.pull_request.types).toEqual(["closed"]);
   });
 
-  it("is the only trigger arm, so there is no second list to drift", () => {
-    expect(Object.keys(workflow.on)).toEqual(["pull_request"]);
+  it("defers preview deploys to workflow_dispatch while keeping pull_request closed cleanup", () => {
+    expect(Object.keys(workflow.on).sort()).toEqual(["pull_request", "workflow_dispatch"]);
+    expect(workflow.on.workflow_dispatch.inputs).toMatchObject({
+      pr_number: { required: false, type: "string", default: "" },
+      head_sha: { required: false, type: "string", default: "" },
+    });
   });
 });

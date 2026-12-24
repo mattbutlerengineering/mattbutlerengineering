@@ -8,32 +8,42 @@ on:
       - "packages/rialto/**"
       - "docs/assembly-line/**"
       - ".github/workflows/storybook.yml"
-  pull_request:
-    branches:
-      - main
-    paths:
-      - "packages/rialto/**"
-      - "docs/assembly-line/**"
-      - ".github/workflows/storybook.yml"
+  # PR build checks are deferred behind CI Gate (#13169): e2e-after-ci.yml
+  # dispatches this workflow with `pr_number` after CI succeeds, so WIP pushes
+  # do not compete with CI Gate for the 20-runner cap. Main pushes and manual
+  # dispatches without `pr_number` still deploy to GitHub Pages.
   workflow_dispatch:
+    inputs:
+      pr_number:
+        description: PR number (set by e2e-after-ci.yml; build-only, never deploys to Pages)
+        required: false
+        type: string
+        default: ""
+      head_sha:
+        description: PR head SHA the CI run verified (informational)
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 # One workflow-level block, two behaviours (#10204):
-#   - A PR run only builds (deploy is gated off below). It gets its own
-#     `pages-pr-<number>` group and cancels its superseded build, so it can
-#     never cancel or displace a deploying run, nor another PR's build.
-#   - Every run that deploys (push to main, workflow_dispatch) shares GitHub's
-#     documented `pages` group and is never cancelled in progress, so deploys
-#     serialize and none is cut off mid-flight. A newer queued run still
-#     replaces an older PENDING one; that is wanted, the newer build contains it.
+#   - A PR run (dispatched with `pr_number`) only builds (deploy is gated off
+#     below). It gets its own `pages-pr-<number>` group and cancels its
+#     superseded build, so it can never cancel or displace a deploying run, nor
+#     another PR's build.
+#   - Every run that deploys (push to main, manual workflow_dispatch with no
+#     `pr_number`) shares GitHub's documented `pages` group and is never
+#     cancelled in progress, so deploys serialize and none is cut off
+#     mid-flight. A newer queued run still replaces an older PENDING one; that
+#     is wanted, the newer build contains it.
 # Workflow-level, not on the deploy job: serializing the whole run keeps deploys
 # in merge order. With only the deploy job serialized, an older run whose build
 # finished last would publish over a newer one.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('pages-pr-{0}', github.event.pull_request.number) || 'pages' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.event_name == 'workflow_dispatch' && inputs.pr_number != '' && format('pages-pr-{0}', inputs.pr_number) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && inputs.pr_number != '' }}
 
 jobs:
   build:
@@ -66,13 +76,13 @@ jobs:
           cp docs/assembly-line/index.html packages/rialto/storybook-static/assembly-line/index.html
 
       - name: Upload artifact
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.pr_number == '')
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: packages/rialto/storybook-static
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.pr_number == '')
     needs: build
     permissions:
       pages: write

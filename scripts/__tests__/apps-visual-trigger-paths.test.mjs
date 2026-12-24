@@ -56,10 +56,7 @@ function firesFor(paths, path) {
   return out;
 }
 
-const ARMS = [
-  ["push", () => workflow.on.push.paths],
-  ["pull_request", () => workflow.on.pull_request.paths],
-];
+const ARMS = [["push", () => workflow.on.push.paths]];
 
 describe.each(ARMS)("apps-visual.yml %s paths (#10009)", (_arm, paths) => {
   const fires = (path) => firesFor(paths(), path);
@@ -178,9 +175,10 @@ describe.each(ARMS)("apps-visual.yml %s paths (#10009)", (_arm, paths) => {
   });
 });
 
-describe("apps-visual.yml trigger arms (#10009)", () => {
-  it("keeps the two arms identical, so neither can drift from the other", () => {
-    expect(workflow.on.push.paths).toEqual(workflow.on.pull_request.paths);
+describe("apps-visual.yml trigger arms (#10009, #13169)", () => {
+  it("removes the pull_request trigger and defers PR runs via workflow_dispatch", () => {
+    expect(workflow.on.pull_request).toBeUndefined();
+    expect(workflow.on.workflow_dispatch).toBeDefined();
   });
 
   it("publishes baselines only from main", () => {

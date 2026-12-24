@@ -1,8 +1,24 @@
 name: PR Preview Deploy
 
 on:
+  # Preview deploys are deferred behind CI Gate (#13169): e2e-after-ci.yml
+  # dispatches this workflow on the PR branch after CI succeeds, so WIP pushes
+  # do not compete with CI Gate for the 20-runner cap. `pull_request` stays
+  # strictly for `closed` cleanup (same paths filter so docs-only closes skip).
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: PR number (set by e2e-after-ci.yml; names the Worker and groups concurrency)
+        required: false
+        type: string
+        default: ""
+      head_sha:
+        description: PR head SHA the CI run verified (skips if branch moved past it)
+        required: false
+        type: string
+        default: ""
   pull_request:
-    types: [opened, synchronize, reopened, closed]
+    types: [closed]
     paths:
       - "apps/**"
       - "packages/rialto/**"
@@ -36,7 +52,7 @@ on:
       - "!packages/rialto/src/**/*.test.tsx"
 
 concurrency:
-  group: preview-${{ github.event.pull_request.number }}
+  group: preview-${{ inputs.pr_number || github.event.pull_request.number }}
   cancel-in-progress: true
 
 permissions:
@@ -52,21 +68,37 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      marketing: ${{ steps.filter.outputs.marketing }}
-      hospitality: ${{ steps.filter.outputs.hospitality }}
-      rialto: ${{ steps.filter.outputs.rialto-web }}
-      any_changed: ${{ steps.check.outputs.any }}
+      marketing: ${{ steps.filter.outputs.marketing || 'false' }}
+      hospitality: ${{ steps.filter.outputs.hospitality || 'false' }}
+      rialto: ${{ steps.filter.outputs.rialto-web || 'false' }}
+      any_changed: ${{ steps.check.outputs.any || 'false' }}
       # One matrix entry per changed app, so `deploy-preview` starts a runner
       # only for an app this run will actually deploy (#10009).
-      apps: ${{ steps.check.outputs.apps }}
+      apps: ${{ steps.check.outputs.apps || '[]' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
         with:
           persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Verify dispatched SHA is still branch head
+        id: sha-check
+        env:
+          HEAD_SHA: ${{ inputs.head_sha }}
+        run: |
+          if [ -n "$HEAD_SHA" ] && [ "$(git rev-parse HEAD)" != "$HEAD_SHA" ]; then
+            echo "::notice::Branch moved past $HEAD_SHA; a newer push dispatches its own preview deploy."
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v3
         id: filter
+        if: steps.sha-check.outputs.stale != 'true'
         with:
+          base: main
           filters: |
             marketing:
               - 'apps/marketing/**'
@@ -80,6 +112,7 @@ jobs:
               - 'packages/rialto/**'
 
       - id: check
+        if: steps.sha-check.outputs.stale != 'true'
         env:
           MARKETING: ${{ steps.filter.outputs.marketing }}
           HOSPITALITY: ${{ steps.filter.outputs.hospitality }}
@@ -193,7 +226,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.MBE_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          PR_NUM: ${{ github.event.pull_request.number }}
+          PR_NUM: ${{ inputs.pr_number || github.event.pull_request.number }}
           APP: ${{ matrix.app }}
         run: |
           set -euo pipefail
@@ -245,7 +278,7 @@ jobs:
       - name: Post preview comment
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUM: ${{ github.event.pull_request.number }}
+          PR_NUM: ${{ inputs.pr_number || github.event.pull_request.number }}
           MARKETING: ${{ needs.detect-changes.outputs.marketing }}
           HOSPITALITY: ${{ needs.detect-changes.outputs.hospitality }}
           RIALTO: ${{ needs.detect-changes.outputs.rialto }}
@@ -292,7 +325,7 @@ jobs:
           fi
 
   cleanup:
-    if: github.event.action == 'closed'
+    if: github.event_name == 'pull_request' && github.event.action == 'closed'
     name: Cleanup Preview
     runs-on: ubuntu-latest
     timeout-minutes: 10
