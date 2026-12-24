@@ -22,6 +22,7 @@ Open or closed (the caller owns `open`); enter and exit animation. Loading, erro
 - Backdrop click closes. The close button has a localized `aria-label`.
 - A scrollable body gets a label so it can be reached by keyboard.
 - Reduced motion: the enter and exit animation is replaced by the reduced preset.
+- Touch target: the close button expands to a 44×44px minimum under `@media (pointer: coarse)` (ADR-054), matching Drawer.
 
 ## Consistency
 

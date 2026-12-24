@@ -107,4 +107,41 @@ describe("ADR-054 coarse-pointer 44px touch-target floor", () => {
     expect(block).toContain(".option");
     expect(block).toMatch(/min-block-size:\s*44px/);
   });
+
+  it("enforces 44px touch floor on Dialog .close", () => {
+    const block = readCoarseBlock("Dialog/Dialog.module.css");
+    expect(block).toContain(".close");
+    expect(block).toMatch(/min-inline-size:\s*44px/);
+    expect(block).toMatch(/min-block-size:\s*44px/);
+  });
+
+  it("enforces min-block-size: 44px on DropdownMenu .item", () => {
+    const block = readCoarseBlock("DropdownMenu/DropdownMenu.module.css");
+    expect(block).toContain(".item");
+    expect(block).toMatch(/min-block-size:\s*44px/);
+  });
+
+  it("enforces min-block-size: 44px on ContextMenu .item", () => {
+    const block = readCoarseBlock("ContextMenu/ContextMenu.module.css");
+    expect(block).toContain(".item");
+    expect(block).toMatch(/min-block-size:\s*44px/);
+  });
+
+  it("enforces min-block-size: 44px on Tabs .tab", () => {
+    const block = readCoarseBlock("Tabs/Tabs.module.css");
+    expect(block).toContain(".tab");
+    expect(block).toMatch(/min-block-size:\s*44px/);
+  });
+
+  it("enforces min-block-size: 44px on Tree .item", () => {
+    const block = readCoarseBlock("Tree/Tree.module.css");
+    expect(block).toContain(".item");
+    expect(block).toMatch(/min-block-size:\s*44px/);
+  });
+
+  it("enforces min-block-size: 44px on CommandPalette .item", () => {
+    const block = readCoarseBlock("CommandPalette/CommandPalette.module.css");
+    expect(block).toContain(".item");
+    expect(block).toMatch(/min-block-size:\s*44px/);
+  });
 });

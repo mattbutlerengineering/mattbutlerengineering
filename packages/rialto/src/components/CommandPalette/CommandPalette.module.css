@@ -227,3 +227,11 @@
   border-radius: 3px;
   line-height: 1.6;
 }
+
+/* Touch devices: command items meet the 44px WCAG 2.5.8 target-size floor
+   (ADR-054); mouse/trackpad density is untouched. */
+@media (pointer: coarse) {
+  .item {
+    min-block-size: 44px;
+  }
+}

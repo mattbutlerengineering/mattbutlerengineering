@@ -52,6 +52,7 @@ import {
 export interface ImpactBooking {
   id: string;
   tableId: string | null;
+  occupiedTableIds?: readonly string[];
   date: Date;
   startTime: Date;
   endTime: Date;
@@ -60,6 +61,18 @@ export interface ImpactBooking {
   originHost?: string | null;
   locale?: string | null;
   heldDeposit: { amountCents: number; currency: string } | null;
+}
+
+function occupiedTableIdsOf(row: {
+  tableId: string | null;
+  combination?: { members: { tableId: string }[] } | null;
+}): string[] {
+  const ids = new Set<string>();
+  if (row.tableId) ids.add(row.tableId);
+  for (const member of row.combination?.members ?? []) {
+    ids.add(member.tableId);
+  }
+  return [...ids].sort();
 }
 
 /** Existing table occupancy (bookings and active holds) for proposed move collision checks. */
@@ -313,25 +326,26 @@ function toImpactReservation(booking: ImpactBooking, runsInto: boolean): Closure
 function withProposedStartsV2(
   after: AvailabilitySnapshotV2,
   group: ClosureImpactGroup,
-  tableOf: ReadonlyMap<string, string | null>,
+  tablesOf: ReadonlyMap<string, readonly string[]>,
   occupancy: Occupancy,
   now: Date
 ): { group: ClosureImpactGroup; standing: readonly ReservationSlim[] } {
   const placed = group.reservations.reduce(
     (acc, r) => {
       const target = moveTargetV2(after, group.date, r, now);
-      const tableId = tableOf.get(r.id) ?? null;
+      const bookingTables = tablesOf.get(r.id) ?? [];
       const taken =
         target !== null &&
-        tableId !== null &&
-        checkTableConflict(
-          tableId,
-          target.startTime,
-          target.endTime,
-          acc.standing.filter((s) => s.id !== r.id),
-          occupancy.holds,
-          now,
-          conflictBufferAtV2(after, target.startTime)
+        bookingTables.some((tableId) =>
+          checkTableConflict(
+            tableId,
+            target.startTime,
+            target.endTime,
+            acc.standing.filter((s) => s.id !== r.id),
+            occupancy.holds,
+            now,
+            conflictBufferAtV2(after, target.startTime)
+          )
         );
       const landed = taken ? null : target;
       const standing = landed
@@ -411,7 +425,9 @@ function computeClosureImpactV2(input: {
       };
     });
 
-  const tableOf = new Map(bookings.map((b) => [b.id, b.tableId]));
+  const tablesOf = new Map(
+    bookings.map((b) => [b.id, b.occupiedTableIds ?? (b.tableId ? [b.tableId] : [])])
+  );
   const occ: Occupancy = input.occupancy ?? {
     reservations: bookings.flatMap((b) =>
       b.tableId
@@ -419,6 +435,7 @@ function computeClosureImpactV2(input: {
             {
               id: b.id,
               tableId: b.tableId,
+              ...(b.occupiedTableIds ? { occupiedTableIds: b.occupiedTableIds } : {}),
               startTime: b.startTime,
               endTime: b.endTime,
               partySize: b.partySize,
@@ -435,7 +452,7 @@ function computeClosureImpactV2(input: {
     const placed = withProposedStartsV2(
       after,
       group,
-      tableOf,
+      tablesOf,
       { ...occ, reservations: standing },
       now
     );
@@ -467,21 +484,36 @@ async function loadOccupancyV2(
 ): Promise<Occupancy> {
   if (tableIds.length === 0) return { reservations: [], holds: [] };
   const date = { gte: toDbDate(addDays(range.from, -1)), lte: toDbDate(addDays(range.to, 1)) };
-  const [reservations, holds] = await Promise.all([
+  const ids = [...tableIds];
+  const tableFilter = {
+    OR: [
+      { tableId: { in: ids } },
+      { combination: { members: { some: { tableId: { in: ids } } } } },
+    ],
+  };
+  const [rawReservations, rawHolds] = await Promise.all([
     tx.reservation.findMany({
       where: {
         venueId,
-        tableId: { in: [...tableIds] },
+        ...tableFilter,
         date,
         status: { notIn: [...NOT_BOOKED_STATUSES] },
       },
-      select: { id: true, tableId: true, startTime: true, endTime: true, partySize: true },
-    }),
-    tx.reservationHold.findMany({
-      where: { venueId, tableId: { in: [...tableIds] }, date, expiresAt: activeHoldWindow(now) },
       select: {
         id: true,
         tableId: true,
+        combination: { select: { members: { select: { tableId: true } } } },
+        startTime: true,
+        endTime: true,
+        partySize: true,
+      },
+    }),
+    tx.reservationHold.findMany({
+      where: { venueId, ...tableFilter, date, expiresAt: activeHoldWindow(now) },
+      select: {
+        id: true,
+        tableId: true,
+        combination: { select: { members: { select: { tableId: true } } } },
         startTime: true,
         endTime: true,
         partySize: true,
@@ -489,7 +521,16 @@ async function loadOccupancyV2(
       },
     }),
   ]);
-  return { reservations, holds };
+  return {
+    reservations: rawReservations.map(({ combination, ...row }) => ({
+      ...row,
+      occupiedTableIds: occupiedTableIdsOf({ tableId: row.tableId, combination }),
+    })),
+    holds: rawHolds.map(({ combination, ...row }) => ({
+      ...row,
+      occupiedTableIds: occupiedTableIdsOf({ tableId: row.tableId, combination }),
+    })),
+  };
 }
 
 export type ClosureImpactOutcomeV2 =
@@ -530,6 +571,7 @@ export async function impactInTransactionV2(
     select: {
       id: true,
       tableId: true,
+      combination: { select: { members: { select: { tableId: true } } } },
       date: true,
       startTime: true,
       endTime: true,
@@ -550,14 +592,17 @@ export async function impactInTransactionV2(
       },
     },
   });
-  const bookings: ImpactBooking[] = rows.map(({ deposit, ...row }) => ({
+  const bookings: ImpactBooking[] = rows.map(({ deposit, combination, ...row }) => ({
     ...row,
+    occupiedTableIds: occupiedTableIdsOf({ tableId: row.tableId, combination }),
     heldDeposit:
       deposit && owesRefund(deposit)
         ? { amountCents: refundOwedCents(deposit), currency: deposit.currency }
         : null,
   }));
-  const tableIds = [...new Set(bookings.flatMap((b) => (b.tableId ? [b.tableId] : [])))];
+  const tableIds = [
+    ...new Set(bookings.flatMap((b) => b.occupiedTableIds ?? (b.tableId ? [b.tableId] : []))),
+  ];
   const expanded = normalizeConfigV2WithBlocks(state.effective, sections);
   const impact = computeClosureImpactV2({
     timezone: state.timezone,
