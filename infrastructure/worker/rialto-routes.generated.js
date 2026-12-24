@@ -6,6 +6,7 @@ export const RIALTO_ROUTES = [
   "/components/agent-activity",
   "/components/agent-design-guide",
   "/components/agent-label",
+  "/components/agent-mark",
   "/components/alert",
   "/components/aspect-ratio",
   "/components/autocomplete",
