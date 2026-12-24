@@ -107,10 +107,27 @@ export function CookiePreferencesDialog({
   onSave,
   onRejectAll,
 }: CookiePreferencesDialogProps) {
-  const [draft, setDraft] = useState<CookiePreferences>(preferences);
+  const [edits, setEdits] = useState<{
+    base: CookiePreferences;
+    values: Partial<Omit<CookiePreferences, "essential">>;
+  }>({ base: preferences, values: {} });
+  const currentEdits = edits.base === preferences ? edits.values : {};
+  const draft: CookiePreferences = {
+    ...preferences,
+    ...currentEdits,
+    essential: true,
+  };
 
   const handleToggle = (key: keyof Omit<CookiePreferences, "essential">) => {
-    setDraft((prev) => ({ ...prev, [key]: !prev[key] }));
+    setEdits({
+      base: preferences,
+      values: { ...currentEdits, [key]: !draft[key] },
+    });
+  };
+
+  const handleClose = () => {
+    setEdits({ base: preferences, values: {} });
+    onClose();
   };
 
   const handleSave = () => {
@@ -118,18 +135,20 @@ export function CookiePreferencesDialog({
       functional: draft.functional,
       marketing: draft.marketing,
     });
+    setEdits({ base: preferences, values: {} });
     onClose();
   };
 
   const handleReject = () => {
     onRejectAll();
+    setEdits({ base: preferences, values: {} });
     onClose();
   };
 
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={handleClose}
       title="Cookie Preferences"
       description="Choose which cookies you'd like to allow. Essential cookies cannot be disabled."
       footer={
