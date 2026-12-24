@@ -33,15 +33,18 @@ function readStoredConsent(): ConsentState {
   if (typeof window === "undefined") {
     return { consented: false, preferences: DEFAULT_PREFERENCES };
   }
-  const stored = localStorage.getItem(STORAGE_KEY);
-  if (!stored) {
-    return { consented: false, preferences: DEFAULT_PREFERENCES };
-  }
   try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (!stored) {
+      return { consented: false, preferences: DEFAULT_PREFERENCES };
+    }
     const parsed = JSON.parse(stored) as {
       consented?: unknown;
       preferences?: Record<string, unknown>;
-    };
+    } | null;
+    if (!parsed || typeof parsed !== "object") {
+      return { consented: false, preferences: DEFAULT_PREFERENCES };
+    }
     // Pick known keys explicitly rather than spreading the stored object: a
     // value saved before the analytics toggle was removed still carries an
     // `analytics` key, and it must be dropped on read — no crash, no
@@ -59,8 +62,22 @@ function readStoredConsent(): ConsentState {
   }
 }
 
-function persistConsent(state: ConsentState): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+function persistConsent(state: ConsentState): boolean {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function clearStoredConsent(): boolean {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /* ── Hook ────────────────────────────────────── */
@@ -93,7 +110,7 @@ export function useCookieConsent() {
   }, []);
 
   const reset = useCallback(() => {
-    localStorage.removeItem(STORAGE_KEY);
+    clearStoredConsent();
     setState({ consented: false, preferences: DEFAULT_PREFERENCES });
   }, []);
 
