@@ -22,6 +22,7 @@ import { useReservations } from "../hooks/useReservations.js";
 import { ResourceChip } from "../resource-identity/ResourceChip.js";
 import type { StickerId } from "../resource-identity/registry.js";
 import { formatCalendarDate, formatLocalTime, resolveTimeZone } from "../utils/format.js";
+import { venueDate } from "../utils/service-day.js";
 
 /**
  * Hardcoded domain context for the hospitality app's Gen Copilot.
@@ -202,19 +203,6 @@ function suffixOf(key: ChatSuggestionKey): SuggestionSuffix {
   return key.slice("chat.suggestions.".length) as SuggestionSuffix;
 }
 
-function todayInTimeZone(timeZone: string | undefined): string {
-  try {
-    return new Intl.DateTimeFormat("en-CA", {
-      timeZone: resolveTimeZone(timeZone),
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(new Date());
-  } catch {
-    return new Date().toISOString().slice(0, 10);
-  }
-}
-
 function buildStarterDescription(
   suffix: SuggestionSuffix,
   signals: ChatStarterSignals,
@@ -296,7 +284,7 @@ export function useChatSuggestions(): readonly Starter[] {
   const venueId = selectedVenue?.id ?? "";
   const enabled = Boolean(venueId);
   const today = useMemo(
-    () => todayInTimeZone(selectedVenue?.ianaTimezone),
+    () => venueDate(new Date(), selectedVenue?.ianaTimezone),
     [selectedVenue?.ianaTimezone]
   );
 

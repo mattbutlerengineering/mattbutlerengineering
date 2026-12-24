@@ -51,6 +51,13 @@ vi.mock("../hooks/useEventRequests.js", () => ({
   useEventRequestNewCount: () => ({ data: undefined }),
 }));
 vi.mock("../hooks/useTables.js", () => ({ useTables: () => ({ data: undefined }) }));
+vi.mock("../hooks/usePreServiceNudges.js", () => ({
+  usePreServiceNudges: () => ({ data: undefined }),
+}));
+vi.mock("../hooks/useWaitlist.js", () => ({ useWaitlist: () => ({ data: undefined }) }));
+vi.mock("../hooks/useReservations.js", () => ({
+  useReservations: () => ({ data: undefined }),
+}));
 vi.mock("../hooks/useRefreshingChatStream.js", () => ({
   useRefreshingChatStream: () => vi.fn(),
 }));
