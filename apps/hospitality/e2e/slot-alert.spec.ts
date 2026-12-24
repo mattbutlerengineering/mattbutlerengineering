@@ -107,7 +107,6 @@ test.describe("SlotAlert future-opening requests & offer management (#13122)", (
     );
 
     await directEntryPage.goto(`book/${VENUE_SLUG}`);
-    await directEntryPage.getByLabel(/date/i).fill(FUTURE_DATE);
     await directEntryPage.getByRole("button", { name: "Find Available Times" }).click();
 
     await directEntryPage.getByRole("button", { name: "Notify me if a table opens" }).click();

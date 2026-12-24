@@ -2034,7 +2034,7 @@
         "cancelledBody": "Votre demande a été annulée. Vous ne recevrez plus d’alertes pour celle-ci.",
         "declinedHeading": "Offre refusée",
         "declinedBody": "Vous avez refusé cette offre et la table a été proposée au prochain client en attente.",
-        "dateLabel": "Date",
+        "dateLabel": "Date souhaitée",
         "windowLabel": "Plage horaire préférée",
         "partySizeLabel": "Convives",
         "expiresLabel": "Expiration de l’offre",
