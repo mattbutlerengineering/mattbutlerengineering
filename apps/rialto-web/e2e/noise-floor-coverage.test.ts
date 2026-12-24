@@ -78,6 +78,9 @@ function resolveSubject(expression: string, source: string): string {
 /** The CSS selector that must perturb this subject, or `null` if unrecognised. */
 function selectorFor(expression: string): string | null {
   if (/^(?:page|sharedPage)\.getByTestId\([\s\S]*\)$/.test(expression)) return "[data-testid]";
+  if (/^(?:page|sharedPage)\.getByRole\(\s*(["'`])dialog\1[\s\S]*\)$/.test(expression)) {
+    return '[role="dialog"]';
+  }
   const locator = expression.match(/^page\.locator\(\s*(["'`])([^"'`]*)\1\s*\)$/);
   if (locator) return locator[2]!;
   return null;
@@ -120,8 +123,8 @@ const SPEC = readFileSync(SPEC_PATH, "utf8");
 const CSS = readFileSync(CSS_PATH, "utf8");
 
 describe("noise-floor perturbation CSS", () => {
-  it("is exactly the two selectors that visual.spec.ts builds subjects from", () => {
-    expect(cssSelectors(CSS)).toEqual(["[data-testid]", "[data-feed-state]"]);
+  it("is exactly the three selectors that visual.spec.ts builds subjects from", () => {
+    expect(cssSelectors(CSS)).toEqual(["[data-testid]", "[data-feed-state]", '[role="dialog"]']);
   });
 
   it("carries the prior run's perturbation value, unchanged", () => {
