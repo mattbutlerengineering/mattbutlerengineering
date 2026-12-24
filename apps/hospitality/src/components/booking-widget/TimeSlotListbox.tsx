@@ -47,7 +47,7 @@ export function TimeSlotListbox({
   // clock ticks). Keep the roving index inside the current list so a Tab stop
   // remains and Enter/Space cannot read past the end.
   const boundedActiveIndex = clampIndex(activeIndex, slots.length);
-  if (slots.length > 0 && boundedActiveIndex !== activeIndex) {
+  if (boundedActiveIndex !== activeIndex) {
     setActiveIndex(boundedActiveIndex);
   }
 
@@ -58,10 +58,14 @@ export function TimeSlotListbox({
     itemRefs.current.get(boundedActiveIndex)?.focus();
   }, [boundedActiveIndex]);
 
-  const moveActive = useCallback((next: number) => {
-    pendingFocusRef.current = true;
-    setActiveIndex(next);
-  }, []);
+  const moveActive = useCallback(
+    (next: number) => {
+      if (next === boundedActiveIndex) return;
+      pendingFocusRef.current = true;
+      setActiveIndex(next);
+    },
+    [boundedActiveIndex]
+  );
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
     let next: number;

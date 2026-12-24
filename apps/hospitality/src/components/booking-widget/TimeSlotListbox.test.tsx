@@ -254,4 +254,68 @@ describe("TimeSlotListbox", () => {
     expect(remaining.filter((el) => el.getAttribute("tabindex") === "0")).toHaveLength(1);
     expect(remaining[1]?.getAttribute("tabindex")).toBe("0");
   });
+
+  it("does not steal focus on shrink after pressing a boundary arrow key", () => {
+    const { rerender } = render(
+      <TimeSlotListbox
+        slots={slots}
+        selectedSlot={slots[2] ?? null}
+        onSelectSlot={vi.fn()}
+        label="Dinner"
+      />
+    );
+    const options = screen.getAllByRole("option");
+    fireEvent.focus(options[2]!);
+    fireEvent.keyDown(options[2]!, { key: "ArrowDown" });
+
+    const external = document.createElement("button");
+    document.body.appendChild(external);
+    external.focus();
+    expect(document.activeElement).toBe(external);
+
+    rerender(
+      <TimeSlotListbox
+        slots={slots.slice(0, 2)}
+        selectedSlot={null}
+        onSelectSlot={vi.fn()}
+        label="Dinner"
+      />
+    );
+    expect(document.activeElement).toBe(external);
+    external.remove();
+  });
+
+  it("handles shrinking to 0 slots, repopulating, and selecting on Enter/Space", () => {
+    const onSelectSlot = vi.fn();
+    const { rerender } = render(
+      <TimeSlotListbox
+        slots={slots}
+        selectedSlot={slots[2] ?? null}
+        onSelectSlot={onSelectSlot}
+        label="Dinner"
+      />
+    );
+    rerender(
+      <TimeSlotListbox slots={[]} selectedSlot={null} onSelectSlot={onSelectSlot} label="Dinner" />
+    );
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
+
+    const nextSlots = [slots[0]!, slots[1]!];
+    rerender(
+      <TimeSlotListbox
+        slots={nextSlots}
+        selectedSlot={null}
+        onSelectSlot={onSelectSlot}
+        label="Dinner"
+      />
+    );
+    const repopulated = screen.getAllByRole("option");
+    expect(repopulated.filter((el) => el.getAttribute("tabindex") === "0")).toHaveLength(1);
+    expect(repopulated[0]?.getAttribute("tabindex")).toBe("0");
+
+    fireEvent.keyDown(repopulated[0]!, { key: "Enter" });
+    expect(onSelectSlot).toHaveBeenCalledWith(nextSlots[0]);
+    fireEvent.keyDown(repopulated[1]!, { key: " " });
+    expect(onSelectSlot).toHaveBeenCalledWith(nextSlots[1]);
+  });
 });

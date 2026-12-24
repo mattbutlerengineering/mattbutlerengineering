@@ -61,7 +61,7 @@ export function TableChoiceStep({
   // Choices can shrink after a lost-race refresh. Keep the roving index inside
   // the current list so a Tab stop remains and Enter/Space cannot read past it.
   const boundedActiveIndex = clamp(activeIndex, choices.length);
-  if (choices.length > 0 && boundedActiveIndex !== activeIndex) {
+  if (boundedActiveIndex !== activeIndex) {
     setActiveIndex(boundedActiveIndex);
   }
 
@@ -72,6 +72,7 @@ export function TableChoiceStep({
   }, [boundedActiveIndex]);
 
   const move = (next: number) => {
+    if (next === boundedActiveIndex) return;
     pendingFocusRef.current = true;
     setActiveIndex(next);
   };

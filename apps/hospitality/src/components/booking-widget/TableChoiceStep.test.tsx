@@ -162,6 +162,73 @@ describe("TableChoiceStep", () => {
     expect(options[2]?.getAttribute("tabindex")).toBe("-1");
   });
 
+  it("syncs roving tabindex on focus and handles direct-focus Space and ArrowDown", () => {
+    render(<TableChoiceStep tables={tables} partySize={2} notice={null} onChoose={vi.fn()} />);
+    const options = screen.getAllByRole("option");
+    fireEvent.focus(options[1]!);
+    expect(options[1]?.getAttribute("tabindex")).toBe("0");
+    expect(options[0]?.getAttribute("tabindex")).toBe("-1");
+
+    fireEvent.keyDown(options[1]!, { key: " " });
+    expect(screen.getByTestId("table-selection-preview").textContent).toContain("Booth 2");
+
+    fireEvent.keyDown(options[1]!, { key: "ArrowDown" });
+    expect(options[2]?.getAttribute("tabindex")).toBe("0");
+    expect(options[1]?.getAttribute("tabindex")).toBe("-1");
+  });
+
+  it("does not steal focus on list shrink after pressing a boundary key", () => {
+    const { rerender } = render(
+      <TableChoiceStep tables={tables} partySize={2} notice={null} onChoose={vi.fn()} />
+    );
+    const options = screen.getAllByRole("option");
+    fireEvent.focus(options[2]!);
+    fireEvent.keyDown(options[2]!, { key: "ArrowDown" });
+
+    const anyTableButton = screen.getByRole("button", {
+      name: /bookingWidget\.tableChoice\.anyTable/,
+    });
+    anyTableButton.focus();
+    expect(document.activeElement).toBe(anyTableButton);
+
+    rerender(
+      <TableChoiceStep
+        tables={tables.slice(0, 2)}
+        partySize={2}
+        notice="Someone just grabbed that one"
+        onChoose={vi.fn()}
+      />
+    );
+    expect(document.activeElement).toBe(anyTableButton);
+  });
+
+  it("keeps a valid tab stop and Enter/Space preview as choices shrink from 3 to 2 to 0", () => {
+    const { rerender } = render(
+      <TableChoiceStep tables={tables} partySize={2} notice={null} onChoose={vi.fn()} />
+    );
+    const initial = screen.getAllByRole("option");
+    fireEvent.focus(initial[2]!);
+    expect(initial[2]?.getAttribute("tabindex")).toBe("0");
+
+    rerender(
+      <TableChoiceStep
+        tables={tables.slice(0, 2)}
+        partySize={2}
+        notice="Lost race"
+        onChoose={vi.fn()}
+      />
+    );
+    const remaining = screen.getAllByRole("option");
+    expect(remaining).toHaveLength(2);
+    expect(remaining[1]?.getAttribute("tabindex")).toBe("0");
+    fireEvent.keyDown(remaining[1]!, { key: "Enter" });
+    expect(screen.getByTestId("table-selection-preview").textContent).toContain("Booth 2");
+
+    rerender(<TableChoiceStep tables={[]} partySize={2} notice="None left" onChoose={vi.fn()} />);
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
+    expect(screen.queryByTestId("table-selection-preview")).toBeNull();
+  });
+
   it("marks the chosen table selected so a busy wait still shows which one", () => {
     const onChoose = vi.fn();
     render(<TableChoiceStep tables={tables} partySize={4} notice={null} onChoose={onChoose} />);
