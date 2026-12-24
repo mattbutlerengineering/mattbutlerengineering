@@ -21,7 +21,10 @@ export interface TableChoiceStepProps {
   venue?: VenueFormatSource | null;
 }
 
-const clamp = (index: number, length: number) => Math.min(Math.max(index, 0), length - 1);
+const clamp = (index: number, length: number) => {
+  if (length <= 0) return 0;
+  return Math.min(Math.max(index, 0), length - 1);
+};
 
 const hasUpgradeFee = (table: PublicTableMapTable) => (table.upgradeFeeCents ?? 0) > 0;
 const hasMinimumSpend = (table: PublicTableMapTable) => (table.minimumSpendCents ?? 0) > 0;
@@ -55,11 +58,18 @@ export function TableChoiceStep({
 
   const selectedTable = choices.find((table) => table.id === selectedId) ?? null;
 
+  // Choices can shrink after a lost-race refresh. Keep the roving index inside
+  // the current list so a Tab stop remains and Enter/Space cannot read past it.
+  const boundedActiveIndex = clamp(activeIndex, choices.length);
+  if (choices.length > 0 && boundedActiveIndex !== activeIndex) {
+    setActiveIndex(boundedActiveIndex);
+  }
+
   useEffect(() => {
     if (!pendingFocusRef.current) return;
     pendingFocusRef.current = false;
-    itemRefsRef.current.get(activeIndex)?.focus();
-  }, [activeIndex]);
+    itemRefsRef.current.get(boundedActiveIndex)?.focus();
+  }, [boundedActiveIndex]);
 
   const move = (next: number) => {
     pendingFocusRef.current = true;
@@ -72,15 +82,15 @@ export function TableChoiceStep({
     setSelectedId(tableId);
   };
 
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
     switch (event.key) {
       case "ArrowDown":
         event.preventDefault();
-        move(clamp(activeIndex + 1, choices.length));
+        move(clamp(index + 1, choices.length));
         return;
       case "ArrowUp":
         event.preventDefault();
-        move(clamp(activeIndex - 1, choices.length));
+        move(clamp(index - 1, choices.length));
         return;
       case "Home":
         event.preventDefault();
@@ -93,8 +103,9 @@ export function TableChoiceStep({
       case "Enter":
       case " ": {
         event.preventDefault();
-        const choice = choices[activeIndex];
+        const choice = choices[index];
         if (choice) {
+          setActiveIndex(index);
           setSelectedId(choice.id);
         }
         break;
@@ -199,16 +210,17 @@ export function TableChoiceStep({
                 role="option"
                 aria-selected={selectedTable?.id === table.id}
                 disabled={busy}
-                tabIndex={activeIndex === index ? 0 : -1}
+                tabIndex={boundedActiveIndex === index ? 0 : -1}
                 className={[
                   styles.option,
                   selectedTable?.id === table.id ? styles.optionSelected : "",
                 ].join(" ")}
+                onFocus={() => setActiveIndex(index)}
                 onClick={() => {
                   setActiveIndex(index);
                   setSelectedId(table.id);
                 }}
-                onKeyDown={handleKeyDown}
+                onKeyDown={(event) => handleKeyDown(event, index)}
               >
                 <Text as="span" className={styles.name}>
                   {table.name}

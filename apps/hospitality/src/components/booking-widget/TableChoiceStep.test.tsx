@@ -142,6 +142,26 @@ describe("TableChoiceStep", () => {
     expect(onChoose).toHaveBeenCalledWith("t2");
   });
 
+  it("previews a directly focused non-first table on Enter", () => {
+    render(<TableChoiceStep tables={tables} partySize={4} notice={null} onChoose={vi.fn()} />);
+    const options = screen.getAllByRole("option");
+    fireEvent.focus(options[1]!);
+    fireEvent.keyDown(options[1]!, { key: "Enter" });
+    const preview = screen.getByTestId("table-selection-preview");
+    expect(preview.textContent).toContain("Booth 2");
+    expect(preview.textContent).not.toContain("Window 1");
+  });
+
+  it("moves from a directly focused non-first table on ArrowUp", () => {
+    render(<TableChoiceStep tables={tables} partySize={2} notice={null} onChoose={vi.fn()} />);
+    const options = screen.getAllByRole("option");
+    expect(options).toHaveLength(3);
+    fireEvent.focus(options[2]!);
+    fireEvent.keyDown(options[2]!, { key: "ArrowUp" });
+    expect(options[1]?.getAttribute("tabindex")).toBe("0");
+    expect(options[2]?.getAttribute("tabindex")).toBe("-1");
+  });
+
   it("marks the chosen table selected so a busy wait still shows which one", () => {
     const onChoose = vi.fn();
     render(<TableChoiceStep tables={tables} partySize={4} notice={null} onChoose={onChoose} />);

@@ -16,6 +16,7 @@ export interface TimeSlotListboxProps {
 
 /** Clamp `index` to a valid slot index (never below 0 or past the last slot). */
 function clampIndex(index: number, length: number): number {
+  if (length <= 0) return 0;
   return Math.min(Math.max(index, 0), length - 1);
 }
 
@@ -42,26 +43,34 @@ export function TimeSlotListbox({
     return selected >= 0 ? selected : 0;
   });
 
+  // Slots can shrink while this list stays mounted (past times drop off as the
+  // clock ticks). Keep the roving index inside the current list so a Tab stop
+  // remains and Enter/Space cannot read past the end.
+  const boundedActiveIndex = clampIndex(activeIndex, slots.length);
+  if (slots.length > 0 && boundedActiveIndex !== activeIndex) {
+    setActiveIndex(boundedActiveIndex);
+  }
+
   // Move DOM focus onto the active option only after a keyboard navigation.
   useEffect(() => {
     if (!pendingFocusRef.current) return;
     pendingFocusRef.current = false;
-    itemRefs.current.get(activeIndex)?.focus();
-  }, [activeIndex]);
+    itemRefs.current.get(boundedActiveIndex)?.focus();
+  }, [boundedActiveIndex]);
 
   const moveActive = useCallback((next: number) => {
     pendingFocusRef.current = true;
     setActiveIndex(next);
   }, []);
 
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
     let next: number;
     switch (event.key) {
       case "ArrowDown":
-        next = clampIndex(activeIndex + 1, slots.length);
+        next = clampIndex(index + 1, slots.length);
         break;
       case "ArrowUp":
-        next = clampIndex(activeIndex - 1, slots.length);
+        next = clampIndex(index - 1, slots.length);
         break;
       case "Home":
         next = 0;
@@ -72,8 +81,11 @@ export function TimeSlotListbox({
       case "Enter":
       case " ": {
         event.preventDefault();
-        const slot = slots[activeIndex];
-        if (slot) onSelectSlot(slot);
+        const slot = slots[index];
+        if (slot) {
+          setActiveIndex(index);
+          onSelectSlot(slot);
+        }
         return;
       }
       default:
@@ -94,12 +106,13 @@ export function TimeSlotListbox({
           }}
           role="option"
           aria-selected={selectedSlot?.time === slot.time}
-          tabIndex={activeIndex === index ? 0 : -1}
+          tabIndex={boundedActiveIndex === index ? 0 : -1}
+          onFocus={() => setActiveIndex(index)}
           onClick={() => {
             setActiveIndex(index);
             onSelectSlot(slot);
           }}
-          onKeyDown={handleKeyDown}
+          onKeyDown={(event) => handleKeyDown(event, index)}
           className={[
             styles.slot,
             selectedSlot?.time === slot.time ? styles.slotSelected : "",
