@@ -161,4 +161,161 @@ describe("TimeSlotListbox", () => {
     );
     expect(screen.getByRole("listbox")).toHaveAttribute("aria-label", "Dinner");
   });
+
+  it("moves the roving tab stop when a non-first option is focused directly", () => {
+    render(
+      <TimeSlotListbox slots={slots} selectedSlot={null} onSelectSlot={vi.fn()} label="Dinner" />
+    );
+    const options = screen.getAllByRole("option");
+    fireEvent.focus(options[2]!);
+    expect(options[2]?.getAttribute("tabindex")).toBe("0");
+    expect(options[0]?.getAttribute("tabindex")).toBe("-1");
+  });
+
+  it("selects a directly focused non-first option on Enter", () => {
+    const onSelectSlot = vi.fn();
+    render(
+      <TimeSlotListbox
+        slots={slots}
+        selectedSlot={null}
+        onSelectSlot={onSelectSlot}
+        label="Dinner"
+      />
+    );
+    const options = screen.getAllByRole("option");
+    fireEvent.focus(options[2]!);
+    fireEvent.keyDown(options[2]!, { key: "Enter" });
+    expect(onSelectSlot).toHaveBeenCalledWith(slots[2]);
+    expect(onSelectSlot).not.toHaveBeenCalledWith(slots[0]);
+  });
+
+  it("selects a directly focused non-first option on Space", () => {
+    const onSelectSlot = vi.fn();
+    render(
+      <TimeSlotListbox
+        slots={slots}
+        selectedSlot={null}
+        onSelectSlot={onSelectSlot}
+        label="Dinner"
+      />
+    );
+    const options = screen.getAllByRole("option");
+    fireEvent.focus(options[2]!);
+    fireEvent.keyDown(options[2]!, { key: " " });
+    expect(onSelectSlot).toHaveBeenCalledWith(slots[2]);
+    expect(onSelectSlot).not.toHaveBeenCalledWith(slots[0]);
+  });
+
+  it("moves from a directly focused non-first option on ArrowDown", () => {
+    render(
+      <TimeSlotListbox slots={slots} selectedSlot={null} onSelectSlot={vi.fn()} label="Dinner" />
+    );
+    const options = screen.getAllByRole("option");
+    fireEvent.focus(options[1]!);
+    fireEvent.keyDown(options[1]!, { key: "ArrowDown" });
+    expect(options[1]?.getAttribute("tabindex")).toBe("-1");
+    expect(options[2]?.getAttribute("tabindex")).toBe("0");
+  });
+
+  it("moves from a directly focused non-first option on ArrowUp", () => {
+    render(
+      <TimeSlotListbox slots={slots} selectedSlot={null} onSelectSlot={vi.fn()} label="Dinner" />
+    );
+    const options = screen.getAllByRole("option");
+    fireEvent.focus(options[2]!);
+    fireEvent.keyDown(options[2]!, { key: "ArrowUp" });
+    expect(options[1]?.getAttribute("tabindex")).toBe("0");
+    expect(options[2]?.getAttribute("tabindex")).toBe("-1");
+  });
+
+  it("keeps a tab stop when slots shrink while the listbox stays mounted", () => {
+    const { rerender } = render(
+      <TimeSlotListbox
+        slots={slots}
+        selectedSlot={slots[2] ?? null}
+        onSelectSlot={vi.fn()}
+        label="Dinner"
+      />
+    );
+    const options = screen.getAllByRole("option");
+    fireEvent.keyDown(options[2]!, { key: "End" });
+    expect(options[2]?.getAttribute("tabindex")).toBe("0");
+
+    rerender(
+      <TimeSlotListbox
+        slots={slots.slice(0, 2)}
+        selectedSlot={null}
+        onSelectSlot={vi.fn()}
+        label="Dinner"
+      />
+    );
+    const remaining = screen.getAllByRole("option");
+    expect(remaining).toHaveLength(2);
+    expect(remaining.filter((el) => el.getAttribute("tabindex") === "0")).toHaveLength(1);
+    expect(remaining[1]?.getAttribute("tabindex")).toBe("0");
+  });
+
+  it("does not steal focus on shrink after pressing a boundary arrow key", () => {
+    const { rerender } = render(
+      <TimeSlotListbox
+        slots={slots}
+        selectedSlot={slots[2] ?? null}
+        onSelectSlot={vi.fn()}
+        label="Dinner"
+      />
+    );
+    const options = screen.getAllByRole("option");
+    fireEvent.focus(options[2]!);
+    fireEvent.keyDown(options[2]!, { key: "ArrowDown" });
+
+    const external = document.createElement("button");
+    document.body.appendChild(external);
+    external.focus();
+    expect(document.activeElement).toBe(external);
+
+    rerender(
+      <TimeSlotListbox
+        slots={slots.slice(0, 2)}
+        selectedSlot={null}
+        onSelectSlot={vi.fn()}
+        label="Dinner"
+      />
+    );
+    expect(document.activeElement).toBe(external);
+    external.remove();
+  });
+
+  it("handles shrinking to 0 slots, repopulating, and selecting on Enter/Space", () => {
+    const onSelectSlot = vi.fn();
+    const { rerender } = render(
+      <TimeSlotListbox
+        slots={slots}
+        selectedSlot={slots[2] ?? null}
+        onSelectSlot={onSelectSlot}
+        label="Dinner"
+      />
+    );
+    rerender(
+      <TimeSlotListbox slots={[]} selectedSlot={null} onSelectSlot={onSelectSlot} label="Dinner" />
+    );
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
+
+    const nextSlots = [slots[0]!, slots[1]!];
+    rerender(
+      <TimeSlotListbox
+        slots={nextSlots}
+        selectedSlot={null}
+        onSelectSlot={onSelectSlot}
+        label="Dinner"
+      />
+    );
+    const repopulated = screen.getAllByRole("option");
+    expect(repopulated.filter((el) => el.getAttribute("tabindex") === "0")).toHaveLength(1);
+    expect(repopulated[0]?.getAttribute("tabindex")).toBe("0");
+
+    fireEvent.keyDown(repopulated[0]!, { key: "Enter" });
+    expect(onSelectSlot).toHaveBeenCalledWith(nextSlots[0]);
+    fireEvent.keyDown(repopulated[1]!, { key: " " });
+    expect(onSelectSlot).toHaveBeenCalledWith(nextSlots[1]);
+  });
 });
