@@ -103,25 +103,26 @@ describe.each(APPS)("apps-visual.yml — %s", (app) => {
 
   // By count, not by presence: dropping the gate from one of the three diffs
   // steps would otherwise still pass on the other two.
-  it("gates all three diffs steps on a pull request and a non-skipped suite", () => {
+  it("gates all three diffs steps on a dispatched PR and a non-skipped suite", () => {
     const block = job("publish-visual");
-    const gate = `github.event_name == 'pull_request' && steps.fork-check.outputs.declined == 'false' && needs.${app}-visual.result != 'skipped'`;
+    const gate = `github.event_name == 'workflow_dispatch' && steps.fork-check.outputs.declined == 'false' && needs.${app}-visual.result != 'skipped'`;
     const hits = [...block.matchAll(new RegExp(gate.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"))];
     expect(hits).toHaveLength(3);
   });
 
-  // Main-derived baselines (#9701): same model as rialto-web-e2e.yml (#9696).
-  it("fetches the main-derived baseline on pull requests only, before Playwright", () => {
+  // Main-derived baselines (#9701), compared against the PR merge-base (#13169).
+  it("fetches the merge-base baseline on PR dispatches only, before Playwright", () => {
     const block = job(`${app}-visual`);
     const idx = block.indexOf("- name: Fetch the main-derived baseline");
     expect(idx).toBeGreaterThan(-1);
     const step = block.slice(idx, block.indexOf("      - name:", idx + 1));
-    expect(step).toContain("if: github.event_name == 'pull_request'");
+    expect(step).toContain("if: github.event_name != 'push'");
     expect(step).toContain(
       "git fetch -q --no-tags --depth=1000 origin main:refs/remotes/origin/main"
     );
+    expect(step).toContain("MERGE_BASE=$(git merge-base origin/main HEAD)");
     expect(step).toContain(
-      `node scripts/visual-baselines.mjs fetch --suite ${app} --dir apps/${app}/e2e/screenshots`
+      `node scripts/visual-baselines.mjs fetch --suite ${app} --dir apps/${app}/e2e/screenshots --base "$MERGE_BASE"`
     );
     expect(idx).toBeLessThan(block.indexOf("- name: Run visual regression tests"));
   });
@@ -187,24 +188,23 @@ describe("apps-visual.yml — triggers and gating", () => {
     }
   });
 
-  it("watches scripts/visual-baselines.mjs on push and pull_request", () => {
-    for (const trigger of ["push", "pull_request"]) {
-      const re = new RegExp(
-        trigger === "push"
-          ? "^ {2}push:\\n([\\s\\S]*?)(?=^ {2}pull_request:)"
-          : "^ {2}pull_request:\\n([\\s\\S]*?)(?=^permissions:)",
-        "m"
-      );
-      expect(WORKFLOW.match(re)?.[1]).toContain('"scripts/visual-baselines.mjs"');
-    }
+  it("watches scripts/visual-baselines.mjs on push", () => {
+    const block = WORKFLOW.match(/^ {2}push:\n([\s\S]*?)(?=^ {2}# PR visual regression)/m)?.[1];
+    expect(block).toContain('"scripts/visual-baselines.mjs"');
+  });
+
+  it("defers PR runs behind CI Gate via workflow_dispatch (no pull_request trigger, #13169)", () => {
+    expect(WORKFLOW).not.toMatch(/^ {2}pull_request:/m);
+    expect(WORKFLOW).toMatch(/^ {2}workflow_dispatch:/m);
+    expect(WORKFLOW).toContain("pr_number:");
+    expect(WORKFLOW).toContain("head_sha:");
   });
 
   // Review m3 / architecture re-entry 5: every fire pushes the ledger file's
   // audit columns to the `ui-quality/ledger` branch; the specs read only its
   // identity columns, which change only with routes.mjs / ledger.mjs.
   const TRIGGER_BLOCKS = [
-    ["push", /^ {2}push:\n([\s\S]*?)(?=^ {2}pull_request:)/m],
-    ["pull_request", /^ {2}pull_request:\n([\s\S]*?)(?=^permissions:)/m],
+    ["push", /^ {2}push:\n([\s\S]*?)(?=^ {2}# PR visual regression)/m],
     ["paths-filter shared", /^ {12}shared: &shared\n([\s\S]*?)(?=^ {12}marketing:)/m],
   ];
 

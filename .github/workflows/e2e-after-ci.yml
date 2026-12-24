@@ -56,6 +56,7 @@ jobs:
       # current head's E2E (one concurrency group per PR), so only the SHA that
       # is still an open, non-draft PR's head is dispatched (#11280).
       - name: Dispatch e2e.yml on the PR branch
+        id: e2e
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -72,12 +73,15 @@ jobs:
           read -r PR_HEAD PR_DRAFT <<< "$PR_INFO"
           if [ "$PR_HEAD" != "$HEAD_SHA" ]; then
             echo "::notice::$HEAD_SHA is no longer an open PR's head; not dispatching E2E."
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [ "$PR_DRAFT" = "true" ]; then
             echo "::notice::PR #$PR_NUMBER is a draft; skipping E2E until ready for review."
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          echo "eligible=true" >> "$GITHUB_OUTPUT"
 
           # 13 of 25 sampled dispatches over 2026-12-18/19 started a runner only
           # for `Detect changed apps` to find nothing to test — a billed minute
@@ -104,11 +108,16 @@ jobs:
             --jq '.files[]?.filename') && COMPARE_OK=1 || COMPARE_OK=0
 
           RELEVANT=1
+          COMPARE_COMPLETE=0
           if [ "$COMPARE_OK" = "1" ]; then
             CHANGED_COUNT=$(printf '%s\n' "$CHANGED" | grep -c . || true)
             # The compare API caps `files` at 300. A capped list is a short list,
             # which would under-detect, so treat the cap as "cannot tell" and run.
             if [ "$CHANGED_COUNT" -lt 300 ]; then
+              COMPARE_COMPLETE=1
+              CHANGED_FILE="${RUNNER_TEMP:-/tmp}/e2e-after-ci-changed.txt"
+              printf '%s\n' "$CHANGED" > "$CHANGED_FILE"
+              echo "changed_file=$CHANGED_FILE" >> "$GITHUB_OUTPUT"
               RELEVANT=0
               # `IFS= read -r`, not a `for` word split: a path holding a space is
               # then one path, so it is matched rather than silently halved.
@@ -130,6 +139,7 @@ jobs:
               done <<< "$CHANGED"
             fi
           fi
+          echo "compare_complete=$COMPARE_COMPLETE" >> "$GITHUB_OUTPUT"
 
           if [ "$RELEVANT" = "0" ]; then
             echo "::notice::main...$HEAD_SHA touches no E2E suite; publishing skipped statuses without dispatching."
@@ -153,6 +163,92 @@ jobs:
             # rebased. Warn rather than add a red check.
             echo "::warning::Could not dispatch e2e.yml on $HEAD_BRANCH. Its e2e.yml may predate the dispatch inputs; rebase onto main."
           fi
+
+      # #13169: preview-deploy.yml, apps-visual.yml and storybook.yml are
+      # deferred behind CI Gate through this existing workflow_run dispatcher
+      # (no checkout of PR code, already covered by .github/zizmor.yml's
+      # dangerous-triggers entry) so WIP pushes never compete with CI Gate for
+      # the 20-runner cap and no new workflow gains a privileged workflow_run
+      # trigger. Reuses the compare result computed above; fails open when the
+      # comparison failed or hit the 300-file cap.
+      - name: Dispatch deferred advisory workflows on the PR branch
+        if: ${{ !cancelled() && steps.e2e.outputs.eligible == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+          COMPARE_COMPLETE: ${{ steps.e2e.outputs.compare_complete }}
+          CHANGED_FILE: ${{ steps.e2e.outputs.changed_file }}
+        run: |
+          set -euo pipefail
+
+          RUN_PREVIEW=1
+          RUN_VISUAL=1
+          RUN_STORYBOOK=1
+
+          if [ "$COMPARE_COMPLETE" = "1" ] && [ -n "$CHANGED_FILE" ] && [ -f "$CHANGED_FILE" ]; then
+            RUN_PREVIEW=0
+            RUN_VISUAL=0
+            RUN_STORYBOOK=0
+            while IFS= read -r path; do
+              [ -n "$path" ] || continue
+
+              # preview-deploy.yml (last match wins)
+              preview_hit=0
+              case "$path" in
+                apps/*|packages/rialto/*|packages/rialto-catalog/*) preview_hit=1 ;;
+              esac
+              case "$path" in
+                apps/*/e2e/*|apps/*.test.ts|apps/*.test.tsx|packages/rialto/src/*.test.ts|packages/rialto/src/*.test.tsx) preview_hit=0 ;;
+              esac
+              if [ "$preview_hit" = "1" ]; then RUN_PREVIEW=1; fi
+
+              # apps-visual.yml (last match wins)
+              visual_hit=0
+              case "$path" in
+                apps/marketing/*|apps/hospitality/*|packages/rialto/src/*|\
+                scripts/ui-quality/routes.mjs|scripts/ui-quality/ledger.mjs|scripts/ui-quality/route-fixtures.json|\
+                scripts/publish-visual-diffs.mjs|scripts/visual-diff-comment.mjs|scripts/visual-diff-report.mjs|\
+                scripts/visual-diff-refs.mjs|scripts/visual-baselines.mjs|.github/workflows/apps-visual.yml)
+                  visual_hit=1 ;;
+              esac
+              case "$path" in
+                apps/hospitality/*.test.ts|apps/hospitality/*.test.tsx|apps/hospitality/*.test.mjs|apps/hospitality/*.md|\
+                packages/rialto/src/*.test.ts|packages/rialto/src/*.test.tsx)
+                  visual_hit=0 ;;
+              esac
+              case "$path" in
+                apps/hospitality/e2e/*) visual_hit=1 ;;
+              esac
+              if [ "$visual_hit" = "1" ]; then RUN_VISUAL=1; fi
+
+              # storybook.yml
+              case "$path" in
+                packages/rialto/*|docs/assembly-line/*|.github/workflows/storybook.yml) RUN_STORYBOOK=1 ;;
+              esac
+            done < "$CHANGED_FILE"
+          fi
+
+          dispatch_workflow() {
+            wf="$1"
+            needed="$2"
+            if [ "$needed" != "1" ]; then
+              echo "::notice::main...$HEAD_SHA touches no paths for $wf; skipping dispatch."
+              return 0
+            fi
+            if gh workflow run "$wf" --repo "$REPO" --ref "$HEAD_BRANCH" \
+              -f pr_number="$PR_NUMBER" -f head_sha="$HEAD_SHA"; then
+              echo "Dispatched $wf on $HEAD_BRANCH @ $HEAD_SHA"
+            else
+              echo "::warning::Could not dispatch $wf on $HEAD_BRANCH. Its $wf may predate the dispatch inputs; rebase onto main."
+            fi
+          }
+
+          dispatch_workflow preview-deploy.yml "$RUN_PREVIEW"
+          dispatch_workflow apps-visual.yml "$RUN_VISUAL"
+          dispatch_workflow storybook.yml "$RUN_STORYBOOK"
 
   # `Hospitality E2E` is to become a required status on main (#9834; the
   # Owner's branch-protection change is #11259). Fork and Dependabot PRs are

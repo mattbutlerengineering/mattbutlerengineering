@@ -95,12 +95,8 @@ describe("pull_request workflows cancel their superseded runs", () => {
     .map(({ file }) => file);
 
   it("finds the pull_request workflows that also run on push", () => {
-    expect(pushCandidates).toContain("apps-visual.yml");
     expect(pushCandidates).toContain("rialto-web-e2e.yml");
     expect(pushCandidates).toContain("ci.yml");
-    // No exemption: storybook.yml's Pages group is pinned by
-    // storybook-concurrency.test.mjs and must pass here too (#10204).
-    expect(pushCandidates).toContain("storybook.yml");
   });
 
   /** A push to main, as the `github` context a concurrency expression reads. */

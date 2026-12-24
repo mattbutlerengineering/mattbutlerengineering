@@ -53,12 +53,12 @@ describe("workflows derive artifact sets from the manifest", () => {
     expect(wf).not.toMatch(/^\s*add-paths:\s*\|/m);
   });
 
-  it("post-merge regenerates via `pnpm regen`, not its own loop, and stages manifest paths", () => {
+  it("post-merge no longer runs pnpm regen or pushes [skip ci] commits; ci.yml checks drift (#13169)", () => {
     const wf = read(".github/workflows/post-merge.yml");
-    expect(wf).toMatch(/run: pnpm regen\b/);
-    expect(wf).not.toMatch(/for pkg in packages/);
-    expect(wf).toMatch(/regen-manifest\.mjs --paths/);
-    expect(wf).not.toMatch(/git add -A/);
+    expect(wf).not.toMatch(/run: pnpm regen\b/);
+    expect(wf).not.toMatch(/git push/);
+    const ci = read(".github/workflows/ci.yml");
+    expect(ci).toContain("pnpm regen --check");
   });
 });
 

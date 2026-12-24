@@ -246,26 +246,24 @@ describe("pull_request: closed costs NO runner of its own", () => {
   });
 
   it("runs the sweep as a step of the push that already pays for a runner", () => {
-    const job = getJob(loadWorkflow("post-merge.yml"), "regenerate");
+    const job = getJob(loadWorkflow("post-merge.yml"), "promote");
     expect(jobRunText(job)).toContain("scripts/promote-unblocked-issues.mjs");
   });
 
-  it("grants that job the issues scope the sweep's label call needs", () => {
+  it("grants that job issues: write and keeps contents read-only (#13169)", () => {
     const wf = loadWorkflow("post-merge.yml");
-    const scopes = { ...(wf.permissions ?? {}), ...(getJob(wf, "regenerate").permissions ?? {}) };
+    const scopes = { ...(wf.permissions ?? {}), ...(getJob(wf, "promote").permissions ?? {}) };
     expect(scopes.issues).toBe("write");
+    expect(scopes.contents).toBe("read");
   });
 
-  it("does not let a failing regen step skip the sweep, and silences neither", () => {
-    const job = getJob(loadWorkflow("post-merge.yml"), "regenerate");
-    const promote = job.steps.find((s) => (s.run ?? "").includes("promote-unblocked-issues.mjs"));
-    expect(promote).toBeTruthy();
-    // The regen steps above push to `main` and can fail on their own; a
-    // standalone workflow could not be skipped by them, so this step must not
-    // be either.
-    expect(String(promote.if)).toMatch(/!cancelled\(\)|always\(\)/);
-    // And no step may swallow its own failure: the job must still go red on
-    // exactly the inputs that reddened the standalone workflow before.
+  it("no longer runs regen or pushes [skip ci] commits to main, and silences no failure (#13169)", () => {
+    const job = getJob(loadWorkflow("post-merge.yml"), "promote");
+    const text = jobRunText(job);
+    expect(text).not.toContain("pnpm regen");
+    expect(text).not.toContain("git commit");
+    expect(text).not.toContain("git push");
+    expect(text).not.toContain("[skip ci]");
     for (const step of job.steps) {
       expect(step["continue-on-error"]).toBeFalsy();
     }

@@ -14,9 +14,10 @@ const nullSafe = (expr) =>
     .map((part, i) => (i % 2 ? part : part.replace(/\.(?=[A-Za-z_])/g, "?.")))
     .join("");
 
-export function evaluateTemplate(template, github) {
-  return template.replace(/\$\{\{([\s\S]*?)\}\}/g, (_, expr) =>
+export function evaluateTemplate(template, github, inputs = {}) {
+  return template.replace(/\$\{\{([\s\S]*?)\}\}/g, (_, expr) => {
     // eslint-disable-next-line no-new-func -- evaluates trusted, in-repo workflow expressions
-    String(new Function("github", "format", `return (${nullSafe(expr)});`)(github, format))
-  );
+    const fn = new Function("github", "inputs", "format", `return (${nullSafe(expr)});`);
+    return String(fn(github, inputs, format));
+  });
 }

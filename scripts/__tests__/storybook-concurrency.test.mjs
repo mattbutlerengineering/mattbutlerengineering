@@ -9,26 +9,33 @@ import { loadWorkflow } from "../lib/workflow.mjs";
 import { evaluateTemplate } from "../lib/workflow-expression.mjs";
 
 const storybook = loadWorkflow("storybook.yml");
-const evaluate = (value, github) => evaluateTemplate(String(value), github);
+const evaluate = (value, { github, inputs = {} }) =>
+  evaluateTemplate(String(value), github, inputs);
 
 const pr = (number) => ({
-  workflow: storybook.name,
-  event_name: "pull_request",
-  ref: `refs/pull/${number}/merge`,
-  run_id: 1000 + number,
-  event: { pull_request: { number } },
+  github: {
+    workflow: storybook.name,
+    event_name: "workflow_dispatch",
+    ref: `refs/heads/pr-${number}`,
+    run_id: 1000 + number,
+    event: {},
+  },
+  inputs: { pr_number: String(number), head_sha: "abc123" },
 });
-const nonPr = (event_name, ref, run_id) => ({
-  workflow: storybook.name,
-  event_name,
-  ref,
-  run_id,
-  event: { pull_request: {} },
+const nonPr = (event_name, ref, run_id, inputs = { pr_number: "", head_sha: "" }) => ({
+  github: {
+    workflow: storybook.name,
+    event_name,
+    ref,
+    run_id,
+    event: {},
+  },
+  inputs,
 });
 const mainPush = (run_id = 1) => nonPr("push", "refs/heads/main", run_id);
 const dispatch = (ref) => nonPr("workflow_dispatch", ref, 3);
 
-/** Every run that reaches the deploy job: the job is gated only on "not a PR". */
+/** Every run that reaches the deploy job: push to main, or manual dispatch with no pr_number. */
 const deployingRuns = [
   ["a push to main", mainPush()],
   ["a dispatch on main", dispatch("refs/heads/main")],
@@ -45,18 +52,20 @@ const deployLevels = [
   ...deployJobs.map((job) => ["deploy job", job.concurrency]),
 ].filter(([, concurrency]) => concurrency);
 
-describe("storybook.yml concurrency (#10204)", () => {
+describe("storybook.yml concurrency (#10204, #13169)", () => {
   it("finds the deploy job and at least one concurrency level to check", () => {
     // Guards the predicates: an empty list would pass every `each` below.
     expect(deployJobs).toHaveLength(1);
-    expect(deployJobs[0].if).toBe("github.event_name != 'pull_request'");
+    expect(deployJobs[0].if).toBe(
+      "github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.pr_number == '')"
+    );
     expect(storybook.concurrency?.group).toBeTruthy();
     expect(deployLevels.length).toBeGreaterThan(0);
   });
 
   describe.each(deployLevels)("%s level", (_level, concurrency) => {
-    const group = (github) => evaluate(concurrency.group, github);
-    const cancels = (github) => evaluate(concurrency["cancel-in-progress"] ?? false, github);
+    const group = (run) => evaluate(concurrency.group, run);
+    const cancels = (run) => evaluate(concurrency["cancel-in-progress"] ?? false, run);
 
     it.each(deployingRuns)("a PR run never shares a group with %s", (_name, run) => {
       expect(group(pr(1))).not.toBe(group(run));
@@ -81,7 +90,8 @@ describe("storybook.yml concurrency (#10204)", () => {
 
   it("a PR's newer push still cancels that PR's superseded build", () => {
     const { group, "cancel-in-progress": cancel } = storybook.concurrency;
-    expect(evaluate(group, pr(1))).toBe(evaluate(group, { ...pr(1), run_id: 9999 }));
+    const newer = { ...pr(1), github: { ...pr(1).github, run_id: 9999 } };
+    expect(evaluate(group, pr(1))).toBe(evaluate(group, newer));
     expect(evaluate(cancel, pr(1))).toBe("true");
   });
 

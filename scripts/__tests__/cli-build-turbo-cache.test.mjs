@@ -36,7 +36,6 @@ const ciLocalCache = getStep(getJob(CI, "prepare"), "Restore turbo local cache")
 /** `<workflow file>` -> job ids this PR gave the cache steps to. */
 const COVERED = {
   "revert-watchdog.yml": ["on-failure", "on-success", "reopen-culprit-issues"],
-  "post-merge.yml": ["regenerate"],
   "adr-check.yml": ["check-adr"],
 };
 
