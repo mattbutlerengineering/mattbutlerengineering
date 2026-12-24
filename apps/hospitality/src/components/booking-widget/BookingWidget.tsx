@@ -649,6 +649,8 @@ export function BookingWidget({
           venueConfig={data.venueConfig}
           venueTimezone={venueTimezone}
           revalidating={data.confirmationRevalidating}
+          preferredTime={data.preferredTime}
+          candidateSlots={data.slots}
         />
       )}
 
