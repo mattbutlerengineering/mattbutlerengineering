@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { SourceChip } from "../SourceChip/SourceChip.js";
-import type { ChatSource } from "./types.js";
+import type { ChatRecordRef, ChatSource } from "./types.js";
 import styles from "./ChatPanel.module.css";
 
 /**
@@ -65,12 +65,26 @@ function toBlocks(text: string): Block[] {
 
 const CITATION = /^\[\^(\d+)\]$/;
 
-function renderInline(text: string, sources: readonly ChatSource[]): ReactNode[] {
+function renderInline(
+  text: string,
+  sources: readonly ChatSource[],
+  onHighlightRecord?: (ref: ChatRecordRef | null) => void
+): ReactNode[] {
   return text.split(INLINE).map((part, i) => {
     const cited = CITATION.exec(part);
     const source = cited ? sources[Number(cited[1]) - 1] : undefined;
     if (cited && source) {
-      return <SourceChip key={i} n={Number(cited[1])} label={source.label} href={source.href} />;
+      return (
+        <SourceChip
+          key={i}
+          n={Number(cited[1])}
+          label={source.label}
+          href={source.href}
+          preview={source.preview}
+          recordRef={source.kind ? { kind: source.kind, id: source.id } : undefined}
+          onHighlightRecord={onHighlightRecord}
+        />
+      );
     }
     if (part.length > 4 && part.startsWith("**") && part.endsWith("**")) {
       return <strong key={i}>{part.slice(2, -2)}</strong>;
@@ -89,6 +103,8 @@ export interface MessageMarkdownProps {
   text: string;
   /** What `[^N]` citations in `text` point to. */
   sources?: readonly ChatSource[];
+  /** Called when a cited `SourceChip` is hovered/focused (`ref`) or left/blurred (`null`). */
+  onHighlightRecord?: (ref: ChatRecordRef | null) => void;
 }
 
 // Past these a reply is collapsed to a bounded height / a list shows only its first items.
@@ -98,14 +114,17 @@ const LIST_PREVIEW_ITEMS = 10;
 interface BlockListProps {
   block: Extract<Block, { kind: "list" }>;
   sources: readonly ChatSource[];
+  onHighlightRecord?: (ref: ChatRecordRef | null) => void;
 }
 
-function BlockList({ block, sources }: BlockListProps) {
+function BlockList({ block, sources, onHighlightRecord }: BlockListProps) {
   const { messages: t } = useRialtoLocale();
   const [expanded, setExpanded] = useState(false);
   const hidden = block.items.length - LIST_PREVIEW_ITEMS;
   const shown = expanded || hidden <= 0 ? block.items : block.items.slice(0, LIST_PREVIEW_ITEMS);
-  const items = shown.map((item, j) => <li key={j}>{renderInline(item, sources)}</li>);
+  const items = shown.map((item, j) => (
+    <li key={j}>{renderInline(item, sources, onHighlightRecord)}</li>
+  ));
   const List = block.ordered ? "ol" : "ul";
   return (
     <>
@@ -124,7 +143,7 @@ function BlockList({ block, sources }: BlockListProps) {
   );
 }
 
-export function MessageMarkdown({ text, sources = [] }: MessageMarkdownProps) {
+export function MessageMarkdown({ text, sources = [], onHighlightRecord }: MessageMarkdownProps) {
   const { messages: t } = useRialtoLocale();
   const [open, setOpen] = useState(false);
   const collapsible = text.length > COLLAPSE_AFTER_CHARS;
@@ -134,17 +153,24 @@ export function MessageMarkdown({ text, sources = [] }: MessageMarkdownProps) {
       <div className={styles.markdown} data-collapsed={collapsible ? String(collapsed) : undefined}>
         {toBlocks(text).map((block, i) => {
           if (block.kind === "list") {
-            return <BlockList key={i} block={block} sources={sources} />;
+            return (
+              <BlockList
+                key={i}
+                block={block}
+                sources={sources}
+                onHighlightRecord={onHighlightRecord}
+              />
+            );
           }
           if (block.kind === "heading") {
             // Not a heading element: a reply must not add to the page's outline.
             return (
               <p key={i}>
-                <strong>{renderInline(block.text, sources)}</strong>
+                <strong>{renderInline(block.text, sources, onHighlightRecord)}</strong>
               </p>
             );
           }
-          return <p key={i}>{renderInline(block.lines.join("\n"), sources)}</p>;
+          return <p key={i}>{renderInline(block.lines.join("\n"), sources, onHighlightRecord)}</p>;
         })}
       </div>
       {collapsible && (

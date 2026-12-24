@@ -14,6 +14,9 @@ import {
 import { useChatStorageKey } from "../hooks/useChatStorageKey.js";
 import { useChatRemote } from "../hooks/useChatRemote.js";
 import { useDescribeChatTool } from "../constants/chatToolLabel.js";
+import { resolveChatRecordRef } from "../constants/chatRecordRef.js";
+import { useSetChatHighlight } from "../contexts/ChatHighlightContext.js";
+import { hospitalityToolSkeleton } from "../components/chat/chatToolSkeleton.js";
 import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
 import { useChatFeedback } from "../hooks/useChatFeedback.js";
 import { useChatUndo } from "../hooks/useChatUndo.js";
@@ -36,6 +39,7 @@ export function ChatPage() {
   const [incognito, setIncognito] = useState(false);
   const requestContext = useChatRequestContext();
   const suggestions = useChatSuggestions();
+  const setChatHighlight = useSetChatHighlight();
   const describeAction = useDescribeChatAction();
   const describeTool = useDescribeChatTool();
   const storageKey = useChatStorageKey();
@@ -77,6 +81,9 @@ export function ChatPage() {
             description: t("chat.welcome.description"),
           }}
           describeTool={describeTool}
+          toolSkeleton={hospitalityToolSkeleton}
+          onHighlightRecord={setChatHighlight}
+          resolveRecordRef={resolveChatRecordRef}
           onFeedback={sendFeedback}
           onUndo={onUndo}
           voiceInput

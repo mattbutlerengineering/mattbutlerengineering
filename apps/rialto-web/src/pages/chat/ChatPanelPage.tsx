@@ -97,9 +97,9 @@ const STREAM_EVENTS: PropDef[] = [
   },
   {
     name: "sources",
-    type: "{ sources: [{ id, label, href? }] }",
+    type: "{ sources: [{ id, label, href?, kind?, preview? }] }",
     description:
-      "Records the reply cites. [^1] in the text is the first one; see Source Chip. A sources field on a text line works too.",
+      "Records the reply cites. [^1] in the text is the first one; see Source Chip. Optional preview opens a HoverCard and kind enables onHighlightRecord.",
   },
   {
     name: "permission_denied",
@@ -261,7 +261,13 @@ export function ChatPanelPage() {
             },
             {
               label: "Motion",
-              value: "Streaming effects follow useMotionPreset() and prefers-reduced-motion.",
+              value:
+                "Streaming effects, voice listening cues, and tool skeletons follow useMotionPreset() and prefers-reduced-motion. Zero idle motion sits beside the composer.",
+            },
+            {
+              label: "Voice & loading",
+              value:
+                "Dictation previews live interim transcript words beside the composer before finalizing into the input. Read tools display shape-matched Skeleton cards via toolSkeleton while results stream in.",
             },
           ]}
         />

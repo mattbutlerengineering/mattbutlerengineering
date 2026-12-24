@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { MessageMarkdown } from "./MessageMarkdown";
 
 describe("MessageMarkdown", () => {
@@ -121,6 +121,31 @@ describe("MessageMarkdown", () => {
     it("works inside list items", () => {
       render(<MessageMarkdown text={"- Booked [^1]"} sources={sources} />);
       expect(screen.getByRole("listitem")).toContainElement(screen.getByRole("link"));
+    });
+
+    it("passes preview and highlight callback through to SourceChip", async () => {
+      const user = userEvent.setup();
+      const onHighlight = vi.fn();
+      render(
+        <MessageMarkdown
+          text="Booked.[^1]"
+          onHighlightRecord={onHighlight}
+          sources={[
+            {
+              id: "r42",
+              kind: "reservation",
+              label: "Reservation for Avery Chen",
+              href: "/reservations/r42",
+              preview: { title: "Avery Chen", subtitle: "Party of 4" },
+            },
+          ]}
+        />
+      );
+      const link = screen.getByRole("link", { name: "Source 1: Reservation for Avery Chen" });
+      await user.hover(link);
+      expect(onHighlight).toHaveBeenLastCalledWith({ kind: "reservation", id: "r42" });
+      await user.unhover(link);
+      expect(onHighlight).toHaveBeenLastCalledWith(null);
     });
   });
 });

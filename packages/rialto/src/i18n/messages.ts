@@ -285,6 +285,8 @@ export interface RialtoMessages {
   readonly voiceStop: string;
   /** ChatPanel status shown while the microphone is listening. */
   readonly voiceListening: string;
+  /** ChatPanel label preceding live unfinalized voice dictation text. */
+  readonly voiceInterimLabel: string;
   /** ChatPanel message when the browser blocks the microphone. */
   readonly voiceBlocked: string;
   /** ChatPanel message when dictation stops for any other reason. */
@@ -712,6 +714,7 @@ export const enUS: RialtoMessages = {
   voiceStart: "Start voice input",
   voiceStop: "Stop voice input",
   voiceListening: "Listening…",
+  voiceInterimLabel: "Hearing:",
   voiceBlocked: "The microphone is blocked. Allow it in your browser settings to dictate.",
   voiceFailed: "Voice input stopped. Try again.",
   newChat: "New chat",

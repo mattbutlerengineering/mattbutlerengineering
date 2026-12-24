@@ -4,6 +4,7 @@ import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { CardHeader } from "./CardHeader.js";
 import { FieldDiff, hasDiff } from "./FieldDiff.js";
 import { FieldWidget } from "./FieldWidget.js";
+import type { ChatRecordRef } from "./types.js";
 import type { FieldDescriptor } from "./useChatStream.js";
 import styles from "./ResourceCards.module.css";
 
@@ -30,6 +31,10 @@ export interface ProposalCardProps {
   initialEdits?: Readonly<Record<string, unknown>>;
   /** Every edit so far, so a host that unmounts the card can hand them back. */
   onEditsChange?: (edits: Readonly<Record<string, unknown>>) => void;
+  /** Record identifier forwarded to `onHighlightRecord` while hovered or focused. */
+  recordRef?: ChatRecordRef;
+  /** Called on hover/focus with `recordRef`, and on leave/blur with `null`. */
+  onHighlightRecord?: (ref: ChatRecordRef | null) => void;
 }
 
 /** Where a field's uncommitted tag text lives in `edits`. Not a field, so `valuesOf` never submits it. */
@@ -91,6 +96,8 @@ export const ProposalCard = forwardRef<HTMLElement, ProposalCardProps>(function 
     editable = true,
     initialEdits,
     onEditsChange,
+    recordRef,
+    onHighlightRecord,
   },
   ref
 ) {
@@ -99,6 +106,7 @@ export const ProposalCard = forwardRef<HTMLElement, ProposalCardProps>(function 
   const heldId = useId();
   const describedBy = heldReason ? heldId : undefined;
   const locked = pending || Boolean(heldReason);
+  const canHighlight = Boolean(onHighlightRecord && recordRef);
   const [edits, setEdits] = useState<Readonly<Record<string, unknown>>>(() => initialEdits ?? {});
   // Latest edits, so two edits in one event (a tag commit also clears its draft) both land.
   const latestEdits = useRef(edits);
@@ -132,7 +140,15 @@ export const ProposalCard = forwardRef<HTMLElement, ProposalCardProps>(function 
   const formErrors = formErrorsOf(fields, errors ?? {}, formError);
 
   return (
-    <section ref={ref} className={styles.card} aria-labelledby={titleId}>
+    <section
+      ref={ref}
+      className={styles.card}
+      aria-labelledby={titleId}
+      onMouseEnter={canHighlight ? () => onHighlightRecord!(recordRef!) : undefined}
+      onMouseLeave={canHighlight ? () => onHighlightRecord!(null) : undefined}
+      onFocus={canHighlight ? () => onHighlightRecord!(recordRef!) : undefined}
+      onBlur={canHighlight ? () => onHighlightRecord!(null) : undefined}
+    >
       <CardHeader titleId={titleId} title={title} icon={icon} headingLevel={headingLevel} />
       {editable ? (
         <fieldset className={styles.controls} disabled={locked}>

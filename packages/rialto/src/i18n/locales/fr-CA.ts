@@ -107,6 +107,7 @@ export const frCA: RialtoMessages = {
   voiceStart: "Démarrer la saisie vocale",
   voiceStop: "Arrêter la saisie vocale",
   voiceListening: "À l’écoute…",
+  voiceInterimLabel: "Entendu :",
   voiceBlocked:
     "Le microphone est bloqué. Autorisez-le dans les paramètres du navigateur pour dicter.",
   voiceFailed: "La saisie vocale s’est arrêtée. Réessayez.",

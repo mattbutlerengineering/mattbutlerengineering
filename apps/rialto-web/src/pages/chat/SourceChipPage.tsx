@@ -56,13 +56,26 @@ export function SourceChipPage() {
       <Section title="Default">
         <Text variant="body" color="primary">
           Avery Chen is booked for four on Friday at 7:00 PM
-          <SourceChip n={1} label="Reservation for Avery Chen" href="/reservations/42" />. Avery is
-          allergic to nuts
+          <SourceChip
+            n={1}
+            label="Reservation for Avery Chen"
+            href="/reservations/42"
+            preview={{
+              title: "Avery Chen",
+              subtitle: "Fri 7:00 PM · Party of 4",
+              badge: "Confirmed",
+              details: [
+                { label: "Table", value: "T12 (Main room)" },
+                { label: "Notes", value: "Nut allergy" },
+              ],
+            }}
+          />
+          . Avery is allergic to nuts
           <SourceChip n={2} label="Guest note from Avery Chen" />.
         </Text>
         <Text variant="caption" color="secondary">
-          The first chip is a link. The second has no href, so it is a plain chip, still named for
-          its record.
+          The first chip is a link with a structured HoverCard preview. The second has no href or
+          preview, so it is a plain chip with a native title tooltip, still named for its record.
         </Text>
       </Section>
 
@@ -94,7 +107,12 @@ export function SourceChipPage() {
             {
               label: "sources event",
               value:
-                '{ type: "sources", sources: [{ id, label, href? }] }. A sources field on a text line works too. Sources merge by id.',
+                '{ type: "sources", sources: [{ id, label, href?, kind?, preview?: { title, subtitle?, badge?, details? } }] }. A sources field on a text line works too. Sources merge by id.',
+            },
+            {
+              label: "Spatial highlight",
+              value:
+                "Pass onHighlightRecord on ChatPanel or SourceChip to illuminate the matching record (kind + id) while hovered or focused without auto-navigating.",
             },
             {
               label: "href",

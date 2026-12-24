@@ -10,7 +10,13 @@ vi.mock("@mbe/auth/react", () => ({
 vi.mock("../constants/copilotContext.js", () => ({
   HOSPITALITY_DOMAIN_CONTEXT: { schemas: [] },
   useChatRequestContext: () => ({ venueId: "venue-1", timeZone: "America/Los_Angeles" }),
-  useChatSuggestions: () => ["How does tonight look?"],
+  useChatSuggestions: () => [
+    {
+      label: "Tonight's overview",
+      description: "42 covers across 14 bookings tonight",
+      prompt: "How does tonight look?",
+    },
+  ],
   useDescribeChatAction: () => () => ({ title: "", details: [] }),
 }));
 
@@ -59,11 +65,14 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     remote: storedCopy,
     describeTool,
     onUndo,
+    toolSkeleton,
+    onHighlightRecord,
+    resolveRecordRef,
   }: {
     standalone?: boolean;
     registry?: object;
     requestContext?: Record<string, unknown>;
-    suggestions?: readonly string[];
+    suggestions?: readonly (string | { label: string; description?: string; prompt?: string })[];
     resourceIcon?: (action: { toolName: string }) => React.ReactNode;
     headerIcon?: React.ReactNode;
     headerTitle?: string;
@@ -72,6 +81,9 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     remote?: unknown;
     describeTool?: (toolName: string) => string;
     onUndo?: (actionId: string) => Promise<void>;
+    toolSkeleton?: (toolName: string) => React.ReactNode;
+    onHighlightRecord?: (ref: { kind: string; id: string } | null) => void;
+    resolveRecordRef?: (ctx: { toolName: string }) => { kind: string; id: string } | undefined;
   }) => (
     <div
       data-testid="chat-panel"
@@ -84,6 +96,10 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       data-storage-key={storageKey}
       data-has-remote={String(storedCopy === remote)}
       data-has-undo={String(onUndo === mockOnUndo)}
+      data-has-tool-skeleton={String(typeof toolSkeleton === "function")}
+      data-has-highlight={String(
+        typeof onHighlightRecord === "function" && typeof resolveRecordRef === "function"
+      )}
       data-tool-label={describeTool?.("list_today_reservations")}
     >
       <div data-testid="chat-header-icon">{headerIcon}</div>
@@ -108,7 +124,7 @@ vi.mock("./LoadingPage.js", () => ({
 import { ChatPage } from "./ChatPage";
 
 describe("ChatPage", () => {
-  it("offers starter suggestions", () => {
+  it("offers structured starter suggestions", () => {
     render(
       <MemoryRouter>
         <ChatPage />
@@ -117,8 +133,26 @@ describe("ChatPage", () => {
 
     expect(screen.getByTestId("chat-panel")).toHaveAttribute(
       "data-suggestions",
-      JSON.stringify(["How does tonight look?"])
+      JSON.stringify([
+        {
+          label: "Tonight's overview",
+          description: "42 covers across 14 bookings tonight",
+          prompt: "How does tonight look?",
+        },
+      ])
     );
+  });
+
+  it("wires toolSkeleton and spatial highlight callbacks to ChatPanel (#13631)", () => {
+    render(
+      <MemoryRouter>
+        <ChatPage />
+      </MemoryRouter>
+    );
+
+    const panel = screen.getByTestId("chat-panel");
+    expect(panel).toHaveAttribute("data-has-tool-skeleton", "true");
+    expect(panel).toHaveAttribute("data-has-highlight", "true");
   });
 
   it("sends the selected venue and its time zone with every message", () => {

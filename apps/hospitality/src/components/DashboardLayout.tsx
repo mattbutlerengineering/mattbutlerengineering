@@ -23,6 +23,7 @@ import {
 import { useChatStorageKey } from "../hooks/useChatStorageKey.js";
 import { useChatRemote } from "../hooks/useChatRemote.js";
 import { openChatNavigation } from "../constants/chatNavigationPath.js";
+import { resolveChatRecordRef } from "../constants/chatRecordRef.js";
 import { useDescribeChatTool } from "../constants/chatToolLabel.js";
 import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
 import { useChatFeedback } from "../hooks/useChatFeedback.js";
@@ -40,6 +41,7 @@ import { buildNavSections, sectionLabelForSegment, ACCOUNT_SECTION_ID } from "..
 import { runNavAction } from "../nav-actions.js";
 import type { NavAction } from "../nav-actions.js";
 import { VenueProvider, useVenue } from "../contexts/VenueContext.js";
+import { ChatHighlightProvider, useSetChatHighlight } from "../contexts/ChatHighlightContext.js";
 import { VenueThemeProvider } from "../providers/VenueTheme.js";
 import { SSESyncProvider, useSSESync } from "../hooks/useSSESync.js";
 import { useArrivalAlerts } from "../hooks/useArrivalAlerts.js";
@@ -56,6 +58,7 @@ import { SystemHealthBadge } from "./SystemHealthBadge.js";
 import { availabilityPath } from "./availability/availability-address.js";
 import { OnlinePausedPill } from "./availability/OnlinePausedPill.js";
 import { OpenHandoffsIndicator } from "./chat/OpenHandoffsBanner.js";
+import { hospitalityToolSkeleton } from "./chat/chatToolSkeleton.js";
 import { PreServiceNudgesIndicator } from "./PreServiceNudges.js";
 import { RecordCrumbContext, type RecordCrumb } from "./availability/record-crumb.js";
 import { SubnavSlotContext, type SubnavSlot } from "./availability/rail/subnav-slot.js";
@@ -207,6 +210,7 @@ function DashboardLayoutInner() {
     screenContext: chatScreenContext,
   } = useChatScreenContext();
   const chatSuggestions = useChatSuggestions();
+  const setChatHighlight = useSetChatHighlight();
   const describeChatAction = useDescribeChatAction();
   const describeChatTool = useDescribeChatTool();
   const chatStorageKey = useChatStorageKey();
@@ -609,6 +613,9 @@ function DashboardLayoutInner() {
                 suggestions={chatSuggestions}
                 describeAction={describeChatAction}
                 describeTool={describeChatTool}
+                toolSkeleton={hospitalityToolSkeleton}
+                onHighlightRecord={setChatHighlight}
+                resolveRecordRef={resolveChatRecordRef}
                 onFeedback={sendChatFeedback}
                 onUndo={onChatUndo}
                 resourceIcon={chatResourceIcon}
@@ -647,7 +654,9 @@ export function DashboardLayout() {
       <SSESyncProvider>
         <VenueThemeProvider>
           <FloorPlanProposalProvider>
-            <DashboardLayoutInner />
+            <ChatHighlightProvider>
+              <DashboardLayoutInner />
+            </ChatHighlightProvider>
           </FloorPlanProposalProvider>
         </VenueThemeProvider>
       </SSESyncProvider>

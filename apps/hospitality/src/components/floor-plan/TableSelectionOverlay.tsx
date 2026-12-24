@@ -8,6 +8,7 @@ import type { TableDisplayStatus } from "./table-status.js";
 import { STATUS_LABEL_KEY, glyphKeyFor, type StatusGlyphKey } from "./table-status-glyph.js";
 import { GuestSignalBadgeChip } from "../timeline/GuestSignalBadgeChip.js";
 import type { GuestSignalBadge } from "../timeline/guest-signal-badge.js";
+import { useChatHighlight } from "../../contexts/ChatHighlightContext.js";
 import styles from "./TableSelectionOverlay.module.css";
 
 export interface FloorPlanTableSuggestion {
@@ -64,6 +65,7 @@ export function TableSelectionOverlay({
   onTableFocus,
 }: TableSelectionOverlayProps) {
   const { t } = useTranslation();
+  const highlight = useChatHighlight();
   const suggestionsById = suggestedTables
     ? new Map(suggestedTables.map((item) => [item.tableId, item]))
     : null;
@@ -79,6 +81,7 @@ export function TableSelectionOverlay({
 
         const badge = guestSignalBadges?.get(table.id);
         const suggestion = suggestionsById?.get(table.id);
+        const isHighlighted = highlight?.kind === "table" && highlight.id === table.id;
 
         return (
           <Fragment key={table.id}>
@@ -112,11 +115,13 @@ export function TableSelectionOverlay({
                   : suggestion
                     ? styles.suggestedSecondary
                     : "",
+                isHighlighted ? styles.chatHighlighted : "",
               ]
                 .filter(Boolean)
                 .join(" ")}
               data-table-id={table.id}
               data-suggestion-rank={suggestion?.rank}
+              data-chat-highlighted={isHighlighted ? "true" : undefined}
               title={suggestion?.reason}
               style={{
                 left: x * scale,

@@ -166,21 +166,51 @@ export function isFieldDescriptor(f: unknown): f is FieldDescriptor {
   return typeof field === "string" && typeof kind === "string" && typeof label === "string";
 }
 
-/** Wire data is untyped: a source needs an id and a label. */
-function isChatSource(s: unknown): s is ChatSource {
-  if (typeof s !== "object" || s === null) return false;
-  const { id, label, href } = s as Record<string, unknown>;
-  return (
-    typeof id === "string" &&
-    typeof label === "string" &&
-    (href === undefined || typeof href === "string")
-  );
+/** Validates structured preview metadata on a wire `ChatSource`, dropping malformed shapes safely. */
+function parseSourcePreview(value: unknown): ChatSource["preview"] {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { title, subtitle, badge, details } = value as Record<string, unknown>;
+  if (typeof title !== "string" || title.length === 0) return undefined;
+  const validDetails = Array.isArray(details)
+    ? details.flatMap((row) => {
+        if (typeof row !== "object" || row === null) return [];
+        const { label, value: detailValue } = row as Record<string, unknown>;
+        return typeof label === "string" && typeof detailValue === "string"
+          ? [{ label, value: detailValue }]
+          : [];
+      })
+    : undefined;
+  return {
+    title,
+    ...(typeof subtitle === "string" ? { subtitle } : {}),
+    ...(typeof badge === "string" ? { badge } : {}),
+    ...(validDetails && validDetails.length > 0 ? { details: validDetails } : {}),
+  };
+}
+
+/** Wire data is untyped: a source needs an id and a label; optional kind/preview are sanitized. */
+function toChatSource(s: unknown): ChatSource | null {
+  if (typeof s !== "object" || s === null) return null;
+  const { id, label, href, kind, preview } = s as Record<string, unknown>;
+  if (typeof id !== "string" || typeof label !== "string") return null;
+  if (href !== undefined && typeof href !== "string") return null;
+  const parsedPreview = parseSourcePreview(preview);
+  return {
+    id,
+    label,
+    ...(href !== undefined ? { href } : {}),
+    ...(typeof kind === "string" ? { kind } : {}),
+    ...(parsedPreview ? { preview: parsedPreview } : {}),
+  };
 }
 
 /** Adds the valid, not-yet-seen (by id) sources after those already kept. */
 export function mergeSources(kept: readonly ChatSource[], incoming: unknown[]): ChatSource[] {
   return incoming
-    .filter(isChatSource)
+    .flatMap((item) => {
+      const source = toChatSource(item);
+      return source ? [source] : [];
+    })
     .reduce<ChatSource[]>(
       (all, source) => (all.some((s) => s.id === source.id) ? all : [...all, source]),
       [...kept]

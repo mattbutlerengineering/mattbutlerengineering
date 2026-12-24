@@ -33,6 +33,18 @@
   box-shadow: var(--rialto-shadow-lg);
 }
 
+.blockHighlighted {
+  outline: 2px solid var(--rialto-accent);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 3px var(--rialto-accent-glow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .block {
+    transition: none;
+  }
+}
+
 .content {
   display: flex;
   flex-direction: column;

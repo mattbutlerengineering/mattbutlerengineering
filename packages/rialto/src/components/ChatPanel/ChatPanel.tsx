@@ -47,6 +47,8 @@ import styles from "./ChatPanel.module.css";
 import { cn } from "../../utils/class-composer";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { useMotionPreset } from "../../providers/useMotionPreset";
+import { Skeleton, SkeletonGroup } from "../Skeleton/Skeleton.js";
+import type { ChatRecordRef, FieldDescriptor } from "./types.js";
 
 /**
  * Maps the element types an assistant may render in `ChatPanel` to components.
@@ -145,6 +147,27 @@ function planProgress(plan: PlanState, activity: readonly ActivityStep[]): numbe
   if (plan.status === "done") return plan.steps.length;
   const finished = activity.filter((step) => step.status !== "running").length;
   return Math.min(finished, plan.steps.length - 1);
+}
+
+const READ_TOOL_PREFIX = /^(list|get|search|lookup|check|find|fetch|explain|estimate)_/;
+
+function defaultToolSkeleton(toolName: string): ReactNode {
+  if (!READ_TOOL_PREFIX.test(toolName)) return null;
+  return (
+    <div className={styles.toolSkeletonCard} data-testid="tool-skeleton">
+      <SkeletonGroup className={styles.toolSkeleton}>
+        <Skeleton variant="heading" width="55%" />
+        <Skeleton variant="text" lines={2} width="100%" />
+      </SkeletonGroup>
+    </div>
+  );
+}
+
+/** Information passed to `resolveRecordRef` so hosts can link cards/proposals to live workspace records. */
+export interface ChatRecordRefContext {
+  toolName: string;
+  toolInput?: Record<string, unknown>;
+  fields?: readonly FieldDescriptor[];
 }
 
 function describeRawTool(toolName: string): string {
@@ -266,6 +289,22 @@ export interface ChatPanelProps {
   headerTitle?: string;
   /** Optional welcome copy rendered above starters when the conversation is empty. */
   welcome?: { title?: string; description?: string };
+  /**
+   * Optional shape-matched loading placeholder rendered while a tool runs. Return `null` to
+   * suppress the placeholder for a tool, or `undefined` to fall back to the default card skeleton
+   * for data-fetching tools.
+   */
+  toolSkeleton?: (toolName: string) => ReactNode;
+  /**
+   * Optional callback fired when staff hover or focus a cited `SourceChip`, `ResourceCard`, or
+   * `ProposalCard` that carries a record reference (`null` on leave/blur).
+   */
+  onHighlightRecord?: (ref: ChatRecordRef | null) => void;
+  /**
+   * Optional resolver turning a resource card or proposal into a `{ kind, id }` record reference
+   * for `onHighlightRecord`.
+   */
+  resolveRecordRef?: (context: ChatRecordRefContext) => ChatRecordRef | undefined;
 }
 
 export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function ChatPanel(
@@ -302,6 +341,9 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     headerIcon,
     headerTitle,
     welcome,
+    toolSkeleton,
+    onHighlightRecord,
+    resolveRecordRef,
   },
   ref
 ) {
@@ -681,7 +723,11 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                     className={cn(styles.messageText, isStreamingTurn && styles.streamingText)}
                     data-reduced-motion={reduced ? "true" : undefined}
                   >
-                    <MessageMarkdown text={msg.content} sources={msg.sources} />
+                    <MessageMarkdown
+                      text={msg.content}
+                      sources={msg.sources}
+                      onHighlightRecord={onHighlightRecord}
+                    />
                   </div>
                 ) : (
                   <span className={styles.messageText}>{msg.content}</span>
@@ -731,6 +777,11 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                       toolInput: {},
                       fields: card.fields,
                     })}
+                    recordRef={resolveRecordRef?.({
+                      toolName: card.toolName,
+                      fields: card.fields,
+                    })}
+                    onHighlightRecord={onHighlightRecord}
                   />
                 </div>
               ))}
@@ -743,6 +794,12 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                       title={describeAction(action).title}
                       fields={action.fields}
                       icon={resourceIcon?.(action)}
+                      recordRef={resolveRecordRef?.({
+                        toolName: action.toolName,
+                        toolInput: action.toolInput,
+                        fields: action.fields,
+                      })}
+                      onHighlightRecord={onHighlightRecord}
                     />
                     {onUndo && undoableUntil && !dismissedUndo.has(action.actionId) && (
                       <UndoToast
@@ -778,6 +835,12 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               title={describeAction(action).title}
               fields={action.fields ?? []}
               icon={resourceIcon?.(action)}
+              recordRef={resolveRecordRef?.({
+                toolName: action.toolName,
+                toolInput: action.toolInput,
+                fields: action.fields,
+              })}
+              onHighlightRecord={onHighlightRecord}
               formError={formError}
               pending={isStreaming}
               heldReason={
@@ -862,6 +925,12 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
             }))}
           />
         )}
+        {activeTool &&
+          (() => {
+            const custom = toolSkeleton?.(activeTool);
+            const node = custom === undefined ? defaultToolSkeleton(activeTool) : custom;
+            return node ? <div className={styles.card}>{node}</div> : null;
+          })()}
         {plan && (
           <div className={styles.card}>
             <PlanPreview
@@ -1003,11 +1072,18 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
       {voice.supported && (voice.listening || voice.error) && (
         // Not a status region: the panel has one already, and the pressed button says "listening".
         <div className={styles.composerNote} role={voice.error ? "alert" : undefined}>
-          {voice.error === "blocked"
-            ? t.voiceBlocked
-            : voice.error === "failed"
-              ? t.voiceFailed
-              : t.voiceListening}
+          {voice.error === "blocked" ? (
+            t.voiceBlocked
+          ) : voice.error === "failed" ? (
+            t.voiceFailed
+          ) : voice.interimTranscript ? (
+            <span className={styles.voiceInterim} data-testid="voice-interim-transcript">
+              <span className={styles.voiceInterimLabel}>{t.voiceInterimLabel}</span>{" "}
+              <span className={styles.voiceInterimText}>{voice.interimTranscript}</span>
+            </span>
+          ) : (
+            t.voiceListening
+          )}
         </div>
       )}
       <div className={styles.inputBar}>
@@ -1033,6 +1109,13 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
             onClick={voice.toggle}
             disabled={handedOff && !voice.listening}
           >
+            {voice.listening && (
+              <span
+                className={styles.voicePulse}
+                data-reduced-motion={reduced ? "true" : undefined}
+                aria-hidden="true"
+              />
+            )}
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
               <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
               <path

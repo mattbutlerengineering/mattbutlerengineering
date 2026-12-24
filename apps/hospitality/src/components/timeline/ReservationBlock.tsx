@@ -8,6 +8,7 @@ import { GuestSignalBadgeChip, useGuestSignalBadgeLabel } from "./GuestSignalBad
 import type { GuestSignalBadge } from "./guest-signal-badge.js";
 import { InviteRsvpChip } from "./InviteRsvpChip.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
+import { useChatHighlight } from "../../contexts/ChatHighlightContext.js";
 import { clockHourOfInstant } from "../../utils/clock-hour.js";
 import styles from "./ReservationBlock.module.css";
 
@@ -55,6 +56,8 @@ function ReservationBlockComponent({
 }: ReservationBlockProps) {
   const fmt = useVenueFormat();
   const { t } = useTranslation();
+  const highlight = useChatHighlight();
+  const isHighlighted = highlight?.kind === "reservation" && highlight.id === reservation.id;
   const statusClass = STATUS_CLASS[reservation.status];
 
   const startTime = fmt.formatTime(reservation.startTime);
@@ -117,12 +120,14 @@ function ReservationBlockComponent({
       <button
         type="button"
         data-testid={`reservation-block-${reservation.id}`}
+        data-chat-highlighted={isHighlighted ? "true" : undefined}
         onClick={handleClick}
         className={[
           styles.block,
           statusClass,
           isSelected ? styles.blockSelected : "",
           isFocused ? styles.blockFocused : "",
+          isHighlighted ? styles.blockHighlighted : "",
         ].join(" ")}
         style={{
           left: style.left,
