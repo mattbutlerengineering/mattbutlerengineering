@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, Link } from "react-router";
 import {
   Text,
@@ -24,10 +24,19 @@ type LoadState = "loading" | "error" | "success";
 
 function formatDate(iso: string): string {
   const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
   const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
 
+  if (diffDays < 0) {
+    if (diffMs > -86_400_000) return "Today";
+    return date.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+  }
   if (diffDays === 0) return "Today";
   if (diffDays === 1) return "Yesterday";
   if (diffDays < 7) return `${diffDays} days ago`;
@@ -83,16 +92,32 @@ function LinkIcon() {
  * Fetches the spec by ID from the public endpoint (no auth required).
  * Route: /gen/s/:id
  */
+interface FetchResult {
+  id: string;
+  state: "success" | "error";
+  spec: StoredSpec | null;
+  error: string | null;
+}
+
 export function SharedSpecPage() {
   const { id } = useParams<{ id: string }>();
   const { theme, toggleTheme } = useTheme();
-  const [storedSpec, setStoredSpec] = useState<StoredSpec | null>(null);
-  const [loadState, setLoadState] = useState<LoadState>(id ? "loading" : "error");
-  const [errorMessage, setErrorMessage] = useState<string | null>(
-    id ? null : "No spec ID provided."
-  );
+  const [fetchResult, setFetchResult] = useState<FetchResult | null>(null);
   const [copyFailed, setCopyFailed] = useState(false);
+  const copyFailedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { copied, copy } = useCopyToClipboard();
+
+  const loadState: LoadState = !id
+    ? "error"
+    : fetchResult?.id === id
+      ? fetchResult.state
+      : "loading";
+  const storedSpec: StoredSpec | null = id && fetchResult?.id === id ? fetchResult.spec : null;
+  const errorMessage: string | null = !id
+    ? "No spec ID provided."
+    : fetchResult?.id === id
+      ? fetchResult.error
+      : null;
 
   // Route is public (no auth gate — see App.tsx), but the shared seam hook is
   // reused regardless: the backend route is permissive about an optional token.
@@ -101,29 +126,30 @@ export function SharedSpecPage() {
   useEffect(() => {
     if (!id) return;
 
+    const specId = id;
     const controller = new AbortController();
+    const encodedId = encodeURIComponent(specId);
 
     async function fetchSpec() {
       try {
-        const json = await client.request<{ data: StoredSpec }>(`/api/gen/specs/${id}`, {
+        const json = await client.request<{ data: StoredSpec }>(`/api/gen/specs/${encodedId}`, {
           method: "GET",
           signal: controller.signal,
         });
 
-        setStoredSpec(json.data);
-        setLoadState("success");
+        if (controller.signal.aborted) return;
+
+        setFetchResult({ id: specId, state: "success", spec: json.data, error: null });
       } catch (err) {
         if (controller.signal.aborted) return;
 
         if (err instanceof ApiClientError && err.category === "notFound") {
-          setLoadState("error");
-          setErrorMessage("Spec not found.");
+          setFetchResult({ id: specId, state: "error", spec: null, error: "Spec not found." });
           return;
         }
 
         const message = err instanceof Error ? err.message : "Unexpected error loading spec.";
-        setLoadState("error");
-        setErrorMessage(message);
+        setFetchResult({ id: specId, state: "error", spec: null, error: message });
       }
     }
 
@@ -134,11 +160,21 @@ export function SharedSpecPage() {
     };
   }, [id, client]);
 
+  useEffect(() => {
+    return () => {
+      if (copyFailedTimerRef.current) clearTimeout(copyFailedTimerRef.current);
+    };
+  }, []);
+
   const handleCopyLink = useCallback(async () => {
     const succeeded = await copy(window.location.href);
     if (!succeeded) {
+      if (copyFailedTimerRef.current) clearTimeout(copyFailedTimerRef.current);
       setCopyFailed(true);
-      setTimeout(() => setCopyFailed(false), 2000);
+      copyFailedTimerRef.current = setTimeout(() => {
+        copyFailedTimerRef.current = null;
+        setCopyFailed(false);
+      }, 2000);
     }
   }, [copy]);
 
