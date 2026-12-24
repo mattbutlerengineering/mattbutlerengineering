@@ -35,6 +35,7 @@ vi.mock("./availability.js", () => ({
     getDayAvailability: vi.fn(),
     fetchConflictData: vi.fn(),
     findBestTable: vi.fn(),
+    findBestCombination: vi.fn(),
   },
 }));
 
@@ -553,12 +554,85 @@ describe("holdService", () => {
 
       expect(result.success).toBe(true);
       expect(availabilityService.fetchConflictData).toHaveBeenCalledTimes(1);
+      expect(availabilityService.fetchConflictData).toHaveBeenCalledWith(
+        "venue-1",
+        "2026-05-05",
+        "session-abc"
+      );
       expect(assertBookable).toHaveBeenCalledWith(
         expect.objectContaining({
           tableId: "table-1",
           partySize: 2,
           excludeSessionId: "session-abc",
         })
+      );
+    });
+
+    it("passes sessionId to findBestCombination when auto-assigning a combination (#13459)", async () => {
+      vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce({
+        id: "venue-1",
+        settings: null,
+        ianaTimezone: "UTC",
+      } as never);
+      vi.mocked(estimateDuration).mockReturnValueOnce(90);
+      vi.mocked(availabilityService.findBestTable).mockResolvedValueOnce(null);
+      vi.mocked(availabilityService.findBestCombination).mockResolvedValueOnce({
+        combinationId: "combo-1",
+        name: "Big Booth",
+        tableId: "table-1",
+        tableIds: ["table-1", "table-2"],
+        minSeats: 4,
+        maxSeats: 6,
+      });
+      vi.mocked(prisma.$transaction).mockImplementationOnce(
+        async (fn: (tx: any) => Promise<unknown>) =>
+          fn({
+            $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+            $executeRaw: vi.fn().mockResolvedValue(0),
+            $queryRaw: vi.fn().mockResolvedValue([
+              {
+                isActive: true,
+                minSeats: 4,
+                maxSeats: 6,
+                capacity: 6,
+                minCovers: 1,
+                maxCovers: 6,
+              },
+            ]),
+            reservation: { findFirst: vi.fn().mockResolvedValue(null) },
+            reservationHold: {
+              findFirst: vi.fn().mockResolvedValue(null),
+              deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+              create: vi.fn().mockResolvedValue(
+                makePrismaHold({
+                  tableId: "table-1",
+                  combinationId: "combo-1",
+                  partySize: 6,
+                })
+              ),
+            },
+          })
+      );
+
+      const result = await holdService.create(
+        {
+          venueId: "venue-1",
+          date: "2026-05-05",
+          time: "2026-05-05T22:00:00Z",
+          partySize: 6,
+        },
+        "session-abc"
+      );
+
+      expect(result.success).toBe(true);
+      expect(availabilityService.findBestCombination).toHaveBeenCalledWith(
+        "venue-1",
+        "2026-05-05",
+        new Date("2026-05-05T22:00:00Z"),
+        new Date("2026-05-05T23:30:00Z"),
+        6,
+        undefined,
+        "session-abc"
       );
     });
 

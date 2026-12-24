@@ -480,12 +480,24 @@ async function findBestCombination(
   startTime: Date,
   endTime: Date,
   partySize: number,
-  sectionId?: string
+  sectionId?: string,
+  excludeSessionId?: string
 ): Promise<ResolvedCombinationMatch | null> {
   const now = new Date();
   const loaded = await loadOrNull(venueId, addDays(date, -1), date, now, {});
-  const snap = loaded?.snapshot;
-  if (!snap?.combinations?.length) return null;
+  const rawSnap = loaded?.snapshot;
+  if (!rawSnap?.combinations?.length) return null;
+  let snap = rawSnap;
+  if (excludeSessionId && snap.holds.length > 0) {
+    const ownHolds = await prisma.reservationHold.findMany({
+      where: { venueId, sessionId: excludeSessionId },
+      select: { id: true },
+    });
+    if (ownHolds.length > 0) {
+      const ownIds = new Set(ownHolds.map((h) => h.id));
+      snap = { ...snap, holds: snap.holds.filter((h) => !ownIds.has(h.id)) };
+    }
+  }
   const local = localDateTimeOf(startTime, snap.timezone);
   // ADR-029: past-midnight seatings belong to the requested service day (`date`).
   const isOvernight = local.date > date;

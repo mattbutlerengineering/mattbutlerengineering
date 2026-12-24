@@ -27,6 +27,7 @@ vi.mock("./database.js", async () => {
       weeklyScheduleService: { findMany: vi.fn() },
       dateException: { findMany: vi.fn() },
       availabilityBlock: { findMany: vi.fn() },
+      tableCombination: { findMany: vi.fn().mockResolvedValue([]) },
     },
   });
 });
@@ -1480,5 +1481,103 @@ describe("availableTablesAt", () => {
         expect(availableTablesAt(slots, slot.time).length > 0).toBe(slot.available);
       }
     }
+  });
+});
+
+describe("findBestCombination excludeSessionId (#13459)", () => {
+  const DATE = "2026-05-05";
+  const START = new Date("2026-05-05T22:00:00.000Z"); // 18:00 America/New_York
+  const END = new Date("2026-05-05T23:30:00.000Z");
+  const NOW = new Date("2026-05-05T18:00:00.000Z");
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+
+    vi.mocked(prisma.venue.findUnique).mockResolvedValue(makePrismaVenue() as never);
+    vi.mocked(prisma.venueService.findMany).mockResolvedValue([] as never);
+    vi.mocked(prisma.weeklySchedule.findMany).mockResolvedValue([] as never);
+    vi.mocked(prisma.weeklyScheduleService.findMany).mockResolvedValue([] as never);
+    vi.mocked(prisma.dateException.findMany).mockResolvedValue([] as never);
+    vi.mocked(prisma.availabilityBlock.findMany).mockResolvedValue([] as never);
+    vi.mocked(prisma.table.findMany).mockResolvedValue([
+      makePrismaTable({ id: "t1", name: "T1", capacity: 2, maxCovers: 4 }),
+      makePrismaTable({ id: "t2", name: "T2", capacity: 2, maxCovers: 4 }),
+    ] as never);
+    vi.mocked(prisma.tableCombination.findMany).mockResolvedValue([
+      {
+        id: "combo-1",
+        name: "T1+T2",
+        minSeats: 4,
+        maxSeats: 6,
+        isActive: true,
+        members: [{ tableId: "t1" }, { tableId: "t2" }],
+      },
+    ] as never);
+    vi.mocked(prisma.reservation.findMany).mockResolvedValue([] as never);
+  });
+
+  afterEach(() => {
+    vi.mocked(prisma.reservationHold.findMany).mockReset();
+    vi.useRealTimers();
+  });
+
+  it("ignores active holds owned by excludeSessionId when selecting a combination", async () => {
+    const overlappingHold = {
+      id: "hold-self",
+      tableId: "t1",
+      startTime: START,
+      endTime: END,
+      partySize: 6,
+      expiresAt: new Date(NOW.getTime() + 10 * 60_000),
+      combination: { members: [{ tableId: "t1" }, { tableId: "t2" }] },
+    };
+    vi.mocked(prisma.reservationHold.findMany)
+      .mockResolvedValueOnce([overlappingHold] as never)
+      .mockResolvedValueOnce([{ id: "hold-self" }] as never);
+
+    const match = await availabilityService.findBestCombination(
+      VENUE_ID,
+      DATE,
+      START,
+      END,
+      6,
+      undefined,
+      "session-self"
+    );
+
+    expect(prisma.reservationHold.findMany).toHaveBeenNthCalledWith(2, {
+      where: { venueId: VENUE_ID, sessionId: "session-self" },
+      select: { id: true },
+    });
+    expect(match?.combinationId).toBe("combo-1");
+  });
+
+  it("still blocks the combination when the overlapping hold belongs to another session", async () => {
+    const overlappingHold = {
+      id: "hold-other",
+      tableId: "t1",
+      startTime: START,
+      endTime: END,
+      partySize: 6,
+      expiresAt: new Date(NOW.getTime() + 10 * 60_000),
+      combination: { members: [{ tableId: "t1" }, { tableId: "t2" }] },
+    };
+    vi.mocked(prisma.reservationHold.findMany)
+      .mockResolvedValueOnce([overlappingHold] as never)
+      .mockResolvedValueOnce([{ id: "hold-self" }] as never);
+
+    const match = await availabilityService.findBestCombination(
+      VENUE_ID,
+      DATE,
+      START,
+      END,
+      6,
+      undefined,
+      "session-self"
+    );
+
+    expect(match).toBeNull();
   });
 });
