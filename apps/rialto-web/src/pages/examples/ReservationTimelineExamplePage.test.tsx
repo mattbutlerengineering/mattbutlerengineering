@@ -6,6 +6,7 @@ import {
   ReservationTimelineExamplePage,
   ROOM_COUNT,
   RESERVATION_DENSITY,
+  reservationTimelineStatusLabel,
 } from "./ReservationTimelineExamplePage.js";
 import { defaultDateRange, makeReservations, makeRooms } from "../../data/tapechart-fixtures.js";
 
@@ -68,7 +69,19 @@ vi.mock("@mattbutlerengineering/rialto", () => {
       ))}
     </div>
   );
-  return { Text, Stack, Divider, Card, Button, TapeChart };
+  const enUS = {
+    tapeChart: {
+      statusLabels: {
+        tentative: "Tentative",
+        confirmed: "Confirmed",
+        checkedIn: "Checked in",
+        checkedOut: "Checked out",
+        cancelled: "Cancelled",
+        noShow: "No Show",
+      },
+    },
+  };
+  return { Text, Stack, Divider, Card, Button, TapeChart, enUS };
 });
 
 describe("ReservationTimelineExamplePage", () => {
@@ -129,8 +142,46 @@ describe("ReservationTimelineExamplePage", () => {
     expect(card).toHaveTextContent(`${target!.start} → ${target!.end}`);
   });
 
+  it.each([
+    ["checkedIn", "Checked in"],
+    ["confirmed", "Confirmed"],
+    ["tentative", "Tentative"],
+  ] as const)(
+    "shows a %s reservation's status as the human-readable label %s",
+    async (status, label) => {
+      const user = userEvent.setup();
+      render(<ReservationTimelineExamplePage />);
+      const rooms = makeRooms(ROOM_COUNT);
+      const { startDate, endDate } = defaultDateRange();
+      const reservations = makeReservations(rooms, startDate, endDate, RESERVATION_DENSITY);
+      const targetIndex = reservations.findIndex((r) => r.status === status && r.guestName);
+      expect(targetIndex, `fixture is missing a ${status} reservation`).toBeGreaterThanOrEqual(0);
+
+      const chart = screen.getByTestId("tapechart-stub");
+      await user.click(within(chart).getAllByRole("button")[targetIndex]!);
+
+      const card = screen.getByTestId("reservation-timeline-selection");
+      expect(card).toHaveTextContent(label);
+      expect(card).not.toHaveTextContent(status);
+    }
+  );
+
   it("does not lock TapeChart to grid, so the Grid/List toggle can change the view", () => {
     render(<ReservationTimelineExamplePage />);
     expect(screen.getByTestId("tapechart-stub")).toHaveAttribute("data-view-mode", "");
+  });
+});
+
+describe("reservationTimelineStatusLabel", () => {
+  it.each([
+    ["tentative", "Tentative"],
+    ["confirmed", "Confirmed"],
+    ["checkedIn", "Checked in"],
+    ["checkedOut", "Checked out"],
+    ["cancelled", "Cancelled"],
+    ["noShow", "No Show"],
+  ] as const)("maps %s to %s", (status, label) => {
+    expect(reservationTimelineStatusLabel(status)).toBe(label);
+    expect(reservationTimelineStatusLabel(status)).not.toBe(status);
   });
 });
