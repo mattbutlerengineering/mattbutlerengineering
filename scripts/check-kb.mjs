@@ -19,8 +19,9 @@
  *   - Managed index sync: `CLAUDE.md` / `AGENTS.md` / `GEMINI.md` (symlink
  *     deduped) carry the exact rendered block with no orphans or ghost rows.
  *   - Staleness: `verified` commit SHA validated and diffed against `HEAD`
- *     (with rename detection); shallow clones warn gracefully only when the
- *     verified commit is absent or past the truncated shallow boundary.
+ *     using blob-free git commands (`--no-renames`, pathspec-bounded, no
+ *     `git show`); shallow clones warn gracefully only when the verified
+ *     commit is absent or past the truncated shallow boundary.
  *   - Drift: dangling paths/links/interpreter script args (respecting
  *     `.gitignore` and `<!-- drift-ignore: ... -->`), skill/agent table
  *     drift, slash commands (reusing `check-skill-references.mjs`'s single
@@ -757,40 +758,6 @@ function checkIndexProblems(targetPath, pages, block) {
   return problems;
 }
 
-function detectRenames(base, sha, git) {
-  let out;
-  try {
-    out = git([...base, "diff", "-z", "--name-status", "-M", sha, "HEAD"]);
-  } catch {
-    return new Map();
-  }
-  const parts = out.split("\0");
-  const renames = new Map();
-  let i = 0;
-  while (i < parts.length && parts[i]) {
-    if (parts[i].startsWith("R") || parts[i].startsWith("C")) {
-      if (parts[i].startsWith("R")) renames.set(parts[i + 1], parts[i + 2]);
-      i += 3;
-    } else {
-      i += 2;
-    }
-  }
-  return renames;
-}
-
-function hasSymbolChanged(base, sha, rel, symbol, git) {
-  if (!rel.endsWith(".py") || !symbol) return true;
-  try {
-    const oldText = git([...base, "show", `${sha}:${rel}`]);
-    const newText = git([...base, "show", `HEAD:${rel}`]);
-    const oldDump = extractPythonSymbolDump(oldText, symbol);
-    const newDump = extractPythonSymbolDump(newText, symbol);
-    return oldDump === null || newDump === null || oldDump !== newDump;
-  } catch {
-    return true;
-  }
-}
-
 function checkStaleProblems(root, page, git, dirCache) {
   const label = `kb: ${page.path}`;
   const sha = page.fields.verified || "";
@@ -850,7 +817,17 @@ function checkStaleProblems(root, page, git, dirCache) {
   if (insideFiles.length === 0) return { problems: [], warnings: [] };
   let out;
   try {
-    out = git([...base, "diff", "-z", "--name-only", sha, "HEAD", "--", ...insideFiles]);
+    out = git([
+      ...base,
+      "diff",
+      "-z",
+      "--name-only",
+      "--no-renames",
+      sha,
+      "HEAD",
+      "--",
+      ...insideFiles,
+    ]);
   } catch (error) {
     return {
       problems: [
@@ -862,20 +839,18 @@ function checkStaleProblems(root, page, git, dirCache) {
   const changed = out.split("\0").filter(Boolean);
   if (changed.length === 0) return { problems: [], warnings: [] };
   const changedSet = new Set(changed);
-  const needsRenames = changed.some((rel) => !existsSync(join(root, rel)));
-  const renames = needsRenames ? detectRenames(base, sha, git) : new Map();
   const wholeFiles = new Set(parsed.filter((p) => p.symbol === null).map((p) => p.rel));
   const stale = [];
   for (const rel of changed) {
     if (wholeFiles.has(rel)) {
-      stale.push(renames.has(rel) ? `${rel} (renamed to ${renames.get(rel)})` : rel);
+      stale.push(rel);
     }
   }
+  // Fail closed on symbol-scoped sources whose file changed: reading old blobs
+  // via `git show` is forbidden on blobless CI checkouts (#10009).
   for (const { source, rel, symbol } of parsed) {
     if (symbol === null || wholeFiles.has(rel) || !changedSet.has(rel)) continue;
-    if (hasSymbolChanged(base, sha, rel, symbol, git)) {
-      stale.push(renames.has(rel) ? `${source} (renamed to ${renames.get(rel)})` : source);
-    }
+    stale.push(source);
   }
   if (stale.length === 0) return { problems: [], warnings: [] };
   return {

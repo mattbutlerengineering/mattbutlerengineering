@@ -71,13 +71,7 @@ function syncedBlock(entries) {
   return renderIndex(entries);
 }
 
-function stubGit({
-  shallow = false,
-  missing = false,
-  ancestor = true,
-  changed = [],
-  renames = "",
-} = {}) {
+function stubGit({ shallow = false, missing = false, ancestor = true, changed = [] } = {}) {
   return (args) => {
     const cmd = args.slice(2); // strip -C <root>
     if (cmd[0] === "rev-parse" && cmd[1] === "--is-shallow-repository") {
@@ -93,9 +87,6 @@ function stubGit({
     }
     if (cmd[0] === "diff" && cmd.includes("--name-only")) {
       return changed.length ? `${changed.join("\0")}\0` : "";
-    }
-    if (cmd[0] === "diff" && cmd.includes("--name-status")) {
-      return renames;
     }
     return "";
   };
@@ -377,7 +368,7 @@ describe("lintKb", () => {
     }
   });
 
-  it("reports stale sources (with rename hint), non-SHA verified, and handles shallow clones gracefully", () => {
+  it("reports stale sources (blob-free --no-renames), non-SHA verified, and handles shallow clones gracefully", () => {
     const dir = makeTempDir();
     try {
       const summary = "Staleness check.";
@@ -391,15 +382,21 @@ describe("lintKb", () => {
         "CLAUDE.md": `# Claude\n\n${block}\n`,
       });
 
-      const stale = lintKb(dir, {
-        git: stubGit({
-          changed: ["src/old.ts"],
-          renames: "R100\0src/old.ts\0src/new.ts\0",
-        }),
-      });
-      expect(stale.problems.some((p) => p.includes("src/old.ts (renamed to src/new.ts)"))).toBe(
+      const calls = [];
+      const trackingGit = (args) => {
+        calls.push(args);
+        return stubGit({ changed: ["src/old.ts"] })(args);
+      };
+      const stale = lintKb(dir, { git: trackingGit });
+      expect(stale.problems.some((p) => p.includes("src/old.ts changed since verified"))).toBe(
         true
       );
+      const diffCalls = calls.filter((args) => args.includes("diff"));
+      expect(diffCalls.length).toBeGreaterThan(0);
+      for (const args of diffCalls) {
+        expect(args).toContain("--no-renames");
+        expect(args).toContain("--");
+      }
 
       const shallowMissing = lintKb(dir, {
         git: stubGit({ shallow: true, missing: true }),
