@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 
 /**
- * Byte budget for the instruction files every Claude Code session loads
- * (root CLAUDE.md and the unscoped `.claude/rules/*.md`), plus the
- * implement-queue profile each queue session reads whole. Single source of
- * truth for the limits: the vitest guard (`__tests__/instruction-budget.test.mjs`)
- * and the docs-only CI lane both import / run this module.
+ * Byte budget for the instruction files every coding-agent session loads
+ * (root CLAUDE.md, root AGENTS.md, and the unscoped `.claude/rules/*.md`),
+ * the implement-queue profile each queue session reads whole, and every
+ * tracked subtree `CLAUDE.md`. Single source of truth for the limits: the
+ * vitest guard (`__tests__/instruction-budget.test.mjs`) and the docs-only
+ * CI lane both import / run this module.
  *
  * Why a standalone script (#8396): both budgeted files are markdown, so the
  * only PR shape that can breach a budget is a markdown-only PR -- exactly the
@@ -14,7 +15,7 @@
  *
  * Raising a ceiling is allowed, but it should be a deliberate diff here, not a
  * side effect of an unrelated fix. Prefer compressing an entry or moving it to
- * a path-scoped sibling.
+ * a path-scoped sibling or `docs/reference.md`.
  *
  * Usage: node scripts/check-instruction-budget.mjs
  * Exit code: 0 within budget, 1 otherwise
@@ -31,11 +32,14 @@ const RULES_DIR = ".claude/rules";
 
 export const BUDGET_BYTES = {
   "CLAUDE.md": 9_000,
+  "AGENTS.md": 12_000,
   ".claude/rules/gotchas.md": 8_000,
   // Not auto-loaded, but every implement-queue session reads it whole, so it
   // stays under 15,000 B (#11005). History: docs/agents/implement-queue-history.md.
   ".claude/implement-queue.md": 14_999,
 };
+
+export const SUBTREE_CLAUDE_BUDGET_BYTES = 8_000;
 
 export const hasPathsFrontmatter = (text) => /^---\r?\n(?:.*\r?\n)*?paths:/.test(text);
 
@@ -46,6 +50,15 @@ export const alwaysLoadedRules = (root = DEFAULT_ROOT) =>
     .split("\n")
     .filter(Boolean)
     .filter((rel) => !hasPathsFrontmatter(readFileSync(join(root, rel), "utf8")));
+
+// Tracked subtree CLAUDE.md files (excluding repo-root CLAUDE.md).
+export const subtreeClaudeFiles = (root = DEFAULT_ROOT) =>
+  execFileSync("git", ["ls-files", "--", "*/CLAUDE.md", "**/*/CLAUDE.md"], {
+    cwd: root,
+    encoding: "utf8",
+  })
+    .split("\n")
+    .filter((rel) => rel && rel !== "CLAUDE.md");
 
 /** Pure check -- returns one human-readable line per violation; [] means within budget. */
 export function findBudgetViolations(root = DEFAULT_ROOT) {
@@ -64,6 +77,17 @@ export function findBudgetViolations(root = DEFAULT_ROOT) {
       findings.push(`${rel}: budgeted file is unreadable or missing`);
     }
   }
+  for (const rel of subtreeClaudeFiles(root)) {
+    try {
+      const size = Buffer.byteLength(readFileSync(join(root, rel), "utf8"));
+      if (size > SUBTREE_CLAUDE_BUDGET_BYTES)
+        findings.push(
+          `${rel}: ${size} bytes, ${size - SUBTREE_CLAUDE_BUDGET_BYTES} over the ${SUBTREE_CLAUDE_BUDGET_BYTES} subtree CLAUDE.md budget`
+        );
+    } catch {
+      findings.push(`${rel}: subtree CLAUDE.md file is unreadable or missing`);
+    }
+  }
   return findings;
 }
 
@@ -77,7 +101,7 @@ if (isMain) {
       formatFinding: (line) => `  ${line}`,
       passMessage: "PASS: budgeted instruction files are within their byte budgets.",
       failMessage:
-        "FAIL: instruction files exceed their budget. Compress an entry or move it to a path-scoped gotchas-*.md sibling (queue profile: move history to docs/agents/implement-queue-history.md); do not raise the ceiling:",
+        "FAIL: instruction files exceed their budget. Compress an entry or move it to a path-scoped gotchas-*.md sibling or docs/reference.md (queue profile: move history to docs/agents/implement-queue-history.md); do not raise the ceiling:",
     })
   );
 }

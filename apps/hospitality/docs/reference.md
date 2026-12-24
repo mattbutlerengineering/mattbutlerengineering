@@ -69,3 +69,40 @@ Build-time env vars (set in CI and `.env`):
 - **P0:** Cross-page data divergence (no SSE on ReservationsPage)
 - **P1:** Multi-venue filtering inconsistent (some pages have it, some don't)
 - **P1:** Guest edit flow disabled
+
+## E2E Testing Example
+
+Uses Playwright with programmatic Auth0 login (Resource Owner Password Grant). No browser login flow needed.
+
+Use the `authPage` fixture from `e2e/fixtures.ts`:
+
+```typescript
+import { test, expect } from "./fixtures.js";
+
+test("page loads authenticated", async ({ authPage }) => {
+  await authPage.goto("/reservations");
+  await expect(authPage.getByTestId("dashboard-layout")).toBeVisible();
+});
+```
+
+## Extended Docs Index
+
+| Document                                           | Purpose                                                                    |
+| -------------------------------------------------- | -------------------------------------------------------------------------- |
+| [`USER-FLOWS.md`](USER-FLOWS.md)                   | 10 critical user flows with acceptance criteria and "done" definitions     |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md)               | Data flow, API surface, SSE patterns, component architecture               |
+| [`IMPROVEMENT-BACKLOG.md`](IMPROVEMENT-BACKLOG.md) | Prioritized feature gaps (P0-P3) with implementation hints                 |
+| [`E2E-TEST-PLAN.md`](E2E-TEST-PLAN.md)             | 12 Playwright test specs + smoke tests for CI                              |
+| [`CONVENTIONS.md`](CONVENTIONS.md)                 | 10 code patterns extracted from codebase — copy-paste templates for agents |
+
+## Evaluation Criteria
+
+From `docs/USER-FLOWS.md`:
+
+| Criterion        | Weight | What to Check                                   |
+| ---------------- | ------ | ----------------------------------------------- |
+| Functionality    | 30%    | Flow completes end-to-end without errors        |
+| Data Consistency | 25%    | State correct across pages, SSE, and API        |
+| Error Recovery   | 20%    | Failures handled gracefully with retry          |
+| Accessibility    | 15%    | Keyboard-only completion, screen reader support |
+| Mobile UX        | 10%    | Works on 375px width                            |
