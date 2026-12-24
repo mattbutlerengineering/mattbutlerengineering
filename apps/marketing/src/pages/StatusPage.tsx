@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { Card, Badge, Spinner, Heading, Text } from "@mattbutlerengineering/rialto";
 import { statusVariant, statusLabel, overallStatus } from "../utils/formatters.js";
 import type { ServiceStatus } from "../utils/formatters.js";
@@ -15,12 +15,21 @@ import styles from "./StatusPage.module.css";
 const E2E_SENSOR_NAME = "E2E Tests (main)";
 
 const POLL_INTERVAL_MS = 30_000;
+const PROBE_TIMEOUT_MS = 10_000;
 
-async function checkService(url: string): Promise<Omit<ServiceStatus, "name" | "url">> {
+function createProbeSignal(parent: AbortSignal): AbortSignal {
+  const timeout = AbortSignal.timeout(PROBE_TIMEOUT_MS);
+  return typeof AbortSignal.any === "function" ? AbortSignal.any([parent, timeout]) : parent;
+}
+
+async function checkService(
+  url: string,
+  signal: AbortSignal
+): Promise<Omit<ServiceStatus, "name" | "url">> {
   const start = Date.now();
   try {
     const response = await fetch(url, {
-      signal: AbortSignal.timeout(10_000),
+      signal: createProbeSignal(signal),
     });
     const latency = Date.now() - start;
     if (!response.ok) {
@@ -49,11 +58,13 @@ async function checkService(url: string): Promise<Omit<ServiceStatus, "name" | "
  * `degraded`, never `error`, when the sensor itself reports Unavailable —
  * the fetch succeeded, so this is a known data gap, not an outage.
  */
-async function checkE2eStability(): Promise<Omit<ServiceStatus, "name" | "url">> {
+async function checkE2eStability(
+  signal: AbortSignal
+): Promise<Omit<ServiceStatus, "name" | "url">> {
   const start = Date.now();
   try {
     const response = await fetch(STATUS_SENSOR_REPORT_URL, {
-      signal: AbortSignal.timeout(10_000),
+      signal: createProbeSignal(signal),
     });
     const latency = Date.now() - start;
     if (!response.ok) {
@@ -77,12 +88,15 @@ async function checkE2eStability(): Promise<Omit<ServiceStatus, "name" | "url">>
   }
 }
 
-async function checkStaticSite(url: string): Promise<Omit<ServiceStatus, "name" | "url">> {
+async function checkStaticSite(
+  url: string,
+  signal: AbortSignal
+): Promise<Omit<ServiceStatus, "name" | "url">> {
   const start = Date.now();
   try {
     const response = await fetch(url, {
       method: "HEAD",
-      signal: AbortSignal.timeout(10_000),
+      signal: createProbeSignal(signal),
     });
     const latency = Date.now() - start;
     return {
@@ -122,25 +136,50 @@ export function StatusPage() {
   });
   const [lastRefresh, setLastRefresh] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => {
-    const [serviceResults, siteResults, e2eResult] = await Promise.all([
-      Promise.all(SERVICES.map(async (s) => ({ ...s, ...(await checkService(s.url)) }))),
-      Promise.all(STATIC_SITES.map(async (s) => ({ ...s, ...(await checkStaticSite(s.url)) }))),
-      checkE2eStability(),
-    ]);
-    setServices(serviceResults);
-    setSites(siteResults);
-    setE2eSensor({ name: E2E_SENSOR_NAME, url: STATUS_SENSOR_REPORT_URL, ...e2eResult });
-    setLastRefresh(new Date().toISOString());
-  }, []);
-
   useEffect(() => {
-    // Initial fetch on mount — intentionally calls setState
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    let cancelled = false;
+    let pollId = 0;
+    let activeController: AbortController | null = null;
+
+    async function refresh() {
+      const currentPollId = ++pollId;
+      activeController?.abort();
+      const controller = new AbortController();
+      activeController = controller;
+
+      const [serviceResults, siteResults, e2eResult] = await Promise.all([
+        Promise.all(
+          SERVICES.map(async (s) => ({ ...s, ...(await checkService(s.url, controller.signal)) }))
+        ),
+        Promise.all(
+          STATIC_SITES.map(async (s) => ({
+            ...s,
+            ...(await checkStaticSite(s.url, controller.signal)),
+          }))
+        ),
+        checkE2eStability(controller.signal),
+      ]);
+
+      if (cancelled || currentPollId !== pollId) return;
+
+      setServices(serviceResults);
+      setSites(siteResults);
+      setE2eSensor({ name: E2E_SENSOR_NAME, url: STATUS_SENSOR_REPORT_URL, ...e2eResult });
+      setLastRefresh(new Date().toISOString());
+    }
+
     void refresh();
-    const interval = setInterval(refresh, POLL_INTERVAL_MS);
-    return () => clearInterval(interval);
-  }, [refresh]);
+    const interval = setInterval(() => {
+      void refresh();
+    }, POLL_INTERVAL_MS);
+
+    return () => {
+      cancelled = true;
+      pollId += 1;
+      activeController?.abort();
+      clearInterval(interval);
+    };
+  }, []);
 
   const allStatuses = [...services, ...sites, e2eSensor];
   const overall = overallStatus(allStatuses);
