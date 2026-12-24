@@ -16,13 +16,13 @@ File map, `AuthProvider` and hook API tables, Fastify usage examples, the token 
 
 The `user` object is typed as `AuthUser`: `{ id, email?, name?, picture?, emailVerified?, raw: JWTPayload }`. Renewal has exactly one owner: oidc-client-ts's `automaticSilentRenew` (library default, outside the React tree, polls the clock so it survives sleep/wake). `AuthProvider` requests `offline_access` so Auth0 issues a refresh token and the renew is a token-endpoint fetch rather than a CSP-blocked iframe, and revokes the refresh token on sign-out. `useAccessToken()` only reads state; a failed renew is surfaced via `refreshError` (typed `AccessTokenState`) so callers can prompt re-login.
 
-#### Lifecycle semantics (measured against react-oidc-context 3.3 / oidc-client-ts 3.5)
+#### Lifecycle semantics (react-oidc-context 3.3 / oidc-client-ts 3.5)
 
-- **`isLoading` is true only for the initial user restore, redirect callbacks, and a sign-out in flight.** react-oidc-context also flips its own `isLoading` on for _every_ navigator call (`signinSilent`, `signinRedirect`, …), which would unmount an app that gates on it during a background token refresh. `useAuth()` masks that for sign-in navigators: `isLoading` is `auth.isLoading && (activeNavigator === undefined || <sign-out navigator>)`. Sign-out navigators stay "loading" on purpose — oidc-client-ts removes the user before the end-session redirect, so without the mask the login gate would flash with a live Sign In button.
-- **`activeNavigator`** is the navigator currently in flight (`"signinSilent"`, `"signinRedirect"`, …) or `undefined`; **`isRefreshing`** is the `"signinSilent"` case. Use them for in-flight UI (a busy sign-in button, a handshake visual) instead of `isLoading`.
-- **Silent failures never reach `error`.** react-oidc-context's wrapped navigators do not reject; they dispatch an error whose `source` is `signinSilent` / `renewSilent` / `signoutSilent` (see `isSilentAuthError`). `useAuth()` routes those to **`refreshError`** and keeps `error` for interactive failures only, so a failed background refresh shows a banner instead of ejecting the user to the error page. `useAccessToken().refreshError` reads the same context-sourced value.
-- **`sessionExpired`** is true from the `accessTokenExpired` event (or a restored user whose token is already expired) until a new user loads. react-oidc-context does not re-evaluate `isAuthenticated` on expiry, so gate on this to show a deliberate "session ended" state.
-- **A bare `signIn()` invoked from the callback path derives `returnTo` as `"/"`**, so sign-in can never round-trip back onto `/callback`.
+- **`isLoading`** is true only for initial user restore, redirect callbacks, and sign-out navigators. `useAuth()` masks sign-in navigators (`signinSilent`, `signinRedirect`, …) so a background refresh never unmounts the app; sign-out stays loading so the login gate never flashes before the end-session redirect.
+- **`activeNavigator`** / **`isRefreshing`** (`activeNavigator === "signinSilent"`): drive in-flight UI with these, not `isLoading`.
+- **Silent failures never reach `error`.** `isSilentAuthError` sources (`signinSilent` / `renewSilent` / `signoutSilent`) route to **`refreshError`** (also exposed by `useAccessToken()`), keeping `error` for interactive failures only.
+- **`sessionExpired`** stays true from `accessTokenExpired` (or a restored expired token) until a new user loads; gate on it for a "session ended" state.
+- **A bare `signIn()` on the callback path derives `returnTo: "/"`** so sign-in never loops back onto `/callback`.
 
 ## Fastify API
 
@@ -72,25 +72,7 @@ Frontend config is passed via `AuthProvider` props (typically from build-time en
 
 ## Testing Patterns
 
-### Mocking JWT Verification (Fastify)
-
-Mock `jose` (`createRemoteJWKSet`, `jwtVerify`) via `vi.hoisted` + `vi.mock`, then `mockResolvedValueOnce` a payload or `mockRejectedValueOnce` for failure cases. Full example: [docs/reference.md](./docs/reference.md#mocking-jwt-verification-fastify).
-
-### Testing Protected Routes
-
-Register `authPlugin` + routes in a scoped plugin, then use `app.inject()`:
-
-```typescript
-const response = await app.inject({
-  method: "GET",
-  url: "/protected",
-  headers: { authorization: "Bearer valid-token" },
-});
-```
-
-### Testing React Hooks
-
-Mock `react-oidc-context` and provide a fake user object matching the `AuthUser` shape.
+Mock `jose` via `vi.hoisted` + `vi.mock` for Fastify JWT tests, use `app.inject()` for protected routes, and mock `react-oidc-context` with a fake `AuthUser` for React hooks. Examples: [docs/reference.md § Testing Patterns](./docs/reference.md#testing-patterns).
 
 ## Commands
 

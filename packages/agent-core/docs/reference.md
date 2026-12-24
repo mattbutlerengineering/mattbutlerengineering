@@ -119,3 +119,37 @@ mbe agent run "task" --adapter claude-cli  # Claude CLI subprocess — no ANTHRO
 mbe agent run "task" --adapter grok        # Grok CLI subprocess — not in `auto`
 mbe agent run "task" --adapter omp         # Oh My Pi subprocess — not in `auto`
 ```
+
+## Gate & Phase Modules
+
+| Module                          | Responsibility                                     |
+| ------------------------------- | -------------------------------------------------- |
+| `gate-runner.ts`                | Runs all gates in sequence; aggregates results     |
+| `gates/llm-evaluation-gate.ts`  | LLM-as-judge gate implementation                   |
+| `gates/security-review-gate.ts` | AI security review gate implementation             |
+| `gates/static-analysis-gate.ts` | Fast regex static analysis gate implementation     |
+| `phases/verification-phase.ts`  | Turborepo lint/typecheck/test verification phase   |
+| `phases/feedback-phase.ts`      | Post-merge CI polling and auto-fix phase           |
+| `phases/publish-phase.ts`       | PR creation and publish phase                      |
+| `phases/query-phase.ts`         | Claude SDK query phase with stuck detection        |
+| `phases/worktree-phase.ts`      | Worktree lifecycle (create, commit, push, cleanup) |
+
+## Testing Patterns
+
+Tests use vitest. Key mocking patterns:
+
+```typescript
+// Mock the Claude Agent SDK
+vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
+  query: vi.fn(() => mockAsyncIterable(messages)),
+}));
+
+// Mock child_process for git/gh commands
+vi.mock("node:child_process", () => ({
+  execFile: vi.fn((cmd, args, opts, cb) => cb(null, { stdout: "", stderr: "" })),
+}));
+
+// Test stuck detector by feeding sequences of SDK messages
+const detector = createStuckDetector({ repeatedActionThreshold: 3 });
+const result = detector.ingest(buildAssistantMessage(toolUse));
+```

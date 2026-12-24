@@ -84,3 +84,50 @@ fastify.get<{ Querystring: { venueId: string } }>(
 ADR-026 §3.3 records the route-by-route breakage measured on 2026-09-21, before
 the `SECURITY DEFINER` resolvers and this FORCE migration. That measurement is
 history.
+
+## RLS mechanics & verification details
+
+Per [ADR-026](../../../../docs/adr/ADR-026-postgres-rls-venue-backstop.md),
+`venues`, `floor_plans`, `tables`, `guests`, `reservations`, `deposits`, and
+`waitlist_entries` carry Postgres `FOR ALL` RLS policies keyed on
+`app.venue_id` (`venues` uses its own `id`). This is a database-enforced
+backstop, never a replacement for `where: { venueId }`.
+
+- **Context propagation:** `venueScoped` (or `runWithVenueContext` in
+  `src/services/venue-context-store.ts`) stores `venueId` in
+  `AsyncLocalStorage`. `withVenueScopedQueries`
+  (`src/services/venue-scoped-prisma.ts`) opens a `$transaction` and calls
+  `setVenueContext(tx, ...)`: first `SET LOCAL ROLE "app_reservations"`
+  (`assumeAppRole`), then `SELECT set_config('app.venue_id', <id>, true)` when
+  a venue id is set. Explicit `$transaction` call sites (`reservation.ts`,
+  `floor-plan.ts`, `book-slot.ts`, `waitlist.ts`) call `setVenueContext`
+  directly. When no venue id is resolved, the role is still assumed and
+  `app.venue_id` stays unset (default-deny).
+- **Venue-self-addressed routes:** `GET/PATCH/DELETE /api/v1/venues/:id` (and
+  `/:id/table-statuses`) use `venueScoped({ venue: { from: "params", field: "id" } })`.
+  Verified in `src/routes/rls-route-sweep.integration.test.ts`.
+- **FORCE & runtime role:** All seven tables carry `FORCE ROW LEVEL SECURITY`
+  (`20261009000100_grant_app_reservations_and_force_rls`). Migrations stay on
+  the owner role (`DATABASE_URL`). `app_reservations` is `NOLOGIN NOINHERIT`
+  (`20261009000000_create_app_reservations_role`). Cross-tenant probe-role proof
+  lives in `src/routes/rls-isolation.integration.test.ts`.
+- **CI guards:** `src/services/rls-force-coverage.ts` parses committed
+  migration SQL (no DB needed) and fails if any RLS-enabled table is unforced
+  and absent from `PENDING_FORCE_TABLES` (now empty).
+  `src/routes/rls-owner-enforcement.integration.test.ts` proves owner-role
+  enforcement against real Postgres without a probe role.
+- **Why smoke-testing FORCE as a platform admin misleads:**
+  `requireVenueAccess` (`packages/auth/src/fastify/authz.ts`) short-circuits on
+  `hasPermission(user, "admin")` before calling the resolver, so an admin (and
+  `AUTH_BYPASS_IN_TESTS`) sees `404` (indistinguishable from an empty venue)
+  instead of `403`, with no 5xx, Sentry event, or failed health check.
+- **Background jobs:** `lapsed-guest-cron.ts` sets per-venue context on its own
+  transaction (#5401). `job-worker.ts`'s `BOOKING_REMINDER` / `DAY_OF_REMINDER`
+  handlers wrap `deliverReminder` in `runWithVenueContext(payload.venueId, ...)`.
+  `handleWaitlistExpiryJob` wraps when `payload.venueId` is present (optional
+  only for legacy Redis payloads; see ADR-026 §3.3 item 7).
+- **Cross-venue escape hatch:** `app_cross_venue_venues()`
+  (`20260920000000_add_cross_venue_read_escape_hatch`) is a `SELECT`-only
+  `SECURITY DEFINER` function used only by `getAllVenueIds` and
+  `venueService.list`. `grep -rn app_cross_venue_venues` is the full review
+  surface. Entity/slug lookups use `app_resolve_venue_id`.
