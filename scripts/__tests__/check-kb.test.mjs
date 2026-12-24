@@ -560,4 +560,70 @@ describe("check-kb CLI", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("advances diff base when the KB page is updated alongside a cited source (squash-merge safe)", () => {
+    const {
+      dir,
+      git,
+      head: baseSha,
+    } = initGitRepo({
+      "src/service.ts": "export const x = 1;\n",
+      "docs/kb/svc.md": pageContent({
+        summary: "Service fact.",
+        sources: "src/service.ts",
+        verified: SHA_2,
+      }),
+      "CLAUDE.md": "# Claude\n",
+    });
+    try {
+      const block = syncedBlock([{ path: "docs/kb/svc.md", summary: "Service fact." }]);
+      writeFiles(dir, {
+        "docs/kb/svc.md": pageContent({
+          summary: "Service fact.",
+          sources: "src/service.ts",
+          verified: baseSha,
+        }),
+        "CLAUDE.md": `# Claude\n\n${block}\n`,
+      });
+      git("add", "-A");
+      git("commit", "-q", "-m", "add kb");
+
+      // Source edited without touching the KB page -> stale.
+      writeFiles(dir, { "src/service.ts": "export const x = 2;\n" });
+      git("add", "-A");
+      git("commit", "-q", "-m", "edit source only");
+      const stale1 = spawnSync("node", [CLI, dir], { encoding: "utf8" });
+      expect(stale1.status).toBe(1);
+      expect(stale1.stdout).toContain("src/service.ts changed since verified");
+
+      // Source edited AND KB page updated in the same commit (verified stays at baseSha) -> PASS.
+      writeFiles(dir, {
+        "src/service.ts": "export const x = 3;\n",
+        "docs/kb/svc.md": pageContent({
+          summary: "Service fact.",
+          sources: "src/service.ts",
+          verified: baseSha,
+          body: "Updated for x = 3.",
+        }),
+      });
+      git("add", "-A");
+      git("commit", "-q", "-m", "co-update source and kb");
+      const coUpdateSha = git("rev-parse", "HEAD").trim();
+      const coUpdated = spawnSync("node", [CLI, dir], { encoding: "utf8" });
+      expect(coUpdated.status).toBe(0);
+      expect(coUpdated.stdout).toContain("PASS:");
+
+      // Follow-up commit edits source without touching KB page -> stale against coUpdateSha.
+      writeFiles(dir, { "src/service.ts": "export const x = 4;\n" });
+      git("add", "-A");
+      git("commit", "-q", "-m", "edit source after co-update");
+      const stale2 = spawnSync("node", [CLI, dir], { encoding: "utf8" });
+      expect(stale2.status).toBe(1);
+      expect(stale2.stdout).toContain(
+        `src/service.ts changed since verified ${coUpdateSha.slice(0, 7)}`
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
