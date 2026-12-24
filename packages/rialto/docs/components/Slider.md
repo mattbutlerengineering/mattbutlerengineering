@@ -18,8 +18,8 @@ Default, hover, focus, dragging (knob `data-dragging`), disabled (`disabledReaso
 
 - A visually hidden `<input type="range">` carries the semantics, with `aria-valuemin`, `aria-valuemax`, `aria-valuenow` and `aria-valuetext` (from `formatValue`).
 - Name: `label`, else `aria-label`. With neither the slider has no name.
-- Keyboard (from JSDoc): arrow keys change the value by one step; Home and End jump to min and max; PageUp and PageDown change it by a larger step.
-- The knob and track are pointer-only; drag uses pointer capture.
+- Keyboard (from JSDoc): arrow keys change the value by one step (`ArrowLeft` and `ArrowRight` mirror in RTL; `ArrowUp` and `ArrowDown` always increment and decrement); Home and End jump to min and max; PageUp and PageDown change it by a larger step.
+- The knob and track are pointer-only; drag uses pointer capture, mirrors horizontally in RTL, and ignores zero-width tracks.
 - Reduced motion: the knob spring follows the motion preset; while dragging it has no transition.
 - Announcements: none beyond the native range value change.
 - Touch: under `@media (pointer: coarse)`, `.trackArea` enforces a 44px `min-block-size` floor (ADR-054) without altering desktop density.
