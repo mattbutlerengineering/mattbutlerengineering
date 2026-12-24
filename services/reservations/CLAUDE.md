@@ -8,7 +8,7 @@ Domain model, API routes, SSE events and error handling: [docs/reference.md](./d
 
 ## Integration Points
 
-Hospitality app and booking widget flows, and an example `requireAuth` route: [docs/reference.md § Integration Points](./docs/reference.md#integration-points).
+Hospitality app and booking widget flows, and an example `requireAuth` route: [docs/reference/sse-and-integrations.md § Integration Points](./docs/reference/sse-and-integrations.md#integration-points).
 
 ### Auth Flow
 
@@ -23,7 +23,7 @@ Unauthenticated routes: `/health`, `/ready`, `/api/v1/stripe/webhook`, and all `
 
 ## Testing Patterns
 
-Examples for mocking the database and asserting SSE broadcasts: [docs/reference.md § Testing Patterns](./docs/reference.md#testing-patterns).
+Examples for mocking the database and asserting SSE broadcasts: [docs/reference/testing-and-ops.md § Testing Patterns](./docs/reference/testing-and-ops.md#testing-patterns).
 
 ## Postgres Row-Level Security (RLS) Backstop
 
@@ -102,7 +102,7 @@ checks keep that from shipping again:
   instead of passing. Its expectations are derived from the migrations, so it
   keeps working when the migrations declare FORCE.
 
-Pre-FORCE measurement history: [docs/reference.md § RLS history](./docs/reference.md#rls-history).
+Pre-FORCE measurement history: [docs/reference/sse-and-integrations.md § RLS history](./docs/reference/sse-and-integrations.md#rls-history).
 
 **If you ever smoke-test the FORCE flip, do NOT do it as a platform admin — the
 damage is a 404, not the 403 the ADR predicts, and an admin sees neither.**
@@ -170,7 +170,7 @@ test-pinned order (resolve once, `admitIdentity`, access decision, then
 `runWithVenueContext(load -> handler)`; a denied request never enters a
 context).
 
-Example: [docs/reference.md § Venue scope example](./docs/reference.md#venue-scope-example).
+Example: [docs/reference/sse-and-integrations.md § Venue scope example](./docs/reference/sse-and-integrations.md#venue-scope-example).
 
 Pick the source (`venue:`) and access (`access:`, default `"member"`):
 
@@ -239,7 +239,7 @@ pnpm db:studio         # Open Prisma Studio
 
 ## Environment Variables
 
-Required: `DATABASE_URL`. Required in prod: `AUTH_AUTHORITY`, `AUTH_AUDIENCE`, `MANAGE_TOKEN_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `UNSUBSCRIBE_TOKEN_SECRET`. Full table with defaults and the optional variables: [docs/reference.md § Environment Variables](./docs/reference.md#environment-variables).
+Required: `DATABASE_URL`. Required in prod: `AUTH_AUTHORITY`, `AUTH_AUDIENCE`, `MANAGE_TOKEN_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `UNSUBSCRIBE_TOKEN_SECRET`. Full table with defaults and the optional variables: [docs/reference/testing-and-ops.md § Environment Variables](./docs/reference/testing-and-ops.md#environment-variables).
 
 ## Related Documentation
 

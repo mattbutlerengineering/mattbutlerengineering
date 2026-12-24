@@ -50,8 +50,16 @@ const IGNORE_MARKER_RE = /<!--\s*rot-ignore:\s*([^>]*?)\s*-->/g;
 const SCRIPT_PATH_RE =
   /(?<![\w/.-])(?:\.\/)?scripts\/[\w.-]+(?:\/[\w.-]+)*\.(?:mjs|cjs|js|ts|sh)\b/g;
 
-/** FILES_TO_CHECK plus every `.claude/rules/*.md` found on disk. */
+/** FILES_TO_CHECK plus every `docs/claude-reference/*.md` and `.claude/rules/*.md` found on disk. */
 export function discoverInstructionFiles(root) {
+  const refDir = path.resolve(root, "docs/claude-reference");
+  const refTopics = fs.existsSync(refDir)
+    ? fs
+        .readdirSync(refDir)
+        .filter((name) => name.endsWith(".md"))
+        .sort()
+        .map((name) => `docs/claude-reference/${name}`)
+    : [];
   const rulesDir = path.resolve(root, RULES_DIR);
   const rules = fs.existsSync(rulesDir)
     ? fs
@@ -60,7 +68,7 @@ export function discoverInstructionFiles(root) {
         .sort()
         .map((name) => `${RULES_DIR}/${name}`)
     : [];
-  return [...FILES_TO_CHECK, ...rules];
+  return [...FILES_TO_CHECK, ...refTopics, ...rules];
 }
 
 const FENCE_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/;

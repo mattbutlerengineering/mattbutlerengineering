@@ -308,9 +308,9 @@ describe("the real tables doc", () => {
   // findTableDrift returns [] for a missing doc or a missing heading, so a
   // rename or move would silently turn the whole check into a no-op.
   test("exists and carries all three drift-checked headings", async () => {
-    const { TABLES_DOC } = await import("../check-claude-md-table-drift.mjs");
+    const { readTablesDoc } = await import("../check-claude-md-table-drift.mjs");
     const repoRoot = path.resolve(import.meta.dirname, "../..");
-    const lines = fs.readFileSync(path.join(repoRoot, TABLES_DOC), "utf-8").split("\n");
+    const lines = readTablesDoc(repoRoot).split("\n");
     for (const heading of ["## mbe CLI Commands", "### Skills", "### Subagents"]) {
       expect(lines).toContain(heading);
     }
