@@ -39,14 +39,15 @@ test.describe("CF-2: Timeline keyboard accessibility", () => {
     const grid = mockedPage.getByTestId(TIMELINE_GRID_TESTID);
     await expect(grid).toBeVisible();
 
-    // Deterministic target from the stateful route mock: TimelineGrid sorts
-    // tables by priority descending (useTimelineData.ts), so the keyboard
-    // entry order is tbl_e2e_005 (no reservations) -> tbl_e2e_004
-    // (res_e2e_004, Dave Wilson) -> tbl_e2e_003 (res_e2e_002, Bob Smith) ->
-    // tbl_e2e_002 (res_e2e_003, Carol Davis) -> tbl_e2e_001 (res_e2e_001,
-    // Alice Johnson). One ArrowRight (nothing focused) lands on the first
-    // entry, Dave Wilson; two ArrowDowns walk down two more table rows to
-    // Carol Davis. See e2e/fixtures/{tables,reservations}-list.json.
+    // Deterministic target from the stateful route mock: useTimelineData sorts
+    // tables by priority descending, and TimelineGrid stably partitions tables
+    // with reservations to the top (#13671), so the row and keyboard entry order
+    // is tbl_e2e_004 (res_e2e_004, Dave Wilson) -> tbl_e2e_003 (res_e2e_002,
+    // Bob Smith) -> tbl_e2e_002 (res_e2e_003, Carol Davis) -> tbl_e2e_001
+    // (res_e2e_001, Alice Johnson) -> tbl_e2e_005 (no reservations). One
+    // ArrowRight (nothing focused) lands on the first entry, Dave Wilson; two
+    // ArrowDowns walk down two more table rows to Carol Davis. See
+    // e2e/fixtures/{tables,reservations}-list.json.
     const targetBlock = mockedPage.getByTestId("reservation-block-res_e2e_003");
     await expect(targetBlock).toBeVisible();
 

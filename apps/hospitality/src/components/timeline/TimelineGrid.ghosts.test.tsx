@@ -87,6 +87,33 @@ describe("TimelineGrid ghost blocks", () => {
     expect(screen.getByTestId("autopilot-ghost").textContent).toContain("Party of 2");
   });
 
+  it("keeps the ghost block on its target table when that empty table sorts below reserved tables", () => {
+    const t2Booking = { ...booking, id: "res-2", tableId: "t2" } as Reservation;
+    const ghostToEmptyT1: AutopilotMove = {
+      ...ghost,
+      id: "reseat:res-2>t1",
+      reservationId: "res-2",
+      fromTableId: "t2",
+      fromTableName: "Table 2",
+      toTableId: "t1",
+      toTableName: "Table 1",
+    };
+
+    render(
+      <TimelineGrid
+        tables={tables}
+        reservations={[t2Booking]}
+        date="2026-05-14"
+        ghosts={[ghostToEmptyT1]}
+      />
+    );
+
+    const rowIds = screen.getAllByTestId(/^table-row-/).map((el) => el.getAttribute("data-testid"));
+    expect(rowIds).toEqual(["table-row-t2", "table-row-t1"]);
+    expect(within(screen.getByTestId("table-row-t1")).getByTestId("autopilot-ghost")).toBeVisible();
+    expect(within(screen.getByTestId("table-row-t2")).queryByTestId("autopilot-ghost")).toBeNull();
+  });
+
   it("draws nothing without ghosts", () => {
     render(<TimelineGrid tables={tables} reservations={[booking]} date="2026-05-14" />);
     expect(screen.queryByTestId("autopilot-ghost")).toBeNull();
