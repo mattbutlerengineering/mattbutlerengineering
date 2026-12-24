@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, it, expect, vi } from "vitest";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -65,6 +65,37 @@ function setup() {
 }
 
 describe("useEditorProposal", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("ignores rapid double-click on Apply while a proposal apply is in flight", async () => {
+    let resolvePropose!: (value: { applied: Table[]; blocked: [] }) => void;
+    propose.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolvePropose = resolve;
+        })
+    );
+    setup();
+
+    const applyBtn = screen.getByRole("button", { name: "Apply 1 change" });
+    act(() => {
+      applyBtn.click();
+      applyBtn.click();
+    });
+
+    await waitFor(() => expect(propose.mock.calls.length).toBeGreaterThanOrEqual(1));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(propose).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolvePropose({ applied: [NEW_TABLE], blocked: [] });
+    });
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("1 change applied"));
+  });
+
   it("announces the count and focuses the first applied table once it is drawn", async () => {
     propose.mockResolvedValue({ applied: [NEW_TABLE], blocked: [] });
     const user = setup();

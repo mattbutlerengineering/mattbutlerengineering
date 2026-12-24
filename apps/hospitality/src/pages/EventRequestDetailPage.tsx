@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router";
 import {
@@ -128,10 +128,13 @@ function ProposalsSection({
   const reissue = useReissueProposalLink();
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
+  const copyingRef = useRef(false);
 
   if (proposals.length === 0) return null;
 
   const handleCopyLink = async (proposal: EventProposalSummary) => {
+    if (copyingRef.current) return;
+    copyingRef.current = true;
     setCopyError(null);
     setCopiedId(null);
     try {
@@ -151,6 +154,8 @@ function ProposalsSection({
       }
     } catch (err) {
       setCopyError(describeApiError(err, t).detail);
+    } finally {
+      copyingRef.current = false;
     }
   };
 
@@ -335,12 +340,14 @@ function EventRequestDetailContent({
   const [confirmDecline, setConfirmDecline] = useState(false);
   const [declineError, setDeclineError] = useState<string | null>(null);
   const [sentLinks, setSentLinks] = useState<Record<string, string>>({});
+  const decliningRef = useRef(false);
 
   const terminal = isTerminalStatus(data.status);
   const latestProposal = proposals[0] ?? null;
 
   const handleConfirmDecline = async () => {
-    if (!selectedVenueId) return;
+    if (!selectedVenueId || decliningRef.current) return;
+    decliningRef.current = true;
     setDeclineError(null);
     try {
       await declineMutation.mutateAsync({ venueId: selectedVenueId, id: data.id });
@@ -348,6 +355,8 @@ function EventRequestDetailContent({
       setBuilding(false);
     } catch (err) {
       setDeclineError(describeApiError(err, t).detail);
+    } finally {
+      decliningRef.current = false;
     }
   };
 
