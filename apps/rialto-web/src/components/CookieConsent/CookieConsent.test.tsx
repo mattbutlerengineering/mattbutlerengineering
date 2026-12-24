@@ -1,18 +1,24 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import type { ReactNode } from "react";
 import { CookieBanner, CookiePreferencesDialog } from "./CookieConsent.js";
 
+let mockReducedMotion = false;
+let lastMotionProps: Record<string, unknown> = {};
+
 vi.mock("framer-motion", () => ({
   motion: {
-    div: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+    div: ({ children, ...props }: { children?: ReactNode } & Record<string, unknown>) => {
+      lastMotionProps = props;
+      return <div>{children}</div>;
+    },
   },
   AnimatePresence: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
-  useReducedMotion: () => false,
 }));
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
+  useMotionPreset: () => ({ reduced: mockReducedMotion }),
   Banner: ({ action }: { action?: ReactNode }) => <div data-testid="banner">{action}</div>,
   Button: ({ children, onClick }: { children?: ReactNode; onClick?: () => void }) => (
     <button onClick={onClick}>{children}</button>
@@ -65,6 +71,11 @@ vi.mock("@mattbutlerengineering/rialto/motion", () => ({
 }));
 
 describe("CookieBanner", () => {
+  beforeEach(() => {
+    mockReducedMotion = false;
+    lastMotionProps = {};
+  });
+
   it("renders nothing if cookies are accepted", () => {
     render(
       <MemoryRouter>
@@ -97,6 +108,38 @@ describe("CookieBanner", () => {
     expect(acceptBtn).toBeInTheDocument();
     fireEvent.click(acceptBtn);
     expect(acceptAll).toHaveBeenCalled();
+  });
+
+  it("honors useMotionPreset reduced motion with zero-duration transition and no enter/exit slide", () => {
+    const { unmount } = render(
+      <MemoryRouter>
+        <CookieBanner
+          consented={false}
+          onAcceptAll={vi.fn()}
+          onRejectAll={vi.fn()}
+          onCustomize={vi.fn()}
+        />
+      </MemoryRouter>
+    );
+    expect(lastMotionProps.initial).toEqual({ opacity: 0, y: 16 });
+    expect(lastMotionProps.exit).toEqual({ opacity: 0, y: 16 });
+    expect(lastMotionProps.transition).toEqual({ transition: {} });
+    unmount();
+
+    mockReducedMotion = true;
+    render(
+      <MemoryRouter>
+        <CookieBanner
+          consented={false}
+          onAcceptAll={vi.fn()}
+          onRejectAll={vi.fn()}
+          onCustomize={vi.fn()}
+        />
+      </MemoryRouter>
+    );
+    expect(lastMotionProps.initial).toBeUndefined();
+    expect(lastMotionProps.exit).toBeUndefined();
+    expect(lastMotionProps.transition).toEqual({ duration: 0 });
   });
 });
 
@@ -315,5 +358,43 @@ describe("CookiePreferencesDialog", () => {
 
     fireEvent.click(screen.getByText("Save Preferences"));
     expect(onSave).toHaveBeenCalledWith({ functional: true, marketing: true });
+  });
+
+  it("discards unsaved toggle edits when closed externally via open prop", () => {
+    const prefs = { essential: true as const, functional: false, marketing: false };
+    const { rerender } = render(
+      <CookiePreferencesDialog
+        open={true}
+        onClose={vi.fn()}
+        preferences={prefs}
+        onSave={vi.fn()}
+        onRejectAll={vi.fn()}
+      />
+    );
+
+    const toggles = screen.getAllByTestId("toggle");
+    fireEvent.click(toggles[1]!);
+    expect((toggles[1] as HTMLInputElement).checked).toBe(true);
+
+    rerender(
+      <CookiePreferencesDialog
+        open={false}
+        onClose={vi.fn()}
+        preferences={prefs}
+        onSave={vi.fn()}
+        onRejectAll={vi.fn()}
+      />
+    );
+    rerender(
+      <CookiePreferencesDialog
+        open={true}
+        onClose={vi.fn()}
+        preferences={prefs}
+        onSave={vi.fn()}
+        onRejectAll={vi.fn()}
+      />
+    );
+
+    expect((screen.getAllByTestId("toggle")[1] as HTMLInputElement).checked).toBe(false);
   });
 });
