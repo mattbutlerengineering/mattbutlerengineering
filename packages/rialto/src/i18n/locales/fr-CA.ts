@@ -289,6 +289,8 @@ export const frCA: RialtoMessages = {
     overlapLabels: { conflict: "Double réservation", shared: "Occupation partagée" },
     nightsLabel: (count) => (count < 2 ? `${count} nuit` : `${count} nuits`),
     partySizeLabel: (count) => (count < 2 ? `${count} personne` : `${count} personnes`),
+    arrivalsCountLabel: (count) => (count < 2 ? `${count} arrivée` : `${count} arrivées`),
+    departuresCountLabel: (count) => (count < 2 ? `${count} départ` : `${count} départs`),
     viaSource: (source) => `via ${source}`,
     blockedReason: (reason) => `motif : ${reason}`,
   },

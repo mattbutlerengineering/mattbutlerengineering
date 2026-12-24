@@ -33,6 +33,8 @@ export type ResolvedStrings = Required<
     | "reservationAriaTemplate"
     | "nightsLabel"
     | "partySizeLabel"
+    | "arrivalsCountLabel"
+    | "departuresCountLabel"
     | "statusLabels"
     | "roomStatusLabels"
     | "overlapLabels"
@@ -41,6 +43,8 @@ export type ResolvedStrings = Required<
   reservationAriaTemplate: (r: TapeChartReservation, fmt: TapeChartFormattedParts) => string;
   nightsLabel: (count: number) => string;
   partySizeLabel: (count: number) => string;
+  arrivalsCountLabel: (count: number) => string;
+  departuresCountLabel: (count: number) => string;
   statusLabels: Record<TapeChartStatus, string>;
   roomStatusLabels: Record<TapeChartRoomStatus, string>;
   overlapLabels: Record<TapeChartOverlapKind, string>;
@@ -76,6 +80,8 @@ export function mergeStrings(
     reservationAriaTemplate: overrides.reservationAriaTemplate ?? defaults.reservationAriaTemplate,
     nightsLabel: overrides.nightsLabel ?? defaults.nightsLabel,
     partySizeLabel: overrides.partySizeLabel ?? defaults.partySizeLabel,
+    arrivalsCountLabel: overrides.arrivalsCountLabel ?? defaults.arrivalsCountLabel,
+    departuresCountLabel: overrides.departuresCountLabel ?? defaults.departuresCountLabel,
     reservationCountLabel: overrides.reservationCountLabel ?? defaults.reservationCountLabel,
   };
 }
