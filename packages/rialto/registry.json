@@ -5913,6 +5913,12 @@
             "md",
             "sm"
           ]
+        },
+        {
+          "name": "announce",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Announce determinate percentage changes via a polite live region. Off by default so rapidly ticking or decorative bars stay silent."
         }
       ],
       "slots": [

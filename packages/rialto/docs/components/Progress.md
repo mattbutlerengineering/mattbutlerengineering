@@ -18,7 +18,7 @@ Determinate (`value` 0-100, clamped) and indeterminate (no `value`). Sizes `sm`,
 
 - Progress renders `role="progressbar"` with `aria-valuemin` 0, `aria-valuemax` 100 and `aria-valuenow` only when determinate. Its name is `aria-label` or `label`.
 - Spinner renders `role="status"` with `aria-live="polite"` and `aria-label`; the ring is `aria-hidden`.
-- Progress does not announce value changes; a screen reader reads the value only when the bar is focused or browsed. Announce completion yourself (a status message or toast).
+- Progress is silent by default so rapidly ticking or decorative bars stay quiet; pass `announce` to mount a polite live region (`role="status"`, `aria-live="polite"`, `aria-atomic="true"`) that announces determinate percentage changes (`"Uploading menu: 65%"`).
 - Reduced motion: the determinate fill follows the motion preset; the indeterminate bar and the Spinner trace stop through a `prefers-reduced-motion` CSS rule.
 - Keyboard and touch target: none, neither is interactive.
 
@@ -36,4 +36,4 @@ Size names match [Meter](Meter.md) where they overlap (`sm`, `md`). Pass a numbe
 
 ## Gaps
 
-- Value changes are not announced; only the initial focus read exposes the percentage.
+None found.
