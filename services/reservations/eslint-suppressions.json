@@ -21,7 +21,7 @@
   },
   "src/routes/availability-config.ts": {
     "mbe-local/no-unvalidated-request-input": {
-      "count": 5
+      "count": 4
     }
   },
   "src/routes/availability.ts": {
