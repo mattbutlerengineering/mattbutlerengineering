@@ -155,4 +155,67 @@ describe("TiltCard", () => {
       await axe(container, { rules: { "color-contrast": { enabled: false } } })
     ).toHaveNoViolations();
   });
+
+  it("marks only the concealed face inert and aria-hidden across flips", async () => {
+    const user = userEvent.setup();
+    render(
+      <TiltCard
+        aria-label="Flippable card"
+        front={<span>Front face</span>}
+        back={<span>Back face</span>}
+      />
+    );
+
+    const frontFace = screen.getByText("Front face").parentElement as HTMLElement;
+    const backFace = screen.getByText("Back face").parentElement as HTMLElement;
+
+    expect(frontFace).not.toHaveAttribute("inert");
+    expect(frontFace).not.toHaveAttribute("aria-hidden");
+    expect(backFace).toHaveAttribute("inert");
+    expect(backFace).toHaveAttribute("aria-hidden", "true");
+
+    await user.click(screen.getByRole("button", { name: "Flip card to back" }));
+
+    expect(frontFace).toHaveAttribute("inert");
+    expect(frontFace).toHaveAttribute("aria-hidden", "true");
+    expect(backFace).not.toHaveAttribute("inert");
+    expect(backFace).not.toHaveAttribute("aria-hidden");
+  });
+
+  it("keeps interactive controls on the concealed face inert and axe-clean", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <TiltCard
+        aria-label="Interactive card"
+        front={<button type="button">Front action</button>}
+        back={<button type="button">Back action</button>}
+      />
+    );
+
+    const frontAction = container.querySelector("button") as HTMLButtonElement;
+    const backAction = [...container.querySelectorAll("button")].find(
+      (btn) => btn.textContent === "Back action"
+    ) as HTMLButtonElement;
+
+    expect(frontAction.closest("[inert]")).toBeNull();
+    expect(backAction.closest("[inert]")).not.toBeNull();
+    expect(
+      await axe(container, { rules: { "color-contrast": { enabled: false } } })
+    ).toHaveNoViolations();
+
+    await user.click(screen.getByRole("button", { name: "Flip card to back" }));
+
+    expect(frontAction.closest("[inert]")).not.toBeNull();
+    expect(backAction.closest("[inert]")).toBeNull();
+    expect(
+      await axe(container, { rules: { "color-contrast": { enabled: false } } })
+    ).toHaveNoViolations();
+  });
+
+  it("keeps the front face non-inert and visible when no back content is provided", () => {
+    render(<TiltCard aria-label="Single sided" front={<span>Only front</span>} />);
+    const frontFace = screen.getByText("Only front").parentElement as HTMLElement;
+    expect(frontFace).not.toHaveAttribute("inert");
+    expect(frontFace).not.toHaveAttribute("aria-hidden");
+  });
 });
