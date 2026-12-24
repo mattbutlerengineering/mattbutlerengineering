@@ -8,6 +8,7 @@ const { mockGuestDb } = vi.hoisted(() => ({
   mockGuestDb: {
     findUnique: vi.fn().mockResolvedValue(null),
     update: vi.fn().mockResolvedValue({ id: "guest-1", stripeCustomerId: "cus_mem_1" }),
+    updateMany: vi.fn().mockResolvedValue({ count: 1 }),
   },
 }));
 
