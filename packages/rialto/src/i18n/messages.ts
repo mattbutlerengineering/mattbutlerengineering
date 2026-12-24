@@ -131,6 +131,8 @@ export interface RialtoMessages {
   readonly increase: string;
   /** Marker after the label of an optional NumberInput. */
   readonly optional: string;
+  /** NumberInput polite live-region announcement when a typed value is clamped or snapped on blur. */
+  readonly valueAdjusted: (value: string) => string;
   /** Accessible name of the Breadcrumb nav. */
   readonly breadcrumb: string;
   /** Accessible name of the Steps list. */
@@ -564,6 +566,7 @@ export const enUS: RialtoMessages = {
   decrease: "Decrease",
   increase: "Increase",
   optional: "(optional)",
+  valueAdjusted: (value) => `Adjusted to ${value}`,
   breadcrumb: "Breadcrumb",
   progressSteps: "Progress steps",
   wizardBack: "Back",

@@ -484,3 +484,106 @@ describe("NumberInput — spinbutton ARIA semantics", () => {
     expect(results).toHaveNoViolations();
   });
 });
+
+describe("NumberInput — blur adjustment announcement", () => {
+  function Controlled({
+    label,
+    initial,
+    min,
+    max,
+    step,
+  }: {
+    label: string;
+    initial: number;
+    min?: number;
+    max?: number;
+    step?: number;
+  }) {
+    const [value, setValue] = useState(initial);
+    return (
+      <NumberInput
+        label={label}
+        value={value}
+        min={min}
+        max={max}
+        step={step}
+        onChange={setValue}
+      />
+    );
+  }
+
+  it("renders an empty polite live region initially", () => {
+    render(<Controlled label="Party size" initial={4} min={1} max={12} />);
+    const liveRegion = screen.getByRole("status");
+    expect(liveRegion).toHaveAttribute("aria-live", "polite");
+    expect(liveRegion).toHaveAttribute("aria-atomic", "true");
+    expect(liveRegion).toHaveTextContent("");
+  });
+
+  it("announces when a typed value is clamped to max or min on blur", () => {
+    render(<Controlled label="Party size" initial={4} min={1} max={12} />);
+    const input = screen.getByLabelText("Party size");
+
+    fireEvent.change(input, { target: { value: "25" } });
+    fireEvent.blur(input);
+    expect(screen.getByRole("status")).toHaveTextContent("Adjusted to 12");
+
+    fireEvent.change(input, { target: { value: "0" } });
+    fireEvent.blur(input);
+    expect(screen.getByRole("status")).toHaveTextContent("Adjusted to 1");
+  });
+
+  it("announces when a typed value is snapped to step on blur", () => {
+    const { rerender } = render(
+      <Controlled label="Quantity" initial={5} min={0} max={100} step={1} />
+    );
+    const input = screen.getByLabelText("Quantity");
+
+    fireEvent.change(input, { target: { value: "3.7" } });
+    fireEvent.blur(input);
+    expect(screen.getByRole("status")).toHaveTextContent("Adjusted to 4");
+
+    rerender(<Controlled label="Quantity" initial={5} min={0} max={100} step={0.5} />);
+    fireEvent.change(input, { target: { value: "3.7" } });
+    fireEvent.blur(input);
+    expect(screen.getByRole("status")).toHaveTextContent("Adjusted to 3.5");
+  });
+
+  it("does not announce when the typed value is already valid", () => {
+    render(<Controlled label="Party size" initial={4} min={1} max={12} />);
+    const input = screen.getByLabelText("Party size");
+
+    fireEvent.change(input, { target: { value: "8" } });
+    fireEvent.blur(input);
+    expect(screen.getByRole("status")).toHaveTextContent("");
+  });
+
+  it("clears the announcement on subsequent typing and stepper press", () => {
+    render(<Controlled label="Party size" initial={4} min={1} max={12} />);
+    const input = screen.getByLabelText("Party size");
+
+    fireEvent.change(input, { target: { value: "25" } });
+    fireEvent.blur(input);
+    expect(screen.getByRole("status")).toHaveTextContent("Adjusted to 12");
+
+    fireEvent.change(input, { target: { value: "30" } });
+    expect(screen.getByRole("status")).toHaveTextContent("");
+
+    fireEvent.blur(input);
+    expect(screen.getByRole("status")).toHaveTextContent("Adjusted to 12");
+
+    fireEvent.pointerDown(screen.getByLabelText("Decrease"));
+    expect(screen.getByRole("status")).toHaveTextContent("");
+  });
+
+  it("passes axe after announcing an adjustment", async () => {
+    const { container } = render(<Controlled label="Party size" initial={4} min={1} max={12} />);
+    const input = screen.getByLabelText("Party size");
+    fireEvent.change(input, { target: { value: "25" } });
+    fireEvent.blur(input);
+    const results = await axe(container, {
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(results).toHaveNoViolations();
+  });
+});
