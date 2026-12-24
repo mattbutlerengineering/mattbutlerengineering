@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge, Button, Heading, Input, Stack, Text } from "@mattbutlerengineering/rialto";
 import type { Table } from "@mbe/types";
@@ -29,6 +29,18 @@ export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPan
   const [minSeats, setMinSeats] = useState("5");
   const [maxSeats, setMaxSeats] = useState("8");
   const [error, setError] = useState<string | null>(null);
+  const creatingRef = useRef(false);
+
+  const [seededVenueId, setSeededVenueId] = useState(venueId);
+  if (venueId !== seededVenueId) {
+    setSeededVenueId(venueId);
+    setIsAdding(false);
+    setName("");
+    setSelectedIds([]);
+    setMinSeats("5");
+    setMaxSeats("8");
+    setError(null);
+  }
 
   const tableLabelById = useMemo(
     () => new Map(tables.map((tbl) => [tbl.id, tbl.tableNumber || tbl.name])),
@@ -42,6 +54,7 @@ export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPan
   };
 
   const handleCreate = async () => {
+    if (creatingRef.current) return;
     const trimmed = name.trim();
     const min = Number(minSeats);
     const max = Number(maxSeats);
@@ -57,6 +70,7 @@ export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPan
       setError(t("floorPlan.combinations.seatRangeError"));
       return;
     }
+    creatingRef.current = true;
     setError(null);
     try {
       await createMutation.mutateAsync({
@@ -68,6 +82,8 @@ export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPan
       setIsAdding(false);
     } catch (err) {
       setError(describeApiError(err, t).detail);
+    } finally {
+      creatingRef.current = false;
     }
   };
 
