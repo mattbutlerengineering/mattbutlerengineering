@@ -339,6 +339,56 @@ describe("<TapeChart /> rendering", () => {
     expect(header).toHaveTextContent("04");
   });
 
+  it("speaks singular arrival and departure words when a day has a count of 1", () => {
+    render(
+      <TapeChart
+        reservations={[buildReservation({ start: "2026-04-22", end: "2026-04-23" })]}
+        rooms={ROOMS}
+        startDate="2026-04-20"
+        endDate="2026-04-27"
+        timeZone="UTC"
+      />
+    );
+    const header = screen.getByRole("columnheader", {
+      name: /Wednesday, April 22, 2026/i,
+    });
+    expect(header).toHaveAccessibleName(/\b1 arrival\b/);
+    expect(header).toHaveAccessibleName(/\b1 departure\b/);
+    expect(header.getAttribute("aria-label")).not.toMatch(/\b1 arrivals\b/);
+    expect(header.getAttribute("aria-label")).not.toMatch(/\b1 departures\b/);
+  });
+
+  it("speaks plural arrival and departure words when a day has a count other than 1", () => {
+    render(
+      <TapeChart
+        reservations={[
+          buildReservation({ id: "a", start: "2026-04-22", end: "2026-04-24" }),
+          buildReservation({
+            id: "b",
+            roomId: "r2",
+            start: "2026-04-22",
+            end: "2026-04-24",
+          }),
+        ]}
+        rooms={ROOMS}
+        startDate="2026-04-20"
+        endDate="2026-04-27"
+        timeZone="UTC"
+      />
+    );
+    const arrivalDay = screen.getByRole("columnheader", {
+      name: /Wednesday, April 22, 2026/i,
+    });
+    expect(arrivalDay).toHaveAccessibleName(/2 arrivals/);
+    expect(arrivalDay).toHaveAccessibleName(/0 departures/);
+
+    const departureDay = screen.getByRole("columnheader", {
+      name: /Thursday, April 23, 2026/i,
+    });
+    expect(departureDay).toHaveAccessibleName(/0 arrivals/);
+    expect(departureDay).toHaveAccessibleName(/2 departures/);
+  });
+
   it("names a bar with the reservation's civil dates in America/Los_Angeles", () => {
     render(
       <TapeChart

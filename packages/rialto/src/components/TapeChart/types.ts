@@ -106,6 +106,10 @@ export interface TapeChartStrings {
   reservationAriaTemplate?: (r: TapeChartReservation, fmt: TapeChartFormattedParts) => string;
   nightsLabel?: (count: number) => string;
   partySizeLabel?: (count: number) => string;
+  /** Arrival count with its noun, e.g. "1 arrival". Spoken in day-header names. */
+  arrivalsCountLabel?: (count: number) => string;
+  /** Departure count with its noun, e.g. "1 departure". Spoken in day-header names. */
+  departuresCountLabel?: (count: number) => string;
   /**
    * Noun after a separately formatted reservation count, capitalized
    * ("Reservation" / "Reservations"). The stat chips and the mobile day

@@ -48,6 +48,34 @@ describe("DEFAULT_STRINGS", () => {
     });
   });
 
+  describe("arrivalsCountLabel", () => {
+    it("returns singular for 1 arrival", () => {
+      expect(DEFAULT_STRINGS.arrivalsCountLabel(1)).toBe("1 arrival");
+    });
+
+    it("returns plural for 0 arrivals", () => {
+      expect(DEFAULT_STRINGS.arrivalsCountLabel(0)).toBe("0 arrivals");
+    });
+
+    it("returns plural for 2+ arrivals", () => {
+      expect(DEFAULT_STRINGS.arrivalsCountLabel(3)).toBe("3 arrivals");
+    });
+  });
+
+  describe("departuresCountLabel", () => {
+    it("returns singular for 1 departure", () => {
+      expect(DEFAULT_STRINGS.departuresCountLabel(1)).toBe("1 departure");
+    });
+
+    it("returns plural for 0 departures", () => {
+      expect(DEFAULT_STRINGS.departuresCountLabel(0)).toBe("0 departures");
+    });
+
+    it("returns plural for 2+ departures", () => {
+      expect(DEFAULT_STRINGS.departuresCountLabel(2)).toBe("2 departures");
+    });
+  });
+
   describe("statusLabels", () => {
     it("has a label for every TapeChartStatus value", () => {
       const statuses = [
@@ -194,6 +222,28 @@ describe("mergeStrings", () => {
   it("falls back to default partySizeLabel when not overridden", () => {
     const merged = mergeStrings({ todayLabel: "Today" });
     expect(merged.partySizeLabel(1)).toBe(DEFAULT_STRINGS.partySizeLabel(1));
+  });
+
+  it("uses custom arrivalsCountLabel when provided", () => {
+    const arrivalsCountLabel = (n: number) => `${n} llegada`;
+    const merged = mergeStrings({ arrivalsCountLabel });
+    expect(merged.arrivalsCountLabel(1)).toBe("1 llegada");
+  });
+
+  it("falls back to default arrivalsCountLabel when not overridden", () => {
+    const merged = mergeStrings({ todayLabel: "Today" });
+    expect(merged.arrivalsCountLabel(1)).toBe(DEFAULT_STRINGS.arrivalsCountLabel(1));
+  });
+
+  it("uses custom departuresCountLabel when provided", () => {
+    const departuresCountLabel = (n: number) => `${n} salida`;
+    const merged = mergeStrings({ departuresCountLabel });
+    expect(merged.departuresCountLabel(1)).toBe("1 salida");
+  });
+
+  it("falls back to default departuresCountLabel when not overridden", () => {
+    const merged = mergeStrings({ todayLabel: "Today" });
+    expect(merged.departuresCountLabel(1)).toBe(DEFAULT_STRINGS.departuresCountLabel(1));
   });
 
   it("uses custom reservationCountLabel when provided and keeps the default otherwise", () => {

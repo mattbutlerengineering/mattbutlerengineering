@@ -32,6 +32,10 @@ export interface TapeChartMessages {
   readonly nightsLabel: (count: number) => string;
   /** Party size with its noun, e.g. "2 guests". */
   readonly partySizeLabel: (count: number) => string;
+  /** Arrival count with its noun, e.g. "1 arrival". Spoken in day-header names. */
+  readonly arrivalsCountLabel: (count: number) => string;
+  /** Departure count with its noun, e.g. "1 departure". Spoken in day-header names. */
+  readonly departuresCountLabel: (count: number) => string;
   /** Booking channel in the reservation's accessible name, e.g. "via Direct". */
   readonly viaSource: (source: string) => string;
   /** Block reason in the reservation's accessible name, e.g. "reason: Maintenance". */
@@ -860,6 +864,8 @@ export const enUS: RialtoMessages = {
     overlapLabels: { conflict: "Double-booked", shared: "Shared occupancy" },
     nightsLabel: (count) => (count === 1 ? `${count} night` : `${count} nights`),
     partySizeLabel: (count) => (count === 1 ? `${count} guest` : `${count} guests`),
+    arrivalsCountLabel: (count) => (count === 1 ? `${count} arrival` : `${count} arrivals`),
+    departuresCountLabel: (count) => (count === 1 ? `${count} departure` : `${count} departures`),
     viaSource: (source) => `via ${source}`,
     blockedReason: (reason) => `reason: ${reason}`,
   },
