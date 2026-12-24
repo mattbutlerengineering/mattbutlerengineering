@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import { JOB_TYPES } from "../jobs/index.js";
 import { closureNoticeJobId } from "./closure-notice-service.js";
 import { closureRefundJobId } from "./closure-refund.js";
-import { sweepClosureOutcomes, type ClosureOutcomeSweeperDeps } from "./closure-outcome-sweeper.js";
+import {
+  createClosureOutcomeSweeper,
+  sweepClosureOutcomes,
+  type ClosureOutcomeSweeperDeps,
+} from "./closure-outcome-sweeper.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
 
 const NOW = new Date("2026-10-26T12:00:00Z");
@@ -185,5 +189,30 @@ describe("sweepClosureOutcomes", () => {
 
     expect(requeue).toHaveBeenCalledTimes(2);
     expect(deps.log.error).toHaveBeenCalled();
+  });
+});
+
+describe("createClosureOutcomeSweeper", () => {
+  it("makes start() idempotent so a duplicate start() does not leak an orphaned timer after stop()", async () => {
+    vi.useFakeTimers();
+    try {
+      const { deps } = makeDeps();
+      const sweeper = createClosureOutcomeSweeper(deps, {
+        startupDelayMs: 1_000,
+        intervalMs: 2_000,
+      });
+
+      sweeper.start();
+      sweeper.start();
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(deps.store.listStuckRefunds).toHaveBeenCalledTimes(1);
+
+      sweeper.stop();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(deps.store.listStuckRefunds).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

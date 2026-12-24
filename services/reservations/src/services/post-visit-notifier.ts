@@ -30,6 +30,7 @@ export function verifyUnsubscribeToken(token: string): { valid: boolean; guestId
     const guestId = decoded.slice(0, colonIndex);
     const signature = decoded.slice(colonIndex + 1);
     if (!guestId || !signature) return { valid: false };
+    if (!/^[0-9a-f]{64}$/.test(signature)) return { valid: false };
 
     const expected = createHmac("sha256", UNSUBSCRIBE_SECRET).update(guestId).digest("hex");
 
@@ -141,10 +142,11 @@ export function createPostVisitNotifier(deps: PostVisitNotifierDeps): PostVisitN
           feedbackUrl,
           unsubscribeToken,
         });
-        await updateReservationEmailStatus(reservationId, "SENT");
       } catch {
         await updateReservationEmailStatus(reservationId, "FAILED");
+        return;
       }
+      await updateReservationEmailStatus(reservationId, "SENT");
     },
   };
 }

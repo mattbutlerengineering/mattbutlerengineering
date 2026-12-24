@@ -86,6 +86,20 @@ describe("createPostVisitNotifier.sendPostVisitEmail", () => {
     expect(mockUpdateReservationEmailStatus).toHaveBeenCalledWith("res-1", "FAILED");
   });
 
+  it("does not mark emailStatus as FAILED when sendThankYouEmail succeeds but recording SENT fails", async () => {
+    const updateStatus = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("db hiccup"))
+      .mockResolvedValue(undefined);
+    const notifier = createPostVisitNotifier(
+      makeDeps({ updateReservationEmailStatus: updateStatus })
+    );
+
+    await expect(notifier.sendPostVisitEmail(makeInput())).rejects.toThrow("db hiccup");
+    expect(updateStatus).toHaveBeenCalledTimes(1);
+    expect(updateStatus).toHaveBeenCalledWith("res-1", "SENT");
+  });
+
   it("passes guest first name, venue name, and visit date to email sender", async () => {
     const notifier = createPostVisitNotifier(makeDeps());
     await notifier.sendPostVisitEmail(makeInput({ feedbackUrl: "https://feedback.example.com" }));
@@ -144,5 +158,12 @@ describe("generateUnsubscribeToken / verifyUnsubscribeToken", () => {
   it("returns invalid for empty string", () => {
     const result = verifyUnsubscribeToken("");
     expect(result.valid).toBe(false);
+  });
+
+  it("returns invalid when non-hex trailing garbage is appended to a valid signature", () => {
+    const token = generateUnsubscribeToken("guest-abc");
+    const decoded = Buffer.from(token, "base64url").toString("utf8");
+    const tampered = Buffer.from(`${decoded}xyz`).toString("base64url");
+    expect(verifyUnsubscribeToken(tampered)).toEqual({ valid: false });
   });
 });
