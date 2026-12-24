@@ -1,5 +1,39 @@
 # @mattbutlerengineering/rialto
 
+## 4.1.0
+
+### Minor Changes
+
+- [#13446](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13446) [`03c771d`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/03c771d4c5896965d2bcb35a4cdba46698445768) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add 3D interactive `TiltCard`, `PaymentCard`, and venue-themed `LoyaltyCard` components with ISO/IEC 7810 ID-1 (`1.586:1`) aspect ratio, spring tilt via `useMotionPreset()`, specular glare gated to fine-pointer hover, accessible 180° flip choreography, full reduced-motion and `forced-colors` support, Rialto i18n dictionary entries (`en-US`, `en-GB`, `es-MX`, `fr-CA`), Storybook stories, unit/axe tests, and `@mbe/rialto-catalog` metadata.
+
+### Patch Changes
+
+- [#13662](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13662) [`2d91463`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/2d91463a8f6a796157a1b83edf948680264f846e) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Upgrade `ChatPanel`, `AgentActivity`, `PlanPreview`, and `ContextChip` with `AgentMark` presence states, live header status slots, welcome empty state, luminous shimmer sweeps, vertical progress rails, smooth collapse, and inline Send/Stop icons.
+
+- [#13644](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13644) [`d9d15a0`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/d9d15a0362ebfd07fc347a72a562d74e51685092) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add `Drawer` header slots (`icon`, `headerStatus`, `active` luminous hairline), the `AgentMark` presence primitive, semantic `agent`/`sparkles`/`stop`/`arrow-up` icon concepts, and localized `agentState` strings across `en-US`, `en-GB`, `es-MX`, and `fr-CA`.
+
+- [#13476](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13476) [`9e37c5e`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/9e37c5e9b1bf7643c74adca8815eb9f6c537bec4) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Proposal number fields accept optional `min`, `max`, and `step`, forwarded to NumberInput so Decrease stops at the minimum and Confirm cannot apply an out-of-range value.
+
+- [#13670](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13670) [`4c57c52`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/4c57c52e24519777d157789285c83ce9e11b733c) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add `CopyButton` component (composing `IconButton`/`Button`, `IconSwap`, `Tooltip`, and `VisuallyHidden` with localized `en-US`, `en-GB`, `es-MX`, and `fr-CA` copy/copied/error strings, `useMotionPreset()`-gated checkmark draw, polite `aria-live` announcements, and graceful clipboard error handling) plus usage guidance docs.
+
+- [#13543](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13543) [`d47b476`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/d47b47611b0a3d2dd1fb300bc2f6e2cab12e6b09) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Treat non-finite Meter values as indeterminate and guard non-finite min/max bounds
+
+- [#13520](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13520) [`0bb3c94`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/0bb3c94c5ecb7bf583b1b7842b66b37cf7a2b30f) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Announce clamped or snapped NumberInput values on blur via a polite live region
+
+- [#13602](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13602) [`71f04c2`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/71f04c2412b5b2dde1f1882671c602d09d0c6ae5) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Support multi-character `one-time-code` autofill in `PinInput` (removing `maxLength={1}` and spreading valid characters across cells), ignore invalid-only pastes and events while `disabled`, and normalize non-positive `length` values.
+
+- [#13586](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13586) [`6c1b5d4`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/6c1b5d482eeb87303691a90cf2aa8617acb00436) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Guard `Slider` against degenerate `min`/`max` ranges, out-of-range or non-finite values, non-positive steps, and step quantization overshoot; clear dragging state on `pointercancel` and `lostpointercapture`; and ignore keyboard events when `disabled`.
+
+- [#13509](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13509) [`42b4c45`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/42b4c459eceab0098ecf1f42f0582621fbc13cef) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add opt-in `announce` polite live-region prop to `Stat`.
+
+- [#13552](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13552) [`2bfa712`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/2bfa7126ac803faca03c49ae8a2bc79febbbbf24) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Mark the concealed face of `TiltCard` as `inert` alongside `aria-hidden="true"` so controls on the facing-away side cannot receive focus or pointer interaction.
+
+- [#13568](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13568) [`4f64276`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/4f64276cf4ec88ff21e70f68cfa98be999795aaa) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Default `error` toasts to 8000 ms (keeping 4000 ms for other variants and preserving explicit `duration` overrides), fall back to the default on negative or non-finite durations, and mark decorative toast SVG icons `aria-hidden="true"`.
+
+- [#13493](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13493) [`ba3aeff`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/ba3aeff7408ccc94232050ccfa514340a4eafda8) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Keep uncontrolled `Select` selections: omitting `value` now stores the pick internally (optional `defaultValue`), matching Combobox and the form examples.
+
+- [#13465](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13465) [`c7a13a0`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/c7a13a03b43c13b570e16d007287ffad9b871bc7) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Speak singular arrival and departure counts in TapeChart day-header accessible names (`1 arrival`, `1 departure`).
+
 ## 4.0.1
 
 ### Patch Changes
