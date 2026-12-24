@@ -20,6 +20,7 @@ export class CircuitBreaker {
   private failures: number = 0;
   private lastError?: Error;
   private openedAt?: number;
+  private halfOpenInFlight = false;
 
   constructor(private options: CircuitBreakerOptions) {}
 
@@ -35,6 +36,15 @@ export class CircuitBreaker {
       throw new Error(`Circuit breaker is OPEN. Last error: ${this.lastError?.message}`);
     }
 
+    if (this.state === CircuitState.HalfOpen && this.halfOpenInFlight) {
+      throw new Error("Circuit breaker is HALF_OPEN and a probe request is already in flight.");
+    }
+
+    const isHalfOpenProbe = this.state === CircuitState.HalfOpen;
+    if (isHalfOpenProbe) {
+      this.halfOpenInFlight = true;
+    }
+
     try {
       const result = await fn();
       this.recordSuccess();
@@ -42,6 +52,10 @@ export class CircuitBreaker {
     } catch (error) {
       this.recordFailure(error instanceof Error ? error : new Error(String(error)));
       throw error;
+    } finally {
+      if (isHalfOpenProbe) {
+        this.halfOpenInFlight = false;
+      }
     }
   }
 
@@ -68,6 +82,8 @@ export class CircuitBreaker {
 
     if (newState === CircuitState.Open) {
       this.openedAt = Date.now();
+    } else if (newState === CircuitState.Closed) {
+      this.openedAt = undefined;
     }
 
     if (this.options.onStateChange && oldState !== newState) {
@@ -76,7 +92,7 @@ export class CircuitBreaker {
   }
 
   private checkReset(): void {
-    if (this.state === CircuitState.Open && this.openedAt) {
+    if (this.state === CircuitState.Open && this.openedAt !== undefined) {
       const elapsed = Date.now() - this.openedAt;
       if (elapsed >= this.options.resetTimeoutMs) {
         this.transitionTo(CircuitState.HalfOpen);
