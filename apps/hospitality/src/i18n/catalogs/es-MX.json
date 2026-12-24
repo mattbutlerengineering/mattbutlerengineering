@@ -6567,7 +6567,9 @@
       "withdrawError": "No pudimos retirar tu solicitud en este momento. Inténtalo de nuevo.",
       "raceMoved": "Tu reservación ya se movió a la hora anterior antes de recibir tu retiro. Actualizamos los detalles más recientes.",
       "raceExpired": "Esta solicitud ya venció antes de recibir tu retiro. Actualizamos los detalles más recientes.",
-      "raceConflict": "Tu reservación cambió mientras procesábamos tu retiro. Actualizamos los detalles más recientes."
+      "raceConflict": "Tu reservación cambió mientras procesábamos tu retiro. Actualizamos los detalles más recientes.",
+      "feedbackWarningTitle": "Solicitud actualizada",
+      "feedbackErrorTitle": "No se pudo completar la acción"
     }
   }
 }

@@ -6428,7 +6428,9 @@
       "withdrawError": "We could not withdraw your time-upgrade request right now. Please try again.",
       "raceMoved": "Your reservation was already moved to the earlier time before your withdrawal arrived. We refreshed your latest reservation details.",
       "raceExpired": "This time-upgrade request already expired before your withdrawal arrived. We refreshed your latest reservation details.",
-      "raceConflict": "Your reservation changed while we were processing your withdrawal. We refreshed your latest details."
+      "raceConflict": "Your reservation changed while we were processing your withdrawal. We refreshed your latest details.",
+      "feedbackWarningTitle": "Request updated",
+      "feedbackErrorTitle": "Action could not be completed"
     }
   }
 }

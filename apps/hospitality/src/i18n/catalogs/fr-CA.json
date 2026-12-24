@@ -6567,7 +6567,9 @@
       "withdrawError": "Impossible de retirer votre demande pour le moment. Veuillez réessayer.",
       "raceMoved": "Votre réservation avait déjà été déplacée à l’heure plus tôt avant la réception de votre retrait. Nous avons actualisé les détails.",
       "raceExpired": "Cette demande avait déjà expiré avant la réception de votre retrait. Nous avons actualisé les détails.",
-      "raceConflict": "Votre réservation a changé pendant le traitement de votre retrait. Nous avons actualisé les détails."
+      "raceConflict": "Votre réservation a changé pendant le traitement de votre retrait. Nous avons actualisé les détails.",
+      "feedbackWarningTitle": "Demande mise à jour",
+      "feedbackErrorTitle": "Action impossible"
     }
   }
 }

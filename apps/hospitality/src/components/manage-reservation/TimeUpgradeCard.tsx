@@ -519,7 +519,18 @@ export function TimeUpgradeCard({
           {statusBadge}
         </div>
 
-        {feedback && <Alert variant={feedback.variant}>{t(feedback.key)}</Alert>}
+        {feedback && (
+          <Alert
+            variant={feedback.variant}
+            title={t(
+              feedback.variant === "error"
+                ? "timeUpgrades.guest.feedbackErrorTitle"
+                : "timeUpgrades.guest.feedbackWarningTitle"
+            )}
+          >
+            {t(feedback.key)}
+          </Alert>
+        )}
 
         {displayStatus === "moved" && summary && (
           <Text variant="body" color="secondary">
