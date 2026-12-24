@@ -40,6 +40,7 @@ const BARREL_COMPONENT_NAMES: readonly BarrelExportName[] = [
   "BarChart",
   "Breadcrumb",
   "Button",
+  "CopyButton",
   "Calendar",
   "Card",
   "Chalkboard",

@@ -445,7 +445,7 @@
     {
       "id": "layout",
       "title": "Lay out and structure",
-      "flow": "flowchart TD\n  A[Lay out content] --> B{What?}\n  B -- space children --> C[Stack]\n  B -- heading --> D[Heading]\n  B -- body text --> E[Text]\n  B -- separate regions --> F[Divider]\n  B -- keep a ratio --> G[AspectRatio]\n  B -- landing hero --> H[Hero]\n  B -- toolbar of actions --> I[Toolbar]\n  B -- icon only action --> J[IconButton]\n  B -- text action --> K[Button]\n  B -- screen reader only text --> L[VisuallyHidden]",
+      "flow": "flowchart TD\n  A[Lay out content] --> B{What?}\n  B -- space children --> C[Stack]\n  B -- heading --> D[Heading]\n  B -- body text --> E[Text]\n  B -- separate regions --> F[Divider]\n  B -- keep a ratio --> G[AspectRatio]\n  B -- landing hero --> H[Hero]\n  B -- toolbar of actions --> I[Toolbar]\n  B -- copy a value --> M[CopyButton]\n  B -- icon only action --> J[IconButton]\n  B -- text action --> K[Button]\n  B -- screen reader only text --> L[VisuallyHidden]",
       "rows": [
         {
           "need": "Space children in a row or column",
@@ -472,9 +472,14 @@
           "notThis": "A link styled as a button when it navigates."
         },
         {
+          "need": "Copy a confirmation code, URL, ID, contact detail, or snippet to the clipboard",
+          "use": ["CopyButton"],
+          "notThis": "IconButton or Button: CopyButton already handles clipboard writes, errors, animated confirmation, tooltips, localization, and polite live-region announcements."
+        },
+        {
           "need": "An icon-only action",
           "use": ["IconButton"],
-          "notThis": "Button: IconButton requires an accessible name."
+          "notThis": "Button: IconButton requires an accessible name. For copying values, use CopyButton."
         },
         {
           "need": "Text for assistive tech only",

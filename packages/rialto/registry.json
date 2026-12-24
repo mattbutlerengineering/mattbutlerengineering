@@ -2336,6 +2336,104 @@
       "slots": []
     },
     {
+      "name": "CopyButton",
+      "description": "Copies text to the clipboard with animated confirmation feedback, tooltip\nstatus updates, and a polite live-region announcement.\n\nComposes \n{@link \nIconButton \n}\n when no visible label is passed (defaulting to\n`variant=\"ghost\"` and `tooltip={true}`), or \n{@link \nButton \n}\n when `children`\nprovides a visible label. Uses \n{@link \nIconSwap \n}\n and `useMotionPreset()` for\nblur-free cross-scale feedback and instant reduced-motion fallback.\n\nNot for: duplicating or cloning a domain record (use `Button` or\n`DropdownMenu`), or triggering a share sheet.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "value",
+          "type": "string | (() => string | Promise<string>)",
+          "required": true,
+          "description": "Text to copy to the clipboard, or a sync/async getter called on click."
+        },
+        {
+          "name": "label",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Optional accessible label describing what is copied. Defaults to localized `copy`."
+        },
+        {
+          "name": "copiedLabel",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Optional feedback label shown/announced after copying. Defaults to localized `copied`."
+        },
+        {
+          "name": "errorLabel",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Optional feedback label shown/announced if copying fails. Defaults to localized `copyFailed`."
+        },
+        {
+          "name": "resetDelay",
+          "type": "number | undefined",
+          "required": false,
+          "description": "Milliseconds before resetting back to idle. Defaults to `2000`.",
+          "default": "DEFAULT_RESET_DELAY"
+        },
+        {
+          "name": "tooltip",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Hover/focus tooltip reflecting the current state (`Copy` → `Copied`).\nDefaults to `true` in icon-only mode and `false` when `children` is provided."
+        },
+        {
+          "name": "onCopy",
+          "type": "((value: string) => void) | undefined",
+          "required": false,
+          "description": "Called with the copied string after writing to the clipboard succeeds."
+        },
+        {
+          "name": "onError",
+          "type": "((error: unknown) => void) | undefined",
+          "required": false,
+          "description": "Called if resolving `value` or writing to the clipboard fails."
+        },
+        {
+          "name": "className",
+          "type": "string | undefined",
+          "required": false
+        },
+        {
+          "name": "style",
+          "type": "CSSProperties | undefined",
+          "required": false
+        },
+        {
+          "name": "size",
+          "type": "\"sm\" | \"md\" | \"lg\" | undefined",
+          "required": false,
+          "default": "\"md\"",
+          "values": [
+            "lg",
+            "md",
+            "sm"
+          ]
+        },
+        {
+          "name": "variant",
+          "type": "\"primary\" | \"secondary\" | \"ghost\" | undefined",
+          "required": false,
+          "description": "Visual style: `\"primary\"` (gold fill), `\"secondary\"` (aluminum outline), `\"ghost\"` (no border).",
+          "default": "\"ghost\"",
+          "values": [
+            "ghost",
+            "primary",
+            "secondary"
+          ]
+        }
+      ],
+      "slots": [
+        "children"
+      ],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Copies the value to the clipboard"
+        }
+      ]
+    },
+    {
       "name": "DataList",
       "description": "A definition list of key-value pairs laid out horizontally or vertically.\nUse for spec sheets, metadata panels, or any structured label-value display.",
       "importPath": "@mattbutlerengineering/rialto",
@@ -4545,6 +4643,12 @@
           ]
         },
         {
+          "name": "announce",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Announce the loading label (and the restored label) in a polite live region. Off by default: a live region on every button would be noisy."
+        },
+        {
           "name": "variant",
           "type": "\"primary\" | \"secondary\" | \"ghost\" | undefined",
           "required": false,
@@ -4555,12 +4659,6 @@
             "primary",
             "secondary"
           ]
-        },
-        {
-          "name": "announce",
-          "type": "boolean | undefined",
-          "required": false,
-          "description": "Announce the loading label (and the restored label) in a polite live region. Off by default: a live region on every button would be noisy."
         }
       ],
       "slots": [],

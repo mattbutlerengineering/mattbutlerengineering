@@ -6,13 +6,13 @@ How to use Rialto when building interfaces with AI assistance.
 
 ## Finding Components
 
-Rialto has 127 component directories under `src/components/`. The table lists the most used,
+Rialto has 128 component directories under `src/components/`. The table lists the most used,
 by category; `registry.json` lists every export.
 
 | Category       | Components                                                                                            | When to use                |
 | -------------- | ----------------------------------------------------------------------------------------------------- | -------------------------- |
 | **Forms**      | Input, NumberInput, Select, Checkbox, Radio, PinInput, Slider, Toggle, TextArea                       | Collecting user input      |
-| **Buttons**    | Button, SegmentedControl                                                                              | Triggering actions         |
+| **Buttons**    | Button, CopyButton, IconButton, SegmentedControl                                                      | Triggering actions         |
 | **Feedback**   | ToastProvider, Alert, Banner, Progress, Meter, Skeleton, EmptyState                                   | Communicating status       |
 | **Overlays**   | Dialog, ConfirmDialog, Drawer, Popover, Tooltip, HoverCard, CommandPalette, DropdownMenu, ContextMenu | Layered content            |
 | **Navigation** | Tabs, Breadcrumb, Pagination, NavigationMenu, Sidebar, Navbar, Steps                                  | Moving between views       |
@@ -28,17 +28,17 @@ Toasts: wrap the app in `ToastProvider` once, then call `useToast()`.
 How strong each rule is. **Must** and **must not** are defects if broken; **should** and
 **should not** need a reason to depart from.
 
-| Strength       | Rule                                                                                      |
-| -------------- | ----------------------------------------------------------------------------------------- |
-| **Must**       | Take every color, space, radius and shadow from a `--rialto-*` token.                     |
-| **Must**       | Give every control an accessible name: a visible `label`, or `aria-label`.                |
-| **Must**       | Resolve motion through `useMotionPreset()`, which handles reduced motion.                 |
-| **Must not**   | Invent a component, prop or value. If it is not in `registry.json`, it does not exist.    |
-| **Must not**   | Use `--rialto-accent` as a text color or a decorative background.                         |
-| **Must not**   | Call Framer Motion's `useReducedMotion()`.                                                |
-| **Should**     | Use the purpose-built component (`ConfirmDialog` for a yes or no, `EmptyState` for none). |
-| **Should**     | Read a component's description for its `Not for` line before choosing it.                 |
-| **Should not** | Restyle a component's internals; use its props or component tokens.                       |
+| Strength       | Rule                                                                                                                       |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| **Must**       | Take every color, space, radius and shadow from a `--rialto-*` token.                                                      |
+| **Must**       | Give every control an accessible name: a visible `label`, or `aria-label`.                                                 |
+| **Must**       | Resolve motion through `useMotionPreset()`, which handles reduced motion.                                                  |
+| **Must not**   | Invent a component, prop or value. If it is not in `registry.json`, it does not exist.                                     |
+| **Must not**   | Use `--rialto-accent` as a text color or a decorative background.                                                          |
+| **Must not**   | Call Framer Motion's `useReducedMotion()`.                                                                                 |
+| **Should**     | Use the purpose-built component (`ConfirmDialog` for a yes or no, `EmptyState` for none, `CopyButton` for clipboard copy). |
+| **Should**     | Read a component's description for its `Not for` line before choosing it.                                                  |
+| **Should not** | Restyle a component's internals; use its props or component tokens.                                                        |
 
 ## When no component fits
 

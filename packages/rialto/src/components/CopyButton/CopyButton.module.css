@@ -1,0 +1,49 @@
+/*
+ * CopyButton — icon tint and optional label layout on top of IconButton / Button.
+ * All spacing, colors, and touch targets reuse --rialto-* tokens and ADR-054 rules.
+ */
+.copied {
+  color: var(--rialto-success);
+}
+
+.copied:hover {
+  color: var(--rialto-success);
+}
+
+.error {
+  color: var(--rialto-error);
+}
+
+.error:hover {
+  color: var(--rialto-error);
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.svg {
+  display: block;
+}
+
+.label {
+  display: inline-block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .copied,
+  .error {
+    transition: none;
+  }
+}
+
+/* Touch devices: guarantee the 44px WCAG 2.5.8 target-size floor (ADR-054). */
+@media (pointer: coarse) {
+  .copyButton {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}
