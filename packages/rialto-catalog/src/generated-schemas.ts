@@ -449,6 +449,7 @@ export const generatedSchemas = {
   Select: z.object({
     options: z.array(z.object({ value: z.string(), label: z.string(), disabled: z.boolean().optional() })),
     value: z.string().optional(),
+    defaultValue: z.string().optional(),
     placeholder: z.string().optional(),
     label: z.string().max(40).optional(),
     hint: z.string().optional(),

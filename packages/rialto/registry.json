@@ -6473,7 +6473,7 @@
     },
     {
       "name": "Select",
-      "description": "Custom dropdown select with keyboard navigation, animated open/close, and option highlighting.\nRenders a combobox trigger button and an animated listbox — not a native `<select>`.\n\nRequires an accessible name: pass `label` (renders a visible `<label>`) or,\nfor a visually-hidden name, `aria-label`/`aria-labelledby`. A lint rule\n(`mbe-local/require-accessible-field-label`) enforces this at CI time.\n\nNot for: long lists that need typing to filter (use Combobox).",
+      "description": "Custom dropdown select with keyboard navigation, animated open/close, and option highlighting.\nRenders a combobox trigger button and an animated listbox — not a native `<select>`.\nWorks controlled (`value` + `onChange`) or uncontrolled (`defaultValue`, or neither).\n\nRequires an accessible name: pass `label` (renders a visible `<label>`) or,\nfor a visually-hidden name, `aria-label`/`aria-labelledby`. A lint rule\n(`mbe-local/require-accessible-field-label`) enforces this at CI time.\n\nNot for: long lists that need typing to filter (use Combobox).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -6484,7 +6484,14 @@
         {
           "name": "value",
           "type": "string | undefined",
-          "required": false
+          "required": false,
+          "description": "Controlled selected value. Omit for uncontrolled use."
+        },
+        {
+          "name": "defaultValue",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Initial selected value when uncontrolled. Ignored when `value` is set."
         },
         {
           "name": "onChange",
@@ -6594,6 +6601,7 @@
         }
       ],
       "invalidCombinations": [
+        "`defaultValue` with `value`: `value` wins.",
         "`disabledReason` without `disabled`: it is ignored."
       ]
     },
