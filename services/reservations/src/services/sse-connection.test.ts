@@ -276,5 +276,61 @@ describe("SseConnection", () => {
       expect(onClose).toHaveBeenCalled();
       conn.teardown();
     });
+
+    it("tears down timers and calls onClose once when connection timeout fires, ignoring later close", () => {
+      const clearIntervalSpy = vi.spyOn(globalThis, "clearInterval");
+      clearIntervalSpy.mockClear();
+      const request = makeRequestMock();
+      const onClose = vi.fn();
+
+      let closeHandler: (() => void) | undefined;
+      request.raw.on.mockImplementation((event: string, handler: () => void) => {
+        if (event === "close") closeHandler = handler;
+      });
+
+      const raw = makeRawMock();
+      makeConn(
+        raw,
+        request,
+        makeConfig({ heartbeatIntervalMs: 1000, connectionTimeoutMs: 5000 }),
+        "conn-1",
+        onClose
+      );
+
+      try {
+        vi.advanceTimersByTime(5000);
+
+        expect(raw.end).toHaveBeenCalledTimes(1);
+        expect(clearIntervalSpy).toHaveBeenCalledTimes(1);
+        expect(onClose).toHaveBeenCalledTimes(1);
+
+        const writesAfterTimeout = raw.write.mock.calls.length;
+        raw.writableEnded = false; // Simulate underlying stream still not marked ended
+        vi.advanceTimersByTime(3000);
+        expect(raw.write.mock.calls.length).toBe(writesAfterTimeout);
+
+        closeHandler!();
+        expect(onClose).toHaveBeenCalledTimes(1);
+      } finally {
+        clearIntervalSpy.mockRestore();
+      }
+    });
+
+    it("calls onClose only once when duplicate close events fire", () => {
+      const request = makeRequestMock();
+      const onClose = vi.fn();
+
+      let closeHandler: (() => void) | undefined;
+      request.raw.on.mockImplementation((event: string, handler: () => void) => {
+        if (event === "close") closeHandler = handler;
+      });
+
+      const conn = makeConn(makeRawMock(), request, makeConfig(), "conn-1", onClose);
+
+      closeHandler!();
+      closeHandler!();
+      expect(onClose).toHaveBeenCalledTimes(1);
+      conn.teardown();
+    });
   });
 });

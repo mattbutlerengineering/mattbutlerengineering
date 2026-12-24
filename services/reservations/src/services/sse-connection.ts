@@ -78,6 +78,8 @@ export class SseConnection {
   private readonly connectionId: string;
   private readonly clientIp: string;
   private readonly log: RequestLike["log"];
+  private readonly onClose?: () => void;
+  private closed = false;
 
   constructor(
     id: string,
@@ -91,6 +93,7 @@ export class SseConnection {
     this.clientIp = request.ip;
     this.log = request.log;
     this.raw = reply.raw;
+    this.onClose = onClose;
     this.buffer = new EventBuffer(config.maxEventBufferSize);
 
     // Write SSE headers
@@ -109,7 +112,7 @@ export class SseConnection {
 
     // Heartbeat: keep-alive ping
     this.heartbeatTimer = setInterval(() => {
-      if (!this.raw.writableEnded) {
+      if (!this.closed && !this.raw.writableEnded) {
         this.raw.write(`: ping\n\n`);
       }
     }, config.heartbeatIntervalMs);
@@ -130,12 +133,12 @@ export class SseConnection {
         );
         this.raw.end();
       }
+      this.close();
     }, config.connectionTimeoutMs);
 
     // Cleanup on client disconnect
     request.raw.on("close", () => {
-      this.teardown();
-      onClose?.();
+      this.close();
     });
   }
 
@@ -145,7 +148,7 @@ export class SseConnection {
    * No-op if the stream has already ended.
    */
   write(event: ReservationEvent): void {
-    if (this.raw.writableEnded) return;
+    if (this.closed || this.raw.writableEnded) return;
 
     const dropped = this.buffer.push(event);
     if (dropped && this.buffer.droppedCount % 10 === 0) {
@@ -172,5 +175,12 @@ export class SseConnection {
   teardown(): void {
     clearInterval(this.heartbeatTimer);
     clearTimeout(this.timeoutTimer);
+  }
+
+  private close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    this.teardown();
+    this.onClose?.();
   }
 }
