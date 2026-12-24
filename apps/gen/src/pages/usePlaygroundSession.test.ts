@@ -652,6 +652,35 @@ describe("usePlaygroundSession", () => {
       act(() => result.current.refineNode("missing", "grid"));
       expect(mockSend).not.toHaveBeenCalled();
     });
+
+    it("stops an in-flight stream before sending and clears held state", () => {
+      specsApiState = {
+        specs: [makeStoredSpec({ id: "held", spec: BASE })],
+        isLoading: false,
+      };
+      genStreamState = { ...genStreamState, isStreaming: true, spec: BASE };
+      const { result } = renderHook(() => usePlaygroundSession());
+
+      act(() => result.current.selectHistory("held"));
+      act(() => result.current.refineNode("card", "grid"));
+
+      expect(mockStop).toHaveBeenCalledTimes(1);
+      expect(mockSend).toHaveBeenCalledTimes(1);
+      expect(mockStop.mock.invocationCallOrder[0]).toBeLessThan(
+        mockSend.mock.invocationCallOrder[0] ?? 0
+      );
+      expect(result.current.activeSpecId).toBe(null);
+    });
+
+    it("does not stop an in-flight stream when the node key is unknown", () => {
+      genStreamState = { ...genStreamState, isStreaming: true, spec: BASE };
+      const { result } = renderHook(() => usePlaygroundSession());
+
+      act(() => result.current.refineNode("missing", "grid"));
+
+      expect(mockStop).not.toHaveBeenCalled();
+      expect(mockSend).not.toHaveBeenCalled();
+    });
   });
 
   describe("replay", () => {
@@ -670,9 +699,47 @@ describe("usePlaygroundSession", () => {
       expect(result.current.activeSpecId).toBe(null);
     });
 
+    it("stops an in-flight stream before replaying a normal entry and clears held state", () => {
+      specsApiState = {
+        specs: [
+          makeStoredSpec({ id: "s1", prompt: "Original prompt" }),
+          makeStoredSpec({ id: "held", prompt: "Held" }),
+        ],
+        isLoading: false,
+      };
+      genStreamState = { ...genStreamState, isStreaming: true };
+      const { result } = renderHook(() => usePlaygroundSession());
+
+      act(() => result.current.selectHistory("held"));
+      act(() => result.current.replay("s1"));
+
+      expect(mockStop).toHaveBeenCalledTimes(1);
+      expect(mockSend).toHaveBeenCalledWith("Original prompt");
+      expect(mockStop.mock.invocationCallOrder[0]).toBeLessThan(
+        mockSend.mock.invocationCallOrder[0] ?? 0
+      );
+      expect(result.current.activeSpecId).toBe(null);
+      expect(sessionStorage.getItem("gen.pendingPrompt")).toBe("Original prompt");
+    });
+
     it("is a no-op when the id isn't found in specs", () => {
       const { result } = renderHook(() => usePlaygroundSession());
       act(() => result.current.replay("missing"));
+      expect(mockSend).not.toHaveBeenCalled();
+    });
+
+    it("does not stop an in-flight stream when replaying a missing id or legacy refine entry", () => {
+      specsApiState = {
+        specs: [makeStoredSpec({ id: "r1", prompt: "make it blue", kind: "refine" })],
+        isLoading: false,
+      };
+      genStreamState = { ...genStreamState, isStreaming: true };
+      const { result } = renderHook(() => usePlaygroundSession());
+
+      act(() => result.current.replay("missing"));
+      act(() => result.current.replay("r1"));
+
+      expect(mockStop).not.toHaveBeenCalled();
       expect(mockSend).not.toHaveBeenCalled();
     });
   });
@@ -761,6 +828,26 @@ describe("usePlaygroundSession", () => {
         expect(result.current.displaySpec).toEqual(REFINED);
         expect(onNotice).toHaveBeenCalledTimes(1);
       });
+
+      it("stops an in-flight stream when replaying a diff-backed refine entry", () => {
+        specsApiState = {
+          specs: [
+            makeStoredSpec({ id: "parent", spec: PARENT }),
+            makeStoredSpec({ id: "child", kind: "refine", spec: REFINED, refinement }),
+          ],
+          isLoading: false,
+        };
+        genStreamState = { ...genStreamState, isStreaming: true };
+        sessionStorage.setItem("gen.pendingPrompt", "in-flight");
+        const { result } = renderHook(() => usePlaygroundSession());
+
+        act(() => result.current.replay("child"));
+
+        expect(mockStop).toHaveBeenCalledTimes(1);
+        expect(mockSend).not.toHaveBeenCalled();
+        expect(result.current.displaySpec).toEqual(REFINED);
+        expect(sessionStorage.getItem("gen.pendingPrompt")).toBeNull();
+      });
     });
 
     it("does not replay a legacy Refined:-prefixed entry", () => {
@@ -818,6 +905,26 @@ describe("usePlaygroundSession", () => {
 
       expect(mockSend).toHaveBeenCalledWith("Retry me");
       expect(result.current.activeSpecId).toBe(null);
+    });
+
+    it("stops an in-flight stream before retrying a failed history entry", () => {
+      specsApiState = {
+        specs: [makeStoredSpec({ id: "f1", prompt: "Retry me", kind: "failed" })],
+        isLoading: false,
+      };
+      genStreamState = { ...genStreamState, isStreaming: true };
+      const { result } = renderHook(() => usePlaygroundSession());
+
+      act(() => result.current.selectHistory("f1"));
+      act(() => result.current.retry());
+
+      expect(mockStop).toHaveBeenCalledTimes(1);
+      expect(mockSend).toHaveBeenCalledWith("Retry me");
+      expect(mockStop.mock.invocationCallOrder[0]).toBeLessThan(
+        mockSend.mock.invocationCallOrder[0] ?? 0
+      );
+      expect(result.current.activeSpecId).toBe(null);
+      expect(sessionStorage.getItem("gen.pendingPrompt")).toBe("Retry me");
     });
 
     it("falls back to the last submitted prompt when there's no active entry", () => {
@@ -1077,6 +1184,28 @@ describe("usePlaygroundSession", () => {
       act(() => result.current.reset());
 
       expect(mockClear).toHaveBeenCalledTimes(1);
+      expect(mockStop).not.toHaveBeenCalled();
+    });
+
+    it("stops an in-flight stream before clearing when resetting during streaming", () => {
+      specsApiState = {
+        specs: [makeStoredSpec({ id: "held" })],
+        isLoading: false,
+      };
+      genStreamState = { ...genStreamState, isStreaming: true };
+      sessionStorage.setItem("gen.pendingPrompt", "running");
+      const { result } = renderHook(() => usePlaygroundSession());
+
+      act(() => result.current.selectHistory("held"));
+      act(() => result.current.reset());
+
+      expect(mockStop).toHaveBeenCalledTimes(1);
+      expect(mockClear).toHaveBeenCalledTimes(1);
+      expect(mockStop.mock.invocationCallOrder[0]).toBeLessThan(
+        mockClear.mock.invocationCallOrder[0] ?? 0
+      );
+      expect(result.current.activeSpecId).toBe(null);
+      expect(sessionStorage.getItem("gen.pendingPrompt")).toBeNull();
     });
   });
 

@@ -92,6 +92,14 @@ export function useGenStream({
     onErrorRef.current = onError;
   }, [onError]);
 
+  useEffect(() => {
+    return () => {
+      generationRef.current += 1;
+      inFlightRef.current = false;
+      abortControllerRef.current?.abort();
+    };
+  }, []);
+
   const send = useCallback(
     async (
       prompt: string,
@@ -124,6 +132,7 @@ export function useGenStream({
         });
 
         for await (const parsed of stream) {
+          if (generation !== generationRef.current) return;
           const sanitized = sanitizeProps(parsed);
           const rawLine = JSON.stringify(sanitized);
 
