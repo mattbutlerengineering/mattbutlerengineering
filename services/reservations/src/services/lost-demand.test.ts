@@ -122,6 +122,47 @@ describe("lostDemandService.recordNoSlotSearch", () => {
     expect(logger.warn).toHaveBeenCalledTimes(1);
   });
 
+  it("clears the dedupe entry when store.increment fails so a retry is recorded", async () => {
+    const store = {
+      increment: vi
+        .fn<(key: NoSlotSearchKey) => Promise<void>>()
+        .mockRejectedValueOnce(new Error("db down"))
+        .mockResolvedValueOnce(undefined),
+    };
+    const { service, logger } = setup({ store });
+    await expect(service.recordNoSlotSearch(SEARCH, GUEST)).resolves.toBe("failed");
+    await expect(service.recordNoSlotSearch(SEARCH, GUEST)).resolves.toBe("recorded");
+    expect(store.increment).toHaveBeenCalledTimes(2);
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not consume a client's rate-limit budget when rejected by the per-IP cap", async () => {
+    const { service, store } = setup();
+    for (let i = 0; i < 60; i += 1) {
+      await service.recordNoSlotSearch(
+        { ...SEARCH, requestedMinute: i },
+        { ...GUEST, sessionId: `fill-${i}`, userAgent: `ua-${i}` }
+      );
+    }
+    const rejected: string[] = [];
+    for (let i = 0; i < 20; i += 1) {
+      rejected.push(
+        await service.recordNoSlotSearch(
+          { ...SEARCH, requestedMinute: 100 + i },
+          { ...GUEST, sessionId: "sess-fresh" }
+        )
+      );
+    }
+    expect(rejected.every((r) => r === "rate-limited")).toBe(true);
+    expect(
+      await service.recordNoSlotSearch(
+        { ...SEARCH, requestedMinute: 200 },
+        { ...GUEST, sessionId: "sess-fresh", ip: "198.51.100.7" }
+      )
+    ).toBe("recorded");
+    expect(store.increment).toHaveBeenCalledTimes(61);
+  });
+
   it("uses the any-time sentinel for a search that named no time", () => {
     expect(ANY_TIME_MINUTE).toBe(-1);
   });
@@ -166,6 +207,19 @@ describe("limitingReason (#9621)", () => {
     expect(limitingReason({ requestedMinute: at(19, 30), hasSeatings: true, refusals })).toBe(
       "tables"
     );
+  });
+
+  it("for an exact-minute search prefers tables over pacing when both refuse", () => {
+    expect(
+      limitingReason({
+        requestedMinute: at(19),
+        hasSeatings: true,
+        refusals: [
+          { minute: at(19), reason: "pacing" },
+          { minute: at(19), reason: "tables" },
+        ],
+      })
+    ).toBe("tables");
   });
 
   it("for an any-time search prefers tables over pacing", () => {

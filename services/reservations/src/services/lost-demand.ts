@@ -75,7 +75,9 @@ export function limitingReason(input: {
     if (refusals.some((r) => r.reason === "tables")) return "tables";
     return refusals.length > 0 ? "pacing" : "hours";
   }
-  return refusals.find((r) => r.minute === requestedMinute)?.reason ?? "hours";
+  const atMinute = refusals.filter((r) => r.minute === requestedMinute);
+  if (atMinute.some((r) => r.reason === "tables")) return "tables";
+  return atMinute[0]?.reason ?? "hours";
 }
 
 /** Request signals used only to derive an in-memory hash; never stored. */
@@ -134,18 +136,25 @@ export function createLostDemandService(deps: LostDemandDeps) {
       : hash("anon", client.ip, client.userAgent ?? "");
   }
 
-  /** True when this client may add another distinct search; bumps its window. */
-  function admit(client: string, at: number, max: number): boolean {
-    const current = windows.get(client);
-    const win =
-      current && at - current.windowStart < RATE_LIMIT_WINDOW_MS
-        ? current
-        : { windowStart: at, distinct: 0 };
-    if (win.distinct >= max) {
-      windows.set(client, win);
+  function readWindow(key: string, at: number): RateWindow {
+    const current = windows.get(key);
+    return current && at - current.windowStart < RATE_LIMIT_WINDOW_MS
+      ? current
+      : { windowStart: at, distinct: 0 };
+  }
+
+  /** True when both client and IP windows may add another distinct search; bumps both atomically. */
+  function admitPair(client: string, ipKey: string, at: number): boolean {
+    const clientWin = readWindow(client, at);
+    const ipWin = readWindow(ipKey, at);
+    if (
+      clientWin.distinct >= RATE_LIMIT_MAX_DISTINCT ||
+      ipWin.distinct >= RATE_LIMIT_MAX_DISTINCT_PER_IP
+    ) {
       return false;
     }
-    windows.set(client, { ...win, distinct: win.distinct + 1 });
+    windows.set(client, { ...clientWin, distinct: clientWin.distinct + 1 });
+    windows.set(ipKey, { ...ipWin, distinct: ipWin.distinct + 1 });
     return true;
   }
 
@@ -154,29 +163,30 @@ export function createLostDemandService(deps: LostDemandDeps) {
     signals: ClientSignals,
     log: LostDemandLogger | undefined = logger
   ): Promise<RecordOutcome> {
+    let dedupeKey: string | undefined;
+    let dedupeExpiresAt: number | undefined;
     try {
       const at = now();
       if (seen.size + windows.size >= MAX_TRACKED_ENTRIES) pruneExpired(seen, windows, at);
       if (seen.size + windows.size >= MAX_TRACKED_ENTRIES) return "rate-limited";
 
       const client = clientHash(signals);
-      const dedupeKey = hash(
+      const key = hash(
         client,
         search.venueId,
         search.date,
         String(search.requestedMinute),
         String(search.partySize)
       );
-      const expiresAt = seen.get(dedupeKey);
+      const expiresAt = seen.get(key);
       if (expiresAt !== undefined && expiresAt > at) return "duplicate";
-      if (
-        !admit(client, at, RATE_LIMIT_MAX_DISTINCT) ||
-        !admit(hash("ip", signals.ip), at, RATE_LIMIT_MAX_DISTINCT_PER_IP)
-      ) {
+      if (!admitPair(client, hash("ip", signals.ip), at)) {
         return "rate-limited";
       }
 
-      seen.set(dedupeKey, at + DEDUPE_TTL_MS);
+      dedupeKey = key;
+      dedupeExpiresAt = at + DEDUPE_TTL_MS;
+      seen.set(dedupeKey, dedupeExpiresAt);
       await store.increment({
         venueId: search.venueId,
         date: search.date,
@@ -187,6 +197,9 @@ export function createLostDemandService(deps: LostDemandDeps) {
       });
       return "recorded";
     } catch (error) {
+      if (dedupeKey !== undefined && seen.get(dedupeKey) === dedupeExpiresAt) {
+        seen.delete(dedupeKey);
+      }
       log?.warn({ err: error, venueId: search.venueId }, "lost-demand: recording failed");
       return "failed";
     }
