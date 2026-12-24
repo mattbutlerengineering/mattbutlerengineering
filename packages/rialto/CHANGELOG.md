@@ -1,5 +1,25 @@
 # @mattbutlerengineering/rialto
 
+## 4.0.1
+
+### Patch Changes
+
+- [#13439](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13439) [`90d1488`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/90d1488219f01587c6d41b4966a084213e052522) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add `@media (pointer: coarse)` 44px touch-target floors (WCAG 2.5.8 / ADR-054) to `Calendar`, `DateRange`, and `TimePicker` without changing desktop density or overflowing narrow cards.
+
+- [#13455](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13455) [`671f500`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/671f5002786beba5673f327d68e8e7eaea6ce574) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add `@media (pointer: coarse)` 44px touch-target floors (WCAG 2.5.8 / ADR-054) to `Dialog`, `DropdownMenu`, `ContextMenu`, `Tabs`, `Tree`, and `CommandPalette` without changing desktop density.
+
+- [#13492](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13492) [`18c5eac`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/18c5eac296902e0c7d1b1721bd44b4813c1b5add) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add `showOptional` prop parity to `PinInput` via `useField`.
+
+- [#13497](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13497) [`f939628`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/f939628abd8cf00eba9a7e979faa99e601b58ba1) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add opt-in `announce` polite live-region prop and non-finite `value` guard to `Progress`.
+
+- [#13483](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13483) [`a92a564`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/a92a5648646ca5a4eae0fbeb1bdcc2b64fcd4f41) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add `id`, `name`, `hint`, `error`, `required`, and `showOptional` Form field parity to `Slider` via `useField`.
+
+- [#13488](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13488) [`734c123`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/734c123a54f62d6eae2096832fa422ac23534134) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add `hint`, `error`, `aria-invalid` styling, and `aria-describedby` support to `Toggle` via `useField`.
+
+- [#13464](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13464) [`ccbcc1b`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/ccbcc1b37a5e85ef46dee9ee649932b5ad6d4db7) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Mirror `Slider` pointer dragging and `ArrowLeft`/`ArrowRight` stepping in RTL layouts, and guard against zero-width tracks during pointer drags.
+
+- [#13458](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13458) [`8239715`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/82397155aa583126b3e28ad1247fc697260d0cfd) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Sync visual track `data-checked`, sliding knob position, and `aria-checked` in uncontrolled `Toggle`, and chain native `onChange` alongside `onCheckedChange`.
+
 ## 4.0.0
 
 ### Major Changes
