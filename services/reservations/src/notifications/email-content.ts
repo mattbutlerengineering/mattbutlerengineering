@@ -92,7 +92,7 @@ export function buildBookingEmail(
   }
 
   if (copy.includeManageLink) {
-    lines.push(manageLinkHtml(input.manaeBaseUrl, input.manageToken));
+    lines.push(manageLinkHtml(input.manageBaseUrl, input.manageToken));
   }
 
   return { subject: copy.subject, html: lines.join("\n") };
