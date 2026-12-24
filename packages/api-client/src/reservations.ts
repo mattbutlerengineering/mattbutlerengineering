@@ -17,6 +17,7 @@ import type {
   CreateTimeUpgradeAuthorizationRequest,
   RevokeTimeUpgradeAuthorizationRequest,
   ManagedTimeUpgradeSummary,
+  TimeUpgradeEligibility,
 } from "@mbe/types";
 import {
   ReservationSchema,
@@ -149,6 +150,8 @@ export interface ManageReservationData {
   deposit?: ManagedDeposit | null;
   /** Latest guest-safe time-upgrade summary when applicable; absent from an older API. */
   timeUpgrade?: ManagedTimeUpgradeSummary | null;
+  /** Server-evaluated eligibility for enrolling in a time upgrade (#13625). */
+  timeUpgradeEligibility?: TimeUpgradeEligibility;
   /** Night-of signals this booking has already sent (caps: 3 late, 1 arrived); absent from an older API. */
   guestSignals?: { late: number; arrived: number };
 }

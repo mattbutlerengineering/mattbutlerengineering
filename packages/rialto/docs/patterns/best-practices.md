@@ -7,6 +7,7 @@ Rules that hold across every [pattern](index.md). Token and motion detail stays 
 - Prefer a system component over custom markup. Look it up in the [decision tree](../decision-tree/index.md) first.
 - Extend by composing (wrap, pass slots, use `className` for layout only). Fork only when the component cannot express the need; then file a [contribution RFC](../governance/RFC.md) instead of keeping a private copy.
 - One primary action per view. Controls on one row share a size token.
+- Use `CopyButton` for copyable identifiers (confirmation codes, share URLs, IDs, contact details, snippets) instead of hand-rolling `IconButton` + `navigator.clipboard`; rely on its inline confirmation, tooltip, and polite live-region announcement instead of adding a redundant `Toast`.
 
 ## Tokens
 

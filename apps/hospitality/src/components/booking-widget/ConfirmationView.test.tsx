@@ -30,6 +30,15 @@ vi.mock("../manage-reservation/PartyInviteCard.js", () => ({
   PartyInviteCard: ({ token }: { token: string }) => <div data-testid="party-invite">{token}</div>,
 }));
 
+// Covered by its own suite (TimeUpgradeCard.test.tsx).
+vi.mock("../manage-reservation/TimeUpgradeCard.js", () => ({
+  TimeUpgradeCard: ({ token, preferredTime }: { token: string; preferredTime?: string | null }) => (
+    <div data-testid="time-upgrade-card" data-preferred-time={preferredTime ?? ""}>
+      {token}
+    </div>
+  ),
+}));
+
 vi.mock("@mattbutlerengineering/rialto", () => {
   // Keep the attributes group/heading assertions read; drop presentational props.
   const forwarded = (props: Record<string, unknown>) =>
@@ -137,6 +146,43 @@ describe("ConfirmationView", () => {
   it("omits the party invite card without a manage token", () => {
     render(<ConfirmationView reservation={makeReservation()} onNewBooking={mockOnNewBooking} />);
     expect(screen.queryByTestId("party-invite")).toBeNull();
+  });
+
+  it("mounts TimeUpgradeCard only when venue enables time upgrades and booking is active with manageToken (#13120)", () => {
+    const enabled = render(
+      <ConfirmationView
+        reservation={makeReservation()}
+        onNewBooking={mockOnNewBooking}
+        manageToken="manage-tok"
+        venueConfig={makeVenueConfig({ timeUpgradesEnabled: true })}
+        preferredTime="18:00"
+      />
+    );
+    const card = screen.getByTestId("time-upgrade-card");
+    expect(card.textContent).toBe("manage-tok");
+    expect(card.getAttribute("data-preferred-time")).toBe("18:00");
+    enabled.unmount();
+
+    const disabled = render(
+      <ConfirmationView
+        reservation={makeReservation()}
+        onNewBooking={mockOnNewBooking}
+        manageToken="manage-tok"
+        venueConfig={makeVenueConfig({ timeUpgradesEnabled: false })}
+      />
+    );
+    expect(screen.queryByTestId("time-upgrade-card")).toBeNull();
+    disabled.unmount();
+
+    render(
+      <ConfirmationView
+        reservation={makeReservation({ status: "CANCELLED" })}
+        onNewBooking={mockOnNewBooking}
+        manageToken="manage-tok"
+        venueConfig={makeVenueConfig({ timeUpgradesEnabled: true })}
+      />
+    );
+    expect(screen.queryByTestId("time-upgrade-card")).toBeNull();
   });
 
   it("renders reservation confirmed heading", () => {

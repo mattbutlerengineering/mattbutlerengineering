@@ -382,6 +382,61 @@ describe("deriveChangeSummary", () => {
     expect(summary.notification?.lastError).toBe("provider_timeout");
   });
 
+  it("surfaces delivery evidence, suppression reason, and manual follow-up metadata from payload", () => {
+    const summary = deriveChangeSummary(
+      {
+        id: "auth-meta",
+        reservationId: "res-meta",
+        serviceDate: "2026-07-10",
+        status: "CONSUMED",
+        originalStartTime: new Date("2026-07-10T23:30:00.000Z"),
+        originalEndTime: new Date("2026-07-11T01:00:00.000Z"),
+        targetStartTime: new Date("2026-07-10T22:00:00.000Z"),
+        targetEndTime: new Date("2026-07-10T23:30:00.000Z"),
+        targetLocalTime: "18:00",
+        ianaTimezone: "America/New_York",
+        partySize: 2,
+        durationMinutes: 90,
+        authorizedAt: BASE_TIME,
+        withdrawnAt: null,
+        withdrawalReason: null,
+        expiredAt: null,
+        expiredReason: null,
+        consumedAt: BASE_TIME,
+        reservation: {
+          startTime: new Date("2026-07-10T22:00:00.000Z"),
+          endTime: new Date("2026-07-10T23:30:00.000Z"),
+          tableId: "tbl-early",
+          status: "CONFIRMED",
+        },
+        notification: {
+          status: "FAILED",
+          attempts: 3,
+          lastError: "sms timed out",
+          sentAt: null,
+          updatedAt: BASE_TIME,
+          payload: {
+            delivery: {
+              deliveredChannels: ["email"],
+              failedChannels: ["sms"],
+              manualFollowUp: {
+                resolvedAt: "2026-07-10T19:10:00.000Z",
+                resolvedBy: "host-1",
+                note: "Confirmed by phone",
+              },
+            },
+          },
+        },
+      },
+      "tbl-orig"
+    );
+
+    expect(summary.notification?.deliveredChannels).toEqual(["email"]);
+    expect(summary.notification?.failedChannels).toEqual(["sms"]);
+    expect(summary.notification?.manualFollowUpAt).toBe("2026-07-10T19:10:00.000Z");
+    expect(summary.notification?.manualFollowUpNote).toBe("Confirmed by phone");
+  });
+
   it("maps withdrawn and expired reasons accurately", () => {
     const withdrawn = deriveChangeSummary(
       {

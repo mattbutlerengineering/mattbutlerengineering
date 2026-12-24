@@ -4,9 +4,14 @@ export {
   InvalidRecipientError,
   ProviderRejectedError,
 } from "./provider-rejected-error.js";
-export type { BookingNotificationInput, ThankYouEmailInput } from "./port.js";
+export type {
+  BookingNotificationInput,
+  ProviderDeliveryReceipt,
+  ThankYouEmailInput,
+  TimeUpgradeEmailInput,
+} from "./port.js";
 export { buildBookingEmailContent } from "./booking-email-content.js";
-export type { SmsPort } from "./sms-port.js";
+export type { SmsPort, TimeUpgradeSmsInput } from "./sms-port.js";
 export { TwilioSmsAdapter } from "./twilio-sms-adapter.js";
 export { NotificationDispatcher } from "./notification-dispatcher.js";
 export type { ReminderChannel, ReminderOptions } from "./notification-dispatcher.js";

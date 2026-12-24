@@ -38,6 +38,10 @@ import { inVenueTransaction } from "./in-venue-transaction.js";
 import { defaultWindowStart } from "./lost-demand-report.js";
 import { NOT_BOOKED_STATUSES, venueLocalDateString } from "./slot-rules.js";
 import { TIME_UPGRADE_SYSTEM_ACTOR } from "./time-upgrade-matcher.js";
+import {
+  mergeNotificationDeliveryMeta,
+  parseNotificationDeliveryMeta,
+} from "./time-upgrade-notifications.js";
 
 export interface ChangeRowInput {
   id: string;
@@ -70,6 +74,7 @@ export interface ChangeRowInput {
     lastError: string | null;
     sentAt: Date | null;
     updatedAt: Date;
+    payload?: unknown;
   } | null;
 }
 
@@ -223,13 +228,27 @@ export function deriveChangeSummary(
     changedAt: changedAt.toISOString(),
     consistent,
     notification: row.notification
-      ? {
-          status: row.notification.status,
-          attempts: row.notification.attempts,
-          lastError: row.notification.lastError,
-          sentAt: row.notification.sentAt ? row.notification.sentAt.toISOString() : null,
-          updatedAt: row.notification.updatedAt.toISOString(),
-        }
+      ? (() => {
+          const meta = parseNotificationDeliveryMeta(row.notification.payload);
+          return {
+            status: row.notification.status,
+            attempts: row.notification.attempts,
+            lastError: row.notification.lastError,
+            sentAt: row.notification.sentAt ? row.notification.sentAt.toISOString() : null,
+            updatedAt: row.notification.updatedAt.toISOString(),
+            ...(meta.deliveredChannels ? { deliveredChannels: meta.deliveredChannels } : {}),
+            ...(meta.failedChannels ? { failedChannels: meta.failedChannels } : {}),
+            ...(meta.suppressedReason !== undefined
+              ? { suppressedReason: meta.suppressedReason }
+              : {}),
+            ...(meta.manualFollowUp
+              ? {
+                  manualFollowUpAt: meta.manualFollowUp.resolvedAt,
+                  manualFollowUpNote: meta.manualFollowUp.note ?? null,
+                }
+              : {}),
+          };
+        })()
       : null,
   };
 }
@@ -680,6 +699,7 @@ async function listChanges(input: {
           lastError: true,
           sentAt: true,
           updatedAt: true,
+          payload: true,
         },
       },
     },
@@ -871,6 +891,125 @@ async function getManagedSummary(input: {
   };
 }
 
+export type AcknowledgeFollowUpResult =
+  | { ok: true; change: TimeUpgradeChangeSummary }
+  | { ok: false; status: 404 | 409; code: string; title: string; detail: string };
+
+const CHANGE_ROW_SELECT = {
+  id: true,
+  reservationId: true,
+  serviceDate: true,
+  status: true,
+  originalStartTime: true,
+  originalEndTime: true,
+  targetStartTime: true,
+  targetEndTime: true,
+  targetLocalTime: true,
+  ianaTimezone: true,
+  partySize: true,
+  durationMinutes: true,
+  authorizedAt: true,
+  withdrawnAt: true,
+  withdrawalReason: true,
+  expiredAt: true,
+  expiredReason: true,
+  consumedAt: true,
+  reservation: {
+    select: {
+      startTime: true,
+      endTime: true,
+      tableId: true,
+      status: true,
+    },
+  },
+  notification: {
+    select: {
+      id: true,
+      status: true,
+      attempts: true,
+      lastError: true,
+      sentAt: true,
+      updatedAt: true,
+      payload: true,
+    },
+  },
+} as const;
+
+/**
+ * Records manual host follow-up for a failed or pending move notification
+ * without overwriting provider delivery status (`FAILED` stays `FAILED` in
+ * aggregate pilot metrics) (#13123).
+ */
+async function acknowledgeFollowUp(input: {
+  venueId: string;
+  authorizationId: string;
+  actorId?: string | null;
+  note?: string;
+  now?: Date;
+}): Promise<AcknowledgeFollowUpResult> {
+  const now = input.now ?? new Date();
+  return inVenueTransaction(prisma, input.venueId, async (tx) => {
+    const auth = await tx.reservationTimeUpgradeAuthorization.findFirst({
+      where: { id: input.authorizationId, venueId: input.venueId },
+      select: CHANGE_ROW_SELECT,
+    });
+    if (!auth || !auth.notification) {
+      return {
+        ok: false,
+        status: 404,
+        code: "NOTIFICATION_NOT_FOUND",
+        title: "Not Found",
+        detail: "Time-upgrade notification not found",
+      };
+    }
+    if (auth.notification.status === "SENT" || auth.notification.status === "CANCELLED") {
+      return {
+        ok: false,
+        status: 409,
+        code: "FOLLOW_UP_NOT_REQUIRED",
+        title: "Conflict",
+        detail: "This notification does not require manual follow-up",
+      };
+    }
+
+    const existingMeta = parseNotificationDeliveryMeta(auth.notification.payload);
+    const updatedPayload = mergeNotificationDeliveryMeta(auth.notification.payload, {
+      ...existingMeta,
+      manualFollowUp: {
+        resolvedAt: now.toISOString(),
+        resolvedBy: input.actorId ?? null,
+        note: input.note ?? null,
+      },
+    });
+
+    const updatedNotif = await tx.reservationTimeUpgradeNotification.update({
+      where: { id: auth.notification.id },
+      data: { payload: updatedPayload },
+      select: {
+        status: true,
+        attempts: true,
+        lastError: true,
+        sentAt: true,
+        updatedAt: true,
+        payload: true,
+      },
+    });
+
+    const origTableIds = await loadOriginalTableIds(
+      input.venueId,
+      auth.status === "CONSUMED" ? [auth.reservationId] : []
+    );
+
+    return {
+      ok: true,
+      change: deriveChangeSummary(
+        { ...auth, notification: updatedNotif },
+        origTableIds.get(auth.reservationId) ?? null
+      ),
+    };
+  });
+}
+
 export const venueTimeUpgradeService = {
   getSettings,
   setMode,
@@ -878,4 +1017,5 @@ export const venueTimeUpgradeService = {
   defaultWindow,
   getReport,
   getManagedSummary,
+  acknowledgeFollowUp,
 };

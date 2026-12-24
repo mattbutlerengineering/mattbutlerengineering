@@ -14,6 +14,7 @@ export const JOB_TYPES = {
   TIME_WAITLIST_EXPIRY: "time-waitlist-expiry",
   SLOT_ALERT_EXPIRY: "slot-alert-expiry",
   CLOSURE_REFUND: "closure-refund",
+  TIME_UPGRADE_NOTICE: "time-upgrade-notice",
 } as const;
 
 export type JobType = (typeof JOB_TYPES)[keyof typeof JOB_TYPES];
@@ -127,6 +128,12 @@ export interface SlotAlertExpiryPayload {
   venueId: string;
 }
 
+/** Delivers a committed reservation time-upgrade notice and reconciles reminders/calendar (#13123). */
+export interface TimeUpgradeNoticePayload {
+  notificationId: string;
+  venueId: string;
+}
+
 export type JobPayloadMap = {
   [JOB_TYPES.CLOSURE_NOTICE]: ClosureNoticePayload;
   [JOB_TYPES.BOOKING_REMINDER]: ReminderPayload;
@@ -136,6 +143,7 @@ export type JobPayloadMap = {
   [JOB_TYPES.TIME_WAITLIST_EXPIRY]: TimeWaitlistExpiryPayload;
   [JOB_TYPES.SLOT_ALERT_EXPIRY]: SlotAlertExpiryPayload;
   [JOB_TYPES.CLOSURE_REFUND]: ClosureRefundPayload;
+  [JOB_TYPES.TIME_UPGRADE_NOTICE]: TimeUpgradeNoticePayload;
 };
 
 export type JobHandlerMap = Partial<{

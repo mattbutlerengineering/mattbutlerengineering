@@ -31,6 +31,7 @@ export const RIALTO_ROUTES = [
   "/components/context-chip",
   "/components/context-menu",
   "/components/contour",
+  "/components/copy-button",
   "/components/data-list",
   "/components/data-table",
   "/components/date-picker",

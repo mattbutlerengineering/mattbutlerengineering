@@ -330,8 +330,8 @@ export const generatedSchemas = {
     "aria-label": z.string(),
     tooltip: z.string().optional(),
     size: z.enum(["lg", "md", "sm"]).optional(),
-    variant: z.enum(["ghost", "primary", "secondary"]).optional(),
     announce: z.boolean().optional(),
+    variant: z.enum(["ghost", "primary", "secondary"]).optional(),
   }),
   ImageUpload: z.object({
     value: z.string().optional(),

@@ -5,6 +5,7 @@ import type {
   ClosureSmsInput,
   SmsPort,
   SmsNotificationInput,
+  TimeUpgradeSmsInput,
   WaitlistUpdateInput,
   WinbackMessageInput,
   WaitlistAddedInput,
@@ -104,6 +105,15 @@ export class TwilioSmsAdapter implements SmsPort {
     await this.sendWithRetry(input.to, input.body);
   }
 
+  async sendTimeUpgradeNotice(
+    input: TimeUpgradeSmsInput
+  ): Promise<{ providerMessageId: string | null }> {
+    // Must not report "sent" without real provider acceptance evidence.
+    if (!this.client) throw new Error("SMS is not configured");
+    const result = await this.sendWithRetryResult(input.to, input.body);
+    return { providerMessageId: typeof result?.sid === "string" ? result.sid : null };
+  }
+
   async sendWaitlistUpdate(input: WaitlistUpdateInput): Promise<void> {
     if (!this.client) return;
 
@@ -188,14 +198,18 @@ export class TwilioSmsAdapter implements SmsPort {
     );
   }
 
-  private sendWithRetry(to: string, body: string): Promise<void> {
+  private async sendWithRetry(to: string, body: string): Promise<void> {
+    await this.sendWithRetryResult(to, body);
+  }
+
+  private sendWithRetryResult(to: string, body: string): Promise<{ sid: string; status: string }> {
     return retry(
       () =>
         this.client!.messages.create({
           to,
           from: this.fromNumber,
           body,
-        }).then(() => undefined),
+        }),
       {
         maxRetries: MAX_RETRIES - 1,
         baseDelayMs: this.retryDelayMs,
