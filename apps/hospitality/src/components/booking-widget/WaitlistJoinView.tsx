@@ -6,8 +6,9 @@ import {
   isValidGuestPhone,
   type SlotAlertResponse,
 } from "@mbe/types";
-import { Button, Input, Alert, Text, Heading } from "@mattbutlerengineering/rialto";
+import { Button, Input, Alert, Text, Heading, Checkbox } from "@mattbutlerengineering/rialto";
 import { describeApiError } from "../../lib/describe-api-error.js";
+import { manageSlotAlertUrl } from "../../lib/host-brand.js";
 import { useTranslation } from "react-i18next";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { useNow } from "../../hooks/useNow.js";
@@ -107,10 +108,12 @@ export function WaitlistJoinView({
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [windowId, setWindowId] = useState<(typeof SLOT_ALERT_WINDOWS)[number]["id"]>("prime");
+  const [notificationConsent, setNotificationConsent] = useState(false);
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
+  const consentRef = useRef<HTMLDivElement>(null);
   const submittingRef = useRef(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -144,6 +147,8 @@ export function WaitlistJoinView({
     submitAttempted && trimmedPhone.length > 0 && !isValidGuestPhone(trimmedPhone)
       ? t("bookingWidget.waitlist.invalidPhone")
       : null;
+  const alertConsentError =
+    submitAttempted && !notificationConsent ? t("bookingWidget.slotAlert.consentRequired") : null;
 
   const handleWalkInSubmit = useCallback(
     async (e: React.FormEvent) => {
@@ -206,6 +211,10 @@ export function WaitlistJoinView({
         phoneRef.current?.focus();
         return;
       }
+      if (!notificationConsent) {
+        consentRef.current?.querySelector("input")?.focus();
+        return;
+      }
 
       const chosenWindow =
         SLOT_ALERT_WINDOWS.find((w) => w.id === windowId) ?? SLOT_ALERT_WINDOWS[1];
@@ -235,7 +244,19 @@ export function WaitlistJoinView({
         setIsLoading(false);
       }
     },
-    [name, email, phone, windowId, requestedDate, venueSlug, partySize, api, onSlotAlertCreated, t]
+    [
+      name,
+      email,
+      phone,
+      windowId,
+      notificationConsent,
+      requestedDate,
+      venueSlug,
+      partySize,
+      api,
+      onSlotAlertCreated,
+      t,
+    ]
   );
 
   if (isFutureDate && createdAlert) {
@@ -256,7 +277,18 @@ export function WaitlistJoinView({
               window: windowLabel,
             })}
           </Text>
+          <Text className={styles.noAvailabilityDetail}>
+            {t("bookingWidget.slotAlert.noGuaranteeNote")}
+          </Text>
         </div>
+        {createdAlert.manageToken && (
+          <a
+            className={styles.manageLink}
+            href={manageSlotAlertUrl(venueSlug, createdAlert.manageToken)}
+          >
+            {t("bookingWidget.slotAlert.manageLink")}
+          </a>
+        )}
         <Button variant="primary" type="button" onClick={onBack}>
           {t("bookingWidget.slotAlert.browseOtherDates")}
         </Button>
@@ -279,6 +311,9 @@ export function WaitlistJoinView({
           </Heading>
           <Text className={styles.noAvailabilityDetail}>
             {t("bookingWidget.waitlist.noTablesDetail", { date: formattedDate, count: partySize })}
+          </Text>
+          <Text className={styles.noAvailabilityDetail}>
+            {t("bookingWidget.slotAlert.noGuaranteeNote")}
           </Text>
         </div>
 
@@ -351,6 +386,17 @@ export function WaitlistJoinView({
             error={Boolean(alertPhoneError)}
             hint={alertPhoneError ?? undefined}
           />
+
+          <div ref={consentRef} className={styles.consentField}>
+            <Checkbox
+              label={t("bookingWidget.slotAlert.consentLabel")}
+              description={t("bookingWidget.slotAlert.consentDescription")}
+              checked={notificationConsent}
+              onCheckedChange={setNotificationConsent}
+              required
+              error={alertConsentError ?? undefined}
+            />
+          </div>
 
           <Button variant="primary" type="submit" disabled={isLoading}>
             {isLoading

@@ -1,8 +1,12 @@
 import { useRef, useEffect } from "react";
-import { useParams, useSearchParams, Link } from "react-router";
+import { useParams, useSearchParams, useLocation, Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { PublicReservationSourceSchema, type ReservationSource } from "@mbe/types";
+import {
+  PublicReservationSourceSchema,
+  type ClaimSlotAlertResponse,
+  type ReservationSource,
+} from "@mbe/types";
 import { EmptyState, Button, ContentReveal, Text } from "@mattbutlerengineering/rialto";
 import {
   BookingWidget,
@@ -52,6 +56,10 @@ function PublicBookingPageContent() {
   // time-based waitlist SMS offers link here with `?waitlistClaim=<token>` (#10480);
   // cancellation backfill alerts link here with `?claim=<token>` (#12877).
   const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const claimedSlotAlert =
+    (location.state as { claimedSlotAlert?: ClaimSlotAlertResponse } | null)?.claimedSlotAlert ??
+    undefined;
   const memberToken = searchParams.get("member") || undefined;
   const waitlistClaimToken = searchParams.get("waitlistClaim") || undefined;
   const slotAlertClaimToken = searchParams.get("claim") || undefined;
@@ -59,7 +67,7 @@ function PublicBookingPageContent() {
   const parsedSource = rawSource ? PublicReservationSourceSchema.safeParse(rawSource) : null;
   // Verified token flows take precedence over untrusted ?src= query params (#12879).
   const bookingSource: ReservationSource =
-    waitlistClaimToken || slotAlertClaimToken
+    waitlistClaimToken || slotAlertClaimToken || claimedSlotAlert
       ? "waitlist_backfill"
       : memberToken
         ? "regulars_club"
@@ -291,6 +299,7 @@ function PublicBookingPageContent() {
               waitlistClaimToken={waitlistClaimToken}
               bookingSource={bookingSource}
               slotAlertClaimToken={slotAlertClaimToken}
+              claimedSlotAlert={claimedSlotAlert}
               prefill={prefill}
               onHoldChange={(info) => {
                 activeHoldRef.current = info;

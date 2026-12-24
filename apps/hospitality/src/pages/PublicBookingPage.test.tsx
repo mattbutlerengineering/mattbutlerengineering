@@ -8,6 +8,7 @@ import type { Venue } from "@mbe/types";
 vi.mock("react-router", () => ({
   useParams: vi.fn(),
   useSearchParams: vi.fn(() => [new URLSearchParams()]),
+  useLocation: vi.fn(() => ({ state: null })),
   Link: ({
     to,
     viewTransition,

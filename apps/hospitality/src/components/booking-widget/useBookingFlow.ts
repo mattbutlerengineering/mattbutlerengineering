@@ -15,6 +15,7 @@ import {
   type TimeWaitlistEligibleSlot,
   type TimeWaitlistJoinResult,
   type SlotAlertResponse,
+  type ClaimSlotAlertResponse,
 } from "@mbe/types";
 import { ApiClientError, type ManagedReservation, type PublicTableMapTable } from "@mbe/api-client";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
@@ -1022,6 +1023,8 @@ export interface UseBookingFlowDeps {
   bookingSource?: ReservationSource;
   /** One-shot claim token from a cancellation backfill alert link (`?claim=...`, #12877). */
   slotAlertClaimToken?: string;
+  /** Already-claimed slot alert payload handed off from ManageSlotAlertPage (#13122). */
+  claimedSlotAlert?: ClaimSlotAlertResponse;
 }
 
 export function useBookingFlow({
@@ -1038,6 +1041,7 @@ export function useBookingFlow({
   waitlistClaimToken,
   bookingSource,
   slotAlertClaimToken,
+  claimedSlotAlert,
 }: UseBookingFlowDeps): BookingFlowResult {
   const [flowState, dispatch] = useReducer(
     reducer,
@@ -1835,10 +1839,26 @@ export function useBookingFlow({
     dispatch({ type: "SLOT_ALERT_CREATED", result });
   }, []);
 
+  // Hydrate an already-claimed slot alert handed off from ManageSlotAlertPage (#13122)
+  // without re-calling the non-idempotent claim endpoint.
+  const hydratedClaimAlertIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!claimedSlotAlert) return;
+    if (hydratedClaimAlertIdRef.current === claimedSlotAlert.alertId) return;
+    hydratedClaimAlertIdRef.current = claimedSlotAlert.alertId;
+    api.holds.setSessionId?.(claimedSlotAlert.sessionId);
+    dispatch({
+      type: "SLOT_ALERT_CLAIM_SUCCESS",
+      hold: claimedSlotAlert.hold,
+      slot: { time: claimedSlotAlert.hold.startTime, available: true },
+      expiresAt: claimedSlotAlert.expiresAt,
+    });
+  }, [claimedSlotAlert, api]);
+
   // Hydrate a `?claim=` token from a cancellation backfill alert link once on arrival (#12877).
   const hydratedClaimTokenRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!slotAlertClaimToken || !venueSlug) return;
+    if (claimedSlotAlert || !slotAlertClaimToken || !venueSlug) return;
     if (hydratedClaimTokenRef.current === slotAlertClaimToken) return;
     hydratedClaimTokenRef.current = slotAlertClaimToken;
     void api.publicVenue
@@ -1863,7 +1883,7 @@ export function useBookingFlow({
             : describeApiError(err, i18n.t).detail,
         });
       });
-  }, [slotAlertClaimToken, venueSlug, api, i18n]);
+  }, [claimedSlotAlert, slotAlertClaimToken, venueSlug, api, i18n]);
 
   const setGuestDetails = useCallback((details: GuestDetails) => {
     dispatch({ type: "SET_GUEST_DETAILS", details });

@@ -320,6 +320,11 @@
       "name": "CloseStepTwo shared closure outcomes chunk (#12840; 1.88 kB brotlied measured)",
       "path": "dist/assets/CloseStepTwo-*.js",
       "limit": "2.4 kB"
+    },
+    {
+      "name": "ManageSlotAlertPage lazy chunk (#13122; 2.13 kB brotlied measured)",
+      "path": "dist/assets/ManageSlotAlertPage-*.js",
+      "limit": "3.5 kB"
     }
   ],
   "dependencies": {

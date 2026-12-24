@@ -28,6 +28,7 @@ const { mockGetBySlug, mockManage, mockSearchParams } = vi.hoisted(() => ({
 vi.mock("react-router", () => ({
   useParams: () => ({ venueSlug: "oak" }),
   useSearchParams: () => [mockSearchParams, vi.fn()],
+  useLocation: () => ({ state: null }),
 }));
 vi.mock("../hooks/usePublicApiClient.js", () => ({
   usePublicApiClient: () => ({
@@ -129,6 +130,8 @@ describe.each([
     waitlistAdded: "Agregado a la lista de espera",
     slotAlertSubmit: "Avísame si se libera una mesa",
     slotAlertWindow: "Horario preferido",
+    slotAlertConsent: "Envíame una notificación si se libera una mesa",
+    slotAlertNoGuarantee: /no garantiza una mesa/i,
     tagline: "Reserva tu mesa en línea",
     details: "Detalles de la reserva",
   },
@@ -148,6 +151,8 @@ describe.each([
     waitlistAdded: "Ajouté à la liste d’attente",
     slotAlertSubmit: "M’avertir si une table se libère",
     slotAlertWindow: "Plage horaire préférée",
+    slotAlertConsent: "M’envoyer une notification si une table se libère",
+    slotAlertNoGuarantee: /ne garantit pas de table/i,
     tagline: "Réservez votre table en ligne",
     details: "Détails de la réservation",
   },
@@ -285,6 +290,8 @@ describe.each([
     );
     expect(await screen.findByRole("button", { name: c.slotAlertSubmit })).toBeInTheDocument();
     expect(screen.getByLabelText(c.slotAlertWindow)).toBeInTheDocument();
+    expect(screen.getByText(c.slotAlertConsent)).toBeInTheDocument();
+    expect(screen.getByText(c.slotAlertNoGuarantee)).toBeInTheDocument();
   });
 
   it("translates the public booking page", async () => {

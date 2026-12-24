@@ -57,6 +57,23 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       </Tag>
     );
   },
+  Checkbox: ({ label, checked, onCheckedChange, description, error, required, disabled }: any) => (
+    <div>
+      <label>
+        <input
+          type="checkbox"
+          checked={Boolean(checked)}
+          required={required}
+          disabled={disabled}
+          aria-invalid={error ? true : undefined}
+          onChange={(e) => onCheckedChange?.(e.target.checked)}
+        />
+        {label}
+      </label>
+      {description && <span>{description}</span>}
+      {error && <span data-testid="checkbox-error">{error}</span>}
+    </div>
+  ),
 }));
 
 const mockApi = {
@@ -328,6 +345,7 @@ describe("WaitlistJoinView", () => {
       fireEvent.change(screen.getByTestId("input-email"), {
         target: { value: "alex@example.com" },
       });
+      fireEvent.click(screen.getByRole("checkbox"));
       fireEvent.click(screen.getByRole("button", { name: "Notify me if a table opens" }));
 
       await waitFor(() => {
@@ -340,9 +358,53 @@ describe("WaitlistJoinView", () => {
         partySize: 2,
         guestName: "Alex Rivera",
         guestEmail: "alex@example.com",
-        notificationConsentAt: expect.any(String),
+        notificationConsentAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*(Z|[+-]\d{2}:\d{2})$/),
       });
       expect(mockApi.publicVenue.joinWaitlist).not.toHaveBeenCalled();
+    });
+
+    it("blocks future-date submission with inline validation when notification consent is unchecked", () => {
+      render(<WaitlistJoinView {...FUTURE_PROPS} />);
+
+      const checkbox = screen.getByRole("checkbox") as HTMLInputElement;
+      expect(checkbox.checked).toBe(false);
+      expect(screen.getByText(/does not guarantee a table/i)).toBeDefined();
+
+      fireEvent.change(screen.getByTestId("input-name"), { target: { value: "Alex Rivera" } });
+      fireEvent.change(screen.getByTestId("input-email"), {
+        target: { value: "alex@example.com" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Notify me if a table opens" }));
+
+      expect(screen.getByTestId("checkbox-error")).toBeDefined();
+      expect(checkbox.getAttribute("aria-invalid")).toBe("true");
+      expect(mockApi.publicVenue.createSlotAlert).not.toHaveBeenCalled();
+    });
+
+    it("renders a manage link on inline confirmation when manageToken is returned on 201", async () => {
+      mockApi.publicVenue.createSlotAlert.mockResolvedValueOnce({
+        id: "alert-mgr",
+        date: "2099-07-18",
+        windowStartMin: 1140,
+        windowEndMin: 1260,
+        partySize: 2,
+        status: "WAITING",
+        createdAt: "2026-12-20T00:00:00.000Z",
+        manageToken: "mgr-tok-abc",
+      });
+
+      render(<WaitlistJoinView {...FUTURE_PROPS} />);
+      fireEvent.change(screen.getByTestId("input-name"), { target: { value: "Alex Rivera" } });
+      fireEvent.change(screen.getByTestId("input-email"), {
+        target: { value: "alex@example.com" },
+      });
+      fireEvent.click(screen.getByRole("checkbox"));
+      fireEvent.click(screen.getByRole("button", { name: "Notify me if a table opens" }));
+
+      const link = await screen.findByRole("link", { name: /manage or cancel request/i });
+      expect(link.getAttribute("href")).toContain(
+        "/slot-alerts/manage?venue=test-venue&token=mgr-tok-abc"
+      );
     });
 
     it("allows submitting a future-date alert with phone only and shows inline confirmation if no callback", async () => {
@@ -361,11 +423,13 @@ describe("WaitlistJoinView", () => {
       fireEvent.change(screen.getByTestId("input-phone-(optional)"), {
         target: { value: "+15551234567" },
       });
+      fireEvent.click(screen.getByRole("checkbox"));
       fireEvent.click(screen.getByRole("button", { name: "Notify me if a table opens" }));
 
       await waitFor(() => {
         expect(screen.getByText("You're on the alert list")).toBeDefined();
       });
+      expect(screen.queryByRole("link", { name: /manage or cancel request/i })).toBeNull();
       expect(mockApi.publicVenue.createSlotAlert).toHaveBeenCalledWith("test-venue", {
         date: "2099-07-18",
         windowStartMin: 1140,
@@ -373,13 +437,14 @@ describe("WaitlistJoinView", () => {
         partySize: 2,
         guestName: "Alex Rivera",
         guestPhone: "+15551234567",
-        notificationConsentAt: expect.any(String),
+        notificationConsentAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*(Z|[+-]\d{2}:\d{2})$/),
       });
     });
 
     it("requires at least email or phone before submitting a future-date alert", () => {
       render(<WaitlistJoinView {...FUTURE_PROPS} />);
       fireEvent.change(screen.getByTestId("input-name"), { target: { value: "Alex Rivera" } });
+      fireEvent.click(screen.getByRole("checkbox"));
       fireEvent.click(screen.getByRole("button", { name: "Notify me if a table opens" }));
 
       expect(screen.getByTestId("input-error")).toBeDefined();
@@ -427,6 +492,7 @@ describe("WaitlistJoinView", () => {
       fireEvent.change(screen.getByTestId("input-email"), {
         target: { value: "alex@example.com" },
       });
+      fireEvent.click(screen.getByRole("checkbox"));
 
       const form = container.querySelector("form")!;
       fireEvent.submit(form);

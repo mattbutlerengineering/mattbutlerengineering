@@ -74,3 +74,37 @@
   box-shadow: var(--rialto-shadow-focus);
   border-color: var(--rialto-accent);
 }
+
+.consentField {
+  padding-block: var(--rialto-space-2xs);
+}
+
+.manageLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 44px;
+  padding-inline: var(--rialto-space-md);
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-default);
+  color: var(--rialto-text-primary);
+  font-family: var(--rialto-font-sans);
+  font-size: var(--rialto-text-sm);
+  font-weight: var(--rialto-weight-medium);
+  text-decoration: none;
+  text-align: center;
+  transition:
+    border-color var(--rialto-duration-standard) var(--rialto-ease-precision),
+    color var(--rialto-duration-standard) var(--rialto-ease-precision);
+}
+
+.manageLink:hover {
+  border-color: var(--rialto-accent);
+  color: var(--rialto-accent);
+}
+
+.manageLink:focus-visible {
+  outline: none;
+  box-shadow: var(--rialto-shadow-focus);
+  border-color: var(--rialto-accent);
+}

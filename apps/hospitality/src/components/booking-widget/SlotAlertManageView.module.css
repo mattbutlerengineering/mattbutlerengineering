@@ -1,0 +1,70 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-lg);
+  width: 100%;
+  max-width: 600px;
+}
+
+.cardInset {
+  padding: var(--rialto-space-lg);
+}
+
+.detailsList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-sm);
+}
+
+.detailRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--rialto-space-xs);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-sm);
+}
+
+.searchLink,
+.secondaryLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 44px;
+  padding-inline: var(--rialto-space-md);
+  border-radius: var(--rialto-radius-default);
+  font-family: var(--rialto-font-sans);
+  font-size: var(--rialto-text-sm);
+  font-weight: var(--rialto-weight-medium);
+  text-decoration: none;
+  text-align: center;
+  transition:
+    border-color var(--rialto-duration-standard) var(--rialto-ease-precision),
+    color var(--rialto-duration-standard) var(--rialto-ease-precision);
+}
+
+.searchLink {
+  background: var(--rialto-accent);
+  color: var(--rialto-text-on-accent);
+  border: 1px solid var(--rialto-accent);
+}
+
+.secondaryLink {
+  border: 1px solid var(--rialto-border);
+  color: var(--rialto-text-primary);
+}
+
+.secondaryLink:hover {
+  border-color: var(--rialto-accent);
+  color: var(--rialto-accent);
+}
+
+.searchLink:focus-visible,
+.secondaryLink:focus-visible {
+  outline: none;
+  box-shadow: var(--rialto-shadow-focus);
+}

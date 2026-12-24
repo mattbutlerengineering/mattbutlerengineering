@@ -176,6 +176,11 @@ const ManageReservationPage = lazy(() =>
     default: m.ManageReservationPage,
   }))
 );
+const ManageSlotAlertPage = lazy(() =>
+  import("./pages/ManageSlotAlertPage.js").then((m) => ({
+    default: m.ManageSlotAlertPage,
+  }))
+);
 const ProposalPage = lazy(() =>
   import("./pages/ProposalPage.js").then((m) => ({ default: m.ProposalPage }))
 );
@@ -285,6 +290,17 @@ const router = createBrowserRouter(
         <GuestSurface>
           <Suspense fallback={<LoadingPage />}>
             <ManageReservationPage />
+          </Suspense>
+        </GuestSurface>
+      ),
+    },
+    {
+      path: "slot-alerts/manage",
+      errorElement: <RouteErrorPage />,
+      element: (
+        <GuestSurface>
+          <Suspense fallback={<LoadingPage />}>
+            <ManageSlotAlertPage />
           </Suspense>
         </GuestSurface>
       ),
