@@ -36,12 +36,17 @@ export function startChatRetention(
   repo: ChatConversationRepository = prismaChatConversationRepository,
   everyMs: number = RUN_EVERY_MS
 ): { stop(): void } {
+  let running = false;
   const run = async (): Promise<void> => {
+    if (running) return;
+    running = true;
     try {
       const count = await purgeExpiredChats(repo, new Date());
       if (count > 0) logger.info({ count }, "[chat-retention] expired conversations deleted");
     } catch (error) {
       logger.error({ err: error }, "[chat-retention] purge failed");
+    } finally {
+      running = false;
     }
   };
   const handle = setInterval(() => void run(), everyMs);
