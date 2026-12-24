@@ -411,4 +411,91 @@ describe("Slider", () => {
       ).toHaveNoViolations();
     });
   });
+
+  describe("bounds, step, pointer lifecycle, and disabled guards", () => {
+    it("clamps visual percent to [0%, 100%] for out-of-range values and falls back to 0% when max <= min", () => {
+      const { container, rerender } = render(
+        <Slider aria-label="Degenerate" min={50} max={50} value={50} onChange={vi.fn()} />
+      );
+      const getFill = () => container.querySelector('[style*="width"]') as HTMLElement;
+      expect(getFill().style.width).toBe("0%");
+
+      rerender(<Slider aria-label="Degenerate" min={0} max={100} value={150} onChange={vi.fn()} />);
+      expect(getFill().style.width).toBe("100%");
+
+      rerender(<Slider aria-label="Degenerate" min={0} max={100} value={-20} onChange={vi.fn()} />);
+      expect(getFill().style.width).toBe("0%");
+
+      rerender(
+        <Slider aria-label="Degenerate" min={10} max={100} value={Number.NaN} onChange={vi.fn()} />
+      );
+      expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "10");
+      expect(getFill().style.width).toBe("0%");
+    });
+
+    it("does not overshoot max when (max - min) is not a multiple of step", async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <Slider aria-label="Stepped" min={0} max={8} step={3} value={6} onChange={onChange} />
+      );
+      screen.getByRole("slider").focus();
+      await user.keyboard("{End}");
+      expect(onChange).toHaveBeenCalledWith(8);
+    });
+
+    it("guards non-positive step without emitting NaN", async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <Slider aria-label="Bad step" min={0} max={100} step={0} value={50} onChange={onChange} />
+      );
+      screen.getByRole("slider").focus();
+      await user.keyboard("{End}");
+      expect(onChange).toHaveBeenLastCalledWith(100);
+      await user.keyboard("{ArrowRight}");
+      expect(onChange).toHaveBeenLastCalledWith(50);
+    });
+
+    it("clears dragging state on pointerCancel and lostPointerCapture", () => {
+      const { container } = render(
+        <Slider aria-label="Touch drag" min={0} max={100} defaultValue={50} />
+      );
+      const trackArea = screen.getByRole("slider").parentElement as HTMLElement;
+      trackArea.setPointerCapture = vi.fn();
+      vi.spyOn(trackArea, "getBoundingClientRect").mockReturnValue({
+        left: 0,
+        width: 200,
+        right: 200,
+        top: 0,
+        bottom: 32,
+        height: 32,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      });
+
+      fireEvent.pointerDown(trackArea, { clientX: 100, pointerId: 1 });
+      const knob = container.querySelector("[data-dragging]") as HTMLElement;
+      expect(knob).toHaveAttribute("data-dragging", "true");
+
+      fireEvent.pointerCancel(trackArea, { pointerId: 1 });
+      expect(knob).not.toHaveAttribute("data-dragging");
+
+      fireEvent.pointerDown(trackArea, { clientX: 100, pointerId: 2 });
+      expect(knob).toHaveAttribute("data-dragging", "true");
+
+      fireEvent.lostPointerCapture(trackArea, { pointerId: 2 });
+      expect(knob).not.toHaveAttribute("data-dragging");
+    });
+
+    it("ignores keydown events when disabled", () => {
+      const onChange = vi.fn();
+      render(
+        <Slider aria-label="Locked" min={0} max={100} value={50} disabled onChange={onChange} />
+      );
+      fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowRight" });
+      expect(onChange).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -52,6 +52,7 @@ function clamp(val: number, min: number, max: number) {
 }
 
 function quantize(val: number, min: number, step: number) {
+  if (!Number.isFinite(step) || !(step > 0)) return val;
   return Math.round((val - min) / step) * step + min;
 }
 
@@ -67,7 +68,9 @@ const PAGE_KEY_RANGE_FRACTION = 0.1;
  * the opposite key returns to the value it started from.
  */
 function pageKeyDelta(min: number, max: number, step: number): number {
-  if (!(step > 0) || !(max > min)) return step > 0 ? step : 0;
+  if (!Number.isFinite(step) || !(step > 0) || !Number.isFinite(max - min) || !(max > min)) {
+    return Number.isFinite(step) && step > 0 ? step : 0;
+  }
   const steps = Math.max(1, Math.round(((max - min) * PAGE_KEY_RANGE_FRACTION) / step));
   return steps * step;
 }
@@ -106,8 +109,11 @@ export const Slider = forwardRef<HTMLDivElement, SliderProps>(
     const dir = useDirection(trackRef);
 
     const isControlled = controlledValue !== undefined;
-    const currentValue = isControlled ? controlledValue : internalValue;
-    const percent = ((currentValue - min) / (max - min)) * 100;
+    const rawValue = isControlled ? controlledValue : internalValue;
+    const currentValue = Number.isFinite(rawValue) ? rawValue : min;
+    const range = max - min;
+    const percent =
+      Number.isFinite(range) && range > 0 ? clamp(((currentValue - min) / range) * 100, 0, 100) : 0;
 
     // The knob rides a full-width overlay translated by a percentage translateX,
     // keeping the motion on the compositor (no `left` reflow) and needing no
@@ -123,7 +129,10 @@ export const Slider = forwardRef<HTMLDivElement, SliderProps>(
 
     const setValue = useCallback(
       (raw: number) => {
-        const quantized = quantize(clamp(raw, min, max), min, step);
+        if (!Number.isFinite(raw)) return;
+        const upper = max >= min ? max : min;
+        const clamped = clamp(raw, min, upper);
+        const quantized = clamp(quantize(clamped, min, step), min, upper);
         // Round to avoid floating point artifacts
         const rounded = Math.round(quantized * 1e10) / 1e10;
         if (!isControlled) setInternalValue(rounded);
@@ -149,7 +158,7 @@ export const Slider = forwardRef<HTMLDivElement, SliderProps>(
       (e: React.PointerEvent) => {
         if (disabled) return;
         e.preventDefault();
-        (e.target as HTMLElement).setPointerCapture(e.pointerId);
+        (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
         setDragging(true);
         setValue(getValueFromPointer(e.clientX));
       },
@@ -158,10 +167,10 @@ export const Slider = forwardRef<HTMLDivElement, SliderProps>(
 
     const handlePointerMove = useCallback(
       (e: React.PointerEvent) => {
-        if (!dragging) return;
+        if (disabled || !dragging) return;
         setValue(getValueFromPointer(e.clientX));
       },
-      [dragging, setValue, getValueFromPointer]
+      [disabled, dragging, setValue, getValueFromPointer]
     );
 
     const handlePointerUp = useCallback(() => {
@@ -170,7 +179,9 @@ export const Slider = forwardRef<HTMLDivElement, SliderProps>(
 
     const handleKeyDown = useCallback(
       (e: React.KeyboardEvent) => {
-        const horizontalStep = dir === "rtl" ? -step : step;
+        if (disabled) return;
+        const effectiveStep = Number.isFinite(step) && step > 0 ? step : 0;
+        const horizontalStep = dir === "rtl" ? -effectiveStep : effectiveStep;
         let newVal: number;
         switch (e.key) {
           case "ArrowRight":
@@ -183,11 +194,11 @@ export const Slider = forwardRef<HTMLDivElement, SliderProps>(
             break;
           case "ArrowUp":
             e.preventDefault();
-            newVal = currentValue + step;
+            newVal = currentValue + effectiveStep;
             break;
           case "ArrowDown":
             e.preventDefault();
-            newVal = currentValue - step;
+            newVal = currentValue - effectiveStep;
             break;
           case "Home":
             e.preventDefault();
@@ -210,7 +221,7 @@ export const Slider = forwardRef<HTMLDivElement, SliderProps>(
         }
         setValue(newVal);
       },
-      [currentValue, step, min, max, setValue, dir]
+      [disabled, currentValue, step, min, max, setValue, dir]
     );
 
     return (
@@ -243,6 +254,8 @@ export const Slider = forwardRef<HTMLDivElement, SliderProps>(
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            onLostPointerCapture={handlePointerUp}
           >
             <div className={styles.track}>
               <div className={styles.fill} style={{ width: `${percent}%` }} />
