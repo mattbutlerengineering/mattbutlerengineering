@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Badge, Button, Card, Heading, Spinner, Text } from "@mattbutlerengineering/rialto";
+import { clampPercent } from "../utils/formatters.js";
 import styles from "./AcmmPage.module.css";
 import { DashboardPurpose } from "../components/DashboardPurpose";
 
@@ -75,7 +76,7 @@ function formatGateNumber(n: number): string {
 }
 
 function EvalsSummary({ behavioral }: { behavioral: RepoEntry["behavioral"] }) {
-  if (behavioral.evalsStale) {
+  if (behavioral.evalsStale || behavioral.evalPassRate === null) {
     return (
       <Text>
         Agent evals: not measured{" "}
@@ -88,7 +89,7 @@ function EvalsSummary({ behavioral }: { behavioral: RepoEntry["behavioral"] }) {
     : "";
   return (
     <Text>
-      Agent evals: {formatPercent(behavioral.evalPassRate ?? 0)} pass{measured}
+      Agent evals: {formatPercent(behavioral.evalPassRate)} pass{measured}
     </Text>
   );
 }
@@ -189,7 +190,7 @@ export function AcmmPage() {
           <div className={styles.progressTrack}>
             <div
               className={styles.progressFill}
-              style={{ width: `${repo.summary.coverage * 100}%` }}
+              style={{ width: `${clampPercent(repo.summary.coverage * 100)}%` }}
             />
           </div>
         </div>
