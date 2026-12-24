@@ -28,8 +28,8 @@ import {
   PublicMemberStatusSchema,
   EventRequestResultSchema,
   SlotAlertResponseSchema,
-  SlotAlertStatusViewSchema,
   ClaimSlotAlertResponseSchema,
+  slotAlertEndpoints,
 } from "@mbe/types";
 import { z } from "zod";
 import type { ApiClient } from "./client.js";
@@ -173,40 +173,30 @@ export class PublicVenueClient {
 
   /** Read a slot alert's non-PII status using its signed manage token (#13122, #13626). */
   async slotAlertStatus(slug: string, manageToken: string): Promise<SlotAlertStatusView> {
-    const response = await this.client.request(
-      `/public/v1/venues/${slug}/slot-alerts/status`,
-      {
-        method: "GET",
-        headers: { Authorization: `Bearer ${manageToken}` },
-      },
-      z.object({ data: SlotAlertStatusViewSchema })
+    const response = await this.client.call(
+      slotAlertEndpoints.status,
+      { params: { slug }, query: {} },
+      { headers: { Authorization: `Bearer ${manageToken}` } }
     );
     return response.data;
   }
 
   /** Decline an offered slot alert using its signed manage token and cascade the slot (#13122, #13626). */
   async declineSlotAlert(slug: string, manageToken: string): Promise<SlotAlertStatusView> {
-    const response = await this.client.request(
-      `/public/v1/venues/${slug}/slot-alerts/decline`,
-      {
-        method: "POST",
-        body: JSON.stringify({}),
-        headers: { Authorization: `Bearer ${manageToken}` },
-      },
-      z.object({ data: SlotAlertStatusViewSchema })
+    const response = await this.client.call(
+      slotAlertEndpoints.decline,
+      { params: { slug }, body: {} },
+      { headers: { Authorization: `Bearer ${manageToken}` } }
     );
     return response.data;
   }
 
   /** Cancel a slot alert using its signed manage token (#13122, #13626). */
   async cancelSlotAlert(slug: string, manageToken: string): Promise<SlotAlertStatusView> {
-    const response = await this.client.request(
-      `/public/v1/venues/${slug}/slot-alerts/cancel`,
-      {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${manageToken}` },
-      },
-      z.object({ data: SlotAlertStatusViewSchema })
+    const response = await this.client.call(
+      slotAlertEndpoints.cancel,
+      { params: { slug }, query: {} },
+      { headers: { Authorization: `Bearer ${manageToken}` } }
     );
     return response.data;
   }
