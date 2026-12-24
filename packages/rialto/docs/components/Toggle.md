@@ -12,7 +12,7 @@ Label names the setting, not the action: `Online booking`, not `Turn on online b
 
 ## States
 
-Default, hover (unchecked track only), focus, on, off, disabled (`disabledReason` shows a lock and a tooltip). No loading or error state; the caller disables it while saving.
+Default, hover (unchecked track only), focus, on, off, error (`error` plus `hint`, or `aria-invalid`), disabled (`disabledReason` shows a lock and a tooltip). No loading state; the caller disables it while saving.
 
 ## Accessibility
 
@@ -20,6 +20,7 @@ Default, hover (unchecked track only), focus, on, off, disabled (`disabledReason
 - `label` is the accessible name. Without `label` the switch has no name unless you pass `aria-label` (it is forwarded to the input).
 - Keyboard (from JSDoc): Space turns it on or off.
 - `aria-checked` mirrors the switch state in both controlled and uncontrolled modes.
+- `hint` and `error` wire `aria-invalid`, `aria-describedby` (merging any external `aria-describedby`), and `role="alert"` announcements via `useField`.
 - The knob moves toward the end edge, and flips in right-to-left layouts.
 - Reduced motion: the knob follows the motion preset spring.
 - Announcements: none beyond the native switch state change.
@@ -38,5 +39,4 @@ Track is 44px by 24px. Keep the label to the right. Use `onCheckedChange` for th
 
 ## Gaps
 
-- No error or `aria-invalid` styling; a failed save must be shown by the caller with an [Alert](Alert.md).
-- No `aria-describedby` or hint slot.
+None found.
