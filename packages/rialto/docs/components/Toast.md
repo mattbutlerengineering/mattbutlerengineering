@@ -12,7 +12,7 @@ One sentence, past tense, 60 characters or fewer ([component text](../content/co
 
 ## States
 
-Variants `default`, `success`, `error`, `accent`. `default` shows no icon. `duration` is in milliseconds: it defaults to 4000, and `0` keeps the toast until it is dismissed. While a duration runs, a countdown bar shrinks along the bottom edge. Loading and empty do not apply.
+Variants `default`, `success`, `error`, `accent`. `default` shows no icon. `duration` is in milliseconds: it defaults to 4000 (8000 for `error`), and `0` keeps the toast until it is dismissed. While a duration runs, a countdown bar shrinks along the bottom edge. Loading and empty do not apply.
 
 ## Accessibility
 
@@ -37,6 +37,6 @@ Variants `default`, `success`, `error`, `accent`. `default` shows no icon. `dura
 
 ## Gaps
 
-- `error` toasts auto-dismiss after the same 4000 ms unless the caller passes a longer `duration`.
+None found.
 
 Decision: [ADR-057](../../../../docs/adr/ADR-057-loading-success-and-failure-have-one-pattern-each.md) sets how loading, success and failure show.

@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 import { cn } from "../../utils/class-composer";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
-import type { ToastData, ToastVariant } from "./ToastContext";
+import { resolveToastDuration, type ToastData, type ToastVariant } from "./ToastContext";
 import styles from "./Toast.module.css";
 
 function ToastIcon({ variant }: { variant: ToastVariant }) {
@@ -17,6 +17,8 @@ function ToastIcon({ variant }: { variant: ToastVariant }) {
         strokeWidth="1.5"
         strokeLinecap="round"
         strokeLinejoin="round"
+        aria-hidden="true"
+        focusable="false"
       >
         <circle cx="9" cy="9" r="7" />
         <path d="M6 9l2 2 4-4" />
@@ -32,6 +34,8 @@ function ToastIcon({ variant }: { variant: ToastVariant }) {
         stroke="currentColor"
         strokeWidth="1.5"
         strokeLinecap="round"
+        aria-hidden="true"
+        focusable="false"
       >
         <circle cx="9" cy="9" r="7" />
         <path d="M6 6l6 6M12 6l-6 6" />
@@ -48,6 +52,8 @@ function ToastIcon({ variant }: { variant: ToastVariant }) {
         strokeWidth="1.5"
         strokeLinecap="round"
         strokeLinejoin="round"
+        aria-hidden="true"
+        focusable="false"
       >
         <circle cx="9" cy="9" r="7" />
         <path d="M9 5v3M9 11v1" />
@@ -71,7 +77,7 @@ function ToastItem({
   const { messages } = useRialtoLocale();
   const motionPreset = useMotionPreset();
   const shouldReduceMotion = motionPreset.reduced;
-  const duration = t.duration ?? 4000;
+  const duration = resolveToastDuration(t.variant, t.duration);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const paused = hovered || focused;
@@ -135,6 +141,8 @@ function ToastItem({
           stroke="currentColor"
           strokeWidth="1.5"
           strokeLinecap="round"
+          aria-hidden="true"
+          focusable="false"
         >
           <path d="M1 1l8 8M9 1l-8 8" />
         </svg>

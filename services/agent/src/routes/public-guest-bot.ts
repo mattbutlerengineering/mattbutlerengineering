@@ -35,6 +35,7 @@ import {
   type VenueKnowledgeRepository,
 } from "../services/venue-knowledge.js";
 import { genLanguageModel, genProviderOptions } from "./gen-provider.js";
+import { localTimeIn, todayIn } from "./gen-tool-support.js";
 import { agentApiOrigin } from "./venue-access.js";
 
 /** Narrow prefix excluded from JWT auth in `app.ts` (derived from internal endpoint path). */
@@ -130,7 +131,6 @@ const DIETARY_KEYWORDS = [
   "nuts",
   "crustacean",
   "sulfite",
-  "msg",
   "vegan",
   "vegetarian",
   "peanut",
@@ -145,11 +145,32 @@ const DIETARY_KEYWORDS = [
   "kosher",
   "halal",
   "dietary",
+  "intoler",
+  "allergi",
+  "celia",
   "sin gluten",
   "alerg",
+  "cacahuate",
+  "cacahuete",
+  "nuez",
+  "nueces",
+  "marisco",
+  "huevo",
+  "lacteo",
+  "soya",
+  "trigo",
   "sans gluten",
-  "allergè",
+  "allerge",
+  "noix",
+  "arachide",
+  "fruits de mer",
+  "oeuf",
+  "soja",
+  "vegetalien",
 ] as const;
+
+/** Short words that also appear inside unrelated words (e.g. "ble" inside "table"). */
+const DIETARY_WORD_PATTERNS: readonly RegExp[] = [/\bble\b/, /\bmani\b/, /\blait\b/, /\bmsg\b/];
 
 export interface PublicAvailabilitySlot {
   readonly time: string;
@@ -190,9 +211,21 @@ export interface PublicGuestBotDeps {
   readonly generateTextFn?: PublicGuestBotGenerateFn;
 }
 
+function normalizeDietaryText(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .replaceAll("œ", "oe")
+    .replaceAll("æ", "ae");
+}
+
 function mentionsDietaryTopic(text: string): boolean {
-  const lower = text.toLowerCase();
-  return DIETARY_KEYWORDS.some((kw) => lower.includes(kw));
+  const normalized = normalizeDietaryText(text);
+  return (
+    DIETARY_KEYWORDS.some((kw) => normalized.includes(kw)) ||
+    DIETARY_WORD_PATTERNS.some((re) => re.test(normalized))
+  );
 }
 
 function formatSlotLabel(
@@ -334,10 +367,32 @@ async function defaultFetchPublicMenus(slug: string): Promise<PublicMenuDetail[]
   });
 }
 
-function buildGuestSystemPrompt(venueName: string, timeZone: string, locale?: string): string {
+function withLocalSlotTime(
+  slot: PublicAvailabilitySlot,
+  timeZone: string
+): PublicAvailabilitySlot & { readonly localTime?: string } {
+  const localTime = localTimeIn(slot.time, timeZone);
+  return localTime ? { ...slot, localTime } : slot;
+}
+
+function buildGuestSystemPrompt(
+  venueName: string,
+  timeZone: string,
+  locale?: string,
+  now: Date = new Date()
+): string {
+  let dateLine = `Venue timezone: ${timeZone}.`;
+  try {
+    const weekday = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "long" }).format(now);
+    const today = todayIn(timeZone, now);
+    dateLine = `Today is ${weekday}, ${today} (${timeZone}). Resolve "tonight", "tomorrow", and weekday names against this date, and pass dates to tools as YYYY-MM-DD.`;
+  } catch (err) {
+    // Only fall back when upstream venue timezone is unrecognized by Intl.
+    if (!(err instanceof RangeError)) throw err;
+  }
   return [
     `You are the read-only Guest Concierge for ${venueName}.`,
-    `Venue timezone: ${timeZone}.`,
+    dateLine,
     locale ? `Reply in ${locale}.` : "",
     "Rules:",
     "- You are strictly read-only: you cannot create, modify, or cancel reservations, holds, or payments.",
@@ -607,8 +662,12 @@ export const publicGuestBotRoutes: FastifyPluginAsync<PublicGuestBotDeps> = asyn
             const fenced = mcpResult({
               date,
               partySize,
-              slots: openSlots,
-              ...(openOffers.length > 0 ? { offers: openOffers } : {}),
+              slots: openSlots.map((slot) => withLocalSlotTime(slot, venue.ianaTimezone)),
+              ...(openOffers.length > 0
+                ? {
+                    offers: openOffers.map((slot) => withLocalSlotTime(slot, venue.ianaTimezone)),
+                  }
+                : {}),
               ...(avail.closure !== undefined ? { closure: avail.closure } : {}),
               ...(avail.bookingPaused !== undefined ? { bookingPaused: avail.bookingPaused } : {}),
               ...(avail.waitlistTimes && avail.waitlistTimes.length > 0

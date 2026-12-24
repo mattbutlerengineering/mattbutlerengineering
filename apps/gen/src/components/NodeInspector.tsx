@@ -25,8 +25,8 @@ function typeDelta(change: SpecDiff): { added: string[]; removed: string[] } {
   const before = new Set(specStats(change.before)?.componentTypes ?? []);
   const after = new Set(specStats(change.after)?.componentTypes ?? []);
   return {
-    added: [...after].filter((type) => !before.has(type)),
-    removed: [...before].filter((type) => !after.has(type)),
+    added: [...after].filter((type) => !before.has(type)).sort(),
+    removed: [...before].filter((type) => !after.has(type)).sort(),
   };
 }
 
@@ -39,7 +39,11 @@ export function NodeInspector({
   isBusy = false,
   change = null,
 }: NodeInspectorProps) {
-  const [instruction, setInstruction] = useState("");
+  const [instructionState, setInstructionState] = useState({ key: selectedKey, text: "" });
+  if (instructionState.key !== selectedKey) {
+    setInstructionState({ key: selectedKey, text: "" });
+  }
+  const instruction = instructionState.key === selectedKey ? instructionState.text : "";
   const element = spec.elements[selectedKey];
   if (!element) return null;
 
@@ -49,7 +53,7 @@ export function NodeInspector({
   const ancestors = ancestorChain(spec, selectedKey);
   const childCount = element.children?.length ?? 0;
   const subtreeSize = subtreeKeys(spec, selectedKey).length;
-  const delta = change ? typeDelta(change) : null;
+  const delta = change && change.path === selectedKey ? typeDelta(change) : null;
 
   return (
     <aside className={styles.panel} aria-label="Selected component">
@@ -79,12 +83,12 @@ export function NodeInspector({
       </Text>
       {delta && delta.added.length > 0 && (
         <Text variant="caption" color="secondary">
-          {`Added: ${delta.added.sort().join(", ")}`}
+          {`Added: ${delta.added.join(", ")}`}
         </Text>
       )}
       {delta && delta.removed.length > 0 && (
         <Text variant="caption" color="secondary">
-          {`Removed: ${delta.removed.sort().join(", ")}`}
+          {`Removed: ${delta.removed.join(", ")}`}
         </Text>
       )}
       {onRefineNode && (
@@ -95,7 +99,7 @@ export function NodeInspector({
             const trimmed = instruction.trim();
             if (!trimmed || isBusy) return;
             onRefineNode(selectedKey, trimmed);
-            setInstruction("");
+            setInstructionState({ key: selectedKey, text: "" });
           }}
         >
           <Input
@@ -103,7 +107,9 @@ export function NodeInspector({
             placeholder="e.g. make this a 3-column grid"
             value={instruction}
             disabled={isBusy}
-            onChange={(event) => setInstruction(event.target.value)}
+            onChange={(event) =>
+              setInstructionState({ key: selectedKey, text: event.target.value })
+            }
           />
           <Button type="submit" size="sm" disabled={isBusy || instruction.trim() === ""}>
             Refine

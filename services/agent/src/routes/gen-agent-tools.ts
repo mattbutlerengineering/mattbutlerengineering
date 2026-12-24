@@ -246,7 +246,13 @@ export function localToInstant(
       return shown - Math.floor(instant / 60000) * 60000;
     };
     const first = wall - offsetAt(wall);
-    return new Date(wall - offsetAt(first)).toISOString();
+    const resolved = wall - offsetAt(first);
+    // Reject nonexistent DST spring-forward gap times (e.g. 02:30 jumping to 03:00):
+    // round-tripping the resolved instant back to local wall time must match input.
+    if (wall - offsetAt(resolved) !== resolved) {
+      return undefined;
+    }
+    return new Date(resolved).toISOString();
   } catch {
     return undefined; // unknown time zone (RangeError)
   }
@@ -908,7 +914,11 @@ export function createAgentTools(
           async (steps) => {
             if (!venueId) return NO_VENUE;
             log.info({ venueId, tableRef, newStatus }, "update_table_status tool called");
-            const tablesResult = await api.tables.list({ venueId, limit: TABLES_LIMIT });
+            const tablesResult = await api.tables.list({
+              venueId,
+              limit: TABLES_LIMIT,
+              activeOnly: true,
+            });
             const resolved = resolveTable(tablesResult.data, tableRef);
             if ("error" in resolved) return resolved;
             const { table } = resolved;

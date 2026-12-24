@@ -66,7 +66,11 @@ describe("namedTableIds", () => {
       ids: ["t-1", "t-2"],
       names: ["Patio 2", "7"],
     });
-    expect(api.tables.list).toHaveBeenCalledWith({ venueId: "venue-1", limit: 100 });
+    expect(api.tables.list).toHaveBeenCalledWith({
+      venueId: "venue-1",
+      limit: 100,
+      activeOnly: true,
+    });
   });
 
   it("surfaces an unresolved table as an error, with no changes made", async () => {

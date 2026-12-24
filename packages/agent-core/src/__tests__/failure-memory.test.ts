@@ -80,6 +80,16 @@ describe("recordFailure", () => {
     expect(written.records).toHaveLength(100);
     expect(written.records[99].taskDescription).toBe("Fix the login button styling");
   });
+
+  it("recovers cleanly when the existing file contains malformed JSON shape", async () => {
+    vi.mocked(readFile).mockResolvedValue("{}");
+
+    await recordFailure("/repo", SAMPLE_RECORD);
+
+    const written = JSON.parse(vi.mocked(writeFile).mock.calls[0]![1] as string);
+    expect(written.records).toHaveLength(1);
+    expect(written.records[0].taskDescription).toBe("Fix the login button styling");
+  });
 });
 
 describe("queryPastFailures", () => {
@@ -173,6 +183,27 @@ describe("loadMemory", () => {
     expect(memory.records).toHaveLength(1);
     expect(memory.records[0]!.taskDescription).toBe("Fix the login button styling");
   });
+
+  it.each(["null", "{}", "[]", '{"records":"invalid"}'])(
+    "returns empty memory when file contains %s",
+    async (raw) => {
+      vi.mocked(readFile).mockResolvedValue(raw);
+
+      const memory = await loadMemory("/repo");
+
+      expect(memory.records).toEqual([]);
+    }
+  );
+
+  it("filters malformed entries from persisted records", async () => {
+    vi.mocked(readFile).mockResolvedValue(
+      JSON.stringify({ records: [null, { taskDescription: 123 }, SAMPLE_RECORD] })
+    );
+
+    const memory = await loadMemory("/repo");
+
+    expect(memory.records).toEqual([SAMPLE_RECORD]);
+  });
 });
 
 describe("inferPreventionTactic", () => {
@@ -195,6 +226,41 @@ describe("inferPreventionTactic", () => {
       approach: "direct deploy",
     };
     expect(inferPreventionTactic(failure)).toBe("check_auth");
+  });
+
+  it("matches permission and context window errors case-insensitively", () => {
+    expect(
+      inferPreventionTactic({
+        taskDescription: "Deploy",
+        timestamp: "2026-03-29T10:00:00Z",
+        errors: ["Permission denied"],
+        approach: "direct",
+      })
+    ).toBe("check_auth");
+    expect(
+      inferPreventionTactic({
+        taskDescription: "Call API",
+        timestamp: "2026-03-29T10:00:00Z",
+        errors: ["Unauthorized request"],
+        approach: "direct",
+      })
+    ).toBe("check_auth");
+    expect(
+      inferPreventionTactic({
+        taskDescription: "Run prompt",
+        timestamp: "2026-03-29T10:00:00Z",
+        errors: ["Token limit exceeded"],
+        approach: "single",
+      })
+    ).toBe("use_sonnet");
+    expect(
+      inferPreventionTactic({
+        taskDescription: "Run prompt",
+        timestamp: "2026-03-29T10:00:00Z",
+        errors: ["context window exceeded"],
+        approach: "single",
+      })
+    ).toBe("use_sonnet");
   });
 
   it("returns break_into_steps for repeated errors", () => {

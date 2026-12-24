@@ -106,23 +106,38 @@ function extractObservationFingerprint(message: SDKMessage): string | null {
 
   const userMsg = message as {
     tool_use_result?: unknown;
-    message: { content: unknown };
+    message?: { content?: unknown };
   };
 
-  if (userMsg.tool_use_result !== undefined) {
-    return `obs:${normalizeOutput(JSON.stringify(userMsg.tool_use_result))}`;
-  }
+  const raw =
+    userMsg.tool_use_result !== undefined ? userMsg.tool_use_result : userMsg.message?.content;
+  const serialized = JSON.stringify(raw);
+  if (serialized === undefined) return null;
 
-  return `obs:${normalizeOutput(JSON.stringify(userMsg.message.content))}`;
+  return `obs:${normalizeOutput(serialized)}`;
 }
 
 function isErrorObservation(message: SDKMessage): boolean {
   if (message.type !== "user") return false;
 
-  const content = JSON.stringify((message as { message: { content: unknown } }).message.content);
+  const rawContent = (message as { message?: { content?: unknown } }).message?.content;
+  if (
+    Array.isArray(rawContent) &&
+    rawContent.some(
+      (block) =>
+        typeof block === "object" &&
+        block !== null &&
+        (block as { is_error?: unknown }).is_error === true
+    )
+  ) {
+    return true;
+  }
+
+  const content = JSON.stringify(rawContent);
+  if (content === undefined) return false;
 
   return (
-    content.includes("is_error") ||
+    /"is_error"\s*:\s*true/.test(content) ||
     content.includes('"error"') ||
     content.includes("Error:") ||
     content.includes("ENOENT") ||

@@ -176,4 +176,24 @@ describe("parseDiff", () => {
     // Header-inclusive: same 2 content lines + the "---"/"+++" header lines.
     expect(result.totalChangedLines).toBe(4);
   });
+
+  it("does not shift added line numbers on '\\ No newline at end of file' markers", () => {
+    const diff = [
+      "diff --git a/src/app.ts b/src/app.ts",
+      "--- a/src/app.ts",
+      "+++ b/src/app.ts",
+      "@@ -1,1 +1,2 @@",
+      "-old line",
+      "\\ No newline at end of file",
+      "+new line",
+      "+second line",
+    ].join("\n");
+
+    const result = parseDiff(diff);
+
+    expect(result.files[0]!.addedLines).toEqual([
+      { line: 1, content: "new line" },
+      { line: 2, content: "second line" },
+    ]);
+  });
 });

@@ -265,4 +265,140 @@ describe("QuickJsSandboxRunner", () => {
     expect(third.value).toBe(99);
     expect(calls).toBe(2);
   });
+
+  it("prevents a new caller from barging past a woken waiter and exceeding maxConcurrent", async () => {
+    const { getQuickJS } = await import("quickjs-emscripten");
+    const cachedModule = await getQuickJS();
+    let active = 0;
+    let maxActive = 0;
+    let releaseFirstHost!: () => void;
+    const firstHostGate = new Promise<void>((resolve) => {
+      releaseFirstHost = resolve;
+    });
+    let releaseBAndC!: () => void;
+    const bAndCGate = new Promise<void>((resolve) => {
+      releaseBAndC = resolve;
+    });
+    let pC: Promise<Awaited<ReturnType<typeof bargingRunner.run>>> | undefined;
+    let cScheduled!: () => void;
+    const cStarted = new Promise<void>((resolve) => {
+      cScheduled = resolve;
+    });
+    let loadCount = 0;
+
+    const bargingRunner = new QuickJsSandboxRunner({
+      maxConcurrent: 1,
+      loadModule: async () => {
+        loadCount += 1;
+        const idx = loadCount;
+        active += 1;
+        if (active > maxActive) maxActive = active;
+        if (idx >= 2) {
+          await bAndCGate;
+        }
+        return {
+          ...cachedModule,
+          newRuntime: () => {
+            const rt = cachedModule.newRuntime();
+            const originalDispose = rt.dispose.bind(rt);
+            rt.dispose = () => {
+              active -= 1;
+              if (idx === 1) {
+                // Runs inside finally right before semaphore.release():
+                // C's microtask executes strictly ahead of woken waiter B's resumption.
+                queueMicrotask(() => {
+                  pC = bargingRunner.run("return 'C';");
+                  cScheduled();
+                });
+              }
+              return originalDispose();
+            };
+            return rt;
+          },
+        } as never;
+      },
+    });
+
+    const pA = bargingRunner.run("return await host.wait();", {
+      globals: {
+        host: {
+          wait: async () => {
+            await firstHostGate;
+            return "A";
+          },
+        },
+      },
+    });
+
+    // Queue B behind A (A holds the single slot).
+    const queueSettleMs = 10;
+    const overlapWindowMs = 20;
+    const pB = bargingRunner.run("return 'B';");
+    await new Promise((resolve) => setTimeout(resolve, queueSettleMs));
+
+    releaseFirstHost();
+    await cStarted;
+    await new Promise((resolve) => setTimeout(resolve, overlapWindowMs));
+    releaseBAndC();
+
+    const [resA, resB] = await Promise.all([pA, pB]);
+    const resC = await pC!;
+    expect(resA).toMatchObject({ ok: true, value: "A" });
+    expect(resB).toMatchObject({ ok: true, value: "B" });
+    expect(resC).toMatchObject({ ok: true, value: "C" });
+    expect(maxActive).toBe(1);
+  });
+
+  it("aborts a queued caller immediately without leaking a semaphore slot", async () => {
+    const { getQuickJS } = await import("quickjs-emscripten");
+    const cachedModule = await getQuickJS();
+    let releaseFirst!: () => void;
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    let firstEntered!: () => void;
+    const firstStarted = new Promise<void>((resolve) => {
+      firstEntered = resolve;
+    });
+    const abortRunner = new QuickJsSandboxRunner({
+      maxConcurrent: 1,
+      loadModule: async () => cachedModule,
+    });
+
+    const pA = abortRunner.run("return await host.wait();", {
+      globals: {
+        host: {
+          wait: async () => {
+            firstEntered();
+            await firstGate;
+            return "A";
+          },
+        },
+      },
+    });
+    await firstStarted;
+
+    const controllerB = new AbortController();
+    const pB = abortRunner.run("return 'B';", { signal: controllerB.signal });
+    await Promise.resolve();
+    controllerB.abort();
+
+    const abortCheckMs = 50;
+    const outcomeB = await Promise.race([
+      pB,
+      new Promise<"still_waiting">((resolve) =>
+        setTimeout(() => resolve("still_waiting"), abortCheckMs)
+      ),
+    ]);
+    expect(outcomeB).not.toBe("still_waiting");
+    expect(outcomeB).toMatchObject({ ok: false, error: { code: "aborted" } });
+
+    releaseFirst();
+    const outcomeA = await pA;
+    expect(outcomeA).toMatchObject({ ok: true, value: "A" });
+
+    // Slot was not leaked: a follow-up call still runs.
+    const outcomeC = await abortRunner.run("return 'C';");
+    expect(outcomeC).toMatchObject({ ok: true, value: "C" });
+  });
 });
