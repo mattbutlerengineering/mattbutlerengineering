@@ -35,6 +35,7 @@ import {
 } from "../../components/Chalkboard/Chalkboard";
 import { ChatPanel } from "../../components/ChatPanel/ChatPanel";
 import { AgentActivity } from "../../components/AgentActivity/AgentActivity";
+import { AgentMark } from "../../components/AgentMark/AgentMark";
 import { PlanPreview } from "../../components/PlanPreview/PlanPreview";
 import { ContextChip } from "../../components/ContextChip/ContextChip";
 import { UndoToast } from "../../components/UndoToast/UndoToast";
@@ -159,6 +160,7 @@ export interface ComponentFixture {
 export type BarrelExportName =
   | "Accordion"
   | "AgentActivity"
+  | "AgentMark"
   | "PlanPreview"
   | "Alert"
   | "AppBar"
@@ -451,6 +453,10 @@ export const COMPONENT_FIXTURES: Record<string, ComponentFixture> = {
 
   AgentLabel: {
     element: <AgentLabel did="Moved the party to table 4" dataUsed={["Floor plan"]} />,
+  },
+
+  AgentMark: {
+    element: <AgentMark state="idle" />,
   },
 
   Chalkboard: {
