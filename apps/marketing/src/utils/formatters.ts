@@ -75,11 +75,17 @@ export function endpointVariant(status: string): "success" | "warning" | "error"
 
 // --- Number / date formatters ---
 
+function parseValidDate(iso: string): Date | null {
+  const date = new Date(iso);
+  return Number.isFinite(date.getTime()) ? date : null;
+}
+
 /**
  * Format a whole-number percentage (0–100 input).
  * e.g. formatPercent(95.5) → "95.5%"
  */
 export function formatPercent(value: number): string {
+  if (!Number.isFinite(value)) return "—";
   const rounded = Math.round(value * 10) / 10;
   return `${rounded}%`;
 }
@@ -98,6 +104,7 @@ export function clampPercent(value: number): number {
  * e.g. formatRatio(0.951) → "95.1%"
  */
 export function formatRatio(value: number): string {
+  if (!Number.isFinite(value)) return "—";
   return `${(value * 100).toFixed(1)}%`;
 }
 
@@ -106,6 +113,7 @@ export function formatRatio(value: number): string {
  * e.g. formatWallClock(5) → "5 hours", formatWallClock(48) → "2 days"
  */
 export function formatWallClock(hours: number): string {
+  if (!Number.isFinite(hours)) return "—";
   if (hours < 24) {
     const h = Math.max(1, Math.round(hours));
     return `${h} ${h === 1 ? "hour" : "hours"}`;
@@ -115,7 +123,9 @@ export function formatWallClock(hours: number): string {
 }
 
 export function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", {
+  const date = parseValidDate(iso);
+  if (!date) return "Unknown";
+  return date.toLocaleDateString("en-US", {
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -130,17 +140,21 @@ export function formatDate(iso: string): string {
  * for every viewer west of GMT.
  */
 export function formatMeasuredAt(iso: string): string {
+  const date = parseValidDate(iso);
+  if (!date) return "Unknown";
   return new Intl.DateTimeFormat("en-US", {
     year: "numeric",
     month: "long",
     day: "numeric",
     timeZone: "UTC",
-  }).format(new Date(iso));
+  }).format(date);
 }
 
 export function formatTimestamp(value: string | null | undefined): string {
   if (value == null) return "Never";
-  return new Date(value).toLocaleDateString("en-US", {
+  const date = parseValidDate(value);
+  if (!date) return "Unknown";
+  return date.toLocaleDateString("en-US", {
     year: "numeric",
     month: "long",
     day: "numeric",
@@ -153,6 +167,8 @@ export function formatTimestamp(value: string | null | undefined): string {
  */
 export function formatTimestampWithZone(value: string | null | undefined): string {
   if (value == null) return "Never";
+  const date = parseValidDate(value);
+  if (!date) return "Unknown";
   return new Intl.DateTimeFormat("en-US", {
     timeZone: "UTC",
     year: "numeric",
@@ -161,7 +177,7 @@ export function formatTimestampWithZone(value: string | null | undefined): strin
     hour: "numeric",
     minute: "2-digit",
     timeZoneName: "short",
-  }).format(new Date(value));
+  }).format(date);
 }
 
 const STALE_THRESHOLD_DAYS = 14;
@@ -172,8 +188,10 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
  * window — used to flag dashboards showing out-of-date data.
  */
 export function isStale(generatedAt: string, now: Date = new Date()): boolean {
-  const ageDays = (now.getTime() - new Date(generatedAt).getTime()) / MS_PER_DAY;
-  return ageDays > STALE_THRESHOLD_DAYS;
+  const generatedMs = new Date(generatedAt).getTime();
+  const nowMs = now.getTime();
+  if (!Number.isFinite(generatedMs) || !Number.isFinite(nowMs)) return true;
+  return (nowMs - generatedMs) / MS_PER_DAY > STALE_THRESHOLD_DAYS;
 }
 
 const DEFAULT_REPORT_STALE_THRESHOLD_HOURS = 26;
@@ -190,6 +208,14 @@ export function isReportStale(
   thresholdHours: number = DEFAULT_REPORT_STALE_THRESHOLD_HOURS,
   now: Date = new Date()
 ): boolean {
-  const ageHours = (now.getTime() - new Date(generatedAt).getTime()) / MS_PER_HOUR;
-  return ageHours > thresholdHours;
+  const generatedMs = new Date(generatedAt).getTime();
+  const nowMs = now.getTime();
+  if (
+    !Number.isFinite(generatedMs) ||
+    !Number.isFinite(nowMs) ||
+    !Number.isFinite(thresholdHours)
+  ) {
+    return true;
+  }
+  return (nowMs - generatedMs) / MS_PER_HOUR > thresholdHours;
 }
