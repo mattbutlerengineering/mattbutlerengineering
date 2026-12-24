@@ -5,9 +5,10 @@ import {
   Stack,
   Text,
   useScrollReveal,
+  useMotionPreset,
   staggerReveal,
 } from "@mattbutlerengineering/rialto";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import { Link } from "react-router";
 import { FactoryCanvas } from "./FactoryCanvas.js";
 import { FactoryStill } from "./FactoryStill.js";
@@ -32,7 +33,7 @@ export const OPERATING_MANUAL_URL =
  * nothing moves.
  */
 export function FactorySection() {
-  const shouldReduceMotion = useReducedMotion();
+  const { reduced: shouldReduceMotion } = useMotionPreset();
   const { ref, controls } = useScrollReveal();
 
   return (
