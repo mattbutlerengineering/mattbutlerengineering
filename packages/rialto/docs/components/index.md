@@ -9,6 +9,7 @@ New component: copy [TEMPLATE.md](TEMPLATE.md) to `<Name>.md`. `scripts/componen
 | Component                               | Job                                        |
 | --------------------------------------- | ------------------------------------------ |
 | [Button](Button.md)                     | Run an action                              |
+| [CopyButton](CopyButton.md)             | Copy text to the clipboard with feedback   |
 | [IconButton](IconButton.md)             | Run an action with an icon only            |
 | [Input](Input.md)                       | One line of text                           |
 | [TextArea](TextArea.md)                 | Several lines of text                      |

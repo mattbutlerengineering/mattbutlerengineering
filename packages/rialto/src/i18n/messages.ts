@@ -111,6 +111,12 @@ export interface RialtoMessages {
   readonly confirm: string;
   /** Default ConfirmDialog cancel button label. */
   readonly cancel: string;
+  /** Accessible name and tooltip for CopyButton in its idle state. */
+  readonly copy: string;
+  /** Confirmation label, tooltip, and announcement for CopyButton after copying. */
+  readonly copied: string;
+  /** Error label, tooltip, and announcement for CopyButton when copying fails. */
+  readonly copyFailed: string;
   /** Accessible name of the Pagination nav. */
   readonly pagination: string;
   /** Pagination previous-page button. */
@@ -614,6 +620,9 @@ export const enUS: RialtoMessages = {
   notifications: "Notifications",
   confirm: "Confirm",
   cancel: "Cancel",
+  copy: "Copy",
+  copied: "Copied",
+  copyFailed: "Copy failed",
   pagination: "Pagination",
   previousPage: "Previous page",
   nextPage: "Next page",

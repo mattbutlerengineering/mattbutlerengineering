@@ -154,6 +154,10 @@
       "types": "./dist/lib/components/Contour/index.d.ts",
       "import": "./dist/lib/components/Contour/index.js"
     },
+    "./CopyButton": {
+      "types": "./dist/lib/components/CopyButton/index.d.ts",
+      "import": "./dist/lib/components/CopyButton/index.js"
+    },
     "./DataList": {
       "types": "./dist/lib/components/DataList/index.d.ts",
       "import": "./dist/lib/components/DataList/index.js"
@@ -643,12 +647,12 @@
     {
       "name": "Locale es-MX (subpath)",
       "path": "dist/lib/i18n/locales/es-MX.js",
-      "limit": "4.2 kB"
+      "limit": "4.3 kB"
     },
     {
       "name": "Locale fr-CA (subpath)",
       "path": "dist/lib/i18n/locales/fr-CA.js",
-      "limit": "4.42 kB"
+      "limit": "4.52 kB"
     },
     {
       "name": "Button (subpath)",

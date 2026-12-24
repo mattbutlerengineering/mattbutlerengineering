@@ -141,6 +141,7 @@ export function buildPageRegistry(rawEntries: RawPageEntry[]): PageEntry[] {
 const RAW_PAGE_ENTRIES: RawPageEntry[] = [
   // ── Forms ──────────────────────────────────────────────────────────────
   { id: "button", label: "Button", category: "Forms" },
+  { id: "copy-button", label: "CopyButton", category: "Forms" },
   { id: "icon-button", label: "IconButton", category: "Forms" },
   { id: "input", label: "Input", category: "Forms" },
   { id: "textarea", label: "TextArea", category: "Forms" },

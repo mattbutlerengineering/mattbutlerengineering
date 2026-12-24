@@ -26,6 +26,7 @@ import { Banner } from "../../components/Banner/Banner";
 import { BarChart } from "../../components/BarChart/BarChart";
 import { Breadcrumb } from "../../components/Breadcrumb/Breadcrumb";
 import { Button } from "../../components/Button/Button";
+import { CopyButton } from "../../components/CopyButton/CopyButton";
 import { Calendar } from "../../components/Calendar/Calendar";
 import { Card } from "../../components/Card/Card";
 import {
@@ -172,6 +173,7 @@ export type BarrelExportName =
   | "BarChart"
   | "Breadcrumb"
   | "Button"
+  | "CopyButton"
   | "Calendar"
   | "Card"
   | "Chalkboard"
@@ -391,6 +393,10 @@ export const COMPONENT_FIXTURES: Record<string, ComponentFixture> = {
 
   Button: {
     element: <Button>Click me</Button>,
+  },
+
+  CopyButton: {
+    element: <CopyButton value="RES-4821" label="Copy confirmation code" />,
   },
 
   Card: {
