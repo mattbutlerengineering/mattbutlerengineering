@@ -46,6 +46,10 @@
       "types": "./dist/lib/components/AgentLabel/index.d.ts",
       "import": "./dist/lib/components/AgentLabel/index.js"
     },
+    "./AgentMark": {
+      "types": "./dist/lib/components/AgentMark/index.d.ts",
+      "import": "./dist/lib/components/AgentMark/index.js"
+    },
     "./Alert": {
       "types": "./dist/lib/components/Alert/index.d.ts",
       "import": "./dist/lib/components/Alert/index.js"
@@ -639,7 +643,7 @@
     {
       "name": "Locale es-MX (subpath)",
       "path": "dist/lib/i18n/locales/es-MX.js",
-      "limit": "4.1 kB"
+      "limit": "4.2 kB"
     },
     {
       "name": "Locale fr-CA (subpath)",

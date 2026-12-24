@@ -57,4 +57,18 @@ describe("quoteDeposit", () => {
       /negative/i
     );
   });
+
+  it.each<[string, DepositQuoteConfig, number]>([
+    ["NaN amountCents", { depositType: "flat", amountCents: Number.NaN }, 2],
+    ["Infinity amountCents", { depositType: "flat", amountCents: Number.POSITIVE_INFINITY }, 2],
+    ["NaN partySize", { depositType: "per_person", amountCents: 1000 }, Number.NaN],
+    [
+      "Infinity partySize",
+      { depositType: "per_person", amountCents: 1000 },
+      Number.POSITIVE_INFINITY,
+    ],
+    ["per_person overflow", { depositType: "per_person", amountCents: Number.MAX_VALUE }, 2],
+  ])("throws on non-finite input or result: %s", (_label, config, partySize) => {
+    expect(() => quoteDeposit(config, partySize)).toThrow(/finite/i);
+  });
 });

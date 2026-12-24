@@ -93,6 +93,7 @@ export * from "./FollowUpChips";
 export * from "./ChoiceCard";
 export * from "./ChatHistory";
 export * from "./AgentActivity";
+export * from "./AgentMark";
 export * from "./PlanPreview";
 export * from "./AgentLabel";
 export * from "./ContextChip";

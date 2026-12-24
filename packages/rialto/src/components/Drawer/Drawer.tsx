@@ -1,4 +1,5 @@
 import React, {
+  isValidElement,
   useEffect,
   useId,
   useRef,
@@ -47,6 +48,12 @@ export interface DrawerProps {
   onClose: () => void;
   title?: string;
   description?: string;
+  /** Optional icon or mark rendered inline-start of the title. Marked aria-hidden when decorative. */
+  icon?: ReactNode;
+  /** Optional status content rendered beneath the title inside the header. */
+  headerStatus?: ReactNode;
+  /** Highlights the bottom edge of the header with a subtle luminous hairline while active. */
+  active?: boolean;
   children: ReactNode;
   /** Content rendered below the body in a fixed footer area */
   footer?: ReactNode;
@@ -94,9 +101,36 @@ function subscribeToViewport(onResize: () => void) {
   return () => window.removeEventListener("resize", onResize);
 }
 
+function isIconAccessible(icon: ReactNode): boolean {
+  if (!isValidElement<Record<string, unknown>>(icon)) return false;
+  if (icon.props["aria-hidden"] === true || icon.props["decorative"] === true) return false;
+  const role = icon.props["role"];
+  if (typeof role === "string" && role !== "presentation" && role !== "none") return true;
+  if (icon.props["aria-label"] || icon.props["aria-labelledby"]) return true;
+  if (icon.props["aria-hidden"] === false) return true;
+  const typeName =
+    typeof icon.type === "function" || typeof icon.type === "object"
+      ? (icon.type as { displayName?: string }).displayName
+      : undefined;
+  return typeName === "AgentMark";
+}
+
 /* ── Component ──────────────────────────────── */
 export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
-  { open, onClose, title, description, children, footer, side = "right", size = "default", resize },
+  {
+    open,
+    onClose,
+    title,
+    description,
+    icon,
+    headerStatus,
+    active = false,
+    children,
+    footer,
+    side = "right",
+    size = "default",
+    resize,
+  },
   ref
 ) {
   const { messages } = useRialtoLocale();
@@ -213,14 +247,26 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
         />
       )}
       {/* Header */}
-      {(title || description) && (
-        <div className={styles.header}>
+      {(title || description || icon || headerStatus) && (
+        <div
+          className={cn(styles.header, active && styles.headerActive)}
+          data-active={active ? "true" : undefined}
+        >
+          {icon && (
+            <span
+              className={styles.headerIcon}
+              aria-hidden={isIconAccessible(icon) ? undefined : true}
+            >
+              {icon}
+            </span>
+          )}
           <div className={styles.headerContent}>
             {title && (
               <Heading level={2} size={5} id={titleId} className={styles.title}>
                 {title}
               </Heading>
             )}
+            {headerStatus && <div className={styles.headerStatus}>{headerStatus}</div>}
             {description && (
               <p id={descriptionId} className={styles.description}>
                 {description}

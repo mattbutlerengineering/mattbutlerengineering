@@ -97,6 +97,7 @@
 
 /* ── Header ──────────────────────────────────── */
 .header {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: var(--rialto-space-md);
@@ -105,11 +106,64 @@
   flex-shrink: 0;
 }
 
+.headerActive::after {
+  content: "";
+  position: absolute;
+  inset-block-end: -1px;
+  inset-inline: 0;
+  block-size: 2px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--rialto-plum) 35%,
+    var(--rialto-accent-glow) 65%,
+    transparent 100%
+  );
+  opacity: 0.85;
+  transition: opacity var(--rialto-duration-standard) var(--rialto-ease-smooth);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .headerActive::after {
+    animation: rialto-drawer-hairline-pulse var(--rialto-duration-ambient) var(--rialto-ease-smooth)
+      infinite;
+  }
+}
+
+@keyframes rialto-drawer-hairline-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+.headerIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-block-start: 2px;
+  color: var(--rialto-plum);
+}
+
 .headerContent {
   flex: 1;
+  min-inline-size: 0;
   display: flex;
   flex-direction: column;
   gap: var(--rialto-space-2xs);
+}
+
+.headerStatus {
+  display: flex;
+  align-items: center;
+  gap: var(--rialto-space-xs);
+  font-size: var(--rialto-text-xs);
+  color: var(--rialto-text-secondary);
 }
 
 .title {
