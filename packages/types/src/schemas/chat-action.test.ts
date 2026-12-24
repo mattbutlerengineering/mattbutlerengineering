@@ -35,6 +35,21 @@ describe("FieldDescriptorSchema", () => {
     ).toBe(false);
   });
 
+  it("carries min, max and step for number fields", () => {
+    const parsed = FieldDescriptorSchema.parse({
+      field: "workers",
+      kind: "number",
+      label: "Test workers",
+      value: 4,
+      min: 1,
+      max: 32,
+      step: 1,
+    });
+    expect(parsed.min).toBe(1);
+    expect(parsed.max).toBe(32);
+    expect(parsed.step).toBe(1);
+  });
+
   it("carries options and error for select fields", () => {
     const parsed = FieldDescriptorSchema.parse({
       field: "section",

@@ -41,6 +41,30 @@ describe("ProposalCard", () => {
     expect(onConfirm).toHaveBeenCalledWith({ guestName: "Grace", partySize: 2 });
   });
 
+  it("does not confirm a number below the field min", async () => {
+    const { onConfirm } = renderCard({
+      fields: [{ field: "workers", kind: "number", label: "Test workers", value: 4, min: 1 }],
+    });
+    const workers = screen.getByRole("spinbutton", { name: /Test workers/ });
+    await userEvent.clear(workers);
+    await userEvent.type(workers, "-3");
+    await userEvent.click(confirmButton());
+    expect(onConfirm).toHaveBeenCalledWith({ workers: 1 });
+  });
+
+  it("does not confirm zero when the field min is 1", async () => {
+    const { onConfirm } = renderCard({
+      fields: [
+        { field: "timeout", kind: "number", label: "Job timeout (minutes)", value: 12, min: 1 },
+      ],
+    });
+    const timeout = screen.getByRole("spinbutton", { name: /Job timeout/ });
+    await userEvent.clear(timeout);
+    await userEvent.type(timeout, "0");
+    await userEvent.click(confirmButton());
+    expect(onConfirm).toHaveBeenCalledWith({ timeout: 1 });
+  });
+
   it("includes a number typed just before Confirm", async () => {
     const { onConfirm } = renderCard();
     const party = screen.getByRole("spinbutton", { name: /Party size/ });

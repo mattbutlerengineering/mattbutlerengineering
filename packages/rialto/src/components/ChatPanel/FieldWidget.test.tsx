@@ -101,6 +101,35 @@ describe("FieldWidget", () => {
     expect(screen.getByText("Name is required")).toBeInTheDocument();
   });
 
+  it("forwards min to a number field so Decrease stops at the minimum", async () => {
+    const onChange = vi.fn();
+    render(
+      <FieldWidget
+        mode="edit"
+        descriptor={{ ...descriptor("number", 1), min: 1 }}
+        onChange={onChange}
+      />
+    );
+    expect(screen.getByRole("button", { name: "Decrease" })).toBeDisabled();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("clamps a typed negative number to the field min on blur", async () => {
+    const onChange = vi.fn();
+    render(
+      <FieldWidget
+        mode="edit"
+        descriptor={{ ...descriptor("number", 4), min: 1 }}
+        onChange={onChange}
+      />
+    );
+    const input = screen.getByRole("spinbutton", { name: /Label number/ });
+    await userEvent.clear(input);
+    await userEvent.type(input, "-3");
+    await userEvent.tab();
+    expect(onChange).toHaveBeenLastCalledWith(1);
+  });
+
   it("calls onChange with the typed text value", async () => {
     const onChange = vi.fn();
     render(<FieldWidget mode="edit" descriptor={descriptor("text", "")} onChange={onChange} />);
