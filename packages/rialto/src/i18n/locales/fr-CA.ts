@@ -31,6 +31,7 @@ export const frCA: RialtoMessages = {
   decrease: "Diminuer",
   increase: "Augmenter",
   optional: "(facultatif)",
+  valueAdjusted: (value) => `Ajusté à ${value}`,
   breadcrumb: "Fil d'Ariane",
   progressSteps: "Étapes de progression",
   wizardBack: "Précédent",

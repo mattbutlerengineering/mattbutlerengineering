@@ -31,6 +31,7 @@ export const esMX: RialtoMessages = {
   decrease: "Disminuir",
   increase: "Aumentar",
   optional: "(opcional)",
+  valueAdjusted: (value) => `Ajustado a ${value}`,
   breadcrumb: "Ruta de navegación",
   progressSteps: "Pasos del progreso",
   wizardBack: "Atrás",
