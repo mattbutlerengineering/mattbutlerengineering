@@ -72,7 +72,7 @@ test.describe("Chat scripted stream", () => {
     await expect(
       page.getByText(/reservations, tables, the floor, hours, or guests/i)
     ).toBeVisible();
-    await expect(page.getByRole("group", { name: "Ways to start" })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Suggested questions" })).toBeVisible();
     // PageHeader + ChatPanel header both render the matching ADR-071 chat sticker.
     await expect(page.getByRole("main").getByTestId("resource-sticker-chat")).toHaveCount(2);
   });
