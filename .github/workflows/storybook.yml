@@ -67,8 +67,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Set up Turbo cache
+        uses: ./.github/actions/setup-turbo-cache
+
+      # Built off turbo: `build-storybook` turbo inputs miss vite config and
+      # tsconfig, so a replay could deploy a stale site. rialto has no buildable
+      # workspace dependency, so nothing here is replayed until they are complete.
       - name: Build Storybook
-        run: pnpm turbo build-storybook --filter=@mattbutlerengineering/rialto
+        run: pnpm --dir packages/rialto run build-storybook
 
       - name: Add the assembly line page
         run: |

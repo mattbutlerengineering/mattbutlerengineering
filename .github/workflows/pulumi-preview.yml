@@ -92,8 +92,16 @@ jobs:
       # row is read as a finding, so carrier drift would be misread as a defect.
       # The workflow-shape test fails if the gen-build env var name sets or the
       # esbuild flags ever diverge between the two workflows.
+      - name: Set up Turbo cache
+        uses: ./.github/actions/setup-turbo-cache
+
+      # Same split as pulumi-up.yml: only the closure may be replayed. gen's
+      # turbo inputs miss index.html and public/**, which vite copies to dist.
+      - name: Build the app's workspace closure
+        run: pnpm build --filter '@mbe/gen^...'
+
       - name: Build gen app (Pulumi uploads assets from dist/)
-        run: pnpm build --filter=@mbe/gen
+        run: pnpm --dir apps/gen build
         env:
           VITE_AUTH_AUTHORITY: ${{ secrets.VITE_AUTH_AUTHORITY || 'https://dev-ytbgmz5ls3wh4xdx.us.auth0.com' }}
           VITE_AUTH_CLIENT_ID: ${{ secrets.AUTH0_GEN_CLIENT_ID }}

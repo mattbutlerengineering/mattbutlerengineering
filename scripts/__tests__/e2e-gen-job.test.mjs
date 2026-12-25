@@ -18,9 +18,9 @@ describe("e2e.yml gen job", () => {
     expect(job.if).toMatch(/github\.actor != 'dependabot\[bot\]'/);
   });
 
-  it("builds rialto first and runs the gen suite", () => {
+  it("builds the gen closure (rialto included) and runs the gen suite", () => {
     const run = jobRunText(job);
-    expect(run).toMatch(/pnpm build --filter @mattbutlerengineering\/rialto/);
+    expect(run).toMatch(/pnpm build --filter '@mbe\/gen\^\.\.\.'/);
     expect(run).toMatch(/pnpm --dir apps\/gen test:e2e/);
   });
 

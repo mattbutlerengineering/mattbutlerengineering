@@ -98,6 +98,9 @@ jobs:
         run: |
           set -o pipefail
           node scripts/visual-noise-floor.mjs paths --app "$APP" --leg "${{ matrix.leg }}" >> "$GITHUB_OUTPUT"
+      - name: Set up Turbo cache
+        uses: ./.github/actions/setup-turbo-cache
+
       # rialto alone is not enough: `@mbe/types` and `@mbe/api-client` resolve
       # their runtime export condition to `dist/`, so an app importing either
       # cannot be built from source. `^...` is turbo's "dependencies of,
