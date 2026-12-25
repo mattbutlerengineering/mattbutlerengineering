@@ -301,4 +301,41 @@ describe("UpdateVenueBodySchema.settingsPatch", () => {
       }).success
     ).toBe(false);
   });
+
+  it("validates confirmationEmailEnabled and reminderEmailEnabled in settings and settingsPatch", () => {
+    expect(
+      UpdateVenueBodySchema.safeParse({
+        settings: { confirmationEmailEnabled: false, reminderEmailEnabled: true },
+      }).success
+    ).toBe(true);
+    expect(
+      UpdateVenueBodySchema.safeParse({
+        settings: { confirmationEmailEnabled: "false" },
+      }).success
+    ).toBe(false);
+    expect(
+      UpdateVenueBodySchema.safeParse({
+        settings: { reminderEmailEnabled: "false" },
+      }).success
+    ).toBe(false);
+
+    const patchParsed = UpdateVenueBodySchema.safeParse({
+      settingsPatch: { confirmationEmailEnabled: false, reminderEmailEnabled: null },
+    });
+    expect(patchParsed.success).toBe(true);
+    expect(patchParsed.data?.settingsPatch).toEqual({
+      confirmationEmailEnabled: false,
+      reminderEmailEnabled: null,
+    });
+    expect(
+      UpdateVenueBodySchema.safeParse({
+        settingsPatch: { confirmationEmailEnabled: "no" },
+      }).success
+    ).toBe(false);
+    expect(
+      UpdateVenueBodySchema.safeParse({
+        settingsPatch: { reminderEmailEnabled: 0 },
+      }).success
+    ).toBe(false);
+  });
 });

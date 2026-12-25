@@ -108,7 +108,9 @@ export interface VenueSettings {
   memberWeeklyBookingCap?: number;
   requirePhone?: boolean;
   requireEmail?: boolean;
+  /** Send booking confirmation emails (email only). Unset means on (#13791). */
   confirmationEmailEnabled?: boolean;
+  /** Send booking reminder emails (email only; SMS unaffected). Unset means on (#13791). */
   reminderEmailEnabled?: boolean;
   /** Hours to wait after a reservation is marked COMPLETED before sending the post-visit feedback email (default 3, bounded 1..48; #13682). */
   postVisitDelayHours?: number;

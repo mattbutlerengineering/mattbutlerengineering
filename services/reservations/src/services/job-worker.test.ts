@@ -479,6 +479,140 @@ describe("reservations JobWorker wiring — schedule → dequeue → deliver", (
     expect(deps.dispatcher.sendBookingReminder).not.toHaveBeenCalled();
   });
 
+  it.each([JOB_TYPES.BOOKING_REMINDER, JOB_TYPES.DAY_OF_REMINDER] as const)(
+    "%s: skips delivery when reminderEmailEnabled is false and guest is email-only, transactional-only, or has no guest record (#13791)",
+    async (jobType) => {
+      for (const guest of [
+        { visitCount: 1, communicationPreference: "email_only" },
+        { visitCount: 1, communicationPreference: "transactional_only" },
+        null,
+      ] as const) {
+        const deps = makeDeps();
+        deps.getVenue.mockResolvedValueOnce({
+          ...makeVenue(),
+          settings: { reminderEmailEnabled: false },
+        } as Venue);
+        deps.getReservation.mockResolvedValueOnce(
+          makeReservation({ guest: guest as Reservation["guest"] })
+        );
+        new JobWorker({
+          redisUrl: "redis://localhost:6379",
+          handlers: createReservationJobHandlers(deps),
+        });
+
+        await bus.processor!({ name: jobType, data: reminderPayload });
+
+        expect(deps.dispatcher.sendBookingReminder).not.toHaveBeenCalled();
+      }
+    }
+  );
+
+  it.each([JOB_TYPES.BOOKING_REMINDER, JOB_TYPES.DAY_OF_REMINDER] as const)(
+    "%s: skips delivery when reminderEmailEnabled is false and SMS preference has no usable phone (#13791)",
+    async (jobType) => {
+      for (const preference of ["both", "sms_only"] as const) {
+        for (const guestPhone of [null, "  "] as const) {
+          const deps = makeDeps();
+          deps.getVenue.mockResolvedValueOnce({
+            ...makeVenue(),
+            settings: { reminderEmailEnabled: false },
+          } as Venue);
+          deps.getReservation.mockResolvedValueOnce(
+            makeReservation({
+              guestPhone,
+              guest: { visitCount: 1, communicationPreference: preference } as Reservation["guest"],
+            })
+          );
+          new JobWorker({
+            redisUrl: "redis://localhost:6379",
+            handlers: createReservationJobHandlers(deps),
+          });
+
+          await bus.processor!({ name: jobType, data: reminderPayload });
+
+          expect(deps.dispatcher.sendBookingReminder).not.toHaveBeenCalled();
+        }
+      }
+    }
+  );
+
+  it.each([JOB_TYPES.BOOKING_REMINDER, JOB_TYPES.DAY_OF_REMINDER] as const)(
+    "%s: sends SMS only (skipChannels: ['email']) when reminderEmailEnabled is false and guest has SMS preference and phone (#13791)",
+    async (jobType) => {
+      for (const preference of ["both", "sms_only"] as const) {
+        const deps = makeDeps();
+        deps.getVenue.mockResolvedValueOnce({
+          ...makeVenue(),
+          settings: { reminderEmailEnabled: false },
+        } as Venue);
+        deps.getReservation.mockResolvedValueOnce(
+          makeReservation({
+            guestPhone: "+15551230000",
+            guest: { visitCount: 1, communicationPreference: preference } as Reservation["guest"],
+          })
+        );
+        new JobWorker({
+          redisUrl: "redis://localhost:6379",
+          handlers: createReservationJobHandlers(deps),
+        });
+
+        await bus.processor!({ name: jobType, data: reminderPayload });
+
+        expect(deps.dispatcher.sendBookingReminder).toHaveBeenCalledOnce();
+        expect(deps.dispatcher.sendBookingReminder.mock.calls[0]![1]).toBe(preference);
+        expect(deps.dispatcher.sendBookingReminder.mock.calls[0]![2]).toEqual({
+          skipChannels: ["email"],
+        });
+      }
+    }
+  );
+
+  it("deduplicates skipChannels when reminderEmailEnabled is false and deliveredChannels already contains email (#13791)", async () => {
+    const deps = makeDeps();
+    deps.getVenue.mockResolvedValueOnce({
+      ...makeVenue(),
+      settings: { reminderEmailEnabled: false },
+    } as Venue);
+    new JobWorker({
+      redisUrl: "redis://localhost:6379",
+      handlers: createReservationJobHandlers(deps),
+    });
+
+    await bus.processor!({
+      name: JOB_TYPES.BOOKING_REMINDER,
+      data: { ...reminderPayload, deliveredChannels: ["email"] },
+    });
+
+    expect(deps.dispatcher.sendBookingReminder).toHaveBeenCalledOnce();
+    expect(deps.dispatcher.sendBookingReminder.mock.calls[0]![2]).toEqual({
+      skipChannels: ["email"],
+    });
+  });
+
+  it.each([
+    ["true", { reminderEmailEnabled: true }],
+    ["undefined", {}],
+    ["null", { reminderEmailEnabled: null }],
+    ["settings is null", null],
+  ])(
+    "delivers reminder normally when reminderEmailEnabled is %s (#13791)",
+    async (_label, settings) => {
+      const deps = makeDeps();
+      deps.getVenue.mockResolvedValueOnce({ ...makeVenue(), settings } as Venue);
+      new JobWorker({
+        redisUrl: "redis://localhost:6379",
+        handlers: createReservationJobHandlers(deps),
+      });
+
+      await bus.processor!({ name: JOB_TYPES.BOOKING_REMINDER, data: reminderPayload });
+
+      expect(deps.dispatcher.sendBookingReminder).toHaveBeenCalledOnce();
+      expect(deps.dispatcher.sendBookingReminder.mock.calls[0]![2]).toEqual({
+        skipChannels: [],
+      });
+    }
+  );
+
   it("defaults preference to email_only when the guest record has no preference", async () => {
     const deps = makeDeps();
     deps.getReservation.mockResolvedValueOnce(makeReservation({ guest: null }));

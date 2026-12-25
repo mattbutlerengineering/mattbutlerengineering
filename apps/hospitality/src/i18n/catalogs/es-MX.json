@@ -5539,6 +5539,15 @@
       "hint": "Horarios, menú e info pública de solo lectura.",
       "saved": "Guardado."
     },
+    "guestEmails": {
+      "title": "Correos a invitados",
+      "description": "Elige qué correos automáticos reciben los invitados por sus reservas. Ambos están activados por defecto. Las cancelaciones, modificaciones, cierres y recordatorios por SMS no se ven afectados.",
+      "confirmationLabel": "Enviar correos de confirmación",
+      "confirmationHint": "Envía por correo una confirmación con invitación de calendario cuando un invitado reserva en línea, vuelve a reservar o cambia la hora de su reserva.",
+      "reminderLabel": "Enviar correos de recordatorio",
+      "reminderHint": "Envía recordatorios por correo 24 horas y 2 horas antes de la reserva. Los recordatorios por SMS se siguen enviando a los invitados que eligieron SMS.",
+      "saved": "Configuración de correos guardada."
+    },
     "venueGroup": {
       "title": "Grupo de locales",
       "description": "Coordina desbordamiento de mesas y reconocimiento de comensales entre tus locales vinculados.",

@@ -121,6 +121,44 @@ describe("dispatcher messaging adapter (send halves moved verbatim)", () => {
     ).rejects.toThrow("resend down");
   });
 
+  it("booking-confirmation: skipped when venue.settings.confirmationEmailEnabled is false (#13791)", async () => {
+    const disabled = setup(
+      vi.fn().mockResolvedValue({
+        ...venue,
+        settings: { confirmationEmailEnabled: false },
+      } as unknown as Venue)
+    );
+    await disabled.messaging.send({
+      kind: "booking-confirmation",
+      reservation: res(),
+      manageToken: "tok",
+    });
+    expect(disabled.dispatcher.sendBookingConfirmation).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["true", { confirmationEmailEnabled: true }],
+    ["undefined", {}],
+    ["null", { confirmationEmailEnabled: null }],
+    ["settings is null", null],
+  ])(
+    "booking-confirmation: sends when confirmationEmailEnabled is %s (#13791)",
+    async (_label, settings) => {
+      const enabled = setup(
+        vi.fn().mockResolvedValue({
+          ...venue,
+          settings,
+        } as unknown as Venue)
+      );
+      await enabled.messaging.send({
+        kind: "booking-confirmation",
+        reservation: res(),
+        manageToken: "tok",
+      });
+      expect(enabled.dispatcher.sendBookingConfirmation).toHaveBeenCalledWith(bookingPayload);
+    }
+  );
+
   it("booking-cancelled: the booking payload plus the guest's channel preference", async () => {
     const { messaging, dispatcher } = setup();
     await messaging.send({
