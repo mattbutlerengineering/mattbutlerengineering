@@ -104,7 +104,12 @@ function PublicMenuPageContent() {
 
   return (
     <VenueThemeScope theme={venueConfig?.theme}>
-      <PublicMenuDocument venueName={venue.name} menu={menu} />
+      <PublicMenuDocument
+        venueName={venue.name}
+        venueSlug={venue.slug}
+        menu={menu}
+        conciergeEnabled={venueConfig?.settings?.guestBotEnabled === true}
+      />
       <GuestConciergeTrigger
         enabled={venueConfig?.settings?.guestBotEnabled === true}
         venueSlug={venue.slug}

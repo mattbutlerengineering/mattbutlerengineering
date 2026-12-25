@@ -29,6 +29,7 @@ describe("page headers", () => {
     "PublicMenuPage.tsx",
     "PublicMenusPage.tsx",
     "PublicBookingPage.tsx",
+    "PublicBookingCheckoutPage.tsx",
     "AuthFailurePage.tsx",
   ])("%s uses PageHeader", (name) => {
     expect(readFileSync(join(PAGES_DIR, name), "utf8")).toContain("<PageHeader");

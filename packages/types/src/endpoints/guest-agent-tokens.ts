@@ -250,6 +250,12 @@ const codedProblemBody = z.object({
 
 const coded = (description: string) => ({ description, body: codedProblemBody });
 
+/** 402 at confirm: `checkoutUrl` is the hosted PaymentElement checkout, never card data (#13694). */
+const depositCheckoutProblem = {
+  description: "Deposit payment required before confirmation",
+  body: codedProblemBody.extend({ checkoutUrl: z.string().url().optional() }),
+};
+
 const tokenInvalid = problem("Manage token invalid or malformed");
 const tokenForbidden = problem("Manage token does not match the reservation");
 const tokenExpired = problem("Manage link has expired");
@@ -381,7 +387,7 @@ export const guestAgentInternalEndpoints = {
       },
       400: coded("Invalid confirm request"),
       401: coded("Invalid internal service token or guest agent token"),
-      402: coded("Deposit payment required before confirmation"),
+      402: depositCheckoutProblem,
       403: coded("Mandate limit exceeded or hold session mismatch"),
       404: problem("Hold or guest not found"),
       409: coded("Confirm nonce reused or slot unavailable"),

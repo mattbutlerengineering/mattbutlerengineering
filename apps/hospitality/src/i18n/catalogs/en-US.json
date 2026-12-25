@@ -2136,6 +2136,20 @@
     "loading": "Loading venue...",
     "tagline": "Reserve your table online",
     "poweredBy": "Powered by {{brand}}",
+    "checkout": {
+      "documentTitle": "Complete deposit — Hospitality",
+      "venueDocumentTitle": "Complete deposit — {{venue}}",
+      "heading": "Complete your deposit to confirm this table",
+      "summaryTitle": "Held reservation",
+      "missingLinkHeading": "Checkout link incomplete",
+      "missingLinkDescription": "This checkout link is missing your hold or session details. Return to the booking page to start a new reservation.",
+      "expiredHeading": "Reservation hold expired",
+      "expiredDescription": "We could no longer find an active hold for this link. Choose a new time on the booking page to reserve.",
+      "unavailableHeading": "Online deposit unavailable",
+      "unavailableDescription": "Online deposit checkout is unavailable right now. Return to the booking page or contact the venue directly.",
+      "unavailableCall": "Online deposit checkout is unavailable right now. Please call {{phone}} to confirm your table.",
+      "backToBooking": "Return to booking page"
+    },
     "floorPlanHeading": "Floor plan",
     "floorPlanLabel": "The room layout",
     "floorPlanSummary_one": "{{count}} table in the room",
@@ -2187,6 +2201,7 @@
     "loading": "Loading menu...",
     "soldOut": "Sold out",
     "viewMenu": "View menu",
+    "bookTable": "Book a table",
     "menusHeading": "Menus"
   },
   "manageReservation": {
@@ -2755,6 +2770,7 @@
       "update_guest": "Update a guest",
       "add_guest_note": "Add a staff note",
       "send_win_back": "Invite a guest back",
+      "send_recovery_reply": "Record a recovery reply",
       "add_to_waitlist": "Add to the waitlist",
       "notify_waitlist_party": "Tell a party their table is ready",
       "seat_waitlist_party": "Seat a waiting party",
@@ -2832,7 +2848,10 @@
         "type": "Type",
         "cuisines": "Cuisines",
         "website": "Website",
-        "party": "Party"
+        "party": "Party",
+        "recoveryCaseId": "Recovery case",
+        "replyText": "Reply",
+        "refundDeposit": "Release held deposit"
       },
       "yesNo": {
         "yes": "Yes",
@@ -6410,6 +6429,8 @@
     }
   },
   "alertTitle": {
+    "nudgeUpdateFailed": "Couldn't update the nudge",
+    "handoffUpdateFailed": "Couldn't update the handoff",
     "saveFailed": "Couldn't save",
     "tokenCopyFailed": "Couldn't copy the token",
     "tokenUpdateFailed": "Couldn't update the token",
@@ -6598,6 +6619,7 @@
     "cancel": "Cancel",
     "pausedStatus": "Online booking paused for {{minutes}} min.",
     "tableCleanedStatus": "Table {{table}} marked ready.",
+    "tableOccupied": "Table {{table}} is occupied. When the party leaves, open it on Host stand, choose Mark dirty, then run this again.",
     "tableNotFound": "Table {{table}} wasn't found. Check Floor plans or type its exact name or number.",
     "tableAmbiguous": "More than one table matches {{table}}. Type its exact name or number, or check Floor plans.",
     "item86Status": "Marked {{item}} sold out.",

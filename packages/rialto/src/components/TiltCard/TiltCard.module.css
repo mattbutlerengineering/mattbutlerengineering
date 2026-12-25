@@ -36,6 +36,10 @@
   box-shadow: var(--rialto-shadow-md);
 }
 
+.face[aria-hidden="true"] {
+  pointer-events: none;
+}
+
 .front {
   transform: rotateY(0deg);
 }

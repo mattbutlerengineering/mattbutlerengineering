@@ -2183,6 +2183,20 @@
     "loading": "Chargement de l’établissement...",
     "tagline": "Réservez votre table en ligne",
     "poweredBy": "Propulsé par {{brand}}",
+    "checkout": {
+      "documentTitle": "Compléter le dépôt — Hospitality",
+      "venueDocumentTitle": "Compléter le dépôt — {{venue}}",
+      "heading": "Complétez votre dépôt pour confirmer cette table",
+      "summaryTitle": "Réservation retenue",
+      "missingLinkHeading": "Lien de paiement incomplet",
+      "missingLinkDescription": "Il manque les détails de votre réservation retenue ou de votre session dans ce lien. Retournez à la page de réservation pour recommencer.",
+      "expiredHeading": "La réservation retenue a expiré",
+      "expiredDescription": "Nous ne trouvons plus de réservation retenue active pour ce lien. Choisissez une nouvelle heure sur la page de réservation.",
+      "unavailableHeading": "Dépôt en ligne indisponible",
+      "unavailableDescription": "Le paiement du dépôt en ligne est indisponible pour le moment. Retournez à la page de réservation ou contactez l’établissement.",
+      "unavailableCall": "Le paiement du dépôt en ligne est indisponible pour le moment. Appelez le {{phone}} pour confirmer votre table.",
+      "backToBooking": "Retour à la page de réservation"
+    },
     "floorPlanHeading": "Plan de salle",
     "floorPlanLabel": "Disposition de la salle",
     "floorPlanSummary_one": "{{count}} table dans la salle",
@@ -2235,6 +2249,7 @@
     "loading": "Chargement du menu...",
     "soldOut": "Épuisé",
     "viewMenu": "Voir le menu",
+    "bookTable": "Réserver une table",
     "menusHeading": "Menus"
   },
   "manageReservation": {
@@ -2807,6 +2822,7 @@
       "update_guest": "Modifier un client",
       "add_guest_note": "Ajouter une note du personnel",
       "send_win_back": "Inviter un client à revenir",
+      "send_recovery_reply": "Enregistrer une réponse de récupération",
       "add_to_waitlist": "Ajouter à la liste d'attente",
       "notify_waitlist_party": "Avertir un groupe que sa table est prête",
       "seat_waitlist_party": "Placer un groupe en attente",
@@ -2884,7 +2900,10 @@
         "type": "Type",
         "cuisines": "Cuisines",
         "website": "Site web",
-        "party": "Groupe"
+        "party": "Groupe",
+        "recoveryCaseId": "Dossier de récupération",
+        "replyText": "Réponse",
+        "refundDeposit": "Libérer le dépôt retenu"
       },
       "yesNo": {
         "yes": "Oui",
@@ -6546,6 +6565,8 @@
     }
   },
   "alertTitle": {
+    "nudgeUpdateFailed": "Impossible de mettre à jour le rappel",
+    "handoffUpdateFailed": "Impossible de mettre à jour le transfert",
     "saveFailed": "Impossible d'enregistrer",
     "tokenCopyFailed": "Impossible de copier le jeton",
     "tokenUpdateFailed": "Impossible de mettre à jour le jeton",
@@ -6741,6 +6762,7 @@
     "cancel": "Annuler",
     "pausedStatus": "Réservations en ligne suspendues pour {{minutes}} min.",
     "tableCleanedStatus": "Table {{table}} marquée prête.",
+    "tableOccupied": "La table {{table}} est occupée. Après le départ des clients, ouvrez-la dans Poste d'accueil, choisissez Marquer à nettoyer, puis relancez la commande.",
     "tableNotFound": "Table {{table}} introuvable. Vérifiez Plans de salle ou saisissez son nom ou numéro exact.",
     "tableAmbiguous": "Plusieurs tables correspondent à {{table}}. Saisissez son nom ou numéro exact ou vérifiez Plans de salle.",
     "item86Status": "{{item}} marqué épuisé.",

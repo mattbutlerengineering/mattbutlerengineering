@@ -571,7 +571,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": false,
     "requestSha256": "4fc82f785be209f9314c97541ddfe590ba9aa31e833ddebe4cf04b4c6f949283",
-    "responseSha256": "d14ae3ad7a28de1311ba3062851c00414190f327136c63d699837d65d80b4576"
+    "responseSha256": "94837977af54579a24f6ef2c299e69169ed1c42170277d41ff26226931ba8a67"
   },
   "guestAgentInternalEndpoints.previewReservation": {
     "method": "POST",
@@ -838,7 +838,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "72463b1fadabd97bcc5ad94d1a7e17dadc7e840a7e75f24821dc39080e170170",
-    "responseSha256": "d2798e42c95c667bd7033cfb9f2e95ce629a06b2f1ebf591de9191832d3c3e78"
+    "responseSha256": "fe9a2602985a84f448dc0391777e021611ecb7c456e33f4595334b445df2c4bc"
   },
   "venueTeamEndpoints.get": {
     "method": "GET",

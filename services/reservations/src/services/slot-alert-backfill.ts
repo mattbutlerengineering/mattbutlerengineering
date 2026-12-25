@@ -638,6 +638,9 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     }
 
     const local = localDateTimeOf(startInstant, venue.ianaTimezone);
+    // ADR-029: past-midnight seatings belong to input.date while carrying the next local
+    // calendar date; skip matching against same-day morning [0..60] alert windows.
+    if (local.date > input.date) return { matched: false };
     const waiting = await store.findWaitingForDate(input.venueId, input.date);
     if (waiting.length === 0) return { matched: false };
 

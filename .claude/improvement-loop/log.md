@@ -1308,7 +1308,7 @@ failure and workflow-run history over the GitHub API. Prioritised:
 
 1. **`auto-label.yml` dies with "Argument list too long" on a large issue body** — fixed, PR #13884. Below.
 2. **`depcruise` reports 60+ `not-to-unresolvable` errors for `@mattbutlerengineering/rialto`** — `boundaries` was the one failing repo-audit check (exit 128). Already owned by open PR #13879 (`fix(architecture): resolve rialto to source in depcruise via mbe-source condition`), so left to it per § 2 step 1.
-3. **`Visual Regression (hospitality)` failing with `feedback/:token reached API requests no mock answered`** — a real mock gap in `apps/hospitality/e2e/visual.spec.ts`, but three branches were already working it this afternoon (`fix/issue-13816-visual-guest-mocks`, `fix/mbe-hourly-fix-ui-quality-public-mock-coverage`, `test/13847-public-mock-guard`). Left to them. `main`'s own runs were green again by 13:14Z.
+3. **`Visual Regression (hospitality)` failing with `feedback/:token reached API requests no mock answered`** — a real mock gap in `apps/hospitality/e2e/visual.spec.ts`, **already fixed before this fire started**, not in flight. #13845 merged 13:10:45Z, #13846 (`fix/issue-13816-visual-guest-mocks`) 13:14:36Z and #13863 (`test/13847-public-mock-guard`) 15:16:47Z; issues #13816 and #13847 are closed and all three branches are gone. No `Apps Visual Regression` run on `main` failed after 13:14Z (9 runs, 0 failures; `rialto-visual.yml` is counted separately and had no failure either). `main` itself was not green that whole time — `auto-label` failed on it at 13:34:30Z and 16:19:01Z, two of the 9 below. The first draft of this entry called it "three branches already working it" and left it to them, which the reviewer caught: the failing-run history was read without checking whether the PRs behind it had landed. Nothing was owed here.
 4. **Four sibling unbounded-body-in-env spots** — recorded, not fixed. See "Not fixed" below.
 5. **`no-orphans: services/agent/src/routes/availability-chat.fixture.ts`** — not a defect. `services/agent/src/routes/gen-form-fill-live-suites.ts:35` reaches it through `new URL("./availability-chat.fixture.ts", import.meta.url)`, which dependency-cruiser cannot follow. No change.
 
@@ -1320,9 +1320,17 @@ the same reason — environmental, not findings.
 
 ### Finding implemented (step 2): PR #13884
 
-**`auto-label.yml`'s `label` job cannot start its own shell once an issue body passes 128 KB.** The job set `ISSUE_BODY: ${{ github.event.issue.body }}` at job level. Linux caps a single environment string at `MAX_ARG_STRLEN` (32 pages = 131072 bytes), so the runner's `execve` of the step's `/usr/bin/bash` fails with `E2BIG` before any step code runs: `An error occurred trying to start process '/usr/bin/bash' ... Argument list too long`. Issue #10180's body is 152146 bytes, so `ISSUE_BODY=<body>` is 152156, and that ledger is edited several times a day.
+**`auto-label.yml`'s `label` job cannot start its own shell once an issue body passes 128 KB.** The job set `ISSUE_BODY: ${{ github.event.issue.body }}` at job level. Linux caps a single environment string at `MAX_ARG_STRLEN` (32 pages = 131072 bytes), so the runner's `execve` of the step's `/usr/bin/bash` fails with `E2BIG` before any step code runs: `An error occurred trying to start process '/usr/bin/bash' ... Argument list too long`. Issue #10180's body measured 152146 characters = **153857 UTF-8 bytes** (912 non-ASCII; `jq length` counts codepoints and the cap is in bytes, so measure with `utf8bytelength` — getting those units wrong is how the figure was first written as "152146 bytes", and how `ISSUE_BODY=<body>` was then given as 152156 — it is 153857 + 11 = **153868 bytes**), and that ledger is edited several times a day.
 
-Reproduced on the sandbox, and the boundary is exact: 131000 bytes exec'd fine, 131062 raised `[Errno 7] Argument list too long` (`ISSUE_BODY=` is 11 bytes, so 131074 with the NUL is the first failing size). Paging the workflow's own run list (`per_page=100`, pages 1-3 — page 1 alone stops mid-day and undercounts, which is how the first draft said 8), 2026-12-25 was **9 failure / 57 success / 1 cancelled across 67 `issues`-event runs**. The 57 green runs are the issues under the cap, so this is a size cliff rather than a broken workflow; no label was applied on any of the 9.
+Reproduced on the sandbox and then **bisected**, after the reviewer rejected the first attempt: two probes 62 bytes apart (131000 ok, 131062 fail) establish no boundary, and the figure derived from them — "131074 is the first failing size" — was wrong. Bisected, a 131060-byte body is the largest that still execs and **131061 is the first that fails**, so with `ISSUE_BODY=` at 11 bytes the env string is exactly 131072 bytes at the first failure and `MAX_ARG_STRLEN` counts the terminating NUL.
+
+**9 `issues`-event `auto-label` runs died this way on 2026-12-25**, and no label was applied on any of them. No other `issues` run that day failed; one was cancelled (run 51726095533 at 04:40:33Z, itself an #10180 edit), so "the rest stayed green" is not a claim this entry makes. That failure count held across every full-window measurement. The denominator did not, and three measurement traps are worth recording.
+
+- **Page 1 of 100 alone does not reach the start of the day** and undercounts the failures: it returned 6, then 5, then 3 on three reads across half an hour, because the window slides as new runs arrive. Two pages reach past 01:00Z and give the full 9, as do three. An earlier draft of this entry blamed the paging window for the undercount below; that was wrong, and pages 1-3 were correct throughout.
+- **The original "8 failed runs" was a plain miscount**, not a paging artifact. Commit `7f33482` contains no run IDs at all; #13884's body, opened three minutes later, lists nine. Nothing about the API produced the 8, and the nine-item list that contradicts it was written by the same fire.
+- **Deduplicating the paged list on `(created_at, event, conclusion)` instead of the run id collapses same-second runs**: 47 successes where there were 58, a 19% undercount that looked entirely plausible. Key on `.id`.
+
+The first draft also stated "9 / 57 / 1 across 67" as the day's total while the day was still open; it was 9 / 58 / 1 across 68 twenty minutes later, with six hours still to run.
 
 Fix: the step fetches the issue with `gh api` into `issue.json` and the script reads the body from the file. A file has no such cap, and the body still never reaches a shell body. Pinned by four tests in `scripts/__tests__/auto-label-workflow.test.mjs`, red before the change and green after; the existing `computeLabels` harness now writes an `issue.json` so the suite exercises the real contract.
 
@@ -1332,10 +1340,12 @@ One thing the Owner should know: the `label` job runs only on `issues` events, s
 
 ### Step 3: no further fix PRs
 
-No second or third finding reached § 1's bar this fire. Findings 2 and 3 were
-in context but already owned by open PRs, and § 2 step 1 says to leave those
-alone; 5 is not a defect. Nothing was filed as `ready` either, because there
-was nothing left to file: every finding was fixed, already owned, or not real.
+No second or third finding reached § 1's bar this fire. Finding 2 is in context
+but owned by open PR #13879, and § 2 step 1 says to leave that alone; finding 3
+was already fixed by three PRs that merged earlier the same day; finding 5 is
+not a defect. Nothing was filed as `ready` either, because there was nothing
+left to file: every finding was fixed, already owned, already landed, or not
+real.
 
 ### Not fixed, deliberately (not filed)
 
@@ -1376,8 +1386,12 @@ did not flag one.
 No task is on a judged failure streak, and `unjudged` is empty, so no task went
 unjudged this week. Nothing filed, no streak fix PR, no dedupe lookups needed.
 
-### Blockers
+### Outcome and blockers
 
-None. Nothing was merged by this session. #13884 is open, green so far on
-`actionlint`, `ci-root-cause` and the secret scan with the rest of CI still
-running at hand-off, and waits on the Owner because of its guardrail path.
+**#13884 merged**, by the Owner at 17:28:16Z, at head `5947deac82b366007966d4e702f3946c85e4f655` — the SHA the verdict named — as squash commit `6030fde`, confirmed an ancestor of `origin/main`. Its CI run was green: Build, Static Checks, all three Test legs, `actionlint`, `ci-root-cause`, Gitleaks and both `Analyze` jobs succeeded, with `CI Gate` success. (The `CodeQL` check itself concluded `neutral`, not success.)
+
+**One caveat on that fix, and it is not small:** the `label` job runs only on `issues` events, so it was skipped on the PR itself and the new `gh api` step had still never executed in GitHub Actions when this entry was written. The first `issues` run on `main` after `6030fde` is the real check, ideally an edit of #10180.
+
+**#13888 — follow-up, held.** The merge landed while a comment-only correction to #13884 was being prepared, so the push was rejected (`cannot lock ref`, the deleted head branch), which is how the merge was noticed. Per § 3's `closed true` route the correction went to `fix/mbe-weekly-improve-auto-label-e2big-followup` off `origin/main` and opened as #13888, `needs-review`, carrying the bisected boundary and dropping the moving denominator from both comments. No executable line differs from what merged.
+
+No blockers. This session merged nothing itself.

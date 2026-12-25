@@ -58,4 +58,11 @@ describe("AnimatedNumber", () => {
     expect(screen.getByText("19")).toBeInTheDocument();
     expect(root.querySelector("[aria-hidden='true'] > span")?.className).not.toContain("slot");
   });
+
+  it("normalizes non-finite values instead of rendering NaN or Infinity", () => {
+    render(<AnimatedNumber value={Number.NaN} data-testid="nan-num" />);
+    expect(screen.getByTestId("nan-num").querySelector(`.${styles.srOnly}`)).toHaveTextContent("0");
+    render(<AnimatedNumber value={Number.POSITIVE_INFINITY} data-testid="inf-num" />);
+    expect(screen.getByTestId("inf-num").querySelector(`.${styles.srOnly}`)).toHaveTextContent("0");
+  });
 });

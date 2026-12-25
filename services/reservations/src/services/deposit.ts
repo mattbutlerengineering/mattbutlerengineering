@@ -1683,6 +1683,34 @@ export class DepositService {
   }
 
   /**
+   * The guest's saved off-session payment method for THIS venue (#13694, matching #13487). Both the
+   * guest's Stripe customer and the deposit that saved the method must belong to `venueId`, so a
+   * customer or card saved at another venue is never reused.
+   */
+  async findGuestSavedPaymentMethod(
+    venueId: string,
+    guestId: string
+  ): Promise<{ customerId: string; paymentMethodId: string } | null> {
+    const guest = await prisma.guest.findFirst({
+      where: { id: guestId, venueId },
+      select: { stripeCustomerId: true },
+    });
+    if (!guest?.stripeCustomerId) return null;
+    const saved = await prisma.deposit.findFirst({
+      where: {
+        stripeCustomerId: guest.stripeCustomerId,
+        stripePaymentMethodId: { not: null },
+        reservation: { venueId, guestId },
+      },
+      orderBy: { createdAt: "desc" },
+      select: { stripePaymentMethodId: true },
+    });
+    return saved?.stripePaymentMethodId
+      ? { customerId: guest.stripeCustomerId, paymentMethodId: saved.stripePaymentMethodId }
+      : null;
+  }
+
+  /**
    * Persists a newly created Stripe customer ID on an existing guest row if not already set.
    */
   async linkGuestStripeCustomer(guestId: string, stripeCustomerId: string): Promise<void> {

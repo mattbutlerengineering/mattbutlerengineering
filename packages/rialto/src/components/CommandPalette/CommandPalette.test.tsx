@@ -243,6 +243,20 @@ describe("CommandPalette", () => {
       const options = screen.getAllByRole("option");
       expect(options[options.length - 1]).toHaveAttribute("data-active", "true");
     });
+
+    it("does not poison activeIndex to NaN when navigating an empty result list", async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(<CommandPalette open onOpenChange={() => {}} items={[]} />);
+      const input = screen.getByRole("combobox");
+      await user.click(input);
+      await user.keyboard("{ArrowDown}{ArrowUp}{End}");
+
+      rerender(<CommandPalette open onOpenChange={() => {}} items={items} />);
+      const options = screen.getAllByRole("option");
+      expect(options[0]).toHaveAttribute("data-active", "true");
+      await user.keyboard("{ArrowDown}");
+      expect(options[1]).toHaveAttribute("data-active", "true");
+    });
   });
 
   describe("ARIA attributes", () => {
