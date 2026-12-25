@@ -34,6 +34,8 @@ export function parseArgs(args: string[]): ParsedArgs {
 
   for (let i = 0; i < args.length; i++) {
     const token = args[i];
+    // A CLI argument named `token`, not a secret: no comparison to time.
+    // eslint-disable-next-line security/detect-possible-timing-attacks
     if (token === undefined) continue;
     if (token.startsWith("--")) {
       const key = token.slice(2);
