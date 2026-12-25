@@ -45,7 +45,7 @@ import { isE2eIrrelevant, suitesForPaths } from "./e2e-changed-suites.mjs";
 const DEFAULT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 export const FULL_HOSPITALITY_SHARDS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8]);
-export const FULL_HOSPITALITY_SHARD_WEIGHTS = "8:13:10:14:14:15:14:12";
+export const FULL_HOSPITALITY_SHARD_WEIGHTS = "8:12:11:14:14:16:13:12";
 
 /** Thresholds for Hospitality dynamic shard sizing (1 / 2 / 4 / 8 shards). */
 const HOSPITALITY_ONE_SHARD_MAX_TESTS = 110;

@@ -184,8 +184,10 @@ describe("e2e.yml hospitality shard weights", () => {
   // 10:10:14:15:15:13:12:11 averaged 387 / 253 / 396 / 367 / 220 / 253 / 274 / 289 s
   // (1.80x skew). Recalibrated for the ADR-041 availability V2 cutover (667 tests)
   // to 8:13:10:14:14:15:14:12 (~283-328s, 1.16x max/min) while keeping 1 worker per backend.
+  // #13930: guest-assistant.spec.ts moved a whole file between shards (1.55x); the
+  // estimate under 8:12:11:14:14:16:13:12 is 1.19x, max 333s.
   it("uses the 8-shard weights rebalanced from measured shard durations", () => {
-    expect(weights).toBe("8:13:10:14:14:15:14:12");
+    expect(weights).toBe("8:12:11:14:14:16:13:12");
   });
 
   it("gives one integer weight per shard summing to 100", () => {
