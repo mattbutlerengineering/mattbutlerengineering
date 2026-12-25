@@ -335,6 +335,11 @@
       "name": "GroupCommandCenterPage lazy chunk (#13700; 2.46 kB brotlied measured)",
       "path": "dist/assets/GroupCommandCenterPage-*.js",
       "limit": "3.5 kB"
+    },
+    {
+      "name": "PublicBookingCheckoutPage lazy chunk (#13694; 2.56 kB brotlied measured)",
+      "path": "dist/assets/PublicBookingCheckoutPage-*.js",
+      "limit": "3.5 kB"
     }
   ],
   "dependencies": {
