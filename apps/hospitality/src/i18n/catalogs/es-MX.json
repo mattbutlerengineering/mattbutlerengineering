@@ -5533,6 +5533,21 @@
         "staff_only": "Solo personal"
       }
     },
+    "remedyPolicy": {
+      "title": "Política de compensaciones",
+      "description": "Reglas estructuradas de recuperación que respaldan los borradores de respuesta redactados por el asistente. El asistente solo cita hechos del registro de la noche y estas reglas.",
+      "lateSeatingThresholdLabel": "Umbral de demora al sentar (minutos)",
+      "lateSeatingThresholdHint": "Demora que activa la compensación por espera ({{min}}–{{max}} min).",
+      "thresholdInvalid": "Ingresa un número entero entre {{min}} y {{max}}.",
+      "lateSeatingRemedyLabel": "Compensación por demora al sentar",
+      "depositDisputeRemedyLabel": "Compensación por disputa de depósito",
+      "generalRemedyLabel": "Compensación general",
+      "toneGuidelinesLabel": "Guía de tono",
+      "textHint": "Hasta {{max}} caracteres.",
+      "validationError": "Revisa los campos de la política de compensaciones e inténtalo de nuevo.",
+      "save": "Guardar política",
+      "saved": "Política de compensaciones guardada"
+    },
     "autonomy": {
       "title": "Autonomía del asistente",
       "description": "Elige qué puede hacer el asistente de chat para cada tipo de tarea en este local.",

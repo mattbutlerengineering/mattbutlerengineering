@@ -189,6 +189,29 @@ export const PostVisitDelayHoursSchema = z
   .min(POST_VISIT_DELAY_HOURS_MIN)
   .max(POST_VISIT_DELAY_HOURS_MAX);
 
+export const REMEDY_LATE_SEATING_THRESHOLD_MIN = 0;
+export const REMEDY_LATE_SEATING_THRESHOLD_MAX = 180;
+export const REMEDY_POLICY_TEXT_MAX_LENGTH = 500;
+
+/**
+ * Structured guest recovery remedy policy stored in `Venue.settings.remedyPolicy` (#13686).
+ * Grounds assistant-drafted replies in the venue's own rules without inventing concessions.
+ */
+export const RemedyPolicySchema = z.object({
+  lateSeatingThresholdMinutes: z
+    .number()
+    .int()
+    .min(REMEDY_LATE_SEATING_THRESHOLD_MIN)
+    .max(REMEDY_LATE_SEATING_THRESHOLD_MAX)
+    .optional(),
+  lateSeatingRemedy: z.string().trim().max(REMEDY_POLICY_TEXT_MAX_LENGTH).optional(),
+  depositDisputeRemedy: z.string().trim().max(REMEDY_POLICY_TEXT_MAX_LENGTH).optional(),
+  generalRemedy: z.string().trim().max(REMEDY_POLICY_TEXT_MAX_LENGTH).optional(),
+  toneGuidelines: z.string().trim().max(REMEDY_POLICY_TEXT_MAX_LENGTH).optional(),
+});
+
+export type RemedyPolicy = z.infer<typeof RemedyPolicySchema>;
+
 export const VENUE_GROUP_OVERFLOW_WINDOW_MIN = 5;
 export const VENUE_GROUP_OVERFLOW_WINDOW_MAX = 240;
 export const VENUE_GROUP_OVERFLOW_WINDOW_DEFAULT = 45;

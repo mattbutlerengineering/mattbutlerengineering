@@ -5402,6 +5402,21 @@
         "staff_only": "Staff-only"
       }
     },
+    "remedyPolicy": {
+      "title": "Remedy policy",
+      "description": "Structured recovery rules that ground assistant-drafted guest replies. The assistant quotes only facts from the night-of evidence snapshot and these rules.",
+      "lateSeatingThresholdLabel": "Late seating threshold (minutes)",
+      "lateSeatingThresholdHint": "Delay that triggers the late seating remedy ({{min}}–{{max}} min).",
+      "thresholdInvalid": "Enter a whole number between {{min}} and {{max}}.",
+      "lateSeatingRemedyLabel": "Late seating remedy",
+      "depositDisputeRemedyLabel": "Deposit dispute remedy",
+      "generalRemedyLabel": "General remedy",
+      "toneGuidelinesLabel": "Tone guidelines",
+      "textHint": "Up to {{max}} characters.",
+      "validationError": "Check the remedy policy fields and try again.",
+      "save": "Save policy",
+      "saved": "Remedy policy saved"
+    },
     "autonomy": {
       "title": "Assistant autonomy",
       "description": "Choose how far the chat assistant can go for each kind of task at this venue.",

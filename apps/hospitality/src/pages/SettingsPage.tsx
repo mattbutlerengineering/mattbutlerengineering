@@ -32,6 +32,7 @@ import { AccessTokensCard } from "../components/access-tokens/AccessTokensCard.j
 import { AgentMemoryCard } from "../components/agent-memory/AgentMemoryCard.js";
 import { AgentAutonomyCard } from "../components/agent-autonomy/AgentAutonomyCard.js";
 import { VenueKnowledgeCard } from "../components/settings/VenueKnowledgeCard.js";
+import { RemedyPolicyCard } from "../components/settings/RemedyPolicyCard.js";
 import { GuestBotSettingsCard } from "../components/settings/GuestBotSettingsCard.js";
 import { TimeUpgradeModeCard } from "../components/settings/TimeUpgradeModeCard.js";
 import { VenueGroupSettingsCard } from "../components/settings/VenueGroupSettingsCard.js";
@@ -249,6 +250,9 @@ export function SettingsPage() {
 
                 {/* Shared Venue Knowledge Base — policies, FAQs, dietary notes, shift playbooks */}
                 <VenueKnowledgeCard />
+
+                {/* Structured remedy policy — rules grounding recovery-desk draft replies */}
+                <RemedyPolicyCard />
 
                 <ExperienceSettings />
                 <GuestTableChoiceCard />

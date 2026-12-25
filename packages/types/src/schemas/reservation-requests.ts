@@ -32,6 +32,7 @@ import {
   BookingExperiencesSchema,
   DepositTypeSchema,
   PostVisitDelayHoursSchema,
+  RemedyPolicySchema,
   VenueGroupSettingsWriteSchema,
   VenueProfileSchema,
   VenueThemeSchema,
@@ -62,6 +63,7 @@ const VenueSettingsBodySchema = z.looseObject({
   guestBotEnabled: z.boolean().optional(),
   postVisitDelayHours: PostVisitDelayHoursSchema.optional(),
   experiences: BookingExperiencesSchema.optional(),
+  remedyPolicy: RemedyPolicySchema.optional(),
   tonightNote: z
     .string()
     .max(
@@ -79,6 +81,7 @@ const VenueSettingsPatchBodySchema = z.looseObject({
   guestBotEnabled: z.boolean().nullable().optional(),
   postVisitDelayHours: PostVisitDelayHoursSchema.nullable().optional(),
   experiences: BookingExperiencesSchema.nullable().optional(),
+  remedyPolicy: RemedyPolicySchema.nullable().optional(),
   tonightNote: z
     .string()
     .max(

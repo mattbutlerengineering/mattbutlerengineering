@@ -61,6 +61,7 @@ export const WRITE_TOOL_TASK_TYPE: Readonly<Record<string, AutonomyTaskType>> = 
   update_guest: "guests",
   add_guest_note: "guests",
   send_win_back: "guests",
+  propose_recovery_reply: "guests",
   // Venue settings & profile
   update_venue_settings: "settings",
   update_venue_profile: "settings",
@@ -71,6 +72,7 @@ export const NEVER_AUTONOMOUS_TOOLS: ReadonlySet<string> = new Set([
   "cancel_reservation",
   "mark_no_show",
   "send_win_back",
+  "propose_recovery_reply",
   "close_dates",
   "close_repeating_days",
   "update_venue_settings",

@@ -74,7 +74,7 @@ export type {
   CreateVenueRequest,
   UpdateVenueRequest,
 } from "./venue.js";
-export type { BookingExperience, VenueProfile } from "./schemas/venue.js";
+export type { BookingExperience, RemedyPolicy, VenueProfile } from "./schemas/venue.js";
 
 // Availability types
 export type {

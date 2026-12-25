@@ -77,6 +77,7 @@ const SAVED_MESSAGES: Readonly<
     seat_reservation: "Reservation seated.",
     mark_no_show: "Reservation marked as no-show.",
     approve_autopilot_move: "Suggested move applied.",
+    propose_recovery_reply: "Recovery reply draft staged.",
   },
   "es-MX": {
     create_reservation: "Reservación creada.",
@@ -115,6 +116,7 @@ const SAVED_MESSAGES: Readonly<
     seat_reservation: "Reservación sentada.",
     mark_no_show: "Reservación marcada como no presentado.",
     approve_autopilot_move: "Cambio sugerido aplicado.",
+    propose_recovery_reply: "Borrador de respuesta de recuperación guardado.",
   },
   "fr-CA": {
     create_reservation: "Réservation créée.",
@@ -153,6 +155,7 @@ const SAVED_MESSAGES: Readonly<
     seat_reservation: "Réservation installée.",
     mark_no_show: "Réservation marquée comme absence.",
     approve_autopilot_move: "Déplacement suggéré appliqué.",
+    propose_recovery_reply: "Brouillon de réponse de rétablissement enregistré.",
   },
 };
 

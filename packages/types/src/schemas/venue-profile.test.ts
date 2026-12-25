@@ -258,6 +258,7 @@ describe("UpdateVenueBodySchema.settings.profile — the PATCH boundary", () => 
       "guestBotEnabled",
       "postVisitDelayHours",
       "experiences",
+      "remedyPolicy",
       "tonightNote",
     ]);
     // `toRequestJsonSchema` strips `additionalProperties`, so every other

@@ -5533,6 +5533,21 @@
         "staff_only": "Personnel seulement"
       }
     },
+    "remedyPolicy": {
+      "title": "Politique de dédommagement",
+      "description": "Règles structurées de rétablissement qui encadrent les brouillons de réponse de l’assistant. L’assistant cite uniquement les faits du relevé de la soirée et ces règles.",
+      "lateSeatingThresholdLabel": "Seuil de retard à l’installation (minutes)",
+      "lateSeatingThresholdHint": "Délai déclenchant la mesure de retard ({{min}}–{{max}} min).",
+      "thresholdInvalid": "Entrez un nombre entier entre {{min}} et {{max}}.",
+      "lateSeatingRemedyLabel": "Mesure pour retard à l’installation",
+      "depositDisputeRemedyLabel": "Mesure pour litige de dépôt",
+      "generalRemedyLabel": "Mesure générale",
+      "toneGuidelinesLabel": "Consignes de ton",
+      "textHint": "Jusqu’à {{max}} caractères.",
+      "validationError": "Vérifiez les champs de la politique de dédommagement et réessayez.",
+      "save": "Enregistrer la politique",
+      "saved": "Politique de dédommagement enregistrée"
+    },
     "autonomy": {
       "title": "Autonomie de l’assistant",
       "description": "Choisissez le niveau d’action de l’assistant de clavardage pour chaque type de tâche.",
