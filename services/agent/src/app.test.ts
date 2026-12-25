@@ -62,6 +62,55 @@ describe("App factory", () => {
     await app.close();
   });
 
+  it("isolates guest mbe_gat_ tokens from Auth0 routes and staff /api/gen/mcp (#13691)", async () => {
+    process.env.AUTH_AUTHORITY = "https://auth.example.com";
+    process.env.AUTH_AUDIENCE = "https://api.example.com";
+    process.env.API_BASE_URL = "http://127.0.0.1:1";
+    delete process.env.INTERNAL_SERVICE_TOKEN;
+    const app = await buildApp({ logger: false });
+    const guestHeaders = { authorization: `Bearer mbe_gat_${"x".repeat(43)}` };
+    const staffHeaders = { authorization: `Bearer mbe_pat_${"x".repeat(43)}` };
+
+    // Auth0 route: global JWT hook rejects guest token with 401.
+    const auth0 = await app.inject({
+      method: "POST",
+      url: "/api/gen/agent",
+      headers: guestHeaders,
+      payload: {},
+    });
+    expect(auth0.statusCode).toBe(401);
+
+    // Staff MCP route: rejects guest token with 401 and staff realm.
+    const staffMcp = await app.inject({
+      method: "POST",
+      url: "/api/gen/mcp",
+      headers: guestHeaders,
+      payload: {},
+    });
+    expect(staffMcp.statusCode).toBe(401);
+    expect(staffMcp.headers["www-authenticate"]).toBe('Bearer realm="mbe-mcp"');
+
+    // Guest MCP route: rejects staff PAT with 401 and guest realm.
+    const patOnGuest = await app.inject({
+      method: "POST",
+      url: "/api/gen/guest-mcp",
+      headers: staffHeaders,
+      payload: {},
+    });
+    expect(patOnGuest.statusCode).toBe(401);
+    expect(patOnGuest.headers["www-authenticate"]).toBe('Bearer realm="mbe-guest-mcp"');
+
+    // Guest MCP route: passes the global JWT hook and fails closed with 503 when unconfigured.
+    const guestMcp = await app.inject({
+      method: "POST",
+      url: "/api/gen/guest-mcp",
+      headers: guestHeaders,
+      payload: {},
+    });
+    expect(guestMcp.statusCode).toBe(503);
+    await app.close();
+  });
+
   it("lets /api/gen/public/venues/:slug/bot bypass the global JWT hook (#12949)", async () => {
     process.env.AUTH_AUTHORITY = "https://auth.example.com";
     process.env.AUTH_AUDIENCE = "https://api.example.com";

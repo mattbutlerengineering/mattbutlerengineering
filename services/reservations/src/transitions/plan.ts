@@ -12,7 +12,12 @@
  */
 import { JOB_TYPES } from "../jobs/job-types.js";
 import type { ReminderPayload } from "../jobs/index.js";
-import type { Reservation, Table, UpdateReservationRequest } from "@mbe/types";
+import {
+  POST_VISIT_DELAY_HOURS_DEFAULT,
+  type Reservation,
+  type Table,
+  type UpdateReservationRequest,
+} from "@mbe/types";
 import type {
   CancelInitiator,
   Effect,
@@ -44,6 +49,8 @@ export type TransitionFact =
       before: Reservation;
       after: Reservation;
       patch: UpdateReservationRequest;
+      /** Resolved delay (ms) before sending the post-visit feedback job (#13682). */
+      postVisitDelayMs?: number;
     }
   | {
       kind: "guest-modified";
@@ -70,8 +77,10 @@ export type TransitionFact =
   /** A venue closure moved the booking to a new start. */
   | { kind: "closure-moved"; after: Reservation };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+const TWO_HOURS_MS = 2 * HOUR_MS;
+const DEFAULT_POST_VISIT_DELAY_MS = POST_VISIT_DELAY_HOURS_DEFAULT * HOUR_MS;
 
 /** Each reminder and how long before the start it fires. */
 const REMINDERS: readonly { jobType: ReminderJobType; leadMs: number }[] = [
@@ -81,6 +90,15 @@ const REMINDERS: readonly { jobType: ReminderJobType; leadMs: number }[] = [
 
 export function reminderJobId(jobType: string, reservationId: string): string {
   return `${jobType}_${reservationId}`;
+}
+
+/**
+ * BullMQ-safe idempotent job id/key for the automated post-visit feedback job
+ * (#13682). Uses `_` rather than `:` because BullMQ rejects colons in custom
+ * job IDs (same convention as `reminderJobId` and `timeUpgradeNoticeJobId`).
+ */
+export function postVisitFeedbackJobId(reservationId: string): string {
+  return `post-visit_${reservationId}`;
 }
 
 // ─── Effect builders ─────────────────────────────────────────────────────────
@@ -226,12 +244,18 @@ function planForFact(fact: TransitionFact, now: Date): PlannedEffect[] {
 
     case "staff-updated":
       return [
-        ...(fact.patch.status === "COMPLETED"
+        ...(fact.patch.status === "COMPLETED" && fact.after.venueId
           ? [
               background(
-                message({
-                  kind: "post-visit-thank-you",
-                  reservation: fact.after,
+                job({
+                  op: "schedule",
+                  jobType: JOB_TYPES.POST_VISIT_FEEDBACK,
+                  jobId: postVisitFeedbackJobId(fact.after.id),
+                  delayMs: fact.postVisitDelayMs ?? DEFAULT_POST_VISIT_DELAY_MS,
+                  payload: {
+                    reservationId: fact.after.id,
+                    venueId: fact.after.venueId,
+                  },
                 }),
                 "log"
               ),

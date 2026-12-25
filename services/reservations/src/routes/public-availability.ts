@@ -8,6 +8,7 @@ import {
 import type { PublicAvailabilityDatesResponse, PublicMemberStatus } from "@mbe/types";
 import {
   PUBLIC_AVAILABILITY_MAX_WINDOW_MINUTES,
+  PublicOverflowAvailabilityQuerySchema,
   createProblemDetails,
   publicAvailabilityDatesQueryJsonSchema,
   publicAvailabilityDatesResponseJsonSchema,
@@ -19,63 +20,17 @@ import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
 import { verifiedMember } from "./public-member.js";
 import { bookingWindow } from "../services/slot-rules.js";
+import {
+  civilDayOffset,
+  getOverflowAvailability,
+  slotLocalDateAndMinute,
+} from "../services/group-overflow.js";
 
 /** The longest range the dates listing accepts; matches the engine's own cap. */
 const MAX_DATES_RANGE_DAYS = 60;
 /** Dates ignore party size, so the listing asks the engine as a party of two. */
 const DATES_LISTING_PARTY_SIZE = 2;
 const MINUTES_PER_DAY = 24 * 60;
-const MS_PER_DAY = 86_400_000;
-const HAS_EXPLICIT_OFFSET_RE = /(?:Z|[+-]\d{2}:?\d{2})$/i;
-const NAIVE_LOCAL_ISO_RE = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/;
-
-const localDateTimeFormatters = new Map<string, Intl.DateTimeFormat>();
-
-function getLocalDateTimeFormatter(ianaTimezone: string): Intl.DateTimeFormat {
-  let formatter = localDateTimeFormatters.get(ianaTimezone);
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat("en-CA", {
-      timeZone: ianaTimezone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    });
-    localDateTimeFormatters.set(ianaTimezone, formatter);
-  }
-  return formatter;
-}
-
-/** Resolves a slot timestamp (UTC ISO or naive venue-local ISO) to its venue-local civil date and minute. */
-function slotLocalDateAndMinute(
-  slotTime: string,
-  ianaTimezone: string
-): { date: string; minute: number } | null {
-  if (HAS_EXPLICIT_OFFSET_RE.test(slotTime)) {
-    const instant = new Date(slotTime);
-    if (Number.isNaN(instant.getTime())) return null;
-    const parts = getLocalDateTimeFormatter(ianaTimezone).formatToParts(instant);
-    const year = parts.find((p) => p.type === "year")?.value;
-    const month = parts.find((p) => p.type === "month")?.value;
-    const day = parts.find((p) => p.type === "day")?.value;
-    const hour = Number(parts.find((p) => p.type === "hour")?.value);
-    const minute = Number(parts.find((p) => p.type === "minute")?.value);
-    if (!year || !month || !day || Number.isNaN(hour) || Number.isNaN(minute)) return null;
-    return { date: `${year}-${month}-${day}`, minute: hour * 60 + minute };
-  }
-  const match = NAIVE_LOCAL_ISO_RE.exec(slotTime);
-  if (!match) return null;
-  const [, date, hh, mm] = match;
-  return { date: date!, minute: Number(hh) * 60 + Number(mm) };
-}
-
-function civilDayOffset(targetDate: string, baseDate: string): number {
-  const targetMs = Date.parse(`${targetDate}T00:00:00.000Z`);
-  const baseMs = Date.parse(`${baseDate}T00:00:00.000Z`);
-  return Math.round((targetMs - baseMs) / MS_PER_DAY);
-}
 
 /**
  * Classifies a public availability search for the Lost Demand Ledger (#9484, #13119):
@@ -431,4 +386,62 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
       }
     )
   );
+
+  registerEndpoint(fastify, publicAvailabilityEndpoints.overflow, {
+    docs: { summary: "Get sister-venue overflow availability (public)", tags: ["Public"] },
+    preHandler: publicRateLimitHook,
+    handler: publicVenueScoped(
+      {
+        slug: (request) => request.params.slug,
+        notFound: (slug) => ({
+          title: "Venue Not Found",
+          detail: `No venue found with slug '${slug}'.`,
+        }),
+      },
+      async (request, reply) => {
+        const { slug } = request.params;
+        const parsedQuery = PublicOverflowAvailabilityQuerySchema.safeParse(request.query);
+        if (!parsedQuery.success) {
+          return reply
+            .status(400)
+            .send(createProblemDetails(400, "Invalid Query", parsedQuery.error.message));
+        }
+        const { date, partySize, preferredTime } = parsedQuery.data;
+
+        const venue = await venueService.getBySlug(slug);
+        if (!venue) {
+          return reply
+            .status(404)
+            .send(
+              createProblemDetails(404, "Venue Not Found", `No venue found with slug '${slug}'.`)
+            );
+        }
+
+        const dateResult = validateDateString(date);
+        if (!dateResult.valid) {
+          return reply
+            .status(400)
+            .send(createProblemDetails(400, "Invalid Date", dateResult.error));
+        }
+
+        const partySizeResult = validatePartySize(partySize);
+        if (!partySizeResult.valid) {
+          return reply
+            .status(400)
+            .send(createProblemDetails(400, "Invalid Party Size", partySizeResult.error));
+        }
+
+        return getOverflowAvailability(
+          {
+            primaryVenue: venue,
+            date,
+            partySize: partySizeResult.value,
+            preferredTime,
+            logger: request.log,
+          },
+          { getDayAvailability: availabilityService.getDayAvailability }
+        );
+      }
+    ),
+  });
 };

@@ -7,6 +7,7 @@ import {
   type GuestAgentMandateAction,
   type GuestAgentMandateViolationReason,
   type GuestAgentToken,
+  type GuestAgentTokenListItem,
   type GuestAgentVerifyFailureReason,
   type MintedGuestAgentToken,
 } from "@mbe/types";
@@ -54,7 +55,8 @@ export class DuplicateGuestAgentConfirmNonceError extends Error {
   }
 }
 
-const hashGuestAgentToken = (token: string): string =>
+/** SHA-256 hex digest of a plaintext guest agent token for lookup and venue resolution. */
+export const hashGuestAgentToken = (token: string): string =>
   createHash("sha256").update(token).digest("hex");
 
 const toGuestAgentToken = (row: GuestAgentTokenRow): GuestAgentToken => ({
@@ -179,6 +181,62 @@ export function createGuestAgentTokenService(
           },
         });
         return { ...toGuestAgentToken(row), token };
+      });
+    },
+
+    /**
+     * Lists active and revoked guest agent token metadata for `(venueId, guestId)`
+     * inside `venueId`'s RLS context, including zero-PII audit entry counts.
+     * Never selects or returns `tokenHash` or plaintext tokens.
+     */
+    async list(venueId: string, guestId: string): Promise<GuestAgentTokenListItem[]> {
+      return inVenueTransaction(client, venueId, async (tx) => {
+        const rows = await tx.guestAgentToken.findMany({
+          where: { venueId, guestId },
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            venueId: true,
+            guestId: true,
+            prefix: true,
+            label: true,
+            maxPartySize: true,
+            maxDepositCents: true,
+            shareDietary: true,
+            allowCancel: true,
+            expiresAt: true,
+            revokedAt: true,
+            lastUsedAt: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+        });
+        if (rows.length === 0) return [];
+
+        const counts = await tx.guestAgentAudit.groupBy({
+          by: ["tokenId"],
+          where: { venueId, tokenId: { in: rows.map((row) => row.id) } },
+          _count: { _all: true },
+        });
+        const countByTokenId = new Map(counts.map((c) => [c.tokenId, c._count._all]));
+
+        return rows.map((row) => ({
+          id: row.id,
+          venueId: row.venueId,
+          guestId: row.guestId,
+          prefix: row.prefix,
+          label: row.label,
+          maxPartySize: row.maxPartySize,
+          maxDepositCents: row.maxDepositCents,
+          shareDietary: row.shareDietary,
+          allowCancel: row.allowCancel,
+          expiresAt: row.expiresAt?.toISOString() ?? null,
+          revokedAt: row.revokedAt?.toISOString() ?? null,
+          lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
+          createdAt: row.createdAt.toISOString(),
+          updatedAt: row.updatedAt.toISOString(),
+          auditCount: countByTokenId.get(row.id) ?? 0,
+        }));
       });
     },
 
