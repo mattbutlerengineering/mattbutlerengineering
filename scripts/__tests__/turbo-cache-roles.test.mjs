@@ -114,22 +114,6 @@ describe("previously uncached workflows", () => {
     expect(restore[0].with.key).toBe(writer.with.key);
     expect(restore[0].with["restore-keys"]).toBe(writer.with["restore-keys"]);
   });
-
-  // App outputs are shipped or audited, and their turbo inputs do
-  // not yet cover every source file (index.html, public/**), so a replay could
-  // serve a stale bundle. Only the dependency closure goes through the cache.
-  it.each([
-    ["pulumi-preview.yml", "pnpm build --filter '@mbe/gen^...'", "pnpm --dir apps/gen build"],
-    [
-      "lighthouse.yml",
-      "pnpm build --filter='${{ matrix.app.pkg }}^...'",
-      "pnpm --dir apps/${{ matrix.app.dir }} build",
-    ],
-  ])("%s replays only the closure and builds the shipped output itself", (name, deps, own) => {
-    const runs = allSteps(name).map((s) => (s.run ?? "").trim());
-    expect(runs).toContain(deps);
-    expect(runs.indexOf(own)).toBeGreaterThan(runs.indexOf(deps));
-  });
 });
 
 describe("e2e.yml and docs", () => {

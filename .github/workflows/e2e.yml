@@ -717,11 +717,8 @@ jobs:
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
             ${{ runner.os }}-turbo-
 
-      - name: Build rialto (styles export requires dist/)
-        run: pnpm build --filter @mattbutlerengineering/rialto
-
       - name: Build marketing
-        run: pnpm --dir apps/marketing build
+        run: pnpm build --filter @mbe/marketing
 
       - name: Install Playwright
         run: bash scripts/playwright-install-with-retry.sh

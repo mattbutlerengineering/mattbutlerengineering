@@ -80,9 +80,6 @@ const TURBO_ROUTED = /\b(?:pnpm build|(?:pnpm |npx )?turbo run build)\b/;
  */
 const PNPM_RECURSIVE_BUILD = /pnpm\s+(?:-r|--recursive|--filter[= ]\S+)(?:\s+\S+)*\s+build\b/;
 
-/** `pnpm --dir apps/<app> build` — one package's own script, never a turbo task. */
-const PNPM_DIR_APP_BUILD = /pnpm\s+--dir\s+["']?apps\/\S*?["']?\s+build\b/;
-
 const indexOfStep = (job, name) => job.steps.findIndex((s) => (s.name ?? "") === name);
 
 /** The pinned actions `ci.yml` uses, so the two files cannot drift apart. */
@@ -141,35 +138,17 @@ describe("preview-deploy.yml caches the closure it builds (#10009)", () => {
   });
 });
 
-describe("preview-deploy.yml keeps the served bundle off turbo (#10009)", () => {
-  // `wrangler deploy --no-bundle` uploads `apps/<app>/dist` from disk, and the
-  // app's turbo inputs cover neither `index.html` nor `public/**`, so a
-  // replayed app task would deploy a bundle without the PR's change. Same
-  // decision as `rialto-web-e2e.yml`'s CSP build.
-  it("filters every turbo build to the closure with `^...`, never the app itself", () => {
+describe("preview-deploy.yml caches the full app build directly (ADR-077)", () => {
+  it("filters the turbo build to the app package itself (no ^... split)", () => {
     const filters = turboBuildFilters();
-    expect(filters.length).toBeGreaterThan(0);
-    for (const f of filters) expect(f).toMatch(/\^\.\.\.$/);
-  });
-
-  it("builds the app with `pnpm --dir`, which runs its own script", () => {
-    const text = jobRunText(job);
-    expect(text).toMatch(PNPM_DIR_APP_BUILD);
-  });
-
-  it("builds the app after the closure it depends on", () => {
-    const closure = job.steps.findIndex((s) => /\bpnpm build\b/.test(s.run ?? ""));
-    const app = job.steps.findIndex((s) => PNPM_DIR_APP_BUILD.test(s.run ?? ""));
-    expect(closure).toBeGreaterThan(-1);
-    expect(app).toBeGreaterThan(-1);
-    expect(closure).toBeLessThan(app);
+    expect(filters).toEqual(["$PKG"]);
   });
 
   it("deploys the app whose bundle it just built", () => {
-    // A mismatch between `matrix.app` here and in the wrangler step would
-    // upload one app's `dist/` under another app's config.
-    const text = jobRunText(job);
-    expect(text).toMatch(/pnpm\s+--dir\s+["']?apps\/\$\{?APP\}?["']?\s+build/);
-    expect(text).toMatch(/--config\s+["']?apps\/\$\{APP\}\/wrangler\.toml/);
+    const buildStep = getStep(job, "Build the app");
+    const deployStep = getStep(job, "Deploy preview Worker");
+    expect(buildStep?.env?.PKG).toBe("${{ matrix.package }}");
+    expect(deployStep?.env?.APP).toBe("${{ matrix.app }}");
+    expect(jobRunText(job)).toMatch(/--config\s+["']?apps\/\$\{APP\}\/wrangler\.toml/);
   });
 });

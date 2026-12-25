@@ -91,8 +91,7 @@ const TURBO_ROUTED = /\b(?:pnpm build|(?:pnpm |npx )?turbo run build)\b/;
  */
 const PNPM_RECURSIVE_BUILD = /pnpm\s+(?:-r|--recursive|--filter[= ]\S+)(?:\s+\S+)*\s+build\b/;
 
-/** `pnpm --dir apps/<app> build` — one package's own script, never a turbo task. */
-const appDirBuild = (app) => new RegExp(`pnpm\\s+--dir\\s+["']?apps/${app}["']?\\s+build\\b`);
+const appTurboBuild = (app) => new RegExp(`pnpm\\s+build\\s+--filter[= ]+['"]?@mbe/${app}['"]?\\b`);
 
 const indexOfStep = (job, name) => job.steps.findIndex((s) => (s.name ?? "") === name);
 
@@ -143,48 +142,35 @@ describe.each(Object.entries(ARMS))(
       }
     });
 
-    it("routes the closure through turbo, never pnpm's recursive runner", () => {
+    it(`routes the ${app} build through turbo (ADR-077)`, () => {
       const text = jobRunText(job);
       expect(text).toMatch(TURBO_ROUTED);
       expect(text).not.toMatch(PNPM_RECURSIVE_BUILD);
+      expect(text).toMatch(appTurboBuild(app));
     });
 
-    it("sets no VITE_*/PUBLIC_* value on a turbo-routed build, so the entry is shared", () => {
-      const turboSteps = job.steps.filter((s) => TURBO_ROUTED.test(s.run ?? ""));
-      expect(turboSteps.length).toBeGreaterThan(0);
-      for (const step of turboSteps) {
-        const env = Object.keys(step.env ?? {});
-        expect(env.filter((k) => k.startsWith("VITE_") || k.startsWith("PUBLIC_"))).toEqual([]);
-      }
-    });
-
-    it(`filters every turbo build to the closure with \`^...\`, never ${app} itself`, () => {
-      const filters = turboBuildFilters(job);
-      expect(filters.length).toBeGreaterThan(0);
-      for (const f of filters) expect(f).toMatch(/\^\.\.\.$/);
-    });
-
-    it(`builds ${app} with \`pnpm --dir\`, which runs its own script`, () => {
-      expect(jobRunText(job)).toMatch(appDirBuild(app));
-    });
-
-    it("builds the app after the closure it depends on", () => {
-      const closure = job.steps.findIndex((s) => /\bpnpm build\b/.test(s.run ?? ""));
-      const appStep = job.steps.findIndex((s) => appDirBuild(app).test(s.run ?? ""));
-      expect(closure).toBeGreaterThan(-1);
-      expect(appStep).toBeGreaterThan(-1);
-      expect(closure).toBeLessThan(appStep);
-    });
-
-    it("keeps the app's build env on the app's own step", () => {
-      // The `VITE_*` and `SENTRY_*` values drive the served bundle and its
-      // source-map upload. Moving the build to `pnpm --dir` must carry them
-      // with it: a bundle built without them ships an inert Sentry SDK, which
-      // `Verify Sentry source maps uploaded` is the only thing that catches.
-      const appStep = job.steps.find((s) => appDirBuild(app).test(s.run ?? ""));
+    it("keeps VITE_* env on the build step and SENTRY_* on the post-build upload step", () => {
+      const appStep = job.steps.find((s) => appTurboBuild(app).test(s.run ?? ""));
+      const uploadStep = getStep(job, "Upload Sentry source maps");
       expect(appStep).toBeDefined();
-      const env = Object.keys(appStep.env ?? {});
-      expect(env.some((k) => k.startsWith("SENTRY_") || k.startsWith("VITE_"))).toBe(true);
+      expect(uploadStep).not.toBeNull();
+      expect(Object.keys(appStep.env ?? {}).some((k) => k.startsWith("VITE_"))).toBe(true);
+      expect(Object.keys(appStep.env ?? {}).some((k) => k.startsWith("SENTRY_"))).toBe(false);
+      expect(Object.keys(uploadStep.env ?? {}).some((k) => k.startsWith("SENTRY_"))).toBe(true);
+    });
+
+    it("filters the turbo build to the app itself (no ^... split)", () => {
+      const filters = turboBuildFilters(job);
+      expect(filters).toEqual([`@mbe/${app}`]);
+    });
+
+    it("uploads source maps after the build and before verification", () => {
+      const appStep = job.steps.findIndex((s) => appTurboBuild(app).test(s.run ?? ""));
+      const uploadStep = indexOfStep(job, "Upload Sentry source maps");
+      const verifyStep = indexOfStep(job, "Verify Sentry source maps uploaded");
+      expect(appStep).toBeGreaterThan(-1);
+      expect(uploadStep).toBeGreaterThan(appStep);
+      expect(verifyStep).toBeGreaterThan(uploadStep);
     });
 
     it("deploys the app whose bundle it just built", () => {

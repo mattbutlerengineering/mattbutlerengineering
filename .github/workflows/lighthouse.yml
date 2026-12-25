@@ -56,13 +56,13 @@ jobs:
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
             ${{ runner.os }}-turbo-
 
-      # Only the closure is replayed: app turbo inputs miss index.html and
-      # public/**, so a replayed app build could be audited stale.
-      - name: Build the app's workspace dependencies
-        run: pnpm build --filter='${{ matrix.app.pkg }}^...'
-
       - name: Build
-        run: pnpm --dir apps/${{ matrix.app.dir }} build
+        # Use the root turbo `build` (not pnpm's recursive runner) so workspace
+        # dependencies build first via turbo's `^build`. rialto-web's `tsc -b`
+        # needs @mattbutlerengineering/rialto's dist/*.d.ts, which only exist
+        # after rialto is built — `pnpm --filter <app> build` skips that and
+        # fails with TS2307. Matches deploy-static.yml.
+        run: pnpm build --filter=${{ matrix.app.pkg }}
 
       - name: Stage dist under app base path
         # LHCI's static server serves the dist at server root. Apps built with a

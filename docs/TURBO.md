@@ -29,7 +29,7 @@ CI also carries `.turbo/cache` between jobs with `actions/cache` ([ADR-079](adr/
 - `static-checks`, `build` and the `test` legs use `actions/cache/restore` and never save.
 - `pulumi-preview`, `lighthouse`, `storybook`, `mutation-testing` and `visual-noise-floor` start the remote cache proxy and restore the snapshot read-only, with the same two steps inline. They are not a local composite action because zizmor requires the `$/` form for one and actionlint 1.7.12 rejects that form.
 
-A workflow whose app or Storybook output is deployed or audited replays only the dependency closure (`<pkg>^...`) and builds that output itself.
+App builds are replayed by turbo because their inputs are complete ([ADR-077](adr/ADR-077-turbo-cache-purity-and-task-input-correctness.md)). `build-storybook` inputs are not, so `storybook.yml` builds the deployed site off turbo.
 
 ## Local cache limits
 
