@@ -445,6 +445,40 @@ describe("gen-agent-recovery-tools (#13686)", () => {
     });
   });
 
+  it("reports the saved refund step when recovery case update fails after a full deposit refund", async () => {
+    api.client.call.mockImplementation(async (endpoint) => {
+      if (endpoint === recoveryCaseEndpoints.get) {
+        return { data: makeRecoveryCase() };
+      }
+      if (endpoint === recoveryCaseEndpoints.update) {
+        throw new Error("case update failed");
+      }
+      throw new Error("unexpected endpoint call");
+    });
+    const input = {
+      caseId: "rc_1",
+      replyBody: "We are sorry for the wait and have released your deposit.",
+      refundAction: "full" as const,
+      sendEmail: false,
+    };
+    const tools = createAgentTools(log, api as never, {
+      venueId: "v1",
+      confirmedAction: {
+        actionId: "act-partial-write-after-refund",
+        toolName: "propose_recovery_reply",
+        toolInput: input,
+      },
+    });
+
+    const result = await tools["propose_recovery_reply"]!.execute!(input as never, toolCtx);
+
+    expect(api.deposits.refund).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({
+      outcome: "unsure",
+      error: expect.stringContaining("Releasing the deposit was already saved"),
+    });
+  });
+
   it("pure helpers evaluate contact policy, refund eligibility, and grounded draft accurately", () => {
     expect(
       evaluateRecoveryContactPolicy({ email: "a@b.com", unsubscribed: true }).emailAllowed

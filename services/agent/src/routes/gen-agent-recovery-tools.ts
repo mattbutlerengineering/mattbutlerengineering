@@ -392,7 +392,7 @@ async function loadContactPolicy(
     }
     return evaluateRecoveryContactPolicy({
       email: guest.email,
-      unsubscribed: (guest as { unsubscribed?: boolean | null }).unsubscribed ?? false,
+      unsubscribed: guest.unsubscribed ?? false,
       communicationPreference: guest.communicationPreference ?? null,
     });
   } catch {
@@ -625,6 +625,7 @@ export function createRecoveryTools(
                 steps.sending("get_recovery_case");
                 await api.deposits.refund(eligibility.depositId);
                 refundOutcome = "refunded";
+                steps.saved("Releasing the deposit", {});
               }
             }
 
