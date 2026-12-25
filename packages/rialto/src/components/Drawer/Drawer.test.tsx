@@ -332,4 +332,67 @@ describe("Drawer", () => {
       expect(results).toHaveNoViolations();
     });
   });
+
+  describe("mode=docked and onExpand (#13633)", () => {
+    it("renders as a non-modal complementary landmark without backdrop, scroll lock, or focus trap at >= 1024px", async () => {
+      const originalWidth = window.innerWidth;
+      Object.defineProperty(window, "innerWidth", { value: 1280, configurable: true });
+      try {
+        const onClose = vi.fn();
+        const { container } = render(
+          <div>
+            <button type="button">Main action</button>
+            <Drawer open mode="docked" title="Assistant" onClose={onClose}>
+              <p>Sidecar body</p>
+            </Drawer>
+          </div>
+        );
+
+        const landmark = screen.getByRole("complementary", { name: "Assistant" });
+        expect(landmark).toHaveAttribute("data-mode", "docked");
+        expect(landmark).not.toHaveAttribute("aria-modal");
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+        expect(container.querySelector('[class*="overlay"]')).toBeNull();
+        expect(document.body.style.overflow).toBe("");
+
+        // Main page stays interactive and Escape does not close the docked panel.
+        const mainBtn = screen.getByRole("button", { name: "Main action" });
+        await user.click(mainBtn);
+        expect(mainBtn).toHaveFocus();
+        await user.keyboard("{Escape}");
+        expect(onClose).not.toHaveBeenCalled();
+      } finally {
+        Object.defineProperty(window, "innerWidth", { value: originalWidth, configurable: true });
+      }
+    });
+
+    it("falls back to modal dialog on viewports narrower than 1024px", () => {
+      const originalWidth = window.innerWidth;
+      Object.defineProperty(window, "innerWidth", { value: 900, configurable: true });
+      try {
+        render(
+          <Drawer open mode="docked" title="Assistant" onClose={vi.fn()}>
+            <p>Mobile fallback body</p>
+          </Drawer>
+        );
+        const dialog = screen.getByRole("dialog");
+        expect(dialog).toHaveAttribute("aria-modal", "true");
+        expect(dialog).toHaveAttribute("data-mode", "modal");
+        expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+      } finally {
+        Object.defineProperty(window, "innerWidth", { value: originalWidth, configurable: true });
+      }
+    });
+
+    it("renders the expand control when onExpand is supplied and invokes it", async () => {
+      const onExpand = vi.fn();
+      render(
+        <Drawer open title="Assistant" onClose={vi.fn()} onExpand={onExpand}>
+          <p>Body</p>
+        </Drawer>
+      );
+      await user.click(screen.getByRole("button", { name: /expand to full view/i }));
+      expect(onExpand).toHaveBeenCalledOnce();
+    });
+  });
 });

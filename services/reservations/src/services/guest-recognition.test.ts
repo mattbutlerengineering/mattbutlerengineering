@@ -16,7 +16,12 @@ vi.mock("./database.js", async () => {
   });
 });
 
+vi.mock("./group-guest-consent.js", () => ({
+  lookupSiblingGroupRecognition: vi.fn().mockResolvedValue(null),
+}));
+
 import { prisma } from "./database.js";
+import { lookupSiblingGroupRecognition } from "./group-guest-consent.js";
 
 const mockVenue = {
   id: "venue-123",
@@ -226,5 +231,60 @@ describe("recognizeGuest", () => {
     // lastVisit is a precise, unauthenticated-disclosable date the booking
     // widget never reads — dropped from the public response entirely.
     expect(result).not.toHaveProperty("lastVisit");
+    expect(result).not.toHaveProperty("siblingRecognition");
+  });
+
+  it("includes consented sibling Regulars/dietary summary for an unknown guest at a sister venue", async () => {
+    vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce(null as never);
+    vi.mocked(lookupSiblingGroupRecognition).mockResolvedValueOnce({
+      regularsClub: true,
+      dietaryRestrictions: ["Vegan"],
+    });
+
+    const result = await recognizeGuest("venue-b", "alice@example.com");
+
+    expect(result).toEqual({
+      recognized: false,
+      firstName: null,
+      visitCount: 0,
+      hasPreferences: false,
+      siblingRecognition: {
+        regularsClub: true,
+        dietaryRestrictions: ["Vegan"],
+      },
+    });
+  });
+
+  it("attaches consented sibling summary alongside local recognition", async () => {
+    vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce({
+      id: "guest-1",
+      venueId: "venue-b",
+      email: "alice@example.com",
+      phone: null,
+      name: "Alice Doe",
+      notes: null,
+      visitCount: 2,
+      lifetimeSpend: null,
+      tags: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    } as never);
+    vi.mocked(lookupSiblingGroupRecognition).mockResolvedValueOnce({
+      regularsClub: false,
+      dietaryRestrictions: ["Gluten-Free"],
+    });
+
+    const result = await recognizeGuest("venue-b", "alice@example.com");
+
+    expect(result).toEqual({
+      recognized: true,
+      firstName: "Alice",
+      visitCount: 2,
+      hasPreferences: false,
+      siblingRecognition: {
+        regularsClub: false,
+        dietaryRestrictions: ["Gluten-Free"],
+      },
+    });
   });
 });

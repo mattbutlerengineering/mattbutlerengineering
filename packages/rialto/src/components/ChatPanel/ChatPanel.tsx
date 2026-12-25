@@ -11,7 +11,7 @@ import {
   type WheelEvent,
   type ReactNode,
 } from "react";
-import { ArrowUp, History, ShieldCheck, Square } from "lucide-react";
+import { ArrowDown, ArrowUp, History, ShieldCheck, Square } from "lucide-react";
 import { MessageMarkdown } from "./MessageMarkdown.js";
 import { ProposalCard, type ProposalImpact } from "./ProposalCard.js";
 import { AgentActivity } from "../AgentActivity/AgentActivity.js";
@@ -155,6 +155,19 @@ export interface ChatAgentScope {
   content: ReactNode;
 }
 
+/** External summary of ChatPanel status so host shells can show background presence. */
+export interface ChatAgentState {
+  status: "idle" | "working" | "awaitingApproval" | "error";
+  pendingCount: number;
+  hasUnread: boolean;
+}
+
+/** One-shot pre-seeded draft applied to the composer whenever `id` changes. */
+export interface ChatDraftSeed {
+  id: string;
+  text: string;
+}
+
 /** How close to the end of the log still counts as reading along. */
 const FOLLOW_SLACK_PX = 24;
 
@@ -232,6 +245,14 @@ export interface ChatPanelProps {
   open?: boolean;
   /** Resizing preferences for the drawer. Ignored when `standalone`. */
   drawerResize?: DrawerProps["resize"];
+  /** Drawer presentation mode (`"modal"` or `"docked"`). Ignored when `standalone`. */
+  mode?: DrawerProps["mode"];
+  /** Optional header action to expand a sidecar drawer into a full-page view. Ignored when `standalone`. */
+  onExpand?: DrawerProps["onExpand"];
+  /** Fired when background agent status, pending approval count, or unread state changes. */
+  onAgentStateChange?: (state: ChatAgentState) => void;
+  /** Pre-seeds the composer text when a new `id` is supplied (e.g. "Ask agent" handoffs). */
+  draftSeed?: ChatDraftSeed;
   registry?: ComponentRegistry;
   /** Extra fields merged into every request body (e.g. the selected venue). */
   requestContext?: Readonly<Record<string, unknown>>;
@@ -364,6 +385,10 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     focusOnMount,
     open = true,
     drawerResize,
+    mode,
+    onExpand,
+    onAgentStateChange,
+    draftSeed,
     registry,
     requestContext,
     suggestions,
@@ -399,6 +424,11 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
 ) {
   const { messages: t, locale } = useRialtoLocale();
   const [inputValue, setInputValue] = useState("");
+  const [seenDraftSeedId, setSeenDraftSeedId] = useState<string | undefined>(undefined);
+  if (draftSeed && draftSeed.id !== seenDraftSeedId) {
+    setSeenDraftSeedId(draftSeed.id);
+    setInputValue(draftSeed.text);
+  }
   const [showHistory, setShowHistory] = useState(false);
   const [scopeOpen, setScopeOpen] = useState(false);
   // null: no handoff started. A finished handoff stays `waiting` for the life of the panel.
@@ -473,9 +503,46 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   const retryHeldId = useId();
   const { reduced } = useMotionPreset();
 
+  const lastMessage = messages.at(-1);
+  const pendingCount =
+    (pendingAction && !pendingAction.fields ? 1 : 0) +
+    proposals.length +
+    (plan?.status === "proposed" ? 1 : 0);
+  const externalStatus: ChatAgentState["status"] =
+    pendingCount > 0 ? "awaitingApproval" : isStreaming ? "working" : error ? "error" : "idle";
+  const activitySig = `${messages.length}:${lastMessage?.content.length ?? 0}:${lastMessage?.cards?.length ?? 0}:${lastMessage?.elements?.length ?? 0}:${pendingCount}:${Boolean(error)}`;
+  const streamSig = `${activitySig}:${activity.length}:${plan?.planId ?? ""}:${plan?.status ?? ""}:${pendingAction?.actionId ?? ""}:${saved.length}`;
+  const streamSigRef = useRef(streamSig);
+  useEffect(() => {
+    streamSigRef.current = streamSig;
+  }, [streamSig]);
+
+  // Surface live background agent state to host shells without extra renders.
+  const seenOpenSigRef = useRef(activitySig);
+  const lastEmittedAgentStateRef = useRef<string | null>(null);
+  const onAgentStateChangeRef = useRef(onAgentStateChange);
+  useEffect(() => {
+    onAgentStateChangeRef.current = onAgentStateChange;
+  }, [onAgentStateChange]);
+  useEffect(() => {
+    const isVisible = Boolean(standalone) || open;
+    if (isVisible) seenOpenSigRef.current = activitySig;
+    const hasUnread = !isVisible && activitySig !== seenOpenSigRef.current;
+    const key = `${externalStatus}:${pendingCount}:${hasUnread}`;
+    if (lastEmittedAgentStateRef.current === key) return;
+    lastEmittedAgentStateRef.current = key;
+    onAgentStateChangeRef.current?.({ status: externalStatus, pendingCount, hasUnread });
+  }, [standalone, open, externalStatus, pendingCount, activitySig]);
+
   // The log follows the reply only while staff are at its end: scrolling up to read stops that.
   const followingRef = useRef(true);
   const lastScrollTopRef = useRef(0);
+  const [unseenAnchorSig, setUnseenAnchorSig] = useState<string | null>(null);
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (prevOpen !== open) {
+    setPrevOpen(open);
+    if (open) setUnseenAnchorSig(null);
+  }
   const handleScroll = useCallback(() => {
     const log = messagesRef.current;
     if (!log) return;
@@ -483,8 +550,14 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     // Only an upward move stops following (a smooth scroll to the end passes through the middle),
     // even one that ends close to the end. Shrinking content also moves the log up, but leaves it
     // at the very end.
-    if (log.scrollTop < lastScrollTopRef.current) followingRef.current = toEnd < 1;
-    else if (toEnd < FOLLOW_SLACK_PX) followingRef.current = true;
+    if (log.scrollTop < lastScrollTopRef.current) {
+      const nextFollow = toEnd < 1;
+      followingRef.current = nextFollow;
+      setUnseenAnchorSig((prev) => (nextFollow ? null : (prev ?? streamSigRef.current)));
+    } else if (toEnd < FOLLOW_SLACK_PX) {
+      followingRef.current = true;
+      setUnseenAnchorSig(null);
+    }
     lastScrollTopRef.current = log.scrollTop;
     // At the top: the older part of a long conversation is the next page.
     if (log.scrollTop <= 0 && hasEarlier && !isLoadingEarlier) void loadEarlier();
@@ -494,9 +567,20 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   const handleWheel = useCallback((e: WheelEvent<HTMLDivElement>) => {
     const log = e.currentTarget;
     const toEnd = log.scrollHeight - log.scrollTop - log.clientHeight;
-    if (e.deltaY < 0 && log.scrollTop > 0) followingRef.current = false;
-    else if (e.deltaY > 0 && toEnd - e.deltaY < FOLLOW_SLACK_PX) followingRef.current = true;
+    if (e.deltaY < 0 && log.scrollTop > 0) {
+      followingRef.current = false;
+      setUnseenAnchorSig((prev) => prev ?? streamSigRef.current);
+    } else if (e.deltaY > 0 && toEnd - e.deltaY < FOLLOW_SLACK_PX) {
+      followingRef.current = true;
+      setUnseenAnchorSig(null);
+    }
   }, []);
+  const handleJumpToLatest = useCallback(() => {
+    followingRef.current = true;
+    setUnseenAnchorSig(null);
+    const log = messagesRef.current;
+    log?.scrollTo?.({ top: log.scrollHeight, behavior: reduced ? "auto" : "smooth" });
+  }, [reduced]);
   // A reopened drawer starts at the end again.
   useEffect(() => {
     followingRef.current = true;
@@ -537,6 +621,12 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   const streamingAssistant = isStreaming && messages.at(-1)?.role === "assistant";
   const needsApproval =
     Boolean(pendingAction) || proposals.length > 0 || plan?.status === "proposed";
+  const hasNewWhileUnfollowed = unseenAnchorSig !== null && unseenAnchorSig !== streamSig;
+  const jumpPrompt: "none" | "reply" | "approval" = hasNewWhileUnfollowed
+    ? needsApproval
+      ? "approval"
+      : "reply"
+    : "none";
   const agentState: AgentMarkState = needsApproval
     ? "awaiting"
     : activeTool
@@ -566,7 +656,6 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
       {headerStatusText}
     </span>
   );
-  const lastMessage = messages.at(-1);
   // A reply can be a card or a question with no text: it is still a reply to announce.
   const repliedWithSomething =
     lastMessage?.role === "assistant" &&
@@ -594,6 +683,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   // Answering a proposal: the result lands at the end of the log, so follow it there.
   const followResult = useCallback(() => {
     followingRef.current = true;
+    setUnseenAnchorSig(null);
     focusComposer();
   }, [focusComposer]);
   // Runs after the drawer's own focus trap, so the composer wins over the first suggestion.
@@ -606,6 +696,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     (text: string) => {
       if (handedOff) return;
       followingRef.current = true;
+      setUnseenAnchorSig(null);
       focusComposer();
       void send(text);
     },
@@ -618,6 +709,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     focusComposer();
     setInputValue("");
     followingRef.current = true;
+    setUnseenAnchorSig(null);
     // Mid-stream, send() queues the message until the reply in flight finishes.
     void send(trimmed);
   }, [inputValue, send, focusComposer, isConfirmingElsewhere, handedOff]);
@@ -628,6 +720,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     focusComposer();
     setInputValue("");
     followingRef.current = true;
+    setUnseenAnchorSig(null);
     void steer(trimmed);
   }, [inputValue, steer, focusComposer, isConfirmingElsewhere, isConfirming, handedOff]);
 
@@ -776,398 +869,418 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
         </div>
       ) : (
         <>
-          <div
-            ref={messagesRef}
-            className={styles.messages}
-            role="group"
-            aria-label={t.chat}
-            // A long reply must be scrollable from the keyboard (axe scrollable-region-focusable).
-            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-            tabIndex={0}
-            onScroll={handleScroll}
-            onWheel={handleWheel}
-          >
-            {hasEarlier && (
-              <button
-                type="button"
-                className={styles.earlier}
-                onClick={() => void loadEarlier()}
-                disabled={isLoadingEarlier}
-              >
-                {t.earlierMessages}
-              </button>
-            )}
-            {showEmptyState && (
-              <div className={cn(styles.welcome, !showSuggestions && styles.welcomeStandalone)}>
-                <AgentMark state={incognito ? "incognito" : "idle"} size="lg" decorative />
-                <p className={styles.welcomeTitle}>{welcomeTitle}</p>
-                {welcomeDescription && (
-                  <p className={styles.welcomeDescription}>{welcomeDescription}</p>
-                )}
-              </div>
-            )}
-            {showSuggestions &&
-              (suggestions!.some((entry) => typeof entry !== "string") ? (
-                <PromptStarters
-                  className={styles.starters}
-                  starters={suggestions!}
-                  onSelect={sendGuided}
-                />
-              ) : (
-                <div className={styles.suggestions} role="group" aria-label={t.chatSuggestions}>
-                  {(suggestions as readonly string[]).map((suggestion) => (
-                    <button
-                      key={suggestion}
-                      type="button"
-                      className={styles.suggestion}
-                      onClick={() => sendGuided(suggestion)}
-                    >
-                      {suggestion}
-                    </button>
-                  ))}
-                </div>
-              ))}
-            {messages.map((msg, i) => {
-              const isStreamingTurn =
-                msg.role === "assistant" && isStreaming && i === messages.length - 1;
-              const article = (
-                <article
-                  className={msg.role === "user" ? styles.userMessage : styles.assistantMessage}
-                  aria-label={msg.role === "user" ? t.chatYouSaid : t.chatAgentSaid}
-                  data-streaming={isStreamingTurn ? "true" : undefined}
+          <div className={styles.messagesWrap}>
+            <div
+              ref={messagesRef}
+              className={styles.messages}
+              role="group"
+              aria-label={t.chat}
+              // A long reply must be scrollable from the keyboard (axe scrollable-region-focusable).
+              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+              tabIndex={0}
+              onScroll={handleScroll}
+              onWheel={handleWheel}
+            >
+              {hasEarlier && (
+                <button
+                  type="button"
+                  className={styles.earlier}
+                  onClick={() => void loadEarlier()}
+                  disabled={isLoadingEarlier}
                 >
-                  {msg.content &&
-                    (msg.role === "assistant" ? (
-                      <div
-                        className={cn(styles.messageText, isStreamingTurn && styles.streamingText)}
-                        data-reduced-motion={reduced ? "true" : undefined}
+                  {t.earlierMessages}
+                </button>
+              )}
+              {showEmptyState && (
+                <div className={cn(styles.welcome, !showSuggestions && styles.welcomeStandalone)}>
+                  <AgentMark state={incognito ? "incognito" : "idle"} size="lg" decorative />
+                  <p className={styles.welcomeTitle}>{welcomeTitle}</p>
+                  {welcomeDescription && (
+                    <p className={styles.welcomeDescription}>{welcomeDescription}</p>
+                  )}
+                </div>
+              )}
+              {showSuggestions &&
+                (suggestions!.some((entry) => typeof entry !== "string") ? (
+                  <PromptStarters
+                    className={styles.starters}
+                    starters={suggestions!}
+                    onSelect={sendGuided}
+                  />
+                ) : (
+                  <div className={styles.suggestions} role="group" aria-label={t.chatSuggestions}>
+                    {(suggestions as readonly string[]).map((suggestion) => (
+                      <button
+                        key={suggestion}
+                        type="button"
+                        className={styles.suggestion}
+                        onClick={() => sendGuided(suggestion)}
                       >
-                        <MessageMarkdown
-                          text={msg.content}
-                          sources={msg.sources}
-                          onHighlightRecord={onHighlightRecord}
+                        {suggestion}
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              {messages.map((msg, i) => {
+                const isStreamingTurn =
+                  msg.role === "assistant" && isStreaming && i === messages.length - 1;
+                const article = (
+                  <article
+                    className={msg.role === "user" ? styles.userMessage : styles.assistantMessage}
+                    aria-label={msg.role === "user" ? t.chatYouSaid : t.chatAgentSaid}
+                    data-streaming={isStreamingTurn ? "true" : undefined}
+                  >
+                    {msg.content &&
+                      (msg.role === "assistant" ? (
+                        <div
+                          className={cn(
+                            styles.messageText,
+                            isStreamingTurn && styles.streamingText
+                          )}
+                          data-reduced-motion={reduced ? "true" : undefined}
+                        >
+                          <MessageMarkdown
+                            text={msg.content}
+                            sources={msg.sources}
+                            onHighlightRecord={onHighlightRecord}
+                          />
+                        </div>
+                      ) : (
+                        <span className={styles.messageText}>{msg.content}</span>
+                      ))}
+                    {msg.note && (
+                      <span className={styles.messageNote}>{noteText(msg.note, locale)}</span>
+                    )}
+                    {msg.memoryUpdates && msg.memoryUpdates.length > 0 && (
+                      <div className={styles.memoryPill}>
+                        <span>{t.chatMemoryUpdated}</span>
+                        {onManageMemory && (
+                          <button
+                            type="button"
+                            className={styles.memoryLink}
+                            onClick={onManageMemory}
+                          >
+                            {t.chatManageMemory}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {msg.elements && msg.elements.length > 0 && (
+                      <div className={styles.elements} data-testid="chat-elements">
+                        {renderElements(msg.elements, registry)}
+                      </div>
+                    )}
+                  </article>
+                );
+                return (
+                  <Fragment key={i}>
+                    {msg.role === "assistant" ? (
+                      <div className={styles.assistantRow}>
+                        <AgentMark
+                          state={isStreamingTurn ? "streaming" : "idle"}
+                          size="sm"
+                          decorative
+                          className={styles.assistantMark}
                         />
+                        {article}
                       </div>
                     ) : (
-                      <span className={styles.messageText}>{msg.content}</span>
-                    ))}
-                  {msg.note && (
-                    <span className={styles.messageNote}>{noteText(msg.note, locale)}</span>
-                  )}
-                  {msg.memoryUpdates && msg.memoryUpdates.length > 0 && (
-                    <div className={styles.memoryPill}>
-                      <span>{t.chatMemoryUpdated}</span>
-                      {onManageMemory && (
-                        <button
-                          type="button"
-                          className={styles.memoryLink}
-                          onClick={onManageMemory}
-                        >
-                          {t.chatManageMemory}
-                        </button>
-                      )}
-                    </div>
-                  )}
-                  {msg.elements && msg.elements.length > 0 && (
-                    <div className={styles.elements} data-testid="chat-elements">
-                      {renderElements(msg.elements, registry)}
-                    </div>
-                  )}
-                </article>
-              );
-              return (
-                <Fragment key={i}>
-                  {msg.role === "assistant" ? (
-                    <div className={styles.assistantRow}>
-                      <AgentMark
-                        state={isStreamingTurn ? "streaming" : "idle"}
-                        size="sm"
-                        decorative
-                        className={styles.assistantMark}
-                      />
-                      {article}
-                    </div>
-                  ) : (
-                    article
-                  )}
-                  {msg.cards?.map((card) => (
-                    <div key={card.cardId} className={styles.card}>
-                      <ResourceCard
-                        headingLevel={cardHeadingLevel}
-                        title={card.title}
-                        fields={card.fields}
-                        icon={resourceIcon?.({
-                          actionId: card.cardId,
-                          toolName: card.toolName,
-                          toolInput: {},
-                          fields: card.fields,
-                        })}
-                        recordRef={resolveRecordRef?.({
-                          toolName: card.toolName,
-                          fields: card.fields,
-                        })}
-                        onHighlightRecord={onHighlightRecord}
-                      />
-                    </div>
-                  ))}
-                  {saved
-                    .filter(({ after }) => after === i + 1)
-                    .map(({ action, undoableUntil }) => (
-                      <div key={action.actionId} className={styles.card}>
+                      article
+                    )}
+                    {msg.cards?.map((card) => (
+                      <div key={card.cardId} className={styles.card}>
                         <ResourceCard
                           headingLevel={cardHeadingLevel}
-                          title={describeAction(action).title}
-                          fields={action.fields}
-                          icon={resourceIcon?.(action)}
+                          title={card.title}
+                          fields={card.fields}
+                          icon={resourceIcon?.({
+                            actionId: card.cardId,
+                            toolName: card.toolName,
+                            toolInput: {},
+                            fields: card.fields,
+                          })}
                           recordRef={resolveRecordRef?.({
-                            toolName: action.toolName,
-                            toolInput: action.toolInput,
-                            fields: action.fields,
+                            toolName: card.toolName,
+                            fields: card.fields,
                           })}
                           onHighlightRecord={onHighlightRecord}
                         />
-                        {onUndo && undoableUntil && !dismissedUndo.has(action.actionId) && (
-                          <UndoToast
-                            what={describeAction(action).title}
-                            undoableUntil={undoableUntil}
-                            onUndo={() => onUndo(action.actionId)}
-                            onDismiss={() =>
-                              setDismissedUndo((current) => new Set(current).add(action.actionId))
-                            }
-                          />
-                        )}
                       </div>
                     ))}
-                  {/* The reply still being written is not rated yet. */}
-                  {onFeedback && msg.traceId && !(isStreaming && i === messages.length - 1) && (
-                    <ReplyFeedback
-                      state={feedback.states[msg.traceId] ?? {}}
-                      onVote={(rating) => feedback.vote(msg.traceId!, rating)}
-                      onDraftChange={(draft) => feedback.update(msg.traceId!, { draft })}
-                      onSendComment={() => {
-                        focusComposer();
-                        feedback.sendComment(msg.traceId!);
+                    {saved
+                      .filter(({ after }) => after === i + 1)
+                      .map(({ action, undoableUntil }) => (
+                        <div key={action.actionId} className={styles.card}>
+                          <ResourceCard
+                            headingLevel={cardHeadingLevel}
+                            title={describeAction(action).title}
+                            fields={action.fields}
+                            icon={resourceIcon?.(action)}
+                            recordRef={resolveRecordRef?.({
+                              toolName: action.toolName,
+                              toolInput: action.toolInput,
+                              fields: action.fields,
+                            })}
+                            onHighlightRecord={onHighlightRecord}
+                          />
+                          {onUndo && undoableUntil && !dismissedUndo.has(action.actionId) && (
+                            <UndoToast
+                              what={describeAction(action).title}
+                              undoableUntil={undoableUntil}
+                              onUndo={() => onUndo(action.actionId)}
+                              onDismiss={() =>
+                                setDismissedUndo((current) => new Set(current).add(action.actionId))
+                              }
+                            />
+                          )}
+                        </div>
+                      ))}
+                    {/* The reply still being written is not rated yet. */}
+                    {onFeedback && msg.traceId && !(isStreaming && i === messages.length - 1) && (
+                      <ReplyFeedback
+                        state={feedback.states[msg.traceId] ?? {}}
+                        onVote={(rating) => feedback.vote(msg.traceId!, rating)}
+                        onDraftChange={(draft) => feedback.update(msg.traceId!, { draft })}
+                        onSendComment={() => {
+                          focusComposer();
+                          feedback.sendComment(msg.traceId!);
+                        }}
+                      />
+                    )}
+                  </Fragment>
+                );
+              })}
+              {proposals.map(({ action, formError, wontResend }) => {
+                const description = describeAction(action);
+                return (
+                  <div key={action.actionId} className={styles.card}>
+                    <ProposalCard
+                      headingLevel={cardHeadingLevel}
+                      title={description.title}
+                      impact={description.impact}
+                      fields={action.fields ?? []}
+                      icon={resourceIcon?.(action)}
+                      recordRef={resolveRecordRef?.({
+                        toolName: action.toolName,
+                        toolInput: action.toolInput,
+                        fields: action.fields,
+                      })}
+                      onHighlightRecord={onHighlightRecord}
+                      formError={formError}
+                      pending={isStreaming}
+                      heldReason={
+                        wontResend
+                          ? t.actionWontResend
+                          : isConfirmingElsewhere
+                            ? t.chatHeldElsewhere
+                            : undefined
+                      }
+                      initialEdits={proposalEdits[action.actionId]}
+                      onEditsChange={(edits) =>
+                        setProposalEdits((current) => ({ ...current, [action.actionId]: edits }))
+                      }
+                      // `pending` rises in this click (confirmAction sets it before awaiting) and falls
+                      // when the reply ends, which re-arms Confirm even after an identical failure.
+                      onConfirm={(values) => {
+                        followResult();
+                        void confirmAction(action.actionId, values);
+                      }}
+                      onCancel={() => {
+                        followResult();
+                        cancelAction(action.actionId);
                       }}
                     />
-                  )}
-                </Fragment>
-              );
-            })}
-            {proposals.map(({ action, formError, wontResend }) => {
-              const description = describeAction(action);
-              return (
-                <div key={action.actionId} className={styles.card}>
-                  <ProposalCard
+                  </div>
+                );
+              })}
+              {lastReply?.question && (
+                <div className={styles.card}>
+                  <ChoiceCard
+                    key={lastReply.question.id}
+                    prompt={lastReply.question.prompt}
+                    options={lastReply.question.options}
+                    multi={lastReply.question.multi}
+                    allowOther={lastReply.question.allowOther}
+                    recommended={lastReply.question.recommended}
+                    recommendedReason={lastReply.question.recommendedReason}
+                    onAnswer={(answer) => sendGuided(answer.text)}
+                    onSkip={() => sendGuided(t.choiceSkip)}
+                  />
+                </div>
+              )}
+              {onNavigate && lastReply?.navigation && (
+                <div className={styles.followUps}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => onNavigate(lastReply.navigation!.target)}
+                  >
+                    {lastReply.navigation.label}
+                  </Button>
+                </div>
+              )}
+              {lastReply?.followUps && !lastReply.question && (
+                <FollowUpChips
+                  className={styles.followUps}
+                  suggestions={lastReply.followUps}
+                  onSelect={sendGuided}
+                />
+              )}
+              {queued !== null && (
+                <div className={styles.queuedMessage}>
+                  <span className={styles.messageText}>{queued}</span>
+                  <span className={styles.messageNote}>{t.chatQueued}</span>
+                </div>
+              )}
+              {awaitingReply && (
+                <div
+                  className={styles.thinkingRow}
+                  aria-hidden="true"
+                  data-reduced-motion={reduced ? "true" : undefined}
+                >
+                  <AgentMark state="thinking" size="sm" decorative />
+                  <span className={styles.thinkingLabel}>{`${t.agentState.thinking}…`}</span>
+                </div>
+              )}
+              {activity.length > 0 && (
+                <AgentActivity
+                  steps={activity.map(({ id, tool, status }) => ({
+                    id,
+                    label: sentenceCase(describeTool(tool)),
+                    status,
+                  }))}
+                />
+              )}
+              {activeTool &&
+                (() => {
+                  const custom = toolSkeleton?.(activeTool);
+                  const node = custom === undefined ? defaultToolSkeleton(activeTool) : custom;
+                  return node ? (
+                    // Purely visual: ChatPanel keeps one live region (<VisuallyHidden role="status">).
+                    <div className={styles.card} aria-hidden="true">
+                      {node}
+                    </div>
+                  ) : null;
+                })()}
+              {plan && (
+                <div className={styles.card}>
+                  <PlanPreview
                     headingLevel={cardHeadingLevel}
-                    title={description.title}
-                    impact={description.impact}
-                    fields={action.fields ?? []}
-                    icon={resourceIcon?.(action)}
-                    recordRef={resolveRecordRef?.({
-                      toolName: action.toolName,
-                      toolInput: action.toolInput,
-                      fields: action.fields,
-                    })}
-                    onHighlightRecord={onHighlightRecord}
-                    formError={formError}
-                    pending={isStreaming}
-                    heldReason={
-                      wontResend
-                        ? t.actionWontResend
-                        : isConfirmingElsewhere
-                          ? t.chatHeldElsewhere
-                          : undefined
-                    }
-                    initialEdits={proposalEdits[action.actionId]}
-                    onEditsChange={(edits) =>
-                      setProposalEdits((current) => ({ ...current, [action.actionId]: edits }))
-                    }
-                    // `pending` rises in this click (confirmAction sets it before awaiting) and falls
-                    // when the reply ends, which re-arms Confirm even after an identical failure.
-                    onConfirm={(values) => {
+                    steps={plan.steps}
+                    progress={planProgress(plan, activity)}
+                    heldReason={isConfirmingElsewhere ? t.chatHeldElsewhere : undefined}
+                    onProceed={(selectedStepIds) => {
                       followResult();
-                      void confirmAction(action.actionId, values);
+                      const allSelected =
+                        !selectedStepIds ||
+                        (selectedStepIds.length === plan.steps.length &&
+                          plan.steps.every((s) => selectedStepIds.includes(s.id)));
+                      if (allSelected) {
+                        void answerPlan(plan.planId, "proceed");
+                      } else {
+                        void answerPlan(plan.planId, "proceed", selectedStepIds);
+                      }
                     }}
+                    onEdit={focusComposer}
                     onCancel={() => {
                       followResult();
-                      cancelAction(action.actionId);
+                      void answerPlan(plan.planId, "cancel");
                     }}
                   />
                 </div>
-              );
-            })}
-            {lastReply?.question && (
-              <div className={styles.card}>
-                <ChoiceCard
-                  key={lastReply.question.id}
-                  prompt={lastReply.question.prompt}
-                  options={lastReply.question.options}
-                  multi={lastReply.question.multi}
-                  allowOther={lastReply.question.allowOther}
-                  recommended={lastReply.question.recommended}
-                  recommendedReason={lastReply.question.recommendedReason}
-                  onAnswer={(answer) => sendGuided(answer.text)}
-                  onSkip={() => sendGuided(t.choiceSkip)}
-                />
-              </div>
-            )}
-            {onNavigate && lastReply?.navigation && (
-              <div className={styles.followUps}>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => onNavigate(lastReply.navigation!.target)}
-                >
-                  {lastReply.navigation.label}
-                </Button>
-              </div>
-            )}
-            {lastReply?.followUps && !lastReply.question && (
-              <FollowUpChips
-                className={styles.followUps}
-                suggestions={lastReply.followUps}
-                onSelect={sendGuided}
-              />
-            )}
-            {queued !== null && (
-              <div className={styles.queuedMessage}>
-                <span className={styles.messageText}>{queued}</span>
-                <span className={styles.messageNote}>{t.chatQueued}</span>
-              </div>
-            )}
-            {awaitingReply && (
-              <div
-                className={styles.thinkingRow}
-                aria-hidden="true"
-                data-reduced-motion={reduced ? "true" : undefined}
-              >
-                <AgentMark state="thinking" size="sm" decorative />
-                <span className={styles.thinkingLabel}>{`${t.agentState.thinking}…`}</span>
-              </div>
-            )}
-            {activity.length > 0 && (
-              <AgentActivity
-                steps={activity.map(({ id, tool, status }) => ({
-                  id,
-                  label: sentenceCase(describeTool(tool)),
-                  status,
-                }))}
-              />
-            )}
-            {activeTool &&
-              (() => {
-                const custom = toolSkeleton?.(activeTool);
-                const node = custom === undefined ? defaultToolSkeleton(activeTool) : custom;
-                return node ? (
-                  // Purely visual: ChatPanel keeps one live region (<VisuallyHidden role="status">).
-                  <div className={styles.card} aria-hidden="true">
-                    {node}
+              )}
+              {permissionDenials.map((denial, i) => {
+                const described = describeDenial?.(denial);
+                const message =
+                  described?.message ?? t.toolBlocked(sentenceCase(describeTool(denial.toolName)));
+                const runAction = (action: DenialRecoveryAction) => {
+                  action.onClick?.();
+                  if (action.target && onNavigate) onNavigate(action.target);
+                };
+                const canShowAction = (action?: DenialRecoveryAction) =>
+                  Boolean(action && (action.onClick || (action.target && onNavigate)));
+                const showPrimary = canShowAction(described?.primaryAction);
+                const showSecondary = canShowAction(described?.secondaryAction);
+                const showHandoff = Boolean(
+                  described?.allowHandoff && onHandoff && handoffDraft && handoffPhase === null
+                );
+                return (
+                  <div key={i} className={styles.assistantMessage} role="alert">
+                    <span className={styles.messageText}>{message}</span>
+                    {(showPrimary || showSecondary || showHandoff) && (
+                      <div className={styles.confirmActions}>
+                        {showPrimary && described?.primaryAction && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => runAction(described.primaryAction!)}
+                          >
+                            {described.primaryAction.label}
+                          </Button>
+                        )}
+                        {showSecondary && described?.secondaryAction && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => runAction(described.secondaryAction!)}
+                          >
+                            {described.secondaryAction.label}
+                          </Button>
+                        )}
+                        {showHandoff && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setHandoffPhase("confirm")}
+                          >
+                            {t.handoffAction}
+                          </Button>
+                        )}
+                      </div>
+                    )}
                   </div>
-                ) : null;
-              })()}
-            {plan && (
-              <div className={styles.card}>
-                <PlanPreview
-                  headingLevel={cardHeadingLevel}
-                  steps={plan.steps}
-                  progress={planProgress(plan, activity)}
-                  heldReason={isConfirmingElsewhere ? t.chatHeldElsewhere : undefined}
-                  onProceed={(selectedStepIds) => {
-                    followResult();
-                    const allSelected =
-                      !selectedStepIds ||
-                      (selectedStepIds.length === plan.steps.length &&
-                        plan.steps.every((s) => selectedStepIds.includes(s.id)));
-                    if (allSelected) {
-                      void answerPlan(plan.planId, "proceed");
-                    } else {
-                      void answerPlan(plan.planId, "proceed", selectedStepIds);
-                    }
-                  }}
-                  onEdit={focusComposer}
-                  onCancel={() => {
-                    followResult();
-                    void answerPlan(plan.planId, "cancel");
-                  }}
-                />
-              </div>
-            )}
-            {permissionDenials.map((denial, i) => {
-              const described = describeDenial?.(denial);
-              const message =
-                described?.message ?? t.toolBlocked(sentenceCase(describeTool(denial.toolName)));
-              const runAction = (action: DenialRecoveryAction) => {
-                action.onClick?.();
-                if (action.target && onNavigate) onNavigate(action.target);
-              };
-              const canShowAction = (action?: DenialRecoveryAction) =>
-                Boolean(action && (action.onClick || (action.target && onNavigate)));
-              const showPrimary = canShowAction(described?.primaryAction);
-              const showSecondary = canShowAction(described?.secondaryAction);
-              const showHandoff = Boolean(
-                described?.allowHandoff && onHandoff && handoffDraft && handoffPhase === null
-              );
-              return (
-                <div key={i} className={styles.assistantMessage} role="alert">
-                  <span className={styles.messageText}>{message}</span>
-                  {(showPrimary || showSecondary || showHandoff) && (
-                    <div className={styles.confirmActions}>
-                      {showPrimary && described?.primaryAction && (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => runAction(described.primaryAction!)}
-                        >
-                          {described.primaryAction.label}
-                        </Button>
-                      )}
-                      {showSecondary && described?.secondaryAction && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => runAction(described.secondaryAction!)}
-                        >
-                          {described.secondaryAction.label}
-                        </Button>
-                      )}
-                      {showHandoff && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setHandoffPhase("confirm")}
-                        >
-                          {t.handoffAction}
-                        </Button>
-                      )}
-                    </div>
+                );
+              })}
+              {error && (
+                <div className={styles.assistantMessage} role="alert">
+                  <span className={styles.messageText}>{error.message}</span>
+                  {isConfirmingElsewhere && (
+                    <span id={retryHeldId} className={styles.savingNote}>
+                      {t.chatHeldElsewhere}
+                    </span>
                   )}
+                  <div className={styles.confirmActions}>
+                    <button
+                      className={styles.confirmButton}
+                      onClick={() => {
+                        followingRef.current = true;
+                        setUnseenAnchorSig(null);
+                        focusComposer();
+                        void retry();
+                      }}
+                      disabled={isConfirmingElsewhere}
+                      aria-describedby={isConfirmingElsewhere ? retryHeldId : undefined}
+                      aria-label={t.tryAgain}
+                    >
+                      {t.tryAgain}
+                    </button>
+                  </div>
                 </div>
-              );
-            })}
-            {error && (
-              <div className={styles.assistantMessage} role="alert">
-                <span className={styles.messageText}>{error.message}</span>
-                {isConfirmingElsewhere && (
-                  <span id={retryHeldId} className={styles.savingNote}>
-                    {t.chatHeldElsewhere}
-                  </span>
+              )}
+            </div>
+            {jumpPrompt !== "none" && (
+              <button
+                type="button"
+                className={cn(
+                  styles.jumpPill,
+                  jumpPrompt === "approval" && styles.jumpPillApproval
                 )}
-                <div className={styles.confirmActions}>
-                  <button
-                    className={styles.confirmButton}
-                    onClick={() => {
-                      followingRef.current = true;
-                      focusComposer();
-                      void retry();
-                    }}
-                    disabled={isConfirmingElsewhere}
-                    aria-describedby={isConfirmingElsewhere ? retryHeldId : undefined}
-                    aria-label={t.tryAgain}
-                  >
-                    {t.tryAgain}
-                  </button>
-                </div>
-              </div>
+                onClick={handleJumpToLatest}
+                data-jump-kind={jumpPrompt}
+              >
+                <span>{jumpPrompt === "approval" ? t.chatJumpApproval : t.chatJumpNewReply}</span>
+                <ArrowDown size={14} aria-hidden="true" />
+              </button>
             )}
           </div>
           {pendingAction && !pendingAction.fields && (
@@ -1433,6 +1546,8 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
       active={isStreaming}
       side="right"
       resize={drawerResize}
+      mode={mode}
+      onExpand={onExpand}
     >
       {content}
     </Drawer>

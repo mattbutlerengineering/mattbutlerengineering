@@ -2,8 +2,16 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
 
 async function openChat(page: Page) {
-  await page.getByRole("button", { name: "Chat", exact: true }).click();
-  const drawer = page.getByRole("dialog", { name: "Chat" });
+  // Docked sidecar renders as complementary at >=1024px and modal dialog below 1024px.
+  const drawer = page
+    .getByRole("complementary", { name: "Chat" })
+    .or(page.getByRole("dialog", { name: "Chat" }));
+  const chatButton = page.getByRole("button", { name: "Chat", exact: true });
+  await expect(chatButton).toBeVisible();
+  // #13633 persists chatOpen across reloads; only click to open when collapsed.
+  if (!(await drawer.isVisible())) {
+    await chatButton.click();
+  }
   await expect(drawer).toBeVisible();
   return drawer;
 }

@@ -156,7 +156,31 @@
 }
 
 .navText {
+  flex: 1;
   min-width: 0;
+}
+
+.navPresence {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rialto-space-2xs);
+  flex-shrink: 0;
+}
+
+.navPendingBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.25rem;
+  block-size: 1.25rem;
+  padding-inline: var(--rialto-space-2xs);
+  border-radius: var(--rialto-radius-round);
+  border: 1px solid var(--rialto-warning);
+  background: color-mix(in srgb, var(--rialto-warning) 16%, var(--rialto-surface));
+  color: var(--rialto-text-primary);
+  font-size: var(--rialto-text-xs);
+  font-weight: var(--rialto-weight-medium);
+  line-height: 1;
 }
 
 .navLink:hover {

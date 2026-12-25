@@ -19,6 +19,7 @@ import {
   CURRENT_ACCESS_TOKEN_PATH,
   GUEST_AGENT_TOKEN_VERIFY_PATH,
   GUESTS_PREFIX,
+  RECOVERY_CASES_PREFIX,
   TABLE_COMBINATIONS_PREFIX,
   TIME_WAITLIST_PREFIX,
   VENUE_GROUP_TONIGHT_PREFIX,
@@ -45,6 +46,7 @@ import { publicWaitlistRoutes } from "./routes/public-waitlist.js";
 import { publicTimeWaitlistRoutes } from "./routes/public-time-waitlist.js";
 import { publicSlotAlertRoutes } from "./routes/public-slot-alerts.js";
 import { eventRequestRoutes } from "./routes/event-requests.js";
+import { recoveryCaseRoutes } from "./routes/recovery-cases.js";
 import { publicEventRequestRoutes } from "./routes/public-event-requests.js";
 import { confirmAttendanceRoutes } from "./routes/confirm-attendance.js";
 import { manageReservationRoutes } from "./routes/manage-reservation.js";
@@ -712,6 +714,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   await fastify.register(waitlistRoutes, { prefix: "/api/v1/waitlist" });
   await fastify.register(timeWaitlistRoutes, { prefix: TIME_WAITLIST_PREFIX });
   await fastify.register(eventRequestRoutes, { prefix: `${API_ROOT}/v1/event-requests` });
+  await fastify.register(recoveryCaseRoutes, { prefix: RECOVERY_CASES_PREFIX });
   await fastify.register(briefingRoutes, { prefix: "/api/v1/briefing" });
   await fastify.register(bookingMetricsRoutes, { prefix: "/api/v1/reservations/metrics" });
 

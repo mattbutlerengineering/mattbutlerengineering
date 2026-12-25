@@ -196,3 +196,137 @@ describe("ChatPanel log scrolling follow-ups (#11468)", () => {
     expect(box.scrollTop).toBe(1200);
   });
 });
+
+describe("ChatPanel jump-to-latest pill and external agent state (#13633)", () => {
+  it("shows 'New reply' when scrolled up and new tokens arrive, re-engages follow on click, and keeps one live region", async () => {
+    const { box, text, userScrollsTo, user } = await startReply();
+    expect(screen.queryByRole("button", { name: /new reply/i })).toBeNull();
+    userScrollsTo(0);
+    // Nothing new has arrived yet after scrolling up.
+    expect(screen.queryByRole("button", { name: /new reply/i })).toBeNull();
+
+    box.scrollHeight = 1400;
+    await text("Marco at 8. ");
+
+    const pill = screen.getByRole("button", { name: /new reply/i });
+    expect(pill).toHaveAttribute("data-jump-kind", "reply");
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+
+    await user.click(pill);
+    expect(box.scrollTop).toBe(1200);
+    expect(screen.queryByRole("button", { name: /new reply/i })).toBeNull();
+  });
+
+  it("shows 'Waiting for approval' when a proposal arrives while scrolled up", async () => {
+    const user = userEvent.setup();
+    let push: (line: unknown) => void = () => {};
+    const stream: ChatStreamFn = async function* () {
+      for (;;) {
+        yield await new Promise<unknown>((resolve) => {
+          push = resolve;
+        });
+      }
+    };
+    render(
+      <ChatPanel
+        standalone
+        onClose={() => {}}
+        api="/api/gen/agent"
+        stream={stream}
+        domainContext={{ schemas: [] }}
+        getAccessToken={() => "token"}
+      />
+    );
+    const { userScrollsTo } = fakeLayout(screen.getByRole("group", { name: "Chat" }));
+    await sendText(user, screen.getByRole("textbox", { name: /chat input/i }), "Seat them");
+    await act(async () => push({ type: "text", content: "One moment." }));
+    userScrollsTo(0);
+    await act(async () => push(CARD));
+
+    const pill = screen.getByRole("button", { name: /waiting for approval/i });
+    expect(pill).toHaveAttribute("data-jump-kind", "approval");
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+  });
+
+  it("emits onAgentStateChange for working, awaitingApproval, and unread when closed", async () => {
+    const user = userEvent.setup();
+    const onAgentStateChange = vi.fn();
+    let push: (line: unknown) => void = () => {};
+    const stream: ChatStreamFn = async function* () {
+      for (;;) {
+        yield await new Promise<unknown>((resolve) => {
+          push = resolve;
+        });
+      }
+    };
+    const { rerender } = render(
+      <ChatPanel
+        open
+        mode="docked"
+        onClose={() => {}}
+        onAgentStateChange={onAgentStateChange}
+        api="/api/gen/agent"
+        stream={stream}
+        domainContext={{ schemas: [] }}
+        getAccessToken={() => "token"}
+      />
+    );
+
+    await sendText(user, screen.getByRole("textbox", { name: /chat input/i }), "Seat them");
+    expect(onAgentStateChange).toHaveBeenLastCalledWith({
+      status: "working",
+      pendingCount: 0,
+      hasUnread: false,
+    });
+
+    rerender(
+      <ChatPanel
+        open={false}
+        mode="docked"
+        onClose={() => {}}
+        onAgentStateChange={onAgentStateChange}
+        api="/api/gen/agent"
+        stream={stream}
+        domainContext={{ schemas: [] }}
+        getAccessToken={() => "token"}
+      />
+    );
+    await act(async () => push(CARD));
+
+    expect(onAgentStateChange).toHaveBeenLastCalledWith({
+      status: "awaitingApproval",
+      pendingCount: 1,
+      hasUnread: true,
+    });
+  });
+
+  it("pre-seeds the composer from draftSeed when its id changes", () => {
+    const stream: ChatStreamFn = async function* () {};
+    const { rerender } = render(
+      <ChatPanel
+        standalone
+        onClose={() => {}}
+        api="/api/gen/agent"
+        stream={stream}
+        domainContext={{ schemas: [] }}
+        getAccessToken={() => "token"}
+        draftSeed={{ id: "nudge-1", text: "What should we do about 4 covers over cap?" }}
+      />
+    );
+    const input = screen.getByRole("textbox", { name: /chat input/i });
+    expect(input).toHaveValue("What should we do about 4 covers over cap?");
+
+    rerender(
+      <ChatPanel
+        standalone
+        onClose={() => {}}
+        api="/api/gen/agent"
+        stream={stream}
+        domainContext={{ schemas: [] }}
+        getAccessToken={() => "token"}
+        draftSeed={{ id: "nudge-2", text: "Review VIP arrivals tonight" }}
+      />
+    );
+    expect(input).toHaveValue("Review VIP arrivals tonight");
+  });
+});

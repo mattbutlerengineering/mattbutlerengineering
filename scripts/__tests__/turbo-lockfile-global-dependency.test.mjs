@@ -86,7 +86,11 @@ function dryRun() {
     probed: hashOf(PROBED),
     unrelated: hashOf(UNRELATED),
     scripts: hashOf(SCRIPTS),
+    probedInputs: Object.keys(
+      parsed.tasks.find((t) => t.package === PROBED && t.task === "test:coverage")?.inputs ?? {}
+    ),
     globalFiles: Object.keys(parsed.globalCacheInputs.files),
+    globalEnvConfigured: parsed.globalCacheInputs.environmentVariables?.configured ?? [],
     hashOfExternalDependencies: parsed.globalCacheInputs.hashOfExternalDependencies,
   };
 }
@@ -365,13 +369,17 @@ describe("the global hash inputs contain no runtime-written path", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("still resolves packages/config's real sources into the global file inputs", () => {
-    const files = getProbeSnapshot().baseline.globalFiles;
-    // A narrowing that threw the whole glob away would satisfy the test above.
-    expect(files).toContain("packages/config/typescript/base.json");
-    expect(files).toContain("packages/config/eslint/base.js");
-    expect(files).toContain("packages/config/vitest/base.js");
-    expect(files).toContain("packages/config/package.json");
+  it("scopes packages/config out of globalFiles and into task inputs (ADR-077)", () => {
+    const { globalFiles, probedInputs } = getProbeSnapshot().baseline;
+    expect(globalFiles.filter((f) => f.startsWith("packages/config/"))).toEqual([]);
+    expect(probedInputs).toContain("../config/vitest/base.js");
+  });
+
+  it("does not hash TURBO_TOKEN or TURBO_TEAM into globalCacheInputs (ADR-077)", () => {
+    const configured = getProbeSnapshot().baseline.globalEnvConfigured;
+    const joined = JSON.stringify(configured);
+    expect(joined).not.toContain("TURBO_TOKEN");
+    expect(joined).not.toContain("TURBO_TEAM");
   });
 
   it(
