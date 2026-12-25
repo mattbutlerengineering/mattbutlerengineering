@@ -18,7 +18,11 @@ const NO_GUARD = /^none\s*-\s*(?:external|judgment):\s*\S/i;
 const PLACEHOLDER = /^<.*>$/;
 const PROSE = /\.mdx?$/i;
 
-const visible = (body) => String(body ?? "").replace(/<!--[\s\S]*?-->/g, "");
+/** The body without HTML comments; an unclosed one hides the rest. */
+function visible(body) {
+  const [head, ...rest] = String(body ?? "").split("-->");
+  return [head, ...rest].map((part) => part.split("<!--")[0]).join("");
+}
 
 /** Issue numbers the body closes. */
 export function closingIssueNumbers(body) {

@@ -170,3 +170,11 @@ describe("closing references and lookups", () => {
     expect(readCiRootCause(pr, "1", deps).applies).toBe(false);
   });
 });
+
+describe("unclosed comments", () => {
+  it("hides everything after an unclosed comment, as GitHub does", () => {
+    expect(closingIssueNumbers("Closes #1\n<!-- note\nCloses #2")).toEqual([1]);
+    const d = evaluateCiRootCause(facts({ body: body("<!--", CAUSE, `ci-guard: ${GUARD}`) }));
+    expect(d.ok).toBe(false);
+  });
+});
