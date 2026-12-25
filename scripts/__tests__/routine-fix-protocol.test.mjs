@@ -1,7 +1,7 @@
 /**
  * Pins the "fix it, don't ticket it" protocol (#9947). Routines that find a
  * problem they can root-cause must fix it in a reviewed PR handed to
- * reviewed-merge.yml, and file an issue only when they cannot.
+ * merge-queue.yml reviewed-merge job, and file an issue only when they cannot.
  */
 
 import { describe, it, expect } from "vitest";
@@ -39,7 +39,7 @@ const promptOf = (name) => {
 describe("fix protocol (#9947)", () => {
   const protocol = read(PROTOCOL);
 
-  it("hands a passing fix to reviewed-merge.yml with a verdict the workflow parses", () => {
+  it("hands a passing fix to merge-queue.yml reviewed-merge job with a verdict the workflow parses", () => {
     const template = /`(reviewed-merge: <[^`]*> PASS <score>\/10)`/.exec(protocol);
     expect(template, "verdict template").not.toBeNull();
     const filled = template[1].replace(/<[^>]*SHA[^>]*>/, SHA).replace("<score>", "8");
@@ -54,7 +54,7 @@ describe("fix protocol (#9947)", () => {
   it("never merges from the session and holds security fixes for the Owner", () => {
     expect(protocol).toMatch(/Never call the merge endpoint/);
     expect(protocol).not.toContain("gh pr merge");
-    const hold = /\*\*Hold these for the Owner\.\*\*([\s\S]*?)\n\n`reviewed-merge\.yml`/.exec(
+    const hold = /\*\*Hold these for the Owner\.\*\*([\s\S]*?)\n\n`merge-queue\.yml`/.exec(
       protocol
     );
     expect(hold, "hold section").not.toBeNull();

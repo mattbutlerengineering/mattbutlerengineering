@@ -2226,9 +2226,10 @@ jobs:
           else
             echo "::warning::Could not dispatch workflow-lint.yml on $BRANCH. Its workflow-lint.yml may predate workflow_dispatch; rebase onto main."
           fi
-      # #11688: a run dispatched by GITHUB_TOKEN fires no workflow_run, so
-      # auto-merge.yml, which refused while CI Gate was pending, is asked again
-      # from here. `--ref main`: never this branch's copy of that workflow.
+      # #11688/#13628: a run dispatched by GITHUB_TOKEN fires no workflow_run, so
+      # merge-queue.yml (enqueue-auto-merge job), which refused while CI Gate was
+      # pending, is asked again from here. `--ref main`: never this branch's copy of
+      # that workflow.
       - name: Re-evaluate auto-merge
         if: ${{ !cancelled() && steps.pr.outputs.number != '' }}
         env:
@@ -2242,5 +2243,5 @@ jobs:
             echo "PR #$PR_NUMBER has no auto-merge label; nothing to re-evaluate."
             exit 0
           fi
-          gh workflow run auto-merge.yml --repo "$REPO" --ref main -f pr_number="$PR_NUMBER" ||
-            echo "::warning::Could not dispatch auto-merge.yml for PR #$PR_NUMBER"
+          gh workflow run merge-queue.yml --repo "$REPO" --ref main -f pr_number="$PR_NUMBER" ||
+            echo "::warning::Could not dispatch merge-queue.yml for PR #$PR_NUMBER"

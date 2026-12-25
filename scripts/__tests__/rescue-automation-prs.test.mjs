@@ -1011,7 +1011,7 @@ describe("pass-selection CLI wiring", () => {
   it("gates each pass on the selection and runs the tier pass under workflow_run", () => {
     expect(SOURCE).toContain("selectedPasses(process.argv)");
     const workflow = readFileSync(
-      resolve(__dirname, "../../.github/workflows/automation-pr-rescue.yml"),
+      resolve(__dirname, "../../.github/workflows/merge-queue.yml"),
       "utf8"
     );
     // The cron keeps every pass; the per-CI trigger runs only the tier fallback.
@@ -1019,27 +1019,25 @@ describe("pass-selection CLI wiring", () => {
     expect(workflow).toMatch(/workflow_run:/);
   });
 
-  it("keeps tier-only runs from cancelling a pending full run, and skips pushes", () => {
+  it("keeps rescue runs non-cancelling and skips push CI completions", () => {
     const workflow = readFileSync(
-      resolve(__dirname, "../../.github/workflows/automation-pr-rescue.yml"),
+      resolve(__dirname, "../../.github/workflows/merge-queue.yml"),
       "utf8"
     );
-    // GitHub keeps one pending run per group, so the two pass sets need two groups.
-    expect(workflow).toContain(
-      "group: automation-pr-rescue-${{ github.event_name != 'workflow_run' && 'full' || github.event.workflow_run.event == 'push' && format('skip-{0}', github.run_id) || 'tier' }}"
-    );
-    expect(workflow).toContain(
-      "if: github.event_name != 'workflow_run' || github.event.workflow_run.event != 'push'"
-    );
+    // GitHub cancels a PENDING run of a concurrency group on a newer run even
+    // with cancel-in-progress: false; non-relevant events get their own groups.
+    expect(workflow).toContain("cancel-in-progress: false");
+    expect(workflow).toContain("github.event.workflow_run.event == 'push'");
+    expect(workflow).toContain("merge-queue-noop-{0}");
   });
 
   it("triggers workflow_run on completed (not requested) to avoid racing pull_request_target", () => {
     const workflow = readFileSync(
-      resolve(__dirname, "../../.github/workflows/automation-pr-rescue.yml"),
+      resolve(__dirname, "../../.github/workflows/merge-queue.yml"),
       "utf8"
     );
     expect(workflow).toMatch(
-      /workflow_run:\s*\n\s*workflows:\s*\["CI"\]\s*\n\s*types:\s*\[completed\]/
+      /workflow_run:\s*\n\s*workflows:\s*\[[^\]]*\bCI\b[^\]]*\]\s*\n\s*types:\s*\[completed\]/
     );
     expect(workflow).not.toMatch(
       /workflow_run:\s*\n\s*workflows:\s*\["CI"\]\s*\n\s*types:\s*\[requested\]/

@@ -1,16 +1,18 @@
-// #10192: GitHub cancels the PENDING run of a concurrency group when a newer run
-// queues, even with `cancel-in-progress: false`, and a run the job `if:` skips
-// still counts. reviewed-merge.yml lost 82% of its runs that way. These tests
-// evaluate the real `concurrency.group` expression.
+// #10192/#13628: GitHub cancels the PENDING run of a concurrency group when a
+// newer run queues, even with `cancel-in-progress: false`, and a run the job
+// `if:` skips still counts. The reviewed-merge job inside the consolidated
+// merge-queue workflow keeps the same guard. These tests evaluate the real
+// `concurrency.group` expression and reviewed job condition.
 import { readFileSync } from "node:fs";
 import { load } from "js-yaml";
 import { describe, expect, it } from "vitest";
 import { evaluateTemplate } from "../lib/workflow-expression.mjs";
 
 const wf = load(
-  readFileSync(new URL("../../.github/workflows/reviewed-merge.yml", import.meta.url), "utf8")
+  readFileSync(new URL("../../.github/workflows/merge-queue.yml", import.meta.url), "utf8")
 );
 const group = (github) => evaluateTemplate(wf.concurrency.group, github);
+const reviewed = wf.jobs["reviewed-merge"];
 
 const sweep = {
   event_name: "workflow_run",
@@ -23,7 +25,7 @@ const labeled = (label, n, run_id) => ({
   run_id,
 });
 
-describe("reviewed-merge.yml concurrency (#10192)", () => {
+describe("merge-queue reviewed-merge job (#10192, #13628)", () => {
   it("never uses cancel-in-progress: true (would kill an executing merge)", () => {
     expect(wf.concurrency["cancel-in-progress"]).toBe(false);
   });
@@ -33,12 +35,12 @@ describe("reviewed-merge.yml concurrency (#10192)", () => {
   });
 
   it("arms auto-merge when immediate PUT /merge is blocked by pending required checks", () => {
-    const mergeStep = wf.jobs.merge.steps.find((s) => s.name === "Merge");
+    const mergeStep = reviewed.steps.find((s) => s.name === "Merge");
     expect(mergeStep.run).toContain('gh pr merge "$pr" --auto --squash --match-head-commit "$sha"');
   });
 
   it("serializes immediate merges to at most one PR per sweep (#13178)", () => {
-    const mergeStep = wf.jobs.merge.steps.find((s) => s.name === "Merge");
+    const mergeStep = reviewed.steps.find((s) => s.name === "Merge");
     expect(mergeStep.run).toMatch(/\n\s+else\n[\s\S]*?\n\s+break\n/);
   });
 
@@ -52,8 +54,8 @@ describe("reviewed-merge.yml concurrency (#10192)", () => {
     expect(group(cancelled)).toContain("2");
   });
 
-  describe("jobs.merge.if", () => {
-    const runs = (github) => evaluateTemplate(`\${{ ${wf.jobs.merge.if} }}`, github) === "true";
+  describe("jobs.reviewed-merge.if", () => {
+    const runs = (github) => evaluateTemplate(`\${{ ${reviewed.if} }}`, github) === "true";
     const ciDone = (conclusion, event = "pull_request") => ({
       event_name: "workflow_run",
       event: { workflow_run: { conclusion, event } },
@@ -75,7 +77,7 @@ describe("reviewed-merge.yml concurrency (#10192)", () => {
     // A push to `main` changes no input decideReviewedMerge() reads (PR state,
     // draft, labels, files, the owner's verdict comments, `CI Gate` on the PR's
     // head), so such a sweep can only repeat a decision another arm already
-    // triggered. Mirrors automation-pr-rescue.yml, which filters the same event.
+    // triggered. Mirrors the merge-queue workflow, which filters the same event.
     it("is skipped when the CI run it followed was a push to main", () => {
       expect(runs(ciDone("success", "push"))).toBe(false);
     });
@@ -89,7 +91,7 @@ describe("reviewed-merge.yml concurrency (#10192)", () => {
     // completions, with the cron a best-effort extra (GitHub delivers `15,45`
     // 1-4 times a day, not 48). Both arms must stay unconditional all the same.
     it("runs for the cron and for a manual dispatch", () => {
-      expect(runs({ event_name: "schedule", event: {} })).toBe(true);
+      expect(runs({ event_name: "schedule", event: { schedule: "15,45 * * * *" } })).toBe(true);
       expect(runs({ event_name: "workflow_dispatch", event: {} })).toBe(true);
     });
 
@@ -99,9 +101,9 @@ describe("reviewed-merge.yml concurrency (#10192)", () => {
     });
   });
 
-  it("a non-reviewed label event gets its own group", () => {
+  it("a non-reviewed label event is grouped per PR (relevant to enqueuer jobs)", () => {
     expect(group(labeled("needs-review", 7, 3))).not.toBe(group(sweep));
-    expect(group(labeled("needs-review", 7, 3))).toContain("3");
+    expect(group(labeled("needs-review", 7, 3))).toBe("merge-queue-pr-7");
   });
 
   it("a reviewed label event is grouped per PR, apart from the sweeps", () => {
@@ -111,7 +113,7 @@ describe("reviewed-merge.yml concurrency (#10192)", () => {
   });
 
   it("the cron arm cannot be starved by the event-driven arm", () => {
-    const cron = { event_name: "schedule", event: {}, run_id: 6 };
+    const cron = { event_name: "schedule", event: { schedule: "15,45 * * * *" }, run_id: 6 };
     expect(group(cron)).not.toBe(group(sweep));
     expect(group(cron)).toBe(group({ ...cron, run_id: 9 }));
   });
