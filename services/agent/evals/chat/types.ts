@@ -71,6 +71,7 @@ export const caseSchema = z.object({
     focus: focusSchema.optional(),
     incognito: z.boolean().optional(),
     autonomy: autonomySchema.optional(),
+    codeMode: z.boolean().optional(),
     recentEntities: z.array(recentEntitySchema).optional(),
     timeZone: z.string().min(1),
     /** The instant the prompt's "today" is built from, so the case is reproducible. */
