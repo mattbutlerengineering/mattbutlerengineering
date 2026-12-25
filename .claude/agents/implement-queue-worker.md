@@ -160,6 +160,8 @@ Your job is to:
 
    Worktree branches can fork from the wrong base — always pass `--base main` and verify. Do NOT merge the PR; the merge train in the main session handles that. `gh pr edit` is broken here: to change a PR body or title use `gh api -X PATCH repos/mattbutlerengineering/mattbutlerengineering/pulls/<N> -f body=...`.
 
+   **CI fixes (ADR-082):** for an issue labelled `ci-fix`, the PR body also needs a `ci-root-cause: <one sentence>` line and a `ci-guard: <repo path you changed>` line (or `ci-guard: none - <external|judgment>: <reason>`). `merge-guard.mjs` refuses the merge without them.
+
    **Push once.** Every push triggers a full CI cycle and consumes runner queue capacity (#10188). Fix review and CI findings in a single follow-up commit and one push, not one push per finding.
 
 ## Final report

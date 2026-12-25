@@ -6,7 +6,12 @@
 const CI_FIX_LABEL = "ci-fix";
 const CI_FIX_TITLE = /^(?:fix\(ci\)!?:|ci-fix\b)/i;
 const REVERT_TITLE = /^revert\b/i;
-const CLOSING_REF = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)/gi;
+const THIS_REPO = "mattbutlerengineering/mattbutlerengineering";
+/** `#N`, `owner/repo#N` or the issue URL, for this repository only. */
+const CLOSING_REF = new RegExp(
+  `\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\\s+(?:(?:${THIS_REPO})?#|https://github\\.com/${THIS_REPO}/issues/)(\\d+)`,
+  "gi"
+);
 const CAUSE_LINE = /^ci-root-cause:[ \t]*(.+)$/im;
 const GUARD_LINE = /^ci-guard:[ \t]*(.+)$/im;
 const NO_GUARD = /^none\s*-\s*(?:external|judgment):\s*\S/i;
@@ -60,6 +65,16 @@ export function evaluateCiRootCause(facts) {
   return guardVerdict(guard, facts.presentFiles ?? []);
 }
 
+/** A number that names no issue has no labels. Any other failure propagates. */
+function labelsOf(issue, deps) {
+  try {
+    return deps.fetchIssueLabels(issue);
+  } catch (error) {
+    if (/HTTP 404/.test(`${error.message} ${error.stderr ?? ""}`)) return [];
+    throw error;
+  }
+}
+
 /**
  * Fetch only what the decision needs.
  * @param {{title?: string, body?: string|null, labels?: string[]}} pr
@@ -68,7 +83,9 @@ export function evaluateCiRootCause(facts) {
  *   fetchPresentFiles: (pr: string) => string[]}} deps
  */
 export function readCiRootCause(pr, prNumber, deps) {
-  const linkedIssueLabels = closingIssueNumbers(pr.body).flatMap((n) => deps.fetchIssueLabels(n));
+  // A revert is exempt, so no lookup may hold one back.
+  if (REVERT_TITLE.test(pr.title ?? "")) return evaluateCiRootCause(pr);
+  const linkedIssueLabels = closingIssueNumbers(pr.body).flatMap((n) => labelsOf(n, deps));
   const facts = { ...pr, linkedIssueLabels };
   if (!isCiFix(facts)) return evaluateCiRootCause(facts);
   return evaluateCiRootCause({ ...facts, presentFiles: deps.fetchPresentFiles(prNumber) });

@@ -132,3 +132,41 @@ describe("readCiRootCause", () => {
     expect(readCiRootCause(pr, "1", deps({ fetchPresentFiles: boom })).applies).toBe(false);
   });
 });
+
+describe("closing references and lookups", () => {
+  const repo = "mattbutlerengineering/mattbutlerengineering";
+
+  it.each([`Closes ${repo}#7`, `Fixes https://github.com/${repo}/issues/7`, "closes: #7"])(
+    "reads %s",
+    (text) => {
+      expect(closingIssueNumbers(text)).toEqual([7]);
+    }
+  );
+
+  it("ignores another repository's issue", () => {
+    expect(closingIssueNumbers("Closes vitest-dev/vitest#7")).toEqual([]);
+    expect(closingIssueNumbers("Fixes https://github.com/a/b/issues/7")).toEqual([]);
+  });
+
+  const fail = (message) => () => {
+    throw new Error(message);
+  };
+
+  it("treats a missing issue as unlabelled", () => {
+    const pr = { title: "feat: x", labels: [], body: "fixes #999999" };
+    const deps = { fetchIssueLabels: fail("gh: Not Found (HTTP 404)") };
+    expect(readCiRootCause(pr, "1", deps).applies).toBe(false);
+  });
+
+  it("fails closed on any other lookup error", () => {
+    const pr = { title: "feat: x", labels: [], body: "fixes #1" };
+    const deps = { fetchIssueLabels: fail("HTTP 502") };
+    expect(() => readCiRootCause(pr, "1", deps)).toThrow("502");
+  });
+
+  it("looks nothing up for a revert", () => {
+    const pr = { title: "revert: #1", labels: [], body: "fixes #1" };
+    const deps = { fetchIssueLabels: fail("must not fetch") };
+    expect(readCiRootCause(pr, "1", deps).applies).toBe(false);
+  });
+});
