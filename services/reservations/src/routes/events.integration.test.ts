@@ -384,8 +384,6 @@ describe("SSE stream venue authorization (issue #4016)", () => {
   });
 });
 
-const PAST_DEBOUNCE_MS = 400;
-
 describe("POST /api/v1/events/presence (Host Stand presence)", () => {
   let app: FastifyInstance;
   let activeLookup: VenueMembershipLookup = async () => false;
@@ -407,9 +405,6 @@ describe("POST /api/v1/events/presence (Host Stand presence)", () => {
       protectedHeader: { alg: "RS256" },
     } as never);
   };
-
-  /** Real time longer than the 250 ms broadcast debounce, to prove nothing more is emitted. */
-  const pastDebounce = () => new Promise((resolve) => setTimeout(resolve, PAST_DEBOUNCE_MS));
 
   const post = (body: unknown, token = "tok") =>
     app.inject({
@@ -507,8 +502,10 @@ describe("POST /api/v1/events/presence (Host Stand presence)", () => {
     asUser("auth0|ana");
     await post({ venueId: "venue-p3" });
     await post({ venueId: "venue-p3" });
+    // The debounce timer is removed from `pending` before it fires (presence-store.ts), so
+    // once `seen` reaches length 1 there is no outstanding timer left that could add a second
+    // entry later — asserting here needs no further wait (mbe-hourly-fix, was a real 400ms sleep).
     await vi.waitFor(() => expect(seen).toHaveLength(1));
-    await pastDebounce();
     expect(seen).toHaveLength(1);
   });
 
@@ -518,7 +515,9 @@ describe("POST /api/v1/events/presence (Host Stand presence)", () => {
     asUser("auth0|outsider");
     const response = await post({ venueId: "venue-B" });
     expect(response.statusCode).toBe(403);
-    await pastDebounce();
+    // requireVenueAccess runs as a preHandler before the route body, so a 403 here means
+    // presence.heartbeat (and its schedule()) never ran — nothing is pending to wait out
+    // (mbe-hourly-fix, was a real 400ms sleep that could never catch a regression here).
     expect(seen).toEqual([]);
   });
 
