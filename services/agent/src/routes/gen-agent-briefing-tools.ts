@@ -19,6 +19,7 @@ import {
 } from "./gen-tool-support.js";
 import { activeTonightRules, describeTonightRule } from "./gen-agent-availability-tools.js";
 import { runWrite } from "./gen-write-outcome.js";
+import { mcpResult } from "../lib/mcp-result.js";
 
 /**
  * Chat tool for the Briefing page (#7973): the day's pending and confirmed
@@ -498,6 +499,29 @@ export function createBriefingTools(
             : {}),
           ...(unavailable.length > 0 ? { unavailable } : {}),
         };
+      },
+    }),
+    get_group_tonight_overview: tool({
+      description:
+        'Counts-only tonight snapshot across all venues in the operator\'s group, for "how are all my venues doing?". No group: use get_tonight_overview.',
+      inputSchema: z.object({}),
+      execute: async () => {
+        if (!venueId) return NO_VENUE;
+        log.info({ venueId }, "get_group_tonight_overview tool called");
+        try {
+          const venue = await api.venues.get(venueId);
+          if (!venue.venueGroupId) {
+            return {
+              grouped: false,
+              note: "This venue is not part of a venue group. Use get_tonight_overview for this venue's night.",
+            };
+          }
+          const snapshot = await api.venueGroups.getVenueGroupTonight(venue.venueGroupId);
+          return { grouped: true, snapshot: mcpResult(snapshot).content[0]!.text };
+        } catch (error) {
+          log.error({ ...failureLog(error), venueId }, "get_group_tonight_overview failed");
+          return readFailure(error, "the group's overview");
+        }
       },
     }),
     get_briefing: tool({
