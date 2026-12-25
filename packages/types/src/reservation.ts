@@ -54,6 +54,7 @@ export const RESERVATION_SOURCES = [
   "regulars_club",
   "event_proposal",
   "group_overflow",
+  "guest_agent",
   "post_visit",
   "staff",
 ] as const;

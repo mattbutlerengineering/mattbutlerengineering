@@ -2,6 +2,8 @@ import type { FastifyBaseLogger } from "fastify";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import {
+  GUEST_AGENT_RESERVATIONS_PATH,
+  GUEST_AGENT_TOKEN_SERVICE_HEADER,
   isRealServiceDate,
   type PublicMenu,
   type PublicMenuDetail,
@@ -128,6 +130,7 @@ export interface GuestMcpReadDeps {
 
 export interface RegisterGuestReadToolsContext {
   readonly token: VerifiedGuestAgentToken;
+  readonly bearerToken?: string;
   readonly log: FastifyBaseLogger;
   readonly deps?: GuestMcpReadDeps;
 }
@@ -191,21 +194,58 @@ async function fetchJson<T>(url: string): Promise<T | null> {
 }
 
 /**
- * Default venueId -> slug resolver fails closed until `reservations` exposes
- * an internal venueId lookup (or returns `venueSlug` from token verification).
+ * Calls `services/reservations`'s internal `{ venueId, guestId }`-scoped
+ * reservations endpoint behind `x-internal-service-token` + `Bearer mbe_gat_...`.
+ * Fails closed when credentials are missing or the upstream response is invalid.
  */
-const defaultResolveVenueSlug = async (_venueId: string): Promise<string | null> => null;
+async function fetchInternalGuestReservations(
+  bearerToken: string | undefined,
+  input: {
+    readonly scope: GuestReservationScope;
+    readonly limit: number;
+  }
+): Promise<ListGuestReservationsResult> {
+  const serviceToken = process.env.INTERNAL_SERVICE_TOKEN?.trim();
+  if (!serviceToken || !bearerToken) {
+    return { ok: false, reason: "unavailable" };
+  }
 
-/**
- * Default guest-reservations reader fails closed until `reservations` exposes
- * an internal `{ venueId, guestId }`-scoped endpoint for `services/agent`.
- */
-const defaultListGuestReservations = async (): Promise<ListGuestReservationsResult> => ({
-  ok: false,
-  reason: "unavailable",
-});
+  const origin = agentApiOrigin(process.env.API_BASE_URL);
+  const qs = new URLSearchParams({
+    scope: input.scope,
+    limit: String(input.limit),
+  });
+  let response: Response;
+  try {
+    response = await fetch(`${origin}${GUEST_AGENT_RESERVATIONS_PATH}?${qs.toString()}`, {
+      method: "GET",
+      headers: {
+        authorization: `Bearer ${bearerToken}`,
+        [GUEST_AGENT_TOKEN_SERVICE_HEADER]: serviceToken,
+        accept: "application/json",
+      },
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    });
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
 
-async function defaultFetchPublicConfig(slug: string): Promise<PublicVenueConfig | null> {
+  if (!response.ok) {
+    return { ok: false, reason: "unavailable" };
+  }
+
+  try {
+    const body = (await response.json()) as { data?: unknown };
+    if (!Array.isArray(body?.data)) {
+      return { ok: false, reason: "unavailable" };
+    }
+    return { ok: true, reservations: body.data as GuestReservationRow[] };
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
+}
+
+export async function defaultFetchPublicConfig(slug: string): Promise<PublicVenueConfig | null> {
   const origin = agentApiOrigin(process.env.API_BASE_URL);
   return fetchJson<PublicVenueConfig>(`${origin}/public/v1/venues/${encodeURIComponent(slug)}`);
 }
@@ -388,15 +428,22 @@ export function registerGuestReadTools(
   server: McpServer,
   ctx: RegisterGuestReadToolsContext
 ): void {
-  const { token, log } = ctx;
+  const { token, bearerToken, log } = ctx;
   const knowledgeRepo = ctx.deps?.knowledgeRepository ?? prismaVenueKnowledgeRepository;
-  const resolveVenueSlug = ctx.deps?.resolveVenueSlug ?? defaultResolveVenueSlug;
+  const resolveVenueSlug =
+    ctx.deps?.resolveVenueSlug ?? (async () => (token.venueSlug ? token.venueSlug : null));
   const fetchPublicConfig = ctx.deps?.fetchPublicConfig ?? defaultFetchPublicConfig;
   const fetchPublicAvailability =
     ctx.deps?.fetchPublicAvailability ?? defaultFetchPublicAvailability;
   const fetchPublicSections = ctx.deps?.fetchPublicSections ?? defaultFetchPublicSections;
   const fetchPublicMenus = ctx.deps?.fetchPublicMenus ?? defaultFetchPublicMenus;
-  const listGuestReservations = ctx.deps?.listGuestReservations ?? defaultListGuestReservations;
+  const listGuestReservations =
+    ctx.deps?.listGuestReservations ??
+    ((input) =>
+      fetchInternalGuestReservations(bearerToken, {
+        scope: input.scope,
+        limit: input.limit,
+      }));
 
   server.registerTool(
     "search_availability",

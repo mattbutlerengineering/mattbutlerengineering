@@ -5286,6 +5286,7 @@
       "event_proposal": "Proposition d'événement",
       "staff": "Personnel et sans réservation",
       "group_overflow": "Débordement d’établissement frère",
+      "guest_agent": "Assistant IA du client",
       "post_visit": "Avis après visite"
     },
     "empty": {
