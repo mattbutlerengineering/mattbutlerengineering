@@ -163,6 +163,7 @@ model Venue {
   timeUpgradeAuthorizations ReservationTimeUpgradeAuthorization[]
   timeUpgradeNotifications  ReservationTimeUpgradeNotification[]
   timeUpgradeOpeningEvents  ReservationTimeUpgradeOpeningEvent[]
+  scheduledJobs             ScheduledJob[]
   timeUpgradeMode           TimeUpgradeMode   @default(DISABLED) @map("time_upgrade_mode")
   tableCombinations         TableCombination[]
   tableCombinationMembers   TableCombinationMember[]
@@ -1403,4 +1404,38 @@ model ReservationTimeUpgradeOpeningEvent {
   @@unique([venueId, eventKey], map: "reservation_time_upgrade_opening_events_venue_event_key")
   @@index([venueId, serviceDate, slotStartTime], map: "reservation_time_upgrade_opening_events_venue_slot_idx")
   @@map("reservation_time_upgrade_opening_events")
+}
+
+enum ScheduledJobStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+/// Durable Postgres-backed scheduled job queue (#13680).
+/// Cross-venue claims run through `app_claim_scheduled_jobs()` using
+/// `FOR UPDATE SKIP LOCKED`; handler execution and status updates run
+/// inside `runWithVenueContext(venueId, ...)` / `inVenueTransaction`.
+model ScheduledJob {
+  id          String             @id @default(cuid())
+  venueId     String             @map("venue_id")
+  venue       Venue              @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  jobType     String             @map("job_type")
+  jobKey      String             @unique @map("job_key")
+  payload     Json
+  runAt       DateTime           @map("run_at") @db.Timestamptz(3)
+  lockedAt    DateTime?          @map("locked_at") @db.Timestamptz(3)
+  lockedBy    String?            @map("locked_by")
+  attempts    Int                @default(0)
+  maxAttempts Int                @default(3) @map("max_attempts")
+  status      ScheduledJobStatus @default(PENDING)
+  lastError   String?            @map("last_error")
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, runAt], map: "scheduled_jobs_status_run_at_idx")
+  @@index([venueId], map: "scheduled_jobs_venue_id_idx")
+  @@map("scheduled_jobs")
 }

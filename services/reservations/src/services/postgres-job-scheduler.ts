@@ -1,0 +1,175 @@
+import { randomUUID } from "node:crypto";
+import type { Prisma, PrismaClient } from "../generated/prisma/index.js";
+import { jobOptionsFor } from "../jobs/job-types.js";
+import type { JobPayloadMap, JobType } from "../jobs/job-types.js";
+import { assumeAppRole } from "./assume-app-role.js";
+import { inVenueTransaction } from "./in-venue-transaction.js";
+import type { NotifierScheduler } from "./notifier-runtime.js";
+import { getCurrentVenueId } from "./venue-context-store.js";
+
+export interface PostgresJobSchedulerConfig {
+  prisma: PrismaClient;
+  /** Injectable clock for deterministic scheduling tests. */
+  now?: () => Date;
+}
+
+function resolvePayloadVenueId(payload: unknown): string {
+  const raw =
+    payload && typeof payload === "object" && !Array.isArray(payload)
+      ? (payload as Record<string, unknown>).venueId
+      : undefined;
+  const venueId = typeof raw === "string" ? raw.trim() : "";
+  if (!venueId) {
+    throw new Error("Cannot schedule job without a non-empty payload.venueId");
+  }
+  return venueId;
+}
+
+/**
+ * Postgres-backed implementation of {@link NotifierScheduler} storing durable
+ * jobs in `scheduled_jobs` (#13680).
+ *
+ * - `schedule()` is idempotent on `jobKey` via `createMany(..., skipDuplicates: true)`,
+ *   which compiles to `INSERT ... ON CONFLICT DO NOTHING` — duplicate keys leave
+ *   the existing row untouched and keep a single row persisted.
+ * - `cancel()` only transitions `PENDING` rows to `CANCELLED`, leaving
+ *   `PROCESSING`, `COMPLETED`, `FAILED`, and already-`CANCELLED` rows untouched
+ *   and returning `false` (matching BullMQ `queue.remove()` semantics).
+ * - `requeue()` inserts if absent (`"added"`), resets terminal rows
+ *   (`FAILED`/`COMPLETED`/`CANCELLED`) back to `PENDING` (`"requeued"`), or
+ *   leaves `PENDING`/`PROCESSING` rows alone (`"live"`).
+ *
+ * Venue-scoped operations run inside `inVenueTransaction(prisma, venueId, ...)`.
+ * When `cancel()` is invoked outside any venue context, it assumes
+ * `app_reservations` and delegates to the `SECURITY DEFINER`
+ * `app_cancel_scheduled_job()` function so ADR-026 `FORCE ROW LEVEL SECURITY`
+ * holds without bypassing RLS.
+ */
+export class PostgresJobScheduler implements NotifierScheduler {
+  private readonly prisma: PrismaClient;
+  private readonly now: () => Date;
+
+  constructor(config: PostgresJobSchedulerConfig) {
+    this.prisma = config.prisma;
+    this.now = config.now ?? (() => new Date());
+  }
+
+  async schedule<T extends JobType>(
+    jobType: T,
+    payload: JobPayloadMap[T],
+    delayMs: number,
+    jobId?: string
+  ): Promise<string> {
+    const venueId = resolvePayloadVenueId(payload);
+    const jobKey = jobId !== undefined ? jobId : `${jobType}_${randomUUID()}`;
+    const runAt = new Date(this.now().getTime() + Math.max(0, delayMs));
+    const maxAttempts = jobOptionsFor(jobType).attempts;
+
+    await inVenueTransaction(this.prisma, venueId, async (tx) => {
+      await tx.scheduledJob.createMany({
+        data: [
+          {
+            venueId,
+            jobType,
+            jobKey,
+            payload: payload as unknown as Prisma.InputJsonValue,
+            runAt,
+            maxAttempts,
+            status: "PENDING",
+            attempts: 0,
+          },
+        ],
+        skipDuplicates: true,
+      });
+    });
+
+    return jobKey;
+  }
+
+  async cancel(jobId: string): Promise<boolean> {
+    const venueId = getCurrentVenueId();
+    if (!venueId) {
+      return this.cancelWithoutVenueContext(jobId);
+    }
+    const now = this.now();
+    return inVenueTransaction(this.prisma, venueId, async (tx) => {
+      const result = await tx.scheduledJob.updateMany({
+        where: {
+          jobKey: jobId,
+          venueId,
+          status: "PENDING",
+        },
+        data: {
+          status: "CANCELLED",
+          lockedAt: null,
+          lockedBy: null,
+          updatedAt: now,
+        },
+      });
+      return result.count > 0;
+    });
+  }
+
+  async requeue<T extends JobType>(
+    jobType: T,
+    payload: JobPayloadMap[T],
+    jobId: string
+  ): Promise<"added" | "requeued" | "live"> {
+    const venueId = resolvePayloadVenueId(payload);
+    const now = this.now();
+    const maxAttempts = jobOptionsFor(jobType).attempts;
+
+    return inVenueTransaction(this.prisma, venueId, async (tx) => {
+      const created = await tx.scheduledJob.createMany({
+        data: [
+          {
+            venueId,
+            jobType,
+            jobKey: jobId,
+            payload: payload as unknown as Prisma.InputJsonValue,
+            runAt: now,
+            maxAttempts,
+            status: "PENDING",
+            attempts: 0,
+          },
+        ],
+        skipDuplicates: true,
+      });
+      if (created.count === 1) {
+        return "added";
+      }
+
+      const updated = await tx.scheduledJob.updateMany({
+        where: {
+          jobKey: jobId,
+          venueId,
+          status: { in: ["FAILED", "COMPLETED", "CANCELLED"] },
+        },
+        data: {
+          jobType,
+          payload: payload as unknown as Prisma.InputJsonValue,
+          runAt: now,
+          lockedAt: null,
+          lockedBy: null,
+          attempts: 0,
+          maxAttempts,
+          status: "PENDING",
+          lastError: null,
+          updatedAt: now,
+        },
+      });
+      return updated.count === 1 ? "requeued" : "live";
+    });
+  }
+
+  private async cancelWithoutVenueContext(jobKey: string): Promise<boolean> {
+    if (!jobKey || jobKey.trim() === "") return false;
+    return this.prisma.$transaction(async (tx) => {
+      await assumeAppRole(tx);
+      const rows = await tx.$queryRaw<{ cancelled: boolean }[]>`
+        SELECT app_cancel_scheduled_job(${jobKey}) AS cancelled
+      `;
+      return rows[0]?.cancelled === true;
+    });
+  }
+}
