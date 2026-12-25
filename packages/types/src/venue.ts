@@ -109,6 +109,8 @@ export interface VenueSettings {
   requireEmail?: boolean;
   confirmationEmailEnabled?: boolean;
   reminderEmailEnabled?: boolean;
+  /** Hours to wait after a reservation is marked COMPLETED before sending the post-visit feedback email (default 3, bounded 1..48; #13682). */
+  postVisitDelayHours?: number;
   // Availability settings
   slotIntervalMinutes?: number; // default 15
   lastSeatingBuffer?: number; // minutes before close, default 90

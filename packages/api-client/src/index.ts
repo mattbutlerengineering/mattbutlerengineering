@@ -15,6 +15,7 @@ export {
   type ReservationEventEntry,
 } from "./time-upgrades.js";
 export { AccessTokensClient } from "./access-tokens.js";
+export { GuestAgentTokensClient } from "./guest-agent-tokens.js";
 export { TablesClient, type ListTablesParams } from "./tables.js";
 export {
   GuestsClient,
@@ -128,6 +129,7 @@ import { VenuesClient, VenueGroupsClient } from "./venues.js";
 import { VenueTeamClient } from "./venue-team.js";
 import { TimeUpgradesClient } from "./time-upgrades.js";
 import { AccessTokensClient } from "./access-tokens.js";
+import { GuestAgentTokensClient } from "./guest-agent-tokens.js";
 import { TablesClient } from "./tables.js";
 import { GuestsClient } from "./guests.js";
 import { FloorPlansClient } from "./floor-plans.js";
@@ -180,6 +182,7 @@ export function createApiClient(config: {
     venueTeam: new VenueTeamClient(client),
     timeUpgrades: new TimeUpgradesClient(client),
     accessTokens: new AccessTokensClient(client),
+    guestAgentTokens: new GuestAgentTokensClient(client),
     tables: new TablesClient(client),
     guests: new GuestsClient(client),
     floorPlans: new FloorPlansClient(client),

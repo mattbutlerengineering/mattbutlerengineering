@@ -1,128 +1,95 @@
 # Turborepo Remote Cache
 
-This document describes the remote caching configuration for CI/CD optimization.
+This document describes Turborepo caching for this repository.
 
 ## Overview
 
-Turborepo's remote cache stores build artifacts in Vercel's infrastructure, allowing:
+Turborepo caches task artifacts so repeated work can be skipped:
 
-- **Faster CI builds**: Skip tasks already completed on other branches
-- **Shared caching**: Local `pnpm dev` can use CI cache
+- **Faster CI builds**: Reuse results from earlier jobs/runs when inputs match
+- **Shared local caching**: Developers can opt into Vercel Remote Cache for local-to-CI cache reuse
 - **Reduced compute costs**: Less time running redundant builds
 
-## Configuration
+## CI caching (default)
 
-### Repository Variables (GitHub Actions)
+CI does **not** use Vercel Remote Cache. Turbo caching in GitHub Actions is provided by [`rharkor/caching-for-turbo`](https://github.com/rharkor/caching-for-turbo), a local proxy backed by GitHub Actions cache.
 
-| Variable     | Value                   | Purpose                              |
-| ------------ | ----------------------- | ------------------------------------ |
-| `TURBO_TEAM` | `mattbutlerengineering` | Vercel team slug for cache namespace |
+- Workflow step: `uses: rharkor/caching-for-turbo@...` (pinned SHA) in jobs that run `turbo` tasks.
+- It exports local proxy values (`TURBO_API`/`TURBO_TOKEN`/`TURBO_TEAM`, fixed non-secret values such as `turbogha` on `localhost`) for the rest of the job.
+- No Vercel account or repository `TURBO_TOKEN` secret is required for CI caching.
+- CI does not run `turbo login --token` or `turbo link --team`.
 
-### Repository Secrets (GitHub Actions)
+Source of truth: `.github/workflows/ci.yml` (see the "Cache for Turbo" step) and other workflow files that include the same action.
 
-| Secret        | Purpose                             |
-| ------------- | ----------------------------------- |
-| `TURBO_TOKEN` | Vercel API token for authentication |
+## Optional local Vercel Remote Cache
 
-## Setup Instructions
+If you want local builds to read/write a Vercel Remote Cache, configure it explicitly on your machine. This is optional and separate from CI.
 
-### 1. Create Vercel Account
+### Prerequisites
 
-If you don't have a Vercel account:
+1. A Vercel account/team with Remote Cache access.
+2. A Vercel API token with access to that team.
 
-1. Sign up at [vercel.com](https://vercel.com)
-2. Create a team named `mattbutlerengineering` (or your preferred name)
-
-### 2. Generate Vercel API Token
-
-1. Go to [Vercel Dashboard > Settings > Tokens](https://vercel.com/dashboard/settings/tokens)
-2. Click "Create Token"
-3. Name: `turborepo-cache-ci`
-4. Scope: Select the `mattbutlerengineering` team
-5. Copy the generated token
-
-### 3. Add Secrets to GitHub
+### Local setup
 
 ```bash
-# Add TURBO_TOKEN secret
-gh secret set TURBO_TOKEN --body "<your-vercel-token>"
-
-# TURBO_TEAM is already set to mattbutlerengineering
-gh api repos/mattbutlerengineering/mattbutlerengineering/actions/variables/TURBO_TEAM
-```
-
-### 4. Verify Configuration
-
-The CI workflow automatically:
-
-1. Runs `turbo login --token` in the prepare job
-2. Links to the remote cache with `turbo link --team`
-3. Subsequent turbo commands use the cached artifacts
-
-## Local Setup
-
-To use remote cache locally:
-
-```bash
-# Login to Vercel
+# Login to Vercel (interactive) or provide a token locally
 npx turbo login
 
-# Link to the team
-npx turbo link --team mattbutlerengineering
+# Link this repo to your Vercel team
+npx turbo link --team <your-team-slug>
 
 # Verify remote caching is enabled
-npx turbo remote cache ls
+npx turbo remote cache status
 ```
 
-## CI Behavior
+To use a token non-interactively on your own machine, export `TURBO_TOKEN`/`TURBO_TEAM` in your shell session or local env tooling. Do not add these as CI requirements for this repo's default cache path.
 
-Without `TURBO_TOKEN`:
+## CI behavior
 
-- CI runs with local caching only
-- Build times are unaffected
-- No errors occur
+Without local Vercel setup:
 
-With `TURBO_TOKEN`:
+- Local runs use Turborepo's local cache only.
+- CI still uses `rharkor/caching-for-turbo` when the workflow includes that step.
 
-- Turbo authenticates with Vercel Remote Cache
-- Build artifacts are fetched/stored remotely
-- Cache hits speed up builds significantly
+With optional local Vercel Remote Cache configured:
 
-## Viewing Cache
+- Local `turbo` runs can upload/download artifacts to Vercel Remote Cache.
+- CI behavior is unchanged; CI continues to use the GitHub Actions cache proxy.
+
+## Viewing local remote cache artifacts
+
+When linked to Vercel Remote Cache locally:
 
 ```bash
+# Check remote cache status
+npx turbo remote cache status
+
 # List cached artifacts
 npx turbo remote cache ls
-
-# Get details of a specific artifact
-npx turbo remote cache get <artifact-id>
-
-# Tag artifacts for organization
-npx turbo remote cache tag <artifact-id> <tag>
 ```
 
 ## Troubleshooting
 
-### "Invalid token" errors
+### "Invalid token" errors (local Vercel setup)
 
-1. Verify `TURBO_TOKEN` is correctly set in GitHub secrets
-2. Ensure the token hasn't expired
-3. Check the token has team-level scope
+1. Verify the token you provided to `turbo login` is valid.
+2. Ensure the token has access to the selected team.
+3. Re-run `npx turbo link --team <your-team-slug>`.
 
-### Cache misses on main
+### Cache misses
 
 Expected when:
 
-- First push to a new team
-- Cache was cleared
-- Build configuration changed significantly
+- First run for a cache namespace
+- Cache entries were evicted
+- Task inputs/configuration changed
 
 ### Local cache conflicts
 
 If local and remote caches conflict:
 
 ```bash
-# Clear local cache
-pnpm turbo prune
-rm -rf node_modules/.cache/turbo
+# Clear local turbo cache
+rm -rf .turbo node_modules/.cache/turbo
 ```

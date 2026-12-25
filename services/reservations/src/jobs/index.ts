@@ -10,6 +10,7 @@ export type {
   JobPayloadMap,
   ReminderPayload,
   ClosureNoticePayload,
+  PostVisitFeedbackPayload,
   PostVisitFollowupPayload,
   WaitlistExpiryPayload,
   TimeWaitlistExpiryPayload,
