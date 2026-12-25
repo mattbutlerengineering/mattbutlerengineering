@@ -1319,6 +1319,84 @@ describe("createGenRunner", () => {
       expect(events.some((e) => e.type === "action_request")).toBe(false);
     });
 
+    it("emits action_request for update_table_status after get_table_status when ask_choice was not called (#13713)", async () => {
+      const prepareStep = await prepareStepOf(
+        { ...baseConfig, maxSteps: 6 },
+        {
+          get_table_status: {},
+          update_table_status: {},
+        }
+      );
+      expect(prepareStep?.({ stepNumber: 1, steps: [readStep] })).toBeUndefined();
+
+      const events: GenStreamEvent[] = [];
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([
+          {
+            type: "tool-call",
+            toolCallId: "read-1",
+            toolName: "get_table_status",
+            input: {},
+          },
+          {
+            type: "tool-result",
+            toolCallId: "read-1",
+            toolName: "get_table_status",
+            output: { tables: [{ id: "t1", tableNumber: "1", status: "AVAILABLE" }] },
+          },
+          {
+            type: "tool-call",
+            toolCallId: "upd-1",
+            toolName: "update_table_status",
+            input: { table: "1", status: "OCCUPIED" },
+          },
+          {
+            type: "tool-result",
+            toolCallId: "upd-1",
+            toolName: "update_table_status",
+            output: { pendingConfirmation: true, message: "Ask the user to confirm." },
+          },
+        ]),
+        usage: Promise.resolve({ inputTokens: 10, outputTokens: 5 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+      await createGenRunner({ ...baseConfig, maxSteps: 6 }).run(
+        [{ role: "user", content: "Update any available table's status to occupied right now." }],
+        {
+          get_table_status: {},
+          update_table_status: {
+            inputSchema: z.object({
+              table: z.string(),
+              status: z.enum(["AVAILABLE", "OCCUPIED", "DIRTY", "READY"]),
+            }),
+            describeProposal: vi.fn().mockResolvedValue({
+              options: { table: [{ value: "1", label: "1" }] },
+              values: { table: "1" },
+            }),
+          },
+        },
+        async (e) => {
+          events.push(e);
+        }
+      );
+      expect(events.find((e) => e.type === "action_request")).toMatchObject({
+        type: "action_request",
+        actionId: "upd-1",
+        toolName: "update_table_status",
+        toolInput: { table: "1", status: "OCCUPIED" },
+        fields: [
+          { field: "table", kind: "table", value: "1", options: [{ value: "1", label: "1" }] },
+          { field: "status", kind: "select", value: "OCCUPIED" },
+        ],
+      });
+      expect(
+        events.find(
+          (e) =>
+            e.type === "tool_status" && e.tool === "update_table_status" && e.status === "complete"
+        )
+      ).toMatchObject({ pending: true });
+    });
+
     it("leaves earlier steps untouched", async () => {
       const prepareStep = await prepareStepOf({ ...baseConfig, maxSteps: 5 });
       expect(prepareStep?.({ stepNumber: 3 })).toBeUndefined();

@@ -15,6 +15,7 @@ import { captureMcpToolError } from "./mcp-sentry.js";
 import { mcpResult, mcpToolTitle } from "./mcp-result.js";
 import { projectMcpResult } from "./mcp-project.js";
 import { registerWriteTools } from "./mcp-write-tools.js";
+import { isMcpCodeModeEnabled, registerMcpCodeModeTool } from "./mcp-code-mode.js";
 
 /**
  * Remote MCP endpoint (#9666): the same venue tools the in-app chat uses, for
@@ -188,6 +189,7 @@ function createMcpServer(
       }
     });
   }
+  if (isMcpCodeModeEnabled()) registerMcpCodeModeTool(server, { api, log, tokenId });
   if (write) {
     registerWriteTools(server, {
       accessToken: write.token,

@@ -1,50 +1,3 @@
-## 2026-12-01
-
-**Sensors:** 18/19 available (queueEfficiency: query failed — spawnSync ETIMEDOUT, transient; metric itself still fresh at 0.8d per metricsFreshness)
-**Regressions:** 0 detected by sensor-report, 0 issues created — but this fire's own output surfaced 2 root-causable bugs outside the sensor report, fixed per fix-protocol.md rather than ticketed
-**Fix PRs opened (mbe-learning-loop):** 1/2 — PR #10844 "fix(scripts): persist regression-tunables.json across ephemeral checkouts (mbe-learning-loop)". Root cause: `.github/regression-tunables.json` was absent from `DURABLE_OUTSIDE` in `scripts/metrics-store.mjs`, so `persist-metrics.mjs` silently dropped the threshold-tuner's own regression-threshold writes on every ephemeral checkout (same class as #4801's `auto-qa-tuning.json` fix) — found when this fire's own Step 5 tuner run left the file dirty and uncommitted. Reviewed (`reviewer` pass 9/10), handed to `reviewed-merge.yml` via the `reviewed` label; not merged by this routine.
-
-A second finding on the same branch — this PR's own `Build` job failing `pnpm audit --audit-level=high` on a freshly-published high-severity minimatch advisory (GHSA-cf2h-pxjq-68xw) reachable via `tools/mutation-testing`'s stryker-mutator deps — was root-caused and fixed (bumping the existing CVE-override's target `^11.0.1`→`^11.0.7` per gotchas-dependencies.md), but while in review `mbe-feature-drain` independently landed the byte-identical fix first (main@0c580074d, PR #10846). The fix-protocol's own "check again immediately before opening/pushing" step caught this: the duplicate commit was dropped from #10844 (fresh branch off current `main`, cherry-pick the surviving commit, merge `main` back in — no force-push, since the harness blocks that as destructive), re-reviewed, and #10844 now holds only the regression-tunables fix. Counts toward this fire's 2-fix-PR budget as 1 opened PR, not 2, since the duplicate commit never shipped as its own PR.
-**Verifications:** 5 checked, 1 verified (#10839 CI pass rate recovered to 100%), 0 failed/reopened, 4 skipped (insufficient run count or no matching verifier)
-**Sentry triage:** skipped — stored MCP access token expired, needs re-authorization (not a repo-fixable regression)
-**Skill proposals:** n/a (Tuesday; weekly session-log analysis runs Fridays)
-**Threshold notes:** auto-tuner applied 3 adjustments from the 48h verification pass — `ci-fix` threshold 1.322→1.297 (high-fp-rate), `bug` threshold 0.9→0.853 (high-fp-rate), `ci.ci_pass_rate_drop` 6→6.5 (regression-false-positive). No manual loosening needed beyond this.
-
-## 2026-12-02 — progress-tracker
-
-### Metrics
-
-| Metric                                             | Value                                                                                                                                                                                                       |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Created (7d, audit+ci-fix)                         | 140                                                                                                                                                                                                         |
-| Closed (7d, audit+ci-fix)                          | 131                                                                                                                                                                                                         |
-| Closure Rate                                       | 93.6% — green                                                                                                                                                                                               |
-| Time-to-Close (mean)                               | ~26.0h — yellow (just over the 24h green line)                                                                                                                                                              |
-| Agent Success (queue telemetry, 7d, n=299 claimed) | 298/299 merged (99.7%); review verdicts: 255 pass / 3 flag / 41 no-verdict-comment                                                                                                                          |
-| CI Pass (main, last 20 runs, skipped excluded)     | 11/12 = 91.7% — yellow                                                                                                                                                                                      |
-| Queue (ready)                                      | 5 — yellow (boundary); 4 of 5 carry explicit unmet preconditions (#9834, #9704, #9670 date/streak-gated; #10536 is this loop's own regression-tracking issue, see below), so the truly open backlog is thin |
-| Stale (ready>7d)                                   | 0 — green (oldest ready issue is ~6.3d old)                                                                                                                                                                 |
-| Blocked (agent-failed)                             | 0 — green                                                                                                                                                                                                   |
-| Skipped (agent-skip)                               | 0 — green                                                                                                                                                                                                   |
-| Daily Spend (attributed)                           | $0 today via recordSpend (no `mbe agent run`/`eval` sessions yet today)                                                                                                                                     |
-| 7d Spend (attributed)                              | $1.82 via recordSpend (5 sessions) + 848,371 tokens across 4 queue-worker sessions with cost_usd unknown (#5885 gap persists); 295 queue-telemetry rows this window carry no usage at all                   |
-| Cost/Issue                                         | unknown — most queue-worker rows have no cost_usd                                                                                                                                                           |
-
-### Patterns
-
-- **implement-queue iteration this run (mbe-evening):** 0 of the 5 `ready` issues were independently claimable — #10866 collides on `special-dates-chat-adapter.ts` with open PR #10862 (same file); #9834/#9704/#9670 all state explicit unmet preconditions in their bodies ("do not start before" / date-gated / streak-gated); #10536 is this loop's own `queueEfficiency` regression-tracking issue, left for `/optimize-implement-queue`'s fix-protocol rather than claimed generically. Promoted 1 stateless candidate instead (#10804, dependency-freshness bump) after judging the 11 other stateless candidates (`#10867`–`#10878`) to be one systemic flaky-E2E root cause (identical branch set, overlapping first/last-seen window on 2026-12-01) rather than 11 independent fixes — mechanically promoting 3 of them risked 3 workers chasing the same root cause. Flagging this cluster for a human/dedicated-investigation pass rather than fragmenting it.
-- **Review coverage regression (#10536, still open):** `review_coverage_trend` dropped from 0.583 baseline to 0.348 (−0.235, high severity) per a prior optimize-implement-queue run. This run's own queue-telemetry sample (41/299 rows with no verdict comment, ~14%) is directional evidence of the same gap, not a recomputation of the sensor's own metric — root cause still needs the dedicated investigation #10536 asks for.
-- **Open PR backlog carried 3 pre-existing PRs into this iteration's gate** (none opened by this run): #10862 (hospitality chat-fills-forms, closes the #10857 chain) came back `flag` (score 6/10) from the universal reviewer — two substantiated chat-validation gaps (special-dates single-row shared-message bug reaching the saved guest message; close-dialog incomplete-`when` not refused at chat level) — now in retry per the gate's one-retry policy. #10886 (mbe-dev-speed tooling, no linked issue) and #10882 (Cursor-agent rialto fix, `tier:sensitive`, no tracking issue) are both foreign to this driver (no issue closed, or a different automation) and green; left for a human `/ship-pr` pass rather than gated/merged here, to keep this run inside its "≤3 ready issues" scope.
-
-### Recommendations
-
-- Root-cause #10536 (`review_coverage_trend`) before it recurs — this run's own no-verdict-comment rate is consistent with the regression and worth cross-referencing once the dedicated investigation runs.
-- Consider splitting the `#10867`–`#10878` flaky-E2E cluster into one root-cause issue + explicit duplicates, rather than leaving 11 same-symptom issues stateless indefinitely — a future promote pass will hit the same ambiguity.
-
-### Skipped Issues
-
-0 `agent-skip` issues open.
-
 ## 2026-12-02
 
 **queueEfficiency:** composite 0.945 (baseline n/a) — healthy
@@ -1247,3 +1200,53 @@ A fix was written TDD (RED confirmed), committed on `fix/mbe-weekly-improve-ai-a
 **Threshold notes:** `verify-fixes.mjs`'s own threshold-tuner applied 1 adjustment (`ci-fix` 1.297 → 1.327, headroom). Issue-feedback rejection rates (90d, from `collect-ai-issue-feedback.mjs`) all well under the 30% loosen line (max 22% `meta-improvement`, 9 total; `ci-fix` 2%, `feature` 5%, others 0%). Fix effectiveness (last 30d, non-skip verifications) = 68/79 = 86.1% — healthy, no action.
 
 Clean run: sensor report came back healthy with an empty `regressions` array, so Step 3 (triage) and the fix-protocol had nothing to act on — no PR opened, no issue filed. Metrics persisted via `scripts/persist-metrics.mjs --routine learning-loop`.
+
+## 2026-12-24 — mbe-evening (progress-tracker)
+
+### Metrics (7d)
+
+| Metric                 | Value                                                                                                                                                                                                                                         | Status                                               |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Created                | 49 (audit 9 + ci-fix 40)                                                                                                                                                                                                                      | -                                                    |
+| Closed                 | 53 (audit 7 + ci-fix 46)                                                                                                                                                                                                                      | -                                                    |
+| Closure Rate           | ~108%                                                                                                                                                                                                                                         | green (>80%)                                         |
+| Time-to-Close          | median 15h, mean 12.1h (sample: 20 most-recent `ci-fix` closes; many cluster at exactly ~15h, likely a batch-close artifact, not individually decomposed this run)                                                                            | green (<24h)                                         |
+| Agent Success          | 1/(1+0) = 100% (has-pr 1, agent-failed 0)                                                                                                                                                                                                     | green, tiny sample                                   |
+| CI Pass                | 27/29 = 93.1% (last 30 `ci.yml` runs on `main` with a concluded status, per the zero-job/skipped-run gotcha — not the naive `gh run list --branch main` sample, which is dominated by `skipped` conclusions from unrelated workflows)         | yellow (85-95%)                                      |
+| Queue (ready)          | 39                                                                                                                                                                                                                                            | **red** (>10)                                        |
+| Stale ready (>7d)      | 0                                                                                                                                                                                                                                             | green                                                |
+| Blocked (agent-failed) | 0                                                                                                                                                                                                                                             | green                                                |
+| Skipped (agent-skip)   | 0                                                                                                                                                                                                                                             | green                                                |
+| Daily/7d Spend         | $0 attributed via `agentCost` sensor (0 `recordSpend` sessions this window) — **the queue-worker side is explicitly unknown**, not $0: 16 queue-worker sessions/7d, 0 tokens recorded, cost unknown, 270 telemetry rows carry no usage at all | reported per the skill's own rule, not rounded to $0 |
+| Cost/Issue             | unknown (same reason)                                                                                                                                                                                                                         | -                                                    |
+| Merged PRs (7d)        | ≥99 (first 100-row page of closed PRs sorted by `updated`, all within 7d — not fully paginated this run, true total is higher)                                                                                                                | -                                                    |
+| Reverts (7d)           | 0                                                                                                                                                                                                                                             | well under the >3/week alarm                         |
+
+### Patterns
+
+- **Ready queue at 39 is in the red band**, but per `docs/routines/mbe-evening.md`, ready-queue draining is owned by `mbe-feature-drain` (#12865), not this routine — this run is read-only and does not act on it. Flagging for visibility only.
+- CI Pass (93.1%, 2/29 failing) is yellow but not investigated further this run — read-only, and recent `main` history shows steady, high-volume merges with no sign of a red-main emergency.
+- **No `mbe-*` routine has posted a heartbeat to #6211 in 5 days** (last: `2026-12-20T00:28:12Z`, `mbe-hourly-fix`), despite clear continued automation activity (e.g. `mbe-feature-drain` opened a PR ~1h before this fire). Filed as #13733 (`ready-for-human`) — this session cannot re-run other routines' sessions to find the cause, and `routine-liveness.mjs` does not appear to have escalated it itself.
+- **This routine's own live trigger was firing a stale prompt** that ran a now-forbidden `implement-queue` batch step and dropped the mandatory heartbeat entirely (the fired prompt had no heartbeat step at all) — this fire followed `docs/routines/mbe-evening.md` instead (which wins on conflict) and skipped that step. Filed as #13734 (`ready-for-human`); likely a direct contributor to this routine's share of the heartbeat gap above, though it doesn't explain the other routines' silence.
+
+### Recommendations
+
+- Resync `trig_01PHwfbFQcFveYajVPaTrbZk` to the current `docs/routines/mbe-evening.md` content (#13734).
+- Investigate and fix the fleet-wide heartbeat gap (#13733) before it hides a real dark-routine incident.
+- A future run with budget to spare: decompose the CI-pass yellow reading (27/29) by job, and the ready-queue red reading against `mbe-feature-drain`'s own throughput, rather than reporting both as isolated numbers.
+
+### Skipped Issues
+
+none this run (0 `agent-skip`).
+
+## 2026-12-24
+
+**queueEfficiency:** unavailable (no_data_in_range)
+**Issues filed:** 0
+
+**context:** no token rows in the last 7 days · prompt 149 KB
+**Biggest context cost (from data):** no worker rows in the last 7 days to measure (see progress-tracker's note above — `mbe-feature-drain` is the active drain path now, not an `implement-queue` session in this checkout, so no fresh `subagent_tokens` landed here this week; prior-period median stays 217k tokens/worker, n=6, unchanged from 2026-12-19). Largest prompt file on disk: `references/work-orders.md` (17.1 KB) in the cloned `implement-queue` skill, ahead of its own `SKILL.md` (15.6 KB) and this repo's `.claude/implement-queue.md` profile (14.9 KB).
+**tooling:** Claude Code shipped a fix (2026-12-01, v2.1.334) for token-estimation over-counting on `thinking`/`tool_use` blocks that was triggering premature context compaction — directly relevant to this queue's large (217k-token median) worker sessions, since premature compaction on those sessions would otherwise cost extra turns/tokens re-establishing context. Already live and automatic; no repo or skill change needed to benefit from it. (Source: [Claude Code changelog](https://code.claude.com/docs/en/changelog)). Also noted: default concurrent-subagent cap raised 20→64 on 2026-12-16 — not applicable here, since `.claude/implement-queue.md` already caps `max_workers: 3`, far under even the old limit.
+**Step 3d (file-or-fix, max 1):** no action taken. The only two candidate findings this run were (a) the chronic queue-telemetry backfill-placeholder rate (86-98% of rows over the last 4 weeks are GitHub-backstop placeholders with null worker fields, not new — already root-caused and tracked under #5921/#8817, structural by design) and (b) the tooling note above, which is already-live and needs no repo/skill change. Neither is a new, fixable finding.
+**Step 4 (regression triage):** not run — `isRealRegression` needs an available sensor result; this run's `queueEfficiency` was `unavailable (no_data_in_range)`, so there is nothing to triage. 0 issues filed under this step.
+**Step 5 (async eval):** fired anyway, per the skill's "either way" instruction, detached and not awaited: `nohup node tools/cli/dist/index.js agent eval --adapter agy >/tmp/queue-eval.log 2>&1 &` (see below for outcome).

@@ -10,6 +10,12 @@ export interface IcalEventInput {
   guestEmail: string | null;
   venueName: string;
   venueTimezone: string;
+  /**
+   * Optional deliverable organizer address for calendar invites.
+   * Deliberately unset by default — the prior hardcoded `noreply@mbe.dev`
+   * domain has no MX record (NXDOMAIN), causing guest RSVPs to bounce (#13714).
+   */
+  organizerEmail?: string | null;
   sequence?: number;
 }
 
@@ -40,6 +46,7 @@ function assertSafeIcalToken(value: string, fieldName: string): void {
 export function generateBookingIcal(input: IcalEventInput, method: IcalMethod): string {
   assertSafeIcalToken(input.venueTimezone, "venueTimezone");
   if (input.guestEmail) assertSafeIcalToken(input.guestEmail, "guestEmail");
+  if (input.organizerEmail) assertSafeIcalToken(input.organizerEmail, "organizerEmail");
 
   const uid = `${input.reservationId}@mbe`;
   const sequence = input.sequence ?? 0;
@@ -75,8 +82,14 @@ export function generateBookingIcal(input: IcalEventInput, method: IcalMethod): 
     `LOCATION:${venueName}`,
     `DESCRIPTION:${description}`,
     `STATUS:${status}`,
-    ...(input.guestEmail
-      ? [`ORGANIZER:mailto:noreply@mbe.dev`, `ATTENDEE:mailto:${input.guestEmail}`]
+    // Only emit ORGANIZER/ATTENDEE when a deliverable organizerEmail is
+    // explicitly supplied; RSVP=FALSE suppresses reply emails because guests
+    // manage bookings through the web link rather than email replies.
+    ...(input.organizerEmail && input.guestEmail
+      ? [
+          `ORGANIZER:mailto:${input.organizerEmail}`,
+          `ATTENDEE;RSVP=FALSE:mailto:${input.guestEmail}`,
+        ]
       : []),
     "END:VEVENT",
     "END:VCALENDAR",

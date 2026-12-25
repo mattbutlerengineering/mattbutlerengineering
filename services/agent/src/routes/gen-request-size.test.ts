@@ -64,8 +64,10 @@ const CEILINGS: Record<ChatPage | "none", number> = {
 // Floor plan open in the editor: measured 35_198 (2026-12-20, #12945 on main).
 const EDITOR_OPEN_CEILING = 35_800;
 
-// Cached static prefix alone: measured 16_822 (2026-12-20, #12941).
-const STATIC_PREFIX_CEILING = 17_200;
+// Cached static prefix alone: measured 16_822 (2026-12-20, #12941); raised to
+// 17_350 (2026-12-24, #13713) for the table-status routing rule (update_table_status
+// vs offer_form/ask_choice) so the daily probe's "any available table" request proposes a write.
+const STATIC_PREFIX_CEILING = 17_350;
 
 describe("chat request size", () => {
   it.each(["none", ...CHAT_PAGE_NAMES] as const)(

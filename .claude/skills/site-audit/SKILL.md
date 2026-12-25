@@ -76,6 +76,35 @@ fi
 Only proceed to the modes below once the probe returns a real HTTP status
 (200/301/403/5xx). A `000` means "cannot see the site", never "site is broken".
 
+### Optional `@playwright/cli` Browser Check Pattern
+
+After the preflight probe above succeeds (exit early on `ENVIRONMENT-BLOCKED` — do not
+run browser commands in offline/sandboxed containers), you can optionally use
+`playwright-cli` for mobile viewport, console, network, and screenshot checks while
+keeping snapshot/screenshot payloads on disk instead of inline in context (see
+`docs/evaluations/2026-12-24-code-mode-and-mcp-alternatives.md` for the `#13708`
+benchmark and why `.mcp.json` remains on `@playwright/mcp@0.0.87` for now):
+
+```bash
+# Require a pre-installed binary (do not mutate .mcp.json or install unpinned packages silently)
+if ! command -v playwright-cli &>/dev/null; then
+  echo "playwright-cli not found — use @playwright/mcp@0.0.87 (with filename on screenshots) or run via an exact-pinned npx fallback locally."
+  exit 0
+fi
+
+playwright-cli -s=site-audit open "$URL"
+playwright-cli -s=site-audit resize 375 812
+playwright-cli -s=site-audit console error
+playwright-cli -s=site-audit requests
+playwright-cli -s=site-audit snapshot --filename .audit-state/snapshot.yml
+playwright-cli -s=site-audit screenshot --filename .audit-state/mobile.png
+playwright-cli -s=site-audit close
+```
+
+If using `@playwright/mcp@0.0.87` instead, always pass `filename` to
+`browser_take_screenshot` so the PNG is saved to disk rather than returned inline as
+base64.
+
 ## Mode 1: Smoke (per-commit)
 
 1. `git diff HEAD~1 --name-only`
