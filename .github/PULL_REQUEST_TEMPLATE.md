@@ -26,6 +26,11 @@
 - [ ] Playwright E2E/Visual tests
 - [ ] Manual verification
 
+<!-- CI failure fixes only (ADR-082). Move these two lines outside the comment and fill them in:
+ci-root-cause: <one sentence>
+ci-guard: <repo path changed in this PR, or "none - external|judgment: reason">
+-->
+
 ## Breaking Changes
 
 - [ ] No breaking changes
