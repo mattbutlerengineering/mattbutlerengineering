@@ -154,8 +154,11 @@ jobs:
           # the hadolint and Trivy scans lint, what the images copy at the root
           # (lockfile, workspace manifests, patches), the service/package build
           # and runtime inputs (excluding markdown and test files), the ignore
-          # and hadolint configs, and this workflow, which defines the scan and
-          # docker build / smoke-boot steps. Declared once because the push scope
+          # and hadolint configs, this workflow, which defines the scan and
+          # docker build / smoke-boot steps, and the parallel builder script those
+          # build steps call -- without it, a change to the build commands, which
+          # used to live in this workflow, would skip the very job it drives.
+          # Declared once because the push scope
           # and the pull_request scope below must diff the SAME list — two copies
           # drift, and a path missing from one arm is a scan gap on that arm. Do
           # not read this as the rialto list: that one deliberately omits
@@ -178,6 +181,7 @@ jobs:
             ':!packages/**/*.test.*'
             .hadolint.yaml
             .github/workflows/ci.yml
+            scripts/ci/build-service-images.sh
           )
           # Files exercised by the edge-router workerd bundle smoke test (#13109).
           WORKER_PATHS=(

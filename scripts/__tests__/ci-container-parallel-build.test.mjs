@@ -161,6 +161,9 @@ describe("build-service-images.sh", () => {
     const { env, argsDir } = stubDocker(dir, { count: SERVICES.length });
     expect(invoke(env, specs, dir).code).toBe(0);
     const calls = run("bash", ["-c", `cat ${argsDir}/args-*.txt`], { encoding: "utf8" });
+    // `--load` is what puts the image in the daemon for the smoke-boot steps to
+    // `docker run`; without it every smoke-boot fails on a missing image.
+    expect(calls.match(/--load/g) ?? []).toHaveLength(SERVICES.length);
     for (const service of SERVICES) {
       expect(calls).toContain(`-t mbe-${service}-smoke:ci`);
       expect(calls).toContain(`-f services/${service}/Dockerfile`);
@@ -169,13 +172,18 @@ describe("build-service-images.sh", () => {
     }
   });
 
-  it("fails the step when one background build fails, naming it", () => {
+  // Every position, not just the last. A mutant that keeps only the LAST
+  // `wait` status still fails when `agent` fails, so a single failing case
+  // cannot tell a correct implementation from that one.
+  it.each(SERVICES)("fails the step when the %s build fails, naming it", (failService) => {
     const dir = sandbox();
-    // Two builds reach the barrier; the third exits 1 without touching it.
-    const { env } = stubDocker(dir, { count: SERVICES.length - 1, failService: "agent" });
+    // The others reach the barrier; this one exits 1 without touching it.
+    const { env } = stubDocker(dir, { count: SERVICES.length - 1, failService });
     const { code, stdout } = invoke(env, specs, dir);
     expect(code).not.toBe(0);
-    expect(stdout).toContain("agent");
+    // The error line, not a bare name: every log-group header prints each name,
+    // so `toContain(failService)` alone would pass even on a swallowed failure.
+    expect(stdout).toContain(`service image build failed: ${failService}`);
   });
 
   it("prints every build's log, including a successful build's", () => {
