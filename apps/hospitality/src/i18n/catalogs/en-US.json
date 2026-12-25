@@ -2730,6 +2730,16 @@
       "expired": "The time to undo this change has passed.",
       "alreadyUndone": "That change was already undone.",
       "notUndoable": "This change can't be undone from chat."
+    },
+    "presence": {
+      "working": "Agent is working",
+      "pendingApproval_one": "{{count}} pending approval",
+      "pendingApproval_other": "{{count}} pending approvals",
+      "open": "Open chat",
+      "openPending_one": "Open chat ({{count}} pending approval)",
+      "openPending_other": "Open chat ({{count}} pending approvals)",
+      "error": "Agent needs attention",
+      "unread": "New chat reply"
     }
   },
   "availabilitySpecial": {
@@ -5018,7 +5028,13 @@
       },
       "indicatorRegion": "Pre-service heads-up",
       "indicatorBadge_one": "Before service · {{count}}",
-      "indicatorBadge_other": "Before service · {{count}}"
+      "indicatorBadge_other": "Before service · {{count}}",
+      "askAgent": "Ask agent",
+      "askAgentPrompt": {
+        "overbooking": "We are {{count}} covers over our pacing cap before service. What should we adjust?",
+        "vip_arrivals": "We have {{count}} VIP arrivals before service. Help me prepare tables and notes.",
+        "eighty_sixed_items": "We have {{count}} 86’d menu items before service. Summarize what staff should know."
+      }
     },
     "guest": "Guest",
     "covers_one": "{{count}} cover",

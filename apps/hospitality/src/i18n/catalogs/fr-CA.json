@@ -2783,6 +2783,18 @@
       "expired": "Le délai pour annuler cette modification est expiré.",
       "alreadyUndone": "Cette modification a déjà été annulée.",
       "notUndoable": "Cette modification ne peut pas être annulée depuis le clavardage."
+    },
+    "presence": {
+      "working": "L’agent travaille",
+      "pendingApproval_one": "{{count}} approbation en attente",
+      "pendingApproval_many": "{{count}} approbations en attente",
+      "pendingApproval_other": "{{count}} approbations en attente",
+      "open": "Ouvrir le clavardage",
+      "openPending_one": "Ouvrir le clavardage ({{count}} approbation en attente)",
+      "openPending_many": "Ouvrir le clavardage ({{count}} approbations en attente)",
+      "openPending_other": "Ouvrir le clavardage ({{count}} approbations en attente)",
+      "error": "L’agent demande votre attention",
+      "unread": "Nouvelle réponse dans le clavardage"
     }
   },
   "availabilitySpecial": {
@@ -5145,7 +5157,13 @@
       "indicatorRegion": "Rappel avant le service",
       "indicatorBadge_one": "Avant le service · {{count}}",
       "indicatorBadge_many": "Avant le service · {{count}}",
-      "indicatorBadge_other": "Avant le service · {{count}}"
+      "indicatorBadge_other": "Avant le service · {{count}}",
+      "askAgent": "Demander à l’agent",
+      "askAgentPrompt": {
+        "overbooking": "Nous dépassons notre plafond de {{count}} couverts avant le service. Que devons-nous ajuster ?",
+        "vip_arrivals": "Nous avons {{count}} arrivées VIP avant le service. Aide-moi à préparer les tables et les notes.",
+        "eighty_sixed_items": "Nous avons {{count}} articles épuisés avant le service. Résume ce que l’équipe doit savoir."
+      }
     },
     "guest": "Client",
     "covers_one": "{{count}} couvert",

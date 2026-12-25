@@ -99,6 +99,8 @@ export interface RialtoMessages {
   readonly dialog: string;
   /** Fallback accessible name of a Drawer with no title. */
   readonly drawer: string;
+  /** Accessible name of the Drawer header button that expands a sidecar into a full view. */
+  readonly drawerExpand: string;
   /** Fallback accessible name of a Popover with no title. */
   readonly popover: string;
   /** NeonSign banner shape: the decorative script line printed above OPEN. */
@@ -371,6 +373,10 @@ export interface RialtoMessages {
   readonly chatAgentSaid: string;
   /** ChatPanel header status when waiting on staff to approve a proposal or plan. */
   readonly chatStatusApproval: string;
+  /** ChatPanel floating button when new tokens or steps arrive while scrolled up. */
+  readonly chatJumpNewReply: string;
+  /** ChatPanel floating button when a proposal or plan awaits approval while scrolled up. */
+  readonly chatJumpApproval: string;
   /** ChatPanel default welcome heading shown on an empty conversation. */
   readonly chatWelcomeTitle: string;
   /** ChatPanel default welcome description shown on an empty conversation. */
@@ -638,6 +644,7 @@ export const enUS: RialtoMessages = {
   closeDialog: "Close dialog",
   dialog: "Dialog",
   drawer: "Drawer",
+  drawerExpand: "Expand to full view",
   popover: "Popover",
   neonSignLead: "Yes, we're",
   preview: "Preview",
@@ -780,6 +787,8 @@ export const enUS: RialtoMessages = {
   chatYouSaid: "You said",
   chatAgentSaid: "Agent said",
   chatStatusApproval: "Needs approval",
+  chatJumpNewReply: "New reply",
+  chatJumpApproval: "Waiting for approval",
   chatWelcomeTitle: "How can I help?",
   chatWelcomeDescription: "Ask a question or pick a starter below.",
   chatSuggestions: "Suggested questions",

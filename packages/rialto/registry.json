@@ -1227,6 +1227,20 @@
       "slots": []
     },
     {
+      "name": "ChatAgentState",
+      "description": "External summary of ChatPanel status so host shells can show background presence.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
+      "name": "ChatDraftSeed",
+      "description": "One-shot pre-seeded draft applied to the composer whenever `id` changes.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
       "name": "ChatHistory",
       "description": "Props for ChatHistory, a searchable list of past chat threads with resume, a New chat\naction and an inline delete confirm. Presentational: data and actions come in through\nprops, and it never reads the network or any store.",
       "importPath": "@mattbutlerengineering/rialto",
@@ -1402,6 +1416,34 @@
           "type": "{ storageKey: string; label: string; } | undefined",
           "required": false,
           "description": "Resizing preferences for the drawer. Ignored when `standalone`."
+        },
+        {
+          "name": "mode",
+          "type": "\"modal\" | \"docked\" | undefined",
+          "required": false,
+          "description": "Drawer presentation mode (`\"modal\"` or `\"docked\"`). Ignored when `standalone`.",
+          "values": [
+            "docked",
+            "modal"
+          ]
+        },
+        {
+          "name": "onExpand",
+          "type": "(() => void) | undefined",
+          "required": false,
+          "description": "Optional header action to expand a sidecar drawer into a full-page view. Ignored when `standalone`."
+        },
+        {
+          "name": "onAgentStateChange",
+          "type": "((state: ChatAgentState) => void) | undefined",
+          "required": false,
+          "description": "Fired when background agent status, pending approval count, or unread state changes."
+        },
+        {
+          "name": "draftSeed",
+          "type": "ChatDraftSeed | undefined",
+          "required": false,
+          "description": "Pre-seeds the composer text when a new `id` is supplied (e.g. \"Ask agent\" handoffs)."
         },
         {
           "name": "registry",
@@ -3336,6 +3378,23 @@
           "type": "{ storageKey: string; label: string; } | undefined",
           "required": false,
           "description": "Enables resizing for the default end-side drawer on viewports at least 600px wide."
+        },
+        {
+          "name": "mode",
+          "type": "\"modal\" | \"docked\" | undefined",
+          "required": false,
+          "description": "Presentation mode. `\"docked\"` renders a non-modal inline-end workspace panel\n(`role=\"complementary\"`) without backdrop, scroll lock, or focus trap on viewports\nat least 1024px wide, automatically falling back to `\"modal\"` on narrower screens.",
+          "default": "\"modal\"",
+          "values": [
+            "docked",
+            "modal"
+          ]
+        },
+        {
+          "name": "onExpand",
+          "type": "(() => void) | undefined",
+          "required": false,
+          "description": "Optional header action to expand a sidecar drawer into a full-page view."
         }
       ],
       "slots": [
