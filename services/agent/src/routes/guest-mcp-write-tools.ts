@@ -377,6 +377,19 @@ export function registerGuestWriteTools(
         );
       }
 
+      // Checked here, not in the input schema: an SDK schema rejection leaves no audit row.
+      if (!z.iso.datetime({ offset: true }).safeParse(args.time).success) {
+        call.end("refused");
+        return refuseWithAudit(
+          client,
+          bearerToken,
+          "preview_and_hold",
+          400,
+          "INVALID_TIME",
+          "`time` must be an ISO 8601 datetime with a zone, for example 2026-12-30T19:00:00Z."
+        );
+      }
+
       if (args.partySize > token.scopes.maxPartySize) {
         call.end("refused");
         return refuseWithAudit(

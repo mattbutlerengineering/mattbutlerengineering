@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
+  CreateHoldBodySchema,
   GUEST_AGENT_TOKEN_SERVICE_HEADER,
   GuestAgentConfirmHoldBodySchema,
   GuestAgentCreateHoldBodySchema,
@@ -238,6 +239,21 @@ function mapConfirmRefusal(kind: string): {
  * inside `runWithVenueContext(venueId, ...)`, enforces token mandates, and records
  * non-PII `GuestAgentAudit` rows on every write attempt (allowed or refused).
  */
+/** Keyed by token so guests do not share the agent service's IP bucket. */
+export const guestAgentRateLimitKey =
+  (auth: Pick<InternalAuthHelpers, "secretsMatch" | "extractBearer">) =>
+  (request: FastifyRequest): string => {
+    const presented = request.headers[GUEST_AGENT_TOKEN_SERVICE_HEADER];
+    const expected = process.env.INTERNAL_SERVICE_TOKEN;
+    const token = auth.extractBearer(request.headers.authorization);
+    const trusted =
+      expected && typeof presented === "string" && auth.secretsMatch(presented, expected);
+    // An untrusted caller stays keyed by IP, so rotating made-up tokens buys no new bucket.
+    return trusted && token && isGuestAgentToken(token)
+      ? `guest-agent:${hashGuestAgentToken(token)}`
+      : request.ip;
+  };
+
 export function registerInternalGuestAgentRoutes(
   fastify: FastifyInstance,
   auth: InternalAuthHelpers
@@ -375,18 +391,7 @@ export function registerInternalGuestAgentRoutes(
     return check.ok ? found : { ok: false, refusal: mandateRefusal(check) };
   }
 
-  /** Keyed by token so guests do not share the agent service's IP bucket. */
-  const rateLimitKey = (request: FastifyRequest): string => {
-    const presented = request.headers[GUEST_AGENT_TOKEN_SERVICE_HEADER];
-    const expected = process.env.INTERNAL_SERVICE_TOKEN;
-    const token = auth.extractBearer(request.headers.authorization);
-    const trusted =
-      expected && typeof presented === "string" && auth.secretsMatch(presented, expected);
-    // An untrusted caller stays keyed by IP, so rotating made-up tokens buys no new bucket.
-    return trusted && token && isGuestAgentToken(token)
-      ? `guest-agent:${hashGuestAgentToken(token)}`
-      : request.ip;
-  };
+  const rateLimitKey = guestAgentRateLimitKey(auth);
   const perToken = (max: number) => ({
     max,
     timeWindow: "1 minute",
@@ -468,6 +473,19 @@ export function registerInternalGuestAgentRoutes(
           dateCheck.error ?? "Invalid date.",
           "about:blank",
           "INVALID_DATE"
+        );
+      }
+
+      // Checked here, not in the body schema: Fastify would answer 400 with no audit row.
+      if (!CreateHoldBodySchema.shape.time.safeParse(parsed.data.time).success) {
+        await recordAuditSafe(venueId, token.id, "preview_and_hold", 400);
+        return auth.sendProblem(
+          reply,
+          400,
+          "Invalid Time",
+          "`time` must be an ISO 8601 datetime with a zone.",
+          "about:blank",
+          "INVALID_TIME"
         );
       }
 

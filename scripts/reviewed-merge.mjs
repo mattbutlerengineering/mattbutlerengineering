@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * reviewed-merge.mjs — decides whether `reviewed-merge.yml` may merge a PR a
+ * reviewed-merge.mjs — decides whether the merge-queue workflow's reviewed-merge job may merge a PR a
  * cloud routine already reviewed.
  *
  * Cloud routines cannot merge: the auto-mode classifier denies the call as

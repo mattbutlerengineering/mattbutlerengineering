@@ -22,7 +22,10 @@ import { resolveVenueId } from "../services/resolve-venue.js";
 import { runWithVenueContext } from "../services/venue-context-store.js";
 import { reservationNotFoundProblem } from "./load-reservation-for-manage.js";
 import { verifyManageToken } from "./public-reservations.js";
-import { registerInternalGuestAgentRoutes } from "./internal-guest-agent.js";
+import {
+  guestAgentRateLimitKey,
+  registerInternalGuestAgentRoutes,
+} from "./internal-guest-agent.js";
 import { VENUE_SCOPE } from "./venue-scope.js";
 
 const sha256 = (value: string): Buffer => createHash("sha256").update(value).digest();
@@ -328,7 +331,13 @@ export const publicGuestTokenRoutes: FastifyPluginAsync = async (fastify) => {
       summary: "Verify a guest agent bearer token for internal services",
       tags: ["Internal"],
     },
-    config: { rateLimit: { max: 60, timeWindow: "1 minute" } },
+    config: {
+      rateLimit: {
+        max: 60,
+        timeWindow: "1 minute",
+        keyGenerator: guestAgentRateLimitKey({ secretsMatch, extractBearer }),
+      },
+    },
     preValidation: async (request) => {
       const parsed = GuestAgentVerifyBodySchema.safeParse(request.body ?? {});
       if (request.body === undefined && parsed.success) {

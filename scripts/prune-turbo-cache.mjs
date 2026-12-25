@@ -7,14 +7,16 @@
  * Retention policy (zero false evictions for HEAD):
  *   1. Pin 100% of task hashes returned by `turbo run build lint typecheck
  *      test:coverage test --dry-run=json` for the current checkout, regardless
- *      of file mtime.
+ *      of file mtime. Deferred-hashing tasks (ADR-078) report `hash: null`, so
+ *      for each one the newest entry whose manifest names its log file is
+ *      pinned instead (best effort: the run's real key is unknowable here).
  *   2. Retain remaining (non-pinned) hash groups ordered by newest mtime
  *      descending until total retained size reaches `--max-mb` (default 96 MB).
  *   3. Delete older dead hash groups (`<hash>.tar.zst`, `<hash>-meta.json`,
  *      `<hash>-manifest.json`), leaving any unknown non-hash files untouched.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, statSync, unlinkSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -101,9 +103,9 @@ function runTurboDryRun(tasks, cwd) {
  *   runner?: (tasks: string[], cwd: string) => string,
  *   warn?: (msg: string) => void,
  * }} [options]
- * @returns {Set<string>}
+ * @returns {{ hashes: Set<string>, deferredLogFiles: Set<string> }}
  */
-export function collectLiveHashes(options = {}) {
+export function collectLiveTasks(options = {}) {
   const cwd = options.cwd ?? process.cwd();
   const tasks = options.tasks ?? DEFAULT_TASKS;
   const warn = options.warn ?? ((msg) => process.stderr.write(`${msg}\n`));
@@ -117,17 +119,49 @@ export function collectLiveHashes(options = {}) {
     }
     const parsed = JSON.parse(stdout.slice(jsonStart));
     const hashes = new Set();
+    const deferredLogFiles = new Set();
     for (const task of parsed.tasks ?? []) {
       if (typeof task?.hash === "string" && task.hash.length > 0) {
         hashes.add(task.hash);
+      } else if (task?.hash === null && typeof task.logFile === "string") {
+        deferredLogFiles.add(task.logFile);
       }
     }
-    return hashes;
+    return { hashes, deferredLogFiles };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     warn(`Warning: failed to collect live turbo hashes (${message}); pruning by mtime only`);
-    return new Set();
+    return { hashes: new Set(), deferredLogFiles: new Set() };
   }
+}
+
+/** @param {Parameters<typeof collectLiveTasks>[0]} [options] */
+export function collectLiveHashes(options) {
+  return collectLiveTasks(options).hashes;
+}
+
+/** The task log files a cache entry restores, per its `<hash>-manifest.json`. */
+function manifestFiles(group) {
+  const manifest = group.files.find((file) => file.endsWith("-manifest.json"));
+  if (!manifest) return [];
+  try {
+    return Object.keys(JSON.parse(readFileSync(manifest, "utf8")).files ?? {});
+  } catch {
+    // A truncated manifest makes the entry unidentifiable, so it competes on mtime.
+    return [];
+  }
+}
+
+/** Newest entry hash for each deferred task's log file. */
+function newestDeferredHashes(groups, deferredLogFiles) {
+  if (deferredLogFiles.size === 0) return new Set();
+  const newest = new Map();
+  for (const group of [...groups].sort((a, b) => a.mtimeMs - b.mtimeMs)) {
+    for (const file of manifestFiles(group)) {
+      if (deferredLogFiles.has(file)) newest.set(file, group.hash);
+    }
+  }
+  return new Set(newest.values());
 }
 
 /**
@@ -135,10 +169,17 @@ export function collectLiveHashes(options = {}) {
  *   cacheDir: string,
  *   maxBytes: number,
  *   pinnedHashes?: Set<string>,
+ *   deferredLogFiles?: Set<string>,
  *   dryRun?: boolean,
  * }} options
  */
-export function pruneTurboCache({ cacheDir, maxBytes, pinnedHashes = new Set(), dryRun = false }) {
+export function pruneTurboCache({
+  cacheDir,
+  maxBytes,
+  pinnedHashes = new Set(),
+  deferredLogFiles = new Set(),
+  dryRun = false,
+}) {
   if (!existsSync(cacheDir)) {
     return {
       exists: false,
@@ -186,8 +227,10 @@ export function pruneTurboCache({ cacheDir, maxBytes, pinnedHashes = new Set(), 
   /** @type {Array<{ hash: string, files: string[], bytes: number, mtimeMs: number }>} */
   const candidates = [];
 
+  const deferredHashes = newestDeferredHashes(groups.values(), deferredLogFiles);
+
   for (const group of groups.values()) {
-    if (pinnedHashes.has(group.hash)) {
+    if (pinnedHashes.has(group.hash) || deferredHashes.has(group.hash)) {
       keptBytes += group.bytes;
       keptPinned++;
     } else {
@@ -248,11 +291,12 @@ export function formatSummary(summary, { dryRun = false } = {}) {
 export function main(argv = process.argv.slice(2)) {
   const { cacheDir, maxMb, dryRun, skipLiveHashes } = parseArgs(argv);
   const resolvedDir = resolve(process.cwd(), cacheDir);
-  const pinnedHashes = skipLiveHashes ? new Set() : collectLiveHashes({ cwd: process.cwd() });
+  const live = skipLiveHashes ? undefined : collectLiveTasks({ cwd: process.cwd() });
   const summary = pruneTurboCache({
     cacheDir: resolvedDir,
     maxBytes: Math.round(maxMb * 1024 * 1024),
-    pinnedHashes,
+    pinnedHashes: live?.hashes,
+    deferredLogFiles: live?.deferredLogFiles,
     dryRun,
   });
   process.stdout.write(`${formatSummary(summary, { dryRun })}\n`);

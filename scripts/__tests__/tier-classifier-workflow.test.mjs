@@ -1096,7 +1096,7 @@ describe("tier-classifier path rules: merge-gate files are T4", () => {
   it.each([
     "scripts/resolve-pr-metadata.mjs",
     "scripts/merge-queue-eligibility.mjs",
-    ".github/workflows/auto-merge.yml",
+    ".github/workflows/merge-queue.yml",
     ".github/workflows/merge-queue.yml",
   ])("%s lands T4", (file) => {
     const { tier, reasons } = runClassifier({ title: "chore: edit", body: "", files: [file] });

@@ -50,6 +50,10 @@ vi.mock("./useChatStream", () => ({
 }));
 
 import { ChatPanel } from "./ChatPanel";
+import { RialtoLocaleProvider } from "../../i18n/RialtoLocaleProvider";
+import { enUS } from "../../i18n/messages";
+import { esMX } from "../../i18n/locales/es-MX";
+import { frCA } from "../../i18n/locales/fr-CA";
 
 const defaultProps = {
   onClose: vi.fn(),
@@ -854,6 +858,67 @@ describe("ChatPanel", () => {
       );
       expect(screen.queryByText("Welcome aboard")).toBeNull();
     });
+
+    it("only mentions suggestions in the default welcome description when starters are visible (#13674)", () => {
+      const { rerender } = render(<ChatPanel {...defaultProps} standalone />);
+      expect(screen.getByText(enUS.chatWelcomeTitle)).toBeInTheDocument();
+      expect(screen.getByText(enUS.chatWelcomeDescription)).toBeInTheDocument();
+      expect(screen.queryByText(enUS.chatWelcomeDescriptionWithStarters)).toBeNull();
+      expect(screen.getByText(enUS.chatWelcomeDescription).textContent).not.toMatch(
+        /starter|suggestion|below/i
+      );
+
+      rerender(<ChatPanel {...defaultProps} standalone suggestions={["Check covers"]} />);
+      expect(screen.getByText(enUS.chatWelcomeDescriptionWithStarters)).toBeInTheDocument();
+      expect(screen.queryByText(enUS.chatWelcomeDescription)).toBeNull();
+
+      rerender(
+        <ChatPanel
+          {...defaultProps}
+          standalone
+          welcome={{ title: "Host stand", description: "Ask about arrivals or tables." }}
+          suggestions={["Check covers"]}
+        />
+      );
+      expect(screen.getByText("Host stand")).toBeInTheDocument();
+      expect(screen.getByText("Ask about arrivals or tables.")).toBeInTheDocument();
+
+      rerender(
+        <ChatPanel
+          {...defaultProps}
+          standalone
+          welcome={{ title: "Guest profile", description: "Share notes to add." }}
+        />
+      );
+      expect(screen.queryByText("Host stand")).toBeNull();
+      expect(screen.getByText("Guest profile")).toBeInTheDocument();
+      expect(screen.getByText("Share notes to add.")).toBeInTheDocument();
+    });
+
+    it.each([
+      ["es-MX", esMX],
+      ["fr-CA", frCA],
+    ] as const)(
+      "localizes default welcome copy with and without starters for %s (#13674)",
+      (_tag, messages) => {
+        const { rerender } = render(
+          <RialtoLocaleProvider messages={messages}>
+            <ChatPanel {...defaultProps} standalone />
+          </RialtoLocaleProvider>
+        );
+        expect(screen.getByText(messages.chatWelcomeTitle)).toBeInTheDocument();
+        expect(screen.getByText(messages.chatWelcomeDescription)).toBeInTheDocument();
+        expect(screen.queryByText(messages.chatWelcomeDescriptionWithStarters)).toBeNull();
+
+        rerender(
+          <RialtoLocaleProvider messages={messages}>
+            <ChatPanel {...defaultProps} standalone suggestions={["Tonight"]} />
+          </RialtoLocaleProvider>
+        );
+        expect(screen.getByText(messages.chatWelcomeDescriptionWithStarters)).toBeInTheDocument();
+        expect(screen.queryByText(messages.chatWelcomeDescription)).toBeNull();
+      }
+    );
 
     it("replaces 3-dot indicator with AgentMark thinking row and shimmering label", () => {
       mockHookReturn = {

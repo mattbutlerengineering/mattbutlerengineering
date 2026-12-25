@@ -1,22 +1,22 @@
 {
   "schema": "acmm-metrics/v1",
-  "generatedAt": "2026-12-24T11:18:15.614Z",
+  "generatedAt": "2026-12-25T11:27:47.463Z",
   "level": 6,
   "levelName": "Fully Autonomous",
   "role": "Strategist",
   "summary": {
-    "detected": 82,
+    "detected": 83,
     "total": 83,
-    "coverage": 0.9879518072289156
+    "coverage": 1
   },
   "prerequisites": {
     "met": 8,
     "total": 8
   },
   "behavioral": {
-    "ciFlakeRate": 0.05305305305305305,
-    "agentPrAcceptanceRate": 0.9529569892473119,
-    "agentPrRevertRate": 0.0014104372355430183,
+    "ciFlakeRate": 0.05805805805805806,
+    "agentPrAcceptanceRate": 0.943884892086331,
+    "agentPrRevertRate": 0.001524390243902439,
     "evalPassRate": 0.7647,
     "evalsStale": false,
     "evalsLastRun": "2026-12-13T01:28:01.197Z",
@@ -904,128 +904,134 @@
       "level": 6,
       "detected": 82,
       "total": 83
+    },
+    {
+      "date": "2026-12-25",
+      "level": 6,
+      "detected": 83,
+      "total": 83
     }
   ],
   "recentAgentChanges": [
     {
-      "number": 13641,
-      "title": "fix(reservations): clear dedupe on store failure, admit rate limits atomically, and honor tables > pacing precedence",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13641",
-      "mergedAt": "2026-12-24T10:57:42Z"
+      "number": 13824,
+      "title": "fix(hospitality): mock the feedback API in the ui-quality capture",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13824",
+      "mergedAt": "2026-12-25T11:13:00Z"
     },
     {
-      "number": 13453,
-      "title": "docs(kb): seed docs/kb with 5 non-inferable cross-service pages",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13453",
-      "mergedAt": "2026-12-24T10:49:23Z"
+      "number": 13822,
+      "title": "fix(rialto): SourceChip hover preview no longer breaks <p> nesting (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13822",
+      "mergedAt": "2026-12-25T10:56:23Z"
     },
     {
-      "number": 13639,
-      "title": "fix(reservations): guard invalid queue positions and overlapping bookings in estimateWaitFromTurnover",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13639",
-      "mergedAt": "2026-12-24T10:41:30Z"
+      "number": 13829,
+      "title": "fix(ci): drop wall-clock budgets from CommandPalette local command tests",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13829",
+      "mergedAt": "2026-12-25T10:32:02Z"
     },
     {
-      "number": 13637,
-      "title": "fix(agent): harden chat agent, Code Mode, guest bot, and eval runner from live red-team sweep",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13637",
-      "mergedAt": "2026-12-24T10:39:59Z"
+      "number": 13821,
+      "title": "fix(reservations,agent): key guest token verify limit by token and reject bad hold times",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13821",
+      "mergedAt": "2026-12-25T10:18:53Z"
     },
     {
-      "number": 13635,
-      "title": "fix(reservations): guard duplicate start/overlapping scans and preserve priority order in lapsed-guest-cron",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13635",
-      "mergedAt": "2026-12-24T10:25:31Z"
+      "number": 13814,
+      "title": "feat(agent,hospitality): add get_group_tonight_overview chat tool and group command center E2E (mbe-feature-drain #13705)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13814",
+      "mergedAt": "2026-12-25T10:06:55Z"
     },
     {
-      "number": 13624,
-      "title": "fix(agent): prevent RangeError/TypeError 500s on multi-byte or non-string webhook signatures",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13624",
-      "mergedAt": "2026-12-24T10:10:02Z"
+      "number": 13807,
+      "title": "chore(test): eliminate unit test warnings and add Vitest warning guard (#13796)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13807",
+      "mergedAt": "2026-12-25T09:14:00Z"
     },
     {
-      "number": 13616,
-      "title": "fix(reservations): harden extractBrand against malformed font encodings, negative HSL hues, and transparent colors",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13616",
-      "mergedAt": "2026-12-24T09:58:36Z"
+      "number": 13819,
+      "title": "fix(scripts): dedupe reran CI artifacts in the flakyTests sensor (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13819",
+      "mergedAt": "2026-12-25T08:50:54Z"
     },
     {
-      "number": 13620,
-      "title": "fix(marketing): use Rialto useMotionPreset in ContactSection and FactorySection",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13620",
-      "mergedAt": "2026-12-24T09:54:00Z"
+      "number": 13818,
+      "title": "chore(ui-quality): ledger 2026-12-25",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13818",
+      "mergedAt": "2026-12-25T08:38:46Z"
     },
     {
-      "number": 13607,
-      "title": "fix(rialto-web): use useMotionPreset in CookieBanner and reset CookiePreferencesDialog edits on close",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13607",
-      "mergedAt": "2026-12-24T09:43:42Z"
+      "number": 13787,
+      "title": "feat(api-client,hospitality): add public /feedback/:token mobile page (#13684)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13787",
+      "mergedAt": "2026-12-25T08:10:42Z"
     },
     {
-      "number": 13604,
-      "title": "fix(agent-core): ignore '\\ No newline at end of file' markers in parseDiff line numbering",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13604",
-      "mergedAt": "2026-12-24T09:43:30Z"
+      "number": 13813,
+      "title": "perf(scripts): batch git blob reads in staged antipattern check (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13813",
+      "mergedAt": "2026-12-25T08:08:41Z"
     },
     {
-      "number": 13602,
-      "title": "fix(rialto): support OTP autofill and guard disabled/paste/length in PinInput",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13602",
-      "mergedAt": "2026-12-24T09:32:03Z"
+      "number": 13810,
+      "title": "fix: correct hook docs and pair backticks in hooks-documented check",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13810",
+      "mergedAt": "2026-12-25T07:46:06Z"
     },
     {
-      "number": 13596,
-      "title": "fix(agent-core): guard finally cleanup and duplicate-execute clobbering in SessionLifecycleOrchestrator",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13596",
-      "mergedAt": "2026-12-24T09:29:50Z"
+      "number": 13811,
+      "title": "ci: require a root cause and a guard on every CI fix (ADR-082)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13811",
+      "mergedAt": "2026-12-25T07:40:02Z"
     },
     {
-      "number": 13600,
-      "title": "fix(marketing): handle unverifiable/non-finite gates and add error alert role in MetricsPage",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13600",
-      "mergedAt": "2026-12-24T09:10:17Z"
+      "number": 13769,
+      "title": "chore(ui-quality): ledger 2026-12-24",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13769",
+      "mergedAt": "2026-12-25T07:07:13Z"
     },
     {
-      "number": 13598,
-      "title": "fix(rialto-web): avoid stealing focus when ShowcaseSidebar closes for another overlay",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13598",
-      "mergedAt": "2026-12-24T09:01:02Z"
+      "number": 13806,
+      "title": "docs(hospitality): remove stale guest-edit-flow known gap (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13806",
+      "mergedAt": "2026-12-25T07:03:31Z"
     },
     {
-      "number": 13594,
-      "title": "fix(rialto-web): restore ShowcaseSidebar drawer focus, announce empty search, and validate storage",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13594",
-      "mergedAt": "2026-12-24T08:51:43Z"
+      "number": 13772,
+      "title": "docs: fix wrangler pin, stale merge directive, and undocumented hooks",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13772",
+      "mergedAt": "2026-12-25T05:59:31Z"
     },
     {
-      "number": 13592,
-      "title": "fix(agent-core): validate persisted JSON shape in loadMemory and match prevention tactics case-insensitively",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13592",
-      "mergedAt": "2026-12-24T08:50:21Z"
+      "number": 13799,
+      "title": "fix(knip): drop stale rate-limit ignore and fail check:knip on config hints (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13799",
+      "mergedAt": "2026-12-25T05:57:43Z"
     },
     {
-      "number": 13591,
-      "title": "fix(marketing): harden AcmmPage formatters, abort fetch on unmount, and add error alert role",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13591",
-      "mergedAt": "2026-12-24T08:43:45Z"
+      "number": 13777,
+      "title": "perf(ci): build the three Container Checks service images in parallel (mbe-dev-speed)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13777",
+      "mergedAt": "2026-12-25T05:40:48Z"
     },
     {
-      "number": 13588,
-      "title": "fix(agent-core): avoid misclassifying is_error: false and undefined content in stuck-detector",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13588",
-      "mergedAt": "2026-12-24T08:36:03Z"
+      "number": 13775,
+      "title": "docs(agents-reference): eliminate duplicate mbe CLI subcommand list",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13775",
+      "mergedAt": "2026-12-25T05:28:50Z"
     },
     {
-      "number": 13586,
-      "title": "fix(rialto): guard Slider bounds, step quantization, pointer cancel, and disabled keys",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13586",
-      "mergedAt": "2026-12-24T08:34:07Z"
+      "number": 13776,
+      "title": "fix(hospitality): validate SlotAlert guest email against server schema (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13776",
+      "mergedAt": "2026-12-25T05:27:27Z"
     },
     {
-      "number": 13584,
-      "title": "fix(agent-core): propagate cancel to async iterators and preserve NDJSON framing in sanitize-output",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13584",
-      "mergedAt": "2026-12-24T08:22:45Z"
+      "number": 13783,
+      "title": "docs(claude): qualify plugin-only kb.py path and cloud/Actions skip in operate hook",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13783",
+      "mergedAt": "2026-12-25T04:54:59Z"
     }
   ],
   "detectedByLevel": {
@@ -1040,35 +1046,35 @@
       "level": 3,
       "name": "ci-flake-rate",
       "passed": true,
-      "value": 0.05305305305305305,
+      "value": 0.05805805805805806,
       "threshold": 0.2
     },
     {
       "level": 4,
       "name": "agent-pr-acceptance",
       "passed": true,
-      "value": 0.9529569892473119,
+      "value": 0.943884892086331,
       "threshold": 0.5
     },
     {
       "level": 5,
       "name": "auto-qa-tuning-history",
       "passed": true,
-      "value": 77,
+      "value": 78,
       "threshold": 1
     },
     {
       "level": 6,
       "name": "agent-pr-revert-rate",
       "passed": true,
-      "value": 0.0014104372355430183,
+      "value": 0.001524390243902439,
       "threshold": 0.1
     },
     {
       "level": 6,
       "name": "human-touch-ratio",
       "passed": true,
-      "value": 0.3624823695345557,
+      "value": 0.4100609756097561,
       "threshold": 0.5
     }
   ]

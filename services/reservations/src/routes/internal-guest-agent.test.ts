@@ -232,6 +232,24 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
     await app.close();
   });
 
+  it.each(["7pm", "19:00", "2026-12-30"])(
+    "refuses a hold time of %s with 400 and an audit row",
+    async (time) => {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/v1/internal/guest-agent/holds",
+        headers: authHeaders,
+        payload: { date: "2026-12-30", time, partySize: 2 },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(holdService.create).not.toHaveBeenCalled();
+      expect(guestTokens.recordAudit).toHaveBeenCalledWith(
+        expect.objectContaining({ tool: "preview_and_hold", statusCode: 400 })
+      );
+    }
+  );
+
   it("lists through a scope-filtered query for the token's { venueId, guestId }", async () => {
     vi.mocked(reservationService.listForGuestScope).mockResolvedValueOnce([
       baseReservation,

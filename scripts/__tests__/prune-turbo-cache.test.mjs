@@ -5,6 +5,7 @@ import { join } from "node:path";
 import {
   DEFAULT_MAX_MB,
   collectLiveHashes,
+  collectLiveTasks,
   formatSummary,
   parseArgs,
   pruneTurboCache,
@@ -95,6 +96,51 @@ describe("collectLiveHashes", () => {
     const hashes = collectLiveHashes({ runner, warn, cwd: "/repo" });
     expect(hashes.size).toBe(0);
     expect(warn).toHaveBeenCalledOnce();
+  });
+});
+
+describe("deferred-hash tasks (hash: null, ADR-078)", () => {
+  const logFile = "packages/a/.turbo/turbo-typecheck.log";
+  const runner = () =>
+    JSON.stringify({
+      tasks: [
+        { taskId: "a#build", hash: "aaaa" },
+        { taskId: "a#typecheck", hash: null, hashReason: "Deferred", logFile },
+      ],
+    });
+
+  it("reports them by log file instead of dropping them", () => {
+    const live = collectLiveTasks({ runner, cwd: "/repo" });
+    expect([...live.hashes]).toEqual(["aaaa"]);
+    expect([...live.deferredLogFiles]).toEqual([logFile]);
+  });
+
+  it("pins the newest entry of each deferred task above the size budget", () => {
+    const dir = makeTempDir();
+    try {
+      const manifest = (hash, log, mtimeSec) => {
+        writeCacheHash(dir, hash, { mtimeSec });
+        const path = join(dir, `${hash}-manifest.json`);
+        writeFileSync(path, JSON.stringify({ version: 1, files: { [log]: {} } }));
+        utimesSync(path, mtimeSec, mtimeSec);
+      };
+      manifest("1111", logFile, 100);
+      manifest("2222", logFile, 200);
+      manifest("3333", "packages/b/.turbo/turbo-typecheck.log", 300);
+
+      const summary = pruneTurboCache({
+        cacheDir: dir,
+        maxBytes: 0,
+        deferredLogFiles: new Set([logFile]),
+      });
+
+      expect(summary.keptPinned).toBe(1);
+      expect(existsSync(join(dir, "2222.tar.zst"))).toBe(true);
+      expect(existsSync(join(dir, "1111.tar.zst"))).toBe(false);
+      expect(existsSync(join(dir, "3333.tar.zst"))).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

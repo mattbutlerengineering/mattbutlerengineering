@@ -92,6 +92,10 @@ export function FieldDiffPage() {
         <div className={styles.panelFrame}>
           <ChatPanel
             standalone
+            welcome={{
+              title: "Preview a booking change",
+              description: "Ask to update Avery's reservation to compare before and after.",
+            }}
             onClose={() => {}}
             api="/mock-agent"
             stream={mockStream}

@@ -422,11 +422,8 @@ describe.each(Object.entries(PRODUCER_WORKFLOWS))(
   }
 );
 
-describe("automation-pr-rescue.yml wiring (#3982)", () => {
-  const workflow = readFileSync(
-    resolve(ROOT, ".github/workflows/automation-pr-rescue.yml"),
-    "utf8"
-  );
+describe("merge-queue rescue wiring (#3982/#13628)", () => {
+  const workflow = readFileSync(resolve(ROOT, ".github/workflows/merge-queue.yml"), "utf8");
 
   it("still runs the rescue script (approval is wired inside rescue-automation-prs.mjs itself)", () => {
     expect(workflow).toMatch(/node scripts\/rescue-automation-prs\.mjs/);

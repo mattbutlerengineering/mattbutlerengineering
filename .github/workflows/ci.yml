@@ -930,6 +930,19 @@ jobs:
       - name: Set up Docker Buildx
         if: ${{ !cancelled() }}
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+        with:
+          # The action's post step runs `docker buildx rm` on the
+          # docker-container builder it created, and that is the last thing
+          # this job does: 45.8s on job 160032276888 (run 51765953450), 11% of
+          # a 408s job, all of it after the final smoke-boot printed PASS. The
+          # runner is ephemeral (`ubuntu-latest`) and is destroyed with the
+          # builder still on it, so the removal buys nothing. No verdict can
+          # change: every lint, scan, build and smoke-boot has already
+          # concluded by the post phase, and the GHA layer cache is exported by
+          # `docker buildx build --cache-to` during the build step, not here.
+          # Pinned, with the ephemeral-runner precondition, by
+          # scripts/__tests__/ci-container-buildx-no-cleanup.test.mjs
+          cleanup: false
 
       # The three builds are independent, but Actions steps cannot
       # overlap, so three build steps added up: 93 + 104 + 190 = 387s of a
@@ -2213,9 +2226,10 @@ jobs:
           else
             echo "::warning::Could not dispatch workflow-lint.yml on $BRANCH. Its workflow-lint.yml may predate workflow_dispatch; rebase onto main."
           fi
-      # #11688: a run dispatched by GITHUB_TOKEN fires no workflow_run, so
-      # auto-merge.yml, which refused while CI Gate was pending, is asked again
-      # from here. `--ref main`: never this branch's copy of that workflow.
+      # #11688/#13628: a run dispatched by GITHUB_TOKEN fires no workflow_run, so
+      # merge-queue.yml (enqueue-auto-merge job), which refused while CI Gate was
+      # pending, is asked again from here. `--ref main`: never this branch's copy of
+      # that workflow.
       - name: Re-evaluate auto-merge
         if: ${{ !cancelled() && steps.pr.outputs.number != '' }}
         env:
@@ -2229,5 +2243,5 @@ jobs:
             echo "PR #$PR_NUMBER has no auto-merge label; nothing to re-evaluate."
             exit 0
           fi
-          gh workflow run auto-merge.yml --repo "$REPO" --ref main -f pr_number="$PR_NUMBER" ||
-            echo "::warning::Could not dispatch auto-merge.yml for PR #$PR_NUMBER"
+          gh workflow run merge-queue.yml --repo "$REPO" --ref main -f pr_number="$PR_NUMBER" ||
+            echo "::warning::Could not dispatch merge-queue.yml for PR #$PR_NUMBER"

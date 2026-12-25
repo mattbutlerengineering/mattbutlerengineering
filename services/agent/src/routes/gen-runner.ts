@@ -304,6 +304,7 @@ export const GEN_READ_TOOL_NAMES = [
   "estimate_added_seating",
   "get_briefing",
   "get_tonight_overview",
+  "get_group_tonight_overview",
   "get_guest_dossier",
   "inspect_ref",
 ] as const;

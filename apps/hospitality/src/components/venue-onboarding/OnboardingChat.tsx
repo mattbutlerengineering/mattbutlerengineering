@@ -78,6 +78,37 @@ interface OnboardingChatProps {
   filled: readonly FilledItem[];
 }
 
+const ONBOARDING_WELCOME_KEYS = {
+  locationTime: {
+    title: "onboarding.chat.welcome.locationTime.title",
+    description: "onboarding.chat.welcome.locationTime.description",
+  },
+  hours: {
+    title: "onboarding.chat.welcome.hours.title",
+    description: "onboarding.chat.welcome.hours.description",
+  },
+  settings: {
+    title: "onboarding.chat.welcome.settings.title",
+    description: "onboarding.chat.welcome.settings.description",
+  },
+  floorPlan: {
+    title: "onboarding.chat.welcome.floorPlan.title",
+    description: "onboarding.chat.welcome.floorPlan.description",
+  },
+} as const satisfies Record<OnboardingChatStep, { title: string; description: string }>;
+
+const ONBOARDING_WELCOME_FALLBACK = {
+  title: "onboarding.chat.welcome.default.title",
+  description: "onboarding.chat.welcome.default.description",
+} as const;
+
+/** Contextual welcome keys for an onboarding step, with a venue-setup fallback. */
+export function onboardingWelcomeKeys(step: string | undefined) {
+  return step && Object.hasOwn(ONBOARDING_WELCOME_KEYS, step)
+    ? ONBOARDING_WELCOME_KEYS[step as OnboardingChatStep]
+    : ONBOARDING_WELCOME_FALLBACK;
+}
+
 /**
  * The lead surface on a chat-supported onboarding step (#9474): rialto's `ChatPanel` over a
  * stream that applies typed patches through the step validator. Nothing is written to the
@@ -129,6 +160,10 @@ export function OnboardingChat({
     [step, draft, i18n.language, browserTimeZone]
   );
   const suggestions = useMemo(() => [t(`onboarding.chat.suggestion.${step}`)], [t, step]);
+  const welcome = useMemo(() => {
+    const keys = onboardingWelcomeKeys(step);
+    return { title: t(keys.title), description: t(keys.description) };
+  }, [t, step]);
 
   return (
     <section className={styles.chat} aria-label={t("onboarding.chat.region")}>
@@ -143,6 +178,7 @@ export function OnboardingChat({
           getAccessToken={getAccessToken}
           requestContext={requestContext}
           suggestions={suggestions}
+          welcome={welcome}
           describeTool={describeTool}
           onFeedback={sendFeedback}
           voiceInput

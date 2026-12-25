@@ -12,9 +12,10 @@ const GUARD = "scripts/merge-guard.mjs check";
 // marker occurrence needs a guard occurrence after the previous marker
 // occurrence and before it, so deleting any one guard fails.
 const SITES = [
-  { file: ".github/workflows/reviewed-merge.yml", markers: ["-X PUT"] },
-  { file: ".github/workflows/merge-queue.yml", markers: ['gh pr merge "$pr" --auto'] },
-  { file: ".github/workflows/auto-merge.yml", markers: ['gh pr merge "$PR_NUMBER" --auto'] },
+  {
+    file: ".github/workflows/merge-queue.yml",
+    markers: ["-X PUT", 'gh pr merge "$PR_NUMBER" --auto --squash --match-head-commit "$SHA"'],
+  },
   { file: ".claude/skills/ship-pr/SKILL.md", markers: ["gh pr merge <N> --auto"] },
   { file: ".claude/skills/ci-monitor/SKILL.md", markers: ["gh pr merge <PR_NUMBER>"] },
   {
@@ -76,15 +77,19 @@ describe("merge-guard call sites", () => {
   // diff itself. This job installs nothing (it holds the PAT), so the guard
   // loads the classifier source, which needs the repo's Node (type stripping).
   it("the workflow sets up the repo's Node before the guard runs", () => {
-    const wf = read(".github/workflows/reviewed-merge.yml");
+    const wf = read(".github/workflows/merge-queue.yml");
     const setup = wf.indexOf("uses: actions/setup-node@");
+    const guarded = wf.indexOf("merge-guard.mjs check");
     expect(setup).toBeGreaterThan(-1);
-    expect(setup).toBeLessThan(wf.indexOf("merge-guard.mjs check"));
+    expect(guarded).toBeGreaterThan(-1);
+    expect(setup).toBeLessThan(guarded);
     expect(wf).toMatch(/node-version-file: \.nvmrc/);
   });
 
   it("the workflow passes the head SHA to the guard and grants statuses: read", () => {
-    const wf = read(".github/workflows/reviewed-merge.yml");
+    const wf = read(".github/workflows/merge-queue.yml");
+    expect(wf).toMatch(/node scripts\/merge-guard\.mjs check --pr "\$pr" --sha "\$SHA"/);
+    expect(wf).toMatch(/node scripts\/merge-guard\.mjs check --pr "\$PR_NUMBER" --sha "\$SHA"/);
     expect(wf).toMatch(/node scripts\/merge-guard\.mjs check --pr "\$pr" --sha "\$sha"/);
     expect(wf).toMatch(/^permissions:[\s\S]*?^ {2}statuses: read$/m);
     expect(wf).toMatch(/GH_REPO: \$\{\{ github\.repository \}\}/);
