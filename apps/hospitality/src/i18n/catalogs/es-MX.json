@@ -615,6 +615,7 @@
       "help": "Ayuda",
       "admin": "Administración",
       "dashboard": "Panel",
+      "group": "Todos los locales",
       "hours": "Disponibilidad",
       "menus": "Menús",
       "availability": "Disponibilidad",
@@ -2471,6 +2472,7 @@
   "venueSwitcher": {
     "currentVenue": "Local actual: {{name}}. Haz clic para cambiar",
     "selectVenue": "Seleccionar local",
+    "allVenues": "Todos los locales",
     "addVenue": "Agregar local"
   },
   "errorPage": {
@@ -6850,6 +6852,52 @@
       "raceConflict": "Tu reservación cambió mientras procesábamos tu retiro. Actualizamos los detalles más recientes.",
       "feedbackWarningTitle": "Solicitud actualizada",
       "feedbackErrorTitle": "No se pudo completar la acción"
+    }
+  },
+  "groupCommandCenter": {
+    "title": "Centro de control del grupo",
+    "description": "Servicio en vivo de esta noche en todos tus locales.",
+    "loadFailed": "No se cargó el resumen del grupo.",
+    "updatedAt": "Actualizado {{time}}",
+    "refresh": "Actualizar",
+    "refreshing": "Actualizando...",
+    "totalsHeading": "Totales del grupo",
+    "venuesHeading": "Locales esta noche",
+    "serviceDateLabel": "Fecha de servicio: {{date}}",
+    "emptyGroup": {
+      "heading": "Aún no hay grupo de locales",
+      "description": "Vincula dos o más locales en un grupo en Configuración para comparar las salas de esta noche lado a lado.",
+      "action": "Volver al panel"
+    },
+    "emptyVenues": {
+      "heading": "No hay locales en este grupo",
+      "description": "Todavía no tienes acceso activo a ningún local en este grupo."
+    },
+    "status": {
+      "open": "Abierto",
+      "openingSoon": "Abre pronto",
+      "closed": "Cerrado",
+      "emergencyClosed": "Cierre de emergencia"
+    },
+    "stats": {
+      "bookedCovers": "Cubiertos reservados",
+      "seatedCovers": "Cubiertos en mesa",
+      "completedCovers": "Cubiertos completados",
+      "activeWaitlist": "Lista de espera activa",
+      "depositExposure": "Depósitos pendientes",
+      "lostDemand": "Demanda perdida",
+      "longestWait": "hasta {{minutes}} min",
+      "openDeposits_one": "{{count}} depósito abierto",
+      "openDeposits_many": "{{count}} depósitos abiertos",
+      "openDeposits_other": "{{count}} depósitos abiertos"
+    },
+    "actions": {
+      "host": "Puesto de anfitrión",
+      "hostAria": "Puesto de anfitrión — {{name}}",
+      "timeline": "Cronología",
+      "timelineAria": "Cronología — {{name}}",
+      "briefing": "Resumen de turno",
+      "briefingAria": "Resumen de turno — {{name}}"
     }
   }
 }
