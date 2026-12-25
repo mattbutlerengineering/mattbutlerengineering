@@ -155,12 +155,20 @@ export function RecoveryCaseDrawer({
   open,
   onClose,
 }: RecoveryCaseDrawerProps) {
-  if (!recoveryCase) return null;
+  // Keep rendering the last selected case while it closes: unmounting
+  // CaseDrawerBody (and the rialto Drawer inside it) the instant the parent
+  // nulls out `recoveryCase` would tear the whole subtree out of the React
+  // tree in the same commit that `open` goes false, before the Drawer's own
+  // AnimatePresence ever gets to animate the exit.
+  const [lastCase, setLastCase] = useState(recoveryCase);
+  if (recoveryCase !== null && recoveryCase !== lastCase) setLastCase(recoveryCase);
+  const displayCase = recoveryCase ?? lastCase;
+  if (!displayCase) return null;
   return (
     <CaseDrawerBody
-      key={recoveryCase.id}
+      key={displayCase.id}
       venueId={venueId}
-      recoveryCase={recoveryCase}
+      recoveryCase={displayCase}
       open={open}
       onClose={onClose}
     />
