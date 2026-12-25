@@ -1405,6 +1405,45 @@ const tokenRouteFixtures: Record<string, RouteFixture> = {
       ).toBe("GUEST_NOT_FOUND");
     },
   },
+  // #13683: feedback token → resolveVenueId("reservation") → runWithVenueContext.
+  "GET /public/v1/feedback/:token": {
+    kind: "ok",
+    run: async (ctx) => {
+      const { generateFeedbackToken } = await import("../services/guest-feedback.js");
+      expectOk(
+        await asAdmin(ctx, {
+          method: "GET",
+          url: `/public/v1/feedback/${generateFeedbackToken(ctx.reservationA)}`,
+        }),
+        "feedback context under the resolved venue"
+      );
+
+      const denied = await asAdmin(ctx, {
+        method: "GET",
+        url: `/public/v1/feedback/${generateFeedbackToken("rls-sweep-no-such-reservation")}`,
+      });
+      expect(denied.statusCode, `expected 404, got ${denied.statusCode}: ${denied.body}`).toBe(404);
+    },
+  },
+  "POST /public/v1/feedback/:token": {
+    kind: "ok",
+    run: async (ctx) => {
+      const { generateFeedbackToken } = await import("../services/guest-feedback.js");
+      const res = await asAdmin(ctx, {
+        method: "POST",
+        url: `/public/v1/feedback/${generateFeedbackToken(ctx.reservationA)}`,
+        payload: { rating: 5 },
+      });
+      expect(res.statusCode, `expected 201, got ${res.statusCode}: ${res.body}`).toBe(201);
+
+      const denied = await asAdmin(ctx, {
+        method: "POST",
+        url: `/public/v1/feedback/${generateFeedbackToken("rls-sweep-no-such-reservation")}`,
+        payload: { rating: 5 },
+      });
+      expect(denied.statusCode, `expected 404, got ${denied.statusCode}: ${denied.body}`).toBe(404);
+    },
+  },
 };
 
 /**
