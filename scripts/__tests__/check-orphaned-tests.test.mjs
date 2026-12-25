@@ -5,7 +5,7 @@
  * with 245 passing edge-router tests. See scripts/check-orphaned-tests.mjs.
  */
 
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -75,6 +75,7 @@ describe("collectTestFiles", () => {
   });
 
   it("does not descend into a nested git worktree", () => {
+    const logSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     // Regression: a worktree's `.git` is a FILE pointing into worktrees/, so it
     // cannot be excluded by directory name. Without the shared walker's
     // isNestedGitWorktree check, every worktree's tests are reported as orphans
@@ -86,6 +87,8 @@ describe("collectTestFiles", () => {
     writeFileSync(join(root, "wt", ".git"), "gitdir: /somewhere/.git/worktrees/wt\n");
 
     expect(collectTestFiles(root, root)).toEqual(["a/real.test.js"]);
+    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining("skipping nested git worktree"));
+    logSpy.mockRestore();
   });
 
   it("still descends into a normal directory that merely contains a .git file-like name", () => {

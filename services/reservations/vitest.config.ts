@@ -64,9 +64,18 @@ const base = defineVitestConfig({
   },
 });
 
-let config = base;
+let config: typeof base;
 
-if (!integrationRun) {
+if (integrationRun) {
+  // These suites run against real Postgres, where `pool_alert` and `slow_query`
+  // telemetry and pg's own deprecation notice depend on machine timing. The
+  // warning guard would fail healthy tests, so it covers the unit run only.
+  // `base.test.setupFiles` already holds the preset's guard entry.
+  config = {
+    ...base,
+    test: { ...base.test, setupFiles: [SETUP_FILE] },
+  };
+} else {
   const { shared: sharedFiles, isolated: isolatedFiles } = partitionPureVitestFiles(ROOT_DIR, [
     "src",
   ]);

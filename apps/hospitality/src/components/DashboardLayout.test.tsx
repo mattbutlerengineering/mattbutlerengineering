@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter, Routes, Route, useParams } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -1204,10 +1204,13 @@ describe("DashboardLayout docked sidecar, presence, Cmd+J, and launch handoff (#
     const user = userEvent.setup();
     renderDockedLayout("/timeline");
 
-    launchChat({
-      prompt: "We are 4 covers over cap. What should we adjust?",
-      contextLabel: "Before service · 4 covers over your pacing cap",
-      nudge: { signal: "overbooking", count: 4, serviceKey: "2026-12-25:v1" },
+    // Dispatches a window event the layout answers with a state update.
+    act(() => {
+      launchChat({
+        prompt: "We are 4 covers over cap. What should we adjust?",
+        contextLabel: "Before service · 4 covers over your pacing cap",
+        nudge: { signal: "overbooking", count: 4, serviceKey: "2026-12-25:v1" },
+      });
     });
 
     const panel = await screen.findByTestId("chat-panel");

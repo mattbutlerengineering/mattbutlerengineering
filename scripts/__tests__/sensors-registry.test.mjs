@@ -758,6 +758,7 @@ describe("sensors-registry", () => {
     // #5005 scoping (the real E2E workflow, not an unrelated one); the
     // branch filter added nothing but the bug, so it's dropped here.
     it("e2eStability scopes ghClient.workflow.runs to the E2E workflow only, without a branch filter that a pull_request-triggered workflow can never match (#8632)", () => {
+      const logSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
       const ghClient = {
         workflow: {
           runs: vi.fn().mockReturnValue([
@@ -794,6 +795,10 @@ describe("sensors-registry", () => {
       ]);
       expect(typeof result.available).toBe("boolean");
       expect(result).not.toEqual({ available: false, reason: "no_runs" });
+      expect(logSpy).toHaveBeenCalledWith(
+        expect.stringContaining("PR file list could not be fetched")
+      );
+      logSpy.mockRestore();
     });
 
     // #3946: same swallow #3937/#3944 fixed for ci/issues/issueFeedback, still
