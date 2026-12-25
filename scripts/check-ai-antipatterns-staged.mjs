@@ -26,13 +26,33 @@ function isScannablePath(relPath) {
   return !dirs.some((seg) => DEFAULT_IGNORE_DIRS.has(seg));
 }
 
-function readGitBlob(root, spec) {
-  const res = spawnSync("git", ["show", spec], {
+// One `git cat-file --batch` process for every blob instead of a `git show`
+// spawn per blob: each spawn pays ~2-3ms of process startup alone, which adds
+// up linearly with the staged file count.
+function readGitBlobsBatch(root, specs) {
+  const results = new Array(specs.length).fill(null);
+  if (specs.length === 0) return results;
+
+  const res = spawnSync("git", ["cat-file", "--batch"], {
     cwd: root,
-    encoding: "utf8",
+    input: specs.join("\n") + "\n",
     maxBuffer: 64 * 1024 * 1024,
   });
-  return res.status === 0 ? res.stdout : null;
+  const out = res.stdout;
+  if (!out) return results;
+
+  let offset = 0;
+  for (let i = 0; i < specs.length; i++) {
+    const newline = out.indexOf(0x0a, offset);
+    if (newline === -1) break;
+    const header = out.toString("utf8", offset, newline).split(" ");
+    offset = newline + 1;
+    if (header.length < 3) continue; // "<spec> missing"
+    const size = Number(header[2]);
+    results[i] = out.toString("utf8", offset, offset + size);
+    offset += size + 1; // skip the trailing newline after the blob content
+  }
+  return results;
 }
 
 function parseStagedEntries(raw) {
@@ -75,19 +95,29 @@ export function evaluateStagedDelta(root) {
   }
 
   const entries = parseStagedEntries(raw);
-  const headMap = new Map();
-  const stagedMap = new Map();
+  const queries = [];
 
   for (const entry of entries) {
     const { status, oldPath, newPath } = entry;
     if (status !== "A" && isScannablePath(oldPath)) {
-      const content = readGitBlob(root, `HEAD:${oldPath}`);
-      if (content !== null) headMap.set(path.join(root, oldPath), content);
+      queries.push({ spec: `HEAD:${oldPath}`, key: path.join(root, oldPath), which: "head" });
     }
     if (status !== "D" && isScannablePath(newPath)) {
-      const content = readGitBlob(root, `:${newPath}`);
-      if (content !== null) stagedMap.set(path.join(root, newPath), content);
+      queries.push({ spec: `:${newPath}`, key: path.join(root, newPath), which: "staged" });
     }
+  }
+
+  const blobs = readGitBlobsBatch(
+    root,
+    queries.map((q) => q.spec)
+  );
+  const headMap = new Map();
+  const stagedMap = new Map();
+
+  for (let i = 0; i < queries.length; i++) {
+    const content = blobs[i];
+    if (content === null) continue;
+    (queries[i].which === "head" ? headMap : stagedMap).set(queries[i].key, content);
   }
 
   const scannedFiles = new Set([...headMap.keys(), ...stagedMap.keys()]).size;

@@ -83,6 +83,44 @@ describe("check-ai-antipatterns-staged", () => {
     expect(res.status).toBe(0);
   });
 
+  it("exits non-zero for a rename plus a new file in the same staged batch", () => {
+    // Exercises one `git cat-file --batch` call carrying mixed spec kinds:
+    // a HEAD-side rename source, a staged-side rename target, and a
+    // staged-only addition with no HEAD counterpart.
+    git(repo, "mv", "src/legacy.ts", "src/renamed.ts");
+    writeFileSync(join(repo, "src", "renamed.ts"), "export const oldVal = val as any;\n");
+    writeFileSync(join(repo, "src", "brandNew.ts"), "export const fresh = val as any;\n");
+    git(repo, "add", "src/renamed.ts", "src/brandNew.ts");
+    const res = runStaged();
+    expect(res.status).not.toBe(0);
+    expect(`${res.stdout}${res.stderr}`).toContain("anyType");
+  });
+
+  it("stays well under a per-file-git-spawn budget for a large staged set", () => {
+    // Forcing function for the batched `git cat-file --batch` read: a
+    // per-file `git show` spawn (the pre-fix shape) measured ~2.7s for 400
+    // staged files on this machine, while the batched read measures ~130ms.
+    // 1500ms leaves ample margin for the batched path on a slower CI runner
+    // while still catching a regression back to one spawn per file.
+    const N = 400;
+    for (let i = 0; i < N; i++) {
+      writeFileSync(join(repo, "src", `f${i}.ts`), `export const v${i} = ${i};\n`);
+    }
+    git(repo, "add", ".");
+    git(repo, "commit", "-qm", "bulk base");
+    for (let i = 0; i < N; i++) {
+      writeFileSync(join(repo, "src", `f${i}.ts`), `export const v${i} = ${i + 1};\n`);
+    }
+    git(repo, "add", ".");
+
+    const start = Date.now();
+    const res = runStaged();
+    const elapsed = Date.now() - start;
+
+    expect(res.status).toBe(0);
+    expect(elapsed, `took ${elapsed}ms for ${N} staged files`).toBeLessThan(1500);
+  });
+
   it("is wired into .husky/pre-commit", () => {
     const hook = readFileSync(join(REPO_ROOT, ".husky", "pre-commit"), "utf8");
     expect(hook).toContain("scripts/check-ai-antipatterns-staged.mjs");
