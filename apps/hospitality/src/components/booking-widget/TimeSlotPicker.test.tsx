@@ -617,4 +617,81 @@ describe("TimeSlotPicker", () => {
       expect(screen.queryByText("Join Waitlist")).toBeNull();
     });
   });
+
+  describe("sister-venue overflow (#13702)", () => {
+    const overflowSiblings = [
+      {
+        name: "Bistro East",
+        slug: "bistro-east",
+        ianaTimezone: "America/New_York",
+        slots: ["2026-05-20T23:00:00Z"],
+      },
+    ];
+
+    it("renders sister-venue overflow alongside Join Waitlist when sold out today", () => {
+      render(
+        <TimeSlotPicker
+          {...defaultProps}
+          slots={[]}
+          onJoinWaitlist={vi.fn()}
+          overflowSiblings={overflowSiblings}
+        />
+      );
+      expect(screen.getByText("Join Waitlist")).toBeDefined();
+      expect(screen.getByText("Available at sister venues")).toBeDefined();
+      expect(screen.getByText("Bistro East")).toBeDefined();
+    });
+
+    it("renders sister-venue overflow alongside Notify me on a future sold-out date", () => {
+      render(
+        <TimeSlotPicker
+          {...defaultProps}
+          date="2026-05-25"
+          slots={[]}
+          onNotifySlotAlert={vi.fn()}
+          overflowSiblings={overflowSiblings}
+        />
+      );
+      expect(screen.getByText("Notify me if a table opens")).toBeDefined();
+      expect(screen.getByText("Available at sister venues")).toBeDefined();
+    });
+
+    it("hides sister-venue overflow when primary venue has open slots, is closed, paused, or lacks hours", () => {
+      const openSlot = makeSlot("2026-05-20T18:00:00Z");
+      const { rerender } = render(
+        <TimeSlotPicker {...defaultProps} slots={[openSlot]} overflowSiblings={overflowSiblings} />
+      );
+      expect(screen.queryByText("Available at sister venues")).toBeNull();
+
+      rerender(
+        <TimeSlotPicker
+          {...defaultProps}
+          slots={[]}
+          closure="Private event"
+          overflowSiblings={overflowSiblings}
+        />
+      );
+      expect(screen.queryByText("Available at sister venues")).toBeNull();
+
+      rerender(
+        <TimeSlotPicker
+          {...defaultProps}
+          slots={[]}
+          bookingPaused={{ message: "Paused" }}
+          overflowSiblings={overflowSiblings}
+        />
+      );
+      expect(screen.queryByText("Available at sister venues")).toBeNull();
+
+      rerender(
+        <TimeSlotPicker
+          {...defaultProps}
+          slots={[]}
+          hasOperatingHours={false}
+          overflowSiblings={overflowSiblings}
+        />
+      );
+      expect(screen.queryByText("Available at sister venues")).toBeNull();
+    });
+  });
 });

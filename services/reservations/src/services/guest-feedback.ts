@@ -1,9 +1,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { GuestFeedbackContext, GuestFeedbackSubmit } from "@mbe/types";
-import type { PrismaClient } from "../generated/prisma/index.js";
+import type { Prisma, PrismaClient } from "../generated/prisma/index.js";
 import { getManageTokenConfig } from "../config/manage-token.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
+import { assembleRecoveryEvidence, summarizeFeedbackForRecoveryCase } from "./recovery-case.js";
 
 const TOKEN_SECRET = getManageTokenConfig({
   nodeEnv: process.env.NODE_ENV,
@@ -105,7 +106,7 @@ export function createGuestFeedbackService(client: PrismaClient = prisma) {
             select: { id: true },
           });
           if (!reservation) return "not_found" as const;
-          await tx.guestFeedback.create({
+          const feedback = await tx.guestFeedback.create({
             data: {
               venueId,
               reservationId,
@@ -114,6 +115,24 @@ export function createGuestFeedbackService(client: PrismaClient = prisma) {
               comment: input.comment ?? null,
             },
           });
+          if (input.rating <= 3) {
+            const { snapshot } = await assembleRecoveryEvidence(tx, {
+              venueId,
+              reservationId,
+              feedback,
+            });
+            await tx.recoveryCase.create({
+              data: {
+                venueId,
+                status: "OPEN",
+                source: "FEEDBACK",
+                reservationId,
+                feedbackId: feedback.id,
+                summary: summarizeFeedbackForRecoveryCase(input),
+                evidenceSnapshot: snapshot as unknown as Prisma.InputJsonValue,
+              },
+            });
+          }
           return "created" as const;
         });
       } catch (error) {

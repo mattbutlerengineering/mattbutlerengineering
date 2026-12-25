@@ -41,6 +41,12 @@ vi.mock("../components/manage-reservation/PartyInviteCard.js", () => ({
   PartyInviteCard: ({ token }: { token: string }) => <div data-testid="party-invite">{token}</div>,
 }));
 
+vi.mock("../components/manage-reservation/GroupRecognitionCard.js", () => ({
+  GroupRecognitionCard: ({ token }: { token: string }) => (
+    <div data-testid="group-recognition">{token}</div>
+  ),
+}));
+
 // Stand-in for the AI assistant card (covered by its own suite): its token list fetch would
 // otherwise consume the queued fetch responses these tests script.
 vi.mock("../components/manage-reservation/GuestAssistantCard.js", () => ({
@@ -180,7 +186,7 @@ describe("ManageReservationPage", () => {
   });
 
   describe("no-access-link state (#4980)", () => {
-    it("tells the guest to open the link from their email, without sending them to the vendor (#9951)", () => {
+    it("tells the guest to open the link from their email, without sending them to the vendor (#9951)", async () => {
       renderPage();
       expect(
         screen.getByRole("heading", { level: 1, name: "Open your reservation from your email" })
@@ -190,6 +196,9 @@ describe("ManageReservationPage", () => {
       ).toBeDefined();
       expect(screen.queryByRole("link")).toBeNull();
       expect(screen.queryByText(/matt butler engineering/i)).toBeNull();
+      await act(async () => {
+        await Promise.resolve();
+      });
     });
   });
 
@@ -732,20 +741,26 @@ describe("ManageReservationPage", () => {
       };
     }
 
-    it("no-token state has one main and an h1", () => {
+    it("no-token state has one main and an h1", async () => {
       renderPage();
       const { mains, h1s } = landmarks();
       expect(mains).toHaveLength(1);
       expect(h1s).toHaveLength(1);
+      await act(async () => {
+        await Promise.resolve();
+      });
     });
 
-    it("loading state has one main and an h1", () => {
+    it("loading state has one main and an h1", async () => {
       mockSearchParams.set("token", "slow-token");
       mockFetch.mockReturnValueOnce(new Promise<Response>(vi.fn()));
       renderPage();
       const { mains, h1s } = landmarks();
       expect(mains).toHaveLength(1);
       expect(h1s).toHaveLength(1);
+      await act(async () => {
+        await Promise.resolve();
+      });
     });
 
     it("error state has one main and an h1", async () => {

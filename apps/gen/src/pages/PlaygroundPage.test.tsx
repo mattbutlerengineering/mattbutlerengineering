@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { act, render, screen, fireEvent } from "@testing-library/react";
 import type { PlaygroundSession } from "./usePlaygroundSession.js";
 
 const mockSend = vi.fn();
@@ -393,12 +393,14 @@ describe("PlaygroundPage — wiring", () => {
     expect(screen.getByTestId("template-gallery")).toBeTruthy();
   });
 
-  it("shows a completion toast when the generation stream completes", () => {
+  it("shows a completion toast when the generation stream completes", async () => {
     render(<PlaygroundPage />);
-    capturedOnComplete?.(
-      { root: "t", elements: { t: { type: "Text", props: { text: "Hi" }, children: [] } } },
-      ["{}"]
-    );
+    await act(async () => {
+      capturedOnComplete?.(
+        { root: "t", elements: { t: { type: "Text", props: { text: "Hi" }, children: [] } } },
+        ["{}"]
+      );
+    });
     expect(mockToast).toHaveBeenCalledWith({
       title: "Generation complete",
       variant: "success",

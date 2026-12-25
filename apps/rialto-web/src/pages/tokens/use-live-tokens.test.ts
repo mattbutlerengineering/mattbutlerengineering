@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { readTokenValue, useDocumentTheme, useLiveTokenValues } from "./use-live-tokens.js";
 
 const VALUES: Record<string, Record<string, string>> = {
@@ -30,6 +30,7 @@ function stubComputedTokens(): void {
 }
 
 afterEach(() => {
+  cleanup();
   vi.restoreAllMocks();
   document.documentElement.removeAttribute("data-theme");
 });
@@ -60,6 +61,7 @@ describe("useDocumentTheme", () => {
     expect(result.current).toBe("light");
     await act(async () => {
       document.documentElement.setAttribute("data-theme", "dark");
+      await Promise.resolve();
     });
     expect(result.current).toBe("dark");
   });
@@ -85,6 +87,7 @@ describe("useLiveTokenValues", () => {
     expect(result.current["--rialto-surface"]).toBe("#f8f6f3");
     await act(async () => {
       document.documentElement.setAttribute("data-theme", "dark");
+      await Promise.resolve();
     });
     expect(result.current["--rialto-surface"]).toBe("#1e1c1a");
     expect(result.current["--rialto-accent"]).toBe("#d4a23a");

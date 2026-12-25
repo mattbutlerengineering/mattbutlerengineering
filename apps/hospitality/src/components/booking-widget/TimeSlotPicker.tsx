@@ -1,4 +1,10 @@
-import type { TimeSlot, BookingPaused, PublicSection, TimeWaitlistEligibleSlot } from "@mbe/types";
+import type {
+  TimeSlot,
+  BookingPaused,
+  PublicSection,
+  TimeWaitlistEligibleSlot,
+  OverflowSiblingAvailability,
+} from "@mbe/types";
 import {
   Button,
   Alert,
@@ -12,6 +18,7 @@ import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { useNow } from "../../hooks/useNow.js";
 import { addDays, venueDate } from "../../utils/service-day.js";
 import { TimeSlotListbox } from "./TimeSlotListbox.js";
+import { SisterVenueOverflow } from "./SisterVenueOverflow.js";
 import type { ClosedMidBooking } from "./useBookingFlow.js";
 import styles from "./TimeSlotPicker.module.css";
 
@@ -65,6 +72,8 @@ export interface TimeSlotPickerProps {
   selectedSectionId?: string | null;
   /** Called when the guest selects a section or resets to "Any section" (#10485). */
   onSelectSection?: (sectionId: string | null) => void;
+  /** Open sister-venue overflow slots shown strictly when primary venue is sold out (#13702). */
+  overflowSiblings?: OverflowSiblingAvailability[];
 }
 
 /** How many nearby times a mid-booking closure offers (ux.md F9.5). */
@@ -137,6 +146,7 @@ export function TimeSlotPicker({
   sections,
   selectedSectionId = null,
   onSelectSection,
+  overflowSiblings = [],
 }: TimeSlotPickerProps) {
   const { t } = useTranslation();
   const format = useVenueFormat({ ianaTimezone: venueTimezone ?? "", currencyCode: "USD" });
@@ -350,6 +360,11 @@ export function TimeSlotPicker({
         />
       );
     }
+    const overflowSection =
+      overflowSiblings.length > 0 ? (
+        <SisterVenueOverflow siblings={overflowSiblings} date={date} partySize={partySize} />
+      ) : null;
+
     if (eligibleWaitlistTimes.length > 0) {
       return (
         <div className={styles.noAvailabilityContainer}>
@@ -368,6 +383,7 @@ export function TimeSlotPicker({
               {t("bookingWidget.timeSlot.notifyMe")}
             </Button>
           )}
+          {overflowSection}
         </div>
       );
     }
@@ -385,6 +401,7 @@ export function TimeSlotPicker({
           <Button variant="primary" onClick={onJoinWaitlist} type="button">
             {t("bookingWidget.timeSlot.joinWaitlist")}
           </Button>
+          {overflowSection}
         </div>
       );
     }
@@ -398,14 +415,18 @@ export function TimeSlotPicker({
           <Button variant="primary" onClick={onNotifySlotAlert} type="button">
             {t("bookingWidget.timeSlot.notifyMe")}
           </Button>
+          {overflowSection}
         </div>
       );
     }
     return (
-      <EmptyState
-        heading={t("bookingWidget.timeSlot.noTimesHeading")}
-        description={t("bookingWidget.timeSlot.tryDifferent")}
-      />
+      <div className={styles.noAvailabilityContainer}>
+        <EmptyState
+          heading={t("bookingWidget.timeSlot.noTimesHeading")}
+          description={t("bookingWidget.timeSlot.tryDifferent")}
+        />
+        {overflowSection}
+      </div>
     );
   };
 

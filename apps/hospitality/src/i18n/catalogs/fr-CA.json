@@ -1894,6 +1894,12 @@
       "noTimesInSectionHeading": "Aucune disponibilité dans {{section}}",
       "noTimesInSectionDescription": "Essayez n'importe quelle section pour voir toutes les disponibilités."
     },
+    "overflow": {
+      "heading": "Disponible dans des établissements frères",
+      "description": "Ces adresses voisines de notre groupe ont des tables libres pour votre date et le nombre de personnes.",
+      "localTime": "Heure locale : {{zone}}",
+      "slotAriaLabel": "Réserver à {{venue}} à {{time}} ({{zone}})"
+    },
     "details": {
       "holdExpires": "La retenue expire dans : {{time}}",
       "holdExpired": "Expirée",
@@ -2359,6 +2365,18 @@
     "failed": "Nous n'avons pas pu créer votre lien d'invitation. Veuillez réessayer.",
     "summary": "{{confirmed}} sur {{total}} confirmés"
   },
+  "groupRecognition": {
+    "heading": "Reconnaissance entre établissements sœurs",
+    "statusActive": "Activée",
+    "hint": "Partagez uniquement votre statut au Club des Habitués et vos restrictions alimentaires avec les autres établissements de {{group}}.",
+    "privacyNote": "Les notes du personnel, votre historique de visites et vos coordonnées restent privés dans chaque établissement. Vous pouvez désactiver cette option en tout temps.",
+    "enable": "Activer la reconnaissance",
+    "revoke": "Désactiver la reconnaissance",
+    "enabledNotice": "Reconnaissance activée dans les établissements sœurs.",
+    "revokedNotice": "Reconnaissance désactivée. Les établissements sœurs ne peuvent plus consulter votre statut.",
+    "failedTitle": "Préférence non enregistrée",
+    "failed": "Nous n'avons pas pu mettre à jour votre préférence de reconnaissance. Veuillez réessayer."
+  },
   "proposalPage": {
     "documentTitle": "Votre proposition d'événement — Hospitality",
     "venueDocumentTitle": "Votre proposition d'événement de {{venue}}",
@@ -2777,6 +2795,18 @@
       "expired": "Le délai pour annuler cette modification est expiré.",
       "alreadyUndone": "Cette modification a déjà été annulée.",
       "notUndoable": "Cette modification ne peut pas être annulée depuis le clavardage."
+    },
+    "presence": {
+      "working": "L’agent travaille",
+      "pendingApproval_one": "{{count}} approbation en attente",
+      "pendingApproval_many": "{{count}} approbations en attente",
+      "pendingApproval_other": "{{count}} approbations en attente",
+      "open": "Ouvrir le clavardage",
+      "openPending_one": "Ouvrir le clavardage ({{count}} approbation en attente)",
+      "openPending_many": "Ouvrir le clavardage ({{count}} approbations en attente)",
+      "openPending_other": "Ouvrir le clavardage ({{count}} approbations en attente)",
+      "error": "L’agent demande votre attention",
+      "unread": "Nouvelle réponse dans le clavardage"
     }
   },
   "availabilitySpecial": {
@@ -5139,7 +5169,13 @@
       "indicatorRegion": "Rappel avant le service",
       "indicatorBadge_one": "Avant le service · {{count}}",
       "indicatorBadge_many": "Avant le service · {{count}}",
-      "indicatorBadge_other": "Avant le service · {{count}}"
+      "indicatorBadge_other": "Avant le service · {{count}}",
+      "askAgent": "Demander à l’agent",
+      "askAgentPrompt": {
+        "overbooking": "Nous dépassons notre plafond de {{count}} couverts avant le service. Que devons-nous ajuster ?",
+        "vip_arrivals": "Nous avons {{count}} arrivées VIP avant le service. Aide-moi à préparer les tables et les notes.",
+        "eighty_sixed_items": "Nous avons {{count}} articles épuisés avant le service. Résume ce que l’équipe doit savoir."
+      }
     },
     "guest": "Client",
     "covers_one": "{{count}} couvert",

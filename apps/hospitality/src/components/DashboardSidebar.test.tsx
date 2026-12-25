@@ -543,4 +543,42 @@ describe("DashboardSidebar", () => {
     expect(focusedAtAction).toBe(trigger);
     trigger.remove();
   });
+
+  describe("chat agent presence (#13633)", () => {
+    const chatSections: NavSection[] = [
+      {
+        id: "Tools",
+        label: "Tools",
+        items: [{ id: "chat", label: "Chat", action: { type: "chat" } }],
+      },
+    ];
+
+    it("shows a pulsing StatusLED when the agent is working in the background", () => {
+      renderSidebar({
+        sections: chatSections,
+        chatAgentState: { status: "working", pendingCount: 0, hasUnread: false },
+      });
+      const presence = screen.getByTestId("chat-nav-presence");
+      expect(presence.querySelector('[role="img"][aria-label="Agent is working"]')).not.toBeNull();
+      expect(screen.queryByTestId("chat-pending-badge")).toBeNull();
+    });
+
+    it("shows a compact count badge when approvals are waiting", () => {
+      renderSidebar({
+        sections: chatSections,
+        chatAgentState: { status: "awaitingApproval", pendingCount: 3, hasUnread: true },
+      });
+      const badge = screen.getByTestId("chat-pending-badge");
+      expect(badge).toHaveTextContent("3");
+      expect(badge).toHaveAttribute("aria-label", "3 pending approvals");
+    });
+
+    it("renders nothing extra when idle with no pending approvals or unread replies", () => {
+      renderSidebar({
+        sections: chatSections,
+        chatAgentState: { status: "idle", pendingCount: 0, hasUnread: false },
+      });
+      expect(screen.queryByTestId("chat-nav-presence")).toBeNull();
+    });
+  });
 });

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MotionPage } from "./MotionPage.js";
 import { MOTION_FREQUENCY_BUDGET, MOTION_GROUPS, MOTION_TOKEN_NAMES } from "./token-catalog.js";
 
@@ -63,6 +63,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanup();
   vi.restoreAllMocks();
   document.documentElement.removeAttribute("data-theme");
 });
@@ -118,6 +119,7 @@ describe("MotionPage", () => {
     expect(screen.getByText("0.1s")).toBeInTheDocument();
     await act(async () => {
       document.documentElement.setAttribute("data-theme", "dark");
+      await Promise.resolve();
     });
     // Motion tokens are theme-invariant, so the value persists across the flip.
     expect(screen.getByText("0.1s")).toBeInTheDocument();

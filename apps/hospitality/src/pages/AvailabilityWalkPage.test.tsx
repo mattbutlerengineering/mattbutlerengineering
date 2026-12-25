@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, Outlet, RouterProvider, useLocation } from "react-router";
 import { axe } from "vitest-axe";
 import type { WalkResult } from "@mbe/types";
@@ -233,7 +233,9 @@ describe("AvailabilityWalkPage", () => {
     const { router } = renderPage();
     await waitFor(() => expect(scene.start).toHaveBeenCalledTimes(1));
     scene.setStep.mockClear();
-    await router.navigate(`${ENTRY}&unrelated=1`);
+    await act(async () => {
+      await router.navigate(`${ENTRY}&unrelated=1`);
+    });
     await waitFor(() => expect(screen.getByTestId("where").textContent).toContain("unrelated=1"));
     expect(scene.setStep).not.toHaveBeenCalled();
   });

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { axe } from "vitest-axe";
 import { ApiClientError } from "@mbe/api-client";
 import { PartyInviteCard } from "./PartyInviteCard.js";
@@ -155,9 +155,11 @@ describe("PartyInviteCard", () => {
     rerender(<PartyInviteCard token="tok-b" />);
     expect(shareButton()).not.toBeDisabled();
 
-    resolveInviteA("invite-a");
-    await Promise.resolve();
-    await Promise.resolve();
+    await act(async () => {
+      resolveInviteA("invite-a");
+      await Promise.resolve();
+      await Promise.resolve();
+    });
 
     expect(writeText).not.toHaveBeenCalled();
   });
@@ -174,8 +176,12 @@ describe("PartyInviteCard", () => {
 });
 
 describe("PartyInviteCard envelope", () => {
-  it("delivers the invite hint in an open envelope (#11273)", () => {
+  it("delivers the invite hint in an open envelope (#11273)", async () => {
     const { container } = render(<PartyInviteCard token="tok" />);
+    await waitFor(() => expect(getManagedInviteSummary).toHaveBeenCalled());
+    await act(async () => {
+      await Promise.resolve();
+    });
     expect(container.querySelector('[data-open="true"]')?.textContent).toContain(
       enUS.partyInvite.hint
     );

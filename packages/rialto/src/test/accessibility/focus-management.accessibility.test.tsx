@@ -34,6 +34,10 @@ describe("Focus management — return-to-trigger on close", () => {
     vi.runAllTimers();
   }
 
+  async function flushRafAsync() {
+    await act(() => vi.runAllTimersAsync());
+  }
+
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -136,7 +140,7 @@ describe("Focus management — return-to-trigger on close", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it("CommandPalette returns focus to trigger on close", () => {
+  it("CommandPalette returns focus to trigger on close", async () => {
     const onOpenChange = vi.fn();
     const { getByText, rerender } = render(
       <>
@@ -183,10 +187,8 @@ describe("Focus management — return-to-trigger on close", () => {
       );
     });
 
-    // Flush rAF
-    act(() => {
-      flushRaf();
-    });
+    // Flush rAF and AnimatePresence exit microtasks
+    await flushRafAsync();
 
     expect(document.activeElement).toBe(trigger);
   });
@@ -247,7 +249,7 @@ describe("Focus management — return-to-trigger on close", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it("Popover returns focus to trigger on close", () => {
+  it("Popover returns focus to trigger on close", async () => {
     const { getByText } = render(
       <Popover trigger={<button>Open Popover</button>}>
         <button type="button">Action</button>
@@ -265,14 +267,12 @@ describe("Focus management — return-to-trigger on close", () => {
     // Close via Escape — focus-return effect schedules rAF to restore focus
     fireEvent.keyDown(document, { key: "Escape" });
 
-    act(() => {
-      flushRaf();
-    });
+    await flushRafAsync();
 
     expect(document.activeElement).toBe(trigger);
   });
 
-  it("DropdownMenu returns focus to trigger on close", () => {
+  it("DropdownMenu returns focus to trigger on close", async () => {
     const { getByText } = render(
       <DropdownMenu
         trigger={<button>Actions</button>}
@@ -291,14 +291,12 @@ describe("Focus management — return-to-trigger on close", () => {
     // Close via Escape — focus-return effect schedules rAF to restore focus
     fireEvent.keyDown(document, { key: "Escape" });
 
-    act(() => {
-      flushRaf();
-    });
+    await flushRafAsync();
 
     expect(document.activeElement).toBe(trigger);
   });
 
-  it("ContextMenu returns focus to trigger on close", () => {
+  it("ContextMenu returns focus to trigger on close", async () => {
     const { getByText } = render(
       <ContextMenu items={[{ id: "copy", label: "Copy", onSelect: noop }]}>
         <button>Target</button>
@@ -317,9 +315,7 @@ describe("Focus management — return-to-trigger on close", () => {
     // Close via Escape — focus-return effect schedules rAF to restore focus
     fireEvent.keyDown(document, { key: "Escape" });
 
-    act(() => {
-      flushRaf();
-    });
+    await flushRafAsync();
 
     expect(document.activeElement).toBe(trigger);
   });
