@@ -37,7 +37,7 @@ Our audit of `.github/workflows/*.yml`, local `.turbo/cache` usage, `turbo.json`
    - Opt into the following `futureFlags` in root `turbo.json`:
      - `strictTaskEntrypointSelection: true` (avoids creating empty entrypoints for packages lacking a requested script such as `db:generate` or `size:check`)
      - `affectedUsingTaskInputs: true` (makes `--affected` and `turbo query affected` respect task `inputs` globs)
-     - `filterUsingTasks: true` (makes `--filter=[main]` and `...[HEAD]` respect task `inputs` globs, speeding up `pre-commit:full`)
+     - `filterUsingTasks: false` (kept off: with it on, `--filter=...[ref]` stops selecting a changed package's dependents, which empties the pre-push, precheck and `pre-commit:full` affected lanes; pinned by `scripts/__tests__/turbo-filter-dependents.test.mjs`, #13839)
      - `githubActionsRemoteBaseRefFallback: true` (handles detached `actions/checkout` refs cleanly)
      - `watchUsingTaskInputs: true`
      - `pruneIncludesGlobalFiles: true` (supports [ADR-080](ADR-080-service-dockerfiles-use-turbo-prune-for-isolated-layer-caching.md))
@@ -56,7 +56,7 @@ Our audit of `.github/workflows/*.yml`, local `.turbo/cache` usage, `turbo.json`
 
 - Downstream CI jobs stop wasting time on doomed `actions/cache` post-job save checks, and uncached workflows (`pulumi-preview.yml`, `lighthouse.yml`, `storybook.yml`, and CLI/gh-client routines) reuse `prepare`'s cached artifacts instead of cold-building.
 - Developer machines stay bounded at 2 GB / 14 days for `.turbo/cache` without manual cleanup and without breaking `#3593` worktree isolation.
-- Enabling `futureFlags` aligns the repository with Turborepo 3.0 semantics and unlocks task-input-aware filtering and affected queries across CI and local `pre-commit:full`.
+- Enabling `futureFlags` aligns the repository with Turborepo 3.0 semantics and unlocks task-input-aware affected queries (`--affected`); `--filter` selection stays package-based (see `filterUsingTasks` above).
 - **Trade-off:** Consolidating `dorny/paths-filter` onto `turbo query affected` requires `filter: blob:none` / `fetch-depth: 0` checkouts and depends on accurate `build.inputs` from [ADR-077](ADR-077-turbo-cache-purity-and-task-input-correctness.md).
 
 ## Alternatives Considered

@@ -6,7 +6,7 @@
   "futureFlags": {
     "strictTaskEntrypointSelection": true,
     "affectedUsingTaskInputs": true,
-    "filterUsingTasks": true,
+    "filterUsingTasks": false,
     "githubActionsRemoteBaseRefFallback": true,
     "watchUsingTaskInputs": true,
     "pruneIncludesGlobalFiles": true,

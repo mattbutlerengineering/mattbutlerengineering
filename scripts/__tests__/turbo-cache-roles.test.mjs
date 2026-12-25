@@ -21,7 +21,6 @@ const USES_ACTION = "./.github/actions/setup-turbo-cache";
 const FUTURE_FLAGS = [
   "strictTaskEntrypointSelection",
   "affectedUsingTaskInputs",
-  "filterUsingTasks",
   "githubActionsRemoteBaseRefFallback",
   "watchUsingTaskInputs",
   "pruneIncludesGlobalFiles",
@@ -41,8 +40,9 @@ describe("turbo.json", () => {
     expect(TURBO.cacheDir).toBe(".turbo/cache");
   });
 
-  it("enables exactly the seven ADR-079 futureFlags", () => {
-    expect(TURBO.futureFlags).toEqual(Object.fromEntries(FUTURE_FLAGS.map((f) => [f, true])));
+  it("enables six futureFlags and keeps filterUsingTasks off (#13839)", () => {
+    const on = Object.fromEntries(FUTURE_FLAGS.map((f) => [f, true]));
+    expect(TURBO.futureFlags).toEqual({ ...on, filterUsingTasks: false });
   });
 
   it("sets only keys the installed turbo's schema accepts", () => {
