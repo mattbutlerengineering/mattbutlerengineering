@@ -3,7 +3,10 @@ import { expect, test } from "./fixtures.js";
 
 async function openChat(page: Page) {
   await page.getByRole("button", { name: "Chat", exact: true }).click();
-  const drawer = page.getByRole("dialog", { name: "Chat" });
+  // Docked sidecar renders as complementary at >=1024px and modal dialog below 1024px.
+  const drawer = page
+    .getByRole("complementary", { name: "Chat" })
+    .or(page.getByRole("dialog", { name: "Chat" }));
   await expect(drawer).toBeVisible();
   return drawer;
 }
