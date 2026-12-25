@@ -94,6 +94,17 @@ describe("RemedyPolicyCard", () => {
     );
   });
 
+  it("marks the save button busy and unclickable while saving (ADR-057)", async () => {
+    mutateAsync.mockReturnValueOnce(new Promise(() => {}));
+    render(<RemedyPolicyCard />, { wrapper: ToastProvider });
+
+    fireEvent.click(screen.getByRole("button", { name: "Save remedy policy" }));
+
+    const button = await screen.findByRole("button", { name: /Saving/ });
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(button).toBeDisabled();
+  });
+
   it("shows the server error when saving fails", async () => {
     mutateAsync.mockRejectedValueOnce(new Error("boom"));
     render(<RemedyPolicyCard />, { wrapper: ToastProvider });

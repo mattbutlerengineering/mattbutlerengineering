@@ -2808,6 +2808,7 @@
       "update_guest": "Modifier un client",
       "add_guest_note": "Ajouter une note du personnel",
       "send_win_back": "Inviter un client à revenir",
+      "send_recovery_reply": "Enregistrer une réponse de récupération",
       "add_to_waitlist": "Ajouter à la liste d'attente",
       "notify_waitlist_party": "Avertir un groupe que sa table est prête",
       "seat_waitlist_party": "Placer un groupe en attente",
@@ -2885,7 +2886,10 @@
         "type": "Type",
         "cuisines": "Cuisines",
         "website": "Site web",
-        "party": "Groupe"
+        "party": "Groupe",
+        "recoveryCaseId": "Dossier de récupération",
+        "replyText": "Réponse",
+        "refundDeposit": "Libérer le dépôt retenu"
       },
       "yesNo": {
         "yes": "Oui",
