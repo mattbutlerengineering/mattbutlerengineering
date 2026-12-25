@@ -9,6 +9,7 @@ export const JOB_TYPES = {
   BOOKING_REMINDER: "booking-reminder",
   CLOSURE_NOTICE: "closure-notice",
   DAY_OF_REMINDER: "day-of-reminder",
+  POST_VISIT_FEEDBACK: "post-visit-feedback",
   POST_VISIT_FOLLOWUP: "post-visit-followup",
   WAITLIST_EXPIRY: "waitlist-expiry",
   TIME_WAITLIST_EXPIRY: "time-waitlist-expiry",
@@ -65,6 +66,12 @@ export interface JobContext {
    * record a terminal failure does so only when this is set.
    */
   isFinalAttempt: boolean;
+}
+
+/** Sends the automated post-visit feedback email after a COMPLETED reservation settles (#13682). */
+export interface PostVisitFeedbackPayload {
+  reservationId: string;
+  venueId: string;
 }
 
 export interface PostVisitFollowupPayload {
@@ -138,6 +145,7 @@ export type JobPayloadMap = {
   [JOB_TYPES.CLOSURE_NOTICE]: ClosureNoticePayload;
   [JOB_TYPES.BOOKING_REMINDER]: ReminderPayload;
   [JOB_TYPES.DAY_OF_REMINDER]: ReminderPayload;
+  [JOB_TYPES.POST_VISIT_FEEDBACK]: PostVisitFeedbackPayload;
   [JOB_TYPES.POST_VISIT_FOLLOWUP]: PostVisitFollowupPayload;
   [JOB_TYPES.WAITLIST_EXPIRY]: WaitlistExpiryPayload;
   [JOB_TYPES.TIME_WAITLIST_EXPIRY]: TimeWaitlistExpiryPayload;

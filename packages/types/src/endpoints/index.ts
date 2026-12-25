@@ -19,6 +19,14 @@ export { guestsEndpoints, GUESTS_PREFIX } from "./guests.js";
 export { availabilityConfigEndpoints, AVAILABILITY_CONFIG_PREFIX } from "./availability-config.js";
 export { holidayDecisionEndpoints } from "./holiday-decisions.js";
 export { accessTokenEndpoints } from "./access-tokens.js";
+export {
+  guestAgentTokenEndpoints,
+  GuestAgentVerifyBodySchema,
+  GUEST_AGENT_TOKEN_VERIFY_PATH,
+  GUEST_AGENT_TOKEN_SERVICE_HEADER,
+  type GuestAgentTokenListItem,
+  type VerifiedGuestAgentToken,
+} from "./guest-agent-tokens.js";
 export { depositEndpoints, DEPOSITS_PREFIX } from "./deposits.js";
 export { depositStatusEndpoints, RESERVATION_DEPOSIT_STATUS_PATH } from "./deposit-status.js";
 export { floorPlanSectionEndpoints, FLOOR_PLAN_SECTIONS_PREFIX } from "./floor-plan-sections.js";
@@ -57,7 +65,15 @@ export {
 } from "./time-upgrade.js";
 export { confirmAttendanceEndpoint, CONFIRM_ATTENDANCE_PATH } from "./confirm-attendance.js";
 export { reservationsEndpoints, RESERVATIONS_PREFIX } from "./reservations.js";
-export { venueGroupEndpoints, VENUE_GROUPS_PREFIX } from "./venue-groups.js";
+export {
+  venueGroupEndpoints,
+  venueGroupTonightEndpoint,
+  VENUE_GROUPS_PREFIX,
+  VENUE_GROUP_TONIGHT_PREFIX,
+  type VenueGroupTonight,
+  type VenueGroupTonightTotals,
+  type VenueGroupTonightVenue,
+} from "./venue-groups.js";
 export {
   jobQueueHealthEndpoints,
   JOB_QUEUE_HEALTH_PATH,

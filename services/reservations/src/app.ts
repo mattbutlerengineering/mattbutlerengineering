@@ -4,7 +4,7 @@ import type { NotificationDispatcher } from "./notifications/index.js";
 import { registerSchemas } from "./schemas/index.js";
 import { tableRoutes } from "./routes/tables.js";
 import { reservationRoutes } from "./routes/reservations.js";
-import { venueRoutes } from "./routes/venues.js";
+import { venueRoutes, venueGroupTonightRoutes } from "./routes/venues.js";
 import { venueTeamRoutes } from "./routes/venue-team.js";
 import { venueThemeRoutes } from "./routes/venue-theme.js";
 import { accessTokenRoutes, currentAccessTokenRoutes } from "./routes/access-tokens.js";
@@ -17,9 +17,11 @@ import {
   ACCESS_TOKENS_PREFIX,
   AVAILABILITY_CONFIG_PREFIX,
   CURRENT_ACCESS_TOKEN_PATH,
+  GUEST_AGENT_TOKEN_VERIFY_PATH,
   GUESTS_PREFIX,
   TABLE_COMBINATIONS_PREFIX,
   TIME_WAITLIST_PREFIX,
+  VENUE_GROUP_TONIGHT_PREFIX,
 } from "@mbe/types";
 import { availabilityRoutes } from "./routes/availability.js";
 import { holdRoutes } from "./routes/holds.js";
@@ -38,6 +40,7 @@ import { publicTableMapRoutes } from "./routes/public-table-map.js";
 import { publicFloorPlanPeekRoutes } from "./routes/public-floor-plan-peek.js";
 import { publicReservationRoutes } from "./routes/public-reservations.js";
 import { publicGuestRecognitionRoutes } from "./routes/public-guest-recognition.js";
+import { publicGuestTokenRoutes } from "./routes/public-guest-tokens.js";
 import { publicWaitlistRoutes } from "./routes/public-waitlist.js";
 import { publicTimeWaitlistRoutes } from "./routes/public-time-waitlist.js";
 import { publicSlotAlertRoutes } from "./routes/public-slot-alerts.js";
@@ -74,7 +77,10 @@ import { createDefaultSlotAlertService } from "./services/slot-alert-backfill.js
 import { runWithVenueContext } from "./services/venue-context-store.js";
 import { JOB_TYPES } from "./jobs/job-types.js";
 import { JobQueueUnavailableError } from "./services/notifier-runtime.js";
-import { createDefaultPostVisitNotifier } from "./services/post-visit-notifier.js";
+import {
+  createDefaultPostVisitNotifier,
+  resolvePostVisitDelayMs,
+} from "./services/post-visit-notifier.js";
 import { createNotifierRuntime } from "./services/notifier-runtime.js";
 import { createLapsedGuestMonitor, getAllVenueIds } from "./services/lapsed-guest-cron.js";
 import { createClosureOutcomeSweeper } from "./services/closure-outcome-sweeper.js";
@@ -145,6 +151,7 @@ import { registerActedVia } from "./middleware/acted-via.js";
 import { createPatAwareVerifier, registerPatReadOnlyGuard } from "./middleware/pat-auth.js";
 import { resolveManageBaseUrl } from "./config/manage-base-url.js";
 import { createHostBrandResolver } from "./config/host-brand.js";
+import { withGuestAgentTokenRedaction } from "./lib/redact-guest-token.js";
 
 export interface ReservationsAppOptions extends AppOptions {
   notificationPort?: NotificationDispatcher;
@@ -240,7 +247,12 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
       // client sends the manage token as Authorization. Public routes
       // authenticate themselves (manage token, x-member-token, or nothing).
       // The trailing slash keeps a path like /publicity on the JWT hook.
-      authExcludePaths: ["/public/"],
+      // Internal guest-agent token verifier authenticates with
+      // x-internal-service-token and validates mbe_gat_ bearers itself.
+      authExcludePaths: ["/public/", GUEST_AGENT_TOKEN_VERIFY_PATH],
+      // Manage tokens in `/public/manage/:token/agent-tokens` are base64url HMAC
+      // payloads that exceed Fastify's 100-char default param limit (414).
+      maxParamLength: 512,
       database: {
         db,
         healthRoutes: [
@@ -250,7 +262,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
         ],
       },
     },
-    options
+    { ...options, logger: withGuestAgentTokenRedaction(options.logger) }
   );
 
   registerPatReadOnlyGuard(fastify);
@@ -517,11 +529,13 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     return result;
   };
 
+  const postVisitNotifier = createDefaultPostVisitNotifier(notificationPort);
+
   const transitions = createReservationTransitions({
     ports: {
       messaging: createDispatcherMessaging({
         dispatcher: notificationPort,
-        postVisitNotifier: createDefaultPostVisitNotifier(notificationPort),
+        postVisitNotifier,
         getVenue: (venueId) => baseServices.venueService.getById(venueId),
         logger: fastify.log,
       }),
@@ -532,6 +546,10 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     reservationService: baseServices.reservationService,
     deposits: baseServices.depositService,
     logger: fastify.log,
+    getPostVisitDelayMs: async (venueId) => {
+      const venue = await baseServices.venueService.getById(venueId);
+      return resolvePostVisitDelayMs(venue?.settings);
+    },
     onSlotFreed: ({ venueId, serviceDate, startTime }) =>
       runWithVenueContext(venueId, async () => {
         await baseServices.timeWaitlistService.onInstantFreed(
@@ -669,6 +687,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   const API_ROOT = "/api";
   const venuesPrefix = "/api/v1/venues";
   await fastify.register(venueRoutes, { prefix: venuesPrefix });
+  await fastify.register(venueGroupTonightRoutes, { prefix: VENUE_GROUP_TONIGHT_PREFIX });
   await fastify.register(venueTeamRoutes, { prefix: venuesPrefix });
   await fastify.register(venueThemeRoutes, { prefix: venuesPrefix });
   await fastify.register(venueTimeUpgradeRoutes, { prefix: venuesPrefix });
@@ -722,6 +741,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   await fastify.register(manageSignalRoutes);
   await fastify.register(manageInviteRoutes);
   await fastify.register(manageTimeUpgradeRoutes);
+  await fastify.register(publicGuestTokenRoutes);
   await fastify.register(publicInviteRoutes);
   await fastify.register(publicProposalRoutes);
   await fastify.register(modifyReservationRoutes);
@@ -755,6 +775,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
       getReservation: (id) => services.reservationService.getById(id),
       getVenue: (id) => services.venueService.getById(id),
       dispatcher: notificationPort,
+      postVisitNotifier,
       generateManageToken,
       closureNotice: createClosureNoticeDeps({
         dispatcher: notificationPort,

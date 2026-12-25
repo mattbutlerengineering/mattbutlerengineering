@@ -6,7 +6,7 @@
  * (`in-memory.ts`) implement them. Type-only imports — no Fastify, Prisma,
  * BullMQ or EventEmitter at runtime.
  */
-import type { JobScheduler, ReminderPayload } from "../jobs/index.js";
+import type { JobScheduler, PostVisitFeedbackPayload, ReminderPayload } from "../jobs/index.js";
 import type { JOB_TYPES } from "../jobs/index.js";
 import type { Reservation } from "@mbe/types";
 import type { ReservationEvent } from "../services/events.js";
@@ -56,6 +56,13 @@ export type JobOp =
       jobId: string;
       delayMs: number;
       payload: ReminderPayload;
+    }
+  | {
+      op: "schedule";
+      jobType: typeof JOB_TYPES.POST_VISIT_FEEDBACK;
+      jobId: string;
+      delayMs: number;
+      payload: PostVisitFeedbackPayload;
     }
   | { op: "cancel"; jobId: string }
   | {
