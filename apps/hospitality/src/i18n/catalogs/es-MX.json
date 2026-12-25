@@ -2710,9 +2710,11 @@
     "presence": {
       "working": "El agente está trabajando",
       "pendingApproval_one": "{{count}} aprobación pendiente",
+      "pendingApproval_many": "{{count}} aprobaciones pendientes",
       "pendingApproval_other": "{{count}} aprobaciones pendientes",
       "open": "Abrir chat",
       "openPending_one": "Abrir chat ({{count}} aprobación pendiente)",
+      "openPending_many": "Abrir chat ({{count}} aprobaciones pendientes)",
       "openPending_other": "Abrir chat ({{count}} aprobaciones pendientes)",
       "error": "El agente necesita atención",
       "unread": "Nueva respuesta del chat"
