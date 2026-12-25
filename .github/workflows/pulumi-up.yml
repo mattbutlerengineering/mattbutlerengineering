@@ -82,20 +82,10 @@ jobs:
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
             ${{ runner.os }}-turbo-
 
-      # `^...` is the closure WITHOUT gen, and the split is the whole safety
-      # argument. `infrastructure/pulumi/index.ts` uploads `apps/gen/dist` as
-      # the Worker's assets, and `@mbe/gen#build`'s turbo inputs cover neither
-      # `apps/gen/index.html` nor `apps/gen/public/**`, which vite copies into
-      # `dist` — so a replayed app task would deploy a bundle without the
-      # commit's change, to PRODUCTION. The closure carries no VITE_* value, so
-      # its entry is the one ci.yml and deploy-static.yml already produced.
-      # `deploy-static.yml`, `preview-deploy.yml`, `rialto-web-e2e.yml`,
-      # `e2e.yml` and `apps-visual.yml` all record the same split.
-      - name: Build the app's workspace closure
-        run: pnpm build --filter '@mbe/gen^...'
-
+      # With complete build inputs (ADR-077) and Sentry upload decoupled from
+      # vite build, Turbo caches and replays @mbe/gen#build directly.
       - name: Build gen app (Pulumi uploads assets from dist/)
-        run: pnpm --dir apps/gen build
+        run: pnpm build --filter @mbe/gen
         env:
           VITE_AUTH_AUTHORITY: ${{ secrets.VITE_AUTH_AUTHORITY || 'https://dev-ytbgmz5ls3wh4xdx.us.auth0.com' }}
           VITE_AUTH_CLIENT_ID: ${{ secrets.AUTH0_GEN_CLIENT_ID }}

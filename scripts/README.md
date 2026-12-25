@@ -12,7 +12,7 @@ Guard invariants across the monorepo. Run by CI on every PR.
 | `check-dep-versions.js`           | Verify shared dependencies use consistent version ranges                   |
 | `check-dep-sync.mjs`              | Audit dependency sync across workspaces (robust version)                   |
 | `check-destructive-migrations.js` | Flag destructive Prisma migration SQL (DROP, TRUNCATE, DELETE)             |
-| `check-dockerfile-deps.js`        | Verify service Dockerfiles include all `@mbe/*` deps                       |
+| `check-dockerfile-deps.js`        | Verify service Dockerfiles keep the `turbo prune` layout                   |
 | `check-env-sync.js`               | Validate environment variable consistency across services                  |
 | `check-schema-compat.js`          | Verify schema baseline files exist for all services                        |
 | `check-service-bindings.js`       | Ensure service binding names are consistent across Pulumi, Worker, and DNS |

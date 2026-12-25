@@ -337,6 +337,11 @@
       "limit": "3.5 kB"
     },
     {
+      "name": "useCancellationQuote shared hook chunk (crossed 5 kB raw floor once sentryVitePlugin always injects debug IDs, #13722; 1.99 kB brotlied measured)",
+      "path": "dist/assets/useCancellationQuote-*.js",
+      "limit": "3 kB"
+    },
+    {
       "name": "PublicBookingCheckoutPage lazy chunk (#13694; 2.56 kB brotlied measured)",
       "path": "dist/assets/PublicBookingCheckoutPage-*.js",
       "limit": "3.5 kB"

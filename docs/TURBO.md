@@ -21,6 +21,20 @@ CI does **not** use Vercel Remote Cache. Turbo caching in GitHub Actions is prov
 
 Source of truth: `.github/workflows/ci.yml` (see the "Cache for Turbo" step) and other workflow files that include the same action.
 
+### The `.turbo/cache` snapshot
+
+CI also carries `.turbo/cache` between jobs with `actions/cache` ([ADR-079](adr/ADR-079-turbo-ci-caching-change-detection-and-eviction.md)):
+
+- `ci.yml`'s `prepare` job is the only writer. It prunes the directory with `scripts/prune-turbo-cache.mjs` before saving.
+- `static-checks`, `build` and the `test` legs use `actions/cache/restore` and never save.
+- `pulumi-preview`, `lighthouse`, `storybook`, `mutation-testing` and `visual-noise-floor` start the remote cache proxy and restore the snapshot read-only, with the same two steps inline. They are not a local composite action because zizmor requires the `$/` form for one and actionlint 1.7.12 rejects that form.
+
+App builds are replayed by turbo because their inputs are complete ([ADR-077](adr/ADR-077-turbo-cache-purity-and-task-input-correctness.md)). `build-storybook` inputs are not, so `storybook.yml` builds the deployed site off turbo.
+
+## Local cache limits
+
+`turbo.json` keeps the cache in each checkout (`cacheDir: ".turbo/cache"`, so Git worktrees do not share it) and bounds it with `cacheMaxAge: "14d"` and `cacheMaxSize: "2GB"`.
+
 ## Optional local Vercel Remote Cache
 
 If you want local builds to read/write a Vercel Remote Cache, configure it explicitly on your machine. This is optional and separate from CI.
@@ -91,5 +105,5 @@ If local and remote caches conflict:
 
 ```bash
 # Clear local turbo cache
-rm -rf .turbo node_modules/.cache/turbo
+rm -rf .turbo/cache
 ```

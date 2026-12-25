@@ -1,6 +1,17 @@
 {
-  "$schema": "https://turbo.build/schema.json",
+  "$schema": "https://turborepo.dev/schema.json",
   "cacheDir": ".turbo/cache",
+  "cacheMaxAge": "14d",
+  "cacheMaxSize": "2GB",
+  "futureFlags": {
+    "strictTaskEntrypointSelection": true,
+    "affectedUsingTaskInputs": true,
+    "filterUsingTasks": false,
+    "githubActionsRemoteBaseRefFallback": true,
+    "watchUsingTaskInputs": true,
+    "pruneIncludesGlobalFiles": true,
+    "errorsOnlyShowHash": true
+  },
   "remoteCache": {
     "enabled": true
   },
@@ -22,20 +33,18 @@
     "build": {
       "dependsOn": ["^build", "db:generate"],
       "inputs": [
-        "src/**",
+        "$TURBO_DEFAULT$",
+        "!**/*.md",
         "!src/**/*.test.ts",
         "!src/**/*.test.tsx",
         "!src/**/*.spec.ts",
         "!src/**/*.spec.tsx",
-        "package.json",
-        "tsconfig*.json",
-        "vite.config*.ts",
-        "prisma/schema.prisma",
+        "!e2e/**",
+        "src/generated/**",
         "$TURBO_ROOT$/packages/config/typescript/*.json"
       ],
       "outputs": ["dist/**", "generated/**"],
-      "env": ["VITE_*"],
-      "passThroughEnv": ["SENTRY_AUTH_TOKEN", "SENTRY_ORG", "SENTRY_PROJECT"]
+      "env": ["VITE_*"]
     },
     "dev": {
       "dependsOn": ["^build"],
@@ -49,14 +58,12 @@
     "lint": {
       "dependsOn": ["transit", "db:generate"],
       "inputs": [
-        "src/**",
-        "e2e/**",
-        "package.json",
-        "eslint.config.js",
+        "$TURBO_DEFAULT$",
+        "!**/*.md",
+        "src/generated/**",
         "$TURBO_ROOT$/eslint.config.js",
         "$TURBO_ROOT$/packages/config/eslint/*.js",
-        "$TURBO_ROOT$/packages/config/eslint/*.d.ts",
-        "tsconfig*.json"
+        "$TURBO_ROOT$/packages/config/eslint/*.d.ts"
       ],
       "outputs": []
     },
@@ -64,12 +71,9 @@
       "dependsOn": ["transit", "db:generate"],
       "env": ["MBE_TYPECHECK_ENGINE"],
       "inputs": [
-        "src/**",
-        "scripts/**",
-        "e2e/**",
-        "*.ts",
-        "package.json",
-        "tsconfig*.json",
+        "$TURBO_DEFAULT$",
+        "!**/*.md",
+        "src/generated/**",
         "$TURBO_ROOT$/packages/config/typescript/*.json",
         "$TURBO_ROOT$/scripts/run-typecheck.mjs"
       ],

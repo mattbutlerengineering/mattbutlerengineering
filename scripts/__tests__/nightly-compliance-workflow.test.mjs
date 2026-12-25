@@ -143,9 +143,9 @@ describe("nightly-compliance.yml Lint, typecheck, test step", () => {
 
     const nightlyCap = Number(testInvocation.match(/--concurrency=(\d+)/)[1]);
     const ci = readFileSync(resolve(ROOT, ".github/workflows/ci.yml"), "utf8");
-    const ciCaps = [...ci.matchAll(/turbo test(?::coverage)?[^\n]*--concurrency=(\d+)/g)].map((m) =>
-      Number(m[1])
-    );
+    const ciCaps = [
+      ...ci.matchAll(/turbo (?:run )?test(?::coverage)?[^\n]*--concurrency=(\d+)/g),
+    ].map((m) => Number(m[1]));
 
     expect(ciCaps.length, "ci.yml's test job no longer declares a concurrency cap").toBeGreaterThan(
       0

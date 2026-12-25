@@ -87,28 +87,11 @@ const TURBO_ROUTED = /\b(?:pnpm (?:run )?build|turbo (?:run )?build)\b/;
  */
 const PNPM_RECURSIVE_BUILD = /pnpm\s+(?:-r|--recursive|--filter[= ]\S+)(?:\s+\S+)*\s+build\b/;
 
-/** `pnpm --dir apps/gen build` — gen's own script, never a turbo task. */
-const GEN_DIR_BUILD = /pnpm\s+--dir\s+["']?apps\/gen["']?\s+build\b/;
-
 const indexOfStep = (name) => job.steps.findIndex((s) => (s.name ?? "") === name);
 
 /** The pinned actions `ci.yml` uses, so the files cannot drift apart. */
 const ciTurboProxy = getStep(getJob(CI, "prepare"), "Cache for Turbo").uses;
 const ciLocalCache = getStep(getJob(CI, "prepare"), "Restore turbo local cache");
-
-/**
- * Turbo-routed build commands that could build an app itself: those with no
- * `--filter`, or with any filter not ending in `^...` (#11425). Judged per
- * command, so a filtered build cannot vouch for an unfiltered one beside it.
- */
-const unclosedTurboBuilds = (steps) =>
-  steps
-    .flatMap((step) => (step.run ?? "").replace(/\\\n/g, " ").split(/\n|&&|\|\||;/))
-    .filter((command) => TURBO_ROUTED.test(command))
-    .filter((command) => {
-      const filters = [...command.matchAll(/--filter[= ]+['"]?([^'"\s]+)/g)].map((m) => m[1]);
-      return filters.length === 0 || !filters.every((f) => f.endsWith("^..."));
-    });
 
 describe("pulumi-up.yml caches the closure it builds (#10009)", () => {
   it("starts turbo's remote cache proxy on ci.yml's pinned action", () => {
@@ -143,65 +126,17 @@ describe("pulumi-up.yml caches the closure it builds (#10009)", () => {
     }
   });
 
-  it("routes the closure through turbo, never pnpm's recursive runner", () => {
+  it("routes the full gen build through turbo (no ^... split, ADR-077)", () => {
     const text = jobRunText(job);
     expect(text).toMatch(TURBO_ROUTED);
     expect(text).not.toMatch(PNPM_RECURSIVE_BUILD);
-  });
-
-  it("sets no VITE_*/PUBLIC_* value on a turbo-routed build, so the entry is shared", () => {
-    const turboSteps = job.steps.filter((s) => TURBO_ROUTED.test(s.run ?? ""));
-    expect(turboSteps.length).toBeGreaterThan(0);
-    for (const step of turboSteps) {
-      const env = Object.keys(step.env ?? {});
-      expect(env.filter((k) => k.startsWith("VITE_") || k.startsWith("PUBLIC_"))).toEqual([]);
-    }
-  });
-
-  it("filters every turbo build to the closure with `^...`, never gen itself", () => {
-    expect(job.steps.some((step) => TURBO_ROUTED.test(step.run ?? ""))).toBe(true);
-    expect(unclosedTurboBuilds(job.steps)).toEqual([]);
-  });
-
-  it.each([
-    "pnpm build",
-    "pnpm run build",
-    "pnpm turbo run build --filter=@mbe/gen",
-    "npx turbo run build",
-    "turbo build --filter=@mbe/gen",
-    "pnpm build --filter '@mbe/gen^...' --filter=@mbe/gen",
-    "pnpm build --filter '@mbe/gen^...' && pnpm build",
-    "pnpm build --filter '@mbe/gen^...'\npnpm turbo run build",
-  ])("rejects the turbo build %j (#11425)", (run) => {
-    expect(unclosedTurboBuilds([{ run }])).not.toEqual([]);
-  });
-
-  it.each([
-    "pnpm build --filter '@mbe/gen^...'",
-    "pnpm turbo run build --filter=@mbe/gen^...",
-    "pnpm build \\\n  --filter '@mbe/gen^...'",
-    "pnpm --dir apps/gen build",
-  ])("accepts %j", (run) => {
-    expect(unclosedTurboBuilds([{ run }])).toEqual([]);
-  });
-
-  it("builds gen with `pnpm --dir`, which runs its own script", () => {
-    expect(jobRunText(job)).toMatch(GEN_DIR_BUILD);
-  });
-
-  it("builds gen after the closure it depends on", () => {
-    const closure = job.steps.findIndex((s) => /\bpnpm build\b/.test(s.run ?? ""));
-    const appStep = job.steps.findIndex((s) => GEN_DIR_BUILD.test(s.run ?? ""));
-    expect(closure).toBeGreaterThan(-1);
-    expect(appStep).toBeGreaterThan(-1);
-    expect(closure).toBeLessThan(appStep);
+    expect(text).toMatch(/pnpm\s+build\s+--filter[= ]+['"]?@mbe\/gen['"]?\b/);
   });
 
   it("keeps gen's build env on gen's own step", () => {
-    // These five `VITE_*` values drive the deployed bundle's Auth0 and API
-    // wiring. Moving the build to `pnpm --dir` must carry them with it: a
-    // bundle built without them cannot authenticate against production.
-    const appStep = job.steps.find((s) => GEN_DIR_BUILD.test(s.run ?? ""));
+    const appStep = job.steps.find((s) =>
+      /pnpm\s+build\s+--filter[= ]+['"]?@mbe\/gen['"]?\b/.test(s.run ?? "")
+    );
     expect(appStep).toBeDefined();
     expect(
       Object.keys(appStep.env ?? {})
@@ -217,9 +152,9 @@ describe("pulumi-up.yml caches the closure it builds (#10009)", () => {
   });
 
   it("builds gen before Pulumi uploads apps/gen/dist", () => {
-    // Pulumi reads the directory off disk (`infrastructure/pulumi/index.ts`),
-    // so a build after `Pulumi Up` would upload the previous run's bundle.
-    const appStep = job.steps.findIndex((s) => GEN_DIR_BUILD.test(s.run ?? ""));
+    const appStep = job.steps.findIndex((s) =>
+      /pnpm\s+build\s+--filter[= ]+['"]?@mbe\/gen['"]?\b/.test(s.run ?? "")
+    );
     const up = indexOfStep("Pulumi Up");
     expect(appStep).toBeGreaterThan(-1);
     expect(up).toBeGreaterThan(-1);

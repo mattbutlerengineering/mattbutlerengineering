@@ -19,26 +19,9 @@ const WORKFLOW = loadWorkflow("deploy-static.yml");
 const STATIC_APPS = ["marketing", "hospitality", "rialto-web"];
 
 /**
- * The build-time environment every one of those apps needs for Sentry to work.
- *
- * `VITE_SENTRY_DSN` is inlined into the bundle by Vite, and `packages/sentry`
- * derives enablement from DSN length alone (`enabled: resolvedDsn.length > 0`
- * in config.ts), so an absent DSN makes `initSentry` early-return and
- * `Sentry.init` never runs — the SDK ships and reports nothing, with no error
- * and no warning.
- *
- * The three SENTRY_* variables drive `sentryVitePlugin`, which each app's
- * vite.config.ts disables via `disable: !process.env.SENTRY_AUTH_TOKEN`.
- * Without them source maps are never uploaded, so reports that do arrive carry
- * minified, unreadable stack traces. Supplying the DSN alone looks fixed and
- * is not, which is why all four are asserted together.
+ * Each static app needs `VITE_SENTRY_DSN` at build time and the three
+ * `SENTRY_*` upload vars at post-build upload time (ADR-077).
  */
-const REQUIRED_SENTRY_ENV = [
-  "VITE_SENTRY_DSN",
-  "SENTRY_ORG",
-  "SENTRY_PROJECT",
-  "SENTRY_AUTH_TOKEN",
-];
 
 /**
  * Steps come from the parsed workflow (scripts/lib/workflow.mjs, #6393), so a
@@ -47,9 +30,18 @@ const REQUIRED_SENTRY_ENV = [
  */
 const allSteps = () => Object.values(WORKFLOW.jobs).flatMap((job) => job.steps);
 
-/** The step that runs `pnpm --dir apps/<app> build` — the app's own build, off turbo. */
+/** The step that builds `<app>` via Turbo (`pnpm build --filter @mbe/<app>`). */
 function buildStepFor(app) {
-  return allSteps().find((step) => step.run?.includes(`pnpm --dir apps/${app} build`)) ?? null;
+  return allSteps().find((step) => step.run?.includes(`pnpm build --filter @mbe/${app}`)) ?? null;
+}
+
+/** The post-build step that uploads and deletes `<app>`'s source maps. */
+function uploadStepFor(app) {
+  return (
+    allSteps().find((step) =>
+      step.run?.includes(`scripts/upload-sentry-sourcemaps.mjs apps/${app}/dist`)
+    ) ?? null
+  );
 }
 
 /** Does this step actually *assign* `key` as a non-empty environment variable? */
@@ -57,27 +49,28 @@ function assignsEnv(step, key) {
   return String(step.env[key] ?? "") !== "";
 }
 
-describe("deploy-static.yml passes the Sentry build environment to every static app", () => {
-  it("builds every app in STATIC_APPS", () => {
-    // Guards the enumeration itself: if an app is renamed or its build step is
-    // restructured, this fails loudly instead of the per-app assertions below
-    // quietly passing over an app they can no longer find.
-    const missing = STATIC_APPS.filter((app) => buildStepFor(app) === null);
-    expect(missing).toEqual([]);
+describe("deploy-static.yml passes the Sentry env to every static app", () => {
+  it("builds and uploads source maps for every app in STATIC_APPS", () => {
+    const missingBuilds = STATIC_APPS.filter((app) => buildStepFor(app) === null);
+    const missingUploads = STATIC_APPS.filter((app) => uploadStepFor(app) === null);
+    expect(missingBuilds).toEqual([]);
+    expect(missingUploads).toEqual([]);
   });
 
-  it.each(STATIC_APPS)("passes the full Sentry env to the %s build", (app) => {
-    const step = buildStepFor(app);
-    expect(step).not.toBeNull();
+  it.each(STATIC_APPS)("passes VITE_SENTRY_DSN to the %s build and SENTRY_* to upload", (app) => {
+    const buildStep = buildStepFor(app);
+    const uploadStep = uploadStepFor(app);
+    expect(buildStep).not.toBeNull();
+    expect(uploadStep).not.toBeNull();
 
-    const absent = REQUIRED_SENTRY_ENV.filter((key) => !assignsEnv(step, key));
-
-    // Named in the failure message on purpose. The defect this guards against
-    // (marketing and rialto-web dark since 2026-04-02, while the 2026-05-18 CI
-    // wiring covered hospitality only) is invisible from the outside: an app
-    // reporting no errors looks exactly like an app with no errors. A bare
-    // "expected true to be false" would not say which app went dark.
-    expect(absent, `${app} build step is missing: ${absent.join(", ")}`).toEqual([]);
+    expect(
+      assignsEnv(buildStep, "VITE_SENTRY_DSN"),
+      `${app} build step is missing VITE_SENTRY_DSN`
+    ).toBe(true);
+    for (const key of ["SENTRY_ORG", "SENTRY_PROJECT", "SENTRY_AUTH_TOKEN"]) {
+      expect(assignsEnv(buildStep, key), `${app} build step should not carry ${key}`).toBe(false);
+      expect(assignsEnv(uploadStep, key), `${app} upload step is missing ${key}`).toBe(true);
+    }
   });
 });
 
@@ -123,16 +116,15 @@ describe("deploy-static.yml routes each static app to its own Sentry project", (
     expect(Object.keys(EXPECTED_SENTRY_ROUTING).sort()).toEqual([...STATIC_APPS].sort());
   });
 
-  it.each(STATIC_APPS)("routes the %s build to its expected DSN and project", (app) => {
-    const step = buildStepFor(app);
-    expect(step).not.toBeNull();
+  it.each(STATIC_APPS)("routes the %s build and upload to its expected DSN and project", (app) => {
+    const buildStep = buildStepFor(app);
+    const uploadStep = uploadStepFor(app);
+    expect(buildStep).not.toBeNull();
+    expect(uploadStep).not.toBeNull();
 
-    const wrong = Object.entries(EXPECTED_SENTRY_ROUTING[app])
-      .map(([key, expected]) => ({ key, expected, actual: envValue(step, key) }))
-      .filter(({ expected, actual }) => actual !== expected)
-      .map(({ key, expected, actual }) => `${key} is ${actual ?? "(unset)"}, expected ${expected}`);
-
-    expect(wrong, `${app} build step: ${wrong.join("; ")}`).toEqual([]);
+    const expected = EXPECTED_SENTRY_ROUTING[app];
+    expect(envValue(buildStep, "VITE_SENTRY_DSN")).toBe(expected.VITE_SENTRY_DSN);
+    expect(envValue(uploadStep, "SENTRY_PROJECT")).toBe(expected.SENTRY_PROJECT);
   });
 });
 
@@ -178,7 +170,7 @@ describe("deploy-static.yml fails closed when VITE_SENTRY_DSN_MBE is absent", ()
 
       const guardIndex = steps.findIndex((step) => runsSecretGuard(step, "VITE_SENTRY_DSN_MBE"));
       const buildIndex = steps.findIndex((step) =>
-        step.run?.includes(`pnpm --dir apps/${app} build`)
+        step.run?.includes(`pnpm build --filter @mbe/${app}`)
       );
 
       expect(guardIndex, `deploy-${app} has no VITE_SENTRY_DSN_MBE guard step`).not.toBe(-1);
@@ -204,13 +196,13 @@ describe("deploy-static.yml fails closed when VITE_SENTRY_DSN_MBE is absent", ()
  */
 const SENTRY_PLUGIN_ENV = ["SENTRY_AUTH_TOKEN", "SENTRY_ORG", "SENTRY_PROJECT"];
 
-describe("turbo.json lets the Sentry plugin env reach the build task", () => {
+describe("turbo.json keeps Sentry upload credentials out of the build task (ADR-077)", () => {
   const turbo = JSON.parse(readFileSync(resolve(ROOT, "turbo.json"), "utf8"));
   const build = turbo.tasks?.build ?? {};
 
-  it.each(SENTRY_PLUGIN_ENV)("passes %s through to the build task", (key) => {
+  it.each(SENTRY_PLUGIN_ENV)("does not pass %s through to the build task", (key) => {
     const reachable = [...(build.passThroughEnv ?? []), ...(turbo.globalPassThroughEnv ?? [])];
-    expect(reachable, `${key} is filtered out of turbo run build`).toContain(key);
+    expect(reachable, `${key} should not reach turbo run build`).not.toContain(key);
   });
 
   it.each(SENTRY_PLUGIN_ENV)("keeps %s out of the build task hash", (key) => {
@@ -249,7 +241,7 @@ describe("deploy-static.yml fails closed when a Sentry upload secret is absent",
     expect(steps, `job deploy-${app} not found`).not.toBeNull();
 
     const buildIndex = steps.findIndex((step) =>
-      step.run?.includes(`pnpm --dir apps/${app} build`)
+      step.run?.includes(`pnpm build --filter @mbe/${app}`)
     );
     expect(buildIndex, `deploy-${app} has no build step`).not.toBe(-1);
 

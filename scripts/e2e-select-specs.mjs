@@ -68,6 +68,7 @@ const EXCLUDED_E2E_FILES = Object.freeze({
     "mid-month-clock.test.ts",
     "workflow-coverage.test.ts",
     "cancelled-message-locator.test.ts",
+    "ui-quality-feedback-mock.test.ts",
     "ui-quality-invite-mock.test.ts",
     "ui-quality-proposal-mock.test.ts",
     "visual.spec.ts",
@@ -266,7 +267,7 @@ const HOSPITALITY_NARROW_RULES = [
   // testIgnored specs/harnesses, visual/journey/responsive configs, build/test helpers, and lint/meta configs (never executed by e2e.yml)
   {
     pattern:
-      /^apps\/hospitality\/(e2e\/(journeys\/|launch-demo\/|screenshots\/|fixtures\/visual\/|fixtures\/floor-plan-detail-visual\.json$|helpers\/visual-capture\.ts$|visual\.spec\.ts$|chat-visual\.spec\.ts$|ui-quality\.capture\.ts$|noise-floor-perturbation\.css$|__rule-fixture__\.ts$|cancelled-message-locator\.test\.ts$|mid-month-clock\.test\.ts$|ui-quality-(invite|proposal)-mock\.test\.ts$|responsive-.*|workflow-coverage\.test\.ts$|fixtures\/.*\.test\.tsx?$)|playwright\.(visual|noise-floor|journey|responsive)\.config\.ts$|scripts\/|src\/test\/|\.claude\/|\.coverage-thresholds\.json$|\.cursorrules$|\.env\.example$|\.gitignore$|eslint\.config\.js$|eslint-suppressions\.json$)/,
+      /^apps\/hospitality\/(e2e\/(journeys\/|launch-demo\/|screenshots\/|fixtures\/visual\/|fixtures\/floor-plan-detail-visual\.json$|helpers\/visual-capture\.ts$|visual\.spec\.ts$|chat-visual\.spec\.ts$|ui-quality\.capture\.ts$|noise-floor-perturbation\.css$|__rule-fixture__\.ts$|cancelled-message-locator\.test\.ts$|mid-month-clock\.test\.ts$|ui-quality-(feedback|invite|proposal)-mock\.test\.ts$|responsive-.*|workflow-coverage\.test\.ts$|fixtures\/.*\.test\.tsx?$)|playwright\.(visual|noise-floor|journey|responsive)\.config\.ts$|scripts\/|src\/test\/|\.claude\/|\.coverage-thresholds\.json$|\.cursorrules$|\.env\.example$|\.gitignore$|eslint\.config\.js$|eslint-suppressions\.json$)/,
     domains: ["core"],
   },
   // Chat constants and timeline utils
