@@ -20,7 +20,11 @@ function isStatus(error: unknown, status: number): boolean {
  * that API: nothing here logs it or sends it to analytics. A failure rejects, and the chat
  * falls back to its tab copy.
  */
-export function createChatRemote(client: ChatConversationsClient, venueId: string): ChatRemote {
+export function createChatRemote(
+  client: ChatConversationsClient,
+  venueId: string,
+  options: { skipAutoLoad?: boolean } = {}
+): ChatRemote {
   const read = async (id: string, before?: number): Promise<Page | null> => {
     try {
       const found = await client.get(id, venueId, {
@@ -47,7 +51,9 @@ export function createChatRemote(client: ChatConversationsClient, venueId: strin
 
   return {
     async load(conversationId) {
-      const id = conversationId ?? (await client.list(venueId, { limit: 1 }))[0]?.id;
+      const id =
+        conversationId ??
+        (options.skipAutoLoad ? undefined : (await client.list(venueId, { limit: 1 }))[0]?.id);
       return id ? read(id) : null;
     },
     loadEarlier: (conversationId, beforePosition) => read(conversationId, beforePosition),
@@ -68,12 +74,14 @@ export function createChatRemote(client: ChatConversationsClient, venueId: strin
 }
 
 /** The stored copy of the signed-in user's chat at the selected venue, or none before a venue is. */
-export function useChatRemote(): ChatRemote | undefined {
+export function useChatRemote(options: { skipAutoLoad?: boolean } = {}): ChatRemote | undefined {
   const api = useApiClient();
   const { selectedVenue } = useVenue();
   const venueId = selectedVenue?.id;
+  const skipAutoLoad = Boolean(options.skipAutoLoad);
   return useMemo(
-    () => (venueId ? createChatRemote(api.chatConversations, venueId) : undefined),
-    [api, venueId]
+    () =>
+      venueId ? createChatRemote(api.chatConversations, venueId, { skipAutoLoad }) : undefined,
+    [api, venueId, skipAutoLoad]
   );
 }

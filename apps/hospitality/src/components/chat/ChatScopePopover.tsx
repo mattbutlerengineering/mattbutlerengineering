@@ -1,0 +1,100 @@
+import { useTranslation } from "react-i18next";
+import { Badge, Button, Text } from "@mattbutlerengineering/rialto";
+import type { AgentAutonomyLevel, AgentAutonomyTaskType } from "@mbe/api-client";
+import { useVenue } from "../../contexts/VenueContext.js";
+import { useAgentAutonomy } from "../../hooks/useAgentAutonomy.js";
+import { useAgentMemoryNotes, useDeleteAgentMemoryNote } from "../../hooks/useAgentMemory.js";
+import styles from "./ChatScopePopover.module.css";
+
+const TASK_TYPES: readonly AgentAutonomyTaskType[] = [
+  "reservations",
+  "availability",
+  "menus",
+  "guests",
+  "settings",
+];
+
+const DEFAULT_LEVEL: AgentAutonomyLevel = "confirm";
+
+export interface ChatScopePopoverProps {
+  /** Called when staff click a deep link (e.g. `/settings#chat-autonomy` or `/settings#chat-memory`). */
+  onOpenSettings: (hash: "#chat-autonomy" | "#chat-memory") => void;
+}
+
+/**
+ * In-chat transparency panel displaying active domain autonomy modes and active venue
+ * memory notes with inline remove and deep links to Settings (#13632).
+ */
+export function ChatScopePopover({ onOpenSettings }: ChatScopePopoverProps) {
+  const { t } = useTranslation();
+  const { selectedVenueId } = useVenue();
+  const { data: settings } = useAgentAutonomy({ venueId: selectedVenueId });
+  const { data: notes = [] } = useAgentMemoryNotes({ venueId: selectedVenueId });
+  const deleteNote = useDeleteAgentMemoryNote();
+
+  return (
+    <div className={styles.root}>
+      <div className={styles.section}>
+        <div className={styles.sectionHeader}>
+          <Text variant="label">{t("chat.scope.autonomyTitle")}</Text>
+          <Button size="sm" variant="ghost" onClick={() => onOpenSettings("#chat-autonomy")}>
+            {t("chat.scope.manage")}
+          </Button>
+        </div>
+        <ul className={styles.list}>
+          {TASK_TYPES.map((taskType) => {
+            const level = settings?.[taskType] ?? DEFAULT_LEVEL;
+            return (
+              <li key={taskType} className={styles.autonomyRow}>
+                <Text variant="caption" color="secondary">
+                  {t(`settings.autonomy.tasks.${taskType}.label`)}
+                </Text>
+                <Badge size="sm" variant={level === "observe" ? "success" : "neutral"}>
+                  {t(`settings.autonomy.levels.${level}`)}
+                </Badge>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      <hr className={styles.divider} />
+
+      <div className={styles.section}>
+        <div className={styles.sectionHeader}>
+          <Text variant="label">{t("chat.scope.memoryTitle")}</Text>
+          <Button size="sm" variant="ghost" onClick={() => onOpenSettings("#chat-memory")}>
+            {t("chat.scope.manage")}
+          </Button>
+        </div>
+        {notes.length === 0 ? (
+          <Text variant="caption" color="secondary">
+            {t("settings.memory.empty")}
+          </Text>
+        ) : (
+          <ul className={styles.list}>
+            {notes.map((note) => (
+              <li key={note.id} className={styles.noteRow}>
+                <Text variant="caption" className={styles.noteText}>
+                  {note.content}
+                </Text>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label={t("chat.scope.removeNote", { note: note.content })}
+                  disabled={deleteNote.isPending || !selectedVenueId}
+                  onClick={() => {
+                    if (!selectedVenueId) return;
+                    void deleteNote.mutateAsync({ venueId: selectedVenueId, id: note.id });
+                  }}
+                >
+                  {t("settings.memory.delete")}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}

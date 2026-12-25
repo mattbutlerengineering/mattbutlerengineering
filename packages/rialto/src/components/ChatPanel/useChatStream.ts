@@ -49,7 +49,14 @@ import { fromRemote, mergeUnsynced, sentStates } from "./remoteConversation.js";
 import { createRemoteSync, type RemoteSync } from "./remoteSync.js";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 
-export type { ChatMessage, ChatMessageElement, ChatSource, FieldDescriptor, PendingAction };
+export type {
+  ChatMessage,
+  ChatMessageElement,
+  ChatSource,
+  FieldDescriptor,
+  PendingAction,
+  PermissionDenial,
+};
 
 import {
   toPendingAction,
@@ -885,6 +892,55 @@ export function useChatStream({
     [streamRequest, t, newUserMessage, setMessages, setEntries, confirmKey, storeSource]
   );
 
+  const steer = useCallback(
+    async (content: string): Promise<void> => {
+      if (!streamingRef.current) {
+        await send(content);
+        return;
+      }
+      // Never abort a confirmed write in flight; queue the note behind it instead.
+      if (ownConfirmRef.current || isConfirmingFromElsewhere(confirmKey, storeSource)) {
+        await send(content);
+        return;
+      }
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+      streamingRef.current = false;
+      setIsStreaming(false);
+      setActiveTool(null);
+      endAgent(false);
+      returnQueued();
+
+      const abandoned = entriesRef.current;
+      if (abandoned.length > 0) setEntries([]);
+      const base = abandoned.reduce(
+        (list, entry) => withNoteOnReply(list, entry.at, abandonNote(entry, t)),
+        messagesRef.current
+      );
+      // Preserve strict user/assistant alternation when aborting before any assistant chunk arrives.
+      const last = base.at(-1);
+      const updatedMessages: ChatMessage[] =
+        last?.role === "user"
+          ? [...base.slice(0, -1), { ...last, content: `${last.content}\n\n${content}` }]
+          : [...base, newUserMessage(content)];
+      setMessages(updatedMessages);
+
+      await streamRequest({ messages: updatedMessages.map(toWireMessage) }, updatedMessages);
+    },
+    [
+      send,
+      confirmKey,
+      storeSource,
+      endAgent,
+      returnQueued,
+      t,
+      newUserMessage,
+      setMessages,
+      setEntries,
+      streamRequest,
+    ]
+  );
+
   const answerPlan = usePlanAnswer(plan, setPlan, send);
 
   /** Follows a confirmed proposal until the server says whether it was written. */
@@ -1105,6 +1161,7 @@ export function useChatStream({
     answerPlan,
     permissionDenials,
     send,
+    steer,
     stop,
     retry,
     isConfirming,

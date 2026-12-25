@@ -53,6 +53,18 @@ vi.mock("../hooks/useTables.js", () => ({ useTables: () => ({ data: undefined })
 vi.mock("../hooks/useRefreshingChatStream.js", () => ({
   useRefreshingChatStream: () => vi.fn(),
 }));
+vi.mock("../hooks/useChatHistory.js", () => ({
+  useChatHistoryPanel: () => ({
+    history: {
+      conversations: [],
+      onOpen: vi.fn(),
+      onNew: vi.fn(),
+      onDelete: vi.fn(),
+    },
+    sessionRevision: 0,
+    skipAutoLoad: false,
+  }),
+}));
 vi.mock("../hooks/use-command-palette.js", () => ({
   useCommandPalette: () => ({ open: false, setOpen: vi.fn(), items: [] }),
 }));

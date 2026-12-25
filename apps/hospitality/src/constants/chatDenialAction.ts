@@ -1,0 +1,55 @@
+import { useCallback } from "react";
+import { useTranslation } from "react-i18next";
+import type { DenialDescription, PermissionDenial } from "@mattbutlerengineering/rialto";
+import { availabilityPath } from "../components/availability/availability-address.js";
+import { chatActionDestination } from "./chatActionDestination.js";
+
+const AVAILABILITY_HUB = availabilityPath({ view: "hub" });
+
+const ROUTE_TARGET_LABELS: Readonly<Record<string, { page: string; labelKey: string }>> = {
+  "/timeline": { page: "timeline", labelKey: "chat.denial.openTimeline" },
+  "/guests": { page: "guests", labelKey: "chat.denial.openGuests" },
+  "/waitlist": { page: "waitlist", labelKey: "chat.denial.openWaitlist" },
+  "/menus": { page: "menus", labelKey: "chat.denial.openMenus" },
+  "/settings": { page: "settings", labelKey: "chat.denial.openSettings" },
+  [AVAILABILITY_HUB]: { page: "availability", labelKey: "chat.denial.openAvailability" },
+};
+
+function matchRoute(path: string | null): string | null {
+  if (!path) return null;
+  const base = path.split("?")[0] ?? "";
+  if (Object.hasOwn(ROUTE_TARGET_LABELS, base)) return base;
+  if (base.startsWith(`${AVAILABILITY_HUB}/`)) return AVAILABILITY_HUB;
+  return null;
+}
+
+/**
+ * Pure mapper turning a `permission_denied` event into an inline recovery action
+ * (direct route link to the manual screen plus 1-tap manager handoff) (#13632).
+ */
+export function describeChatDenial(
+  denial: PermissionDenial,
+  t: (key: string) => string
+): DenialDescription {
+  const destination = chatActionDestination(denial.toolName, {});
+  const matched = matchRoute(destination);
+  const entry = matched ? ROUTE_TARGET_LABELS[matched] : undefined;
+  if (!entry) {
+    return { allowHandoff: true };
+  }
+  return {
+    primaryAction: {
+      label: t(entry.labelKey),
+      target: { page: entry.page },
+    },
+    allowHandoff: true,
+  };
+}
+
+export function useDescribeChatDenial(): (denial: PermissionDenial) => DenialDescription {
+  const { t } = useTranslation();
+  return useCallback(
+    (denial: PermissionDenial) => describeChatDenial(denial, t as (key: string) => string),
+    [t]
+  );
+}

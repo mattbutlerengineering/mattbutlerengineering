@@ -1,4 +1,4 @@
-import { forwardRef, useId, type HTMLAttributes } from "react";
+import { forwardRef, useId, useState, type HTMLAttributes } from "react";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 import { cn } from "../../utils/class-composer";
@@ -25,7 +25,8 @@ export interface PlanPreviewProps extends Omit<HTMLAttributes<HTMLDivElement>, "
    * in progress, the ones after it are next, and `steps.length` means all done.
    */
   progress?: number;
-  onProceed: () => void;
+  /** Called with enabled step ids when staff click Proceed. Backwards-compatible with `() => void`. */
+  onProceed: (selectedStepIds?: string[]) => void;
   onCancel: () => void;
   /** Lets staff change the plan before it starts. Without it the Edit button is left out. */
   onEdit?: () => void;
@@ -60,13 +61,30 @@ export const PlanPreview = forwardRef<HTMLDivElement, PlanPreviewProps>(function
   const { reduced } = useMotionPreset();
   const titleId = useId();
   const heldId = useId();
+  const noneId = useId();
   const started = progress !== undefined;
+  const [excludedIds, setExcludedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const selectedIds = steps.filter((s) => !excludedIds.has(s.id)).map((s) => s.id);
+  const noneSelected = !started && selectedIds.length === 0;
+  const proceedDisabled = Boolean(heldReason) || noneSelected;
   const words: Record<StepState, string> = {
     done: t.planStepDone,
     current: t.planStepCurrent,
     next: t.planStepNext,
   };
   const describedBy = heldReason ? heldId : undefined;
+  const proceedDescribedBy =
+    [heldReason ? heldId : null, noneSelected ? noneId : null].filter(Boolean).join(" ") ||
+    undefined;
+
+  const toggleStep = (id: string) => {
+    setExcludedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   return (
     <div
@@ -83,36 +101,59 @@ export const PlanPreview = forwardRef<HTMLDivElement, PlanPreviewProps>(function
       <ol className={styles.steps}>
         {steps.map((step, index) => {
           const state = started ? stateOf(index, progress) : undefined;
+          const checked = !excludedIds.has(step.id);
           return (
             <li
               key={step.id}
-              className={styles.step}
+              className={cn(styles.step, !started && !checked && styles.stepExcluded)}
               data-state={state}
+              data-selected={!started ? (checked ? "true" : "false") : undefined}
               aria-current={state === "current" ? "step" : undefined}
             >
-              <span className={styles.marker} aria-hidden="true">
-                {state === "done" ? (
-                  <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor">
-                    <path
-                      d="M2.5 6.5l2.5 2.5 4.5-5.5"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                ) : state === "current" ? (
-                  <span className={styles.currentRing} />
-                ) : (
-                  index + 1
-                )}
-              </span>
-              <span
-                className={cn(styles.label, state === "current" && styles.labelCurrent)}
-                data-shimmer={state === "current" ? "true" : undefined}
-              >
-                {step.label}
-              </span>
-              {state && <span className={styles.status}>{words[state]}</span>}
+              {!started ? (
+                <label className={styles.stepToggle}>
+                  <input
+                    type="checkbox"
+                    className={styles.checkbox}
+                    checked={checked}
+                    disabled={Boolean(heldReason)}
+                    onChange={() => toggleStep(step.id)}
+                  />
+                  <span className={styles.label}>{step.label}</span>
+                </label>
+              ) : (
+                <>
+                  <span className={styles.marker} aria-hidden="true">
+                    {state === "done" ? (
+                      <svg
+                        viewBox="0 0 12 12"
+                        width="12"
+                        height="12"
+                        fill="none"
+                        stroke="currentColor"
+                      >
+                        <path
+                          d="M2.5 6.5l2.5 2.5 4.5-5.5"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    ) : state === "current" ? (
+                      <span className={styles.currentRing} />
+                    ) : (
+                      index + 1
+                    )}
+                  </span>
+                  <span
+                    className={cn(styles.label, state === "current" && styles.labelCurrent)}
+                    data-shimmer={state === "current" ? "true" : undefined}
+                  >
+                    {step.label}
+                  </span>
+                  {state && <span className={styles.status}>{words[state]}</span>}
+                </>
+              )}
             </li>
           );
         })}
@@ -122,15 +163,22 @@ export const PlanPreview = forwardRef<HTMLDivElement, PlanPreviewProps>(function
           {heldReason}
         </p>
       )}
+      {noneSelected && (
+        <p id={noneId} className={styles.heldReason}>
+          {t.planNoStepsSelected}
+        </p>
+      )}
       {!started && (
         <div className={styles.actions}>
           <Button
             variant="primary"
-            onClick={onProceed}
-            disabled={Boolean(heldReason)}
-            aria-describedby={describedBy}
+            onClick={() => onProceed(selectedIds)}
+            disabled={proceedDisabled}
+            aria-describedby={proceedDescribedBy}
           >
-            {t.planProceed}
+            {selectedIds.length === steps.length
+              ? t.planProceed
+              : t.planProceedSelected(selectedIds.length, steps.length)}
           </Button>
           {onEdit && (
             <Button

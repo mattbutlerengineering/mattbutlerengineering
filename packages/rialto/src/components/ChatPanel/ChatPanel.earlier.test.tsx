@@ -44,6 +44,7 @@ function hook(over: Partial<UseChatStreamReturn> = {}): UseChatStreamReturn {
     answerPlan: vi.fn(),
     permissionDenials: [],
     send: vi.fn(),
+    steer: vi.fn(),
     stop: vi.fn(),
     retry: vi.fn(),
     reset: vi.fn(),

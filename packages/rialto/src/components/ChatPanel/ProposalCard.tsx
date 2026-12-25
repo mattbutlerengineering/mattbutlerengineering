@@ -8,6 +8,12 @@ import type { ChatRecordRef } from "./types.js";
 import type { FieldDescriptor } from "./useChatStream.js";
 import styles from "./ResourceCards.module.css";
 
+/** Blast-radius callout shown above confirm controls on a ProposalCard. */
+export interface ProposalImpact {
+  level: "internal" | "external";
+  label: string;
+}
+
 export interface ProposalCardProps {
   title: string;
   fields: readonly FieldDescriptor[];
@@ -25,6 +31,8 @@ export interface ProposalCardProps {
   pending?: boolean;
   /** Why the card cannot be answered right now. Disables it, with this text beside the buttons. */
   heldReason?: string;
+  /** Blast-radius indicator rendered above confirm controls (e.g. external guest notification). */
+  impact?: ProposalImpact;
   /** False shows the fields read-only (a single-record action such as reopening); Confirm and Cancel stay. Default true. */
   editable?: boolean;
   /** Edits to start from, keyed by field. Read once, when the card mounts. */
@@ -93,6 +101,7 @@ export const ProposalCard = forwardRef<HTMLElement, ProposalCardProps>(function 
     formError,
     pending = false,
     heldReason,
+    impact,
     editable = true,
     initialEdits,
     onEditsChange,
@@ -104,7 +113,9 @@ export const ProposalCard = forwardRef<HTMLElement, ProposalCardProps>(function 
   const { messages: t } = useRialtoLocale();
   const titleId = useId();
   const heldId = useId();
-  const describedBy = heldReason ? heldId : undefined;
+  const impactId = useId();
+  const describedBy =
+    [heldReason ? heldId : null, impact ? impactId : null].filter(Boolean).join(" ") || undefined;
   const locked = pending || Boolean(heldReason);
   const canHighlight = Boolean(onHighlightRecord && recordRef);
   const [edits, setEdits] = useState<Readonly<Record<string, unknown>>>(() => initialEdits ?? {});
@@ -203,6 +214,18 @@ export const ProposalCard = forwardRef<HTMLElement, ProposalCardProps>(function 
               {message}
             </p>
           ))}
+        </div>
+      )}
+      {impact && (
+        <div
+          id={impactId}
+          className={`${styles.impact} ${impact.level === "external" ? styles.impactExternal : styles.impactInternal}`}
+          data-impact-level={impact.level}
+        >
+          <span className={styles.impactBadge}>
+            {impact.level === "external" ? t.proposalImpactExternal : t.proposalImpactInternal}
+          </span>
+          <span className={styles.impactLabel}>{impact.label}</span>
         </div>
       )}
       {heldReason && (

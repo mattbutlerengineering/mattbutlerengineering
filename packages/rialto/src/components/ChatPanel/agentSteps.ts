@@ -90,10 +90,32 @@ export function usePlanAnswer(
 ) {
   const { messages: t } = useRialtoLocale();
   return useCallback(
-    async (planId: string, answer: "proceed" | "cancel"): Promise<void> => {
+    async (
+      planId: string,
+      answer: "proceed" | "cancel",
+      selectedStepIds?: readonly string[]
+    ): Promise<void> => {
       if (plan?.planId !== planId || plan.status !== "proposed") return;
-      setPlan(answer === "proceed" ? { ...plan, status: "running" } : null);
-      await send(answer === "proceed" ? t.planProceedMessage : t.planCancelMessage);
+      if (answer === "cancel") {
+        setPlan(null);
+        await send(t.planCancelMessage);
+        return;
+      }
+      const selectedSet = selectedStepIds ? new Set(selectedStepIds) : null;
+      const keptSteps = selectedSet
+        ? plan.steps.filter((s) => selectedSet.has(s.id))
+        : [...plan.steps];
+      const skippedSteps = selectedSet ? plan.steps.filter((s) => !selectedSet.has(s.id)) : [];
+      if (keptSteps.length === 0) return;
+      setPlan({ ...plan, steps: keptSteps, status: "running" });
+      const message =
+        skippedSteps.length > 0
+          ? t.planSkippedStepsMessage(
+              keptSteps.map((s) => s.label),
+              skippedSteps.map((s) => s.label)
+            )
+          : t.planProceedMessage;
+      await send(message);
     },
     [plan, setPlan, send, t]
   );

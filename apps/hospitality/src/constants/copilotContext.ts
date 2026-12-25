@@ -4,6 +4,7 @@ import type {
   ActionDescription,
   DomainContext,
   PendingAction,
+  ProposalImpact,
   Starter,
 } from "@mattbutlerengineering/rialto";
 import { useLocation } from "react-router";
@@ -470,8 +471,15 @@ const OPEN_END = { "until reopened": "chat.actions.untilReopened" } as const;
 /** A settings or profile value the change removes (null) is confirmed as this word, never "null". */
 const CLEARED = "chat.actions.cleared";
 
+const IMPACT_KEYS = {
+  sendWinBack: "chat.impact.sendWinBack",
+  notifyWaitlist: "chat.impact.notifyWaitlist",
+  cancelNotifiesGuests: "chat.impact.cancelNotifiesGuests",
+} as const;
+
 type ChatActionKey =
   | `chat.actions.${(typeof ACTION_TITLES)[number]}`
+  | (typeof IMPACT_KEYS)[keyof typeof IMPACT_KEYS]
   | (typeof YES_NO)[keyof typeof YES_NO]
   | (typeof SCOPES)[keyof typeof SCOPES]
   | (typeof OPEN_END)[keyof typeof OPEN_END]
@@ -537,6 +545,20 @@ function valueKey(key: string, value: string): ChatActionKey | undefined {
   return Object.hasOwn(map, value) ? map[value] : undefined;
 }
 
+/** Returns an external blast-radius callout for tools that notify guests directly (#13632). */
+function describeActionImpact(action: PendingAction, t: Translate): ProposalImpact | undefined {
+  if (action.toolName === "send_win_back") {
+    return { level: "external", label: t(IMPACT_KEYS.sendWinBack) };
+  }
+  if (action.toolName === "notify_waitlist_party") {
+    return { level: "external", label: t(IMPACT_KEYS.notifyWaitlist) };
+  }
+  if (action.toolName === "cancel_reservation" && action.toolInput.tellCancelledGuests === true) {
+    return { level: "external", label: t(IMPACT_KEYS.cancelNotifiesGuests) };
+  }
+  return undefined;
+}
+
 /**
  * How the chat's confirm bar presents a pending write: a translated title and
  * labelled values, with a table id shown as the table's name and dates and times
@@ -552,10 +574,12 @@ export function describeChatAction(
   locale?: string
 ): ActionDescription {
   const hasTitle = ACTION_TITLES.includes(action.toolName as (typeof ACTION_TITLES)[number]);
+  const impact = describeActionImpact(action, t);
   return {
     title: hasTitle
       ? t(`chat.actions.${action.toolName}` as ChatActionKey)
       : action.toolName.replace(/_/g, " "),
+    ...(impact ? { impact } : {}),
     // `readAs` and `moveId` are checked by the server, not decided by the Host: they stay in the
     // input that is sent on confirm, and are not shown.
     details: Object.entries(action.toolInput)

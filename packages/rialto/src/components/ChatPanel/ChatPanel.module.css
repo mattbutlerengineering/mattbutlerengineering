@@ -818,3 +818,87 @@
   outline: var(--rialto-focus-ring-width) solid transparent;
   box-shadow: var(--rialto-shadow-focus);
 }
+
+.headerActions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rialto-space-2xs);
+  flex-shrink: 0;
+}
+
+.headerActionButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-default);
+  background: transparent;
+  color: var(--rialto-text-secondary);
+  cursor: pointer;
+  transition:
+    border-color var(--rialto-duration-fast) var(--rialto-ease-precision),
+    color var(--rialto-duration-fast) var(--rialto-ease-precision);
+}
+
+.headerActionButton:hover,
+.headerActionButton[aria-pressed="true"],
+.headerActionButton[aria-expanded="true"] {
+  border-color: var(--rialto-border-strong);
+  color: var(--rialto-text-primary);
+  background: var(--rialto-surface-recessed);
+}
+
+.headerActionButton:focus-visible {
+  outline: var(--rialto-focus-ring-width) solid transparent;
+  box-shadow: var(--rialto-shadow-focus);
+}
+
+@media (pointer: coarse) {
+  .headerActionButton {
+    inline-size: 44px;
+    block-size: 44px;
+  }
+}
+
+.historyView {
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+  padding: var(--rialto-space-md);
+}
+
+.streamActions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rialto-space-2xs);
+  flex-shrink: 0;
+}
+
+.stopIconButton {
+  background: var(--rialto-surface-elevated);
+  color: var(--rialto-text-primary);
+  border: 1px solid var(--rialto-border-strong);
+  padding-inline: var(--rialto-space-xs);
+  min-inline-size: 2.75rem;
+}
+
+.confirmImpact {
+  padding: var(--rialto-space-2xs) var(--rialto-space-xs);
+  border-radius: var(--rialto-radius-sharp);
+  border-inline-start: 3px solid var(--rialto-border-strong);
+  background: var(--rialto-surface-recessed);
+  color: var(--rialto-text-secondary);
+  font-size: var(--rialto-text-xs);
+}
+
+.confirmImpactExternal {
+  border-inline-start-color: var(--rialto-warning);
+  background: color-mix(in srgb, var(--rialto-warning) 10%, var(--rialto-surface-elevated));
+  color: var(--rialto-text-primary);
+}
+
+.confirmImpactExternal strong {
+  color: var(--rialto-warning);
+}

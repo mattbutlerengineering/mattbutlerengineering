@@ -198,6 +198,14 @@ export function ChatPanelPage() {
             suggestions={STARTERS}
             describeAction={describeAction}
             describeTool={describeTool}
+            agentScope={{
+              title: "Scope & memory",
+              content: (
+                <Text variant="caption" color="secondary">
+                  Reservations: Confirm · Venue memory: 2 active notes
+                </Text>
+              ),
+            }}
           />
         </div>
       </Section>

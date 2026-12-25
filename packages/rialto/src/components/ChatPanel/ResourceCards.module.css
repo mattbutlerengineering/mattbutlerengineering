@@ -53,6 +53,45 @@
   overflow-wrap: anywhere;
 }
 
+/* Blast-radius callout shown above confirm controls. Uses --rialto-warning (5.58:1 light / 7.69:1 dark) instead of --rialto-accent. */
+.impact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rialto-space-xs);
+  padding: var(--rialto-space-xs) var(--rialto-space-sm);
+  border-radius: var(--rialto-radius-default);
+  font-size: var(--rialto-text-xs);
+  line-height: var(--rialto-leading-normal);
+}
+
+.impactInternal {
+  background: var(--rialto-surface-recessed);
+  border-inline-start: 3px solid var(--rialto-border-strong);
+  color: var(--rialto-text-secondary);
+}
+
+.impactExternal {
+  background: color-mix(in srgb, var(--rialto-warning) 10%, var(--rialto-surface-elevated));
+  border-inline-start: 3px solid var(--rialto-warning);
+  color: var(--rialto-text-primary);
+}
+
+.impactBadge {
+  font-weight: var(--rialto-weight-medium);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.impactExternal .impactBadge {
+  color: var(--rialto-warning);
+}
+
+.impactLabel {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
 /* Why the card's controls are disabled, in text beside them (ADR-044). */
 .heldReason {
   margin: 0;

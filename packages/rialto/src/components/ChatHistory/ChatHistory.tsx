@@ -65,6 +65,8 @@ export interface ChatHistoryProps extends HTMLAttributes<HTMLElement> {
   onRetry?: () => void;
   /** The moment relative times are measured from. Defaults to when the list mounted. */
   now?: Date | number;
+  /** When false, omits the internal `role="status"` live region (e.g. inside ChatPanel). Default true. */
+  announce?: boolean;
 }
 
 interface Row extends ChatHistoryConversation {
@@ -183,6 +185,7 @@ export const ChatHistory = forwardRef<HTMLElement, ChatHistoryProps>(function Ch
     state = "ready",
     onRetry,
     now,
+    announce: announceEnabled = true,
     className,
     ...rest
   },
@@ -384,7 +387,7 @@ export const ChatHistory = forwardRef<HTMLElement, ChatHistoryProps>(function Ch
           }}
         />
       )}
-      {showSearch && (
+      {showSearch && announceEnabled && (
         <div role="status" aria-live="polite" className={styles.live}>
           {announce}
         </div>

@@ -112,13 +112,17 @@ export function ChatHistoryPage() {
         </div>
         <div className={styles.cardFrame}>
           <ChatHistory
-            aria-label="Chat history, empty"
             conversations={[]}
             onOpen={() => {}}
             onNew={() => {}}
             onDelete={() => {}}
+            aria-label="Chat history, empty"
           />
         </div>
+        <Text variant="body" color="secondary">
+          Pass <code>announce=&#123;false&#125;</code> when embedding inside a host such as{" "}
+          <code>ChatPanel</code> that already owns a single live region.
+        </Text>
       </Section>
 
       <Section title="Usage">

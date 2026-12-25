@@ -57,6 +57,10 @@ export function PlanPreviewPage() {
       description="The steps of a multi-step action, shown before it starts, with Proceed, Edit and Cancel. Once staff proceed it shows what is done, in progress and next."
     >
       <Section title="Before it starts">
+        <Text variant="body" color="secondary">
+          Staff can toggle individual steps off before clicking Proceed; the enabled step ids are
+          passed to <code>onProceed(selectedStepIds)</code>.
+        </Text>
         <div className={styles.cardFrame}>
           <PlanPreview steps={STEPS} onProceed={noop} onEdit={noop} onCancel={noop} />
         </div>

@@ -168,6 +168,38 @@
   }
 }
 
+.stepToggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--rialto-space-sm);
+  min-inline-size: 0;
+  min-block-size: 28px;
+  cursor: pointer;
+}
+
+.checkbox {
+  flex-shrink: 0;
+  inline-size: 16px;
+  block-size: 16px;
+  accent-color: var(--rialto-plum);
+  cursor: pointer;
+}
+
+.checkbox:focus-visible {
+  outline: var(--rialto-focus-ring-width) solid transparent;
+  box-shadow: var(--rialto-shadow-focus);
+}
+
+.checkbox:disabled {
+  cursor: not-allowed;
+}
+
+.stepExcluded .label {
+  color: var(--rialto-text-tertiary);
+  text-decoration: line-through;
+}
+
 .step[data-state="done"] .label {
   color: var(--rialto-text-secondary);
 }

@@ -22,6 +22,7 @@ export function toWireMessage(m: ChatMessage): { role: ChatMessage["role"]; cont
   return { role: m.role, content: m.note ? `${m.content}\n\n${m.note}` : m.content };
 }
 
+/** Describes a tool call refused by server-side authorization during a chat stream. */
 export interface PermissionDenial {
   toolName: string;
   reason: string;
@@ -313,11 +314,17 @@ export interface UseChatStreamReturn {
   activity: ActivityStep[];
   /** The plan the agent proposed and has not been dropped, if any. */
   plan: PlanState | null;
-  /** Answers the plan: Proceed runs it, Cancel drops it. Either is sent as the next user turn. */
-  answerPlan: (planId: string, answer: "proceed" | "cancel") => Promise<void>;
+  /** Answers the plan: Proceed runs it (optionally with only `selectedStepIds`), Cancel drops it. */
+  answerPlan: (
+    planId: string,
+    answer: "proceed" | "cancel",
+    selectedStepIds?: readonly string[]
+  ) => Promise<void>;
   /** Tool calls the server refused during the current request. */
   permissionDenials: PermissionDenial[];
   send: (content: string) => Promise<void>;
+  /** Cleanly aborts an in-flight stream (never a confirmed write) and immediately sends steering context. */
+  steer: (content: string) => Promise<void>;
   stop: () => void;
   retry: () => Promise<void>;
   /** True while a confirmed write on this conversation awaits its report; New chat waits. */

@@ -715,3 +715,60 @@ describe("buildChatStarters (#13631)", () => {
     expect(starters[1]?.description).toBe("chat.starterDescriptions.waitlistNext");
   });
 });
+
+describe("describeChatAction blast-radius impact (#13632)", () => {
+  const t = (key: string) => `t:${key}`;
+
+  it("tags send_win_back and notify_waitlist_party as external guest-facing actions", () => {
+    expect(
+      describeChatAction(
+        { actionId: "a1", toolName: "send_win_back", toolInput: {} },
+        t,
+        () => undefined
+      ).impact
+    ).toEqual({
+      level: "external",
+      label: "t:chat.impact.sendWinBack",
+    });
+
+    expect(
+      describeChatAction(
+        { actionId: "a2", toolName: "notify_waitlist_party", toolInput: {} },
+        t,
+        () => undefined
+      ).impact
+    ).toEqual({
+      level: "external",
+      label: "t:chat.impact.notifyWaitlist",
+    });
+  });
+
+  it("tags cancel_reservation as external only when tellCancelledGuests is true", () => {
+    expect(
+      describeChatAction(
+        {
+          actionId: "a3",
+          toolName: "cancel_reservation",
+          toolInput: { tellCancelledGuests: true },
+        },
+        t,
+        () => undefined
+      ).impact
+    ).toEqual({
+      level: "external",
+      label: "t:chat.impact.cancelNotifiesGuests",
+    });
+
+    expect(
+      describeChatAction(
+        {
+          actionId: "a4",
+          toolName: "cancel_reservation",
+          toolInput: { tellCancelledGuests: false },
+        },
+        t,
+        () => undefined
+      ).impact
+    ).toBeUndefined();
+  });
+});

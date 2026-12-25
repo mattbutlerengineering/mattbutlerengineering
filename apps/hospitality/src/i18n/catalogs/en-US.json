@@ -2462,6 +2462,26 @@
         "waitlistEntry": "Waitlist {{id}}"
       }
     },
+    "impact": {
+      "sendWinBack": "Sends message to guest",
+      "notifyWaitlist": "Sends alert to waiting party",
+      "cancelNotifiesGuests": "Notifies cancelled guests"
+    },
+    "denial": {
+      "openTimeline": "Open Timeline",
+      "openGuests": "Open Guests",
+      "openWaitlist": "Open Waitlist",
+      "openMenus": "Open Menus",
+      "openSettings": "Open Settings",
+      "openAvailability": "Open Availability"
+    },
+    "scope": {
+      "label": "Agent scope & memory",
+      "autonomyTitle": "Autonomy modes",
+      "memoryTitle": "Venue memory",
+      "manage": "Manage",
+      "removeNote": "Delete memory note: {{note}}"
+    },
     "actions": {
       "create_reservation": "Book a reservation",
       "modify_reservation": "Change a reservation",
