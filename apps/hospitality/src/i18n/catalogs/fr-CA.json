@@ -2183,6 +2183,20 @@
     "loading": "Chargement de l’établissement...",
     "tagline": "Réservez votre table en ligne",
     "poweredBy": "Propulsé par {{brand}}",
+    "checkout": {
+      "documentTitle": "Compléter le dépôt — Hospitality",
+      "venueDocumentTitle": "Compléter le dépôt — {{venue}}",
+      "heading": "Complétez votre dépôt pour confirmer cette table",
+      "summaryTitle": "Réservation retenue",
+      "missingLinkHeading": "Lien de paiement incomplet",
+      "missingLinkDescription": "Il manque les détails de votre réservation retenue ou de votre session dans ce lien. Retournez à la page de réservation pour recommencer.",
+      "expiredHeading": "La réservation retenue a expiré",
+      "expiredDescription": "Nous ne trouvons plus de réservation retenue active pour ce lien. Choisissez une nouvelle heure sur la page de réservation.",
+      "unavailableHeading": "Dépôt en ligne indisponible",
+      "unavailableDescription": "Le paiement du dépôt en ligne est indisponible pour le moment. Retournez à la page de réservation ou contactez l’établissement.",
+      "unavailableCall": "Le paiement du dépôt en ligne est indisponible pour le moment. Appelez le {{phone}} pour confirmer votre table.",
+      "backToBooking": "Retour à la page de réservation"
+    },
     "floorPlanHeading": "Plan de salle",
     "floorPlanLabel": "Disposition de la salle",
     "floorPlanSummary_one": "{{count}} table dans la salle",
@@ -2808,6 +2822,7 @@
       "update_guest": "Modifier un client",
       "add_guest_note": "Ajouter une note du personnel",
       "send_win_back": "Inviter un client à revenir",
+      "send_recovery_reply": "Enregistrer une réponse de récupération",
       "add_to_waitlist": "Ajouter à la liste d'attente",
       "notify_waitlist_party": "Avertir un groupe que sa table est prête",
       "seat_waitlist_party": "Placer un groupe en attente",
@@ -2885,7 +2900,10 @@
         "type": "Type",
         "cuisines": "Cuisines",
         "website": "Site web",
-        "party": "Groupe"
+        "party": "Groupe",
+        "recoveryCaseId": "Dossier de récupération",
+        "replyText": "Réponse",
+        "refundDeposit": "Libérer le dépôt retenu"
       },
       "yesNo": {
         "yes": "Oui",
@@ -5372,6 +5390,54 @@
       "action": "Ouvrir la Chronologie"
     }
   },
+  "recovery": {
+    "title": "Bureau de récupération",
+    "listLabel": "Dossiers de récupération",
+    "loadError": "Impossible de charger les dossiers de récupération.",
+    "rating": "{{rating}} sur 5",
+    "waitDelta": "{{minutes}} min de retard",
+    "status": {
+      "OPEN": "Ouvert",
+      "DRAFTED": "Brouillon prêt",
+      "RESOLVED": "Résolu",
+      "DISMISSED": "Écarté"
+    },
+    "filter": {
+      "all": "Tous",
+      "open": "Ouverts",
+      "drafted": "Brouillons"
+    },
+    "empty": {
+      "heading": "Aucun dossier à récupérer",
+      "description": "Les mauvaises notes et les soirées signalées arrivent ici pour que vous en fassiez le suivi.",
+      "filtered": "Aucun dossier ne correspond à ce filtre."
+    },
+    "draft": {
+      "opening": "Merci de nous avoir parlé de votre visite; nous sommes désolés qu'elle n'ait pas été à la hauteur.",
+      "late": "Nous vous avons installé {{minutes}} minutes après l'heure de votre réservation, et ce n'est pas l'accueil que nous voulons vous offrir.",
+      "closing": "Nous serions ravis de nous reprendre lors de votre prochaine visite."
+    },
+    "drawer": {
+      "title": "Dossier de récupération",
+      "feedback": "Commentaires du client",
+      "reservationEvents": "Événements de la réservation",
+      "tableEvents": "Événements de la table",
+      "tableChange": "{{from}} à {{to}}",
+      "waitlist": "Liste d'attente",
+      "waitlistEntry": "Groupe de {{size}}, {{status}}",
+      "deposit": "Dépôt",
+      "depositState": "Dépôt de {{amount}}, {{status}}",
+      "savedReply": "Réponse enregistrée",
+      "draftReply": "Rédiger une réponse",
+      "resolve": "Marquer comme résolu",
+      "dismiss": "Écarter",
+      "back": "Retour",
+      "confirmDraft": "Confirmer le brouillon",
+      "replyPreview": "Aperçu de la réponse",
+      "replyHint": "Modifiez le texte. Rien n'est enregistré avant votre confirmation.",
+      "updateError": "Impossible de mettre à jour ce dossier."
+    }
+  },
   "night": {
     "title": "La soirée en chiffres",
     "description": "Le déroulement du service, sur un seul écran",
@@ -5386,6 +5452,10 @@
     "tableTurns": "Rotations de table",
     "noShows": "Absences",
     "turnedAway": "Clients refusés",
+    "satisfaction": {
+      "averageRating": "Note moyenne des clients",
+      "openCases": "Dossiers de récupération ouverts"
+    },
     "attribution": {
       "title": "Canaux de réservation et revenus directs",
       "directCovers": "Couverts directs",

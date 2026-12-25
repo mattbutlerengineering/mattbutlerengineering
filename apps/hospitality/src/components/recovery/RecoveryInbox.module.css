@@ -1,0 +1,35 @@
+.toolbar {
+  margin-block-end: var(--rialto-space-md);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-sm);
+}
+
+/* The whole row is one 44px+ target; content wraps rather than clipping at 375px. */
+.row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--rialto-space-xs);
+  inline-size: 100%;
+  min-block-size: 44px;
+  text-align: start;
+  white-space: normal;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rialto-space-sm);
+}
+
+.banner {
+  margin-block: var(--rialto-space-md);
+}

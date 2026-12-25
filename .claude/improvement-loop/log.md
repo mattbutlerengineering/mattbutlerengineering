@@ -1,51 +1,3 @@
-## 2026-12-05 — mbe-learning-loop (2nd fire)
-
-**Sensors:** 19/19 available (status: 1 regression)
-**Regressions:** 1 detected — `queueEfficiency.review_coverage_trend`: 0.763 → 0.676 (-0.087, medium). Duplicate of already-open #10536 (same sensor+metric; its root-cause fix #10564 is already merged to main, and #10536 is labelled `blocked` pending verification by the next _optimize-implement-queue_ run, not this routine). Per the skill's own dedup rule, filed no new issue. Per fix-protocol §1, this finding was not "in context" for a fresh fix this fire — the fixable root cause was already landed by a different session, and the only remaining acceptance criterion (recovery ≥ 0.583) is already satisfied by the current reading (0.676); further decline is a day-over-day trend-window signal with no new code-level cause surfaced this fire. No fix PR opened; no action taken on #10536 itself.
-**Fix PRs opened:** 0. **Issues filed:** 0.
-**Verifications:** 3 checked (48h window) — 1 verified (#10969 `fix(agent): upstreamStatus misses a 429 wrapped in AI_RetryError`, CI pass rate 100% 10/10 on main), 0 failed/reopened, 2 skipped (#10999 only 2 CI runs since fix — too few to judge; #10945 Sentry verification unavailable, MCP auth expired, #983).
-**AI issue feedback:** 8 categories refreshed — ci-fix 96 total/3% rejected, feature 55/0%, meta-improvement 27/0%, sentry 2/50% (budget held at 1), dependencies 1/0%, audit 18/0%, acmm 1/0%. No category crossed the >40% halving line this fire beyond sentry's existing halving.
-**Sentry triage:** skipped — `mcp__sentry__whoami` still answers "Authorization Expired"; needs human re-authorization, tracked via #983.
-**Skill proposals:** n/a — Saturday; weekly session-log analysis runs Fridays.
-**Threshold notes:** auto-tuner (inside `verify-fixes.mjs`) found no adjustments needed. 30-day fix-effectiveness over non-skip verifications: 23/33 ≈ 70%, above the 50% floor. Feedback-derived rejection rates are all ≤5% except `sentry` (n=2, too small to be meaningful), well below the 30% loosen-trigger — no threshold changes recommended.
-
-## 2026-12-06 — mbe-evening
-
-### Metrics
-
-| Metric                                       | Value                                                                 | Status                            |
-| -------------------------------------------- | --------------------------------------------------------------------- | --------------------------------- |
-| Created (7d, audit+ci-fix)                   | 41                                                                    | -                                 |
-| Closed (7d, audit+ci-fix)                    | 36                                                                    | -                                 |
-| Closure Rate                                 | 87.8%                                                                 | Green (>80%)                      |
-| Time-to-Close (mean)                         | ~101.8h                                                               | Red (>72h) — see Patterns         |
-| Agent Success (merged/claimed, 7d telemetry) | 92/95 = 96.8%                                                         | Green (>70%)                      |
-| CI Pass (main, last 20 push runs)            | 19/20 = 95.0%                                                         | borderline (at the 95% line)      |
-| Queue (open `ready`)                         | 10                                                                    | Yellow (5-10)                     |
-| Stale (`ready`, by issue age >7d)            | 2 (#9834, #9704 — both precondition-gated by design, not neglected)   | contextual                        |
-| Blocked (`agent-failed`)                     | 0                                                                     | Green                             |
-| Skipped (`agent-skip`)                       | 0                                                                     | Green                             |
-| 7d Spend (attributed, `mbe agent run`)       | $0.37 (1 session)                                                     | Green                             |
-| Queue workers (7d, implement-queue)          | 14 sessions, 1,866,921 tokens, cost unknown (80 rows lack `cost_usd`) | n/a — not estimated, per the rule |
-| Reverts (7d)                                 | 0                                                                     | Green                             |
-| Meta-improvement backlog                     | 377 total, 4 open                                                     | Green                             |
-
-### Patterns
-
-- This evening's implement-queue iteration claimed 2 issues via the `promote` hook (all 10 standing `ready` issues were non-actionable: 6 are a dependency chain blocked on open #11015→#11013/#11014 "chat resources as generative UI", and 3 — #10536, #9834, #9704 — carry explicit human/precondition holds). #11038 (hospitality walk-in focus a11y) merged clean, reviewed 9/10. #11033 (chat-probe empty-reply regression) was flagged twice by the Owner's own review over a write-duplication risk the first fix missed; retry exhausted per policy, now `needs-review` and left for a human — the Owner is actively reviewing PRs in this repo in near-real-time tonight.
-- Time-to-close is pulled red almost entirely by long-lived precondition-gated issues (#9834 waiting on a 28-run green-CI streak, #9704 on a 14-day post-cutover window, #10536 needing manual root-cause review), not by agent throughput: telemetry shows 92 of 95 issues claimed this week were merged, most same-day.
-- CI pass rate on main sits exactly at the 95% threshold (1 red run in the last 20 push runs this week) — worth a glance, not yet a pattern.
-- #10536 (`queueEfficiency.review_coverage_trend` regression) is still open and `blocked`; per 2026-12-05's log entries its root-cause fix (#10564) already merged and the metric already recovered above baseline — this is the next `optimize-implement-queue` run's to verify and close if still true.
-
-### Recommendations
-
-- No new meta-improvement issue: nothing here is a fresh 3+ day pattern — #10536 is already tracked and awaiting the next optimize-implement-queue verification pass.
-- Nothing to auto-retry (`agent-failed` count is 0).
-
-### Skipped Issues
-
-0 skipped after max retries.
-
 ## 2026-12-06
 
 **queueEfficiency:** composite 0.933 (baseline n/a) — healthy
@@ -1395,3 +1347,16 @@ unjudged this week. Nothing filed, no streak fix PR, no dedupe lookups needed.
 **#13888 — follow-up, held.** The merge landed while a comment-only correction to #13884 was being prepared, so the push was rejected (`cannot lock ref`, the deleted head branch), which is how the merge was noticed. Per § 3's `closed true` route the correction went to `fix/mbe-weekly-improve-auto-label-e2big-followup` off `origin/main` and opened as #13888, `needs-review`, carrying the bisected boundary and dropping the moving denominator from both comments. No executable line differs from what merged.
 
 No blockers. This session merged nothing itself.
+
+## 2026-12-25 — mbe-learning-loop (3rd fire)
+
+**Sensors:** 19/20 available. Status: Healthy. `queueEfficiency` failed — `gh` REST fallback has no `GITHUB_TOKEN`/`GH_TOKEN` to use once GraphQL is refused (known gotcha, not a regression).
+**Sentry triage:** skipped — `mcp__sentry__whoami` still refuses with "Authorization Expired"; needs human re-auth, not actionable unattended.
+**Regressions:** 0 detected, 0 issues created, 0 fix PRs opened (nothing for the fix-protocol to root-cause this fire).
+**Verifications:** 5 checked (48h window), 0 verified, 0 failed/reopened, 5 skipped — #13900 (no CI runs to verify against), #13883 and #13866 (single already-recovered CI incidents), #13876 (no matching verifier for `nightly-compliance` labels), #13870 (ACMM snapshot predates the fix, too soon to judge).
+**AI issue feedback:** 8 categories collected, 0 over the 40%-rejected threshold (meta-improvement highest at 8%); all budgets stay at default 3.
+**Skill proposals:** 0 — today is the Friday session-log day, but `.claude/session-logs/` holds only 1 entry (today's own), short of the 3-session pattern floor.
+**Threshold notes:** embedded auto-tuner applied 2 headroom adjustments (`bug` 0.913→0.943, `ci-fix` 1.357→1.387). Fix-effectiveness over the last 30d of `verifications.jsonl` is 89.3% (67 verified / 8 reopened of 75 judged, 49 skipped of 124 total) — above the 50% floor. False-positive proxy (AI issue feedback rejection rates) tops out at 8% — well under the 30% loosen threshold. No further tuning indicated.
+**Prior fires today:** two earlier persists already landed — `352c28e` (04:04 UTC, metrics-data branch) and `95d2a18`/[#13882](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13882) (17:04 UTC). This fire is the scheduled 11am PT cron run; its own log entry above is this one.
+
+No blockers. This session opened no PR and merged nothing itself.
