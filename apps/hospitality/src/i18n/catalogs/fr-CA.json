@@ -2448,6 +2448,49 @@
     "notFoundHeading": "Invitation introuvable",
     "notFoundDescription": "Vérifiez le lien que vous avez reçu ou demandez à la personne qui vous a invité de vous le renvoyer."
   },
+  "publicFeedback": {
+    "documentTitle": "Partagez votre visite — Hospitalité",
+    "venueDocumentTitle": "Votre visite chez {{venue}}",
+    "loading": "Chargement du formulaire d'avis...",
+    "visitDate": "Visite du {{date}}",
+    "ratingHeading": "Comment s'est passée votre visite ?",
+    "ratingOption_one": "{{count}} étoile",
+    "ratingOption_many": "{{count}} d'étoiles",
+    "ratingOption_other": "{{count}} étoiles",
+    "ratingRequired": "Choisissez une note de 1 à 5 avant d'envoyer.",
+    "tagsHeading": "Qu'est-ce qui a retenu votre attention ?",
+    "tags": {
+      "food": "Nourriture",
+      "service": "Accueil et service",
+      "atmosphere": "Ambiance",
+      "value": "Rapport qualité-prix",
+      "pacing": "Rythme",
+      "drinks": "Boissons"
+    },
+    "commentLabel": "Message pour l'équipe",
+    "commentPlaceholder": "Dites-nous ce qui a rendu votre visite mémorable ou ce que nous pouvons améliorer.",
+    "commentHint": "Partagé uniquement avec l'équipe de l'établissement.",
+    "commentTooLong": "Limitez votre message à {{max}} caractères.",
+    "submit": "Envoyer l'avis",
+    "submitting": "Envoi en cours...",
+    "submitError": "Nous n'avons pas pu enregistrer votre avis. Vérifiez votre connexion et réessayez.",
+    "linkUnavailable": "Ce lien d'avis n'est plus actif.",
+    "positiveHeading": "Merci pour votre visite",
+    "positiveDescription": "Nous sommes ravis que vous ayez aimé {{venue}}. Au plaisir de vous revoir bientôt.",
+    "bookAgain": "Réserver à nouveau",
+    "regularsHeading": "Rejoignez le Club des habitués",
+    "regularsDescription": "Demandez à l'équipe d'accueil de {{venue}} lors de votre prochaine visite une invitation pour un accès prioritaire aux meilleures tables.",
+    "privateHeading": "Merci de nous en avoir informés",
+    "privateDescription": "Votre message a été transmis en privé au gérant de {{venue}} pour un suivi. Il ne sera pas publié.",
+    "alreadyHeading": "Avis déjà reçu",
+    "alreadyDescription": "Merci d'avoir partagé votre avis sur {{venue}}. Vous avez déjà répondu pour cette visite.",
+    "expiredHeading": "Ce lien d'avis a expiré",
+    "expiredDescription": "Les liens d'avis restent ouverts pendant 30 jours après votre visite. Vous pouvez toujours contacter l'établissement directement.",
+    "invalidHeading": "Lien d'avis introuvable",
+    "invalidDescription": "Vérifiez le lien reçu par courriel ou contactez l'établissement pour laisser un message.",
+    "errorHeading": "Une erreur s'est produite",
+    "errorDescription": "Nous n'avons pas pu charger cette page d'avis. Vérifiez votre connexion et réessayez."
+  },
   "offlineBanner": {
     "cached": "Affichage des données en cache de la dernière synchronisation",
     "cachedWithTime": "Affichage des données en cache de la dernière synchronisation — dernière synchronisation : {{time}}"
@@ -5242,7 +5285,8 @@
       "regulars_club": "Club des habitués",
       "event_proposal": "Proposition d'événement",
       "staff": "Personnel et sans réservation",
-      "group_overflow": "Débordement d’établissement frère"
+      "group_overflow": "Débordement d’établissement frère",
+      "post_visit": "Avis après visite"
     },
     "empty": {
       "heading": "Aucune table n'a été servie le {{date}}.",
@@ -6410,6 +6454,7 @@
     "guestAddFailed": "Invité non ajouté",
     "inviteReplied": "Réponse envoyée",
     "inviteNotReplied": "Réponse non envoyée",
+    "feedbackNotSent": "Avis non envoyé",
     "depositConfirming": "Dépôt en cours",
     "settingsSaveFailed": "Impossible d'enregistrer vos paramètres",
     "formCheck": "Vérifiez le formulaire"

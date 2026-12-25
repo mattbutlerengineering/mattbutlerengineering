@@ -18,6 +18,7 @@ const OUTSIDE_DASHBOARD_LAYOUT = new Set([
   "pages/ManageSlotAlertPage.module.css",
   "pages/ProposalPage.module.css",
   "pages/PublicBookingPage.module.css",
+  "pages/PublicFeedbackPage.module.css",
   "pages/PublicMenu.module.css",
   "pages/SignOutPage.module.css",
 ]);

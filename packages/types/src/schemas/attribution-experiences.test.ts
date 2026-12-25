@@ -26,6 +26,7 @@ describe("ReservationSourceSchema (#12879)", () => {
       "regulars_club",
       "event_proposal",
       "group_overflow",
+      "post_visit",
       "staff",
     ]);
     for (const source of RESERVATION_SOURCES) {
@@ -45,6 +46,7 @@ describe("ReservationSourceSchema (#12879)", () => {
       "qr",
       "win_back",
       "group_overflow",
+      "post_visit",
     ]);
     for (const source of PUBLIC_RESERVATION_SOURCES) {
       expect(PublicReservationSourceSchema.parse(source)).toBe(source);
