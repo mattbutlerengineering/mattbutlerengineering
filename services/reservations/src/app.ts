@@ -63,6 +63,7 @@ import { stripeWebhookRoutes, setStripeWebhookLogger } from "./routes/stripe-web
 import { waitlistRoutes } from "./routes/waitlist.js";
 import { timeWaitlistRoutes } from "./routes/time-waitlist.js";
 import { publicUnsubscribeRoutes } from "./routes/public-unsubscribe.js";
+import { publicFeedbackRoutes } from "./routes/public-feedback.js";
 import { briefingRoutes } from "./routes/briefing.js";
 import { bookingMetricsRoutes } from "./routes/booking-metrics.js";
 import { reservationEventRoutes } from "./routes/reservation-events.js";
@@ -746,6 +747,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   await fastify.register(publicProposalRoutes);
   await fastify.register(modifyReservationRoutes);
   await fastify.register(publicUnsubscribeRoutes);
+  await fastify.register(publicFeedbackRoutes);
 
   // Deposit routes
   await fastify.register(depositRoutes, { prefix: "/api/v1/deposits" });
