@@ -66,8 +66,9 @@ describe("mbe-ui-studio routine", () => {
 
   it("rebuilds before measuring bundle size", () => {
     const size = prompt.indexOf("pnpm size:check");
-    const build = prompt.lastIndexOf("pnpm build --filter @mbe/hospitality...", size);
+    const build = prompt.lastIndexOf("`pnpm build`", size);
     expect(build).toBeGreaterThan(prompt.indexOf("(8) Gates"));
+    expect(prompt.slice(build, size)).not.toContain("--filter");
   });
 
   it("posts a heartbeat on every fire", () => {
