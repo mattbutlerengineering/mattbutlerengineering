@@ -1646,6 +1646,39 @@
     "requestSha256": "6b5305752fe78ed9b9cdfeccfa45da8325ad543e0c3ed187bba3e51e16aaaf25",
     "responseSha256": "6bcad8ee08181981c6504add14851b5b29c6f2f58e5267f0b9f7f4fb5f801fee"
   },
+  "groupRecognitionEndpoints.get": {
+    "method": "GET",
+    "url": "/public/v1/reservations/manage/group-recognition",
+    "request": {
+      "querystring": ["token"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "c800ff4f5e396607fc4965db4008d3bb31c3ecc09c4b170f508e0426e26efba5",
+    "responseSha256": "23901ad4c77ee0b5832233d95057bdc713b3886524ca12f6d4214f8ed3b563dc"
+  },
+  "groupRecognitionEndpoints.enable": {
+    "method": "POST",
+    "url": "/public/v1/reservations/manage/group-recognition",
+    "request": {
+      "querystring": ["token"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "c800ff4f5e396607fc4965db4008d3bb31c3ecc09c4b170f508e0426e26efba5",
+    "responseSha256": "6e615ef5129d2b8bb6644e02ad6a42518c8e0c78ef2afc7d20731e2a7dec3159"
+  },
+  "groupRecognitionEndpoints.revoke": {
+    "method": "DELETE",
+    "url": "/public/v1/reservations/manage/group-recognition",
+    "request": {
+      "querystring": ["token"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "c800ff4f5e396607fc4965db4008d3bb31c3ecc09c4b170f508e0426e26efba5",
+    "responseSha256": "49ddb84ad4db566bc6c1cb02701c954ab13b6ea6fcf13b4fdb0d25e24d43ba6d"
+  },
   "reservationsEndpoints.list": {
     "method": "GET",
     "url": "/api/v1/reservations",

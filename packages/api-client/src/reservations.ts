@@ -20,12 +20,14 @@ import type {
   TimeUpgradeEligibility,
   GuestFeedbackContext,
   GuestFeedbackSubmit,
+  GroupGuestConsentStatus,
 } from "@mbe/types";
 import {
   ReservationSchema,
   ReservationStatusSchema,
   VenueThemeSchema,
   ManageReservationLookupSchema,
+  groupRecognitionEndpoints,
   timeUpgradeEndpoints,
   autopilotProposalsEndpoints,
   endOfServiceEndpoints,
@@ -561,6 +563,39 @@ export class ReservationsClient {
       z.object({ data: managedInviteSummarySchema })
     );
     return response.data;
+  }
+
+  /** Opt-in cross-venue group recognition consent status for this reservation (#13703). */
+  async getManagedGroupRecognition(token: string): Promise<GroupGuestConsentStatus> {
+    return (
+      await this.client.call(
+        groupRecognitionEndpoints.get,
+        { query: {} },
+        { headers: { Authorization: `Bearer ${token}` } }
+      )
+    ).data;
+  }
+
+  /** Explicitly opt in to cross-venue Regulars Club and dietary recognition (#13703). */
+  async enableManagedGroupRecognition(token: string): Promise<GroupGuestConsentStatus> {
+    return (
+      await this.client.call(
+        groupRecognitionEndpoints.enable,
+        { query: {} },
+        { headers: { Authorization: `Bearer ${token}` } }
+      )
+    ).data;
+  }
+
+  /** Revoke cross-venue group recognition consent in 1 tap (#13703). */
+  async revokeManagedGroupRecognition(token: string): Promise<GroupGuestConsentStatus> {
+    return (
+      await this.client.call(
+        groupRecognitionEndpoints.revoke,
+        { query: {} },
+        { headers: { Authorization: `Bearer ${token}` } }
+      )
+    ).data;
   }
 
   /**

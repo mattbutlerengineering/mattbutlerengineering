@@ -2315,6 +2315,18 @@
     "failed": "We couldn't create your invitation link. Please try again.",
     "summary": "{{confirmed}} of {{total}} confirmed"
   },
+  "groupRecognition": {
+    "heading": "Sister venue recognition",
+    "statusActive": "Enabled",
+    "hint": "Share only your Regulars Club status and dietary restrictions with other venues in {{group}}.",
+    "privacyNote": "Staff notes, visit history, and contact details stay private to each venue. You can turn this off anytime.",
+    "enable": "Enable recognition",
+    "revoke": "Turn off recognition",
+    "enabledNotice": "Recognition enabled across sister venues.",
+    "revokedNotice": "Recognition turned off. Sister venues can no longer view your status.",
+    "failedTitle": "Preference not saved",
+    "failed": "We couldn't update your recognition setting. Please try again."
+  },
   "proposalPage": {
     "documentTitle": "Your event proposal — Hospitality",
     "venueDocumentTitle": "Your event proposal from {{venue}}",

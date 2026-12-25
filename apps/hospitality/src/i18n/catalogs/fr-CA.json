@@ -2365,6 +2365,18 @@
     "failed": "Nous n'avons pas pu créer votre lien d'invitation. Veuillez réessayer.",
     "summary": "{{confirmed}} sur {{total}} confirmés"
   },
+  "groupRecognition": {
+    "heading": "Reconnaissance entre établissements sœurs",
+    "statusActive": "Activée",
+    "hint": "Partagez uniquement votre statut au Club des Habitués et vos restrictions alimentaires avec les autres établissements de {{group}}.",
+    "privacyNote": "Les notes du personnel, votre historique de visites et vos coordonnées restent privés dans chaque établissement. Vous pouvez désactiver cette option en tout temps.",
+    "enable": "Activer la reconnaissance",
+    "revoke": "Désactiver la reconnaissance",
+    "enabledNotice": "Reconnaissance activée dans les établissements sœurs.",
+    "revokedNotice": "Reconnaissance désactivée. Les établissements sœurs ne peuvent plus consulter votre statut.",
+    "failedTitle": "Préférence non enregistrée",
+    "failed": "Nous n'avons pas pu mettre à jour votre préférence de reconnaissance. Veuillez réessayer."
+  },
   "proposalPage": {
     "documentTitle": "Votre proposition d'événement — Hospitality",
     "venueDocumentTitle": "Votre proposition d'événement de {{venue}}",
