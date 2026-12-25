@@ -150,3 +150,32 @@ describe("sharedInvariantMatches (#13178)", () => {
     );
   });
 });
+
+describe("evaluateMergeGuard: CI fix evidence (ADR-082)", () => {
+  const rollup = [{ name: "CI Gate", status: "COMPLETED", conclusion: "SUCCESS" }];
+  const deps = (body, files) => ({
+    viewPr: () => ({
+      statusCheckRollup: rollup,
+      headRefOid: SHA,
+      labels: ["tier:trivial"],
+      title: "fix(ci): unbreak main",
+      body,
+    }),
+    fetchCheckRuns: () => [],
+    fetchCommitMessages: () => [],
+    fetchIssueLabels: () => [],
+    fetchPresentFiles: () => files,
+  });
+
+  it("refuses a CI fix with no root cause, even on green CI", async () => {
+    const d = await evaluateMergeGuard("1", deps("Fixed it.", []));
+    expect(d.allow).toBe(false);
+    expect(d.reason).toContain("ci-root-cause");
+  });
+
+  it("allows a CI fix with a root cause and a changed guard", async () => {
+    const body = "ci-root-cause: stale pin\nci-guard: scripts/__tests__/a.test.mjs";
+    const d = await evaluateMergeGuard("1", deps(body, ["scripts/__tests__/a.test.mjs"]));
+    expect(d.allow).toBe(true);
+  });
+});

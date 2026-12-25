@@ -10,6 +10,8 @@
  *   - `CI Gate` is `green` on the PR's CURRENT head SHA, per
  *     `classifyCiGateStatus()` (`gate-missing`, `gate-unattributed`, `failed`,
  *     `pending` and `unknown` all refuse), and
+ *   - a CI fix names its root cause and guard (ADR-082,
+ *     `lib/ci-root-cause-evidence.mjs`), and
  *   - a `tier:*` label is present (mirrors `decideAutoMergeAction` in
  *     `merge-queue-eligibility.mjs`: no classification is not low risk). Any
  *     tier passes — a reviewed `tier:sensitive` PR may still be merged by the
@@ -28,6 +30,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { evaluatePr, fetchHeadShaCheckRuns, isGraphqlBlocked } from "./ci-gate-status.mjs";
 import { isFastPathDiff, makePrReaders } from "./fast-path-decision.mjs";
+import { makeCiRootCauseReaders, readCiRootCause } from "./lib/ci-root-cause-evidence.mjs";
 import { findReviewVerdict, isAgentAuthoredPr } from "./lib/merge-review-evidence.mjs";
 import { TIER_LABEL_PREFIX } from "./merge-queue-eligibility.mjs";
 
@@ -169,6 +172,8 @@ export async function evaluateMergeGuard(prNumber, deps, options = {}) {
   };
   const gated = decideMerge(input);
   if (!gated.allow) return gated;
+  const rootCause = readCiRootCause(view, prNumber, deps);
+  if (!rootCause.ok) return { allow: false, reason: rootCause.reason };
   let filesValue;
   let filesLoaded = false;
   const cachedFiles = {
@@ -214,7 +219,7 @@ function viewPr(pr) {
         "view",
         pr,
         "--json",
-        "statusCheckRollup,headRefOid,labels,headRefName,body,author",
+        "statusCheckRollup,headRefOid,labels,headRefName,title,body,author",
       ])
     );
     return { ...v, labels: (v.labels ?? []).map((l) => l.name), author: v.author?.login };
@@ -225,6 +230,7 @@ function viewPr(pr) {
       statusCheckRollup: null,
       headRefOid: rest.head.sha,
       headRefName: rest.head.ref,
+      title: rest.title,
       body: rest.body,
       author: rest.user?.login,
       labels: (rest.labels ?? []).map((l) => l.name),
@@ -250,6 +256,7 @@ const realDeps = {
     ),
   fetchFiles: makePrReaders(gh).getFiles,
   isFastPath: isFastPathDiff,
+  ...makeCiRootCauseReaders(gh),
   fetchBehindBy: (headSha) => {
     const out = gh(["api", `repos/{owner}/{repo}/compare/main...${headSha}`, "--jq", ".behind_by"]);
     const n = Number(out.trim());
