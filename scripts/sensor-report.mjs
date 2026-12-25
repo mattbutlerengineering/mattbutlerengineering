@@ -20,7 +20,7 @@
  */
 
 import { append, lastEntry, write, resolvePath } from "./metrics-store.mjs";
-import { writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createGhClient } from "@mbe/gh-client";
@@ -36,6 +36,75 @@ import { buildHealthTrends, writeHealthTrends } from "./generate-health-trends.m
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "..");
 const REPORT_PATH = resolvePath("sensor-report", { root: ROOT });
+
+export const ENVIRONMENT_UNAVAILABLE_REASONS = new Set([
+  "graphql_unavailable",
+  "gh_binary_absent_no_credential",
+  "credential_rejected",
+]);
+
+const DEFAULT_CARRY_OVER_MAX_AGE_MS = 48 * 60 * 60 * 1000;
+
+/**
+ * Reads the existing committed marketing sensor report, returning null when
+ * missing or unparseable so first-run / corrupt-file cases degrade cleanly.
+ *
+ * @param {{ root?: string }} [opts]
+ * @returns {object|null}
+ */
+export function readExistingMarketingReport({ root = ROOT } = {}) {
+  const marketingPath = resolve(root, "apps/marketing/public/sensor-report.json");
+  if (!existsSync(marketingPath)) return null;
+  try {
+    return JSON.parse(readFileSync(marketingPath, "utf-8"));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Preserves a recent `available: true` reading when the current run failed
+ * purely due to an environment constraint (no GraphQL, no credentials, or
+ * rejected credential), stamping `carried_over: true` and preserving the
+ * original `carried_over_from` timestamp so consecutive carry-overs never
+ * reset the max-age clock (#13897). Once older than `maxAgeMs` (default 48h),
+ * the current unavailable reading is kept as-is so outages surface honestly.
+ *
+ * @param {Record<string, object>} collectedSensors
+ * @param {object|null|undefined} existingReport
+ * @param {Date} [now]
+ * @param {number} [maxAgeMs]
+ * @returns {Record<string, object>}
+ */
+export function carryOverEnvironmentUnavailable(
+  collectedSensors,
+  existingReport,
+  now = new Date(),
+  maxAgeMs = DEFAULT_CARRY_OVER_MAX_AGE_MS
+) {
+  const result = {};
+  for (const [key, reading] of Object.entries(collectedSensors)) {
+    if (reading?.available === false && ENVIRONMENT_UNAVAILABLE_REASONS.has(reading.reason)) {
+      const prior = existingReport?.sensors?.[key];
+      const originTimestamp = prior?.carried_over_from ?? existingReport?.generated_at;
+      const priorAt = Date.parse(originTimestamp ?? "");
+      if (
+        prior?.available === true &&
+        Number.isFinite(priorAt) &&
+        now.getTime() - priorAt <= maxAgeMs
+      ) {
+        result[key] = {
+          ...prior,
+          carried_over: true,
+          carried_over_from: originTimestamp,
+        };
+        continue;
+      }
+    }
+    result[key] = reading;
+  }
+  return result;
+}
 
 /**
  * Writes the same report to apps/marketing/public/sensor-report.json, right
@@ -96,9 +165,11 @@ function main() {
   /* ── Collect (IO) — iterates the registry so adding a sensor needs no shim change ── */
 
   const collectedSensors = collectReportSensors(getReportSensors(), ctx);
+  const existingReport = safe(() => readExistingMarketingReport({ root: ROOT }));
+  const effectiveSensors = carryOverEnvironmentUnavailable(collectedSensors, existingReport, now);
 
   const previousSensors = safe(() => readPreviousSensors({ root: ROOT }));
-  const report = buildReport(collectedSensors, previousSensors, buildThresholds(), now);
+  const report = buildReport(effectiveSensors, previousSensors, buildThresholds(), now);
 
   /* ── Output (IO) ──────────────────────────────────────────────────────── */
 
