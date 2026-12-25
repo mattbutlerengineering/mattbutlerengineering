@@ -1,0 +1,29 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "//": "Package Configuration for @mbe/edge-worker. Root tasks.test(:coverage).inputs is $TURBO_DEFAULT$ (files inside infrastructure/worker/ only), so cross-package reads and imports in the worker's vitest suite did not bust the turbo cache (#13744): hospitality-routes.test.js reads apps/hospitality/src/main.tsx, gen-routes.test.js reads apps/gen/src/routes.tsx, marketing-routes.test.js and rialto-routes.test.js read apps/marketing/public/sitemap.xml, marketing-routes.test.js also reads apps/marketing/src/utils/route-meta-data.ts, workerd-smoke.test.js reads .github/workflows/pulumi-up.yml, and health/system.contract.test.js + health/snapshot.contract.test.js import packages/types/src/schemas/health-system.ts. Each array starts with $TURBO_EXTENDS$ so root's $TURBO_DEFAULT$ (all package-local files) continues to be hashed. Pinned by scripts/__tests__/edge-worker-turbo-inputs.test.mjs.",
+  "tasks": {
+    "test": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/apps/hospitality/src/main.tsx",
+        "$TURBO_ROOT$/apps/gen/src/routes.tsx",
+        "$TURBO_ROOT$/apps/marketing/public/sitemap.xml",
+        "$TURBO_ROOT$/apps/marketing/src/utils/route-meta-data.ts",
+        "$TURBO_ROOT$/.github/workflows/pulumi-up.yml",
+        "$TURBO_ROOT$/packages/types/src/schemas/health-system.ts"
+      ]
+    },
+    "test:coverage": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/apps/hospitality/src/main.tsx",
+        "$TURBO_ROOT$/apps/gen/src/routes.tsx",
+        "$TURBO_ROOT$/apps/marketing/public/sitemap.xml",
+        "$TURBO_ROOT$/apps/marketing/src/utils/route-meta-data.ts",
+        "$TURBO_ROOT$/.github/workflows/pulumi-up.yml",
+        "$TURBO_ROOT$/packages/types/src/schemas/health-system.ts"
+      ]
+    }
+  }
+}
