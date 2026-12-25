@@ -39,11 +39,11 @@ vi.mock("../hooks/usePublicApiClient.js", () => ({
         Promise.resolve({ invited: false, confirmed: 0, declined: 0, partySize: 2 }),
       getManagedGroupRecognition: () =>
         Promise.resolve({
-          groupEnabled: false,
+          available: false,
+          groupName: null,
           consented: false,
           consentedAt: null,
           revokedAt: null,
-          siblingCount: 0,
         }),
     },
     guestAgentTokens: {

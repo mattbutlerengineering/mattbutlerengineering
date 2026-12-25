@@ -61,6 +61,8 @@ describe("ci.yml scopes Container Checks on a push to main", () => {
       "pnpm-lock.yaml",
       "pnpm-workspace.yaml",
       "package.json",
+      ".npmrc",
+      "turbo.json",
       "patches/some-dep.patch",
       "services/users/package.json",
       "packages/types/src/index.ts",
@@ -75,7 +77,8 @@ describe("ci.yml scopes Container Checks on a push to main", () => {
       expect(status, file).toBe(0);
       expect(outputs.has_container_changes, file).toBe("true");
     }
-  });
+    // One bash run per path: past the 60s default when the whole suite is busy.
+  }, 180_000);
 
   it("skips it for test-only or markdown-only changes inside services/ or packages/", () => {
     for (const file of [

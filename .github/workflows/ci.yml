@@ -152,7 +152,8 @@ jobs:
           )
           # The files `Container Checks` reads (#10010, #13104): the Dockerfiles
           # the hadolint and Trivy scans lint, what the images copy at the root
-          # (lockfile, workspace manifests, patches), the service/package build
+          # (lockfile, workspace manifests, patches, .npmrc), turbo.json, which
+          # drives `turbo prune` and the in-image build, the service/package build
           # and runtime inputs (excluding markdown and test files), the ignore
           # and hadolint configs, this workflow, which defines the scan and
           # docker build / smoke-boot steps, and the parallel builder script those
@@ -172,6 +173,8 @@ jobs:
             pnpm-lock.yaml
             pnpm-workspace.yaml
             package.json
+            .npmrc
+            turbo.json
             patches/
             services/
             packages/
@@ -447,15 +450,6 @@ jobs:
           path: services/*/src/generated
           key: prisma-clients-${{ hashFiles('services/*/prisma/schema.prisma') }}
 
-      - name: Generate Prisma clients
-        if: steps.filter.outputs.has_code == 'true' && steps.cache-prisma.outputs.cache-hit != 'true'
-        run: |
-          # Derive service list from the workspace — no hardcoded names
-          for SERVICE in $(node scripts/discover-prisma-services.mjs); do
-            PKG=$(node -e "const p=require('./services/$SERVICE/package.json'); process.stdout.write(p.name)")
-            pnpm --filter "$PKG" db:generate
-          done
-
       - name: Cache for Turbo
         if: steps.filter.outputs.has_code == 'true'
         # #6665: see the Typecheck job's identical step for rationale.
@@ -692,7 +686,7 @@ jobs:
         # resolutions can never be served for them. The GitHub cache key is
         # transport only; turbo's hash is the correctness authority.
         # Pinned by scripts/__tests__/ci-turbo-cache.test.mjs.
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
           key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
@@ -944,6 +938,54 @@ jobs:
           # scripts/__tests__/ci-container-buildx-no-cleanup.test.mjs
           cleanup: false
 
+      # `build-service-images.sh` asks for the GitHub Actions layer cache
+      # (`--cache-from type=gha`), but the runner hands
+      # `ACTIONS_RUNTIME_TOKEN` and `ACTIONS_RESULTS_URL` only to JavaScript
+      # actions, never to a `run:` step. So BuildKit had no credential for the
+      # cache service: the import found nothing and the export was thrown away
+      # without a word, because `--cache-to` carries `ignore-error=true`.
+      # Measured on four `Container Checks` jobs across three branches
+      # (160096681439, 160090489293, 160088265378, 160083889391, 2026-12-25):
+      # ZERO `importing cache manifest` lines in every one, and exactly 20
+      # CACHED stages each -- the intra-run dedupe between the three builds on
+      # the shared BuildKit instance, not a restore. Every execution rebuilt
+      # all three images from source.
+      #
+      # Re-exporting the two variables gives the build step the credential the
+      # backend reads. `core.setSecret` masks the token first, so a later step
+      # cannot print it. Nothing is weakened: BuildKit keys each layer by the
+      # instruction and the files its COPY reads, so a changed source file
+      # invalidates that layer and every layer after it, and all three images
+      # are still built and still smoke-booted on every execution. Pinned by
+      # scripts/__tests__/ci-container-gha-cache-auth.test.mjs.
+      - name: Expose the Actions cache credentials to the build step
+        if: ${{ !cancelled() }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const token = process.env.ACTIONS_RUNTIME_TOKEN;
+            const url = process.env.ACTIONS_RESULTS_URL;
+            if (!token || !url) {
+              core.warning(
+                "ACTIONS_RUNTIME_TOKEN or ACTIONS_RESULTS_URL is missing; the gha layer cache stays a no-op",
+              );
+              return;
+            }
+            core.setSecret(token);
+            core.exportVariable("ACTIONS_RUNTIME_TOKEN", token);
+            core.exportVariable("ACTIONS_RESULTS_URL", url);
+            // BuildKit otherwise picks cache service v2 by sniffing
+            // `results-receiver.actions.githubusercontent.com` out of the URL,
+            // which it documents as best-effort. The runner hands this flag to
+            // actions only, so pass it on when it is there and let the
+            // heuristic stand in when it is not.
+            if (process.env.ACTIONS_CACHE_SERVICE_V2) {
+              core.exportVariable(
+                "ACTIONS_CACHE_SERVICE_V2",
+                process.env.ACTIONS_CACHE_SERVICE_V2,
+              );
+            }
+
       # The three builds are independent, but Actions steps cannot
       # overlap, so three build steps added up: 93 + 104 + 190 = 387s of a
       # 470s job, which made this job the wall-clock tail of `ci.yml` (every
@@ -1152,7 +1194,7 @@ jobs:
 
       - name: Restore turbo local cache
         # #4504: see the Typecheck job's identical step for rationale.
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
           key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
@@ -1653,7 +1695,7 @@ jobs:
 
       - name: Restore turbo local cache
         # #4504: see the Typecheck job's identical step for rationale.
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
           key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
@@ -1703,9 +1745,9 @@ jobs:
         # nights (#5203 … #5517).
         run: |
           if [ "${{ matrix.task }}" = "test:coverage" ]; then
-            pnpm turbo test:coverage --concurrency=2 ${{ matrix.filter }}
+            pnpm turbo run test:coverage --concurrency=2 ${{ matrix.filter }}
           else
-            pnpm turbo ${{ matrix.task }} --concurrency=2 ${{ matrix.filter }}
+            pnpm turbo run ${{ matrix.task }} --concurrency=2 ${{ matrix.filter }}
           fi
 
       - name: Run edge router bundle smoke test in workerd

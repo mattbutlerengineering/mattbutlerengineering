@@ -24,9 +24,16 @@ function visible(body) {
   return [head, ...rest].map((part) => part.split("<!--")[0]).join("");
 }
 
+const refsIn = (text) => [...text.matchAll(CLOSING_REF)].map((m) => Number(m[1]));
+
 /** Issue numbers the body closes. */
 export function closingIssueNumbers(body) {
-  return [...visible(body).matchAll(CLOSING_REF)].map((m) => Number(m[1]));
+  return refsIn(visible(body));
+}
+
+/** Every closing reference, hidden ones too: for a hold, over-matching is safe. */
+export function holdCandidateNumbers(body) {
+  return refsIn(String(body ?? ""));
 }
 
 function isCiFix({ title, labels = [], linkedIssueLabels = [] }) {
@@ -70,7 +77,7 @@ export function evaluateCiRootCause(facts) {
 }
 
 /** A number that names no issue has no labels. Any other failure propagates. */
-function labelsOf(issue, deps) {
+export function labelsOf(issue, deps) {
   try {
     return deps.fetchIssueLabels(issue);
   } catch (error) {

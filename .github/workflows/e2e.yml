@@ -828,9 +828,7 @@ jobs:
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
             ${{ runner.os }}-turbo-
 
-      - name: Build rialto (styles export requires dist/)
-        run: pnpm build --filter @mattbutlerengineering/rialto
-
+      # The closure includes rialto, whose styles export requires dist/.
       - name: Build gen workspace dependencies
         run: pnpm build --filter '@mbe/gen^...'
 
