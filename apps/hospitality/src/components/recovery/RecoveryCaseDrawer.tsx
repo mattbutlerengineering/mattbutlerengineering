@@ -155,12 +155,20 @@ export function RecoveryCaseDrawer({
   open,
   onClose,
 }: RecoveryCaseDrawerProps) {
-  if (!recoveryCase) return null;
+  // Keep rendering the last selected case while it closes: unmounting
+  // CaseDrawerBody (and the rialto Drawer inside it) the instant the parent
+  // nulls out `recoveryCase` would tear the whole subtree out of the React
+  // tree in the same commit that `open` goes false, before the Drawer's own
+  // AnimatePresence ever gets to animate the exit.
+  const [lastCase, setLastCase] = useState(recoveryCase);
+  if (recoveryCase !== null && recoveryCase !== lastCase) setLastCase(recoveryCase);
+  const displayCase = recoveryCase ?? lastCase;
+  if (!displayCase) return null;
   return (
     <CaseDrawerBody
-      key={recoveryCase.id}
+      key={displayCase.id}
       venueId={venueId}
-      recoveryCase={recoveryCase}
+      recoveryCase={displayCase}
       open={open}
       onClose={onClose}
     />
@@ -177,6 +185,19 @@ function CaseDrawerBody({
   const update = useUpdateRecoveryCase();
   const [reply, setReply] = useState<string | null>(null);
   const [error, setError] = useState<ReturnType<typeof describeApiError> | null>(null);
+
+  // CaseDrawerBody now stays mounted across a close (its parent retains the
+  // last case so the Drawer can exit-animate), so reopening the SAME case
+  // never remounts it either — reset the preview/error state on every open,
+  // not just on mount, or a stale draft/error from the last visit survives.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setReply(null);
+      setError(null);
+    }
+  }
 
   const apply = async (
     body: { status: RecoveryCaseStatus; resolutionNote?: string },

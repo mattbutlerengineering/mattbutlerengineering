@@ -262,3 +262,42 @@ ruleTester.run("no-static-aria-selected", noStaticAriaSelected, {
     },
   ],
 });
+
+const noEarlyReturnBeforeOpenProp = localRules.rules["no-early-return-before-open-prop"];
+if (!noEarlyReturnBeforeOpenProp)
+  throw new Error("no-early-return-before-open-prop rule not found");
+
+ruleTester.run("no-early-return-before-open-prop", noEarlyReturnBeforeOpenProp, {
+  valid: [
+    // Guards on `open` itself — that's the prop this rule exists to protect, not a problem.
+    {
+      code: "function D({ data, open, onClose }) { if (!open) return null; return <Drawer open={open} onClose={onClose}>{data}</Drawer>; }",
+    },
+    // No `open` prop at all — not an overlay-visibility component this rule describes.
+    {
+      code: "function D({ data, onClose }) { if (!data) return null; return <Drawer onClose={onClose}>{data}</Drawer>; }",
+    },
+    // Guards on a different prop but doesn't return null (e.g. bare `return`) — nothing unmounts.
+    {
+      code: "function D({ data, open, onClose }) { if (!data) return; return <Drawer open={open} onClose={onClose}>{data}</Drawer>; }",
+    },
+    // The fix: guards on a local value (derived, e.g. via useState) that holds the last
+    // non-null prop while closing, never on the raw prop itself.
+    {
+      code: "function D({ data, open, onClose }) { const [last, setLast] = useState(data); const shown = data ?? last; if (!shown) return null; return <Drawer open={open} onClose={onClose}>{shown}</Drawer>; }",
+    },
+  ],
+  invalid: [
+    // The RecoveryCaseDrawer bug (#13903): nulling `recoveryCase` the instant `onClose`
+    // fires unmounts the Drawer before its exit animation runs.
+    {
+      code: "function RecoveryCaseDrawer({ recoveryCase, open, onClose }) { if (!recoveryCase) return null; return <CaseDrawerBody recoveryCase={recoveryCase} open={open} onClose={onClose} />; }",
+      errors: 1,
+    },
+    // Same shape, block-bodied `if`.
+    {
+      code: "function GuestDrawer({ guest, open, onClose }) { if (!guest) { return null; } return <Drawer open={open} onClose={onClose}>{guest.name}</Drawer>; }",
+      errors: 1,
+    },
+  ],
+});

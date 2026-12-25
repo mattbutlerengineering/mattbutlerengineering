@@ -239,6 +239,10 @@ export function GuestDrawer({
     if (chatOpen) setDiscardedNotice(t("formChat.guest.discarded"));
   }, [guest, resetForm, chatOpen, t]);
 
+  // Same pre-existing bug RecoveryCaseDrawer.tsx had: this drawer also loses its exit
+  // animation because GuestsPage nulls `guest` the instant it clears the selection.
+  // Left unfixed here — out of scope for the fix this lint rule was added for.
+  // eslint-disable-next-line mbe-local/no-early-return-before-open-prop
   if (!guest) return null;
 
   const isEmailValid =

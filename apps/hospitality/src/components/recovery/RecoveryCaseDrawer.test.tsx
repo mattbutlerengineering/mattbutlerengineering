@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { useState } from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -16,6 +17,27 @@ vi.mock("../../contexts/VenueContext.js", () => ({
   })),
 }));
 
+// jsdom's default stub (apps/hospitality/src/test/setup.ts) matches
+// prefers-reduced-motion, which skips Drawer's AnimatePresence branch
+// (it renders a plain `open ? ... : null` either way). Force full motion
+// so the drawer's real exit transition is what's under test below.
+function stubMatchMedia(matches: boolean) {
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
+}
+stubMatchMedia(false);
+
 import { RecoveryCaseDrawer } from "./RecoveryCaseDrawer.js";
 
 function renderDrawer(onClose = vi.fn(), recoveryCase = makeRecoveryCase()) {
@@ -26,6 +48,43 @@ function renderDrawer(onClose = vi.fn(), recoveryCase = makeRecoveryCase()) {
     </QueryClientProvider>
   );
   return onClose;
+}
+
+/** Mirrors how RecoveryInbox derives `recoveryCase`/`open` from a selected id. */
+function SelectionHarness() {
+  const [selected, setSelected] = useState<ReturnType<typeof makeRecoveryCase> | null>(() =>
+    makeRecoveryCase()
+  );
+  return (
+    <RecoveryCaseDrawer
+      venueId="v1"
+      recoveryCase={selected}
+      open={selected !== null}
+      onClose={() => setSelected(null)}
+    />
+  );
+}
+
+/**
+ * Mirrors re-selecting the SAME case from the inbox list after closing via
+ * the drawer's own close control (not Confirm/Dismiss/Resolve) — the path
+ * that never calls `apply()` and so never clears `CaseDrawerBody`'s own
+ * `reply`/`error` state itself.
+ */
+function ReopenHarness() {
+  const [caseItem] = useState(() => makeRecoveryCase());
+  const [open, setOpen] = useState(true);
+  return (
+    <>
+      <button onClick={() => setOpen(true)}>Reopen</button>
+      <RecoveryCaseDrawer
+        venueId="v1"
+        recoveryCase={open ? caseItem : null}
+        open={open}
+        onClose={() => setOpen(false)}
+      />
+    </>
+  );
 }
 
 describe("RecoveryCaseDrawer", () => {
@@ -103,5 +162,42 @@ describe("RecoveryCaseDrawer", () => {
     const alert = await screen.findByRole("alert");
     expect(within(alert).getByText("Couldn't update this case.")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("stays mounted through its close transition instead of vanishing instantly", async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <SelectionHarness />
+      </QueryClientProvider>
+    );
+
+    await user.click(screen.getByRole("button", { name: "Close" }));
+
+    // The parent nulls out `recoveryCase` the instant `onClose` fires (as
+    // RecoveryInbox does): the drawer must still be mid-exit here, not gone.
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("drops a stale reply preview when the same case is reopened after closing", async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ReopenHarness />
+      </QueryClientProvider>
+    );
+
+    await user.click(screen.getByRole("button", { name: "Draft reply" }));
+    expect(screen.getByRole("textbox", { name: "Reply preview" })).toBeInTheDocument();
+
+    // Close via the drawer's own close control, not Confirm/Dismiss/Resolve —
+    // that path never calls apply(), so it never clears `reply` itself.
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("button", { name: "Reopen" }));
+
+    expect(screen.queryByRole("textbox", { name: "Reply preview" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Reservation events" })).toBeInTheDocument();
   });
 });
