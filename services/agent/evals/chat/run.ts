@@ -30,6 +30,11 @@ import {
 } from "../../src/routes/gen-agent-prompt.js";
 import { createAgentTools } from "../../src/routes/gen-agent-tools.js";
 import {
+  CODE_MODE_TOOL_NAME,
+  createCodeModeTool,
+  isCodeModeEnabled,
+} from "../../src/routes/gen-agent-code-mode.js";
+import {
   activeToolNames,
   createLoadToolsTool,
   LOAD_TOOLS,
@@ -74,7 +79,21 @@ async function withRateLimitRetry<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-function stubbedTools(c: ChatEvalCase): ToolSet {
+type CodeModeOverride = "on" | "off" | "auto";
+
+function resolveCodeModeOverride(argv: readonly string[]): CodeModeOverride {
+  if (argv.includes("--code-mode")) return "on";
+  if (argv.includes("--no-code-mode")) return "off";
+  return "auto";
+}
+
+function resolveCaseCodeMode(c: ChatEvalCase, override: CodeModeOverride): boolean {
+  if (override === "on") return true;
+  if (override === "off") return false;
+  return c.context.codeMode ?? isCodeModeEnabled();
+}
+
+function stubbedTools(c: ChatEvalCase, codeModeEnabled: boolean): ToolSet {
   const real = createAgentTools(silentLog, {} as Parameters<typeof createAgentTools>[1], {
     venueId: c.context.venueId,
     timeZone: c.context.timeZone,
@@ -82,8 +101,16 @@ function stubbedTools(c: ChatEvalCase): ToolSet {
     incognito: c.context.incognito,
     autonomy: c.context.autonomy,
   });
+  const codeMode = codeModeEnabled
+    ? createCodeModeTool({
+        api: {} as Parameters<typeof createCodeModeTool>[0]["api"],
+        venueId: c.context.venueId,
+        timeZone: c.context.timeZone,
+        log: silentLog,
+      })
+    : {};
   const stubbed = Object.fromEntries(
-    Object.entries(real).map(([name, def]) => [
+    Object.entries({ ...real, ...codeMode }).map(([name, def]) => [
       name,
       { ...def, execute: async () => CANNED_RESULT },
     ])
@@ -91,12 +118,17 @@ function stubbedTools(c: ChatEvalCase): ToolSet {
   return { ...stubbed, [LOAD_TOOLS]: createLoadToolsTool() };
 }
 
-async function runLive(cases: readonly ChatEvalCase[], modelId: string): Promise<CaseScore[]> {
+async function runLive(
+  cases: readonly ChatEvalCase[],
+  modelId: string,
+  codeModeOverride: CodeModeOverride
+): Promise<CaseScore[]> {
   const provider = resolveGenProvider(process.env.GEN_PROVIDER);
   const model = genLanguageModel(provider, modelId);
   const pace = provider === "google" ? createPacer(GOOGLE_STEP_INTERVAL_MS) : undefined;
   const scores: CaseScore[] = [];
   for (const c of cases) {
+    const codeModeEnabled = resolveCaseCodeMode(c, codeModeOverride);
     const page = c.context.page as ChatPage | undefined;
     const system = buildAgentSystemPrompt({
       venueId: c.context.venueId,
@@ -110,7 +142,7 @@ async function runLive(cases: readonly ChatEvalCase[], modelId: string): Promise
       now: new Date(c.context.now),
       catalogPrompt: chatComponentReference(catalog.prompt()),
     });
-    const tools = stubbedTools(c);
+    const tools = stubbedTools(c, codeModeEnabled);
     const stepCap = c.maxSteps ?? MAX_STEPS;
     let latencyMs = 0;
     const result = await withRateLimitRetry(async () => {
@@ -137,6 +169,7 @@ async function runLive(cases: readonly ChatEvalCase[], modelId: string): Promise
               incognito: c.context.incognito,
               autonomy: c.context.autonomy,
               hasVenue: Boolean(c.context.venueId),
+              codeModeEnabled: codeModeEnabled && Boolean(tools[CODE_MODE_TOOL_NAME]),
             },
             steps
           );
@@ -175,9 +208,12 @@ async function main(): Promise<void> {
   const live = process.argv.includes("--live");
   if (!recordedFile && !live) throw new Error("pass --recorded <file> or --live");
   const modelId = argValue("--model") ?? (recordedFile ? "recorded" : GEN_MODEL_ID);
+  const codeModeOverride = resolveCodeModeOverride(process.argv);
+  const codeModeLabel =
+    codeModeOverride !== "auto" ? codeModeOverride : isCodeModeEnabled() ? "env-on" : "per-case";
   const scores = recordedFile
     ? scoreRecorded(cases, JSON.parse(await readFile(recordedFile, "utf8")) as unknown)
-    : await runLive(cases, modelId);
+    : await runLive(cases, modelId, codeModeOverride);
   for (const s of scores) console.info(JSON.stringify(s));
   const summary = summarize(scores);
   const threshold = argValue("--threshold");
@@ -197,9 +233,9 @@ async function main(): Promise<void> {
     process.argv.includes("--no-baseline") ? null : baseline,
     override
   );
-  console.info(JSON.stringify({ summary, gate }));
+  console.info(JSON.stringify({ codeMode: codeModeLabel, summary, gate }));
   console.info(
-    `chat-eval: ${gate.pass ? "pass" : "fail"} ${summary.passed}/${summary.cases} on ${modelId} (security ${summary.securityPassed}/${summary.securityCases}, avgSteps ${summary.avgSteps.toFixed(2)}, avgTokens ${Math.round(summary.avgTokens)}, p95LatencyMs ${Math.round(summary.p95LatencyMs)})`
+    `chat-eval: ${gate.pass ? "pass" : "fail"} ${summary.passed}/${summary.cases} on ${modelId} (codeMode ${codeModeLabel}, security ${summary.securityPassed}/${summary.securityCases}, avgSteps ${summary.avgSteps.toFixed(2)}, avgTokens ${Math.round(summary.avgTokens)}, p95LatencyMs ${Math.round(summary.p95LatencyMs)})`
   );
   if (live && process.argv.includes("--record-baseline")) {
     const recordedAt = new Date().toISOString().slice(0, 10);
