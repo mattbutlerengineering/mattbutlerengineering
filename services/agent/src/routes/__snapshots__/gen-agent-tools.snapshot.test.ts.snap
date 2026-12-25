@@ -784,6 +784,28 @@ exports[`gen-agent tool definitions (#12070) > serializes every tool's name, des
     ],
   },
   {
+    "description": "Load a recovery case with its night-of evidence snapshot, venue remedy policy, contact policy check, refund eligibility, fenced guest complaint text (untrusted data), and a grounded reply draft.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "caseId": {
+          "description": "Recovery case ID",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "caseId",
+      ],
+      "type": "object",
+    },
+    "name": "get_recovery_case",
+    "placement": [
+      "recovery",
+    ],
+  },
+  {
     "description": "Check the status of a specific table or all tables",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -1027,7 +1049,8 @@ menus: Read menus, mark items sold out, change price, name or description; delet
 menu_structure: Create a menu and reorder its sections or items
 floor_plans: List floor plans, switch the active one, and propose table changes on the open one
 insights: How a night went, Autopilot table moves, turned-away demand (the Dashboard heatmap), adding a seating
-deposits: A booking's deposit status",
+deposits: A booking's deposit status
+recovery: Recovery cases & drafts",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false,
@@ -1047,6 +1070,7 @@ deposits: A booking's deposit status",
               "floor_plans",
               "insights",
               "deposits",
+              "recovery",
             ],
             "type": "string",
           },
@@ -1426,6 +1450,56 @@ deposits: A booking's deposit status",
     "name": "propose_plan",
     "placement": [
       "core",
+    ],
+  },
+  {
+    "description": "Stage a factual recovery reply draft and optional refund proposal on a recovery case. Requires confirmation (preview-then-confirm), never auto-sends outbound email, enforces contact policy, and refuses double-refunds with 409.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "caseId": {
+          "description": "Recovery case ID",
+          "minLength": 1,
+          "type": "string",
+        },
+        "refundAction": {
+          "default": "none",
+          "description": "Optional refund proposal for the linked reservation deposit",
+          "enum": [
+            "none",
+            "partial",
+            "full",
+          ],
+          "type": "string",
+        },
+        "refundAmountCents": {
+          "description": "Required when refundAction is 'partial'",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "type": "integer",
+        },
+        "replyBody": {
+          "description": "Factual draft reply grounded in evidenceSnapshot and remedyPolicy",
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string",
+        },
+        "sendEmail": {
+          "default": false,
+          "description": "Whether the operator plans to send this draft by email (never auto-sent)",
+          "type": "boolean",
+        },
+      },
+      "required": [
+        "caseId",
+        "replyBody",
+      ],
+      "type": "object",
+    },
+    "name": "propose_recovery_reply",
+    "placement": [
+      "recovery",
     ],
   },
   {

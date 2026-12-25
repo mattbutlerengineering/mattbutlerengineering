@@ -93,6 +93,8 @@ const DESTINATIONS: Readonly<Record<string, Destination>> = {
   update_guest: guests,
   add_guest_note: guests,
   send_win_back: guests,
+  // The Recovery Desk page (#13687) does not exist yet; the case's guest is the closest view.
+  propose_recovery_reply: guests,
   add_to_waitlist: waitlist,
   notify_waitlist_party: waitlist,
   seat_waitlist_party: waitlist,
