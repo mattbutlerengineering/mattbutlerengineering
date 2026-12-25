@@ -62,6 +62,8 @@ const VenueSettingsBodySchema = z.looseObject({
   remedyPolicy: RemedyPolicySchema.optional(),
   autoWinBackEnabled: z.boolean().optional(),
   guestBotEnabled: z.boolean().optional(),
+  confirmationEmailEnabled: z.boolean().optional(),
+  reminderEmailEnabled: z.boolean().optional(),
   postVisitDelayHours: PostVisitDelayHoursSchema.optional(),
   experiences: BookingExperiencesSchema.optional(),
   tonightNote: z
@@ -80,6 +82,8 @@ const VenueSettingsPatchBodySchema = z.looseObject({
   remedyPolicy: RemedyPolicySchema.nullable().optional(),
   autoWinBackEnabled: z.boolean().nullable().optional(),
   guestBotEnabled: z.boolean().nullable().optional(),
+  confirmationEmailEnabled: z.boolean().nullable().optional(),
+  reminderEmailEnabled: z.boolean().nullable().optional(),
   postVisitDelayHours: PostVisitDelayHoursSchema.nullable().optional(),
   experiences: BookingExperiencesSchema.nullable().optional(),
   tonightNote: z

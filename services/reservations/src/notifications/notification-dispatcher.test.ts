@@ -232,6 +232,31 @@ describe("NotificationDispatcher", () => {
       expect(mockEmailAdapter.sendBookingReminder).toHaveBeenCalledOnce();
       expect(mockSmsAdapter.sendBookingReminder).not.toHaveBeenCalled();
     });
+
+    it("sends SMS only when skipChannels includes 'email' for 'both' preference (#13791)", async () => {
+      const dispatcher = new NotificationDispatcher({
+        emailAdapter: mockEmailAdapter,
+        smsAdapter: mockSmsAdapter,
+        smsManageBaseUrl: SMS_MANAGE_BASE_URL,
+      });
+
+      await dispatcher.sendBookingReminder(emailInput, "both", { skipChannels: ["email"] });
+
+      expect(mockEmailAdapter.sendBookingReminder).not.toHaveBeenCalled();
+      expect(mockSmsAdapter.sendBookingReminder).toHaveBeenCalledOnce();
+    });
+
+    it("does not fall back to email when skipChannels includes 'email' for 'sms_only' with no SMS adapter (#13791)", async () => {
+      const dispatcher = new NotificationDispatcher({
+        emailAdapter: mockEmailAdapter,
+        smsAdapter: null,
+      });
+
+      await dispatcher.sendBookingReminder(emailInput, "sms_only", { skipChannels: ["email"] });
+
+      expect(mockEmailAdapter.sendBookingReminder).not.toHaveBeenCalled();
+      expect(mockSmsAdapter.sendBookingReminder).not.toHaveBeenCalled();
+    });
   });
 
   describe("sendBookingModified", () => {

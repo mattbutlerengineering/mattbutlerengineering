@@ -5490,6 +5490,15 @@
       "hint": "Read-only slots, menu, and public FAQs.",
       "saved": "Saved."
     },
+    "guestEmails": {
+      "title": "Guest emails",
+      "description": "Choose which automatic emails guests receive for their reservations. Both are on by default. Cancellations, modifications, closures, and SMS reminders are not affected.",
+      "confirmationLabel": "Send confirmation emails",
+      "confirmationHint": "Emails a confirmation with a calendar invite when a guest books online, rebooks, or changes their reservation time.",
+      "reminderLabel": "Send reminder emails",
+      "reminderHint": "Emails reminders 24 hours and 2 hours before the reservation. SMS reminders still send for guests who chose SMS.",
+      "saved": "Guest email settings saved."
+    },
     "venueGroup": {
       "title": "Venue group",
       "description": "Coordinate overflow seating and guest recognition across your linked locations.",

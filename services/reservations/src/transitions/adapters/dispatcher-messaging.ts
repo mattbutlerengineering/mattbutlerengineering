@@ -36,6 +36,7 @@ export function createDispatcherMessaging(deps: DispatcherMessagingDeps): Messag
     if (!guestEmail || !venueId) return;
     const venue = await getVenue(venueId);
     if (!venue) return;
+    if (venue.settings?.confirmationEmailEnabled === false) return;
     await dispatcher.sendBookingConfirmation({
       reservationId: id,
       date: reservation.date,

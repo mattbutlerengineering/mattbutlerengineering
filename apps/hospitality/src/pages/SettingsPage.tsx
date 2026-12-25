@@ -34,6 +34,7 @@ import { AgentAutonomyCard } from "../components/agent-autonomy/AgentAutonomyCar
 import { VenueKnowledgeCard } from "../components/settings/VenueKnowledgeCard.js";
 import { RemedyPolicyCard } from "../components/settings/RemedyPolicyCard.js";
 import { GuestBotSettingsCard } from "../components/settings/GuestBotSettingsCard.js";
+import { GuestEmailsSettingsCard } from "../components/settings/GuestEmailsSettingsCard.js";
 import { TimeUpgradeModeCard } from "../components/settings/TimeUpgradeModeCard.js";
 import { VenueGroupSettingsCard } from "../components/settings/VenueGroupSettingsCard.js";
 import { describeApiError } from "../lib/describe-api-error.js";
@@ -256,6 +257,7 @@ export function SettingsPage() {
 
                 <ExperienceSettings />
                 <GuestTableChoiceCard />
+                <GuestEmailsSettingsCard />
                 <TimeUpgradeModeCard />
                 <GuestBotSettingsCard />
                 <VenueGroupSettingsCard />

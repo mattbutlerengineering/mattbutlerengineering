@@ -257,6 +257,8 @@ describe("UpdateVenueBodySchema.settings.profile — the PATCH boundary", () => 
       "remedyPolicy",
       "autoWinBackEnabled",
       "guestBotEnabled",
+      "confirmationEmailEnabled",
+      "reminderEmailEnabled",
       "postVisitDelayHours",
       "experiences",
       "tonightNote",

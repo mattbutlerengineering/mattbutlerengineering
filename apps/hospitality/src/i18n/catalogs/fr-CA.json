@@ -5622,6 +5622,15 @@
       "hint": "Créneaux, menu et infos publiques en lecture seule.",
       "saved": "Enregistré."
     },
+    "guestEmails": {
+      "title": "Courriels aux clients",
+      "description": "Choisissez quels courriels automatiques les clients reçoivent pour leurs réservations. Les deux sont activés par défaut. Les annulations, modifications, fermetures et rappels par SMS ne sont pas touchés.",
+      "confirmationLabel": "Envoyer les courriels de confirmation",
+      "confirmationHint": "Envoie une confirmation avec une invitation de calendrier lorsqu'un client réserve en ligne, réserve de nouveau ou change l'heure de sa réservation.",
+      "reminderLabel": "Envoyer les courriels de rappel",
+      "reminderHint": "Envoie des rappels par courriel 24 heures et 2 heures avant la réservation. Les rappels par SMS sont toujours envoyés aux clients qui ont choisi les SMS.",
+      "saved": "Paramètres de courriels enregistrés."
+    },
     "venueGroup": {
       "title": "Groupe d'établissements",
       "description": "Coordonnez le débordement de tables et la reconnaissance des clients entre vos établissements liés.",
