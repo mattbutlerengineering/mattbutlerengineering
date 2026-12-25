@@ -162,10 +162,17 @@ describe("auto-label.yml audit rule respects claimed issues (#9895)", () => {
    *   An error occurred trying to start process '/usr/bin/bash' with working
    *   directory '/home/runner/work/...'. Argument list too long
    *
-   * #10180's body is 152146 bytes, so every edit of it red-lined the `label`
-   * job and applied no label at all — 9 of the 67 `issues`-event `auto-label`
-   * runs on 2026-12-25 failed this way. A file has no such cap, so the step
-   * fetches the issue and the script reads the body from there.
+   * The cap counts the NUL, so with `ISSUE_BODY=` at 11 bytes a 131060-byte
+   * body was the largest that still exec'd and 131061 was the first to fail
+   * (bisected). #10180's body measured 152146 characters = 153857 UTF-8 bytes
+   * (912 non-ASCII); the cap is in BYTES and `jq length` counts codepoints, so
+   * measure a body with `utf8bytelength`. Once that ledger passed the cap,
+   * every edit of it that reached a runner before this fix red-lined the
+   * `label` job and applied no label at all (earlier edits, while it was still
+   * under the cap, went green: run 49587236481 on 2026-12-15 is one) —
+   * 9 of 2026-12-25's `issues`-event `auto-label` runs died this way. A file
+   * has no such cap, so the step fetches the issue and the script reads the
+   * body from there.
    */
   it("does not pass the issue body through the step environment", () => {
     // Match the expression, not one env name: the body is just as fatal under

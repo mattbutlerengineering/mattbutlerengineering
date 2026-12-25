@@ -105,7 +105,7 @@ describe("venueKnowledgeRoutes (#12946)", () => {
         audience: "staff_only",
         category: "playbook",
         title: "Corkage comp code",
-        content: "Use manager override code 9911 for wine club corkage.",
+        content: "Use manager override code ZQX-OVERRIDE for wine club corkage.",
       },
     });
 
@@ -137,6 +137,7 @@ describe("venueKnowledgeRoutes (#12946)", () => {
 
     const allLogs = logs.join("\n");
     expect(allLogs).not.toContain(secretContent);
-    expect(allLogs).not.toContain("9911");
+    // Letters only: a timing such as 0.4293849999999111 matched a numeric code (#13883).
+    expect(allLogs).not.toContain("ZQX-OVERRIDE");
   });
 });
