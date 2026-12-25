@@ -9,7 +9,7 @@ async function openChat(page: Page) {
   const chatButton = page.getByRole("button", { name: "Chat", exact: true });
   await expect(chatButton).toBeVisible();
   // #13633 persists chatOpen across reloads; only click to open when collapsed.
-  if (!(await drawer.isVisible())) {
+  if ((await chatButton.getAttribute("aria-expanded")) !== "true") {
     await chatButton.click();
   }
   await expect(drawer).toBeVisible();
