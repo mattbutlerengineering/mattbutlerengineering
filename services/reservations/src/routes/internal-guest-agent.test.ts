@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import type { GuestAgentToken } from "@mbe/types";
 import { buildApp } from "../app.js";
@@ -865,6 +865,134 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
       expect(res.json().code).toBe("DEPOSIT_EXCEEDED");
       expect(depositService.findGuestSavedPaymentMethod).not.toHaveBeenCalled();
       expect(payments.chargeOffSession).not.toHaveBeenCalled();
+    });
+  });
+
+  // #13792: the guest record is the contact an agent booking uses.
+  describe("required contact at confirm", () => {
+    const confirm = () =>
+      post("/holds/confirm", {
+        holdId: "hold_1",
+        sessionId: "sess_1",
+        confirmNonce: "nonce_contact",
+      });
+    const savedCard = { customerId: "cus_1", paymentMethodId: "pm_1" };
+
+    beforeEach(() => {
+      vi.mocked(venueService.getById).mockResolvedValue({
+        settings: { requireEmail: true, requirePhone: true },
+      } as never);
+      vi.mocked(guestService.getById).mockResolvedValue({ ...baseGuest, phone: null } as never);
+      vi.mocked(holdService.getById).mockResolvedValue(baseHold as never);
+      vi.mocked(depositService.getByHoldId).mockResolvedValue(null);
+    });
+
+    afterEach(() => {
+      vi.mocked(venueService.getById).mockReset();
+      depositService.findGuestSavedPaymentMethod.mockReset();
+    });
+
+    const expectContactRefusal = (res: Awaited<ReturnType<typeof confirm>>) => {
+      expect(res.statusCode).toBe(400);
+      expect(res.json().code).toBe("CONTACT_REQUIRED");
+      expect(res.json().detail).toBe(
+        "This venue requires a phone number to book. Ask the venue to add the missing contact details to your guest record, or book on the venue's booking page."
+      );
+      expect(guestTokens.releaseConfirmNonce).toHaveBeenCalledWith("venue_1", "audit_1", 400);
+      expect(payments.chargeOffSession).not.toHaveBeenCalled();
+      expect(confirmHold).not.toHaveBeenCalled();
+    };
+
+    it("refuses a booking without a deposit and releases the nonce", async () => {
+      expectContactRefusal(await confirm());
+    });
+
+    it("refuses when a required email is missing and releases the nonce", async () => {
+      vi.mocked(venueService.getById).mockResolvedValue({
+        settings: { requireEmail: true },
+      } as never);
+      vi.mocked(guestService.getById).mockResolvedValue({ ...baseGuest, email: null } as never);
+
+      const res = await confirm();
+      expect(res.statusCode).toBe(400);
+      expect(res.json().code).toBe("CONTACT_REQUIRED");
+      expect(res.json().detail).toBe(
+        "This venue requires an email address to book. Ask the venue to add the missing contact details to your guest record, or book on the venue's booking page."
+      );
+      expect(guestTokens.releaseConfirmNonce).toHaveBeenCalledWith("venue_1", "audit_1", 400);
+      expect(payments.chargeOffSession).not.toHaveBeenCalled();
+      expect(confirmHold).not.toHaveBeenCalled();
+    });
+
+    it("refuses before charging a saved card", async () => {
+      vi.mocked(holdService.getById).mockResolvedValue({
+        ...baseHold,
+        upgradeFeeCents: 5_000,
+      } as never);
+      depositService.findGuestSavedPaymentMethod.mockResolvedValue(savedCard);
+
+      expectContactRefusal(await confirm());
+    });
+
+    it("still hands off to hosted checkout, which collects the contact, when no card is saved", async () => {
+      vi.mocked(holdService.getById).mockResolvedValue({
+        ...baseHold,
+        upgradeFeeCents: 5_000,
+      } as never);
+      depositService.findGuestSavedPaymentMethod.mockResolvedValue(null);
+
+      const res = await confirm();
+
+      expect(res.statusCode).toBe(402);
+      expect(res.json().code).toBe("DEPOSIT_CHECKOUT_REQUIRED");
+    });
+
+    it("confirms when the guest record has everything the venue requires", async () => {
+      vi.mocked(guestService.getById).mockResolvedValue(baseGuest as never);
+      vi.mocked(confirmHold).mockResolvedValueOnce({
+        success: true,
+        reservation: baseReservation,
+      } as never);
+
+      expect((await confirm()).statusCode).toBe(201);
+    });
+
+    it("charges the saved card and confirms when the guest record has all required contact", async () => {
+      vi.mocked(holdService.getById).mockResolvedValue({
+        ...baseHold,
+        upgradeFeeCents: 5_000,
+      } as never);
+      vi.mocked(guestService.getById).mockResolvedValue(baseGuest as never);
+      depositService.findGuestSavedPaymentMethod.mockResolvedValue(savedCard);
+      payments.chargeOffSession.mockResolvedValueOnce({
+        id: "pi_saved_contact_1",
+        status: "requires_capture",
+      });
+      vi.mocked(depositService.create).mockResolvedValueOnce({ id: "dep_saved_1" } as never);
+      vi.mocked(depositService.hold).mockResolvedValueOnce(undefined as never);
+      vi.mocked(confirmHold).mockResolvedValueOnce({
+        success: true,
+        reservation: baseReservation,
+      } as never);
+
+      const res = await confirm();
+
+      expect(res.statusCode).toBe(201);
+      expect(payments.chargeOffSession).toHaveBeenCalledTimes(1);
+    });
+
+    it("refuses when a deposit is already on the hold and required contact is missing", async () => {
+      vi.mocked(holdService.getById).mockResolvedValue({
+        ...baseHold,
+        upgradeFeeCents: 5_000,
+      } as never);
+      vi.mocked(depositService.getByHoldId).mockResolvedValue({
+        id: "dep_existing",
+        status: "held",
+      } as never);
+      vi.mocked(guestService.getById).mockResolvedValue({ ...baseGuest, phone: null } as never);
+
+      expectContactRefusal(await confirm());
     });
   });
 
