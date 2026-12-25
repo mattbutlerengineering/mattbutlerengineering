@@ -64,6 +64,7 @@ import {
   scenarioDay,
 } from "./helpers/scenario-clock.js";
 import { prepareVisualCapture, routeFrozenFonts } from "./helpers/visual-capture.js";
+import { HIDDEN_GROUP_RECOGNITION } from "./fixtures/group-recognition-mock.js";
 
 const APP = "hospitality";
 
@@ -261,10 +262,7 @@ const VISUAL_ROUTES: ReadonlyArray<readonly [RegExp, unknown]> = [
     { invited: true, confirmed: 2, declined: 1, partySize: 4 },
   ],
   // The group recognition card reads consent state on mount (#13816).
-  [
-    /\/public\/v1\/reservations\/manage\/group-recognition$/,
-    { groupEnabled: false, consented: false, consentedAt: null, revokedAt: null, siblingCount: 0 },
-  ],
+  [/\/public\/v1\/reservations\/manage\/group-recognition$/, HIDDEN_GROUP_RECOGNITION],
   // `/feedback/:token` (#13816): an unsubmitted feedback form.
   [
     /\/public\/v1\/feedback\/[^/?]+$/,

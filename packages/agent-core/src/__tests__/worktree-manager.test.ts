@@ -247,20 +247,50 @@ describe("removeWorktree", () => {
     vi.clearAllMocks();
   });
 
-  it("removes an existing full worktree via git worktree remove with -- separator", async () => {
+  // A full worktree holds its own installed `node_modules` (2.2 GB measured on
+  // an eval worktree), so `git worktree remove --force` spends the whole
+  // removal recursively unlinking it — inside runGit's DEFAULT_GIT_TIMEOUT_MS.
+  // When the kill lands the directory is half-deleted AND still registered, so
+  // nothing retries it and the bytes stay. Node's `rm` carries no timeout and
+  // `git worktree prune` is metadata-only, so the unlink belongs to `rm`.
+  it("deletes a full worktree's files with rm, never with git worktree remove", async () => {
     vi.mocked(existsSync).mockReturnValueOnce(true);
+    vi.mocked(rm).mockResolvedValueOnce(undefined);
     setupExecFileMock([""]);
 
     await removeWorktree("/repo", "/repo/.agent-worktrees/test", "full");
-    expect(execFile).toHaveBeenCalled();
+
+    expect(rm).toHaveBeenCalledWith("/repo/.agent-worktrees/test", {
+      recursive: true,
+      force: true,
+    });
+    for (const call of vi.mocked(execFile).mock.calls) {
+      expect(call[1] as string[]).not.toContain("remove");
+    }
+  });
+
+  it("prunes the stale registration after the files are gone", async () => {
+    const order: string[] = [];
+    vi.mocked(existsSync).mockReturnValueOnce(true);
+    vi.mocked(rm).mockImplementationOnce(async () => {
+      order.push("rm");
+    });
+    vi.mocked(execFile).mockImplementation(((...args: unknown[]) => {
+      order.push("git");
+      const callback = args[args.length - 1];
+      if (typeof callback === "function") {
+        (callback as (err: null, result: { stdout: string }) => void)(null, { stdout: "" });
+      }
+      return {} as ReturnType<typeof execFile>;
+    }) as typeof execFile);
+
+    await removeWorktree("/repo", "/repo/.agent-worktrees/test", "full");
+
     const gitArgs = vi.mocked(execFile).mock.calls[0]![1] as string[];
-    expect(gitArgs).toContain("worktree");
-    expect(gitArgs).toContain("remove");
-    expect(gitArgs).toContain("--");
-    // `--` must come before the path (positional arg)
-    const dashDashIdx = gitArgs.indexOf("--");
-    const pathIdx = gitArgs.indexOf("/repo/.agent-worktrees/test");
-    expect(dashDashIdx).toBeLessThan(pathIdx);
+    expect(gitArgs).toEqual(["worktree", "prune"]);
+    // Pruning first would be a no-op: git keeps the registration of a worktree
+    // whose directory is still on disk.
+    expect(order).toEqual(["rm", "git"]);
   });
 
   it("removes an existing lightweight worktree via rm (no git command)", async () => {
@@ -278,11 +308,21 @@ describe("removeWorktree", () => {
 
   it("defaults to full mode when no mode is passed", async () => {
     vi.mocked(existsSync).mockReturnValueOnce(true);
+    vi.mocked(rm).mockResolvedValueOnce(undefined);
     setupExecFileMock([""]);
 
     await removeWorktree("/repo", "/repo/.agent-worktrees/test");
     const gitArgs = vi.mocked(execFile).mock.calls[0]![1] as string[];
-    expect(gitArgs).toContain("worktree");
+    expect(gitArgs).toEqual(["worktree", "prune"]);
+  });
+
+  // `git worktree remove` refused to delete a repository's own main working
+  // tree. `rm` will not, so the refusal has to be stated here or a caller that
+  // passes the repo root deletes the repository.
+  it("refuses to delete the repository's own root", async () => {
+    await expect(removeWorktree("/repo", "/repo")).rejects.toThrow(/main working tree/i);
+    expect(rm).not.toHaveBeenCalled();
+    expect(execFile).not.toHaveBeenCalled();
   });
 
   it("skips removal if worktree does not exist", async () => {
