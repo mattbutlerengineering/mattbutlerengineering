@@ -79,15 +79,7 @@ export {
 } from "./time-upgrade.js";
 export { confirmAttendanceEndpoint, CONFIRM_ATTENDANCE_PATH } from "./confirm-attendance.js";
 export { reservationsEndpoints, RESERVATIONS_PREFIX } from "./reservations.js";
-export {
-  venueGroupEndpoints,
-  venueGroupTonightEndpoint,
-  VENUE_GROUPS_PREFIX,
-  VENUE_GROUP_TONIGHT_PREFIX,
-  type VenueGroupTonight,
-  type VenueGroupTonightTotals,
-  type VenueGroupTonightVenue,
-} from "./venue-groups.js";
+export { venueGroupEndpoints, VENUE_GROUPS_PREFIX } from "./venue-groups.js";
 export {
   jobQueueHealthEndpoints,
   JOB_QUEUE_HEALTH_PATH,

@@ -7,7 +7,6 @@
  */
 import { z } from "zod";
 import { defineEndpoint, problem } from "./define.js";
-import { ServiceDateSchema } from "../schemas/availability-config.js";
 import { paginatedResponseSchema } from "../schemas/common.js";
 import {
   CreateVenueGroupBodySchema,
@@ -17,11 +16,8 @@ import {
 import { VenueGroupSchema } from "../schemas/venue.js";
 
 export const VENUE_GROUPS_PREFIX = "/api/v1/venues/groups";
-const API_V1_ROOT = VENUE_GROUPS_PREFIX.slice(0, VENUE_GROUPS_PREFIX.indexOf("/venues/"));
-export const VENUE_GROUP_TONIGHT_PREFIX = `${API_V1_ROOT}/venue-groups`;
 
 const GROUP_PATH = `${VENUE_GROUPS_PREFIX}/:id` as const;
-const GROUP_TONIGHT_PATH = `${VENUE_GROUP_TONIGHT_PREFIX}/:groupId/tonight` as const;
 
 const groupParams = z.object({ id: z.string().describe("Unique venue group identifier") });
 const groupBody = z.object({ data: VenueGroupSchema });
@@ -92,79 +88,3 @@ export const venueGroupEndpoints = {
     },
   }),
 };
-
-const VenueGroupTonightVenueSchema = z.object({
-  venueId: z.string(),
-  name: z.string(),
-  slug: z.string(),
-  ianaTimezone: z.string(),
-  currencyCode: z.string(),
-  /** Venue-local civil service date (YYYY-MM-DD), never UTC. */
-  serviceDate: ServiceDateSchema,
-  /** Sum of party sizes for PENDING, CONFIRMED, and COMPLETED reservations on `serviceDate`. */
-  bookedCovers: z.number().int().nonnegative(),
-  /** Sum of party sizes for PENDING or CONFIRMED reservations currently in `[startTime, endTime)`. */
-  seatedCovers: z.number().int().nonnegative(),
-  /** Sum of party sizes for COMPLETED reservations on `serviceDate`. */
-  completedCovers: z.number().int().nonnegative(),
-  /** Count of walk-in waitlist entries in `waiting` or `notified` status. */
-  activeWaitlistCount: z.number().int().nonnegative(),
-  /** Highest `estimatedWaitMinutes` across active waitlist entries, or null if none set. */
-  maxEstimatedWaitMinutes: z.number().int().nonnegative().nullable(),
-  /** Sum of `amountCents` for `pending` or `held` deposits on `serviceDate` reservations. */
-  openDepositExposureCents: z.number().int().nonnegative(),
-  /** Count of `pending` or `held` deposits on `serviceDate` reservations. */
-  openDepositCount: z.number().int().nonnegative(),
-  /** Total no-slot searches recorded in the Lost Demand Ledger for `serviceDate`. */
-  lostDemandMissesToday: z.number().int().nonnegative(),
-  /** Whether the host emergency-close switch is currently active for this venue. */
-  hostEmergencyClose: z.boolean(),
-});
-
-export type VenueGroupTonightVenue = z.infer<typeof VenueGroupTonightVenueSchema>;
-
-const VenueGroupTonightTotalsSchema = z.object({
-  venueCount: z.number().int().nonnegative(),
-  bookedCovers: z.number().int().nonnegative(),
-  seatedCovers: z.number().int().nonnegative(),
-  completedCovers: z.number().int().nonnegative(),
-  activeWaitlistCount: z.number().int().nonnegative(),
-  maxEstimatedWaitMinutes: z.number().int().nonnegative().nullable(),
-  openDepositExposureCents: z.number().int().nonnegative(),
-  openDepositCount: z.number().int().nonnegative(),
-  lostDemandMissesToday: z.number().int().nonnegative(),
-  emergencyClosedCount: z.number().int().nonnegative(),
-});
-
-export type VenueGroupTonightTotals = z.infer<typeof VenueGroupTonightTotalsSchema>;
-
-const VenueGroupTonightSchema = z.object({
-  groupId: z.string(),
-  /** ISO-8601 timestamp when the portfolio snapshot was computed. */
-  asOf: z.string(),
-  totals: VenueGroupTonightTotalsSchema,
-  venues: z.array(VenueGroupTonightVenueSchema),
-});
-
-export type VenueGroupTonight = z.infer<typeof VenueGroupTonightSchema>;
-
-/**
- * Counts-only Group Tonight portfolio aggregator (#13699).
- *
- * Exported as a singular `*Endpoint` (like `confirmAttendanceEndpoint`) so the
- * existing `venueGroupEndpoints` definition and `register-endpoint.compat.golden.json`
- * stay untouched.
- */
-export const venueGroupTonightEndpoint = defineEndpoint({
-  method: "GET",
-  path: GROUP_TONIGHT_PATH,
-  params: z.object({ groupId: z.string().describe("Unique venue group identifier") }),
-  responses: {
-    200: {
-      description: "Counts-only live service metrics for authorized venues in the group",
-      body: z.object({ data: VenueGroupTonightSchema }),
-    },
-    401: authRequired,
-    403: forbidden,
-  },
-});

@@ -13,7 +13,6 @@ import type {
 import {
   createProblemDetails,
   venueGroupEndpoints,
-  venueGroupTonightEndpoint,
   listVenuesQueryJsonSchema,
   createVenueBodyJsonSchema,
   updateVenueBodyJsonSchema,
@@ -1077,50 +1076,4 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.code(204).send();
     })
   );
-};
-
-/**
- * Counts-only Group Tonight portfolio aggregator (#13699), mounted at
- * `VENUE_GROUP_TONIGHT_PREFIX` (`/:groupId/tonight`).
- * Strictly intersects the group's venues with the caller's active memberships and
- * fans out one venue at a time inside `runWithVenueContext`.
- */
-export const venueGroupTonightRoutes: FastifyPluginAsync = async (fastify) => {
-  const { venueGroupTonightService } = fastify.services;
-
-  registerEndpoint(fastify, venueGroupTonightEndpoint, {
-    docs: {
-      summary: "Get counts-only tonight metrics for authorized venues in a group",
-      operationId: "getVenueGroupTonight",
-      description:
-        "Returns aggregate booked, seated, and completed covers, active waitlist count and max " +
-        "estimated wait, open deposit exposure, lost-demand misses today, and emergency-close " +
-        "status for every venue in the group where the caller holds an active membership. Each " +
-        "venue computes today in its own IANA timezone and runs inside its own RLS venue context. " +
-        "Returns 403 when the caller belongs to no venue in the group. Zero guest PII.",
-      tags: ["Venue Groups"],
-      security: [{ bearerAuth: [] }],
-    },
-    preValidation: requireAuth,
-    handler: async (request, reply) => {
-      const user = request.user;
-      if (!user) {
-        return reply
-          .code(401)
-          .send(createProblemDetails(401, "Unauthorized", "Authentication required"));
-      }
-      const outcome = await venueGroupTonightService.getGroupTonight({
-        groupId: request.params.groupId,
-        userSub: user.raw.sub,
-      });
-      if (outcome.kind === "forbidden") {
-        return reply
-          .code(403)
-          .send(
-            createProblemDetails(403, "Forbidden", "You do not have access to this venue group")
-          );
-      }
-      return { data: outcome.data };
-    },
-  });
 };

@@ -16,7 +16,6 @@ import {
   FLOOR_PLANS_PREFIX,
   TABLE_COMBINATIONS_PREFIX,
   TIME_WAITLIST_PREFIX,
-  VENUE_GROUP_TONIGHT_PREFIX,
 } from "@mbe/types";
 
 /**
@@ -658,15 +657,6 @@ const notRlsFixtures: Record<string, RouteFixture> = {
     expectDenied(
       await asAdmin(ctx, { method: "DELETE", url: "/api/v1/venues/groups/does-not-exist" }),
       "delete group (404)"
-    );
-  }),
-  "GET /api/v1/venue-groups/:groupId/tonight": ok(async (ctx) => {
-    expectDenied(
-      await asMember(ctx, {
-        method: "GET",
-        url: `${VENUE_GROUP_TONIGHT_PREFIX}/does-not-exist/tonight`,
-      }),
-      "group tonight (403 when caller has no venues in group)"
     );
   }),
 

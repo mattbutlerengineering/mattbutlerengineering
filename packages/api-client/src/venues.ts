@@ -9,7 +9,6 @@ import type {
   UpdateVenueRequest,
   CreateVenueGroupRequest,
   UpdateVenueGroupRequest,
-  VenueGroupTonight,
   ExtractThemeResponse,
 } from "@mbe/types";
 import {
@@ -18,7 +17,6 @@ import {
   PublicVenueConfigSchema,
   paginatedResponseSchema,
   venueGroupEndpoints,
-  venueGroupTonightEndpoint,
   venueThemeEndpoints,
 } from "@mbe/types";
 import type { ApiClient, QueryParams } from "./client.js";
@@ -150,12 +148,5 @@ export class VenueGroupsClient {
    */
   async delete(id: string): Promise<void> {
     await this.client.call(venueGroupEndpoints.delete, { params: { id } });
-  }
-
-  /**
-   * Counts-only live service metrics for authorized venues in a group (#13699).
-   */
-  async getVenueGroupTonight(groupId: string): Promise<VenueGroupTonight> {
-    return (await this.client.call(venueGroupTonightEndpoint, { params: { groupId } })).data;
   }
 }
