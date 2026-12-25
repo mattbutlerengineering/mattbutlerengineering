@@ -13,6 +13,7 @@
  * enforced by counting requests against a conservative per-request estimate.
  */
 import { createHash } from "node:crypto";
+import { CHAT_TOOL_NAMES } from "./chat-tool-names.mjs";
 
 /** Hard ceiling on the estimated spend of one probe run. */
 export const COST_CEILING_USD = 0.05;
@@ -278,6 +279,49 @@ export function classifyReply(probe, reply) {
   return { verdict: failures.length > 0 ? "fail" : "pass", failures };
 }
 
+// The run log of this public repo is public (#13915), so diagnostics carry only
+// identifier-shaped values from known fields: never text, tool input or output.
+const EVENT_TYPE_PATTERN = /^\$?[A-Za-z][A-Za-z0-9_:.-]{0,79}$/;
+const KNOWN_TOOL_NAMES = new Set(CHAT_TOOL_NAMES);
+const VENUE_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+
+const safeValue = (value, pattern) =>
+  typeof value === "string" && pattern.test(value) ? value : "unrecognized";
+
+/** Event types in first-seen order, repeats counted (`text x12`). */
+function summarizeEventTypes(events) {
+  const counts = events.reduce((seen, event) => {
+    const raw = typeof event?.$genError === "string" ? "$genError" : event?.type;
+    const type = safeValue(raw, EVENT_TYPE_PATTERN);
+    return new Map(seen).set(type, (seen.get(type) ?? 0) + 1);
+  }, new Map());
+  return [...counts].map(([type, count]) => (count > 1 ? `${type} x${count}` : type));
+}
+
+function replyDiagnostics(reply, venueId) {
+  const names = reply.events
+    .map((event) => event?.toolName ?? event?.tool)
+    .filter((name) => typeof name === "string")
+    .map((name) => (KNOWN_TOOL_NAMES.has(name) ? name : "unrecognized"));
+  return {
+    venueId: safeValue(venueId, VENUE_ID_PATTERN),
+    status: reply.status,
+    eventTypes: summarizeEventTypes(reply.events),
+    toolNames: [...new Set(names)],
+  };
+}
+
+/**
+ * @param {{ id: string, diagnostics?: ReturnType<typeof replyDiagnostics> }} result
+ * @returns {string | null} one log line for a failed case, null otherwise
+ */
+export function formatDiagnostics({ id, diagnostics }) {
+  if (!diagnostics) return null;
+  const { venueId, status, eventTypes, toolNames } = diagnostics;
+  const list = (values) => values.join(",") || "none";
+  return `diagnostics ${id}: venue=${venueId} status=${status} events=${list(eventTypes)} tools=${list(toolNames)}`;
+}
+
 /**
  * The venue id to probe: the configured one when set, otherwise the E2E
  * user's first visible venue (#9470). Keeps the probe runnable without a
@@ -379,7 +423,14 @@ export async function runProbe({
       reply = { status: 0, events: [], error: String(err?.message ?? err) };
     }
     const classified = classifyReply(probe, reply);
-    results.push({ id: probe.id, prompt: probe.prompt, ...classified });
+    results.push({
+      id: probe.id,
+      prompt: probe.prompt,
+      ...classified,
+      ...(classified.verdict === "fail"
+        ? { diagnostics: replyDiagnostics(reply, context.venueId) }
+        : {}),
+    });
   }
   return { results, skipped, spentUsd: guard.spentUsd() };
 }

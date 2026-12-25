@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { CHAT_TOOL_NAMES } from "../lib/chat-tool-names.mjs";
 import {
   COST_CEILING_USD,
   DEPLOY_COST_CEILING_USD,
@@ -17,6 +18,7 @@ import {
   classifyReply,
   createCostGuard,
   dedupeKey,
+  formatDiagnostics,
   parseNdjson,
   resolveVenueId,
   runProbe,
@@ -367,6 +369,101 @@ describe("buildRequestBody / never confirms", () => {
     });
     // 2 requests sent, the rest skipped by the guard: only 1 gap between sends.
     expect(sleeps).toBe(1);
+  });
+});
+
+describe("failure diagnostics (#13915)", () => {
+  const context = { venueId: "venue_1", timeZone: "UTC" };
+  const write = prompt({ id: "w", expect: "confirm" });
+  const runOne = async (probe, reply) => {
+    const report = await runProbe({ send: async () => reply, context, prompts: [probe] });
+    return report.results[0];
+  };
+
+  it("records venue id, status, event types and tool names on a failed case", async () => {
+    const result = await runOne(write, {
+      status: 200,
+      events: [
+        { type: "tool_status", tool: "get_table_status", status: "running" },
+        { type: "resource_card", toolName: "get_table_status" },
+        text("No table"),
+        text(" is free."),
+      ],
+    });
+    expect(result.diagnostics).toEqual({
+      venueId: "venue_1",
+      status: 200,
+      eventTypes: ["tool_status", "resource_card", "text x2"],
+      toolNames: ["get_table_status"],
+    });
+    expect(formatDiagnostics(result)).toBe(
+      "diagnostics w: venue=venue_1 status=200 events=tool_status,resource_card,text x2 tools=get_table_status"
+    );
+  });
+
+  it("never carries reply text, tool arguments or guest data", async () => {
+    const secret = "Hannah Smith hannah@example.com";
+    const result = await runOne(write, {
+      status: 200,
+      events: [
+        text(secret),
+        { type: "tool_status", tool: "search_guests", output: { name: secret } },
+        { type: "question", question: secret, options: [secret] },
+        { type: secret, toolName: secret, toolInput: { guest: secret } },
+        { $genError: secret },
+      ],
+    });
+    const logged = `${JSON.stringify(result.diagnostics)}\n${formatDiagnostics(result)}`;
+    expect(logged).not.toMatch(/Hannah|example\.com/);
+    expect(result.diagnostics.toolNames).toEqual(["search_guests", "unrecognized"]);
+    expect(result.diagnostics.eventTypes).toEqual([
+      "text",
+      "tool_status",
+      "question",
+      "unrecognized",
+      "$genError",
+    ]);
+  });
+
+  it("never prints a model-invented tool name", async () => {
+    const result = await runOne(write, {
+      status: 200,
+      events: [
+        { type: "tool_status", tool: "lookup_hannah_smith", status: "running" },
+        { type: "tool_status", tool: "get_table_status", status: "running" },
+        { type: "resource_card", toolName: "seat_hannah_smith" },
+      ],
+    });
+    expect(result.diagnostics.toolNames).toEqual(["unrecognized", "get_table_status"]);
+    expect(JSON.stringify(result.diagnostics) + formatDiagnostics(result)).not.toContain("hannah");
+  });
+
+  it("knows exactly the chat tools the agent service defines (drift)", () => {
+    const routes = join(dirname(fileURLToPath(import.meta.url)), "../../services/agent/src/routes");
+    const read = (file) => readFileSync(join(routes, file), "utf8");
+    const built = [
+      ...read("__snapshots__/gen-agent-tools.snapshot.test.ts.snap").matchAll(
+        /^ {4}"name": "([a-z_]+)",$/gm
+      ),
+    ].map((match) => match[1]);
+    // Added per request, so the snapshot of built tools does not list it.
+    const codeMode = /CODE_MODE_TOOL_NAME = "([a-z_]+)"/.exec(read("gen-agent-code-mode.ts"))[1];
+
+    expect(built).toContain("update_table_status");
+    expect([...CHAT_TOOL_NAMES].sort()).toEqual([...built, codeMode].sort());
+  });
+
+  it("says none when a failed reply had no events", async () => {
+    const result = await runOne(write, { status: 500, events: [] });
+    expect(formatDiagnostics(result)).toBe(
+      "diagnostics w: venue=venue_1 status=500 events=none tools=none"
+    );
+  });
+
+  it("records nothing for a passing case", async () => {
+    const result = await runOne(prompt(), { status: 200, events: [text("ok")] });
+    expect(result).not.toHaveProperty("diagnostics");
+    expect(formatDiagnostics(result)).toBeNull();
   });
 });
 
