@@ -27,6 +27,7 @@ import { GuestTable } from "../components/crm/GuestTable.js";
 import { GuestDrawer } from "../components/crm/GuestDrawer.js";
 import { GuestExportButton } from "../components/crm/GuestExportButton.js";
 import { RegularsClubPanel } from "../components/crm/RegularsClubPanel.js";
+import { RecoveryInbox } from "../components/recovery/RecoveryInbox.js";
 import { SearchOrchestrator } from "../components/crm/SearchOrchestrator.js";
 import styles from "./GuestsPage.module.css";
 
@@ -352,6 +353,8 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
       </div>
 
       <RegularsClubPanel />
+
+      {selectedVenueId && <RecoveryInbox venueId={selectedVenueId} />}
 
       <GuestDrawer
         guest={selectedGuest}

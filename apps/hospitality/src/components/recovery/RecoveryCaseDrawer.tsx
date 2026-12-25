@@ -1,0 +1,268 @@
+import { useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
+import {
+  Badge,
+  Button,
+  Drawer,
+  Heading,
+  Stack,
+  Text,
+  TextArea,
+} from "@mattbutlerengineering/rialto";
+import type { RecoveryCase, RecoveryCaseStatus } from "@mbe/types";
+import { useUpdateRecoveryCase } from "../../hooks/useRecoveryCases.js";
+import { useVenueFormat } from "../../hooks/useVenueFormat.js";
+import { describeApiError } from "../../lib/describe-api-error.js";
+import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
+import styles from "./RecoveryCaseDrawer.module.css";
+
+export interface RecoveryCaseDrawerProps {
+  venueId: string;
+  recoveryCase: RecoveryCase | null;
+  open: boolean;
+  onClose: () => void;
+}
+
+/** A plain, factual starting point; the host edits it before anything is saved. */
+function buildDraftReply(recoveryCase: RecoveryCase, t: TFunction): string {
+  const delay = recoveryCase.evidenceSnapshot.timing?.seatedDelayMinutes;
+  const lines = [t("recovery.draft.opening")];
+  if (typeof delay === "number" && delay > 0) {
+    lines.push(t("recovery.draft.late", { minutes: delay }));
+  }
+  lines.push(t("recovery.draft.closing"));
+  return lines.join(" ");
+}
+
+function EvidenceSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className={styles.section}>
+      <Heading level={3} size={5}>
+        {title}
+      </Heading>
+      {children}
+    </section>
+  );
+}
+
+function humanize(value: string): string {
+  return value.replace(/_/g, " ").toLowerCase();
+}
+
+function Evidence({ recoveryCase }: { recoveryCase: RecoveryCase }) {
+  const { t } = useTranslation();
+  const fmt = useVenueFormat();
+  const evidence = recoveryCase.evidenceSnapshot;
+  const { feedback, deposit, reservationEvents, tableEvents, waitlistEntries } = evidence;
+
+  return (
+    <Stack gap="md">
+      <Text variant="body" color="primary">
+        {recoveryCase.summary}
+      </Text>
+      {feedback && (
+        <EvidenceSection title={t("recovery.drawer.feedback")}>
+          <Badge variant={feedback.rating <= 2 ? "error" : "neutral"} size="sm">
+            {t("recovery.rating", { rating: feedback.rating })}
+          </Badge>
+          {feedback.comment && (
+            <Text variant="body" color="secondary">
+              {feedback.comment}
+            </Text>
+          )}
+        </EvidenceSection>
+      )}
+      {reservationEvents.length > 0 && (
+        <EvidenceSection title={t("recovery.drawer.reservationEvents")}>
+          <ul className={styles.events}>
+            {reservationEvents.map((event) => (
+              <li key={event.id}>
+                <Text variant="caption" color="secondary">
+                  {fmt.formatTime(event.createdAt)}
+                </Text>{" "}
+                <Text as="span" variant="body" color="primary">
+                  {humanize(event.kind)}
+                </Text>
+              </li>
+            ))}
+          </ul>
+        </EvidenceSection>
+      )}
+      {tableEvents.length > 0 && (
+        <EvidenceSection title={t("recovery.drawer.tableEvents")}>
+          <ul className={styles.events}>
+            {tableEvents.map((event) => (
+              <li key={event.id}>
+                <Text variant="caption" color="secondary">
+                  {fmt.formatTime(event.createdAt)}
+                </Text>{" "}
+                <Text as="span" variant="body" color="primary">
+                  {t("recovery.drawer.tableChange", {
+                    from: humanize(event.fromStatus),
+                    to: humanize(event.toStatus),
+                  })}
+                </Text>
+              </li>
+            ))}
+          </ul>
+        </EvidenceSection>
+      )}
+      {waitlistEntries.length > 0 && (
+        <EvidenceSection title={t("recovery.drawer.waitlist")}>
+          <ul className={styles.events}>
+            {waitlistEntries.map((entry) => (
+              <li key={entry.id}>
+                <Text as="span" variant="body" color="primary">
+                  {t("recovery.drawer.waitlistEntry", {
+                    status: humanize(entry.status),
+                    size: entry.partySize,
+                  })}
+                </Text>
+              </li>
+            ))}
+          </ul>
+        </EvidenceSection>
+      )}
+      {deposit && (
+        <EvidenceSection title={t("recovery.drawer.deposit")}>
+          <Text variant="body" color="primary">
+            {t("recovery.drawer.depositState", {
+              amount: fmt.formatMoney(deposit.amountCents),
+              status: humanize(deposit.status),
+            })}
+          </Text>
+        </EvidenceSection>
+      )}
+      {recoveryCase.resolutionNote && (
+        <EvidenceSection title={t("recovery.drawer.savedReply")}>
+          <Text variant="body" color="secondary">
+            {recoveryCase.resolutionNote}
+          </Text>
+        </EvidenceSection>
+      )}
+    </Stack>
+  );
+}
+
+/**
+ * The case dossier: the assembled night-of evidence plus the host's three moves.
+ * Drafting is preview-then-confirm: nothing is written until "Confirm draft".
+ */
+export function RecoveryCaseDrawer({
+  venueId,
+  recoveryCase,
+  open,
+  onClose,
+}: RecoveryCaseDrawerProps) {
+  if (!recoveryCase) return null;
+  return (
+    <CaseDrawerBody
+      key={recoveryCase.id}
+      venueId={venueId}
+      recoveryCase={recoveryCase}
+      open={open}
+      onClose={onClose}
+    />
+  );
+}
+
+function CaseDrawerBody({
+  venueId,
+  recoveryCase,
+  open,
+  onClose,
+}: RecoveryCaseDrawerProps & { recoveryCase: RecoveryCase }) {
+  const { t } = useTranslation();
+  const update = useUpdateRecoveryCase();
+  const [reply, setReply] = useState<string | null>(null);
+  const [error, setError] = useState<ReturnType<typeof describeApiError> | null>(null);
+
+  const apply = async (
+    body: { status: RecoveryCaseStatus; resolutionNote?: string },
+    closeAfter: boolean
+  ) => {
+    setError(null);
+    try {
+      await update.mutateAsync({ venueId, id: recoveryCase.id, body });
+      setReply(null);
+      if (closeAfter) onClose();
+    } catch (err) {
+      setError(describeApiError(err, t));
+    }
+  };
+
+  const pending = update.isPending;
+  const previewing = reply !== null;
+
+  const footer = previewing ? (
+    <Stack direction="row" gap="sm" justify="end">
+      <Button variant="ghost" onClick={() => setReply(null)} disabled={pending}>
+        {t("recovery.drawer.back")}
+      </Button>
+      <Button
+        variant="primary"
+        disabled={pending || reply.trim().length === 0}
+        onClick={() => void apply({ status: "DRAFTED", resolutionNote: reply }, false)}
+      >
+        {t("recovery.drawer.confirmDraft")}
+      </Button>
+    </Stack>
+  ) : (
+    <Stack direction="row" gap="sm" justify="end" className={styles.footer}>
+      <Button
+        variant="ghost"
+        disabled={pending}
+        onClick={() => void apply({ status: "DISMISSED" }, true)}
+      >
+        {t("recovery.drawer.dismiss")}
+      </Button>
+      <Button
+        variant="secondary"
+        disabled={pending}
+        onClick={() => void apply({ status: "RESOLVED" }, true)}
+      >
+        {t("recovery.drawer.resolve")}
+      </Button>
+      <Button
+        variant="primary"
+        disabled={pending}
+        onClick={() => setReply(buildDraftReply(recoveryCase, t))}
+      >
+        {t("recovery.drawer.draftReply")}
+      </Button>
+    </Stack>
+  );
+
+  return (
+    <Drawer
+      open={open}
+      onClose={onClose}
+      title={t("recovery.drawer.title")}
+      side="right"
+      footer={footer}
+    >
+      <Stack gap="md">
+        {error && (
+          <ErrorRetryBanner
+            title={t("recovery.drawer.updateError")}
+            error={error.detail}
+            details={error.raw}
+          />
+        )}
+        {previewing ? (
+          <TextArea
+            label={t("recovery.drawer.replyPreview")}
+            hint={t("recovery.drawer.replyHint")}
+            rows={8}
+            value={reply}
+            onChange={(event) => setReply(event.target.value)}
+            disabled={pending}
+          />
+        ) : (
+          <Evidence recoveryCase={recoveryCase} />
+        )}
+      </Stack>
+    </Drawer>
+  );
+}
