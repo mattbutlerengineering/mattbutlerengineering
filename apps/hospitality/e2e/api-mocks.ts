@@ -1044,6 +1044,29 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
 
   // Venue Groups
   route("**/api/v1/venues/groups*", (route) => emptyPaginated(route));
+  route(/\/api\/v1\/venue-groups\/([^/?]+)\/tonight(\?|$)/, (route) => {
+    const match = route
+      .request()
+      .url()
+      .match(/\/api\/v1\/venue-groups\/([^/?]+)\/tonight/);
+    return jsonOk(route, {
+      groupId: match?.[1] ?? "e2e_id",
+      asOf: "2026-12-25T00:00:00.000Z",
+      totals: {
+        venueCount: 0,
+        bookedCovers: 0,
+        seatedCovers: 0,
+        completedCovers: 0,
+        activeWaitlistCount: 0,
+        maxEstimatedWaitMinutes: null,
+        openDepositExposureCents: 0,
+        openDepositCount: 0,
+        lostDemandMissesToday: 0,
+        emergencyClosedCount: 0,
+      },
+      venues: [],
+    });
+  });
 
   // Table combinations (#10483): FloorPlanEditor fetches these on mount.
   route(/\/api\/v1\/table-combinations(\/[^?]*)?(\?.*)?$/, (route) =>
