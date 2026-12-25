@@ -188,6 +188,7 @@ describe("POST /api/gen/agent", () => {
       "get_autopilot_suggestions",
       "get_briefing",
       "get_deposit_status",
+      "get_group_tonight_overview",
       "get_guest_dossier",
       "get_menu",
       "get_night_summary",
