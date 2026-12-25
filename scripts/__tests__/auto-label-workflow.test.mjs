@@ -166,8 +166,10 @@ describe("auto-label.yml audit rule respects claimed issues (#9895)", () => {
    * body was the largest that still exec'd and 131061 was the first to fail
    * (bisected). #10180's body measured 152146 characters = 153857 UTF-8 bytes
    * (912 non-ASCII); the cap is in BYTES and `jq length` counts codepoints, so
-   * measure a body with `utf8bytelength`. Every edit of that ledger that
-   * reached a runner red-lined the `label` job and applied no label at all —
+   * measure a body with `utf8bytelength`. Once that ledger passed the cap,
+   * every edit of it that reached a runner before this fix red-lined the
+   * `label` job and applied no label at all (earlier edits, while it was still
+   * under the cap, went green: run 49587236481 on 2026-12-15 is one) —
    * 9 of 2026-12-25's `issues`-event `auto-label` runs died this way. A file
    * has no such cap, so the step fetches the issue and the script reads the
    * body from there.
