@@ -1,0 +1,119 @@
+.cardInset {
+  padding: var(--rialto-space-lg);
+  min-inline-size: 0;
+}
+
+.heading {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-sm);
+  min-inline-size: 0;
+}
+
+.formRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--rialto-space-sm);
+  min-inline-size: 0;
+}
+
+.toggleRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+  min-inline-size: 0;
+}
+
+.secretPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-sm);
+  min-inline-size: 0;
+}
+
+.monoField {
+  font-family: var(--rialto-font-mono, monospace);
+  overflow-wrap: anywhere;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-sm);
+  min-inline-size: 0;
+}
+
+.actions > * {
+  flex: 1 1 auto;
+}
+
+.touchTarget {
+  min-block-size: 44px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-inline-size: 0;
+}
+
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--rialto-space-sm);
+  padding: var(--rialto-space-sm);
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-default);
+  background: var(--rialto-surface-subtle, var(--rialto-surface-elevated));
+  min-inline-size: 0;
+}
+
+.itemInfo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-2xs);
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.itemHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rialto-space-xs);
+  min-inline-size: 0;
+}
+
+.prefix {
+  font-family: var(--rialto-font-mono, monospace);
+  overflow-wrap: anywhere;
+}
+
+.scopes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-2xs);
+  min-inline-size: 0;
+}
+
+.errorActions {
+  margin-block-start: var(--rialto-space-xs);
+}
+
+.statusRegion {
+  min-block-size: 0;
+}

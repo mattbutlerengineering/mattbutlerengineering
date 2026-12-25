@@ -23,6 +23,7 @@ export {
   guestAgentTokenEndpoints,
   GuestAgentVerifyBodySchema,
   GUEST_AGENT_TOKEN_VERIFY_PATH,
+  GUEST_MCP_PATH,
   GUEST_AGENT_TOKEN_SERVICE_HEADER,
   type GuestAgentTokenListItem,
   type VerifiedGuestAgentToken,
