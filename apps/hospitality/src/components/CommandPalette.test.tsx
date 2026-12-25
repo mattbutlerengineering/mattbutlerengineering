@@ -181,6 +181,60 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     expect(await screen.findByText(/Table T4 marked ready/i)).toBeInTheDocument();
   });
 
+  async function cleanT4(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(screen.getByRole("combobox"), "clean T4");
+    await user.click(await screen.findByRole("option", { name: /clean T4/i }));
+  }
+
+  const tableT4 = (status: string) => ({
+    data: [{ id: "t4", name: "T4", tableNumber: "4", status, capacity: 4 }],
+  });
+
+  it("takes a dirty table through READY to AVAILABLE", async () => {
+    const user = userEvent.setup();
+    renderPalette();
+
+    await cleanT4(user);
+
+    expect(await screen.findByText(/Table T4 marked ready/i)).toBeInTheDocument();
+    expect(mockApi.tables.updateStatus.mock.calls).toEqual([
+      ["t4", "READY"],
+      ["t4", "AVAILABLE"],
+    ]);
+  });
+
+  it("finishes the AVAILABLE write on a retry after it failed", async () => {
+    mockApi.tables.updateStatus
+      .mockResolvedValueOnce({ id: "t4", status: "READY" })
+      .mockRejectedValueOnce(new Error("boom"));
+    const user = userEvent.setup();
+    renderPalette();
+
+    await cleanT4(user);
+    expect(await screen.findByText(/something went wrong/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Table T4 marked ready/i)).not.toBeInTheDocument();
+
+    // The first write landed, so the retry finds the table READY.
+    mockApi.tables.list.mockResolvedValue(tableT4("READY"));
+    mockApi.tables.updateStatus.mockClear();
+    await user.clear(screen.getByRole("combobox"));
+    await cleanT4(user);
+
+    expect(await screen.findByText(/Table T4 marked ready/i)).toBeInTheDocument();
+    expect(mockApi.tables.updateStatus.mock.calls).toEqual([["t4", "AVAILABLE"]]);
+  });
+
+  it("writes nothing when the table is already available", async () => {
+    mockApi.tables.list.mockResolvedValue(tableT4("AVAILABLE"));
+    const user = userEvent.setup();
+    renderPalette();
+
+    await cleanT4(user);
+
+    expect(await screen.findByText(/Table T4 marked ready/i)).toBeInTheDocument();
+    expect(mockApi.tables.updateStatus).not.toHaveBeenCalled();
+  });
+
   it("tells the host what to do when the table to clean is occupied (ADR-044)", async () => {
     mockApi.tables.list.mockResolvedValue({
       data: [{ id: "t4", name: "T4", tableNumber: "4", status: "OCCUPIED", capacity: 4 }],

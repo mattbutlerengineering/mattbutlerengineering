@@ -14,6 +14,8 @@ const mockTx = {
     deleteMany: vi.fn(),
     createMany: vi.fn(),
   },
+  reservation: { findFirst: vi.fn() },
+  reservationHold: { findFirst: vi.fn() },
 };
 
 vi.mock("./database.js", () => ({
@@ -74,6 +76,8 @@ const ROW = {
 describe("tableCombinationService", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockTx.reservation.findFirst.mockReset().mockResolvedValue(null);
+    mockTx.reservationHold.findFirst.mockReset().mockResolvedValue(null);
   });
 
   it("lists venue table combinations with member tableIds", async () => {
@@ -220,6 +224,60 @@ describe("tableCombinationService", () => {
     expect(await tableCombinationService.delete("venue-1", "missing")).toEqual({
       ok: false,
       error: "not_found",
+    });
+  });
+
+  describe("upcoming booking guard", () => {
+    const blocked = { ok: false, error: "has_upcoming_bookings" };
+
+    it.each([
+      ["a future reservation", "reservation"],
+      ["a live hold", "reservationHold"],
+    ] as const)("refuses to delete a combination with %s", async (_label, model) => {
+      mockTx.$queryRaw.mockResolvedValueOnce([{ id: "comb-1" }]);
+      mockTx[model].findFirst.mockResolvedValue({ id: "booking-1" });
+
+      expect(await tableCombinationService.delete("venue-1", "comb-1")).toEqual(blocked);
+      expect(mockTx.tableCombination.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it("deletes when nothing upcoming holds it, asking only about live bookings", async () => {
+      vi.useFakeTimers({ now: NOW });
+      try {
+        mockTx.$queryRaw.mockResolvedValueOnce([{ id: "comb-1" }]);
+        mockTx.tableCombination.deleteMany.mockResolvedValueOnce({ count: 1 });
+
+        expect(await tableCombinationService.delete("venue-1", "comb-1")).toEqual({ ok: true });
+      } finally {
+        vi.useRealTimers();
+      }
+
+      expect(mockTx.reservation.findFirst).toHaveBeenCalledWith({
+        where: {
+          venueId: "venue-1",
+          combinationId: "comb-1",
+          status: { notIn: ["CANCELLED", "NO_SHOW", "COMPLETED"] },
+          endTime: { gt: NOW },
+        },
+        select: { id: true },
+      });
+      expect(mockTx.reservationHold.findFirst).toHaveBeenCalledWith({
+        where: { venueId: "venue-1", combinationId: "comb-1", expiresAt: { gt: NOW } },
+        select: { id: true },
+      });
+    });
+
+    it.each([
+      ["changing its tables", { tableIds: ["t1", "t3"] }],
+      ["narrowing its seats", { maxSeats: 6 }],
+      ["deactivating it", { isActive: false }],
+    ])("refuses %s while a booking is upcoming", async (_label, patch) => {
+      mockTx.tableCombination.findFirst.mockResolvedValueOnce(ROW);
+      mockTx.reservation.findFirst.mockResolvedValue({ id: "res-1" });
+
+      expect(await tableCombinationService.update("venue-1", "comb-1", patch)).toEqual(blocked);
+      expect(mockTx.tableCombinationMember.deleteMany).not.toHaveBeenCalled();
+      expect(mockTx.tableCombination.update).not.toHaveBeenCalled();
     });
   });
 

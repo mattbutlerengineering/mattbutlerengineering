@@ -64,7 +64,6 @@ async function hasUpcomingCombinationBookings(
   combinationId: string,
   now: Date
 ): Promise<boolean> {
-  if (!tx.reservation || !tx.reservationHold) return false;
   const [reservation, hold] = await Promise.all([
     tx.reservation.findFirst({
       where: {

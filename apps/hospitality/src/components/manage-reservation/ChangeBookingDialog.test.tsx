@@ -143,6 +143,23 @@ describe("ChangeBookingDialog", () => {
     });
   });
 
+  it("holds a past-midnight slot on the service date the guest picked (#13767)", async () => {
+    const lateSlot = { time: "2099-06-17T00:30:00.000Z", available: true };
+    mockGetAvailability.mockResolvedValue({ data: [lateSlot] });
+    setup();
+
+    fireEvent.click(screen.getByRole("button", { name: /find available times/i }));
+    fireEvent.click(await screen.findByText(/12:30/));
+
+    await waitFor(() =>
+      expect(mockCreateForVenue).toHaveBeenCalledWith("oak", {
+        date: "2099-06-16",
+        startTime: lateSlot.time,
+        partySize: 4,
+      })
+    );
+  });
+
   it("shows the venue's pause notice from the listing, as the booking widget does", async () => {
     mockGetAvailability.mockResolvedValue({
       data: [],
