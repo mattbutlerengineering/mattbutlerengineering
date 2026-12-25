@@ -260,6 +260,7 @@ jobs:
 
       # With complete build inputs (ADR-077) and Sentry upload decoupled from
       # vite build, Turbo caches and replays @mbe/marketing#build directly.
+      # The repo stats collected above are hashed, so fresh stats rebuild (#13843).
       # `VITE_*` stays on the build step; `SENTRY_*` moves to the post-build
       # upload step so dist/ is byte-identical regardless of auth tokens.
       - name: Build marketing

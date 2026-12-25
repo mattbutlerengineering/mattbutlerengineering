@@ -1180,8 +1180,9 @@ describe("@mbe/marketing build-generated src/data/generated files do not poison 
         expect(after[taskId]?.hash, `${taskId} hash rotated on src/data/generated write`).toBe(
           fullBaseline[taskId]
         );
-        const offenders = (after[taskId]?.inputs ?? []).filter((p) =>
-          p.includes("src/data/generated/")
+        // repo-stats.json is a deliberate build input (#13843), present if collected locally.
+        const offenders = (after[taskId]?.inputs ?? []).filter(
+          (p) => p.includes("src/data/generated/") && !p.endsWith("/repo-stats.json")
         );
         expect(offenders, `${taskId} hashed src/data/generated/*`).toEqual([]);
       }
