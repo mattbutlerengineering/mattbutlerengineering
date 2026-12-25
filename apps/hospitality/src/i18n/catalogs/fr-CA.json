@@ -2038,6 +2038,8 @@
       "depositNotice": "Votre carte a été autorisée pour {{amount}}. La retenue sera libérée ou prélevée selon le délai d’annulation.",
       "cancellationPolicy": "Politique d’annulation",
       "contactLine": "Aucun courriel ni texto de confirmation n’est envoyé pour cette réservation, alors conservez ces détails. L’établissement a {{contact}} à votre réservation.",
+      "emailSentLine": "Nous envoyons une confirmation par courriel à {{contact}}.",
+      "savedContactLine": "Conservez ces détails. L’établissement a {{contact}} à votre réservation.",
       "cancel": "Annuler la réservation",
       "manage": "Gérer la réservation",
       "another": "Faire une autre réservation",
@@ -5628,7 +5630,7 @@
       "confirmationLabel": "Envoyer les courriels de confirmation",
       "confirmationHint": "Envoie une confirmation avec une invitation de calendrier lorsqu'un client réserve en ligne, réserve de nouveau ou change l'heure de sa réservation.",
       "reminderLabel": "Envoyer les courriels de rappel",
-      "reminderHint": "Envoie des rappels par courriel 24 heures et 2 heures avant la réservation. Les rappels par SMS sont toujours envoyés aux clients qui ont choisi les SMS.",
+      "reminderHint": "Les réservations faites dans votre module de réservation ou par le personnel ne reçoivent pas encore de rappels. Un client qui change l’heure de sa réservation peut en recevoir 24 heures et 2 heures avant. Les rappels exigent une adresse courriel : les clients avec seulement un téléphone n’en reçoivent aucun. Cet interrupteur ne touche que les courriels, pas les rappels par SMS.",
       "saved": "Paramètres de courriels enregistrés."
     },
     "venueGroup": {

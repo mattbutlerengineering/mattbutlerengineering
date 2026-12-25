@@ -596,6 +596,7 @@ export const venueService = {
       theme: toPublicVenueTheme(settings?.theme),
       ...(experiences.length > 0 ? { experiences } : {}),
       timeUpgradesEnabled: venue.timeUpgradeMode === "ACTIVE",
+      confirmationEmailEnabled: settings?.confirmationEmailEnabled !== false,
     };
   },
 

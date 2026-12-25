@@ -10,6 +10,9 @@ import enUS from "../../i18n/catalogs/en-US.json";
 const contactLine = (contact: string) =>
   enUS.bookingWidget.confirmation.contactLine.replace("{{contact}}", contact);
 
+const savedContactLine = (contact: string) =>
+  enUS.bookingWidget.confirmation.savedContactLine.replace("{{contact}}", contact);
+
 function confirmationCss(): string {
   return readFileSync(
     resolve(process.cwd(), "src/components/booking-widget/ConfirmationView.module.css"),
@@ -296,7 +299,7 @@ describe("ConfirmationView", () => {
         onNewBooking={mockOnNewBooking}
       />
     );
-    expect(screen.getByText(contactLine("john@example.com"))).toBeDefined();
+    expect(screen.getByText(savedContactLine("john@example.com"))).toBeDefined();
     expect(screen.queryByText(/A confirmation has been sent/)).toBeNull();
   });
 
@@ -318,7 +321,7 @@ describe("ConfirmationView", () => {
         onNewBooking={mockOnNewBooking}
       />
     );
-    expect(screen.getByText(contactLine("john@example.com"))).toBeDefined();
+    expect(screen.getByText(savedContactLine("john@example.com"))).toBeDefined();
     expect(screen.queryByText(/A confirmation has been sent/)).toBeNull();
   });
 
@@ -331,6 +334,56 @@ describe("ConfirmationView", () => {
     );
     expect(screen.queryByText(/^No confirmation email or text is sent/)).toBeNull();
     expect(screen.queryByText(/A confirmation has been sent/)).toBeNull();
+  });
+
+  const emailSentLine = (contact: string) =>
+    enUS.bookingWidget.confirmation.emailSentLine.replace("{{contact}}", contact);
+
+  it("says the confirmation is being emailed when the venue has confirmations on (#13926)", () => {
+    render(
+      <ConfirmationView
+        reservation={makeReservation({ guestEmail: "john@example.com" })}
+        venueConfig={makeVenueConfig({ confirmationEmailEnabled: true })}
+        onNewBooking={mockOnNewBooking}
+      />
+    );
+    expect(screen.getByText(emailSentLine("john@example.com"))).toBeDefined();
+    expect(screen.queryByText(/No confirmation email/)).toBeNull();
+  });
+
+  it("says no email is sent when the venue turned confirmations off (#13926)", () => {
+    render(
+      <ConfirmationView
+        reservation={makeReservation({ guestEmail: "john@example.com" })}
+        venueConfig={makeVenueConfig({ confirmationEmailEnabled: false })}
+        onNewBooking={mockOnNewBooking}
+      />
+    );
+    expect(screen.getByText(contactLine("john@example.com"))).toBeDefined();
+  });
+
+  it("says no email or text is sent to a phone-only guest even with confirmations on", () => {
+    render(
+      <ConfirmationView
+        reservation={makeReservation({ guestEmail: null, guestPhone: "+15551234" })}
+        venueConfig={makeVenueConfig({ confirmationEmailEnabled: true })}
+        onNewBooking={mockOnNewBooking}
+      />
+    );
+    expect(screen.getByText(contactLine("+15551234"))).toBeDefined();
+  });
+
+  it("claims neither way when the venue setting is unknown", () => {
+    render(
+      <ConfirmationView
+        reservation={makeReservation({ guestEmail: "john@example.com" })}
+        venueConfig={makeVenueConfig()}
+        onNewBooking={mockOnNewBooking}
+      />
+    );
+    expect(screen.getByText(savedContactLine("john@example.com"))).toBeDefined();
+    expect(screen.queryByText(/No confirmation email/)).toBeNull();
+    expect(screen.queryByText(emailSentLine("john@example.com"))).toBeNull();
   });
 
   it("breaks an overlong contact anywhere (CSS text)", () => {

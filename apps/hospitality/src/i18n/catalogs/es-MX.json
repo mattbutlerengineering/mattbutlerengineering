@@ -2038,6 +2038,8 @@
       "depositNotice": "Se autorizó un cargo de {{amount}} en tu tarjeta. La retención se liberará o se cobrará según el plazo de cancelación.",
       "cancellationPolicy": "Política de cancelación",
       "contactLine": "No se envía ningún correo ni mensaje de confirmación para esta reserva, así que guarda estos datos. El restaurante tiene {{contact}} en tu reserva.",
+      "emailSentLine": "Te estamos enviando la confirmación por correo a {{contact}}.",
+      "savedContactLine": "Guarda estos datos. El restaurante tiene {{contact}} en tu reserva.",
       "cancel": "Cancelar reserva",
       "manage": "Administrar reserva",
       "another": "Hacer otra reserva",
@@ -5628,7 +5630,7 @@
       "confirmationLabel": "Enviar correos de confirmación",
       "confirmationHint": "Envía por correo una confirmación con invitación de calendario cuando un invitado reserva en línea, vuelve a reservar o cambia la hora de su reserva.",
       "reminderLabel": "Enviar correos de recordatorio",
-      "reminderHint": "Envía recordatorios por correo 24 horas y 2 horas antes de la reserva. Los recordatorios por SMS se siguen enviando a los invitados que eligieron SMS.",
+      "reminderHint": "Las reservas hechas en tu widget de reservas o por el personal todavía no reciben recordatorios. Un invitado que cambia la hora de su reserva puede recibirlos 24 horas y 2 horas antes. Los recordatorios requieren un correo, así que los invitados con solo teléfono no reciben ninguno. Este interruptor solo afecta el correo, no los recordatorios por SMS.",
       "saved": "Configuración de correos guardada."
     },
     "venueGroup": {
