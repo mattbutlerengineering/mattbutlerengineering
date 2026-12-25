@@ -17,6 +17,7 @@ import {
   ACCESS_TOKENS_PREFIX,
   AVAILABILITY_CONFIG_PREFIX,
   CURRENT_ACCESS_TOKEN_PATH,
+  GUEST_AGENT_TOKEN_VERIFY_PATH,
   GUESTS_PREFIX,
   TABLE_COMBINATIONS_PREFIX,
   TIME_WAITLIST_PREFIX,
@@ -38,6 +39,7 @@ import { publicTableMapRoutes } from "./routes/public-table-map.js";
 import { publicFloorPlanPeekRoutes } from "./routes/public-floor-plan-peek.js";
 import { publicReservationRoutes } from "./routes/public-reservations.js";
 import { publicGuestRecognitionRoutes } from "./routes/public-guest-recognition.js";
+import { publicGuestTokenRoutes } from "./routes/public-guest-tokens.js";
 import { publicWaitlistRoutes } from "./routes/public-waitlist.js";
 import { publicTimeWaitlistRoutes } from "./routes/public-time-waitlist.js";
 import { publicSlotAlertRoutes } from "./routes/public-slot-alerts.js";
@@ -145,6 +147,7 @@ import { registerActedVia } from "./middleware/acted-via.js";
 import { createPatAwareVerifier, registerPatReadOnlyGuard } from "./middleware/pat-auth.js";
 import { resolveManageBaseUrl } from "./config/manage-base-url.js";
 import { createHostBrandResolver } from "./config/host-brand.js";
+import { withGuestAgentTokenRedaction } from "./lib/redact-guest-token.js";
 
 export interface ReservationsAppOptions extends AppOptions {
   notificationPort?: NotificationDispatcher;
@@ -240,7 +243,12 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
       // client sends the manage token as Authorization. Public routes
       // authenticate themselves (manage token, x-member-token, or nothing).
       // The trailing slash keeps a path like /publicity on the JWT hook.
-      authExcludePaths: ["/public/"],
+      // Internal guest-agent token verifier authenticates with
+      // x-internal-service-token and validates mbe_gat_ bearers itself.
+      authExcludePaths: ["/public/", GUEST_AGENT_TOKEN_VERIFY_PATH],
+      // Manage tokens in `/public/manage/:token/agent-tokens` are base64url HMAC
+      // payloads that exceed Fastify's 100-char default param limit (414).
+      maxParamLength: 512,
       database: {
         db,
         healthRoutes: [
@@ -250,7 +258,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
         ],
       },
     },
-    options
+    { ...options, logger: withGuestAgentTokenRedaction(options.logger) }
   );
 
   registerPatReadOnlyGuard(fastify);
@@ -722,6 +730,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   await fastify.register(manageSignalRoutes);
   await fastify.register(manageInviteRoutes);
   await fastify.register(manageTimeUpgradeRoutes);
+  await fastify.register(publicGuestTokenRoutes);
   await fastify.register(publicInviteRoutes);
   await fastify.register(publicProposalRoutes);
   await fastify.register(modifyReservationRoutes);

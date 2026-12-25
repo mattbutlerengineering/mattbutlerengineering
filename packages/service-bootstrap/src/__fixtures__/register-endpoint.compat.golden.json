@@ -474,6 +474,59 @@
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
     "responseSha256": "d2798e42c95c667bd7033cfb9f2e95ce629a06b2f1ebf591de9191832d3c3e78"
   },
+  "guestAgentTokenEndpoints.mint": {
+    "method": "POST",
+    "url": "/public/manage/:token/agent-tokens",
+    "request": {
+      "params": ["token"],
+      "body": [
+        "allowCancel",
+        "expiresInDays",
+        "label",
+        "maxDepositCents",
+        "maxPartySize",
+        "shareDietary"
+      ]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "c60e69565c455cc757c9c654312d8fbb85e1bf54c4f230af4e41627e3effa42e",
+    "responseSha256": "f752df8ee6be25d77805d38b39f8a9ed0f081e00f01fd35b28703fb5909a9ef4"
+  },
+  "guestAgentTokenEndpoints.list": {
+    "method": "GET",
+    "url": "/public/manage/:token/agent-tokens",
+    "request": {
+      "params": ["token"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "58f4cdc28374c1430f722624aa3e6d52783075babe3c42e1c08dab6be26b9f19",
+    "responseSha256": "db2a0b5529b445ff1a6b562dd6b0b5e3eafcc42ee10ca7b8383cdbeb42fcfa3b"
+  },
+  "guestAgentTokenEndpoints.revoke": {
+    "method": "DELETE",
+    "url": "/public/manage/:token/agent-tokens/:id",
+    "request": {
+      "params": ["id", "token"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "9db5df8eec4819532f57c716880d579a913ec04edab10763e9f0067dd9a47ee9",
+    "responseSha256": "504092105156b465a9441c0af262b65f90e82157310b495ea4b7e6e16a3e52a2"
+  },
+  "guestAgentTokenEndpoints.verify": {
+    "method": "POST",
+    "url": "/api/v1/internal/guest-agent-tokens/verify",
+    "request": {
+      "body": [],
+      "headers": ["authorization", "x-internal-service-token"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": false,
+    "requestSha256": "8a39ebddf6b5271765ce3184326ba690c14ae9be9545df45f263343b83fde567",
+    "responseSha256": "7f0b77f902918c37f0f67b1e5d1bfb38196ea7a4e1ebfe2aaf5d79d7f7adc328"
+  },
   "depositEndpoints.create": {
     "method": "POST",
     "url": "/api/v1/deposits",

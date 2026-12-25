@@ -113,6 +113,27 @@ function fakeClient(opts?: { tokens?: TokenRow[]; audits?: AuditRow[]; guests?: 
       const hit = visibleTokens().find((r) => r.tokenHash === where.tokenHash);
       return hit ? { ...hit } : null;
     }),
+    findMany: vi.fn(
+      async ({
+        where,
+        select,
+      }: {
+        where: { venueId: string; guestId: string };
+        select?: Record<string, boolean>;
+      }) =>
+        visibleTokens()
+          .filter((r) => r.venueId === where.venueId && r.guestId === where.guestId)
+          .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+          .map((row) =>
+            select
+              ? Object.fromEntries(
+                  Object.keys(select)
+                    .filter((k) => select[k])
+                    .map((k) => [k, row[k as keyof TokenRow]])
+                )
+              : { ...row }
+          )
+    ),
     updateMany: vi.fn(
       async ({
         where,
@@ -184,6 +205,22 @@ function fakeClient(opts?: { tokens?: TokenRow[]; audits?: AuditRow[]; guests?: 
         return { count: hit.length };
       }
     ),
+    groupBy: vi.fn(async ({ where }: { where: { venueId: string; tokenId: { in: string[] } } }) => {
+      const counts = new Map<string, number>();
+      for (const a of state.audits) {
+        if (
+          a.venueId === where.venueId &&
+          a.venueId === state.activeVenueId &&
+          where.tokenId.in.includes(a.tokenId)
+        ) {
+          counts.set(a.tokenId, (counts.get(a.tokenId) ?? 0) + 1);
+        }
+      }
+      return [...counts.entries()].map(([tokenId, count]) => ({
+        tokenId,
+        _count: { _all: count },
+      }));
+    }),
   };
 
   const $executeRawUnsafe = vi.fn(async () => 1);
@@ -514,6 +551,76 @@ describe("guestAgentTokenService.revoke", () => {
     expect(state.tokens[0]?.revokedAt).toEqual(NOW);
 
     await expect(svc.revoke(VENUE_A, GUEST_A, minted.id)).resolves.toBe(false);
+  });
+});
+
+describe("guestAgentTokenService.list", () => {
+  it("lists active and revoked tokens with audit counts and never selects tokenHash", async () => {
+    const older = new Date("2026-12-23T18:00:00.000Z");
+    const { client, guestAgentToken } = fakeClient({
+      tokens: [
+        makeRow({ id: "gat_active", createdAt: NOW }),
+        makeRow({ id: "gat_revoked", createdAt: older, revokedAt: NOW }),
+        makeRow({ id: "gat_other_guest", guestId: GUEST_B }),
+        makeRow({ id: "gat_other_venue", venueId: VENUE_B }),
+      ],
+      audits: [
+        {
+          id: "a1",
+          tokenId: "gat_active",
+          venueId: VENUE_A,
+          tool: "book",
+          confirmNonce: null,
+          statusCode: 201,
+          createdAt: NOW,
+        },
+        {
+          id: "a2",
+          tokenId: "gat_active",
+          venueId: VENUE_A,
+          tool: "cancel",
+          confirmNonce: null,
+          statusCode: 200,
+          createdAt: NOW,
+        },
+        {
+          id: "a3",
+          tokenId: "gat_active",
+          venueId: VENUE_B,
+          tool: "book",
+          confirmNonce: null,
+          statusCode: 200,
+          createdAt: NOW,
+        },
+      ],
+    });
+    const svc = createGuestAgentTokenService(client, () => NOW);
+
+    const listed = await svc.list(VENUE_A, GUEST_A);
+
+    expect(
+      listed.map((t) => ({ id: t.id, auditCount: t.auditCount, revokedAt: t.revokedAt }))
+    ).toEqual([
+      { id: "gat_active", auditCount: 2, revokedAt: null },
+      { id: "gat_revoked", auditCount: 0, revokedAt: NOW.toISOString() },
+    ]);
+    for (const item of listed) {
+      expect(item).not.toHaveProperty("tokenHash");
+      expect(item).not.toHaveProperty("token");
+    }
+    expect(guestAgentToken.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.not.objectContaining({ tokenHash: true }),
+      })
+    );
+  });
+
+  it("returns [] without querying audits when guest has no tokens", async () => {
+    const { client, guestAgentAudit } = fakeClient();
+    const svc = createGuestAgentTokenService(client, () => NOW);
+
+    await expect(svc.list(VENUE_A, GUEST_A)).resolves.toEqual([]);
+    expect(guestAgentAudit.groupBy).not.toHaveBeenCalled();
   });
 });
 
