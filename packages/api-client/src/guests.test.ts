@@ -196,6 +196,37 @@ describe("GuestsClient", () => {
     });
   });
 
+  describe("exportCsv", () => {
+    it("GETs /api/v1/guests/export and returns the CSV text untouched", async () => {
+      const csv = "name,email\r\nAda,ada@example.com\r\n";
+      mockFetch.mockResolvedValueOnce(
+        new Response(csv, { status: 200, headers: { "Content-Type": "text/csv" } })
+      );
+
+      const result = await makeClient().exportCsv({ venueId: "v1", marketingOnly: true });
+
+      const call = lastCall();
+      expect(call.method).toBe("GET");
+      expect(call.url.pathname).toBe(guestsEndpoints.export.path);
+      expect(Object.fromEntries(call.url.searchParams)).toEqual({
+        venueId: "v1",
+        format: "csv",
+        marketingOnly: "true",
+      });
+      expect(result).toBe(csv);
+    });
+
+    it("throws ApiClientError on 403", async () => {
+      mockFetch.mockResolvedValueOnce(
+        jsonResponse({ type: "about:blank", title: "Forbidden", status: 403, detail: "no" }, 403)
+      );
+
+      await expect(makeClient().exportCsv({ venueId: "v1" })).rejects.toBeInstanceOf(
+        ApiClientError
+      );
+    });
+  });
+
   describe("getLapsing", () => {
     it("GETs /api/v1/guests/lapsing with venueId in the query and unwraps data", async () => {
       const lapsing = [

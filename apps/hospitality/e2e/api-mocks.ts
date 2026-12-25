@@ -1477,6 +1477,10 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
     });
   });
   route("**/api/v1/guests/segments*", (route) => jsonResponse(route, "guest-segments"));
+  // Guests page Export CSV (#13704): a header-only CSV.
+  route("**/api/v1/guests/export?*", (route) =>
+    route.fulfill({ status: 200, contentType: "text/csv", body: "name,email\r\n" })
+  );
   // The Home dashboard's lapsing-guests widget. Empty by default; specs that render the widget
   // mount their own route after mockApi (locale-sweep, visual).
   route("**/api/v1/guests/lapsing?*", (route) => jsonOk(route, []));

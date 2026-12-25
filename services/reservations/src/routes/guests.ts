@@ -1,6 +1,8 @@
-import type { FastifyPluginAsync } from "fastify";
+import { PassThrough } from "node:stream";
+import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import {
   createProblemDetails,
+  ExportGuestsQuerySchema,
   GUEST_CONTACT_REQUIRED_MESSAGE,
   guestsEndpoints,
   hasGuestContact,
@@ -18,7 +20,21 @@ import { winBackStatusFor } from "../services/win-back-store.js";
 import { resolveManageBaseUrl } from "../config/manage-base-url.js";
 import { listMembers, revokeMember } from "../services/guest-membership.js";
 import { inviteRegular, toGuestMember } from "../services/member-invite.js";
+import { streamGuestCsv } from "../services/guest-export.js";
 import { venueScoped } from "./venue-scope.js";
+
+/** Writes one chunk and waits for `drain` when the client is slower than the database. */
+function writeWithBackpressure(stream: PassThrough, chunk: string): Promise<void> {
+  if (chunk === "" || stream.write(chunk)) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const onClose = () => reject(new Error("client closed the export early"));
+    stream.once("close", onClose);
+    stream.once("drain", () => {
+      stream.off("close", onClose);
+      resolve();
+    });
+  });
+}
 
 /**
  * 404 `detail` for a guest addressed by `:id`. `venueScoped` resolves the
@@ -122,6 +138,61 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
         hasNotVisitedInDays: hasNotVisitedInDays ? parseInt(hasNotVisitedInDays, 10) : undefined,
       });
     }),
+  });
+
+  // Consent-aware guest CSV export (#13704): owners and managers only.
+  registerEndpoint(fastify, guestsEndpoints.export, {
+    docs: {
+      summary: "Export guests as CSV",
+      operationId: "exportGuestsCsv",
+      description:
+        "Streams the venue's guests as an RFC 4180 CSV attachment. Owner or manager only. Cells are neutralized against spreadsheet formula injection; `marketingOptIn` follows the contact policy and `marketingOnly=true` omits guests who may not receive marketing. No internal ids, notes or tokens are included.",
+      tags: ["Guests"],
+      security: [{ bearerAuth: [] }],
+    },
+    preValidation: requireAuth,
+    handler: venueScoped(
+      { venue: "query", access: "manager" },
+      async (request, reply, { venueId }) => {
+        const { segment, marketingOnly } = ExportGuestsQuerySchema.parse(request.query);
+        const body = new PassThrough();
+        // The endpoint types its 200 as `string`; a stream is what actually goes out.
+        (reply as unknown as FastifyReply)
+          .header("content-type", "text/csv; charset=utf-8")
+          .header(
+            "content-disposition",
+            `attachment; filename="guests-${new Date().toISOString().slice(0, 10)}.csv"`
+          )
+          .header("cache-control", "no-store")
+          .send(body);
+        try {
+          // Produced inside the venue context so every batch read stays under RLS.
+          const { rowCount } = await streamGuestCsv({
+            batches: guestService.exportBatches(venueId),
+            write: (chunk) => writeWithBackpressure(body, chunk),
+            segment,
+            marketingOnly: marketingOnly === "true",
+          });
+          body.end();
+          // Non-PII audit trail: who, where, what shape, how many. Never names or contacts.
+          request.log.info(
+            {
+              audit: "guest.export",
+              venueId,
+              actorId: request.user?.id ?? null,
+              segment,
+              marketingOnly: marketingOnly === "true",
+              rowCount,
+            },
+            "guest export downloaded"
+          );
+        } catch (error) {
+          body.destroy(error instanceof Error ? error : new Error("guest export failed"));
+          request.log.error({ err: error, venueId }, "guest export failed");
+        }
+        return reply;
+      }
+    ),
   });
 
   // Get guest segments

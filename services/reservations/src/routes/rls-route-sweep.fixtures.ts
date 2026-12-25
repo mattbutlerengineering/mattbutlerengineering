@@ -1988,6 +1988,7 @@ const guestFixtures: Record<string, RouteFixture> = {
   "GET /api/v1/guests/search": okScopedByQuery("/api/v1/guests/search"),
   "GET /api/v1/guests/segments": okScopedByQuery("/api/v1/guests/segments"),
   "GET /api/v1/guests/lapsing": okScopedByQuery("/api/v1/guests/lapsing"),
+  "GET /api/v1/guests/export": okScopedByQuery(guestsEndpoints.export.path),
   "POST /api/v1/guests": okCreateByBody("/api/v1/guests", (venueId) => ({
     venueId,
     name: `RLS Sweep Guest ${randomUUID()}`,
