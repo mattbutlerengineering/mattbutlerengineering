@@ -298,7 +298,8 @@ export const tableService = {
           ]);
           if (upcomingComboReservation || activeComboHold) {
             const err = new Error(
-              "Cannot delete a table that belongs to a combination with upcoming reservations or active holds"
+              "Cannot delete a table that belongs to a combination with upcoming reservations or active holds. " +
+                "Cancel those reservations, or wait a few minutes for holds to expire, then try again."
             ) as Error & { statusCode?: number };
             err.statusCode = 409;
             throw err;

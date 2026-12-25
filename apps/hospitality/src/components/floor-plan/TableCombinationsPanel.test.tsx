@@ -107,6 +107,23 @@ describe("TableCombinationsPanel", () => {
     });
   });
 
+  it.each([
+    ["delete", mockDelete],
+    ["disable", mockUpdate],
+  ])("shows why %s was refused (ADR-044)", async (action, mock) => {
+    const detail = "This combination has upcoming bookings. Cancel them, then try again.";
+    mockList.mockResolvedValue([COMBO]);
+    mock.mockRejectedValue(
+      Object.assign(new Error(detail), { category: "conflict", problemDetails: { detail } })
+    );
+    renderPanel();
+    await screen.findByText("T1 + T2");
+
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(action, "i") }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(detail);
+  });
+
   it("validates minimum two tables and creates a combination", async () => {
     mockList.mockResolvedValue([]);
     mockCreate.mockResolvedValue(COMBO);

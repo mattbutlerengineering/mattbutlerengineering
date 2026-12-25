@@ -219,7 +219,10 @@ export function CommandPalette({
           return;
         }
         if (matched.table.status === "OCCUPIED") {
-          toast({ title: t("commandPalette.commandFailed"), variant: "error" });
+          toast({
+            title: t("commandPalette.tableOccupied", { table: tableLabel }),
+            variant: "error",
+          });
           return;
         }
         if (matched.table.status === "DIRTY") {

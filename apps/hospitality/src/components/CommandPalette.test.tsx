@@ -187,6 +187,20 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     expect(await screen.findByText(/Table T4 marked ready/i)).toBeInTheDocument();
   });
 
+  it("tells the host what to do when the table to clean is occupied (ADR-044)", async () => {
+    mockApi.tables.list.mockResolvedValue({
+      data: [{ id: "t4", name: "T4", tableNumber: "4", status: "OCCUPIED", capacity: 4 }],
+    });
+    const user = userEvent.setup();
+    renderPalette();
+
+    await user.type(screen.getByRole("combobox"), "clean T4");
+    await user.click(await screen.findByRole("option", { name: /clean T4/i }));
+
+    expect(await screen.findByText(/T4 is occupied.*Mark dirty/i)).toBeInTheDocument();
+    expect(mockApi.tables.updateStatus).not.toHaveBeenCalled();
+  });
+
   it("fails closed when 'clean Unknown' does not match a venue table with actionable next step", async () => {
     const user = userEvent.setup();
     renderPalette();

@@ -292,20 +292,22 @@ export const waitlistService = {
    * Replaces each waiting entry's stored (join-time) estimate with one computed
    * from current multi-class discrete-event queue simulation. Entries that no
    * table can seat get null ("estimate unavailable"), never a stale or zero value.
-   * Computed on every read, never persisted.
+   * Computed on every read, never persisted. The whole waiting queue is simulated
+   * even when the caller asks about one entry, so parties ahead are counted.
    */
   async withLiveEstimates<T extends WaitlistEntryData>(entries: T[]): Promise<T[]> {
     const first = entries[0];
     if (!first) return entries;
-    const waiting = entries
-      .filter((e) => e.status === "waiting")
-      .sort((a, b) => a.position - b.position);
-    if (waiting.length === 0) return entries;
-    const snap = await loadEstimatorSnapshot(first.venueId, new Date());
-    const estimates = estimateWaitlistQueue({
-      ...snap,
-      queue: waiting.map((e) => ({ id: e.id, partySize: e.partySize })),
-    });
+    if (!entries.some((e) => e.status === "waiting")) return entries;
+    const [snap, queue] = await Promise.all([
+      loadEstimatorSnapshot(first.venueId, new Date()),
+      prisma.waitlistEntry.findMany({
+        where: { venueId: first.venueId, status: "waiting" },
+        orderBy: { position: "asc" },
+        select: { id: true, partySize: true },
+      }),
+    ]);
+    const estimates = estimateWaitlistQueue({ ...snap, queue });
     return entries.map((entry) => {
       if (entry.status !== "waiting") return entry;
       const minutes = estimates.get(entry.id) ?? null;

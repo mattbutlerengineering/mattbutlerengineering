@@ -6564,6 +6564,7 @@
     "cancel": "Annuler",
     "pausedStatus": "Réservations en ligne suspendues pour {{minutes}} min.",
     "tableCleanedStatus": "Table {{table}} marquée prête.",
+    "tableOccupied": "La table {{table}} est occupée. Après le départ des clients, ouvrez-la dans Poste d'accueil, choisissez Marquer à nettoyer, puis relancez la commande.",
     "tableNotFound": "Table {{table}} introuvable. Vérifiez Plans de salle ou saisissez son nom ou numéro exact.",
     "tableAmbiguous": "Plusieurs tables correspondent à {{table}}. Saisissez son nom ou numéro exact ou vérifiez Plans de salle.",
     "item86Status": "{{item}} marqué épuisé.",

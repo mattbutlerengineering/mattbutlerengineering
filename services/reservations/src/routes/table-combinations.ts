@@ -16,7 +16,8 @@ const DUPLICATE_NAME = "A table combination with this name already exists";
 const TOO_FEW_TABLES = "At least two distinct tables are required";
 const INVALID_SEATS = "minSeats must be at least 1 and no greater than maxSeats";
 const HAS_UPCOMING_BOOKINGS =
-  "Cannot modify or delete a table combination with upcoming reservations or active holds";
+  "Cannot modify or delete a table combination with upcoming reservations or active holds. " +
+  "Cancel those reservations, or wait a few minutes for holds to expire, then try again.";
 
 function mapWriteError(error: TableCombinationWriteError) {
   switch (error) {

@@ -178,6 +178,7 @@ describe("Table combination routes", () => {
       headers: ADMIN,
     });
     expect(blocked.statusCode).toBe(409);
+    expect(blocked.json().detail).toMatch(/cancel those reservations/i);
   });
 
   it("returns 400 problem+json when Zod refinements fail after schema validation", async () => {

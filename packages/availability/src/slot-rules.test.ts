@@ -567,6 +567,35 @@ describe("selectBestTable: Tetris gap-packing & combination preservation", () =>
     ).toBe("t-open");
   });
 
+  it.each([
+    ["higher-priority", { capacity: 6, priority: 6 }, { capacity: 4, priority: 5 }],
+    ["tighter-fit", { capacity: 4, priority: 5 }, { capacity: 6, priority: 5 }],
+  ])("never lets gap or combination scores outrank the %s table", (_label, first, second) => {
+    const preferred: TableCandidate = { id: "t-first", ...first };
+    const packed: TableCandidate = { id: "t-second", ...second };
+    const existing: ReservationSlim[] = [
+      {
+        id: "r1",
+        tableId: "t-second",
+        startTime: at("17:30"),
+        endTime: at("19:00"),
+        partySize: 4,
+      },
+    ];
+    expect(
+      engineSelectBestTable(
+        [preferred, packed],
+        at("19:00"),
+        at("20:15"),
+        existing,
+        [],
+        now,
+        undefined,
+        { combinationMemberTableIds: new Set(["t-first"]) }
+      )?.id
+    ).toBe("t-first");
+  });
+
   it("softly preserves active TableCombination member tables when an equivalent standalone table is free", () => {
     const comboMember: TableCandidate = { id: "t-combo", capacity: 4, priority: 5 };
     const standalone: TableCandidate = { id: "t-solo", capacity: 4, priority: 5 };

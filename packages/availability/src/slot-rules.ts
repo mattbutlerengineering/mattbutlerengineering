@@ -386,51 +386,12 @@ export function selectBestTable<T extends TableCandidate>(
   );
   if (conflictFree.length === 0) return null;
 
-  const hasComboPreservation =
-    options?.combinationMemberTableIds !== undefined && options.combinationMemberTableIds.size > 0;
-  const hasAnySurrounding =
-    hasComboPreservation ||
-    conflictFree.some(
-      (table) =>
-        reservations.some((r) => occupiesTable(r, table.id)) ||
-        holds.some((h) => h.expiresAt > now && occupiesTable(h, table.id))
-    );
-  if (!hasAnySurrounding) {
-    return conflictFree[0] ?? null;
-  }
-
-  let best = conflictFree[0]!;
-  let bestScore = scoreTableForSlot(
-    best,
-    startTime,
-    endTime,
-    reservations,
-    holds,
-    now,
-    buffer,
-    options
-  );
-  for (let i = 1; i < conflictFree.length; i += 1) {
-    const candidate = conflictFree[i]!;
-    const score = scoreTableForSlot(
-      candidate,
-      startTime,
-      endTime,
-      reservations,
-      holds,
-      now,
-      buffer,
-      options
-    );
-    if (
-      score > bestScore ||
-      (score === bestScore &&
-        (candidate.capacity < best.capacity ||
-          (candidate.capacity === best.capacity && candidate.priority > best.priority)))
-    ) {
-      best = candidate;
-      bestScore = score;
-    }
-  }
-  return best;
+  // Operator priority, then fit, stay dominant: candidates arrive in that order, and the
+  // gap/combination score only chooses among tables equal to the first on both.
+  const first = conflictFree[0]!;
+  const score = (table: T) =>
+    scoreTableForSlot(table, startTime, endTime, reservations, holds, now, buffer, options);
+  return conflictFree
+    .filter((t) => t.priority === first.priority && t.capacity === first.capacity)
+    .reduce((best, candidate) => (score(candidate) > score(best) ? candidate : best), first);
 }

@@ -171,6 +171,8 @@ describe("waitlistService", () => {
         makeEntry({ id: "c", position: 3, estimatedWaitMinutes: 999 }),
       ];
 
+      vi.mocked(prisma.waitlistEntry.findMany).mockResolvedValueOnce(entries as never);
+
       const result = await waitlistService.withLiveEstimates(entries as never);
 
       expect(result.map((e) => e.estimatedWaitMinutes)).toEqual([0, 40, 75]);
@@ -187,11 +189,41 @@ describe("waitlistService", () => {
       vi.mocked(prisma.table.findMany).mockResolvedValueOnce([] as never);
       vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([] as never);
 
+      vi.mocked(prisma.waitlistEntry.findMany).mockResolvedValueOnce([makeEntry()] as never);
+
       const result = await waitlistService.withLiveEstimates([
         makeEntry({ estimatedWaitMinutes: 42 }),
       ] as never);
 
       expect(result[0]?.estimatedWaitMinutes).toBeNull();
+    });
+  });
+
+  describe("withLiveEstimates for a single entry", () => {
+    it("counts the parties ahead of it in the venue's queue", async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(NOW);
+      vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce({ settings: null } as never);
+      vi.mocked(prisma.table.findMany).mockResolvedValueOnce(TWO_TABLES as never);
+      vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([] as never);
+      vi.mocked(prisma.waitlistEntry.findMany).mockResolvedValueOnce([
+        { id: "a", partySize: 2 },
+        { id: "b", partySize: 2 },
+        { id: "c", partySize: 2 },
+      ] as never);
+
+      const result = await waitlistService.withLiveEstimates([
+        makeEntry({ id: "c", position: 3 }),
+      ] as never);
+
+      expect(prisma.waitlistEntry.findMany).toHaveBeenCalledWith({
+        where: { venueId: "venue-1", status: "waiting" },
+        orderBy: { position: "asc" },
+        select: { id: true, partySize: true },
+      });
+      expect(result).toHaveLength(1);
+      expect(result[0]?.estimatedWaitMinutes).toBe(75);
+      vi.useRealTimers();
     });
   });
 

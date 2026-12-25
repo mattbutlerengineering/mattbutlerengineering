@@ -858,7 +858,10 @@ describe("tableService", () => {
           table: { delete: txDelete },
         })) as never);
 
-      await expect(tableService.delete("table-2")).rejects.toMatchObject({ statusCode: 409 });
+      await expect(tableService.delete("table-2")).rejects.toMatchObject({
+        statusCode: 409,
+        message: expect.stringMatching(/cancel those reservations/i),
+      });
       expect(txDeactivate).not.toHaveBeenCalled();
       expect(txDelete).not.toHaveBeenCalled();
     });

@@ -29,6 +29,7 @@ export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPan
   const [minSeats, setMinSeats] = useState("5");
   const [maxSeats, setMaxSeats] = useState("8");
   const [error, setError] = useState<string | null>(null);
+  const [rowError, setRowError] = useState<string | null>(null);
   const creatingRef = useRef(false);
 
   const [seededVenueId, setSeededVenueId] = useState(venueId);
@@ -40,7 +41,17 @@ export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPan
     setMinSeats("5");
     setMaxSeats("8");
     setError(null);
+    setRowError(null);
   }
+
+  const runRowAction = async (action: () => Promise<unknown>) => {
+    setRowError(null);
+    try {
+      await action();
+    } catch (err) {
+      setRowError(describeApiError(err, t).detail);
+    }
+  };
 
   const tableLabelById = useMemo(
     () => new Map(tables.map((tbl) => [tbl.id, tbl.tableNumber || tbl.name])),
@@ -124,11 +135,13 @@ export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPan
                   variant="secondary"
                   disabled={updateMutation.isPending}
                   onClick={() =>
-                    updateMutation.mutate({
-                      venueId,
-                      combinationId: combo.id,
-                      data: { isActive: !combo.isActive },
-                    })
+                    void runRowAction(() =>
+                      updateMutation.mutateAsync({
+                        venueId,
+                        combinationId: combo.id,
+                        data: { isActive: !combo.isActive },
+                      })
+                    )
                   }
                 >
                   {t(
@@ -141,7 +154,11 @@ export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPan
                   size="sm"
                   variant="ghost"
                   disabled={deleteMutation.isPending}
-                  onClick={() => deleteMutation.mutate({ venueId, combinationId: combo.id })}
+                  onClick={() =>
+                    void runRowAction(() =>
+                      deleteMutation.mutateAsync({ venueId, combinationId: combo.id })
+                    )
+                  }
                 >
                   {t("floorPlan.combinations.delete")}
                 </Button>
@@ -149,6 +166,12 @@ export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPan
             </li>
           ))}
         </ul>
+      )}
+
+      {rowError && (
+        <Text role="alert" className={styles.error}>
+          {rowError}
+        </Text>
       )}
 
       {isAdding ? (
