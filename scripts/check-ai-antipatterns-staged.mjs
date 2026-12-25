@@ -26,10 +26,18 @@ function isScannablePath(relPath) {
   return !dirs.some((seg) => DEFAULT_IGNORE_DIRS.has(seg));
 }
 
+// Git object types `cat-file --batch` can report for a resolved spec. Used to
+// recognize a present-object header robustly: a missing object's line is
+// `<echoed spec> missing`, and the echoed spec is the literal input string
+// (which, for `HEAD:<path>` or `:<path>`, could itself contain a space), so a
+// bare token-count check on the space-split header can misread a missing
+// line with a space in its path as a present one.
+const GIT_OBJECT_TYPES = new Set(["blob", "tree", "commit", "tag"]);
+
 // One `git cat-file --batch` process for every blob instead of a `git show`
 // spawn per blob: each spawn pays ~2-3ms of process startup alone, which adds
 // up linearly with the staged file count.
-function readGitBlobsBatch(root, specs) {
+export function readGitBlobsBatch(root, specs) {
   const results = new Array(specs.length).fill(null);
   if (specs.length === 0) return results;
 
@@ -47,7 +55,9 @@ function readGitBlobsBatch(root, specs) {
     if (newline === -1) break;
     const header = out.toString("utf8", offset, newline).split(" ");
     offset = newline + 1;
-    if (header.length < 3) continue; // "<spec> missing"
+    const isPresent =
+      header.length === 3 && GIT_OBJECT_TYPES.has(header[1]) && /^\d+$/.test(header[2]);
+    if (!isPresent) continue; // "<echoed spec> missing" -- nothing to skip
     const size = Number(header[2]);
     results[i] = out.toString("utf8", offset, offset + size);
     offset += size + 1; // skip the trailing newline after the blob content

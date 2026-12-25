@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readGitBlobsBatch } from "../check-ai-antipatterns-staged.mjs";
 
 const REPO_ROOT = resolve(fileURLToPath(import.meta.url), "..", "..", "..");
 const SCRIPT_PATH = join(REPO_ROOT, "scripts", "check-ai-antipatterns-staged.mjs");
@@ -81,6 +82,26 @@ describe("check-ai-antipatterns-staged", () => {
     git(repo, "rm", "-q", "src/legacy.ts");
     const res = runStaged();
     expect(res.status).toBe(0);
+  });
+
+  it("readGitBlobsBatch does not desync on a missing spec whose path contains a space", () => {
+    // `git cat-file --batch`'s missing line is `<echoed spec> missing`, and
+    // the echoed spec is the literal input string -- for a path containing a
+    // space, a bare token-count check on that line misreads it as a present
+    // 3-token "<sha> <type> <size>" header, corrupting every later entry in
+    // the same batch call.
+    writeFileSync(join(repo, "src", "new file.ts"), "export const spaced = 1;\n");
+    git(repo, "add", "src/new file.ts");
+
+    const results = readGitBlobsBatch(repo, [
+      "HEAD:src/clean.ts",
+      "HEAD:src/new file.ts", // missing: added file has no HEAD blob; path has a space
+      ":src/new file.ts", // present: must not be corrupted by the missing entry above
+    ]);
+
+    expect(results[0]).toBe("export const a = 1;\n");
+    expect(results[1]).toBeNull();
+    expect(results[2]).toBe("export const spaced = 1;\n");
   });
 
   it("exits non-zero for a rename plus a new file in the same staged batch", () => {
