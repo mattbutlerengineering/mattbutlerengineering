@@ -330,6 +330,11 @@
       "name": "PublicFeedbackPage lazy chunk (#13684; 3.06 kB gzip measured, 8.4 kB raw)",
       "path": "dist/assets/PublicFeedbackPage-*.js",
       "limit": "4 kB"
+    },
+    {
+      "name": "GroupCommandCenterPage lazy chunk (#13700; 2.46 kB brotlied measured)",
+      "path": "dist/assets/GroupCommandCenterPage-*.js",
+      "limit": "3.5 kB"
     }
   ],
   "dependencies": {
