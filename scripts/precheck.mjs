@@ -63,7 +63,7 @@ export function buildLanes(flags) {
   lanes.push(
     {
       name: "arch-audit",
-      cmd: "pnpm check:mcp-servers && pnpm --filter @mbe/cli start check-adr && pnpm --filter @mbe/cli start check-deps",
+      cmd: "pnpm check:mcp-servers && pnpm turbo boundaries && pnpm --filter @mbe/cli start check-adr && pnpm --filter @mbe/cli start check-deps",
     },
     { name: "drift", cmd: DRIFT }
   );
