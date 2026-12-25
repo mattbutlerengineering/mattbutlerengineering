@@ -41,6 +41,7 @@ function createMockBinding(name, extraHeaders = {}) {
 }
 
 function createEnv() {
+  const rateLimit = { limit: vi.fn(async () => ({ success: true })) };
   return {
     API_ORIGIN: "https://api.mattbutlerengineering.com",
     MARKETING: createMockBinding("MARKETING"),
@@ -49,6 +50,10 @@ function createEnv() {
     GEN: createMockBinding("GEN"),
     HEALTH_STATE: { get: vi.fn(async () => null) },
     ANALYTICS: { writeDataPoint: vi.fn() },
+    RATE_LIMIT_API: rateLimit,
+    RATE_LIMIT_PUBLIC: rateLimit,
+    RATE_LIMIT_HEALTH_SYSTEM: rateLimit,
+    RATE_LIMIT_CSP_REPORT: rateLimit,
   };
 }
 
@@ -67,6 +72,10 @@ describe("Edge Router — eat-sheet.com host routing", () => {
 
   beforeEach(() => {
     env = createEnv();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 404 }))
+    );
   });
 
   it("answers a missing asset on this host with an uncached 404 (#11512)", async () => {

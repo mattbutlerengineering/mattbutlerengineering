@@ -563,7 +563,13 @@ describe("one sentence fills hours and settings", () => {
     expect(spinValue(/^Default Reservation Duration/)).toBe("90");
     expect(spinValue(/^How far ahead/)).toBe("30");
     expect(mockStream).toHaveBeenCalledTimes(1);
-    expect(mockApiClient.venues.getBySlug).not.toHaveBeenCalled();
+    // The page checks the venue's slug 500ms after it is typed, so on a slow runner that call has
+    // already happened and on a fast one it has not. Wait for it, then assert it is the only one:
+    // the chat resolves no venue.
+    await waitFor(() => expect(mockApiClient.venues.getBySlug).toHaveBeenCalledWith("bistro"), {
+      timeout: 5000,
+    });
+    expect(mockApiClient.venues.getBySlug).toHaveBeenCalledTimes(1);
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
   });

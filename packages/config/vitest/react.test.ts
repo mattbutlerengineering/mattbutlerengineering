@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defineVitestConfig } from "./react.js";
+import { WARNING_GUARD_SETUP_FILE } from "./base.js";
 
 describe("defineVitestConfig (react preset)", () => {
   it("defaults environment to jsdom", () => {
@@ -142,7 +143,7 @@ describe("defineVitestConfig (react preset)", () => {
       const dom = project("dom");
 
       expect(dom.test?.environment).toBe("jsdom");
-      expect(dom.test?.setupFiles).toEqual(["./src/test/setup.ts"]);
+      expect(dom.test?.setupFiles).toEqual([WARNING_GUARD_SETUP_FILE, "./src/test/setup.ts"]);
       expect(dom.test?.include).toEqual(["src/**/*.test.tsx", "src/needs-dom.test.ts"]);
     });
 
@@ -150,7 +151,7 @@ describe("defineVitestConfig (react preset)", () => {
       const node = project("node");
 
       expect(node.test?.environment).toBe("node");
-      expect(node.test?.setupFiles).toBeUndefined();
+      expect(node.test?.setupFiles).toEqual([WARNING_GUARD_SETUP_FILE]);
       expect(node.test?.include).toEqual(["src/**/*.test.{ts,tsx}"]);
       expect(node.test?.exclude).toEqual(
         expect.arrayContaining(["src/**/*.test.tsx", "src/needs-dom.test.ts"])
@@ -264,7 +265,10 @@ describe("defineVitestConfig (react preset)", () => {
 
         expect(fallback.test?.pool).toBeUndefined();
         expect(fallback.test?.environment).toBe("jsdom");
-        expect(fallback.test?.setupFiles).toEqual(["./src/test/setup.ts"]);
+        expect(fallback.test?.setupFiles).toEqual([
+          WARNING_GUARD_SETUP_FILE,
+          "./src/test/setup.ts",
+        ]);
         expect(fallback.test?.include).toEqual(["src/unforgeable.test.tsx"]);
         expect(fallback.extends).toBe(false);
         expect(fallback.test?.testTimeout).toBe(15000);

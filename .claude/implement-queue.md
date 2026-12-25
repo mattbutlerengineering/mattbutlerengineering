@@ -201,7 +201,7 @@ The merge line is the whole Bash call (no `cd`, `&&`, `;`, `|`, subshell, assign
 
 <a id="no-tier-hold"></a>
 
-**`tier:standard` / `tier:sensitive` / `tier:critical` do NOT block an implement-queue merge** (Matt's policy): the review gate ran. Unreviewed `merge-queue.yml` (`isAutoMergeEligible`) and `auto-merge.yml` still block on tier. Do not reintroduce a tier check into Phase 2 (it deadlocked the queue). Holds: `flag`/`block` verdict, reviewer errored twice, gate-path file, `needs-review`, red CI Gate.
+**`tier:standard` / `tier:sensitive` / `tier:critical` do NOT block an implement-queue merge** (Matt's policy): the review gate ran. The unreviewed enqueuer jobs in `merge-queue.yml` (`isAutoMergeEligible` and the `enqueue-auto-merge` job) still block on tier. Do not reintroduce a tier check into Phase 2 (it deadlocked the queue). Holds: `flag`/`block` verdict, reviewer errored twice, gate-path file, `needs-review`, red CI Gate.
 
 ## update-branch
 

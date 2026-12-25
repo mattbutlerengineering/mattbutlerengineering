@@ -3,7 +3,7 @@ import { Alert } from "../../components/Alert/Alert";
 import { Banner } from "../../components/Banner/Banner";
 import { Progress } from "../../components/Progress/Progress";
 import { Meter } from "../../components/Meter/Meter";
-import { Skeleton } from "../../components/Skeleton/Skeleton";
+import { Skeleton, SkeletonGroup } from "../../components/Skeleton/Skeleton";
 import { Steps } from "../../components/Steps/Steps";
 import { EmptyState } from "../../components/EmptyState/EmptyState";
 import { Button } from "../../components/Button/Button";
@@ -101,32 +101,34 @@ export function FeedbackSection() {
         >
           Skeleton loading
         </Text>
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: "var(--rialto-space-sm)",
-            maxWidth: 400,
-          }}
-        >
-          <Skeleton width="60%" height={24} />
-          <Skeleton width="100%" height={16} />
-          <Skeleton width="80%" height={16} />
-          <div style={{ display: "flex", gap: "var(--rialto-space-sm)" }}>
-            <Skeleton width={40} height={40} variant="circle" />
-            <div
-              style={{
-                flex: 1,
-                display: "flex",
-                flexDirection: "column",
-                gap: "var(--rialto-space-xs)",
-              }}
-            >
-              <Skeleton width="50%" height={14} />
-              <Skeleton width="30%" height={14} />
+        <SkeletonGroup>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "var(--rialto-space-sm)",
+              maxWidth: 400,
+            }}
+          >
+            <Skeleton width="60%" height={24} />
+            <Skeleton width="100%" height={16} />
+            <Skeleton width="80%" height={16} />
+            <div style={{ display: "flex", gap: "var(--rialto-space-sm)" }}>
+              <Skeleton width={40} height={40} variant="circle" />
+              <div
+                style={{
+                  flex: 1,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "var(--rialto-space-xs)",
+                }}
+              >
+                <Skeleton width="50%" height={14} />
+                <Skeleton width="30%" height={14} />
+              </div>
             </div>
           </div>
-        </div>
+        </SkeletonGroup>
       </div>
 
       {/* Steps */}

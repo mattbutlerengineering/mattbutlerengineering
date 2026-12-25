@@ -495,8 +495,12 @@ describe("createServiceApp (default config, built once)", () => {
     expect(typeof app.inject).toBe("function");
   });
 
-  it("disables request logging by default", () => {
-    expect(app.initialConfig.disableRequestLogging).toBe(true);
+  it("disables request logging by default", async () => {
+    const info = vi.spyOn(app.log, "info");
+    await app.inject({ method: "GET", url: "/health" });
+    expect(info).not.toHaveBeenCalledWith(expect.anything(), "incoming request");
+    expect(info).not.toHaveBeenCalledWith(expect.anything(), "request completed");
+    info.mockRestore();
   });
 
   it("uses strict false for AJV", () => {

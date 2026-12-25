@@ -80,6 +80,48 @@
       "error": "El chat no pudo conectarse. Puedes terminar el formulario a mano."
     },
     "tryAgain": "Intentar de nuevo",
+    "welcome": {
+      "default": {
+        "title": "¿Necesitas ayuda con este formulario?",
+        "description": "Describe los datos que quieres ingresar o actualizar."
+      },
+      "newReservation": {
+        "title": "¿Necesitas ayuda con esta reserva?",
+        "description": "Dime el invitado, el tamaño del grupo, la fecha y la hora para llenar el formulario."
+      },
+      "walkIn": {
+        "title": "¿Vas a sentar a un grupo sin reserva?",
+        "description": "Dime el tamaño del grupo, el nombre si lo tienes y cualquier preferencia de mesa."
+      },
+      "editReservation": {
+        "title": "¿Necesitas ayuda con esta reserva?",
+        "description": "Dime qué detalles quieres cambiar."
+      },
+      "guest": {
+        "title": "¿Actualizas el perfil de este invitado?",
+        "description": "Dime los datos de contacto, etiquetas, restricciones alimentarias o notas por agregar."
+      },
+      "bookingRules": {
+        "title": "¿Configuras tus reglas de reserva?",
+        "description": "Dime con cuánta anticipación pueden reservar los invitados, el aviso mínimo o el grupo máximo."
+      },
+      "regularHours": {
+        "title": "¿Configuras el horario habitual?",
+        "description": "Dime el nombre del servicio, los días de apertura y las horas de inicio y cierre."
+      },
+      "seasonalHours": {
+        "title": "¿Agregas un horario de temporada?",
+        "description": "Dime el nombre del horario, las fechas y las horas del servicio."
+      },
+      "specialDates": {
+        "title": "¿Configuras fechas especiales?",
+        "description": "Dime qué fechas cerrar y cualquier mensaje para compartir con los invitados."
+      },
+      "closeVenue": {
+        "title": "¿Necesitas cerrar temporalmente?",
+        "description": "Dime qué cerrar, cuándo y cualquier nota para los invitados o el equipo."
+      }
+    },
     "example": {
       "newReservation": "6 personas, los García, el viernes a las 7, junto a la ventana",
       "walkIn": "Grupo de 4, sin nombre",
@@ -210,6 +252,28 @@
       "tryAgain": "Probar el chat otra vez",
       "review": "Revisar",
       "reviewLabel": "Revisar los campos completados desde el chat",
+      "welcome": {
+        "default": {
+          "title": "Configuremos tu local.",
+          "description": "Cuéntame sobre tu restaurante y completaré este paso contigo."
+        },
+        "locationTime": {
+          "title": "¿Dónde está ubicado tu local?",
+          "description": "Dime tu ciudad o país y moneda para llenar tu zona horaria y divisa."
+        },
+        "hours": {
+          "title": "Configuremos tu local.",
+          "description": "Dime tu horario de apertura y empezamos a armar tu agenda."
+        },
+        "settings": {
+          "title": "¿Cómo manejas tus reservas?",
+          "description": "Dime el tamaño máximo de grupo, la duración de la mesa y la ventana de reserva."
+        },
+        "floorPlan": {
+          "title": "Bocetemos tu comedor.",
+          "description": "Describe tu espacio y tamaño de salón para elegir una distribución inicial."
+        }
+      },
       "summary": {
         "ianaTimezone": "Zona horaria: {{value}}",
         "currencyCode": "Moneda: {{value}}",
@@ -615,6 +679,7 @@
       "help": "Ayuda",
       "admin": "Administración",
       "dashboard": "Panel",
+      "group": "Todos los locales",
       "hours": "Disponibilidad",
       "menus": "Menús",
       "availability": "Disponibilidad",
@@ -2448,6 +2513,49 @@
     "notFoundHeading": "Invitación no encontrada",
     "notFoundDescription": "Revisa el enlace que recibiste o pide a la persona que te invitó que te lo envíe de nuevo."
   },
+  "publicFeedback": {
+    "documentTitle": "Comparte tu visita — Hospitalidad",
+    "venueDocumentTitle": "Tu visita a {{venue}}",
+    "loading": "Cargando formulario de opinión...",
+    "visitDate": "Visita del {{date}}",
+    "ratingHeading": "¿Qué tal estuvo tu visita?",
+    "ratingOption_one": "{{count}} estrella",
+    "ratingOption_many": "{{count}} de estrellas",
+    "ratingOption_other": "{{count}} estrellas",
+    "ratingRequired": "Elige una calificación del 1 al 5 antes de enviar.",
+    "tagsHeading": "¿Qué destacó?",
+    "tags": {
+      "food": "Comida",
+      "service": "Servicio",
+      "atmosphere": "Ambiente",
+      "value": "Calidad-precio",
+      "pacing": "Ritmo",
+      "drinks": "Bebidas"
+    },
+    "commentLabel": "Nota para el equipo",
+    "commentPlaceholder": "Cuéntanos qué hizo especial tu visita o qué podemos mejorar.",
+    "commentHint": "Se comparte solo con el equipo del local.",
+    "commentTooLong": "Mantén tu nota en {{max}} caracteres o menos.",
+    "submit": "Enviar opinión",
+    "submitting": "Enviando...",
+    "submitError": "No pudimos guardar tu opinión. Revisa tu conexión e inténtalo de nuevo.",
+    "linkUnavailable": "Este enlace de opinión ya no está activo.",
+    "positiveHeading": "Gracias por visitarnos",
+    "positiveDescription": "Nos alegra que hayas disfrutado {{venue}}. Nos encantará recibirte pronto de nuevo.",
+    "bookAgain": "Reservar de nuevo",
+    "regularsHeading": "Únete al Club de Habituales",
+    "regularsDescription": "Pide al equipo de anfitriones de {{venue}} en tu próxima visita una invitación para acceso anticipado a mesas destacadas.",
+    "privateHeading": "Gracias por avisarnos",
+    "privateDescription": "Tu nota llegó de forma privada al gerente de {{venue}} para darle seguimiento. No se publicará.",
+    "alreadyHeading": "Ya recibimos tu opinión",
+    "alreadyDescription": "Gracias por compartir tus comentarios sobre {{venue}}. Ya enviaste tu opinión para esta visita.",
+    "expiredHeading": "Este enlace de opinión venció",
+    "expiredDescription": "Los enlaces de opinión permanecen abiertos durante 30 días después de tu visita. Siempre puedes contactar directamente al local.",
+    "invalidHeading": "Enlace de opinión no encontrado",
+    "invalidDescription": "Revisa el enlace del correo de tu visita o contacta al local si quieres dejar un comentario.",
+    "errorHeading": "Algo salió mal",
+    "errorDescription": "No pudimos cargar esta página de opinión. Revisa tu conexión e inténtalo de nuevo."
+  },
   "offlineBanner": {
     "cached": "Mostrando datos en caché de la última sincronización",
     "cachedWithTime": "Mostrando datos en caché de la última sincronización — última sincronización: {{time}}"
@@ -2472,6 +2580,7 @@
   "venueSwitcher": {
     "currentVenue": "Local actual: {{name}}. Haz clic para cambiar",
     "selectVenue": "Seleccionar local",
+    "allVenues": "Todos los locales",
     "addVenue": "Agregar local"
   },
   "errorPage": {
@@ -2505,6 +2614,60 @@
     "welcome": {
       "title": "¿En qué te ayudo esta noche?",
       "description": "Pregunta sobre reservas, mesas, la sala, horarios o invitados, y confirma cada cambio antes de guardarlo."
+    },
+    "welcomePages": {
+      "host": {
+        "title": "¿Qué se aproxima en este turno?",
+        "description": "Pregunta sobre llegadas o mesas para el servicio seleccionado."
+      },
+      "timeline": {
+        "title": "¿Cómo va la línea de tiempo?",
+        "description": "Pregunta sobre las reservas de hoy, mesas libres, huecos ajustados o cómo sentar sin reserva."
+      },
+      "dashboard": {
+        "title": "¿Listo para el servicio de hoy?",
+        "description": "Pregunta sobre los cubiertos de esta noche, mesas libres, disponibilidad o cómo sentar sin reserva."
+      },
+      "reservations": {
+        "title": "¿Necesitas ayuda con las reservas?",
+        "description": "Pregunta sobre próximas llegadas, depósitos pendientes o revisa disponibilidad para preparar una reserva."
+      },
+      "guests": {
+        "title": "¿Buscas a un invitado?",
+        "description": "Pregunta sobre llegadas VIP, invitados frecuentes inactivos o notas dietéticas y de mesa."
+      },
+      "waitlist": {
+        "title": "¿Gestionas la lista de espera?",
+        "description": "Pregunta quién sigue en turno, revisa mesas libres o prepara cómo sentar a un grupo en espera."
+      },
+      "briefing": {
+        "title": "¿Preparando el servicio?",
+        "description": "Pide el resumen previo al turno, llegadas VIP, platillos agotados o cambios de esta noche."
+      },
+      "night": {
+        "title": "¿Revisas las cifras de esta noche?",
+        "description": "Pregunta sobre cubiertos, llegadas, ritmo o cambios hechos para este servicio."
+      },
+      "floorPlans": {
+        "title": "¿Necesitas ayuda con el plano de sala?",
+        "description": "Pregunta qué distribución está activa, consulta el total de asientos o busca mesas libres."
+      },
+      "availability": {
+        "title": "¿Ajustas la disponibilidad?",
+        "description": "Pregunta sobre los cambios de esta noche, consulta horarios libres o pausa las reservas en línea."
+      },
+      "menus": {
+        "title": "¿Actualizas el menú?",
+        "description": "Pregunta qué está agotado, revisa las secciones activas o actualiza el precio o detalle de un platillo."
+      },
+      "bookingWidget": {
+        "title": "¿Revisas las reservas en línea?",
+        "description": "Pregunta sobre las reglas de disponibilidad, horarios libres o pausa las reservas en línea por hoy."
+      },
+      "settings": {
+        "title": "¿Actualizas la configuración del local?",
+        "description": "Pregunta sobre horarios, reglas de reserva o prepara un cambio para confirmar antes de guardar."
+      }
     },
     "tools": {
       "reservations": "Revisando reservas",
@@ -5241,7 +5404,9 @@
       "regulars_club": "Club de Habituales",
       "event_proposal": "Propuesta de evento",
       "staff": "Personal y sin reserva",
-      "group_overflow": "Desbordamiento de sede hermana"
+      "group_overflow": "Desbordamiento de sede hermana",
+      "guest_agent": "Asistente de IA del huésped",
+      "post_visit": "Opinión posvisita"
     },
     "empty": {
       "heading": "No se atendió ninguna mesa el {{date}}.",
@@ -6411,6 +6576,7 @@
     "guestAddFailed": "Huésped no agregado",
     "inviteReplied": "Respuesta enviada",
     "inviteNotReplied": "Respuesta no enviada",
+    "feedbackNotSent": "Opinión no enviada",
     "depositConfirming": "Depósito en curso",
     "settingsSaveFailed": "No se pudieron guardar tus ajustes",
     "formCheck": "Revisa el formulario"
@@ -6854,6 +7020,52 @@
       "raceConflict": "Tu reservación cambió mientras procesábamos tu retiro. Actualizamos los detalles más recientes.",
       "feedbackWarningTitle": "Solicitud actualizada",
       "feedbackErrorTitle": "No se pudo completar la acción"
+    }
+  },
+  "groupCommandCenter": {
+    "title": "Centro de control del grupo",
+    "description": "Servicio en vivo de esta noche en todos tus locales.",
+    "loadFailed": "No se cargó el resumen del grupo.",
+    "updatedAt": "Actualizado {{time}}",
+    "refresh": "Actualizar",
+    "refreshing": "Actualizando...",
+    "totalsHeading": "Totales del grupo",
+    "venuesHeading": "Locales esta noche",
+    "serviceDateLabel": "Fecha de servicio: {{date}}",
+    "emptyGroup": {
+      "heading": "Aún no hay grupo de locales",
+      "description": "Vincula dos o más locales en un grupo en Configuración para comparar las salas de esta noche lado a lado.",
+      "action": "Volver al panel"
+    },
+    "emptyVenues": {
+      "heading": "No hay locales en este grupo",
+      "description": "Todavía no tienes acceso activo a ningún local en este grupo."
+    },
+    "status": {
+      "open": "Abierto",
+      "openingSoon": "Abre pronto",
+      "closed": "Cerrado",
+      "emergencyClosed": "Cierre de emergencia"
+    },
+    "stats": {
+      "bookedCovers": "Cubiertos reservados",
+      "seatedCovers": "Cubiertos en mesa",
+      "completedCovers": "Cubiertos completados",
+      "activeWaitlist": "Lista de espera activa",
+      "depositExposure": "Depósitos pendientes",
+      "lostDemand": "Demanda perdida",
+      "longestWait": "hasta {{minutes}} min",
+      "openDeposits_one": "{{count}} depósito abierto",
+      "openDeposits_many": "{{count}} depósitos abiertos",
+      "openDeposits_other": "{{count}} depósitos abiertos"
+    },
+    "actions": {
+      "host": "Puesto de anfitrión",
+      "hostAria": "Puesto de anfitrión — {{name}}",
+      "timeline": "Cronología",
+      "timelineAria": "Cronología — {{name}}",
+      "briefing": "Resumen de turno",
+      "briefingAria": "Resumen de turno — {{name}}"
     }
   }
 }

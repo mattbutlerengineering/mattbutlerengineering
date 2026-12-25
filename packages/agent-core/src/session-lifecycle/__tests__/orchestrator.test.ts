@@ -209,8 +209,10 @@ describe("SessionLifecycleOrchestrator", () => {
 
   it("does not masquerade a post-success terminal-write failure as a dropped-result pipeline failure (#2887B)", async () => {
     const store = createInMemorySessionStore();
+    const logger = { error: vi.fn() };
     const orchestrator = createSessionLifecycleOrchestrator({
       store,
+      logger,
       resolveRepoPath: () => "/repo",
       runSession: async () => buildResult({ costUsd: 1.23, prUrl: "https://pr/7" }),
     });
@@ -228,6 +230,10 @@ describe("SessionLifecycleOrchestrator", () => {
     expect(result?.status).toBe("succeeded");
     expect(result?.costUsd).toBe(1.23);
     expect(result?.prUrl).toBe("https://pr/7");
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionId: session.id }),
+      "session result-patch write failed after a successful run"
+    );
 
     // The row must not have been clobbered to `failed` with the result
     // discarded — the terminal write never applied, so it's still `running`.

@@ -80,13 +80,13 @@ export function getActiveHoldCount(ip: string): number {
   return pruneExpiredHolds(ip).length;
 }
 
-export function incrementHoldCount(ip: string): void {
+export function incrementHoldCount(ip: string, ttlMs = HOLD_TTL_MS): void {
   const now = Date.now();
   const active = pruneExpiredHolds(ip, now);
   if (active.length === 0 && holdExpiryMap.size >= MAX_TRACKED_ENTRIES) {
     pruneExpiredHoldMap(now);
   }
-  active.push(now + HOLD_TTL_MS);
+  active.push(now + ttlMs);
   holdExpiryMap.set(ip, active);
 }
 

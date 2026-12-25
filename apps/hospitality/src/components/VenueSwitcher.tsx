@@ -84,6 +84,14 @@ export function VenueSwitcher({ onNavigate }: VenueSwitcherProps) {
     onNavigate("/onboarding");
   }, [onNavigate]);
 
+  const hasMultiVenueGroup =
+    venues.length > 1 && venues.some((venue) => venue.venueGroupId !== null);
+
+  const handleAllVenues = useCallback(() => {
+    setIsOpen(false);
+    onNavigate("/group");
+  }, [onNavigate]);
+
   // Close on outside click
   useEffect(() => {
     if (!isOpen) return;
@@ -188,6 +196,32 @@ export function VenueSwitcher({ onNavigate }: VenueSwitcherProps) {
             /* eslint-enable mbe-local/prefer-rialto-components */
           ))}
           <div className={styles.divider} aria-hidden="true" />
+          {hasMultiVenueGroup && (
+            <Button
+              type="button"
+              variant="ghost"
+              className={styles.addVenue}
+              onClick={handleAllVenues}
+            >
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="3" y="3" width="7" height="7" />
+                <rect x="14" y="3" width="7" height="7" />
+                <rect x="3" y="14" width="7" height="7" />
+                <rect x="14" y="14" width="7" height="7" />
+              </svg>
+              {t("venueSwitcher.allVenues")}
+            </Button>
+          )}
           <Button
             type="button"
             variant="ghost"

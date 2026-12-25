@@ -8,7 +8,7 @@
  * shipped-features-snapshot.yml each open a PR from an `automation/*` branch, dispatch
  * CI on it, and now enable auto-merge directly right after creating the PR.
  * That direct enable exists because the workflow that would normally do it —
- * auto-merge.yml — never runs on these PRs: its own `pull_request_target`
+ * the merge enqueuer's auto-merge job — never runs on these PRs: its `pull_request_target` arm
  * trigger parks at `action_required` for the same reason `ci.yml`'s do
  * (gotcha #3684), so it never reaches its own `gh pr merge --auto` call. (It
  * had a `check_suite` trigger too, which parked the same way; removed in
@@ -19,7 +19,7 @@
  * auto-merge until its branch is brought up to date, and nothing in the
  * producing workflow runs again later in the day to do that. This script is
  * that later pass, invoked on a schedule by
- * `.github/workflows/automation-pr-rescue.yml`: find open `automation/*` PRs
+ * `.github/workflows/merge-queue.yml` (rescue job, #13628): find open `automation/*` PRs
  * carrying the `auto-merge` label that GitHub reports as `BEHIND`, update
  * their branch, and re-dispatch CI on the resulting new head SHA — the
  * update-branch merge commit is itself pushed by automation, so its own
@@ -466,7 +466,7 @@ export const TIER_LABEL_GRACE_MS = 3 * 60 * 1000;
  * and that event has a 100% startup-failure rate since 2026-12-02 (#10950),
  * so no PR gets a tier label and `scripts/reviewed-merge.mjs`'s merge guard
  * fails closed on every one of them. `merge-queue.yml` and
- * `reviewed-merge.yml` both survive the same outage because each has a
+ * the reviewed-merge job in `merge-queue.yml` both survive the same outage because each has a
  * schedule fallback; the tier label had none. This is that fallback.
  *
  * Drafts are skipped: a draft cannot merge, so it is picked up by the next

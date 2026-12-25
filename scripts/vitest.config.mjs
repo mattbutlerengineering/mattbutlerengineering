@@ -19,6 +19,9 @@ export default defineConfig({
     // fast naming any unbuilt workspace dist instead of a bare resolver error
     // (#6840).
     globalSetup: [fileURLToPath(new URL("./scripts-test-dist-preflight.mjs", import.meta.url))],
+    setupFiles: [
+      fileURLToPath(new URL("../packages/config/vitest/warning-guard.js", import.meta.url)),
+    ],
     include: ["scripts/__tests__/**/*.test.mjs"],
     reporters: ["default", "junit"],
     outputFile: { junit: "scripts/test-results/junit.xml" },

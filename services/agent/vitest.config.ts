@@ -1,6 +1,10 @@
+import { createRequire } from "node:module";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineVitestConfig, partitionPureVitestFiles } from "@mbe/config/vitest/node";
+
+const require = createRequire(import.meta.url);
+const WARNING_GUARD_SETUP_FILE = require.resolve("@mbe/config/vitest/warning-guard");
 
 const ROOT_DIR = dirname(fileURLToPath(import.meta.url));
 const SETUP_FILE = fileURLToPath(new URL("./vitest.setup.ts", import.meta.url));
@@ -62,7 +66,7 @@ export default {
           ...projectBase,
           name: "isolated",
           isolate: true,
-          setupFiles: [SETUP_FILE],
+          setupFiles: [WARNING_GUARD_SETUP_FILE, SETUP_FILE],
           include: isolatedFiles,
         },
       },
@@ -73,6 +77,7 @@ export default {
           ...projectBase,
           name: "shared",
           isolate: false,
+          setupFiles: [WARNING_GUARD_SETUP_FILE],
           include: sharedFiles,
         },
       },

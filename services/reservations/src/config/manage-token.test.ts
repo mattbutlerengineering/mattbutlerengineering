@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { getManageTokenConfig } from "./manage-token.js";
 
 describe("getManageTokenConfig", () => {
@@ -26,13 +26,19 @@ describe("getManageTokenConfig", () => {
 
   describe("in non-production (NODE_ENV=development)", () => {
     it("allows absent secret with a warning (does not throw)", () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       const config = getManageTokenConfig({ nodeEnv: "development", secret: undefined });
       expect(config.secret).toBe("");
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/MANAGE_TOKEN_SECRET/));
+      warn.mockRestore();
     });
 
     it("allows empty secret with a warning (does not throw)", () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       const config = getManageTokenConfig({ nodeEnv: "development", secret: "" });
       expect(config.secret).toBe("");
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/MANAGE_TOKEN_SECRET/));
+      warn.mockRestore();
     });
 
     it("returns the provided secret when set", () => {
@@ -43,8 +49,11 @@ describe("getManageTokenConfig", () => {
 
   describe("in test environment (NODE_ENV=test)", () => {
     it("allows absent secret without throwing", () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       const config = getManageTokenConfig({ nodeEnv: "test", secret: undefined });
       expect(config.secret).toBe("");
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/MANAGE_TOKEN_SECRET/));
+      warn.mockRestore();
     });
   });
 });

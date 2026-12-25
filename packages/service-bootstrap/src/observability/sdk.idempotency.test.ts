@@ -63,6 +63,7 @@ describe("initTelemetry idempotency", () => {
   });
 
   it("does not double-decorate a fresh Fastify instance when called more than once", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
     const { initTelemetry } = await import("./sdk.js");
 
     // Simulates initTelemetry() being invoked more than once in the same
@@ -74,6 +75,9 @@ describe("initTelemetry idempotency", () => {
     // decorate throws.
     initTelemetry({ serviceName: "test-service" });
     initTelemetry({ serviceName: "test-service" });
+
+    expect(info).toHaveBeenCalledWith(expect.stringContaining("[telemetry] mode="));
+    info.mockRestore();
 
     const app = Fastify();
     expect(app.hasRequestDecorator("opentelemetry")).toBe(true);

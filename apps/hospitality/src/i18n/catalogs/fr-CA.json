@@ -80,6 +80,48 @@
       "error": "Le clavardage n'a pas pu se connecter. Vous pouvez terminer le formulaire à la main."
     },
     "tryAgain": "Réessayer",
+    "welcome": {
+      "default": {
+        "title": "Besoin d'aide pour remplir ce formulaire?",
+        "description": "Décrivez les détails que vous souhaitez saisir ou modifier."
+      },
+      "newReservation": {
+        "title": "Besoin d'aide avec cette réservation?",
+        "description": "Indiquez le client, la taille du groupe, la date et l'heure pour remplir le formulaire."
+      },
+      "walkIn": {
+        "title": "Un groupe sans réservation arrive?",
+        "description": "Indiquez la taille du groupe, le nom si vous l'avez et toute préférence d'emplacement."
+      },
+      "editReservation": {
+        "title": "Besoin d'aide avec cette réservation?",
+        "description": "Indiquez quels détails vous souhaitez modifier."
+      },
+      "guest": {
+        "title": "Mise à jour du profil de ce client?",
+        "description": "Indiquez les coordonnées, étiquettes, restrictions alimentaires ou notes à ajouter."
+      },
+      "bookingRules": {
+        "title": "Réglage de vos règles de réservation?",
+        "description": "Indiquez le délai de réservation à l'avance, le préavis minimal ou la taille maximale de groupe."
+      },
+      "regularHours": {
+        "title": "Réglage des horaires habituels?",
+        "description": "Indiquez le nom du service, les jours d'ouverture, ainsi que l'heure de début et de fin."
+      },
+      "seasonalHours": {
+        "title": "Ajout d'un horaire saisonnier?",
+        "description": "Indiquez le nom de l'horaire, la plage de dates et les heures du service."
+      },
+      "specialDates": {
+        "title": "Réglage des dates spéciales?",
+        "description": "Indiquez les dates à fermer et tout message à partager avec les clients."
+      },
+      "closeVenue": {
+        "title": "Besoin de fermer temporairement?",
+        "description": "Indiquez quoi fermer, quand, et toute note pour les clients ou l'équipe."
+      }
+    },
     "example": {
       "newReservation": "6 pour les Garcia vendredi à 19 h, près de la fenêtre",
       "walkIn": "Groupe de 4, sans nom",
@@ -210,6 +252,28 @@
       "tryAgain": "Réessayer le clavardage",
       "review": "Vérifier",
       "reviewLabel": "Vérifier les champs remplis depuis le clavardage",
+      "welcome": {
+        "default": {
+          "title": "Configurons votre établissement.",
+          "description": "Parlez-moi de votre restaurant et je remplirai cette étape avec vous."
+        },
+        "locationTime": {
+          "title": "Où se trouve votre établissement?",
+          "description": "Indiquez votre ville ou pays et votre devise pour remplir le fuseau horaire et la monnaie."
+        },
+        "hours": {
+          "title": "Configurons votre établissement.",
+          "description": "Indiquez vos heures de service et nous commencerons à bâtir votre horaire."
+        },
+        "settings": {
+          "title": "Comment prenez-vous les réservations?",
+          "description": "Indiquez la taille maximale de groupe, la durée par table et la fenêtre de réservation."
+        },
+        "floorPlan": {
+          "title": "Esquissons votre salle à manger.",
+          "description": "Décrivez votre espace et la taille de la salle pour choisir une disposition de départ."
+        }
+      },
       "summary": {
         "ianaTimezone": "Fuseau horaire : {{value}}",
         "currencyCode": "Devise : {{value}}",
@@ -615,6 +679,7 @@
       "help": "Aide",
       "admin": "Administration",
       "dashboard": "Tableau de bord",
+      "group": "Tous les établissements",
       "hours": "Disponibilité",
       "menus": "Menus",
       "availability": "Disponibilité",
@@ -2448,6 +2513,49 @@
     "notFoundHeading": "Invitation introuvable",
     "notFoundDescription": "Vérifiez le lien que vous avez reçu ou demandez à la personne qui vous a invité de vous le renvoyer."
   },
+  "publicFeedback": {
+    "documentTitle": "Partagez votre visite — Hospitalité",
+    "venueDocumentTitle": "Votre visite chez {{venue}}",
+    "loading": "Chargement du formulaire d'avis...",
+    "visitDate": "Visite du {{date}}",
+    "ratingHeading": "Comment s'est passée votre visite ?",
+    "ratingOption_one": "{{count}} étoile",
+    "ratingOption_many": "{{count}} d'étoiles",
+    "ratingOption_other": "{{count}} étoiles",
+    "ratingRequired": "Choisissez une note de 1 à 5 avant d'envoyer.",
+    "tagsHeading": "Qu'est-ce qui a retenu votre attention ?",
+    "tags": {
+      "food": "Nourriture",
+      "service": "Accueil et service",
+      "atmosphere": "Ambiance",
+      "value": "Rapport qualité-prix",
+      "pacing": "Rythme",
+      "drinks": "Boissons"
+    },
+    "commentLabel": "Message pour l'équipe",
+    "commentPlaceholder": "Dites-nous ce qui a rendu votre visite mémorable ou ce que nous pouvons améliorer.",
+    "commentHint": "Partagé uniquement avec l'équipe de l'établissement.",
+    "commentTooLong": "Limitez votre message à {{max}} caractères.",
+    "submit": "Envoyer l'avis",
+    "submitting": "Envoi en cours...",
+    "submitError": "Nous n'avons pas pu enregistrer votre avis. Vérifiez votre connexion et réessayez.",
+    "linkUnavailable": "Ce lien d'avis n'est plus actif.",
+    "positiveHeading": "Merci pour votre visite",
+    "positiveDescription": "Nous sommes ravis que vous ayez aimé {{venue}}. Au plaisir de vous revoir bientôt.",
+    "bookAgain": "Réserver à nouveau",
+    "regularsHeading": "Rejoignez le Club des habitués",
+    "regularsDescription": "Demandez à l'équipe d'accueil de {{venue}} lors de votre prochaine visite une invitation pour un accès prioritaire aux meilleures tables.",
+    "privateHeading": "Merci de nous en avoir informés",
+    "privateDescription": "Votre message a été transmis en privé au gérant de {{venue}} pour un suivi. Il ne sera pas publié.",
+    "alreadyHeading": "Avis déjà reçu",
+    "alreadyDescription": "Merci d'avoir partagé votre avis sur {{venue}}. Vous avez déjà répondu pour cette visite.",
+    "expiredHeading": "Ce lien d'avis a expiré",
+    "expiredDescription": "Les liens d'avis restent ouverts pendant 30 jours après votre visite. Vous pouvez toujours contacter l'établissement directement.",
+    "invalidHeading": "Lien d'avis introuvable",
+    "invalidDescription": "Vérifiez le lien reçu par courriel ou contactez l'établissement pour laisser un message.",
+    "errorHeading": "Une erreur s'est produite",
+    "errorDescription": "Nous n'avons pas pu charger cette page d'avis. Vérifiez votre connexion et réessayez."
+  },
   "offlineBanner": {
     "cached": "Affichage des données en cache de la dernière synchronisation",
     "cachedWithTime": "Affichage des données en cache de la dernière synchronisation — dernière synchronisation : {{time}}"
@@ -2472,6 +2580,7 @@
   "venueSwitcher": {
     "currentVenue": "Établissement actuel : {{name}}. Cliquez pour changer",
     "selectVenue": "Choisir un établissement",
+    "allVenues": "Tous les établissements",
     "addVenue": "Ajouter un établissement"
   },
   "errorPage": {
@@ -2505,6 +2614,60 @@
     "welcome": {
       "title": "Comment puis-je vous aider ce soir?",
       "description": "Posez une question sur les réservations, les tables, la salle, les horaires ou les clients, et confirmez chaque changement avant de l’enregistrer."
+    },
+    "welcomePages": {
+      "host": {
+        "title": "Que prévoir pour ce quart?",
+        "description": "Posez une question sur les arrivées ou les tables pour le service sélectionné."
+      },
+      "timeline": {
+        "title": "Comment se présente le calendrier?",
+        "description": "Posez une question sur les réservations du jour, les tables libres, les créneaux serrés ou un placement sans réservation."
+      },
+      "dashboard": {
+        "title": "Prêt pour le service d’aujourd’hui?",
+        "description": "Posez une question sur les couverts du soir, les tables libres, les disponibilités ou un placement sans réservation."
+      },
+      "reservations": {
+        "title": "Besoin d’aide avec les réservations?",
+        "description": "Posez une question sur les arrivées à venir, les dépôts manquants ou vérifiez les disponibilités pour préparer une réservation."
+      },
+      "guests": {
+        "title": "Vous cherchez un client?",
+        "description": "Posez une question sur les arrivées VIP, les habitués absents ou les notes alimentaires et de placement."
+      },
+      "waitlist": {
+        "title": "Vous gérez la liste d’attente?",
+        "description": "Demandez qui est le prochain, vérifiez les tables libres ou préparez le placement d’un groupe en attente."
+      },
+      "briefing": {
+        "title": "Vous préparez le service?",
+        "description": "Demandez l’aperçu d’avant-service, les arrivées VIP, les plats épuisés ou les changements de ce soir."
+      },
+      "night": {
+        "title": "Vous vérifiez les chiffres de la soirée?",
+        "description": "Posez une question sur les couverts, les arrivées, la cadence ou les changements faits pour ce service."
+      },
+      "floorPlans": {
+        "title": "Besoin d’aide avec le plan de salle?",
+        "description": "Demandez quel plan est actif, vérifiez le nombre de places ou trouvez des tables libres."
+      },
+      "availability": {
+        "title": "Vous ajustez les disponibilités?",
+        "description": "Posez une question sur les changements de ce soir, vérifiez les heures libres ou mettez les réservations en ligne en pause."
+      },
+      "menus": {
+        "title": "Vous mettez le menu à jour?",
+        "description": "Demandez quels plats sont épuisés, consultez les sections actives ou modifiez le prix ou la description d’un plat."
+      },
+      "bookingWidget": {
+        "title": "Vous vérifiez les réservations en ligne?",
+        "description": "Posez une question sur les règles de disponibilité, les heures libres ou la pause des réservations en ligne ce soir."
+      },
+      "settings": {
+        "title": "Vous modifiez les paramètres de l’établissement?",
+        "description": "Posez une question sur les horaires, les règles de réservation ou préparez un changement à confirmer avant d’enregistrer."
+      }
     },
     "tools": {
       "reservations": "Vérification des réservations",
@@ -5241,7 +5404,9 @@
       "regulars_club": "Club des habitués",
       "event_proposal": "Proposition d'événement",
       "staff": "Personnel et sans réservation",
-      "group_overflow": "Débordement d’établissement frère"
+      "group_overflow": "Débordement d’établissement frère",
+      "guest_agent": "Assistant IA du client",
+      "post_visit": "Avis après visite"
     },
     "empty": {
       "heading": "Aucune table n'a été servie le {{date}}.",
@@ -6411,6 +6576,7 @@
     "guestAddFailed": "Invité non ajouté",
     "inviteReplied": "Réponse envoyée",
     "inviteNotReplied": "Réponse non envoyée",
+    "feedbackNotSent": "Avis non envoyé",
     "depositConfirming": "Dépôt en cours",
     "settingsSaveFailed": "Impossible d'enregistrer vos paramètres",
     "formCheck": "Vérifiez le formulaire"
@@ -6854,6 +7020,52 @@
       "raceConflict": "Votre réservation a changé pendant le traitement de votre retrait. Nous avons actualisé les détails.",
       "feedbackWarningTitle": "Demande mise à jour",
       "feedbackErrorTitle": "Action impossible"
+    }
+  },
+  "groupCommandCenter": {
+    "title": "Centre de contrôle du groupe",
+    "description": "Service en direct de ce soir dans vos établissements.",
+    "loadFailed": "L'aperçu du groupe n'a pas été chargé.",
+    "updatedAt": "Mis à jour à {{time}}",
+    "refresh": "Actualiser",
+    "refreshing": "Actualisation...",
+    "totalsHeading": "Totaux du groupe",
+    "venuesHeading": "Établissements ce soir",
+    "serviceDateLabel": "Date de service : {{date}}",
+    "emptyGroup": {
+      "heading": "Aucun groupe d'établissements",
+      "description": "Associez deux établissements ou plus dans un groupe dans Paramètres pour comparer les salles de ce soir côte à côte.",
+      "action": "Retour au tableau de bord"
+    },
+    "emptyVenues": {
+      "heading": "Aucun établissement dans ce groupe",
+      "description": "Vous n'avez pas encore d'accès actif à un établissement de ce groupe."
+    },
+    "status": {
+      "open": "Ouvert",
+      "openingSoon": "Ouvre bientôt",
+      "closed": "Fermé",
+      "emergencyClosed": "Fermeture d'urgence"
+    },
+    "stats": {
+      "bookedCovers": "Couverts réservés",
+      "seatedCovers": "Couverts attablés",
+      "completedCovers": "Couverts servis",
+      "activeWaitlist": "Liste d'attente active",
+      "depositExposure": "Dépôts en cours",
+      "lostDemand": "Demande perdue",
+      "longestWait": "jusqu'à {{minutes}} min",
+      "openDeposits_one": "{{count}} dépôt ouvert",
+      "openDeposits_many": "{{count}} dépôts ouverts",
+      "openDeposits_other": "{{count}} dépôts ouverts"
+    },
+    "actions": {
+      "host": "Poste d'accueil",
+      "hostAria": "Poste d'accueil — {{name}}",
+      "timeline": "Chronologie",
+      "timelineAria": "Chronologie — {{name}}",
+      "briefing": "Briefing du service",
+      "briefingAria": "Briefing du service — {{name}}"
     }
   }
 }

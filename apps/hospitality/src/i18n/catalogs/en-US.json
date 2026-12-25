@@ -79,6 +79,48 @@
       "error": "Chat could not connect. You can finish the form by hand."
     },
     "tryAgain": "Try again",
+    "welcome": {
+      "default": {
+        "title": "Need help filling this form?",
+        "description": "Describe the details you want to enter or update."
+      },
+      "newReservation": {
+        "title": "Need help with this reservation?",
+        "description": "Tell me the guest, party size, date, and time."
+      },
+      "walkIn": {
+        "title": "Seating a walk-in?",
+        "description": "Tell me the party size, name if you have one, and any seating preference."
+      },
+      "editReservation": {
+        "title": "Need help with this reservation?",
+        "description": "Tell me which details you'd like to change."
+      },
+      "guest": {
+        "title": "Updating this guest profile?",
+        "description": "Tell me any contact info, tags, dietary restrictions, or notes to add."
+      },
+      "bookingRules": {
+        "title": "Setting your booking rules?",
+        "description": "Tell me how far ahead guests can book, notice time, or largest party size."
+      },
+      "regularHours": {
+        "title": "Setting regular hours?",
+        "description": "Tell me your service name, open days, and opening and closing times."
+      },
+      "seasonalHours": {
+        "title": "Adding seasonal hours?",
+        "description": "Tell me the schedule name, date range, and service hours."
+      },
+      "specialDates": {
+        "title": "Setting special dates?",
+        "description": "Tell me which dates to close."
+      },
+      "closeVenue": {
+        "title": "Need to close temporarily?",
+        "description": "Tell me what to close and when."
+      }
+    },
     "example": {
       "newReservation": "6 for the Garcias Friday at 7, window",
       "walkIn": "Party of 4, no name",
@@ -209,6 +251,28 @@
       "tryAgain": "Try chat again",
       "review": "Review",
       "reviewLabel": "Review the fields filled from chat",
+      "welcome": {
+        "default": {
+          "title": "Let's set up your venue.",
+          "description": "Tell me about your restaurant."
+        },
+        "locationTime": {
+          "title": "Where is your venue located?",
+          "description": "Tell me your city or country and currency."
+        },
+        "hours": {
+          "title": "Let's set up your venue.",
+          "description": "Tell me your opening hours."
+        },
+        "settings": {
+          "title": "How do you take reservations?",
+          "description": "Tell me your largest party size, table length, and booking window."
+        },
+        "floorPlan": {
+          "title": "Let's sketch your dining room.",
+          "description": "Describe your space and room size."
+        }
+      },
       "summary": {
         "ianaTimezone": "Time zone: {{value}}",
         "currencyCode": "Currency: {{value}}",
@@ -606,6 +670,7 @@
       "help": "Help",
       "admin": "Admin",
       "dashboard": "Dashboard",
+      "group": "All venues",
       "hours": "Availability",
       "menus": "Menus",
       "availability": "Availability",
@@ -2397,6 +2462,48 @@
     "errorHeading": "Something went wrong",
     "errorDescription": "We couldn't load this invitation. Check your connection and try again."
   },
+  "publicFeedback": {
+    "documentTitle": "Share your visit — Hospitality",
+    "venueDocumentTitle": "Your visit to {{venue}}",
+    "loading": "Loading feedback form...",
+    "visitDate": "Visit on {{date}}",
+    "ratingHeading": "How was your visit?",
+    "ratingOption_one": "{{count}} star",
+    "ratingOption_other": "{{count}} stars",
+    "ratingRequired": "Pick a rating from 1 to 5 before sending.",
+    "tagsHeading": "What stood out?",
+    "tags": {
+      "food": "Food",
+      "service": "Service",
+      "atmosphere": "Atmosphere",
+      "value": "Value",
+      "pacing": "Pacing",
+      "drinks": "Drinks"
+    },
+    "commentLabel": "Note for the team",
+    "commentPlaceholder": "Tell us what made your visit memorable or what we can improve.",
+    "commentHint": "Shared only with the venue team.",
+    "commentTooLong": "Keep your note under {{max}} characters.",
+    "submit": "Send feedback",
+    "submitting": "Sending...",
+    "submitError": "We couldn't save your feedback. Check your connection and try again.",
+    "linkUnavailable": "This feedback link is no longer active.",
+    "positiveHeading": "Thank you for dining with us",
+    "positiveDescription": "We're glad you enjoyed {{venue}}. We'd love to welcome you back soon.",
+    "bookAgain": "Book again",
+    "regularsHeading": "Join the Regulars Club",
+    "regularsDescription": "Ask the host team at {{venue}} on your next visit for an invite to early access on prime tables.",
+    "privateHeading": "Thank you for letting us know",
+    "privateDescription": "Your note went privately to the venue manager at {{venue}} for follow-up. It will not be posted publicly.",
+    "alreadyHeading": "Feedback already received",
+    "alreadyDescription": "Thanks for sharing your thoughts about {{venue}}. You've already submitted feedback for this visit.",
+    "expiredHeading": "This feedback link has expired",
+    "expiredDescription": "Feedback links stay open for 30 days after your visit. You're always welcome to reach out to the venue directly.",
+    "invalidHeading": "Feedback link not found",
+    "invalidDescription": "Check the link from your visit email, or contact the venue if you'd like to share a note.",
+    "errorHeading": "Something went wrong",
+    "errorDescription": "We couldn't load this feedback page. Check your connection and try again."
+  },
   "offlineBanner": {
     "cached": "Showing cached data from last sync",
     "cachedWithTime": "Showing cached data from last sync — last synced {{time}}"
@@ -2421,6 +2528,7 @@
   "venueSwitcher": {
     "currentVenue": "Current venue: {{name}}. Click to switch",
     "selectVenue": "Select venue",
+    "allVenues": "All venues",
     "addVenue": "Add Venue"
   },
   "errorPage": {
@@ -2454,6 +2562,60 @@
     "welcome": {
       "title": "How can I help tonight?",
       "description": "Ask about reservations, tables, the floor, hours, or guests — and confirm every change before it saves."
+    },
+    "welcomePages": {
+      "host": {
+        "title": "What's coming up this shift?",
+        "description": "Ask about arrivals or tables for the selected service."
+      },
+      "timeline": {
+        "title": "What's happening on the timeline?",
+        "description": "Ask about today's reservations, open tables, tight gaps, or seating a walk-in."
+      },
+      "dashboard": {
+        "title": "Ready for today's service?",
+        "description": "Ask about tonight's covers, open tables, availability, or seating a walk-in."
+      },
+      "reservations": {
+        "title": "Need help with reservations?",
+        "description": "Ask about upcoming arrivals, missing deposits, or check availability to draft a booking."
+      },
+      "guests": {
+        "title": "Looking up a guest?",
+        "description": "Ask about VIP arrivals, lapsing regulars, or dietary and seating notes."
+      },
+      "waitlist": {
+        "title": "Managing the waitlist?",
+        "description": "Ask who is next in line, check open tables, or prepare to seat a waiting party."
+      },
+      "briefing": {
+        "title": "Getting ready for service?",
+        "description": "Ask for the pre-shift briefing, VIP arrivals, 86'd items, or tonight's changes."
+      },
+      "night": {
+        "title": "Checking tonight's numbers?",
+        "description": "Ask about covers, arrivals, pacing, or changes made for this service."
+      },
+      "floorPlans": {
+        "title": "Need help with the floor plan?",
+        "description": "Ask which layout is active, check total seats, or find open tables."
+      },
+      "availability": {
+        "title": "Adjusting availability?",
+        "description": "Ask about tonight's changes, check open times, or pause online booking."
+      },
+      "menus": {
+        "title": "Updating the menu?",
+        "description": "Ask what is 86'd, review active sections, or update an item's price or details."
+      },
+      "bookingWidget": {
+        "title": "Checking online bookings?",
+        "description": "Ask about availability rules, open times, or pausing online booking for tonight."
+      },
+      "settings": {
+        "title": "Updating venue settings?",
+        "description": "Ask about venue hours, booking rules, or draft a change to confirm before saving."
+      }
     },
     "tools": {
       "reservations": "Checking reservations",
@@ -5110,7 +5272,9 @@
       "regulars_club": "Regulars Club",
       "event_proposal": "Event proposal",
       "staff": "Staff & walk-in",
-      "group_overflow": "Sister venue overflow"
+      "group_overflow": "Sister venue overflow",
+      "guest_agent": "Guest AI assistant",
+      "post_visit": "Post-visit feedback"
     },
     "empty": {
       "heading": "No seatings were completed on {{date}}.",
@@ -6276,6 +6440,7 @@
     "guestAddFailed": "Guest not added",
     "inviteReplied": "Reply sent",
     "inviteNotReplied": "Reply not sent",
+    "feedbackNotSent": "Feedback not sent",
     "depositConfirming": "Deposit in progress",
     "settingsSaveFailed": "Couldn't save your settings",
     "formCheck": "Check the form"
@@ -6712,6 +6877,51 @@
       "raceConflict": "Your reservation changed while we were processing your withdrawal. We refreshed your latest details.",
       "feedbackWarningTitle": "Request updated",
       "feedbackErrorTitle": "Action could not be completed"
+    }
+  },
+  "groupCommandCenter": {
+    "title": "Group Command Center",
+    "description": "Tonight's live service across your venues.",
+    "loadFailed": "Group overview not loaded.",
+    "updatedAt": "Updated {{time}}",
+    "refresh": "Refresh",
+    "refreshing": "Refreshing...",
+    "totalsHeading": "Group totals",
+    "venuesHeading": "Venues tonight",
+    "serviceDateLabel": "Service date: {{date}}",
+    "emptyGroup": {
+      "heading": "No venue group yet",
+      "description": "Link two or more venues into a group in Settings to compare tonight's rooms side by side.",
+      "action": "Back to dashboard"
+    },
+    "emptyVenues": {
+      "heading": "No venues in this group",
+      "description": "You do not have active access to any venues in this group yet."
+    },
+    "status": {
+      "open": "Open",
+      "openingSoon": "Opening soon",
+      "closed": "Closed",
+      "emergencyClosed": "Emergency close"
+    },
+    "stats": {
+      "bookedCovers": "Booked covers",
+      "seatedCovers": "Seated covers",
+      "completedCovers": "Completed covers",
+      "activeWaitlist": "Active waitlist",
+      "depositExposure": "Deposit exposure",
+      "lostDemand": "Lost demand",
+      "longestWait": "up to {{minutes}} min",
+      "openDeposits_one": "{{count}} open deposit",
+      "openDeposits_other": "{{count}} open deposits"
+    },
+    "actions": {
+      "host": "Host stand",
+      "hostAria": "Host stand — {{name}}",
+      "timeline": "Timeline",
+      "timelineAria": "Timeline — {{name}}",
+      "briefing": "Briefing",
+      "briefingAria": "Briefing — {{name}}"
     }
   }
 }

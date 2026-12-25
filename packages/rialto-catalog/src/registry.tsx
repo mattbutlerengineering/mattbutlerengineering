@@ -85,6 +85,7 @@ import {
   Select,
   Sidebar,
   Skeleton,
+  SkeletonGroup,
   SourceChip,
   Slider,
   SplitScreenExit,
@@ -1036,7 +1037,11 @@ export const { registry, handlers, executeAction } = defineRegistry(catalog, {
           height?: string | number;
           lines?: number;
           gap?: string | number;
-        }>) => <Skeleton {...props} />
+        }>) => (
+          <SkeletonGroup>
+            <Skeleton {...props} />
+          </SkeletonGroup>
+        )
       ),
 
       ScrollArea: typed(({ props, children }: AdapterArgs<{ maxHeight?: string | number }>) => (

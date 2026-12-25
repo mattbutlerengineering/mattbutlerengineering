@@ -2,7 +2,7 @@
 
 /**
  * merge-queue-eligibility.mjs — auto-merge eligibility decision for
- * `.github/workflows/merge-queue.yml` (#3787).
+ * the merge enqueuer workflow `.github/workflows/merge-queue.yml` (#3787, #13628).
  *
  * docs/change-tiers.md: "Currently, only T1 PRs with all CI checks green are
  * auto-mergeable. T2 and above always require human approval. The user
@@ -109,13 +109,13 @@ export function decideAutoMergeAction(labelNames = [], autoMergeEnabled = false)
 }
 
 /**
- * Automation carve-out for `.github/workflows/auto-merge.yml` (#3857).
+ * Automation carve-out for the `enqueue-auto-merge` job in `.github/workflows/merge-queue.yml` (#13628) (#3857).
  *
- * `auto-merge.yml` gates a *different* label (`auto-merge`) than
+ * the `enqueue-auto-merge` job in `merge-queue.yml` gates a *different* label (`auto-merge`) than
  * `merge-queue.yml`'s `has-pr` — applied by four workflows
  * (drift-fix, acmm-regression, docs-audit, shipped-features-snapshot) that open
  * PRs via `peter-evans/create-pull-request` and never apply `has-pr`. Before
- * #3857, `auto-merge.yml` gated those PRs with a hand-maintained
+ * #3857, the `enqueue-auto-merge` job in `merge-queue.yml` gated those PRs with a hand-maintained
  * sensitive-path regex that never read `tier:*` at all — the same hole
  * #3787/#3796 closed in merge-queue.yml, left open in its sibling.
  *
@@ -185,11 +185,11 @@ export function isAutomationAutoMergeEligible(labelNames = []) {
 }
 
 /**
- * The single automation identity `auto-merge.yml` currently trusts to
+ * The single automation identity the `enqueue-auto-merge` job in `merge-queue.yml` currently trusts to
  * proceed to `gh pr merge --auto` once `isAutomationAutoMergeEligible`
  * passes (#3871).
  *
- * Pre-#3871, `auto-merge.yml` compared `.author.login` against literal
+ * Pre-#3871, the `enqueue-auto-merge` job in `merge-queue.yml` compared `.author.login` against literal
  * strings (`github-actions[bot]`, `dependabot[bot]`, `renovate[bot]`,
  * `mbe-agent`) plus an `ends-with-[bot]` wildcard — all legacy GraphQL-era
  * bot-login formats. `gh pr view --json author` on this repo's `gh`
@@ -219,7 +219,7 @@ export function isAutomationAutoMergeEligible(labelNames = []) {
 export const TRUSTED_AUTOMATION_AUTHORS = ["app/github-actions"];
 
 /**
- * Pure predicate backing `auto-merge.yml`'s trusted-author gate. See
+ * Pure predicate backing the `enqueue-auto-merge` job in `merge-queue.yml`'s trusted-author gate. See
  * `TRUSTED_AUTOMATION_AUTHORS` above for the security rationale.
  *
  * @param {string | undefined} login - `.author.login` from `gh pr view --json author`.

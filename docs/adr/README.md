@@ -87,6 +87,8 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-079](ADR-079-turbo-ci-caching-change-detection-and-eviction.md)                     | Turborepo CI Caching, Task-Level Affected Detection, and Bounded Local Cache Eviction            | active                                          | 2026-12-24 |
 | [ADR-080](ADR-080-service-dockerfiles-use-turbo-prune-for-isolated-layer-caching.md)     | Service Dockerfiles Use turbo prune --docker for Isolated Layer Caching                          | active                                          | 2026-12-24 |
 | [ADR-081](ADR-081-read-only-code-mode-alongside-narrow-mcp-and-cli-first-dev-tooling.md) | Read-Only Code Mode Alongside Narrow MCP, and CLI-First Developer Tooling                        | active                                          | 2026-12-24 |
+| [ADR-082](ADR-082-every-ci-fix-names-its-root-cause-and-adds-a-guard.md)                 | Every CI Fix Names Its Root Cause and Adds a Guard                                               | active                                          | 2026-12-24 |
+| [ADR-083](ADR-083-merge-workflows-consolidated-into-one-enqueuer.md)                     | Merge Workflows Consolidated into One Enqueuer                                                   | active                                          | 2026-12-25 |
 
 ## Format
 

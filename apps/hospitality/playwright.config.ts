@@ -119,6 +119,7 @@ export default defineConfig({
     "**/workflow-coverage.test.ts",
     "**/cancelled-message-locator.test.ts",
     "**/ui-quality-invite-mock.test.ts",
+    "**/ui-quality-feedback-mock.test.ts",
     "**/ui-quality-proposal-mock.test.ts",
     "**/launch-demo/*.test.ts",
     "**/visual.spec.ts",

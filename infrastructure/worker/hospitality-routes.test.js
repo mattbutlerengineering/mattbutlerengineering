@@ -24,10 +24,12 @@ const PRODUCTION_ROUTES = [
   "/slot-alerts/manage",
   "/i/:token",
   "/p/:token",
+  "/feedback/:token",
   "/callback",
   "/onboarding",
   "/timeline",
   "/dashboard",
+  "/group",
   "/reservations",
   "/guests",
   "/host",
@@ -151,12 +153,22 @@ describe("edge router hospitality status", () => {
   const html = (body) =>
     new Response(body, { status: 200, headers: { "Content-Type": "text/html" } });
   const envWith = (response) => ({
+    API_ORIGIN: "https://api.mattbutlerengineering.com",
     HOSPITALITY: { fetch: vi.fn(async () => response) },
     MARKETING: { fetch: vi.fn(async () => html("<html>m</html>")) },
     RIALTO: { fetch: vi.fn(async () => html("<html>r</html>")) },
     GEN: { fetch: vi.fn(async () => html("<html>g</html>")) },
   });
-  const get = (url, env) => edgeRouter.fetch(new Request(url), env);
+  const get = async (url, env) => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(null, { status: 404 }));
+    try {
+      return await edgeRouter.fetch(new Request(url), env);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  };
 
   it("answers an unknown /hospitality page with 404 and the SPA HTML", async () => {
     for (const path of [
@@ -184,6 +196,7 @@ describe("edge router hospitality status", () => {
       "/hospitality/admin",
       "/hospitality/availability/floor-plans",
       "/hospitality/i/invite-token",
+      "/hospitality/feedback/feedback-token",
       "/hospitality/v/casa-rosa",
     ]) {
       const res = await get(`${ORIGIN}${path}`, envWith(html("<html>SPA</html>")));
@@ -196,7 +209,13 @@ describe("edge router hospitality status", () => {
     expect(unknown.status).toBe(404);
     expect(await unknown.text()).toContain("SPA");
 
-    for (const path of ["/", "/timeline", "/book/casa-rosa", "/reservations/manage"]) {
+    for (const path of [
+      "/",
+      "/timeline",
+      "/book/casa-rosa",
+      "/reservations/manage",
+      "/feedback/feedback-token",
+    ]) {
       const res = await get(`${EAT_SHEET}${path}`, envWith(html("<html>SPA</html>")));
       expect(res.status, path).toBe(200);
     }

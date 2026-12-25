@@ -12,7 +12,8 @@
     "./eslint/service": "./eslint/service.js",
     "./prettier": "./prettier/index.js",
     "./vitest/node": "./vitest/node.js",
-    "./vitest/react": "./vitest/react.js"
+    "./vitest/react": "./vitest/react.js",
+    "./vitest/warning-guard": "./vitest/warning-guard.js"
   },
   "imports": {
     "#vitest-base": "./vitest/base.js"

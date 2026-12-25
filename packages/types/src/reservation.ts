@@ -54,6 +54,8 @@ export const RESERVATION_SOURCES = [
   "regulars_club",
   "event_proposal",
   "group_overflow",
+  "guest_agent",
+  "post_visit",
   "staff",
 ] as const;
 
@@ -70,6 +72,7 @@ export const PUBLIC_RESERVATION_SOURCES = [
   "qr",
   "win_back",
   "group_overflow",
+  "post_visit",
 ] as const;
 
 export type PublicReservationSource = (typeof PUBLIC_RESERVATION_SOURCES)[number];

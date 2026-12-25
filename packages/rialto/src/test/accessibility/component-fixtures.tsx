@@ -118,7 +118,7 @@ import { SegmentedControl } from "../../components/SegmentedControl/SegmentedCon
 import { Select } from "../../components/Select/Select";
 import { Sidebar } from "../../components/Sidebar/Sidebar";
 import { SilkFlow } from "../../components/SilkFlow/SilkFlow";
-import { Skeleton } from "../../components/Skeleton/Skeleton";
+import { Skeleton, SkeletonGroup } from "../../components/Skeleton/Skeleton";
 import { Slider } from "../../components/Slider/Slider";
 import { SplitFlap } from "../../components/SplitFlap/SplitFlap";
 import { SplitScreenExit } from "../../components/SplitScreenExit/SplitScreenExit";
@@ -1022,7 +1022,11 @@ export const COMPONENT_FIXTURES: Record<string, ComponentFixture> = {
   },
 
   Skeleton: {
-    element: <Skeleton height={20} width="100%" />,
+    element: (
+      <SkeletonGroup>
+        <Skeleton height={20} width="100%" />
+      </SkeletonGroup>
+    ),
   },
 
   SilkFlow: {

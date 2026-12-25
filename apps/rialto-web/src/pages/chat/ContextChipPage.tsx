@@ -84,6 +84,10 @@ export function ContextChipPage() {
         <div className={styles.panelFrame}>
           <ChatPanel
             standalone
+            welcome={{
+              title: "Ask about this reservation",
+              description: "Remove the screen chip above to see what changes on the next request.",
+            }}
             onClose={() => {}}
             api="/mock-agent"
             stream={mockStream}

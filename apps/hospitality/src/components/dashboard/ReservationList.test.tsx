@@ -121,8 +121,8 @@ describe("ReservationList", () => {
 
   it("should display guest name or 'Walk-in'", () => {
     const reservations = [
-      mockReservation({ guestName: "Jane Smith" }),
-      mockReservation({ guestName: null }),
+      mockReservation({ id: "res-1", guestName: "Jane Smith" }),
+      mockReservation({ id: "res-2", guestName: null }),
     ];
     render(<ReservationList reservations={reservations} isLoading={false} />);
 
@@ -131,7 +131,10 @@ describe("ReservationList", () => {
   });
 
   it("should display party size", () => {
-    const reservations = [mockReservation({ partySize: 2 }), mockReservation({ partySize: 6 })];
+    const reservations = [
+      mockReservation({ id: "res-1", partySize: 2 }),
+      mockReservation({ id: "res-2", partySize: 6 }),
+    ];
     render(<ReservationList reservations={reservations} isLoading={false} />);
 
     expect(screen.getByText("Party of 2")).toBeDefined();
@@ -140,9 +143,9 @@ describe("ReservationList", () => {
 
   it("should display status badge", () => {
     const reservations = [
-      mockReservation({ status: "PENDING" }),
-      mockReservation({ status: "CONFIRMED" }),
-      mockReservation({ status: "CANCELLED" }),
+      mockReservation({ id: "res-1", status: "PENDING" }),
+      mockReservation({ id: "res-2", status: "CONFIRMED" }),
+      mockReservation({ id: "res-3", status: "CANCELLED" }),
     ];
     render(<ReservationList reservations={reservations} isLoading={false} />);
 
@@ -177,8 +180,8 @@ describe("ReservationList", () => {
 
   it("should include PENDING and COMPLETED reservations", () => {
     const reservations = [
-      mockReservation({ status: "PENDING" }),
-      mockReservation({ status: "COMPLETED" }),
+      mockReservation({ id: "res-1", status: "PENDING" }),
+      mockReservation({ id: "res-2", status: "COMPLETED" }),
     ];
     render(<ReservationList reservations={reservations} isLoading={false} />);
 

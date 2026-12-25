@@ -31,12 +31,21 @@ Each file is named `YYYY-MM-DD-<slug>.md` with frontmatter:
 - For reinforcements: `action`, `context`, `pattern`
 - Corrections include `feeds_back_into:` field linking to where they were promoted (e.g. `.claude/rules/gotchas.md#releases-changesets--rialto`)
 
-**Examples of promoted entries:** Four corrections became gotchas entries:
+**Examples of promoted entries:** every file currently in `.claude/memory/corrections/`
+carries a `feeds_back_into:` field, i.e. all of it has been promoted (verify with
+`grep -L feeds_back_into .claude/memory/corrections/*.md`, which should print nothing):
 
-- **2026-03-27** CDN-cache/Workers constraint → `gotchas.md § Deploy / static sites` ("Static sites must deploy as Cloudflare Workers...")
-- **2026-04-23** changesets push-ordering rule → `gotchas.md § Releases` ("Push before you version...")
+- **2026-03-27** CDN-cache/Workers constraint → `gotchas.md § Deploy / static sites` ("Static sites must deploy as Cloudflare Workers...") — correction file itself has since been pruned from the corpus
+- **2026-04-23** changesets push-ordering rule → `gotchas.md § Releases` ("Push before you version...") — correction file itself has since been pruned from the corpus
 - **2026-04-25** zsh `$status` reserved-variable trap → `gotchas.md § Shell (zsh)` ("Never use `status` as a shell variable name...")
+- **2026-09-21** ACMM human-touch-ratio gate reading the repo's own attribution trailer as a human touch → `gotchas-ci-authoring.md` ("A gate that grades the automation must not read a signal the automation itself emits...")
+- **2026-09-21** stale local checkout misread as current source → `gotchas.md § CI` ("A stale primary checkout reads clean and plausible...")
+- **2026-12-19** routine marker fence outside the live prompt block → `scripts/__tests__/automation-marker-coverage.test.mjs`
 - Rialto setState-in-useEffect (advisory lint warn) → `gotchas.md § Pre-commit / lint` ("Rialto components should not call `setState`...")
+
+This list is illustrative, not authoritative — it will go stale again the moment a
+new correction is promoted and nobody updates it. Trust `grep -L feeds_back_into` and
+each entry's own `feeds_back_into:` field over this prose.
 
 ### `.claude/reflections/` — Session Summaries and Root-Cause Analysis
 

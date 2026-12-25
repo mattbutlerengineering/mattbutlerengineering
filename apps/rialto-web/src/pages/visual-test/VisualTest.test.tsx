@@ -1,8 +1,22 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { VisualTest } from "./VisualTest";
 
 describe("VisualTest", () => {
+  let warnSpy: MockInstance<typeof console.warn>;
+
+  // The harness mounts several Banner variants side by side on purpose.
+  beforeEach(() => {
+    warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    for (const [message] of warnSpy.mock.calls) {
+      expect(message).toContain("Banner is meant to be one-per-page");
+    }
+    warnSpy.mockRestore();
+  });
+
   it("renders a semantic level-1 heading for the harness title", () => {
     render(
       <main>

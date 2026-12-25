@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { buildChatStarters, chatRequestContext, describeChatAction } from "./copilotContext.js";
 
 describe("chatRequestContext", () => {
@@ -24,9 +24,11 @@ describe("chatRequestContext", () => {
   });
 
   it("drops a zone the runtime rejects, so the server never 400s the whole chat on it", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(chatRequestContext({ id: "venue-1", ianaTimezone: "Bad/Zone" })).toEqual({
       venueId: "venue-1",
     });
+    warn.mockRestore();
   });
 });
 
