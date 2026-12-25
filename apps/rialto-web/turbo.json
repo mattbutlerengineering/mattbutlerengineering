@@ -8,8 +8,14 @@
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/infrastructure/worker/csp.js",
         "$TURBO_ROOT$/infrastructure/worker/error-page.js",
-        "$TURBO_ROOT$/scripts/ui-quality/derive-path.*"
-      ]
+        "$TURBO_ROOT$/scripts/ui-quality/derive-path.*",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["dist/**/*.d.ts", "dist/manifest.json"],
+          "from": ["@mattbutlerengineering/rialto#build"]
+        }
+      ],
+      "dependsOn": ["$TURBO_EXTENDS$", "@mattbutlerengineering/rialto#build"]
     },
     "build": {
       "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/scripts/ui-quality/derive-path.*"]
@@ -30,6 +36,17 @@
         "!e2e/a11y.test.ts",
         "$TURBO_ROOT$/scripts/ui-quality/derive-path.*",
         "$TURBO_ROOT$/apps/marketing/public/sitemap.xml"
+      ]
+    },
+    "lint": {
+      "dependsOn": ["$TURBO_EXTENDS$", "@mattbutlerengineering/rialto#build"],
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["dist/**/*.d.ts", "dist/manifest.json"],
+          "from": ["@mattbutlerengineering/rialto#build"]
+        }
       ]
     }
   }

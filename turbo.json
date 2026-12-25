@@ -38,11 +38,16 @@
       "passThroughEnv": ["SENTRY_AUTH_TOKEN", "SENTRY_ORG", "SENTRY_PROJECT"]
     },
     "dev": {
+      "dependsOn": ["^build"],
       "cache": false,
       "persistent": true
     },
+    "transit": {
+      "dependsOn": ["^transit"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md"]
+    },
     "lint": {
-      "dependsOn": ["^build", "db:generate"],
+      "dependsOn": ["transit", "db:generate"],
       "inputs": [
         "src/**",
         "e2e/**",
@@ -56,7 +61,7 @@
       "outputs": []
     },
     "typecheck": {
-      "dependsOn": ["^build", "db:generate"],
+      "dependsOn": ["transit", "db:generate"],
       "env": ["MBE_TYPECHECK_ENGINE"],
       "inputs": [
         "src/**",
@@ -121,7 +126,11 @@
     },
     "size:check": {
       "dependsOn": ["build"],
-      "inputs": ["dist/**", "package.json", "scripts/**"],
+      "inputs": [
+        "package.json",
+        "scripts/**",
+        { "mode": "dependencyOutputs", "globs": ["dist/**"], "from": ["build"] }
+      ],
       "outputs": []
     },
     "clean": {

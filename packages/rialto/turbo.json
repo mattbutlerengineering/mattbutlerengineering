@@ -1,10 +1,13 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "extends": ["//"],
-  "//": "build: root inputs (inherited via $TURBO_EXTENDS$) plus scripts/, because `build` runs `tsx scripts/generate-all.ts` after vite and the root list hashes only src/** and config. Without it a generator-only edit replays a cached build with stale generated artifacts. Markdown exclusions are inherited from root turbo.json (ADR-077).",
+  "//": "build: root inputs (inherited via $TURBO_EXTENDS$) plus scripts/, because `build` runs `tsx scripts/generate-all.ts` after vite and the root list hashes only src/** and config. Without it a generator-only edit replays a cached build with stale generated artifacts. Markdown exclusions are inherited from root turbo.json (ADR-077). transit: hashes only package.json so an implementation-only edit does not reach consumers' keys; they see rialto through the built declarations instead (dependencyOutputs on rialto#build, ADR-078). Do not widen.",
   "tasks": {
     "build": {
       "inputs": ["$TURBO_EXTENDS$", "scripts/**", "!scripts/**/*.test.ts"]
+    },
+    "transit": {
+      "inputs": ["package.json"]
     }
   }
 }
