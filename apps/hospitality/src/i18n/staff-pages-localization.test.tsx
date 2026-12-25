@@ -90,8 +90,18 @@ vi.mock("../hooks/useTimeUpgrades.js", () => ({
   }),
   useSetVenueTimeUpgradeMode: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
+vi.mock("../hooks/useVenueGroups.js", () => ({
+  useVenueGroups: () => ({
+    data: [],
+    isLoading: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+  useCreateVenueGroup: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUpdateVenueGroup: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
 vi.mock("../contexts/VenueContext.js", () => ({
-  useVenue: () => ({ selectedVenue: null, selectedVenueId: null }),
+  useVenue: () => ({ venues: [], selectedVenue: null, selectedVenueId: null, isMultiVenue: false }),
 }));
 vi.mock("../components/booking-widget", () => ({
   BookingWidget: () => null,

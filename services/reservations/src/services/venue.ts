@@ -255,6 +255,17 @@ export class VenueCapReachedError extends Error {
   }
 }
 
+/**
+ * Raised when deleting a venue group that still has venues linked to it.
+ * Routes map this to 409 Conflict without deleting any venue.
+ */
+export class VenueGroupHasVenuesError extends Error {
+  constructor(groupId: string) {
+    super(`Venue group ${groupId} has venues and cannot be deleted`);
+    this.name = "VenueGroupHasVenuesError";
+  }
+}
+
 export const venueGroupService = {
   async list(page: number, limit: number): Promise<PaginatedResponse<VenueGroup>> {
     const [groups, total] = await Promise.all([
@@ -316,6 +327,9 @@ export const venueGroupService = {
       return true;
     } catch (err: unknown) {
       if (isPrismaNotFound(err)) return false;
+      if (isPrismaForeignKeyViolation(err)) {
+        throw new VenueGroupHasVenuesError(id);
+      }
       throw err;
     }
   },

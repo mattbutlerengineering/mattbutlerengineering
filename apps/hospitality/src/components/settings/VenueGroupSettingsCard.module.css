@@ -1,0 +1,64 @@
+.headerRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-sm);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.formGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-sm);
+  align-items: flex-end;
+}
+
+.fieldGrow {
+  flex: 1 1 12rem;
+  min-width: 12rem;
+}
+
+.numberWrap {
+  max-width: 14rem;
+}
+
+.toggleBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+}
+
+.toggleHint {
+  margin-left: var(--rialto-space-lg);
+}
+
+.venueList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+}
+
+.venueRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-sm);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--rialto-space-xs) var(--rialto-space-sm);
+  border-radius: var(--rialto-radius-default);
+  background: var(--rialto-surface-recessed);
+}
+
+.venueMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-xs);
+  align-items: center;
+}
+
+.actionsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-sm);
+  align-items: center;
+}
