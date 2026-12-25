@@ -5203,7 +5203,8 @@
       "win_back": "Reconquista",
       "regulars_club": "Club de Habituales",
       "event_proposal": "Propuesta de evento",
-      "staff": "Personal y sin reserva"
+      "staff": "Personal y sin reserva",
+      "group_overflow": "Desbordamiento de sede hermana"
     },
     "empty": {
       "heading": "No se atendió ninguna mesa el {{date}}.",

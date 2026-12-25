@@ -5203,7 +5203,8 @@
       "win_back": "Reconquête",
       "regulars_club": "Club des habitués",
       "event_proposal": "Proposition d'événement",
-      "staff": "Personnel et sans réservation"
+      "staff": "Personnel et sans réservation",
+      "group_overflow": "Débordement d’établissement frère"
     },
     "empty": {
       "heading": "Aucune table n'a été servie le {{date}}.",

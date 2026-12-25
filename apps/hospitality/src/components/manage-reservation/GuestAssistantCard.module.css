@@ -77,7 +77,7 @@
   padding: var(--rialto-space-sm);
   border: 1px solid var(--rialto-border);
   border-radius: var(--rialto-radius-default);
-  background: var(--rialto-surface-subtle, var(--rialto-surface-elevated));
+  background: var(--rialto-surface-elevated);
   min-inline-size: 0;
 }
 
