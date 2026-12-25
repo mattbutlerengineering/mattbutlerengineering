@@ -2,10 +2,12 @@ import { randomUUID } from "node:crypto";
 import type { Prisma, PrismaClient } from "../generated/prisma/index.js";
 import { jobOptionsFor } from "../jobs/job-types.js";
 import type { JobPayloadMap, JobType } from "../jobs/job-types.js";
+import type { JobScheduler } from "../jobs/scheduler.js";
 import { assumeAppRole } from "./assume-app-role.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
-import type { NotifierScheduler } from "./notifier-runtime.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
+
+type NotifierScheduler = Pick<JobScheduler, "schedule" | "cancel" | "requeue">;
 
 export interface PostgresJobSchedulerConfig {
   prisma: PrismaClient;

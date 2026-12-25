@@ -8,6 +8,7 @@ import { createMockJWTPayload } from "../test/mocks.js";
 vi.mock("../services/booking-metrics.js", () => ({
   bookingMetricsService: {
     getDailyBookingMetrics: vi.fn(),
+    getJobQueueHealth: vi.fn(),
     defaultServiceDate: vi.fn(),
   },
 }));
@@ -422,5 +423,150 @@ describe("GET /api/v1/reservations/metrics/daily — venue authorization (ADR-02
       detail: "venueId query parameter is required",
     });
     expect(lookup).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /api/v1/reservations/metrics/jobs (#13681)", () => {
+  const JOBS_URL = "/api/v1/reservations/metrics/jobs";
+  let app: FastifyInstance;
+  let activeLookup: VenueMembershipLookup = async () => false;
+  const originalEnv = process.env;
+  let nextTest: () => void;
+
+  beforeAll(async () => {
+    process.env = {
+      ...originalEnv,
+      AUTH_AUTHORITY: "https://test.auth0.com",
+      AUTH_AUDIENCE: "https://api.example.com",
+    };
+    app = await buildApp({
+      logger: false,
+      venueMembershipLookup: (sub, venueId) => activeLookup(sub, venueId),
+    });
+    await app.ready();
+    ({ nextTest } = perTestClientIp(app));
+  });
+
+  beforeEach(() => {
+    nextTest();
+    activeLookup = async (_sub, venueId) => venueId === "venue-abc";
+    vi.mocked(jwtVerify).mockResolvedValue({
+      payload: createMockJWTPayload({ sub: "auth0|operator", permissions: ["staff"] }),
+      protectedHeader: { alg: "RS256" },
+    } as never);
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    process.env = originalEnv;
+  });
+
+  it("returns 401 when unauthenticated", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: `${JOBS_URL}?venueId=venue-abc`,
+    });
+
+    expect(response.statusCode).toBe(401);
+  });
+
+  it("returns 403 for a non-member", async () => {
+    activeLookup = async () => false;
+
+    const response = await app.inject({
+      method: "GET",
+      url: `${JOBS_URL}?venueId=venue-abc`,
+      headers: { authorization: "Bearer t" },
+    });
+
+    expect(response.statusCode).toBe(403);
+    expect(bookingMetricsService.getJobQueueHealth).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 when an admin omits venueId", async () => {
+    vi.mocked(jwtVerify).mockResolvedValue({
+      payload: createMockJWTPayload({ sub: "auth0|admin", permissions: ["admin"] }),
+      protectedHeader: { alg: "RS256" },
+    } as never);
+
+    const response = await app.inject({
+      method: "GET",
+      url: JOBS_URL,
+      headers: { authorization: "Bearer t" },
+    });
+
+    expect(response.statusCode).toBe(400);
+  });
+
+  it("returns zeroed counts on an empty queue table with no errors", async () => {
+    vi.mocked(bookingMetricsService.getJobQueueHealth).mockResolvedValueOnce({
+      venueId: "venue-abc",
+      pending: 0,
+      processing: 0,
+      completed: 0,
+      failed: 0,
+      cancelled: 0,
+    });
+
+    const response = await app.inject({
+      method: "GET",
+      url: `${JOBS_URL}?venueId=venue-abc`,
+      headers: { authorization: "Bearer t" },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(bookingMetricsService.getJobQueueHealth).toHaveBeenCalledWith({ venueId: "venue-abc" });
+    expect(JSON.parse(response.body)).toEqual({
+      data: {
+        venueId: "venue-abc",
+        pending: 0,
+        processing: 0,
+        completed: 0,
+        failed: 0,
+        cancelled: 0,
+      },
+    });
+  });
+
+  it("strips any unexpected payload/PII keys via strict response schema", async () => {
+    vi.mocked(bookingMetricsService.getJobQueueHealth).mockResolvedValueOnce({
+      venueId: "venue-abc",
+      pending: 3,
+      processing: 1,
+      completed: 10,
+      failed: 2,
+      cancelled: 0,
+      payload: { guestEmail: "secret@example.com" },
+      lastError: "boom",
+      jobKey: "booking-reminder:res_1",
+      guestName: "Jane Doe",
+      reservationId: "res_1",
+    } as never);
+
+    const response = await app.inject({
+      method: "GET",
+      url: `${JOBS_URL}?venueId=venue-abc`,
+      headers: { authorization: "Bearer t" },
+    });
+
+    expect(response.statusCode).toBe(200);
+    const body = JSON.parse(response.body);
+    expect(body).toEqual({
+      data: {
+        venueId: "venue-abc",
+        pending: 3,
+        processing: 1,
+        completed: 10,
+        failed: 2,
+        cancelled: 0,
+      },
+    });
+    expect(
+      findForbiddenKey(body, [...FORBIDDEN_PII_KEYS, "payload", "lastError", "jobKey", "lockedBy"])
+    ).toBeNull();
   });
 });

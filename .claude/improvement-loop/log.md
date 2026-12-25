@@ -1250,3 +1250,18 @@ none this run (0 `agent-skip`).
 **Step 3d (file-or-fix, max 1):** no action taken. The only two candidate findings this run were (a) the chronic queue-telemetry backfill-placeholder rate (86-98% of rows over the last 4 weeks are GitHub-backstop placeholders with null worker fields, not new — already root-caused and tracked under #5921/#8817, structural by design) and (b) the tooling note above, which is already-live and needs no repo/skill change. Neither is a new, fixable finding.
 **Step 4 (regression triage):** not run — `isRealRegression` needs an available sensor result; this run's `queueEfficiency` was `unavailable (no_data_in_range)`, so there is nothing to triage. 0 issues filed under this step.
 **Step 5 (async eval):** fired anyway, per the skill's "either way" instruction, detached and not awaited: `nohup node tools/cli/dist/index.js agent eval --adapter agy >/tmp/queue-eval.log 2>&1 &` (see below for outcome).
+
+## 2026-12-24 — mbe-ui-quality
+
+- **State:** `state.mjs checkout` source `main` (`ui-quality/ledger` created from `origin/main` at f4b9f28; no merge, nothing resolved).
+- **Builds:** cli, rialto, marketing, rialto-web, hospitality all built (exit 0). Browser resolved (`chrome-headless-shell` 1243).
+- **Routes:** 40 due (+33 `unreachable:auth` hospitality, 1 `unreachable:build` rialto-web `*` no-fixture) / 39 captured / 39 audited (marketing 1, rialto-web 35, hospitality 3).
+- **Unjudged:** 0. **Dropped tells:** 0. Mechanical findings: 0. Judged findings: 3, all `agent-built/gray-card-border` (marketing `ai-health`, rialto-web `/`, rialto-web `demos/dashboard`) — dropped by the plan because calibration failed.
+- **Calibration stamp:** `failed` (claude-opus-5-5, rubric v3: agreement 0.4, 3 inversions vs pass mark 0.8/0). Rating pairs/record skipped; calibration not re-run.
+- **Rubric migration:** `migrate --from 1|2 --to 3` rekeyed 0, retired 0.
+- **Issues:** created 0, reopened 0, commented 0 (plan empty). Seeds: 0.
+- **Fix PRs:** none — plan had no `fix_pr_candidate`.
+- **P1 breaches escalated:** 0 (0 open P1).
+- **Coverage before this fire:** 97.7% (175/179) — `coverage.mjs` exit 1 (breach): uncovered hospitality `slot-alerts/manage`, rialto-web `components/agent-mark`, `components/copy-button`, `components/hospitality-scene` (all four captured and judged this fire).
+- **Observed outside the rubric (no tell id, not filed):** rialto-web `demos/dashboard` at 375px the cookie banner overlaps the stat cards; `components/split-flap` desktop blank below the fold and board overflows its card at 375px; `components/textarea` 375px blank below "Auto-resize"; `components/table` and `components/steps` overflow the right edge at 375px.
+- Blockers / stopped filing / pipeline bugs: none.

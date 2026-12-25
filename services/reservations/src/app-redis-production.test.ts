@@ -2,14 +2,17 @@ import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 
 /**
- * Boot-level coverage for #4172: in production with REDIS_URL unset, buildApp()
- * must still resolve and the app must stay healthy — degraded (no job
- * scheduling), never a fatal crash. Mirrors notifier-runtime.test.ts's jobs-module
- * mock so no real Redis connection is ever attempted, and additionally spies on
- * JobWorker construction to prove the in-process worker never starts.
+ * Boot-level coverage for #4172 / #13681 / #13679: in production with
+ * REDIS_URL unset, buildApp() must still resolve, keep /health serving
+ * traffic, log an info-level fallback notice naming REDIS_URL, never
+ * construct BullMQ JobScheduler/JobWorker, and start/stop PostgresJobWorker
+ * through Fastify's onReady/onClose lifecycle hooks.
  */
 const jobSchedulerCtor = vi.fn();
 const jobWorkerCtor = vi.fn();
+const pgWorkerCtor = vi.fn();
+const pgWorkerStart = vi.fn();
+const pgWorkerStop = vi.fn().mockResolvedValue(undefined);
 
 vi.mock("./jobs/index.js", async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
@@ -29,6 +32,17 @@ vi.mock("./jobs/index.js", async (importOriginal) => {
   return { ...actual, JobScheduler: FakeJobScheduler, JobWorker: FakeJobWorker };
 });
 
+vi.mock("./services/postgres-job-worker.js", () => {
+  class FakePostgresJobWorker {
+    constructor(config: unknown) {
+      pgWorkerCtor(config);
+    }
+    start = pgWorkerStart;
+    stop = pgWorkerStop;
+  }
+  return { PostgresJobWorker: FakePostgresJobWorker };
+});
+
 vi.mock("./services/database.js", async () => {
   const { createMockDatabaseModule } = await import("@mbe/database/testing");
   return createMockDatabaseModule();
@@ -45,20 +59,15 @@ vi.stubGlobal("fetch", mockFetch);
 const { prisma } = await import("./services/database.js");
 const { buildApp } = await import("./app.js");
 
-describe("buildApp() in production with REDIS_URL unset (#4172)", () => {
+describe("buildApp() in production with REDIS_URL unset (#13681 / #13679)", () => {
   const ORIGINAL_ENV = process.env;
   let app: FastifyInstance;
-  let bootErrorLines: string[];
+  let bootLogLines: string[];
   let bootJobSchedulerCalls: unknown[][];
   let bootJobWorkerCalls: unknown[][];
+  let bootPgWorkerCalls: unknown[][];
+  let bootPgWorkerStartCalls: number;
 
-  // The three tests below assert independent properties of the exact same
-  // boot (fail-closed health, the startup error log, the worker never
-  // starting) under identical env and mocks, so one buildApp() call serves
-  // all three instead of paying Fastify's cold bootstrap three times. Vitest's
-  // default clearMocks wipes every mock's call history before each `it`, so
-  // this boot's one-time side effects are snapshotted here rather than read
-  // off the live mocks from inside the tests below.
   beforeAll(async () => {
     process.env = { ...ORIGINAL_ENV };
     process.env.NODE_ENV = "production";
@@ -67,18 +76,19 @@ describe("buildApp() in production with REDIS_URL unset (#4172)", () => {
     process.env.MANAGE_TOKEN_SECRET = "test-manage-token-secret";
     process.env.SENTRY_DSN = "https://key@o1.ingest.sentry.io/2";
     delete process.env.REDIS_URL;
-    // The boot error now goes through the app's pino logger (ADR-062): capture its lines.
-    bootErrorLines = [];
-    const stream = { write: (line: string) => void bootErrorLines.push(line) };
+    bootLogLines = [];
+    const stream = { write: (line: string) => void bootLogLines.push(line) };
 
     vi.mocked(prisma.$queryRaw).mockResolvedValue([{ "?column?": 1 }]);
     mockFetch.mockResolvedValue({ ok: true, status: 200 });
 
-    app = await buildApp({ logger: { level: "error", stream } });
+    app = await buildApp({ logger: { level: "info", stream } });
     await app.ready();
 
     bootJobSchedulerCalls = [...jobSchedulerCtor.mock.calls];
     bootJobWorkerCalls = [...jobWorkerCtor.mock.calls];
+    bootPgWorkerCalls = [...pgWorkerCtor.mock.calls];
+    bootPgWorkerStartCalls = pgWorkerStart.mock.calls.length;
   });
 
   afterAll(async () => {
@@ -92,12 +102,25 @@ describe("buildApp() in production with REDIS_URL unset (#4172)", () => {
     expect(response.statusCode).toBe(200);
   });
 
-  it("logs an error-level message naming REDIS_URL at startup", () => {
-    expect(bootErrorLines.some((line) => line.includes("REDIS_URL"))).toBe(true);
+  it("logs an info-level fallback notice naming REDIS_URL and Postgres job queue (no error)", () => {
+    expect(
+      bootLogLines.some((line) => line.includes("REDIS_URL") && line.includes("Postgres"))
+    ).toBe(true);
+    expect(
+      bootLogLines.some((line) => line.includes("REDIS_URL") && line.includes('"level":50'))
+    ).toBe(false);
   });
 
-  it("never starts the job worker (no connection against a bogus URL)", () => {
+  it("never constructs BullMQ JobWorker or JobScheduler when REDIS_URL is unset", () => {
     expect(bootJobWorkerCalls).toHaveLength(0);
     expect(bootJobSchedulerCalls).toHaveLength(0);
+  });
+
+  it("starts PostgresJobWorker onReady and stops it onClose", async () => {
+    expect(bootPgWorkerCalls).toHaveLength(1);
+    expect(bootPgWorkerStartCalls).toBe(1);
+
+    await app.close();
+    expect(pgWorkerStop).toHaveBeenCalledOnce();
   });
 });
