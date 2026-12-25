@@ -1,4 +1,25 @@
 {
+  "activityEndpoints.list": {
+    "method": "GET",
+    "url": "/api/venues/activity",
+    "request": {
+      "querystring": [
+        "actorType",
+        "categories",
+        "cursor",
+        "from",
+        "limit",
+        "q",
+        "to",
+        "venueGroupId",
+        "venueId"
+      ]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "2f1632e52ea55d524f07e3ef2160588f05d487272b327e3c69e159c6f2cb1d79",
+    "responseSha256": "94b81da505576337e38b5612a90092f25bc26066043a5137c345cc1b3328ce17"
+  },
   "guestsEndpoints.list": {
     "method": "GET",
     "url": "/api/v1/guests",

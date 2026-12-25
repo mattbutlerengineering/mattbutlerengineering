@@ -4,6 +4,7 @@ export { parseProblemDetails } from "./problem-details.js";
 export { retry } from "./retry.js";
 export type { RetryOptions } from "./retry.js";
 
+export { ActivityClient } from "./activity.js";
 export { UsersClient } from "./users.js";
 export { ReservationsClient, type ListReservationsParams } from "./reservations.js";
 export { VenuesClient, VenueGroupsClient } from "./venues.js";
@@ -124,6 +125,7 @@ export type {
 
 import { ApiClient } from "./client.js";
 import type { ApiClientError, ApiValidationError } from "./client.js";
+import { ActivityClient } from "./activity.js";
 import { UsersClient } from "./users.js";
 import { ReservationsClient } from "./reservations.js";
 import { VenuesClient, VenueGroupsClient } from "./venues.js";
@@ -177,6 +179,7 @@ export function createApiClient(config: {
 
   return {
     client,
+    activity: new ActivityClient(client),
     users: new UsersClient(client),
     reservations: new ReservationsClient(client),
     venues: new VenuesClient(client),

@@ -61,6 +61,11 @@ const GroupCommandCenterPage = lazy(() =>
     default: m.GroupCommandCenterPage,
   }))
 );
+const ActivityPage = lazy(() =>
+  import("./pages/ActivityPage.js").then((m) => ({
+    default: m.ActivityPage,
+  }))
+);
 const ReservationsPage = lazy(() =>
   import("./pages/ReservationsPage.js").then((m) => ({
     default: m.ReservationsPage,
@@ -424,6 +429,14 @@ const router = createBrowserRouter(
               element: (
                 <Suspense fallback={<LoadingPage />}>
                   <GroupCommandCenterPage />
+                </Suspense>
+              ),
+            },
+            {
+              path: "activity",
+              element: (
+                <Suspense fallback={<LoadingPage />}>
+                  <ActivityPage />
                 </Suspense>
               ),
             },

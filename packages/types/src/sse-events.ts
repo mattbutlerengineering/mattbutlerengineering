@@ -75,7 +75,7 @@ export type SseEventName = keyof SsePayloadMap;
  * matching `*_QUERY_KEY` constant in apps/hospitality (pinned there by a
  * `satisfies` check and a test); @mbe/types never imports from an app.
  */
-export type SseQueryKey = "reservations" | "tables" | "floorPlans" | "lapsingGuests";
+export type SseQueryKey = "reservations" | "tables" | "floorPlans" | "lapsingGuests" | "activity";
 
 export interface SseEventDefinition {
   /** Query-key roots to invalidate when this event arrives (may be empty). */
@@ -84,18 +84,18 @@ export interface SseEventDefinition {
 
 /** The catalog. Exactly one row per SseEventName — a missing or extra row is a type error. */
 export const SSE_EVENT_CATALOG = {
-  "reservation:created": { invalidates: ["reservations"] },
-  "reservation:updated": { invalidates: ["reservations"] },
-  "reservation:cancelled": { invalidates: ["reservations"] },
+  "reservation:created": { invalidates: ["reservations", "activity"] },
+  "reservation:updated": { invalidates: ["reservations", "activity"] },
+  "reservation:cancelled": { invalidates: ["reservations", "activity"] },
   "hold:created": { invalidates: [] },
   "hold:released": { invalidates: [] },
-  "hold:confirmed": { invalidates: ["reservations"] },
-  "table:updated": { invalidates: ["tables"] },
+  "hold:confirmed": { invalidates: ["reservations", "activity"] },
+  "table:updated": { invalidates: ["tables", "activity"] },
   "floor-plan:created": { invalidates: ["floorPlans"] },
   "guest:lapsing": { invalidates: ["lapsingGuests"] },
   "table-status:changed": { invalidates: [] },
   // Timeline bars read reservations; the floor plan reads tables + reservations.
-  "reservation:guest-signal": { invalidates: ["reservations", "tables"] },
+  "reservation:guest-signal": { invalidates: ["reservations", "tables", "activity"] },
   // Ephemeral staff presence: carried in the event itself, nothing to refetch.
   "presence:changed": { invalidates: [] },
 } as const satisfies { readonly [K in SseEventName]: SseEventDefinition };

@@ -130,7 +130,7 @@ describe("buildNavSections", () => {
       expect(sections.map((s) => [s.label, s.items.map((i) => i.id)])).toEqual([
         [undefined, ["home"]],
         ["Tonight", ["briefing", "timeline", "reservations", "waitlist", "host"]],
-        ["Guests & insights", ["guests", "night"]],
+        ["Guests & insights", ["guests", "night", "activity"]],
         ["Manage", ["availability", "menus", "booking-widget"]],
         ["Account", ["profile", "settings", "terminology"]],
       ]);
@@ -257,6 +257,7 @@ describe("sectionLabelForSegment", () => {
     ["timeline", "Tonight"],
     ["reservations", "Tonight"],
     ["guests", "Guests & insights"],
+    ["activity", "Guests & insights"],
     ["availability", "Manage"],
     ["settings", "Account"],
     ["admin", "Admin"],

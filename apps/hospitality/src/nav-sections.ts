@@ -165,6 +165,7 @@ function buildOperationalSections(
     items: [
       route("guests", t("nav.items.guests"), "/guests"),
       route("night", t("nav.items.night"), "/night"),
+      route("activity", t("nav.items.activity"), "/activity"),
     ],
   };
 
