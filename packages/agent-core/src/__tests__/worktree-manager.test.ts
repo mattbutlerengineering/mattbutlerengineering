@@ -316,6 +316,15 @@ describe("removeWorktree", () => {
     expect(gitArgs).toEqual(["worktree", "prune"]);
   });
 
+  // `git worktree remove` refused to delete a repository's own main working
+  // tree. `rm` will not, so the refusal has to be stated here or a caller that
+  // passes the repo root deletes the repository.
+  it("refuses to delete the repository's own root", async () => {
+    await expect(removeWorktree("/repo", "/repo")).rejects.toThrow(/main working tree/i);
+    expect(rm).not.toHaveBeenCalled();
+    expect(execFile).not.toHaveBeenCalled();
+  });
+
   it("skips removal if worktree does not exist", async () => {
     vi.mocked(existsSync).mockReturnValueOnce(false);
 

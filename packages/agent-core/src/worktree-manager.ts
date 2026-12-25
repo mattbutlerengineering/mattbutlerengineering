@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { randomBytes } from "node:crypto";
 import type { WorktreeInfo, WorktreeMode } from "./types.js";
 import { runGit, DEFAULT_GIT_TIMEOUT_MS } from "./run-git.js";
@@ -148,6 +148,12 @@ export async function removeWorktree(
 ): Promise<void> {
   validatePath(repoPath, "repoPath");
   validatePath(worktreePath, "worktreePath");
+
+  // `git worktree remove` refused a repository's own main working tree; `rm`
+  // does not, so the refusal is stated here rather than left to git.
+  if (resolve(worktreePath) === resolve(repoPath)) {
+    throw new Error(`Refusing to remove "${worktreePath}": that is the repo's main working tree`);
+  }
 
   if (!existsSync(worktreePath)) {
     return;
