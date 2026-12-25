@@ -178,6 +178,7 @@ jobs:
               "check-live-infra-drift" # needs doctl CLI and live provider/branch-protection tokens unavailable here (#13354); runs in infra-drift-audit.yml
               "check-prisma-migrate-diff" # needs --service <name> arg and Postgres (#13354); ci.yml's Build job runs it per service
               "check-provider-scopes" # needs live Auth0/Cloudflare/DigitalOcean API tokens unavailable here (#13354); runs in check-provider-scopes.yml
+              "check-ci-root-cause" # needs --pr <N> runtime arg from a pull_request event (#13876); runs in ci-root-cause.yml
             )
             for script in scripts/check-*.js scripts/check-*.mjs; do
               name=$(basename "$script")

@@ -217,6 +217,7 @@ function buildRoster(): { roster: RosterEntry[]; transportClassName: string } {
     { name: "agentMemory", instance: api.agentMemory },
     { name: "venueKnowledge", instance: api.venueKnowledge },
     { name: "agentAutonomy", instance: api.agentAutonomy },
+    { name: "recoveryCases", instance: api.recoveryCases },
     { name: "events", instance: api.events },
     // NOT in createApiClient (index.ts:81-97 omits it) — it extends ApiClient
     // and takes a ClientConfig directly (agent-sessions.ts:38-41). Missed

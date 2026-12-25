@@ -43,6 +43,7 @@ import { createMenuStructureTools } from "./gen-agent-menu-structure-tools.js";
 import { createWaitlistTools } from "./gen-agent-waitlist-tools.js";
 import { createTimelineTools, venueReservation } from "./gen-agent-timeline-tools.js";
 import { createDepositTools } from "./gen-agent-deposit-tools.js";
+import { createRecoveryTools } from "./gen-agent-recovery-tools.js";
 import {
   NOT_EXECUTED,
   NO_VENUE,
@@ -1010,6 +1011,7 @@ export function createAgentTools(
     ...createFloorPlanTools(log, api, { venueId, floorPlanId: options.floorPlanId }),
     ...createTimelineTools(log, api, { venueId }),
     ...createDepositTools(log, api, { venueId }),
+    ...createRecoveryTools(log, api, { venueId }),
     ...createBriefingTools(log, api, { venueId, timeZone }),
   };
   const describeProposal = createProposalContext(api, {

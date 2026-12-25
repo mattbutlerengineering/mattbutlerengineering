@@ -254,6 +254,7 @@ describe("UpdateVenueBodySchema.settings.profile — the PATCH boundary", () => 
       "goldenHourExperiences",
       "profile",
       "theme",
+      "remedyPolicy",
       "autoWinBackEnabled",
       "guestBotEnabled",
       "postVisitDelayHours",

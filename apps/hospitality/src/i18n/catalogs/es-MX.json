@@ -5711,6 +5711,20 @@
         "staff_only": "Solo personal"
       }
     },
+    "remedyPolicy": {
+      "title": "Política de remedio",
+      "lateSeatingThresholdLabel": "Umbral de retraso al sentar (minutos)",
+      "lateSeatingThresholdHint": "Cuántos minutos de retraso al sentar a un grupo activan el remedio por retraso.",
+      "lateSeatingRemedyLabel": "Remedio por retraso al sentar",
+      "depositDisputeRemedyLabel": "Remedio por disputa de depósito",
+      "generalRemedyLabel": "Remedio general",
+      "remedyHint": "Hasta {{max}} caracteres; déjalo vacío para omitirlo.",
+      "toneGuidelinesLabel": "Pautas de tono",
+      "toneGuidelinesHint": "Hasta {{max}} caracteres; déjalo vacío para omitirlo.",
+      "save": "Guardar política de remedio",
+      "saving": "Guardando…",
+      "saved": "Política de remedio guardada."
+    },
     "autonomy": {
       "title": "Autonomía del asistente",
       "description": "Elige qué puede hacer el asistente de chat para cada tipo de tarea en este local.",

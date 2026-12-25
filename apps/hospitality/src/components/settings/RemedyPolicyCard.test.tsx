@@ -1,0 +1,105 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { ToastProvider } from "@mattbutlerengineering/rialto";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import type { Venue, VenueSettings } from "@mbe/types";
+
+const mutateAsync = vi.fn();
+const venueContext = vi.hoisted(() => ({ value: null as unknown }));
+
+vi.mock("../../hooks/useVenues.js", () => ({ useUpdateVenue: () => ({ mutateAsync }) }));
+vi.mock("../../contexts/VenueContext.js", () => ({ useVenue: () => venueContext.value }));
+
+import { RemedyPolicyCard } from "./RemedyPolicyCard.js";
+
+function setVenue(settings: VenueSettings | null): void {
+  const venue = { id: "venue-1", settings } as unknown as Venue;
+  venueContext.value = { selectedVenueId: "venue-1", selectedVenue: venue };
+}
+
+describe("RemedyPolicyCard", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mutateAsync.mockResolvedValue({ id: "venue-1" });
+    setVenue({ maxPartySize: 12 });
+  });
+
+  it("renders nothing with no venue selected", () => {
+    venueContext.value = { selectedVenueId: undefined, selectedVenue: undefined };
+    render(<RemedyPolicyCard />, { wrapper: ToastProvider });
+    expect(screen.queryByLabelText("General remedy")).toBeNull();
+  });
+
+  it("seeds the fields from the stored policy", () => {
+    setVenue({
+      maxPartySize: 12,
+      remedyPolicy: {
+        lateSeatingThresholdMinutes: 20,
+        lateSeatingRemedy: "Offer a round of drinks.",
+        depositDisputeRemedy: "Refund in full.",
+        generalRemedy: "Offer a discount.",
+        toneGuidelines: "Warm and concise.",
+      },
+    });
+    render(<RemedyPolicyCard />, { wrapper: ToastProvider });
+
+    expect(screen.getByLabelText("Late-seating remedy")).toHaveValue("Offer a round of drinks.");
+    expect(screen.getByLabelText("Deposit-dispute remedy")).toHaveValue("Refund in full.");
+    expect(screen.getByLabelText("General remedy")).toHaveValue("Offer a discount.");
+    expect(screen.getByLabelText("Tone guidelines")).toHaveValue("Warm and concise.");
+  });
+
+  it("saves the policy as a settingsPatch, keeping other settings", async () => {
+    render(<RemedyPolicyCard />, { wrapper: ToastProvider });
+
+    fireEvent.change(screen.getByLabelText("General remedy"), {
+      target: { value: "Offer a 20% discount on the next visit." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save remedy policy" }));
+
+    await waitFor(() =>
+      expect(mutateAsync).toHaveBeenCalledWith({
+        venueId: "venue-1",
+        data: {
+          settingsPatch: {
+            remedyPolicy: {
+              lateSeatingThresholdMinutes: 15,
+              generalRemedy: "Offer a 20% discount on the next visit.",
+            },
+          },
+        },
+      })
+    );
+    expect(await screen.findByText("Remedy policy saved.")).toBeInTheDocument();
+  });
+
+  it("omits blank remedy text fields from the saved policy", async () => {
+    setVenue({
+      maxPartySize: 12,
+      remedyPolicy: { generalRemedy: "Offer a discount.", toneGuidelines: "Warm." },
+    });
+    render(<RemedyPolicyCard />, { wrapper: ToastProvider });
+
+    fireEvent.change(screen.getByLabelText("General remedy"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save remedy policy" }));
+
+    await waitFor(() =>
+      expect(mutateAsync).toHaveBeenCalledWith({
+        venueId: "venue-1",
+        data: {
+          settingsPatch: {
+            remedyPolicy: { lateSeatingThresholdMinutes: 15, toneGuidelines: "Warm." },
+          },
+        },
+      })
+    );
+  });
+
+  it("shows the server error when saving fails", async () => {
+    mutateAsync.mockRejectedValueOnce(new Error("boom"));
+    render(<RemedyPolicyCard />, { wrapper: ToastProvider });
+
+    fireEvent.click(screen.getByRole("button", { name: "Save remedy policy" }));
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
+});

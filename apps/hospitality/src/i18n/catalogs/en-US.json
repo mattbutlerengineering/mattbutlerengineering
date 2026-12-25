@@ -5579,6 +5579,20 @@
         "staff_only": "Staff-only"
       }
     },
+    "remedyPolicy": {
+      "title": "Remedy Policy",
+      "lateSeatingThresholdLabel": "Late-seating threshold (minutes)",
+      "lateSeatingThresholdHint": "How late a party must be seated before the late-seating remedy applies.",
+      "lateSeatingRemedyLabel": "Late-seating remedy",
+      "depositDisputeRemedyLabel": "Deposit-dispute remedy",
+      "generalRemedyLabel": "General remedy",
+      "remedyHint": "Up to {{max}} characters; leave empty to skip.",
+      "toneGuidelinesLabel": "Tone guidelines",
+      "toneGuidelinesHint": "Up to {{max}} characters; leave empty to skip.",
+      "save": "Save remedy policy",
+      "saving": "Saving…",
+      "saved": "Remedy policy saved."
+    },
     "autonomy": {
       "title": "Assistant autonomy",
       "description": "Choose how far the chat assistant can go for each kind of task at this venue.",
