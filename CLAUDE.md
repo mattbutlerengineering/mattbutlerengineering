@@ -58,7 +58,7 @@ Every stage — including autorun's per-stage subagents — must run the hook fo
 
 - **`implement` (before first push):** Run the checks in [`.claude/skills/local-ci-precheck/SKILL.md`](./.claude/skills/local-ci-precheck/SKILL.md) directly (`disable-model-invocation`), fix every failure before pushing. Record in PR body / `breakdown.md`.
 - **`ship` (pre-flight):** Same `local-ci-precheck` steps on final branch head; red = failed pre-flight. Record in `release.md`.
-- **`operate` (retro):** Run `/idea-to-prod:knowledge-base` harvest (`kb.py harvest <main checkout root> --days N`); propose `gotchas.md` entries as follow-ups (zero findings is valid). Record in `retro.md`.
+- **`operate` (retro):** Run `/idea-to-prod:knowledge-base` harvest (`<idea-to-prod plugin>/tools/kb.py harvest <main checkout root> --days N`); propose `gotchas.md` entries as follow-ups (zero findings is valid). Record in `retro.md`. The `idea-to-prod` plugin is available in local sessions only; in cloud routines or GitHub Actions, record as skipped with that reason.
 
 A hook that did not run must be stated as skipped, with the reason, in the stage artifact — never omitted.
 
