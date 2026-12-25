@@ -1,8 +1,11 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "extends": ["//"],
-  "//": "typecheck: inherits root inputs plus scripts/venue-journey/report.mjs (imported by e2e/journeys/journey-recorder.ts). test/test:coverage*: uses $TURBO_DEFAULT$ (not $TURBO_EXTENDS$) so docs/ARCHITECTURE.md stays hashed (src/sse-events-docs.test.ts readFileSync's it) while excluding unread markdown and Playwright-only specs (e2e/**/*.spec.ts, e2e/a11y.test.ts) (ADR-077).",
+  "//": "build: inherits root $TURBO_DEFAULT$ (index.html, public/**, vite.manualChunks.ts, etc.) plus .env* and scripts/vite-plugin-sri.mjs. typecheck: inherits root inputs plus scripts/venue-journey/report.mjs (imported by e2e/journeys/journey-recorder.ts). test/test:coverage*: uses $TURBO_DEFAULT$ (not $TURBO_EXTENDS$) so docs/ARCHITECTURE.md stays hashed (src/sse-events-docs.test.ts readFileSync's it) while excluding unread markdown and Playwright-only specs (e2e/**/*.spec.ts, e2e/a11y.test.ts) (ADR-077).",
   "tasks": {
+    "build": {
+      "inputs": ["$TURBO_EXTENDS$", ".env*", "$TURBO_ROOT$/scripts/vite-plugin-sri.mjs"]
+    },
     "typecheck": {
       "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/scripts/venue-journey/report.mjs"]
     },

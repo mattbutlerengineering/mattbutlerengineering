@@ -1,10 +1,10 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "extends": ["//"],
-  "//": "build: root inputs (inherited via $TURBO_EXTENDS$) plus scripts/, because `build` runs `tsx scripts/generate-all.ts` after vite and the root list hashes only src/** and config. Without it a generator-only edit replays a cached build with stale generated artifacts. Markdown exclusions are inherited from root turbo.json (ADR-077).",
+  "//": "build: inherits root $TURBO_DEFAULT$ (covering scripts/ and root *.ts). Outputs include registry.json emitted by scripts/generate-all.ts. Markdown exclusions are inherited from root turbo.json (ADR-077).",
   "tasks": {
     "build": {
-      "inputs": ["$TURBO_EXTENDS$", "scripts/**", "!scripts/**/*.test.ts"]
+      "outputs": ["$TURBO_EXTENDS$", "registry.json"]
     }
   }
 }

@@ -12,7 +12,12 @@
       ]
     },
     "build": {
-      "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/scripts/ui-quality/derive-path.*"]
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        ".env*",
+        "$TURBO_ROOT$/scripts/vite-plugin-sri.mjs",
+        "$TURBO_ROOT$/scripts/ui-quality/derive-path.*"
+      ]
     },
     "test": {
       "inputs": [
