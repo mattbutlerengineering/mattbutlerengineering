@@ -77,3 +77,5 @@
 {"timestamp":"2026-12-25T00:00:00.000Z","criterion":"bug","old_value":0.853,"new_value":0.883,"trigger":"headroom"}
 {"timestamp":"2026-12-25T00:00:00.000Z","criterion":"bug","old_value":0.883,"new_value":0.913,"trigger":"headroom"}
 {"timestamp":"2026-12-25T00:00:00.000Z","criterion":"ci-fix","old_value":1.327,"new_value":1.357,"trigger":"headroom"}
+{"timestamp":"2026-12-25T00:00:00.000Z","criterion":"bug","old_value":0.913,"new_value":0.943,"trigger":"headroom"}
+{"timestamp":"2026-12-25T00:00:00.000Z","criterion":"ci-fix","old_value":1.357,"new_value":1.387,"trigger":"headroom"}
