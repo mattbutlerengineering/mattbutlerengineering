@@ -35,6 +35,19 @@ describe("decideMerge", () => {
     }
   );
 
+  it("refuses a PR held with needs-review, however green (#13854)", () => {
+    const d = decideMerge({
+      gate: GREEN,
+      labels: ["tier:trivial", "needs-review"],
+      headSha: SHA,
+      gateSha: SHA,
+      agentAuthored: true,
+      verdict: "pass",
+    });
+    expect(d.allow).toBe(false);
+    expect(d.reason).toContain("needs-review");
+  });
+
   it("refuses when no tier:* label is present", () => {
     const d = decideMerge({ gate: GREEN, labels: ["has-pr"], headSha: SHA, gateSha: SHA });
     expect(d.allow).toBe(false);
@@ -73,6 +86,13 @@ describe("evaluateMergeGuard", () => {
   it("allows a green rollup with a tier label", async () => {
     const rollup = [{ name: "CI Gate", status: "COMPLETED", conclusion: "SUCCESS" }];
     expect((await evaluateMergeGuard("1", view(rollup, ["tier:trivial"]))).allow).toBe(true);
+  });
+
+  it("refuses a green PR that carries the needs-review hold (#13854)", async () => {
+    const rollup = [{ name: "CI Gate", status: "COMPLETED", conclusion: "SUCCESS" }];
+    const d = await evaluateMergeGuard("1", view(rollup, ["tier:trivial", "needs-review"]));
+    expect(d.allow).toBe(false);
+    expect(d.reason).toContain("needs-review");
   });
 
   it("refuses an empty rollup as gate-missing", async () => {
