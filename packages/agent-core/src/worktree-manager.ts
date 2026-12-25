@@ -157,7 +157,15 @@ export async function removeWorktree(
     // Lightweight clones are standalone directories — just remove them.
     await rm(worktreePath, { recursive: true, force: true });
   } else {
-    await git(["worktree", "remove", "--force", "--", worktreePath], repoPath);
+    // A full worktree carries its own installed `node_modules`, so the cost of
+    // removal is the recursive unlink, not the bookkeeping. Handing that to
+    // `git worktree remove --force` puts it inside runGit's
+    // DEFAULT_GIT_TIMEOUT_MS; the kill then leaves a half-deleted directory
+    // that is still registered, so nothing retries it. `rm` carries no
+    // timeout, and `prune` only drops the registration of a worktree whose
+    // directory is already gone — hence this order.
+    await rm(worktreePath, { recursive: true, force: true });
+    await git(["worktree", "prune"], repoPath);
   }
 }
 
