@@ -46,11 +46,29 @@ describe("buildExportsMap", () => {
   it("exposes one ./locales/<tag> subpath per non-default locale (ADR-028)", () => {
     for (const tag of ["en-GB", "es-MX", "fr-CA"]) {
       expect(map[`./locales/${tag}`]).toEqual({
+        "mbe-source": `./src/i18n/locales/${tag}.ts`,
         types: `./dist/lib/i18n/locales/${tag}.d.ts`,
         import: `./dist/lib/i18n/locales/${tag}.js`,
       });
     }
     expect(Object.keys(map)).not.toContain("./locales/en-US");
+  });
+
+  it("leads every export entry with an mbe-source target pointing outside dist/", () => {
+    for (const [subpath, entry] of Object.entries(map)) {
+      expect(typeof entry, `${subpath} should be a conditional export object`).toBe("object");
+      const keys = Object.keys(entry as Record<string, string>);
+      expect(keys[0], `${subpath} must list mbe-source first`).toBe("mbe-source");
+      const sourceTarget = (entry as Record<string, string>)["mbe-source"];
+      expect(sourceTarget, `${subpath} mbe-source must be defined`).toBeDefined();
+      expect(sourceTarget, `${subpath} mbe-source must not point under dist/`).not.toMatch(
+        /(^|\/)dist(\/|$)/
+      );
+      expect(
+        fs.existsSync(path.join(RIALTO_ROOT, sourceTarget ?? "")),
+        `${subpath} mbe-source target ${sourceTarget} does not exist`
+      ).toBe(true);
+    }
   });
 
   it("emits declarations for every library entry and everything providers re-export", () => {
