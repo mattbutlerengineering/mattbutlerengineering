@@ -21,6 +21,7 @@ const PRODUCTION_ROUTES = [
   "/menu/:venueSlug",
   "/menu/:venueSlug/:menuSlug",
   "/reservations/manage",
+  "/slot-alerts/manage",
   "/i/:token",
   "/p/:token",
   "/callback",
