@@ -132,6 +132,7 @@ describe("committed reservations migrations (ADR-026 / #5369)", () => {
       "floor_plans",
       "guest_agent_audit",
       "guest_agent_tokens",
+      "guest_feedback",
       "guest_memberships",
       "guest_win_backs",
       "guests",
