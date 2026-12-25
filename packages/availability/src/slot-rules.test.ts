@@ -7,6 +7,7 @@ import {
   checkTableConflict as engineCheckTableConflict,
   checkPacingForSlot as engineCheckPacingForSlot,
   selectBestTable as engineSelectBestTable,
+  scoreTableForSlot,
   type EngineSettings,
   type ReservationSlim,
   type HoldSlim,
@@ -460,5 +461,169 @@ describe("checkPacingForSlot: Tonight cover cap", () => {
   it("takes the lower of the rule and the cap", () => {
     const settings = { pacingRules: [{ maxCoversPerSlot: 20 }] };
     expect(engineCheckPacingForSlot(start, 2, settings, [booked], [], now, 5)).toBe(false);
+  });
+});
+
+describe("checkPacingForSlot: sliding window", () => {
+  const now = new Date("2026-05-05T12:00:00Z");
+  const at = (iso: string) => new Date(iso);
+
+  it("blocks a slot when an earlier booking within the sliding window would push total over cap", () => {
+    const settings = { pacingRules: [{ maxCoversPerSlot: 20, timeWindowMinutes: 30 }] };
+    const existing: ReservationSlim[] = [
+      {
+        id: "r1",
+        tableId: "t1",
+        startTime: at("2026-05-05T19:00:00Z"),
+        endTime: at("2026-05-05T20:15:00Z"),
+        partySize: 15,
+      },
+    ];
+    // 15 at 19:00 + 10 at 19:15 = 25 in [19:00, 19:30) -> must be refused.
+    expect(
+      engineCheckPacingForSlot(at("2026-05-05T19:15:00Z"), 10, settings, existing, [], now)
+    ).toBe(false);
+    // 15 at 19:00 + 5 at 19:15 = 20 in [19:00, 19:30) -> exactly at cap, allowed.
+    expect(
+      engineCheckPacingForSlot(at("2026-05-05T19:15:00Z"), 5, settings, existing, [], now)
+    ).toBe(true);
+    // 19:30 is outside [19:00, 19:30) -> allowed.
+    expect(
+      engineCheckPacingForSlot(at("2026-05-05T19:30:00Z"), 10, settings, existing, [], now)
+    ).toBe(true);
+  });
+
+  it("checks both trailing and leading windows containing the requested start", () => {
+    const settings = { pacingRules: [{ maxCoversPerSlot: 20, timeWindowMinutes: 30 }] };
+    const existing: ReservationSlim[] = [
+      {
+        id: "r1",
+        tableId: "t1",
+        startTime: at("2026-05-05T18:45:00Z"),
+        endTime: at("2026-05-05T20:00:00Z"),
+        partySize: 8,
+      },
+      {
+        id: "r2",
+        tableId: "t2",
+        startTime: at("2026-05-05T19:00:00Z"),
+        endTime: at("2026-05-05T20:15:00Z"),
+        partySize: 8,
+      },
+    ];
+    // Window [18:45, 19:15) already has 16 covers; adding 6 at 19:00 -> 22 > 20.
+    expect(
+      engineCheckPacingForSlot(at("2026-05-05T19:00:00Z"), 6, settings, existing, [], now)
+    ).toBe(false);
+    // Window [18:45, 19:15) with 4 at 19:00 -> 20 <= 20.
+    expect(
+      engineCheckPacingForSlot(at("2026-05-05T19:00:00Z"), 4, settings, existing, [], now)
+    ).toBe(true);
+  });
+});
+
+describe("selectBestTable: Tetris gap-packing & combination preservation", () => {
+  const now = new Date("2026-05-05T12:00:00Z");
+  const at = (hhmm: string) => new Date(`2026-05-05T${hhmm}:00Z`);
+
+  it("prefers tightly packing adjacent to an existing turn over fragmenting an open table", () => {
+    const openTable: TableCandidate = { id: "t-open", capacity: 4, priority: 5 };
+    const packedTable: TableCandidate = { id: "t-packed", capacity: 4, priority: 5 };
+    const existing: ReservationSlim[] = [
+      {
+        id: "r1",
+        tableId: "t-packed",
+        startTime: at("17:30"),
+        endTime: at("19:00"),
+        partySize: 4,
+      },
+    ];
+    // Request 19:00-20:15: abuts r1 on t-packed (0m gap -> +20 bonus) vs wide-open t-open (0).
+    expect(
+      engineSelectBestTable([openTable, packedTable], at("19:00"), at("20:15"), existing, [], now)
+        ?.id
+    ).toBe("t-packed");
+  });
+
+  it("penalizes orphan gaps strictly between 15m and minUsableTurnMinutes (75m)", () => {
+    const openTable: TableCandidate = { id: "t-open", capacity: 4, priority: 5 };
+    const orphanTable: TableCandidate = { id: "t-orphan", capacity: 4, priority: 5 };
+    const existing: ReservationSlim[] = [
+      {
+        id: "r1",
+        tableId: "t-orphan",
+        startTime: at("17:00"),
+        endTime: at("18:15"),
+        partySize: 4,
+      },
+    ];
+    // Request 19:00-20:15 leaves a 45m dead sliver on t-orphan (-25 penalty) -> pick t-open.
+    expect(
+      scoreTableForSlot(orphanTable, at("19:00"), at("20:15"), existing, [], now)
+    ).toBeLessThan(scoreTableForSlot(openTable, at("19:00"), at("20:15"), existing, [], now));
+    expect(
+      engineSelectBestTable([orphanTable, openTable], at("19:00"), at("20:15"), existing, [], now)
+        ?.id
+    ).toBe("t-open");
+  });
+
+  it.each([
+    ["higher-priority", { capacity: 6, priority: 6 }, { capacity: 4, priority: 5 }],
+    ["tighter-fit", { capacity: 4, priority: 5 }, { capacity: 6, priority: 5 }],
+  ])("never lets gap or combination scores outrank the %s table", (_label, first, second) => {
+    const preferred: TableCandidate = { id: "t-first", ...first };
+    const packed: TableCandidate = { id: "t-second", ...second };
+    const existing: ReservationSlim[] = [
+      {
+        id: "r1",
+        tableId: "t-second",
+        startTime: at("17:30"),
+        endTime: at("19:00"),
+        partySize: 4,
+      },
+    ];
+    expect(
+      engineSelectBestTable(
+        [preferred, packed],
+        at("19:00"),
+        at("20:15"),
+        existing,
+        [],
+        now,
+        undefined,
+        { combinationMemberTableIds: new Set(["t-first"]) }
+      )?.id
+    ).toBe("t-first");
+  });
+
+  it("softly preserves active TableCombination member tables when an equivalent standalone table is free", () => {
+    const comboMember: TableCandidate = { id: "t-combo", capacity: 4, priority: 5 };
+    const standalone: TableCandidate = { id: "t-solo", capacity: 4, priority: 5 };
+    const options = { combinationMemberTableIds: new Set(["t-combo"]) };
+    expect(
+      engineSelectBestTable(
+        [comboMember, standalone],
+        at("19:00"),
+        at("20:15"),
+        [],
+        [],
+        now,
+        undefined,
+        options
+      )?.id
+    ).toBe("t-solo");
+    // Falls back to combo member when it is the only conflict-free table.
+    expect(
+      engineSelectBestTable(
+        [comboMember],
+        at("19:00"),
+        at("20:15"),
+        [],
+        [],
+        now,
+        undefined,
+        options
+      )?.id
+    ).toBe("t-combo");
   });
 });

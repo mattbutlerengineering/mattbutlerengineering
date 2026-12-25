@@ -336,6 +336,43 @@ describe("suggestTables", () => {
       expect(reversed.map((s) => s.tableId)).toEqual(["t-c", "t-a", "t-b"]);
     });
   });
+
+  describe("combination occupancy and preservation", () => {
+    it("excludes secondary member tables occupied by a TableCombination booking", () => {
+      const tables = [
+        makeTable({ id: "t1", capacity: 4 }),
+        makeTable({ id: "t2", capacity: 4 }),
+        makeTable({ id: "t3", capacity: 4 }),
+      ];
+      const bookings = [
+        {
+          id: "combo-res",
+          tableId: "t1",
+          occupiedTableIds: ["t1", "t2"],
+          startTime: AT,
+          endTime: new Date(AT.getTime() + 90 * 60_000),
+          partySize: 8,
+          status: "CONFIRMED" as const,
+        },
+      ];
+      const suggestions = suggestTables({ tables, partySize: 4, at: AT, bookings, limit: 3 });
+      expect(suggestions.map((s) => s.tableId)).toEqual(["t3"]);
+    });
+
+    it("softly prefers standalone tables over active TableCombination members on a tie", () => {
+      const tables = [
+        makeTable({ id: "t-combo", tableNumber: "T1", capacity: 4, priority: 1 }),
+        makeTable({ id: "t-solo", tableNumber: "T2", capacity: 4, priority: 1 }),
+      ];
+      const suggestions = suggestTables({
+        tables,
+        partySize: 4,
+        at: AT,
+        combinationMemberTableIds: new Set(["t-combo"]),
+      });
+      expect(suggestions.map((s) => s.tableId)).toEqual(["t-solo", "t-combo"]);
+    });
+  });
 });
 
 describe("inferGuestUsualTableId", () => {

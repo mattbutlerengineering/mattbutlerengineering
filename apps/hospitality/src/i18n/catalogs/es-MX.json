@@ -2235,6 +2235,7 @@
     "loading": "Cargando menú...",
     "soldOut": "Agotado",
     "viewMenu": "Ver menú",
+    "bookTable": "Reservar una mesa",
     "menusHeading": "Menús"
   },
   "manageReservation": {
@@ -6546,6 +6547,8 @@
     }
   },
   "alertTitle": {
+    "nudgeUpdateFailed": "No se pudo actualizar el recordatorio",
+    "handoffUpdateFailed": "No se pudo actualizar la transferencia",
     "saveFailed": "No se pudo guardar",
     "tokenCopyFailed": "No se pudo copiar el token",
     "tokenUpdateFailed": "No se pudo actualizar el token",
@@ -6741,6 +6744,7 @@
     "cancel": "Cancelar",
     "pausedStatus": "Reservas en línea pausadas por {{minutes}} min.",
     "tableCleanedStatus": "Mesa {{table}} marcada lista.",
+    "tableOccupied": "La mesa {{table}} está ocupada. Cuando el grupo se vaya, ábrela en Puesto de anfitrión, elige Marcar sucia y vuelve a ejecutar este comando.",
     "tableNotFound": "No se encontró la mesa {{table}}. Revisa Planos o escribe su nombre o número exacto.",
     "tableAmbiguous": "Varias mesas coinciden con {{table}}. Escribe su nombre o número exacto o revisa Planos.",
     "item86Status": "{{item}} marcado como agotado.",

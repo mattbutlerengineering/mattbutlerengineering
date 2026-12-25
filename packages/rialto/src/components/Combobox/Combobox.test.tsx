@@ -664,4 +664,14 @@ describe("Combobox — disabledReason", () => {
     rerender(<Combobox label="Guest" options={options} disabled />);
     expect(container.querySelector('[class*="lockIcon"]')).not.toBeInTheDocument();
   });
+
+  it("preserves the typed search query across fresh options array references while open", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<Combobox label="Guest" options={[...options]} />);
+    const input = screen.getByRole("combobox");
+    await user.click(input);
+    await user.type(input, "osteria");
+    rerender(<Combobox label="Guest" options={[...options]} />);
+    expect(input).toHaveValue("osteria");
+  });
 });

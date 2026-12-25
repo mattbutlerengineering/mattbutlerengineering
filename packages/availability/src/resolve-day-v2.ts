@@ -739,12 +739,20 @@ export function owningServiceDateV2(
 
 const EMPTY_BLOCKED_V2: ReadonlySet<string> = new Set();
 
-function blockedTablesFromDay(day: ResolvedDaySummary, minute: number): ReadonlySet<string> {
+function blockedTablesFromDay(
+  day: ResolvedDaySummary,
+  minute: number,
+  endMinute?: number
+): ReadonlySet<string> {
   if (day.closures.length === 0) return EMPTY_BLOCKED_V2;
   let blocked: Set<string> | undefined;
   for (let i = 0; i < day.closures.length; i += 1) {
     const b = day.closures[i]!;
-    if (b.targetKind === "tables" && b.from <= minute && minute < b.to && b.tableIds) {
+    const hits =
+      endMinute !== undefined && endMinute > minute
+        ? b.from < endMinute && minute < b.to
+        : b.from <= minute && minute < b.to;
+    if (b.targetKind === "tables" && hits && b.tableIds) {
       blocked ??= new Set();
       for (let j = 0; j < b.tableIds.length; j += 1) {
         blocked.add(b.tableIds[j]!);
@@ -799,6 +807,21 @@ export function conflictBufferAtV2(
   return conflictBufferForV2(snapshot, owningServiceDayV2(snapshot, start)?.planned);
 }
 
+function bookingEndMinute(
+  snapshot: BookingSnapshotV2,
+  day: ResolvedDaySummary,
+  minute: number,
+  partySize: number,
+  start: Date,
+  requestedEnd?: Date
+): number {
+  if (requestedEnd) {
+    return minute + (requestedEnd.getTime() - start.getTime()) / MS_PER_MINUTE;
+  }
+  const service = day.services.find(containing(minute));
+  return minute + estimateDurationForService(partySize, snapshot.settings, service);
+}
+
 function freeTablesV2(
   snapshot: BookingSnapshotV2,
   day: ResolvedDaySummary,
@@ -812,7 +835,11 @@ function freeTablesV2(
 ): EngineTable[] {
   const suitable = filterSuitableTables(snapshot.tables, partySize, sectionId);
   if (suitable.length === 0) return [];
-  const blocked = blockedTablesFromDay(day, minute);
+  const hasTableClosure = day.closures.some((b) => b.targetKind === "tables");
+  const endMinute = hasTableClosure
+    ? bookingEndMinute(snapshot, day, minute, partySize, start, requestedEnd)
+    : undefined;
+  const blocked = blockedTablesFromDay(day, minute, endMinute);
   const hasBookings = snapshot.reservations.length > 0 || snapshot.holds.length > 0;
   if (!hasBookings) {
     return blocked.size === 0 ? suitable : suitable.filter((t) => !blocked.has(t.id));
@@ -850,7 +877,11 @@ export function freeCombinationsV2(
     sectionId
   );
   if (suitable.length === 0) return [];
-  const blocked = blockedTablesFromDay(day, minute);
+  const hasTableClosure = day.closures.some((b) => b.targetKind === "tables");
+  const endMinute = hasTableClosure
+    ? bookingEndMinute(snapshot, day, minute, partySize, start, requestedEnd)
+    : undefined;
+  const blocked = blockedTablesFromDay(day, minute, endMinute);
   const hasBookings = snapshot.reservations.length > 0 || snapshot.holds.length > 0;
   const service = hasBookings ? day.services.find(containing(minute)) : undefined;
   const end = hasBookings
@@ -892,6 +923,10 @@ function evaluateSlotTablesV2(
   now: Date
 ): { issue: string | null; tables: EngineTable[]; combinations: ResolvedCombinationMatch[] } {
   const sectionId = request.sectionId ?? undefined;
+  const hasTableClosure = day.closures.some((b) => b.targetKind === "tables");
+  const endMinute = hasTableClosure
+    ? bookingEndMinute(snapshot, day, minute, request.partySize, request.start, request.end)
+    : undefined;
   if (request.combinationId !== undefined) {
     const combo = snapshot.combinations?.find((c) => c.id === request.combinationId);
     if (!combo) return { issue: "table_unavailable", tables: [], combinations: [] };
@@ -901,7 +936,7 @@ function evaluateSlotTablesV2(
     ) {
       return { issue: "table_unavailable", tables: [], combinations: [] };
     }
-    const blocked = blockedTablesFromDay(day, minute);
+    const blocked = blockedTablesFromDay(day, minute, endMinute);
     if (combo.tableIds.some((id) => blocked.has(id))) {
       return { issue: "table_blocked", tables: [], combinations: [] };
     }
@@ -953,7 +988,7 @@ function evaluateSlotTablesV2(
       combinations: freeCombos,
     };
   }
-  if (blockedTablesFromDay(day, minute).has(request.tableId)) {
+  if (blockedTablesFromDay(day, minute, endMinute).has(request.tableId)) {
     return { issue: "table_blocked", tables: free, combinations: [] };
   }
   const suitable = filterSuitableTables(snapshot.tables, request.partySize, sectionId);
@@ -1013,8 +1048,14 @@ const RUN_V2: Record<GateId, (context: PipelineContextV2) => GateOutcome> = {
     const facts = { channel: request.channel };
     return day.bookingOpen[request.channel] ? pass(facts) : stop("booking_off", facts);
   },
-  booking_window({ request, facts, snapshot }) {
+  booking_window({ request, facts, snapshot, day, now }) {
     if (request.channel === "phone") return skip("phone_channel");
+    if (day.bookingOpensAt) {
+      const opensAtMs = Date.parse(day.bookingOpensAt);
+      if (!Number.isNaN(opensAtMs) && now.getTime() < opensAtMs) {
+        return stop("not_released", { bookingOpensAt: day.bookingOpensAt });
+      }
+    }
     const window = facts.window;
     if (!window) return skip("not_supplied");
     const detail = {

@@ -138,6 +138,7 @@ describe("moveReservationToHold", () => {
       endTime: hold.endTime,
       tableId: "table-2",
       combinationId: null,
+      preferredSectionId: null,
       partySize: 4,
     });
     expect(arg.data).not.toHaveProperty("status");

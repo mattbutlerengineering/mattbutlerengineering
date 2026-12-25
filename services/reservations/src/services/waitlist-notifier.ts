@@ -226,7 +226,7 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
         JOB_TYPES.WAITLIST_EXPIRY,
         { waitlistEntryId: input.id, venueId: input.venueId },
         FIVE_MINUTES_MS,
-        `${JOB_TYPES.WAITLIST_EXPIRY}:${input.id}`
+        `${JOB_TYPES.WAITLIST_EXPIRY}_${input.id}`
       );
     } catch (err) {
       if (!(err instanceof JobQueueUnavailableError)) {
