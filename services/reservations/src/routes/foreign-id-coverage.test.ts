@@ -239,6 +239,49 @@ const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
     guard: "public-holds.ts: isPublicSelectableSection(venueId, sectionId) → 404",
     provenBy: "routes/public-sections.test.ts",
   },
+
+  // Internal guest-agent MCP routes (#13693).
+  "POST /api/v1/internal/guest-agent/holds body.tableId": {
+    guard: "holdService: isTableInVenue scopes tableId to the token's venueId",
+    provenBy: "routes/internal-guest-agent.test.ts",
+  },
+  "POST /api/v1/internal/guest-agent/holds body.combinationId": {
+    guard: "holdService: resolveActiveCombination scopes combinationId to the token's venueId",
+    provenBy: "routes/internal-guest-agent.test.ts",
+  },
+  "POST /api/v1/internal/guest-agent/holds body.sectionId": {
+    guard: "holdService: sectionId narrows availability strictly inside the token's venueId",
+    provenBy: "routes/internal-guest-agent.test.ts",
+  },
+  "POST /api/v1/internal/guest-agent/holds body.experienceId": {
+    guard: "holdService: experienceId matches only offers calculated for the token's venueId",
+    provenBy: "routes/internal-guest-agent.test.ts",
+  },
+  "POST /api/v1/internal/guest-agent/holds/confirm body.holdId": {
+    guard: "internal-guest-agent.ts: hold.venueId !== venueId → 404 HOLD_NOT_FOUND",
+    provenBy: "routes/internal-guest-agent.test.ts",
+  },
+  "POST /api/v1/internal/guest-agent/holds/confirm body.sessionId": {
+    guard: "internal-guest-agent.ts: hold.sessionId !== sessionId → 403 HOLD_SESSION_MISMATCH",
+    provenBy: "routes/internal-guest-agent.test.ts",
+  },
+  "POST /api/v1/internal/guest-agent/reservations/:id/preview body.holdId": {
+    guard:
+      "internal-guest-agent.ts: reservation belongs to token { venueId, guestId }; holdId is only echoed in preview",
+    provenBy: "routes/internal-guest-agent.test.ts",
+  },
+  "POST /api/v1/internal/guest-agent/reservations/:id/preview body.sessionId": {
+    guard: "internal-guest-agent.ts: sessionId is ignored on read-only preview",
+    provenBy: "routes/internal-guest-agent.test.ts",
+  },
+  "POST /api/v1/internal/guest-agent/reservations/:id/modify-or-cancel body.holdId": {
+    guard: "modifyByGuest: moveReservationToHold rejects foreign holds (hold.venueId !== venueId)",
+    provenBy: "routes/internal-guest-agent.test.ts",
+  },
+  "POST /api/v1/internal/guest-agent/reservations/:id/modify-or-cancel body.sessionId": {
+    guard: "modifyByGuest: moveReservationToHold checks hold.sessionId === sessionId",
+    provenBy: "routes/internal-guest-agent.test.ts",
+  },
 };
 
 interface Schema {
@@ -313,7 +356,7 @@ function entityIdFields(spec: OpenApiSpec) {
   return [...new Set(found)].sort();
 }
 
-const EXPECTED_FIELD_COUNT = 51;
+const EXPECTED_FIELD_COUNT = 61;
 
 describe("entityIdFields", () => {
   const spec = {

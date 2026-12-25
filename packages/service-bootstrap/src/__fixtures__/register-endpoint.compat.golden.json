@@ -525,7 +525,122 @@
     "configAbsent": true,
     "schemaHeadersAbsent": false,
     "requestSha256": "8a39ebddf6b5271765ce3184326ba690c14ae9be9545df45f263343b83fde567",
-    "responseSha256": "7f0b77f902918c37f0f67b1e5d1bfb38196ea7a4e1ebfe2aaf5d79d7f7adc328"
+    "responseSha256": "f7774620ce54ff3317c793989a2b5b19b832882268b048a3c2aa2406a7a059ac"
+  },
+  "guestAgentInternalEndpoints.listReservations": {
+    "method": "GET",
+    "url": "/api/v1/internal/guest-agent/reservations",
+    "request": {
+      "querystring": ["limit", "scope"],
+      "headers": ["authorization", "x-internal-service-token"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": false,
+    "requestSha256": "f43efa76118cfce0d64e86e14f4bfddbfed670c909eca180b268908e39e3ba13",
+    "responseSha256": "5d9c3e75a1e4dc9a064f41253b117f8a522547f1ccd5b32e17b76ec56d38b88e"
+  },
+  "guestAgentInternalEndpoints.createHold": {
+    "method": "POST",
+    "url": "/api/v1/internal/guest-agent/holds",
+    "request": {
+      "body": [
+        "acceptedDeparture",
+        "combinationId",
+        "date",
+        "experienceId",
+        "holdDurationMinutes",
+        "partySize",
+        "sectionId",
+        "tableId",
+        "time"
+      ],
+      "headers": ["authorization", "x-internal-service-token"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": false,
+    "requestSha256": "8721be42ce09510342069773f0c745cac19676492e2563802083da82bbddc496",
+    "responseSha256": "31ceec25fe4382ce8157ede421cc42448294f7ddc1b2fd1d40dc879eb0336a09"
+  },
+  "guestAgentInternalEndpoints.confirmHold": {
+    "method": "POST",
+    "url": "/api/v1/internal/guest-agent/holds/confirm",
+    "request": {
+      "body": ["confirmNonce", "holdId", "notes", "occasion", "seatingPreference", "sessionId"],
+      "headers": ["authorization", "x-internal-service-token"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": false,
+    "requestSha256": "4fc82f785be209f9314c97541ddfe590ba9aa31e833ddebe4cf04b4c6f949283",
+    "responseSha256": "d14ae3ad7a28de1311ba3062851c00414190f327136c63d699837d65d80b4576"
+  },
+  "guestAgentInternalEndpoints.previewReservation": {
+    "method": "POST",
+    "url": "/api/v1/internal/guest-agent/reservations/:id/preview",
+    "request": {
+      "params": ["id"],
+      "body": [
+        "action",
+        "holdId",
+        "notes",
+        "occasion",
+        "partySize",
+        "seatingPreference",
+        "sessionId"
+      ],
+      "headers": ["authorization", "x-internal-service-token"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": false,
+    "requestSha256": "d785218d21b9b43ffd32b5a25f38f6ea7db8015eacce7be12910a546b3db65b7",
+    "responseSha256": "3915b2dedb55e13f0d32c450c30069b5d49456090ddae8fa9b5d3ba774a098e9"
+  },
+  "guestAgentInternalEndpoints.modifyOrCancelReservation": {
+    "method": "POST",
+    "url": "/api/v1/internal/guest-agent/reservations/:id/modify-or-cancel",
+    "request": {
+      "params": ["id"],
+      "body": [
+        "action",
+        "confirmNonce",
+        "holdId",
+        "note",
+        "notes",
+        "occasion",
+        "partySize",
+        "reason",
+        "seatingPreference",
+        "sessionId"
+      ],
+      "headers": ["authorization", "x-internal-service-token"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": false,
+    "requestSha256": "bc74a32eeec8c4b3370bf81d62e7767065c513f939b6e01f5762a32ae71ca4a7",
+    "responseSha256": "003a04156b7637bad74a9c8214fc931ed46b4e87640ed1de1b09213d4b0dfebd"
+  },
+  "guestAgentInternalEndpoints.createSlotAlert": {
+    "method": "POST",
+    "url": "/api/v1/internal/guest-agent/slot-alerts",
+    "request": {
+      "body": ["date", "partySize", "windowEndMin", "windowStartMin"],
+      "headers": ["authorization", "x-internal-service-token"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": false,
+    "requestSha256": "336ce1c2c4a49392b8bfba6503ac20e41315a603bf92394a4c3908a3677cf081",
+    "responseSha256": "d347957398e8de7cb4b81e82c0fde06d2e0e77cb1c7ceaa7b9c5120a6b005346"
+  },
+  "guestAgentInternalEndpoints.recordAudit": {
+    "method": "POST",
+    "url": "/api/v1/internal/guest-agent/audit",
+    "request": {
+      "body": ["statusCode", "tool"],
+      "headers": ["authorization", "x-internal-service-token"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": false,
+    "requestSha256": "56206a32073278b975271c8e0b4390bb60b59db13d9395bea736f89ba5dc03ad",
+    "responseSha256": "71ca81eaa3e5ac4f8b878a6dba69956418a1171e8c213075b6bf9672b60437d6"
   },
   "depositEndpoints.create": {
     "method": "POST",
@@ -1677,7 +1792,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "3cef137e8cd71c81682d6de4d5fde32496fed9ca31ef435c6ecee04aa91529ef",
+    "requestSha256": "9774306b23051222ef117f3f3851cfcddd3f33a2400efbb14ea60913329bad11",
     "responseSha256": "42f3fa5853f63461daa895c96a8950436bc41c33cc2caeee25cae4007a8cecdb"
   },
   "reservationsEndpoints.update": {
@@ -1793,7 +1908,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "d91b8daec1802e53b08ac13bccc4b09422bf8d7ba1032c6d422da41c7063685b",
-    "responseSha256": "29d5e4fa5a826494025b963dd9bf8a121a7da230a685f3edfb8ff5e2b8890aea"
+    "responseSha256": "4f3268211892af3879cc7085a1bec3f25e812c105f1e4d378ca1cca40d7db563"
   },
   "autopilotProposalsEndpoints.get": {
     "method": "GET",

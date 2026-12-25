@@ -38,6 +38,7 @@ export const ReservationSourceSchema = z.enum([
   "regulars_club",
   "event_proposal",
   "group_overflow",
+  "guest_agent",
   "staff",
 ]);
 

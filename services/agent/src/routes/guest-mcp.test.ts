@@ -22,6 +22,7 @@ const pat = (name: string) => `mbe_pat_${name.padEnd(43, "x")}`;
 const VERIFIED_TOKEN: VerifiedGuestAgentToken = {
   tokenId: "tok_guest_1",
   venueId: "venue_1",
+  venueSlug: "the-oak-table",
   guestId: "guest_secret_pii_id",
   prefix: "mbe_gat_okxx",
   label: "My Personal Secret Label",
@@ -139,14 +140,26 @@ describe("guest MCP endpoint (/api/gen/guest-mcp)", () => {
       "search_availability",
       "get_venue_info",
       "list_my_reservations",
+      "preview_and_hold",
+      "confirm_booking",
+      "modify_or_cancel_reservation",
+      "join_slot_alert",
     ]);
+    const readOnly = new Set(["search_availability", "get_venue_info", "list_my_reservations"]);
     for (const tool of body.result.tools) {
-      expect(tool.annotations).toMatchObject({
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: false,
-      });
+      if (readOnly.has(tool.name)) {
+        expect(tool.annotations).toMatchObject({
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        });
+      } else {
+        expect(tool.annotations).toMatchObject({
+          readOnlyHint: false,
+          openWorldHint: false,
+        });
+      }
     }
     expect(verifyToken).toHaveBeenCalledWith(gat("ok"));
   });
