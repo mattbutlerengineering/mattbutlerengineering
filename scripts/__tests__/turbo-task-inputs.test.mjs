@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { fingerprint } from "../lib/turbo-fingerprint.mjs";
 import { withTurboProbeLock } from "../lib/turbo-probe-lock.mjs";
 import { discoverPrismaServices } from "../discover-prisma-services.mjs";
 
@@ -59,18 +60,6 @@ const PACKAGE_TSCONFIG = join(ROOT, "packages/cancellation-policy/tsconfig.test.
  */
 const RUNTIME_WRITTEN_PATH =
   /(^|\/)(\.turbo|node_modules|coverage|test-results|dist|playwright-report|storybook-static)\/|src\/(?:data\/)?generated\//;
-
-/**
- * A task that uses deferred hashing (`mode: "dependencyOutputs"`, ADR-078) has
- * no key until its dependencies run, so `--dry-run=json` reports `hash: null`
- * plus a `hashReason`. Fall back to its eagerly hashed input files, so a probe
- * never compares `null` with `null` and passes vacuously.
- */
-function fingerprint(task) {
-  if (task.hash !== null) return task.hash;
-  if (!task.hashReason) throw new Error(`${task.taskId}: hash is null with no hashReason`);
-  return `deferred:${JSON.stringify(task.inputs)}`;
-}
 
 /**
  * Every task in the workspace, with its resolved input paths.
