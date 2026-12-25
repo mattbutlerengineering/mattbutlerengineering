@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
+import { resolveWorkspaceBin } from "../lib/workspace-bin.mjs";
+
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 /**
@@ -12,7 +14,7 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
  */
 describe("turbo boundaries", () => {
   it("reports no undeclared cross-package imports", { timeout: 120_000 }, () => {
-    const r = spawnSync("pnpm", ["turbo", "boundaries"], {
+    const r = spawnSync(resolveWorkspaceBin("turbo", ROOT), ["boundaries"], {
       cwd: ROOT,
       encoding: "utf8",
       env: { ...process.env, TURBO_TELEMETRY_DISABLED: "1" },
