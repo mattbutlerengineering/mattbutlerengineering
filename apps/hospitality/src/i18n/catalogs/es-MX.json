@@ -2358,6 +2358,49 @@
     "notFoundHeading": "Invitación no encontrada",
     "notFoundDescription": "Revisa el enlace que recibiste o pide a la persona que te invitó que te lo envíe de nuevo."
   },
+  "publicFeedback": {
+    "documentTitle": "Comparte tu visita — Hospitalidad",
+    "venueDocumentTitle": "Tu visita a {{venue}}",
+    "loading": "Cargando formulario de opinión...",
+    "visitDate": "Visita del {{date}}",
+    "ratingHeading": "¿Qué tal estuvo tu visita?",
+    "ratingOption_one": "{{count}} estrella",
+    "ratingOption_many": "{{count}} de estrellas",
+    "ratingOption_other": "{{count}} estrellas",
+    "ratingRequired": "Elige una calificación del 1 al 5 antes de enviar.",
+    "tagsHeading": "¿Qué destacó?",
+    "tags": {
+      "food": "Comida",
+      "service": "Servicio",
+      "atmosphere": "Ambiente",
+      "value": "Calidad-precio",
+      "pacing": "Ritmo",
+      "drinks": "Bebidas"
+    },
+    "commentLabel": "Nota para el equipo",
+    "commentPlaceholder": "Cuéntanos qué hizo especial tu visita o qué podemos mejorar.",
+    "commentHint": "Se comparte solo con el equipo del local.",
+    "commentTooLong": "Mantén tu nota en {{max}} caracteres o menos.",
+    "submit": "Enviar opinión",
+    "submitting": "Enviando...",
+    "submitError": "No pudimos guardar tu opinión. Revisa tu conexión e inténtalo de nuevo.",
+    "linkUnavailable": "Este enlace de opinión ya no está activo.",
+    "positiveHeading": "Gracias por visitarnos",
+    "positiveDescription": "Nos alegra que hayas disfrutado {{venue}}. Nos encantará recibirte pronto de nuevo.",
+    "bookAgain": "Reservar de nuevo",
+    "regularsHeading": "Únete al Club de Habituales",
+    "regularsDescription": "Pide al equipo de anfitriones de {{venue}} en tu próxima visita una invitación para acceso anticipado a mesas destacadas.",
+    "privateHeading": "Gracias por avisarnos",
+    "privateDescription": "Tu nota llegó de forma privada al gerente de {{venue}} para darle seguimiento. No se publicará.",
+    "alreadyHeading": "Ya recibimos tu opinión",
+    "alreadyDescription": "Gracias por compartir tus comentarios sobre {{venue}}. Ya enviaste tu opinión para esta visita.",
+    "expiredHeading": "Este enlace de opinión venció",
+    "expiredDescription": "Los enlaces de opinión permanecen abiertos durante 30 días después de tu visita. Siempre puedes contactar directamente al local.",
+    "invalidHeading": "Enlace de opinión no encontrado",
+    "invalidDescription": "Revisa el enlace del correo de tu visita o contacta al local si quieres dejar un comentario.",
+    "errorHeading": "Algo salió mal",
+    "errorDescription": "No pudimos cargar esta página de opinión. Revisa tu conexión e inténtalo de nuevo."
+  },
   "offlineBanner": {
     "cached": "Mostrando datos en caché de la última sincronización",
     "cachedWithTime": "Mostrando datos en caché de la última sincronización — última sincronización: {{time}}"
@@ -5133,7 +5176,8 @@
       "regulars_club": "Club de Habituales",
       "event_proposal": "Propuesta de evento",
       "staff": "Personal y sin reserva",
-      "group_overflow": "Desbordamiento de sede hermana"
+      "group_overflow": "Desbordamiento de sede hermana",
+      "post_visit": "Opinión posvisita"
     },
     "empty": {
       "heading": "No se atendió ninguna mesa el {{date}}.",
@@ -6301,6 +6345,7 @@
     "guestAddFailed": "Huésped no agregado",
     "inviteReplied": "Respuesta enviada",
     "inviteNotReplied": "Respuesta no enviada",
+    "feedbackNotSent": "Opinión no enviada",
     "depositConfirming": "Depósito en curso",
     "settingsSaveFailed": "No se pudieron guardar tus ajustes",
     "formCheck": "Revisa el formulario"

@@ -38,11 +38,18 @@ export const ReservationSourceSchema = z.enum([
   "regulars_club",
   "event_proposal",
   "group_overflow",
+  "post_visit",
   "staff",
 ]);
 
 /** Allowlisted booking sources accepted from unauthenticated public booking callers (#12879). */
-export const PublicReservationSourceSchema = z.enum(["direct", "embed", "qr", "win_back"]);
+export const PublicReservationSourceSchema = z.enum([
+  "direct",
+  "embed",
+  "qr",
+  "win_back",
+  "post_visit",
+]);
 
 export const ReservationSchema = z.object({
   id: z.string(),
