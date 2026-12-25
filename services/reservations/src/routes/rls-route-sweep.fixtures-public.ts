@@ -1373,7 +1373,13 @@ const tokenRouteFixtures: Record<string, RouteFixture> = {
         [
           "POST",
           GUEST_AGENT_SLOT_ALERTS_PATH,
-          { date: "2026-12-30", windowStartMin: 1140, windowEndMin: 1260, partySize: 2 },
+          {
+            date: "2026-12-30",
+            windowStartMin: 1140,
+            windowEndMin: 1260,
+            partySize: 2,
+            confirmNonce: "n1",
+          },
         ],
         ["POST", GUEST_AGENT_AUDIT_PATH, { tool: "confirm_booking", statusCode: 400 }],
       ] as const
