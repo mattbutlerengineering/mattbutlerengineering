@@ -1010,6 +1010,22 @@ jobs:
           fi
           echo "PASS: all three service images built"
 
+      # Buffering each build to its own log is what keeps the concurrent output
+      # readable, but it also means a build that HANGS prints nothing: the step
+      # above never reaches its replay, so a `timeout-minutes: 25` kill or a
+      # cancellation would lose the log the sequential steps used to stream.
+      # Replay whatever was written so a hang is still diagnosable. This step
+      # reports only; it cannot turn a red job green.
+      - name: Replay container build logs on failure
+        if: ${{ failure() || cancelled() }}
+        run: |
+          set -uo pipefail
+          for service in users reservations agent; do
+            echo "::group::$service image build (replay)"
+            cat "$service-build.log" 2>/dev/null || echo "no build log was written for $service"
+            echo "::endgroup::"
+          done
+
       - name: Smoke-boot users container
         if: ${{ !cancelled() }}
         run: |
