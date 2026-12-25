@@ -195,6 +195,7 @@ describe("POST /api/gen/agent", () => {
       "get_tonight_overview",
       "get_turned_away_demand",
       "get_venue_settings",
+      "inspect_ref",
       "list_closures",
       "list_floor_plans",
       "list_lapsing_guests",

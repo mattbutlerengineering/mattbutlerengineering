@@ -33,6 +33,7 @@ export const CORE_TOOL_NAMES: readonly string[] = [
   "get_guest_dossier",
   "get_briefing",
   "get_tonight_overview",
+  "inspect_ref",
   "render_component",
   ...CONVERSATION_TOOL_NAMES,
   ...MEMORY_TOOL_NAMES,
@@ -229,6 +230,8 @@ export interface ToolContext {
   readonly autonomy?: AutonomySettingsMap | undefined;
   /** When true, exposes the Tier 2 read-only QuickJS Code Mode tool (`run_venue_query`, #12948). */
   readonly codeModeEnabled?: boolean | undefined;
+  /** When explicitly false, withholds the `inspect_ref` working-memory handle tool (#13719). */
+  readonly workingMemoryEnabled?: boolean | undefined;
   /** When explicitly false, withholds all tools unless confirming a pending action (#13636). */
   readonly hasVenue?: boolean | undefined;
 }
@@ -259,9 +262,11 @@ function loadedGroupIds(steps: readonly StepCalls[]): readonly unknown[] {
 export function activeToolNames(context: ToolContext, steps: readonly StepCalls[]): string[] {
   if (context.hasVenue === false && !context.confirmedTool) return [];
   const ids = new Set<unknown>([...initialGroupIds(context), ...loadedGroupIds(steps)]);
-  const core = context.incognito
-    ? CORE_TOOL_NAMES.filter((name) => !(MEMORY_TOOL_NAMES as readonly string[]).includes(name))
-    : CORE_TOOL_NAMES;
+  const core = CORE_TOOL_NAMES.filter((name) => {
+    if (context.incognito && (MEMORY_TOOL_NAMES as readonly string[]).includes(name)) return false;
+    if (context.workingMemoryEnabled === false && name === "inspect_ref") return false;
+    return true;
+  });
   const all = [
     ...core,
     ...TOOL_GROUPS.filter((g) => ids.has(g.id)).flatMap((g) => g.tools),
