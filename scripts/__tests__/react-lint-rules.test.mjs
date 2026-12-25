@@ -136,3 +136,71 @@ export function Fixture() {
     expect(counts.exceeded).toBeGreaterThan(0);
   }, 120000);
 });
+
+// ADR-025: components must resolve motion through Rialto's useMotionPreset(),
+// never framer-motion's useReducedMotion() directly, because the latter
+// ignores <RialtoProvider motion="reduced"> overrides. Recurred twice in one
+// day with no mechanical check (#13605, #13617) before this rule existed.
+describe("framer-motion's useReducedMotion is restricted (ADR-025)", () => {
+  const cwd = join(import.meta.dirname, "../../apps/hospitality");
+  const rel = "src/__motion-rule-fixture__.tsx";
+  const file = join(cwd, rel);
+  const source = `import { useReducedMotion } from "framer-motion";
+export function Fixture() {
+  const reduced = useReducedMotion();
+  return <div>{String(reduced)}</div>;
+}
+`;
+
+  function lintFixture() {
+    return withTurboProbeLock(() => {
+      try {
+        writeFileSync(file, source);
+        const result = spawnSync(resolveWorkspaceBin("eslint", cwd), [rel, "-f", "json"], {
+          cwd,
+          encoding: "utf8",
+        });
+        const reports = JSON.parse(result.stdout);
+        const entry = reports.find((r) => r.filePath === file);
+        if (!entry) throw new Error(`ESLint returned no report for ${file}`);
+        return entry.messages.filter(
+          (m) => m.severity === 2 && m.ruleId === "no-restricted-imports"
+        );
+      } finally {
+        rmSync(file, { force: true });
+      }
+    });
+  }
+
+  it("flags importing useReducedMotion from framer-motion and points to useMotionPreset", () => {
+    const violations = lintFixture();
+    expect(violations.length).toBeGreaterThan(0);
+    expect(violations[0].message).toContain("useMotionPreset");
+  }, 120000);
+
+  // A real ADR-025 tripwire (packages/rialto/src/test/motion/no-framer-reduced-motion.test.tsx)
+  // and mock helper (packages/rialto/src/test/record-motion.ts) import the
+  // real hook on purpose, so the rule must not fire under any **/test/** path.
+  it("does not flag the same import under a test-support path", () => {
+    const supportRel = "src/test/__motion-rule-fixture__.tsx";
+    const supportFile = join(cwd, supportRel);
+    const violations = withTurboProbeLock(() => {
+      try {
+        writeFileSync(supportFile, source);
+        const result = spawnSync(resolveWorkspaceBin("eslint", cwd), [supportRel, "-f", "json"], {
+          cwd,
+          encoding: "utf8",
+        });
+        const reports = JSON.parse(result.stdout);
+        const entry = reports.find((r) => r.filePath === supportFile);
+        if (!entry) throw new Error(`ESLint returned no report for ${supportFile}`);
+        return entry.messages.filter(
+          (m) => m.severity === 2 && m.ruleId === "no-restricted-imports"
+        );
+      } finally {
+        rmSync(supportFile, { force: true });
+      }
+    });
+    expect(violations).toEqual([]);
+  }, 120000);
+});
