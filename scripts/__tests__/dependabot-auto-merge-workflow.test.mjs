@@ -7,8 +7,10 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
-import { resolve, dirname } from "node:path";
+import { execFileSync } from "node:child_process";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getJob, getStep, loadWorkflow } from "../lib/workflow.mjs";
 
@@ -55,6 +57,47 @@ describe("dependabot-auto-merge.yml", () => {
     expect(commentStep.run).not.toContain("${{");
     expect(commentStep.run).not.toMatch(/production dependency/);
   });
+
+  // #13857: `--auto` merges on green checks alone, so a held PR must not be armed.
+  // The merge queue disarms on label; this stops a later push from re-arming.
+  it.each([
+    ["needs-review\ndependencies", 0, []],
+    ["dependencies", 0, ["pr merge --auto --squash URL"]],
+    ["", 1, []],
+  ])(
+    "arms auto-merge only when live labels %j allow it (gh view exit %i)",
+    (labels, viewExit, expected) => {
+      const dir = mkdtempSync(join(tmpdir(), "dependabot-hold-"));
+      try {
+        const log = join(dir, "merge.log");
+        writeFileSync(log, "");
+        writeFileSync(
+          join(dir, "gh"),
+          `#!/bin/bash
+if [ "$2" = "view" ]; then printf '%s\\n' "$LABELS"; exit "$VIEW_EXIT"; fi
+echo "$*" >> "$GH_LOG"
+`
+        );
+        chmodSync(join(dir, "gh"), 0o755);
+        const run = () =>
+          execFileSync("bash", ["-e", "-c", getStep(job(), "Auto-merge").run], {
+            stdio: "pipe",
+            env: {
+              PATH: `${dir}:${process.env.PATH}`,
+              GH_LOG: log,
+              LABELS: labels,
+              VIEW_EXIT: String(viewExit),
+              PR_URL: "URL",
+            },
+          });
+        if (viewExit === 0) run();
+        else expect(run).toThrow();
+        expect(readFileSync(log, "utf8").split("\n").filter(Boolean)).toEqual(expected);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    }
+  );
 
   it("no run: block interpolates expressions directly", () => {
     for (const step of job().steps.filter((s) => s.run)) {

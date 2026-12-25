@@ -166,6 +166,9 @@ importers:
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
+      eslint-plugin-turbo:
+        specifier: 2.11.13
+        version: 2.11.13(eslint@10.16.0(jiti@2.7.0))(turbo@2.11.13)
       husky:
         specifier: ^9.1.7
         version: 9.1.7
@@ -6400,6 +6403,10 @@ packages:
     resolution: {integrity: sha512-BTJ9aZYL3vCfZlZOBLy9v8TUqWGQ0pzFnygKwFZt5udj6viBoFIBviKPUoZLDCPn1FoXffv6McQFDenrm5Krfw==}
     engines: {node: '>=20'}
 
+  dotenv@16.0.3:
+    resolution: {integrity: sha512-7GO6HghkA5fYG9TYnNxi14/7K9f5occMlp3zXAuSxn7CKCxt9xbNWG7yF8hTCSUchlfWSe3uLmlPfigevRItzQ==}
+    engines: {node: '>=12'}
+
   dotenv@17.4.2:
     resolution: {integrity: sha512-nI4U3TottKAcAD9LLud4Cb7b2QztQMUEfHbvhTH09bqXTxnSie8WnjPALV/WMCrJZ6UV/qHJ6L03OqO3LcdYZw==}
     engines: {node: '>=12'}
@@ -6652,6 +6659,12 @@ packages:
     resolution: {integrity: sha512-Lc4U1YdEQdbTaKf2LKsvtkZPFWrHBZeZ4XQ3TPprSdfyGY5aZneWLjhVkn2dhjoZKz9lnqHG247DK1uPOMZa8Q==}
     peerDependencies:
       eslint: '>=8'
+
+  eslint-plugin-turbo@2.11.13:
+    resolution: {integrity: sha512-onVo2w+kYElFsW+kTJS7ocXHQ74EkaW3tp5ETYKHVACCC0Rm2Tbr4vS0LyRPadRfDhi+xbbYEZrxn/k1+jSL+A==}
+    peerDependencies:
+      eslint: '>6.6.0'
+      turbo: '>2.0.0'
 
   eslint-scope@9.1.2:
     resolution: {integrity: sha512-xS90H51cKw0jltxmvmHy2Iai1LIqrfbw57b79w/J7MfvDfkIkFZ+kj6zC3BjtUwh150HsSSdxXZcsuv72miDFQ==}
@@ -14927,6 +14940,8 @@ snapshots:
     dependencies:
       type-fest: 5.10.0
 
+  dotenv@16.0.3: {}
+
   dotenv@17.4.2: {}
 
   dunder-proto@1.0.1:
@@ -15388,6 +15403,12 @@ snapshots:
       - '@typescript/native'
       - supports-color
       - typescript
+
+  eslint-plugin-turbo@2.11.13(eslint@10.16.0(jiti@2.7.0))(turbo@2.11.13):
+    dependencies:
+      dotenv: 16.0.3
+      eslint: 10.16.0(jiti@2.7.0)
+      turbo: 2.11.13
 
   eslint-scope@9.1.2:
     dependencies:

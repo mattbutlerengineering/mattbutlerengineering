@@ -271,6 +271,15 @@ describe("nightly-compliance.yml Run gating scripts step", () => {
     );
   });
 
+  // check-ci-root-cause requires --pr <N> from a pull_request event and runs in
+  // ci-root-cause.yml; invoking it bare in nightly-compliance fails every night
+  // with a usage error (#13876).
+  it("excludes check-ci-root-cause, which needs a --pr <N> arg and runs in ci-root-cause.yml (#13876)", () => {
+    const excludedBlock = step.match(/excluded=\(([\s\S]*?)\n\s*\)/);
+    const excludedNames = [...excludedBlock[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    expect(excludedNames).toContain("check-ci-root-cause");
+  });
+
   it("still captures each script's exit status via if, not a masked bare call", () => {
     expect(step).toMatch(/if node "\$script"[^\n]*; then/);
   });

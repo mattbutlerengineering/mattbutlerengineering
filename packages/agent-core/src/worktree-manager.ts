@@ -182,8 +182,10 @@ export async function cleanupWorktrees(repoPath: string): Promise<void> {
   if (!existsSync(worktreesDir)) {
     return;
   }
-  await git(["worktree", "prune"], repoPath);
   await rm(worktreesDir, { recursive: true, force: true });
+  // Prune after deleting: git keeps the registration of a worktree whose
+  // directory is still on disk, so pruning first drops nothing.
+  await git(["worktree", "prune"], repoPath);
 }
 
 /**

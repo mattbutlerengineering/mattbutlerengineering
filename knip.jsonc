@@ -47,7 +47,8 @@
       ],
       // Resolved dynamically by scripts/run-typecheck.mjs (createRequire) when
       // MBE_TYPECHECK_ENGINE=tsgo and probed by .claude/hooks/pre-push-typecheck.sh (#13295).
-      "ignoreDependencies": ["@typescript/native-preview"],
+      // eslint-plugin-turbo: loaded from eslint.config.js (ignored above).
+      "ignoreDependencies": ["@typescript/native-preview", "eslint-plugin-turbo"],
     },
     "apps/*": {
       "entry": ["playwright*.config.ts", "e2e/**/*.{ts,tsx}"],
