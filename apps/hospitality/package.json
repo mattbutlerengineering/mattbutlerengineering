@@ -325,6 +325,11 @@
       "name": "ManageSlotAlertPage lazy chunk (#13122; 2.13 kB brotlied measured)",
       "path": "dist/assets/ManageSlotAlertPage-*.js",
       "limit": "3.5 kB"
+    },
+    {
+      "name": "GroupCommandCenterPage lazy chunk (#13700; 2.46 kB brotlied measured)",
+      "path": "dist/assets/GroupCommandCenterPage-*.js",
+      "limit": "3.5 kB"
     }
   ],
   "dependencies": {

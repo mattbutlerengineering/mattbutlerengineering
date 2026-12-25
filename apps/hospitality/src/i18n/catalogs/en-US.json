@@ -606,6 +606,7 @@
       "help": "Help",
       "admin": "Admin",
       "dashboard": "Dashboard",
+      "group": "All venues",
       "hours": "Availability",
       "menus": "Menus",
       "availability": "Availability",
@@ -2332,6 +2333,7 @@
   "venueSwitcher": {
     "currentVenue": "Current venue: {{name}}. Click to switch",
     "selectVenue": "Select venue",
+    "allVenues": "All venues",
     "addVenue": "Add Venue"
   },
   "errorPage": {
@@ -6603,6 +6605,51 @@
       "raceConflict": "Your reservation changed while we were processing your withdrawal. We refreshed your latest details.",
       "feedbackWarningTitle": "Request updated",
       "feedbackErrorTitle": "Action could not be completed"
+    }
+  },
+  "groupCommandCenter": {
+    "title": "Group Command Center",
+    "description": "Tonight's live service across your venues.",
+    "loadFailed": "Group overview not loaded.",
+    "updatedAt": "Updated {{time}}",
+    "refresh": "Refresh",
+    "refreshing": "Refreshing...",
+    "totalsHeading": "Group totals",
+    "venuesHeading": "Venues tonight",
+    "serviceDateLabel": "Service date: {{date}}",
+    "emptyGroup": {
+      "heading": "No venue group yet",
+      "description": "Link two or more venues into a group in Settings to compare tonight's rooms side by side.",
+      "action": "Back to dashboard"
+    },
+    "emptyVenues": {
+      "heading": "No venues in this group",
+      "description": "You do not have active access to any venues in this group yet."
+    },
+    "status": {
+      "open": "Open",
+      "openingSoon": "Opening soon",
+      "closed": "Closed",
+      "emergencyClosed": "Emergency close"
+    },
+    "stats": {
+      "bookedCovers": "Booked covers",
+      "seatedCovers": "Seated covers",
+      "completedCovers": "Completed covers",
+      "activeWaitlist": "Active waitlist",
+      "depositExposure": "Deposit exposure",
+      "lostDemand": "Lost demand",
+      "longestWait": "up to {{minutes}} min",
+      "openDeposits_one": "{{count}} open deposit",
+      "openDeposits_other": "{{count}} open deposits"
+    },
+    "actions": {
+      "host": "Host stand",
+      "hostAria": "Host stand — {{name}}",
+      "timeline": "Timeline",
+      "timelineAria": "Timeline — {{name}}",
+      "briefing": "Briefing",
+      "briefingAria": "Briefing — {{name}}"
     }
   }
 }
