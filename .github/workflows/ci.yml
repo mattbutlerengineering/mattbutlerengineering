@@ -152,7 +152,8 @@ jobs:
           )
           # The files `Container Checks` reads (#10010, #13104): the Dockerfiles
           # the hadolint and Trivy scans lint, what the images copy at the root
-          # (lockfile, workspace manifests, patches), the service/package build
+          # (lockfile, workspace manifests, patches, .npmrc), turbo.json, which
+          # drives `turbo prune` and the in-image build, the service/package build
           # and runtime inputs (excluding markdown and test files), the ignore
           # and hadolint configs, this workflow, which defines the scan and
           # docker build / smoke-boot steps, and the parallel builder script those
@@ -172,6 +173,8 @@ jobs:
             pnpm-lock.yaml
             pnpm-workspace.yaml
             package.json
+            .npmrc
+            turbo.json
             patches/
             services/
             packages/

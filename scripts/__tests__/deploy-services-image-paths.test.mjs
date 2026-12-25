@@ -5,7 +5,9 @@
  * sends the model), matched no deploy-services.yml path, merged green, and
  * shipped nothing until a manual dispatch. The workflow's own comment records
  * the same class for packages/sentry (#4927): check-workflow-paths-coverage
- * reads run: blocks and cannot see a package that only a Dockerfile COPYs.
+ * reads run: blocks and cannot see a package that only an image bakes in.
+ * Images are built with `turbo prune` (ADR-080), so what one bakes in is the
+ * service's workspace dependency closure, read from the package manifests.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
@@ -21,12 +23,29 @@ const BUILD_ONLY = {
     "built only so rialto-catalog compiles; agent-api imports @mbe/rialto-catalog/catalog, which loads no rialto code",
 };
 
-function bakedPackages(dockerfile) {
-  const text = readFileSync(dockerfile, "utf8");
-  const names = [...text.matchAll(/^COPY\s+(?:--from=\S+\s+)?\S*?packages\/([a-z0-9-]+)/gm)].map(
-    (m) => m[1]
-  );
-  return [...new Set(names)].sort();
+const packageDirs = new Map(
+  readdirSync(join(ROOT, "packages"))
+    .filter((dir) => existsSync(join(ROOT, "packages", dir, "package.json")))
+    .map((dir) => [readManifest("packages", dir).name, dir])
+);
+
+function readManifest(...segments) {
+  return JSON.parse(readFileSync(join(ROOT, ...segments, "package.json"), "utf8"));
+}
+
+/** Workspace packages `turbo prune` puts in a service's image context. */
+function bakedPackages(service) {
+  const found = new Set();
+  const visit = (manifest) => {
+    for (const name of Object.keys({ ...manifest.dependencies, ...manifest.devDependencies })) {
+      const dir = packageDirs.get(name);
+      if (!dir || found.has(dir)) continue;
+      found.add(dir);
+      visit(readManifest("packages", dir));
+    }
+  };
+  visit(readManifest("services", service));
+  return [...found].sort();
 }
 
 function deployPaths() {
@@ -43,22 +62,20 @@ describe("deploy-services.yml covers every package a service image bakes in", ()
   it("finds the service images and their packages", () => {
     expect(services.length).toBeGreaterThanOrEqual(3);
     for (const s of services) {
-      expect(bakedPackages(join(ROOT, "services", s, "Dockerfile")).length).toBeGreaterThan(0);
+      expect(bakedPackages(s).length).toBeGreaterThan(0);
     }
   });
 
   it.each(services)("%s: each baked package redeploys or is build-only", (service) => {
     const paths = deployPaths();
-    const uncovered = bakedPackages(join(ROOT, "services", service, "Dockerfile")).filter(
+    const uncovered = bakedPackages(service).filter(
       (pkg) => !paths.includes(`packages/${pkg}/**`) && !(pkg in BUILD_ONLY)
     );
     expect(uncovered).toEqual([]);
   });
 
   it("allowlists only packages some image actually bakes in", () => {
-    const baked = new Set(
-      services.flatMap((s) => bakedPackages(join(ROOT, "services", s, "Dockerfile")))
-    );
+    const baked = new Set(services.flatMap((s) => bakedPackages(s)));
     expect(Object.keys(BUILD_ONLY).filter((pkg) => !baked.has(pkg))).toEqual([]);
   });
 });

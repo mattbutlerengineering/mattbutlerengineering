@@ -50,6 +50,7 @@ const OWN_SOURCE = join(ROOT, "scripts/visual-tolerance.mjs");
 const OWN_README = join(ROOT, "scripts/README.md");
 // typecheck-covers-tests.test.mjs reads every package's tsconfig*.json.
 const PACKAGE_TSCONFIG = join(ROOT, "packages/cancellation-policy/tsconfig.test.json");
+const ROOT_TURBO_JSON = join(ROOT, "turbo.json");
 
 /**
  * Paths that build/test tooling writes into while a concurrent `turbo run` is
@@ -155,7 +156,12 @@ function appendProbe(target, fn) {
       target,
       Buffer.concat([
         original,
-        Buffer.from(`\n// turbo-input-hash-probe ${process.pid}-${Date.now()}\n`),
+        // Root turbo.json is JSON.parsed by unlocked readers, so it only gets whitespace.
+        Buffer.from(
+          target === ROOT_TURBO_JSON
+            ? "\n"
+            : `\n// turbo-input-hash-probe ${process.pid}-${Date.now()}\n`
+        ),
       ])
     );
     result = fn();
@@ -469,6 +475,7 @@ function readPackageTestProbeSnapshot() {
       packageTsconfig: appendProbe(PACKAGE_TSCONFIG, taskHashes),
       ownSource: appendProbe(OWN_SOURCE, taskHashes),
       ownReadme: appendProbe(OWN_README, taskHashes),
+      rootTurboJson: appendProbe(ROOT_TURBO_JSON, taskHashes),
     };
     const buildBaseline = {
       "@mattbutlerengineering/rialto": fullBaseline["@mattbutlerengineering/rialto#build"],
@@ -686,6 +693,17 @@ describe("@mbe/scripts turbo task hashes see the suite's real inputs", () => {
       const { baseline, packageTsconfig, restored } = scriptsProbes();
       expect(packageTsconfig.test).not.toBe(baseline.test);
       expect(packageTsconfig.coverage).not.toBe(baseline.coverage);
+      expect(restored).toEqual(baseline);
+    }
+  );
+
+  it(
+    "test and test:coverage respond to root turbo.json (turbo-marketing-build-inputs reads it)",
+    { timeout: 120_000 },
+    () => {
+      const { baseline, rootTurboJson, restored } = scriptsProbes();
+      expect(rootTurboJson.test).not.toBe(baseline.test);
+      expect(rootTurboJson.coverage).not.toBe(baseline.coverage);
       expect(restored).toEqual(baseline);
     }
   );
@@ -1180,8 +1198,9 @@ describe("@mbe/marketing build-generated src/data/generated files do not poison 
         expect(after[taskId]?.hash, `${taskId} hash rotated on src/data/generated write`).toBe(
           fullBaseline[taskId]
         );
-        const offenders = (after[taskId]?.inputs ?? []).filter((p) =>
-          p.includes("src/data/generated/")
+        // repo-stats.json is a deliberate build input (#13843), present if collected locally.
+        const offenders = (after[taskId]?.inputs ?? []).filter(
+          (p) => p.includes("src/data/generated/") && !p.endsWith("/repo-stats.json")
         );
         expect(offenders, `${taskId} hashed src/data/generated/*`).toEqual([]);
       }

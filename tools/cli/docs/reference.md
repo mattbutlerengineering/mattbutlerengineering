@@ -16,6 +16,7 @@ src/
 │   ├── adr.ts         # check-adr — validate Architecture Decision Records
 │   ├── check-deps.ts  # check-deps — dependency version enforcement
 │   ├── issue.ts       # issue transition — apply label-machine state transitions
+│   ├── lanes.ts       # lanes start/status/resume/stop — parallel Herdr improvement lanes
 │   ├── login.ts       # login — authenticate with Auth0
 │   ├── logout.ts      # logout — clear local tokens
 │   ├── loop.ts        # loop — run command repeatedly on interval
@@ -80,4 +81,21 @@ mbe issue transition <n>   # Apply a label-machine state transition to a GitHub 
 ```bash
 mbe check-model "<directive>"  # Verify recommended model tier for task complexity
   --issue <number>             # Fetch issue body as the directive
+```
+
+### Lanes (6 parallel Herdr improvement lanes)
+
+```bash
+mbe lanes start             # Launch missing lanes
+  --kind <kind>              # agy|claude|codex (default: agy)
+  --lanes <csv>               # Comma-separated lane IDs or short names
+  --stagger-ms <ms>          # Delay between starting lanes (default: 60000)
+  --dry-run                  # Print planned commands without side effects
+mbe lanes status            # Show live status table for the 6 lanes
+  --lanes <csv>
+mbe lanes resume            # Re-prompt clean drained lanes
+  --lanes <csv>
+mbe lanes stop               # Stop running lane agents
+  --lanes <csv>
+  --close-workspaces          # Also close Herdr workspaces
 ```
