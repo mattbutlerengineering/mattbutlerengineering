@@ -199,6 +199,33 @@ jobs:
       - name: Wait for CI workflow
         if: steps.circuit.outputs.blocked != 'true'
         uses: lewagon/wait-on-check-action@369769072fe522a3a8a85c03c96af1e5242a1994 # v1.9.1
+        # Bounds the WAIT, which is the whole of this job's work, inside the
+        # job's own 30-minute cap, so the step ends and the job concludes
+        # `failure` instead of the job being killed and concluding `cancelled`.
+        #
+        # Why the conclusion matters (#13812): `summarizeDeploys` in
+        # scripts/dev-speed-report.mjs builds `failuresByStep` from `failure`
+        # job conclusions only, and docs/runbooks/deploys-unhealthy.md keys on
+        # a failing step. A `cancelled` run is indistinguishable from an
+        # ordinary superseded one, so a stuck deploy was unreportable.
+        # Measured 2026-12-25: 14 consecutive pushes to `main` went undeployed
+        # (oldest 168.9 min against a 23.2 min `leadP90`) while the report read
+        # `failuresByStep: {}`.
+        #
+        # Why a STEP timeout and not a shorter `checks-discovery-timeout`:
+        # discovery is only the first phase. Of the 7 `Wait for CI` jobs that
+        # ran past 24.5 min since 2026-12-18, 5 had already FOUND `Build` and
+        # were waiting for it to finish -- job 159899020970 logged
+        # `Checks queued: Build` 413 s in and was killed at 1800.5 s -- so no
+        # discovery deadline can bound them. Job start to step start is 7-12 s,
+        # so 29 minutes leaves the cap room to never be the thing that fires.
+        # Runner queue time sits before the job's `started_at` and does not
+        # count against either budget.
+        #
+        # This only gives up completions in the last ~1 min of the old window;
+        # the longest of 150 successful waits was 932 s. Pinned by
+        # scripts/__tests__/deploy-services-wait-timeout.test.mjs.
+        timeout-minutes: 29
         with:
           ref: ${{ github.sha }}
           check-name: "Build"
@@ -209,25 +236,10 @@ jobs:
           # timeout caused 5 straight "check was never run" deploy failures.
           # 600s also proved insufficient under whole-account runner-queue
           # congestion (2026-07-05 and 2026-07-09: CI's first job started
-          # ~10 min after push, Build appeared ~13 min in), so allow 25 min.
-          #
-          # 25 min, not the job's own 30 (#13810): this deadline must fire
-          # INSIDE `timeout-minutes`, and the job's clock starts several steps
-          # earlier (three checkouts, the breaker read, the assess round trip --
-          # 2-6 min under queue congestion). At 1800 the job was always killed
-          # first, which concludes `cancelled`, while the action reaching its
-          # own deadline concludes `failure` with "the requested check was never
-          # run against this ref". Only `failure` is visible: it is what
-          # dev-speed-report.mjs's `failuresByStep` counts and what the
-          # deploys-unhealthy runbook keys on, so every stuck deploy read as a
-          # superseded run. Measured 2026-12-25: all six `Wait for CI` jobs on a
-          # cancelled deploy run in the previous 6.8 days ran 30.2-30.3 min (the
-          # job cap, never this deadline) while the report showed
-          # `failuresByStep: {}` against 14 undeployed pushes to `main`.
-          # The deploy itself is unaffected either way: `deploy` needs
-          # `ci-gate`, so it stays skipped. Pinned by
-          # scripts/__tests__/deploy-services-wait-timeout.test.mjs.
-          checks-discovery-timeout: 1500
+          # ~10 min after push, Build appeared ~13 min in), so allow 30 min.
+          # Left at 30 so this change takes nothing away from the discovery
+          # window; the step timeout above is the one deadline that binds.
+          checks-discovery-timeout: 1800
 
   blocked:
     needs: [ci-gate]
