@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { FastifyBaseLogger } from "fastify";
 import { createAgentTools } from "./gen-agent-tools.js";
 import { GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
+import { UNTRUSTED_NOTICE, unwrapMcpResult } from "../lib/mcp-result.js";
 
 function createMockLogger(): FastifyBaseLogger {
   return {
@@ -717,5 +718,58 @@ describe("get_tonight_overview chat tool (#12945)", () => {
     expect(badDate).toMatchObject({ rejected: true });
     expect(api.briefing.list).not.toHaveBeenCalled();
     expect(api.reservations.list).not.toHaveBeenCalled();
+  });
+});
+
+describe("get_group_tonight_overview chat tool (#13705)", () => {
+  const snapshot = {
+    groupId: "g1",
+    asOf: "2026-11-02T03:00:00.000Z",
+    totals: { venueCount: 2, bookedCovers: 40, seatedCovers: 12 },
+    venues: [{ venueId: "v1", name: "Ada's" }],
+  };
+  let log: FastifyBaseLogger;
+  let api: {
+    venues: { get: ReturnType<typeof vi.fn> };
+    venueGroups: { getVenueGroupTonight: ReturnType<typeof vi.fn> };
+  };
+
+  beforeEach(() => {
+    log = createMockLogger();
+    api = {
+      venues: { get: vi.fn().mockResolvedValue({ id: "v1", venueGroupId: "g1" }) },
+      venueGroups: { getVenueGroupTonight: vi.fn().mockResolvedValue(snapshot) },
+    };
+  });
+
+  function run(opts: { venueId?: string } = { venueId: "v1" }) {
+    const tools = createAgentTools(log, api as never, { ...opts, timeZone: "America/Los_Angeles" });
+    return tools.get_group_tonight_overview!.execute!({} as never, toolCtx);
+  }
+
+  it("returns the counts-only portfolio snapshot inside mcpResult boundary fences", async () => {
+    const result = (await run()) as { snapshot: string };
+
+    expect(api.venues.get).toHaveBeenCalledWith("v1");
+    expect(api.venueGroups.getVenueGroupTonight).toHaveBeenCalledWith("g1");
+    expect(result.snapshot).toContain(UNTRUSTED_NOTICE);
+    expect(unwrapMcpResult(result.snapshot)).toEqual(snapshot);
+  });
+
+  it("falls back to get_tonight_overview without throwing when the venue has no group", async () => {
+    api.venues.get.mockResolvedValue({ id: "v1", venueGroupId: null });
+
+    const result = (await run()) as Record<string, unknown>;
+
+    expect(api.venueGroups.getVenueGroupTonight).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ grouped: false });
+    expect(JSON.stringify(result)).toContain("get_tonight_overview");
+    expect(result).not.toHaveProperty("error");
+  });
+
+  it("refuses without a venue", async () => {
+    const result = (await run({})) as Record<string, unknown>;
+    expect(api.venues.get).not.toHaveBeenCalled();
+    expect(result).toHaveProperty("error");
   });
 });
