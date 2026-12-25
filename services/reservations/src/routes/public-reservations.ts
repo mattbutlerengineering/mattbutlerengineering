@@ -15,6 +15,7 @@ import { sendPublicBookingRefusal } from "./booking-refusal.js";
 import { resolveOriginHost } from "../config/host-brand.js";
 import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
 import { createHoldDepositVoider } from "../services/hold-deposit.js";
+import { missingRequiredContact } from "../services/booking-contact.js";
 
 const TOKEN_SECRET = getManageTokenConfig({
   nodeEnv: process.env.NODE_ENV,
@@ -137,6 +138,9 @@ export const publicReservationRoutes: FastifyPluginAsync = async (fastify) => {
         const ip = request.ip;
         // Validated in `before`.
         const sessionId = request.headers[SESSION_ID_HEADER] as string;
+
+        const contactRefusal = await missingRequiredContact(venueId, { guestEmail, guestPhone });
+        if (contactRefusal) throw new AppError("CONTACT_REQUIRED", 400, contactRefusal);
 
         // Read-only recognition by the contact the guest typed — never by an id in the body,
         // which the schema does not declare and this handler never reads (SC12). Both lookups

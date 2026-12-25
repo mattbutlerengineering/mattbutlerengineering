@@ -623,6 +623,8 @@ export function BookingWidget({
           initialDetails={data.guestDetails}
           onDetailsChange={actions.setGuestDetails}
           venueTimezone={venueTimezone}
+          requireEmail={data.venueConfig?.settings.requireEmail}
+          requirePhone={data.venueConfig?.settings.requirePhone}
         />
       )}
 
