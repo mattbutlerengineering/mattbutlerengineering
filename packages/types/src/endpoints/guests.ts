@@ -24,6 +24,7 @@ import {
   ListGuestsQuerySchema,
   SearchGuestsQuerySchema,
   GuestSegmentsQuerySchema,
+  ExportGuestsQuerySchema,
   CreateGuestBodySchema,
   FindOrCreateGuestBodySchema,
   UpdateGuestBodySchema,
@@ -64,6 +65,16 @@ export const guestsEndpoints = {
       200: { description: "Search results", body: paginatedResponseSchema(GuestSchema) },
       400: problem("hasNotVisitedInDays is not a non-negative integer"),
       401: authRequired,
+    },
+  }),
+  export: defineEndpoint({
+    method: "GET",
+    path: `${GUESTS_PREFIX}/export`,
+    query: ExportGuestsQuerySchema,
+    responses: {
+      200: { description: "RFC 4180 CSV attachment of the venue's guests", body: z.string() },
+      401: authRequired,
+      403: problem("Caller is not an owner or manager of the venue"),
     },
   }),
   getSegments: defineEndpoint({

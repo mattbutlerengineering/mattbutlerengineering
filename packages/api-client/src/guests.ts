@@ -65,6 +65,30 @@ export class GuestsClient {
   }
 
   /**
+   * Export the venue's guests as RFC 4180 CSV text (owner/manager only; 403 otherwise).
+   */
+  async exportCsv(params: {
+    venueId: string;
+    segment?: "all" | "vip" | "repeat" | "new";
+    marketingOnly?: boolean;
+  }): Promise<string> {
+    const { venueId, segment, marketingOnly } = params;
+    const text: unknown = await this.client.call(
+      guestsEndpoints.export,
+      {
+        query: {
+          venueId,
+          format: "csv",
+          ...(segment ? { segment } : {}),
+          ...(marketingOnly ? { marketingOnly: "true" as const } : {}),
+        },
+      },
+      { asText: true }
+    );
+    return text as string;
+  }
+
+  /**
    * Get a guest by ID
    */
   async get(id: string): Promise<Guest> {

@@ -12,6 +12,7 @@ const PILOT_TABLE = [
   ["list", "GET /api/v1/guests"],
   ["search", "GET /api/v1/guests/search"],
   ["getSegments", "GET /api/v1/guests/segments"],
+  ["export", "GET /api/v1/guests/export"],
   ["get", "GET /api/v1/guests/:id"],
   ["create", "POST /api/v1/guests"],
   ["findOrCreate", "POST /api/v1/guests/find-or-create"],

@@ -64,6 +64,14 @@ function serverError(method: string, path: string): ApiClientError {
   );
 }
 
+vi.mock("../components/crm/GuestExportButton.js", () => ({
+  GuestExportButton: ({ venueId }: { venueId: string }) => (
+    <button data-testid="guest-export" data-venue={venueId}>
+      Export CSV
+    </button>
+  ),
+}));
+
 vi.mock("../components/crm/RegularsClubPanel.js", () => ({
   RegularsClubPanel: () => <div data-testid="regulars-club" />,
 }));
@@ -443,6 +451,11 @@ describe("GuestsPage - search", () => {
     await user.type(searchInput, "J");
 
     expect(setSearchQuery).toHaveBeenCalled();
+  });
+
+  it("offers the guest CSV export for the selected venue", () => {
+    renderPage({ guests: [makeGuest()] });
+    expect(screen.getByTestId("guest-export").getAttribute("data-venue")).toBe("venue-1");
   });
 
   it("shows search-specific empty state when isSearchActive", () => {
