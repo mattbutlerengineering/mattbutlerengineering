@@ -293,14 +293,10 @@ describe("FormChatPanel", () => {
     const { rerender } = render(<Host form="newReservation" />);
     fireEvent.click(toggle());
     expect(screen.getByText("Need help with this reservation?")).toBeVisible();
-    expect(
-      screen.getByText("Tell me the guest, party size, date, and time to fill in the form.")
-    ).toBeVisible();
+    expect(screen.getByText("Tell me the guest, party size, date, and time.")).toBeVisible();
 
     rerender(<Host form="editReservation" />);
-    expect(
-      screen.queryByText("Tell me the guest, party size, date, and time to fill in the form.")
-    ).toBeNull();
+    expect(screen.queryByText("Tell me the guest, party size, date, and time.")).toBeNull();
     expect(screen.getByText("Need help with this reservation?")).toBeVisible();
     expect(screen.getByText("Tell me which details you'd like to change.")).toBeVisible();
 

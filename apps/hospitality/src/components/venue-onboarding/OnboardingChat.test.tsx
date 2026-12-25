@@ -110,9 +110,7 @@ describe("OnboardingChat contextual welcome (#13674)", () => {
     );
     expect(screen.queryByText("Where is your venue located?")).toBeNull();
     expect(screen.getByText("Let's set up your venue.")).toBeVisible();
-    expect(
-      screen.getByText("Tell me your opening hours and we can start building your schedule.")
-    ).toBeVisible();
+    expect(screen.getByText("Tell me your opening hours.")).toBeVisible();
 
     rerender(
       <OnboardingChat

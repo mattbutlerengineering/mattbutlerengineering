@@ -86,7 +86,7 @@
       },
       "newReservation": {
         "title": "Need help with this reservation?",
-        "description": "Tell me the guest, party size, date, and time to fill in the form."
+        "description": "Tell me the guest, party size, date, and time."
       },
       "walkIn": {
         "title": "Seating a walk-in?",
@@ -114,11 +114,11 @@
       },
       "specialDates": {
         "title": "Setting special dates?",
-        "description": "Tell me which dates to close and any message to share with guests."
+        "description": "Tell me which dates to close."
       },
       "closeVenue": {
         "title": "Need to close temporarily?",
-        "description": "Tell me what to close, when, and any note for guests or staff."
+        "description": "Tell me what to close and when."
       }
     },
     "example": {
@@ -254,15 +254,15 @@
       "welcome": {
         "default": {
           "title": "Let's set up your venue.",
-          "description": "Tell me about your restaurant and I'll fill in this step with you."
+          "description": "Tell me about your restaurant."
         },
         "locationTime": {
           "title": "Where is your venue located?",
-          "description": "Tell me your city or country and currency to fill in your time zone and currency."
+          "description": "Tell me your city or country and currency."
         },
         "hours": {
           "title": "Let's set up your venue.",
-          "description": "Tell me your opening hours and we can start building your schedule."
+          "description": "Tell me your opening hours."
         },
         "settings": {
           "title": "How do you take reservations?",
@@ -270,7 +270,7 @@
         },
         "floorPlan": {
           "title": "Let's sketch your dining room.",
-          "description": "Describe your space and room size so I can pick a starting layout."
+          "description": "Describe your space and room size."
         }
       },
       "summary": {
