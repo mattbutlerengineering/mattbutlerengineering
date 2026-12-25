@@ -230,6 +230,99 @@ async function triggerRecognition(emailInput: HTMLElement, email: string) {
   });
 }
 
+// #13792: the venue's required contact details.
+describe("GuestDetailsForm required contact details", () => {
+  function renderWith(requirements: { requirePhone?: boolean; requireEmail?: boolean }) {
+    const onSubmit = vi.fn();
+    render(
+      <GuestDetailsForm
+        slot={{ time: "19:00", availableTables: 1 } as never}
+        hold={null}
+        date="2026-06-15"
+        partySize={2}
+        isLoading={false}
+        error={null}
+        onSubmit={onSubmit}
+        onBack={vi.fn()}
+        api={{} as never}
+        {...requirements}
+      />
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: /^name/i }), {
+      target: { value: "Jane Doe" },
+    });
+    return onSubmit;
+  }
+
+  const fill = (label: RegExp, value: string) =>
+    fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value } });
+  const submit = () =>
+    fireEvent.click(screen.getByRole("button", { name: /complete reservation/i }));
+
+  it("asks for a phone number when the venue requires one", () => {
+    const onSubmit = renderWith({ requirePhone: true });
+    fill(/^email/i, "jane@example.com");
+    submit();
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByText("This venue needs a phone number to book.")).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: /^phone/i })).toHaveFocus();
+    expect(screen.queryByText(/either email or phone/i)).toBeNull();
+  });
+
+  it("asks for an email when the venue requires one", () => {
+    const onSubmit = renderWith({ requireEmail: true });
+    fill(/^phone/i, "5551234567");
+    submit();
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByText("This venue needs an email address to book.")).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: /^email/i })).toHaveFocus();
+  });
+
+  it("submits once the required details are there", () => {
+    const onSubmit = renderWith({ requirePhone: true });
+    fill(/^phone/i, "5551234567");
+    submit();
+
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ phone: "5551234567" }));
+  });
+
+  it("rejects a whitespace-only phone number when a phone is required", () => {
+    const onSubmit = renderWith({ requirePhone: true });
+    fill(/^email/i, "jane@example.com");
+    fill(/^phone/i, "   ");
+    submit();
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByText("This venue needs a phone number to book.")).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: /^phone/i })).toHaveFocus();
+  });
+
+  it("enforces both email and phone when both are required", () => {
+    const onSubmit = renderWith({ requireEmail: true, requirePhone: true });
+    submit();
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByText("This venue needs an email address to book.")).toBeTruthy();
+    expect(screen.getByText("This venue needs a phone number to book.")).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: /^email/i })).toHaveFocus();
+
+    fill(/^email/i, "jane@example.com");
+    submit();
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox", { name: /^phone/i })).toHaveFocus();
+
+    fill(/^phone/i, "5551234567");
+    submit();
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ email: "jane@example.com", phone: "5551234567" })
+    );
+  });
+});
+
 describe("GuestDetailsForm", () => {
   const defaultProps = {
     slot: mockSlot,

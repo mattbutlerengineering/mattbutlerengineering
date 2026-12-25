@@ -262,6 +262,22 @@ describe("GET /public/v1/venues/:slug", () => {
       ]);
     });
 
+    it("preserves requireEmail and requirePhone in settings (#13792)", async () => {
+      const data = await fetchWith({
+        ...mockPublicConfig,
+        settings: {
+          ...mockPublicConfig.settings,
+          requireEmail: true,
+          requirePhone: true,
+        },
+      });
+
+      expect(data.settings).toMatchObject({
+        requireEmail: true,
+        requirePhone: true,
+      });
+    });
+
     it("drops undeclared keys nested inside the profile address", async () => {
       const data = await fetchWith({
         ...mockPublicConfig,
