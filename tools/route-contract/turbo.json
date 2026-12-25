@@ -18,6 +18,23 @@
           "from": ["@mattbutlerengineering/rialto#build"]
         }
       ]
+    },
+    "lint": {
+      "dependsOn": [
+        "$TURBO_EXTENDS$",
+        "@mattbutlerengineering/rialto#build",
+        "@mbe/agent-service#db:generate",
+        "@mbe/reservations-service#db:generate",
+        "@mbe/users-service#db:generate"
+      ],
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["dist/**/*.d.ts"],
+          "from": ["@mattbutlerengineering/rialto#build"]
+        }
+      ]
     }
   }
 }

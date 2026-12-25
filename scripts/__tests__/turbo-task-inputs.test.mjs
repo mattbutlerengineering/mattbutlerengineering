@@ -1264,26 +1264,33 @@ describe("static checks run beside upstream builds, not behind them (ADR-078)", 
     for (const t of staticChecks()) expect(t.dependencies).toContain(`${t.package}#transit`);
   });
 
+  // Lint is type-aware too (`projectService` in packages/config/eslint/base.js),
+  // so it reads the same declarations typecheck does.
   it(
-    "every rialto consumer typechecks against its built declarations",
-    { timeout: 180_000 },
+    "every rialto consumer lints and typechecks against its built declarations",
+    {
+      timeout: 180_000,
+    },
     () => {
       const consumers = rialtoConsumers();
-      const checked = staticChecks().filter(
-        (t) => t.task === "typecheck" && consumers.includes(t.package)
-      );
-      expect(checked.length).toBeGreaterThanOrEqual(7);
+      const checked = staticChecks().filter((t) => consumers.includes(t.package));
+      expect(checked.filter((t) => t.task === "typecheck").length).toBeGreaterThanOrEqual(7);
+      expect(checked.filter((t) => t.task === "lint").length).toBeGreaterThanOrEqual(6);
       for (const t of checked) {
         expect(t.dependencies, t.taskId).toContain(RIALTO_BUILD);
         expect(deferredGlobs(t, RIALTO_BUILD), t.taskId).toContain("dist/**/*.d.ts");
         expect(t.hash, t.taskId).toBeNull();
       }
-      // Type-aware lint reads the same declarations through rialto-catalog.
-      const agentLint = task("@mbe/agent-service#lint");
-      expect(deferredGlobs(agentLint, RIALTO_BUILD)).toContain("dist/**/*.d.ts");
-      expect(deferredGlobs(task("@mbe/rialto-web#typecheck"), RIALTO_BUILD)).toContain(
-        "dist/manifest.json"
-      );
+      for (const kind of ["lint", "typecheck"]) {
+        expect(deferredGlobs(task(`@mbe/rialto-web#${kind}`), RIALTO_BUILD), kind).toContain(
+          "dist/manifest.json"
+        );
+        for (const service of ["agent-service", "reservations-service", "users-service"]) {
+          expect(task(`@mbe/route-contract#${kind}`).dependencies, kind).toContain(
+            `@mbe/${service}#db:generate`
+          );
+        }
+      }
     }
   );
 

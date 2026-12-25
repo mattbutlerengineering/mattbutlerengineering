@@ -37,6 +37,17 @@
         "$TURBO_ROOT$/scripts/ui-quality/derive-path.*",
         "$TURBO_ROOT$/apps/marketing/public/sitemap.xml"
       ]
+    },
+    "lint": {
+      "dependsOn": ["$TURBO_EXTENDS$", "@mattbutlerengineering/rialto#build"],
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["dist/**/*.d.ts", "dist/manifest.json"],
+          "from": ["@mattbutlerengineering/rialto#build"]
+        }
+      ]
     }
   }
 }
