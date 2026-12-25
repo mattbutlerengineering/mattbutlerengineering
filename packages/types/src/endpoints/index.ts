@@ -35,8 +35,21 @@ export { venueTeamEndpoints } from "./venue-team.js";
 export { venueThemeEndpoints } from "./venue-theme.js";
 export { menuEndpoints, MENUS_PREFIX } from "./menus.js";
 export { publicMenuEndpoints, PUBLIC_MENUS_PATH } from "./public-menus.js";
-export { publicAvailabilityEndpoints, PUBLIC_AVAILABILITY_PATH } from "./public-availability.js";
+export {
+  publicAvailabilityEndpoints,
+  PUBLIC_AVAILABILITY_PATH,
+  PUBLIC_OVERFLOW_AVAILABILITY_PATH,
+} from "./public-availability.js";
 export { publicGuestBotEndpoints } from "./public-guest-bot.js";
+export {
+  publicFeedbackEndpoints,
+  PUBLIC_FEEDBACK_PATH,
+  GuestFeedbackSubmitSchema,
+  GuestFeedbackContextSchema,
+  GUEST_FEEDBACK_COMMENT_MAX,
+  GUEST_FEEDBACK_TAG_MAX,
+} from "./public-feedback.js";
+export type { GuestFeedbackSubmit, GuestFeedbackContext } from "./public-feedback.js";
 export { briefingEndpoints, BRIEFING_PATH } from "./briefing.js";
 export {
   reservationEventEndpoints,
