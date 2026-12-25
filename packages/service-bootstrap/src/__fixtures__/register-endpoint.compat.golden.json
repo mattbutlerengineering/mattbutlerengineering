@@ -1015,6 +1015,54 @@
     "requestSha256": "8c3796cb742b94ea106dc194076e1fea880f5346612f98d57f6a8d509f72f088",
     "responseSha256": "3650912fc2bd4bd7c72d8b42485b9c45f841c96114173376a53c87d9e100b6ba"
   },
+  "recoveryCaseEndpoints.list": {
+    "method": "GET",
+    "url": "/api/v1/recovery-cases",
+    "request": {
+      "querystring": ["status", "venueId"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "43e7171e73a35ceca2b9732b6cbdf430a76c725651170dfa2a669268df3aaebe",
+    "responseSha256": "492f9ffafd6bd321416216a471302b42c3bad5ca88a9c2758613760b5e675f38"
+  },
+  "recoveryCaseEndpoints.get": {
+    "method": "GET",
+    "url": "/api/v1/recovery-cases/:id",
+    "request": {
+      "params": ["id"],
+      "querystring": ["venueId"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "b4d5e92b14934f805d3ab6837e0b96bb2e7275e9c185b98ecd9b0b3efbd33298",
+    "responseSha256": "bbd8db654494c869e5c9c6b6ae1a848c0f8d6c4fd587efd73b3527fdd9c63c12"
+  },
+  "recoveryCaseEndpoints.create": {
+    "method": "POST",
+    "url": "/api/v1/recovery-cases",
+    "request": {
+      "querystring": ["venueId"],
+      "body": ["reservationId", "summary"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "e46c98a6580f49ea8a1b23cdb4d0658b8add41777d40fddfa5339d80f6b73ab7",
+    "responseSha256": "31f771fc92fb06bd754a1880e5c7ccd296636a43d1074a878484aca6d452ed55"
+  },
+  "recoveryCaseEndpoints.update": {
+    "method": "PATCH",
+    "url": "/api/v1/recovery-cases/:id",
+    "request": {
+      "params": ["id"],
+      "querystring": ["venueId"],
+      "body": ["resolutionNote", "status", "summary"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "519e0b1ea95b221f5a98fce1685929ada2cdc5dd98277a49bc5998532107831a",
+    "responseSha256": "4279a8c593f021a7207fbd54e296d32bf22341b43b430ce62a7bdcce23f6d8fb"
+  },
   "briefingEndpoints.list": {
     "method": "GET",
     "url": "/api/v1/briefing",
