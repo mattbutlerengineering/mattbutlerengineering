@@ -163,9 +163,9 @@ describe("auto-label.yml audit rule respects claimed issues (#9895)", () => {
    *   directory '/home/runner/work/...'. Argument list too long
    *
    * #10180's body is 152146 bytes, so every edit of it red-lined the `label`
-   * job and applied no label at all — 8 failed `auto-label` runs on main on
-   * 2026-12-25 alone. A file has no such cap, so the step fetches the issue
-   * and the script reads the body from there.
+   * job and applied no label at all — 9 of the 66 `issues`-event `auto-label`
+   * runs on 2026-12-25 failed this way. A file has no such cap, so the step
+   * fetches the issue and the script reads the body from there.
    */
   it("does not pass the issue body through the step environment", () => {
     // Match the expression, not one env name: the body is just as fatal under

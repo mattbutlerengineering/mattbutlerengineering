@@ -38,7 +38,8 @@ jobs:
       # fails with E2BIG — "Argument list too long" — before any step code
       # runs, and the whole job goes red without applying a label. #10180's
       # body is 152146 bytes, which red-lined `auto-label` on every edit of it
-      # (8 failed runs on main on 2026-12-25 alone). A file has no such cap, so
+      # (9 of the 66 `issues`-event runs on 2026-12-25 failed this way, and the
+      # other 57 were issues under the cap). A file has no such cap, so
       # the step below fetches the issue into one and the script reads it from
       # there. Still never interpolated into a shell body.
       ISSUE_JSON: issue.json
