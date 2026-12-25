@@ -927,17 +927,93 @@ jobs:
         if: ${{ !cancelled() }}
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
-      - name: Build and smoke-boot services/users/Dockerfile
+      # The three builds share nothing but the runner: separate Dockerfiles,
+      # separate tags, separate `type=gha` cache scopes, and no build consumes
+      # another's output. Run sequentially (#13104) they were 81% of this job:
+      # 92+111+192s and 69+82+145s on the two newest runs of 2026-12-25, which
+      # took `runP50` from 0.9 to 6.9 min and, on a job with `criticalShare`
+      # 0.53 and a 7.9 min `queueP90`, pushed push-to-`CI Gate` `wall.p90` to
+      # 16.4 min — over ADR-036's `CI_PUSH_TO_GATE_P90_MAX_MIN` of 15. Each
+      # build's `pnpm install` waits on the network and its `pnpm --filter
+      # build` chain runs one tsc at a time, so a serial run leaves most of the
+      # runner's 4 cores idle. Backgrounding all three overlaps that idle time.
+      #
+      # Each build's output goes to its own log and is replayed in a fixed
+      # order after the waits, so interleaving cannot scramble the logs. Every
+      # Dockerfile is still built and every exit status is still read: one
+      # failed build fails the step. The smoke-boots stay one step per service
+      # below, so a boot failure still names its service in the Actions UI.
+      # Pinned by scripts/__tests__/ci-container-builds-parallel.test.mjs.
+      - name: Build service images in parallel
         if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
+
           docker buildx build \
             --load \
             -f services/users/Dockerfile \
             -t mbe-users-smoke:ci \
             --cache-from type=gha,scope=users \
             --cache-to type=gha,mode=max,scope=users,ignore-error=true \
-            .
+            . >users-build.log 2>&1 &
+          users_pid=$!
+
+          docker buildx build \
+            --load \
+            -f services/reservations/Dockerfile \
+            -t mbe-reservations-smoke:ci \
+            --cache-from type=gha,scope=reservations \
+            --cache-to type=gha,mode=max,scope=reservations,ignore-error=true \
+            . >reservations-build.log 2>&1 &
+          reservations_pid=$!
+
+          docker buildx build \
+            --load \
+            -f services/agent/Dockerfile \
+            -t mbe-agent-smoke:ci \
+            --cache-from type=gha,scope=agent \
+            --cache-to type=gha,mode=max,scope=agent,ignore-error=true \
+            . >agent-build.log 2>&1 &
+          agent_pid=$!
+
+          # `wait` on a known pid returns that build's exit status. Collected
+          # with `set -e` off so the first non-zero cannot abort the step: every
+          # build is waited for and every log is printed before the step fails.
+          set +e
+          wait "$users_pid"; users_status=$?
+          wait "$reservations_pid"; reservations_status=$?
+          wait "$agent_pid"; agent_status=$?
+          set -e
+
+          # Reported by name, not `eval`-ed from a loop variable: the
+          # indirection hid all three status variables from the shellcheck
+          # pass `actionlint` runs (SC2034), a required check on `main`.
+          failed=""
+          report() {
+            service="$1"
+            service_status="$2"
+            echo "::group::$service image build"
+            cat "$service-build.log"
+            echo "::endgroup::"
+            if [ "$service_status" -ne 0 ]; then
+              echo "::error::$service image build failed with exit $service_status"
+              failed="$failed $service"
+            fi
+          }
+          report users "$users_status"
+          report reservations "$reservations_status"
+          report agent "$agent_status"
+
+          if [ -n "$failed" ]; then
+            echo "::error::container image build failed for:$failed"
+            exit 1
+          fi
+          echo "PASS: all three service images built"
+
+      - name: Smoke-boot users container
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
           set +e
           OUTPUT=$(timeout 20 docker run --rm mbe-users-smoke:ci 2>&1)
           STATUS=$?
@@ -957,17 +1033,10 @@ jobs:
           fi
           echo "PASS: users container built and resolved all ESM/Prisma modules cleanly"
 
-      - name: Build and smoke-boot services/reservations/Dockerfile
+      - name: Smoke-boot reservations container
         if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
-          docker buildx build \
-            --load \
-            -f services/reservations/Dockerfile \
-            -t mbe-reservations-smoke:ci \
-            --cache-from type=gha,scope=reservations \
-            --cache-to type=gha,mode=max,scope=reservations,ignore-error=true \
-            .
           set +e
           OUTPUT=$(timeout 20 docker run --rm \
             -e MANAGE_TOKEN_SECRET=ci-smoke-placeholder \
@@ -990,17 +1059,10 @@ jobs:
           fi
           echo "PASS: reservations container built and resolved all ESM/Prisma modules cleanly"
 
-      - name: Build and smoke-boot services/agent/Dockerfile
+      - name: Smoke-boot agent container
         if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
-          docker buildx build \
-            --load \
-            -f services/agent/Dockerfile \
-            -t mbe-agent-smoke:ci \
-            --cache-from type=gha,scope=agent \
-            --cache-to type=gha,mode=max,scope=agent,ignore-error=true \
-            .
           set +e
           OUTPUT=$(timeout 20 docker run --rm mbe-agent-smoke:ci 2>&1)
           STATUS=$?
