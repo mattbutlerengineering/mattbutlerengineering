@@ -391,6 +391,12 @@ describe("GuestDetailsForm", () => {
     expect(defaultProps.onBack).toHaveBeenCalledTimes(1);
   });
 
+  it("omits the back button when onBack is not provided while keeping the hold timer", () => {
+    render(<GuestDetailsForm {...defaultProps} onBack={undefined} hold={mockHold} />);
+    expect(screen.queryByTestId("back-button")).toBeNull();
+    expect(screen.getByText(/Hold expires in:/)).toBeInTheDocument();
+  });
+
   it("should update name field on change", () => {
     render(<GuestDetailsForm {...defaultProps} />);
     const nameInput = screen.getByTestId("name");
