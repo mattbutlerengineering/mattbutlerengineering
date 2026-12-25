@@ -83,6 +83,39 @@ export function ProposalCardPage() {
         </div>
       </Section>
 
+      <Section title="With blast-radius callout">
+        <Text variant="body" color="secondary">
+          Mark guest-facing writes with <code>impact</code> so staff notice external messages above
+          the confirm controls.
+        </Text>
+        <div className={styles.cardFrame}>
+          <ProposalCard
+            title="Invite Avery Chen back"
+            fields={[
+              { field: "guest", kind: "text", label: "Guest", value: "Avery Chen" },
+              {
+                field: "message",
+                kind: "longText",
+                label: "Message",
+                value: "We miss seeing you!",
+              },
+            ]}
+            impact={{ level: "external", label: "Sends message to guest" }}
+            onConfirm={() => {}}
+            onCancel={() => {}}
+          />
+        </div>
+        <div className={styles.cardFrame}>
+          <ProposalCard
+            title="Update table note"
+            fields={[{ field: "notes", kind: "longText", label: "Notes", value: "VIP booth" }]}
+            impact={{ level: "internal", label: "Internal update only" }}
+            onConfirm={() => {}}
+            onCancel={() => {}}
+          />
+        </div>
+      </Section>
+
       <Section title="With a field error">
         <Text variant="body" color="secondary">
           The server rejected one field. The error sits on that field and the rest stay editable.

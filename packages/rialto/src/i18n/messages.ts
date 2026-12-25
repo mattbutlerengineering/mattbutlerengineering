@@ -345,6 +345,22 @@ export interface RialtoMessages {
   readonly handoffFailed: string;
   /** ChatPanel note under a message that waits for the reply in flight to finish. */
   readonly chatQueued: string;
+  /** ChatPanel button that interrupts the current stream and sends the note now. */
+  readonly chatSteer: string;
+  /** ChatPanel button that queues the note to send after the current reply finishes. */
+  readonly chatQueue: string;
+  /** ChatPanel short hint explaining what Queue does. */
+  readonly chatQueueHint: string;
+  /** ChatPanel header button that toggles the thread history view. */
+  readonly chatHistoryToggle: string;
+  /** ChatPanel header button that returns from thread history to the active chat. */
+  readonly chatHistoryClose: string;
+  /** ChatPanel header button/title for the Agent Scope & Memory popover. */
+  readonly chatScopeButton: string;
+  /** ProposalCard badge label for an internal reversible change. */
+  readonly proposalImpactInternal: string;
+  /** ProposalCard badge label for a guest-facing external change. */
+  readonly proposalImpactExternal: string;
   /** Status region text while the agent works on a reply. */
   readonly chatGenerating: string;
   /** Status region text when a reply has finished. */
@@ -496,6 +512,10 @@ export interface RialtoMessages {
   readonly planHeading: (count: number) => string;
   /** PlanPreview: button that starts the plan. */
   readonly planProceed: string;
+  /** PlanPreview: Proceed label when a subset of steps is selected. */
+  readonly planProceedSelected: (selected: number, total: number) => string;
+  /** PlanPreview: text shown when staff uncheck every step. */
+  readonly planNoStepsSelected: string;
   /** PlanPreview: button that lets staff change the plan before it starts. */
   readonly planEdit: string;
   /** PlanPreview: button that drops the plan. */
@@ -508,6 +528,8 @@ export interface RialtoMessages {
   readonly planStepNext: string;
   /** ChatPanel: the message sent for staff when they proceed with a plan. */
   readonly planProceedMessage: string;
+  /** ChatPanel: the message sent when staff proceed with only some steps selected. */
+  readonly planSkippedStepsMessage: (kept: readonly string[], skipped: readonly string[]) => string;
   /** ChatPanel: the message sent for staff when they cancel a plan. */
   readonly planCancelMessage: string;
   /** TapeChart list-row fallback name when a reservation has no guest. */
@@ -745,6 +767,14 @@ export const enUS: RialtoMessages = {
   handoffTranscript: "View transcript",
   handoffFailed: "The handoff did not go through. Nothing was sent. Try again.",
   chatQueued: "Sends when the reply finishes",
+  chatSteer: "Steer",
+  chatQueue: "Queue",
+  chatQueueHint: "Send after reply",
+  chatHistoryToggle: "History",
+  chatHistoryClose: "Back to chat",
+  chatScopeButton: "Scope & memory",
+  proposalImpactInternal: "Internal",
+  proposalImpactExternal: "Guest-facing",
   chatGenerating: "Generating reply",
   chatReplyReady: "Reply ready",
   chatYouSaid: "You said",
@@ -829,12 +859,16 @@ export const enUS: RialtoMessages = {
   agentActivityDone: (count) => (count === 1 ? "1 step done" : `${count} steps done`),
   planHeading: (count) => (count === 1 ? "Plan: 1 step" : `Plan: ${count} steps`),
   planProceed: "Proceed",
+  planProceedSelected: (selected, total) => `Proceed (${selected}/${total})`,
+  planNoStepsSelected: "Select at least one step to proceed.",
   planEdit: "Edit",
   planCancel: "Cancel",
   planStepDone: "Done",
   planStepCurrent: "In progress",
   planStepNext: "Next",
   planProceedMessage: "Go ahead with the plan.",
+  planSkippedStepsMessage: (kept, skipped) =>
+    `Go ahead with only these steps: ${kept.join("; ")}. Skip: ${skipped.join("; ")}.`,
   planCancelMessage: "Cancel the plan.",
   reservation: "Reservation",
   dateSpan: (start, end) => `${start} to ${end}`,

@@ -87,6 +87,7 @@ export const generatedSchemas = {
   ChatHistory: z.object({
     activeId: z.string().optional(),
     state: z.enum(["error", "loading", "ready"]).optional(),
+    announce: z.boolean().optional(),
   }),
   ChatPanel: z.object({
     api: z.string(),
@@ -99,6 +100,7 @@ export const generatedSchemas = {
     incognito: z.boolean().optional(),
     headerIcon: z.string().optional(),
     headerTitle: z.string().optional(),
+    headerActions: z.string().optional(),
   }),
   Checkbox: z.object({
     label: z.string().max(80).optional(),
@@ -235,6 +237,7 @@ export const generatedSchemas = {
     description: z.string().max(120).optional(),
     icon: z.string().optional(),
     headerStatus: z.string().optional(),
+    headerActions: z.string().optional(),
     active: z.boolean().optional(),
     footer: z.string().optional(),
     side: z.enum(["bottom", "left", "right"]).optional(),

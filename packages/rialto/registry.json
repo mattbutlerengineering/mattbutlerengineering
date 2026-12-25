@@ -88,7 +88,7 @@
     },
     {
       "name": "ActionDescription",
-      "description": "How the confirm bar presents a pending write: a title and labelled values.",
+      "description": "How the confirm bar presents a pending write: a title, labelled values, and optional impact callout.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -1220,6 +1220,13 @@
       "slots": []
     },
     {
+      "name": "ChatAgentScope",
+      "description": "Header popover configuration for Agent Scope & Memory transparency.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
       "name": "ChatHistory",
       "description": "Props for ChatHistory, a searchable list of past chat threads with resume, a New chat\naction and an inline delete confirm. Presentational: data and actions come in through\nprops, and it never reads the network or any store.",
       "importPath": "@mattbutlerengineering/rialto",
@@ -1273,6 +1280,13 @@
           "type": "number | Date | undefined",
           "required": false,
           "description": "The moment relative times are measured from. Defaults to when the list mounted."
+        },
+        {
+          "name": "announce",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "When false, omits the internal `role=\"status\"` live region (e.g. inside ChatPanel). Default true.",
+          "default": "true"
         }
       ],
       "slots": [
@@ -1547,6 +1561,30 @@
           "type": "((context: ChatRecordRefContext) => SourceChipRecordRef | undefined) | undefined",
           "required": false,
           "description": "Optional resolver turning a resource card or proposal into a `{ kind, id }` record reference\nfor `onHighlightRecord`."
+        },
+        {
+          "name": "history",
+          "type": "Omit<ChatHistoryProps, \"className\" | \"announce\"> | undefined",
+          "required": false,
+          "description": "Built-in toggleable thread history view shown from the header. ChatHistory is rendered\nwithout its own live region so ChatPanel keeps strictly one `role=\"status\"` region."
+        },
+        {
+          "name": "headerActions",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Optional extra controls rendered inline-end in the header (before Close in drawer mode)."
+        },
+        {
+          "name": "agentScope",
+          "type": "ChatAgentScope | undefined",
+          "required": false,
+          "description": "Optional Agent Scope & Memory popover rendered in the header."
+        },
+        {
+          "name": "describeDenial",
+          "type": "((denial: PermissionDenial) => DenialDescription | undefined) | undefined",
+          "required": false,
+          "description": "Maps a `permission_denied` event to custom message copy and inline recovery actions\n(direct `onNavigate` link or 1-tap manager handoff) instead of dead-end text."
         }
       ],
       "slots": [],
@@ -2951,6 +2989,20 @@
       "slots": []
     },
     {
+      "name": "DenialDescription",
+      "description": "Host-provided copy and recovery actions for a refused tool call.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
+      "name": "DenialRecoveryAction",
+      "description": "An inline recovery action shown on a permission denial alert.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
       "name": "DepartureBoard",
       "description": "A split-flap departure board that flips through a sequence of headlines or\nvalue-props — the signature marketing hero. It composes \n{@link \nSplitFlap \n}\n\n(no fork) for the mechanical flap animation, cycling the board through each\nphrase on a timer.\n\nRespecting `prefers-reduced-motion`, it renders the current phrase as plain\nstatic text and stops auto-advancing. In every mode the current phrase is\nexposed to assistive technology while the decorative flap glyphs are hidden.",
       "importPath": "@mattbutlerengineering/rialto",
@@ -3234,6 +3286,12 @@
           "type": "ReactNode",
           "required": false,
           "description": "Optional status content rendered beneath the title inside the header."
+        },
+        {
+          "name": "headerActions",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Optional controls rendered inline-end in the header, before the close button."
         },
         {
           "name": "active",
@@ -6121,6 +6179,13 @@
       "slots": []
     },
     {
+      "name": "PermissionDenial",
+      "description": "Describes a tool call refused by server-side authorization during a chat stream.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
       "name": "PinInput",
       "description": "Fixed-length code entry field (PIN, OTP, verification codes).\nRenders one input cell per character with automatic focus advance, paste support,\nand a spring pop animation when a character is entered.",
       "importPath": "@mattbutlerengineering/rialto",
@@ -6268,8 +6333,9 @@
         },
         {
           "name": "onProceed",
-          "type": "() => void",
-          "required": true
+          "type": "(selectedStepIds?: string[] | undefined) => void",
+          "required": true,
+          "description": "Called with enabled step ids when staff click Proceed. Backwards-compatible with `() => void`."
         },
         {
           "name": "onCancel",
@@ -6552,6 +6618,12 @@
           "description": "Why the card cannot be answered right now. Disables it, with this text beside the buttons."
         },
         {
+          "name": "impact",
+          "type": "ProposalImpact | undefined",
+          "required": false,
+          "description": "Blast-radius indicator rendered above confirm controls (e.g. external guest notification)."
+        },
+        {
           "name": "editable",
           "type": "boolean | undefined",
           "required": false,
@@ -6583,6 +6655,13 @@
           "description": "Called on hover/focus with `recordRef`, and on leave/blur with `null`."
         }
       ],
+      "slots": []
+    },
+    {
+      "name": "ProposalImpact",
+      "description": "Blast-radius callout shown above confirm controls on a ProposalCard.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
       "slots": []
     },
     {

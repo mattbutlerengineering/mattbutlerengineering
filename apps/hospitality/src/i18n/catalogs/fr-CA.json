@@ -2517,6 +2517,26 @@
         "waitlistEntry": "Liste d'attente {{id}}"
       }
     },
+    "impact": {
+      "sendWinBack": "Envoie un message au client",
+      "notifyWaitlist": "Alerte le groupe en attente",
+      "cancelNotifiesGuests": "Avertit les clients annulés"
+    },
+    "denial": {
+      "openTimeline": "Ouvrir le calendrier",
+      "openGuests": "Ouvrir les clients",
+      "openWaitlist": "Ouvrir la liste d'attente",
+      "openMenus": "Ouvrir les menus",
+      "openSettings": "Ouvrir les paramètres",
+      "openAvailability": "Ouvrir les disponibilités"
+    },
+    "scope": {
+      "label": "Portée et mémoire de l'assistant",
+      "autonomyTitle": "Modes d'autonomie",
+      "memoryTitle": "Mémoire de l'établissement",
+      "manage": "Gérer",
+      "removeNote": "Supprimer la note de mémoire : {{note}}"
+    },
     "actions": {
       "create_reservation": "Créer une réservation",
       "modify_reservation": "Modifier une réservation",

@@ -1,0 +1,60 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-md);
+  min-inline-size: 240px;
+  max-inline-size: 320px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rialto-space-sm);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-2xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.autonomyRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rialto-space-sm);
+  font-size: var(--rialto-text-xs);
+}
+
+.noteRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--rialto-space-xs);
+  padding: var(--rialto-space-2xs) var(--rialto-space-xs);
+  border-radius: var(--rialto-radius-sharp);
+  background: var(--rialto-surface-recessed);
+}
+
+.noteText {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--rialto-text-xs);
+  color: var(--rialto-text-primary);
+}
+
+.divider {
+  border: 0;
+  border-block-start: 1px solid var(--rialto-border);
+  margin: 0;
+}

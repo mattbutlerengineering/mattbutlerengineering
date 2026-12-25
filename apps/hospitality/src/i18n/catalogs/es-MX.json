@@ -2517,6 +2517,26 @@
         "waitlistEntry": "Lista de espera {{id}}"
       }
     },
+    "impact": {
+      "sendWinBack": "Envía un mensaje al cliente",
+      "notifyWaitlist": "Envía aviso al grupo en espera",
+      "cancelNotifiesGuests": "Notifica a los clientes cancelados"
+    },
+    "denial": {
+      "openTimeline": "Abrir línea de tiempo",
+      "openGuests": "Abrir clientes",
+      "openWaitlist": "Abrir lista de espera",
+      "openMenus": "Abrir menús",
+      "openSettings": "Abrir configuración",
+      "openAvailability": "Abrir disponibilidad"
+    },
+    "scope": {
+      "label": "Alcance y memoria del asistente",
+      "autonomyTitle": "Modos de autonomía",
+      "memoryTitle": "Memoria del local",
+      "manage": "Administrar",
+      "removeNote": "Eliminar nota de memoria: {{note}}"
+    },
     "actions": {
       "create_reservation": "Crear una reserva",
       "modify_reservation": "Cambiar una reserva",

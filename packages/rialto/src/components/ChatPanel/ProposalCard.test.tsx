@@ -186,4 +186,30 @@ describe("ProposalCard", () => {
       await axe(container, { rules: { "color-contrast": { enabled: false } } })
     ).toHaveNoViolations();
   });
+
+  it("renders external and internal blast-radius callouts above confirm controls", () => {
+    const { container, rerender } = renderCard({
+      impact: { level: "external", label: "Sends SMS to guest" },
+    });
+    expect(screen.getByText("Guest-facing")).toBeInTheDocument();
+    expect(screen.getByText("Sends SMS to guest")).toBeInTheDocument();
+    expect(container.querySelector('[data-impact-level="external"]')).not.toBeNull();
+    expect(confirmButton()).toHaveAccessibleDescription(/Sends SMS to guest/);
+
+    rerender(
+      <ProposalCard
+        title="New reservation"
+        fields={FIELDS}
+        impact={{ level: "internal", label: "Updates table notes only" }}
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+    expect(screen.getByText("Internal")).toBeInTheDocument();
+    expect(container.querySelector('[data-impact-level="internal"]')).not.toBeNull();
+
+    const css = readFileSync(join(__dirname, "ResourceCards.module.css"), "utf8");
+    expect(css).toContain("--rialto-warning");
+    expect(css).not.toMatch(/\.impactExternal[\s\S]*?--rialto-accent\b/);
+  });
 });

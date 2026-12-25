@@ -64,6 +64,18 @@ vi.mock("../hooks/useRefreshingChatStream.js", () => ({
 vi.mock("../hooks/useChatHandoff.js", () => ({
   useChatHandoffPanel: () => ({ handoffDraft: undefined, onHandoff: undefined }),
 }));
+vi.mock("../hooks/useChatHistory.js", () => ({
+  useChatHistoryPanel: () => ({
+    history: {
+      conversations: [],
+      onOpen: vi.fn(),
+      onNew: vi.fn(),
+      onDelete: vi.fn(),
+    },
+    sessionRevision: 0,
+    skipAutoLoad: false,
+  }),
+}));
 
 describe("DashboardLayout when the venues fetch fails", () => {
   it("does not redirect to /onboarding and shows an error with a Retry action", async () => {

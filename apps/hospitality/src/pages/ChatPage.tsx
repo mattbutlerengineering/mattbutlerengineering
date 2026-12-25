@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@mbe/auth/react";
@@ -13,10 +13,14 @@ import {
 } from "../constants/copilotContext.js";
 import { useChatStorageKey } from "../hooks/useChatStorageKey.js";
 import { useChatRemote } from "../hooks/useChatRemote.js";
+import { useChatHistoryPanel } from "../hooks/useChatHistory.js";
+import { openChatNavigation } from "../constants/chatNavigationPath.js";
+import { useDescribeChatDenial } from "../constants/chatDenialAction.js";
 import { useDescribeChatTool } from "../constants/chatToolLabel.js";
 import { resolveChatRecordRef } from "../constants/chatRecordRef.js";
 import { useSetChatHighlight } from "../contexts/ChatHighlightContext.js";
 import { hospitalityToolSkeleton } from "../components/chat/chatToolSkeleton.js";
+import { ChatScopePopover } from "../components/chat/ChatScopePopover.js";
 import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
 import { useChatFeedback } from "../hooks/useChatFeedback.js";
 import { useChatUndo } from "../hooks/useChatUndo.js";
@@ -41,9 +45,11 @@ export function ChatPage() {
   const suggestions = useChatSuggestions();
   const setChatHighlight = useSetChatHighlight();
   const describeAction = useDescribeChatAction();
+  const describeDenial = useDescribeChatDenial();
   const describeTool = useDescribeChatTool();
   const storageKey = useChatStorageKey();
-  const remote = useChatRemote();
+  const { history, sessionRevision, skipAutoLoad } = useChatHistoryPanel(storageKey);
+  const remote = useChatRemote({ skipAutoLoad });
   const chatStream = useRefreshingChatStream();
   const sendFeedback = useChatFeedback();
   const onUndo = useChatUndo();
@@ -51,6 +57,23 @@ export function ChatPage() {
 
   const getAccessToken = useCallback(() => accessToken, [accessToken]);
   const handleManageMemory = useCallback(() => navigate("/settings#chat-memory"), [navigate]);
+  const handleOpenSettings = useCallback(
+    (hash: "#chat-autonomy" | "#chat-memory") => navigate(`/settings${hash}`),
+    [navigate]
+  );
+  const onChatNavigate = useCallback(
+    (target: Parameters<typeof openChatNavigation>[0]) => openChatNavigation(target, navigate),
+    [navigate]
+  );
+  const agentScope = useMemo(
+    () => ({
+      label: t("chat.scope.label"),
+      title: t("chat.scope.label"),
+      content: <ChatScopePopover onOpenSettings={handleOpenSettings} />,
+    }),
+    [t, handleOpenSettings]
+  );
+  const panelKey = `${incognito ? `${storageKey}:incognito` : storageKey}:${sessionRevision}`;
 
   return (
     <div className={styles.container}>
@@ -59,7 +82,7 @@ export function ChatPage() {
       {/* The panel remounts when its key changes: wait, so nothing typed before is lost. */}
       {storageKey ? (
         <ChatPanel
-          key={incognito ? `${storageKey}:incognito` : storageKey}
+          key={panelKey}
           storageKey={storageKey}
           remote={remote}
           standalone
@@ -73,6 +96,7 @@ export function ChatPage() {
           requestContext={requestContext}
           suggestions={suggestions}
           describeAction={describeAction}
+          describeDenial={describeDenial}
           resourceIcon={chatResourceIcon}
           headerIcon={<ResourceChip resource="chat" size={24} />}
           headerTitle={t("chat.title")}
@@ -86,6 +110,9 @@ export function ChatPage() {
           resolveRecordRef={resolveChatRecordRef}
           onFeedback={sendFeedback}
           onUndo={onUndo}
+          onNavigate={onChatNavigate}
+          history={history}
+          agentScope={agentScope}
           voiceInput
           handoffDraft={handoffDraft}
           onHandoff={onHandoff}

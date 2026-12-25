@@ -25,6 +25,7 @@ function baseReturn(): UseChatStreamReturn {
     answerPlan,
     permissionDenials: [],
     send: vi.fn(),
+    steer: vi.fn(),
     stop: vi.fn(),
     retry: vi.fn(),
     reset: vi.fn(),

@@ -52,6 +52,8 @@ export interface DrawerProps {
   icon?: ReactNode;
   /** Optional status content rendered beneath the title inside the header. */
   headerStatus?: ReactNode;
+  /** Optional controls rendered inline-end in the header, before the close button. */
+  headerActions?: ReactNode;
   /** Highlights the bottom edge of the header with a subtle luminous hairline while active. */
   active?: boolean;
   children: ReactNode;
@@ -124,6 +126,7 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
     description,
     icon,
     headerStatus,
+    headerActions,
     active = false,
     children,
     footer,
@@ -273,6 +276,7 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
               </p>
             )}
           </div>
+          {headerActions && <div className={styles.headerActions}>{headerActions}</div>}
           <button
             type="button"
             className={styles.close}

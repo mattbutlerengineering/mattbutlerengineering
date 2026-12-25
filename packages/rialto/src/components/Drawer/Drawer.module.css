@@ -166,6 +166,13 @@
   color: var(--rialto-text-secondary);
 }
 
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: var(--rialto-space-2xs);
+  flex-shrink: 0;
+}
+
 .title {
   /* Base typography comes from <Heading size=5>; keep the color +
      line-height overrides specific to Drawer's header layout. */

@@ -22,7 +22,9 @@ import {
 } from "../constants/copilotContext.js";
 import { useChatStorageKey } from "../hooks/useChatStorageKey.js";
 import { useChatRemote } from "../hooks/useChatRemote.js";
+import { useChatHistoryPanel } from "../hooks/useChatHistory.js";
 import { openChatNavigation } from "../constants/chatNavigationPath.js";
+import { useDescribeChatDenial } from "../constants/chatDenialAction.js";
 import { resolveChatRecordRef } from "../constants/chatRecordRef.js";
 import { useDescribeChatTool } from "../constants/chatToolLabel.js";
 import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
@@ -58,6 +60,7 @@ import { SystemHealthBadge } from "./SystemHealthBadge.js";
 import { availabilityPath } from "./availability/availability-address.js";
 import { OnlinePausedPill } from "./availability/OnlinePausedPill.js";
 import { OpenHandoffsIndicator } from "./chat/OpenHandoffsBanner.js";
+import { ChatScopePopover } from "./chat/ChatScopePopover.js";
 import { hospitalityToolSkeleton } from "./chat/chatToolSkeleton.js";
 import { PreServiceNudgesIndicator } from "./PreServiceNudges.js";
 import { RecordCrumbContext, type RecordCrumb } from "./availability/record-crumb.js";
@@ -212,9 +215,15 @@ function DashboardLayoutInner() {
   const chatSuggestions = useChatSuggestions();
   const setChatHighlight = useSetChatHighlight();
   const describeChatAction = useDescribeChatAction();
+  const describeChatDenial = useDescribeChatDenial();
   const describeChatTool = useDescribeChatTool();
   const chatStorageKey = useChatStorageKey();
-  const chatRemote = useChatRemote();
+  const {
+    history: chatHistory,
+    sessionRevision: chatSessionRevision,
+    skipAutoLoad: chatSkipAutoLoad,
+  } = useChatHistoryPanel(chatStorageKey);
+  const chatRemote = useChatRemote({ skipAutoLoad: chatSkipAutoLoad });
   const chatStream = useRefreshingChatStream();
   const sendChatFeedback = useChatFeedback();
   const onChatUndo = useChatUndo();
@@ -226,6 +235,21 @@ function DashboardLayoutInner() {
   const [chatIncognito, setChatIncognito] = useState(false);
   const [chatMounted, setChatMounted] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const handleOpenChatSettings = useCallback(
+    (hash: "#chat-autonomy" | "#chat-memory") => {
+      setChatOpen(false);
+      navigate(`/settings${hash}`);
+    },
+    [navigate]
+  );
+  const chatAgentScope = useMemo(
+    () => ({
+      label: t("chat.scope.label"),
+      title: t("chat.scope.label"),
+      content: <ChatScopePopover onOpenSettings={handleOpenChatSettings} />,
+    }),
+    [t, handleOpenChatSettings]
+  );
 
   // Silent-refresh failure banner: dismissal is tracked per error instance so
   // a NEW failure after dismissal surfaces again (render-time derivation, no
@@ -593,7 +617,7 @@ function DashboardLayoutInner() {
           {chatMounted && (
             <div data-chat-wrapper="" style={{ zIndex: "var(--rialto-z-overlay)" }}>
               <ChatPanel
-                key={chatIncognito ? `${chatStorageKey}:incognito` : chatStorageKey}
+                key={`${chatIncognito ? `${chatStorageKey}:incognito` : chatStorageKey}:${chatSessionRevision}`}
                 storageKey={chatStorageKey}
                 drawerResize={{
                   storageKey: "hospitality-chat-width",
@@ -612,6 +636,7 @@ function DashboardLayoutInner() {
                 screenContext={chatScreenContext}
                 suggestions={chatSuggestions}
                 describeAction={describeChatAction}
+                describeDenial={describeChatDenial}
                 describeTool={describeChatTool}
                 toolSkeleton={hospitalityToolSkeleton}
                 onHighlightRecord={setChatHighlight}
@@ -625,6 +650,8 @@ function DashboardLayoutInner() {
                   title: t("chat.welcome.title"),
                   description: t("chat.welcome.description"),
                 }}
+                history={chatHistory}
+                agentScope={chatAgentScope}
                 onNavigate={onChatNavigate}
                 voiceInput
                 handoffDraft={chatHandoffDraft}

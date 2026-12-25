@@ -46,6 +46,23 @@ vi.mock("../hooks/useChatHandoff.js", () => ({
   }),
 }));
 
+vi.mock("../hooks/useChatHistory.js", () => ({
+  useChatHistoryPanel: () => ({
+    history: {
+      conversations: [{ id: "t1", title: "Friday dinner", updatedAt: "2026-12-20T18:00:00Z" }],
+      onOpen: vi.fn(),
+      onNew: vi.fn(),
+      onDelete: vi.fn(),
+    },
+    sessionRevision: 0,
+    skipAutoLoad: false,
+  }),
+}));
+
+vi.mock("../components/chat/ChatScopePopover.js", () => ({
+  ChatScopePopover: () => <div data-testid="chat-scope-popover">Scope</div>,
+}));
+
 vi.mock("../components/chat/OpenHandoffsBanner.js", () => ({
   OpenHandoffsBanner: () => null,
 }));
@@ -68,6 +85,10 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     toolSkeleton,
     onHighlightRecord,
     resolveRecordRef,
+    history,
+    agentScope,
+    describeDenial,
+    onNavigate,
   }: {
     standalone?: boolean;
     registry?: object;
@@ -84,6 +105,10 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     toolSkeleton?: (toolName: string) => React.ReactNode;
     onHighlightRecord?: (ref: { kind: string; id: string } | null) => void;
     resolveRecordRef?: (ctx: { toolName: string }) => { kind: string; id: string } | undefined;
+    history?: { conversations: readonly unknown[] };
+    agentScope?: { label?: string; content: React.ReactNode };
+    describeDenial?: (denial: { toolName: string; reason: string }) => unknown;
+    onNavigate?: (target: { page: string }) => void;
   }) => (
     <div
       data-testid="chat-panel"
@@ -100,6 +125,10 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       data-has-highlight={String(
         typeof onHighlightRecord === "function" && typeof resolveRecordRef === "function"
       )}
+      data-has-history={String(Boolean(history && history.conversations.length > 0))}
+      data-has-scope={String(Boolean(agentScope))}
+      data-has-describe-denial={String(typeof describeDenial === "function")}
+      data-has-navigate={String(typeof onNavigate === "function")}
       data-tool-label={describeTool?.("list_today_reservations")}
     >
       <div data-testid="chat-header-icon">{headerIcon}</div>
@@ -153,6 +182,20 @@ describe("ChatPage", () => {
     const panel = screen.getByTestId("chat-panel");
     expect(panel).toHaveAttribute("data-has-tool-skeleton", "true");
     expect(panel).toHaveAttribute("data-has-highlight", "true");
+  });
+
+  it("wires ChatHistory, agentScope, describeDenial, and onNavigate (#13632)", () => {
+    render(
+      <MemoryRouter>
+        <ChatPage />
+      </MemoryRouter>
+    );
+
+    const panel = screen.getByTestId("chat-panel");
+    expect(panel).toHaveAttribute("data-has-history", "true");
+    expect(panel).toHaveAttribute("data-has-scope", "true");
+    expect(panel).toHaveAttribute("data-has-describe-denial", "true");
+    expect(panel).toHaveAttribute("data-has-navigate", "true");
   });
 
   it("sends the selected venue and its time zone with every message", () => {

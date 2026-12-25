@@ -127,4 +127,35 @@ describe("PlanPreview", () => {
     expect(container.querySelector('[class*="currentRing"]')).not.toBeNull();
     expect(container.firstElementChild).toHaveAttribute("data-reduced-motion", "true");
   });
+
+  it("lets staff toggle steps off before proceeding and passes selected ids", async () => {
+    const user = userEvent.setup();
+    const onProceed = vi.fn();
+    render(<PlanPreview steps={steps} onProceed={onProceed} onCancel={() => {}} />);
+
+    const checkboxes = screen.getAllByRole("checkbox");
+    expect(checkboxes).toHaveLength(3);
+    expect(checkboxes.every((cb) => (cb as HTMLInputElement).checked)).toBe(true);
+
+    await user.click(checkboxes[1]!);
+    await user.click(screen.getByRole("button", { name: "Proceed (2/3)" }));
+    expect(onProceed).toHaveBeenCalledWith(["a", "c"]);
+  });
+
+  it("disables Proceed when all steps are unchecked without rendering a live region", async () => {
+    const user = userEvent.setup();
+    const onProceed = vi.fn();
+    const { container } = render(
+      <PlanPreview steps={steps} onProceed={onProceed} onCancel={() => {}} />
+    );
+
+    for (const cb of screen.getAllByRole("checkbox")) {
+      await user.click(cb);
+    }
+
+    const proceed = screen.getByRole("button", { name: "Proceed (0/3)" });
+    expect(proceed).toBeDisabled();
+    expect(proceed).toHaveAccessibleDescription("Select at least one step to proceed.");
+    expect(container.querySelector("[aria-live],[role='status'],[role='alert']")).toBeNull();
+  });
 });
