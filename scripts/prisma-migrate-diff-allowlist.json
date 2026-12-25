@@ -10,6 +10,11 @@
       "table": "deposits",
       "line": "[+] Added foreign key on columns (reservation_id)",
       "reason": "Pre-existing FK drift on deposits.reservation_id (nullable after hold_id migration)."
+    },
+    {
+      "table": "weekly_schedule_services",
+      "line": "[*] Renamed index `weekly_schedule_services_weekly_schedule_id_venue_service_id_we` to `weekly_schedule_services_weekly_schedule_id_venue_service_i_key`",
+      "reason": "Pre-existing 63-byte PostgreSQL identifier truncation mismatch between migration SQL and Prisma's generated unique-index name."
     }
   ],
   "agent": [
