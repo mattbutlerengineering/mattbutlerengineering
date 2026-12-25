@@ -328,8 +328,7 @@ describe("HomePage", () => {
       refetch: vi.fn(),
     });
     vi.mocked(useBookingChannels).mockReturnValue({
-      data: null,
-      isLoading: false,
+      data: undefined,
       error: null,
       refetch: vi.fn(),
     });
@@ -665,7 +664,6 @@ describe("HomePage", () => {
         venueId: "venue-1",
         bySource: { direct: 7 },
       } as never,
-      isLoading: false,
       error: null,
       refetch: vi.fn(),
     });
@@ -686,7 +684,6 @@ describe("HomePage", () => {
     const refetch = vi.fn();
     vi.mocked(useBookingChannels).mockReturnValue({
       data: undefined,
-      isLoading: false,
       error: new Error("boom"),
       refetch,
     });
