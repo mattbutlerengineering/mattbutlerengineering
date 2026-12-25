@@ -38,12 +38,6 @@ const PR_TITLE_SIGNATURE = {
 
 const ISSUE_LABEL_SIGNATURE = { type: "issue-label", label: "audit" };
 
-/**
- * Strip `paused` when historical fixture suites verify active classification
- * logic against the live manifest entries.
- */
-const withoutPaused = (entries) => entries.map(({ paused: _paused, ...rest }) => rest);
-
 describe("matchesSignature", () => {
   it("matches a pr-title signature against a PR artifact's title", () => {
     const artifact = { type: "pr", title: "fix(routines): weekly improve 2026-09-19 — foo" };
@@ -644,7 +638,7 @@ describe("known-good fixture: 2026-09-13 -> 2026-09-20 window", () => {
   // files cannot abort the fixture.
   let nextIssueNumber = 1000;
   const results = runRoutineLivenessCheck({
-    manifest: withoutPaused(ROUTINE_MANIFEST),
+    manifest: ROUTINE_MANIFEST,
     fetchObservedArtifacts: (entry) => observedArtifactsByRoutine[entry.name] ?? [],
     now,
     createIssue: () => nextIssueNumber++,
@@ -1716,7 +1710,7 @@ describe("heartbeat manifest entries and checker (#6190, #6157, #7043)", () => {
 
   it("classifies mbe-auditor alive from a recent noop heartbeat with no audit artifact", () => {
     const results = runRoutineLivenessCheck({
-      manifest: withoutPaused(ROUTINE_MANIFEST.filter((e) => e.name === "mbe-auditor")),
+      manifest: ROUTINE_MANIFEST.filter((e) => e.name === "mbe-auditor"),
       fetchObservedArtifacts: () => [
         { type: "heartbeat", state: "noop", observedAt: "2026-10-10T09:45:00Z" },
       ],
@@ -1730,7 +1724,7 @@ describe("heartbeat manifest entries and checker (#6190, #6157, #7043)", () => {
 
   it("reports a throttled routine without filing a dark issue", () => {
     const results = runRoutineLivenessCheck({
-      manifest: withoutPaused(ROUTINE_MANIFEST.filter((e) => e.name === "mbe-ui-quality")),
+      manifest: ROUTINE_MANIFEST.filter((e) => e.name === "mbe-ui-quality"),
       fetchObservedArtifacts: () => [
         { type: "heartbeat", state: "throttled", observedAt: "2026-10-10T09:45:00Z" },
       ],
@@ -1831,10 +1825,8 @@ describe("heartbeat comments as actually posted (#6524, #6525, #6526)", () => {
     },
   ];
   const ghClientWith = (comments) => ({ issue: { view: () => ({ comments }) } });
-  const manifest = withoutPaused(
-    ROUTINE_MANIFEST.filter((e) =>
-      ["mbe-auditor", "mbe-morning", "mbe-ui-quality"].includes(e.name)
-    )
+  const manifest = ROUTINE_MANIFEST.filter((e) =>
+    ["mbe-auditor", "mbe-morning", "mbe-ui-quality"].includes(e.name)
   );
 
   it("classifies all three routines alive from their real 2026-10-13 heartbeats", () => {
@@ -2166,7 +2158,7 @@ describe("mbe-test-prune heartbeat on its own tracking issue (#10745)", () => {
 
   it("is pending (not dark) before the first fire", () => {
     const results = runRoutineLivenessCheck({
-      manifest: withoutPaused([entry]),
+      manifest: [entry],
       fetchObservedArtifacts: () => [],
       now: "2026-12-10T12:00:00Z",
       createIssue: () => {
@@ -2178,7 +2170,7 @@ describe("mbe-test-prune heartbeat on its own tracking issue (#10745)", () => {
 
   it("reads a no-op heartbeat as alive", () => {
     const results = runRoutineLivenessCheck({
-      manifest: withoutPaused([entry]),
+      manifest: [entry],
       fetchObservedArtifacts: () => [
         { type: "heartbeat", state: "noop", observedAt: "2026-12-15T09:00:00Z" },
       ],
@@ -2212,55 +2204,5 @@ describe("mbe-doc-rot liveness (#12598)", () => {
       "utf8"
     );
     expect(prompt).toContain("heartbeat: mbe-doc-rot <YYYY-MM-DD> <ok|noop|throttled|error>");
-  });
-});
-
-describe("claude.ai RemoteTrigger pause (2026-12)", () => {
-  // The pause covers the routines that existed then. One activated later is live.
-  const manifestAtPause = ROUTINE_MANIFEST.filter(
-    (e) => !e.activatedAt || e.activatedAt <= "2026-12-20"
-  );
-  const remoteTriggers = manifestAtPause.filter((e) => !e.outOfScope);
-  const actionsRoutines = manifestAtPause.filter((e) => e.outOfScope);
-
-  it("pauses all 16 claude.ai RemoteTrigger routines while preserving their signatures", () => {
-    expect(remoteTriggers).toHaveLength(16);
-    for (const entry of remoteTriggers) {
-      expect(entry.paused, entry.name).toMatchObject({
-        since: "2026-12-20",
-        reason: expect.stringMatching(/claude/i),
-      });
-      expect(entry.signature, entry.name).toBeDefined();
-    }
-  });
-
-  it("leaves outOfScope GitHub Actions entries unpaused", () => {
-    expect(actionsRoutines.map((e) => e.name).sort()).toEqual([
-      "drift-fix",
-      "mbe-deep-audit",
-      "metrics-collectors",
-    ]);
-    for (const entry of actionsRoutines) {
-      expect(entry.paused, entry.name).toBeUndefined();
-    }
-  });
-
-  it("classifies every RemoteTrigger as paused with zero GitHub calls or dark filings", () => {
-    let calls = 0;
-    const bump = () => {
-      calls += 1;
-      return [];
-    };
-    const results = runRoutineLivenessCheck({
-      manifest: manifestAtPause,
-      fetchObservedArtifacts: bump,
-      now: "2026-12-22T17:00:00Z",
-      searchCiFixIssues: bump,
-      createIssue: bump,
-      closeIssue: bump,
-    });
-    expect(results).toHaveLength(16);
-    expect(results.every((r) => r.status === "paused")).toBe(true);
-    expect(calls).toBe(0);
   });
 });
