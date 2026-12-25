@@ -47,9 +47,9 @@ describe("hospitality adapter", () => {
   const rows = extractApp("hospitality", io);
   const byRoute = Object.fromEntries(rows.map((r) => [r.route, r]));
 
-  it("yields 54 route templates (51 leaf paths + 3 index routes, plus 3 ADR-041 routes and slot-alerts/manage)", () => {
-    expect(rows).toHaveLength(54);
-    expect(new Set(rows.map((r) => r.route)).size).toBe(54);
+  it("yields 55 route templates (52 leaf paths + 3 index routes, plus 3 ADR-041 routes, slot-alerts/manage, and feedback/:token)", () => {
+    expect(rows).toHaveLength(55);
+    expect(new Set(rows.map((r) => r.route)).size).toBe(55);
   });
 
   it("reads the closing summary at `night` (#9483)", () => {
@@ -115,6 +115,8 @@ describe("hospitality adapter", () => {
   it("marks the two routes outside <App /> public and everything under it auth0", () => {
     expect(byRoute["book/:venueSlug"].auth).toBe("public");
     expect(byRoute["reservations/manage"].auth).toBe("public");
+    expect(byRoute["feedback/:token"].auth).toBe("public");
+    expect(byRoute["feedback/:token"].kind).toBe("page");
     expect(byRoute["timeline"].auth).toBe("auth0");
     expect(byRoute["/"].auth).toBe("auth0");
     expect(rows.filter((r) => r.auth === "auth0")).toHaveLength(46);
@@ -124,8 +126,8 @@ describe("hospitality adapter", () => {
     expect(byRoute["callback"].kind).toBe("redirect");
     expect(byRoute["*"].kind).toBe("not-found");
     expect(byRoute["timeline"].kind).toBe("page");
-    // 40 after adding public slot-alerts/manage (#13122).
-    expect(rows.filter((r) => r.kind === "page")).toHaveLength(40);
+    // 41 after adding public feedback/:token (#13684).
+    expect(rows.filter((r) => r.kind === "page")).toHaveLength(41);
     // /setup/hours moved to the Availability page (#7513); the old path stays as a <Navigate>.
     expect(byRoute["setup/hours"].kind).toBe("redirect");
     // /setup moved to the Availability map (#8864), then the hub (#10032); it stays a redirect.
@@ -300,7 +302,7 @@ describe("routes.mjs all", () => {
       .trimEnd()
       .split("\n")
       .map((l) => JSON.parse(l));
-    expect(rows).toHaveLength(54 + 14 + 162);
+    expect(rows).toHaveLength(55 + 14 + 162);
     const keys = rows.map((r) => `${r.app}\u0000${r.route}`);
     expect(keys).toEqual([...keys].sort());
     expect([...new Set(rows.map((r) => r.app))]).toEqual([

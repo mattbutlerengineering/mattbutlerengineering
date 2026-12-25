@@ -97,3 +97,16 @@ describe("the /v/:venueSlug share alias (#12537)", () => {
     expect(mainTsxSource).toMatch(/path:\s*"book\/:venueSlug"/);
   });
 });
+
+describe("the public /feedback/:token route (#13684)", () => {
+  it("mounts feedback/:token as a public guest route rendering PublicFeedbackPage", () => {
+    const feedback = mainTsxSource.match(/path:\s*"feedback\/:token",[\s\S]{0,300}/);
+    expect(feedback).not.toBeNull();
+    expect(feedback?.[0]).toContain("GuestSurface");
+    expect(feedback?.[0]).toContain("PublicFeedbackPage");
+  });
+
+  it("lazily imports PublicFeedbackPage", () => {
+    expect(mainTsxSource).toMatch(/import\("\.\/pages\/PublicFeedbackPage\.js"\)/);
+  });
+});

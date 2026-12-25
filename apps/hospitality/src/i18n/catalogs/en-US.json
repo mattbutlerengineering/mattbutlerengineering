@@ -2308,6 +2308,65 @@
     "errorHeading": "Something went wrong",
     "errorDescription": "We couldn't load this invitation. Check your connection and try again."
   },
+  "publicFeedback": {
+    "documentTitle": "Share your feedback — Hospitality",
+    "venueDocumentTitle": "How was your visit to {{venue}}?",
+    "loading": "Loading feedback form...",
+    "visitDate": "Visited {{date}}",
+    "ratingLabel": "How was your visit?",
+    "ratingRequired": "Select a rating from 1 to 5 to continue.",
+    "ratingLabels": {
+      "1": "Poor",
+      "2": "Fair",
+      "3": "Good",
+      "4": "Great",
+      "5": "Exceptional"
+    },
+    "ratingOptionLabel_one": "{{count}} star — {{label}}",
+    "ratingOptionLabel_other": "{{count}} stars — {{label}}",
+    "ratingSelected": "{{rating}} out of 5 — {{label}}",
+    "tagsLabel": "What stood out?",
+    "tagsHint": "Optional — pick any that apply.",
+    "tags": {
+      "food": "Food",
+      "service": "Service",
+      "ambiance": "Ambiance",
+      "drinks": "Drinks",
+      "pacing": "Pacing",
+      "value": "Value"
+    },
+    "commentLabel": "Anything else to share?",
+    "commentPlaceholder": "Tell the team what made your visit memorable...",
+    "commentLabelPrivate": "Share a private note for the manager",
+    "commentPlaceholderPrivate": "Tell the manager what we could have done better...",
+    "commentTooLong": "Please keep your note under {{max}} characters.",
+    "submit": "Send feedback",
+    "submitting": "Sending...",
+    "submitError": "Something went wrong sending your feedback. Please try again.",
+    "submitExpired": "This feedback link is no longer valid.",
+    "bookAgain": "Book again",
+    "bookAgainAtVenue": "Book again at {{venue}}",
+    "promoter": {
+      "heading": "Thank you for dining with us",
+      "description": "We're glad you had a great visit at {{venue}}. Ready for your next table?"
+    },
+    "regularsClub": {
+      "heading": "Join the Regulars Club",
+      "description": "Ask the host team at {{venue}} on your next visit about the Regulars Club for early access to reservations."
+    },
+    "recovery": {
+      "heading": "Thank you for letting us know",
+      "description": "Your note has been sent privately to the venue manager at {{venue}} for follow-up."
+    },
+    "alreadySubmittedHeading": "Feedback already received",
+    "alreadySubmittedDescription": "Thank you — we already have your feedback from this visit at {{venue}}.",
+    "expiredHeading": "This feedback link has expired",
+    "expiredDescription": "Feedback links stay active for 30 days after your visit. Reach out to the venue directly if you'd still like to share a note.",
+    "invalidHeading": "Feedback link not found",
+    "invalidDescription": "Check the link from your visit email, or contact the venue directly.",
+    "errorHeading": "Something went wrong",
+    "errorDescription": "We couldn't load this feedback page. Check your connection and try again."
+  },
   "offlineBanner": {
     "cached": "Showing cached data from last sync",
     "cachedWithTime": "Showing cached data from last sync — last synced {{time}}"
@@ -6169,6 +6228,7 @@
     "guestAddFailed": "Guest not added",
     "inviteReplied": "Reply sent",
     "inviteNotReplied": "Reply not sent",
+    "feedbackNotSent": "Couldn't send your feedback",
     "depositConfirming": "Deposit in progress",
     "settingsSaveFailed": "Couldn't save your settings",
     "formCheck": "Check the form"

@@ -6,6 +6,7 @@ export type { RetryOptions } from "./retry.js";
 
 export { UsersClient } from "./users.js";
 export { ReservationsClient, type ListReservationsParams } from "./reservations.js";
+export type { GuestFeedbackContext, GuestFeedbackSubmit } from "@mbe/types";
 export { VenuesClient, VenueGroupsClient } from "./venues.js";
 export { VenueTeamClient } from "./venue-team.js";
 export {

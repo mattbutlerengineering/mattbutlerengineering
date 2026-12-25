@@ -184,6 +184,9 @@ const ManageSlotAlertPage = lazy(() =>
 const ProposalPage = lazy(() =>
   import("./pages/ProposalPage.js").then((m) => ({ default: m.ProposalPage }))
 );
+const PublicFeedbackPage = lazy(() =>
+  import("./pages/PublicFeedbackPage.js").then((m) => ({ default: m.PublicFeedbackPage }))
+);
 const InvitePage = lazy(() =>
   import("./pages/InvitePage.js").then((m) => ({ default: m.InvitePage }))
 );
@@ -323,6 +326,17 @@ const router = createBrowserRouter(
         <GuestSurface>
           <Suspense fallback={<LoadingPage />}>
             <ProposalPage />
+          </Suspense>
+        </GuestSurface>
+      ),
+    },
+    {
+      path: "feedback/:token",
+      errorElement: <RouteErrorPage />,
+      element: (
+        <GuestSurface>
+          <Suspense fallback={<LoadingPage />}>
+            <PublicFeedbackPage />
           </Suspense>
         </GuestSurface>
       ),

@@ -1089,3 +1089,91 @@ describe("ReservationsClient time-upgrade authorization (manage token)", () => {
     expect(result).toEqual(withdrawn);
   });
 });
+
+describe("ReservationsClient public feedback (#13684)", () => {
+  beforeEach(() => {
+    mockFetch.mockReset();
+  });
+
+  const context = {
+    venueName: "The Oak Table",
+    venueSlug: "the-oak-table",
+    visitDate: "2026-12-20",
+    submitted: false,
+  };
+
+  it("getPublicFeedback GETs /public/v1/feedback/:token without Authorization and returns context", async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: context }));
+
+    const result = await makeClient().getPublicFeedback("res1.exp/sig");
+
+    const [url, options] = mockFetch.mock.calls[0]!;
+    expect(new URL(url as string).pathname).toBe("/public/v1/feedback/res1.exp%2Fsig");
+    expect(options?.method).toBe("GET");
+    expect((options?.headers as Record<string, string> | undefined)?.Authorization).toBeUndefined();
+    expect(result).toEqual(context);
+  });
+
+  it("getPublicFeedback throws ApiValidationError on malformed payload", async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: { venueName: "The Oak Table" } }));
+
+    await expect(makeClient().getPublicFeedback("res1.exp.sig")).rejects.toThrow(/validation/i);
+  });
+
+  it("getPublicFeedback propagates ApiClientError on 401 and 404", async () => {
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse(
+        {
+          type: "about:blank",
+          title: "Link Expired",
+          status: 401,
+          detail: "This feedback link has expired.",
+        },
+        401
+      )
+    );
+    await expect(makeClient().getPublicFeedback("expired.tok")).rejects.toMatchObject({
+      statusCode: 401,
+      problemDetails: { title: "Link Expired" },
+    });
+
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse(
+        {
+          type: "about:blank",
+          title: "Not Found",
+          status: 404,
+          detail: "No feedback request found for this link.",
+        },
+        404
+      )
+    );
+    await expect(makeClient().getPublicFeedback("missing.tok")).rejects.toMatchObject({
+      statusCode: 404,
+    });
+  });
+
+  it("submitPublicFeedback POSTs rating, tags, and comment and returns submitted: true", async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: { submitted: true } }, 201));
+
+    const body = { rating: 5, tags: ["food", "service"], comment: "Wonderful evening!" };
+    const result = await makeClient().submitPublicFeedback("res1.exp/sig", body);
+
+    const [url, options] = mockFetch.mock.calls[0]!;
+    expect(new URL(url as string).pathname).toBe("/public/v1/feedback/res1.exp%2Fsig");
+    expect(options?.method).toBe("POST");
+    expect(JSON.parse(options?.body as string)).toEqual(body);
+    expect(result).toEqual({ submitted: true });
+  });
+
+  it("submitPublicFeedback propagates ApiClientError on 409, 401, and 404", async () => {
+    for (const status of [409, 401, 404]) {
+      mockFetch.mockResolvedValueOnce(
+        jsonResponse({ type: "about:blank", title: "Error", status }, status)
+      );
+      await expect(
+        makeClient().submitPublicFeedback("res1.exp.sig", { rating: 4 })
+      ).rejects.toMatchObject({ statusCode: status });
+    }
+  });
+});

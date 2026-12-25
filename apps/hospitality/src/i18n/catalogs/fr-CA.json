@@ -2358,6 +2358,66 @@
     "notFoundHeading": "Invitation introuvable",
     "notFoundDescription": "Vérifiez le lien que vous avez reçu ou demandez à la personne qui vous a invité de vous le renvoyer."
   },
+  "publicFeedback": {
+    "documentTitle": "Partagez vos commentaires — Hospitality",
+    "venueDocumentTitle": "Comment s'est passée votre visite chez {{venue}}?",
+    "loading": "Chargement du formulaire de commentaires...",
+    "visitDate": "Visité le {{date}}",
+    "ratingLabel": "Comment s'est passée votre visite?",
+    "ratingRequired": "Sélectionnez une note de 1 à 5 pour continuer.",
+    "ratingLabels": {
+      "1": "Décevant",
+      "2": "Passable",
+      "3": "Bien",
+      "4": "Très bien",
+      "5": "Exceptionnel"
+    },
+    "ratingOptionLabel_one": "{{count}} étoile — {{label}}",
+    "ratingOptionLabel_many": "{{count}} étoiles — {{label}}",
+    "ratingOptionLabel_other": "{{count}} étoiles — {{label}}",
+    "ratingSelected": "{{rating}} sur 5 — {{label}}",
+    "tagsLabel": "Qu'est-ce qui a marqué votre visite?",
+    "tagsHint": "Facultatif — choisissez tout ce qui s'applique.",
+    "tags": {
+      "food": "Nourriture",
+      "service": "Service",
+      "ambiance": "Ambiance",
+      "drinks": "Boissons",
+      "pacing": "Rythme",
+      "value": "Rapport qualité-prix"
+    },
+    "commentLabel": "Autre chose à partager?",
+    "commentPlaceholder": "Dites à l'équipe ce qui a rendu votre visite mémorable...",
+    "commentLabelPrivate": "Envoyer une note privée au gérant",
+    "commentPlaceholderPrivate": "Dites au gérant ce que nous aurions pu mieux faire...",
+    "commentTooLong": "Veuillez limiter votre note à {{max}} caractères.",
+    "submit": "Envoyer les commentaires",
+    "submitting": "Envoi en cours...",
+    "submitError": "Une erreur s'est produite lors de l'envoi de vos commentaires. Veuillez réessayer.",
+    "submitExpired": "Ce lien de commentaires n'est plus valide.",
+    "bookAgain": "Réserver à nouveau",
+    "bookAgainAtVenue": "Réserver à nouveau chez {{venue}}",
+    "promoter": {
+      "heading": "Merci de votre visite",
+      "description": "Nous sommes ravis que votre visite chez {{venue}} vous ait plu. Prêt pour votre prochaine table?"
+    },
+    "regularsClub": {
+      "heading": "Rejoignez le Club des habitués",
+      "description": "Parlez à l'équipe d'accueil chez {{venue}} lors de votre prochaine visite du Club des habitués pour un accès anticipé aux réservations."
+    },
+    "recovery": {
+      "heading": "Merci de nous en avoir informés",
+      "description": "Votre note a été transmise en privé au gérant de {{venue}} pour suivi."
+    },
+    "alreadySubmittedHeading": "Commentaires déjà reçus",
+    "alreadySubmittedDescription": "Merci — nous avons déjà reçu vos commentaires pour cette visite chez {{venue}}.",
+    "expiredHeading": "Ce lien de commentaires a expiré",
+    "expiredDescription": "Les liens de commentaires restent actifs pendant 30 jours après votre visite. Communiquez directement avec l'établissement si vous souhaitez tout de même partager une note.",
+    "invalidHeading": "Lien de commentaires introuvable",
+    "invalidDescription": "Vérifiez le lien dans votre courriel de visite ou communiquez directement avec l'établissement.",
+    "errorHeading": "Une erreur s'est produite",
+    "errorDescription": "Nous n'avons pas pu charger cette page de commentaires. Vérifiez votre connexion et réessayez."
+  },
   "offlineBanner": {
     "cached": "Affichage des données en cache de la dernière synchronisation",
     "cachedWithTime": "Affichage des données en cache de la dernière synchronisation — dernière synchronisation : {{time}}"
@@ -6301,6 +6361,7 @@
     "guestAddFailed": "Invité non ajouté",
     "inviteReplied": "Réponse envoyée",
     "inviteNotReplied": "Réponse non envoyée",
+    "feedbackNotSent": "Impossible d'envoyer vos commentaires",
     "depositConfirming": "Dépôt en cours",
     "settingsSaveFailed": "Impossible d'enregistrer vos paramètres",
     "formCheck": "Vérifiez le formulaire"

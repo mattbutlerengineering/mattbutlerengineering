@@ -1,0 +1,161 @@
+.page {
+  display: flex;
+  justify-content: center;
+  min-block-size: 100dvh;
+  padding-block: var(--rialto-space-lg);
+  padding-inline: var(--rialto-space-md);
+  background: var(--rialto-surface);
+  box-sizing: border-box;
+  overflow-x: clip;
+}
+
+.stateWrapper {
+  min-block-size: 100dvh;
+  padding-block: var(--rialto-space-xl);
+  padding-inline: var(--rialto-space-md);
+  box-sizing: border-box;
+}
+
+.column {
+  width: 100%;
+  max-width: 32rem;
+  min-width: 0;
+}
+
+.cardInset {
+  padding: var(--rialto-space-lg);
+}
+
+@media (max-width: 639px) {
+  .cardInset {
+    padding: var(--rialto-space-md);
+  }
+}
+
+.ratingGroup {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--rialto-space-xs);
+  width: 100%;
+}
+
+.ratingButton {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--rialto-space-2xs);
+  min-width: 44px;
+  min-height: 48px;
+  padding-block: var(--rialto-space-xs);
+  padding-inline: var(--rialto-space-2xs);
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-default);
+  background: var(--rialto-surface-elevated);
+  color: var(--rialto-text-primary);
+  font-family: var(--rialto-font-sans);
+  font-size: var(--rialto-text-sm);
+  font-weight: var(--rialto-weight-medium);
+  cursor: pointer;
+  transition:
+    background-color var(--rialto-duration-fast) var(--rialto-ease-precision),
+    border-color var(--rialto-duration-fast) var(--rialto-ease-precision),
+    color var(--rialto-duration-fast) var(--rialto-ease-precision);
+}
+
+.ratingButton:hover {
+  border-color: var(--rialto-border-strong);
+  background: var(--rialto-surface-recessed);
+}
+
+.ratingButton[data-selected="true"] {
+  border-color: var(--rialto-accent);
+  background: var(--rialto-accent-muted);
+}
+
+.ratingButton[aria-checked="true"] {
+  border-color: var(--rialto-accent);
+  background: var(--rialto-accent);
+  color: var(--rialto-text-on-accent);
+}
+
+.ratingButton:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--rialto-shadow-focus);
+}
+
+.tagList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-xs);
+}
+
+.tagButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding-block: var(--rialto-space-xs);
+  padding-inline: var(--rialto-space-md);
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-round);
+  background: var(--rialto-surface-elevated);
+  color: var(--rialto-text-primary);
+  font-family: var(--rialto-font-sans);
+  font-size: var(--rialto-text-sm);
+  font-weight: var(--rialto-weight-medium);
+  cursor: pointer;
+  transition:
+    background-color var(--rialto-duration-fast) var(--rialto-ease-precision),
+    border-color var(--rialto-duration-fast) var(--rialto-ease-precision),
+    color var(--rialto-duration-fast) var(--rialto-ease-precision);
+}
+
+.tagButton:hover {
+  border-color: var(--rialto-border-strong);
+  background: var(--rialto-surface-recessed);
+}
+
+.tagButton[aria-pressed="true"] {
+  border-color: var(--rialto-accent);
+  background: var(--rialto-accent);
+  color: var(--rialto-text-on-accent);
+}
+
+.tagButton:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--rialto-shadow-focus);
+}
+
+.submitButton {
+  width: 100%;
+  min-height: 44px;
+}
+
+.primaryLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  padding-block: var(--rialto-space-sm);
+  padding-inline: var(--rialto-space-lg);
+  border-radius: var(--rialto-radius-default);
+  background: var(--rialto-accent);
+  color: var(--rialto-text-on-accent);
+  font-family: var(--rialto-font-sans);
+  font-size: var(--rialto-text-base);
+  font-weight: var(--rialto-weight-medium);
+  text-decoration: none;
+  box-sizing: border-box;
+  transition: background-color var(--rialto-duration-fast) var(--rialto-ease-precision);
+}
+
+.primaryLink:hover {
+  background: var(--rialto-accent-hover);
+}
+
+.primaryLink:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--rialto-shadow-focus);
+}

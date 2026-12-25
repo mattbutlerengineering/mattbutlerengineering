@@ -18,12 +18,15 @@ import type {
   RevokeTimeUpgradeAuthorizationRequest,
   ManagedTimeUpgradeSummary,
   TimeUpgradeEligibility,
+  GuestFeedbackContext,
+  GuestFeedbackSubmit,
 } from "@mbe/types";
 import {
   ReservationSchema,
   ReservationStatusSchema,
   VenueThemeSchema,
   ManageReservationLookupSchema,
+  publicFeedbackEndpoints,
   timeUpgradeEndpoints,
   autopilotProposalsEndpoints,
   endOfServiceEndpoints,
@@ -684,5 +687,19 @@ export class ReservationsClient {
       z.object({ data: z.object({ reservation: managedReservationSchema }) })
     );
     return response.data.reservation;
+  }
+
+  /** Read post-visit feedback context for a guest link token (public, unauthenticated, #13684). */
+  async getPublicFeedback(token: string): Promise<GuestFeedbackContext> {
+    return (await this.client.call(publicFeedbackEndpoints.get, { params: { token } })).data;
+  }
+
+  /** Submit post-visit guest feedback for a link token (public, unauthenticated, #13684). */
+  async submitPublicFeedback(
+    token: string,
+    body: GuestFeedbackSubmit
+  ): Promise<{ submitted: true }> {
+    return (await this.client.call(publicFeedbackEndpoints.submit, { params: { token }, body }))
+      .data;
   }
 }
