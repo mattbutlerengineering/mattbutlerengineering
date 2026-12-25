@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import type { GuestAgentToken } from "@mbe/types";
 import { buildApp } from "../app.js";
 import { DuplicateGuestAgentConfirmNonceError } from "../services/guest-agent-token.js";
+import { MAX_ACTIVE_HOLDS, resetRateLimitState } from "../middleware/public-rate-limit.js";
 import type { NotificationDispatcher } from "../notifications/index.js";
 import type { JobsPort } from "../transitions/ports.js";
 
@@ -14,6 +15,7 @@ vi.mock("../services/reservation.js", () => ({
   reservationService: {
     getById: vi.fn(),
     list: vi.fn(),
+    listForGuestScope: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
     cancel: vi.fn(),
@@ -195,6 +197,7 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    resetRateLimitState();
     process.env.INTERNAL_SERVICE_TOKEN = INTERNAL_SECRET;
     vi.mocked(resolveVenueId).mockResolvedValue("venue_1");
     guestTokens.verify.mockResolvedValue({ ok: true, token: baseToken });
@@ -220,31 +223,26 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
     await app.close();
   });
 
-  it("lists only reservations matching the token's { venueId, guestId }", async () => {
-    vi.mocked(reservationService.list).mockResolvedValueOnce({
-      data: [
-        baseReservation,
-        { ...baseReservation, id: "res_other_guest", guestId: "guest_2" },
-        { ...baseReservation, id: "res_other_venue", venueId: "venue_2" },
-      ],
-      pagination: { page: 1, limit: 50, total: 3, totalPages: 1 },
-    } as never);
+  it("lists through a scope-filtered query for the token's { venueId, guestId }", async () => {
+    vi.mocked(reservationService.listForGuestScope).mockResolvedValueOnce([
+      baseReservation,
+    ] as never);
 
     const res = await app.inject({
       method: "GET",
-      url: "/api/v1/internal/guest-agent/reservations?scope=all&limit=10",
+      url: "/api/v1/internal/guest-agent/reservations?scope=upcoming&limit=10",
       headers: authHeaders,
     });
 
     expect(res.statusCode).toBe(200);
-    expect(reservationService.list).toHaveBeenCalledWith({
+    expect(reservationService.listForGuestScope).toHaveBeenCalledWith({
       venueId: "venue_1",
       guestId: "guest_1",
-      page: 1,
-      limit: 50,
+      scope: "upcoming",
+      limit: 10,
+      now: expect.any(Date),
     });
-    const body = res.json() as { data: Array<{ id: string }> };
-    expect(body.data.map((r) => r.id)).toEqual(["res_1"]);
+    expect(res.json().data.map((r: { id: string }) => r.id)).toEqual(["res_1"]);
   });
 
   it("creates a hold, rejects tableId/combinationId/sectionId/experienceId via holdService, and enforces maxPartySize and maxDepositCents", async () => {
@@ -391,6 +389,7 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
 
   it("previews cancellation fee, enforces allowCancel, and executes cancel/modify with holdId and sessionId", async () => {
     vi.mocked(reservationService.getById).mockResolvedValue(baseReservation as never);
+    vi.mocked(holdService.getById).mockResolvedValue({ ...baseHold, partySize: 3 } as never);
     vi.mocked(depositService.getByReservationId).mockResolvedValueOnce({
       id: "dep_1",
       amountCents: 5_000,
@@ -470,13 +469,15 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
         windowStartMin: 1140,
         windowEndMin: 1260,
         partySize: 2,
+        confirmNonce: "nonce_alert_1",
       },
     });
     expect(created.statusCode).toBe(201);
     expect(created.json().data.id).toBe("alert_1");
     expect(guestTokens.recordAudit).toHaveBeenCalledWith(
-      expect.objectContaining({ tool: "join_slot_alert", statusCode: 201 })
+      expect.objectContaining({ tool: "join_slot_alert", confirmNonce: "nonce_alert_1" })
     );
+    expect(guestTokens.recordAuditStatus).toHaveBeenCalledWith("venue_1", "audit_1", 201);
 
     const audit = await app.inject({
       method: "POST",
@@ -485,5 +486,206 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
       payload: { tool: "confirm_booking", statusCode: 400 },
     });
     expect(audit.statusCode).toBe(204);
+  });
+
+  const post = (url: string, payload: Record<string, unknown>, headers = authHeaders) =>
+    app.inject({
+      method: "POST",
+      url: `/api/v1/internal/guest-agent${url}`,
+      headers,
+      payload,
+    });
+
+  const modifyCalls = [
+    ["/reservations/res_1/preview", {}],
+    ["/reservations/res_1/modify-or-cancel", { confirmNonce: "nonce_hold_mandate" }],
+  ] as const;
+
+  it.each(modifyCalls)("validates the mandate on the held slot at %s", async (url, extra) => {
+    vi.mocked(reservationService.getById).mockResolvedValue(baseReservation as never);
+    const payload = {
+      action: "modify",
+      partySize: 2,
+      holdId: "hold_1",
+      sessionId: "sess_1",
+      ...extra,
+    };
+
+    vi.mocked(holdService.getById).mockResolvedValueOnce({ ...baseHold, partySize: 8 } as never);
+    const overParty = await post(url, payload);
+    expect(overParty.statusCode).toBe(403);
+    expect(overParty.json().code).toBe("PARTY_SIZE_EXCEEDED");
+
+    vi.mocked(holdService.getById).mockResolvedValueOnce({
+      ...baseHold,
+      upgradeFeeCents: 20_000,
+    } as never);
+    const overDeposit = await post(url, payload);
+    expect(overDeposit.statusCode).toBe(403);
+    expect(overDeposit.json().code).toBe("DEPOSIT_EXCEEDED");
+
+    vi.mocked(holdService.getById).mockResolvedValueOnce({
+      ...baseHold,
+      venueId: "venue_2",
+    } as never);
+    expect((await post(url, payload)).json().code).toBe("HOLD_NOT_FOUND");
+
+    vi.mocked(holdService.getById).mockResolvedValueOnce(baseHold as never);
+    expect((await post(url, { ...payload, sessionId: "nope" })).json().code).toBe(
+      "HOLD_SESSION_MISMATCH"
+    );
+
+    vi.mocked(holdService.getById).mockResolvedValueOnce(null);
+    const expired = await post(url, payload);
+    expect(expired.statusCode).toBe(410);
+    expect(expired.json().code).toBe("HOLD_EXPIRED");
+
+    expect(modifyReservation).not.toHaveBeenCalled();
+  });
+
+  it("previews the held slot, not the requested party size", async () => {
+    vi.mocked(reservationService.getById).mockResolvedValue(baseReservation as never);
+    vi.mocked(holdService.getById).mockResolvedValueOnce({
+      ...baseHold,
+      startTime: "2026-12-30T20:00:00.000Z",
+      partySize: 3,
+    } as never);
+
+    const res = await post("/reservations/res_1/preview", {
+      action: "modify",
+      partySize: 2,
+      holdId: "hold_1",
+      sessionId: "sess_1",
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data.proposedChanges).toMatchObject({
+      date: "2026-12-30",
+      startTime: "2026-12-30T20:00:00.000Z",
+      endTime: "2026-12-30T21:00:00.000Z",
+      partySize: 3,
+    });
+  });
+
+  it("refuses a party-size change without a hold at preview, with the reason", async () => {
+    vi.mocked(reservationService.getById).mockResolvedValue(baseReservation as never);
+
+    const res = await post("/reservations/res_1/preview", { action: "modify", partySize: 3 });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json().code).toBe("HOLD_REQUIRED");
+    expect(res.json().detail).toContain("preview_and_hold");
+  });
+
+  it("passes occasion and seatingPreference through to the modification", async () => {
+    vi.mocked(reservationService.getById).mockResolvedValue(baseReservation as never);
+    vi.mocked(modifyReservation).mockResolvedValueOnce({
+      success: true,
+      reservation: baseReservation,
+    } as never);
+
+    const res = await post("/reservations/res_1/modify-or-cancel", {
+      action: "modify",
+      confirmNonce: "nonce_prefs",
+      occasion: "birthday",
+      seatingPreference: "patio",
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(vi.mocked(modifyReservation).mock.calls[0]![1]).toEqual({
+      occasion: "birthday",
+      seatingPreference: "patio",
+    });
+  });
+
+  it("keeps the dietary restrictions line when notes are edited", async () => {
+    vi.mocked(reservationService.getById).mockResolvedValue({
+      ...baseReservation,
+      notes: "Old note\nDietary restrictions: peanut allergy",
+    } as never);
+    vi.mocked(modifyReservation).mockResolvedValueOnce({
+      success: true,
+      reservation: baseReservation,
+    } as never);
+
+    await post("/reservations/res_1/modify-or-cancel", {
+      action: "modify",
+      confirmNonce: "nonce_notes",
+      notes: "Running late",
+    });
+
+    expect(vi.mocked(modifyReservation).mock.calls[0]![1]).toEqual({
+      specialRequests: "Running late\nDietary restrictions: peanut allergy",
+    });
+  });
+
+  it.each([
+    ["confirm_booking", "/holds/confirm", { holdId: "hold_1", sessionId: "sess_1" }],
+    ["modify_or_cancel_reservation", "/reservations/res_1/modify-or-cancel", { action: "cancel" }],
+    [
+      "join_slot_alert",
+      "/slot-alerts",
+      { date: "2026-12-30", windowStartMin: 1140, windowEndMin: 1260, partySize: 2 },
+    ],
+  ])("records an audit row when a %s nonce is replayed", async (tool, url, payload) => {
+    guestTokens.recordAudit.mockRejectedValueOnce(new DuplicateGuestAgentConfirmNonceError());
+
+    const res = await post(url, { ...payload, confirmNonce: "nonce_used" });
+
+    expect(res.statusCode).toBe(409);
+    expect(guestTokens.recordAudit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ tool, confirmNonce: null, statusCode: 409 })
+    );
+    expect(slotAlertService.createAlert).not.toHaveBeenCalled();
+  });
+
+  it("caps a guest's active holds and frees a slot when one is confirmed", async () => {
+    vi.mocked(holdService.create).mockResolvedValue({ success: true, hold: baseHold } as never);
+    const payload = { date: "2026-12-30", time: "2026-12-30T19:00:00.000Z", partySize: 2 };
+
+    for (let i = 0; i < MAX_ACTIVE_HOLDS; i++) {
+      expect((await post("/holds", payload)).statusCode).toBe(201);
+    }
+    const over = await post("/holds", payload);
+    expect(over.statusCode).toBe(429);
+    expect(over.json().code).toBe("TOO_MANY_HOLDS");
+    expect(holdService.create).toHaveBeenCalledTimes(MAX_ACTIVE_HOLDS);
+    expect(guestTokens.recordAudit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ tool: "preview_and_hold", statusCode: 429 })
+    );
+
+    vi.mocked(holdService.getById).mockResolvedValueOnce(baseHold as never);
+    vi.mocked(confirmHold).mockResolvedValueOnce({
+      success: true,
+      reservation: baseReservation,
+    } as never);
+    await post("/holds/confirm", { holdId: "hold_1", sessionId: "sess_1", confirmNonce: "n_free" });
+    expect((await post("/holds", payload)).statusCode).toBe(201);
+  });
+
+  it("does not count a refused hold against the cap", async () => {
+    vi.mocked(holdService.create).mockResolvedValue({
+      success: false,
+      refusal: { kind: "unavailable" },
+    } as never);
+    const payload = { date: "2026-12-30", time: "2026-12-30T19:00:00.000Z", partySize: 2 };
+
+    for (let i = 0; i <= MAX_ACTIVE_HOLDS; i++) {
+      expect((await post("/holds", payload)).statusCode).toBe(409);
+    }
+  });
+
+  it("rate limits each guest token separately, not the agent service's IP", async () => {
+    const other = { ...authHeaders, authorization: `Bearer ${RAW_TOKEN}other` };
+    const payload = { tool: "confirm_booking", statusCode: 400 };
+
+    const first = await post("/audit", payload);
+    await post("/audit", payload);
+    const second = await post("/audit", payload, other);
+
+    expect(Number(second.headers["x-ratelimit-remaining"])).toBeGreaterThan(
+      Number(first.headers["x-ratelimit-remaining"]) - 2
+    );
+    expect(second.headers["x-ratelimit-remaining"]).toBe("119");
   });
 });

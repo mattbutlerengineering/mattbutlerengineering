@@ -14,9 +14,9 @@ import {
   type EndpointRouteGeneric,
   type GuestAgentMandate,
   type GuestAgentReservationProjection,
-  type GuestAgentReservationScope,
   type GuestAgentToken,
   type Reservation,
+  type ReservationHold,
 } from "@mbe/types";
 import { registerEndpoint } from "@mbe/service-bootstrap";
 import { validateDateString } from "@mbe/database";
@@ -27,6 +27,12 @@ import {
   isGuestAgentToken,
   validateMandate,
 } from "../services/guest-agent-token.js";
+import {
+  MAX_ACTIVE_HOLDS,
+  decrementHoldCount,
+  getActiveHoldCount,
+  incrementHoldCount,
+} from "../middleware/public-rate-limit.js";
 import { createHoldDepositVoider } from "../services/hold-deposit.js";
 import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
 import { guestActor } from "../services/reservation-events.js";
@@ -89,30 +95,72 @@ function computeBaseDepositCents(
     : policy.depositAmountCents;
 }
 
-function filterByScope(
-  rows: readonly Reservation[],
-  scope: GuestAgentReservationScope,
-  limit: number,
-  nowMs: number
-): Reservation[] {
-  if (scope === "upcoming") {
-    return rows
-      .filter(
-        (row) => !TERMINAL_STATUSES.has(row.status) && new Date(row.endTime).getTime() >= nowMs
-      )
-      .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
-      .slice(0, limit);
-  }
-  if (scope === "recent") {
-    return rows
-      .filter((row) => TERMINAL_STATUSES.has(row.status) || new Date(row.endTime).getTime() < nowMs)
-      .sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime())
-      .slice(0, limit);
-  }
-  return [...rows]
-    .sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime())
-    .slice(0, limit);
+const DIETARY_PREFIX = "Dietary restrictions:";
+
+/** A notes edit replaces the guest's text, never the dietary line added at booking. */
+function keepDietaryLine(notes: string, existing: string | null | undefined): string {
+  const line = existing?.split("\n").find((entry) => entry.startsWith(DIETARY_PREFIX));
+  if (!line || notes.includes(line)) return notes;
+  return [notes.trim(), line].filter(Boolean).join("\n");
 }
+
+const activeHoldKey = (guestId: string): string => `guest-agent:${guestId}`;
+
+interface Refusal {
+  readonly status: number;
+  readonly title: string;
+  readonly detail: string;
+  readonly code: string;
+  readonly type?: string;
+}
+
+const HOLD_EXPIRED: Refusal = {
+  status: 410,
+  title: "Hold Expired",
+  detail: "That reservation hold has expired. Please preview and hold a new time.",
+  code: "HOLD_EXPIRED",
+};
+
+const HOLD_NOT_FOUND: Refusal = {
+  status: 404,
+  title: "Hold Not Found",
+  detail: "Hold not found.",
+  code: "HOLD_NOT_FOUND",
+};
+
+const HOLD_SESSION_MISMATCH: Refusal = {
+  status: 403,
+  title: "Forbidden",
+  detail: "Hold session does not match.",
+  code: "HOLD_SESSION_MISMATCH",
+};
+
+const HOLD_REQUIRED: Refusal = {
+  status: 400,
+  title: "Hold Required",
+  detail:
+    "Changing the party size or time needs a held slot: call preview_and_hold for the new slot, " +
+    "then pass its confirmNonce as holdNonce.",
+  code: "HOLD_REQUIRED",
+};
+
+const mandateRefusal = (check: { message: string; reason: string }): Refusal => ({
+  status: 403,
+  title: "Mandate Limit Exceeded",
+  detail: check.message,
+  code: check.reason,
+  type: "urn:mbe:problem:mandate-exceeded",
+});
+
+const toProblem = (refusal: Refusal) =>
+  createProblemDetails(
+    refusal.status,
+    refusal.title,
+    refusal.detail,
+    refusal.type ?? "about:blank",
+    undefined,
+    { code: refusal.code }
+  );
 
 function mapConfirmRefusal(kind: string): {
   status: number;
@@ -266,6 +314,69 @@ export function registerInternalGuestAgentRoutes(
     );
   }
 
+  /**
+   * The token's hold, checked for venue and session. `holdService.getById` answers null for an
+   * expired hold, and every holdId here came out of a nonce we signed, so null means expired.
+   */
+  async function findGuestHold(
+    venueId: string,
+    holdId: string,
+    sessionId: string
+  ): Promise<{ ok: true; hold: ReservationHold } | { ok: false; refusal: Refusal }> {
+    const hold = await holdService.getById(holdId);
+    if (hold && hold.venueId !== venueId) return { ok: false, refusal: HOLD_NOT_FOUND };
+    if (!hold || new Date(hold.expiresAt).getTime() <= Date.now()) {
+      return { ok: false, refusal: HOLD_EXPIRED };
+    }
+    if (hold.sessionId !== sessionId) return { ok: false, refusal: HOLD_SESSION_MISMATCH };
+    return { ok: true, hold };
+  }
+
+  /** The held slot a modification would move onto, with the mandate applied to it. */
+  async function checkHeldSlot(
+    { venueId, guestId, mandate }: InternalGuestAgentContext,
+    holdId: string | undefined,
+    sessionId: string | undefined
+  ): Promise<{ ok: true; hold: ReservationHold } | { ok: false; refusal: Refusal }> {
+    if (!holdId || !sessionId) return { ok: false, refusal: HOLD_REQUIRED };
+    const found = await findGuestHold(venueId, holdId, sessionId);
+    if (!found.ok) return found;
+
+    const [policy, guest] = await Promise.all([
+      venueService.getPolicyById(venueId),
+      guestService.getById(guestId),
+    ]);
+    const depositRequired = await rebookRequiresDeposit(venueId, {
+      guestEmail: guest?.email ?? null,
+      guestPhone: guest?.phone ?? null,
+    });
+    const check = validateMandate(mandate, {
+      partySize: found.hold.partySize,
+      depositCents:
+        computeBaseDepositCents(policy, found.hold.partySize, depositRequired) +
+        (found.hold.upgradeFeeCents ?? 0),
+    });
+    return check.ok ? found : { ok: false, refusal: mandateRefusal(check) };
+  }
+
+  /** Keyed by token so guests do not share the agent service's IP bucket. */
+  const rateLimitKey = (request: FastifyRequest): string => {
+    const presented = request.headers[GUEST_AGENT_TOKEN_SERVICE_HEADER];
+    const expected = process.env.INTERNAL_SERVICE_TOKEN;
+    const token = auth.extractBearer(request.headers.authorization);
+    const trusted =
+      expected && typeof presented === "string" && auth.secretsMatch(presented, expected);
+    // An untrusted caller stays keyed by IP, so rotating made-up tokens buys no new bucket.
+    return trusted && token && isGuestAgentToken(token)
+      ? `guest-agent:${hashGuestAgentToken(token)}`
+      : request.ip;
+  };
+  const perToken = (max: number) => ({
+    max,
+    timeWindow: "1 minute",
+    keyGenerator: rateLimitKey,
+  });
+
   async function recordAuditSafe(
     venueId: string,
     tokenId: string,
@@ -291,14 +402,13 @@ export function registerInternalGuestAgentRoutes(
       const parsed = GuestAgentReservationListQuerySchema.safeParse(request.query ?? {});
       const scope = parsed.success ? parsed.data.scope : "all";
       const limit = parsed.success ? parsed.data.limit : 20;
-      const fetched = await reservationService.list({
+      const selected = await reservationService.listForGuestScope({
         venueId,
         guestId,
-        page: 1,
-        limit: Math.max(limit, 50),
+        scope,
+        limit,
+        now: new Date(),
       });
-      const scoped = fetched.data.filter((r) => r.venueId === venueId && r.guestId === guestId);
-      const selected = filterByScope(scoped, scope, limit, Date.now());
       return reply.code(200).send({ data: selected.map((r) => projectReservation(r)) });
     });
   Object.defineProperty(listHandler, VENUE_SCOPE, { value: "token:guest-agent/internal" });
@@ -308,7 +418,7 @@ export function registerInternalGuestAgentRoutes(
       summary: "List reservations scoped to the verified guest agent token",
       tags: ["Internal"],
     },
-    config: { rateLimit: { max: 60, timeWindow: "1 minute" } },
+    config: { rateLimit: perToken(60) },
     handler: listHandler as never,
   });
 
@@ -385,6 +495,25 @@ export function registerInternalGuestAgentRoutes(
         );
       }
 
+      const holdKey = activeHoldKey(guestId);
+      if (getActiveHoldCount(holdKey) >= MAX_ACTIVE_HOLDS) {
+        await recordAuditSafe(venueId, token.id, "preview_and_hold", 429);
+        return auth.sendProblem(
+          reply,
+          429,
+          "Too Many Holds",
+          `Maximum ${MAX_ACTIVE_HOLDS} active holds per guest.`,
+          "about:blank",
+          "TOO_MANY_HOLDS"
+        );
+      }
+      // Counted before the await, so parallel calls cannot all pass the check.
+      const { holdDurationMinutes } = parsed.data;
+      incrementHoldCount(
+        holdKey,
+        holdDurationMinutes === undefined ? undefined : holdDurationMinutes * 60_000
+      );
+
       const sessionId = randomUUID();
       const result = await holdService.create(
         {
@@ -403,6 +532,7 @@ export function registerInternalGuestAgentRoutes(
       );
 
       if (!result.success) {
+        decrementHoldCount(holdKey);
         const status =
           result.refusal.kind === "venue_not_found"
             ? 404
@@ -429,6 +559,7 @@ export function registerInternalGuestAgentRoutes(
       const totalDepositCheck = validateMandate(mandate, { depositCents: totalDepositCents });
       if (!totalDepositCheck.ok) {
         await holdService.release(result.hold.id, sessionId);
+        decrementHoldCount(holdKey);
         await recordAuditSafe(venueId, token.id, "preview_and_hold", 403);
         return auth.sendProblem(
           reply,
@@ -462,7 +593,7 @@ export function registerInternalGuestAgentRoutes(
       summary: "Create a timed hold for a verified guest agent token (mandate-enforced)",
       tags: ["Internal"],
     },
-    config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
+    config: { rateLimit: perToken(30) },
     handler: createHoldHandler as never,
   });
 
@@ -497,6 +628,7 @@ export function registerInternalGuestAgentRoutes(
         });
       } catch (error) {
         if (error instanceof DuplicateGuestAgentConfirmNonceError) {
+          await recordAuditSafe(venueId, token.id, "confirm_booking", 409);
           return auth.sendProblem(
             reply,
             409,
@@ -514,41 +646,11 @@ export function registerInternalGuestAgentRoutes(
         return reply.code(status).send(body);
       };
 
-      const hold = await holdService.getById(parsed.data.holdId);
-      if (!hold || hold.venueId !== venueId) {
-        return finish(
-          404,
-          createProblemDetails(404, "Hold Not Found", "Hold not found.", "about:blank", undefined, {
-            code: "HOLD_NOT_FOUND",
-          })
-        );
+      const found = await findGuestHold(venueId, parsed.data.holdId, parsed.data.sessionId);
+      if (!found.ok) {
+        return finish(found.refusal.status, toProblem(found.refusal));
       }
-      if (hold.sessionId !== parsed.data.sessionId) {
-        return finish(
-          403,
-          createProblemDetails(
-            403,
-            "Forbidden",
-            "Hold session does not match.",
-            "about:blank",
-            undefined,
-            { code: "HOLD_SESSION_MISMATCH" }
-          )
-        );
-      }
-      if (new Date(hold.expiresAt).getTime() <= Date.now()) {
-        return finish(
-          410,
-          createProblemDetails(
-            410,
-            "Hold Expired",
-            "That reservation hold has expired. Please preview and hold a new time.",
-            "about:blank",
-            undefined,
-            { code: "HOLD_EXPIRED" }
-          )
-        );
-      }
+      const { hold } = found;
 
       const [policy, guest] = await Promise.all([
         venueService.getPolicyById(venueId),
@@ -595,7 +697,7 @@ export function registerInternalGuestAgentRoutes(
           : [];
       const dietaryLine =
         dietaryRestrictions.length > 0
-          ? `Dietary restrictions: ${dietaryRestrictions.join(", ")}`
+          ? `${DIETARY_PREFIX} ${dietaryRestrictions.join(", ")}`
           : null;
       const mergedNotes =
         [parsed.data.notes?.trim(), dietaryLine].filter(Boolean).join("\n") || undefined;
@@ -641,6 +743,7 @@ export function registerInternalGuestAgentRoutes(
         );
       }
 
+      decrementHoldCount(activeHoldKey(guestId));
       await guestAgentTokenService.recordAuditStatus(venueId, auditId, 201);
       return reply.code(201).send({
         data: {
@@ -657,7 +760,7 @@ export function registerInternalGuestAgentRoutes(
       summary: "Confirm a guest agent hold with source=guest_agent and single-use confirmNonce",
       tags: ["Internal"],
     },
-    config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
+    config: { rateLimit: perToken(30) },
     handler: confirmHoldHandler as never,
   });
 
@@ -667,7 +770,8 @@ export function registerInternalGuestAgentRoutes(
     request: FastifyRequest<EndpointRouteGeneric<typeof previewEndpoint>>,
     reply: FastifyReply
   ) =>
-    withInternalGuestAgent(request, reply, async ({ venueId, guestId, token, mandate }) => {
+    withInternalGuestAgent(request, reply, async (ctx) => {
+      const { venueId, guestId, token, mandate } = ctx;
       const parsed = GuestAgentPreviewReservationBodySchema.safeParse(request.body);
       if (!parsed.success) {
         await recordAuditSafe(venueId, token.id, "modify_or_cancel_reservation", 400);
@@ -764,19 +868,42 @@ export function registerInternalGuestAgentRoutes(
         }
       }
 
+      let held: ReservationHold | null = null;
+      const { holdId, sessionId, partySize } = parsed.data;
+      if (holdId || sessionId || partySize !== undefined) {
+        const slot = await checkHeldSlot(ctx, holdId, sessionId);
+        if (!slot.ok) {
+          await recordAuditSafe(
+            venueId,
+            token.id,
+            "modify_or_cancel_reservation",
+            slot.refusal.status
+          );
+          return reply.code(slot.refusal.status).send(toProblem(slot.refusal));
+        }
+        held = slot.hold;
+      }
+
       await recordAuditSafe(venueId, token.id, "modify_or_cancel_reservation", 200);
       return reply.code(200).send({
         data: {
           action: "modify",
           reservation: projectReservation(reservation),
           proposedChanges: {
-            ...(parsed.data.partySize !== undefined ? { partySize: parsed.data.partySize } : {}),
             ...(parsed.data.notes !== undefined ? { notes: parsed.data.notes } : {}),
             ...(parsed.data.occasion !== undefined ? { occasion: parsed.data.occasion } : {}),
             ...(parsed.data.seatingPreference !== undefined
               ? { seatingPreference: parsed.data.seatingPreference }
               : {}),
-            ...(parsed.data.holdId !== undefined ? { holdId: parsed.data.holdId } : {}),
+            ...(held
+              ? {
+                  holdId: held.id,
+                  date: held.date,
+                  startTime: held.startTime,
+                  endTime: held.endTime,
+                  partySize: held.partySize,
+                }
+              : {}),
           },
         },
       });
@@ -788,7 +915,7 @@ export function registerInternalGuestAgentRoutes(
       summary: "Preview a cancellation fee or reservation change for a guest agent token",
       tags: ["Internal"],
     },
-    config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
+    config: { rateLimit: perToken(30) },
     handler: previewHandler as never,
   });
 
@@ -798,7 +925,8 @@ export function registerInternalGuestAgentRoutes(
     request: FastifyRequest<EndpointRouteGeneric<typeof modifyOrCancelEndpoint>>,
     reply: FastifyReply
   ) =>
-    withInternalGuestAgent(request, reply, async ({ venueId, guestId, token, mandate }) => {
+    withInternalGuestAgent(request, reply, async (ctx) => {
+      const { venueId, guestId, token, mandate } = ctx;
       const parsed = GuestAgentModifyOrCancelBodySchema.safeParse(request.body);
       if (!parsed.success) {
         await recordAuditSafe(venueId, token.id, "modify_or_cancel_reservation", 400);
@@ -823,6 +951,7 @@ export function registerInternalGuestAgentRoutes(
         });
       } catch (error) {
         if (error instanceof DuplicateGuestAgentConfirmNonceError) {
+          await recordAuditSafe(venueId, token.id, "modify_or_cancel_reservation", 409);
           return auth.sendProblem(
             reply,
             409,
@@ -922,16 +1051,25 @@ export function registerInternalGuestAgentRoutes(
         }
       }
 
-      const hold =
-        parsed.data.holdId && parsed.data.sessionId
-          ? { holdId: parsed.data.holdId, sessionId: parsed.data.sessionId }
-          : undefined;
+      const { holdId, sessionId, notes, occasion, seatingPreference } = parsed.data;
+      let hold: { holdId: string; sessionId: string } | undefined;
+      if (holdId || sessionId) {
+        const slot = await checkHeldSlot(ctx, holdId, sessionId);
+        if (!slot.ok) {
+          return finish(slot.refusal.status, toProblem(slot.refusal));
+        }
+        hold = { holdId: slot.hold.id, sessionId: slot.hold.sessionId };
+      }
 
       const result = await fastify.transitions.modifyByGuest(
         reservation,
         {
           ...(parsed.data.partySize !== undefined ? { partySize: parsed.data.partySize } : {}),
-          ...(parsed.data.notes !== undefined ? { specialRequests: parsed.data.notes } : {}),
+          ...(notes !== undefined
+            ? { specialRequests: keepDietaryLine(notes, reservation.notes) }
+            : {}),
+          ...(occasion !== undefined ? { occasion } : {}),
+          ...(seatingPreference !== undefined ? { seatingPreference } : {}),
         },
         manageToken,
         hold,
@@ -951,6 +1089,7 @@ export function registerInternalGuestAgentRoutes(
         );
       }
 
+      if (hold) decrementHoldCount(activeHoldKey(guestId));
       await guestAgentTokenService.recordAuditStatus(venueId, auditId, 200);
       return reply.code(200).send({
         data: {
@@ -968,7 +1107,7 @@ export function registerInternalGuestAgentRoutes(
       summary: "Execute a mandate-enforced modification or cancellation with confirmNonce",
       tags: ["Internal"],
     },
-    config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
+    config: { rateLimit: perToken(30) },
     handler: modifyOrCancelHandler as never,
   });
 
@@ -992,9 +1131,35 @@ export function registerInternalGuestAgentRoutes(
         );
       }
 
+      let auditId: string;
+      try {
+        auditId = await guestAgentTokenService.recordAudit({
+          tokenId: token.id,
+          venueId,
+          tool: "join_slot_alert",
+          confirmNonce: parsed.data.confirmNonce,
+          statusCode: null,
+        });
+      } catch (error) {
+        if (error instanceof DuplicateGuestAgentConfirmNonceError) {
+          await recordAuditSafe(venueId, token.id, "join_slot_alert", 409);
+          return auth.sendProblem(
+            reply,
+            409,
+            "Confirmation Already Used",
+            error.message,
+            "urn:mbe:problem:confirm-nonce-reused",
+            "CONFIRM_NONCE_REUSED"
+          );
+        }
+        throw error;
+      }
+      const stamp = (status: number) =>
+        guestAgentTokenService.recordAuditStatus(venueId, auditId, status);
+
       const dateCheck = validateDateString(parsed.data.date);
       if (!dateCheck.valid) {
-        await recordAuditSafe(venueId, token.id, "join_slot_alert", 400);
+        await stamp(400);
         return auth.sendProblem(
           reply,
           400,
@@ -1006,7 +1171,7 @@ export function registerInternalGuestAgentRoutes(
       }
 
       if (parsed.data.windowEndMin <= parsed.data.windowStartMin) {
-        await recordAuditSafe(venueId, token.id, "join_slot_alert", 400);
+        await stamp(400);
         return auth.sendProblem(
           reply,
           400,
@@ -1019,7 +1184,7 @@ export function registerInternalGuestAgentRoutes(
 
       const partyCheck = validateMandate(mandate, { partySize: parsed.data.partySize });
       if (!partyCheck.ok) {
-        await recordAuditSafe(venueId, token.id, "join_slot_alert", 403);
+        await stamp(403);
         return auth.sendProblem(
           reply,
           403,
@@ -1032,11 +1197,11 @@ export function registerInternalGuestAgentRoutes(
 
       const guest = await guestService.getById(guestId);
       if (!guest || guest.venueId !== venueId) {
-        await recordAuditSafe(venueId, token.id, "join_slot_alert", 404);
+        await stamp(404);
         return auth.sendProblem(reply, 404, "Not Found", "Guest not found.");
       }
       if (!guest.email && !guest.phone) {
-        await recordAuditSafe(venueId, token.id, "join_slot_alert", 400);
+        await stamp(400);
         return auth.sendProblem(
           reply,
           400,
@@ -1059,7 +1224,7 @@ export function registerInternalGuestAgentRoutes(
       });
       if (!result.ok) {
         const status = result.reason === "past_date" ? 400 : 404;
-        await recordAuditSafe(venueId, token.id, "join_slot_alert", status);
+        await stamp(status);
         return auth.sendProblem(
           reply,
           status,
@@ -1071,7 +1236,7 @@ export function registerInternalGuestAgentRoutes(
       }
 
       const status = result.deduplicated ? 200 : 201;
-      await recordAuditSafe(venueId, token.id, "join_slot_alert", status);
+      await stamp(status);
       return reply.code(status).send({
         data: {
           id: result.alert.id,
@@ -1092,7 +1257,7 @@ export function registerInternalGuestAgentRoutes(
       summary: "Subscribe the verified guest to a date-specific cancellation alert",
       tags: ["Internal"],
     },
-    config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
+    config: { rateLimit: perToken(20) },
     handler: slotAlertHandler as never,
   });
 
@@ -1122,7 +1287,7 @@ export function registerInternalGuestAgentRoutes(
       summary: "Record a zero-PII audit row for a guest agent MCP write attempt",
       tags: ["Internal"],
     },
-    config: { rateLimit: { max: 120, timeWindow: "1 minute" } },
+    config: { rateLimit: perToken(120) },
     handler: auditHandler as never,
   });
 }

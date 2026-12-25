@@ -178,6 +178,9 @@ export const GuestAgentPreviewReservationResponseDataSchema = z.object({
   cancellationFee: GuestAgentCancellationFeePreviewSchema.optional(),
   proposedChanges: z
     .object({
+      date: z.string().optional(),
+      startTime: z.string().optional(),
+      endTime: z.string().optional(),
       partySize: z.number().int().min(1).max(100).optional(),
       notes: z.string().max(500).optional(),
       occasion: OccasionSchema.optional(),
@@ -212,6 +215,7 @@ export const GuestAgentCreateSlotAlertBodySchema = z
     windowStartMin: z.number().int().min(0).max(1439),
     windowEndMin: z.number().int().min(1).max(1440),
     partySize: z.number().int().min(1).max(100),
+    confirmNonce: z.string().min(1).max(128),
   })
   .strict();
 
@@ -361,7 +365,7 @@ export const guestAgentInternalEndpoints = {
       404: problem("Venue or table not found"),
       409: coded("Slot unavailable"),
       422: coded("Slot outside availability"),
-      429: rateLimited,
+      429: coded("Rate limit or active hold cap exceeded"),
       503: problem("Internal service verification is not configured"),
     },
   }),
@@ -401,8 +405,9 @@ export const guestAgentInternalEndpoints = {
       400: coded("Invalid preview request"),
       401: coded("Invalid internal service token or guest agent token"),
       403: coded("Mandate limit exceeded"),
-      404: problem("Reservation not found"),
+      404: coded("Reservation or hold not found"),
       409: coded("Reservation cannot be modified or cancelled in its current state"),
+      410: coded("Hold expired"),
       429: rateLimited,
       503: problem("Internal service verification is not configured"),
     },
@@ -426,7 +431,7 @@ export const guestAgentInternalEndpoints = {
       400: coded("Invalid modify or cancel request"),
       401: coded("Invalid internal service token or guest agent token"),
       403: coded("Mandate limit exceeded"),
-      404: problem("Reservation not found"),
+      404: coded("Reservation or hold not found"),
       409: coded("Confirm nonce reused or reservation state conflict"),
       410: coded("Hold expired"),
       422: coded("Outside availability or modification policy"),
@@ -450,6 +455,7 @@ export const guestAgentInternalEndpoints = {
       401: coded("Invalid internal service token or guest agent token"),
       403: coded("Mandate limit exceeded"),
       404: problem("Guest or venue not found"),
+      409: coded("Confirm nonce reused"),
       429: rateLimited,
       503: problem("Internal service verification is not configured"),
     },

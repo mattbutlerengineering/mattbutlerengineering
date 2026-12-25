@@ -29,7 +29,7 @@ import { agentApiOrigin } from "./venue-access.js";
  *
  * Security invariants:
  * - Two-step preview -> signed `confirmNonce` (HMAC-SHA256 keyed by the
- *   presented bearer `mbe_gat_` token) for booking and modify/cancel writes.
+ *   presented bearer `mbe_gat_` token) for booking, modify/cancel and slot-alert writes.
  * - `confirmNonce` is single-use: `services/reservations` claims `verdict.nonce`
  *   in `guest_agent_audit` (unique constraint on `confirm_nonce`).
  * - Caller-supplied `venueId`/`guestId` are rejected by `.strict()` schemas;
@@ -45,6 +45,13 @@ export const GUEST_MCP_WRITE_TOOL_NAMES = [
 ] as const;
 
 export type GuestMcpWriteToolName = (typeof GUEST_MCP_WRITE_TOOL_NAMES)[number];
+
+type SlotAlertInput = {
+  readonly date: string;
+  readonly windowStartMin: number;
+  readonly windowEndMin: number;
+  readonly partySize: number;
+};
 
 const WRITE_ANNOTATIONS = {
   readOnlyHint: false,
@@ -129,6 +136,7 @@ export interface GuestMcpWriteClient {
       windowStartMin: number;
       windowEndMin: number;
       partySize: number;
+      confirmNonce: string;
     }
   ): Promise<InternalResult<GuestAgentSlotAlertResponseData>>;
   recordAudit(
@@ -269,8 +277,7 @@ const MODIFY_OR_CANCEL_INPUT_SCHEMA = z
     notes: z.string().max(500).optional(),
     occasion: OccasionSchema.optional(),
     seatingPreference: SeatingPreferenceSchema.optional(),
-    holdId: z.string().min(1).max(64).optional(),
-    sessionId: z.string().min(1).max(128).optional(),
+    holdNonce: z.string().min(1).max(4096).optional(),
     confirmNonce: z.string().min(1).max(4096).optional(),
   })
   .strict();
@@ -281,6 +288,7 @@ const JOIN_SLOT_ALERT_INPUT_SCHEMA = z
     windowStartMin: z.number().int().min(0).max(1439),
     windowEndMin: z.number().int().min(1).max(1440),
     partySize: z.number().int().min(1).max(MAX_PARTY_INPUT),
+    confirmNonce: z.string().min(1).max(4096).optional(),
   })
   .strict();
 
@@ -554,7 +562,7 @@ export function registerGuestWriteTools(
     {
       title: mcpToolTitle("modify_or_cancel_reservation"),
       description:
-        "Preview and confirm a modification or cancellation of one of the linked guest's reservations. Enforces allowCancel for cancellations and maxPartySize for party changes. Two steps: first call without confirmNonce returns the preview (including any cancellation fee) and a signed confirmNonce; second call with confirmNonce executes it.",
+        "Preview and confirm a modification or cancellation of one of the linked guest's reservations. Enforces allowCancel for cancellations and the token's mandate for slot changes. To change the date, time or party size, first call preview_and_hold for the new slot and pass its confirmNonce here as holdNonce (do not call confirm_booking with it). Two steps: first call without confirmNonce returns the preview (including any cancellation fee) and a signed confirmNonce; second call with confirmNonce executes it.",
       inputSchema: MODIFY_OR_CANCEL_INPUT_SCHEMA,
       annotations: WRITE_ANNOTATIONS,
     },
@@ -682,6 +690,34 @@ export function registerGuestWriteTools(
         );
       }
 
+      let held: { holdId: string; sessionId: string } | undefined;
+      if (args.action === "modify" && args.holdNonce !== undefined) {
+        const verdict = verifyConfirm(
+          bearerToken,
+          args.holdNonce,
+          "confirm_booking",
+          token.venueId,
+          now()
+        );
+        const claims = verdict.ok ? verdict.input : {};
+        if (
+          claims.guestId !== token.guestId ||
+          typeof claims.holdId !== "string" ||
+          typeof claims.sessionId !== "string"
+        ) {
+          call.end("refused");
+          return refuseWithAudit(
+            client,
+            bearerToken,
+            "modify_or_cancel_reservation",
+            400,
+            "CONFIRM_NONCE_INVALID",
+            "That holdNonce is invalid or expired. Call preview_and_hold for the new slot again."
+          );
+        }
+        held = { holdId: claims.holdId, sessionId: claims.sessionId };
+      }
+
       const preview = await client.previewReservation(bearerToken, args.reservationId, {
         action: args.action,
         ...(args.partySize !== undefined ? { partySize: args.partySize } : {}),
@@ -690,8 +726,7 @@ export function registerGuestWriteTools(
         ...(args.seatingPreference !== undefined
           ? { seatingPreference: args.seatingPreference }
           : {}),
-        ...(args.holdId !== undefined ? { holdId: args.holdId } : {}),
-        ...(args.sessionId !== undefined ? { sessionId: args.sessionId } : {}),
+        ...held,
       });
 
       if (!preview.ok) {
@@ -724,8 +759,7 @@ export function registerGuestWriteTools(
             ...(args.seatingPreference !== undefined
               ? { seatingPreference: args.seatingPreference }
               : {}),
-            ...(args.holdId !== undefined ? { holdId: args.holdId } : {}),
-            ...(args.sessionId !== undefined ? { sessionId: args.sessionId } : {}),
+            ...held,
           },
         },
         now()
@@ -747,12 +781,13 @@ export function registerGuestWriteTools(
     {
       title: mcpToolTitle("join_slot_alert"),
       description:
-        "Subscribe the linked guest to cancellation backfill alerts for a date and time window when preferred slots are full. Uses the guest's contact info on file and enforces maxPartySize.",
+        "Subscribe the linked guest to cancellation backfill alerts for a date and time window when preferred slots are full. Uses the guest's contact info on file and enforces maxPartySize. Two steps: first call without confirmNonce returns the preview and a signed confirmNonce; second call with confirmNonce subscribes. " +
+        CONFIRM_NEXT_STEP,
       inputSchema: JOIN_SLOT_ALERT_INPUT_SCHEMA,
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
-        idempotentHint: true,
+        idempotentHint: false,
         openWorldHint: false,
       },
     },
@@ -762,6 +797,68 @@ export function registerGuestWriteTools(
         tokenId: token.tokenId,
         venueId: token.venueId,
       });
+
+      if (args.confirmNonce !== undefined) {
+        const verdict = verifyConfirm(
+          bearerToken,
+          args.confirmNonce,
+          "join_slot_alert",
+          token.venueId,
+          now()
+        );
+        if (!verdict.ok || verdict.input.guestId !== token.guestId) {
+          const expired = !verdict.ok && verdict.reason === "expired";
+          call.end("refused");
+          return refuseWithAudit(
+            client,
+            bearerToken,
+            "join_slot_alert",
+            expired ? 410 : 400,
+            expired ? "CONFIRM_NONCE_EXPIRED" : "CONFIRM_NONCE_INVALID",
+            "That confirmNonce is invalid or expired. Start again without confirmNonce."
+          );
+        }
+
+        // Run exactly what was previewed, not what this call carries.
+        const { date, windowStartMin, windowEndMin, partySize } =
+          verdict.input as unknown as SlotAlertInput;
+        if (partySize > token.scopes.maxPartySize) {
+          call.end("refused");
+          return refuseWithAudit(
+            client,
+            bearerToken,
+            "join_slot_alert",
+            403,
+            "PARTY_SIZE_EXCEEDED",
+            `Party size ${partySize} exceeds this token's mandate limit of ${token.scopes.maxPartySize} guests.`
+          );
+        }
+
+        const res = await client.createSlotAlert(bearerToken, {
+          date,
+          windowStartMin,
+          windowEndMin,
+          partySize,
+          confirmNonce: verdict.nonce,
+        });
+        if (!res.ok) {
+          call.end(res.status >= 500 ? "error" : "refused");
+          return mcpResult(
+            {
+              status: res.status,
+              ...(res.code ? { code: res.code } : {}),
+              error: res.error,
+            },
+            true
+          );
+        }
+
+        call.end("ok");
+        return mcpResult({
+          status: res.data.deduplicated ? "already_subscribed" : "subscribed",
+          alert: res.data,
+        });
+      }
 
       if (!isRealServiceDate(args.date)) {
         call.end("refused");
@@ -799,23 +896,29 @@ export function registerGuestWriteTools(
         );
       }
 
-      const res = await client.createSlotAlert(bearerToken, args);
-      if (!res.ok) {
-        call.end(res.status >= 500 ? "error" : "refused");
-        return mcpResult(
-          {
-            status: res.status,
-            ...(res.code ? { code: res.code } : {}),
-            error: res.error,
-          },
-          true
-        );
-      }
-
+      const slot = {
+        date: args.date,
+        windowStartMin: args.windowStartMin,
+        windowEndMin: args.windowEndMin,
+        partySize: args.partySize,
+      };
+      const signed = signConfirm(
+        bearerToken,
+        {
+          tool: "join_slot_alert",
+          venueId: token.venueId,
+          input: { guestId: token.guestId, ...slot },
+        },
+        now()
+      );
+      await client.recordAudit(bearerToken, { tool: "join_slot_alert", statusCode: 200 });
       call.end("ok");
       return mcpResult({
-        status: res.data.deduplicated ? "already_subscribed" : "subscribed",
-        alert: res.data,
+        status: "preview",
+        preview: slot,
+        confirmNonce: signed.confirmToken,
+        expiresAt: new Date(signed.expiresAt).toISOString(),
+        next: CONFIRM_NEXT_STEP,
       });
     }
   );

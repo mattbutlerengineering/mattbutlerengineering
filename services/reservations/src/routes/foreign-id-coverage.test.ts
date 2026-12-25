@@ -258,24 +258,23 @@ const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
     provenBy: "routes/internal-guest-agent.test.ts",
   },
   "POST /api/v1/internal/guest-agent/holds/confirm body.holdId": {
-    guard: "internal-guest-agent.ts: hold.venueId !== venueId → 404 HOLD_NOT_FOUND",
+    guard: "internal-guest-agent.ts findGuestHold: hold.venueId !== venueId → 404 HOLD_NOT_FOUND",
     provenBy: "routes/internal-guest-agent.test.ts",
   },
   "POST /api/v1/internal/guest-agent/holds/confirm body.sessionId": {
-    guard: "internal-guest-agent.ts: hold.sessionId !== sessionId → 403 HOLD_SESSION_MISMATCH",
+    guard: "internal-guest-agent.ts findGuestHold: session mismatch → 403 HOLD_SESSION_MISMATCH",
     provenBy: "routes/internal-guest-agent.test.ts",
   },
   "POST /api/v1/internal/guest-agent/reservations/:id/preview body.holdId": {
-    guard:
-      "internal-guest-agent.ts: reservation belongs to token { venueId, guestId }; holdId is only echoed in preview",
+    guard: "internal-guest-agent.ts findGuestHold: hold.venueId !== venueId → 404 HOLD_NOT_FOUND",
     provenBy: "routes/internal-guest-agent.test.ts",
   },
   "POST /api/v1/internal/guest-agent/reservations/:id/preview body.sessionId": {
-    guard: "internal-guest-agent.ts: sessionId is ignored on read-only preview",
+    guard: "internal-guest-agent.ts findGuestHold: hold.sessionId !== sessionId → 403",
     provenBy: "routes/internal-guest-agent.test.ts",
   },
   "POST /api/v1/internal/guest-agent/reservations/:id/modify-or-cancel body.holdId": {
-    guard: "modifyByGuest: moveReservationToHold rejects foreign holds (hold.venueId !== venueId)",
+    guard: "internal-guest-agent.ts findGuestHold, then moveReservationToHold: foreign hold → 404",
     provenBy: "routes/internal-guest-agent.test.ts",
   },
   "POST /api/v1/internal/guest-agent/reservations/:id/modify-or-cancel body.sessionId": {

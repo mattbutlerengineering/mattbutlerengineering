@@ -559,7 +559,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": false,
     "requestSha256": "8721be42ce09510342069773f0c745cac19676492e2563802083da82bbddc496",
-    "responseSha256": "31ceec25fe4382ce8157ede421cc42448294f7ddc1b2fd1d40dc879eb0336a09"
+    "responseSha256": "bfafedfde76ef9037f6da07c4fbcce8588d81387dc3bfc1d46c822fe2c4a17d6"
   },
   "guestAgentInternalEndpoints.confirmHold": {
     "method": "POST",
@@ -592,7 +592,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": false,
     "requestSha256": "d785218d21b9b43ffd32b5a25f38f6ea7db8015eacce7be12910a546b3db65b7",
-    "responseSha256": "3915b2dedb55e13f0d32c450c30069b5d49456090ddae8fa9b5d3ba774a098e9"
+    "responseSha256": "d3f731e37ff0e7364105fb53b82a31e5b81343567ead312eb039b79eeddea862"
   },
   "guestAgentInternalEndpoints.modifyOrCancelReservation": {
     "method": "POST",
@@ -616,19 +616,19 @@
     "configAbsent": true,
     "schemaHeadersAbsent": false,
     "requestSha256": "bc74a32eeec8c4b3370bf81d62e7767065c513f939b6e01f5762a32ae71ca4a7",
-    "responseSha256": "003a04156b7637bad74a9c8214fc931ed46b4e87640ed1de1b09213d4b0dfebd"
+    "responseSha256": "4d7e878c8614e3080e3482b04e67be577257148b51ddf1cb12ec7a3a1b9609e4"
   },
   "guestAgentInternalEndpoints.createSlotAlert": {
     "method": "POST",
     "url": "/api/v1/internal/guest-agent/slot-alerts",
     "request": {
-      "body": ["date", "partySize", "windowEndMin", "windowStartMin"],
+      "body": ["confirmNonce", "date", "partySize", "windowEndMin", "windowStartMin"],
       "headers": ["authorization", "x-internal-service-token"]
     },
     "configAbsent": true,
     "schemaHeadersAbsent": false,
-    "requestSha256": "336ce1c2c4a49392b8bfba6503ac20e41315a603bf92394a4c3908a3677cf081",
-    "responseSha256": "d347957398e8de7cb4b81e82c0fde06d2e0e77cb1c7ceaa7b9c5120a6b005346"
+    "requestSha256": "9ec4c88e9c4d71fc54b0bcaede264f1c6783d4dc39e6456d01ae6bcb6f2ea6c6",
+    "responseSha256": "c85a4cafbc39df60656ec63630cb8caaace5dd0b4e7fdd3da66a1138c020414e"
   },
   "guestAgentInternalEndpoints.recordAudit": {
     "method": "POST",

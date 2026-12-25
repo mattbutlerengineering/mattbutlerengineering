@@ -495,6 +495,43 @@ describe("guest MCP write tools (#13693)", () => {
     expect(parseResult(overParty).code).toBe("PARTY_SIZE_EXCEEDED");
   });
 
+  it("modify moves onto the slot held by preview_and_hold, using its holdNonce", async () => {
+    const held = await callTool(app, "preview_and_hold", {
+      date: "2026-12-30",
+      time: "2026-12-30T20:00:00.000Z",
+      partySize: 3,
+    });
+    const preview = await callTool(app, "modify_or_cancel_reservation", {
+      reservationId: "res_1",
+      action: "modify",
+      holdNonce: String(parseResult(held).confirmNonce),
+    });
+    expect(preview.isError).toBeFalsy();
+    expect(client.previewReservation).toHaveBeenCalledWith(BEARER, "res_1", {
+      action: "modify",
+      holdId: "hold_1",
+      sessionId: "secret-session-id",
+    });
+
+    await callTool(app, "modify_or_cancel_reservation", {
+      reservationId: "res_1",
+      action: "modify",
+      confirmNonce: String(parseResult(preview).confirmNonce),
+    });
+    expect(client.modifyOrCancelReservation).toHaveBeenCalledWith(
+      BEARER,
+      "res_1",
+      expect.objectContaining({ holdId: "hold_1", sessionId: "secret-session-id" })
+    );
+
+    const forged = await callTool(app, "modify_or_cancel_reservation", {
+      reservationId: "res_1",
+      action: "modify",
+      holdNonce: "a.b",
+    });
+    expect(parseResult(forged).code).toBe("CONFIRM_NONCE_INVALID");
+  });
+
   it("join_slot_alert subscribes inside mandate and refuses invalid windows or oversized parties with audit", async () => {
     const overParty = await callTool(app, "join_slot_alert", {
       date: "2026-12-30",
@@ -518,16 +555,31 @@ describe("guest MCP write tools (#13693)", () => {
     expect(badWindow.isError).toBe(true);
     expect(parseResult(badWindow).code).toBe("INVALID_WINDOW");
 
+    const args = { date: "2026-12-30", windowStartMin: 1140, windowEndMin: 1260, partySize: 2 };
+    const preview = await callTool(app, "join_slot_alert", args);
+    expect(preview.isError).toBeFalsy();
+    expect(parseResult(preview)).toMatchObject({ status: "preview", preview: args });
+    expect(client.createSlotAlert).not.toHaveBeenCalled();
+    expect(client.recordAudit).toHaveBeenLastCalledWith(BEARER, {
+      tool: "join_slot_alert",
+      statusCode: 200,
+    });
+
     const ok = await callTool(app, "join_slot_alert", {
-      date: "2026-12-30",
-      windowStartMin: 1140,
-      windowEndMin: 1260,
-      partySize: 2,
+      ...args,
+      confirmNonce: String(parseResult(preview).confirmNonce),
     });
     expect(ok.isError).toBeFalsy();
+    expect(client.createSlotAlert).toHaveBeenCalledWith(BEARER, {
+      ...args,
+      confirmNonce: expect.any(String),
+    });
     expect(parseResult(ok)).toMatchObject({
       status: "subscribed",
       alert: { id: "alert_1", status: "WAITING" },
     });
+
+    const forged = await callTool(app, "join_slot_alert", { ...args, confirmNonce: "a.b" });
+    expect(parseResult(forged).code).toBe("CONFIRM_NONCE_INVALID");
   });
 });
