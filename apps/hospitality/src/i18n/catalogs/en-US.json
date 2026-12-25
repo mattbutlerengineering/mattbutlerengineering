@@ -5005,7 +5005,8 @@
       "win_back": "Win-back",
       "regulars_club": "Regulars Club",
       "event_proposal": "Event proposal",
-      "staff": "Staff & walk-in"
+      "staff": "Staff & walk-in",
+      "group_overflow": "Sister venue overflow"
     },
     "empty": {
       "heading": "No seatings were completed on {{date}}.",

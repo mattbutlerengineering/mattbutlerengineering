@@ -108,11 +108,8 @@ pulumi up -t <previous-deployment-urn>
 
 ### Emergency Rollback (Critical)
 
-```bash
-# Force immediate rollback
-cd infrastructure/pulumi
-GITHUB_REF=main pnpm exec tsx scripts/emergency-rollback.ts --service=my-service
-```
+There is no standalone emergency-rollback script. For a critical rollback, run
+the Manual Rollback command above against the last-known-good deployment URN.
 
 ---
 
