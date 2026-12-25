@@ -742,6 +742,17 @@ describe("venueService", () => {
       });
     });
 
+    it("publishes the contact requirements only when switched on (#13792)", async () => {
+      vi.mocked(prisma.venue.findFirst).mockResolvedValueOnce(
+        makePrismaVenue({ settings: { requirePhone: true, requireEmail: false } }) as never
+      );
+
+      const result = await venueService.getPublicConfigBySlug("test-venue");
+
+      expect(result?.settings.requirePhone).toBe(true);
+      expect(result?.settings).not.toHaveProperty("requireEmail");
+    });
+
     it("exposes timeUpgradesEnabled strictly when timeUpgradeMode is ACTIVE without leaking the mode (#13625)", async () => {
       vi.mocked(prisma.venue.findFirst).mockResolvedValueOnce(
         makePrismaVenue({ timeUpgradeMode: "DISABLED" }) as never

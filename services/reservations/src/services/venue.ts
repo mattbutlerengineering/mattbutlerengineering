@@ -575,6 +575,8 @@ export const venueService = {
         maxAdvanceBooking: settings?.maxAdvanceBooking,
         slotIntervalMinutes: settings?.slotIntervalMinutes,
         ...(settings?.guestBotEnabled === true ? { guestBotEnabled: true } : {}),
+        ...(settings?.requireEmail === true ? { requireEmail: true } : {}),
+        ...(settings?.requirePhone === true ? { requirePhone: true } : {}),
       },
       deposit: {
         enabled: venue.depositEnabled,

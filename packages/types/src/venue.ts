@@ -234,6 +234,9 @@ export interface PublicVenueSettings {
   maxAdvanceBooking?: number;
   slotIntervalMinutes?: number;
   guestBotEnabled?: boolean;
+  /** Present and true only when the venue requires it to book (#13792). */
+  requireEmail?: boolean;
+  requirePhone?: boolean;
 }
 
 /** Response shape for `GET /public/v1/venues/:slug` (unauthenticated booking widget). */
