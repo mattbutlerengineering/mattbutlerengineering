@@ -196,6 +196,14 @@ export function createWarningGuardController(opts = {}) {
   };
 }
 
+// Captured before any test can install fake timers.
+const realNextTick = process.nextTick.bind(process);
+
+/** Resolves after Node has delivered already-emitted process warnings. */
+function flushProcessWarnings() {
+  return new Promise((resolve) => realNextTick(resolve));
+}
+
 const state = getGuardState();
 ensureWrapped(state, "warn");
 ensureWrapped(state, "error");
@@ -206,7 +214,7 @@ beforeEach(() => {
   state.hadSpyBeforeEach.error = ensureWrapped(state, "error");
 });
 
-afterEach(() => {
+afterEach(async () => {
   // If a test installed a spy inside `it(...)` and forgot to call mockRestore(),
   // restore the singleton guard wrapper so subsequent tests stay guarded and
   // `vi.restoreAllMocks()` ordering can never double-wrap. Spies installed in
@@ -217,9 +225,11 @@ afterEach(() => {
   if (!state.hadSpyBeforeEach.error && console.error !== state.wrapper.error) {
     console.error = state.wrapper.error;
   }
+  await flushProcessWarnings();
   assertNoWarnings(state, "test");
 });
 
-afterAll(() => {
+afterAll(async () => {
+  await flushProcessWarnings();
   assertNoWarnings(state, "test file teardown/import");
 });

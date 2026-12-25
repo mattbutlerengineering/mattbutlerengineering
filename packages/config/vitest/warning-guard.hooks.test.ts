@@ -14,6 +14,12 @@ describe("warning-guard installed hooks", () => {
     expect(() => console.error("deliberate error")).not.toThrow();
   });
 
+  // Node delivers process warnings on the next tick, after a synchronous test
+  // has already returned.
+  it.fails("fails a synchronous test that emits a process warning", () => {
+    expect(() => process.emitWarning("deliberate process warning")).not.toThrow();
+  });
+
   it("allows a spy that the test never restores", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.spyOn(console, "error").mockImplementation(() => {});
