@@ -38,6 +38,8 @@ vi.mock("jose", () => ({
 import { resetRateLimitState } from "../middleware/public-rate-limit.js";
 import { resolveVenueId } from "../services/resolve-venue.js";
 import { verifyMemberToken } from "../services/member-token.js";
+import { getCurrentVenueId } from "../services/venue-context-store.js";
+import { prisma } from "../services/database.js";
 
 const mockVenue = {
   id: "venue_1",
@@ -760,5 +762,219 @@ describe("public availability records the limiting reason (#9621)", () => {
     );
     await app.close();
     delete process.env.AUTH_BYPASS_IN_TESTS;
+  });
+});
+
+describe("GET /public/v1/venues/:slug/overflow-availability (#13701)", () => {
+  let app: FastifyInstance;
+
+  const overflowPrimaryVenue = {
+    ...mockVenue,
+    venueGroupId: "group_1",
+    venueGroup: {
+      id: "group_1",
+      name: "Oak Group",
+      slug: "oak-group",
+      settings: {
+        crossVenueOverflowEnabled: true,
+        overflowWindowMinutes: 45,
+        crossVenueRecognitionEnabled: false,
+      },
+      createdAt: "2026-01-01T00:00:00.000Z",
+    },
+  };
+
+  const overflowTx = {
+    $executeRawUnsafe: vi.fn().mockResolvedValue(1),
+    $queryRaw: vi.fn().mockResolvedValue([]),
+  };
+
+  beforeAll(async () => {
+    process.env.AUTH_BYPASS_IN_TESTS = "true";
+    app = await buildApp({
+      logger: false,
+      services: { venueService, availabilityService, lostDemandService },
+    });
+    await app.ready();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    delete process.env.AUTH_BYPASS_IN_TESTS;
+  });
+
+  beforeEach(() => {
+    resetRateLimitState();
+    vi.mocked(venueService.getBySlug).mockReset();
+    vi.mocked(availabilityService.getDayAvailability).mockReset();
+    vi.mocked(resolveVenueId).mockResolvedValue("venue_1");
+    overflowTx.$executeRawUnsafe.mockReset().mockResolvedValue(1);
+    overflowTx.$queryRaw.mockReset().mockResolvedValue([]);
+    vi.spyOn(prisma, "$transaction").mockImplementation((async (
+      fn: (tx: typeof overflowTx) => Promise<unknown>
+    ) => fn(overflowTx)) as unknown as typeof prisma.$transaction);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("returns { siblings: [] } when venue has no group or overflow is disabled", async () => {
+    vi.mocked(venueService.getBySlug).mockResolvedValueOnce({
+      ...mockVenue,
+      venueGroupId: null,
+      venueGroup: undefined,
+    });
+
+    const noGroup = await app.inject({
+      method: "GET",
+      url: "/public/v1/venues/the-oak-table/overflow-availability?date=2026-06-15&partySize=2&preferredTime=19:00",
+    });
+    expect(noGroup.statusCode).toBe(200);
+    expect(noGroup.json()).toEqual({ siblings: [] });
+
+    vi.mocked(venueService.getBySlug).mockResolvedValueOnce({
+      ...overflowPrimaryVenue,
+      venueGroup: {
+        ...overflowPrimaryVenue.venueGroup,
+        settings: { crossVenueOverflowEnabled: false, overflowWindowMinutes: 45 },
+      },
+    });
+
+    const disabled = await app.inject({
+      method: "GET",
+      url: "/public/v1/venues/the-oak-table/overflow-availability?date=2026-06-15&partySize=2&preferredTime=19:00",
+    });
+    expect(disabled.statusCode).toBe(200);
+    expect(disabled.json()).toEqual({ siblings: [] });
+    expect(overflowTx.$queryRaw).not.toHaveBeenCalled();
+    expect(availabilityService.getDayAvailability).not.toHaveBeenCalled();
+  });
+
+  it("returns public sibling name, slug, ianaTimezone, and slots with zero PII or table IDs", async () => {
+    vi.mocked(venueService.getBySlug).mockResolvedValueOnce(overflowPrimaryVenue);
+    overflowTx.$queryRaw.mockResolvedValueOnce([
+      {
+        id: "venue_1",
+        name: "Primary Dup",
+        slug: "the-oak-table",
+        iana_timezone: "America/Los_Angeles",
+        host_emergency_close: false,
+      },
+      {
+        id: "venue_closed",
+        name: "Emergency Closed Sister",
+        slug: "closed-sister",
+        iana_timezone: "America/Los_Angeles",
+        host_emergency_close: true,
+      },
+      {
+        id: "venue_s2",
+        name: "Oak Downtown",
+        slug: "oak-downtown",
+        iana_timezone: "America/Los_Angeles",
+        host_emergency_close: false,
+      },
+    ]);
+
+    const seenContexts: Array<string | null> = [];
+    vi.mocked(availabilityService.getDayAvailability).mockImplementation(async (venueId) => {
+      expect(venueId).toBe("venue_s2");
+      seenContexts.push(getCurrentVenueId());
+      return {
+        slots: [
+          {
+            time: "2026-06-16T02:15:00.000Z", // 19:15 PDT (within ±45m)
+            available: true,
+            tables: [{ id: "tbl_internal_1", name: "T1", capacity: 4, minCovers: 1, maxCovers: 4 }],
+          },
+          {
+            time: "2026-06-16T04:00:00.000Z", // 21:00 PDT (outside ±45m)
+            available: true,
+          },
+        ],
+      };
+    });
+
+    const response = await app.inject({
+      method: "GET",
+      url: "/public/v1/venues/the-oak-table/overflow-availability?date=2026-06-15&partySize=4&preferredTime=19:00",
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(seenContexts).toEqual(["venue_s2"]);
+    expect(response.json()).toEqual({
+      siblings: [
+        {
+          name: "Oak Downtown",
+          slug: "oak-downtown",
+          ianaTimezone: "America/Los_Angeles",
+          slots: ["2026-06-16T02:15:00.000Z"],
+        },
+      ],
+    });
+    expect(response.body).not.toContain("tbl_internal_1");
+  });
+
+  it("rejects calendar-impossible dates, invalid partySize, and invalid preferredTime with 400", async () => {
+    vi.mocked(venueService.getBySlug).mockResolvedValue(overflowPrimaryVenue);
+
+    const badDate = await app.inject({
+      method: "GET",
+      url: "/public/v1/venues/the-oak-table/overflow-availability?date=2026-02-30&partySize=2&preferredTime=19:00",
+    });
+    expect(badDate.statusCode).toBe(400);
+    expect(badDate.json()).toMatchObject({ status: 400, title: "Invalid Date" });
+
+    const badParty = await app.inject({
+      method: "GET",
+      url: "/public/v1/venues/the-oak-table/overflow-availability?date=2026-06-15&partySize=0&preferredTime=19:00",
+    });
+    expect(badParty.statusCode).toBe(400);
+    expect(badParty.json()).toMatchObject({ status: 400, title: "Invalid Party Size" });
+
+    const badTime = await app.inject({
+      method: "GET",
+      url: "/public/v1/venues/the-oak-table/overflow-availability?date=2026-06-15&partySize=2&preferredTime=25:00",
+    });
+    expect(badTime.statusCode).toBe(400);
+
+    const missingTime = await app.inject({
+      method: "GET",
+      url: "/public/v1/venues/the-oak-table/overflow-availability?date=2026-06-15&partySize=2",
+    });
+    expect(missingTime.statusCode).toBe(400);
+  });
+
+  it("returns 404 for an unknown venue slug", async () => {
+    vi.mocked(resolveVenueId).mockResolvedValueOnce(null);
+
+    const response = await app.inject({
+      method: "GET",
+      url: "/public/v1/venues/nonexistent/overflow-availability?date=2026-06-15&partySize=2&preferredTime=19:00",
+    });
+
+    expect(response.statusCode).toBe(404);
+  });
+
+  it("rate-limits excessive requests with 429 from public-rate-limit.ts", async () => {
+    vi.mocked(venueService.getBySlug).mockResolvedValue({
+      ...mockVenue,
+      venueGroupId: null,
+      venueGroup: undefined,
+    });
+
+    const url =
+      "/public/v1/venues/the-oak-table/overflow-availability?date=2026-06-15&partySize=2&preferredTime=19:00";
+
+    for (let i = 0; i < 30; i += 1) {
+      const ok = await app.inject({ method: "GET", url });
+      expect(ok.statusCode).toBe(200);
+    }
+
+    const limited = await app.inject({ method: "GET", url });
+    expect(limited.statusCode).toBe(429);
+    expect(limited.headers["retry-after"]).toBeDefined();
+    expect(limited.json()).toMatchObject({ status: 429, title: "Too Many Requests" });
   });
 });

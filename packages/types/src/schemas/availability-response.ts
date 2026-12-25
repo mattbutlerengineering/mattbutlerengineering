@@ -80,8 +80,28 @@ export const PublicAvailabilityResponseSchema = z.object({
   waitlistTimes: z.array(TimeWaitlistEligibleSlotSchema).optional(),
 });
 
+/**
+ * One sister venue's public overflow availability (#13701).
+ * Strictly public fields only: zero PII, zero internal table IDs.
+ */
+export const OverflowSiblingAvailabilitySchema = z.object({
+  name: z.string(),
+  slug: z.string(),
+  ianaTimezone: z.string(),
+  slots: z.array(z.string()),
+});
+
+/** `GET /public/v1/venues/:slug/overflow-availability`. */
+export const PublicOverflowAvailabilityResponseSchema = z.object({
+  siblings: z.array(OverflowSiblingAvailabilitySchema),
+});
+
 export type PublicClosedDate = z.infer<typeof PublicClosedDateSchema>;
 export type PublicAvailabilityDatesResponse = z.infer<typeof PublicAvailabilityDatesResponseSchema>;
 export type AvailabilityClosure = z.infer<typeof AvailabilityClosureSchema>;
 export type BookingPaused = z.infer<typeof BookingPausedSchema>;
 export type PublicAvailabilityResponse = z.infer<typeof PublicAvailabilityResponseSchema>;
+export type OverflowSiblingAvailability = z.infer<typeof OverflowSiblingAvailabilitySchema>;
+export type PublicOverflowAvailabilityResponse = z.infer<
+  typeof PublicOverflowAvailabilityResponseSchema
+>;

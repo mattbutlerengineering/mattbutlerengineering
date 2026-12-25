@@ -25,6 +25,7 @@ describe("ReservationSourceSchema (#12879)", () => {
       "win_back",
       "regulars_club",
       "event_proposal",
+      "group_overflow",
       "staff",
     ]);
     for (const source of RESERVATION_SOURCES) {
