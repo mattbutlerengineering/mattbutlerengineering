@@ -79,6 +79,48 @@
       "error": "Chat could not connect. You can finish the form by hand."
     },
     "tryAgain": "Try again",
+    "welcome": {
+      "default": {
+        "title": "Need help filling this form?",
+        "description": "Describe the details you want to enter or update."
+      },
+      "newReservation": {
+        "title": "Need help with this reservation?",
+        "description": "Tell me the guest, party size, date, and time."
+      },
+      "walkIn": {
+        "title": "Seating a walk-in?",
+        "description": "Tell me the party size, name if you have one, and any seating preference."
+      },
+      "editReservation": {
+        "title": "Need help with this reservation?",
+        "description": "Tell me which details you'd like to change."
+      },
+      "guest": {
+        "title": "Updating this guest profile?",
+        "description": "Tell me any contact info, tags, dietary restrictions, or notes to add."
+      },
+      "bookingRules": {
+        "title": "Setting your booking rules?",
+        "description": "Tell me how far ahead guests can book, notice time, or largest party size."
+      },
+      "regularHours": {
+        "title": "Setting regular hours?",
+        "description": "Tell me your service name, open days, and opening and closing times."
+      },
+      "seasonalHours": {
+        "title": "Adding seasonal hours?",
+        "description": "Tell me the schedule name, date range, and service hours."
+      },
+      "specialDates": {
+        "title": "Setting special dates?",
+        "description": "Tell me which dates to close."
+      },
+      "closeVenue": {
+        "title": "Need to close temporarily?",
+        "description": "Tell me what to close and when."
+      }
+    },
     "example": {
       "newReservation": "6 for the Garcias Friday at 7, window",
       "walkIn": "Party of 4, no name",
@@ -209,6 +251,28 @@
       "tryAgain": "Try chat again",
       "review": "Review",
       "reviewLabel": "Review the fields filled from chat",
+      "welcome": {
+        "default": {
+          "title": "Let's set up your venue.",
+          "description": "Tell me about your restaurant."
+        },
+        "locationTime": {
+          "title": "Where is your venue located?",
+          "description": "Tell me your city or country and currency."
+        },
+        "hours": {
+          "title": "Let's set up your venue.",
+          "description": "Tell me your opening hours."
+        },
+        "settings": {
+          "title": "How do you take reservations?",
+          "description": "Tell me your largest party size, table length, and booking window."
+        },
+        "floorPlan": {
+          "title": "Let's sketch your dining room.",
+          "description": "Describe your space and room size."
+        }
+      },
       "summary": {
         "ianaTimezone": "Time zone: {{value}}",
         "currencyCode": "Currency: {{value}}",
@@ -2497,6 +2561,60 @@
     "welcome": {
       "title": "How can I help tonight?",
       "description": "Ask about reservations, tables, the floor, hours, or guests — and confirm every change before it saves."
+    },
+    "welcomePages": {
+      "host": {
+        "title": "What's coming up this shift?",
+        "description": "Ask about arrivals or tables for the selected service."
+      },
+      "timeline": {
+        "title": "What's happening on the timeline?",
+        "description": "Ask about today's reservations, open tables, tight gaps, or seating a walk-in."
+      },
+      "dashboard": {
+        "title": "Ready for today's service?",
+        "description": "Ask about tonight's covers, open tables, availability, or seating a walk-in."
+      },
+      "reservations": {
+        "title": "Need help with reservations?",
+        "description": "Ask about upcoming arrivals, missing deposits, or check availability to draft a booking."
+      },
+      "guests": {
+        "title": "Looking up a guest?",
+        "description": "Ask about VIP arrivals, lapsing regulars, or dietary and seating notes."
+      },
+      "waitlist": {
+        "title": "Managing the waitlist?",
+        "description": "Ask who is next in line, check open tables, or prepare to seat a waiting party."
+      },
+      "briefing": {
+        "title": "Getting ready for service?",
+        "description": "Ask for the pre-shift briefing, VIP arrivals, 86'd items, or tonight's changes."
+      },
+      "night": {
+        "title": "Checking tonight's numbers?",
+        "description": "Ask about covers, arrivals, pacing, or changes made for this service."
+      },
+      "floorPlans": {
+        "title": "Need help with the floor plan?",
+        "description": "Ask which layout is active, check total seats, or find open tables."
+      },
+      "availability": {
+        "title": "Adjusting availability?",
+        "description": "Ask about tonight's changes, check open times, or pause online booking."
+      },
+      "menus": {
+        "title": "Updating the menu?",
+        "description": "Ask what is 86'd, review active sections, or update an item's price or details."
+      },
+      "bookingWidget": {
+        "title": "Checking online bookings?",
+        "description": "Ask about availability rules, open times, or pausing online booking for tonight."
+      },
+      "settings": {
+        "title": "Updating venue settings?",
+        "description": "Ask about venue hours, booking rules, or draft a change to confirm before saving."
+      }
     },
     "tools": {
       "reservations": "Checking reservations",
