@@ -347,14 +347,14 @@ describe("useSSESync — disconnect → reconnect with backoff", () => {
 });
 
 describe("useSSEEventFeed — event feed via context", () => {
-  it("receives broadcasted events", () => {
+  it("receives broadcasted events", async () => {
     // Render both useSSESync (creates the connection) and useSSEEventFeed together
     const { result } = renderHook(() => ({ feed: useSSEEventFeed(), sync: useSSESync() }), {
       wrapper: makeWrapper(),
     });
     expect(result.current.feed).toHaveLength(0);
 
-    act(() => {
+    await act(async () => {
       simulateEvent("reservation:created", {
         type: "reservation:created",
         venueId: "v1",
@@ -380,6 +380,7 @@ describe("useSSEEventFeed — event feed via context", () => {
           updatedAt: "2026-01-01T00:00:00Z",
         },
       });
+      await vi.dynamicImportSettled();
     });
 
     expect(result.current.feed).toHaveLength(1);

@@ -16,7 +16,7 @@ describe("useViewTransition", () => {
   const originalDescriptor = Object.getOwnPropertyDescriptor(document, "startViewTransition");
 
   afterEach(() => {
-    setMatchingMedia([]);
+    act(() => setMatchingMedia([]));
     if (originalDescriptor) {
       Object.defineProperty(document, "startViewTransition", originalDescriptor);
     } else {

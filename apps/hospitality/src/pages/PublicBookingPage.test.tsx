@@ -330,11 +330,14 @@ describe("PublicBookingPage", () => {
   });
 
   describe("main landmark (axe landmark-one-main / region)", () => {
-    it("wraps the loading state in a single main landmark", () => {
+    it("wraps the loading state in a single main landmark", async () => {
       mockGetBySlug.mockReturnValue(new Promise<Venue>(() => {}));
       renderPage();
       expect(screen.getAllByRole("main")).toHaveLength(1);
       expect(screen.getByRole("main").textContent).toContain("Loading venue...");
+      await act(async () => {
+        await Promise.resolve();
+      });
     });
 
     it("wraps the not-found state in a single main landmark", async () => {
@@ -368,12 +371,15 @@ describe("PublicBookingPage", () => {
   });
 
   describe("page heading (shared PageHeader)", () => {
-    it("titles the loading state with exactly one h1", () => {
+    it("titles the loading state with exactly one h1", async () => {
       mockGetBySlug.mockReturnValue(new Promise<Venue>(() => {}));
       renderPage();
       const headings = screen.getAllByRole("heading", { level: 1 });
       expect(headings).toHaveLength(1);
       expect(headings[0]?.textContent).toBe("Loading venue...");
+      await act(async () => {
+        await Promise.resolve();
+      });
     });
 
     it("titles the resolved page with exactly one h1, the venue name", async () => {
@@ -394,12 +400,15 @@ describe("PublicBookingPage", () => {
   });
 
   describe("loading state", () => {
-    it("shows loading text while fetching venue", () => {
+    it("shows loading text while fetching venue", async () => {
       // Never-resolving promise keeps the query pending.
       const pending = new Promise<Venue>(() => {});
       mockGetBySlug.mockReturnValue(pending);
       renderPage();
       expect(screen.getByText("Loading venue...")).toBeDefined();
+      await act(async () => {
+        await Promise.resolve();
+      });
     });
   });
 
@@ -923,6 +932,28 @@ describe("PublicBookingPage venue details layout (#12584)", () => {
       renderPage();
       const widget = await screen.findByTestId("booking-widget");
       expect(widget).toHaveAttribute("data-booking-source", "win_back");
+    } finally {
+      vi.mocked(useSearchParams).mockReturnValue([new URLSearchParams(), vi.fn()]);
+    }
+  });
+
+  it("propagates validated ?source=group_overflow as bookingSource to BookingWidget (#13702)", async () => {
+    const { useSearchParams } = await import("react-router");
+    vi.mocked(useSearchParams).mockReturnValue([
+      new URLSearchParams(
+        "date=2026-12-25&partySize=4&time=2026-12-25T23%3A30%3A00Z&source=group_overflow"
+      ),
+      vi.fn(),
+    ]);
+    try {
+      mockUseParams.mockReturnValue({ venueSlug: "the-grand-table" });
+      mockGetBySlug.mockResolvedValue(mockVenue);
+      mockListPublicMenus.mockResolvedValue([]);
+      mockGetPublicConfig.mockResolvedValue(mockVenueConfig);
+
+      renderPage();
+      const widget = await screen.findByTestId("booking-widget");
+      expect(widget).toHaveAttribute("data-booking-source", "group_overflow");
     } finally {
       vi.mocked(useSearchParams).mockReturnValue([new URLSearchParams(), vi.fn()]);
     }

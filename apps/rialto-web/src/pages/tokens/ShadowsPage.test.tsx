@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { ShadowsPage } from "./ShadowsPage.js";
 import { SHADOW_GROUPS, SHADOW_TOKEN_NAMES } from "./token-catalog.js";
 
@@ -43,6 +43,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanup();
   vi.restoreAllMocks();
   document.documentElement.removeAttribute("data-theme");
 });
@@ -79,6 +80,7 @@ describe("ShadowsPage", () => {
     expect(screen.getByText("sm-shadow-light")).toBeInTheDocument();
     await act(async () => {
       document.documentElement.setAttribute("data-theme", "dark");
+      await Promise.resolve();
     });
     expect(screen.getByText("sm-shadow-dark")).toBeInTheDocument();
     expect(screen.queryByText("sm-shadow-light")).not.toBeInTheDocument();

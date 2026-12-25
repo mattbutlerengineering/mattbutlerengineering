@@ -18,6 +18,7 @@ import {
 const API_ROOT = "/api";
 const PUBLIC_MANAGE_AGENT_TOKENS_PATH = "/public/manage/:token/agent-tokens";
 export const GUEST_AGENT_TOKEN_VERIFY_PATH = `${API_ROOT}/v1/internal/guest-agent-tokens/verify`;
+export const GUEST_MCP_PATH = `${API_ROOT}/gen/guest-mcp`;
 export const GUEST_AGENT_TOKEN_SERVICE_HEADER = "x-internal-service-token";
 
 const ManageTokenParamsSchema = z.object({

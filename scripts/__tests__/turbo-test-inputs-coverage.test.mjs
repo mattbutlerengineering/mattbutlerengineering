@@ -37,7 +37,10 @@ const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$|(^|\/)__tests__\//;
  * here instead of caching a stale pass.
  */
 const PLAYWRIGHT_ONLY = {
-  "apps/hospitality": /^e2e\/.*\.spec\.ts$/,
+  "apps/gen": /^e2e\/(.*\.spec\.ts|a11y\.test\.ts)$/,
+  "apps/hospitality": /^e2e\/(.*\.spec\.ts|a11y\.test\.ts)$/,
+  "apps/marketing": /^e2e\/(.*\.spec\.ts|a11y\.test\.ts)$/,
+  "apps/rialto-web": /^e2e\/(.*\.spec\.ts|a11y\.test\.ts)$/,
 };
 
 function run(cmd, args) {
@@ -90,8 +93,9 @@ describe("turbo `test` task inputs cover each package's tracked test files", () 
       expect(matched.length).toBeGreaterThan(0);
 
       const config = readFileSync(resolve(ROOT, dir, "vitest.config.ts"), "utf8");
-      const globs = [...config.matchAll(/"([^"]*\.(?:test|spec)\.[^"]*)"/g)].map((m) => m[1]);
-      expect(globs.filter((g) => g.includes(".spec."))).toEqual([]);
+      const includeBlock = /\binclude\s*:\s*\[([\s\S]*?)\]/.exec(config)?.[1] ?? "";
+      const globs = [...includeBlock.matchAll(/"([^"]*\.(?:test|spec)\.[^"]*)"/g)].map((m) => m[1]);
+      expect(globs.filter((g) => g.includes(".spec.") || g === "e2e/a11y.test.ts")).toEqual([]);
     }
   );
 });

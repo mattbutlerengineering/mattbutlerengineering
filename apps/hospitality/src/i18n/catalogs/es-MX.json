@@ -615,6 +615,7 @@
       "help": "Ayuda",
       "admin": "Administración",
       "dashboard": "Panel",
+      "group": "Todos los locales",
       "hours": "Disponibilidad",
       "menus": "Menús",
       "availability": "Disponibilidad",
@@ -1894,6 +1895,12 @@
       "noTimesInSectionHeading": "No hay horarios disponibles en {{section}}",
       "noTimesInSectionDescription": "Prueba cualquier sección para ver todos los horarios disponibles."
     },
+    "overflow": {
+      "heading": "Disponible en sedes hermanas",
+      "description": "Estas ubicaciones cercanas de nuestro grupo tienen mesas disponibles para tu fecha y número de personas.",
+      "localTime": "Hora local: {{zone}}",
+      "slotAriaLabel": "Reservar en {{venue}} a las {{time}} ({{zone}})"
+    },
     "details": {
       "holdExpires": "La reserva temporal vence en: {{time}}",
       "holdExpired": "Vencida",
@@ -2276,6 +2283,77 @@
         "taken": "Ese horario acaba de ocuparse. Estos son los horarios que siguen disponibles.",
         "failed": "No pudimos reservar ese horario. Inténtalo de nuevo."
       }
+    },
+    "assistant": {
+      "heading": "Conecta tu asistente de IA",
+      "description": "Vincula un asistente de IA con límites estrictos para reservar. Puedes revocar el acceso en cualquier momento con un toque.",
+      "profileRequired": {
+        "title": "Se requiere perfil de cliente",
+        "body": "Esta reservación aún no está vinculada a un perfil de cliente, por lo que no se pueden crear conexiones de asistentes de IA."
+      },
+      "form": {
+        "labelField": "Nombre de la conexión",
+        "labelPlaceholder": "p. ej., Claude en escritorio",
+        "labelRequired": "Ingresa un nombre para esta conexión.",
+        "maxPartyLabel": "Máximo de personas",
+        "partySizeInvalid": "Ingresa un número entero entre 1 y {{max}}.",
+        "maxDepositLabel": "Depósito máximo ({{symbol}})",
+        "maxDepositHint": "Usa 0 para impedir reservaciones que requieran depósito.",
+        "depositInvalid": "Ingresa un monto entre 0 y {{max}}.",
+        "expiryLabel": "Fecha de vencimiento",
+        "expiryHint": "Déjalo en blanco para mantener esta conexión activa hasta que la revoques.",
+        "expiryInvalid": "Elige una fecha entre mañana y dentro de {{max}} días.",
+        "shareDietaryLabel": "Compartir preferencias alimentarias",
+        "shareDietaryHint": "Permite que tu asistente comparta tus restricciones alimentarias al reservar.",
+        "allowCancelLabel": "Permitir cancelaciones",
+        "allowCancelHint": "Permite que tu asistente cancele reservaciones en tu nombre.",
+        "submit": "Crear conexión",
+        "creating": "Creando..."
+      },
+      "reveal": {
+        "warningTitle": "Guarda esta clave ahora",
+        "warningBody": "Tu clave para \"{{label}}\" no se volverá a mostrar cuando salgas o cierres este panel.",
+        "tokenLabel": "Clave de acceso",
+        "copyToken": "Copiar clave",
+        "tokenCopied": "Clave de acceso copiada",
+        "configLabel": "Configuración MCP",
+        "configHint": "Pega este JSON en Claude, ChatGPT u otro cliente MCP.",
+        "copyConfig": "Copiar configuración MCP",
+        "configCopied": "Configuración MCP copiada",
+        "copyFailedTitle": "No se pudo copiar",
+        "copyFailedBody": "Selecciona el texto del campo anterior y cópialo manualmente.",
+        "done": "Listo"
+      },
+      "list": {
+        "heading": "Conexiones activas",
+        "empty": "Aún no hay asistentes de IA conectados.",
+        "revokedBadge": "Revocada",
+        "prefix": "Prefijo: {{prefix}}",
+        "scopeParty_one": "Hasta {{count}} persona",
+        "scopeParty_many": "Hasta {{count}} personas",
+        "scopeParty_other": "Hasta {{count}} personas",
+        "scopeDeposit": "Depósito máx. {{amount}}",
+        "scopeDietaryOn": "Datos alimentarios compartidos",
+        "scopeDietaryOff": "Datos alimentarios ocultos",
+        "scopeCancelOn": "Puede cancelar",
+        "scopeCancelOff": "No puede cancelar",
+        "lastUsed": "Último uso {{date}}",
+        "neverUsed": "Sin usar",
+        "expires": "Vence {{date}}",
+        "neverExpires": "Sin vencimiento",
+        "revoke": "Revocar",
+        "revokeNamed": "Revocar {{label}}",
+        "revokedStatus": "Se revocó {{label}}."
+      },
+      "errors": {
+        "actionTitle": "No se pudo completar la acción",
+        "loadTitle": "No se pudieron cargar las conexiones",
+        "loadBody": "Inténtalo de nuevo para ver tus asistentes de IA conectados.",
+        "retry": "Reintentar",
+        "limitReached": "Alcanzaste el límite de conexiones activas. Revoca una para crear otra.",
+        "mintFailed": "No pudimos crear esta conexión. Inténtalo de nuevo.",
+        "revokeFailed": "No pudimos revocar {{label}}. Inténtalo de nuevo."
+      }
     }
   },
   "partyInvite": {
@@ -2287,6 +2365,18 @@
     "failedTitle": "Enlace de invitación no creado",
     "failed": "No pudimos crear tu enlace de invitación. Inténtalo de nuevo.",
     "summary": "{{confirmed}} de {{total}} confirmados"
+  },
+  "groupRecognition": {
+    "heading": "Reconocimiento en restaurantes hermanos",
+    "statusActive": "Activado",
+    "hint": "Comparte únicamente tu estado de Club de Habituales y tus restricciones alimentarias con otros restaurantes de {{group}}.",
+    "privacyNote": "Las notas del personal, tu historial de visitas y tus datos de contacto permanecen privados en cada restaurante. Puedes desactivarlo en cualquier momento.",
+    "enable": "Activar reconocimiento",
+    "revoke": "Desactivar reconocimiento",
+    "enabledNotice": "Reconocimiento activado en restaurantes hermanos.",
+    "revokedNotice": "Reconocimiento desactivado. Los restaurantes hermanos ya no pueden ver tu estado.",
+    "failedTitle": "Preferencia no guardada",
+    "failed": "No pudimos actualizar tu preferencia de reconocimiento. Inténtalo de nuevo."
   },
   "proposalPage": {
     "documentTitle": "Tu propuesta de evento — Hospitality",
@@ -2358,6 +2448,49 @@
     "notFoundHeading": "Invitación no encontrada",
     "notFoundDescription": "Revisa el enlace que recibiste o pide a la persona que te invitó que te lo envíe de nuevo."
   },
+  "publicFeedback": {
+    "documentTitle": "Comparte tu visita — Hospitalidad",
+    "venueDocumentTitle": "Tu visita a {{venue}}",
+    "loading": "Cargando formulario de opinión...",
+    "visitDate": "Visita del {{date}}",
+    "ratingHeading": "¿Qué tal estuvo tu visita?",
+    "ratingOption_one": "{{count}} estrella",
+    "ratingOption_many": "{{count}} de estrellas",
+    "ratingOption_other": "{{count}} estrellas",
+    "ratingRequired": "Elige una calificación del 1 al 5 antes de enviar.",
+    "tagsHeading": "¿Qué destacó?",
+    "tags": {
+      "food": "Comida",
+      "service": "Servicio",
+      "atmosphere": "Ambiente",
+      "value": "Calidad-precio",
+      "pacing": "Ritmo",
+      "drinks": "Bebidas"
+    },
+    "commentLabel": "Nota para el equipo",
+    "commentPlaceholder": "Cuéntanos qué hizo especial tu visita o qué podemos mejorar.",
+    "commentHint": "Se comparte solo con el equipo del local.",
+    "commentTooLong": "Mantén tu nota en {{max}} caracteres o menos.",
+    "submit": "Enviar opinión",
+    "submitting": "Enviando...",
+    "submitError": "No pudimos guardar tu opinión. Revisa tu conexión e inténtalo de nuevo.",
+    "linkUnavailable": "Este enlace de opinión ya no está activo.",
+    "positiveHeading": "Gracias por visitarnos",
+    "positiveDescription": "Nos alegra que hayas disfrutado {{venue}}. Nos encantará recibirte pronto de nuevo.",
+    "bookAgain": "Reservar de nuevo",
+    "regularsHeading": "Únete al Club de Habituales",
+    "regularsDescription": "Pide al equipo de anfitriones de {{venue}} en tu próxima visita una invitación para acceso anticipado a mesas destacadas.",
+    "privateHeading": "Gracias por avisarnos",
+    "privateDescription": "Tu nota llegó de forma privada al gerente de {{venue}} para darle seguimiento. No se publicará.",
+    "alreadyHeading": "Ya recibimos tu opinión",
+    "alreadyDescription": "Gracias por compartir tus comentarios sobre {{venue}}. Ya enviaste tu opinión para esta visita.",
+    "expiredHeading": "Este enlace de opinión venció",
+    "expiredDescription": "Los enlaces de opinión permanecen abiertos durante 30 días después de tu visita. Siempre puedes contactar directamente al local.",
+    "invalidHeading": "Enlace de opinión no encontrado",
+    "invalidDescription": "Revisa el enlace del correo de tu visita o contacta al local si quieres dejar un comentario.",
+    "errorHeading": "Algo salió mal",
+    "errorDescription": "No pudimos cargar esta página de opinión. Revisa tu conexión e inténtalo de nuevo."
+  },
   "offlineBanner": {
     "cached": "Mostrando datos en caché de la última sincronización",
     "cachedWithTime": "Mostrando datos en caché de la última sincronización — última sincronización: {{time}}"
@@ -2382,6 +2515,7 @@
   "venueSwitcher": {
     "currentVenue": "Local actual: {{name}}. Haz clic para cambiar",
     "selectVenue": "Seleccionar local",
+    "allVenues": "Todos los locales",
     "addVenue": "Agregar local"
   },
   "errorPage": {
@@ -2706,6 +2840,18 @@
       "expired": "Ya pasó el tiempo para deshacer este cambio.",
       "alreadyUndone": "Ese cambio ya se deshizo.",
       "notUndoable": "Este cambio no se puede deshacer desde el chat."
+    },
+    "presence": {
+      "working": "El agente está trabajando",
+      "pendingApproval_one": "{{count}} aprobación pendiente",
+      "pendingApproval_many": "{{count}} aprobaciones pendientes",
+      "pendingApproval_other": "{{count}} aprobaciones pendientes",
+      "open": "Abrir chat",
+      "openPending_one": "Abrir chat ({{count}} aprobación pendiente)",
+      "openPending_many": "Abrir chat ({{count}} aprobaciones pendientes)",
+      "openPending_other": "Abrir chat ({{count}} aprobaciones pendientes)",
+      "error": "El agente necesita atención",
+      "unread": "Nueva respuesta del chat"
     }
   },
   "availabilitySpecial": {
@@ -5068,7 +5214,13 @@
       "indicatorRegion": "Aviso antes del servicio",
       "indicatorBadge_one": "Antes del servicio · {{count}}",
       "indicatorBadge_many": "Antes del servicio · {{count}}",
-      "indicatorBadge_other": "Antes del servicio · {{count}}"
+      "indicatorBadge_other": "Antes del servicio · {{count}}",
+      "askAgent": "Preguntar al agente",
+      "askAgentPrompt": {
+        "overbooking": "Estamos {{count}} cubiertos por encima del límite antes del servicio. ¿Qué debemos ajustar?",
+        "vip_arrivals": "Tenemos {{count}} llegadas VIP antes del servicio. Ayúdame a preparar mesas y notas.",
+        "eighty_sixed_items": "Tenemos {{count}} platillos agotados antes del servicio. Resume lo que debe saber el equipo."
+      }
     },
     "guest": "Invitado",
     "covers_one": "{{count}} cubierto",
@@ -5133,7 +5285,8 @@
       "regulars_club": "Club de Habituales",
       "event_proposal": "Propuesta de evento",
       "staff": "Personal y sin reserva",
-      "group_overflow": "Desbordamiento de sede hermana"
+      "group_overflow": "Desbordamiento de sede hermana",
+      "post_visit": "Opinión posvisita"
     },
     "empty": {
       "heading": "No se atendió ninguna mesa el {{date}}.",
@@ -6301,6 +6454,7 @@
     "guestAddFailed": "Huésped no agregado",
     "inviteReplied": "Respuesta enviada",
     "inviteNotReplied": "Respuesta no enviada",
+    "feedbackNotSent": "Opinión no enviada",
     "depositConfirming": "Depósito en curso",
     "settingsSaveFailed": "No se pudieron guardar tus ajustes",
     "formCheck": "Revisa el formulario"
@@ -6743,6 +6897,52 @@
       "raceConflict": "Tu reservación cambió mientras procesábamos tu retiro. Actualizamos los detalles más recientes.",
       "feedbackWarningTitle": "Solicitud actualizada",
       "feedbackErrorTitle": "No se pudo completar la acción"
+    }
+  },
+  "groupCommandCenter": {
+    "title": "Centro de control del grupo",
+    "description": "Servicio en vivo de esta noche en todos tus locales.",
+    "loadFailed": "No se cargó el resumen del grupo.",
+    "updatedAt": "Actualizado {{time}}",
+    "refresh": "Actualizar",
+    "refreshing": "Actualizando...",
+    "totalsHeading": "Totales del grupo",
+    "venuesHeading": "Locales esta noche",
+    "serviceDateLabel": "Fecha de servicio: {{date}}",
+    "emptyGroup": {
+      "heading": "Aún no hay grupo de locales",
+      "description": "Vincula dos o más locales en un grupo en Configuración para comparar las salas de esta noche lado a lado.",
+      "action": "Volver al panel"
+    },
+    "emptyVenues": {
+      "heading": "No hay locales en este grupo",
+      "description": "Todavía no tienes acceso activo a ningún local en este grupo."
+    },
+    "status": {
+      "open": "Abierto",
+      "openingSoon": "Abre pronto",
+      "closed": "Cerrado",
+      "emergencyClosed": "Cierre de emergencia"
+    },
+    "stats": {
+      "bookedCovers": "Cubiertos reservados",
+      "seatedCovers": "Cubiertos en mesa",
+      "completedCovers": "Cubiertos completados",
+      "activeWaitlist": "Lista de espera activa",
+      "depositExposure": "Depósitos pendientes",
+      "lostDemand": "Demanda perdida",
+      "longestWait": "hasta {{minutes}} min",
+      "openDeposits_one": "{{count}} depósito abierto",
+      "openDeposits_many": "{{count}} depósitos abiertos",
+      "openDeposits_other": "{{count}} depósitos abiertos"
+    },
+    "actions": {
+      "host": "Puesto de anfitrión",
+      "hostAria": "Puesto de anfitrión — {{name}}",
+      "timeline": "Cronología",
+      "timelineAria": "Cronología — {{name}}",
+      "briefing": "Resumen de turno",
+      "briefingAria": "Resumen de turno — {{name}}"
     }
   }
 }

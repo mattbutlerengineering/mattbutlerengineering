@@ -1,5 +1,13 @@
 # @mattbutlerengineering/rialto
 
+## 4.1.1
+
+### Patch Changes
+
+- [#13728](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13728) [`ec3d075`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/ec3d075c4aeb55d08bd403c01cef233b2cd7c582) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add toggleable `ChatHistory` header integration, `agentScope` header popover slot, `ProposalCard` blast-radius `impact` callout (using `--rialto-warning`), inline editable `PlanPreview` step toggles, mid-flight `steer` support in `useChatStream`/`ChatPanel`, and actionable `describeDenial` recovery actions.
+
+- [#13678](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13678) [`dfb7032`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/dfb703285bd5a748b3e174ac53e647940d166765) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add structured `HoverCard` previews and `onHighlightRecord` callbacks to `SourceChip`, `MessageMarkdown`, `ResourceCard`, `ProposalCard`, and `ChatPanel`; add shape-matched `toolSkeleton` loading placeholders on `ChatPanel`; expose live `interimTranscript` from `useSpeechInput` with a reduced-motion-safe active listening cue and coarse-pointer 48px target floor; and add the `voiceInterimLabel` message across all locales.
+
 ## 4.1.0
 
 ### Minor Changes

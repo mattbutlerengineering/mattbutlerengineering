@@ -561,6 +561,7 @@ export function BookingWidget({
             sections={data.publicSections}
             selectedSectionId={data.selectedSectionId}
             onSelectSection={actions.setSelectedSectionId}
+            overflowSiblings={hasOperatingHours ? data.overflowSiblings : undefined}
           />
         </>
       )}

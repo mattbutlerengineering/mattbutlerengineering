@@ -37,6 +37,19 @@ vi.mock("../hooks/usePublicApiClient.js", () => ({
       manageReservation: mockManage,
       getManagedInviteSummary: () =>
         Promise.resolve({ invited: false, confirmed: 0, declined: 0, partySize: 2 }),
+      getManagedGroupRecognition: () =>
+        Promise.resolve({
+          groupEnabled: false,
+          consented: false,
+          consentedAt: null,
+          revokedAt: null,
+          siblingCount: 0,
+        }),
+    },
+    guestAgentTokens: {
+      list: () => Promise.resolve([]),
+      mint: vi.fn(),
+      revoke: vi.fn(),
     },
   }),
 }));

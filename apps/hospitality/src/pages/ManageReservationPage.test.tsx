@@ -41,6 +41,20 @@ vi.mock("../components/manage-reservation/PartyInviteCard.js", () => ({
   PartyInviteCard: ({ token }: { token: string }) => <div data-testid="party-invite">{token}</div>,
 }));
 
+vi.mock("../components/manage-reservation/GroupRecognitionCard.js", () => ({
+  GroupRecognitionCard: ({ token }: { token: string }) => (
+    <div data-testid="group-recognition">{token}</div>
+  ),
+}));
+
+// Stand-in for the AI assistant card (covered by its own suite): its token list fetch would
+// otherwise consume the queued fetch responses these tests script.
+vi.mock("../components/manage-reservation/GuestAssistantCard.js", () => ({
+  GuestAssistantCard: ({ token }: { token: string }) => (
+    <div data-testid="guest-assistant">{token}</div>
+  ),
+}));
+
 // Stubbed except in the "cancellation fee disclosure" suite below: the real hook fetches the
 // venue policy via a second network call, which would consume these tests' queued fetch
 // responses. `policy: null` matches today's default (no policy fetched) so every other test's
@@ -172,7 +186,7 @@ describe("ManageReservationPage", () => {
   });
 
   describe("no-access-link state (#4980)", () => {
-    it("tells the guest to open the link from their email, without sending them to the vendor (#9951)", () => {
+    it("tells the guest to open the link from their email, without sending them to the vendor (#9951)", async () => {
       renderPage();
       expect(
         screen.getByRole("heading", { level: 1, name: "Open your reservation from your email" })
@@ -182,6 +196,9 @@ describe("ManageReservationPage", () => {
       ).toBeDefined();
       expect(screen.queryByRole("link")).toBeNull();
       expect(screen.queryByText(/matt butler engineering/i)).toBeNull();
+      await act(async () => {
+        await Promise.resolve();
+      });
     });
   });
 
@@ -201,6 +218,25 @@ describe("ManageReservationPage", () => {
       renderPage();
       await screen.findByText("This reservation has been cancelled.");
       expect(screen.queryByTestId("party-invite")).toBeNull();
+    });
+  });
+
+  describe("guest AI assistant (#13695)", () => {
+    it("offers the assistant card, authorised by the manage token, on an active booking", async () => {
+      mockSearchParams.set("token", "valid-token-abc");
+      mockFetch.mockResolvedValueOnce(makeOkResponse(makeManagedPayload()));
+      renderPage();
+      expect((await screen.findByTestId("guest-assistant")).textContent).toBe("valid-token-abc");
+    });
+
+    it("hides the assistant card on a cancelled booking", async () => {
+      mockSearchParams.set("token", "valid-token-abc");
+      mockFetch.mockResolvedValueOnce(
+        makeOkResponse(makeManagedPayload({ reservation: { status: "CANCELLED" } }))
+      );
+      renderPage();
+      await screen.findByText("This reservation has been cancelled.");
+      expect(screen.queryByTestId("guest-assistant")).toBeNull();
     });
   });
 
@@ -705,20 +741,26 @@ describe("ManageReservationPage", () => {
       };
     }
 
-    it("no-token state has one main and an h1", () => {
+    it("no-token state has one main and an h1", async () => {
       renderPage();
       const { mains, h1s } = landmarks();
       expect(mains).toHaveLength(1);
       expect(h1s).toHaveLength(1);
+      await act(async () => {
+        await Promise.resolve();
+      });
     });
 
-    it("loading state has one main and an h1", () => {
+    it("loading state has one main and an h1", async () => {
       mockSearchParams.set("token", "slow-token");
       mockFetch.mockReturnValueOnce(new Promise<Response>(vi.fn()));
       renderPage();
       const { mains, h1s } = landmarks();
       expect(mains).toHaveLength(1);
       expect(h1s).toHaveLength(1);
+      await act(async () => {
+        await Promise.resolve();
+      });
     });
 
     it("error state has one main and an h1", async () => {

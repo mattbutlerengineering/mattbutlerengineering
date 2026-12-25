@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { DateAvailability, Reservation, Table, TimeSlot } from "@mbe/types";
 import { addDays, venueDate } from "../../utils/service-day.js";
 import { EditReservationDrawer } from "./EditReservationDrawer.js";
@@ -93,9 +93,18 @@ function renderDrawer(onSave = vi.fn().mockResolvedValue(undefined)) {
 
 const dateTrigger = () => screen.findByRole("combobox", { name: /^date$/i });
 
+async function flushAsync() {
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+}
+
 async function pickDate(label: string) {
   fireEvent.click(await dateTrigger());
   fireEvent.click(screen.getByRole("option", { name: label }));
+  await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+  await flushAsync();
 }
 
 describe("EditReservationDrawer date field", () => {
@@ -134,6 +143,7 @@ describe("EditReservationDrawer date field", () => {
         expect.objectContaining({ date: "2026-05-15", partySize: 4 })
       )
     );
+    await flushAsync();
   });
 
   it("clears a start time the new date does not offer, with an announced note, and focuses it on Save", async () => {
@@ -178,6 +188,7 @@ describe("EditReservationDrawer date field", () => {
     await waitFor(() =>
       expect(getDates).toHaveBeenLastCalledWith(expect.objectContaining({ partySize: 12 }))
     );
+    await flushAsync();
     const trigger = await dateTrigger();
     await waitFor(() => expect(trigger.textContent).toContain("day 2026-05-18"));
     fireEvent.click(trigger);

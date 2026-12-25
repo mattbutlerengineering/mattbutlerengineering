@@ -69,6 +69,14 @@ export interface DrawerProps {
   size?: "default" | "wide" | "full" | "compact";
   /** Enables resizing for the default end-side drawer on viewports at least 600px wide. */
   resize?: { storageKey: string; label: string };
+  /**
+   * Presentation mode. `"docked"` renders a non-modal inline-end workspace panel
+   * (`role="complementary"`) without backdrop, scroll lock, or focus trap on viewports
+   * at least 1024px wide, automatically falling back to `"modal"` on narrower screens.
+   */
+  mode?: "modal" | "docked";
+  /** Optional header action to expand a sidecar drawer into a full-page view. */
+  onExpand?: () => void;
 }
 
 /* ── Slide direction helpers ──────────────────── */
@@ -133,6 +141,8 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
     side = "right",
     size = "default",
     resize,
+    mode = "modal",
+    onExpand,
   },
   ref
 ) {
@@ -147,12 +157,13 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
   const descriptionId = useId();
   const panelId = useId();
   const resizeKey = side === "right" && size === "default" ? resize?.storageKey : undefined;
-  const trackViewport = open && Boolean(resizeKey);
+  const trackViewport = open && (Boolean(resizeKey) || mode === "docked");
   const viewport = useSyncExternalStore(
     trackViewport ? subscribeToViewport : noResizeSubscription,
     trackViewport ? viewportWidth : noViewport,
     noViewport
   );
+  const isDocked = mode === "docked" && side !== "bottom" && viewport >= 1024;
   const [preference, setPreference] = useState(() => ({
     key: resizeKey,
     width: resizeKey ? readDrawerWidth(resizeKey) : null,
@@ -190,17 +201,17 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
     onClose();
   }
 
-  useReturnFocus(open);
-  useEscapeKey(resizeKey ? closeDrawer : onClose, open);
+  useReturnFocus(open && !isDocked);
+  useEscapeKey(resizeKey ? closeDrawer : onClose, open && !isDocked);
 
   /* ── Body scroll lock ────────────────────── */
   useEffect(() => {
-    if (!open) return;
+    if (!open || isDocked) return;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = "";
     };
-  }, [open]);
+  }, [open, isDocked]);
 
   /* ── Footer height, for toasts ───────────── */
   // Toast.module.css lifts toasts above this footer where the drawer covers their corner, so a
@@ -222,9 +233,27 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
     };
   }, [open, hasFooter]);
 
-  useFocusTrap(panelRef, open);
+  useFocusTrap(panelRef, open && !isDocked);
 
-  const panelClasses = cn(styles.panel, styles[side], variantClass(styles, size, "default"));
+  const panelClasses = cn(
+    styles.panel,
+    styles[side],
+    variantClass(styles, size, "default"),
+    isDocked && styles.docked
+  );
+  const panelRoleProps = isDocked
+    ? ({
+        role: "complementary",
+        "aria-label": title ?? messages.drawer,
+        "aria-describedby": description ? descriptionId : undefined,
+      } as const)
+    : ({
+        role: "dialog",
+        "aria-modal": "true",
+        "aria-labelledby": title ? titleId : undefined,
+        "aria-label": title ? undefined : messages.drawer,
+        "aria-describedby": description ? descriptionId : undefined,
+      } as const);
 
   const attachPanelRef = (node: HTMLDivElement | null) => {
     (panelRef as React.MutableRefObject<HTMLDivElement | null>).current = node;
@@ -250,7 +279,7 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
         />
       )}
       {/* Header */}
-      {(title || description || icon || headerStatus) && (
+      {(title || description || icon || headerStatus || onExpand) && (
         <div
           className={cn(styles.header, active && styles.headerActive)}
           data-active={active ? "true" : undefined}
@@ -277,6 +306,22 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
             )}
           </div>
           {headerActions && <div className={styles.headerActions}>{headerActions}</div>}
+          {onExpand && (
+            <button
+              type="button"
+              className={styles.close}
+              onClick={onExpand}
+              aria-label={messages.drawerExpand}
+              data-focus-trap-skip-initial="true"
+            >
+              <svg className={styles.closeIcon} viewBox="0 0 14 14" aria-hidden="true">
+                <polyline points="8.5 2.5 11.5 2.5 11.5 5.5" />
+                <line x1="11.5" y1="2.5" x2="7.5" y2="6.5" />
+                <polyline points="5.5 11.5 2.5 11.5 2.5 8.5" />
+                <line x1="2.5" y1="11.5" x2="6.5" y2="7.5" />
+              </svg>
+            </button>
+          )}
           <button
             type="button"
             className={styles.close}
@@ -313,18 +358,17 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
       {useStatic ? (
         open ? (
           <>
-            <div role="presentation" className={styles.overlay} onClick={dismissDrawer} />
+            {!isDocked && (
+              <div role="presentation" className={styles.overlay} onClick={dismissDrawer} />
+            )}
             <div
               ref={attachPanelRef}
               id={resizeKey ? panelId : undefined}
               className={panelClasses}
               style={panelStyle}
               data-rialto-drawer={`${side}-${size}`}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby={title ? titleId : undefined}
-              aria-label={title ? undefined : messages.drawer}
-              aria-describedby={description ? descriptionId : undefined}
+              data-mode={isDocked ? "docked" : "modal"}
+              {...panelRoleProps}
             >
               {panelBody}
             </div>
@@ -335,14 +379,16 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
           {open && (
             <>
               {/* Backdrop */}
-              <motion.div
-                className={styles.overlay}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0, transition: motionPreset.precisionExit }}
-                transition={motionPreset.spring}
-                onClick={dismissDrawer}
-              />
+              {!isDocked && (
+                <motion.div
+                  className={styles.overlay}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0, transition: motionPreset.precisionExit }}
+                  transition={motionPreset.spring}
+                  onClick={dismissDrawer}
+                />
+              )}
 
               {/* Panel */}
               <motion.div
@@ -352,11 +398,8 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
                 style={panelStyle}
                 // Read by Toast.module.css, which moves toasts beside an open end-side drawer.
                 data-rialto-drawer={`${side}-${size}`}
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby={title ? titleId : undefined}
-                aria-label={title ? undefined : messages.drawer}
-                aria-describedby={description ? descriptionId : undefined}
+                data-mode={isDocked ? "docked" : "modal"}
+                {...panelRoleProps}
                 initial={shouldReduceMotion ? {} : slideHidden}
                 animate={shouldReduceMotion ? {} : slideOpen[side]}
                 exit={

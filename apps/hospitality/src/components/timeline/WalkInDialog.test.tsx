@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { FOCUSABLE_SELECTOR } from "@mattbutlerengineering/rialto/hooks";
 import { ApiClientError } from "@mbe/api-client";
 import { WalkInDialog } from "./WalkInDialog.js";
@@ -394,7 +394,9 @@ describe("WalkInDialog", () => {
     // Cancel button should be disabled during loading
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
 
-    resolvePromise!(undefined);
+    await act(async () => {
+      resolvePromise!(undefined);
+    });
   });
 
   it("ignores duplicate submissions while walk-in seating is in flight and allows retry after failure", async () => {
@@ -448,7 +450,9 @@ describe("WalkInDialog", () => {
       expect(screen.getByRole("button", { name: String(i) })).toBeDisabled();
     }
 
-    resolvePromise!(undefined);
+    await act(async () => {
+      resolvePromise!(undefined);
+    });
   });
 
   it("should disable guest name input while loading", async () => {
@@ -467,7 +471,9 @@ describe("WalkInDialog", () => {
       expect(screen.getByLabelText(/guest name/i)).toBeDisabled();
     });
 
-    resolvePromise!(undefined);
+    await act(async () => {
+      resolvePromise!(undefined);
+    });
   });
 
   it("should show error when no table is selected", async () => {

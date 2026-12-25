@@ -626,4 +626,51 @@ describe("check-kb CLI", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  // #13797: #13752, #13766 and #13749 each made the page edit #13747 had already
+  // merged. Squash dropped their page hunk and kept the source change.
+  it("fails a branch whose identical page edit already merged, once it takes main", () => {
+    const page = (verified) =>
+      pageContent({ summary: "Service fact.", sources: "src/a.ts, src/b.ts", verified });
+    const { dir, git, head } = initGitRepo({
+      "src/a.ts": "export const a = 1;\n",
+      "src/b.ts": "export const b = 1;\n",
+    });
+    const commit = (files, message) => {
+      writeFiles(dir, files);
+      git("add", "-A");
+      git("commit", "-q", "-m", message);
+    };
+    const lint = () => spawnSync("node", [CLI, dir], { encoding: "utf8" });
+    try {
+      const block = syncedBlock([{ path: "docs/kb/svc.md", summary: "Service fact." }]);
+      commit({ "docs/kb/svc.md": page(head), "CLAUDE.md": `# Claude\n\n${block}\n` }, "add kb");
+      const reverified = git("rev-parse", "HEAD").trim();
+      const main = git("rev-parse", "--abbrev-ref", "HEAD").trim();
+
+      git("checkout", "-q", "-b", "second");
+      commit(
+        { "src/b.ts": "export const b = 2;\n", "docs/kb/svc.md": page(reverified) },
+        "second pr"
+      );
+      expect(lint().status).toBe(0);
+
+      git("checkout", "-q", main);
+      commit(
+        { "src/a.ts": "export const a = 2;\n", "docs/kb/svc.md": page(reverified) },
+        "first pr"
+      );
+
+      // Update the branch, then build what CI tests: a merge whose first parent is main.
+      git("checkout", "-q", "second");
+      git("merge", "-q", "--no-edit", main);
+      git("checkout", "-q", "-b", "merge-ref", main);
+      git("merge", "-q", "--no-ff", "--no-edit", "second");
+      const updated = lint();
+      expect(updated.status).toBe(1);
+      expect(updated.stdout).toContain("src/b.ts changed since verified");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

@@ -606,6 +606,7 @@
       "help": "Help",
       "admin": "Admin",
       "dashboard": "Dashboard",
+      "group": "All venues",
       "hours": "Availability",
       "menus": "Menus",
       "availability": "Availability",
@@ -1850,6 +1851,12 @@
       "noTimesInSectionHeading": "No available times in {{section}}",
       "noTimesInSectionDescription": "Try any section to see all available times."
     },
+    "overflow": {
+      "heading": "Available at sister venues",
+      "description": "These nearby locations in our group have open tables for your date and party size.",
+      "localTime": "Local time: {{zone}}",
+      "slotAriaLabel": "Book {{venue}} at {{time}} ({{zone}})"
+    },
     "details": {
       "holdExpires": "Hold expires in: {{time}}",
       "holdExpired": "Expired",
@@ -2227,6 +2234,76 @@
         "taken": "That time was just taken. Here are the times still open.",
         "failed": "We couldn't rebook that time. Please try again."
       }
+    },
+    "assistant": {
+      "heading": "Connect your AI assistant",
+      "description": "Link an AI assistant with strict booking limits. You can revoke access anytime in one tap.",
+      "profileRequired": {
+        "title": "Guest profile required",
+        "body": "This reservation is not linked to a guest profile yet, so AI assistant connections are unavailable."
+      },
+      "form": {
+        "labelField": "Connection name",
+        "labelPlaceholder": "e.g., Claude Desktop",
+        "labelRequired": "Enter a name for this connection.",
+        "maxPartyLabel": "Max party size",
+        "partySizeInvalid": "Enter a whole number between 1 and {{max}}.",
+        "maxDepositLabel": "Max deposit ({{symbol}})",
+        "maxDepositHint": "Set to 0 to block bookings that require a deposit.",
+        "depositInvalid": "Enter an amount between 0 and {{max}}.",
+        "expiryLabel": "Expiration date",
+        "expiryHint": "Leave blank to keep this connection active until you revoke it.",
+        "expiryInvalid": "Choose a date between tomorrow and {{max}} days from now.",
+        "shareDietaryLabel": "Share dietary preferences",
+        "shareDietaryHint": "Let your assistant share your dietary restrictions when booking.",
+        "allowCancelLabel": "Allow cancellations",
+        "allowCancelHint": "Let your assistant cancel reservations on your behalf.",
+        "submit": "Create connection",
+        "creating": "Creating..."
+      },
+      "reveal": {
+        "warningTitle": "Save this token now",
+        "warningBody": "Your token for \"{{label}}\" won't be shown again after you leave or close this panel.",
+        "tokenLabel": "Access token",
+        "copyToken": "Copy token",
+        "tokenCopied": "Access token copied",
+        "configLabel": "MCP configuration",
+        "configHint": "Paste this JSON into Claude, ChatGPT, or another MCP client.",
+        "copyConfig": "Copy MCP config",
+        "configCopied": "MCP configuration copied",
+        "copyFailedTitle": "Copy failed",
+        "copyFailedBody": "Select the text in the field above and copy it manually.",
+        "done": "Done"
+      },
+      "list": {
+        "heading": "Active connections",
+        "empty": "No AI assistants are connected yet.",
+        "revokedBadge": "Revoked",
+        "prefix": "Prefix: {{prefix}}",
+        "scopeParty_one": "Up to {{count}} guest",
+        "scopeParty_other": "Up to {{count}} guests",
+        "scopeDeposit": "Max deposit {{amount}}",
+        "scopeDietaryOn": "Dietary info shared",
+        "scopeDietaryOff": "Dietary info hidden",
+        "scopeCancelOn": "Can cancel",
+        "scopeCancelOff": "Cannot cancel",
+        "lastUsed": "Last used {{date}}",
+        "neverUsed": "Never used",
+        "expires": "Expires {{date}}",
+        "neverExpires": "No expiration",
+        "revoke": "Revoke",
+        "revokeNamed": "Revoke {{label}}",
+        "revokedStatus": "Revoked {{label}}."
+      },
+      "errors": {
+        "actionTitle": "Action could not be completed",
+        "loadTitle": "Could not load connections",
+        "loadBody": "Please try again to view your connected AI assistants.",
+        "retry": "Try again",
+        "limitReached": "You have reached the maximum number of active assistant connections. Revoke one to create another.",
+        "mintFailed": "We could not create this connection. Please try again.",
+        "revokeFailed": "We could not revoke {{label}}. Please try again."
+      }
     }
   },
   "partyInvite": {
@@ -2238,6 +2315,18 @@
     "failedTitle": "Invitation link not created",
     "failed": "We couldn't create your invitation link. Please try again.",
     "summary": "{{confirmed}} of {{total}} confirmed"
+  },
+  "groupRecognition": {
+    "heading": "Sister venue recognition",
+    "statusActive": "Enabled",
+    "hint": "Share only your Regulars Club status and dietary restrictions with other venues in {{group}}.",
+    "privacyNote": "Staff notes, visit history, and contact details stay private to each venue. You can turn this off anytime.",
+    "enable": "Enable recognition",
+    "revoke": "Turn off recognition",
+    "enabledNotice": "Recognition enabled across sister venues.",
+    "revokedNotice": "Recognition turned off. Sister venues can no longer view your status.",
+    "failedTitle": "Preference not saved",
+    "failed": "We couldn't update your recognition setting. Please try again."
   },
   "proposalPage": {
     "documentTitle": "Your event proposal — Hospitality",
@@ -2308,6 +2397,48 @@
     "errorHeading": "Something went wrong",
     "errorDescription": "We couldn't load this invitation. Check your connection and try again."
   },
+  "publicFeedback": {
+    "documentTitle": "Share your visit — Hospitality",
+    "venueDocumentTitle": "Your visit to {{venue}}",
+    "loading": "Loading feedback form...",
+    "visitDate": "Visit on {{date}}",
+    "ratingHeading": "How was your visit?",
+    "ratingOption_one": "{{count}} star",
+    "ratingOption_other": "{{count}} stars",
+    "ratingRequired": "Pick a rating from 1 to 5 before sending.",
+    "tagsHeading": "What stood out?",
+    "tags": {
+      "food": "Food",
+      "service": "Service",
+      "atmosphere": "Atmosphere",
+      "value": "Value",
+      "pacing": "Pacing",
+      "drinks": "Drinks"
+    },
+    "commentLabel": "Note for the team",
+    "commentPlaceholder": "Tell us what made your visit memorable or what we can improve.",
+    "commentHint": "Shared only with the venue team.",
+    "commentTooLong": "Keep your note under {{max}} characters.",
+    "submit": "Send feedback",
+    "submitting": "Sending...",
+    "submitError": "We couldn't save your feedback. Check your connection and try again.",
+    "linkUnavailable": "This feedback link is no longer active.",
+    "positiveHeading": "Thank you for dining with us",
+    "positiveDescription": "We're glad you enjoyed {{venue}}. We'd love to welcome you back soon.",
+    "bookAgain": "Book again",
+    "regularsHeading": "Join the Regulars Club",
+    "regularsDescription": "Ask the host team at {{venue}} on your next visit for an invite to early access on prime tables.",
+    "privateHeading": "Thank you for letting us know",
+    "privateDescription": "Your note went privately to the venue manager at {{venue}} for follow-up. It will not be posted publicly.",
+    "alreadyHeading": "Feedback already received",
+    "alreadyDescription": "Thanks for sharing your thoughts about {{venue}}. You've already submitted feedback for this visit.",
+    "expiredHeading": "This feedback link has expired",
+    "expiredDescription": "Feedback links stay open for 30 days after your visit. You're always welcome to reach out to the venue directly.",
+    "invalidHeading": "Feedback link not found",
+    "invalidDescription": "Check the link from your visit email, or contact the venue if you'd like to share a note.",
+    "errorHeading": "Something went wrong",
+    "errorDescription": "We couldn't load this feedback page. Check your connection and try again."
+  },
   "offlineBanner": {
     "cached": "Showing cached data from last sync",
     "cachedWithTime": "Showing cached data from last sync — last synced {{time}}"
@@ -2332,6 +2463,7 @@
   "venueSwitcher": {
     "currentVenue": "Current venue: {{name}}. Click to switch",
     "selectVenue": "Select venue",
+    "allVenues": "All venues",
     "addVenue": "Add Venue"
   },
   "errorPage": {
@@ -2654,6 +2786,16 @@
       "expired": "The time to undo this change has passed.",
       "alreadyUndone": "That change was already undone.",
       "notUndoable": "This change can't be undone from chat."
+    },
+    "presence": {
+      "working": "Agent is working",
+      "pendingApproval_one": "{{count}} pending approval",
+      "pendingApproval_other": "{{count}} pending approvals",
+      "open": "Open chat",
+      "openPending_one": "Open chat ({{count}} pending approval)",
+      "openPending_other": "Open chat ({{count}} pending approvals)",
+      "error": "Agent needs attention",
+      "unread": "New chat reply"
     }
   },
   "availabilitySpecial": {
@@ -4942,7 +5084,13 @@
       },
       "indicatorRegion": "Pre-service heads-up",
       "indicatorBadge_one": "Before service · {{count}}",
-      "indicatorBadge_other": "Before service · {{count}}"
+      "indicatorBadge_other": "Before service · {{count}}",
+      "askAgent": "Ask agent",
+      "askAgentPrompt": {
+        "overbooking": "We are {{count}} covers over our pacing cap before service. What should we adjust?",
+        "vip_arrivals": "We have {{count}} VIP arrivals before service. Help me prepare tables and notes.",
+        "eighty_sixed_items": "We have {{count}} 86’d menu items before service. Summarize what staff should know."
+      }
     },
     "guest": "Guest",
     "covers_one": "{{count}} cover",
@@ -5005,7 +5153,8 @@
       "regulars_club": "Regulars Club",
       "event_proposal": "Event proposal",
       "staff": "Staff & walk-in",
-      "group_overflow": "Sister venue overflow"
+      "group_overflow": "Sister venue overflow",
+      "post_visit": "Post-visit feedback"
     },
     "empty": {
       "heading": "No seatings were completed on {{date}}.",
@@ -6169,6 +6318,7 @@
     "guestAddFailed": "Guest not added",
     "inviteReplied": "Reply sent",
     "inviteNotReplied": "Reply not sent",
+    "feedbackNotSent": "Feedback not sent",
     "depositConfirming": "Deposit in progress",
     "settingsSaveFailed": "Couldn't save your settings",
     "formCheck": "Check the form"
@@ -6604,6 +6754,51 @@
       "raceConflict": "Your reservation changed while we were processing your withdrawal. We refreshed your latest details.",
       "feedbackWarningTitle": "Request updated",
       "feedbackErrorTitle": "Action could not be completed"
+    }
+  },
+  "groupCommandCenter": {
+    "title": "Group Command Center",
+    "description": "Tonight's live service across your venues.",
+    "loadFailed": "Group overview not loaded.",
+    "updatedAt": "Updated {{time}}",
+    "refresh": "Refresh",
+    "refreshing": "Refreshing...",
+    "totalsHeading": "Group totals",
+    "venuesHeading": "Venues tonight",
+    "serviceDateLabel": "Service date: {{date}}",
+    "emptyGroup": {
+      "heading": "No venue group yet",
+      "description": "Link two or more venues into a group in Settings to compare tonight's rooms side by side.",
+      "action": "Back to dashboard"
+    },
+    "emptyVenues": {
+      "heading": "No venues in this group",
+      "description": "You do not have active access to any venues in this group yet."
+    },
+    "status": {
+      "open": "Open",
+      "openingSoon": "Opening soon",
+      "closed": "Closed",
+      "emergencyClosed": "Emergency close"
+    },
+    "stats": {
+      "bookedCovers": "Booked covers",
+      "seatedCovers": "Seated covers",
+      "completedCovers": "Completed covers",
+      "activeWaitlist": "Active waitlist",
+      "depositExposure": "Deposit exposure",
+      "lostDemand": "Lost demand",
+      "longestWait": "up to {{minutes}} min",
+      "openDeposits_one": "{{count}} open deposit",
+      "openDeposits_other": "{{count}} open deposits"
+    },
+    "actions": {
+      "host": "Host stand",
+      "hostAria": "Host stand — {{name}}",
+      "timeline": "Timeline",
+      "timelineAria": "Timeline — {{name}}",
+      "briefing": "Briefing",
+      "briefingAria": "Briefing — {{name}}"
     }
   }
 }

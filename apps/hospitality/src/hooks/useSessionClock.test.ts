@@ -103,7 +103,9 @@ describe("useSessionClock", () => {
   });
 
   afterEach(() => {
-    setVisibility("visible");
+    act(() => {
+      setVisibility("visible");
+    });
     vi.useRealTimers();
   });
 

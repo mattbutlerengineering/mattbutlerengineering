@@ -1,5 +1,5 @@
 import { createElement, type ElementType } from "react";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import type * as FramerMotion from "framer-motion";
 import userEvent from "@testing-library/user-event";
 import { Checkbox } from "../../components/Checkbox";
@@ -87,9 +87,8 @@ describe("Toast productive entrance", () => {
         <Trigger />
       </ToastProvider>
     );
-    await act(async () => {
-      await userEvent.click(screen.getByText("Show"));
-    });
+    const user = userEvent.setup();
+    await user.click(screen.getByText("Show"));
     await waitFor(() =>
       expect(document.querySelector('[data-m-initial*="opacity"]')).not.toBeNull()
     );

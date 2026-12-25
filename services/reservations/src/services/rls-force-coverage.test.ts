@@ -140,6 +140,7 @@ describe("committed reservations migrations (ADR-026 / #5369)", () => {
       "menu_sections",
       "menus",
       "no_slot_searches",
+      "recovery_cases",
       "reservation_events",
       "reservation_invites",
       "reservation_rsvps",

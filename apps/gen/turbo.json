@@ -1,13 +1,31 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "extends": ["//"],
-  "//": "Package Configuration for @mbe/gen. Root tasks.test(:coverage).inputs is bare $TURBO_DEFAULT$ (every tracked file in the package), so an edit to README.md or CLAUDE.md busted the cache and replayed the full suite with no code change (measured: dry-run hash moved from a one-line append to README.md, mbe-hourly-fix 2026-12-15). Unlike the other packages with this fix, docs/template-coverage-audit.md stays hashed on purpose: src/components/TemplateGallery.coverage.test.tsx genuinely readFileSync's it to assert every claim's phrase is still in the template prompt it names. grep -rn readFileSync src | grep -i '.md' confirms that file is the only .md any test reads. Pinned by scripts/__tests__/turbo-task-inputs.test.mjs.",
+  "//": "Package Configuration for @mbe/gen. Uses $TURBO_DEFAULT$ (not $TURBO_EXTENDS$) so docs/template-coverage-audit.md stays hashed — src/components/TemplateGallery.coverage.test.tsx readFileSync's it — because root turbo.json negates !**/*.md and turbo applies ! globs as a final filter (ADR-077). Also excludes Playwright-only specs (e2e/**/*.spec.ts, e2e/a11y.test.ts).",
   "tasks": {
     "test": {
-      "inputs": ["$TURBO_EXTENDS$", "!README.md", "!CLAUDE.md"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!e2e/screenshots/**",
+        "!README.md",
+        "!CLAUDE.md",
+        "!e2e/**/*.spec.ts",
+        "!e2e/a11y.test.ts",
+        "$TURBO_ROOT$/packages/config/vitest/*.js",
+        "$TURBO_ROOT$/packages/config/vitest/*.d.ts"
+      ]
     },
     "test:coverage": {
-      "inputs": ["$TURBO_EXTENDS$", "!README.md", "!CLAUDE.md"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!e2e/screenshots/**",
+        "!README.md",
+        "!CLAUDE.md",
+        "!e2e/**/*.spec.ts",
+        "!e2e/a11y.test.ts",
+        "$TURBO_ROOT$/packages/config/vitest/*.js",
+        "$TURBO_ROOT$/packages/config/vitest/*.d.ts"
+      ]
     }
   }
 }

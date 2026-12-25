@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, it, expect, vi } from "vitest";
-import { fireEvent, screen, within, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, within, waitFor } from "@testing-library/react";
 
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("../../hooks/useApiClient.js", async () => {
@@ -446,9 +446,12 @@ describe("CloseDialog: date first (#8689)", () => {
     fireEvent.change(date, { target: { value: "2026-12-26" } });
     const tomorrow = within(dialog).getByRole("button", { name: "Tomorrow" });
     // Tab: focus moves on, and the field reads the typed date on its blur.
-    tomorrow.focus();
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await act(async () => {
+      tomorrow.focus();
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
+    await settle();
     expect(tomorrow).toHaveFocus();
     expect(within(dialog).getByTestId("close-primary")).toHaveTextContent("Close Sat, Dec 26");
   });

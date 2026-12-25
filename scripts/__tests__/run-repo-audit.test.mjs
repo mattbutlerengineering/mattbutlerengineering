@@ -327,6 +327,7 @@ describe("REPO_AUDIT_CHECKS is the audit's source of truth", () => {
       "check-automation-labels-documented",
       "check-mcp-json-wiring-documented",
       "check-agents-reference-package-list",
+      "check-hooks-documented",
       "check-service-bindings",
       "check-analytics-bindings",
       "check-rate-limit-bindings",

@@ -258,7 +258,7 @@ describe("ContextMenu", () => {
       });
     });
 
-    it("opens on the Context Menu key and returns focus to the target on Escape", () => {
+    it("opens on the Context Menu key and returns focus to the target on Escape", async () => {
       vi.useFakeTimers();
       try {
         render(
@@ -272,9 +272,7 @@ describe("ContextMenu", () => {
         expect(screen.getByRole("menuitem", { name: /copy/i })).toHaveFocus();
 
         fireEvent.keyDown(document, { key: "Escape" });
-        act(() => {
-          vi.runAllTimers();
-        });
+        await act(() => vi.runAllTimersAsync());
         // Exit animation may still be in the DOM; the contract is where focus lands.
         expect(target).toHaveFocus();
       } finally {
