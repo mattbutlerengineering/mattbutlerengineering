@@ -672,6 +672,20 @@ new weekday schedule slot** (see Plan budget below).
 - **What it does:** daily CI/guardrail watch — checks recent workflow/gate health
   and ships at most 1 reviewed fix PR per fire (plus heartbeat on #6211, #12480).
 
+## `mbe-ui-studio`
+
+> **Prompt:** [`routines/mbe-ui-studio.md`](./routines/mbe-ui-studio.md).
+> This section describes intent; the file is the prompt. Manifest:
+> `scripts/routines/mbe-ui-studio.json` (heartbeat signature, `periodDays: 3`).
+
+- **When:** Tue, Wed, Thu, Sat 1:17pm PT (`CRON_TZ=America/Los_Angeles 17 13 * * 2,3,4,6`). Model: opus. Trigger:
+  `trig_01675567apM22H8sAbVyZfB5`.
+- **What it does:** redesigns one `apps/hospitality` screen and opens one PR,
+  `feat(hospitality): redesign <screen> (mbe-ui-studio)`, with before and after
+  screenshots (#13899).
+- **Guardrails:** never merges; every PR carries `needs-review`; it stops while
+  two of its PRs are open.
+
 ## Plan budget (Max 20x)
 
 The Max 20x plan has far more scheduled-run headroom than Max 5x, shared with
@@ -686,6 +700,8 @@ it does **not** count against the claude.ai plan quota):
 - Every 3 hours: + `mbe-dev-speed` (sonnet) → up to 8 more runs a day; most refresh the ledger and open nothing
 
 `mbe-hourly-fix` (added 2026-11-28, #10151) adds up to 24 sonnet fires a day; a fire whose PR is still open exits after one heartbeat.
+
+`mbe-ui-studio` (added 2026-12-25, #13899) adds four opus fires a week (Tue, Wed, Thu, Sat).
 
 `mbe-feature-drain` (added 2026-10-16) sits on top of that baseline: one hourly
 sonnet trigger (up to 24 fires/day since 2026-11-18, down from 48). A fire with

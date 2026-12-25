@@ -2216,8 +2216,12 @@ describe("mbe-doc-rot liveness (#12598)", () => {
 });
 
 describe("claude.ai RemoteTrigger pause (2026-12)", () => {
-  const remoteTriggers = ROUTINE_MANIFEST.filter((e) => !e.outOfScope);
-  const actionsRoutines = ROUTINE_MANIFEST.filter((e) => e.outOfScope);
+  // The pause covers the routines that existed then. One activated later is live.
+  const manifestAtPause = ROUTINE_MANIFEST.filter(
+    (e) => !e.activatedAt || e.activatedAt <= "2026-12-20"
+  );
+  const remoteTriggers = manifestAtPause.filter((e) => !e.outOfScope);
+  const actionsRoutines = manifestAtPause.filter((e) => e.outOfScope);
 
   it("pauses all 16 claude.ai RemoteTrigger routines while preserving their signatures", () => {
     expect(remoteTriggers).toHaveLength(16);
@@ -2248,7 +2252,7 @@ describe("claude.ai RemoteTrigger pause (2026-12)", () => {
       return [];
     };
     const results = runRoutineLivenessCheck({
-      manifest: ROUTINE_MANIFEST,
+      manifest: manifestAtPause,
       fetchObservedArtifacts: bump,
       now: "2026-12-22T17:00:00Z",
       searchCiFixIssues: bump,
