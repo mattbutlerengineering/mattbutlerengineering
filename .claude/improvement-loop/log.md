@@ -1238,6 +1238,7 @@ none this run (0 `agent-skip`).
 - **Coverage before this fire:** 100% (179/179), `coverage.mjs` exit 0.
 - **Observed outside the rubric (no tell id, not filed):** rialto-web at 375px — `examples/reservation-kanban` board not rendered (page ends after notes panel); `components/date-picker` inline calendar overflows its card, SAT column clipped; `components/flip-dot` dots spill past the panel's right edge; `components/paper-fold` menu panels crushed, words break per letter; `components/toolbar` "Cancel" sits outside the toolbar past the screen edge.
 - Blockers / stopped filing / pipeline bugs: none.
+
 ## 2026-12-24 — mbe-learning-loop
 
 **Sensors:** 19/20 available (`queueEfficiency` unavailable this run: `gh-client` reports GraphQL unavailable in this cloud session and the REST fallback has no `GITHUB_TOKEN`/`GH_TOKEN` — permanent environmental constraint, not a code fix, and it did not register as a regression). `metricsFreshness`: 0 unhealthy, every watched metric fresh. `ciHealth` 100% (5/5). `mutationScore` 98.21% PASS. `e2eStability` 1 consecutive failure (10/30 non-frontend). `acmm` L6 (82/83 criteria).
