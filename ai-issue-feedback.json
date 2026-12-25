@@ -1,34 +1,27 @@
 {
-  "collected_at": "2026-12-25T17:02:46.921Z",
+  "collected_at": "2026-12-25T17:54:57.297Z",
   "period_days": 90,
   "categories": {
     "ci-fix": {
-      "total": 50,
-      "accepted": 22,
-      "rejected": 1,
-      "wontfix": 27,
-      "rejection_rate": 0.02
-    },
-    "feature": {
-      "total": 109,
-      "accepted": 95,
-      "rejected": 4,
-      "wontfix": 10,
-      "rejection_rate": 0.03669724770642202
-    },
-    "dependencies": {
-      "total": 2,
-      "accepted": 0,
-      "rejected": 0,
-      "wontfix": 2,
-      "rejection_rate": 0
+      "total": 53,
+      "accepted": 21,
+      "rejected": 2,
+      "wontfix": 30,
+      "rejection_rate": 0.03773584905660377
     },
     "meta-improvement": {
-      "total": 24,
-      "accepted": 19,
+      "total": 27,
+      "accepted": 22,
       "rejected": 3,
       "wontfix": 2,
-      "rejection_rate": 0.125
+      "rejection_rate": 0.1111111111111111
+    },
+    "dependencies": {
+      "total": 1,
+      "accepted": 0,
+      "rejected": 0,
+      "wontfix": 1,
+      "rejection_rate": 0
     },
     "audit": {
       "total": 10,
@@ -37,16 +30,23 @@
       "wontfix": 4,
       "rejection_rate": 0
     },
-    "agent-failed": {
+    "feature": {
+      "total": 105,
+      "accepted": 95,
+      "rejected": 1,
+      "wontfix": 9,
+      "rejection_rate": 0.009523809523809525
+    },
+    "sentry": {
       "total": 2,
       "accepted": 2,
       "rejected": 0,
       "wontfix": 0,
       "rejection_rate": 0
     },
-    "sentry": {
-      "total": 2,
-      "accepted": 2,
+    "agent-failed": {
+      "total": 1,
+      "accepted": 1,
       "rejected": 0,
       "wontfix": 0,
       "rejection_rate": 0
