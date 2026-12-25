@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
 import { GUEST_NAME_MAX_LENGTH, GUEST_PHONE_MAX_LENGTH } from "@mbe/types";
 import { WaitlistJoinView } from "./WaitlistJoinView.js";
@@ -310,7 +310,10 @@ describe("WaitlistJoinView", () => {
       expect(screen.getByText(/Joining.../i)).toBeDefined();
     });
 
-    resolveJoin({ position: 1, estimatedWaitMinutes: 15 });
+    await act(async () => {
+      resolveJoin({ position: 1, estimatedWaitMinutes: 15 });
+      await pendingJoin;
+    });
   });
 
   describe("future-date Notify Me slot alert flow (#12877)", () => {

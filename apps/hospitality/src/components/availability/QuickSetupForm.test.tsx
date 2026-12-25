@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { axe } from "vitest-axe";
 vi.mock("../../hooks/useTables.js", () => ({
   useTables: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
@@ -92,7 +92,7 @@ describe("QuickSetupForm per-service days", () => {
     // Every service has its own days, so the shared field no longer asks for them.
     expect(screen.getByText("Every service has its own days.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save and open bookings" }));
-    await vi.waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     const saved = onSave.mock.calls[0]![0];
     expect(saved.services.map((s) => s.days)).toEqual([
       [1, 2, 3, 4, 5],
@@ -204,7 +204,7 @@ describe("QuickSetupForm different hours on some days", () => {
     // Last seating stayed linked to the close until edited: 45 minutes before 12:00 AM.
 
     fireEvent.click(screen.getByRole("button", { name: "Save and open bookings" }));
-    await vi.waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     const saved = onSave.mock.calls[0]![0];
     expect(saved.services[0]?.blocks).toMatchObject([
       { days: [5, 6], closes: "00:00", lastSeating: "23:15" },

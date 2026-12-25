@@ -1,7 +1,7 @@
 import { createElement, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { describe, it, expect, vi } from "vitest";
 import { I18nextProvider } from "react-i18next";
 import { localeRuntime } from "../i18n/runtime.js";
@@ -57,7 +57,9 @@ describe("useRefreshingChatStream", () => {
     );
 
     vi.unstubAllGlobals();
-    await localeRuntime.i18n.changeLanguage("en-US");
+    await act(async () => {
+      await localeRuntime.i18n.changeLanguage("en-US");
+    });
   });
 });
 

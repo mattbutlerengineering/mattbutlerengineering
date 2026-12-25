@@ -547,11 +547,16 @@ describe("useTimelineData", () => {
       await waitFor(() => expect(result.current.isLoading).toBe(false));
       mockTablesList.mockRejectedValue(new Error("Tables down"));
 
-      await expect(
-        act(async () => {
+      let caught: unknown;
+      await act(async () => {
+        try {
           await result.current.refetch();
-        })
-      ).rejects.toThrow("Tables down");
+        } catch (err) {
+          caught = err;
+        }
+      });
+      expect(caught).toBeInstanceOf(Error);
+      expect((caught as Error).message).toBe("Tables down");
       await waitFor(() => expect(result.current.fetchError?.message).toBe("Tables down"));
     });
   });

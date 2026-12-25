@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { FOCUSABLE_SELECTOR } from "@mattbutlerengineering/rialto/hooks";
 import { NewReservationDialog } from "./NewReservationDialog.js";
 import { ApiClientError } from "@mbe/api-client";
@@ -474,7 +474,9 @@ describe("NewReservationDialog", () => {
     });
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
 
-    resolvePromise!(undefined);
+    await act(async () => {
+      resolvePromise!(undefined);
+    });
   });
 
   describe("returning guest lookup", () => {

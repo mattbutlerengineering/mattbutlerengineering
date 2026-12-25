@@ -1,11 +1,11 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { IconSwap } from "./IconSwap";
 import { PREFERS_REDUCED_MOTION, setMatchingMedia, stubMatchMedia } from "../test/match-media";
 
 stubMatchMedia([]);
 
 describe("IconSwap", () => {
-  afterEach(() => setMatchingMedia([]));
+  afterEach(() => act(() => setMatchingMedia([])));
 
   it("renders active icon, swaps cleanly when stateKey changes, and handles rapid toggling", async () => {
     const { rerender } = render(
