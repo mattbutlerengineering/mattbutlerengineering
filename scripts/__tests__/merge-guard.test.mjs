@@ -35,6 +35,19 @@ describe("decideMerge", () => {
     }
   );
 
+  it("refuses a PR held with needs-review, however green (#13854)", () => {
+    const d = decideMerge({
+      gate: GREEN,
+      labels: ["tier:trivial", "needs-review"],
+      headSha: SHA,
+      gateSha: SHA,
+      agentAuthored: true,
+      verdict: "pass",
+    });
+    expect(d.allow).toBe(false);
+    expect(d.reason).toContain("needs-review");
+  });
+
   it("refuses when no tier:* label is present", () => {
     const d = decideMerge({ gate: GREEN, labels: ["has-pr"], headSha: SHA, gateSha: SHA });
     expect(d.allow).toBe(false);
@@ -73,6 +86,45 @@ describe("evaluateMergeGuard", () => {
   it("allows a green rollup with a tier label", async () => {
     const rollup = [{ name: "CI Gate", status: "COMPLETED", conclusion: "SUCCESS" }];
     expect((await evaluateMergeGuard("1", view(rollup, ["tier:trivial"]))).allow).toBe(true);
+  });
+
+  it("refuses a green PR that carries the needs-review hold (#13854)", async () => {
+    const rollup = [{ name: "CI Gate", status: "COMPLETED", conclusion: "SUCCESS" }];
+    const d = await evaluateMergeGuard("1", view(rollup, ["tier:trivial", "needs-review"]));
+    expect(d.allow).toBe(false);
+    expect(d.reason).toContain("needs-review");
+  });
+
+  // #13857: a hold on a linked issue holds the PR too (/ship-pr, implement-queue).
+  const linked = (fetchIssueLabels, body = "Closes #42") => {
+    const rollup = [{ name: "CI Gate", status: "COMPLETED", conclusion: "SUCCESS" }];
+    const deps = view(rollup, ["tier:trivial"]);
+    const viewPr = () => ({ ...deps.viewPr(), body });
+    return evaluateMergeGuard("1", { ...deps, viewPr, fetchIssueLabels });
+  };
+
+  it("refuses when an issue the PR closes is held with needs-review", async () => {
+    const d = await linked((n) => (n === 42 ? ["needs-review"] : []));
+    expect(d.allow).toBe(false);
+    expect(d.reason).toContain("#42");
+  });
+
+  // GitHub closes #42 here, so a comment marker in the body must not hide it.
+  it("still holds when an unclosed comment marker precedes the reference", async () => {
+    const d = await linked(() => ["needs-review"], "Skips `<!--` markers.\n\nCloses #42");
+    expect(d.allow).toBe(false);
+  });
+
+  it("allows when the closed issue is not held", async () => {
+    expect((await linked(() => ["area:infra"])).allow).toBe(true);
+  });
+
+  it("does not allow a merge when the closed issue's labels cannot be read", async () => {
+    await expect(
+      linked(() => {
+        throw new Error("HTTP 500");
+      })
+    ).rejects.toThrow("HTTP 500");
   });
 
   it("refuses an empty rollup as gate-missing", async () => {

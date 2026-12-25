@@ -6,7 +6,8 @@
  *
  * Five PRs were merged without `CI Gate` on 2026-11-28 and the merging session
  * could not be identified, so every in-repo merge path now asks this guard
- * first. It refuses unless:
+ * first. It refuses a PR held by `needs-review`, on itself or on an issue it
+ * closes (the Owner hold, #13854, #13857). Otherwise it refuses unless:
  *   - `CI Gate` is `green` on the PR's CURRENT head SHA, per
  *     `classifyCiGateStatus()` (`gate-missing`, `gate-unattributed`, `failed`,
  *     `pending` and `unknown` all refuse), and
@@ -29,8 +30,13 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { evaluatePr, fetchHeadShaCheckRuns, isGraphqlBlocked } from "./ci-gate-status.mjs";
-import { isFastPathDiff, makePrReaders } from "./fast-path-decision.mjs";
-import { makeCiRootCauseReaders, readCiRootCause } from "./lib/ci-root-cause-evidence.mjs";
+import { isFastPathDiff, makePrReaders, NEEDS_REVIEW_LABEL } from "./fast-path-decision.mjs";
+import {
+  holdCandidateNumbers,
+  labelsOf,
+  makeCiRootCauseReaders,
+  readCiRootCause,
+} from "./lib/ci-root-cause-evidence.mjs";
 import { findReviewVerdict, isAgentAuthoredPr } from "./lib/merge-review-evidence.mjs";
 import { TIER_LABEL_PREFIX } from "./merge-queue-eligibility.mjs";
 
@@ -106,6 +112,10 @@ export function decideMerge({
   behindBy,
   sharedInvariantFiles,
 } = {}) {
+  const labelNames = Array.isArray(labels) ? labels : [];
+  if (labelNames.includes(NEEDS_REVIEW_LABEL)) {
+    return { allow: false, reason: `PR is held: it carries the \`${NEEDS_REVIEW_LABEL}\` label` };
+  }
   const state = gate?.state ?? "unknown";
   if (state !== "green") {
     return { allow: false, reason: `CI Gate is ${state}: ${gate?.reason ?? "no classification"}` };
@@ -116,9 +126,7 @@ export function decideMerge({
       reason: `CI Gate was not read on the head being merged (head ${headSha ?? "unknown"}, gate ${gateSha ?? "unknown"})`,
     };
   }
-  const classified = (Array.isArray(labels) ? labels : []).some((l) =>
-    l.startsWith(TIER_LABEL_PREFIX)
-  );
+  const classified = labelNames.some((l) => l.startsWith(TIER_LABEL_PREFIX));
   if (!classified) {
     return { allow: false, reason: "no tier:* label — tier-classifier has not run" };
   }
@@ -174,6 +182,15 @@ export async function evaluateMergeGuard(prNumber, deps, options = {}) {
   };
   const gated = decideMerge(input);
   if (!gated.allow) return gated;
+  const held = holdCandidateNumbers(view.body).find((n) =>
+    labelsOf(n, deps).includes(NEEDS_REVIEW_LABEL)
+  );
+  if (held !== undefined) {
+    return {
+      allow: false,
+      reason: `PR is held: linked issue #${held} carries the \`${NEEDS_REVIEW_LABEL}\` label`,
+    };
+  }
   const rootCause = readCiRootCause(view, prNumber, deps);
   if (!rootCause.ok) return { allow: false, reason: rootCause.reason };
   let filesValue;
