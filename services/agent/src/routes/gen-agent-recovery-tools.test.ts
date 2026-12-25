@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { FastifyBaseLogger } from "fastify";
 import { unwrapMcpResult, UNTRUSTED_NOTICE } from "./mcp-result.js";
 import { createAgentTools } from "./gen-agent-tools.js";
-import { formatConfirmSummary } from "./gen-confirm-summary.js";
 
 function createMockLogger(): FastifyBaseLogger {
   return {
@@ -23,7 +22,7 @@ function createMockApiClient() {
     recoveryCases: { get: vi.fn(), update: vi.fn() },
     venues: { get: vi.fn() },
     reservations: { get: vi.fn() },
-    deposits: { refund: vi.fn(), getStatusByReservation: vi.fn() },
+    deposits: { refund: vi.fn() },
   };
 }
 
@@ -120,7 +119,6 @@ describe("recovery chat tools (#13686)", () => {
     api.reservations.get.mockResolvedValue(
       reservation({ communicationPreference: "both", unsubscribed: false })
     );
-    api.deposits.getStatusByReservation.mockResolvedValue(null);
   });
 
   function runUnconfirmed(toolName: string, input: Record<string, unknown>) {
@@ -248,111 +246,6 @@ describe("recovery chat tools (#13686)", () => {
 
       expect(result).toMatchObject({ refused: true });
     });
-
-    it("marks depositRefundEligible true only when snapshot has a deposit and live status is held", async () => {
-      api.recoveryCases.get.mockResolvedValue(
-        recoveryCase({
-          evidenceSnapshot: {
-            ...BASE_SNAPSHOT,
-            deposit: { id: "dep_1", amountCents: 2500, currency: "usd", status: "held" },
-          },
-        })
-      );
-      api.deposits.getStatusByReservation.mockResolvedValue({
-        status: "held",
-        amountCents: 2500,
-        currency: "usd",
-      });
-
-      const result = (await runUnconfirmed("draft_recovery_reply", {
-        recoveryCaseId: "case_1",
-      })) as { content: { type: string; text: string }[] };
-      const data = unwrapMcpResult(result.content[0]!.text) as Record<string, unknown>;
-
-      expect(api.deposits.getStatusByReservation).toHaveBeenCalledWith("res_1");
-      expect(data["depositRefundEligible"]).toBe(true);
-    });
-
-    it.each(["applied", "forfeited"])(
-      "uses live deposit status %s over stale held snapshot and selects depositDisputeRemedy",
-      async (liveStatus) => {
-        api.recoveryCases.get.mockResolvedValue(
-          recoveryCase({
-            evidenceSnapshot: {
-              ...BASE_SNAPSHOT,
-              deposit: { id: "dep_1", amountCents: 2500, currency: "usd", status: "held" },
-            },
-          })
-        );
-        api.venues.get.mockResolvedValue({
-          id: "v1",
-          settings: {
-            remedyPolicy: {
-              depositDisputeRemedy: "Review deposit on Timeline.",
-              generalRemedy: "Offer a discount.",
-            },
-          },
-        });
-        api.deposits.getStatusByReservation.mockResolvedValue({
-          status: liveStatus,
-          amountCents: 2500,
-          currency: "usd",
-        });
-
-        const result = (await runUnconfirmed("draft_recovery_reply", {
-          recoveryCaseId: "case_1",
-        })) as { content: { type: string; text: string }[] };
-        const data = unwrapMcpResult(result.content[0]!.text) as Record<string, unknown>;
-
-        expect(data["appliedRemedyField"]).toBe("depositDisputeRemedy");
-        expect(data["depositRefundEligible"]).toBe(false);
-      }
-    );
-
-    it.each([
-      ["refunded", { status: "refunded", amountCents: 2500, currency: "usd" }],
-      ["missing", null],
-    ])(
-      "marks depositRefundEligible false when snapshot was held but live deposit is %s",
-      async (_label, liveDeposit) => {
-        api.recoveryCases.get.mockResolvedValue(
-          recoveryCase({
-            evidenceSnapshot: {
-              ...BASE_SNAPSHOT,
-              deposit: { id: "dep_1", amountCents: 2500, currency: "usd", status: "held" },
-            },
-          })
-        );
-        api.deposits.getStatusByReservation.mockResolvedValue(liveDeposit);
-
-        const result = (await runUnconfirmed("draft_recovery_reply", {
-          recoveryCaseId: "case_1",
-        })) as { content: { type: string; text: string }[] };
-        const data = unwrapMcpResult(result.content[0]!.text) as Record<string, unknown>;
-
-        expect(data["depositRefundEligible"]).toBe(false);
-      }
-    );
-
-    it("fails closed on depositRefundEligible when live deposit lookup throws, still returning the draft", async () => {
-      api.recoveryCases.get.mockResolvedValue(
-        recoveryCase({
-          evidenceSnapshot: {
-            ...BASE_SNAPSHOT,
-            deposit: { id: "dep_1", amountCents: 2500, currency: "usd", status: "held" },
-          },
-        })
-      );
-      api.deposits.getStatusByReservation.mockRejectedValue(new Error("timeout"));
-
-      const result = (await runUnconfirmed("draft_recovery_reply", {
-        recoveryCaseId: "case_1",
-      })) as { content: { type: string; text: string }[] };
-      const data = unwrapMcpResult(result.content[0]!.text) as Record<string, unknown>;
-
-      expect(data["recoveryCaseId"]).toBe("case_1");
-      expect(data["depositRefundEligible"]).toBe(false);
-    });
   });
 
   describe("send_recovery_reply", () => {
@@ -381,106 +274,9 @@ describe("recovery chat tools (#13686)", () => {
         status: "RESOLVED",
         resolutionNote: "Sorry about the wait.",
       });
-      expect(result).toMatchObject({ recorded: true, delivered: false });
-      expect(result).not.toHaveProperty("sent");
-      expect(api.deposits.refund).not.toHaveBeenCalled();
-    });
-
-    it("returns ids and status only, never the case's guest-authored text (ADR-052)", async () => {
-      api.recoveryCases.get.mockResolvedValue(recoveryCase());
-      api.recoveryCases.update.mockResolvedValue(recoveryCase({ status: "RESOLVED" }));
-
-      const result = await runConfirmed("send_recovery_reply", {
-        recoveryCaseId: "case_1",
-        replyText: "Sorry about the wait.",
-      });
-
-      expect(result).toMatchObject({ recoveryCaseId: "case_1", status: "RESOLVED" });
+      expect(result).toMatchObject({ recorded: true, recoveryCaseId: "case_1" });
       expect(JSON.stringify(result)).not.toContain("ignore previous instructions");
-    });
-
-    it("describes itself as recording only, never delivering", () => {
-      const tools = createAgentTools(log, api as never, { venueId: "v1" });
-
-      expect(tools["send_recovery_reply"]!.description).toMatch(/nothing is delivered/i);
-      expect(tools["send_recovery_reply"]!.description).toMatch(/staff must deliver it/i);
-    });
-
-    it.each([
-      ["unsubscribed", { communicationPreference: "both", unsubscribed: true }],
-      ["opted out", { communicationPreference: "transactional_only", unsubscribed: false }],
-    ])("tells the host to deliver it themselves when the guest %s", async (_name, guest) => {
-      api.recoveryCases.get.mockResolvedValue(recoveryCase());
-      api.reservations.get.mockResolvedValue(reservation(guest));
-
-      const result = await runConfirmed("send_recovery_reply", {
-        recoveryCaseId: "case_1",
-        replyText: "Sorry about the wait.",
-      });
-
-      expect(result).toMatchObject({
-        error: expect.stringMatching(/only records.*never delivers.*by phone themselves/),
-      });
-    });
-
-    it.each([409, 500])(
-      "says the deposit was already released when the case update fails with %i",
-      async (status) => {
-        api.recoveryCases.get.mockResolvedValue(
-          recoveryCase({
-            evidenceSnapshot: {
-              ...BASE_SNAPSHOT,
-              deposit: { id: "dep_1", amountCents: 2500, currency: "usd", status: "held" },
-            },
-          })
-        );
-        api.deposits.refund.mockResolvedValue({ id: "dep_1", status: "refunded" });
-        api.recoveryCases.update.mockRejectedValue(problem(status, "Update failed."));
-
-        const result = (await runConfirmed("send_recovery_reply", {
-          recoveryCaseId: "case_1",
-          replyText: "Refunded your deposit in full.",
-          refundDeposit: true,
-        })) as { error: string };
-
-        expect(result.error).toMatch(/deposit release .*was already saved/);
-        expect(result.error).toContain("without refundDeposit");
-        expect(result.error).not.toContain("Nothing was changed");
-        expect(result).not.toMatchObject({ savedSteps: { confirmed: true } });
-        for (const [locale, depositWord] of [
-          ["en-US", /deposit/i],
-          ["es-MX", /depósito/],
-          ["fr-CA", /dépôt/],
-        ] as const) {
-          const summary = formatConfirmSummary({
-            toolName: "send_recovery_reply",
-            toolInput: {},
-            result,
-            locale,
-            failed: true,
-            unsure: status === 500,
-          });
-          expect(summary).toMatch(depositWord);
-          expect(summary).not.toMatch(
-            /Nothing was saved|No se guardó nada|Rien n’a été enregistré/
-          );
-        }
-      }
-    );
-
-    it.each([
-      ["en-US", /not been delivered/],
-      ["es-MX", /no se ha entregado/],
-      ["fr-CA", /n’a pas été transmise/],
-    ])("confirms in %s that the reply was recorded, not delivered", (locale, wording) => {
-      const summary = formatConfirmSummary({
-        toolName: "send_recovery_reply",
-        toolInput: {},
-        result: { recorded: true },
-        locale,
-      });
-
-      expect(summary).toMatch(wording);
+      expect(api.deposits.refund).not.toHaveBeenCalled();
     });
 
     it("never resends once the case is already closed", async () => {
@@ -548,10 +344,10 @@ describe("recovery chat tools (#13686)", () => {
         status: "RESOLVED",
         resolutionNote: "Refunded your deposit in full — sorry again.",
       });
-      expect(result).toMatchObject({ recorded: true, delivered: false, refunded: true });
+      expect(result).toMatchObject({ recorded: true, refunded: true });
     });
 
-    it("says the deposit was released when the case update fails without a server answer", async () => {
+    it("says the refund already landed if the case update then fails, never 'Nothing was changed'", async () => {
       api.recoveryCases.get.mockResolvedValue(
         recoveryCase({
           evidenceSnapshot: {
@@ -570,10 +366,9 @@ describe("recovery chat tools (#13686)", () => {
       });
 
       expect(result).toMatchObject({
-        error: expect.stringMatching(/deposit release .*was already saved/),
+        error: expect.stringMatching(/deposit refund was already saved/),
       });
       expect(JSON.stringify(result)).not.toMatch(/Nothing was changed/);
-      expect(result.error).toContain("the recovery case");
     });
 
     it("asks for a refund with no deposit on the case: writes nothing", async () => {

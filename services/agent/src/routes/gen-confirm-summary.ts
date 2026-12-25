@@ -77,8 +77,7 @@ const SAVED_MESSAGES: Readonly<
     seat_reservation: "Reservation seated.",
     mark_no_show: "Reservation marked as no-show.",
     approve_autopilot_move: "Suggested move applied.",
-    send_recovery_reply:
-      "Recovery reply recorded on the case. It has not been delivered: send it to the guest yourself.",
+    send_recovery_reply: "Recovery reply recorded.",
   },
   "es-MX": {
     create_reservation: "Reservación creada.",
@@ -117,8 +116,7 @@ const SAVED_MESSAGES: Readonly<
     seat_reservation: "Reservación sentada.",
     mark_no_show: "Reservación marcada como no presentado.",
     approve_autopilot_move: "Cambio sugerido aplicado.",
-    send_recovery_reply:
-      "Respuesta de recuperación registrada en el caso. Aún no se ha entregado: envíala tú al huésped.",
+    send_recovery_reply: "Respuesta de recuperación registrada.",
   },
   "fr-CA": {
     create_reservation: "Réservation créée.",
@@ -157,8 +155,7 @@ const SAVED_MESSAGES: Readonly<
     seat_reservation: "Réservation installée.",
     mark_no_show: "Réservation marquée comme absence.",
     approve_autopilot_move: "Déplacement suggéré appliqué.",
-    send_recovery_reply:
-      "Réponse de récupération enregistrée au dossier. Elle n’a pas été transmise : envoyez-la vous-même au client.",
+    send_recovery_reply: "Réponse de récupération enregistrée.",
   },
 };
 
@@ -172,21 +169,6 @@ const FAILED_MESSAGES: Readonly<Record<ConfirmSummaryLocale, string>> = {
   "en-US": "Couldn't complete that change. Nothing was saved.",
   "es-MX": "No se pudo completar ese cambio. No se guardó nada.",
   "fr-CA": "Impossible d’effectuer cette modification. Rien n’a été enregistré.",
-};
-
-/**
- * How send_recovery_reply names its saved first step. A failure carrying it, refused or
- * unsure, happened after the deposit was released: never say "nothing was saved".
- */
-export const DEPOSIT_RELEASE_SAVED = "The deposit release (retry without refundDeposit)";
-
-/** What the host reads for such a failure. */
-const DEPOSIT_RELEASED_MESSAGES: Readonly<Record<ConfirmSummaryLocale, string>> = {
-  "en-US": "The deposit was released, but the reply may not be recorded. Check the recovery case.",
-  "es-MX":
-    "El depósito se liberó, pero es posible que la respuesta no se haya registrado. Revisa el caso.",
-  "fr-CA":
-    "Le dépôt a été libéré, mais la réponse n’est peut-être pas enregistrée. Vérifiez le dossier.",
 };
 
 const UNSURE_MESSAGES: Readonly<Record<ConfirmSummaryLocale, string>> = {
@@ -228,9 +210,6 @@ export function formatConfirmSummary({
   const lang = resolveConfirmLocale(locale);
 
   if (failed) {
-    if (stringProp(result, "error")?.includes(DEPOSIT_RELEASE_SAVED)) {
-      return DEPOSIT_RELEASED_MESSAGES[lang];
-    }
     if (unsure) return UNSURE_MESSAGES[lang];
     const errorDetail = stringProp(result, "error");
     if (lang === "en-US" && errorDetail) return errorDetail;
