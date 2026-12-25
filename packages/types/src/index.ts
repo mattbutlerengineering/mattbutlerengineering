@@ -105,6 +105,35 @@ export type {
   LapsingGuest,
 } from "./guest.js";
 
+// Guest agent token types (Link Once Guest MCP, #13689)
+export {
+  GUEST_AGENT_TOKEN_PREFIX,
+  GUEST_AGENT_TOKEN_MAX_ACTIVE,
+  GUEST_AGENT_TOKEN_MAX_EXPIRY_DAYS,
+  GUEST_AGENT_TOKEN_MAX_PARTY_SIZE,
+  GUEST_AGENT_TOKEN_MAX_DEPOSIT_CENTS,
+  GUEST_AGENT_TOKEN_LABEL_MAX_LENGTH,
+  GUEST_AGENT_AUDIT_TOOL_MAX_LENGTH,
+  GuestAgentMandateSchema,
+  CreateGuestAgentTokenRequestSchema,
+  GuestAgentTokenSchema,
+  MintedGuestAgentTokenSchema,
+  GuestAgentVerifyFailureReasonSchema,
+  GuestAgentMandateActionSchema,
+  GuestAgentMandateViolationReasonSchema,
+  GuestAgentAuditEntrySchema,
+} from "./guest-agent-token.js";
+export type {
+  GuestAgentMandate,
+  CreateGuestAgentTokenRequest,
+  GuestAgentToken,
+  MintedGuestAgentToken,
+  GuestAgentVerifyFailureReason,
+  GuestAgentMandateAction,
+  GuestAgentMandateViolationReason,
+  GuestAgentAuditEntry,
+} from "./guest-agent-token.js";
+
 // Waitlist types
 export type {
   WaitlistJoinRequest,
