@@ -49,6 +49,7 @@ import { pickBookingDate } from "./booking-date.js";
 import { memoizeBy, typedValueMasker } from "./fixtures/locale-sweep-cache.js";
 import { hasReadableLiteral, matcherFor } from "./fixtures/locale-sweep-readable.js";
 import { toolbarProblems } from "./fixtures/toolbar-checks.js";
+import { HIDDEN_GROUP_RECOGNITION } from "./fixtures/group-recognition-mock.js";
 
 // A third of the suite, so CI's shards would come out 241 and 115 tests if it
 // stayed whole (#8038). `e2e.yml` runs one worker per shard, but
@@ -354,15 +355,7 @@ async function mockPublicRoutes(page: Page): Promise<void> {
   // The group recognition card reads consent state on mount (#13703).
   await page.route("**/public/v1/reservations/manage/group-recognition", (route) =>
     route.request().method() === "GET"
-      ? route.fulfill(
-          ok({
-            available: false,
-            groupName: null,
-            consented: false,
-            consentedAt: null,
-            revokedAt: null,
-          })
-        )
+      ? route.fulfill(ok(HIDDEN_GROUP_RECOGNITION))
       : route.fallback()
   );
   // The AI assistant card lists connected guest agent tokens on mount (#13695).

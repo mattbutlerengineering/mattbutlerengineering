@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { GroupGuestConsentStatusSchema } from "@mbe/types/schemas";
+import { HIDDEN_GROUP_RECOGNITION } from "./group-recognition-mock.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = resolve(__dirname, "../..");
@@ -73,49 +74,6 @@ function requireSingle<T extends ts.Node>(matches: T[], description: string): T 
   return matches[0]!;
 }
 
-function extractVisualMock(): unknown {
-  const source = parseSource("e2e/visual.spec.ts", ts.ScriptKind.TS);
-  const entry = requireSingle(
-    collectNodes(
-      source,
-      (node) =>
-        ts.isArrayLiteralExpression(node) &&
-        node.elements.length === 2 &&
-        ts.isRegularExpressionLiteral(node.elements[0]!) &&
-        node.elements[0]!.text.includes("manage\\/group-recognition")
-    ) as ts.ArrayLiteralExpression[],
-    "visual.spec.ts group-recognition route tuple"
-  );
-  return evalLiteral(entry.elements[1]!);
-}
-
-function extractLocaleSweepMock(): unknown {
-  const source = parseSource("e2e/locale-sweep.spec.ts", ts.ScriptKind.TS);
-  const routeCall = requireSingle(
-    collectNodes(
-      source,
-      (node) =>
-        ts.isCallExpression(node) &&
-        node.arguments.length >= 2 &&
-        ts.isStringLiteral(node.arguments[0]!) &&
-        node.arguments[0]!.text.includes("/public/v1/reservations/manage/group-recognition")
-    ) as ts.CallExpression[],
-    "locale-sweep.spec.ts group-recognition page.route call"
-  );
-  const okCall = requireSingle(
-    collectNodes(
-      routeCall.arguments[1]!,
-      (node) =>
-        ts.isCallExpression(node) &&
-        ts.isIdentifier(node.expression) &&
-        node.expression.text === "ok" &&
-        node.arguments.length === 1
-    ) as ts.CallExpression[],
-    "locale-sweep.spec.ts ok(...) call"
-  );
-  return evalLiteral(okCall.arguments[0]!);
-}
-
 function extractLocalizationTestMock(): unknown {
   const source = parseSource("src/i18n/guest-booking-localization.test.tsx", ts.ScriptKind.TSX);
   const prop = requireSingle(
@@ -167,8 +125,7 @@ describe("group-recognition mock bodies match GroupGuestConsentStatusSchema", ()
   });
 
   it.each([
-    ["e2e/visual.spec.ts", extractVisualMock],
-    ["e2e/locale-sweep.spec.ts", extractLocaleSweepMock],
+    ["e2e/fixtures/group-recognition-mock.ts", () => HIDDEN_GROUP_RECOGNITION],
     ["src/i18n/guest-booking-localization.test.tsx", extractLocalizationTestMock],
   ])("%s matches the exact schema shape and stays hidden", (_file, extract) => {
     const raw = extract();
@@ -180,4 +137,16 @@ describe("group-recognition mock bodies match GroupGuestConsentStatusSchema", ()
     );
     expect(parsed).toEqual(EXPECTED_HIDDEN_STATUS);
   });
+
+  // #13859: spec files are excluded from turbo's test inputs, so the shared
+  // module is the hashed source of truth for the visual and locale-sweep mocks.
+  it.each(["e2e/visual.spec.ts", "e2e/locale-sweep.spec.ts"])(
+    "%s imports HIDDEN_GROUP_RECOGNITION instead of inlining a mock body",
+    (relativePath) => {
+      const src = readFileSync(resolve(APP_ROOT, relativePath), "utf8");
+      expect(src).toContain(
+        'import { HIDDEN_GROUP_RECOGNITION } from "./fixtures/group-recognition-mock.js";'
+      );
+    }
+  );
 });
