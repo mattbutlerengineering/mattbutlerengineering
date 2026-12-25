@@ -92,6 +92,9 @@ vi.mock("../components/settings/GuestBotSettingsCard.js", () => ({
 vi.mock("../components/settings/TimeUpgradeModeCard.js", () => ({
   TimeUpgradeModeCard: () => <div data-testid="time-upgrade-settings-card" />,
 }));
+vi.mock("../components/settings/VenueGroupSettingsCard.js", () => ({
+  VenueGroupSettingsCard: () => <div data-testid="venue-group-settings-card" />,
+}));
 
 vi.mock("../components/PageHeader", () => ({
   PageHeader: ({ title, description }: { title: string; description?: string }) => (
@@ -369,6 +372,13 @@ describe("SettingsPage", () => {
     renderPage();
     await waitFor(() => {
       expect(screen.getByTestId("team-roles-card")).toBeDefined();
+    });
+  });
+
+  it("renders the Venue group settings card after loading (#13698)", async () => {
+    renderPage();
+    await waitFor(() => {
+      expect(screen.getByTestId("venue-group-settings-card")).toBeDefined();
     });
   });
 

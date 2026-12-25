@@ -23,6 +23,7 @@ const groupParams = z.object({ id: z.string().describe("Unique venue group ident
 const groupBody = z.object({ data: VenueGroupSchema });
 
 const authRequired = problem("Authentication required");
+const forbidden = problem("Forbidden");
 const groupNotFound = problem("Venue group not found");
 
 export const venueGroupEndpoints = {
@@ -35,6 +36,7 @@ export const venueGroupEndpoints = {
         description: "Successful response with paginated venue group list",
         body: paginatedResponseSchema(VenueGroupSchema),
       },
+      401: authRequired,
       500: problem("Internal server error"),
     },
   }),
@@ -44,6 +46,8 @@ export const venueGroupEndpoints = {
     params: groupParams,
     responses: {
       200: { description: "Venue group found", body: groupBody },
+      401: authRequired,
+      403: forbidden,
       404: groupNotFound,
     },
   }),
@@ -55,6 +59,7 @@ export const venueGroupEndpoints = {
       201: { description: "Venue group created successfully", body: groupBody },
       400: problem("Invalid request body or slug already exists"),
       401: authRequired,
+      403: forbidden,
     },
   }),
   update: defineEndpoint({
@@ -64,7 +69,9 @@ export const venueGroupEndpoints = {
     body: UpdateVenueGroupBodySchema,
     responses: {
       200: { description: "Venue group updated successfully", body: groupBody },
+      400: problem("Invalid request body"),
       401: authRequired,
+      403: forbidden,
       404: groupNotFound,
     },
   }),
@@ -75,6 +82,7 @@ export const venueGroupEndpoints = {
     responses: {
       204: { description: "Venue group deleted successfully", body: null },
       401: authRequired,
+      403: forbidden,
       404: groupNotFound,
       409: problem("Venue group has venues and cannot be deleted"),
     },
