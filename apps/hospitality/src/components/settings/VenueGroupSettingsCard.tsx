@@ -1,0 +1,525 @@
+import { useState, useMemo } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Divider,
+  Input,
+  Select,
+  Skeleton,
+  SkeletonGroup,
+  Stack,
+  Text,
+  Toggle,
+  useToast,
+} from "@mattbutlerengineering/rialto";
+import {
+  VENUE_GROUP_OVERFLOW_WINDOW_DEFAULT,
+  VENUE_GROUP_OVERFLOW_WINDOW_MAX,
+  VENUE_GROUP_OVERFLOW_WINDOW_MIN,
+  VenueGroupSettingsSchema,
+  type VenueGroup,
+  type VenueGroupSettings,
+} from "@mbe/types";
+import { useVenue } from "../../contexts/VenueContext.js";
+import { useUpdateVenue } from "../../hooks/useVenues.js";
+import { useVenueTeam } from "../../hooks/useVenueTeam.js";
+import {
+  useCreateVenueGroup,
+  useUpdateVenueGroup,
+  useVenueGroups,
+} from "../../hooks/useVenueGroups.js";
+import { describeApiError } from "../../lib/describe-api-error.js";
+import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
+import styles from "./VenueGroupSettingsCard.module.css";
+
+function toSlug(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function readGroupSettings(group: VenueGroup | null): VenueGroupSettings {
+  const parsed = VenueGroupSettingsSchema.safeParse(group?.settings ?? {});
+  if (parsed.success) return parsed.data;
+  const raw = group?.settings ?? {};
+  const overflowWindow =
+    typeof raw.overflowWindowMinutes === "number" &&
+    Number.isInteger(raw.overflowWindowMinutes) &&
+    raw.overflowWindowMinutes >= VENUE_GROUP_OVERFLOW_WINDOW_MIN &&
+    raw.overflowWindowMinutes <= VENUE_GROUP_OVERFLOW_WINDOW_MAX
+      ? raw.overflowWindowMinutes
+      : VENUE_GROUP_OVERFLOW_WINDOW_DEFAULT;
+  return {
+    crossVenueOverflowEnabled: raw.crossVenueOverflowEnabled === true,
+    overflowWindowMinutes: overflowWindow,
+    crossVenueRecognitionEnabled: raw.crossVenueRecognitionEnabled === true,
+  };
+}
+
+/**
+ * Multi-venue group management card (#13698).
+ * Single-venue operators without a group see a clean collapsed optional section.
+ * Owners can create groups, link/unlink owned venues, and edit settings;
+ * managers can edit non-destructive settings; hosts do not see this card.
+ */
+export function VenueGroupSettingsCard() {
+  const { t } = useTranslation();
+  const { toast } = useToast();
+  const { venues, selectedVenue, selectedVenueId, isMultiVenue } = useVenue();
+  const team = useVenueTeam({ venueId: selectedVenueId });
+  const isManager = team.data?.viewerRole === "manager";
+  const isOwner = team.data?.viewerCanChangeOwners === true;
+
+  const groupsQuery = useVenueGroups({ enabled: Boolean(selectedVenueId && isManager) });
+  const createGroupMutation = useCreateVenueGroup();
+  const updateGroupMutation = useUpdateVenueGroup();
+  const updateVenueMutation = useUpdateVenue();
+
+  const groups = useMemo<VenueGroup[]>(() => groupsQuery.data ?? [], [groupsQuery.data]);
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
+  const [isExpanded, setIsExpanded] = useState(false);
+
+  const activeGroup = useMemo<VenueGroup | null>(() => {
+    if (selectedGroupId) {
+      const chosen = groups.find((g) => g.id === selectedGroupId);
+      if (chosen) return chosen;
+    }
+    if (selectedVenue?.venueGroupId) {
+      const linked = groups.find((g) => g.id === selectedVenue.venueGroupId);
+      if (linked) return linked;
+      if (selectedVenue.venueGroup) return selectedVenue.venueGroup;
+    }
+    return groups[0] ?? null;
+  }, [groups, selectedGroupId, selectedVenue]);
+
+  const [newName, setNewName] = useState("");
+  const [newSlug, setNewSlug] = useState("");
+  const [slugEdited, setSlugEdited] = useState(false);
+
+  const [draftState, setDraftState] = useState<{
+    groupId: string;
+    crossVenueOverflowEnabled: boolean;
+    overflowWindowInput: string;
+    crossVenueRecognitionEnabled: boolean;
+  } | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [windowErrorState, setWindowErrorState] = useState<{
+    groupId: string;
+    message: string;
+  } | null>(null);
+  const [linkingVenueId, setLinkingVenueId] = useState<string | null>(null);
+
+  const baseSettings = readGroupSettings(activeGroup);
+  const activeDraft =
+    activeGroup && draftState?.groupId === activeGroup.id
+      ? draftState
+      : {
+          groupId: activeGroup?.id ?? "",
+          crossVenueOverflowEnabled: baseSettings.crossVenueOverflowEnabled,
+          overflowWindowInput: String(baseSettings.overflowWindowMinutes),
+          crossVenueRecognitionEnabled: baseSettings.crossVenueRecognitionEnabled,
+        };
+  const windowError =
+    activeGroup && windowErrorState?.groupId === activeGroup.id ? windowErrorState.message : null;
+
+  const updateDraft = (
+    patch: Partial<{
+      crossVenueOverflowEnabled: boolean;
+      overflowWindowInput: string;
+      crossVenueRecognitionEnabled: boolean;
+    }>
+  ) => {
+    if (!activeGroup) return;
+    setDraftState({
+      ...activeDraft,
+      groupId: activeGroup.id,
+      ...patch,
+    });
+  };
+
+  if (!selectedVenueId || !isManager) return null;
+
+  if (groupsQuery.isLoading) {
+    return (
+      <Card title={t("settings.venueGroup.title")} data-testid="venue-group-settings-card">
+        <SkeletonGroup>
+          <Skeleton variant="card" width="100%" height={90} />
+        </SkeletonGroup>
+      </Card>
+    );
+  }
+
+  if (groupsQuery.error) {
+    const failure = describeApiError(groupsQuery.error);
+    return (
+      <Card title={t("settings.venueGroup.title")} data-testid="venue-group-settings-card">
+        <ErrorRetryBanner
+          title={t("settings.venueGroup.loadError")}
+          error={failure.detail}
+          details={failure.raw}
+          onRetry={() => void groupsQuery.refetch()}
+        />
+      </Card>
+    );
+  }
+
+  const shouldShowCollapsed = !isMultiVenue && !activeGroup && !isExpanded;
+  if (shouldShowCollapsed) {
+    return (
+      <Card title={t("settings.venueGroup.title")} data-testid="venue-group-settings-card">
+        <Stack gap="sm">
+          <Text variant="caption" color="secondary">
+            {t("settings.venueGroup.singleVenueHint")}
+          </Text>
+          {isOwner && (
+            <div className={styles.actionsRow}>
+              <Button
+                variant="secondary"
+                data-testid="venue-group-expand-button"
+                onClick={() => setIsExpanded(true)}
+              >
+                {t("settings.venueGroup.expandButton")}
+              </Button>
+            </div>
+          )}
+        </Stack>
+      </Card>
+    );
+  }
+
+  const isBusy =
+    createGroupMutation.isPending ||
+    updateGroupMutation.isPending ||
+    updateVenueMutation.isPending ||
+    linkingVenueId !== null;
+
+  const handleNameChange = (value: string) => {
+    setNewName(value);
+    if (!slugEdited) {
+      setNewSlug(toSlug(value));
+    }
+  };
+
+  const handleCreateGroup = async () => {
+    const trimmedName = newName.trim();
+    const trimmedSlug = toSlug(newSlug || newName);
+    if (!trimmedName || !trimmedSlug) {
+      setFormError(t("settings.venueGroup.nameSlugRequired"));
+      return;
+    }
+    setFormError(null);
+    try {
+      const created = await createGroupMutation.mutateAsync({
+        name: trimmedName,
+        slug: trimmedSlug,
+        settings: {
+          crossVenueOverflowEnabled: false,
+          overflowWindowMinutes: VENUE_GROUP_OVERFLOW_WINDOW_DEFAULT,
+          crossVenueRecognitionEnabled: false,
+        },
+      });
+      if (selectedVenue && !selectedVenue.venueGroupId) {
+        await updateVenueMutation.mutateAsync({
+          venueId: selectedVenue.id,
+          data: { venueGroupId: created.id },
+        });
+      }
+      setSelectedGroupId(created.id);
+      setNewName("");
+      setNewSlug("");
+      setSlugEdited(false);
+      toast({ title: t("settings.venueGroup.createdToast"), variant: "success" });
+    } catch (err) {
+      setFormError(describeApiError(err).detail);
+    }
+  };
+
+  const handleSaveSettings = async () => {
+    if (!activeGroup) return;
+    const trimmedWindow = activeDraft.overflowWindowInput.trim();
+    const parsedMinutes = Number(trimmedWindow);
+    const windowValid =
+      trimmedWindow !== "" &&
+      Number.isInteger(parsedMinutes) &&
+      parsedMinutes >= VENUE_GROUP_OVERFLOW_WINDOW_MIN &&
+      parsedMinutes <= VENUE_GROUP_OVERFLOW_WINDOW_MAX;
+
+    if (!windowValid) {
+      setWindowErrorState({
+        groupId: activeGroup.id,
+        message: t("settings.venueGroup.overflowWindowInvalid", {
+          min: VENUE_GROUP_OVERFLOW_WINDOW_MIN,
+          max: VENUE_GROUP_OVERFLOW_WINDOW_MAX,
+        }),
+      });
+      return;
+    }
+
+    setWindowErrorState(null);
+    setFormError(null);
+    try {
+      const mergedSettings = {
+        ...(activeGroup.settings ?? {}),
+        crossVenueOverflowEnabled: activeDraft.crossVenueOverflowEnabled,
+        overflowWindowMinutes: parsedMinutes,
+        crossVenueRecognitionEnabled: activeDraft.crossVenueRecognitionEnabled,
+      };
+      await updateGroupMutation.mutateAsync({
+        id: activeGroup.id,
+        data: { settings: mergedSettings },
+      });
+      setDraftState(null);
+      toast({ title: t("settings.venueGroup.savedToast"), variant: "success" });
+    } catch (err) {
+      setFormError(describeApiError(err).detail);
+    }
+  };
+
+  const handleToggleVenueLink = async (venueId: string, venueName: string, isLinked: boolean) => {
+    if (!activeGroup || !isOwner) return;
+    setFormError(null);
+    setLinkingVenueId(venueId);
+    try {
+      await updateVenueMutation.mutateAsync({
+        venueId,
+        data: { venueGroupId: isLinked ? null : activeGroup.id },
+      });
+      toast({
+        title: t(
+          isLinked ? "settings.venueGroup.unlinkedToast" : "settings.venueGroup.linkedToast",
+          { name: venueName }
+        ),
+        variant: "success",
+      });
+    } catch (err) {
+      setFormError(describeApiError(err).detail);
+    } finally {
+      setLinkingVenueId(null);
+    }
+  };
+
+  const groupOptions = groups.map((g) => ({ value: g.id, label: g.name }));
+
+  return (
+    <Card title={t("settings.venueGroup.title")} data-testid="venue-group-settings-card">
+      <Stack gap="md">
+        <div className={styles.headerRow}>
+          <Text variant="caption" color="secondary">
+            {t("settings.venueGroup.description")}
+          </Text>
+          {!isMultiVenue && !activeGroup && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsExpanded(false)}
+              disabled={isBusy}
+            >
+              {t("settings.venueGroup.collapseButton")}
+            </Button>
+          )}
+        </div>
+
+        {formError && (
+          <Alert variant="error" title={t("alertTitle.saveFailed")}>
+            {formError}
+          </Alert>
+        )}
+
+        {groups.length > 1 && activeGroup && (
+          <Select
+            label={t("settings.venueGroup.selectGroupLabel")}
+            options={groupOptions}
+            value={activeGroup.id}
+            onChange={(value) => setSelectedGroupId(value)}
+            disabled={isBusy}
+          />
+        )}
+
+        {activeGroup ? (
+          <Stack gap="md">
+            <div className={styles.headerRow}>
+              <Text variant="body" color="primary">
+                {activeGroup.name}
+              </Text>
+              <Badge variant="accent" data-testid="venue-group-active-badge">
+                {t("settings.venueGroup.activeGroupBadge")}
+              </Badge>
+            </div>
+
+            <div className={styles.toggleBlock}>
+              <Toggle
+                label={t("settings.venueGroup.overflowLabel")}
+                checked={activeDraft.crossVenueOverflowEnabled}
+                onCheckedChange={(checked) => updateDraft({ crossVenueOverflowEnabled: checked })}
+                disabled={isBusy}
+              />
+              <Text variant="caption" color="secondary" className={styles.toggleHint}>
+                {t("settings.venueGroup.overflowHint")}
+              </Text>
+            </div>
+
+            <div className={styles.numberWrap}>
+              <Input
+                type="number"
+                label={t("settings.venueGroup.overflowWindowLabel")}
+                min={VENUE_GROUP_OVERFLOW_WINDOW_MIN}
+                max={VENUE_GROUP_OVERFLOW_WINDOW_MAX}
+                step={1}
+                value={activeDraft.overflowWindowInput}
+                onChange={(e) => {
+                  updateDraft({ overflowWindowInput: e.target.value });
+                  if (windowError) setWindowErrorState(null);
+                }}
+                error={Boolean(windowError)}
+                hint={
+                  windowError ??
+                  t("settings.venueGroup.overflowWindowHint", {
+                    min: VENUE_GROUP_OVERFLOW_WINDOW_MIN,
+                    max: VENUE_GROUP_OVERFLOW_WINDOW_MAX,
+                  })
+                }
+                disabled={isBusy}
+              />
+            </div>
+
+            <div className={styles.toggleBlock}>
+              <Toggle
+                label={t("settings.venueGroup.recognitionLabel")}
+                checked={activeDraft.crossVenueRecognitionEnabled}
+                onCheckedChange={(checked) =>
+                  updateDraft({ crossVenueRecognitionEnabled: checked })
+                }
+                disabled={isBusy}
+              />
+              <Text variant="caption" color="secondary" className={styles.toggleHint}>
+                {t("settings.venueGroup.recognitionHint")}
+              </Text>
+            </div>
+
+            <div className={styles.actionsRow}>
+              <Button
+                data-testid="venue-group-save-button"
+                onClick={() => void handleSaveSettings()}
+                isLoading={updateGroupMutation.isPending}
+                disabled={isBusy}
+              >
+                {t("settings.venueGroup.saveButton")}
+              </Button>
+            </div>
+
+            <Divider spacing="compact" />
+
+            <Stack gap="sm">
+              <Text variant="label" color="secondary">
+                {t("settings.venueGroup.linkedVenuesTitle")}
+              </Text>
+              <div className={styles.venueList}>
+                {venues.map((venue) => {
+                  const isLinked = venue.venueGroupId === activeGroup.id;
+                  const inOther = Boolean(venue.venueGroupId && !isLinked);
+                  return (
+                    <div
+                      key={venue.id}
+                      className={styles.venueRow}
+                      data-testid={`venue-group-venue-${venue.id}`}
+                    >
+                      <div className={styles.venueMeta}>
+                        <Text variant="body" color="primary">
+                          {venue.name}
+                        </Text>
+                        <Badge variant={isLinked ? "accent" : "neutral"} size="sm">
+                          {isLinked
+                            ? t("settings.venueGroup.activeGroupBadge")
+                            : inOther
+                              ? t("settings.venueGroup.inOtherGroup")
+                              : t("settings.venueGroup.unlinkedBadge")}
+                        </Badge>
+                      </div>
+                      {isOwner && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          data-testid={`venue-group-toggle-${venue.id}`}
+                          onClick={() => void handleToggleVenueLink(venue.id, venue.name, isLinked)}
+                          isLoading={linkingVenueId === venue.id}
+                          disabled={isBusy}
+                        >
+                          {isLinked
+                            ? t("settings.venueGroup.unlinkAction")
+                            : t("settings.venueGroup.linkAction")}
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              {!isOwner && (
+                <Text variant="caption" color="secondary">
+                  {t("settings.venueGroup.ownerOnlyLinkHint")}
+                </Text>
+              )}
+            </Stack>
+          </Stack>
+        ) : (
+          <Text variant="caption" color="secondary">
+            {t("settings.venueGroup.noGroupYet")}
+          </Text>
+        )}
+
+        {isOwner ? (
+          <>
+            <Divider spacing="compact" />
+            <Stack gap="sm">
+              <Text variant="label" color="secondary">
+                {t("settings.venueGroup.createSectionTitle")}
+              </Text>
+              <div className={styles.formGrid}>
+                <div className={styles.fieldGrow}>
+                  <Input
+                    label={t("settings.venueGroup.nameLabel")}
+                    placeholder={t("settings.venueGroup.namePlaceholder")}
+                    value={newName}
+                    onChange={(e) => handleNameChange(e.target.value)}
+                    disabled={isBusy}
+                  />
+                </div>
+                <div className={styles.fieldGrow}>
+                  <Input
+                    label={t("settings.venueGroup.slugLabel")}
+                    placeholder={t("settings.venueGroup.slugPlaceholder")}
+                    value={newSlug}
+                    onChange={(e) => {
+                      setSlugEdited(true);
+                      setNewSlug(e.target.value);
+                    }}
+                    disabled={isBusy}
+                  />
+                </div>
+                <Button
+                  variant="secondary"
+                  data-testid="venue-group-create-button"
+                  onClick={() => void handleCreateGroup()}
+                  isLoading={createGroupMutation.isPending}
+                  disabled={isBusy}
+                >
+                  {t("settings.venueGroup.createButton")}
+                </Button>
+              </div>
+            </Stack>
+          </>
+        ) : (
+          !activeGroup && (
+            <Text variant="caption" color="secondary">
+              {t("settings.venueGroup.ownerOnlyLinkHint")}
+            </Text>
+          )
+        )}
+      </Stack>
+    </Card>
+  );
+}

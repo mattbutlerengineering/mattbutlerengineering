@@ -5,6 +5,7 @@ import type {
   ClosureRefundPayload,
   JobContext,
   JobHandlerMap,
+  PostVisitFeedbackPayload,
   ReminderPayload,
   SlotAlertExpiryPayload,
   TimeUpgradeNoticePayload,
@@ -18,9 +19,12 @@ import type {
   ReminderOptions,
 } from "../notifications/index.js";
 import type { CommunicationPreference, Reservation, Venue } from "@mbe/types";
+import type { PrismaClient } from "../generated/prisma/index.js";
 import { ClosureRefundPermanentError } from "./closure-refund.js";
-import { resolveChannel } from "./contact-policy.js";
+import { canContact, resolveChannel } from "./contact-policy.js";
 import { createClosureNoticeHandler, type ClosureNoticeDeps } from "./closure-notice.js";
+import { formatVisitDateInTimezone, type PostVisitNotifier } from "./post-visit-notifier.js";
+import { PostgresJobWorker } from "./postgres-job-worker.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 
 const LIVE_REMINDER_STATUSES: ReadonlySet<Reservation["status"]> = new Set([
@@ -71,6 +75,8 @@ export interface ReservationJobHandlerDeps {
   ): Promise<void>;
   /** CLOSURE_NOTICE delivery; the job type is registered only when given. */
   closureNotice?: ClosureNoticeDeps;
+  /** POST_VISIT_FEEDBACK delivery; the job type is registered only when given (#13682). */
+  postVisitNotifier?: PostVisitNotifier;
   /** Logs the WAITLIST_EXPIRY legacy-payload fallback (see handleWaitlistExpiryJob below). */
   logger: JobWorkerLogger;
   /** Settles one closure outcome's deposit (closure-refund.ts). Absent = CLOSURE_REFUND is unhandled. */
@@ -210,7 +216,60 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
     });
   }
 
-  const { handleTimeWaitlistExpiry, handleSlotAlertExpiry, handleTimeUpgradeNotice } = deps;
+  const {
+    handleTimeWaitlistExpiry,
+    handleSlotAlertExpiry,
+    handleTimeUpgradeNotice,
+    postVisitNotifier,
+  } = deps;
+  async function handlePostVisitFeedbackJob(payload: PostVisitFeedbackPayload): Promise<void> {
+    if (!postVisitNotifier) return;
+    return runWithVenueContext(payload.venueId, async () => {
+      const reservation = await deps.getReservation(payload.reservationId);
+      // Re-check status at execution time: reverted, cancelled, or missing bookings never send.
+      if (!reservation || reservation.status !== "COMPLETED") return;
+
+      // Walk-in or missing email: skip cleanly without throwing or retrying.
+      if (!reservation.guestEmail?.trim()) return;
+
+      const venue = await deps.getVenue(payload.venueId);
+      if (!venue) return;
+
+      const settings = (venue.settings ?? {}) as Record<string, unknown>;
+      const venuePostVisitEmailEnabled = Boolean(settings.postVisitEmailEnabled);
+      if (!venuePostVisitEmailEnabled) return;
+
+      const communicationPreference =
+        (reservation.guest?.communicationPreference as CommunicationPreference | null) ?? null;
+      const unsubscribed = Boolean(reservation.guest?.unsubscribed);
+      if (!canContact({ unsubscribed, communicationPreference }, "marketing")) return;
+
+      const visitDate = formatVisitDateInTimezone(
+        reservation.startTime,
+        venue.ianaTimezone,
+        reservation.date
+      );
+      const rawFeedbackUrl = settings.feedbackUrl;
+      const feedbackUrl =
+        typeof rawFeedbackUrl === "string" && rawFeedbackUrl.trim() ? rawFeedbackUrl : null;
+
+      await postVisitNotifier.sendPostVisitEmail({
+        reservationId: reservation.id,
+        guestId: reservation.guestId ?? null,
+        guestEmail: reservation.guestEmail,
+        guestFirstName: reservation.guestName?.split(" ")[0] ?? null,
+        unsubscribed,
+        communicationPreference,
+        venueName: venue.name,
+        venueSlug: venue.slug ?? null,
+        originHost: reservation.originHost ?? null,
+        venuePostVisitEmailEnabled,
+        visitDate,
+        feedbackUrl,
+      });
+    });
+  }
+
   async function handleTimeWaitlistExpiryJob(payload: TimeWaitlistExpiryPayload): Promise<void> {
     if (!handleTimeWaitlistExpiry) return;
     return runWithVenueContext(payload.venueId, () => handleTimeWaitlistExpiry(payload));
@@ -235,6 +294,7 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
     [JOB_TYPES.BOOKING_REMINDER]: deliverReminder,
     [JOB_TYPES.DAY_OF_REMINDER]: deliverReminder,
     [JOB_TYPES.WAITLIST_EXPIRY]: handleWaitlistExpiryJob,
+    ...(postVisitNotifier ? { [JOB_TYPES.POST_VISIT_FEEDBACK]: handlePostVisitFeedbackJob } : {}),
     ...(handleTimeWaitlistExpiry
       ? { [JOB_TYPES.TIME_WAITLIST_EXPIRY]: handleTimeWaitlistExpiryJob }
       : {}),
@@ -249,28 +309,67 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
   };
 }
 
-export interface ReservationJobWorkerConfig {
-  redisUrl: string;
-  handlers: JobHandlerMap;
-  queueName?: string;
-}
+export type ReservationJobWorkerConfig =
+  | {
+      redisUrl: string;
+      handlers: JobHandlerMap;
+      queueName?: string;
+    }
+  | {
+      redisUrl: null;
+      prisma: PrismaClient;
+      handlers: JobHandlerMap;
+      workerId?: string;
+      pollIntervalMs?: number;
+      batchSize?: number;
+      leaseMs?: number;
+    };
 
 export interface ReservationJobRuntime {
   /** Constructs and starts the in-process worker (begins consuming jobs). */
   start(log: FastifyBaseLogger): void;
-  /** Gracefully closes the worker and its Redis connection. */
+  /** Gracefully stops the worker (awaits any in-flight Postgres poll tick or closes Redis). */
   stop(): Promise<void>;
 }
 
 /**
- * Wraps the jobs module's JobWorker with a start/stop lifecycle so worker
- * construction (which opens the Redis consumer) is deferred out of buildApp,
- * keeping app construction side-effect-free. Mirrors createLapsedGuestMonitor's
+ * Wraps either BullMQ `JobWorker` (when `redisUrl` is configured) or
+ * `PostgresJobWorker` (when `redisUrl` is null, #13681) with a start/stop
+ * lifecycle so worker construction is deferred out of buildApp, keeping app
+ * construction side-effect-free. Mirrors createLapsedGuestMonitor's
  * onReady/onClose wiring.
  */
 export function createReservationJobWorker(
   config: ReservationJobWorkerConfig
 ): ReservationJobRuntime {
+  if (config.redisUrl === null) {
+    let worker: PostgresJobWorker | null = null;
+
+    return {
+      start(log: FastifyBaseLogger): void {
+        if (worker) return;
+        worker = new PostgresJobWorker({
+          prisma: config.prisma,
+          handlers: config.handlers,
+          logger: log,
+          ...(config.workerId !== undefined ? { workerId: config.workerId } : {}),
+          ...(config.pollIntervalMs !== undefined ? { pollIntervalMs: config.pollIntervalMs } : {}),
+          ...(config.batchSize !== undefined ? { batchSize: config.batchSize } : {}),
+          ...(config.leaseMs !== undefined ? { leaseMs: config.leaseMs } : {}),
+        });
+        worker.start();
+        log.info("reservations postgres job worker started");
+      },
+
+      async stop(): Promise<void> {
+        if (!worker) return;
+        const active = worker;
+        await active.stop();
+        if (worker === active) worker = null;
+      },
+    };
+  }
+
   let worker: JobWorker | null = null;
 
   return {
@@ -287,8 +386,9 @@ export function createReservationJobWorker(
 
     async stop(): Promise<void> {
       if (!worker) return;
-      await worker.close();
-      worker = null;
+      const active = worker;
+      await active.close();
+      if (worker === active) worker = null;
     },
   };
 }

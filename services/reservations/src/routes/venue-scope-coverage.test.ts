@@ -42,6 +42,7 @@ const UNSCOPED_ROUTES: Readonly<Record<string, UnscopedReason>> = {
   // Not venue-addressed by design (architecture.md § Call-site fit, "Not migrated").
   "GET /api/v1/floor-plans": "cross-venue fan-out",
   "GET /api/v1/venues": "cross-venue fan-out",
+  "GET /api/v1/venue-groups/:groupId/tonight": "cross-venue fan-out",
   "POST /api/v1/venues": "venue-create",
   "GET /api/v1/venues/groups": "venue-group (no RLS)",
   "POST /api/v1/venues/groups": "venue-group (no RLS)",
@@ -201,6 +202,7 @@ describe("venue-scope coverage (no database)", () => {
       "PUT /api/v1/waitlist/:id/expire": "entity:waitlist_entry/member",
       "GET /api/v1/briefing": "query.venueId/member",
       "GET /api/v1/reservations/metrics/daily": "query.venueId/member",
+      "GET /api/v1/reservations/metrics/jobs": "query.venueId/member",
       "POST /api/v1/floor-plans": "body.venueId/member",
       "GET /api/v1/floor-plans/:id": "entity:floor_plan/member",
       "GET /api/v1/floor-plans/venue/:venueId/active": "params.venueId/member",

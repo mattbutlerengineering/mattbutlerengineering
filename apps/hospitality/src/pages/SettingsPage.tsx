@@ -34,6 +34,7 @@ import { AgentAutonomyCard } from "../components/agent-autonomy/AgentAutonomyCar
 import { VenueKnowledgeCard } from "../components/settings/VenueKnowledgeCard.js";
 import { GuestBotSettingsCard } from "../components/settings/GuestBotSettingsCard.js";
 import { TimeUpgradeModeCard } from "../components/settings/TimeUpgradeModeCard.js";
+import { VenueGroupSettingsCard } from "../components/settings/VenueGroupSettingsCard.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { availabilityPath } from "../components/availability/availability-address.js";
 import styles from "./SettingsPage.module.css";
@@ -253,6 +254,7 @@ export function SettingsPage() {
                 <GuestTableChoiceCard />
                 <TimeUpgradeModeCard />
                 <GuestBotSettingsCard />
+                <VenueGroupSettingsCard />
 
                 {/* Team — Manager / Host roles and the Host emergency-close grant */}
                 <TeamRolesCard />

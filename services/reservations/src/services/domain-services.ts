@@ -6,6 +6,7 @@ import { closureImpactService } from "./closure-impact-v2.js";
 import type { ClosureNoticeService } from "./closure-notice-service.js";
 import type { ClosureCommandService, TonightCommandService } from "./closure-verbs.js";
 import { venueService, venueGroupService } from "./venue.js";
+import { venueGroupTonightService } from "./venue-group-tonight.js";
 import { tableService } from "./table.js";
 import { reservationService } from "./reservation.js";
 import { guestService } from "./guest.js";
@@ -24,6 +25,8 @@ import { venueTeamService } from "./venue-team.js";
 import { lostDemandService } from "./lost-demand.js";
 import { accessTokenService } from "./access-token.js";
 import { accessTokenAuditService } from "./access-token-audit.js";
+import { guestAgentTokenService } from "./guest-agent-token.js";
+import { guestFeedbackService } from "./guest-feedback.js";
 import { eventRequestService } from "./event-request.js";
 import { eventProposalService } from "./eventProposal.js";
 
@@ -61,6 +64,7 @@ export interface DomainServices {
   tonightCommandService: TonightCommandService;
   venueService: typeof venueService;
   venueGroupService: typeof venueGroupService;
+  venueGroupTonightService: typeof venueGroupTonightService;
   tableService: typeof tableService;
   reservationService: typeof reservationService;
   guestService: typeof guestService;
@@ -82,6 +86,8 @@ export interface DomainServices {
   lostDemandService: typeof lostDemandService;
   accessTokenService: typeof accessTokenService;
   accessTokenAuditService: typeof accessTokenAuditService;
+  guestAgentTokenService: typeof guestAgentTokenService;
+  guestFeedbackService: typeof guestFeedbackService;
   eventRequestService: typeof eventRequestService;
   eventProposalService: typeof eventProposalService;
 }
@@ -108,6 +114,7 @@ export const defaultDomainServices: Omit<DomainServices, BuiltInApp> = {
   closureImpactService,
   venueService,
   venueGroupService,
+  venueGroupTonightService,
   tableService,
   reservationService,
   guestService,
@@ -123,6 +130,8 @@ export const defaultDomainServices: Omit<DomainServices, BuiltInApp> = {
   lostDemandService,
   accessTokenService,
   accessTokenAuditService,
+  guestAgentTokenService,
+  guestFeedbackService,
   eventRequestService,
   eventProposalService,
 };

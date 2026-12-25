@@ -178,6 +178,54 @@ export function toPublicBookingExperiences(stored: unknown): BookingExperience[]
   return parsed.success ? parsed.data.filter((exp) => exp.active !== false) : [];
 }
 
+export const POST_VISIT_DELAY_HOURS_MIN = 1;
+export const POST_VISIT_DELAY_HOURS_MAX = 48;
+export const POST_VISIT_DELAY_HOURS_DEFAULT = 3;
+
+/** Hours to wait after a reservation is marked COMPLETED before sending post-visit feedback (#13682). */
+export const PostVisitDelayHoursSchema = z
+  .number()
+  .int()
+  .min(POST_VISIT_DELAY_HOURS_MIN)
+  .max(POST_VISIT_DELAY_HOURS_MAX);
+
+export const VENUE_GROUP_OVERFLOW_WINDOW_MIN = 5;
+export const VENUE_GROUP_OVERFLOW_WINDOW_MAX = 240;
+export const VENUE_GROUP_OVERFLOW_WINDOW_DEFAULT = 45;
+
+/**
+ * Structured settings stored on `VenueGroup.settings` for multi-venue
+ * coordination (#13698).
+ */
+export const VenueGroupSettingsSchema = z.object({
+  crossVenueOverflowEnabled: z.boolean().default(false),
+  overflowWindowMinutes: z
+    .number()
+    .int()
+    .min(VENUE_GROUP_OVERFLOW_WINDOW_MIN)
+    .max(VENUE_GROUP_OVERFLOW_WINDOW_MAX)
+    .default(VENUE_GROUP_OVERFLOW_WINDOW_DEFAULT),
+  crossVenueRecognitionEnabled: z.boolean().default(false),
+});
+
+export type VenueGroupSettings = z.infer<typeof VenueGroupSettingsSchema>;
+
+/**
+ * Write-side validation for `VenueGroup.settings`: enforces the known
+ * command-center fields while allowing sibling legacy/free-form keys via
+ * `looseObject`. Omits `.default()` so partial updates do not clobber stored values.
+ */
+export const VenueGroupSettingsWriteSchema = z.looseObject({
+  crossVenueOverflowEnabled: z.boolean().optional(),
+  overflowWindowMinutes: z
+    .number()
+    .int()
+    .min(VENUE_GROUP_OVERFLOW_WINDOW_MIN)
+    .max(VENUE_GROUP_OVERFLOW_WINDOW_MAX)
+    .optional(),
+  crossVenueRecognitionEnabled: z.boolean().optional(),
+});
+
 export const VenueGroupSchema = z.object({
   id: z.string(),
   name: z.string(),

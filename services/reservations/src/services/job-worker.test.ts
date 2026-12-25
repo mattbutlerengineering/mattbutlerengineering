@@ -77,6 +77,9 @@ import {
 } from "../jobs/index.js";
 import type { ReminderPayload, WaitlistExpiryPayload } from "../jobs/index.js";
 import { createReservationJobHandlers, createReservationJobWorker } from "./job-worker.js";
+import { PostgresJobWorker, type ScheduledJobRow } from "./postgres-job-worker.js";
+import type { PrismaClient } from "../generated/prisma/index.js";
+import type { ClosureNoticeDeps, NoticeOutcome } from "./closure-notice.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
 
 function makeReservation(overrides: Partial<Reservation> = {}): Reservation {
@@ -609,5 +612,549 @@ describe("SLOT_ALERT_EXPIRY handler (#12877)", () => {
       venueId: "venue_42",
     });
     expect(getCurrentVenueId()).toBeNull();
+  });
+});
+
+describe("PostgresJobWorker fallback — all 7 lifecycle handlers (#13681)", () => {
+  function createFakePostgresDb(initial: ScheduledJobRow[]) {
+    const rows = initial.map((r) => ({ ...r }));
+    const prisma = {
+      $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(tx),
+    };
+    const tx = {
+      $executeRaw: vi.fn().mockResolvedValue(0),
+      $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+      $queryRaw: vi.fn(async (strings: TemplateStringsArray, ...values: unknown[]) => {
+        const sql = strings.join("?");
+        if (sql.includes("app_claim_scheduled_jobs")) {
+          const [workerId, batchSize] = values as [string, number, number, Date];
+          const claimed: ScheduledJobRow[] = [];
+          for (const row of rows) {
+            if (claimed.length >= batchSize) break;
+            if (row.status === "PENDING") {
+              row.status = "PROCESSING";
+              row.lockedBy = workerId;
+              row.lockedAt = new Date();
+              row.attempts += 1;
+              claimed.push({ ...row });
+            }
+          }
+          return claimed;
+        }
+        return [];
+      }),
+      scheduledJob: {
+        updateMany: vi.fn(
+          async ({
+            where,
+            data,
+          }: {
+            where: { id: string; status?: string; lockedBy?: string };
+            data: Partial<ScheduledJobRow>;
+          }) => {
+            let count = 0;
+            for (const row of rows) {
+              if (
+                row.id === where.id &&
+                (!where.status || row.status === where.status) &&
+                (!where.lockedBy || row.lockedBy === where.lockedBy)
+              ) {
+                Object.assign(row, data);
+                count += 1;
+              }
+            }
+            return { count };
+          }
+        ),
+      },
+    };
+    return { prisma: prisma as unknown as PrismaClient, rows, tx };
+  }
+
+  function makeJobRow(
+    id: string,
+    jobType: string,
+    payload: unknown,
+    venueId = "venue_1"
+  ): ScheduledJobRow {
+    const now = new Date("2026-12-25T00:00:00.000Z");
+    return {
+      id,
+      venueId,
+      jobType,
+      jobKey: `${jobType}:${id}`,
+      payload,
+      runAt: now,
+      lockedAt: null,
+      lockedBy: null,
+      attempts: 0,
+      maxAttempts: 3,
+      status: "PENDING",
+      lastError: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+  }
+
+  function makeClosureNoticeDeps(): ClosureNoticeDeps {
+    const outcome: NoticeOutcome = {
+      outcomeId: "out_notice_1",
+      venueId: "venue_1",
+      reservationId: "res_1",
+      action: "cancel",
+      deliveries: {},
+      rebooked: false,
+      closureDate: "2026-12-26",
+      message: "Closed for repairs",
+      startTime: new Date("2026-12-26T19:00:00.000Z"),
+      partySize: 2,
+      guestName: "Jane",
+      guestEmail: "jane@example.com",
+      guestPhone: null,
+      preference: "email_only",
+      refund: null,
+      venueName: "The Oak Table",
+      timezone: "America/Los_Angeles",
+      originHost: null,
+      locale: "en-US",
+    };
+    return {
+      load: vi.fn().mockResolvedValue(outcome),
+      offers: vi.fn().mockResolvedValue([]),
+      manageUrl: vi.fn().mockReturnValue("https://example.com/manage/tok"),
+      record: vi.fn().mockResolvedValue(undefined),
+      sendEmail: vi.fn().mockResolvedValue(undefined),
+      sendSms: vi.fn().mockResolvedValue(undefined),
+      smsEnabled: false,
+      logger: { warn: vi.fn() },
+    };
+  }
+
+  it("registers and dispatches all 7 lifecycle handlers through PostgresJobWorker inside venue context", async () => {
+    const observedVenueIds: Array<{ jobType: string; venueId: string | null }> = [];
+    const baseDeps = makeDeps();
+    baseDeps.getReservation.mockImplementation(async (id: string) => {
+      observedVenueIds.push({ jobType: "reminder_lookup", venueId: getCurrentVenueId() });
+      return makeReservation({ id });
+    });
+    baseDeps.handleWaitlistExpiry.mockImplementation(async () => {
+      observedVenueIds.push({ jobType: JOB_TYPES.WAITLIST_EXPIRY, venueId: getCurrentVenueId() });
+    });
+    const handleTimeWaitlistExpiry = vi.fn().mockImplementation(async () => {
+      observedVenueIds.push({
+        jobType: JOB_TYPES.TIME_WAITLIST_EXPIRY,
+        venueId: getCurrentVenueId(),
+      });
+    });
+    const handleSlotAlertExpiry = vi.fn().mockImplementation(async () => {
+      observedVenueIds.push({
+        jobType: JOB_TYPES.SLOT_ALERT_EXPIRY,
+        venueId: getCurrentVenueId(),
+      });
+    });
+    const closureNotice = makeClosureNoticeDeps();
+    vi.mocked(closureNotice.load).mockImplementationOnce(async () => {
+      observedVenueIds.push({ jobType: JOB_TYPES.CLOSURE_NOTICE, venueId: getCurrentVenueId() });
+      return {
+        outcomeId: "out_notice_1",
+        venueId: "venue_1",
+        reservationId: "res_1",
+        action: "cancel",
+        deliveries: {},
+        rebooked: false,
+        closureDate: "2026-12-26",
+        message: "Closed for repairs",
+        startTime: new Date("2026-12-26T19:00:00.000Z"),
+        partySize: 2,
+        guestName: "Jane",
+        guestEmail: "jane@example.com",
+        guestPhone: null,
+        preference: "email_only",
+        refund: null,
+        venueName: "The Oak Table",
+        timezone: "America/Los_Angeles",
+        originHost: null,
+        locale: "en-US",
+      };
+    });
+    const runClosureRefund = vi.fn().mockImplementation(async () => {
+      observedVenueIds.push({ jobType: JOB_TYPES.CLOSURE_REFUND, venueId: getCurrentVenueId() });
+    });
+
+    const handlers = createReservationJobHandlers({
+      ...baseDeps,
+      handleTimeWaitlistExpiry,
+      handleSlotAlertExpiry,
+      closureNotice,
+      runClosureRefund,
+    });
+
+    expect(Object.keys(handlers)).toEqual(
+      expect.arrayContaining([
+        JOB_TYPES.BOOKING_REMINDER,
+        JOB_TYPES.DAY_OF_REMINDER,
+        JOB_TYPES.WAITLIST_EXPIRY,
+        JOB_TYPES.TIME_WAITLIST_EXPIRY,
+        JOB_TYPES.SLOT_ALERT_EXPIRY,
+        JOB_TYPES.CLOSURE_NOTICE,
+        JOB_TYPES.CLOSURE_REFUND,
+      ])
+    );
+
+    const { prisma, rows } = createFakePostgresDb([
+      makeJobRow("j1", JOB_TYPES.BOOKING_REMINDER, {
+        reservationId: "res_1",
+        venueId: "venue_1",
+      }),
+      makeJobRow("j2", JOB_TYPES.DAY_OF_REMINDER, {
+        reservationId: "res_1",
+        venueId: "venue_1",
+      }),
+      makeJobRow("j3", JOB_TYPES.WAITLIST_EXPIRY, {
+        waitlistEntryId: "wl_1",
+        venueId: "venue_1",
+      }),
+      makeJobRow("j4", JOB_TYPES.TIME_WAITLIST_EXPIRY, {
+        timeWaitlistEntryId: "twl_1",
+        venueId: "venue_1",
+      }),
+      makeJobRow("j5", JOB_TYPES.SLOT_ALERT_EXPIRY, {
+        alertId: "alert_1",
+        venueId: "venue_1",
+      }),
+      makeJobRow("j6", JOB_TYPES.CLOSURE_NOTICE, {
+        outcomeId: "out_notice_1",
+        venueId: "venue_1",
+        variant: "closure",
+      }),
+      makeJobRow("j7", JOB_TYPES.CLOSURE_REFUND, {
+        outcomeId: "out_refund_1",
+        venueId: "venue_1",
+      }),
+    ]);
+
+    const worker = createReservationJobWorker({
+      redisUrl: null,
+      prisma,
+      handlers,
+      pollIntervalMs: 60_000,
+      workerId: "pg-test-worker",
+    });
+
+    // Direct check via PostgresJobWorker.pollOnce as well as lifecycle start/stop.
+    const pgWorker = new PostgresJobWorker({
+      prisma,
+      handlers,
+      workerId: "pg-test-worker",
+      batchSize: 10,
+    });
+    const summary = await pgWorker.pollOnce();
+
+    expect(summary).toEqual({ claimed: 7, completed: 7, retried: 0, failed: 0 });
+    expect(rows.every((r) => r.status === "COMPLETED")).toBe(true);
+    expect(baseDeps.dispatcher.sendBookingReminder).toHaveBeenCalledTimes(2);
+    expect(baseDeps.handleWaitlistExpiry).toHaveBeenCalledWith({ waitlistEntryId: "wl_1" });
+    expect(handleTimeWaitlistExpiry).toHaveBeenCalledWith({
+      timeWaitlistEntryId: "twl_1",
+      venueId: "venue_1",
+    });
+    expect(handleSlotAlertExpiry).toHaveBeenCalledWith({
+      alertId: "alert_1",
+      venueId: "venue_1",
+    });
+    expect(closureNotice.sendEmail).toHaveBeenCalledOnce();
+    expect(closureNotice.record).toHaveBeenCalledOnce();
+    expect(runClosureRefund).toHaveBeenCalledWith(
+      { outcomeId: "out_refund_1", venueId: "venue_1" },
+      { isFinalAttempt: false }
+    );
+    expect(observedVenueIds.every((entry) => entry.venueId === "venue_1")).toBe(true);
+    expect(getCurrentVenueId()).toBeNull();
+
+    // BullMQ worker constructor must not have been used for the Postgres runtime.
+    const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as unknown as FastifyBaseLogger;
+    worker.start(log);
+    expect(bus.processor).toBeNull();
+    await worker.stop();
+  });
+
+  it("stops an idle or active Postgres poll cycle cleanly without leaking timers", async () => {
+    vi.useFakeTimers();
+    try {
+      let resolveClaim!: (rows: ScheduledJobRow[]) => void;
+      const claimPromise = new Promise<ScheduledJobRow[]>((resolve) => {
+        resolveClaim = resolve;
+      });
+      const prisma = {
+        $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
+          fn({
+            $executeRaw: vi.fn().mockResolvedValue(0),
+            $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+            $queryRaw: vi.fn(() => claimPromise),
+          }),
+      } as unknown as PrismaClient;
+
+      const runtime = createReservationJobWorker({
+        redisUrl: null,
+        prisma,
+        handlers: createReservationJobHandlers(makeDeps()),
+        pollIntervalMs: 5_000,
+      });
+      const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as unknown as FastifyBaseLogger;
+
+      runtime.start(log);
+      // Trigger the immediate scheduled poll tick so a claim is actively in flight.
+      await vi.advanceTimersByTimeAsync(0);
+
+      let stopped = false;
+      const stopPromise = runtime.stop().then(() => {
+        stopped = true;
+      });
+      await Promise.resolve();
+      expect(stopped).toBe(false);
+
+      // Finish the in-flight poll tick; stop() must resolve and leave zero pending timers.
+      resolveClaim([]);
+      await stopPromise;
+      expect(stopped).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+
+      // Calling stop() again is a safe no-op.
+      await runtime.stop();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("POST_VISIT_FEEDBACK handler (#13682)", () => {
+  const payload = { reservationId: "res_1", venueId: "venue_42" };
+
+  function makeFeedbackDeps(
+    overrides: {
+      reservation?: Reservation | null;
+      venue?: Venue | null;
+    } = {}
+  ) {
+    const postVisitNotifier = {
+      sendPostVisitEmail: vi.fn().mockResolvedValue(undefined),
+    };
+    const deps = makeDeps();
+    const observedVenueIds: Array<string | null> = [];
+    deps.getReservation.mockImplementation(async () => {
+      observedVenueIds.push(getCurrentVenueId());
+      return overrides.reservation !== undefined
+        ? overrides.reservation
+        : makeReservation({
+            id: "res_1",
+            venueId: "venue_42",
+            status: "COMPLETED",
+            date: "2026-12-25",
+            startTime: "2026-12-25T03:30:00.000Z",
+            guestName: "Jane Doe",
+            guestEmail: "jane@example.com",
+            guestId: "guest_1",
+            guest: {
+              visitCount: 2,
+              unsubscribed: false,
+              communicationPreference: "email_only",
+            } as Reservation["guest"],
+          });
+    });
+    deps.getVenue.mockImplementation(async () => {
+      observedVenueIds.push(getCurrentVenueId());
+      return overrides.venue !== undefined
+        ? overrides.venue
+        : ({
+            id: "venue_42",
+            name: "The Oak Table",
+            slug: "the-oak-table",
+            ianaTimezone: "America/Los_Angeles",
+            settings: {
+              postVisitEmailEnabled: true,
+              feedbackUrl: "https://example.com/feedback",
+            },
+          } as unknown as Venue);
+    });
+    return { deps, postVisitNotifier, observedVenueIds };
+  }
+
+  it("sends post-visit email inside venue context with visitDate formatted in venue ianaTimezone", async () => {
+    const { deps, postVisitNotifier, observedVenueIds } = makeFeedbackDeps();
+    const handlers = createReservationJobHandlers({ ...deps, postVisitNotifier });
+
+    await dispatchJob(handlers, {
+      name: JOB_TYPES.POST_VISIT_FEEDBACK,
+      data: payload,
+    });
+
+    expect(observedVenueIds).toEqual(["venue_42", "venue_42"]);
+    expect(getCurrentVenueId()).toBeNull();
+    // 2026-12-25T03:30:00.000Z is 2026-12-24 19:30 PST in America/Los_Angeles.
+    expect(postVisitNotifier.sendPostVisitEmail).toHaveBeenCalledWith({
+      reservationId: "res_1",
+      guestId: "guest_1",
+      guestEmail: "jane@example.com",
+      guestFirstName: "Jane",
+      unsubscribed: false,
+      communicationPreference: "email_only",
+      venueName: "The Oak Table",
+      venueSlug: "the-oak-table",
+      originHost: null,
+      venuePostVisitEmailEnabled: true,
+      visitDate: "2026-12-24",
+      feedbackUrl: "https://example.com/feedback",
+    });
+  });
+
+  it.each(["PENDING", "CONFIRMED", "CANCELLED", "NO_SHOW"] as const)(
+    "skips cleanly when reservation status is %s (no longer COMPLETED)",
+    async (status) => {
+      const { deps, postVisitNotifier } = makeFeedbackDeps({
+        reservation: makeReservation({ status, venueId: "venue_42" }),
+      });
+      const handlers = createReservationJobHandlers({ ...deps, postVisitNotifier });
+
+      await dispatchJob(handlers, {
+        name: JOB_TYPES.POST_VISIT_FEEDBACK,
+        data: payload,
+      });
+
+      expect(postVisitNotifier.sendPostVisitEmail).not.toHaveBeenCalled();
+      expect(deps.getVenue).not.toHaveBeenCalled();
+    }
+  );
+
+  it("skips cleanly when reservation is missing", async () => {
+    const { deps, postVisitNotifier } = makeFeedbackDeps({ reservation: null });
+    const handlers = createReservationJobHandlers({ ...deps, postVisitNotifier });
+
+    await dispatchJob(handlers, {
+      name: JOB_TYPES.POST_VISIT_FEEDBACK,
+      data: payload,
+    });
+
+    expect(postVisitNotifier.sendPostVisitEmail).not.toHaveBeenCalled();
+  });
+
+  it.each([null, "", "   "])(
+    "skips cleanly for walk-in / missing guestEmail (%j)",
+    async (guestEmail) => {
+      const { deps, postVisitNotifier } = makeFeedbackDeps({
+        reservation: makeReservation({
+          status: "COMPLETED",
+          venueId: "venue_42",
+          guestEmail,
+        }),
+      });
+      const handlers = createReservationJobHandlers({ ...deps, postVisitNotifier });
+
+      await dispatchJob(handlers, {
+        name: JOB_TYPES.POST_VISIT_FEEDBACK,
+        data: payload,
+      });
+
+      expect(postVisitNotifier.sendPostVisitEmail).not.toHaveBeenCalled();
+      expect(deps.getVenue).not.toHaveBeenCalled();
+    }
+  );
+
+  it("skips cleanly when venuePostVisitEmailEnabled is false", async () => {
+    const { deps, postVisitNotifier } = makeFeedbackDeps({
+      venue: {
+        id: "venue_42",
+        name: "The Oak Table",
+        ianaTimezone: "America/Los_Angeles",
+        settings: { postVisitEmailEnabled: false },
+      } as unknown as Venue,
+    });
+    const handlers = createReservationJobHandlers({ ...deps, postVisitNotifier });
+
+    await dispatchJob(handlers, {
+      name: JOB_TYPES.POST_VISIT_FEEDBACK,
+      data: payload,
+    });
+
+    expect(postVisitNotifier.sendPostVisitEmail).not.toHaveBeenCalled();
+  });
+
+  it("skips cleanly when guest is unsubscribed", async () => {
+    const { deps, postVisitNotifier } = makeFeedbackDeps({
+      reservation: makeReservation({
+        status: "COMPLETED",
+        venueId: "venue_42",
+        guest: {
+          visitCount: 2,
+          unsubscribed: true,
+          communicationPreference: "email_only",
+        } as Reservation["guest"],
+      }),
+    });
+    const handlers = createReservationJobHandlers({ ...deps, postVisitNotifier });
+
+    await dispatchJob(handlers, {
+      name: JOB_TYPES.POST_VISIT_FEEDBACK,
+      data: payload,
+    });
+
+    expect(postVisitNotifier.sendPostVisitEmail).not.toHaveBeenCalled();
+  });
+
+  it("skips cleanly when guest communicationPreference is transactional_only", async () => {
+    const { deps, postVisitNotifier } = makeFeedbackDeps({
+      reservation: makeReservation({
+        status: "COMPLETED",
+        venueId: "venue_42",
+        guest: {
+          visitCount: 2,
+          unsubscribed: false,
+          communicationPreference: "transactional_only",
+        } as Reservation["guest"],
+      }),
+    });
+    const handlers = createReservationJobHandlers({ ...deps, postVisitNotifier });
+
+    await dispatchJob(handlers, {
+      name: JOB_TYPES.POST_VISIT_FEEDBACK,
+      data: payload,
+    });
+
+    expect(postVisitNotifier.sendPostVisitEmail).not.toHaveBeenCalled();
+  });
+
+  it("passes null feedbackUrl when venue settings omit or blank feedbackUrl", async () => {
+    const { deps, postVisitNotifier } = makeFeedbackDeps({
+      venue: {
+        id: "venue_42",
+        name: "The Oak Table",
+        slug: "the-oak-table",
+        ianaTimezone: "Asia/Tokyo",
+        settings: { postVisitEmailEnabled: true, feedbackUrl: "   " },
+      } as unknown as Venue,
+    });
+    deps.getReservation.mockResolvedValueOnce(
+      makeReservation({
+        id: "res_1",
+        venueId: "venue_42",
+        status: "COMPLETED",
+        date: "2026-12-24",
+        startTime: "2026-12-24T16:30:00.000Z",
+      })
+    );
+    const handlers = createReservationJobHandlers({ ...deps, postVisitNotifier });
+
+    await dispatchJob(handlers, {
+      name: JOB_TYPES.POST_VISIT_FEEDBACK,
+      data: payload,
+    });
+
+    // 2026-12-24T16:30:00.000Z is 2026-12-25 01:30 JST in Asia/Tokyo.
+    expect(postVisitNotifier.sendPostVisitEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        visitDate: "2026-12-25",
+        feedbackUrl: null,
+      })
+    );
   });
 });

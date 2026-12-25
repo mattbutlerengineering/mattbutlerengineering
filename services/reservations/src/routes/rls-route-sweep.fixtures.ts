@@ -11,10 +11,12 @@ import {
   autopilotProposalsEndpoints,
   endOfServiceEndpoints,
   guestsEndpoints,
+  jobQueueHealthEndpoints,
   lostDemandEndpoints,
   FLOOR_PLANS_PREFIX,
   TABLE_COMBINATIONS_PREFIX,
   TIME_WAITLIST_PREFIX,
+  VENUE_GROUP_TONIGHT_PREFIX,
 } from "@mbe/types";
 
 /**
@@ -656,6 +658,15 @@ const notRlsFixtures: Record<string, RouteFixture> = {
     expectDenied(
       await asAdmin(ctx, { method: "DELETE", url: "/api/v1/venues/groups/does-not-exist" }),
       "delete group (404)"
+    );
+  }),
+  "GET /api/v1/venue-groups/:groupId/tonight": ok(async (ctx) => {
+    expectDenied(
+      await asMember(ctx, {
+        method: "GET",
+        url: `${VENUE_GROUP_TONIGHT_PREFIX}/does-not-exist/tonight`,
+      }),
+      "group tonight (403 when caller has no venues in group)"
     );
   }),
 
@@ -2458,6 +2469,7 @@ const bookingMetricsFixtures: Record<string, RouteFixture> = {
     "/api/v1/reservations/metrics/daily",
     "&date=2026-10-01"
   ),
+  "GET /api/v1/reservations/metrics/jobs": okScopedByQuery(jobQueueHealthEndpoints.get.path),
   "GET /api/v1/reservations/metrics/end-of-service": okScopedByQuery(
     endOfServiceEndpoints.get.path,
     "&date=2026-10-01"

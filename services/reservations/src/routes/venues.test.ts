@@ -14,6 +14,9 @@ vi.mock("../services/venue.js", async () => ({
   ).VenueBootstrapForbiddenError,
   VenueCapReachedError: (await vi.importActual<typeof VenueServiceModule>("../services/venue.js"))
     .VenueCapReachedError,
+  VenueGroupHasVenuesError: (
+    await vi.importActual<typeof VenueServiceModule>("../services/venue.js")
+  ).VenueGroupHasVenuesError,
   MAX_VENUES_PER_ACCOUNT: 10,
   venueService: {
     list: vi.fn(),
@@ -136,6 +139,7 @@ import {
   venueGroupService,
   VenueBootstrapForbiddenError,
   VenueCapReachedError,
+  VenueGroupHasVenuesError,
 } from "../services/venue.js";
 import { VENUE_CREATE_RATE_LIMIT } from "./venues.js";
 import { tableStatusService } from "../services/table-status.js";
@@ -685,19 +689,6 @@ describe("Venue Routes", () => {
       expect(badPatch.json()).toMatchInlineSnapshot(`
         {
           "detail": "Validation failed: 'settings' must be object",
-          "details": {
-            "validation": [
-              {
-                "instancePath": "/settings",
-                "keyword": "type",
-                "message": "must be object",
-                "params": {
-                  "type": "object",
-                },
-                "schemaPath": "#/properties/settings/type",
-              },
-            ],
-          },
           "instance": "/api/v1/venues/groups/group-9",
           "status": 400,
           "title": "Bad Request",
@@ -2596,5 +2587,467 @@ describe("Venue Routes — venue authorization pins (ADR-020)", () => {
 
     expect(response.statusCode).toBe(204);
     expect(venueService.delete).toHaveBeenCalledWith("venue-1");
+  });
+});
+
+describe("Venue Routes — VenueGroup settings schema, authorization & safe delete (#13698)", () => {
+  let app: FastifyInstance;
+  const originalEnv = process.env;
+  let currentMemberships: Record<string, VenueRole | null> = {};
+
+  const GROUPS_URL = `${VENUES_PATH}/groups`;
+  const ownedGroup = {
+    ...mockVenueGroup,
+    id: "group-owned",
+    name: "Owned Group",
+    slug: "owned-group",
+    settings: {
+      crossVenueOverflowEnabled: true,
+      overflowWindowMinutes: 45,
+      crossVenueRecognitionEnabled: false,
+    },
+  };
+  const otherGroup = {
+    ...mockVenueGroup,
+    id: "group-other",
+    name: "Other Group",
+    slug: "other-group",
+  };
+  const venueA = {
+    ...mockVenue,
+    id: "venue-a",
+    venueGroupId: "group-owned",
+    venueGroup: ownedGroup,
+  };
+  const venueB = {
+    ...mockVenue,
+    id: "venue-b",
+    name: "Venue B",
+    slug: "venue-b",
+    venueGroupId: null,
+    venueGroup: undefined,
+  };
+  const otherVenue = {
+    ...mockVenue,
+    id: "venue-other",
+    venueGroupId: "group-other",
+    venueGroup: otherGroup,
+  };
+
+  function asUser(sub = "auth0|op-1", permissions: string[] = []) {
+    vi.mocked(jwtVerify).mockResolvedValue({
+      payload: { ...mockJWTPayload, sub, permissions },
+      protectedHeader: { alg: "RS256" },
+    } as never);
+  }
+
+  beforeAll(async () => {
+    process.env = {
+      ...originalEnv,
+      AUTH_AUTHORITY: "https://test.auth0.com",
+      AUTH_AUDIENCE: "https://api.example.com",
+    };
+    app = await buildApp({
+      logger: false,
+      venueMembershipLookup: async (_sub, venueId) => currentMemberships[venueId] != null,
+      venueRoleLookup: async (_sub, venueId) => currentMemberships[venueId] ?? null,
+    });
+    await app.ready();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    process.env = originalEnv;
+  });
+
+  beforeEach(() => {
+    currentMemberships = {};
+    vi.mocked(jwtVerify).mockReset();
+    vi.mocked(resolveVenueId).mockImplementation(async (id) => id);
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("rejects negative, zero, over-max, and non-integer overflowWindowMinutes with 400 on create and update", async () => {
+    asUser("auth0|owner", []);
+    currentMemberships = { "venue-a": "owner" };
+    vi.mocked(venueService.listForMember).mockResolvedValue({
+      data: [venueA],
+      pagination: { page: 1, limit: 100, total: 1, totalPages: 1, hasNext: false, hasPrev: false },
+    });
+
+    for (const bad of [-5, 0, 4, 241, 45.5]) {
+      const createRes = await app.inject({
+        method: "POST",
+        url: GROUPS_URL,
+        headers: { authorization: "Bearer t" },
+        payload: {
+          name: "Bad Window Group",
+          slug: "bad-window",
+          settings: { overflowWindowMinutes: bad },
+        },
+      });
+      expect(createRes.statusCode).toBe(400);
+
+      const patchRes = await app.inject({
+        method: "PATCH",
+        url: `${GROUPS_URL}/group-owned`,
+        headers: { authorization: "Bearer t" },
+        payload: { settings: { overflowWindowMinutes: bad } },
+      });
+      expect(patchRes.statusCode).toBe(400);
+    }
+
+    expect(venueGroupService.create).not.toHaveBeenCalled();
+    expect(venueGroupService.update).not.toHaveBeenCalled();
+  });
+
+  it("allows an owner to create, read, update, and safely delete their venue group", async () => {
+    asUser("auth0|owner", []);
+    currentMemberships = { "venue-a": "owner" };
+    vi.mocked(venueService.listForMember).mockResolvedValue({
+      data: [venueA],
+      pagination: { page: 1, limit: 100, total: 1, totalPages: 1, hasNext: false, hasPrev: false },
+    });
+    vi.mocked(venueGroupService.create).mockResolvedValueOnce(ownedGroup);
+    vi.mocked(venueGroupService.getById).mockResolvedValueOnce(ownedGroup);
+    vi.mocked(venueGroupService.update).mockResolvedValueOnce({
+      ...ownedGroup,
+      name: "Renamed Group",
+    });
+
+    const listRes = await app.inject({
+      method: "GET",
+      url: GROUPS_URL,
+      headers: { authorization: "Bearer t" },
+    });
+    expect(listRes.statusCode).toBe(200);
+    expect(listRes.json().data).toEqual([ownedGroup]);
+    expect(venueGroupService.list).not.toHaveBeenCalled();
+
+    const getRes = await app.inject({
+      method: "GET",
+      url: `${GROUPS_URL}/group-owned`,
+      headers: { authorization: "Bearer t" },
+    });
+    expect(getRes.statusCode).toBe(200);
+
+    const createRes = await app.inject({
+      method: "POST",
+      url: GROUPS_URL,
+      headers: { authorization: "Bearer t" },
+      payload: {
+        name: "Owned Group",
+        slug: "owned-group",
+        settings: {
+          crossVenueOverflowEnabled: true,
+          overflowWindowMinutes: 45,
+          crossVenueRecognitionEnabled: false,
+        },
+      },
+    });
+    expect(createRes.statusCode).toBe(201);
+
+    const patchRes = await app.inject({
+      method: "PATCH",
+      url: `${GROUPS_URL}/group-owned`,
+      headers: { authorization: "Bearer t" },
+      payload: { name: "Renamed Group", settings: { overflowWindowMinutes: 60 } },
+    });
+    expect(patchRes.statusCode).toBe(200);
+  });
+
+  it("allows managers to update non-destructive settings but blocks renaming or deleting", async () => {
+    asUser("auth0|manager", []);
+    currentMemberships = { "venue-a": "manager" };
+    vi.mocked(venueService.listForMember).mockResolvedValue({
+      data: [venueA],
+      pagination: { page: 1, limit: 100, total: 1, totalPages: 1, hasNext: false, hasPrev: false },
+    });
+    vi.mocked(venueGroupService.update).mockResolvedValueOnce(ownedGroup);
+
+    const settingsRes = await app.inject({
+      method: "PATCH",
+      url: `${GROUPS_URL}/group-owned`,
+      headers: { authorization: "Bearer t" },
+      payload: { settings: { crossVenueRecognitionEnabled: true } },
+    });
+    expect(settingsRes.statusCode).toBe(200);
+
+    const renameRes = await app.inject({
+      method: "PATCH",
+      url: `${GROUPS_URL}/group-owned`,
+      headers: { authorization: "Bearer t" },
+      payload: { name: "Attempted Rename" },
+    });
+    expect(renameRes.statusCode).toBe(403);
+
+    const deleteRes = await app.inject({
+      method: "DELETE",
+      url: `${GROUPS_URL}/group-owned`,
+      headers: { authorization: "Bearer t" },
+    });
+    expect(deleteRes.statusCode).toBe(403);
+    expect(venueGroupService.delete).not.toHaveBeenCalled();
+
+    const createRes = await app.inject({
+      method: "POST",
+      url: GROUPS_URL,
+      headers: { authorization: "Bearer t" },
+      payload: { name: "New Group", slug: "new-group" },
+    });
+    expect(createRes.statusCode).toBe(403);
+  });
+
+  it("blocks staff role from creating, editing, or deleting venue groups with 403", async () => {
+    asUser("auth0|staff", []);
+    currentMemberships = { "venue-a": "staff" };
+    vi.mocked(venueService.listForMember).mockResolvedValue({
+      data: [venueA],
+      pagination: { page: 1, limit: 100, total: 1, totalPages: 1, hasNext: false, hasPrev: false },
+    });
+
+    const createRes = await app.inject({
+      method: "POST",
+      url: GROUPS_URL,
+      headers: { authorization: "Bearer t" },
+      payload: { name: "Staff Group", slug: "staff-group" },
+    });
+    expect(createRes.statusCode).toBe(403);
+
+    const patchRes = await app.inject({
+      method: "PATCH",
+      url: `${GROUPS_URL}/group-owned`,
+      headers: { authorization: "Bearer t" },
+      payload: { settings: { crossVenueOverflowEnabled: true } },
+    });
+    expect(patchRes.statusCode).toBe(403);
+
+    const deleteRes = await app.inject({
+      method: "DELETE",
+      url: `${GROUPS_URL}/group-owned`,
+      headers: { authorization: "Bearer t" },
+    });
+    expect(deleteRes.statusCode).toBe(403);
+  });
+
+  it("returns 403 when reading a venue group the caller does not belong to", async () => {
+    asUser("auth0|owner", []);
+    currentMemberships = { "venue-a": "owner" };
+    vi.mocked(venueGroupService.getById).mockResolvedValueOnce(otherGroup);
+    vi.mocked(venueService.listForMember).mockResolvedValueOnce({
+      data: [],
+      pagination: { page: 1, limit: 100, total: 0, totalPages: 0, hasNext: false, hasPrev: false },
+    });
+
+    const res = await app.inject({
+      method: "GET",
+      url: `${GROUPS_URL}/group-other`,
+      headers: { authorization: "Bearer t" },
+    });
+    expect(res.statusCode).toBe(403);
+  });
+
+  it("returns 409 when deleting a group that still has linked venues without deleting any venue", async () => {
+    asUser("auth0|owner", []);
+    currentMemberships = { "venue-a": "owner" };
+    vi.mocked(venueService.listForMember).mockResolvedValueOnce({
+      data: [venueA],
+      pagination: { page: 1, limit: 100, total: 1, totalPages: 1, hasNext: false, hasPrev: false },
+    });
+    vi.mocked(venueGroupService.delete).mockRejectedValueOnce(
+      new VenueGroupHasVenuesError("group-owned")
+    );
+
+    const res = await app.inject({
+      method: "DELETE",
+      url: `${GROUPS_URL}/group-owned`,
+      headers: { authorization: "Bearer t" },
+    });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().detail).toBe("Venue group has venues and cannot be deleted");
+    expect(venueService.delete).not.toHaveBeenCalled();
+  });
+
+  it("lets an owner link and unlink their own venue in their own group, but blocks unowned venues and foreign groups", async () => {
+    asUser("auth0|owner", []);
+    currentMemberships = { "venue-a": "owner", "venue-b": "owner" };
+
+    // Link venue-b into group-owned (caller owns venue-a inside group-owned)
+    vi.mocked(venueService.getById).mockResolvedValueOnce(venueB);
+    vi.mocked(venueGroupService.getById).mockResolvedValueOnce(ownedGroup);
+    vi.mocked(venueService.list).mockResolvedValueOnce({
+      data: [venueA],
+      pagination: { page: 1, limit: 100, total: 1, totalPages: 1, hasNext: false, hasPrev: false },
+    });
+    vi.mocked(venueService.update).mockResolvedValueOnce({
+      ...venueB,
+      venueGroupId: "group-owned",
+    });
+
+    const linkRes = await app.inject({
+      method: "PATCH",
+      url: `${VENUES_PATH}/venue-b`,
+      headers: { authorization: "Bearer t" },
+      payload: { venueGroupId: "group-owned" },
+    });
+    expect(linkRes.statusCode).toBe(200);
+
+    // Unlink venue-a
+    vi.mocked(venueService.getById).mockResolvedValueOnce(venueA);
+    vi.mocked(venueService.update).mockResolvedValueOnce({ ...venueA, venueGroupId: null });
+
+    const unlinkRes = await app.inject({
+      method: "PATCH",
+      url: `${VENUES_PATH}/venue-a`,
+      headers: { authorization: "Bearer t" },
+      payload: { venueGroupId: null },
+    });
+    expect(unlinkRes.statusCode).toBe(200);
+
+    // Attempt to link venue-b into foreign group-other -> 403
+    vi.mocked(venueService.getById).mockResolvedValueOnce(venueB);
+    vi.mocked(venueGroupService.getById).mockResolvedValueOnce(otherGroup);
+    vi.mocked(venueService.list).mockResolvedValueOnce({
+      data: [otherVenue],
+      pagination: { page: 1, limit: 100, total: 1, totalPages: 1, hasNext: false, hasPrev: false },
+    });
+
+    const foreignGroupRes = await app.inject({
+      method: "PATCH",
+      url: `${VENUES_PATH}/venue-b`,
+      headers: { authorization: "Bearer t" },
+      payload: { venueGroupId: "group-other" },
+    });
+    expect(foreignGroupRes.statusCode).toBe(403);
+
+    // Attempt to link a venue the caller does NOT own -> 403
+    const unownedRes = await app.inject({
+      method: "PATCH",
+      url: `${VENUES_PATH}/venue-other`,
+      headers: { authorization: "Bearer t" },
+      payload: { venueGroupId: "group-owned" },
+    });
+    expect(unownedRes.statusCode).toBe(403);
+  });
+});
+
+describe("GET /api/v1/venue-groups/:groupId/tonight (#13699)", () => {
+  const originalEnv = process.env;
+  const mockGetGroupTonight = vi.fn();
+  let app: FastifyInstance;
+  let nextTest: () => void;
+
+  const GROUP_TONIGHT_URL = "/api" + "/v1/venue-groups/group-123/tonight";
+
+  beforeAll(async () => {
+    process.env = {
+      ...originalEnv,
+      AUTH_AUTHORITY: "https://test.auth0.com",
+      AUTH_AUDIENCE: "https://api.example.com",
+      AUTH_BYPASS_IN_TESTS: "true",
+    };
+    app = await buildApp({
+      logger: false,
+      services: {
+        venueGroupTonightService: { getGroupTonight: mockGetGroupTonight },
+      },
+    });
+    await app.ready();
+    ({ nextTest } = perTestClientIp(app));
+  });
+
+  beforeEach(() => {
+    nextTest();
+    mockGetGroupTonight.mockReset();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    process.env = originalEnv;
+  });
+
+  it("returns 401 when unauthenticated", async () => {
+    const res = await app.inject({ method: "GET", url: GROUP_TONIGHT_URL });
+    expect(res.statusCode).toBe(401);
+    expect(mockGetGroupTonight).not.toHaveBeenCalled();
+  });
+
+  it("returns 403 when caller has no active memberships in the group", async () => {
+    vi.mocked(jwtVerify).mockResolvedValueOnce({
+      payload: { ...mockJWTPayload, sub: "auth0|outsider" },
+      protectedHeader: { alg: "RS256" },
+    } as never);
+    mockGetGroupTonight.mockResolvedValueOnce({ kind: "forbidden" });
+
+    const res = await app.inject({
+      method: "GET",
+      url: GROUP_TONIGHT_URL,
+      headers: { authorization: "Bearer token" },
+    });
+
+    expect(res.statusCode).toBe(403);
+    expect(mockGetGroupTonight).toHaveBeenCalledWith({
+      groupId: "group-123",
+      userSub: "auth0|outsider",
+    });
+  });
+
+  it("returns counts-only tonight payload serialized via endpoint schema (zero PII)", async () => {
+    vi.mocked(jwtVerify).mockResolvedValueOnce({
+      payload: { ...mockJWTPayload, sub: "auth0|group-op" },
+      protectedHeader: { alg: "RS256" },
+    } as never);
+    const payload = {
+      groupId: "group-123",
+      asOf: "2026-06-15T18:00:00.000Z",
+      totals: {
+        venueCount: 1,
+        bookedCovers: 24,
+        seatedCovers: 8,
+        completedCovers: 6,
+        activeWaitlistCount: 3,
+        maxEstimatedWaitMinutes: 25,
+        openDepositExposureCents: 10000,
+        openDepositCount: 2,
+        lostDemandMissesToday: 4,
+        emergencyClosedCount: 0,
+      },
+      venues: [
+        {
+          venueId: "venue-1",
+          name: "Alpha Bistro",
+          slug: "alpha-bistro",
+          ianaTimezone: "America/New_York",
+          currencyCode: "USD",
+          serviceDate: "2026-06-15",
+          bookedCovers: 24,
+          seatedCovers: 8,
+          completedCovers: 6,
+          activeWaitlistCount: 3,
+          maxEstimatedWaitMinutes: 25,
+          openDepositExposureCents: 10000,
+          openDepositCount: 2,
+          lostDemandMissesToday: 4,
+          hostEmergencyClose: false,
+        },
+      ],
+    };
+    mockGetGroupTonight.mockResolvedValueOnce({ kind: "ok", data: payload });
+
+    const res = await app.inject({
+      method: "GET",
+      url: GROUP_TONIGHT_URL,
+      headers: { authorization: "Bearer token" },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ data: payload });
+    expect(mockGetGroupTonight).toHaveBeenCalledWith({
+      groupId: "group-123",
+      userSub: "auth0|group-op",
+    });
   });
 });

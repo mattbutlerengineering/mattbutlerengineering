@@ -1,5 +1,11 @@
 import type { Experience } from "./golden-hour.js";
-import type { BookingExperience, VenueProfile, VenueTheme } from "./schemas/venue.js";
+import type {
+  BookingExperience,
+  VenueGroupSettings,
+  VenueProfile,
+  VenueTheme,
+} from "./schemas/venue.js";
+export type { VenueGroupSettings };
 
 export interface VenueGroup {
   id: string;
@@ -103,6 +109,8 @@ export interface VenueSettings {
   requireEmail?: boolean;
   confirmationEmailEnabled?: boolean;
   reminderEmailEnabled?: boolean;
+  /** Hours to wait after a reservation is marked COMPLETED before sending the post-visit feedback email (default 3, bounded 1..48; #13682). */
+  postVisitDelayHours?: number;
   // Availability settings
   slotIntervalMinutes?: number; // default 15
   lastSeatingBuffer?: number; // minutes before close, default 90
@@ -154,13 +162,13 @@ export interface DepositConfig {
 export interface CreateVenueGroupRequest {
   name: string;
   slug: string;
-  settings?: Record<string, unknown>;
+  settings?: Partial<VenueGroupSettings> & Record<string, unknown>;
 }
 
 export interface UpdateVenueGroupRequest {
   name?: string;
   slug?: string;
-  settings?: Record<string, unknown>;
+  settings?: Partial<VenueGroupSettings> & Record<string, unknown>;
 }
 
 export interface CreateVenueRequest {

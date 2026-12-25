@@ -4,7 +4,7 @@ import type { NotificationDispatcher } from "./notifications/index.js";
 import { registerSchemas } from "./schemas/index.js";
 import { tableRoutes } from "./routes/tables.js";
 import { reservationRoutes } from "./routes/reservations.js";
-import { venueRoutes } from "./routes/venues.js";
+import { venueRoutes, venueGroupTonightRoutes } from "./routes/venues.js";
 import { venueTeamRoutes } from "./routes/venue-team.js";
 import { venueThemeRoutes } from "./routes/venue-theme.js";
 import { accessTokenRoutes, currentAccessTokenRoutes } from "./routes/access-tokens.js";
@@ -17,9 +17,11 @@ import {
   ACCESS_TOKENS_PREFIX,
   AVAILABILITY_CONFIG_PREFIX,
   CURRENT_ACCESS_TOKEN_PATH,
+  GUEST_AGENT_TOKEN_VERIFY_PATH,
   GUESTS_PREFIX,
   TABLE_COMBINATIONS_PREFIX,
   TIME_WAITLIST_PREFIX,
+  VENUE_GROUP_TONIGHT_PREFIX,
 } from "@mbe/types";
 import { availabilityRoutes } from "./routes/availability.js";
 import { holdRoutes } from "./routes/holds.js";
@@ -38,6 +40,7 @@ import { publicTableMapRoutes } from "./routes/public-table-map.js";
 import { publicFloorPlanPeekRoutes } from "./routes/public-floor-plan-peek.js";
 import { publicReservationRoutes } from "./routes/public-reservations.js";
 import { publicGuestRecognitionRoutes } from "./routes/public-guest-recognition.js";
+import { publicGuestTokenRoutes } from "./routes/public-guest-tokens.js";
 import { publicWaitlistRoutes } from "./routes/public-waitlist.js";
 import { publicTimeWaitlistRoutes } from "./routes/public-time-waitlist.js";
 import { publicSlotAlertRoutes } from "./routes/public-slot-alerts.js";
@@ -60,6 +63,7 @@ import { stripeWebhookRoutes, setStripeWebhookLogger } from "./routes/stripe-web
 import { waitlistRoutes } from "./routes/waitlist.js";
 import { timeWaitlistRoutes } from "./routes/time-waitlist.js";
 import { publicUnsubscribeRoutes } from "./routes/public-unsubscribe.js";
+import { publicFeedbackRoutes } from "./routes/public-feedback.js";
 import { briefingRoutes } from "./routes/briefing.js";
 import { bookingMetricsRoutes } from "./routes/booking-metrics.js";
 import { reservationEventRoutes } from "./routes/reservation-events.js";
@@ -74,7 +78,10 @@ import { createDefaultSlotAlertService } from "./services/slot-alert-backfill.js
 import { runWithVenueContext } from "./services/venue-context-store.js";
 import { JOB_TYPES } from "./jobs/job-types.js";
 import { JobQueueUnavailableError } from "./services/notifier-runtime.js";
-import { createDefaultPostVisitNotifier } from "./services/post-visit-notifier.js";
+import {
+  createDefaultPostVisitNotifier,
+  resolvePostVisitDelayMs,
+} from "./services/post-visit-notifier.js";
 import { createNotifierRuntime } from "./services/notifier-runtime.js";
 import { createLapsedGuestMonitor, getAllVenueIds } from "./services/lapsed-guest-cron.js";
 import { createClosureOutcomeSweeper } from "./services/closure-outcome-sweeper.js";
@@ -145,6 +152,7 @@ import { registerActedVia } from "./middleware/acted-via.js";
 import { createPatAwareVerifier, registerPatReadOnlyGuard } from "./middleware/pat-auth.js";
 import { resolveManageBaseUrl } from "./config/manage-base-url.js";
 import { createHostBrandResolver } from "./config/host-brand.js";
+import { withGuestAgentTokenRedaction } from "./lib/redact-guest-token.js";
 
 export interface ReservationsAppOptions extends AppOptions {
   notificationPort?: NotificationDispatcher;
@@ -240,7 +248,12 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
       // client sends the manage token as Authorization. Public routes
       // authenticate themselves (manage token, x-member-token, or nothing).
       // The trailing slash keeps a path like /publicity on the JWT hook.
-      authExcludePaths: ["/public/"],
+      // Internal guest-agent token verifier authenticates with
+      // x-internal-service-token and validates mbe_gat_ bearers itself.
+      authExcludePaths: ["/public/", GUEST_AGENT_TOKEN_VERIFY_PATH],
+      // Manage tokens in `/public/manage/:token/agent-tokens` are base64url HMAC
+      // payloads that exceed Fastify's 100-char default param limit (414).
+      maxParamLength: 512,
       database: {
         db,
         healthRoutes: [
@@ -250,7 +263,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
         ],
       },
     },
-    options
+    { ...options, logger: withGuestAgentTokenRedaction(options.logger) }
   );
 
   registerPatReadOnlyGuard(fastify);
@@ -517,11 +530,13 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     return result;
   };
 
+  const postVisitNotifier = createDefaultPostVisitNotifier(notificationPort);
+
   const transitions = createReservationTransitions({
     ports: {
       messaging: createDispatcherMessaging({
         dispatcher: notificationPort,
-        postVisitNotifier: createDefaultPostVisitNotifier(notificationPort),
+        postVisitNotifier,
         getVenue: (venueId) => baseServices.venueService.getById(venueId),
         logger: fastify.log,
       }),
@@ -532,6 +547,10 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     reservationService: baseServices.reservationService,
     deposits: baseServices.depositService,
     logger: fastify.log,
+    getPostVisitDelayMs: async (venueId) => {
+      const venue = await baseServices.venueService.getById(venueId);
+      return resolvePostVisitDelayMs(venue?.settings);
+    },
     onSlotFreed: ({ venueId, serviceDate, startTime }) =>
       runWithVenueContext(venueId, async () => {
         await baseServices.timeWaitlistService.onInstantFreed(
@@ -669,6 +688,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   const API_ROOT = "/api";
   const venuesPrefix = "/api/v1/venues";
   await fastify.register(venueRoutes, { prefix: venuesPrefix });
+  await fastify.register(venueGroupTonightRoutes, { prefix: VENUE_GROUP_TONIGHT_PREFIX });
   await fastify.register(venueTeamRoutes, { prefix: venuesPrefix });
   await fastify.register(venueThemeRoutes, { prefix: venuesPrefix });
   await fastify.register(venueTimeUpgradeRoutes, { prefix: venuesPrefix });
@@ -722,10 +742,12 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   await fastify.register(manageSignalRoutes);
   await fastify.register(manageInviteRoutes);
   await fastify.register(manageTimeUpgradeRoutes);
+  await fastify.register(publicGuestTokenRoutes);
   await fastify.register(publicInviteRoutes);
   await fastify.register(publicProposalRoutes);
   await fastify.register(modifyReservationRoutes);
   await fastify.register(publicUnsubscribeRoutes);
+  await fastify.register(publicFeedbackRoutes);
 
   // Deposit routes
   await fastify.register(depositRoutes, { prefix: "/api/v1/deposits" });
@@ -743,70 +765,67 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     fastify.addHook("onReady", async () => lapsedGuestMonitor.start(fastify.log));
     fastify.addHook("onClose", async () => lapsedGuestMonitor.stop());
 
-    // Wire the in-process job worker (issue #3078 / ADR-019): dequeues the
-    // BOOKING_REMINDER / DAY_OF_REMINDER / WAITLIST_EXPIRY jobs enqueued via
-    // the JobScheduler and delivers them through the notification dispatcher +
-    // waitlist re-notify path. Handlers are built eagerly (pure closures);
-    // worker construction — which opens the Redis consumer — is deferred to
-    // onReady so buildApp() stays side-effect-free.
-    //
-    // notifierRuntime.redisUrl is null when NODE_ENV=production and REDIS_URL
-    // is unset (#4172) — starting the worker against a bogus URL would
-    // silently fail to consume anything, so skip it entirely instead.
-    if (notifierRuntime.redisUrl) {
-      const { createReservationJobHandlers, createReservationJobWorker } =
-        await import("./services/job-worker.js");
-      const jobWorker = createReservationJobWorker({
-        redisUrl: notifierRuntime.redisUrl,
-        handlers: createReservationJobHandlers({
-          getReservation: (id) => services.reservationService.getById(id),
-          getVenue: (id) => services.venueService.getById(id),
-          dispatcher: notificationPort,
-          generateManageToken,
-          closureNotice: createClosureNoticeDeps({
-            dispatcher: notificationPort,
-            generateManageToken,
-            manageBaseUrl: resolveManageBaseUrl(process.env),
-            // Closure-notice manage links follow the booking's origin host (#7892).
-            hostBrand: createHostBrandResolver(process.env),
-            logger: fastify.log,
-          }),
-          handleWaitlistExpiry: (input) => waitlistNotifier.handleExpiry(input),
-          handleTimeWaitlistExpiry: async (input) => {
-            await services.timeWaitlistService.handleOfferExpiry(
-              input.venueId,
-              input.timeWaitlistEntryId
-            );
-          },
-          handleSlotAlertExpiry: async (input) => {
-            await services.slotAlertService.handleAlertExpiry(input.venueId, input.alertId);
-          },
-          handleTimeUpgradeNotice: async (input, opts) => {
-            await deliverTimeUpgradeNotice(input, timeUpgradeNoticeDeps, opts);
-          },
-          logger: fastify.log,
-          runClosureRefund: (payload, opts) =>
-            runClosureRefundJob(
-              { deposits: services.depositService, payments, store: closureRefundStore },
-              payload,
-              opts
-            ),
-        }),
-      });
-      fastify.addHook("onReady", async () => jobWorker.start(fastify.log));
-      fastify.addHook("onClose", async () => jobWorker.stop());
+    // Wire the in-process job worker (issue #3078 / ADR-019 / #13681):
+    // dequeues lifecycle jobs enqueued via notifierRuntime.scheduler and
+    // delivers them through the notification dispatcher + domain handlers.
+    // Handlers are built eagerly (pure closures); worker construction — which
+    // opens either the BullMQ Redis consumer or starts the Postgres poller —
+    // is deferred to onReady so buildApp() stays side-effect-free.
+    const { createReservationJobHandlers, createReservationJobWorker } =
+      await import("./services/job-worker.js");
+    const jobHandlers = createReservationJobHandlers({
+      getReservation: (id) => services.reservationService.getById(id),
+      getVenue: (id) => services.venueService.getById(id),
+      dispatcher: notificationPort,
+      postVisitNotifier,
+      generateManageToken,
+      closureNotice: createClosureNoticeDeps({
+        dispatcher: notificationPort,
+        generateManageToken,
+        manageBaseUrl: resolveManageBaseUrl(process.env),
+        // Closure-notice manage links follow the booking's origin host (#7892).
+        hostBrand: createHostBrandResolver(process.env),
+        logger: fastify.log,
+      }),
+      handleWaitlistExpiry: (input) => waitlistNotifier.handleExpiry(input),
+      handleTimeWaitlistExpiry: async (input) => {
+        await services.timeWaitlistService.handleOfferExpiry(
+          input.venueId,
+          input.timeWaitlistEntryId
+        );
+      },
+      handleSlotAlertExpiry: async (input) => {
+        await services.slotAlertService.handleAlertExpiry(input.venueId, input.alertId);
+      },
+      handleTimeUpgradeNotice: async (input, opts) => {
+        await deliverTimeUpgradeNotice(input, timeUpgradeNoticeDeps, opts);
+      },
+      logger: fastify.log,
+      runClosureRefund: (payload, opts) =>
+        runClosureRefundJob(
+          { deposits: services.depositService, payments, store: closureRefundStore },
+          payload,
+          opts
+        ),
+    });
+    const jobWorker = createReservationJobWorker(
+      notifierRuntime.redisUrl
+        ? { redisUrl: notifierRuntime.redisUrl, handlers: jobHandlers }
+        : { redisUrl: null, prisma, handlers: jobHandlers }
+    );
+    fastify.addHook("onReady", async () => jobWorker.start(fastify.log));
+    fastify.addHook("onClose", async () => jobWorker.stop());
 
-      // Re-enqueues closure refunds/notices lost after commit (#7681).
-      const closureOutcomeSweeper = createClosureOutcomeSweeper({
-        getVenueIds: () => getAllVenueIds(prisma),
-        store: createPrismaClosureOutcomeSweepStore(),
-        jobs: notifierRuntime.scheduler,
-        notices: services.closureNoticeService,
-        log: fastify.log,
-      });
-      fastify.addHook("onReady", async () => closureOutcomeSweeper.start());
-      fastify.addHook("onClose", async () => closureOutcomeSweeper.stop());
-    }
+    // Re-enqueues closure refunds/notices lost after commit (#7681).
+    const closureOutcomeSweeper = createClosureOutcomeSweeper({
+      getVenueIds: () => getAllVenueIds(prisma),
+      store: createPrismaClosureOutcomeSweepStore(),
+      jobs: notifierRuntime.scheduler,
+      notices: services.closureNoticeService,
+      log: fastify.log,
+    });
+    fastify.addHook("onReady", async () => closureOutcomeSweeper.start());
+    fastify.addHook("onClose", async () => closureOutcomeSweeper.stop());
   }
 
   // Self-heal the public demo venue (#9877). Production only: NODE_ENV=production is
