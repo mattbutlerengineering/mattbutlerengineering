@@ -263,7 +263,7 @@ const VISUAL_ROUTES: ReadonlyArray<readonly [RegExp, unknown]> = [
   // The group recognition card reads consent state on mount (#13816).
   [
     /\/public\/v1\/reservations\/manage\/group-recognition$/,
-    { groupEnabled: false, consented: false, consentedAt: null, revokedAt: null, siblingCount: 0 },
+    { available: false, groupName: null, consented: false, consentedAt: null, revokedAt: null },
   ],
   // `/feedback/:token` (#13816): an unsubmitted feedback form.
   [
