@@ -24,6 +24,7 @@ import { venueTeamService } from "./venue-team.js";
 import { lostDemandService } from "./lost-demand.js";
 import { accessTokenService } from "./access-token.js";
 import { accessTokenAuditService } from "./access-token-audit.js";
+import { guestAgentTokenService } from "./guest-agent-token.js";
 import { eventRequestService } from "./event-request.js";
 import { eventProposalService } from "./eventProposal.js";
 
@@ -82,6 +83,7 @@ export interface DomainServices {
   lostDemandService: typeof lostDemandService;
   accessTokenService: typeof accessTokenService;
   accessTokenAuditService: typeof accessTokenAuditService;
+  guestAgentTokenService: typeof guestAgentTokenService;
   eventRequestService: typeof eventRequestService;
   eventProposalService: typeof eventProposalService;
 }
@@ -123,6 +125,7 @@ export const defaultDomainServices: Omit<DomainServices, BuiltInApp> = {
   lostDemandService,
   accessTokenService,
   accessTokenAuditService,
+  guestAgentTokenService,
   eventRequestService,
   eventProposalService,
 };

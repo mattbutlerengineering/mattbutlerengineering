@@ -156,6 +156,8 @@ model Venue {
   guestWinBacks             GuestWinBack[]
   noSlotSearches            NoSlotSearch[]
   guestMemberships          GuestMembership[]
+  guestAgentTokens          GuestAgentToken[]
+  guestAgentAudits          GuestAgentAudit[]
   eventRequests             EventRequest[]
   eventProposals            EventProposal[]
   timeWaitlistEntries       TimeWaitlistEntry[]
@@ -347,6 +349,7 @@ model Guest {
   reservations            Reservation[]
   winBack                 GuestWinBack?
   memberships             GuestMembership[]
+  guestAgentTokens        GuestAgentToken[]
   createdAt               DateTime                @default(now()) @map("created_at")
   updatedAt               DateTime                @updatedAt @map("updated_at")
 
@@ -763,6 +766,52 @@ model AccessTokenWriteAudit {
   @@index([createdAt])
   @@index([venueId])
   @@map("access_token_write_audit")
+}
+
+/// Mandate-scoped capability token issued to a guest's AI assistant (#13689).
+/// Venue-scoped with ENABLE + FORCE RLS (ADR-026). Only the SHA-256 hash is
+/// stored; the plaintext (`mbe_gat_...`) is returned once, on mint.
+model GuestAgentToken {
+  id              String    @id @default(cuid())
+  venueId         String    @map("venue_id")
+  venue           Venue     @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  guestId         String    @map("guest_id")
+  guest           Guest     @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  tokenHash       String    @unique @map("token_hash")
+  prefix          String
+  label           String
+  maxPartySize    Int       @map("max_party_size")
+  maxDepositCents Int       @map("max_deposit_cents")
+  shareDietary    Boolean   @default(false) @map("share_dietary")
+  allowCancel     Boolean   @default(false) @map("allow_cancel")
+  expiresAt       DateTime? @map("expires_at")
+  revokedAt       DateTime? @map("revoked_at")
+  lastUsedAt      DateTime? @map("last_used_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  @@index([venueId, guestId])
+  @@index([guestId])
+  @@map("guest_agent_tokens")
+}
+
+/// Append-only audit log for tool calls executed with a guest agent token (#13689).
+/// Venue-scoped with ENABLE + FORCE RLS (ADR-026). Contains zero guest PII.
+/// No FK to `guest_agent_tokens` on purpose, so audit rows outlive their token.
+/// `confirmNonce` is unique so a replayed confirm is rejected.
+model GuestAgentAudit {
+  id           String   @id @default(cuid())
+  tokenId      String   @map("token_id")
+  venueId      String   @map("venue_id")
+  venue        Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  tool         String
+  confirmNonce String?  @unique @map("confirm_nonce")
+  statusCode   Int?     @map("status_code")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@index([venueId, createdAt])
+  @@index([tokenId])
+  @@map("guest_agent_audit")
 }
 
 // ── Venue availability (ADR-030) ────────────────────────────────────────────

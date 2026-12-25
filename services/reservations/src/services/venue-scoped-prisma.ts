@@ -38,6 +38,8 @@ export const RLS_MODELS: ReadonlySet<string> = new Set([
   "reservationTimeUpgradeNotification",
   "reservationTimeUpgradeOpeningEvent",
   "guestMembership",
+  "guestAgentToken",
+  "guestAgentAudit",
   "eventRequest",
   "eventProposal",
   "timeWaitlistEntry",
