@@ -381,6 +381,82 @@ describe("PostgresJobScheduler", () => {
     });
   });
 
+  describe("schedule after cancel (#13932)", () => {
+    const key = "booking-reminder_res-1";
+    const cancelledRow = () =>
+      makeJob({
+        jobKey: key,
+        status: "CANCELLED",
+        attempts: 2,
+        lastError: "boom",
+        lockedAt: new Date("2026-12-25T11:00:00.000Z"),
+        lockedBy: "worker-1",
+      });
+    const movedPayload = { reservationId: "res-1-moved", venueId: "venue-a" };
+
+    it.each([
+      ["inside", <T>(fn: () => Promise<T>) => runWithVenueContext("venue-a", fn)],
+      ["outside", <T>(fn: () => Promise<T>) => fn()],
+    ])("schedules the job again when cancelled %s a venue context", async (_label, within) => {
+      const fake = createFakePrisma([makeJob({ jobKey: key })]);
+      const scheduler = new PostgresJobScheduler({ prisma: fake.prisma, now: () => fixedNow });
+
+      expect(await within(() => scheduler.cancel(key))).toBe(true);
+      await scheduler.schedule(JOB_TYPES.BOOKING_REMINDER, movedPayload, 60_000, key);
+
+      expect(fake.rows.size).toBe(1);
+      expect(fake.rows.get(key)).toMatchObject({
+        status: "PENDING",
+        payload: movedPayload,
+        runAt: new Date("2026-12-25T12:01:00.000Z"),
+      });
+    });
+
+    it("resets attempts, lock and error on the revived row", async () => {
+      const fake = createFakePrisma([cancelledRow()]);
+      const scheduler = new PostgresJobScheduler({ prisma: fake.prisma, now: () => fixedNow });
+
+      await scheduler.schedule(JOB_TYPES.BOOKING_REMINDER, movedPayload, 60_000, key);
+
+      expect(fake.rows.get(key)).toMatchObject({
+        status: "PENDING",
+        attempts: 0,
+        lastError: null,
+        lockedAt: null,
+        lockedBy: null,
+      });
+      expect(fake.venueContexts).toEqual(["venue-a"]);
+    });
+
+    it.each(["PENDING", "PROCESSING", "COMPLETED", "FAILED"] as const)(
+      "leaves a %s job untouched",
+      async (status) => {
+        const existing = makeJob({ jobKey: key, status, attempts: 1 });
+        const fake = createFakePrisma([existing]);
+        const scheduler = new PostgresJobScheduler({ prisma: fake.prisma, now: () => fixedNow });
+
+        await scheduler.schedule(JOB_TYPES.BOOKING_REMINDER, movedPayload, 60_000, key);
+
+        expect(fake.rows.get(key)).toEqual(existing);
+      }
+    );
+
+    it("does not revive another venue's cancelled job", async () => {
+      const existing = cancelledRow();
+      const fake = createFakePrisma([existing]);
+      const scheduler = new PostgresJobScheduler({ prisma: fake.prisma, now: () => fixedNow });
+
+      await scheduler.schedule(
+        JOB_TYPES.BOOKING_REMINDER,
+        { reservationId: "res-1", venueId: "venue-b" },
+        60_000,
+        key
+      );
+
+      expect(fake.rows.get(key)).toEqual(existing);
+    });
+  });
+
   describe("requeue", () => {
     it("inserts a missing job and returns 'added'", async () => {
       const fake = createFakePrisma();
