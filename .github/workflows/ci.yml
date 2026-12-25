@@ -718,6 +718,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm check:knip
 
+      # ADR-077 rule 8 / #13725: package boundaries. Its own uncached step: the
+      # vitest wrapper (turbo-boundaries.test.mjs) sits inside a cacheable turbo
+      # task, so a cache hit can skip it. `boundaries` itself is never cached.
+      - name: Turbo boundaries
+        if: ${{ !cancelled() }}
+        run: pnpm turbo boundaries
+
       # ADR-052: every MCP server has a conformance test; .mcp.json is pinned.
       - name: MCP servers meet ADR-052
         if: ${{ !cancelled() }}

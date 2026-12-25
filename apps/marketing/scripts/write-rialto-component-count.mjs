@@ -13,6 +13,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { readRialtoComponentCount } from "../../../scripts/rialto-component-count.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");

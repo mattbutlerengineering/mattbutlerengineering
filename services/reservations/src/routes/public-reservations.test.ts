@@ -194,6 +194,26 @@ describe("POST /public/v1/venues/:slug/reservations", () => {
     expect(body.data.manageToken).toBeDefined();
   });
 
+  // #13792: the venue's required contact details bind the server, not only the widget.
+  it("refuses a booking without the phone number the venue requires", async () => {
+    vi.mocked(venueService.getById).mockResolvedValueOnce({
+      ...mockVenue,
+      settings: { requirePhone: true },
+    });
+    vi.mocked(confirmHold).mockClear();
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/public/v1/venues/the-oak-table/reservations",
+      headers: SESSION_HEADERS,
+      payload: { holdId: "hold_1", guestName: "Jane Doe", guestEmail: "jane@example.com" },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json().detail).toBe("This venue requires a phone number to book.");
+    expect(confirmHold).not.toHaveBeenCalled();
+  });
+
   // #7892: the booking's origin host is captured from the request so later
   // guest emails can brand by it.
   it("resolves the allowlisted Origin header into confirmHold's originHost", async () => {
@@ -739,7 +759,10 @@ describe("confirmation email manage token (public booking)", () => {
     });
     await stubApp.ready();
     vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
-    vi.mocked(venueService.getById).mockResolvedValueOnce(mockVenue);
+    // Two venue reads: the contact-requirement check, then the confirmation email.
+    vi.mocked(venueService.getById)
+      .mockResolvedValueOnce(mockVenue)
+      .mockResolvedValueOnce(mockVenue);
     vi.mocked(confirmHold).mockResolvedValueOnce({ success: true, reservation: mockReservation });
 
     const response = await stubApp.inject({

@@ -12,6 +12,7 @@ import { describe, it, expect, vi } from "vitest";
 // The worker is not an npm package, so `@mbe/types` is not on its module
 // resolution path; import the canonical schema from the types package source
 // directly (vitest transforms the TS). This is the one owner of the contract.
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { systemHealthSchema } from "../../../packages/types/src/schemas/health-system.js";
 import { handleHealthSystem } from "./system.js";
 

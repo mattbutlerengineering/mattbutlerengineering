@@ -20,6 +20,7 @@
  *
  * Usage: node scripts/generate-og-images.mjs
  */
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { chromium } from "@playwright/test";
 import { mkdirSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";

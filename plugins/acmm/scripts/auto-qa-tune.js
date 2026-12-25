@@ -25,7 +25,9 @@
 
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import prettier from "prettier";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { resolvePath } from "../../../scripts/metrics-store.mjs";
 
 // ---------------------------------------------------------------------------

@@ -31,6 +31,7 @@ import { sendBookingRefusal, PUBLIC_CONFIRM_VIEW, PUBLIC_HOLD_VIEW } from "./boo
 import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
 import { resolveOriginHost } from "../config/host-brand.js";
 import { createHoldDepositVoider } from "../services/hold-deposit.js";
+import { missingRequiredContact } from "../services/booking-contact.js";
 import { notifyHoldsReleased } from "../services/hold-expiry.js";
 
 const SESSION_ID_HEADER = "x-session-id";
@@ -420,6 +421,14 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
           locale,
           source,
         } = request.body;
+        const contactRefusal = await missingRequiredContact(venueId, { guestEmail, guestPhone });
+        if (contactRefusal) {
+          return reply.status(400).send(
+            createProblemDetails(400, "Bad Request", contactRefusal, undefined, undefined, {
+              code: "CONTACT_REQUIRED",
+            })
+          );
+        }
         // Only mint a manage token when an email was actually supplied: a
         // phone-only booking is stored with `guestEmail: null`, and a token
         // signed with "" could never validate against it. Minted once, for the

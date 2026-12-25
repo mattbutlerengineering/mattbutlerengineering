@@ -522,6 +522,7 @@ async function runAndWrite(outPath) {
   const trigger = async (target, marker) => {
     log(`Triggering ${target.id} (${target.kind}) with marker ${marker}`);
     if (target.kind === "backend") return provokeCapturedError(target, marker);
+    // @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
     chromium ??= (await import("@playwright/test")).chromium;
     return triggerBrowserTarget(target, marker, { chromium });
   };

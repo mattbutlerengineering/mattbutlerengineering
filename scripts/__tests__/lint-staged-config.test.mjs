@@ -3,6 +3,7 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import config from "../../lint-staged.config.js";
 import { resolveWorkspaceBin } from "../lib/workspace-bin.mjs";
 
