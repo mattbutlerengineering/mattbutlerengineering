@@ -213,8 +213,10 @@ describe("ProposalBuilder", () => {
 
     expect(saveProposal).toHaveBeenCalledTimes(1);
 
-    rejectSave(new Error("500"));
-    await waitFor(() => expect(screen.getAllByRole("alert").length).toBeGreaterThan(0));
+    // Rejected late on purpose: the seat warning is already an alert, so waiting for
+    // "an alert" passed before the save failed and clicked a disabled button (#13911).
+    setTimeout(() => rejectSave(new Error("500")), 50);
+    await waitFor(() => expect((sendBtn as HTMLButtonElement).disabled).toBe(false));
 
     fireEvent.click(screen.getByRole("button", { name: "Send proposal" }));
     await waitFor(() => expect(saveProposal).toHaveBeenCalledTimes(2));
