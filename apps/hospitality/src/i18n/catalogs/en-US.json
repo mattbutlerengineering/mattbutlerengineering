@@ -1850,6 +1850,12 @@
       "noTimesInSectionHeading": "No available times in {{section}}",
       "noTimesInSectionDescription": "Try any section to see all available times."
     },
+    "overflow": {
+      "heading": "Available at sister venues",
+      "description": "These nearby locations in our group have open tables for your date and party size.",
+      "localTime": "Local time: {{zone}}",
+      "slotAriaLabel": "Book {{venue}} at {{time}} ({{zone}})"
+    },
     "details": {
       "holdExpires": "Hold expires in: {{time}}",
       "holdExpired": "Expired",

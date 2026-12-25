@@ -1894,6 +1894,12 @@
       "noTimesInSectionHeading": "Aucune disponibilité dans {{section}}",
       "noTimesInSectionDescription": "Essayez n'importe quelle section pour voir toutes les disponibilités."
     },
+    "overflow": {
+      "heading": "Disponible dans des établissements frères",
+      "description": "Ces adresses voisines de notre groupe ont des tables libres pour votre date et le nombre de personnes.",
+      "localTime": "Heure locale : {{zone}}",
+      "slotAriaLabel": "Réserver à {{venue}} à {{time}} ({{zone}})"
+    },
     "details": {
       "holdExpires": "La retenue expire dans : {{time}}",
       "holdExpired": "Expirée",

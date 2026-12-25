@@ -928,6 +928,28 @@ describe("PublicBookingPage venue details layout (#12584)", () => {
     }
   });
 
+  it("propagates validated ?source=group_overflow as bookingSource to BookingWidget (#13702)", async () => {
+    const { useSearchParams } = await import("react-router");
+    vi.mocked(useSearchParams).mockReturnValue([
+      new URLSearchParams(
+        "date=2026-12-25&partySize=4&time=2026-12-25T23%3A30%3A00Z&source=group_overflow"
+      ),
+      vi.fn(),
+    ]);
+    try {
+      mockUseParams.mockReturnValue({ venueSlug: "the-grand-table" });
+      mockGetBySlug.mockResolvedValue(mockVenue);
+      mockListPublicMenus.mockResolvedValue([]);
+      mockGetPublicConfig.mockResolvedValue(mockVenueConfig);
+
+      renderPage();
+      const widget = await screen.findByTestId("booking-widget");
+      expect(widget).toHaveAttribute("data-booking-source", "group_overflow");
+    } finally {
+      vi.mocked(useSearchParams).mockReturnValue([new URLSearchParams(), vi.fn()]);
+    }
+  });
+
   it("falls back to direct when ?src= is absent, invalid, or privileged (staff/event_proposal) (#12879)", async () => {
     const { useSearchParams } = await import("react-router");
     for (const forbidden of ["not_a_real_channel", "staff", "event_proposal"]) {

@@ -1894,6 +1894,12 @@
       "noTimesInSectionHeading": "No hay horarios disponibles en {{section}}",
       "noTimesInSectionDescription": "Prueba cualquier sección para ver todos los horarios disponibles."
     },
+    "overflow": {
+      "heading": "Disponible en sedes hermanas",
+      "description": "Estas ubicaciones cercanas de nuestro grupo tienen mesas disponibles para tu fecha y número de personas.",
+      "localTime": "Hora local: {{zone}}",
+      "slotAriaLabel": "Reservar en {{venue}} a las {{time}} ({{zone}})"
+    },
     "details": {
       "holdExpires": "La reserva temporal vence en: {{time}}",
       "holdExpired": "Vencida",
