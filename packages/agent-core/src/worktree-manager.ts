@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { randomBytes } from "node:crypto";
 import type { WorktreeInfo, WorktreeMode } from "./types.js";
 import { runGit, DEFAULT_GIT_TIMEOUT_MS } from "./run-git.js";
@@ -149,6 +149,12 @@ export async function removeWorktree(
   validatePath(repoPath, "repoPath");
   validatePath(worktreePath, "worktreePath");
 
+  // `git worktree remove` refused a repository's own main working tree; `rm`
+  // does not, so the refusal is stated here rather than left to git.
+  if (resolve(worktreePath) === resolve(repoPath)) {
+    throw new Error(`Refusing to remove "${worktreePath}": that is the repo's main working tree`);
+  }
+
   if (!existsSync(worktreePath)) {
     return;
   }
@@ -157,7 +163,15 @@ export async function removeWorktree(
     // Lightweight clones are standalone directories — just remove them.
     await rm(worktreePath, { recursive: true, force: true });
   } else {
-    await git(["worktree", "remove", "--force", "--", worktreePath], repoPath);
+    // A full worktree carries its own installed `node_modules`, so the cost of
+    // removal is the recursive unlink, not the bookkeeping. Handing that to
+    // `git worktree remove --force` puts it inside runGit's
+    // DEFAULT_GIT_TIMEOUT_MS; the kill then leaves a half-deleted directory
+    // that is still registered, so nothing retries it. `rm` carries no
+    // timeout, and `prune` only drops the registration of a worktree whose
+    // directory is already gone — hence this order.
+    await rm(worktreePath, { recursive: true, force: true });
+    await git(["worktree", "prune"], repoPath);
   }
 }
 
@@ -168,8 +182,10 @@ export async function cleanupWorktrees(repoPath: string): Promise<void> {
   if (!existsSync(worktreesDir)) {
     return;
   }
-  await git(["worktree", "prune"], repoPath);
   await rm(worktreesDir, { recursive: true, force: true });
+  // Prune after deleting: git keeps the registration of a worktree whose
+  // directory is still on disk, so pruning first drops nothing.
+  await git(["worktree", "prune"], repoPath);
 }
 
 /**

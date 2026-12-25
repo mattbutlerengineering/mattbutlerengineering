@@ -121,6 +121,7 @@ export default defineConfig({
     "**/ui-quality-invite-mock.test.ts",
     "**/ui-quality-feedback-mock.test.ts",
     "**/ui-quality-proposal-mock.test.ts",
+    "**/ui-quality-public-mock-coverage.test.ts",
     "**/launch-demo/*.test.ts",
     "**/visual.spec.ts",
     "**/chat-visual.spec.ts",

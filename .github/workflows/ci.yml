@@ -152,7 +152,8 @@ jobs:
           )
           # The files `Container Checks` reads (#10010, #13104): the Dockerfiles
           # the hadolint and Trivy scans lint, what the images copy at the root
-          # (lockfile, workspace manifests, patches), the service/package build
+          # (lockfile, workspace manifests, patches, .npmrc), turbo.json, which
+          # drives `turbo prune` and the in-image build, the service/package build
           # and runtime inputs (excluding markdown and test files), the ignore
           # and hadolint configs, this workflow, which defines the scan and
           # docker build / smoke-boot steps, and the parallel builder script those
@@ -172,6 +173,8 @@ jobs:
             pnpm-lock.yaml
             pnpm-workspace.yaml
             package.json
+            .npmrc
+            turbo.json
             patches/
             services/
             packages/
@@ -447,15 +450,6 @@ jobs:
           path: services/*/src/generated
           key: prisma-clients-${{ hashFiles('services/*/prisma/schema.prisma') }}
 
-      - name: Generate Prisma clients
-        if: steps.filter.outputs.has_code == 'true' && steps.cache-prisma.outputs.cache-hit != 'true'
-        run: |
-          # Derive service list from the workspace — no hardcoded names
-          for SERVICE in $(node scripts/discover-prisma-services.mjs); do
-            PKG=$(node -e "const p=require('./services/$SERVICE/package.json'); process.stdout.write(p.name)")
-            pnpm --filter "$PKG" db:generate
-          done
-
       - name: Cache for Turbo
         if: steps.filter.outputs.has_code == 'true'
         # #6665: see the Typecheck job's identical step for rationale.
@@ -692,7 +686,7 @@ jobs:
         # resolutions can never be served for them. The GitHub cache key is
         # transport only; turbo's hash is the correctness authority.
         # Pinned by scripts/__tests__/ci-turbo-cache.test.mjs.
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
           key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
@@ -1152,7 +1146,7 @@ jobs:
 
       - name: Restore turbo local cache
         # #4504: see the Typecheck job's identical step for rationale.
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
           key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
@@ -1653,7 +1647,7 @@ jobs:
 
       - name: Restore turbo local cache
         # #4504: see the Typecheck job's identical step for rationale.
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
           key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
@@ -1703,9 +1697,9 @@ jobs:
         # nights (#5203 … #5517).
         run: |
           if [ "${{ matrix.task }}" = "test:coverage" ]; then
-            pnpm turbo test:coverage --concurrency=2 ${{ matrix.filter }}
+            pnpm turbo run test:coverage --concurrency=2 ${{ matrix.filter }}
           else
-            pnpm turbo ${{ matrix.task }} --concurrency=2 ${{ matrix.filter }}
+            pnpm turbo run ${{ matrix.task }} --concurrency=2 ${{ matrix.filter }}
           fi
 
       - name: Run edge router bundle smoke test in workerd

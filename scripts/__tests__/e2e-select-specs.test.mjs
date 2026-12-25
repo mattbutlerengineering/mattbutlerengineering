@@ -208,6 +208,7 @@ describe("hospitality PR spec selection", () => {
       "apps/hospitality/e2e/__rule-fixture__.ts",
       "apps/hospitality/e2e/cancelled-message-locator.test.ts",
       "apps/hospitality/e2e/mid-month-clock.test.ts",
+      "apps/hospitality/e2e/ui-quality-feedback-mock.test.ts",
       "apps/hospitality/e2e/ui-quality-invite-mock.test.ts",
       "apps/hospitality/e2e/ui-quality-proposal-mock.test.ts",
       "apps/hospitality/e2e/fixtures/floor-plan-detail-visual.json",

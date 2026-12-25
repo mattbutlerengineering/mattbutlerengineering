@@ -335,6 +335,11 @@
       "name": "GroupCommandCenterPage lazy chunk (#13700; 2.46 kB brotlied measured)",
       "path": "dist/assets/GroupCommandCenterPage-*.js",
       "limit": "3.5 kB"
+    },
+    {
+      "name": "useCancellationQuote shared hook chunk (crossed 5 kB raw floor once sentryVitePlugin always injects debug IDs, #13722; 1.99 kB brotlied measured)",
+      "path": "dist/assets/useCancellationQuote-*.js",
+      "limit": "3 kB"
     }
   ],
   "dependencies": {

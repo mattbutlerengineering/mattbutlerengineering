@@ -202,24 +202,12 @@ jobs:
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
             ${{ runner.os }}-turbo-
 
-      # `^...` is the closure WITHOUT the app, and the split is the whole
-      # safety argument. The app's own `dist/` is what the wrangler step
-      # uploads, and `@mbe/<app>#build`'s turbo inputs cover neither
-      # `index.html` nor `public/**`, which vite copies into `dist` — so a
-      # replayed app task would serve a bundle without the PR's change (a PR
-      # touching only `apps/marketing/public/sitemap.xml`, or adding a `<link>`
-      # to `index.html`, hashes identically). `rialto-web-e2e.yml`'s CSP build
-      # records the same decision; `e2e.yml` and `apps-visual.yml` cache the
-      # closure the same way and build the app separately.
-      - name: Build the app's workspace closure
-        env:
-          PKG: ${{ matrix.package }}
-        run: pnpm build --filter "$PKG^..."
-
+      # With complete build inputs (ADR-077) and Sentry upload decoupled from
+      # vite build, Turbo caches and replays the full app build directly.
       - name: Build the app
         env:
-          APP: ${{ matrix.app }}
-        run: pnpm --dir "apps/$APP" build
+          PKG: ${{ matrix.package }}
+        run: pnpm build --filter "$PKG"
 
       - name: Deploy preview Worker
         id: deploy
