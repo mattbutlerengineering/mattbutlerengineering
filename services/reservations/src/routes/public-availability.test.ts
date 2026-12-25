@@ -762,3 +762,115 @@ describe("public availability records the limiting reason (#9621)", () => {
     delete process.env.AUTH_BYPASS_IN_TESTS;
   });
 });
+
+describe("GET /public/v1/venues/:slug/overflow-availability (#13701)", () => {
+  const groupOverflowService = {
+    find: vi.fn(),
+  } as unknown as DomainServices["groupOverflowService"];
+  const URL_BASE = "/public/v1/venues/the-oak-table/overflow-availability";
+  let app: FastifyInstance;
+
+  beforeAll(async () => {
+    process.env.AUTH_BYPASS_IN_TESTS = "true";
+    app = await buildApp({
+      logger: false,
+      services: { venueService, availabilityService, lostDemandService, groupOverflowService },
+    });
+    await app.ready();
+  });
+  afterAll(async () => {
+    await app.close();
+    delete process.env.AUTH_BYPASS_IN_TESTS;
+  });
+  beforeEach(() => {
+    resetRateLimitState();
+    vi.mocked(groupOverflowService.find).mockReset();
+    vi.mocked(venueService.getBySlug).mockReset();
+    vi.mocked(venueService.getBySlug).mockResolvedValue({
+      ...mockVenue,
+      venueGroup: {
+        id: "group_1",
+        name: "Oak Group",
+        slug: "oak",
+        settings: { crossVenueOverflowEnabled: true },
+        createdAt: "2026-01-01T00:00:00.000Z",
+      },
+    });
+  });
+
+  it("returns the open sibling slots from the overflow service", async () => {
+    const siblings = [{ name: "Oak Annex", slug: "oak-annex", slots: [{ time: "19:00" }] }];
+    vi.mocked(groupOverflowService.find).mockResolvedValueOnce(siblings);
+
+    const response = await app.inject({
+      method: "GET",
+      url: `${URL_BASE}?date=2026-06-15&partySize=4&preferredTime=19:00`,
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ data: { siblings } });
+    expect(groupOverflowService.find).toHaveBeenCalledWith({
+      primaryVenueId: "venue_1",
+      venueGroupId: "group_1",
+      groupSettings: { crossVenueOverflowEnabled: true },
+      date: "2026-06-15",
+      partySize: 4,
+      preferredTime: "19:00",
+    });
+  });
+
+  it("answers an empty sibling list when the venue has no group", async () => {
+    vi.mocked(venueService.getBySlug).mockResolvedValue({ ...mockVenue, venueGroup: undefined });
+    vi.mocked(groupOverflowService.find).mockResolvedValueOnce([]);
+
+    const response = await app.inject({
+      method: "GET",
+      url: `${URL_BASE}?date=2026-06-15&partySize=2`,
+    });
+
+    expect(response.json()).toEqual({ data: { siblings: [] } });
+  });
+
+  it("rejects a calendar-impossible date with 400 before searching siblings", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: `${URL_BASE}?date=2026-02-30&partySize=2`,
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(groupOverflowService.find).not.toHaveBeenCalled();
+  });
+
+  it("rejects an invalid party size with 400", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: `${URL_BASE}?date=2026-06-15&partySize=0`,
+    });
+
+    expect(response.statusCode).toBe(400);
+  });
+
+  it("404s an unknown venue slug", async () => {
+    vi.mocked(venueService.getBySlug).mockResolvedValue(null);
+
+    const response = await app.inject({
+      method: "GET",
+      url: `${URL_BASE}?date=2026-06-15&partySize=2`,
+    });
+
+    expect(response.statusCode).toBe(404);
+  });
+
+  it("is rate limited by the public limiter", async () => {
+    vi.mocked(groupOverflowService.find).mockResolvedValue([]);
+    const statuses: number[] = [];
+    for (let i = 0; i < 40; i++) {
+      const response = await app.inject({
+        method: "GET",
+        url: `${URL_BASE}?date=2026-06-15&partySize=2`,
+      });
+      statuses.push(response.statusCode);
+    }
+    expect(statuses).toContain(429);
+  });
+});

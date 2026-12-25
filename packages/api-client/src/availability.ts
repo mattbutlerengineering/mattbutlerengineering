@@ -50,6 +50,7 @@ import {
   holdEndpoints,
   holidayDecisionEndpoints,
   publicAvailabilityEndpoints,
+  type PublicOverflowAvailabilityResponse,
 } from "@mbe/types";
 import type { ApiClient, PerRequestOptions, QueryParams } from "./client.js";
 
@@ -201,6 +202,25 @@ export class AvailabilityClient {
         ...(params.windowMinutes !== undefined
           ? { windowMinutes: String(params.windowMinutes) }
           : {}),
+      },
+    });
+  }
+
+  /**
+   * Open sister-venue slots for a sold-out search (#13701). Unauthenticated,
+   * addressed by the primary venue's slug; `siblings` is empty unless the
+   * venue's group enabled cross-venue overflow.
+   */
+  async getOverflowAvailability(
+    slug: string,
+    params: { date: string; partySize: number; preferredTime?: string }
+  ): Promise<PublicOverflowAvailabilityResponse> {
+    return this.client.call(publicAvailabilityEndpoints.overflow, {
+      params: { slug },
+      query: {
+        date: params.date,
+        partySize: String(params.partySize),
+        ...(params.preferredTime ? { preferredTime: params.preferredTime } : {}),
       },
     });
   }

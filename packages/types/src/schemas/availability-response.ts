@@ -85,3 +85,21 @@ export type PublicAvailabilityDatesResponse = z.infer<typeof PublicAvailabilityD
 export type AvailabilityClosure = z.infer<typeof AvailabilityClosureSchema>;
 export type BookingPaused = z.infer<typeof BookingPausedSchema>;
 export type PublicAvailabilityResponse = z.infer<typeof PublicAvailabilityResponseSchema>;
+
+/** One open sibling-venue slot. Time only: never a table id or guest data (#13701). */
+export const PublicOverflowSlotSchema = z.object({ time: z.string() });
+
+export const PublicOverflowSiblingSchema = z.object({
+  name: z.string(),
+  slug: z.string(),
+  slots: z.array(PublicOverflowSlotSchema),
+});
+
+/** `GET /public/v1/venues/:slug/overflow-availability`: open sister-venue slots, empty when overflow is off. */
+export const PublicOverflowAvailabilityResponseSchema = z.object({
+  data: z.object({ siblings: z.array(PublicOverflowSiblingSchema) }),
+});
+
+export type PublicOverflowAvailabilityResponse = z.infer<
+  typeof PublicOverflowAvailabilityResponseSchema
+>;

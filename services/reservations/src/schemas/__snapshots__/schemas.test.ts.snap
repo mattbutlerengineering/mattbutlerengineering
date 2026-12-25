@@ -888,6 +888,7 @@ exports[`Reservation service schemas > ReservationSchema matches snapshot 1`] = 
             "regulars_club",
             "event_proposal",
             "staff",
+            "group_overflow",
           ],
           "type": "string",
         },

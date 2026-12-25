@@ -22,6 +22,7 @@ import type { SlotAlertService } from "./slot-alert-backfill.js";
 import { briefingService } from "./briefing.js";
 import { venueTeamService } from "./venue-team.js";
 import { lostDemandService } from "./lost-demand.js";
+import { groupOverflowService } from "./group-overflow.js";
 import { accessTokenService } from "./access-token.js";
 import { accessTokenAuditService } from "./access-token-audit.js";
 import { guestAgentTokenService } from "./guest-agent-token.js";
@@ -81,6 +82,7 @@ export interface DomainServices {
   briefingService: typeof briefingService;
   venueTeamService: typeof venueTeamService;
   lostDemandService: typeof lostDemandService;
+  groupOverflowService: typeof groupOverflowService;
   accessTokenService: typeof accessTokenService;
   accessTokenAuditService: typeof accessTokenAuditService;
   guestAgentTokenService: typeof guestAgentTokenService;
@@ -123,6 +125,7 @@ export const defaultDomainServices: Omit<DomainServices, BuiltInApp> = {
   briefingService,
   venueTeamService,
   lostDemandService,
+  groupOverflowService,
   accessTokenService,
   accessTokenAuditService,
   guestAgentTokenService,

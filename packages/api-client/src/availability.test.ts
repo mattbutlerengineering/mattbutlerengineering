@@ -181,6 +181,42 @@ describe("AvailabilityClient", () => {
     });
   });
 
+  describe("getOverflowAvailability (#13701)", () => {
+    it("requests the sister-venue overflow route and returns the siblings", async () => {
+      const body = {
+        data: {
+          siblings: [
+            { name: "Oak Annex", slug: "oak-annex", slots: [{ time: "2026-06-01T19:00:00Z" }] },
+          ],
+        },
+      };
+      mockFetch.mockResolvedValueOnce(jsonResponse(body));
+
+      const result = await new AvailabilityClient(makeApiClient()).getOverflowAvailability(
+        "joes-bistro",
+        { date: "2026-06-01", partySize: 4, preferredTime: "19:00" }
+      );
+
+      const [url] = mockFetch.mock.calls[0]!;
+      const parsed = new URL(url as string);
+      expect(parsed.pathname).toBe("/public/v1/venues/joes-bistro/overflow-availability");
+      expect(parsed.searchParams.get("date")).toBe("2026-06-01");
+      expect(parsed.searchParams.get("partySize")).toBe("4");
+      expect(parsed.searchParams.get("preferredTime")).toBe("19:00");
+      expect(result).toEqual(body);
+    });
+
+    it("omits preferredTime when not given", async () => {
+      mockFetch.mockResolvedValueOnce(jsonResponse({ data: { siblings: [] } }));
+      await new AvailabilityClient(makeApiClient()).getOverflowAvailability("joes-bistro", {
+        date: "2026-06-01",
+        partySize: 2,
+      });
+      const parsed = new URL(mockFetch.mock.calls[0]![0] as string);
+      expect(parsed.searchParams.has("preferredTime")).toBe(false);
+    });
+  });
+
   describe("getPublicAvailability (public, slug-scoped, full envelope)", () => {
     it("returns the slots plus closure and bookingPaused alongside them", async () => {
       const body = {

@@ -54,6 +54,7 @@ export const RESERVATION_SOURCES = [
   "regulars_club",
   "event_proposal",
   "staff",
+  "group_overflow",
 ] as const;
 
 export type ReservationSource = (typeof RESERVATION_SOURCES)[number];

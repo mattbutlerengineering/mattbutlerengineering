@@ -38,6 +38,7 @@ export const ReservationSourceSchema = z.enum([
   "regulars_club",
   "event_proposal",
   "staff",
+  "group_overflow",
 ]);
 
 /** Allowlisted booking sources accepted from unauthenticated public booking callers (#12879). */
