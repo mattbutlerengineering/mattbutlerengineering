@@ -18,7 +18,7 @@ import {
  * Opt-in read-only `run_venue_query` on the remote MCP endpoint (ADR-081). The same QuickJS
  * sandbox and read SDK the in-app chat uses; off unless `MCP_CODE_MODE_ENABLED=true`.
  */
-export const MCP_CODE_MODE_TOOL_NAME = "run_venue_query";
+const MCP_CODE_MODE_TOOL_NAME = "run_venue_query";
 
 export function isMcpCodeModeEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.MCP_CODE_MODE_ENABLED === "true";
