@@ -1259,6 +1259,35 @@ describe("sensors-registry", () => {
 
       expect(rows).toEqual([]);
     });
+
+    // A rerun (`gh run rerun --failed`) re-uploads the same-named artifact
+    // under a fresh id without the API expiring or removing the earlier
+    // attempt's: both list as non-expired under the same databaseId
+    // (confirmed live on run 51741576236 — two non-expired
+    // "test-results-node22-hospitality-2" artifacts, ids 17833468276 and
+    // 17833748829). Processing both attaches the stale attempt's own
+    // transient failures (worker OOM, a network blip — not the test's own
+    // behavior) to the same headSha as the clean rerun's pass, which
+    // `computeFlakyTests` then reports as that test being flaky. Artifact
+    // ids are assigned in upload order, so the highest id per name is the
+    // latest attempt; only it should be read.
+    it("reads only the highest-id artifact per name, dropping a rerun's stale earlier attempt", () => {
+      const ghRuns = [{ status: "completed", databaseId: 42, headSha: "abc123" }];
+      const listRunArtifacts = vi.fn().mockReturnValue([
+        { id: 100, name: "test-results-node22-hospitality-1", expired: false },
+        { id: 300, name: "test-results-node22-hospitality-1", expired: false }, // the rerun
+        { id: 200, name: "test-results-node22-hospitality-2", expired: false },
+      ]);
+      const downloadArtifactZip = vi.fn().mockReturnValue(Buffer.from("zip"));
+      const extractZipEntries = vi.fn().mockReturnValue([]);
+
+      buildFlakyTestRuns(ghRuns, { listRunArtifacts, downloadArtifactZip, extractZipEntries });
+
+      expect(downloadArtifactZip).toHaveBeenCalledTimes(2);
+      expect(downloadArtifactZip).toHaveBeenCalledWith(300);
+      expect(downloadArtifactZip).not.toHaveBeenCalledWith(100);
+      expect(downloadArtifactZip).toHaveBeenCalledWith(200);
+    });
   });
 
   describe("threshold co-location", () => {
