@@ -4,7 +4,7 @@ import type { NotificationDispatcher } from "./notifications/index.js";
 import { registerSchemas } from "./schemas/index.js";
 import { tableRoutes } from "./routes/tables.js";
 import { reservationRoutes } from "./routes/reservations.js";
-import { venueRoutes } from "./routes/venues.js";
+import { venueRoutes, venueGroupTonightRoutes } from "./routes/venues.js";
 import { venueTeamRoutes } from "./routes/venue-team.js";
 import { venueThemeRoutes } from "./routes/venue-theme.js";
 import { accessTokenRoutes, currentAccessTokenRoutes } from "./routes/access-tokens.js";
@@ -20,6 +20,7 @@ import {
   GUESTS_PREFIX,
   TABLE_COMBINATIONS_PREFIX,
   TIME_WAITLIST_PREFIX,
+  VENUE_GROUP_TONIGHT_PREFIX,
 } from "@mbe/types";
 import { availabilityRoutes } from "./routes/availability.js";
 import { holdRoutes } from "./routes/holds.js";
@@ -669,6 +670,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   const API_ROOT = "/api";
   const venuesPrefix = "/api/v1/venues";
   await fastify.register(venueRoutes, { prefix: venuesPrefix });
+  await fastify.register(venueGroupTonightRoutes, { prefix: VENUE_GROUP_TONIGHT_PREFIX });
   await fastify.register(venueTeamRoutes, { prefix: venuesPrefix });
   await fastify.register(venueThemeRoutes, { prefix: venuesPrefix });
   await fastify.register(venueTimeUpgradeRoutes, { prefix: venuesPrefix });

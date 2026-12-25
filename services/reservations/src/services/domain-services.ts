@@ -6,6 +6,7 @@ import { closureImpactService } from "./closure-impact-v2.js";
 import type { ClosureNoticeService } from "./closure-notice-service.js";
 import type { ClosureCommandService, TonightCommandService } from "./closure-verbs.js";
 import { venueService, venueGroupService } from "./venue.js";
+import { venueGroupTonightService } from "./venue-group-tonight.js";
 import { tableService } from "./table.js";
 import { reservationService } from "./reservation.js";
 import { guestService } from "./guest.js";
@@ -62,6 +63,7 @@ export interface DomainServices {
   tonightCommandService: TonightCommandService;
   venueService: typeof venueService;
   venueGroupService: typeof venueGroupService;
+  venueGroupTonightService: typeof venueGroupTonightService;
   tableService: typeof tableService;
   reservationService: typeof reservationService;
   guestService: typeof guestService;
@@ -110,6 +112,7 @@ export const defaultDomainServices: Omit<DomainServices, BuiltInApp> = {
   closureImpactService,
   venueService,
   venueGroupService,
+  venueGroupTonightService,
   tableService,
   reservationService,
   guestService,

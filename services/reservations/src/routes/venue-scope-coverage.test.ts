@@ -42,6 +42,7 @@ const UNSCOPED_ROUTES: Readonly<Record<string, UnscopedReason>> = {
   // Not venue-addressed by design (architecture.md § Call-site fit, "Not migrated").
   "GET /api/v1/floor-plans": "cross-venue fan-out",
   "GET /api/v1/venues": "cross-venue fan-out",
+  "GET /api/v1/venue-groups/:groupId/tonight": "cross-venue fan-out",
   "POST /api/v1/venues": "venue-create",
   "GET /api/v1/venues/groups": "venue-group (no RLS)",
   "POST /api/v1/venues/groups": "venue-group (no RLS)",
