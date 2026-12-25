@@ -56,6 +56,11 @@ const TimelinePage = lazy(() =>
   import("./pages/TimelinePage.js").then((m) => ({ default: m.TimelinePage }))
 );
 const HomePage = lazy(() => import("./pages/HomePage.js").then((m) => ({ default: m.HomePage })));
+const GroupCommandCenterPage = lazy(() =>
+  import("./pages/GroupCommandCenterPage.js").then((m) => ({
+    default: m.GroupCommandCenterPage,
+  }))
+);
 const ReservationsPage = lazy(() =>
   import("./pages/ReservationsPage.js").then((m) => ({
     default: m.ReservationsPage,
@@ -380,6 +385,14 @@ const router = createBrowserRouter(
               element: (
                 <Suspense fallback={<LoadingPage />}>
                   <HomePage />
+                </Suspense>
+              ),
+            },
+            {
+              path: "group",
+              element: (
+                <Suspense fallback={<LoadingPage />}>
+                  <GroupCommandCenterPage />
                 </Suspense>
               ),
             },
