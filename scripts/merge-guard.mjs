@@ -39,11 +39,13 @@ const SHA_PATTERN = /^[0-9a-f]{40}$/;
 /**
  * Shared-invariant paths where two independently green PRs can collide and
  * break `main` when merged out of order (#13178: dual ADR-074, unmocked API
- * hook, repo-audit manifest drift, shared client/design-system changes).
+ * hook, repo-audit manifest drift, shared client/design-system changes; and
+ * identical KB page edits that squash-merge drops, #13797).
  * PRs touching any of these must be up to date with `main` before merging.
  */
 export const SHARED_INVARIANT_PATTERNS = [
   /^docs\/adr\//,
+  /^docs\/kb\//,
   /^scripts\/run-repo-audit\.mjs$/,
   /^scripts\/check-.*\.(?:mjs|js)$/,
   /^apps\/hospitality\/e2e\/api-mocks\.ts$/,

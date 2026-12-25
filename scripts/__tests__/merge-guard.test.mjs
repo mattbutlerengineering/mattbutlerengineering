@@ -179,3 +179,9 @@ describe("evaluateMergeGuard: CI fix evidence (ADR-082)", () => {
     expect(d.allow).toBe(true);
   });
 });
+
+describe("sharedInvariantMatches: KB pages (ADR-082)", () => {
+  it("requires a PR touching a KB page to be up to date with main", () => {
+    expect(sharedInvariantMatches(["docs/kb/page.md"])).toEqual(["docs/kb/page.md"]);
+  });
+});
