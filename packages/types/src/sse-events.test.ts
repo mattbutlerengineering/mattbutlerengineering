@@ -69,10 +69,11 @@ describe("SseEvent type", () => {
     expect(count({ type: "guest:lapsing", venueId: "v", timestamp: "t", data: [] })).toBe(0);
   });
 
-  it("reservation:guest-signal refreshes the reservation (timeline) and table (floor-plan) queries", () => {
+  it("reservation:guest-signal refreshes the reservation (timeline), table (floor-plan), and activity queries", () => {
     expect(SSE_EVENT_CATALOG["reservation:guest-signal"].invalidates).toEqual([
       "reservations",
       "tables",
+      "activity",
     ]);
   });
 

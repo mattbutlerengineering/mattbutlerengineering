@@ -1,0 +1,172 @@
+/* ── Venue Group Activity Timeline (/activity) ── */
+
+.headerAside {
+  display: flex;
+  align-items: center;
+  gap: var(--rialto-space-sm);
+  flex-wrap: wrap;
+}
+
+.liveIndicator {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rialto-space-2xs);
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-md);
+  margin-block-end: var(--rialto-space-xl);
+}
+
+.presetRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-xs);
+}
+
+.categoryRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-xs);
+}
+
+.filterGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: var(--rialto-space-sm);
+  align-items: end;
+}
+
+.dateField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-2xs);
+}
+
+.dayGroup {
+  margin-block-end: var(--rialto-space-xl);
+}
+
+.dayHeading {
+  margin-block-end: var(--rialto-space-sm);
+}
+
+.timelineList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+}
+
+.entryItem {
+  margin: 0;
+  padding: 0;
+}
+
+.entryButton {
+  inline-size: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+  padding: var(--rialto-space-md);
+  text-align: start;
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-soft);
+  background: var(--rialto-surface);
+  color: var(--rialto-text-primary);
+  font-family: var(--rialto-font-sans);
+  cursor: pointer;
+  transition:
+    border-color var(--rialto-duration-standard) var(--rialto-ease-precision),
+    background-color var(--rialto-duration-standard) var(--rialto-ease-precision);
+}
+
+.entryButton:hover {
+  border-color: var(--rialto-accent);
+  background: var(--rialto-surface-recessed);
+}
+
+.entryButton:focus-visible {
+  outline: 2px solid var(--rialto-accent);
+  outline-offset: 2px;
+}
+
+.entryTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rialto-space-sm);
+  flex-wrap: wrap;
+}
+
+.entryBadges {
+  display: flex;
+  align-items: center;
+  gap: var(--rialto-space-xs);
+  flex-wrap: wrap;
+}
+
+.entryTime {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rialto-space-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.entrySummary {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.entryMeta {
+  display: flex;
+  align-items: center;
+  gap: var(--rialto-space-xs);
+  flex-wrap: wrap;
+}
+
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-xs);
+  justify-content: center;
+}
+
+.paginationRow {
+  display: flex;
+  justify-content: center;
+  padding-block-start: var(--rialto-space-md);
+}
+
+.skeletonList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-sm);
+}
+
+.skeletonRow {
+  block-size: 76px;
+  border-radius: var(--rialto-radius-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entryButton {
+    transition: none;
+  }
+}
+
+/* Touch targets stay finger-sized on touch screens and narrow viewports (WCAG 2.5.8). */
+@media (pointer: coarse), (max-width: 1024px) {
+  .presetRow > button,
+  .categoryRow > button,
+  .paginationRow > button,
+  .emptyActions > button {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+}

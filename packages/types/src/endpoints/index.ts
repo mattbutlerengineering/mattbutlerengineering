@@ -15,6 +15,30 @@ export {
   type EndpointSuccess,
   type EndpointRouteGeneric,
 } from "./define.js";
+export {
+  activityEndpoints,
+  ACTIVITY_PATH,
+  ACTIVITY_DEFAULT_LIMIT,
+  ACTIVITY_MAX_LIMIT,
+  ACTIVITY_CATEGORIES,
+  ACTIVITY_ACTOR_TYPES,
+  ACTIVITY_QUERY_ACTOR_TYPES,
+  ActivityCategorySchema,
+  ActivityActorTypeSchema,
+  ActivityQueryActorTypeSchema,
+  ActivityQuerySchema,
+  ActivityDetailSchema,
+  ActivityItemSchema,
+  ActivityPageSchema,
+  type ActivityCategory,
+  type ActivityActorType,
+  type ActivityQueryActorType,
+  type ActivityQuery,
+  type ActivityQueryParsed,
+  type ActivityDetail,
+  type ActivityItem,
+  type ActivityPage,
+} from "./activity.js";
 export { guestsEndpoints, GUESTS_PREFIX } from "./guests.js";
 export { availabilityConfigEndpoints, AVAILABILITY_CONFIG_PREFIX } from "./availability-config.js";
 export { holidayDecisionEndpoints } from "./holiday-decisions.js";

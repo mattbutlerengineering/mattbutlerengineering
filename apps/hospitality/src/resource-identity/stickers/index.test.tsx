@@ -10,9 +10,9 @@ describe("resource and concept stickers", () => {
     expect(STICKER_GRID).toBe(48);
   });
 
-  it("covers the 21 resources and the 12 concepts with no sticker before ADR-071", () => {
+  it("covers the 21 resources and the 13 concepts with no sticker before ADR-071", () => {
     expect(RESOURCE_IDS).toHaveLength(21);
-    expect(CONCEPT_IDS).toHaveLength(12);
+    expect(CONCEPT_IDS).toHaveLength(13);
     expect([...STICKER_IDS].sort()).toEqual([...RESOURCE_IDS, ...CONCEPT_IDS].sort());
   });
 

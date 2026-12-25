@@ -19,6 +19,10 @@ export function AvailabilityHistoryRoute() {
       void navigate(availabilityPath({ view: "calendar", date, ...(from && { from }) })),
     [navigate, from]
   );
+  const viewAllActivity = useCallback(
+    () => void navigate("/activity?category=availability"),
+    [navigate]
+  );
 
   if (!venueId) return null;
   return (
@@ -27,6 +31,7 @@ export function AvailabilityHistoryRoute() {
       // `undefined` while the role is read, so Undo is not offered before it is known.
       viewerRole={rolePending ? undefined : isManager ? "manager" : "host"}
       onOpenDay={openDay}
+      onViewAllActivity={viewAllActivity}
     />
   );
 }

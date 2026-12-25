@@ -1057,6 +1057,14 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
 
   // Venue Groups
   route("**/api/v1/venues/groups*", (route) => emptyPaginated(route));
+  route(/\/api\/(?:v1\/)?venues\/activity(\?|$)/, (route) =>
+    jsonOk(route, {
+      items: [],
+      nextCursor: null,
+      venues: [],
+      venueGroup: null,
+    })
+  );
   route(/\/api\/v1\/venue-groups\/([^/?]+)\/tonight(\?|$)/, (route) => {
     const match = route
       .request()

@@ -652,7 +652,8 @@
       "chat": "Chat",
       "menus": "Menús",
       "availability": "Disponibilidad",
-      "events": "Eventos"
+      "events": "Eventos",
+      "activity": "Actividad"
     }
   },
   "layout": {
@@ -683,7 +684,8 @@
       "hours": "Disponibilidad",
       "menus": "Menús",
       "availability": "Disponibilidad",
-      "chat": "Chat"
+      "chat": "Chat",
+      "activity": "Actividad"
     },
     "venuesNotLoaded": "No se cargaron los locales.",
     "floorPlansNotLoaded": "No se cargaron los planos del local.",
@@ -1063,7 +1065,8 @@
       "walkIn": "Sin reservación",
       "floorPlan": "Ver plano de sala",
       "guestLookup": "Buscar invitado",
-      "bookingWidget": "Widget de reservaciones"
+      "bookingWidget": "Widget de reservaciones",
+      "activityLog": "Ver registro de actividad"
     },
     "stats": {
       "reservations": "Reservaciones de hoy",
@@ -3868,7 +3871,8 @@
         "reverted": "Deshecho: {{summary}}",
         "regularWeekChanged": "Horario habitual cambiado desde el {{from}}: {{days}}"
       },
-      "preFoldReadOnly": "Antes del cambio de modelo — solo lectura"
+      "preFoldReadOnly": "Antes del cambio de modelo — solo lectura",
+      "viewAllActivity": "Ver toda la actividad del local"
     },
     "editor": {
       "edit": "Editar {{name}}",
@@ -7152,6 +7156,58 @@
       "timelineAria": "Cronología — {{name}}",
       "briefing": "Resumen de turno",
       "briefingAria": "Resumen de turno — {{name}}"
+    }
+  },
+  "activity": {
+    "title": "Actividad",
+    "description": "Cronología operativa de {{scope}}",
+    "live": {
+      "connected": "En vivo",
+      "reconnecting": "Reconectando"
+    },
+    "presets": {
+      "label": "Rango de tiempo",
+      "tonight": "Esta noche",
+      "7d": "Últimos 7 días",
+      "30d": "Últimos 30 días",
+      "all": "Todo el historial"
+    },
+    "categories": {
+      "label": "Categoría de evento",
+      "all": "Todo",
+      "reservation": "Reservaciones",
+      "table": "Mesas",
+      "availability": "Disponibilidad"
+    },
+    "filters": {
+      "venueLabel": "Local",
+      "allVenues": "Todos los locales del grupo",
+      "actorLabel": "Responsable",
+      "allActors": "Todos",
+      "fromLabel": "Desde",
+      "toLabel": "Hasta",
+      "searchLabel": "Buscar",
+      "searchPlaceholder": "Buscar resumen, mesa o responsable"
+    },
+    "actors": {
+      "staff": "Personal",
+      "guest": "Comensal",
+      "agent": "Agente de IA",
+      "system": "Sistema"
+    },
+    "days": {
+      "today": "Hoy",
+      "yesterday": "Ayer"
+    },
+    "viaAgent": "vía agente de IA",
+    "byActor": "Por {{actor}}",
+    "loadOlder": "Cargar actividad anterior",
+    "loadFailed": "No se pudo cargar la cronología de actividad.",
+    "empty": {
+      "tonightHeading": "Aún no hay actividad esta noche",
+      "tonightDescription": "Las nuevas reservaciones, cambios de mesa y ajustes de disponibilidad aparecerán aquí.",
+      "filteredHeading": "No hay actividad que coincida",
+      "filteredDescription": "Intenta ampliar el rango de fechas o limpiar los filtros."
     }
   }
 }

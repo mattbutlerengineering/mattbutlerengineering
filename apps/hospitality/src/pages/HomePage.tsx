@@ -193,6 +193,9 @@ export function HomePage() {
           <Button variant="secondary" size="sm" onClick={() => navigate("/booking-widget")}>
             {t("home.actions.bookingWidget")}
           </Button>
+          <Button variant="secondary" size="sm" onClick={() => navigate("/activity")}>
+            {t("home.actions.activityLog")}
+          </Button>
         </div>
 
         <div className={styles.contentGrid}>

@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import type { StickerId } from "../registry.js";
 import {
+  ActivitySticker,
   BriefingSticker,
   ChatSticker,
   DashboardSticker,
@@ -62,4 +63,5 @@ export const STICKERS: Readonly<Record<StickerId, () => ReactElement>> = {
   settings: SettingsSticker,
   terminology: TerminologySticker,
   users: UsersSticker,
+  activity: ActivitySticker,
 };

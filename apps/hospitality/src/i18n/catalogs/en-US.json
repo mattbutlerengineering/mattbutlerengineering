@@ -643,7 +643,8 @@
       "chat": "Chat",
       "menus": "Menus",
       "availability": "Availability",
-      "events": "Events"
+      "events": "Events",
+      "activity": "Activity"
     }
   },
   "layout": {
@@ -674,7 +675,8 @@
       "hours": "Availability",
       "menus": "Menus",
       "availability": "Availability",
-      "chat": "Chat"
+      "chat": "Chat",
+      "activity": "Activity"
     },
     "venuesNotLoaded": "Venues not loaded.",
     "floorPlansNotLoaded": "Floor plans not loaded.",
@@ -1039,7 +1041,8 @@
       "walkIn": "Walk-in",
       "floorPlan": "View Floor Plan",
       "guestLookup": "Guest Lookup",
-      "bookingWidget": "Booking Widget"
+      "bookingWidget": "Booking Widget",
+      "activityLog": "View activity log"
     },
     "stats": {
       "reservations": "Today's Reservations",
@@ -3783,7 +3786,8 @@
         "reverted": "Undone: {{summary}}",
         "regularWeekChanged": "Changed regular hours from {{from}}: {{days}}"
       },
-      "preFoldReadOnly": "Before hours fold — read-only"
+      "preFoldReadOnly": "Before hours fold — read-only",
+      "viewAllActivity": "View all venue activity"
     },
     "editor": {
       "edit": "Edit {{name}}",
@@ -7008,6 +7012,58 @@
       "timelineAria": "Timeline — {{name}}",
       "briefing": "Briefing",
       "briefingAria": "Briefing — {{name}}"
+    }
+  },
+  "activity": {
+    "title": "Activity",
+    "description": "Operational timeline for {{scope}}",
+    "live": {
+      "connected": "Live",
+      "reconnecting": "Reconnecting"
+    },
+    "presets": {
+      "label": "Time range",
+      "tonight": "Tonight",
+      "7d": "Last 7 days",
+      "30d": "Last 30 days",
+      "all": "All time"
+    },
+    "categories": {
+      "label": "Event category",
+      "all": "All",
+      "reservation": "Reservations",
+      "table": "Tables",
+      "availability": "Availability"
+    },
+    "filters": {
+      "venueLabel": "Venue",
+      "allVenues": "All venues in group",
+      "actorLabel": "Actor",
+      "allActors": "All actors",
+      "fromLabel": "From",
+      "toLabel": "To",
+      "searchLabel": "Search",
+      "searchPlaceholder": "Search summary, table, or actor"
+    },
+    "actors": {
+      "staff": "Staff",
+      "guest": "Guest",
+      "agent": "AI Agent",
+      "system": "System"
+    },
+    "days": {
+      "today": "Today",
+      "yesterday": "Yesterday"
+    },
+    "viaAgent": "via AI agent",
+    "byActor": "By {{actor}}",
+    "loadOlder": "Load older activity",
+    "loadFailed": "Activity timeline could not be loaded.",
+    "empty": {
+      "tonightHeading": "No activity tonight yet",
+      "tonightDescription": "New reservations, table updates, and availability changes will appear here as they happen.",
+      "filteredHeading": "No matching activity",
+      "filteredDescription": "Try expanding the date range or clearing your filters."
     }
   }
 }

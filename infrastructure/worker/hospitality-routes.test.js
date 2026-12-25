@@ -31,6 +31,7 @@ const PRODUCTION_ROUTES = [
   "/timeline",
   "/dashboard",
   "/group",
+  "/activity",
   "/reservations",
   "/guests",
   "/host",

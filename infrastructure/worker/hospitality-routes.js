@@ -22,6 +22,7 @@ const STATIC_PATHS = new Set([
   "/timeline",
   "/dashboard",
   "/group",
+  "/activity",
   "/reservations",
   "/reservations/manage",
   "/slot-alerts/manage",

@@ -88,6 +88,7 @@ export const CONCEPT_IDS = [
   "settings",
   "terminology",
   "users",
+  "activity",
 ] as const;
 
 export type ConceptId = (typeof CONCEPT_IDS)[number];

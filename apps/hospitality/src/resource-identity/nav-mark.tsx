@@ -17,6 +17,7 @@ const CONCEPT_BY_NAV_ID: Readonly<Record<string, ConceptId>> = {
   settings: "settings",
   terminology: "terminology",
   admin: "users",
+  activity: "activity",
 };
 
 function conceptForNavId(navId: string): ConceptId | null {

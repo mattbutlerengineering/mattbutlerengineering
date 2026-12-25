@@ -652,7 +652,8 @@
       "chat": "Clavardage",
       "menus": "Menus",
       "availability": "Disponibilité",
-      "events": "Événements"
+      "events": "Événements",
+      "activity": "Activité"
     }
   },
   "layout": {
@@ -683,7 +684,8 @@
       "hours": "Disponibilité",
       "menus": "Menus",
       "availability": "Disponibilité",
-      "chat": "Clavardage"
+      "chat": "Clavardage",
+      "activity": "Activité"
     },
     "venuesNotLoaded": "Les établissements n'ont pas été chargés.",
     "floorPlansNotLoaded": "Les plans de salle n'ont pas été chargés.",
@@ -1063,7 +1065,8 @@
       "walkIn": "Sans réservation",
       "floorPlan": "Voir le plan de salle",
       "guestLookup": "Chercher un client",
-      "bookingWidget": "Widget de réservation"
+      "bookingWidget": "Widget de réservation",
+      "activityLog": "Voir le journal d’activité"
     },
     "stats": {
       "reservations": "Réservations du jour",
@@ -3868,7 +3871,8 @@
         "reverted": "Annulé : {{summary}}",
         "regularWeekChanged": "Heures habituelles modifiées dès le {{from}} : {{days}}"
       },
-      "preFoldReadOnly": "Avant la fusion des horaires — lecture seule"
+      "preFoldReadOnly": "Avant la fusion des horaires — lecture seule",
+      "viewAllActivity": "Voir toute l’activité de l’établissement"
     },
     "editor": {
       "edit": "Modifier {{name}}",
@@ -7152,6 +7156,58 @@
       "timelineAria": "Chronologie — {{name}}",
       "briefing": "Briefing du service",
       "briefingAria": "Briefing du service — {{name}}"
+    }
+  },
+  "activity": {
+    "title": "Activité",
+    "description": "Chronologie opérationnelle pour {{scope}}",
+    "live": {
+      "connected": "En direct",
+      "reconnecting": "Reconnexion"
+    },
+    "presets": {
+      "label": "Période",
+      "tonight": "Ce soir",
+      "7d": "7 derniers jours",
+      "30d": "30 derniers jours",
+      "all": "Tout l’historique"
+    },
+    "categories": {
+      "label": "Catégorie d’événement",
+      "all": "Tout",
+      "reservation": "Réservations",
+      "table": "Tables",
+      "availability": "Disponibilité"
+    },
+    "filters": {
+      "venueLabel": "Établissement",
+      "allVenues": "Tous les établissements du groupe",
+      "actorLabel": "Auteur",
+      "allActors": "Tous",
+      "fromLabel": "Du",
+      "toLabel": "Au",
+      "searchLabel": "Rechercher",
+      "searchPlaceholder": "Rechercher un résumé, une table ou un auteur"
+    },
+    "actors": {
+      "staff": "Équipe",
+      "guest": "Client",
+      "agent": "Agent IA",
+      "system": "Système"
+    },
+    "days": {
+      "today": "Aujourd’hui",
+      "yesterday": "Hier"
+    },
+    "viaAgent": "via agent IA",
+    "byActor": "Par {{actor}}",
+    "loadOlder": "Charger les activités précédentes",
+    "loadFailed": "Impossible de charger la chronologie d’activité.",
+    "empty": {
+      "tonightHeading": "Aucune activité ce soir pour le moment",
+      "tonightDescription": "Les nouvelles réservations, mises à jour de table et modifications de disponibilité s’afficheront ici.",
+      "filteredHeading": "Aucune activité correspondante",
+      "filteredDescription": "Essayez d’élargir la période ou de réinitialiser vos filtres."
     }
   }
 }

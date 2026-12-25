@@ -22,6 +22,7 @@ const NAMES: Readonly<Record<ConceptId, string>> = {
   settings: "Settings",
   terminology: "Terminology",
   users: "Users",
+  activity: "Activity",
 };
 
 function Panel({ theme }: { readonly theme: "light" | "dark" }): ReactElement {

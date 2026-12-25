@@ -1,0 +1,249 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
+import type * as ReactRouter from "react-router";
+import { axe } from "vitest-axe";
+import type { ActivityPage as ActivityPageData, Venue } from "@mbe/types";
+import { ActivityPage } from "./ActivityPage.js";
+
+const mockNavigate = vi.fn();
+const mockSetVenueId = vi.fn();
+const mockFetchNextPage = vi.fn(() => Promise.resolve());
+const mockRefetch = vi.fn(() => Promise.resolve({ error: null }));
+
+vi.mock("react-router", async () => {
+  const actual = await vi.importActual<typeof ReactRouter>("react-router");
+  return {
+    ...actual,
+    useNavigate: () => mockNavigate,
+  };
+});
+
+let mockVenueContext = {
+  venues: [] as readonly Venue[],
+  selectedVenueId: null as string | null,
+  selectedVenue: null as Venue | null,
+  setVenueId: mockSetVenueId,
+  isLoading: false,
+  venuesError: null as Error | null,
+  isMultiVenue: false,
+  refetchVenues: vi.fn(() => Promise.resolve()),
+};
+
+vi.mock("../contexts/VenueContext.js", () => ({
+  useVenue: () => mockVenueContext,
+}));
+
+let mockActivityResult = {
+  pages: [] as readonly ActivityPageData[],
+  isLoading: false,
+  isFetching: false,
+  isFetchingNextPage: false,
+  hasNextPage: false,
+  error: null as Error | null,
+  fetchNextPage: mockFetchNextPage,
+  refetch: mockRefetch,
+};
+
+const mockUseActivity = vi.fn(() => mockActivityResult);
+
+vi.mock("../hooks/useActivity.js", () => ({
+  useActivity: (...args: unknown[]) => mockUseActivity(...(args as [])),
+}));
+
+vi.mock("../hooks/useSSESync.js", () => ({
+  useSSEStatus: () => ({ isConnected: true, error: null }),
+}));
+
+vi.mock("../hooks/useNow.js", () => ({
+  useNow: () => new Date("2026-12-25T23:00:00.000Z"),
+}));
+
+const VENUE_ALPHA: Venue = {
+  id: "venue-a",
+  venueGroupId: "group-1",
+  name: "Bistro Alpha",
+  slug: "bistro-alpha",
+  ianaTimezone: "America/New_York",
+  currencyCode: "USD",
+  operatingHours: null,
+  settings: null,
+  createdAt: "2025-01-01T00:00:00Z",
+  updatedAt: "2025-01-01T00:00:00Z",
+};
+
+const VENUE_BETA: Venue = {
+  id: "venue-b",
+  venueGroupId: "group-1",
+  name: "Osteria Beta",
+  slug: "osteria-beta",
+  ianaTimezone: "America/New_York",
+  currencyCode: "USD",
+  operatingHours: null,
+  settings: null,
+  createdAt: "2025-01-01T00:00:00Z",
+  updatedAt: "2025-01-01T00:00:00Z",
+};
+
+const SAMPLE_PAGE: ActivityPageData = {
+  items: [
+    {
+      id: "reservation:rev-1",
+      category: "reservation",
+      kind: "created",
+      occurredAt: "2026-12-25T22:45:00.000Z",
+      venueId: "venue-b",
+      venueName: "Osteria Beta",
+      actorType: "guest",
+      actorId: "g-1",
+      actorName: null,
+      actedVia: null,
+      summary: "Reservation created for party of 4 · 12",
+      detail: { reservationId: "res-1", serviceDate: "2026-12-25", partySize: 4 },
+    },
+    {
+      id: "table:tev-1",
+      category: "table",
+      kind: "status_changed",
+      occurredAt: "2026-12-25T22:30:00.000Z",
+      venueId: "venue-a",
+      venueName: "Bistro Alpha",
+      actorType: "staff",
+      actorId: "s-1",
+      actorName: null,
+      actedVia: "agent",
+      summary: "T4 status AVAILABLE → OCCUPIED",
+      detail: { tableId: "t-4", floorPlanId: "fp-1" },
+    },
+    {
+      id: "availability:chg-1",
+      category: "availability",
+      kind: "closure",
+      occurredAt: "2026-12-24T18:00:00.000Z",
+      venueId: "venue-a",
+      venueName: "Bistro Alpha",
+      actorType: "staff",
+      actorId: "s-2",
+      actorName: "Sam",
+      actedVia: null,
+      summary: "Closed patio for rain",
+      detail: { availabilityChangeId: "chg-1", serviceDate: "2026-12-26" },
+    },
+  ],
+  nextCursor: "cursor-next",
+  venues: [
+    { id: "venue-a", name: "Bistro Alpha" },
+    { id: "venue-b", name: "Osteria Beta" },
+  ],
+  venueGroup: { id: "group-1", name: "Alpha Group" },
+};
+
+function renderPage(initialEntry = "/activity") {
+  return render(
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <ActivityPage />
+    </MemoryRouter>
+  );
+}
+
+describe("ActivityPage", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
+    mockVenueContext = {
+      venues: [VENUE_ALPHA, VENUE_BETA],
+      selectedVenueId: VENUE_ALPHA.id,
+      selectedVenue: VENUE_ALPHA,
+      setVenueId: mockSetVenueId,
+      isLoading: false,
+      venuesError: null,
+      isMultiVenue: true,
+      refetchVenues: vi.fn(() => Promise.resolve()),
+    };
+    mockActivityResult = {
+      pages: [SAMPLE_PAGE],
+      isLoading: false,
+      isFetching: false,
+      isFetchingNextPage: false,
+      hasNextPage: true,
+      error: null,
+      fetchNextPage: mockFetchNextPage,
+      refetch: mockRefetch,
+    };
+  });
+
+  it("renders day-grouped activity entries with venue chip, AI agent badge, and live indicator", () => {
+    renderPage();
+
+    expect(screen.getByText("Live")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Today" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Yesterday" })).toBeInTheDocument();
+    expect(screen.getByText("Reservation created for party of 4 · 12")).toBeInTheDocument();
+    expect(screen.getByText("via AI agent")).toBeInTheDocument();
+    const resEntry = screen.getByTestId("activity-entry-reservation:rev-1");
+    expect(within(resEntry).getByText("Osteria Beta")).toBeInTheDocument();
+  });
+
+  it("switches venue when clicking another venue's entry and navigates to the destination", async () => {
+    const order: string[] = [];
+    mockSetVenueId.mockImplementation((id: string) => order.push(`venue:${id}`));
+    mockNavigate.mockImplementation((path: string) => order.push(`nav:${path}`));
+
+    renderPage();
+
+    await userEvent.click(screen.getByTestId("activity-entry-reservation:rev-1"));
+    await userEvent.click(screen.getByTestId("activity-entry-table:tev-1"));
+    await userEvent.click(screen.getByTestId("activity-entry-availability:chg-1"));
+
+    expect(order).toEqual([
+      "venue:venue-b",
+      "nav:/timeline?date=2026-12-25&selected=res-1",
+      "nav:/availability/floor-plans/fp-1",
+      "nav:/availability/calendar?date=2026-12-26",
+    ]);
+  });
+
+  it("offers 1-click preset switches from Tonight empty state", async () => {
+    mockActivityResult = { ...mockActivityResult, pages: [], hasNextPage: false };
+
+    renderPage();
+    expect(screen.getByText("No activity tonight yet")).toBeInTheDocument();
+
+    const emptyButtons = screen.getAllByRole("button", { name: "Last 7 days" });
+    await userEvent.click(emptyButtons[emptyButtons.length - 1]!);
+    expect(mockUseActivity).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        venueGroupId: "group-1",
+        from: "2026-12-19",
+        to: "2026-12-25",
+      })
+    );
+  });
+
+  it("calls fetchNextPage when clicking Load older activity", async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "Load older activity" }));
+    expect(mockFetchNextPage).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders ErrorRetryBanner on load error and retries", async () => {
+    mockActivityResult = {
+      ...mockActivityResult,
+      pages: [],
+      hasNextPage: false,
+      error: new Error("GET /api/venues/activity failed: 500"),
+    };
+
+    renderPage();
+    expect(screen.getByRole("alert")).toHaveTextContent("Activity timeline could not be loaded.");
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(mockRefetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("passes axe accessibility checks", async () => {
+    const { container } = renderPage();
+    const results = await axe(container);
+    expect(results.violations).toEqual([]);
+  });
+});
