@@ -17,11 +17,12 @@ import {
 import { useVenue } from "../contexts/VenueContext.js";
 import { useLastServiceDate } from "../hooks/useLastServiceDate.js";
 import { useEndOfService } from "../hooks/useEndOfService.js";
+import { useRecoveryCases } from "../hooks/useRecoveryCases.js";
 import { useStatusMessage } from "../hooks/useStatusMessage.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { addDays, deviceDate } from "../utils/service-day.js";
-import { formatCount } from "../utils/format.js";
+import { formatCount, formatRating } from "../utils/format.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { LiveStatus } from "../components/LiveStatus.js";
 import { ChevronLeftIcon, ChevronRightIcon } from "./timeline-icons.js";
@@ -71,6 +72,50 @@ function NightFigures({ summary, locale }: { summary: EndOfServiceSummary; local
           value={formatCount(summary.turnedAway, locale)}
         />
       )}
+    </div>
+  );
+}
+
+/**
+ * Guest satisfaction for the night, from recovery cases: the average of the ratings left on
+ * that service date's reservations, and how many cases still wait on the desk. Counts only,
+ * so no guest detail reaches this page. Silent until the cases load (a failure here must not
+ * read as "0 open").
+ */
+function NightSatisfaction({
+  venueId,
+  date,
+  locale,
+}: {
+  venueId: string;
+  date: string;
+  locale: string;
+}) {
+  const { t } = useTranslation();
+  const { data } = useRecoveryCases({ venueId });
+  if (!data) return null;
+
+  const ratings = data.flatMap((c) =>
+    c.evidenceSnapshot.reservation?.date === date && c.evidenceSnapshot.feedback
+      ? [c.evidenceSnapshot.feedback.rating]
+      : []
+  );
+  const average =
+    ratings.length === 0 ? null : ratings.reduce((sum, r) => sum + r, 0) / ratings.length;
+  const openCount = data.filter((c) => c.status === "OPEN" || c.status === "DRAFTED").length;
+
+  return (
+    <div className={styles.figures}>
+      <Stat
+        size="md"
+        label={t("night.satisfaction.averageRating")}
+        value={average === null ? "—" : formatRating(average, locale)}
+      />
+      <Stat
+        size="md"
+        label={t("night.satisfaction.openCases")}
+        value={formatCount(openCount, locale)}
+      />
     </div>
   );
 }
@@ -242,6 +287,13 @@ export function NightSummaryPage() {
               {dateLabel}
             </Heading>
             <NightFigures summary={summary} locale={fmt.locale} />
+            {selectedVenueId && (
+              <NightSatisfaction
+                venueId={selectedVenueId}
+                date={summary.date}
+                locale={fmt.locale}
+              />
+            )}
             {summary.attribution && summary.attribution.bySource.length > 0 && (
               <NightAttribution
                 attribution={summary.attribution}

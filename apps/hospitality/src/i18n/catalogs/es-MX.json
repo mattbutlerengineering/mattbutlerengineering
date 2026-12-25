@@ -5371,6 +5371,54 @@
       "action": "Abrir Línea de tiempo"
     }
   },
+  "recovery": {
+    "title": "Mesa de recuperación",
+    "listLabel": "Casos de recuperación",
+    "loadError": "No se pudieron cargar los casos de recuperación.",
+    "rating": "{{rating}} de 5",
+    "waitDelta": "{{minutes}} min de retraso",
+    "status": {
+      "OPEN": "Abierto",
+      "DRAFTED": "Con borrador",
+      "RESOLVED": "Resuelto",
+      "DISMISSED": "Descartado"
+    },
+    "filter": {
+      "all": "Todos",
+      "open": "Abiertos",
+      "drafted": "Con borrador"
+    },
+    "empty": {
+      "heading": "Ningún caso necesita recuperación",
+      "description": "Las calificaciones bajas y las noches señaladas llegan aquí para que les des seguimiento.",
+      "filtered": "Ningún caso coincide con este filtro."
+    },
+    "draft": {
+      "opening": "Gracias por contarnos sobre tu visita; lamentamos que no estuviera a la altura.",
+      "late": "Te sentamos {{minutes}} minutos después de la hora de tu reservación, y esa no es la bienvenida que queremos darte.",
+      "closing": "Con gusto lo compensaremos en tu próxima visita."
+    },
+    "drawer": {
+      "title": "Caso de recuperación",
+      "feedback": "Comentarios del invitado",
+      "reservationEvents": "Eventos de la reservación",
+      "tableEvents": "Eventos de la mesa",
+      "tableChange": "{{from}} a {{to}}",
+      "waitlist": "Lista de espera",
+      "waitlistEntry": "Grupo de {{size}}, {{status}}",
+      "deposit": "Depósito",
+      "depositState": "Depósito de {{amount}}, {{status}}",
+      "savedReply": "Respuesta guardada",
+      "draftReply": "Redactar respuesta",
+      "resolve": "Marcar como resuelto",
+      "dismiss": "Descartar",
+      "back": "Volver",
+      "confirmDraft": "Confirmar borrador",
+      "replyPreview": "Vista previa de la respuesta",
+      "replyHint": "Edita el texto. No se guarda nada hasta que confirmes.",
+      "updateError": "No se pudo actualizar este caso."
+    }
+  },
   "night": {
     "title": "La noche en números",
     "description": "Cómo salió el servicio, en una sola pantalla",
@@ -5385,6 +5433,10 @@
     "tableTurns": "Rotaciones de mesa",
     "noShows": "Ausencias",
     "turnedAway": "Rechazados",
+    "satisfaction": {
+      "averageRating": "Calificación promedio de invitados",
+      "openCases": "Casos de recuperación abiertos"
+    },
     "attribution": {
       "title": "Canales de reserva e ingresos directos",
       "directCovers": "Cubiertos directos",

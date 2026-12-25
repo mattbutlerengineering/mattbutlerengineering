@@ -5240,6 +5240,54 @@
       "action": "Open Timeline"
     }
   },
+  "recovery": {
+    "title": "Recovery Desk",
+    "listLabel": "Recovery cases",
+    "loadError": "Couldn't load recovery cases.",
+    "rating": "{{rating}} of 5",
+    "waitDelta": "{{minutes}} min late",
+    "status": {
+      "OPEN": "Open",
+      "DRAFTED": "Drafted",
+      "RESOLVED": "Resolved",
+      "DISMISSED": "Dismissed"
+    },
+    "filter": {
+      "all": "All",
+      "open": "Open",
+      "drafted": "Drafted"
+    },
+    "empty": {
+      "heading": "No cases need recovery",
+      "description": "Low guest ratings and flagged nights land here for you to follow up.",
+      "filtered": "No cases match this filter."
+    },
+    "draft": {
+      "opening": "Thank you for telling us about your visit, and we are sorry it fell short.",
+      "late": "We seated you {{minutes}} minutes after your reservation time, and that is not the welcome we want for you.",
+      "closing": "We would be glad to make it right on your next visit."
+    },
+    "drawer": {
+      "title": "Recovery case",
+      "feedback": "Guest feedback",
+      "reservationEvents": "Reservation events",
+      "tableEvents": "Table events",
+      "tableChange": "{{from}} to {{to}}",
+      "waitlist": "Waitlist",
+      "waitlistEntry": "Party of {{size}}, {{status}}",
+      "deposit": "Deposit",
+      "depositState": "{{amount}} deposit, {{status}}",
+      "savedReply": "Saved reply",
+      "draftReply": "Draft reply",
+      "resolve": "Mark resolved",
+      "dismiss": "Dismiss",
+      "back": "Back",
+      "confirmDraft": "Confirm draft",
+      "replyPreview": "Reply preview",
+      "replyHint": "Edit the wording. Nothing is saved until you confirm.",
+      "updateError": "Couldn't update this case."
+    }
+  },
   "night": {
     "title": "The night in numbers",
     "description": "How service went, on one screen",
@@ -5254,6 +5302,10 @@
     "tableTurns": "Table turns",
     "noShows": "No-shows",
     "turnedAway": "Turned away",
+    "satisfaction": {
+      "averageRating": "Average guest rating",
+      "openCases": "Open recovery cases"
+    },
     "attribution": {
       "title": "Booking channels & direct revenue",
       "directCovers": "Direct covers",

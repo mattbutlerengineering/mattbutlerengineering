@@ -5371,6 +5371,54 @@
       "action": "Ouvrir la Chronologie"
     }
   },
+  "recovery": {
+    "title": "Bureau de récupération",
+    "listLabel": "Dossiers de récupération",
+    "loadError": "Impossible de charger les dossiers de récupération.",
+    "rating": "{{rating}} sur 5",
+    "waitDelta": "{{minutes}} min de retard",
+    "status": {
+      "OPEN": "Ouvert",
+      "DRAFTED": "Brouillon prêt",
+      "RESOLVED": "Résolu",
+      "DISMISSED": "Écarté"
+    },
+    "filter": {
+      "all": "Tous",
+      "open": "Ouverts",
+      "drafted": "Brouillons"
+    },
+    "empty": {
+      "heading": "Aucun dossier à récupérer",
+      "description": "Les mauvaises notes et les soirées signalées arrivent ici pour que vous en fassiez le suivi.",
+      "filtered": "Aucun dossier ne correspond à ce filtre."
+    },
+    "draft": {
+      "opening": "Merci de nous avoir parlé de votre visite; nous sommes désolés qu'elle n'ait pas été à la hauteur.",
+      "late": "Nous vous avons installé {{minutes}} minutes après l'heure de votre réservation, et ce n'est pas l'accueil que nous voulons vous offrir.",
+      "closing": "Nous serions ravis de nous reprendre lors de votre prochaine visite."
+    },
+    "drawer": {
+      "title": "Dossier de récupération",
+      "feedback": "Commentaires du client",
+      "reservationEvents": "Événements de la réservation",
+      "tableEvents": "Événements de la table",
+      "tableChange": "{{from}} à {{to}}",
+      "waitlist": "Liste d'attente",
+      "waitlistEntry": "Groupe de {{size}}, {{status}}",
+      "deposit": "Dépôt",
+      "depositState": "Dépôt de {{amount}}, {{status}}",
+      "savedReply": "Réponse enregistrée",
+      "draftReply": "Rédiger une réponse",
+      "resolve": "Marquer comme résolu",
+      "dismiss": "Écarter",
+      "back": "Retour",
+      "confirmDraft": "Confirmer le brouillon",
+      "replyPreview": "Aperçu de la réponse",
+      "replyHint": "Modifiez le texte. Rien n'est enregistré avant votre confirmation.",
+      "updateError": "Impossible de mettre à jour ce dossier."
+    }
+  },
   "night": {
     "title": "La soirée en chiffres",
     "description": "Le déroulement du service, sur un seul écran",
@@ -5385,6 +5433,10 @@
     "tableTurns": "Rotations de table",
     "noShows": "Absences",
     "turnedAway": "Clients refusés",
+    "satisfaction": {
+      "averageRating": "Note moyenne des clients",
+      "openCases": "Dossiers de récupération ouverts"
+    },
     "attribution": {
       "title": "Canaux de réservation et revenus directs",
       "directCovers": "Couverts directs",
