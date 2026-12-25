@@ -121,20 +121,6 @@ const mockMetrics = {
     },
     rejectedTransitions: 2,
   },
-  bySource: {
-    direct: 4,
-    embed: 1,
-    qr: 0,
-    waitlist_backfill: 0,
-    win_back: 0,
-    regulars_club: 0,
-    event_proposal: 0,
-    group_overflow: 0,
-    guest_agent: 2,
-    post_visit: 0,
-    staff: 3,
-    unspecified: 1,
-  },
 };
 
 /** Keys that must never appear anywhere in the metrics response, at any depth. */

@@ -105,9 +105,6 @@ vi.mock("../hooks/useGuests.js", () => ({
 vi.mock("../hooks/useLostDemand.js", () => ({
   useLostDemand: () => ({ data: null, error: null, refetch: vi.fn() }),
 }));
-vi.mock("../hooks/useBookingChannels.js", () => ({
-  useBookingChannels: () => ({ data: null, error: null, refetch: vi.fn() }),
-}));
 vi.mock("../hooks/useVenues.js", () => ({
   useUpdateVenue: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
 }));

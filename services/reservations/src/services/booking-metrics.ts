@@ -1,9 +1,4 @@
-import {
-  BOOKING_CHANNELS,
-  type BookingChannel,
-  type BookingSourceCounts,
-  type JobQueueHealthMetrics,
-} from "@mbe/types";
+import type { JobQueueHealthMetrics } from "@mbe/types";
 import { prisma } from "./database.js";
 import { RESERVATION_EVENT_KINDS, type ReservationEventKind } from "./reservation-events.js";
 import { venueLocalDateString } from "./slot-rules.js";
@@ -43,8 +38,6 @@ export interface DailyBookingMetrics {
   reservations: ReservationStatusCounts;
   deposits: DepositTransitionCounts;
   events: ReservationEventCounts;
-  /** The day's bookings by channel; cancelled ones are left out. */
-  bySource: BookingSourceCounts;
 }
 
 export interface GetDailyBookingMetricsParams {
@@ -61,24 +54,6 @@ const RESERVATION_STATUS_KEYS = {
   NO_SHOW: "noShow",
 } as const;
 
-/** A null (legacy) or unknown source counts as "unspecified". */
-function toChannel(source: string | null): BookingChannel {
-  return BOOKING_CHANNELS.find((channel) => channel === source) ?? "unspecified";
-}
-
-function countBySource(
-  groups: ReadonlyArray<{ source: string | null; _count: number }>
-): BookingSourceCounts {
-  return Object.fromEntries(
-    BOOKING_CHANNELS.map((channel) => [
-      channel,
-      groups
-        .filter((group) => toChannel(group.source) === channel)
-        .reduce((sum, group) => sum + group._count, 0),
-    ])
-  ) as BookingSourceCounts;
-}
-
 async function getDailyBookingMetrics(
   params: GetDailyBookingMetricsParams
 ): Promise<DailyBookingMetrics> {
@@ -89,36 +64,30 @@ async function getDailyBookingMetrics(
   const dayStart = new Date(`${date}T00:00:00.000Z`);
   const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
 
-  const [reservationGroups, sourceGroups, held, applied, refunded, forfeited, eventGroups] =
-    await Promise.all([
-      prisma.reservation.groupBy({
-        by: ["status"],
-        where: { venueId, date: dayStart },
-        _count: true,
-      }),
-      prisma.reservation.groupBy({
-        by: ["source"],
-        where: { venueId, date: dayStart, status: { not: "CANCELLED" } },
-        _count: true,
-      }),
-      prisma.deposit.count({
-        where: { reservation: { venueId }, heldAt: { gte: dayStart, lt: dayEnd } },
-      }),
-      prisma.deposit.count({
-        where: { reservation: { venueId }, appliedAt: { gte: dayStart, lt: dayEnd } },
-      }),
-      prisma.deposit.count({
-        where: { reservation: { venueId }, refundedAt: { gte: dayStart, lt: dayEnd } },
-      }),
-      prisma.deposit.count({
-        where: { reservation: { venueId }, forfeitedAt: { gte: dayStart, lt: dayEnd } },
-      }),
-      prisma.reservationEvent.groupBy({
-        by: ["kind"],
-        where: { venueId, createdAt: { gte: dayStart, lt: dayEnd } },
-        _count: true,
-      }),
-    ]);
+  const [reservationGroups, held, applied, refunded, forfeited, eventGroups] = await Promise.all([
+    prisma.reservation.groupBy({
+      by: ["status"],
+      where: { venueId, date: dayStart },
+      _count: true,
+    }),
+    prisma.deposit.count({
+      where: { reservation: { venueId }, heldAt: { gte: dayStart, lt: dayEnd } },
+    }),
+    prisma.deposit.count({
+      where: { reservation: { venueId }, appliedAt: { gte: dayStart, lt: dayEnd } },
+    }),
+    prisma.deposit.count({
+      where: { reservation: { venueId }, refundedAt: { gte: dayStart, lt: dayEnd } },
+    }),
+    prisma.deposit.count({
+      where: { reservation: { venueId }, forfeitedAt: { gte: dayStart, lt: dayEnd } },
+    }),
+    prisma.reservationEvent.groupBy({
+      by: ["kind"],
+      where: { venueId, createdAt: { gte: dayStart, lt: dayEnd } },
+      _count: true,
+    }),
+  ]);
 
   const reservations: ReservationStatusCounts = {
     pending: 0,
@@ -146,7 +115,6 @@ async function getDailyBookingMetrics(
     reservations,
     deposits: { held, applied, refunded, forfeited },
     events: { byKind, rejectedTransitions: byKind.transition_rejected },
-    bySource: countBySource(sourceGroups),
   };
 }
 

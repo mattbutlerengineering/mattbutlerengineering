@@ -11,7 +11,6 @@ import type {
   AutopilotProposals,
   EndOfServiceSummary,
   LostDemand,
-  DailyBookingMetricsBody,
   LostDemandWhatIf,
   ReservationTimeUpgradeAuthorization,
   TimeUpgradeAuthorizationView,
@@ -33,7 +32,6 @@ import {
   autopilotProposalsEndpoints,
   endOfServiceEndpoints,
   lostDemandEndpoints,
-  bookingChannelEndpoints,
   publicFeedbackEndpoints,
   paginatedResponseSchema,
 } from "@mbe/types";
@@ -320,11 +318,6 @@ export class ReservationsClient {
     date?: string;
   }): Promise<EndOfServiceSummary> {
     return (await this.client.call(endOfServiceEndpoints.get, { query: params })).data;
-  }
-
-  /** Today's bookings by channel at the venue (counts only). */
-  async getBookingChannels(params: { venueId: string }): Promise<DailyBookingMetricsBody> {
-    return (await this.client.call(bookingChannelEndpoints.daily, { query: params })).data;
   }
 
   /**

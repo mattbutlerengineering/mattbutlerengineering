@@ -15,7 +15,6 @@ vi.mock("./database.js", async () => {
 
 import { bookingMetricsService } from "./booking-metrics.js";
 import { prisma } from "./database.js";
-import { RESERVATION_SOURCES } from "@mbe/types";
 import { RESERVATION_EVENT_KINDS } from "./reservation-events.js";
 
 const TARGET_DATE = "2026-05-15";
@@ -85,68 +84,6 @@ describe("bookingMetricsService", () => {
         completed: 0,
         noShow: 0,
       });
-    });
-
-    const mockSourceGroups = (groups: Array<{ source: string | null; _count: number }>) =>
-      vi
-        .mocked(prisma.reservation.groupBy)
-        .mockImplementation((async (args: { by: string[] }) =>
-          args.by[0] === "source" ? groups : []) as never);
-
-    const emptyBySource = Object.fromEntries(
-      [...RESERVATION_SOURCES, "unspecified"].map((source) => [source, 0])
-    );
-
-    it("counts bookings by source for the venue and day, leaving out cancelled ones", async () => {
-      await bookingMetricsService.getDailyBookingMetrics({
-        date: TARGET_DATE,
-        venueId: "venue-1",
-      });
-
-      expect(prisma.reservation.groupBy).toHaveBeenCalledWith({
-        by: ["source"],
-        where: { venueId: "venue-1", date: DAY_START, status: { not: "CANCELLED" } },
-        _count: true,
-      });
-    });
-
-    it("reports every source, zero when a day has none", async () => {
-      const result = await bookingMetricsService.getDailyBookingMetrics({
-        date: TARGET_DATE,
-        venueId: "venue-1",
-      });
-
-      expect(result.bySource).toEqual(emptyBySource);
-    });
-
-    it("maps each source to its own count", async () => {
-      mockSourceGroups(RESERVATION_SOURCES.map((source, i) => ({ source, _count: i + 1 })));
-
-      const result = await bookingMetricsService.getDailyBookingMetrics({
-        date: TARGET_DATE,
-        venueId: "venue-1",
-      });
-
-      expect(result.bySource).toEqual({
-        ...Object.fromEntries(RESERVATION_SOURCES.map((source, i) => [source, i + 1])),
-        unspecified: 0,
-      });
-    });
-
-    it("buckets legacy null and unrecognised sources under unspecified, adding them up", async () => {
-      mockSourceGroups([
-        { source: null, _count: 4 },
-        { source: "retired_channel", _count: 2 },
-        { source: "constructor", _count: 1 },
-        { source: "guest_agent", _count: 3 },
-      ]);
-
-      const result = await bookingMetricsService.getDailyBookingMetrics({
-        date: TARGET_DATE,
-        venueId: "venue-1",
-      });
-
-      expect(result.bySource).toEqual({ ...emptyBySource, guest_agent: 3, unspecified: 7 });
     });
 
     it("counts deposits per transition timestamp within the day window, scoped to the venue", async () => {

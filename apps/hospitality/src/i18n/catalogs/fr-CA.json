@@ -1158,13 +1158,6 @@
       "title": "Exposition aux dépôts",
       "atRisk": "Dépôts à risque",
       "noShowExposure": "Exposition aux absences"
-    },
-    "channels": {
-      "title": "Réservations d’aujourd’hui par canal",
-      "empty": "Aucune réservation pour aujourd’hui.",
-      "noFee": "Les réservations directes et par assistant ne comportent aucuns frais de plateforme.",
-      "unspecified": "Non précisé",
-      "loadFailed": "Impossible de charger les canaux de réservation"
     }
   },
   "inviteRsvpChip": {

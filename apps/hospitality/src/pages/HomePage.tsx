@@ -13,7 +13,6 @@ import {
   ActivityFeed,
   LapsingGuestsWidget,
   DepositExposureWidget,
-  ChannelAttributionWidget,
   StatRow,
   TurnedAwayHeatmap,
   AddSeatingWhatIf,
@@ -24,7 +23,6 @@ import { useVenueTeam } from "../hooks/useVenueTeam.js";
 import { useDashboardStatsQuery } from "../hooks/useDashboardStatsQuery.js";
 import { useLapsingGuests, useSendWinBack } from "../hooks/useGuests.js";
 import { useLostDemand } from "../hooks/useLostDemand.js";
-import { useBookingChannels } from "../hooks/useBookingChannels.js";
 import { useNow } from "../hooks/useNow.js";
 import { useSSEStatus, useSSEEventFeed } from "../hooks/useSSESync.js";
 import { deriveVenueOpenState } from "../utils/venueOpenState.js";
@@ -108,12 +106,6 @@ export function HomePage() {
     refetch: refetchLostDemand,
   } = useLostDemand(selectedVenueId ? { venueId: selectedVenueId } : undefined);
   const lostDemandFailure = lostDemandError ? describeApiError(lostDemandError) : null;
-  const {
-    data: bookingChannels,
-    error: channelsError,
-    refetch: refetchChannels,
-  } = useBookingChannels(selectedVenueId ? { venueId: selectedVenueId } : undefined);
-  const channelsFailure = channelsError ? describeApiError(channelsError) : null;
   const sendWinBack = useSendWinBack();
   const sendWinBackFailure = sendWinBack.isError
     ? describeWinBackFailure(sendWinBack.error, t)
@@ -242,16 +234,6 @@ export function HomePage() {
               noShowExposureCents={stats.noShowExposureCents}
               currency={fmt.currency}
             />
-          )}
-          {channelsFailure ? (
-            <ErrorRetryBanner
-              title={t("home.channels.loadFailed")}
-              error={channelsFailure.detail}
-              details={channelsFailure.raw}
-              onRetry={refetchChannels}
-            />
-          ) : (
-            bookingChannels && <ChannelAttributionWidget bySource={bookingChannels.bySource} />
           )}
           <div className={styles.fullWidth}>
             {lostDemandFailure ? (
