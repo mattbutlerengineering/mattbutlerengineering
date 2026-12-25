@@ -3,9 +3,9 @@ date: 2026-09-21
 session: pr-issue-drain
 trigger: The L6 human-touch-ratio gate — the one gate capping this repo's ACMM level — reported 97.5% of merged agent PRs as human-touched, and had been measuring the exact opposite of what it claimed
 correction: Exclude the repo's own `Co-Authored-By: Claude` attribution trailer (and bot authors such as dependabot) from the non-author-commit test, so the ratio counts genuine human intervention only
-root_cause: "`prHasNonAuthorCommit` flagged any commit whose author login differed from the PR author's. `Co-Authored-By: Claude <noreply@anthropic.com>` resolves to the GitHub login `claude`, which differs from `mattbutlerengineering` — so every commit carrying the repo's own attribution trailer counted as a human stepping in. PR #5615 is the clean case: one commit, sole author `claude`, zero human involvement, counted as human-touched."
+root_cause: "`prHasHumanTouchedCommit` (in `plugins/acmm/scripts/pr-outcomes.js`) flagged any commit whose author login differed from the PR author's. `Co-Authored-By: Claude <noreply@anthropic.com>` resolves to the GitHub login `claude`, which differs from `mattbutlerengineering` — so every commit carrying the repo's own attribution trailer counted as a human stepping in. PR #5615 is the clean case: one commit, sole author `claude`, zero human involvement, counted as human-touched."
 prevention: "Before trusting a gate that grades autonomy, check whether its signal is an artifact the automation itself emits. This one was unfalsifiable in the improving direction — the only way to drive the ratio down would have been to stop attributing commits to Claude. Measured over the same live data (last 40 merged agent-authored PRs, 30-day window): 97.5% (39/40) before, 5.0% (2/40) after."
-feeds_back_into: plugins/acmm/scripts/computeLevel.js, .claude/rules/gotchas.md#ci
+feeds_back_into: plugins/acmm/scripts/pr-outcomes.js, .claude/rules/gotchas-ci-authoring.md
 ---
 
 ## Summary
