@@ -21,6 +21,7 @@
     "generate": "tsx scripts/generate-catalog.ts",
     "bakeoff": "tsx scripts/gen-ui-bakeoff.ts",
     "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint src/ scripts/ --cache --cache-strategy content",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:drift": "vitest run src/__tests__/drift-check.test.ts",
@@ -42,7 +43,7 @@
     "@types/react-dom": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "tsx": "^4.23.15",
+    "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
