@@ -126,6 +126,35 @@ describe("generateBookingIcal", () => {
     expect(result).not.toContain("ORGANIZER");
   });
 
+  it("omits ORGANIZER and ATTENDEE by default so replies never bounce to noreply@mbe.dev", () => {
+    for (const method of ["REQUEST", "CANCEL"] as const) {
+      const result = generateBookingIcal(defaultInput, method);
+      expect(result).not.toContain("noreply@mbe.dev");
+      expect(result).not.toContain("ORGANIZER");
+      expect(result).not.toContain("ATTENDEE");
+    }
+  });
+
+  it("emits ORGANIZER and RSVP=FALSE ATTENDEE only when an explicit organizerEmail is provided", () => {
+    const result = generateBookingIcal(
+      { ...defaultInput, organizerEmail: "bookings@example.com" },
+      "REQUEST"
+    );
+
+    expect(result).toContain("ORGANIZER:mailto:bookings@example.com");
+    expect(result).toContain("ATTENDEE;RSVP=FALSE:mailto:jane@example.com");
+  });
+
+  it("omits ORGANIZER and ATTENDEE when organizerEmail is set without guestEmail", () => {
+    const result = generateBookingIcal(
+      { ...defaultInput, organizerEmail: "bookings@example.com", guestEmail: null },
+      "REQUEST"
+    );
+
+    expect(result).not.toContain("ORGANIZER");
+    expect(result).not.toContain("ATTENDEE");
+  });
+
   it("passes RFC 5545 structural validation for METHOD:REQUEST", () => {
     const result = generateBookingIcal(defaultInput, "REQUEST");
     const { valid, errors } = validateRfc5545(result);
@@ -187,6 +216,21 @@ describe("generateBookingIcal", () => {
     it("rejects a venueTimezone containing a semicolon", () => {
       const input = { ...defaultInput, venueTimezone: "America/Los_Angeles;evil" };
       expect(() => generateBookingIcal(input, "REQUEST")).toThrow();
+    });
+
+    it("rejects an organizerEmail containing CRLF or a semicolon", () => {
+      expect(() =>
+        generateBookingIcal(
+          { ...defaultInput, organizerEmail: "org@example.com\r\nBCC:evil@example.com" },
+          "REQUEST"
+        )
+      ).toThrow();
+      expect(() =>
+        generateBookingIcal(
+          { ...defaultInput, organizerEmail: "org@example.com;evil@example.com" },
+          "REQUEST"
+        )
+      ).toThrow();
     });
   });
 });
