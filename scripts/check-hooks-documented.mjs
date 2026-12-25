@@ -55,18 +55,15 @@ export function extractWiredHookScripts(settingsJsonText, postEditShText) {
  * @param {string[]} [opts.baseline] - scripts known-undocumented and out of scope
  * @returns {string[]} scripts neither documented nor baselined
  */
-const escapeForRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 export function findUndocumentedHooks({ scripts, docsContent, baseline = BASELINE }) {
-  return scripts.filter((script) => {
-    if (baseline.includes(script)) return false;
-    // A doc may wrap the bare name (`post-edit.sh`) or a path-prefixed form
-    // (`.claude/hooks/post-edit.sh`) in backticks; either counts as documented.
-    const mentioned = new RegExp("`[^`\\n]*" + escapeForRegex(script) + "[^`\\n]*`").test(
-      docsContent
-    );
-    return !mentioned;
-  });
+  // Consume backticks in pairs, left to right, so prose lying between two
+  // separate spans is never read as code.
+  const codeSpans = [...docsContent.matchAll(/(`+)([^\n]*?)\1/g)].map((match) => match[2]);
+  // A span may hold the bare name (`post-edit.sh`) or a path-prefixed form
+  // (`.claude/hooks/post-edit.sh`); either counts as documented.
+  return scripts.filter(
+    (script) => !baseline.includes(script) && !codeSpans.some((span) => span.includes(script))
+  );
 }
 
 const INSTRUCTION_FILES = [
