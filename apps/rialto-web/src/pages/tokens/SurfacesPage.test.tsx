@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { SurfacesPage } from "./SurfacesPage.js";
 import { ELEVATION_LEVELS, SURFACE_LEVELS, SURFACE_TOKEN_NAMES } from "./token-catalog.js";
 
@@ -45,6 +45,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanup();
   vi.restoreAllMocks();
   document.documentElement.removeAttribute("data-theme");
 });
@@ -81,6 +82,7 @@ describe("SurfacesPage", () => {
     expect(screen.getByText("#f8f6f3")).toBeInTheDocument();
     await act(async () => {
       document.documentElement.setAttribute("data-theme", "dark");
+      await Promise.resolve();
     });
     expect(screen.getByText("#1e1c1a")).toBeInTheDocument();
     expect(screen.getByText("md-shadow-dark")).toBeInTheDocument();

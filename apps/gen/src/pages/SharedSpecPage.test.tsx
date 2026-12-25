@@ -248,6 +248,9 @@ describe("SharedSpecPage", () => {
   it("renders theme toggle", async () => {
     mockRequest.mockResolvedValue({ data: MOCK_SPEC });
     renderWithRoute("abc-123");
+    await waitFor(() => {
+      expect(screen.getByText("Build a dashboard")).toBeDefined();
+    });
     expect(screen.getByTestId("theme-toggle")).toBeDefined();
   });
 

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
 import { EditReservationDrawer } from "./EditReservationDrawer.js";
 import { ERROR_COPY } from "../../lib/describe-api-error.js";
@@ -485,7 +485,9 @@ describe("EditReservationDrawer", () => {
     // Cancel button should be disabled during save
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
 
-    resolvePromise!(undefined);
+    await act(async () => {
+      resolvePromise!(undefined);
+    });
   });
 
   it("should disable inputs while saving", async () => {
@@ -507,7 +509,9 @@ describe("EditReservationDrawer", () => {
     expect(screen.getByLabelText("End Time")).toBeDisabled();
     expect(screen.getByLabelText("Notes")).toBeDisabled();
 
-    resolvePromise!(undefined);
+    await act(async () => {
+      resolvePromise!(undefined);
+    });
   });
 
   it("should strip whitespace-only notes to undefined", async () => {

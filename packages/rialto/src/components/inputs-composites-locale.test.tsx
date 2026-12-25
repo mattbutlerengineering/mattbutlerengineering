@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
@@ -249,7 +249,9 @@ describe("announcements and fallbacks built in a conditional localize", () => {
           <Combobox label="Pick" options={opts} />
         </RialtoLocaleProvider>
       );
-      screen.getByRole("combobox").focus();
+      act(() => {
+        screen.getByRole("combobox").focus();
+      });
       await waitFor(() => expect(screen.getByRole("status").textContent).toBe(text));
     }
   );

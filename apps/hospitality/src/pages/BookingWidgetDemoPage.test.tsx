@@ -275,6 +275,7 @@ describe("BookingWidgetDemoPage (Direct Booking & Share Kit #12873)", () => {
 
     expect(screen.queryByText(/link copied/i)).toBeNull();
     expect(screen.queryByText(/embed code copied/i)).toBeNull();
+    await screen.findByRole("img", { name: /qr code for uptown bistro/i });
   });
 
   it("removes the Coming Soon banner and legacy 3-icon feature cards", async () => {
@@ -309,6 +310,7 @@ describe("BookingWidgetDemoPage (Direct Booking & Share Kit #12873)", () => {
     expect(screen.getByTestId("direct-booking-share-kit").textContent).toContain(
       "/v/uptown-bistro"
     );
+    await screen.findByRole("img", { name: /qr code for uptown bistro/i });
   });
 
   it("keeps the embedded guest widget preview untinted (data-identity none)", async () => {

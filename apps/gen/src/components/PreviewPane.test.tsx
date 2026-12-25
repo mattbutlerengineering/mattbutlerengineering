@@ -272,13 +272,20 @@ describe("PreviewPane", () => {
     expect(onRefine).toHaveBeenCalledTimes(1);
   });
 
-  it("calls clipboard API when Copy JSON button is clicked", () => {
+  it("calls clipboard API when Copy JSON button is clicked", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
     const spec = FLAT_SPEC;
     render(<PreviewPane {...defaultProps} spec={spec} activeSpecId="spec-1" />);
     fireEvent.click(screen.getByText("Copy JSON"));
     expect(writeText).toHaveBeenCalledWith(JSON.stringify(spec, null, 2));
+    await waitFor(() => {
+      expect(mockToast).toHaveBeenCalledWith({
+        title: "JSON copied to clipboard",
+        variant: "success",
+        duration: 2000,
+      });
+    });
   });
 
   it("shows success toast after Copy JSON succeeds and error toast when clipboard write fails", async () => {

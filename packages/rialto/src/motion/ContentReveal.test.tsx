@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { ContentReveal } from "./ContentReveal";
 import styles from "./ContentReveal.module.css";
 import { PREFERS_REDUCED_MOTION, setMatchingMedia, stubMatchMedia } from "../test/match-media";
@@ -6,7 +6,7 @@ import { PREFERS_REDUCED_MOTION, setMatchingMedia, stubMatchMedia } from "../tes
 stubMatchMedia([]);
 
 describe("ContentReveal", () => {
-  afterEach(() => setMatchingMedia([]));
+  afterEach(() => act(() => setMatchingMedia([])));
 
   it("renders children with fade reveal class by default under full motion", () => {
     render(<ContentReveal data-testid="reveal">Loaded content</ContentReveal>);
@@ -34,7 +34,7 @@ describe("ContentReveal", () => {
     expect(subtleClass).not.toBe("");
     expect(el).toHaveClass(revealClass, subtleClass);
 
-    setMatchingMedia([PREFERS_REDUCED_MOTION]);
+    act(() => setMatchingMedia([PREFERS_REDUCED_MOTION]));
     rerender(
       <ContentReveal variant="subtle" data-testid="reveal">
         Instant content

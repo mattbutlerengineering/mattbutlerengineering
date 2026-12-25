@@ -19,7 +19,7 @@ function mockClipboard() {
 
 describe("CopyButton motion", () => {
   afterEach(() => {
-    setMatchingMedia([]);
+    act(() => setMatchingMedia([]));
     vi.restoreAllMocks();
   });
 

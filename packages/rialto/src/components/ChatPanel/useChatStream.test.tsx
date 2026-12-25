@@ -853,10 +853,12 @@ describe("useChatStream", () => {
     const { result } = renderHook(() => useChatStream(createMockProps()));
 
     let sendPromise: Promise<void>;
-    act(() => {
+    await act(async () => {
       sendPromise = result.current.send("find it");
+      await Promise.resolve();
+      await Promise.resolve();
     });
-    await vi.waitFor(() => expect(result.current.activeTool).toBe("lookup_reservation"));
+    expect(result.current.activeTool).toBe("lookup_reservation");
 
     await act(async () => {
       release();
