@@ -2,6 +2,7 @@
 // and by `eslint <path>` for any directory without its own eslint.config.js (flat
 // config has no cascade, so those paths fall back to this one).
 // Each workspace package also has its own eslint.config.js for targeted linting.
+import turbo from "eslint-plugin-turbo";
 import baseConfig from "./packages/config/eslint/base.js";
 
 // Every plain-JS file the root config serves runs on Node — repo scripts,
@@ -32,6 +33,24 @@ const NODE_GLOBALS = {
 
 export default [
   ...baseConfig,
+  {
+    plugins: {
+      turbo,
+    },
+    rules: {
+      // ADR-077 rule 8 / #13725: surface env reads not declared in turbo.json.
+      // Kept at "warn" here because root eslint.config.js serves standalone CLI
+      // scripts (scripts/**, .claude/**, root configs) with 142 pre-existing
+      // runtime/test reads (GITHUB_*, CLOUDFLARE_*, SENTRY_*, LANGFUSE_*, etc.)
+      // that must not be added to globalEnv/globalPassThroughEnv, and
+      // lint-staged runs root .mjs files from repo root rather than scripts/.
+      // Workspace packages have their own eslint.config.js (flat config has no
+      // cascade) and 492 additional service-runtime/test env reads; promoting
+      // this to packages/config/eslint/base.js as "error" needs a scoped
+      // allowList + per-package eslint-suppressions.json follow-up.
+      "turbo/no-undeclared-env-vars": "warn",
+    },
+  },
   {
     files: ["**/*.{js,mjs,cjs}"],
     languageOptions: { globals: NODE_GLOBALS },
