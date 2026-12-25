@@ -9,6 +9,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { evaluate } from "../evaluate.js";
 import { checkBranchProtectionDoc, fullsendSource } from "../sources/fullsend.js";
 
 function fixture(governanceBody) {
@@ -130,4 +131,38 @@ test("checkBranchProtectionDoc: the repo's real docs/governance.md lists every l
     execFileSyncFn: () => JSON.stringify(["CI Gate", "Hospitality E2E", "actionlint"]),
   });
   assert.equal(result.passed, true, result.evidence);
+});
+
+test("fullsend:auto-merge-policy: detects consolidated merge-queue and dependabot-auto-merge workflows (#13916)", () => {
+  const criterion = fullsendSource.criteria.find((c) => c.id === "fullsend:auto-merge-policy");
+  assert.ok(criterion, "fullsend:auto-merge-policy should exist");
+
+  for (const relPath of [
+    ".github/workflows/merge-queue.yml",
+    ".github/workflows/dependabot-auto-merge.yml",
+  ]) {
+    const root = mkdtempSync(join(tmpdir(), "acmm-automerge-"));
+    try {
+      mkdirSync(join(root, ".github", "workflows"), { recursive: true });
+      writeFileSync(join(root, relPath), "name: test\n", "utf-8");
+      const result = evaluate(criterion, root);
+      assert.equal(result.verdict, "pass", `${relPath}: ${result.evidence}`);
+      assert.equal(result.evidence, `detected at: ${relPath}`);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+
+  const emptyRoot = mkdtempSync(join(tmpdir(), "acmm-automerge-empty-"));
+  try {
+    const result = evaluate(criterion, emptyRoot);
+    assert.equal(result.verdict, "not-found");
+  } finally {
+    rmSync(emptyRoot, { recursive: true, force: true });
+  }
+
+  const repoRoot = join(import.meta.dirname, "..", "..", "..", "..");
+  const repoResult = evaluate(criterion, repoRoot);
+  assert.equal(repoResult.verdict, "pass", repoResult.evidence);
+  assert.equal(repoResult.evidence, "detected at: .github/workflows/merge-queue.yml");
 });

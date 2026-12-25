@@ -1,4 +1,5 @@
 import { expect, type BrowserContext, type CDPSession, type Page } from "@playwright/test";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { mockApi } from "../../../hospitality/e2e/api-mocks.js";
 import { declareNotRun } from "./not-run.js";
 import { resolveSession, resolveTarget, type SessionConfig } from "./target.js";

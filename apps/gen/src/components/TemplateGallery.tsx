@@ -407,6 +407,23 @@ export const TEMPLATES: readonly Template[] = [
     prompt:
       "Assistant reply for a restaurant manager asking about last night's no-shows, a short answer in a Card where each claim ends with a numbered SourceChip that opens the booking record behind it, such as the party that did not arrive and the deposit that was kept",
   },
+  {
+    id: "regulars-club-card",
+    title: "Regulars Club Card",
+    description: "Venue-themed guest loyalty card with tier, points, visits, and member perks",
+    category: "Data Display",
+    prompt:
+      "Regulars Club membership screen for a restaurant guest featuring a venue-themed 3D LoyaltyCard showing the venue name, member name, Gold tier, points balance, visit count, and back-of-card member ID and perks summary, alongside a DataList of recent visits and upcoming rewards",
+  },
+  {
+    id: "deposit-card-preview",
+    title: "Deposit Card Preview",
+    description:
+      "Display-only reservation deposit card preview with masked last four digits and policy summary",
+    category: "Data Display",
+    prompt:
+      "Reservation deposit confirmation screen with a display-only 3D PaymentCard holding sample data — masked card number showing only the last four digits, cardholder name, expiry, deposit-held status badge, and back-of-card cancellation policy summary — paired with a Card listing the reservation date, party size, and deposit amount",
+  },
 
   // Forms (continued)
   {

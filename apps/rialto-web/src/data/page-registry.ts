@@ -17,6 +17,7 @@
  * export doesn't match their label) and carry an explicit `load` override.
  */
 
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { derivePath } from "../../../../scripts/ui-quality/derive-path.mjs";
 
 export interface PageEntry {

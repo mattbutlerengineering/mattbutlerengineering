@@ -21,6 +21,7 @@
 
 import { createGhClient } from "@mbe/gh-client";
 import { read, write, resolvePath } from "./metrics-store.mjs";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { isAgentPr } from "../plugins/acmm/scripts/agent-pr.js";
 
 /**

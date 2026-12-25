@@ -27,7 +27,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { HUMAN_TOUCH_REASONS } from "../../../scripts/queue-telemetry-store.mjs";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { resolvePath } from "../../../scripts/metrics-store.mjs";
 
 const WINDOW_DAYS = 30;

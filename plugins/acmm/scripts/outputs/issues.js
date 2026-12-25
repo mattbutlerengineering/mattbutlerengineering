@@ -12,6 +12,7 @@
 
 import { execFileSync } from "node:child_process";
 import { checkDetectionLabel, isCheckCriterion } from "./detection-label.js";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { fileIssue, isIssueNotFoundError } from "../../../../scripts/lib/issue-filing.mjs";
 
 /**

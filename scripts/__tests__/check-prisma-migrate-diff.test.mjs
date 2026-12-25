@@ -16,10 +16,6 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
 
 const REAL_RESERVATIONS_DIFF = `
-[*] Changed the \`closure_outcomes\` table
-  [-] Removed foreign key on columns (date_rule_id)
-  [+] Added foreign key on columns (date_rule_id)
-
 [*] Changed the \`deposits\` table
   [-] Removed foreign key on columns (reservation_id)
   [+] Added foreign key on columns (reservation_id)
@@ -214,7 +210,7 @@ describe("evaluateMigrateDiff", () => {
 describe("real repository allowlist and reservations migrations", () => {
   it("evaluates the real reservations diff snapshot cleanly with zero unexpected or stale entries", () => {
     const allowlist = loadAllowlist();
-    expect(allowlist.reservations).toHaveLength(5);
+    expect(allowlist.reservations).toHaveLength(3);
     const activePartialIndexes = findActivePartialUniqueIndexes(
       resolve(ROOT, "services/reservations/prisma/migrations")
     );
@@ -232,7 +228,7 @@ describe("real repository allowlist and reservations migrations", () => {
 
     expect(res.ok).toBe(true);
     expect(res.recognizedPartialIndexes).toHaveLength(2);
-    expect(res.allowlisted).toHaveLength(5);
+    expect(res.allowlisted).toHaveLength(3);
     expect(res.unexpected).toEqual([]);
     expect(res.staleAllowlist).toEqual([]);
   });

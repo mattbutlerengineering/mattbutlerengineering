@@ -117,6 +117,8 @@ const CRITERIA = [
         ".prow.yaml",
         "tide.yaml",
         ".github/workflows/auto-merge.yml",
+        ".github/workflows/merge-queue.yml",
+        ".github/workflows/dependabot-auto-merge.yml",
       ],
     },
   },

@@ -1,7 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it, expect } from "vitest";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import usersConfig from "../../stryker.config.mjs";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import agentConfig from "../../stryker.agent.config.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
@@ -31,7 +33,9 @@ describe("stryker.agent.config.mjs (#12668)", () => {
   });
 
   it("narrows the stryker vitest config to existing unit test files while keeping base env", async () => {
+    // @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
     const { default: base } = await import("../../services/agent/vitest.config.ts");
+    // @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
     const { default: narrowed } = await import("../../services/agent/vitest.stryker.config.ts");
     expect(narrowed.test?.env).toEqual(base.test?.env);
     expect(narrowed.test?.include?.length).toBeGreaterThan(0);

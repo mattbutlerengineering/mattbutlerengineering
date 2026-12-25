@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import { parseTask } from "./schema.js";
 import { runEval } from "./run.js";
 import { measureEvals } from "../evals.js";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { resolveDataFile } from "../../../../scripts/metrics-store.mjs";
 
 const args = new Set(process.argv.slice(2));

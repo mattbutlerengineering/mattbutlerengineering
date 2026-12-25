@@ -18,6 +18,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { classifyEvalsReading } from "../plugins/acmm/scripts/evals-freshness.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
