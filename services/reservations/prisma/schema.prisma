@@ -176,6 +176,7 @@ model Venue {
   guestMemberships          GuestMembership[]
   guestAgentTokens          GuestAgentToken[]
   guestAgentAudits          GuestAgentAudit[]
+  guestFeedback             GuestFeedback[]
   eventRequests             EventRequest[]
   eventProposals            EventProposal[]
   timeWaitlistEntries       TimeWaitlistEntry[]
@@ -406,6 +407,7 @@ model Reservation {
   venue              Venue?             @relation(fields: [venueId], references: [id])
   deposit            Deposit?
   events             ReservationEvent[]
+  feedback           GuestFeedback?
   invites            ReservationInvite[]
   timeUpgradeAuthorizations ReservationTimeUpgradeAuthorization[]
   timeUpgradeNotifications  ReservationTimeUpgradeNotification[]
@@ -831,6 +833,24 @@ model GuestAgentAudit {
   @@index([venueId, createdAt])
   @@index([tokenId])
   @@map("guest_agent_audit")
+}
+
+/// Post-visit guest feedback (#13683). One row per reservation (unique),
+/// venue-scoped with ENABLE + FORCE RLS (ADR-026). Written via the public
+/// HMAC feedback-token route; never exposes guest PII on read.
+model GuestFeedback {
+  id            String      @id @default(cuid())
+  venueId       String      @map("venue_id")
+  venue         Venue       @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  reservationId String      @unique @map("reservation_id")
+  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  rating        Int
+  tags          String[]
+  comment       String?
+  submittedAt   DateTime    @default(now()) @map("submitted_at")
+
+  @@index([venueId, submittedAt])
+  @@map("guest_feedback")
 }
 
 // ── Venue availability (ADR-030) ────────────────────────────────────────────

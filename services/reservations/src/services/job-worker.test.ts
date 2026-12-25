@@ -927,3 +927,234 @@ describe("PostgresJobWorker fallback — all 7 lifecycle handlers (#13681)", () 
     }
   });
 });
+
+describe("POST_VISIT_FEEDBACK handler (#13682)", () => {
+  const payload = { reservationId: "res_1", venueId: "venue_42" };
+
+  function makeFeedbackDeps(
+    overrides: {
+      reservation?: Reservation | null;
+      venue?: Venue | null;
+    } = {}
+  ) {
+    const postVisitNotifier = {
+      sendPostVisitEmail: vi.fn().mockResolvedValue(undefined),
+    };
+    const deps = makeDeps();
+    const observedVenueIds: Array<string | null> = [];
+    deps.getReservation.mockImplementation(async () => {
+      observedVenueIds.push(getCurrentVenueId());
+      return overrides.reservation !== undefined
+        ? overrides.reservation
+        : makeReservation({
+            id: "res_1",
+            venueId: "venue_42",
+            status: "COMPLETED",
+            date: "2026-12-25",
+            startTime: "2026-12-25T03:30:00.000Z",
+            guestName: "Jane Doe",
+            guestEmail: "jane@example.com",
+            guestId: "guest_1",
+            guest: {
+              visitCount: 2,
+              unsubscribed: false,
+              communicationPreference: "email_only",
+            } as Reservation["guest"],
+          });
+    });
+    deps.getVenue.mockImplementation(async () => {
+      observedVenueIds.push(getCurrentVenueId());
+      return overrides.venue !== undefined
+        ? overrides.venue
+        : ({
+            id: "venue_42",
+            name: "The Oak Table",
+            slug: "the-oak-table",
+            ianaTimezone: "America/Los_Angeles",
+            settings: {
+              postVisitEmailEnabled: true,
+              feedbackUrl: "https://example.com/feedback",
+            },
+          } as unknown as Venue);
+    });
+    return { deps, postVisitNotifier, observedVenueIds };
+  }
+
+  it("sends post-visit email inside venue context with visitDate formatted in venue ianaTimezone", async () => {
+    const { deps, postVisitNotifier, observedVenueIds } = makeFeedbackDeps();
+    const handlers = createReservationJobHandlers({ ...deps, postVisitNotifier });
+
+    await dispatchJob(handlers, {
+      name: JOB_TYPES.POST_VISIT_FEEDBACK,
+      data: payload,
+    });
+
+    expect(observedVenueIds).toEqual(["venue_42", "venue_42"]);
+    expect(getCurrentVenueId()).toBeNull();
+    // 2026-12-25T03:30:00.000Z is 2026-12-24 19:30 PST in America/Los_Angeles.
+    expect(postVisitNotifier.sendPostVisitEmail).toHaveBeenCalledWith({
+      reservationId: "res_1",
+      guestId: "guest_1",
+      guestEmail: "jane@example.com",
+      guestFirstName: "Jane",
+      unsubscribed: false,
+      communicationPreference: "email_only",
+      venueName: "The Oak Table",
+      venueSlug: "the-oak-table",
+      originHost: null,
+      venuePostVisitEmailEnabled: true,
+      visitDate: "2026-12-24",
+      feedbackUrl: "https://example.com/feedback",
+    });
+  });
+
+  it.each(["PENDING", "CONFIRMED", "CANCELLED", "NO_SHOW"] as const)(
+    "skips cleanly when reservation status is %s (no longer COMPLETED)",
+    async (status) => {
+      const { deps, postVisitNotifier } = makeFeedbackDeps({
+        reservation: makeReservation({ status, venueId: "venue_42" }),
+      });
+      const handlers = createReservationJobHandlers({ ...deps, postVisitNotifier });
+
+      await dispatchJob(handlers, {
+        name: JOB_TYPES.POST_VISIT_FEEDBACK,
+        data: payload,
+      });
+
+      expect(postVisitNotifier.sendPostVisitEmail).not.toHaveBeenCalled();
+      expect(deps.getVenue).not.toHaveBeenCalled();
+    }
+  );
+
+  it("skips cleanly when reservation is missing", async () => {
+    const { deps, postVisitNotifier } = makeFeedbackDeps({ reservation: null });
+    const handlers = createReservationJobHandlers({ ...deps, postVisitNotifier });
+
+    await dispatchJob(handlers, {
+      name: JOB_TYPES.POST_VISIT_FEEDBACK,
+      data: payload,
+    });
+
+    expect(postVisitNotifier.sendPostVisitEmail).not.toHaveBeenCalled();
+  });
+
+  it.each([null, "", "   "])(
+    "skips cleanly for walk-in / missing guestEmail (%j)",
+    async (guestEmail) => {
+      const { deps, postVisitNotifier } = makeFeedbackDeps({
+        reservation: makeReservation({
+          status: "COMPLETED",
+          venueId: "venue_42",
+          guestEmail,
+        }),
+      });
+      const handlers = createReservationJobHandlers({ ...deps, postVisitNotifier });
+
+      await dispatchJob(handlers, {
+        name: JOB_TYPES.POST_VISIT_FEEDBACK,
+        data: payload,
+      });
+
+      expect(postVisitNotifier.sendPostVisitEmail).not.toHaveBeenCalled();
+      expect(deps.getVenue).not.toHaveBeenCalled();
+    }
+  );
+
+  it("skips cleanly when venuePostVisitEmailEnabled is false", async () => {
+    const { deps, postVisitNotifier } = makeFeedbackDeps({
+      venue: {
+        id: "venue_42",
+        name: "The Oak Table",
+        ianaTimezone: "America/Los_Angeles",
+        settings: { postVisitEmailEnabled: false },
+      } as unknown as Venue,
+    });
+    const handlers = createReservationJobHandlers({ ...deps, postVisitNotifier });
+
+    await dispatchJob(handlers, {
+      name: JOB_TYPES.POST_VISIT_FEEDBACK,
+      data: payload,
+    });
+
+    expect(postVisitNotifier.sendPostVisitEmail).not.toHaveBeenCalled();
+  });
+
+  it("skips cleanly when guest is unsubscribed", async () => {
+    const { deps, postVisitNotifier } = makeFeedbackDeps({
+      reservation: makeReservation({
+        status: "COMPLETED",
+        venueId: "venue_42",
+        guest: {
+          visitCount: 2,
+          unsubscribed: true,
+          communicationPreference: "email_only",
+        } as Reservation["guest"],
+      }),
+    });
+    const handlers = createReservationJobHandlers({ ...deps, postVisitNotifier });
+
+    await dispatchJob(handlers, {
+      name: JOB_TYPES.POST_VISIT_FEEDBACK,
+      data: payload,
+    });
+
+    expect(postVisitNotifier.sendPostVisitEmail).not.toHaveBeenCalled();
+  });
+
+  it("skips cleanly when guest communicationPreference is transactional_only", async () => {
+    const { deps, postVisitNotifier } = makeFeedbackDeps({
+      reservation: makeReservation({
+        status: "COMPLETED",
+        venueId: "venue_42",
+        guest: {
+          visitCount: 2,
+          unsubscribed: false,
+          communicationPreference: "transactional_only",
+        } as Reservation["guest"],
+      }),
+    });
+    const handlers = createReservationJobHandlers({ ...deps, postVisitNotifier });
+
+    await dispatchJob(handlers, {
+      name: JOB_TYPES.POST_VISIT_FEEDBACK,
+      data: payload,
+    });
+
+    expect(postVisitNotifier.sendPostVisitEmail).not.toHaveBeenCalled();
+  });
+
+  it("passes null feedbackUrl when venue settings omit or blank feedbackUrl", async () => {
+    const { deps, postVisitNotifier } = makeFeedbackDeps({
+      venue: {
+        id: "venue_42",
+        name: "The Oak Table",
+        slug: "the-oak-table",
+        ianaTimezone: "Asia/Tokyo",
+        settings: { postVisitEmailEnabled: true, feedbackUrl: "   " },
+      } as unknown as Venue,
+    });
+    deps.getReservation.mockResolvedValueOnce(
+      makeReservation({
+        id: "res_1",
+        venueId: "venue_42",
+        status: "COMPLETED",
+        date: "2026-12-24",
+        startTime: "2026-12-24T16:30:00.000Z",
+      })
+    );
+    const handlers = createReservationJobHandlers({ ...deps, postVisitNotifier });
+
+    await dispatchJob(handlers, {
+      name: JOB_TYPES.POST_VISIT_FEEDBACK,
+      data: payload,
+    });
+
+    // 2026-12-24T16:30:00.000Z is 2026-12-25 01:30 JST in Asia/Tokyo.
+    expect(postVisitNotifier.sendPostVisitEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        visitDate: "2026-12-25",
+        feedbackUrl: null,
+      })
+    );
+  });
+});

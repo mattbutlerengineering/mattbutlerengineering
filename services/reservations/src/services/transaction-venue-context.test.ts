@@ -29,7 +29,8 @@ type UnscopedReason =
   | "the scoping wrapper itself"
   | "scheduled job queue cross-venue claim"
   | "scheduled job cancel by key"
-  | "venue-group sibling recognition lookup";
+  | "venue-group sibling recognition lookup"
+  | "venue-group overflow sibling lookup";
 
 // Every site below assumes `app_reservations` via `assumeAppRole` and reads
 // through a SECURITY DEFINER function (ADR-026 §3.1), except the wrapper,
@@ -46,6 +47,7 @@ const UNSCOPED_TRANSACTIONS: Readonly<Record<string, UnscopedReason>> = {
   "services/postgres-job-scheduler.ts:cancelWithoutVenueContext": "scheduled job cancel by key",
   "services/group-guest-consent.ts:lookupSiblingGroupRecognition":
     "venue-group sibling recognition lookup",
+  "services/group-overflow.ts:listOverflowSiblings": "venue-group overflow sibling lookup",
 };
 
 /** Functions that set venue context on the transaction handed to them. */

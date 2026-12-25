@@ -54,9 +54,10 @@ const RLS_TABLES = [
 
 /**
  * Tables outside ADR-026 §1 that also carry a `<table>_cross_venue_read` policy,
- * so a public token link can resolve its venue (event_proposals, #11813).
+ * so a public token link can resolve its venue (event_proposals #11813,
+ * guest_agent_tokens #13690).
  */
-const EXTRA_CROSS_VENUE_READ_TABLES = ["event_proposals"] as const;
+const EXTRA_CROSS_VENUE_READ_TABLES = ["event_proposals", "guest_agent_tokens"] as const;
 
 /** Derived from the migrations, not hardcoded. The seven venue tables are forced. */
 const declaredForce = parseRlsDeclarations(
