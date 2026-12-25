@@ -18,9 +18,11 @@ import type {
   ReminderOptions,
 } from "../notifications/index.js";
 import type { CommunicationPreference, Reservation, Venue } from "@mbe/types";
+import type { PrismaClient } from "../generated/prisma/index.js";
 import { ClosureRefundPermanentError } from "./closure-refund.js";
 import { resolveChannel } from "./contact-policy.js";
 import { createClosureNoticeHandler, type ClosureNoticeDeps } from "./closure-notice.js";
+import { PostgresJobWorker } from "./postgres-job-worker.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 
 const LIVE_REMINDER_STATUSES: ReadonlySet<Reservation["status"]> = new Set([
@@ -249,28 +251,67 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
   };
 }
 
-export interface ReservationJobWorkerConfig {
-  redisUrl: string;
-  handlers: JobHandlerMap;
-  queueName?: string;
-}
+export type ReservationJobWorkerConfig =
+  | {
+      redisUrl: string;
+      handlers: JobHandlerMap;
+      queueName?: string;
+    }
+  | {
+      redisUrl: null;
+      prisma: PrismaClient;
+      handlers: JobHandlerMap;
+      workerId?: string;
+      pollIntervalMs?: number;
+      batchSize?: number;
+      leaseMs?: number;
+    };
 
 export interface ReservationJobRuntime {
   /** Constructs and starts the in-process worker (begins consuming jobs). */
   start(log: FastifyBaseLogger): void;
-  /** Gracefully closes the worker and its Redis connection. */
+  /** Gracefully stops the worker (awaits any in-flight Postgres poll tick or closes Redis). */
   stop(): Promise<void>;
 }
 
 /**
- * Wraps the jobs module's JobWorker with a start/stop lifecycle so worker
- * construction (which opens the Redis consumer) is deferred out of buildApp,
- * keeping app construction side-effect-free. Mirrors createLapsedGuestMonitor's
+ * Wraps either BullMQ `JobWorker` (when `redisUrl` is configured) or
+ * `PostgresJobWorker` (when `redisUrl` is null, #13681) with a start/stop
+ * lifecycle so worker construction is deferred out of buildApp, keeping app
+ * construction side-effect-free. Mirrors createLapsedGuestMonitor's
  * onReady/onClose wiring.
  */
 export function createReservationJobWorker(
   config: ReservationJobWorkerConfig
 ): ReservationJobRuntime {
+  if (config.redisUrl === null) {
+    let worker: PostgresJobWorker | null = null;
+
+    return {
+      start(log: FastifyBaseLogger): void {
+        if (worker) return;
+        worker = new PostgresJobWorker({
+          prisma: config.prisma,
+          handlers: config.handlers,
+          logger: log,
+          ...(config.workerId !== undefined ? { workerId: config.workerId } : {}),
+          ...(config.pollIntervalMs !== undefined ? { pollIntervalMs: config.pollIntervalMs } : {}),
+          ...(config.batchSize !== undefined ? { batchSize: config.batchSize } : {}),
+          ...(config.leaseMs !== undefined ? { leaseMs: config.leaseMs } : {}),
+        });
+        worker.start();
+        log.info("reservations postgres job worker started");
+      },
+
+      async stop(): Promise<void> {
+        if (!worker) return;
+        const active = worker;
+        await active.stop();
+        if (worker === active) worker = null;
+      },
+    };
+  }
+
   let worker: JobWorker | null = null;
 
   return {
@@ -287,8 +328,9 @@ export function createReservationJobWorker(
 
     async stop(): Promise<void> {
       if (!worker) return;
-      await worker.close();
-      worker = null;
+      const active = worker;
+      await active.close();
+      if (worker === active) worker = null;
     },
   };
 }

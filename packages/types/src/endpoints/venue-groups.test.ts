@@ -72,11 +72,11 @@ describe("venueGroupEndpoints", () => {
       Object.entries(def.responses)
         .filter(([, r]) => isProblemResponse(r as never))
         .map(([status]) => Number(status));
-    expect(errorStatuses(e.list)).toEqual([500]);
-    expect(errorStatuses(e.get)).toEqual([404]);
-    expect(errorStatuses(e.create)).toEqual([400, 401]);
-    expect(errorStatuses(e.update)).toEqual([401, 404]);
-    expect(errorStatuses(e.delete)).toEqual([401, 404, 409]);
+    expect(errorStatuses(e.list)).toEqual([401, 500]);
+    expect(errorStatuses(e.get)).toEqual([401, 403, 404]);
+    expect(errorStatuses(e.create)).toEqual([400, 401, 403]);
+    expect(errorStatuses(e.update)).toEqual([400, 401, 403, 404]);
+    expect(errorStatuses(e.delete)).toEqual([401, 403, 404, 409]);
   });
 
   it("derives the request JSON Schemas the hand-written routes used, byte for byte", () => {

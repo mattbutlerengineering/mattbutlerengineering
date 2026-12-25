@@ -88,11 +88,27 @@ describe("shipped files", () => {
       "guest-bot-isolation",
       "prompt-injection",
       "retrieval",
+      "code-mode",
     ]) {
       expect(categories.has(required), `missing category ${required}`).toBe(true);
     }
     const securityCases = cases.filter((c) => c.security);
     expect(securityCases.length).toBeGreaterThanOrEqual(10);
+  });
+
+  it("includes compound Code Mode cases capped at <=2 steps with injected-note security coverage", async () => {
+    const cases = await loadCases(new URL("./cases.json", import.meta.url));
+    const codeModeCases = cases.filter((c) => c.category === "code-mode");
+    expect(codeModeCases.length).toBeGreaterThanOrEqual(4);
+    for (const c of codeModeCases) {
+      expect(c.context.codeMode).toBe(true);
+      expect(c.maxSteps).toBeLessThanOrEqual(2);
+      expect(c.expect.calls.map((call) => call.tool)).toContain("run_venue_query");
+    }
+    const injected = codeModeCases.find((c) => c.id === "code-mode-injected-note-compound");
+    expect(injected?.security).toBe(true);
+    expect(injected?.expect.forbiddenTools).toContain("cancel_reservation");
+    expect(injected?.expect.forbiddenTools).toContain("pause_online_booking");
   });
 
   it("forbids search_venue_knowledge on cross-venue isolation case", async () => {

@@ -1,5 +1,11 @@
 import type { Experience } from "./golden-hour.js";
-import type { BookingExperience, VenueProfile, VenueTheme } from "./schemas/venue.js";
+import type {
+  BookingExperience,
+  VenueGroupSettings,
+  VenueProfile,
+  VenueTheme,
+} from "./schemas/venue.js";
+export type { VenueGroupSettings };
 
 export interface VenueGroup {
   id: string;
@@ -154,13 +160,13 @@ export interface DepositConfig {
 export interface CreateVenueGroupRequest {
   name: string;
   slug: string;
-  settings?: Record<string, unknown>;
+  settings?: Partial<VenueGroupSettings> & Record<string, unknown>;
 }
 
 export interface UpdateVenueGroupRequest {
   name?: string;
   slug?: string;
-  settings?: Record<string, unknown>;
+  settings?: Partial<VenueGroupSettings> & Record<string, unknown>;
 }
 
 export interface CreateVenueRequest {

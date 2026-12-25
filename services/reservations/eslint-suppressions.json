@@ -174,11 +174,6 @@
       "count": 1
     }
   },
-  "src/routes/venues.ts": {
-    "mbe-local/no-unvalidated-request-input": {
-      "count": 3
-    }
-  },
   "src/routes/waitlist.ts": {
     "mbe-local/no-unvalidated-request-input": {
       "count": 2

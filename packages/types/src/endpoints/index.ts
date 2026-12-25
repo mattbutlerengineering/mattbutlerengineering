@@ -67,6 +67,13 @@ export { confirmAttendanceEndpoint, CONFIRM_ATTENDANCE_PATH } from "./confirm-at
 export { reservationsEndpoints, RESERVATIONS_PREFIX } from "./reservations.js";
 export { venueGroupEndpoints, VENUE_GROUPS_PREFIX } from "./venue-groups.js";
 export {
+  jobQueueHealthEndpoints,
+  JOB_QUEUE_HEALTH_PATH,
+  JobQueueHealthQuerySchema,
+  JobQueueHealthMetricsSchema,
+  type JobQueueHealthMetrics,
+} from "./job-queue-health.js";
+export {
   endOfServiceEndpoints,
   END_OF_SERVICE_PATH,
   EndOfServiceQuerySchema,
