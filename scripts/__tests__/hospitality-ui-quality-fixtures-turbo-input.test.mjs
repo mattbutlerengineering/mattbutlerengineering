@@ -52,18 +52,25 @@ function atomicWrite(target, contents) {
   renameSync(tmp, target);
 }
 
-function appendProbe(target, fn) {
+/**
+ * `WATCHED_FILE` is strict JSON with no comment syntax, and
+ * `apps/hospitality/e2e/ui-quality-public-mock-coverage.test.ts` (and any
+ * other suite that races it under an unfiltered `turbo run test`, e.g.
+ * `nightly-compliance.yml`) `JSON.parse`s it at describe-block setup. A
+ * trailing `//` comment, valid for every other file the mirrored
+ * `edge-worker-turbo-inputs.test.mjs` pattern probes, is invalid here and
+ * would throw a `SyntaxError` in a concurrent reader caught mid-mutation.
+ * Round-trip through `JSON.parse`/`JSON.stringify` with a throwaway key
+ * instead, so the file stays valid JSON for the whole mutation window.
+ */
+function mutateJsonProbe(target, fn) {
   const original = readFileSync(target);
+  const parsed = JSON.parse(original.toString("utf8"));
+  const mutated = { ...parsed, __turboInputHashProbe: `${process.pid}-${Date.now()}` };
   let result;
   let fnError;
   try {
-    atomicWrite(
-      target,
-      Buffer.concat([
-        original,
-        Buffer.from(`\n// turbo-input-hash-probe ${process.pid}-${Date.now()}\n`),
-      ])
-    );
+    atomicWrite(target, JSON.stringify(mutated, null, 2) + "\n");
     result = fn();
   } catch (error) {
     fnError = error;
@@ -81,7 +88,7 @@ let snapshot;
 function probes() {
   snapshot ??= withTurboProbeLock(() => {
     const baseline = hospitalityTaskHashes();
-    const mutated = appendProbe(join(ROOT, WATCHED_FILE), hospitalityTaskHashes);
+    const mutated = mutateJsonProbe(join(ROOT, WATCHED_FILE), hospitalityTaskHashes);
     const restored = hospitalityTaskHashes();
     return { baseline, mutated, restored };
   });
