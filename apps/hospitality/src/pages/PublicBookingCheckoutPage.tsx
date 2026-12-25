@@ -420,7 +420,8 @@ function PublicBookingCheckoutContent({
                   setGuestDetails(details);
                   setDetailsSubmitted(true);
                 }}
-                onBack={handleCancel}
+                // Omit onBack: hosted checkout has no prior step, and wiring handleCancel to "Back"
+                // would silently release the hold (including after a reload following card auth).
               />
             ) : effectivePaymentConfig && hold ? (
               <Stack gap="md">

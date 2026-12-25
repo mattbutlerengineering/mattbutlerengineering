@@ -392,5 +392,68 @@ describe("PublicBookingCheckoutPage (#13694)", () => {
       await screen.findByLabelText(/^Phone/);
       expect(screen.getByText(/2[45]:\d{2}/)).toBeInTheDocument();
     });
+
+    it("does not render a back or cancel button on the details step that releases the hold", async () => {
+      requireContact({ requirePhone: true });
+      renderPage("/book/the-oak-table/checkout?holdId=hold_1");
+
+      await screen.findByLabelText(/^Phone/);
+      expect(screen.queryByRole("button", { name: /back/i })).toBeNull();
+      expect(screen.queryByRole("button", { name: /cancel/i })).toBeNull();
+      expect(mockReleaseForVenue).not.toHaveBeenCalled();
+      expect(window.sessionStorage.getItem("mbe:checkout-session:hold_1")).toBe("sess_secret");
+    });
+
+    it("keeps sending the contact details when confirm retries after a 402", async () => {
+      requireContact({ requireEmail: true, requirePhone: true });
+      mockConfirmForVenue
+        .mockReset()
+        .mockRejectedValueOnce(
+          new ApiClientError({
+            type: "about:blank",
+            title: "Payment Required",
+            status: 402,
+            detail: "Deposit pending",
+          })
+        )
+        .mockResolvedValueOnce({
+          reservation: { id: "res_retry_1", status: "CONFIRMED" },
+          manageToken: "manage_retry_1",
+        });
+
+      renderPage("/book/the-oak-table/checkout?holdId=hold_1");
+
+      await screen.findByLabelText(/^Email/);
+      type("Name", "Jane Doe");
+      type("Email", "jane@example.com");
+      type("Phone", "5551234567");
+      submitDetails();
+
+      await screen.findByTestId("payment-step");
+      fireEvent.click(screen.getByRole("button", { name: "Complete payment" }));
+
+      expect(
+        await screen.findByTestId("confirmation-view", {}, { timeout: 3000 })
+      ).toHaveTextContent("res_retry_1");
+      expect(mockConfirmForVenue).toHaveBeenCalledTimes(2);
+      const expectedBody = expect.objectContaining({
+        guestName: "Jane Doe",
+        guestEmail: "jane@example.com",
+        guestPhone: "5551234567",
+      });
+      expect(mockConfirmForVenue).toHaveBeenNthCalledWith(
+        1,
+        "the-oak-table",
+        "hold_1",
+        expectedBody
+      );
+      expect(mockConfirmForVenue).toHaveBeenNthCalledWith(
+        2,
+        "the-oak-table",
+        "hold_1",
+        expectedBody
+      );
+      expect(window.sessionStorage.getItem("mbe:checkout-session:hold_1")).toBeNull();
+    });
   });
 });
