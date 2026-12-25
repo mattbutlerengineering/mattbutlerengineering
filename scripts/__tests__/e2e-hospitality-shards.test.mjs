@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, it, expect, beforeAll } from "vitest";
 import { FULL_HOSPITALITY_SHARDS, FULL_HOSPITALITY_SHARD_WEIGHTS } from "../e2e-select-specs.mjs";
+import { estimateShardSeconds } from "../lib/e2e-shard-cost.mjs";
 import { ensureWorkspaceBuild } from "../lib/ensure-workspace-build.mjs";
 import {
   listAllShards,
@@ -19,6 +20,9 @@ const WORKFLOW = loadWorkflow("e2e.yml");
 const REPO_ROOT = new URL("../..", import.meta.url).pathname;
 const HOSPITALITY = new URL("../../apps/hospitality", import.meta.url).pathname;
 const LOCALE_SWEEP = new URL("../../apps/hospitality/e2e/locale-sweep.spec.ts", import.meta.url);
+const DURATIONS = JSON.parse(
+  readFileSync(new URL("../e2e-hospitality-durations.json", import.meta.url), "utf8")
+);
 
 /**
  * The hospitality suite sat at its 20-minute limit: 14 to 19 minutes when it
@@ -57,23 +61,39 @@ describe("e2e.yml always reports Hospitality E2E", () => {
   });
 });
 
+describe("estimateShardSeconds", () => {
+  const durations = { defaultSecondsPerTest: 2, secondsPerTest: { "a.spec.ts": 5 } };
+  const test = (file, skipped = false) => ({ file, skipped });
+
+  it("costs a measured file per test and an unmeasured file at the default", () => {
+    const shards = [[test("a.spec.ts"), test("a.spec.ts")], [test("new.spec.ts")]];
+    expect(estimateShardSeconds(shards, durations)).toEqual([10, 2]);
+  });
+
+  it("leaves other files' costs unchanged when a spec is added", () => {
+    const before = estimateShardSeconds([[test("a.spec.ts")]], durations);
+    const after = estimateShardSeconds([[test("a.spec.ts")], [test("0-new.spec.ts")]], durations);
+    expect(after[0]).toBe(before[0]);
+  });
+
+  it("costs a skipped test at nothing", () => {
+    expect(estimateShardSeconds([[test("a.spec.ts", true)]], durations)).toEqual([0]);
+  });
+});
+
 /**
  * Balance by duration, not test count (#10014, #12752). Playwright slices the
  * file-ordered tests into contiguous shards by test count, weighted by
- * PWTEST_SHARD_WEIGHTS. Measured across two full 8-shard runs (50769461736 and
- * 50751284410) at 10:10:14:15:15:13:12:11, `Run E2E tests` averaged
- * 387 / 253 / 396 / 367 / 220 / 253 / 274 / 289 s (1.80x max/min skew).
- * Recalibrating via contiguous cumulative-duration inversion to
- * 8:10:11:12:16:17:14:12 cuts the critical-path shard from ~396s to ~327s
- * (~1.25x max/min, bounded by whole-file sharding) while keeping one worker
- * per backend. Each test is costed from its measured 8-shard baseline seconds
- * per test, then the real `playwright test --list --shard` split under the
- * workflow's weights is summed per shard and checked against the real
- * unsharded Playwright `--list` output.
+ * PWTEST_SHARD_WEIGHTS. Each test is costed from its own file's seconds per test
+ * in `e2e-hospitality-durations.json`, so adding a spec never changes what
+ * another file costs (#13935); a file not listed there costs the default.
+ *
+ * How the numbers were derived (refresh the same way): per-file proportions from
+ * a local Chromium run of the suite with a fake OIDC session, then each CI
+ * shard's files scaled so the shard matches its `Run E2E tests` time on run
+ * 51850540162, less ~9s of web server start.
  */
 describe("e2e.yml hospitality shard weights", () => {
-  const BASELINE_WEIGHTS = "10:10:14:15:15:13:12:11";
-  const BASELINE_SECONDS = [387, 253, 396, 367, 220, 253, 274, 289];
   const MAX_TO_MIN = 1.3;
   const total = FULL_HOSPITALITY_SHARDS.length;
   const weights = FULL_HOSPITALITY_SHARD_WEIGHTS;
@@ -180,14 +200,9 @@ describe("e2e.yml hospitality shard weights", () => {
     return parallel;
   };
 
-  // Measured durations across full 8-shard runs 50769461736 and 50751284410:
-  // 10:10:14:15:15:13:12:11 averaged 387 / 253 / 396 / 367 / 220 / 253 / 274 / 289 s
-  // (1.80x skew). Recalibrated for the ADR-041 availability V2 cutover (667 tests)
-  // to 8:13:10:14:14:15:14:12 (~283-328s, 1.16x max/min) while keeping 1 worker per backend.
-  // #13930: guest-assistant.spec.ts moved a whole file between shards (1.55x); the
-  // estimate under 8:12:11:14:14:16:13:12 is 1.19x, max 333s.
-  it("uses the 8-shard weights rebalanced from measured shard durations", () => {
-    expect(weights).toBe("8:12:11:14:14:16:13:12");
+  // Estimated seconds per shard: 196/193/199/199/197/214/209/215 (1.11x).
+  it("uses the 8-shard weights rebalanced from measured spec durations", () => {
+    expect(weights).toBe("8:13:12:15:15:16:10:11");
   });
 
   it("gives one integer weight per shard summing to 100", () => {
@@ -220,43 +235,19 @@ describe("e2e.yml hospitality shard weights", () => {
     expect(shardedTests.toSorted()).toEqual(unshardedTests.toSorted());
   }, 240_000);
 
-  it("estimates the longest shard within 1.3x of the shortest and faster than the old 8-shard baseline", () => {
-    const unshardedEntries = listShardEntries(1, 1, undefined);
-    const setupIds = unshardedEntries
-      .filter((entry) => entry.projectName === "setup")
-      .map((entry) => entry.id);
-    const chromiumEntries = unshardedEntries.filter((entry) => entry.projectName !== "setup");
-    const parallelFiles = parallelSpecFiles(chromiumEntries);
+  it("estimates the longest shard within 1.3x of the shortest", () => {
+    const chromium = (entries) => entries.filter((entry) => entry.projectName !== "setup");
+    const chromiumEntries = chromium(listShardEntries(1, 1, undefined));
+    const realWeighted = shardNumbers.map((n) => chromium(listShardEntries(n, total, weights)));
 
-    // Cross-check the pure partitioner against Playwright's real weighted shard output
-    // before using it to reconstruct the historical baseline shards.
-    const predictedWeighted = partitionWeightedShards(chromiumEntries, parallelFiles, weights);
-    const realWeighted = shardNumbers.map((n) =>
-      listShardEntries(n, total, weights)
-        .filter((entry) => entry.projectName !== "setup")
-        .map((entry) => entry.id)
-    );
-    expect(predictedWeighted).toEqual(realWeighted);
+    // Cross-check the pure partitioner against Playwright's real weighted shard output,
+    // so any sharding drift fails loudly without spawning extra Playwright processes.
+    expect(
+      partitionWeightedShards(chromiumEntries, parallelSpecFiles(chromiumEntries), weights)
+    ).toEqual(realWeighted.map((entries) => entries.map((entry) => entry.id)));
 
-    const baselinePartitions = partitionWeightedShards(
-      chromiumEntries,
-      parallelFiles,
-      BASELINE_WEIGHTS
-    ).map((ids) => [...setupIds, ...ids]);
-
-    const cost = new Map();
-    const count = new Map();
-    baselinePartitions.forEach((ids, index) => {
-      ids.forEach((id) => {
-        cost.set(id, (cost.get(id) ?? 0) + BASELINE_SECONDS[index] / ids.length);
-        count.set(id, (count.get(id) ?? 0) + 1);
-      });
-    });
-    const seconds = shardNumbers.map((n) =>
-      listShard(n, total, weights).reduce((sum, id) => sum + cost.get(id) / count.get(id), 0)
-    );
+    const seconds = estimateShardSeconds(realWeighted, DURATIONS);
     expect(Math.max(...seconds) / Math.min(...seconds)).toBeLessThanOrEqual(MAX_TO_MIN);
-    expect(Math.max(...seconds)).toBeLessThan(Math.max(...BASELINE_SECONDS));
   }, 240_000);
 });
 
