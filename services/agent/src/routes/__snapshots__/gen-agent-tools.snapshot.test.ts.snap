@@ -855,6 +855,46 @@ exports[`gen-agent tool definitions (#12070) > serializes every tool's name, des
     ],
   },
   {
+    "description": "Read a field-projected slice of a stored ref_ handle from a large tool output.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "collection": {
+          "type": "string",
+        },
+        "fields": {
+          "items": {
+            "type": "string",
+          },
+          "maxItems": 20,
+          "type": "array",
+        },
+        "limit": {
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer",
+        },
+        "offset": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer",
+        },
+        "ref": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "ref",
+      ],
+      "type": "object",
+    },
+    "name": "inspect_ref",
+    "placement": [
+      "core",
+    ],
+  },
+  {
     "description": "List the venue's closures and special hours from today on: their dates, what is closed, the hours, and how many guests each cancelled (cancelledGuests; countsUnavailable means the counts could not be read, so do not assume zero). Call it before reopen_closure.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",

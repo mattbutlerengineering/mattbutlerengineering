@@ -24,6 +24,14 @@ import { reservationChanges } from "./gen-reservation-changes.js";
 import { createAvailabilityTools } from "./gen-agent-availability-tools.js";
 import { createExplainAvailabilityTools } from "./gen-agent-explain-availability-tool.js";
 import { createBriefingTools } from "./gen-agent-briefing-tools.js";
+import { mcpResult } from "./mcp-result.js";
+import {
+  WORKING_MEMORY_HANDLE_THRESHOLD_BYTES,
+  defaultWorkingMemoryStore,
+  inspectWorkingMemoryEntry,
+  maybeStashToolResult,
+  type WorkingMemoryStore,
+} from "../services/working-memory-store.js";
 import { createClosureTools } from "./gen-agent-closure-tools.js";
 import { createPauseTools } from "./gen-agent-pause-tools.js";
 import { createSettingsTools } from "./gen-agent-settings-tools.js";
@@ -92,6 +100,10 @@ export interface CreateAgentToolsOptions {
   readonly autonomy?: AutonomySettingsMap | undefined;
   /** Test seam for snapshot-backed undo token storage (#12940). */
   readonly undoStore?: UndoTokenStore | undefined;
+  /** Test seam for key-based working memory handle storage (#13719). */
+  readonly workingMemoryStore?: WorkingMemoryStore | undefined;
+  /** Byte threshold above which large read results are stashed under a `ref_` handle (#13719). */
+  readonly workingMemoryThresholdBytes?: number | undefined;
 }
 
 const VALID_TABLE_STATUSES: ReadonlySet<string> = new Set([
@@ -512,6 +524,19 @@ export function createAgentTools(
   options: CreateAgentToolsOptions = {}
 ): ToolSet {
   const { venueId, timeZone, locale } = options;
+  const workingMemoryStore = options.workingMemoryStore ?? defaultWorkingMemoryStore;
+  const workingMemoryThresholdBytes =
+    options.workingMemoryThresholdBytes ?? WORKING_MEMORY_HANDLE_THRESHOLD_BYTES;
+  const workingMemoryScope =
+    options.userId && venueId ? { userId: options.userId, venueId } : undefined;
+  const maybeStash = (toolName: string, result: unknown) =>
+    maybeStashToolResult(
+      workingMemoryStore,
+      workingMemoryScope,
+      toolName,
+      result,
+      workingMemoryThresholdBytes
+    );
   const toLocal = <T extends object>(reservations: readonly T[]) =>
     withLocalTimes(reservations, timeZone, locale);
   const tools: ToolSet = {
@@ -607,7 +632,8 @@ export function createAgentTools(
             limit: LOOKUP_LIMIT,
           });
           const needle = guestName?.trim().toLowerCase();
-          if (!needle) return { reservations: toLocal(venueList.data) };
+          if (!needle)
+            return maybeStash("lookup_reservation", { reservations: toLocal(venueList.data) });
           // The list is paginated, so a name filter over it alone misses most
           // of a busy venue: resolve the guest first, then list their bookings.
           const guests = await api.guests.search({ venueId, query: guestName! });
@@ -627,7 +653,7 @@ export function createAgentTools(
           const reservations = merged.filter(
             (r, i) => merged.findIndex((other) => other.id === r.id) === i
           );
-          return { reservations: toLocal(reservations) };
+          return maybeStash("lookup_reservation", { reservations: toLocal(reservations) });
         } catch (err) {
           log.error({ ...failureLog(err), date, venueId }, "lookup_reservation failed");
           return readFailure(err, "the reservations");
@@ -645,7 +671,7 @@ export function createAgentTools(
         log.info({ venueId }, "search_guests tool called");
         try {
           const result = await api.guests.search({ venueId, query });
-          return { guests: result.data };
+          return maybeStash("search_guests", { guests: result.data });
         } catch (err) {
           log.error({ ...failureLog(err), venueId }, "search_guests failed");
           return readFailure(err, "the guests");
@@ -665,7 +691,7 @@ export function createAgentTools(
           // activeOnly: archived plans keep their tables (renamed "(archived)", inactive) so
           // bookings keep a table; staff and the model must not see them as live.
           const result = await api.tables.list({ venueId, limit: TABLES_LIMIT, activeOnly: true });
-          return { tables: result.data };
+          return maybeStash("get_table_status", { tables: result.data });
         } catch (err) {
           log.error({ err, venueId }, "get_table_status failed");
           return readFailure(err, "the table status");
@@ -693,11 +719,42 @@ export function createAgentTools(
             limit: 50,
             ...(status ? { status } : {}),
           });
-          return { reservations: toLocal(result.data) };
+          return maybeStash("list_today_reservations", { reservations: toLocal(result.data) });
         } catch (err) {
           log.error({ err, venueId, date }, "list_today_reservations failed");
           return readFailure(err, "the reservations");
         }
+      },
+    }),
+
+    inspect_ref: tool({
+      description: "Read a field-projected slice of a stored ref_ handle from a large tool output.",
+      inputSchema: z.object({
+        ref: z.string(),
+        collection: z.string().optional(),
+        fields: z.array(z.string()).max(20).optional(),
+        offset: z.number().int().min(0).optional(),
+        limit: z.number().int().min(1).max(50).optional(),
+      }),
+      execute: async ({ ref, collection, fields, offset, limit }) => {
+        if (!workingMemoryScope) {
+          const error = "Reference not found.";
+          return { error, ...mcpResult({ error }, true) };
+        }
+        const lookup = workingMemoryStore.get(ref, workingMemoryScope);
+        if (!lookup.ok) {
+          return { error: lookup.error, ...mcpResult({ error: lookup.error }, true) };
+        }
+        const inspected = inspectWorkingMemoryEntry(lookup.entry, {
+          collection,
+          fields,
+          offset,
+          limit,
+        });
+        if (typeof inspected.error === "string") {
+          return { error: inspected.error, ...mcpResult(inspected, true) };
+        }
+        return mcpResult(inspected);
       },
     }),
 

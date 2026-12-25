@@ -305,6 +305,7 @@ export const GEN_READ_TOOL_NAMES = [
   "get_briefing",
   "get_tonight_overview",
   "get_guest_dossier",
+  "inspect_ref",
 ] as const;
 
 /** Set form of {@link GEN_WRITE_TOOL_NAMES}, shared so callers never build their own copy. */

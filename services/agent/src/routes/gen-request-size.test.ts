@@ -40,29 +40,29 @@ async function stepOneSize(page: ChatPage | undefined, focus?: ChatFocus): Promi
   return size.instructionChars + size.toolChars;
 }
 
-// Measured 2026-12-20 after adding core composite read tools get_tonight_overview
-// and get_guest_dossier (#12945, ~1,150 chars total in step 1 to collapse 3-6
-// sequential LLM turns into 1) on top of #12940/#12946/#12954 on main.
-// Ceilings set to measured + ~2% headroom (~600 chars, covering weekday length variance).
+// Measured 2026-12-25 after adding core read tool inspect_ref (#13719, compact
+// schema for reading slices/fields of stashed oversized read outputs so multi-step
+// turns avoid resending raw large payloads). Ceilings bumped to measured + ~250 chars
+// (rounded to 50); static cached prefix is untouched.
 const CEILINGS: Record<ChatPage | "none", number> = {
-  none: 32_600,
-  host: 35_700,
-  timeline: 34_250,
-  dashboard: 45_650,
-  reservations: 34_200,
-  guests: 36_600,
-  waitlist: 35_650,
-  briefing: 32_650,
-  night: 38_750,
-  "floor-plans": 34_750,
-  availability: 49_700,
-  menus: 37_500,
-  "booking-widget": 32_700,
-  settings: 35_650,
+  none: 33_050,
+  host: 36_150,
+  timeline: 34_650,
+  dashboard: 46_100,
+  reservations: 34_650,
+  guests: 37_050,
+  waitlist: 36_100,
+  briefing: 33_100,
+  night: 39_200,
+  "floor-plans": 35_200,
+  availability: 50_150,
+  menus: 37_950,
+  "booking-widget": 33_150,
+  settings: 36_100,
 };
 
-// Floor plan open in the editor: measured 35_198 (2026-12-20, #12945 on main).
-const EDITOR_OPEN_CEILING = 35_800;
+// Floor plan open in the editor: measured 36_000 (2026-12-25, #13719).
+const EDITOR_OPEN_CEILING = 36_250;
 
 // Cached static prefix alone: measured 16_822 (2026-12-20, #12941).
 const STATIC_PREFIX_CEILING = 17_200;
