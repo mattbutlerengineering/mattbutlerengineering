@@ -363,6 +363,7 @@ describe("session-executor", () => {
     });
 
     it("does not crash when event logging fails", async () => {
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
       vi.mocked(sessionLifecycleStore.addEvent)
         .mockRejectedValueOnce(new Error("DB down"))
         .mockResolvedValue(undefined);
@@ -377,6 +378,11 @@ describe("session-executor", () => {
       });
 
       await expect(executeSession(makeSession())).resolves.toBeUndefined();
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ sessionId: "test-session-1", type: "session:start" }),
+        "session event persistence failed"
+      );
+      errorSpy.mockRestore();
     });
   });
 

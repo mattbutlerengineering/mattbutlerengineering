@@ -98,12 +98,15 @@ describe("fileIssueViaGhClient: search -> state -> create/reopen", () => {
   });
 
   it("a state-read error never creates or reopens", () => {
+    const logSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const seed = [{ number: 5, title: "T: old", state: "closed" }];
     const { ghClient, calls } = createFakeGithub(seed, { failView: true });
     const result = fileIssueViaGhClient(ghClient, request, spec);
     expect(result.action).toBe("skipped-error");
     expect(calls.create).toHaveLength(0);
     expect(calls.reopen).toHaveLength(0);
+    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining("could not read state of #5"));
+    logSpy.mockRestore();
   });
 
   it("passes the spec's list args straight to issue.list", () => {

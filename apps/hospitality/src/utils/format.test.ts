@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   formatLongDate,
   formatLongDateWithYear,
@@ -146,9 +146,11 @@ describe("formatInstant", () => {
   });
 
   it("falls back to the device zone for an invalid zone", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(() =>
       formatInstant("2024-03-15T21:30:00Z", { hour: "numeric" }, "en-US", "Bad/Zone")
     ).not.toThrow();
+    warn.mockRestore();
   });
 
   it("returns the legacy 'Invalid Date' text instead of throwing", () => {

@@ -48,8 +48,16 @@ vi.mock("@stripe/stripe-js/pure", () => ({
   loadStripe: vi.fn().mockResolvedValue(null),
 }));
 
-type MockInputProps = React.InputHTMLAttributes<HTMLInputElement> & { label?: string };
-type MockTextAreaProps = React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label?: string };
+type MockInputProps = React.InputHTMLAttributes<HTMLInputElement> & {
+  label?: string;
+  error?: React.ReactNode;
+  hint?: React.ReactNode;
+};
+type MockTextAreaProps = React.TextareaHTMLAttributes<HTMLTextAreaElement> & {
+  label?: string;
+  error?: React.ReactNode;
+  hint?: React.ReactNode;
+};
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
   PaperLoader: (props: { "aria-label": string }) => (
@@ -160,15 +168,16 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     </div>
   ),
   Input: (props: MockInputProps) => {
-    const id = props.id || props.label?.replace(/\s+/g, "-").toLowerCase() || "input";
+    const { error: _error, hint: _hint, label, ...inputProps } = props;
+    const id = inputProps.id || label?.replace(/\s+/g, "-").toLowerCase() || "input";
     return (
       <div>
-        <label htmlFor={id}>{props.label}</label>
+        <label htmlFor={id}>{label}</label>
         <input
           id={id}
-          {...props}
+          {...inputProps}
           onChange={(e) =>
-            props.onChange?.({
+            inputProps.onChange?.({
               target: { value: e.target.value },
             } as unknown as React.ChangeEvent<HTMLInputElement>)
           }
@@ -178,15 +187,18 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   },
   Label: ({ children }: { children: React.ReactNode }) => <label>{children}</label>,
   TextArea: (props: MockTextAreaProps) => {
-    const id = props.id || props.label?.replace(/\s+/g, "-").toLowerCase() || "textarea";
+    const { error: _error, hint: _hint, label, ...textAreaProps } = props;
+    const id = textAreaProps.id || label?.replace(/\s+/g, "-").toLowerCase() || "textarea";
     return (
       <div>
-        <label htmlFor={id}>{props.label}</label>
+        <label htmlFor={id}>{label}</label>
         <textarea
           id={id}
-          {...props}
+          {...textAreaProps}
           onChange={(e) =>
-            props.onChange?.(e.target.value as unknown as React.ChangeEvent<HTMLTextAreaElement>)
+            textAreaProps.onChange?.(
+              e.target.value as unknown as React.ChangeEvent<HTMLTextAreaElement>
+            )
           }
         />
       </div>

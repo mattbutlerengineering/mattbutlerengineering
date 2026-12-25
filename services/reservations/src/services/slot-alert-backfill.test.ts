@@ -577,6 +577,7 @@ describe("createSlotAlertService", () => {
   });
 
   it("still delivers SMS and marks NOTIFIED if email dispatch throws", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     sendEmail.mockRejectedValueOnce(new Error("Resend outage"));
     const store = makeInMemoryStore([makeAlert()]);
     const service = buildService(store);
@@ -591,6 +592,10 @@ describe("createSlotAlertService", () => {
 
     expect(res.matched).toBe(true);
     expect(sendSms).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("slot-alert backfill email dispatch failed")
+    );
+    warn.mockRestore();
   });
 
   it("validates a live claim token and returns expired/already_claimed/not_found accurately", async () => {
@@ -837,6 +842,7 @@ describe("createSlotAlertService", () => {
   });
 
   it("keeps the expired hold row if voiding its deposit fails or throws", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const first = makeAlert({
       id: "alert-1",
       guestEmail: "first@example.com",
@@ -879,6 +885,10 @@ describe("createSlotAlertService", () => {
       expect(holds.has(initial.hold.id)).toBe(true);
       expect(store.rows.get("alert-1")?.status).toBe("EXPIRED");
     }
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("could not release deposit of expired slot-alert hold")
+    );
+    warn.mockRestore();
   });
 
   it("releases the created hold when store.markNotified throws", async () => {

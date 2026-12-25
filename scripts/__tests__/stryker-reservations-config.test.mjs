@@ -34,7 +34,8 @@ describe("stryker.reservations.config.mjs (#9333)", () => {
   it("gives vitest an absolute setupFiles path that exists (#9616)", async () => {
     const { default: vitestConfig } = await import("../../services/reservations/vitest.config.ts");
     const setupFiles = vitestConfig.test?.setupFiles ?? [];
-    expect(setupFiles).toHaveLength(1);
+    // The warning guard preset plus the service's own setup file.
+    expect(setupFiles.some((file) => file.endsWith("vitest.setup.ts"))).toBe(true);
     for (const file of setupFiles) {
       expect(isAbsolute(file)).toBe(true);
       expect(existsSync(file)).toBe(true);

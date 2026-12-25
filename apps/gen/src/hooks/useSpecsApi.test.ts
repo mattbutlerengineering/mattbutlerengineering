@@ -82,21 +82,28 @@ describe("useSpecsApi — fetchSpecs", () => {
   });
 
   it("sets isLoading=false and leaves specs empty on fetch error", async () => {
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     mockGet.mockRejectedValue(new Error("Network error"));
     const { result } = renderHook(() => useSpecsApi());
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.specs).toEqual([]);
+    expect(consoleSpy).toHaveBeenCalledWith("[useSpecsApi] fetchSpecs error:", expect.any(Error));
+    consoleSpy.mockRestore();
   });
 
   it("exposes the fetch error so the UI can show a deliberate error state (#7463)", async () => {
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     mockGet.mockRejectedValue(new Error("Network error"));
     const { result } = renderHook(() => useSpecsApi());
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.error).toBeInstanceOf(Error);
     expect(result.current.error?.message).toBe("Network error");
+    expect(consoleSpy).toHaveBeenCalledWith("[useSpecsApi] fetchSpecs error:", expect.any(Error));
+    consoleSpy.mockRestore();
   });
 
   it("clears a previous fetch error once a retry succeeds", async () => {
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     mockGet.mockRejectedValueOnce(new Error("Network error"));
     const { result } = renderHook(() => useSpecsApi());
     await waitFor(() => expect(result.current.error).toBeInstanceOf(Error));
@@ -108,6 +115,8 @@ describe("useSpecsApi — fetchSpecs", () => {
 
     expect(result.current.error).toBeNull();
     expect(result.current.specs).toHaveLength(1);
+    expect(consoleSpy).toHaveBeenCalledWith("[useSpecsApi] fetchSpecs error:", expect.any(Error));
+    consoleSpy.mockRestore();
   });
 
   it("ignores an older fetch that resolves or rejects after a newer retry", async () => {
@@ -242,6 +251,7 @@ describe("useSpecsApi — toggleFavorite", () => {
   });
 
   it("reverts optimistic update on API error", async () => {
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const spec = makeSpec({ isFavorite: false });
     mockGet.mockResolvedValueOnce({ data: [spec] });
 
@@ -257,6 +267,11 @@ describe("useSpecsApi — toggleFavorite", () => {
 
     // Should be reverted back to false
     expect(result.current.specs[0]!.isFavorite).toBe(false);
+    expect(consoleSpy).toHaveBeenCalledWith(
+      "[useSpecsApi] toggleFavorite error:",
+      expect.any(Error)
+    );
+    consoleSpy.mockRestore();
   });
 
   it("URL-encodes spec IDs with reserved characters", async () => {
@@ -321,6 +336,7 @@ describe("useSpecsApi — deleteSpec", () => {
   });
 
   it("reverts optimistic removal on API error", async () => {
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const spec = makeSpec();
     mockGet.mockResolvedValueOnce({ data: [spec] });
 
@@ -335,9 +351,12 @@ describe("useSpecsApi — deleteSpec", () => {
 
     expect(result.current.specs).toHaveLength(1);
     expect(result.current.specs[0]!.id).toBe("spec-1");
+    expect(consoleSpy).toHaveBeenCalledWith("[useSpecsApi] deleteSpec error:", expect.any(Error));
+    consoleSpy.mockRestore();
   });
 
   it("concurrent deletes: A fails, B succeeds — B stays deleted, A is restored", async () => {
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const specA = makeSpec({ id: "spec-a", prompt: "Spec A" });
     const specB = makeSpec({ id: "spec-b", prompt: "Spec B" });
     mockGet.mockResolvedValueOnce({ data: [specA, specB] });
@@ -369,9 +388,12 @@ describe("useSpecsApi — deleteSpec", () => {
     // A must be restored (its delete failed), B must stay gone (its delete succeeded)
     expect(ids).toContain("spec-a");
     expect(ids).not.toContain("spec-b");
+    expect(consoleSpy).toHaveBeenCalledWith("[useSpecsApi] deleteSpec error:", expect.any(Error));
+    consoleSpy.mockRestore();
   });
 
   it("restores a failed delete at its original index instead of appending to the end", async () => {
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const spec1 = makeSpec({ id: "spec-1" });
     const spec2 = makeSpec({ id: "spec-2" });
     const spec3 = makeSpec({ id: "spec-3" });
@@ -391,6 +413,8 @@ describe("useSpecsApi — deleteSpec", () => {
       await result.current.deleteSpec("spec-2");
     });
     expect(result.current.specs.map((s) => s.id)).toEqual(["spec-1", "spec-2", "spec-3"]);
+    expect(consoleSpy).toHaveBeenCalledTimes(2);
+    consoleSpy.mockRestore();
   });
 
   it("URL-encodes spec IDs with reserved characters", async () => {

@@ -1,8 +1,8 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import dts from "vite-plugin-dts";
-import { viteEntryMap } from "./scripts/lib-entrypoints";
-import { libExternal } from "./scripts/lib-external";
+import { viteEntryMap } from "./scripts/lib-entrypoints.ts";
+import { libExternal } from "./scripts/lib-external.ts";
 
 export default defineConfig({
   plugins: [react(), dts({ tsconfigPath: "./tsconfig.lib.json" })],
