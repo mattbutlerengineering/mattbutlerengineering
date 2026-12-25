@@ -194,22 +194,26 @@ export const DropdownMenu = forwardRef<HTMLDivElement, DropdownMenuProps>(functi
     switch (e.key) {
       case "ArrowDown": {
         e.preventDefault();
+        if (focusableIndices.length === 0) return;
         const next = currentPos < focusableIndices.length - 1 ? currentPos + 1 : 0;
         setActiveIndex(focusableIndices[next]!);
         break;
       }
       case "ArrowUp": {
         e.preventDefault();
+        if (focusableIndices.length === 0) return;
         const prev = currentPos > 0 ? currentPos - 1 : focusableIndices.length - 1;
         setActiveIndex(focusableIndices[prev]!);
         break;
       }
       case "Home":
         e.preventDefault();
+        if (focusableIndices.length === 0) return;
         setActiveIndex(focusableIndices[0]!);
         break;
       case "End":
         e.preventDefault();
+        if (focusableIndices.length === 0) return;
         setActiveIndex(focusableIndices[focusableIndices.length - 1]!);
         break;
       case "Escape":

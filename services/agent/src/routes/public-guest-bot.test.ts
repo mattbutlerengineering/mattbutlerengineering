@@ -332,7 +332,12 @@ describe("POST /api/gen/public/venues/:slug/bot (#12949)", () => {
 
       expect(args.maxOutputTokens).toBe(PUBLIC_GUEST_BOT_MAX_OUTPUT_TOKENS);
       expect(PUBLIC_GUEST_BOT_MAX_OUTPUT_TOKENS).toBe(512);
-      expect(PUBLIC_GUEST_BOT_MAX_STEPS).toBe(2);
+      expect(PUBLIC_GUEST_BOT_MAX_STEPS).toBe(3);
+      expect(typeof args.prepareStep).toBe("function");
+      const prep = args.prepareStep as (step: { stepNumber: number }) => Record<string, unknown>;
+      expect(prep({ stepNumber: 0 })).toEqual({});
+      expect(prep({ stepNumber: 1 })).toEqual({});
+      expect(prep({ stepNumber: 2 })).toEqual({ toolChoice: "none" });
 
       const kRes = await tools.search_guest_knowledge!.execute({
         query: "SECRET-STAFF-NOTE valet parking",
@@ -691,6 +696,21 @@ describe("POST /api/gen/public/venues/:slug/bot (#12949)", () => {
     expect(
       (normalRes.json() as { allergenDisclaimer: string | null }).allergenDisclaimer
     ).toBeNull();
+  });
+
+  it("returns 502 instead of 200 empty reply when the model produces no text", async () => {
+    generateTextFn.mockResolvedValueOnce({
+      text: "   ",
+      usage: { inputTokens: 80, outputTokens: 0 },
+      providerMetadata: {},
+    });
+
+    const res = await app.inject({
+      method: "POST",
+      url: BOT_URL("the-oak"),
+      payload: { messages: [{ role: "user", content: "Any tables?" }] },
+    });
+    expect(res.statusCode).toBe(502);
   });
 });
 
@@ -1078,5 +1098,46 @@ describe("default upstream fetchers for publicGuestBotRoutes (#12949)", () => {
       "6:00 PM · 4",
       "7:30 PM · 4",
     ]);
+  });
+
+  it("does not cache null 404 venue lookups so bogus slugs cannot evict real venues", async () => {
+    let venueFound = false;
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/by-slug/ephemeral-slug")) {
+        return venueFound
+          ? new Response(
+              JSON.stringify({
+                data: { id: "v-eph", slug: "ephemeral-slug", name: "Eph", ianaTimezone: "UTC" },
+              }),
+              { status: 200 }
+            )
+          : new Response("not found", { status: 404 });
+      }
+      if (url.includes("/public/v1/venues/ephemeral-slug")) {
+        return venueFound
+          ? new Response(JSON.stringify({ data: { settings: { guestBotEnabled: true } } }), {
+              status: 200,
+            })
+          : new Response("not found", { status: 404 });
+      }
+      return new Response("not found", { status: 404 });
+    });
+
+    const first = await app.inject({
+      method: "POST",
+      url: BOT_URL("ephemeral-slug"),
+      payload: { messages: [{ role: "user", content: "Hi" }] },
+    });
+    expect(first.statusCode).toBe(404);
+
+    // Second call for the same slug must hit upstream again (404 was not cached).
+    venueFound = true;
+    const second = await app.inject({
+      method: "POST",
+      url: BOT_URL("ephemeral-slug"),
+      payload: { messages: [{ role: "user", content: "Hi" }] },
+    });
+    expect(second.statusCode).toBe(200);
   });
 });

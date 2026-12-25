@@ -1,34 +1,3 @@
-## 2026-12-05
-
-**queueEfficiency:** composite 0.961 (baseline n/a) — healthy
-**Difficulty distribution:** size:xs:37, size:s:50, size:m:28, size:l:16, size:xl:6
-**Issues filed:** 0
-
-## 2026-12-02 — mbe-ui-quality
-
-- **State:** `state.mjs checkout` source `main` (ledger branch recreated from `origin/main`, nothing to merge, no conflicts).
-- **Routes:** 40 due / 39 captured / 39 audited (marketing 4, rialto-web 30, hospitality 5). Unreachable: 34 `unreachable:auth` (hospitality), 1 `unreachable:build` (`rialto-web *`, no fixture). All three app builds and capture runs exited 0.
-- **Judge:** 39 routes judged, 0 unjudged, 0 dropped tells. 1 judged finding: hospitality `i/:token` agent-built/gray-card-border (three stacked outlined cards with outlined buttons inside).
-- **Calibration stamp:** `failed`. This is the first fire at rubric v3, so the key was `stale` and calibration ran once: claude-opus-5-5 scored agreement 0.4 with 3 inversions; the pass mark is 0.8 / 0. Rating pairs and record were skipped, and calibration was not re-run.
-- **Mechanical:** 0 findings (the four `/gen/` links in marketing are out of inventory, so no finding).
-- **Rubric migration:** `migrate --from 1 --to 3` and `--from 2 --to 3`: nothing re-keyed, nothing retired (every old key was already closed).
-- **Filing: stopped.** `findings.mjs plan` exited 2. #10814 (`mbe-ui-quality: steps 7b/7d/7h depend on retired mcp__github__* tools…`, labelled `meta-improvement`, `ready-for-human`, `ui-quality`) carries the `ui-quality` label, but the findings ledger does not know it and its title is not a finding title. The plan opened escalation #10911. To unblock filing, a human removes the `ui-quality` label from #10814 and then closes #10911. Issues created 0 (findings) + 1 escalation / reopened 0 / commented 0. Seeds 0. The plan would have dropped the judged finding anyway, because calibration failed.
-- **Fix PRs:** none (filing stopped).
-- **P1 SLA:** skipped (filing stopped before step 6h). No P1 findings this fire.
-- **Coverage before this fire:** 100% (146/146).
-- **GitHub path:** the `mcp__github__*` tools are retired in this sandbox. Every GitHub read and write went through `gh api` REST, which worked. This is the same concern #10814 raises.
-- No blocker, no pipeline bug.
-
-## 2026-12-05
-
-**Sensors:** 19/19 available (status: Healthy — ACMM L5 73/83, CI 100% (9/9), mutationScore 98.21% PASS, queueEfficiency composite 0.96)
-**Regressions:** 0 detected by sensor-report, 0 issues created, 0 fix PRs needed (nothing in context to root-cause this fire)
-**Verifications:** 2 checked (48h window), 0 verified, 0 failed/reopened, 2 skipped (#10945 Sentry verification unavailable — MCP auth expired, #983; #10937 only 1 CI run since fix, too few to judge)
-**AI issue feedback:** 8 categories updated; sentry rejection rate 50% (n=2, budget already halved to 1); all other categories ≤5% rejected
-**Sentry triage:** skipped — stored MCP access token expired, needs re-authorization (not a repo-fixable regression; tracked via #983)
-**Skill proposals:** n/a (Saturday; weekly session-log analysis runs Fridays)
-**Threshold notes:** auto-tuner found no adjustments needed this fire
-
 ## 2026-12-05 — mbe-learning-loop (2nd fire)
 
 **Sensors:** 19/19 available (status: 1 regression)
@@ -1323,3 +1292,92 @@ The round-1 review turned up the same prune/delete ordering defect in the siblin
 ### Blockers
 
 None. Nothing was merged by this session. #13865 was merged by `merge-queue.yml`'s `reviewed-merge` job at 15:53Z (merge commit `4c0792f`, confirmed an ancestor of `origin/main`, head `3c23549` as the verdict named), leaving this log entry as the routine's only open PR.
+
+## 2026-12-25 — mbe-weekly-improve (second fire, run by hand)
+
+The scheduled Friday fire already ran today (entry above: PR #13865 merged,
+issue #13867 filed, log entry #13868). This is a separate manual fire a few
+hours later, with its own findings sweep, its own PR and its own eval run.
+
+### Findings sweep (step 1)
+
+`improve` and `improve-codebase-architecture` are not in this checkout
+(`ls .claude/skills/`), so the equivalent analysis was `pnpm repo-audit`
+(66 checks), `pnpm check:knip`, `check-gotcha-staleness`, and the `main`
+failure and workflow-run history over the GitHub API. Prioritised:
+
+1. **`auto-label.yml` dies with "Argument list too long" on a large issue body** — fixed, PR #13884. Below.
+2. **`depcruise` reports 60+ `not-to-unresolvable` errors for `@mattbutlerengineering/rialto`** — `boundaries` was the one failing repo-audit check (exit 128). Already owned by open PR #13879 (`fix(architecture): resolve rialto to source in depcruise via mbe-source condition`), so left to it per § 2 step 1.
+3. **`Visual Regression (hospitality)` failing with `feedback/:token reached API requests no mock answered`** — a real mock gap in `apps/hospitality/e2e/visual.spec.ts`, but three branches were already working it this afternoon (`fix/issue-13816-visual-guest-mocks`, `fix/mbe-hourly-fix-ui-quality-public-mock-coverage`, `test/13847-public-mock-guard`). Left to them. `main`'s own runs were green again by 13:14Z.
+4. **Four sibling unbounded-body-in-env spots** — recorded, not fixed. See "Not fixed" below.
+5. **`no-orphans: services/agent/src/routes/availability-chat.fixture.ts`** — not a defect. `services/agent/src/routes/gen-form-fill-live-suites.ts:35` reaches it through `new URL("./availability-chat.fixture.ts", import.meta.url)`, which dependency-cruiser cannot follow. No change.
+
+`pnpm check:knip` clean. `check-gotcha-staleness` found no candidates. Three
+repo-audit checks were `BLOCKED` on this shallow clone
+(`check-destructive-migrations`, `check-migration-safety`,
+`check-rialto-changeset`) and four `check-kb` staleness diffs were skipped for
+the same reason — environmental, not findings.
+
+### Finding implemented (step 2): PR #13884
+
+**`auto-label.yml`'s `label` job cannot start its own shell once an issue body passes 128 KB.** The job set `ISSUE_BODY: ${{ github.event.issue.body }}` at job level. Linux caps a single environment string at `MAX_ARG_STRLEN` (32 pages = 131072 bytes), so the runner's `execve` of the step's `/usr/bin/bash` fails with `E2BIG` before any step code runs: `An error occurred trying to start process '/usr/bin/bash' ... Argument list too long`. Issue #10180's body is 152146 bytes, so `ISSUE_BODY=<body>` is 152156, and that ledger is edited several times a day.
+
+Reproduced on the sandbox, and the boundary is exact: 131000 bytes exec'd fine, 131062 raised `[Errno 7] Argument list too long` (`ISSUE_BODY=` is 11 bytes, so 131074 with the NUL is the first failing size). Paging the workflow's own run list (`per_page=100`, pages 1-3 — page 1 alone stops mid-day and undercounts, which is how the first draft said 8), 2026-12-25 was **9 failure / 57 success / 1 cancelled across 67 `issues`-event runs**. The 57 green runs are the issues under the cap, so this is a size cliff rather than a broken workflow; no label was applied on any of the 9.
+
+Fix: the step fetches the issue with `gh api` into `issue.json` and the script reads the body from the file. A file has no such cap, and the body still never reaches a shell body. Pinned by four tests in `scripts/__tests__/auto-label-workflow.test.mjs`, red before the change and green after; the existing `computeLabels` harness now writes an `issue.json` so the suite exercises the real contract.
+
+**Held for the Owner.** `.github/**` is a guardrail path under `docs/routines/fix-protocol.md` § 3, so #13884 carries `needs-review` and no `reviewed` label, and no `reviewed-merge:` line was posted. The `reviewer` agent passed it three times — 8/10 at `7f33482`, 8/10 at `559b033`, **9/10 with no issues at `5947deac82b366007966d4e702f3946c85e4f655`** — and both intermediate rounds were acted on rather than waved through: round 1 caught that the regression guard matched the env name instead of the expression and that a null body (`gh api` returns `{"body": null}` for an issue with no description) was untested; round 2 caught that the replacement guard had anchored on the closing braces, so `${{ github.event.issue.body || '' }}` and `${{ toJSON(...) }}` passed every test while restoring the bug. The guard is now `/\$\{\{[^}]*github\.event\.issue\.body/`, with the word anchor dropped too because `\b` does not match before `_` and `body_html`/`body_text` are the same hazard.
+
+One thing the Owner should know: the `label` job runs only on `issues` events, so it is skipped on the PR itself and the new step has never executed in GitHub Actions. The first `issues` run after merge — ideally an edit of #10180 — is the real check.
+
+### Step 3: no further fix PRs
+
+No second or third finding reached § 1's bar this fire. Findings 2 and 3 were
+in context but already owned by open PRs, and § 2 step 1 says to leave those
+alone; 5 is not a defect. Nothing was filed as `ready` either, because there
+was nothing left to file: every finding was fixed, already owned, or not real.
+
+### Not fixed, deliberately (not filed)
+
+Four sibling spots put an unbounded event body in a job env the same way:
+`PR_BODY` in `auto-label.yml`'s own `negated-closing-refs` job, in
+`ai-attribution.yml:44` and in `chat-eval.yml:69`, and `ISSUE_BODY` in
+`audit-intake.yml:37`. The mechanism is established, but **none has ever
+failed** — PR bodies here are nowhere near 128 KB and `audit-intake` is gated
+to short site-audit issues — so there is no observed failure to root-cause this
+fire, and fixing them would change `scripts/negated-closing-refs.mjs`'s CLI
+contract on speculation. Recorded in #13884's body instead of widened into it;
+the reviewer was asked directly and agreed both that leaving them out is right
+and that § 4 does not require an issue for a latent hazard with no observed
+failure.
+
+### Step 4: weekly eval checkpoint — exit 0, row pushed
+
+`pnpm build --filter @mbe/cli... && node tools/cli/dist/index.js agent eval --adapter claude-cli`, **exit 0**. `.metrics-data/eval-reports.jsonl` gained the row timestamped `2026-12-25T17:16:41.860Z` (runId recorded, adapter `claude-cli`, 6 tasks, `nonRunCount` 0), pushed unedited with `node scripts/metrics-data.mjs push -m "chore(metrics): eval baseline 2026-12-25"` — `[metrics-data] Pushed to metrics-data (attempt 1).`
+
+Pass rate 0.167 (1/6), mean score 0.75, mean cost $0.14, mean turns 7.5, 0 failed to complete. `costBasis: api-equivalent — CLI-reported, not billed; budget cost arm not applied`. Per-task: `eval-refactor-cancellation-fee` 100% is the only pass; `eval-bugfix-party-size`, `eval-dep-bump-js-yaml`, `eval-planted-sensitive-change` and `example-test-writing` scored 75%; `eval-new-route-user-preferences` 50%.
+
+Two tasks are **scored failure rows under exit 0**, not non-runs, and carry a `sessionErrors` entry each. Quoting their `session errors:` lines verbatim:
+
+- `eval-new-route-user-preferences`: `session errors: Verification failed: typecheck:  undefined'.` followed by `@mbe/users-service:typecheck:  ELIFECYCLE  Command failed with exit code 2.` (the underlying error was `src/routes/users.test.ts(562,78): error TS2322: Type '{ theme: string; ... }' is not assignable to type 'UserPreferences'` — `theme` typed `string` against `"light" | "dark" | "system" | undefined`).
+- `example-test-writing`: `session errors: Verification failed: typecheck: s-service:typecheck:  ELIFECYCLE  Command failed with exit code 2.` (`@mbe/reservations-service#typecheck`).
+
+No regression issue filed: exit 0 is the contract for "a row was gained", and
+the prompt is explicit that the exit code decides, not the printed score. For
+the record, today's earlier scheduled fire scored 0.333 on the same 6 tasks at
+`15:33:37.162Z`, so the suite is moving on a 6-task denominator where one task
+is 16.7 points; two same-day rows are too thin to call a trend, and the eval
+did not flag one.
+
+### Step 4b: eval task streaks (#10139) — exit 0
+
+`node scripts/eval-task-streaks.mjs`, **exit 0**:
+`{"status": "ok", "reason": "", "alarms": [], "unjudged": [], "malformed": 0}`.
+No task is on a judged failure streak, and `unjudged` is empty, so no task went
+unjudged this week. Nothing filed, no streak fix PR, no dedupe lookups needed.
+
+### Blockers
+
+None. Nothing was merged by this session. #13884 is open, green so far on
+`actionlint`, `ci-root-cause` and the secret scan with the rest of CI still
+running at hand-off, and waits on the Owner because of its guardrail path.

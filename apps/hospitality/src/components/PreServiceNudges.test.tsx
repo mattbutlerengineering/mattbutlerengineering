@@ -10,14 +10,16 @@ const hooks = vi.hoisted(() => ({
   reenable: vi.fn(),
   isManager: vi.fn(() => true),
   launchChat: vi.fn(),
+  dismissState: { isPending: false, error: null as Error | null },
+  reenableState: { isPending: false, error: null as Error | null },
 }));
 vi.mock("../hooks/useChatLaunch.js", () => ({
   launchChat: hooks.launchChat,
 }));
 vi.mock("../hooks/usePreServiceNudges.js", () => ({
   usePreServiceNudges: hooks.query,
-  useDismissPreServiceNudge: () => ({ mutate: hooks.dismiss, isPending: false }),
-  useReenablePreServiceNudge: () => ({ mutate: hooks.reenable, isPending: false }),
+  useDismissPreServiceNudge: () => ({ mutate: hooks.dismiss, ...hooks.dismissState }),
+  useReenablePreServiceNudge: () => ({ mutate: hooks.reenable, ...hooks.reenableState }),
 }));
 vi.mock("../hooks/useIsManager.js", () => ({
   useIsManager: hooks.isManager,
@@ -52,6 +54,8 @@ function renderNudges(initialPath = "/briefing") {
 beforeEach(() => {
   vi.clearAllMocks();
   hooks.isManager.mockReturnValue(true);
+  hooks.dismissState = { isPending: false, error: null };
+  hooks.reenableState = { isPending: false, error: null };
 });
 
 describe("PreServiceNudges", () => {
@@ -346,5 +350,57 @@ describe("PreServiceNudgesIndicator (#12944)", () => {
     renderIndicator("/host", "");
     expect(hooks.query).toHaveBeenLastCalledWith({ venueId: "", enabled: false });
     expect(screen.queryByTestId("pre-service-nudges-indicator")).toBeNull();
+  });
+});
+
+describe("nudge update states (#13767)", () => {
+  const data: PreServiceNudgesResponse = {
+    serviceKey: KEY,
+    nudges: [
+      {
+        signal: "overbooking",
+        serviceKey: KEY,
+        count: 4,
+        action: { kind: "pause_online_booking", path: "/availability?pause=1" },
+      },
+    ],
+    suppressedSignals: ["eighty_sixed_items"],
+  };
+
+  function renderBoth() {
+    load(data);
+    return render(
+      <MemoryRouter initialEntries={["/host"]}>
+        <PreServiceNudges venueId="venue-1" />
+        <PreServiceNudgesIndicator venueId="venue-1" />
+      </MemoryRouter>
+    );
+  }
+
+  it("says a failed dismiss did not save, on the card and the indicator", () => {
+    hooks.dismissState = { isPending: false, error: new Error("boom") };
+    renderBoth();
+
+    const alerts = screen.getAllByRole("alert");
+    expect(alerts).toHaveLength(2);
+    for (const alert of alerts) expect(alert.textContent).toMatch(/update the nudge/i);
+  });
+
+  it("says a failed re-enable did not save", () => {
+    hooks.reenableState = { isPending: false, error: new Error("boom") };
+    renderBoth();
+
+    expect(screen.getByRole("alert").textContent).toMatch(/update the nudge/i);
+  });
+
+  it("disables dismiss and re-enable while their writes are in flight", () => {
+    hooks.dismissState = { isPending: true, error: null };
+    hooks.reenableState = { isPending: true, error: null };
+    renderBoth();
+
+    const dismissButtons = screen.getAllByRole("button", { name: "Dismiss overbooking" });
+    expect(dismissButtons).toHaveLength(2);
+    for (const button of dismissButtons) expect(button).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: /86/ })).toHaveProperty("disabled", true);
   });
 });

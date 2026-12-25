@@ -215,6 +215,22 @@ describe("HostStandPage", () => {
     expect(screen.queryByTestId("offline-banner")).toBeNull();
   });
 
+  it.each([
+    ["OCCUPIED", "seated"],
+    ["DIRTY", "needs-bussing"],
+  ])("keeps a %s table over a live 'available'", (status, shown) => {
+    h.tables.mockReturnValue(ok([{ ...table, status }]));
+    h.statuses.mockReturnValue({ statuses: new Map([["t1", "available"]]), isStale: false });
+    renderPage();
+    expect(screen.getByTestId("canvas").dataset.t1Status).toBe(shown);
+  });
+
+  it("keeps the last-known status while offline (#4216)", () => {
+    h.statuses.mockReturnValue({ statuses: new Map([["t1", "reserved"]]), isStale: true });
+    renderPage();
+    expect(screen.getByTestId("canvas").dataset.t1Status).toBe("reserved");
+  });
+
   it("passes stale to the canvas and shows the offline banner when SSE is down", () => {
     h.statuses.mockReturnValue({ statuses: new Map(), isStale: true });
     h.sse.mockReturnValue({ isConnected: false, error: null });

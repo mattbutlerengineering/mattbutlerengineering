@@ -553,11 +553,17 @@
       "trigger": "threshold-auto-tuner",
       "adjustments": ["bug: 0.853 → 0.883 (headroom)"],
       "note": "Auto-tuned 1 sensor threshold(s) from verification results: bug."
+    },
+    {
+      "date": "2026-12-25",
+      "trigger": "threshold-auto-tuner",
+      "adjustments": ["bug: 0.883 → 0.913 (headroom)", "ci-fix: 1.327 → 1.357 (headroom)"],
+      "note": "Auto-tuned 2 sensor threshold(s) from verification results: bug, ci-fix."
     }
   ],
   "sensorSensitivity": {
-    "ci-fix": 1.327,
+    "ci-fix": 1.357,
     "acmm": 2,
-    "bug": 0.883
+    "bug": 0.913
   }
 }

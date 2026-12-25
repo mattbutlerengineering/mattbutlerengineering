@@ -406,5 +406,17 @@ describe("DropdownMenu", () => {
       expect(onClick).toHaveBeenCalledTimes(1);
       basicItems.forEach((item) => expect(item.onSelect).not.toHaveBeenCalled());
     });
+
+    it("ignores ArrowDown/ArrowUp/Home/End safely when all items are disabled", async () => {
+      render(
+        <DropdownMenu
+          trigger={<Button>Actions</Button>}
+          items={[{ id: "d1", label: "Disabled", disabled: true, onSelect: vi.fn() }]}
+        />
+      );
+      await user.click(screen.getByRole("button", { name: /actions/i }));
+      await user.keyboard("{ArrowDown}{ArrowUp}{Home}{End}");
+      expect(screen.getByRole("menu")).toBeInTheDocument();
+    });
   });
 });

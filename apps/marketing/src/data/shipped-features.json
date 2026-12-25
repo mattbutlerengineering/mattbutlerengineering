@@ -1,6 +1,258 @@
 {
-  "generatedAt": "2026-12-21T21:23:51.000Z",
+  "generatedAt": "2026-12-25T11:24:49.000Z",
   "features": [
+    {
+      "slug": "tracking-restore-pr-ci-under-15m-p90-and-eliminate-cross-pr-merge-breakage-13171",
+      "title": "[Tracking] Restore PR CI under 15m p90 and eliminate cross-PR merge breakage",
+      "trackingIssue": 13171,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-23T06:34:28.000Z",
+      "lastMergedAt": "2026-12-25T11:24:49.000Z",
+      "wallClockHours": 59.4,
+      "liveUrl": null,
+      "children": [
+        {
+          "issue": 13166,
+          "title": "ci: restore E2E-after-CI ordering, test merged tree in E2E, and scope pnpm audit",
+          "prs": [
+            {
+              "number": 13330,
+              "title": "ci: restore E2E-after-CI ordering, merge main in E2E, and scope pnpm audit",
+              "mergedAt": "2026-12-23T15:09:31.000Z",
+              "mergeCommit": "53b02b84b370a1353d188fd2b209d049fc222aaa",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13167,
+          "title": "ci: auto-discover reservations RLS integration suites and unblock bot PRs on actionlint",
+          "prs": [
+            {
+              "number": 13215,
+              "title": "ci: auto-discover reservations RLS integration suites and dispatch workflow-lint",
+              "mergedAt": "2026-12-23T06:34:28.000Z",
+              "mergeCommit": "86ccf198daa947ddedf558982ccf1d7cdbe9041b",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13169,
+          "title": "ci: defer heavy advisory PR workflows behind CI Gate and consolidate the 4 merge workflows",
+          "prs": [
+            {
+              "number": 13646,
+              "title": "ci: defer advisory PR workflows behind CI Gate and stop post-merge regen pushes",
+              "mergedAt": "2026-12-24T11:22:45.000Z",
+              "mergeCommit": "4e6e25c1e8d3cb2045861086e1225c887f04a88c",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13628,
+          "title": "ci: consolidate the 4 merge workflows after Merge Queue decision",
+          "prs": [
+            {
+              "number": 13831,
+              "title": "ci(merge): consolidate the 4 merge workflows into one enqueuer",
+              "mergedAt": "2026-12-25T11:24:49.000Z",
+              "mergeCommit": "9ecf553f4e3d3995f1ffd58f99eccf14c94c2b67",
+              "reviewVerdict": "flag",
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "multi-venue-group-command-center-13706",
+      "title": "Multi-Venue Group Command Center",
+      "trackingIssue": 13706,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-25T02:23:08.000Z",
+      "lastMergedAt": "2026-12-25T10:06:55.000Z",
+      "wallClockHours": 14.2,
+      "liveUrl": "/hospitality/booking-widget",
+      "children": [
+        {
+          "issue": 13698,
+          "title": "[Feature] Multi-Venue Group Command Center [1/8]: VenueGroup settings schema and group management UI in SettingsPage",
+          "prs": [
+            {
+              "number": 13739,
+              "title": "feat(types,reservations,hospitality): add VenueGroup settings schema and SettingsPage UI (#13698)",
+              "mergedAt": "2026-12-25T03:00:35.000Z",
+              "mergeCommit": "635055b8b0ae4a18d0f57a13250729dc2bc3b2c2",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13699,
+          "title": "[Feature] Multi-Venue Group Command Center [2/8]: Group Tonight portfolio aggregator API (GET /api/v1/venue-groups/:groupId/tonight)",
+          "prs": [
+            {
+              "number": 13752,
+              "title": "feat(types,api-client,reservations): Group Tonight portfolio aggregator API (#13699)",
+              "mergedAt": "2026-12-25T04:09:30.000Z",
+              "mergeCommit": "75198fca6db1bd3d2aceb136985207ec8aa74a3d",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13700,
+          "title": "[Feature] Multi-Venue Group Command Center [3/8]: Group Command Center page (/group) and VenueSwitcher All Venues entry",
+          "prs": [
+            {
+              "number": 13780,
+              "title": "feat(hospitality): add /group Command Center page and VenueSwitcher All venues entry (#13700)",
+              "mergedAt": "2026-12-25T06:50:08.000Z",
+              "mergeCommit": "d5da7e5c7fe90228b5d4651d91cfdfb72e60c2f9",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13701,
+          "title": "[Feature] Multi-Venue Group Command Center [4/8]: Public sister-venue overflow availability API",
+          "prs": [
+            {
+              "number": 13755,
+              "title": "feat(types,api-client,reservations): add public sister-venue overflow availability API (#13701)",
+              "mergedAt": "2026-12-25T04:28:06.000Z",
+              "mergeCommit": "08eaa38a33d38337ed923552f0107cd9da812197",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13702,
+          "title": "[Feature] Multi-Venue Group Command Center [5/8]: Booking Widget sister-venue overflow UI",
+          "prs": [
+            {
+              "number": 13785,
+              "title": "feat(hospitality): add sister-venue overflow UI to booking widget (#13702)",
+              "mergedAt": "2026-12-25T06:25:05.000Z",
+              "mergeCommit": "63f383c95fc407f14067935ad23d09b78a943aa7",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13703,
+          "title": "[Feature] Multi-Venue Group Command Center [6/8]: Opt-in VenueGroupGuestConsent & sibling Regulars/dietary recognition",
+          "prs": [
+            {
+              "number": 13756,
+              "title": "feat(reservations,hospitality): add opt-in VenueGroupGuestConsent and sibling recognition (#13703)",
+              "mergedAt": "2026-12-25T06:42:47.000Z",
+              "mergeCommit": "59181ed59e12760d244afd379b4c0319584d0559",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13704,
+          "title": "[Feature] Multi-Venue Group Command Center [7/8]: Consent-aware Guest CSV export API & GuestsPage export control",
+          "prs": [
+            {
+              "number": 13742,
+              "title": "feat(reservations): consent-aware guest CSV export and Export button (mbe-feature-drain #13704)",
+              "mergedAt": "2026-12-25T02:23:08.000Z",
+              "mergeCommit": "5afc4a2bda7bfde0ea1a787eb44881f6b79818b5",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13705,
+          "title": "[Feature] Multi-Venue Group Command Center [8/8]: Staff Bot get_group_tonight_overview tool & Playwright E2E",
+          "prs": [
+            {
+              "number": 13814,
+              "title": "feat(agent,hospitality): add get_group_tonight_overview chat tool and group command center E2E (mbe-feature-drain #13705)",
+              "mergedAt": "2026-12-25T10:06:55.000Z",
+              "mergeCommit": "8f4ecdee83fea96e9906cb7d0cebb904bad0b791",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "code-mode-mcp-cli-first-tooling-13712",
+      "title": "Code Mode MCP & CLI-First Tooling",
+      "trackingIssue": 13712,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-25T01:28:31.000Z",
+      "lastMergedAt": "2026-12-25T03:13:48.000Z",
+      "wallClockHours": 7.2,
+      "liveUrl": null,
+      "children": [
+        {
+          "issue": 13707,
+          "title": "[Feature] Code Mode MCP & CLI-First Tooling [1/4]: Expose opt-in read-only run_venue_query on POST /api/gen/mcp",
+          "prs": [
+            {
+              "number": 13717,
+              "title": "feat(agent): opt-in read-only run_venue_query on MCP (mbe-feature-drain #13707)",
+              "mergedAt": "2026-12-25T01:28:31.000Z",
+              "mergeCommit": "52b2de208139fc5baae6e63ec575ee7c755f6902",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13710,
+          "title": "[Feature] Code Mode MCP & CLI-First Tooling [2/4]: Add compound-query eval cases for MCP and Chat Code Mode",
+          "prs": [
+            {
+              "number": 13738,
+              "title": "test(agent): add compound-query eval cases for MCP and Chat Code Mode (#13710)",
+              "mergedAt": "2026-12-25T03:13:48.000Z",
+              "mergeCommit": "f4b9f28f2fe09212e7e26af7aa71f0d0a360dd0a",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13708,
+          "title": "[Feature] Code Mode MCP & CLI-First Tooling [3/4]: Benchmark @playwright/cli parity against @playwright/mcp for /site-audit and visual capture",
+          "prs": [
+            {
+              "number": 13740,
+              "title": "docs(eval): benchmark @playwright/cli vs @playwright/mcp for /site-audit (#13708)",
+              "mergedAt": "2026-12-25T01:57:56.000Z",
+              "mergeCommit": "b3b1c76e453882484955183de8f03fc828d5dd4d",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
     {
       "slug": "tracking-hospitality-bot-agent-to-bot-architecture-retrieval-and-ux-improvement-plan-12950",
       "title": "tracking: Hospitality Bot — agent-to-bot architecture, retrieval, and UX improvement plan",

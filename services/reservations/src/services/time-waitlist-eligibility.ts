@@ -1,5 +1,6 @@
 import {
   blockedTableIdsAt,
+  filterSuitableCombinations,
   filterSuitableTables,
   localDateTimeOf,
   resolveDay,
@@ -91,7 +92,12 @@ export function evaluateTimeWaitlistEligibility(
   }
 
   const suitable = filterSuitableTables(snapshot.tables, partySize);
-  if (suitable.length === 0) {
+  const suitableCombos = filterSuitableCombinations(
+    snapshot.combinations,
+    snapshot.tables,
+    partySize
+  );
+  if (suitable.length === 0 && suitableCombos.length === 0) {
     return { eligible: false, reason: "party_unseatable" };
   }
 
@@ -115,7 +121,9 @@ export function evaluateTimeWaitlistEligibility(
 
   if (pipeline.code === "no_table") {
     const blocked = blockedTableIdsAt(snapshot, start);
-    if (suitable.every((t) => blocked.has(t.id))) {
+    const allTablesBlocked = suitable.every((t) => blocked.has(t.id));
+    const allCombosBlocked = suitableCombos.every((c) => c.tableIds.some((id) => blocked.has(id)));
+    if (allTablesBlocked && allCombosBlocked) {
       return { eligible: false, reason: "blocked", pipeline };
     }
   }
@@ -147,7 +155,12 @@ export function computeWaitlistEligibleTimes(params: {
 
   const day = resolveDay(snapshot, serviceDate);
   if (!day.bookingOpen.waitlist) return [];
-  if (filterSuitableTables(snapshot.tables, partySize).length === 0) return [];
+  if (
+    filterSuitableTables(snapshot.tables, partySize).length === 0 &&
+    filterSuitableCombinations(snapshot.combinations, snapshot.tables, partySize).length === 0
+  ) {
+    return [];
+  }
 
   const eligible: TimeWaitlistEligibleSlot[] = [];
   for (const slot of offered) {

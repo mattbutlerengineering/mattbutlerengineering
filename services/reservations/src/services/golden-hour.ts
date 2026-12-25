@@ -17,17 +17,90 @@ export function configured(settings: VenueSettings | null) {
     return [];
   return parsed.data;
 }
-// Earliest finish first maximizes non-overlapping stays on each table.
-export function consolidate(options: Opening[]) {
-  const free = new Map<string, number>();
-  const finish = (o: Opening) => Date.parse(o.end) + o.buffer * 60000;
-  return [...options]
-    .sort((a, b) => finish(a) - finish(b) || b.experience.spend - a.experience.spend)
-    .filter((o) => {
-      if ((free.get(o.tableId) ?? 0) > Date.parse(o.time)) return false;
-      free.set(o.tableId, finish(o));
-      return true;
-    });
+/**
+ * Optimal non-overlapping subset per table via weighted interval scheduling DP (O(n log n)).
+ * Maximizes total projected revenue (`experience.spend * partySize`), breaking ties by
+ * total accepted count. Strictly dominates greedy earliest-finish-first when higher-revenue
+ * experiences overlap shorter lower-revenue openings.
+ */
+export function consolidate(options: Opening[]): Opening[] {
+  const byTable = new Map<string, Opening[]>();
+  for (const option of options) {
+    const list = byTable.get(option.tableId);
+    if (list) list.push(option);
+    else byTable.set(option.tableId, [option]);
+  }
+
+  const finishMs = (o: Opening) => Date.parse(o.end) + o.buffer * 60000;
+  const startMs = (o: Opening) => Date.parse(o.time);
+  const revenueOf = (o: Opening) => o.experience.spend * o.partySize;
+
+  const selected: Opening[] = [];
+
+  for (const tableOptions of byTable.values()) {
+    const sorted = [...tableOptions].sort(
+      (a, b) => finishMs(a) - finishMs(b) || startMs(a) - startMs(b) || revenueOf(b) - revenueOf(a)
+    );
+    const n = sorted.length;
+    if (n === 0) continue;
+    const finishes = sorted.map(finishMs);
+
+    // Binary search largest index j < i with finishes[j] <= startMs(sorted[i]).
+    const pred = new Array<number>(n).fill(-1);
+    for (let i = 0; i < n; i += 1) {
+      const target = startMs(sorted[i]!);
+      let lo = 0;
+      let hi = i - 1;
+      let found = -1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (finishes[mid]! <= target) {
+          found = mid;
+          lo = mid + 1;
+        } else {
+          hi = mid - 1;
+        }
+      }
+      pred[i] = found;
+    }
+
+    const dpRevenue = new Array<number>(n).fill(0);
+    const dpCount = new Array<number>(n).fill(0);
+    const took = new Array<boolean>(n).fill(false);
+
+    for (let i = 0; i < n; i += 1) {
+      const item = sorted[i]!;
+      const p = pred[i]!;
+      const takeRev = revenueOf(item) + (p >= 0 ? dpRevenue[p]! : 0);
+      const takeCnt = 1 + (p >= 0 ? dpCount[p]! : 0);
+      const skipRev = i > 0 ? dpRevenue[i - 1]! : 0;
+      const skipCnt = i > 0 ? dpCount[i - 1]! : 0;
+
+      if (takeRev > skipRev || (takeRev === skipRev && takeCnt >= skipCnt)) {
+        dpRevenue[i] = takeRev;
+        dpCount[i] = takeCnt;
+        took[i] = true;
+      } else {
+        dpRevenue[i] = skipRev;
+        dpCount[i] = skipCnt;
+        took[i] = false;
+      }
+    }
+
+    const picked: Opening[] = [];
+    for (let i = n - 1; i >= 0;) {
+      if (took[i]) {
+        picked.push(sorted[i]!);
+        i = pred[i]!;
+      } else {
+        i -= 1;
+      }
+    }
+    picked.reverse();
+    selected.push(...picked);
+  }
+
+  return selected;
 }
 
 // bookSlot holds the venue share lock while checking the accepted terms.

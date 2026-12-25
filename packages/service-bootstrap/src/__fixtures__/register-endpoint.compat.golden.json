@@ -838,7 +838,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "72463b1fadabd97bcc5ad94d1a7e17dadc7e840a7e75f24821dc39080e170170",
-    "responseSha256": "d2798e42c95c667bd7033cfb9f2e95ce629a06b2f1ebf591de9191832d3c3e78"
+    "responseSha256": "fe9a2602985a84f448dc0391777e021611ecb7c456e33f4595334b445df2c4bc"
   },
   "venueTeamEndpoints.get": {
     "method": "GET",

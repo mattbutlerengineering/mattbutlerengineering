@@ -7,6 +7,7 @@ import {
 import { validateDateString, validatePartySize } from "@mbe/database";
 import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
+import { verifiedMember } from "./public-member.js";
 import { availableTablesAt } from "../services/availability.js";
 
 /**
@@ -160,12 +161,13 @@ export const publicTableMapRoutes: FastifyPluginAsync = async (fastify) => {
         const plan = await floorPlanService.getActiveByVenueId(venue.id);
         if (!plan) return reply.send({ data: { enabled: true, tables: [] } });
 
+        const member = await verifiedMember(request, venue.id);
         const { slots } = await availabilityService.getDayAvailability(
           venue.id,
           date,
           partySizeResult.value,
           undefined,
-          { logger: request.log }
+          { logger: request.log, member: member !== null }
         );
         const free = new Set(availableTablesAt(slots, time).map((t) => t.id));
 

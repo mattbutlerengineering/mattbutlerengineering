@@ -59,6 +59,13 @@ export function useBookingPrefill(searchParams: URLSearchParams) {
   const [prefill, setPrefill] = useState<BookingPrefill | null>(() =>
     readBookingPrefill(searchParams)
   );
+  const urlKey = searchParams.toString();
+  const [lastUrlKey, setLastUrlKey] = useState(urlKey);
+  if (urlKey !== lastUrlKey) {
+    setLastUrlKey(urlKey);
+    const next = readBookingPrefill(searchParams);
+    if (next) setPrefill(next);
+  }
   return {
     prefill,
     applySlotChip: (chip: PublicGuestBotSlotChip) => setPrefill(slotChipToPrefill(chip)),

@@ -36,7 +36,11 @@ import type { ApiClient, SavedSteps } from "./gen-tool-support.js";
 import type { UndoTokenStore } from "../lib/gen-undo-store.js";
 import { formatConfirmSummary } from "./gen-confirm-summary.js";
 import { prismaAgentMemoryRepository } from "../services/agent-memory-repository.js";
-import { isWriteToolAllowed, type AutonomySettingsMap } from "../services/agent-autonomy-policy.js";
+import {
+  AUTONOMY_TASK_TYPES,
+  isWriteToolAllowed,
+  type AutonomySettingsMap,
+} from "../services/agent-autonomy-policy.js";
 import {
   prismaAgentAutonomyRepository,
   type AgentAutonomyRepository,
@@ -337,6 +341,12 @@ function loadRequestVenueAccess(
   return promise;
 }
 
+function failClosedObserveAutonomy(): AutonomySettingsMap {
+  return Object.fromEntries(
+    AUTONOMY_TASK_TYPES.map((taskType) => [taskType, "observe" as const])
+  ) as AutonomySettingsMap;
+}
+
 function loadRequestAutonomy(
   request: FastifyRequest | undefined,
   venueId: string | undefined
@@ -348,8 +358,11 @@ function loadRequestAutonomy(
   if (existing) return existing;
   const userId = request.user.id;
   const promise = prismaAgentAutonomyRepository.get(userId, venueId).catch((err: unknown) => {
-    request.log.warn({ err }, "failed to load agent autonomy settings");
-    return undefined;
+    request.log.warn(
+      { err },
+      "failed to load agent autonomy settings; failing closed to observe-only"
+    );
+    return failClosedObserveAutonomy();
   });
   autonomyPerRequest.set(request, promise);
   return promise;
@@ -473,7 +486,21 @@ export const genAgentConfirmRoutes: FastifyPluginAsync<GenAgentConfirmOptions> =
         try {
           autonomy = await autonomyRepo.get(userId, parsed.venueId);
         } catch (err) {
-          request.log.warn({ err }, "failed to load agent autonomy settings");
+          request.log.warn(
+            { err },
+            "failed to load agent autonomy settings; failing closed with 503"
+          );
+          return reply
+            .code(503)
+            .type("application/problem+json")
+            .send(
+              createProblemDetails(
+                503,
+                "Service Unavailable",
+                "Could not verify autonomy settings right now. Please try again.",
+                request.url
+              )
+            );
         }
       }
 

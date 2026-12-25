@@ -43,7 +43,7 @@ export const PUBLIC_GUEST_BOT_AUTH_EXCLUDE = PUBLIC_GUEST_BOT_INTERNAL_PATH.slic
   0,
   PUBLIC_GUEST_BOT_INTERNAL_PATH.indexOf(":slug")
 );
-export const PUBLIC_GUEST_BOT_MAX_STEPS = 2;
+export const PUBLIC_GUEST_BOT_MAX_STEPS = 3;
 export const PUBLIC_GUEST_BOT_MAX_OUTPUT_TOKENS = 512;
 export const PUBLIC_GUEST_BOT_RATE_LIMIT = { max: 20, timeWindow: "1 minute" } as const;
 const MAX_SLOT_CHIPS = 6;
@@ -78,6 +78,7 @@ async function withTtlCache<T>(key: string, ttlMs: number, load: () => Promise<T
   if (cached) publicGuestBotCache.delete(key);
 
   const value = await load();
+  if (value === null) return value;
   if (publicGuestBotCache.size >= MAX_CACHE_ENTRIES) {
     const oldestKey = publicGuestBotCache.keys().next().value;
     if (oldestKey !== undefined) publicGuestBotCache.delete(oldestKey);
@@ -754,6 +755,8 @@ export const publicGuestBotRoutes: FastifyPluginAsync<PublicGuestBotDeps> = asyn
           messages,
           tools,
           stopWhen: stepCountIs(PUBLIC_GUEST_BOT_MAX_STEPS),
+          prepareStep: ({ stepNumber }: { stepNumber: number }) =>
+            stepNumber >= PUBLIC_GUEST_BOT_MAX_STEPS - 1 ? { toolChoice: "none" } : {},
           maxOutputTokens: PUBLIC_GUEST_BOT_MAX_OUTPUT_TOKENS,
         });
       } catch (err) {
@@ -783,8 +786,22 @@ export const publicGuestBotRoutes: FastifyPluginAsync<PublicGuestBotDeps> = asyn
       const allergenDisclaimer = needsDisclaimer ? PUBLIC_GUEST_BOT_ALLERGEN_DISCLAIMER : null;
 
       let replyText = result.text.trim();
+      if (!replyText) {
+        request.log.warn({ venueId: venue.id }, "public guest bot returned empty reply");
+        return reply
+          .code(502)
+          .send(
+            createProblemDetails(
+              502,
+              "Bad Gateway",
+              "Guest concierge could not answer right now. Please try again.",
+              "about:blank",
+              request.url
+            )
+          );
+      }
       if (allergenDisclaimer && !replyText.includes(allergenDisclaimer)) {
-        replyText = replyText ? `${replyText}\n\n${allergenDisclaimer}` : allergenDisclaimer;
+        replyText = `${replyText}\n\n${allergenDisclaimer}`;
       }
 
       request.log.info(

@@ -206,8 +206,11 @@ export const LoyaltyCard = forwardRef<HTMLDivElement, LoyaltyCardProps>(
     const showLogo = Boolean(normalizedLogoUrl) && failedLogoUrl !== normalizedLogoUrl;
     const monogram = getVenueMonogram(venueName);
     const formattedPoints =
-      points !== undefined ? new Intl.NumberFormat(locale).format(points) : null;
-    const formattedVisits = visits !== undefined ? messages.visitCount(visits) : null;
+      typeof points === "number" && Number.isFinite(points)
+        ? new Intl.NumberFormat(locale).format(points)
+        : null;
+    const formattedVisits =
+      typeof visits === "number" && Number.isFinite(visits) ? messages.visitCount(visits) : null;
     const passSeed = qrValue ?? memberId ?? venueName;
 
     const frontFace = (

@@ -234,7 +234,7 @@ describe("WaitlistNotifier.notifyTableReady", () => {
       "waitlist-expiry",
       { waitlistEntryId: "entry-1", venueId: "venue-1" },
       FIVE_MINUTES_MS,
-      "waitlist-expiry:entry-1"
+      "waitlist-expiry_entry-1"
     );
   });
 

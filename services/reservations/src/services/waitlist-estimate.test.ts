@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   estimateWaitFromTurnover,
+  estimateWaitlistQueue,
   type EstimateTable,
   type EstimateReservation,
 } from "./waitlist-estimate.js";
@@ -109,5 +110,93 @@ describe("estimateWaitFromTurnover", () => {
     const tables = [table("t1")];
     const reservations = [reservation("t1", -30, 20), reservation("t1", -10, 60)];
     expect(estimates(tables, reservations, [1])).toEqual([60]);
+  });
+
+  it("treats secondary member tables of a combination booking as occupied", () => {
+    const tables = [table("t1"), table("t2")];
+    const reservations: EstimateReservation[] = [
+      {
+        tableId: "t1",
+        occupiedTableIds: ["t1", "t2"],
+        startTime: at(-15),
+        endTime: at(45),
+        status: "CONFIRMED",
+      },
+    ];
+    expect(estimates(tables, reservations, [1, 2])).toEqual([45, 45]);
+  });
+
+  it("applies DIRTY and unlinked OCCUPIED survival floors when table status is supplied", () => {
+    expect(
+      estimateWaitFromTurnover({
+        position: 1,
+        partySize: 2,
+        now: NOW,
+        tables: [table("t1", { status: "DIRTY" })],
+        reservations: [],
+      })
+    ).toBe(10);
+    expect(
+      estimateWaitFromTurnover({
+        position: 1,
+        partySize: 2,
+        now: NOW,
+        tables: [table("t1", { status: "OCCUPIED" })],
+        reservations: [],
+      })
+    ).toBe(38);
+  });
+});
+
+describe("estimateWaitlistQueue (multi-class DES)", () => {
+  it("keeps incompatible party sizes independent so a 2-top does not inflate a 6-top wait", () => {
+    const tables = [
+      table("t2-a", { capacity: 2, minCovers: 1, maxCovers: 2 }),
+      table("t6-a", { capacity: 6, minCovers: 4, maxCovers: 6 }),
+    ];
+    const quotes = estimateWaitlistQueue({
+      now: NOW,
+      tables,
+      reservations: [],
+      queue: [
+        { id: "p2-1", partySize: 2 },
+        { id: "p2-2", partySize: 2 },
+        { id: "p6-1", partySize: 6 },
+      ],
+    });
+    expect(quotes.get("p2-1")).toBe(0);
+    expect(quotes.get("p2-2")).toBe(75);
+    expect(quotes.get("p6-1")).toBe(0);
+  });
+
+  it("jumps past future blocking reservations and respects unexpired holds & combination occupancy", () => {
+    const tables = [table("t1"), table("t2")];
+    const reservations: EstimateReservation[] = [
+      {
+        tableId: "t1",
+        occupiedTableIds: ["t1", "t2"],
+        startTime: at(20),
+        endTime: at(100),
+        status: "CONFIRMED",
+      },
+    ];
+    const quotes = estimateWaitlistQueue({
+      now: NOW,
+      tables,
+      reservations,
+      queue: [{ id: "p2-1", partySize: 2 }],
+    });
+    // Party of 2 needs 75 min, so [0, 75) hits [20, 100) on both t1 and t2 -> jumps to +100.
+    expect(quotes.get("p2-1")).toBe(100);
+  });
+
+  it("returns null for parties no active unblocked table can seat", () => {
+    const quotes = estimateWaitlistQueue({
+      now: NOW,
+      tables: [table("t1", { capacity: 2 })],
+      reservations: [],
+      queue: [{ id: "p8", partySize: 8 }],
+    });
+    expect(quotes.get("p8")).toBeNull();
   });
 });

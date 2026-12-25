@@ -221,11 +221,16 @@ export function useCombobox({
         handleInputKey(e);
         return;
       }
-      // Type-ahead for printable single characters.
-      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      // Type-ahead for printable single characters; standalone Space opens when closed or selects when open.
+      if (
+        e.key.length === 1 &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        (e.key !== " " || typeaheadRef.current.length > 0)
+      ) {
         e.preventDefault();
         handleTypeahead(e.key);
-        if (!open) openWithFocus();
         return;
       }
 

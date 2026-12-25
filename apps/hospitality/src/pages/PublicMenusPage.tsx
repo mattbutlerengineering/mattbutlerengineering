@@ -124,7 +124,12 @@ function PublicMenusPageContent() {
   if (menu) {
     return (
       <VenueThemeScope theme={venueConfig?.theme}>
-        <PublicMenuDocument venueName={venue.name} menu={menu} />
+        <PublicMenuDocument
+          venueName={venue.name}
+          venueSlug={venue.slug}
+          menu={menu}
+          conciergeEnabled={venueConfig?.settings?.guestBotEnabled === true}
+        />
         <GuestConciergeTrigger
           enabled={venueConfig?.settings?.guestBotEnabled === true}
           venueSlug={venue.slug}
@@ -138,9 +143,25 @@ function PublicMenusPageContent() {
 
   return (
     <VenueThemeScope theme={venueConfig?.theme}>
-      <main className={styles.page}>
+      <main
+        className={`${styles.page} ${venueConfig?.settings?.guestBotEnabled === true ? styles.withConciergeClearance : ""}`}
+      >
         <header className={styles.header}>
-          <PageHeader title={venue.name} description={t("publicMenu.menusHeading")} />
+          <PageHeader
+            title={venue.name}
+            description={
+              <>
+                <Text variant="body" color="secondary">
+                  {t("publicMenu.menusHeading")}
+                </Text>
+                <Text variant="body">
+                  <Link className={styles.bookLink} to={`/book/${venue.slug}`} viewTransition>
+                    {t("publicMenu.bookTable")}
+                  </Link>
+                </Text>
+              </>
+            }
+          />
         </header>
 
         <div className={styles.content}>

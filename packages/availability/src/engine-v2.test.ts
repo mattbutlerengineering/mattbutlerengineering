@@ -404,4 +404,108 @@ describe("V2 availability engine (ADR-041)", () => {
     );
     expect(open.map((m) => m.combinationId)).toEqual(["comb-1"]);
   });
+
+  it("enforces DateException.bookingOpensAt (not_released) on online channel and skips it on phone", () => {
+    const config = makeConfig({
+      dateExceptions: [
+        {
+          id: "ex-release",
+          kind: "different_hours",
+          startsOn: "2026-12-24",
+          endsOn: "2026-12-24",
+          bookingOpensAt: "2026-12-20T10:00:00.000Z",
+          services: null,
+          source: "manual",
+        },
+      ],
+    });
+    const snap = makeSnapshot(config);
+    const start = new Date("2026-12-24T18:00:00.000Z");
+    const preReleaseNow = new Date("2026-12-10T12:00:00.000Z");
+    const postReleaseNow = new Date("2026-12-20T10:00:00.000Z");
+
+    const preOnline = runPipelineV2(
+      snap,
+      { start, partySize: 2, channel: "online" },
+      preReleaseNow
+    );
+    expect(preOnline.outcome).toBe("unavailable");
+    expect(preOnline.code).toBe("not_released");
+    expect(preOnline.stoppedAt).toBe(2);
+
+    // Also blocks listing slots online before release.
+    expect(listSlotsV2(snap, "2026-12-24", 2, "online", preReleaseNow)).toEqual([]);
+
+    // Phone channel bypasses Gate 2 (ADR-038).
+    const prePhone = runPipelineV2(snap, { start, partySize: 2, channel: "phone" }, preReleaseNow);
+    expect(prePhone.outcome).toBe("available");
+
+    // At/after bookingOpensAt, online booking is allowed.
+    const postOnline = runPipelineV2(
+      snap,
+      { start, partySize: 2, channel: "online" },
+      postReleaseNow
+    );
+    expect(postOnline.outcome).toBe("available");
+  });
+
+  it("rejects bookings whose seating interval overlaps a windowed table AvailabilityBlock", () => {
+    const config = makeConfig({
+      availabilityBlocks: [
+        {
+          id: "blk-t2",
+          targetKind: "table",
+          tableIds: ["t-2"],
+          startsOn: "2026-12-15",
+          endsOn: "2026-12-15",
+          repeatWeekdays: [],
+          excludedDates: [],
+          window: { version: 1, from: 20 * 60, to: 22 * 60 },
+          source: "manual",
+        },
+      ],
+      availabilityBlockTables: [{ blockId: "blk-t2", tableId: "t-2" }],
+    });
+    const snap = makeSnapshot(config);
+
+    // Party of 2 (75 min default) at 19:00 runs 19:00-20:15, overlapping 20:00-22:00 block on t-2.
+    const overlapping = runPipelineV2(
+      snap,
+      {
+        start: new Date("2026-12-15T19:00:00.000Z"),
+        partySize: 2,
+        channel: "online",
+        tableId: "t-2",
+      },
+      now
+    );
+    expect(overlapping.outcome).toBe("unavailable");
+    expect(overlapping.code).toBe("no_table");
+
+    // Party of 2 (75 min default) at 18:30 runs 18:30-19:45, ending before the 20:00 block -> allowed.
+    const beforeBlock = runPipelineV2(
+      snap,
+      {
+        start: new Date("2026-12-15T18:30:00.000Z"),
+        partySize: 2,
+        channel: "online",
+        tableId: "t-2",
+      },
+      now
+    );
+    expect(beforeBlock.outcome).toBe("available");
+
+    // Party of 2 (75 min default) at 18:45 (phone bypasses grid) runs 18:45-20:00, abutting 20:00 block -> allowed.
+    const abutting = runPipelineV2(
+      snap,
+      {
+        start: new Date("2026-12-15T18:45:00.000Z"),
+        partySize: 2,
+        channel: "phone",
+        tableId: "t-2",
+      },
+      now
+    );
+    expect(abutting.outcome).toBe("available");
+  });
 });
