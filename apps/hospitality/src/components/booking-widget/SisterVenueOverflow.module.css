@@ -6,7 +6,7 @@
   min-width: 0;
   box-sizing: border-box;
   padding-block-start: var(--rialto-space-md);
-  border-block-start: 1px solid var(--rialto-border-subtle);
+  border-block-start: 1px solid var(--rialto-border);
 }
 
 .header {
@@ -17,7 +17,7 @@
 
 .heading {
   font-size: var(--rialto-text-base);
-  font-weight: var(--rialto-weight-semibold);
+  font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-primary);
   margin: 0;
 }
@@ -39,7 +39,7 @@
   box-sizing: border-box;
   padding: var(--rialto-space-md);
   border-radius: var(--rialto-radius-default);
-  border: 1px solid var(--rialto-border-subtle);
+  border: 1px solid var(--rialto-border);
   background: var(--rialto-surface-elevated);
 }
 
@@ -52,7 +52,7 @@
 
 .venueName {
   font-size: var(--rialto-text-sm);
-  font-weight: var(--rialto-weight-semibold);
+  font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-primary);
   margin: 0;
   overflow-wrap: anywhere;
@@ -86,7 +86,7 @@
 }
 
 .slotLink:hover {
-  background: var(--rialto-surface-default);
+  background: var(--rialto-surface);
 }
 
 .slotLink:focus-visible {
