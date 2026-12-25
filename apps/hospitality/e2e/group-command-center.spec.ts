@@ -16,23 +16,26 @@ const VIEWPORTS = [
 
 const VENUE_SLUG = "e2e-test-bistro";
 
-const GROUP_VENUE = {
-  venueId: "ven_e2e_001",
-  name: "E2E Test Bistro",
-  slug: VENUE_SLUG,
-  ianaTimezone: "America/New_York",
-  currencyCode: "USD",
-  serviceDate: localDay(0),
-  bookedCovers: 64,
-  seatedCovers: 18,
-  completedCovers: 12,
-  activeWaitlistCount: 3,
-  maxEstimatedWaitMinutes: 25,
-  openDepositExposureCents: 24000,
-  openDepositCount: 4,
-  lostDemandMissesToday: 2,
-  hostEmergencyClose: false,
-};
+// Built per call, not at module scope, so a run straddling local midnight keeps one day (#5279).
+function groupVenue() {
+  return {
+    venueId: "ven_e2e_001",
+    name: "E2E Test Bistro",
+    slug: VENUE_SLUG,
+    ianaTimezone: "America/New_York",
+    currencyCode: "USD",
+    serviceDate: localDay(0),
+    bookedCovers: 64,
+    seatedCovers: 18,
+    completedCovers: 12,
+    activeWaitlistCount: 3,
+    maxEstimatedWaitMinutes: 25,
+    openDepositExposureCents: 24000,
+    openDepositCount: 4,
+    lostDemandMissesToday: 2,
+    hostEmergencyClose: false,
+  };
+}
 
 async function mockGroupTonight(page: Page): Promise<void> {
   await page.route(/\/api\/v1\/venue-groups\/[^/?]+\/tonight(\?|$)/, (route) =>
@@ -55,7 +58,7 @@ async function mockGroupTonight(page: Page): Promise<void> {
             lostDemandMissesToday: 2,
             emergencyClosedCount: 0,
           },
-          venues: [GROUP_VENUE],
+          venues: [groupVenue()],
         },
       }),
     })

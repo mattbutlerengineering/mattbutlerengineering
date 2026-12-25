@@ -767,6 +767,15 @@ describe("get_group_tonight_overview chat tool (#13705)", () => {
     expect(result).not.toHaveProperty("error");
   });
 
+  it("reports a read failure instead of throwing when the group read fails", async () => {
+    api.venueGroups.getVenueGroupTonight.mockRejectedValue(problem(500, "Boom."));
+
+    const result = (await run()) as Record<string, unknown>;
+
+    expect(result).toHaveProperty("error");
+    expect(result).not.toHaveProperty("snapshot");
+  });
+
   it("refuses without a venue", async () => {
     const result = (await run({})) as Record<string, unknown>;
     expect(api.venues.get).not.toHaveBeenCalled();
