@@ -19,6 +19,7 @@ import { rm } from "node:fs/promises";
 import {
   createWorktree,
   removeWorktree,
+  cleanupWorktrees,
   commitChanges,
   commitAndPush,
   resolveRepoIdentity,
@@ -291,6 +292,36 @@ describe("removeWorktree", () => {
     // Pruning first would be a no-op: git keeps the registration of a worktree
     // whose directory is still on disk.
     expect(order).toEqual(["rm", "git"]);
+  });
+
+  it("cleanupWorktrees deletes the directory before pruning its registrations", async () => {
+    const order: string[] = [];
+    vi.mocked(existsSync).mockReturnValueOnce(true);
+    vi.mocked(rm).mockImplementationOnce(async () => {
+      order.push("rm");
+    });
+    vi.mocked(execFile).mockImplementation(((...args: unknown[]) => {
+      order.push("git");
+      const callback = args[args.length - 1];
+      if (typeof callback === "function") {
+        (callback as (err: null, result: { stdout: string }) => void)(null, { stdout: "" });
+      }
+      return {} as ReturnType<typeof execFile>;
+    }) as typeof execFile);
+
+    await cleanupWorktrees("/repo");
+
+    expect(vi.mocked(execFile).mock.calls[0]![1] as string[]).toEqual(["worktree", "prune"]);
+    expect(order).toEqual(["rm", "git"]);
+  });
+
+  it("cleanupWorktrees does nothing when there is no worktrees directory", async () => {
+    vi.mocked(existsSync).mockReturnValueOnce(false);
+
+    await cleanupWorktrees("/repo");
+
+    expect(rm).not.toHaveBeenCalled();
+    expect(execFile).not.toHaveBeenCalled();
   });
 
   it("removes an existing lightweight worktree via rm (no git command)", async () => {
