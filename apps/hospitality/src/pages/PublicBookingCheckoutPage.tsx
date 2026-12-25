@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ApiClientError } from "@mbe/api-client";
-import type { DepositConfig, DepositIntentType, Reservation } from "@mbe/types";
+import type { DepositConfig, DepositIntentType, Reservation, ReservationHold } from "@mbe/types";
 import { quoteDeposit } from "@mbe/cancellation-policy";
 import { Card, ContentReveal, EmptyState, Stack, Text } from "@mattbutlerengineering/rialto";
 import {
@@ -116,6 +116,7 @@ function PublicBookingCheckoutContent({
     reservation: Reservation;
     manageToken?: string;
     paymentIntentId: string;
+    hold: ReservationHold;
   } | null>(null);
   const confirmingRef = useRef<string | null>(null);
   const mountedRef = useRef(true);
@@ -184,6 +185,8 @@ function PublicBookingCheckoutContent({
     retry: false,
   });
 
+  const activeHold = confirmed?.hold ?? hold;
+
   useDocumentTitle(
     venue
       ? t("publicBooking.checkout.venueDocumentTitle", { venue: venue.name })
@@ -213,21 +216,21 @@ function PublicBookingCheckoutContent({
   }, [venueConfig]);
 
   const effectivePaymentConfig = useMemo(() => {
-    if (!hold || !venue || !venueConfig) return null;
+    if (!activeHold || !venue || !venueConfig) return null;
     return effectiveDepositPolicy({
       depositConfig,
       venueSlug: venue.slug,
       stripePublishableKey,
       serverRequiresDeposit: true,
-      tableUpgradeFeeCents: hold.upgradeFeeCents,
-      partySize: hold.partySize,
+      tableUpgradeFeeCents: activeHold.upgradeFeeCents,
+      partySize: activeHold.partySize,
       currency: venueConfig.currencyCode,
     });
-  }, [depositConfig, hold, venue, venueConfig, stripePublishableKey]);
+  }, [depositConfig, activeHold, venue, venueConfig, stripePublishableKey]);
 
   const cancellationPolicySummary = useDepositCancellationTerms(
     effectivePaymentConfig,
-    hold?.partySize ?? 1
+    activeHold?.partySize ?? 1
   );
 
   const format = useVenueFormat({
@@ -268,7 +271,7 @@ function PublicBookingCheckoutContent({
             );
             if (!mountedRef.current) return;
             clearStoredSession(hold.id);
-            setConfirmed({ reservation, manageToken, paymentIntentId });
+            setConfirmed({ reservation, manageToken, paymentIntentId, hold });
             return;
           } catch (err) {
             if (!mountedRef.current) return;
@@ -385,8 +388,8 @@ function PublicBookingCheckoutContent({
               <ConfirmationView
                 reservation={confirmed.reservation}
                 depositAmountCents={
-                  effectivePaymentConfig && hold
-                    ? quoteDeposit(effectivePaymentConfig, hold.partySize)
+                  effectivePaymentConfig && activeHold
+                    ? quoteDeposit(effectivePaymentConfig, activeHold.partySize)
                     : null
                 }
                 depositCurrency={effectivePaymentConfig?.currency ?? null}

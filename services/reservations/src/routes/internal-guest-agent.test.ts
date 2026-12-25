@@ -952,6 +952,44 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
 
       expect((await confirm()).statusCode).toBe(201);
     });
+
+    it("charges the saved card and confirms when the guest record has all required contact", async () => {
+      vi.mocked(holdService.getById).mockResolvedValue({
+        ...baseHold,
+        upgradeFeeCents: 5_000,
+      } as never);
+      vi.mocked(guestService.getById).mockResolvedValue(baseGuest as never);
+      depositService.findGuestSavedPaymentMethod.mockResolvedValue(savedCard);
+      payments.chargeOffSession.mockResolvedValueOnce({
+        id: "pi_saved_contact_1",
+        status: "requires_capture",
+      });
+      vi.mocked(depositService.create).mockResolvedValueOnce({ id: "dep_saved_1" } as never);
+      vi.mocked(depositService.hold).mockResolvedValueOnce(undefined as never);
+      vi.mocked(confirmHold).mockResolvedValueOnce({
+        success: true,
+        reservation: baseReservation,
+      } as never);
+
+      const res = await confirm();
+
+      expect(res.statusCode).toBe(201);
+      expect(payments.chargeOffSession).toHaveBeenCalledTimes(1);
+    });
+
+    it("refuses when a deposit is already on the hold and required contact is missing", async () => {
+      vi.mocked(holdService.getById).mockResolvedValue({
+        ...baseHold,
+        upgradeFeeCents: 5_000,
+      } as never);
+      vi.mocked(depositService.getByHoldId).mockResolvedValue({
+        id: "dep_existing",
+        status: "held",
+      } as never);
+      vi.mocked(guestService.getById).mockResolvedValue({ ...baseGuest, phone: null } as never);
+
+      expectContactRefusal(await confirm());
+    });
   });
 
   it("caps a guest's active holds and frees a slot when one is confirmed", async () => {
