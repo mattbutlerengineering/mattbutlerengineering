@@ -41,6 +41,7 @@ export const RLS_MODELS: ReadonlySet<string> = new Set([
   "guestMembership",
   "guestAgentToken",
   "guestAgentAudit",
+  "guestFeedback",
   "eventRequest",
   "eventProposal",
   "timeWaitlistEntry",

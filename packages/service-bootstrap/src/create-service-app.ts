@@ -92,6 +92,8 @@ export interface ServiceAppConfig {
    * Such a route must do its own check.
    */
   readonly authExcludePaths?: readonly string[];
+  /** Optional Fastify router `maxParamLength` override (default 100). */
+  readonly maxParamLength?: number;
 }
 
 export interface AppOptions {
@@ -227,6 +229,9 @@ export async function createServiceApp(
   const fastify = Fastify({
     logger: options.logger ?? true,
     ...(options.schemaController ? { schemaController: options.schemaController } : {}),
+    ...(config.maxParamLength !== undefined
+      ? { routerOptions: { maxParamLength: config.maxParamLength } }
+      : {}),
     disableRequestLogging: true,
     // Production path is client -> Cloudflare edge worker -> DO ingress ->
     // container. The worker overwrites X-Forwarded-For with CF-Connecting-IP

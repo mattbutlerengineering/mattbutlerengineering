@@ -1,6 +1,11 @@
 import { describe, it, expect, expectTypeOf } from "vitest";
 import { z } from "zod";
-import { venueGroupEndpoints, VENUE_GROUPS_PREFIX } from "./venue-groups.js";
+import {
+  venueGroupEndpoints,
+  venueGroupTonightEndpoint,
+  VENUE_GROUPS_PREFIX,
+  VENUE_GROUP_TONIGHT_PREFIX,
+} from "./venue-groups.js";
 import {
   defineEndpoint,
   isProblemResponse,
@@ -111,6 +116,58 @@ describe("venueGroupEndpoints", () => {
     // is dropped from the response by fast-json-stringify.
     expect(Object.keys(schema.properties.data.properties).sort()).toEqual(
       ["id", "name", "slug", "settings", "createdAt"].sort()
+    );
+  });
+});
+
+describe("venueGroupTonightEndpoint", () => {
+  it("declares GET /api/v1/venue-groups/:groupId/tonight with counts-only allowlist and 401/403", () => {
+    expect(VENUE_GROUP_TONIGHT_PREFIX).toBe("/api/v1/venue-groups");
+    expect(venueGroupTonightEndpoint.method).toBe("GET");
+    expect(venueGroupTonightEndpoint.path).toBe("/api/v1/venue-groups/:groupId/tonight");
+    expect(successResponse(venueGroupTonightEndpoint).status).toBe(200);
+    expect(toRequestJsonSchema(venueGroupTonightEndpoint.params)).toEqual({
+      type: "object",
+      properties: { groupId: { type: "string", description: "Unique venue group identifier" } },
+      required: ["groupId"],
+    });
+    const errorStatuses = Object.entries(venueGroupTonightEndpoint.responses)
+      .filter(([, r]) => isProblemResponse(r as never))
+      .map(([status]) => Number(status));
+    expect(errorStatuses).toEqual([401, 403]);
+
+    const schema = toResponseJsonSchema(venueGroupTonightEndpoint.responses[200].body) as {
+      properties: {
+        data: {
+          properties: {
+            totals: { properties: Record<string, unknown> };
+            venues: { items: { properties: Record<string, unknown> } };
+          };
+        };
+      };
+    };
+    const venueKeys = Object.keys(schema.properties.data.properties.venues.items.properties);
+    for (const piiKey of ["guestName", "guestEmail", "guestPhone", "email", "phone", "notes"]) {
+      expect(venueKeys).not.toContain(piiKey);
+    }
+    expect(venueKeys.sort()).toEqual(
+      [
+        "venueId",
+        "name",
+        "slug",
+        "ianaTimezone",
+        "currencyCode",
+        "serviceDate",
+        "bookedCovers",
+        "seatedCovers",
+        "completedCovers",
+        "activeWaitlistCount",
+        "maxEstimatedWaitMinutes",
+        "openDepositExposureCents",
+        "openDepositCount",
+        "lostDemandMissesToday",
+        "hostEmergencyClose",
+      ].sort()
     );
   });
 });

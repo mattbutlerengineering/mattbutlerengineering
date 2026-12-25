@@ -451,6 +451,23 @@ describe("WaitlistJoinView", () => {
       expect(mockApi.publicVenue.createSlotAlert).not.toHaveBeenCalled();
     });
 
+    it("rejects a future-date alert email the server's guestEmail schema would also reject", () => {
+      // Valid-looking to a naive "has an @ and a dot" regex, but a doubled dot in the
+      // local part fails the server's z.email() check (#9996 class: the widget must
+      // reject exactly what the API rejects, not let the guest submit and then fail).
+      render(<WaitlistJoinView {...FUTURE_PROPS} />);
+      fireEvent.change(screen.getByTestId("input-name"), { target: { value: "Alex Rivera" } });
+      fireEvent.change(screen.getByTestId("input-email"), {
+        target: { value: "a..b@example.com" },
+      });
+      fireEvent.click(screen.getByRole("checkbox"));
+      fireEvent.click(screen.getByRole("button", { name: "Notify me if a table opens" }));
+
+      expect(screen.getByTestId("input-error")).toBeDefined();
+      expect(screen.getByTestId("input-email").getAttribute("aria-invalid")).toBe("true");
+      expect(mockApi.publicVenue.createSlotAlert).not.toHaveBeenCalled();
+    });
+
     it("ignores duplicate form submissions while walk-in joinWaitlist is in flight", async () => {
       let resolveJoin!: (value: {
         statusToken: string;

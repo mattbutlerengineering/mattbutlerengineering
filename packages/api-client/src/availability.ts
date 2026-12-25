@@ -3,6 +3,7 @@ import type {
   GoldenHourReport,
   TimeSlot,
   PublicAvailabilityResponse,
+  PublicOverflowAvailabilityResponse,
   PublicClosedDate,
   PublicSection,
   DateAvailability,
@@ -201,6 +202,24 @@ export class AvailabilityClient {
         ...(params.windowMinutes !== undefined
           ? { windowMinutes: String(params.windowMinutes) }
           : {}),
+      },
+    });
+  }
+
+  /**
+   * Sister-venue overflow availability for a sold-out primary venue (#13701).
+   * Returns `{ siblings: [] }` when the venue has no group or overflow is disabled.
+   */
+  async getOverflowAvailability(
+    slug: string,
+    params: { date: string; partySize: number; preferredTime: string }
+  ): Promise<PublicOverflowAvailabilityResponse> {
+    return this.client.call(publicAvailabilityEndpoints.overflow, {
+      params: { slug },
+      query: {
+        date: params.date,
+        partySize: String(params.partySize),
+        preferredTime: params.preferredTime,
       },
     });
   }

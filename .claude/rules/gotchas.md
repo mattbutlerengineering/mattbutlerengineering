@@ -8,7 +8,7 @@
 >
 > **Lifecycle (add, pin, prove stale, remove):** [docs/gotchas-lifecycle.md](../../docs/gotchas-lifecycle.md); `node scripts/check-gotcha-staleness.mjs` lists candidates, report only.
 >
-> **Adding entries:** after an autonomous loop, run `/idea-to-prod:knowledge-base`'s harvest (`kb.py harvest <main checkout root> --days N`; a worktree path finds no transcripts) to propose bullets for human review.
+> **Adding entries:** after an autonomous loop, run `/idea-to-prod:knowledge-base`'s harvest (`<idea-to-prod plugin>/tools/kb.py harvest <main checkout root> --days N`; a worktree path finds no transcripts) to propose bullets for human review.
 
 ## Pre-commit / lint
 

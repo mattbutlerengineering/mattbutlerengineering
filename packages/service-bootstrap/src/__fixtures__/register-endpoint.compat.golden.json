@@ -474,6 +474,59 @@
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
     "responseSha256": "d2798e42c95c667bd7033cfb9f2e95ce629a06b2f1ebf591de9191832d3c3e78"
   },
+  "guestAgentTokenEndpoints.mint": {
+    "method": "POST",
+    "url": "/public/manage/:token/agent-tokens",
+    "request": {
+      "params": ["token"],
+      "body": [
+        "allowCancel",
+        "expiresInDays",
+        "label",
+        "maxDepositCents",
+        "maxPartySize",
+        "shareDietary"
+      ]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "c60e69565c455cc757c9c654312d8fbb85e1bf54c4f230af4e41627e3effa42e",
+    "responseSha256": "f752df8ee6be25d77805d38b39f8a9ed0f081e00f01fd35b28703fb5909a9ef4"
+  },
+  "guestAgentTokenEndpoints.list": {
+    "method": "GET",
+    "url": "/public/manage/:token/agent-tokens",
+    "request": {
+      "params": ["token"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "58f4cdc28374c1430f722624aa3e6d52783075babe3c42e1c08dab6be26b9f19",
+    "responseSha256": "db2a0b5529b445ff1a6b562dd6b0b5e3eafcc42ee10ca7b8383cdbeb42fcfa3b"
+  },
+  "guestAgentTokenEndpoints.revoke": {
+    "method": "DELETE",
+    "url": "/public/manage/:token/agent-tokens/:id",
+    "request": {
+      "params": ["id", "token"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "9db5df8eec4819532f57c716880d579a913ec04edab10763e9f0067dd9a47ee9",
+    "responseSha256": "504092105156b465a9441c0af262b65f90e82157310b495ea4b7e6e16a3e52a2"
+  },
+  "guestAgentTokenEndpoints.verify": {
+    "method": "POST",
+    "url": "/api/v1/internal/guest-agent-tokens/verify",
+    "request": {
+      "body": [],
+      "headers": ["authorization", "x-internal-service-token"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": false,
+    "requestSha256": "8a39ebddf6b5271765ce3184326ba690c14ae9be9545df45f263343b83fde567",
+    "responseSha256": "7f0b77f902918c37f0f67b1e5d1bfb38196ea7a4e1ebfe2aaf5d79d7f7adc328"
+  },
   "depositEndpoints.create": {
     "method": "POST",
     "url": "/api/v1/deposits",
@@ -915,6 +968,18 @@
     "requestSha256": "d7d71d419b582408a051d990f6bd4ed4392e04df63310454de1d0c8366b09598",
     "responseSha256": "7d95c4e33c177bf9bcec36112728951027e41c215859987995fe129426561b6e"
   },
+  "publicAvailabilityEndpoints.overflow": {
+    "method": "GET",
+    "url": "/public/v1/venues/:slug/overflow-availability",
+    "request": {
+      "params": ["slug"],
+      "querystring": ["date", "partySize", "preferredTime"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "53de80f5ea187272aabc803fe6089ed2a3d6f6b42ad1cd4e0826fe8a08ad5888",
+    "responseSha256": "75c769c972b307d7ca5e93292ffc4fd0ffb3d4ec64fd703abf290df1a80e9fa4"
+  },
   "publicGuestBotEndpoints.ask": {
     "method": "POST",
     "url": "/api/gen/public/venues/:slug/bot",
@@ -926,6 +991,29 @@
     "schemaHeadersAbsent": true,
     "requestSha256": "d42e70a534959676d731263fa1a120a51b4ba52ef226a7efbf7de1d0ffe5c70d",
     "responseSha256": "84cf1d81edbf47e6ddc7a0ffe1ba1788a7d8b60b790ce1b13fe8f88d05dde39d"
+  },
+  "publicFeedbackEndpoints.get": {
+    "method": "GET",
+    "url": "/public/v1/feedback/:token",
+    "request": {
+      "params": ["token"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "3719d9a7f22ce42fa62fb2a5cc73318e9978e41dfacc920a2914ab904b7736d4",
+    "responseSha256": "2e7e0c0fd668a10d308a88150cc967d69a5fdb9be40fbc63481cda6e1735c048"
+  },
+  "publicFeedbackEndpoints.submit": {
+    "method": "POST",
+    "url": "/public/v1/feedback/:token",
+    "request": {
+      "params": ["token"],
+      "body": ["comment", "rating", "tags"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "8c3796cb742b94ea106dc194076e1fea880f5346612f98d57f6a8d509f72f088",
+    "responseSha256": "3650912fc2bd4bd7c72d8b42485b9c45f841c96114173376a53c87d9e100b6ba"
   },
   "briefingEndpoints.list": {
     "method": "GET",
@@ -1589,7 +1677,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "de73a08ff341e6101fe69667c2cd1a811193316a8be897e0e86d9ad92a38f26e",
+    "requestSha256": "3cef137e8cd71c81682d6de4d5fde32496fed9ca31ef435c6ecee04aa91529ef",
     "responseSha256": "42f3fa5853f63461daa895c96a8950436bc41c33cc2caeee25cae4007a8cecdb"
   },
   "reservationsEndpoints.update": {
@@ -1705,7 +1793,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "d91b8daec1802e53b08ac13bccc4b09422bf8d7ba1032c6d422da41c7063685b",
-    "responseSha256": "c49e521dece67ba09d4e385b8c7a6b402fe20d198cf5c2d671d994482afa38f8"
+    "responseSha256": "29d5e4fa5a826494025b963dd9bf8a121a7da230a685f3edfb8ff5e2b8890aea"
   },
   "autopilotProposalsEndpoints.get": {
     "method": "GET",
