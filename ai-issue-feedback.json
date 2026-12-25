@@ -1,7 +1,49 @@
 {
-  "collected_at": "2026-12-25T04:03:30.768Z",
+  "collected_at": "2026-12-25T17:02:46.921Z",
   "period_days": 90,
   "categories": {
+    "ci-fix": {
+      "total": 50,
+      "accepted": 22,
+      "rejected": 1,
+      "wontfix": 27,
+      "rejection_rate": 0.02
+    },
+    "feature": {
+      "total": 109,
+      "accepted": 95,
+      "rejected": 4,
+      "wontfix": 10,
+      "rejection_rate": 0.03669724770642202
+    },
+    "dependencies": {
+      "total": 2,
+      "accepted": 0,
+      "rejected": 0,
+      "wontfix": 2,
+      "rejection_rate": 0
+    },
+    "meta-improvement": {
+      "total": 24,
+      "accepted": 19,
+      "rejected": 3,
+      "wontfix": 2,
+      "rejection_rate": 0.125
+    },
+    "audit": {
+      "total": 10,
+      "accepted": 6,
+      "rejected": 0,
+      "wontfix": 4,
+      "rejection_rate": 0
+    },
+    "agent-failed": {
+      "total": 2,
+      "accepted": 2,
+      "rejected": 0,
+      "wontfix": 0,
+      "rejection_rate": 0
+    },
     "sentry": {
       "total": 2,
       "accepted": 2,
@@ -9,53 +51,11 @@
       "wontfix": 0,
       "rejection_rate": 0
     },
-    "feature": {
-      "total": 112,
-      "accepted": 95,
-      "rejected": 4,
-      "wontfix": 13,
-      "rejection_rate": 0.03571428571428571
-    },
-    "audit": {
-      "total": 9,
-      "accepted": 6,
-      "rejected": 0,
-      "wontfix": 3,
-      "rejection_rate": 0
-    },
-    "ci-fix": {
-      "total": 57,
-      "accepted": 21,
-      "rejected": 1,
-      "wontfix": 35,
-      "rejection_rate": 0.017543859649122806
-    },
-    "meta-improvement": {
-      "total": 17,
-      "accepted": 14,
-      "rejected": 3,
-      "wontfix": 0,
-      "rejection_rate": 0.17647058823529413
-    },
     "acmm": {
       "total": 1,
       "accepted": 0,
       "rejected": 0,
       "wontfix": 1,
-      "rejection_rate": 0
-    },
-    "dependencies": {
-      "total": 1,
-      "accepted": 0,
-      "rejected": 0,
-      "wontfix": 1,
-      "rejection_rate": 0
-    },
-    "agent-failed": {
-      "total": 1,
-      "accepted": 1,
-      "rejected": 0,
-      "wontfix": 0,
       "rejection_rate": 0
     }
   },

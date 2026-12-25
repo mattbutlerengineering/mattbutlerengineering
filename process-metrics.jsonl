@@ -154,3 +154,4 @@
 {"date":"2026-12-24","sensor":"queueEfficiency","available":false,"reason":"no_data_in_range"}
 {"timestamp":"2026-12-25T04:02:41.007Z","time_to_fix_hours":6.19,"cost_per_fix_usd":null,"agent_success_rate":100,"fp_rate":0,"fp_sample_size":7,"improvements_shipped":0}
 {"timestamp":"2026-12-25T11:22:09.683Z","source":"fix-verification","fp_rate":0,"fp_sample_size":7}
+{"timestamp":"2026-12-25T17:02:00.291Z","time_to_fix_hours":5.74,"cost_per_fix_usd":null,"agent_success_rate":97,"fp_rate":0,"fp_sample_size":10,"improvements_shipped":0}
