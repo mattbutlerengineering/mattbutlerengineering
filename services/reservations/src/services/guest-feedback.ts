@@ -16,6 +16,9 @@ export const GUEST_FEEDBACK_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 /** Prisma's unique-constraint violation code. */
 const UNIQUE_VIOLATION = "P2002";
 
+/** 22 base64url chars = 128 bits, enough to forge-proof while keeping the token short. */
+const SIGNATURE_LENGTH = 22;
+
 /**
  * Distinct domain prefix: manage, unsubscribe and waitlist tokens never verify
  * here. The signature is base64url so the whole token stays under Fastify's
@@ -24,7 +27,8 @@ const UNIQUE_VIOLATION = "P2002";
 function sign(reservationId: string, expiry: string): string {
   return createHmac("sha256", TOKEN_SECRET)
     .update(`guest-feedback:${reservationId}:${expiry}`)
-    .digest("base64url");
+    .digest("base64url")
+    .slice(0, SIGNATURE_LENGTH);
 }
 
 function signaturesMatch(actual: string, expected: string): boolean {
