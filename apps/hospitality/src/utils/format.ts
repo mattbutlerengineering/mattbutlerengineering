@@ -442,3 +442,16 @@ export function formatDurationLabel(ms: number, locale: string): string {
   }
   return listFormatter.format(parts);
 }
+
+/** Localized relative timestamp ("5 minutes ago", "yesterday") for activity feeds. */
+export function formatRelativeTime(iso: string, now: Date, locale: string = LOCALE): string {
+  const diffSec = Math.round((now.getTime() - Date.parse(iso)) / 1000);
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  if (Math.abs(diffSec) < 60) return rtf.format(-Math.max(0, diffSec), "second");
+  const diffMin = Math.round(diffSec / 60);
+  if (Math.abs(diffMin) < 60) return rtf.format(-diffMin, "minute");
+  const diffHr = Math.round(diffMin / 60);
+  if (Math.abs(diffHr) < 24) return rtf.format(-diffHr, "hour");
+  const diffDay = Math.round(diffHr / 24);
+  return rtf.format(-diffDay, "day");
+}

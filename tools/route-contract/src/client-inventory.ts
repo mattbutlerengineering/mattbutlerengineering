@@ -185,6 +185,7 @@ function buildRoster(): { roster: RosterEntry[]; transportClassName: string } {
     { name: "reservations", instance: api.reservations },
     { name: "venues", instance: api.venues },
     { name: "venueGroups", instance: api.venueGroups },
+    { name: "activity", instance: api.activity },
     { name: "tables", instance: api.tables },
     { name: "guests", instance: api.guests },
     { name: "floorPlans", instance: api.floorPlans },

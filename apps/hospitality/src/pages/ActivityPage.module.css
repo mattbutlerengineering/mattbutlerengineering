@@ -81,8 +81,8 @@
   font-family: var(--rialto-font-sans);
   cursor: pointer;
   transition:
-    border-color 120ms ease,
-    background-color 120ms ease;
+    border-color var(--rialto-duration-standard) var(--rialto-ease-precision),
+    background-color var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .entryButton:hover {

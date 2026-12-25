@@ -211,3 +211,15 @@ export function UsersSticker(): ReactElement {
     </>
   );
 }
+
+/** A live pulse log card: a heartbeat trace across stacked entries for venue-group activity. */
+export function ActivitySticker(): ReactElement {
+  return (
+    <>
+      <rect x="6" y="7" width="36" height="34" rx="4" />
+      <path className={tone("green", "thin")} d="M11 21h6l3.5-6.5L25 27l3.5-9 3 3H37" />
+      <path className={tone("blue", "thin")} d="M12 31h14" />
+      <path className={tone("line", "thin")} d="M12 36h24" />
+    </>
+  );
+}

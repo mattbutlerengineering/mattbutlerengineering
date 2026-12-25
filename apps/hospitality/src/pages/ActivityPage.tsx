@@ -20,8 +20,10 @@ import { useVenue } from "../contexts/VenueContext.js";
 import { useActivity } from "../hooks/useActivity.js";
 import { useSSEStatus } from "../hooks/useSSESync.js";
 import { useNow } from "../hooks/useNow.js";
+import { availabilityPath } from "../components/availability/availability-address.js";
 import { describeApiError } from "../lib/describe-api-error.js";
-import { formatInstant, formatServiceDate } from "../utils/format.js";
+import { formatInstant, formatRelativeTime, formatServiceDate } from "../utils/format.js";
+import { addDays, venueDate } from "../utils/service-day.js";
 import styles from "./ActivityPage.module.css";
 
 type TimePreset = "tonight" | "7d" | "30d" | "all" | "custom";
@@ -31,25 +33,6 @@ type ActorFilter = "all" | ActivityQueryActorType;
 const PRESET_IDS: readonly Exclude<TimePreset, "custom">[] = ["tonight", "7d", "30d", "all"];
 const CATEGORY_IDS: readonly CategoryFilter[] = ["all", "reservation", "table", "availability"];
 const SEARCH_DEBOUNCE_MS = 250;
-
-function localDateKey(date: Date, timeZone?: string): string {
-  try {
-    return new Intl.DateTimeFormat("en-CA", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(date);
-  } catch {
-    return date.toISOString().slice(0, 10);
-  }
-}
-
-function addDaysToDateKey(dateKey: string, delta: number): string {
-  const [y, m, d] = dateKey.split("-").map(Number);
-  const utc = new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, (d ?? 1) + delta));
-  return utc.toISOString().slice(0, 10);
-}
 
 function parsePreset(raw: string | null): TimePreset {
   if (raw === "7d" || raw === "30d" || raw === "all" || raw === "custom") return raw;
@@ -64,18 +47,6 @@ function parseCategory(raw: string | null): CategoryFilter {
 function parseActor(raw: string | null): ActorFilter {
   if (raw === "staff" || raw === "guest" || raw === "agent" || raw === "system") return raw;
   return "all";
-}
-
-function formatRelativeTime(iso: string, now: Date, locale: string): string {
-  const diffSec = Math.round((now.getTime() - Date.parse(iso)) / 1000);
-  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
-  if (Math.abs(diffSec) < 60) return rtf.format(-Math.max(0, diffSec), "second");
-  const diffMin = Math.round(diffSec / 60);
-  if (Math.abs(diffMin) < 60) return rtf.format(-diffMin, "minute");
-  const diffHr = Math.round(diffMin / 60);
-  if (Math.abs(diffHr) < 24) return rtf.format(-diffHr, "hour");
-  const diffDay = Math.round(diffHr / 24);
-  return rtf.format(-diffDay, "day");
 }
 
 function categoryBadgeVariant(category: ActivityCategory): "accent" | "neutral" | "warning" {
@@ -102,14 +73,14 @@ function destinationForItem(item: ActivityItem): string {
       return "/reservations";
     case "table":
       if (detail?.floorPlanId) {
-        return `/availability/floor-plans/${encodeURIComponent(detail.floorPlanId)}`;
+        return availabilityPath({ view: "floorPlans", floorPlanId: detail.floorPlanId });
       }
       return "/host";
     case "availability":
       if (detail?.serviceDate) {
-        return `/availability/calendar?date=${encodeURIComponent(detail.serviceDate)}`;
+        return availabilityPath({ view: "calendar", date: detail.serviceDate });
       }
-      return "/availability/history";
+      return availabilityPath({ view: "history" });
   }
 }
 
@@ -184,17 +155,17 @@ export function ActivityPage() {
   }, [searchDraft, urlQuery, updateParams]);
 
   const timeZone = selectedVenue?.ianaTimezone;
-  const todayKey = localDateKey(now, timeZone);
-  const yesterdayKey = addDaysToDateKey(todayKey, -1);
+  const todayKey = venueDate(now, timeZone);
+  const yesterdayKey = addDays(todayKey, -1);
 
   const effectiveDates = useMemo(() => {
     switch (preset) {
       case "tonight":
         return { from: todayKey, to: todayKey };
       case "7d":
-        return { from: addDaysToDateKey(todayKey, -6), to: todayKey };
+        return { from: addDays(todayKey, -6), to: todayKey };
       case "30d":
-        return { from: addDaysToDateKey(todayKey, -29), to: todayKey };
+        return { from: addDays(todayKey, -29), to: todayKey };
       case "custom":
         return { from: customFrom || undefined, to: customTo || undefined };
       case "all":
@@ -252,7 +223,7 @@ export function ActivityPage() {
     const groups: Array<{ dayKey: string; items: ActivityItem[] }> = [];
     const byKey = new Map<string, ActivityItem[]>();
     for (const item of items) {
-      const key = localDateKey(new Date(item.occurredAt), timeZone);
+      const key = venueDate(new Date(item.occurredAt), timeZone);
       const bucket = byKey.get(key);
       if (bucket) {
         bucket.push(item);
