@@ -1,7 +1,9 @@
 import { expect, test } from "vitest";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { findImpact } from "../../agents/fabric/impact.mjs";
 import { finishReview, planReview } from "../orchestrate.mjs";
 import { instructionChanges, renderWorkLog } from "../refresh-acmm-evidence.mjs";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { checkReviewEvidence } from "../../plugins/acmm/scripts/review-evidence.js";
 
 const sha = "a".repeat(40);

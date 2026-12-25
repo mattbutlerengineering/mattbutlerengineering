@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import depCruiserConfig from "../../.dependency-cruiser.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");

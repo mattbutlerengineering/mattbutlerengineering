@@ -28,6 +28,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { isAgentPr, isBookkeepingPr } from "../plugins/acmm/scripts/agent-pr.js";
 import { resolvePath } from "./metrics-store.mjs";
 

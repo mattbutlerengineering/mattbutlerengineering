@@ -28,6 +28,7 @@
  * falls back to `"other"` rather than propagating an error.
  */
 
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { isAgentPr } from "../plugins/acmm/scripts/pr-outcomes.js";
 import { isGeneratedArtifact } from "./lib/generated-files.mjs";
 
