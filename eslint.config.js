@@ -56,6 +56,23 @@ export default [
     languageOptions: { globals: NODE_GLOBALS },
   },
   {
+    // CommonJS by extension: the configs tools load with `require()`
+    // (.dependency-cruiser.cjs, lighthouserc.cjs) and what they require.
+    files: ["**/*.cjs"],
+    languageOptions: {
+      sourceType: "commonjs",
+      globals: {
+        __dirname: "readonly",
+        __filename: "readonly",
+        module: "writable",
+        require: "readonly",
+      },
+    },
+    rules: {
+      "@typescript-eslint/no-require-imports": "off",
+    },
+  },
+  {
     // Repo-maintenance scripts and Claude automation are CLIs — stdout output
     // is their product (.claude/hooks/* speak their protocol over stdout, and
     // .claude/skills/*/scripts/* print reports). scripts/ is linted by

@@ -23,3 +23,15 @@ describe("no-orphans pathNot allowlist", () => {
     expect(patterns.some((re) => re.test(target))).toBe(true);
   });
 });
+
+describe("no-orphans pathNot allowlist: fixtures", () => {
+  it("excludes a *.fixture.ts loaded by URL rather than by import", () => {
+    // services/agent/src/routes/gen-form-fill-live-suites.ts reads it with
+    // `new URL("./availability-chat.fixture.ts", import.meta.url)`, which the
+    // import graph cannot see. knip still reports a fixture nothing references.
+    const patterns = noOrphansPathNotPatterns();
+    const target = "services/agent/src/routes/availability-chat.fixture.ts";
+
+    expect(patterns.some((re) => re.test(target))).toBe(true);
+  });
+});
