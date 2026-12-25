@@ -6,13 +6,14 @@ import { withTurboProbeLock } from "../lib/turbo-probe-lock.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const APP = "apps/marketing";
+const TURBO_BIN = join(ROOT, "node_modules", ".bin", "turbo");
 
 function buildHash() {
   const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
   delete env.TURBO_TOKEN;
   const out = execFileSync(
-    "pnpm",
-    ["exec", "turbo", "run", "build", "--filter=@mbe/marketing", "--dry-run=json"],
+    TURBO_BIN,
+    ["run", "build", "--filter=@mbe/marketing", "--dry-run=json"],
     { cwd: ROOT, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
   );
   return JSON.parse(out).tasks.find((t) => t.taskId === "@mbe/marketing#build").hash;
