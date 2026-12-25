@@ -1,7 +1,7 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "extends": ["//"],
-  "//": "build: inherits root $TURBO_DEFAULT$ (index.html, public/**, vite.manualChunks.ts, etc.) plus .env* and scripts/vite-plugin-sri.mjs. typecheck: inherits root inputs plus scripts/venue-journey/report.mjs (imported by e2e/journeys/journey-recorder.ts). test/test:coverage*: uses $TURBO_DEFAULT$ (not $TURBO_EXTENDS$) so docs/ARCHITECTURE.md stays hashed (src/sse-events-docs.test.ts readFileSync's it) while excluding unread markdown and Playwright-only specs (e2e/**/*.spec.ts, e2e/a11y.test.ts) (ADR-077).",
+  "//": "build: inherits root $TURBO_DEFAULT$ (index.html, public/**, vite.manualChunks.ts, etc.) plus .env* and scripts/vite-plugin-sri.mjs. typecheck: inherits root inputs plus scripts/venue-journey/report.mjs (imported by e2e/journeys/journey-recorder.ts). test/test:coverage*: uses $TURBO_DEFAULT$ (not $TURBO_EXTENDS$) so docs/ARCHITECTURE.md stays hashed (src/sse-events-docs.test.ts readFileSync's it) while excluding unread markdown and Playwright-only specs (e2e/**/*.spec.ts, e2e/a11y.test.ts) (ADR-077); plus scripts/ui-quality/route-fixtures.json, read by e2e/ui-quality-public-mock-coverage.test.ts (#13847 item 1).",
   "tasks": {
     "build": {
       "inputs": ["$TURBO_EXTENDS$", ".env*", "$TURBO_ROOT$/scripts/vite-plugin-sri.mjs"]
@@ -21,6 +21,7 @@
     "test": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/ui-quality/route-fixtures.json",
         "!e2e/screenshots/**",
         "!README.md",
         "!CLAUDE.md",
@@ -44,6 +45,7 @@
     "test:coverage": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/ui-quality/route-fixtures.json",
         "!e2e/screenshots/**",
         "!README.md",
         "!CLAUDE.md",
@@ -67,6 +69,7 @@
     "test:coverage:shard1": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/ui-quality/route-fixtures.json",
         "!e2e/screenshots/**",
         "!README.md",
         "!CLAUDE.md",
@@ -90,6 +93,7 @@
     "test:coverage:shard2": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/ui-quality/route-fixtures.json",
         "!e2e/screenshots/**",
         "!README.md",
         "!CLAUDE.md",
