@@ -368,7 +368,7 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     // When the mutation fails, dialog stays open and shows an assertive role="alert".
     rejectSave(new Error("boom"));
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent(/could not run/i);
+    expect(alert).toHaveTextContent(/something went wrong/i);
     expect(screen.getByRole("dialog", { name: /pause online bookings/i })).toBeInTheDocument();
   });
 });

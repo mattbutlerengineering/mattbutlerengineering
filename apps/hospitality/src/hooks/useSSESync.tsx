@@ -335,7 +335,7 @@ export function useSSESync(): { reconnect: () => void } {
 
   const buildClient = useCallback((venueId: string | undefined): SseClient => {
     const baseUrl = import.meta.env.VITE_API_URL ?? "";
-    const url = new URL(`${baseUrl}/api/v1/events/stream`);
+    const url = new URL(`${baseUrl}/api/v1/events/stream`, window.location.origin);
     if (venueId) {
       url.searchParams.set("venueId", venueId);
     }

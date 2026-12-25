@@ -43,10 +43,49 @@ function isUniqueViolation(error: unknown): boolean {
 }
 
 export type TableCombinationWriteError =
-  "too_few_tables" | "invalid_seats" | "tables_not_found" | "duplicate_name" | "not_found";
+  | "too_few_tables"
+  | "invalid_seats"
+  | "tables_not_found"
+  | "duplicate_name"
+  | "not_found"
+  | "has_upcoming_bookings";
 
 export type TableCombinationWriteResult =
   { ok: true; combination: TableCombination } | { ok: false; error: TableCombinationWriteError };
+
+export type TableCombinationDeleteResult =
+  { ok: true } | { ok: false; error: "not_found" | "has_upcoming_bookings" };
+
+const TERMINAL_RESERVATION_STATUSES = ["CANCELLED", "NO_SHOW", "COMPLETED"] as const;
+
+async function hasUpcomingCombinationBookings(
+  tx: Prisma.TransactionClient,
+  venueId: string,
+  combinationId: string,
+  now: Date
+): Promise<boolean> {
+  if (!tx.reservation || !tx.reservationHold) return false;
+  const [reservation, hold] = await Promise.all([
+    tx.reservation.findFirst({
+      where: {
+        venueId,
+        combinationId,
+        status: { notIn: [...TERMINAL_RESERVATION_STATUSES] },
+        endTime: { gt: now },
+      },
+      select: { id: true },
+    }),
+    tx.reservationHold.findFirst({
+      where: {
+        venueId,
+        combinationId,
+        expiresAt: { gt: now },
+      },
+      select: { id: true },
+    }),
+  ]);
+  return reservation !== null || hold !== null;
+}
 
 export interface ResolvedActiveCombination {
   combinationId: string;
@@ -148,8 +187,18 @@ export const tableCombinationService = {
         }
 
         if (distinctTableIds !== undefined) {
+          const existingIds = existing.members.map((m) => m.tableId).sort();
+          const tablesChanged =
+            distinctTableIds.length !== existingIds.length ||
+            distinctTableIds.some((id, idx) => id !== existingIds[idx]);
+          if (
+            tablesChanged &&
+            (await hasUpcomingCombinationBookings(tx, venueId, combinationId, new Date()))
+          ) {
+            return { ok: false as const, error: "has_upcoming_bookings" as const };
+          }
           const count = await tx.table.count({
-            where: { id: { in: distinctTableIds }, venueId },
+            where: { ...bookableTableWhere(venueId), id: { in: distinctTableIds } },
           });
           if (count !== distinctTableIds.length) {
             return { ok: false as const, error: "tables_not_found" as const };
@@ -160,6 +209,15 @@ export const tableCombinationService = {
           await tx.tableCombinationMember.createMany({
             data: distinctTableIds.map((tableId) => ({ venueId, combinationId, tableId })),
           });
+        }
+
+        const seatsNarrowed = nextMin > existing.minSeats || nextMax < existing.maxSeats;
+        const deactivating = data.isActive === false && existing.isActive;
+        if (
+          (seatsNarrowed || deactivating) &&
+          (await hasUpcomingCombinationBookings(tx, venueId, combinationId, new Date()))
+        ) {
+          return { ok: false as const, error: "has_upcoming_bookings" as const };
         }
 
         const updated = await tx.tableCombination.update({
@@ -182,11 +240,24 @@ export const tableCombinationService = {
     }
   },
 
-  async delete(venueId: string, combinationId: string): Promise<boolean> {
-    const result = await prisma.tableCombination.deleteMany({
-      where: { id: combinationId, venueId },
+  async delete(venueId: string, combinationId: string): Promise<TableCombinationDeleteResult> {
+    return inVenueTransaction(prisma, venueId, async (tx) => {
+      const locked = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM "table_combinations"
+        WHERE id = ${combinationId} AND venue_id = ${venueId}
+        FOR UPDATE
+      `;
+      if (locked.length === 0) return { ok: false as const, error: "not_found" as const };
+      if (await hasUpcomingCombinationBookings(tx, venueId, combinationId, new Date())) {
+        return { ok: false as const, error: "has_upcoming_bookings" as const };
+      }
+      const result = await tx.tableCombination.deleteMany({
+        where: { id: combinationId, venueId },
+      });
+      return result.count > 0
+        ? { ok: true as const }
+        : { ok: false as const, error: "not_found" as const };
     });
-    return result.count > 0;
   },
 
   async resolveActiveCombination(

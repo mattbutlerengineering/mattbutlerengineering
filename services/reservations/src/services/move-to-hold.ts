@@ -103,7 +103,11 @@ export async function moveReservationToHold(input: MoveToHoldInput): Promise<Mov
       excludeReservationId: reservation.id,
       excludeHoldId: holdId,
       checkHoldConflict: true,
-      gate: { channel: "online", bookingWindow: { member: hold.memberWindow } },
+      gate: {
+        channel: "online",
+        bookingWindow: { member: hold.memberWindow },
+        ...(hold.preferredSectionId ? { sectionId: hold.preferredSectionId } : {}),
+      },
       guard: async (tx) => {
         if (hold.expiresAt <= new Date()) return { code: "EXPIRED", message: "Hold has expired" };
         if (hold.experience)
@@ -137,6 +141,7 @@ export async function moveReservationToHold(input: MoveToHoldInput): Promise<Mov
               endTime: hold.endTime,
               tableId: hold.tableId,
               combinationId: hold.combinationId ?? null,
+              preferredSectionId: hold.preferredSectionId ?? null,
               partySize: hold.partySize,
               ...(notes !== undefined && { notes }),
             },

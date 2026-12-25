@@ -6,7 +6,6 @@ import { Alert, Button, Dialog, Stack } from "@mattbutlerengineering/rialto";
 import { DatePartySelector, TimeSlotPicker } from "../booking-widget/index.js";
 import { useBookingFlow } from "../booking-widget/useBookingFlow.js";
 import { useChangeBooking } from "../../hooks/useChangeBooking.js";
-import { venueDate } from "../../utils/service-day.js";
 import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
 import styles from "./ChangeBookingDialog.module.css";
 
@@ -100,7 +99,7 @@ export function ChangeBookingDialog({
   const pick = (slot: TimeSlot) => {
     setSelected(slot);
     void selectSlot({
-      date: venueDate(new Date(slot.time), venue.ianaTimezone),
+      date,
       startTime: slot.time,
       endTime: new Date(new Date(slot.time).getTime() + durationMs).toISOString(),
       partySize,

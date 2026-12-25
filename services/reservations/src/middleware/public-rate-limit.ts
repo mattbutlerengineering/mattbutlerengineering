@@ -12,6 +12,31 @@ const MAX_REQUESTS_PER_MINUTE = 30;
 const MAX_ACTIVE_HOLDS = 3;
 const WINDOW_MS = 60_000;
 const HOLD_TTL_MS = 15 * 60_000;
+const MAX_TRACKED_ENTRIES = 10_000;
+
+function pruneExpiredRateLimits(now: number): void {
+  for (const [k, v] of ipVenueMap) {
+    if (now >= v.resetAt) ipVenueMap.delete(k);
+  }
+  while (ipVenueMap.size >= MAX_TRACKED_ENTRIES) {
+    const oldest = ipVenueMap.keys().next().value;
+    if (oldest === undefined) break;
+    ipVenueMap.delete(oldest);
+  }
+}
+
+function pruneExpiredHoldMap(now: number): void {
+  for (const [k, list] of holdExpiryMap) {
+    const active = list.filter((expiresAt) => expiresAt > now);
+    if (active.length === 0) holdExpiryMap.delete(k);
+    else if (active.length !== list.length) holdExpiryMap.set(k, active);
+  }
+  while (holdExpiryMap.size >= MAX_TRACKED_ENTRIES) {
+    const oldest = holdExpiryMap.keys().next().value;
+    if (oldest === undefined) break;
+    holdExpiryMap.delete(oldest);
+  }
+}
 
 function pruneExpiredHolds(ip: string, now = Date.now()): number[] {
   const entries = holdExpiryMap.get(ip);
@@ -35,6 +60,9 @@ function isRateLimited(ip: string, venueSlug: string): { limited: boolean; retry
   const entry = ipVenueMap.get(key);
 
   if (!entry || now >= entry.resetAt) {
+    if (!entry && ipVenueMap.size >= MAX_TRACKED_ENTRIES) {
+      pruneExpiredRateLimits(now);
+    }
     ipVenueMap.set(key, { count: 1, resetAt: now + WINDOW_MS });
     return { limited: false, retryAfter: 0 };
   }
@@ -53,8 +81,12 @@ export function getActiveHoldCount(ip: string): number {
 }
 
 export function incrementHoldCount(ip: string): void {
-  const active = pruneExpiredHolds(ip);
-  active.push(Date.now() + HOLD_TTL_MS);
+  const now = Date.now();
+  const active = pruneExpiredHolds(ip, now);
+  if (active.length === 0 && holdExpiryMap.size >= MAX_TRACKED_ENTRIES) {
+    pruneExpiredHoldMap(now);
+  }
+  active.push(now + HOLD_TTL_MS);
   holdExpiryMap.set(ip, active);
 }
 

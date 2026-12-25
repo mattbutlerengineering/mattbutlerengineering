@@ -270,16 +270,14 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
     // (react-hooks/set-state-in-effect). State, not a ref, tracks what was
     // last synced: a ref can't be read during render (react-hooks/refs).
     const [syncedValue, setSyncedValue] = useState<string | null>(null);
-    const [syncedOptions, setSyncedOptions] = useState<ComboboxOption[] | null>(null);
-    if (
-      !multiple &&
-      inputValue === undefined &&
-      (syncedValue !== selectedValue || syncedOptions !== options)
-    ) {
-      setSyncedValue(selectedValue);
-      setSyncedOptions(options);
-      const opt = options.find((o) => o.value === selectedValue);
-      setInternalQuery(opt ? opt.label : "");
+    const [syncedLabel, setSyncedLabel] = useState<string>("");
+    if (!multiple && inputValue === undefined) {
+      const currentLabel = options.find((o) => o.value === selectedValue)?.label ?? "";
+      if (syncedValue !== selectedValue || (!open && syncedLabel !== currentLabel)) {
+        setSyncedValue(selectedValue);
+        setSyncedLabel(currentLabel);
+        setInternalQuery(currentLabel);
+      }
     }
 
     const commitValues = useCallback(

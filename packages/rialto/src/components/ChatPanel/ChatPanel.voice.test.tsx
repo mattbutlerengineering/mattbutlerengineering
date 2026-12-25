@@ -239,4 +239,26 @@ describe("ChatPanel voice input (#12052)", () => {
     act(() => recognition().onerror?.({ error: "network" }));
     expect(screen.getByRole("alert")).toHaveTextContent(/voice input stopped/i);
   });
+
+  it("resets listening and reports an error when recognition.start() throws synchronously", async () => {
+    const startMock = vi.fn(() => {
+      const err = new Error("blocked");
+      err.name = "NotAllowedError";
+      throw err;
+    });
+    const prev = (window as { SpeechRecognition?: unknown }).SpeechRecognition;
+    class ThrowingRecognition extends FakeRecognition {
+      override start = startMock;
+    }
+    (window as { SpeechRecognition?: unknown }).SpeechRecognition = ThrowingRecognition;
+    try {
+      const { user } = renderPanel({ voiceInput: true });
+      await user.click(mic()!);
+      expect(startMock).toHaveBeenCalled();
+      expect(mic()).toHaveAttribute("aria-pressed", "false");
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+    } finally {
+      (window as { SpeechRecognition?: unknown }).SpeechRecognition = prev;
+    }
+  });
 });

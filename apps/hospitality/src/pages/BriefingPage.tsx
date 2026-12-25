@@ -25,7 +25,7 @@ import { describeApiError } from "../lib/describe-api-error.js";
 import { formatWallHour, formatWallHourRange } from "../utils/format.js";
 import { ordinalVisitLabel } from "../i18n/ordinal-visit.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
-import { deviceDate, deviceHour } from "../utils/service-day.js";
+import { minutesOfDayIn, venueDate } from "../utils/service-day.js";
 import { specialRequestsText } from "../utils/reservation-display.js";
 import {
   dietaryRestrictionText,
@@ -99,8 +99,8 @@ export function segmentForHour(hour: number): BriefingSegment {
   return "late";
 }
 
-function segmentForEntry(entry: BriefingEntry): BriefingSegment {
-  return segmentForHour(deviceHour(new Date(entry.startTime)));
+function segmentForEntry(entry: BriefingEntry, timeZone?: string): BriefingSegment {
+  return segmentForHour(Math.floor(minutesOfDayIn(new Date(entry.startTime), timeZone) / 60));
 }
 
 /* ── Loading skeleton ────────────────────────────── */
@@ -239,7 +239,11 @@ export function BriefingPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const tonight = useStaffTonight(selectedVenueId);
   // No ?date: the current service day, which trails the calendar date after midnight.
-  const selectedDate = searchParams.get("date") ?? tonight.serviceDate ?? deviceDate(new Date());
+  const dateParam = searchParams.get("date");
+  const selectedDate =
+    (dateParam && dateParam.trim() !== "" ? dateParam : null) ??
+    tonight.serviceDate ??
+    venueDate(new Date(), fmt.timeZone);
   const [timeSlot, setTimeSlot] = useState<TimeSegmentId>("all");
   const { status, announce } = useStatusMessage();
 
@@ -269,8 +273,8 @@ export function BriefingPage() {
 
   const filtered = useMemo(() => {
     if (timeSlot === "all") return displayEntries;
-    return displayEntries.filter((entry) => segmentForEntry(entry) === timeSlot);
-  }, [displayEntries, timeSlot]);
+    return displayEntries.filter((entry) => segmentForEntry(entry, fmt.timeZone) === timeSlot);
+  }, [displayEntries, timeSlot, fmt.timeZone]);
 
   const showLoading = isLoading && displayEntries.length === 0;
   const loaded = !isLoading && !errorDescription;
@@ -296,7 +300,8 @@ export function BriefingPage() {
           onChange={(e) => {
             setSearchParams((prev) => {
               const next = new URLSearchParams(prev);
-              next.set("date", e.target.value);
+              if (e.target.value) next.set("date", e.target.value);
+              else next.delete("date");
               return next;
             });
           }}

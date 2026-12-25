@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useRef, type HTMLAttributes } from "react";
+import { forwardRef, useState, type HTMLAttributes } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useMotionPreset } from "../providers/useMotionPreset";
 import { cn } from "../utils/class-composer";
@@ -21,14 +21,14 @@ export interface AnimatedNumberProps extends Omit<HTMLAttributes<HTMLSpanElement
 export const AnimatedNumber = forwardRef<HTMLSpanElement, AnimatedNumberProps>(
   function AnimatedNumber({ value, format, className, ...rest }, ref) {
     const motionPreset = useMotionPreset();
-    const prevValueRef = useRef<number>(value);
-    const direction = value >= prevValueRef.current ? 1 : -1;
+    const safeValue = Number.isFinite(value) ? value : 0;
+    const [tracker, setTracker] = useState({ value: safeValue, direction: 1 });
+    if (tracker.value !== safeValue) {
+      setTracker({ value: safeValue, direction: safeValue >= tracker.value ? 1 : -1 });
+    }
+    const direction = tracker.direction;
 
-    useEffect(() => {
-      prevValueRef.current = value;
-    }, [value]);
-
-    const formatted = format ? format(value) : String(value);
+    const formatted = format ? format(safeValue) : String(safeValue);
     const chars = Array.from(formatted);
     const travel = motionPreset.reduced ? 0 : direction * 4;
 

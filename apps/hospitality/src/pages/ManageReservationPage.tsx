@@ -148,6 +148,7 @@ function ManageReservationPageContent() {
     depositType,
     currencyCode,
     theme: venueTheme,
+    isLoading: isPolicyLoading,
   } = useVenuePolicy(data?.venue?.slug);
 
   const format = useVenueFormat({
@@ -525,6 +526,8 @@ function ManageReservationPageContent() {
                 <Button
                   ref={cancelTriggerRef}
                   variant="ghost"
+                  disabled={isPolicyLoading}
+                  isLoading={isPolicyLoading}
                   onClick={() => setShowCancelDialog(true)}
                 >
                   {t("manageReservation.cancel")}

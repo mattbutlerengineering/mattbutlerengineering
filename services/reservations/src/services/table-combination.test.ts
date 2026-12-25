@@ -8,6 +8,7 @@ const mockTx = {
     findFirst: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+    deleteMany: vi.fn(),
   },
   tableCombinationMember: {
     deleteMany: vi.fn(),
@@ -210,12 +211,16 @@ describe("tableCombinationService", () => {
     expect(mockTx.tableCombination.update).not.toHaveBeenCalled();
   });
 
-  it("deletes a venue combination and returns false when missing", async () => {
-    vi.mocked(prisma.tableCombination.deleteMany).mockResolvedValueOnce({ count: 1 } as never);
-    expect(await tableCombinationService.delete("venue-1", "comb-1")).toBe(true);
+  it("deletes a venue combination under a row lock and returns not_found when missing", async () => {
+    mockTx.$queryRaw.mockResolvedValueOnce([{ id: "comb-1" }]);
+    mockTx.tableCombination.deleteMany.mockResolvedValueOnce({ count: 1 });
+    expect(await tableCombinationService.delete("venue-1", "comb-1")).toEqual({ ok: true });
 
-    vi.mocked(prisma.tableCombination.deleteMany).mockResolvedValueOnce({ count: 0 } as never);
-    expect(await tableCombinationService.delete("venue-1", "missing")).toBe(false);
+    mockTx.$queryRaw.mockResolvedValueOnce([]);
+    expect(await tableCombinationService.delete("venue-1", "missing")).toEqual({
+      ok: false,
+      error: "not_found",
+    });
   });
 
   it("resolves active combinations in one venue transaction within seat bounds and bookable tables", async () => {

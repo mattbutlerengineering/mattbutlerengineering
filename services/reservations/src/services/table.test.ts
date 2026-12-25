@@ -842,5 +842,25 @@ describe("tableService", () => {
       expect(txDelete).toHaveBeenCalledWith({ where: { id: "table-1" } });
       expect(prisma.tableCombination.updateMany).not.toHaveBeenCalled();
     });
+
+    it("rejects with 409 when deleting a member table of a combination with upcoming bookings", async () => {
+      const txDeactivate = vi.fn().mockResolvedValue({ count: 1 });
+      const txDelete = vi.fn();
+      vi.mocked(prisma.$transaction).mockImplementationOnce((async (
+        fn: (tx: unknown) => Promise<unknown>
+      ) =>
+        fn({
+          $executeRaw: vi.fn().mockResolvedValue(0),
+          $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+          reservation: { findFirst: vi.fn().mockResolvedValue({ id: "res-combo-1" }) },
+          reservationHold: { findFirst: vi.fn().mockResolvedValue(null) },
+          tableCombination: { updateMany: txDeactivate },
+          table: { delete: txDelete },
+        })) as never);
+
+      await expect(tableService.delete("table-2")).rejects.toMatchObject({ statusCode: 409 });
+      expect(txDeactivate).not.toHaveBeenCalled();
+      expect(txDelete).not.toHaveBeenCalled();
+    });
   });
 });

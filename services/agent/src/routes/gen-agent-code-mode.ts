@@ -64,7 +64,7 @@ export function createCodeModeTool(options: CreateCodeModeToolOptions): ToolSet 
             "JavaScript async function body using read-only `venue.*`; end with `return ...;`"
           ),
       }),
-      execute: async ({ code }) => {
+      execute: async ({ code }, { abortSignal }) => {
         if (!options.venueId) return NO_VENUE;
 
         const sdk = createVenueReadSdk({
@@ -79,6 +79,7 @@ export function createCodeModeTool(options: CreateCodeModeToolOptions): ToolSet 
           globals: { venue: sdk.venue },
           timeoutMs: options.timeoutMs,
           memoryLimitBytes: options.memoryLimitBytes,
+          signal: abortSignal,
         });
 
         if (!result.ok) {

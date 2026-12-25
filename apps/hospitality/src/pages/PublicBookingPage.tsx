@@ -1,4 +1,4 @@
-import { useRef, useEffect } from "react";
+import { useRef, useEffect, useState } from "react";
 import { useParams, useSearchParams, useLocation, Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -86,6 +86,9 @@ function PublicBookingPageContent() {
   // updated via BookingWidget's onHoldChange — see the pagehide handler below.
   const activeHoldRef = useRef<{ holdId: string; sessionId: string | null } | null>(null);
   const { prefill, applySlotChip } = useBookingPrefill(searchParams);
+  const [liveCriteria, setLiveCriteria] = useState<{ date: string; partySize: number } | null>(
+    null
+  );
 
   const {
     data: venue,
@@ -159,7 +162,7 @@ function PublicBookingPageContent() {
         method: "DELETE",
         keepalive: true,
         headers: activeHold.sessionId ? { "x-session-id": activeHold.sessionId } : undefined,
-      });
+      }).catch(() => undefined);
     };
 
     const handlePageHide = () => {
@@ -201,7 +204,7 @@ function PublicBookingPageContent() {
           method: "DELETE",
           keepalive: true,
           headers: hold.sessionId ? { "x-session-id": hold.sessionId } : undefined,
-        });
+        }).catch(() => undefined);
       }, 0);
     };
   }, [venueSlug]);
@@ -215,7 +218,9 @@ function PublicBookingPageContent() {
     // real navigable link instead of a JS-only back action in that case.
     const canGoBack = window.history.length > 1;
     return (
-      <main className={styles.page}>
+      <main
+        className={`${styles.page} ${venueConfig?.settings?.guestBotEnabled === true ? styles.withConciergeClearance : ""}`}
+      >
         <div className={styles.errorCenter}>
           <EmptyState
             variant="elevated"
@@ -245,7 +250,9 @@ function PublicBookingPageContent() {
   // refetches on reconnect, and that must not unmount a half-filled booking widget.
   if (isLoading || (isConfigLoading && !isConfigFetched)) {
     return (
-      <main className={styles.page}>
+      <main
+        className={`${styles.page} ${venueConfig?.settings?.guestBotEnabled === true ? styles.withConciergeClearance : ""}`}
+      >
         <header className={styles.header}>
           <PageHeader title={t("publicBooking.loading")} />
         </header>
@@ -257,7 +264,9 @@ function PublicBookingPageContent() {
 
   return (
     <VenueThemeScope theme={venueConfig?.theme}>
-      <main className={styles.page}>
+      <main
+        className={`${styles.page} ${venueConfig?.settings?.guestBotEnabled === true ? styles.withConciergeClearance : ""}`}
+      >
         <header className={styles.header}>
           <PageHeader
             title={venue.name}
@@ -301,6 +310,8 @@ function PublicBookingPageContent() {
               slotAlertClaimToken={slotAlertClaimToken}
               claimedSlotAlert={claimedSlotAlert}
               prefill={prefill}
+              initialVenueConfig={venueConfig}
+              onSearchCriteriaChange={setLiveCriteria}
               onHoldChange={(info) => {
                 activeHoldRef.current = info;
               }}
@@ -326,8 +337,8 @@ function PublicBookingPageContent() {
           venueName={venue.name}
           apiBaseUrl={BASE_URL}
           onSelectSlotChip={applySlotChip}
-          defaultDate={prefill?.date}
-          defaultPartySize={prefill?.partySize}
+          defaultDate={liveCriteria?.date ?? prefill?.date}
+          defaultPartySize={liveCriteria?.partySize ?? prefill?.partySize}
         />
       </main>
     </VenueThemeScope>

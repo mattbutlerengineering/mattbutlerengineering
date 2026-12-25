@@ -433,6 +433,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           ...state.data,
           selectedSlot: null,
           hold: null,
+          reservation: null,
+          manageToken: null,
           paymentIntentSecret: null,
           depositRequired: action.depositRequired,
           slotsLoading: true,
@@ -1025,6 +1027,8 @@ export interface UseBookingFlowDeps {
   slotAlertClaimToken?: string;
   /** Already-claimed slot alert payload handed off from ManageSlotAlertPage (#13122). */
   claimedSlotAlert?: ClaimSlotAlertResponse;
+  /** Optional already-fetched venue config to skip duplicate public config fetch on mount. */
+  initialVenueConfig?: PublicVenueConfig;
 }
 
 export function useBookingFlow({
@@ -1042,6 +1046,7 @@ export function useBookingFlow({
   bookingSource,
   slotAlertClaimToken,
   claimedSlotAlert,
+  initialVenueConfig,
 }: UseBookingFlowDeps): BookingFlowResult {
   const [flowState, dispatch] = useReducer(
     reducer,
@@ -1173,36 +1178,35 @@ export function useBookingFlow({
   useEffect(() => {
     if (!venueSlug) return;
 
+    const applyVenueConfig = (venueConfig: PublicVenueConfig) => {
+      dispatch({ type: "SET_VENUE_CONFIG", config: venueConfig });
+      if (venueConfig.deposit.amountCents != null) {
+        const config: DepositConfig = {
+          enabled: venueConfig.deposit.enabled,
+          depositType: venueConfig.deposit.depositType ?? "flat",
+          amountCents: venueConfig.deposit.amountCents,
+          currency: venueConfig.currencyCode.toLowerCase(),
+          freeCancellationHours: venueConfig.deposit.freeCancellationHours,
+          lateCancellationFeePercent: venueConfig.deposit.lateCancellationFeePercent,
+          noShowFeePercent: venueConfig.deposit.noShowFeePercent,
+        };
+        dispatch({
+          type: "SET_DEPOSIT_CONFIG",
+          config,
+          depositRequired: provisionalDepositRequired(config, venueSlug, stripePublishableKey),
+        });
+      }
+    };
+
+    if (initialVenueConfig) {
+      applyVenueConfig(initialVenueConfig);
+      return;
+    }
+
     const fetchDepositConfig = async () => {
       try {
         const venueConfig = await api.venues.getPublicConfig(venueSlug);
-        // Stored in full (not just the deposit portion) so ConfirmationView
-        // can thread name/ianaTimezone through for "Add to calendar" — set
-        // unconditionally, unlike the deposit config below.
-        dispatch({ type: "SET_VENUE_CONFIG", config: venueConfig });
-        // Gate on whether a deposit was ever configured (amountCents
-        // present), not on the venue's general `.enabled` flag — a venue
-        // that configured then disabled its general policy must still
-        // surface its deposit terms so the risky-guest override in
-        // effectiveDepositPolicy can apply them. A venue that never
-        // configured a deposit at all (amountCents null) leaves
-        // depositConfig null, same as before.
-        if (venueConfig.deposit.amountCents != null) {
-          const config: DepositConfig = {
-            enabled: venueConfig.deposit.enabled,
-            depositType: venueConfig.deposit.depositType ?? "flat",
-            amountCents: venueConfig.deposit.amountCents,
-            currency: venueConfig.currencyCode.toLowerCase(),
-            freeCancellationHours: venueConfig.deposit.freeCancellationHours,
-            lateCancellationFeePercent: venueConfig.deposit.lateCancellationFeePercent,
-            noShowFeePercent: venueConfig.deposit.noShowFeePercent,
-          };
-          dispatch({
-            type: "SET_DEPOSIT_CONFIG",
-            config,
-            depositRequired: provisionalDepositRequired(config, venueSlug, stripePublishableKey),
-          });
-        }
+        applyVenueConfig(venueConfig);
       } catch {
         // Non-fatal — proceed without deposit
         dispatch({ type: "VENUE_CONFIG_FAILED" });
@@ -1210,7 +1214,7 @@ export function useBookingFlow({
     };
 
     void fetchDepositConfig();
-  }, [venueSlug, stripePublishableKey, api]);
+  }, [venueSlug, stripePublishableKey, api, initialVenueConfig]);
 
   // Fetch guest-selectable sections once when venueSlug is present (#10485).
   // Non-fatal: a failure leaves the selector hidden ("Any section").
@@ -1346,15 +1350,38 @@ export function useBookingFlow({
         });
         if (prefill.timeSlot) {
           const target = prefill.timeSlot;
-          const targetTime =
-            /T(\d{2}:\d{2})/.exec(target)?.[1] ?? (/^\d{2}:\d{2}$/.test(target) ? target : null);
+          const targetTime = /^\d{2}:\d{2}$/.test(target)
+            ? target
+            : (/T(\d{2}:\d{2})/.exec(target)?.[1] ?? null);
+          const effectiveTz = venueTimezone ?? flowRef.current.data.venueConfig?.ianaTimezone;
+          const formatWallHHMM = (iso: string): string => {
+            const parsed = new Date(iso);
+            const isoClock = /T(\d{2}:\d{2})/.exec(iso)?.[1] ?? iso.slice(0, 5);
+            if (
+              !Number.isNaN(parsed.getTime()) &&
+              effectiveTz &&
+              /(?:Z|[+-]\d{2}:?\d{2})$/i.test(iso)
+            ) {
+              try {
+                const parts = new Intl.DateTimeFormat("en-US", {
+                  timeZone: effectiveTz,
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hourCycle: "h23",
+                }).formatToParts(parsed);
+                const hh = parts.find((p) => p.type === "hour")?.value;
+                const mm = parts.find((p) => p.type === "minute")?.value;
+                if (hh && mm) return `${hh}:${mm}`;
+              } catch {
+                return isoClock;
+              }
+            }
+            return isoClock;
+          };
           const matched =
             slots.find((slot) => slot.time === target) ??
             (targetTime
-              ? slots.find((slot) => {
-                  const slotTime = /T(\d{2}:\d{2})/.exec(slot.time)?.[1] ?? slot.time.slice(0, 5);
-                  return slotTime === targetTime;
-                })
+              ? slots.find((slot) => formatWallHHMM(slot.time) === targetTime)
               : undefined);
           if (matched) dispatch({ type: "SELECT_SLOT", slot: matched });
         }
@@ -1363,7 +1390,7 @@ export function useBookingFlow({
         if (slotsGenerationRef.current !== generation) return;
         dispatch({ type: "SET_SLOTS_ERROR", error: describeApiError(err, i18n.t).detail });
       });
-  }, [prefill, api, venueSlug, stripePublishableKey, releaseHold, i18n]);
+  }, [prefill, api, venueSlug, venueTimezone, stripePublishableKey, releaseHold, i18n]);
 
   const goToDateParty = useCallback(() => {
     confirmInFlightRef.current = null;

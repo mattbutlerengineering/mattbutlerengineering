@@ -63,6 +63,7 @@ export function HostStandPanel({
   );
 
   const from = now.getTime();
+  const lateGraceFrom = from - 30 * 60_000;
   const to = from + ARRIVAL_WINDOW_MS;
   const arrivals = useMemo(
     () =>
@@ -70,10 +71,11 @@ export function HostStandPanel({
         .filter((r) => r.status === "CONFIRMED" || r.status === "PENDING")
         .filter((r) => {
           const at = Date.parse(r.startTime);
-          return at >= from && at <= to;
+          const end = Date.parse(r.endTime);
+          return at >= lateGraceFrom && at <= to && (Number.isNaN(end) || end > from);
         })
         .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime)),
-    [reservations, from, to]
+    [reservations, from, lateGraceFrom, to]
   );
 
   const handleRowKey = (event: KeyboardEvent<HTMLElement>, entry: WaitlistEntry) => {

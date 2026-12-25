@@ -5,6 +5,10 @@
   padding-inline: var(--rialto-space-md);
 }
 
+.withConciergeClearance {
+  padding-block-end: calc(var(--rialto-space-2xl) + 3.5rem);
+}
+
 .errorCenter {
   display: flex;
   align-items: center;

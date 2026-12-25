@@ -1,7 +1,12 @@
 import { ExperiencePicker } from "../golden-hour/experience-picker.js";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import type { ClaimSlotAlertResponse, ReservationSource, TimeSlot } from "@mbe/types";
+import type {
+  ClaimSlotAlertResponse,
+  PublicVenueConfig,
+  ReservationSource,
+  TimeSlot,
+} from "@mbe/types";
 import type { PublicTableMapTable } from "@mbe/api-client";
 import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
 import { Alert, Button, EmptyState, Steps, Text } from "@mattbutlerengineering/rialto";
@@ -110,6 +115,10 @@ export interface BookingWidgetProps {
     sectionId?: string | null;
     tableId?: string | null;
   } | null;
+  /** Optional already-fetched venue config to skip duplicate public config fetch on mount. */
+  initialVenueConfig?: PublicVenueConfig;
+  /** Optional listener receiving the guest's active date and party size. */
+  onSearchCriteriaChange?: (criteria: { date: string; partySize: number }) => void;
   /**
    * Cancellation backfill claim link (`?claim=...`, #12877). Validated once on mount
    * to hydrate the pre-held slot and advance directly to guest details.
@@ -168,6 +177,8 @@ export function BookingWidget({
   slotAlertClaimToken,
   claimedSlotAlert,
   prefill,
+  initialVenueConfig,
+  onSearchCriteriaChange,
 }: BookingWidgetProps) {
   // API client - no auth token for public booking
   const api = usePublicApiClient({ baseUrl: apiBaseUrl, memberToken });
@@ -195,7 +206,14 @@ export function BookingWidget({
     slotAlertClaimToken,
     claimedSlotAlert,
     prefill,
+    initialVenueConfig,
   });
+
+  useEffect(() => {
+    if (data.selectedDate) {
+      onSearchCriteriaChange?.({ date: data.selectedDate, partySize: data.partySize });
+    }
+  }, [onSearchCriteriaChange, data.selectedDate, data.partySize]);
 
   const lastSlotRef = useRef<TimeSlot | null>(null);
   const lastTableChoiceRef = useRef<{
@@ -406,21 +424,27 @@ export function BookingWidget({
   // to "Find Available Times", which renders synchronously; other Backs land on a step whose
   // advancing control isn't mounted yet (slots refetch), so they take the heading. The first
   // render keeps focus where the page put it.
+  const visualStep = state === "time-slot" && data.tableChoice ? "table-choice" : state;
   const headerRef = useRef<HTMLDivElement>(null);
   const stepHeadingRef = useRef<HTMLElement>(null);
   const findTimesRef = useRef<HTMLButtonElement>(null);
-  const focusedStateRef = useRef(state);
+  const focusedStateRef = useRef<string>(visualStep);
   useEffect(() => {
     const previous = focusedStateRef.current;
-    if (previous === state) return;
-    focusedStateRef.current = state;
+    if (previous === visualStep) return;
+    focusedStateRef.current = visualStep;
     const findTimes = findTimesRef.current;
-    if (previous === "time-slot" && state === "date-party" && findTimes && !findTimes.disabled) {
+    if (
+      previous === "time-slot" &&
+      visualStep === "date-party" &&
+      findTimes &&
+      !findTimes.disabled
+    ) {
       findTimes.focus();
       return;
     }
     focusStepHeading(stepHeadingRef.current, headerRef.current);
-  }, [state]);
+  }, [visualStep]);
 
   return (
     <div className={[styles.widget, className].filter(Boolean).join(" ")}>
@@ -440,10 +464,11 @@ export function BookingWidget({
             tabIndex={-1}
             className={styles.stepHeading}
           >
-            {state === "date-party" && t("bookingWidget.subtitle.dateParty")}
-            {state === "time-slot" && t("bookingWidget.subtitle.timeSlot")}
-            {state === "guest-details" && t("bookingWidget.subtitle.guestDetails")}
-            {state === "payment" && t("bookingWidget.subtitle.payment")}
+            {visualStep === "date-party" && t("bookingWidget.subtitle.dateParty")}
+            {visualStep === "time-slot" && t("bookingWidget.subtitle.timeSlot")}
+            {visualStep === "table-choice" && t("bookingWidget.tableChoice.listLabel")}
+            {visualStep === "guest-details" && t("bookingWidget.subtitle.guestDetails")}
+            {visualStep === "payment" && t("bookingWidget.subtitle.payment")}
           </Text>
         )}
       </div>

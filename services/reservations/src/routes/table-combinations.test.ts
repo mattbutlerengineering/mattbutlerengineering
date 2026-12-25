@@ -155,7 +155,7 @@ describe("Table combination routes", () => {
     expect(updated.statusCode).toBe(200);
     expect(updated.json().data.maxSeats).toBe(10);
 
-    svc.delete.mockResolvedValueOnce(true);
+    svc.delete.mockResolvedValueOnce({ ok: true });
     const deleted = await app.inject({
       method: "DELETE",
       url: `${URL_}/comb-1${Q}`,
@@ -163,13 +163,21 @@ describe("Table combination routes", () => {
     });
     expect(deleted.statusCode).toBe(204);
 
-    svc.delete.mockResolvedValueOnce(false);
+    svc.delete.mockResolvedValueOnce({ ok: false, error: "not_found" });
     const missing = await app.inject({
       method: "DELETE",
       url: `${URL_}/missing${Q}`,
       headers: ADMIN,
     });
     expect(missing.statusCode).toBe(404);
+
+    svc.delete.mockResolvedValueOnce({ ok: false, error: "has_upcoming_bookings" });
+    const blocked = await app.inject({
+      method: "DELETE",
+      url: `${URL_}/comb-1${Q}`,
+      headers: ADMIN,
+    });
+    expect(blocked.statusCode).toBe(409);
   });
 
   it("returns 400 problem+json when Zod refinements fail after schema validation", async () => {

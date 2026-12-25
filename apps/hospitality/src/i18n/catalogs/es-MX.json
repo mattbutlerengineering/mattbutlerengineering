@@ -2164,6 +2164,7 @@
     "loading": "Cargando menú...",
     "soldOut": "Agotado",
     "viewMenu": "Ver menú",
+    "bookTable": "Reservar una mesa",
     "menusHeading": "Menús"
   },
   "manageReservation": {

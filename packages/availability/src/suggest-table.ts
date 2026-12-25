@@ -39,6 +39,8 @@ export interface SuggestTableCandidate {
 export interface SuggestBooking {
   id: string;
   tableId: string;
+  /** All constituent table IDs occupied when booked via a joinable combination. */
+  occupiedTableIds?: readonly string[];
   startTime: Date;
   endTime: Date;
   partySize: number;
@@ -78,6 +80,8 @@ export interface SuggestTablesInput {
   preference?: SuggestGuestPreference;
   /** Optional explicit section load override; otherwise derived from live tables and bookings. */
   sectionLoad?: ReadonlyMap<string, SectionLoad>;
+  /** Table IDs participating in active TableCombinations; softly preserved on ties. */
+  combinationMemberTableIds?: ReadonlySet<string>;
   /** Maximum ranked suggestions to return (default 2: top pick + runner-up). */
   limit?: number;
 }
@@ -167,10 +171,18 @@ function deriveSectionLoad(
 
   for (const booking of activeBookings) {
     if (booking.startTime <= at && booking.endTime > at) {
-      const table = tableById.get(booking.tableId);
-      if (table?.sectionId) {
-        bump(table.sectionId, booking.partySize);
-        countedTableIds.add(table.id);
+      const tableIds =
+        booking.occupiedTableIds && booking.occupiedTableIds.length > 0
+          ? booking.occupiedTableIds
+          : [booking.tableId];
+      const seenSections = new Set<string>();
+      for (const tableId of tableIds) {
+        countedTableIds.add(tableId);
+        const table = tableById.get(tableId);
+        if (table?.sectionId && !seenSections.has(table.sectionId)) {
+          seenSections.add(table.sectionId);
+          bump(table.sectionId, booking.partySize);
+        }
       }
     }
   }
@@ -259,6 +271,7 @@ export function suggestTables(input: SuggestTablesInput): TableSuggestion[] {
     requireAvailableStatus = true,
     preference,
     sectionLoad: providedSectionLoad,
+    combinationMemberTableIds,
     limit = DEFAULT_SUGGESTION_LIMIT,
   } = input;
 
@@ -272,12 +285,18 @@ export function suggestTables(input: SuggestTablesInput): TableSuggestion[] {
 
   const activeBookings = bookings.filter(isActiveBooking);
 
-  // Group active bookings by table for O(1) lookup per candidate.
+  // Group active bookings by every occupied table for O(1) lookup per candidate.
   const bookingsByTable = new Map<string, SuggestBooking[]>();
   for (const booking of activeBookings) {
-    const list = bookingsByTable.get(booking.tableId);
-    if (list) list.push(booking);
-    else bookingsByTable.set(booking.tableId, [booking]);
+    const tableIds =
+      booking.occupiedTableIds && booking.occupiedTableIds.length > 0
+        ? booking.occupiedTableIds
+        : [booking.tableId];
+    for (const tableId of tableIds) {
+      const list = bookingsByTable.get(tableId);
+      if (list) list.push(booking);
+      else bookingsByTable.set(tableId, [booking]);
+    }
   }
 
   // Filter hard constraints first: active, unblocked, available (when immediate), fits party, no overlap.
@@ -383,7 +402,8 @@ export function suggestTables(input: SuggestTablesInput): TableSuggestion[] {
       desiredFeature && table.features?.includes(desiredFeature) ? desiredFeature : undefined;
     if (matchedFeature) preferenceScore += 15;
 
-    const score = waste + nextBooking + sectionBalance + preferenceScore;
+    const comboPenalty = combinationMemberTableIds?.has(table.id) ? -10 : 0;
+    const score = waste + nextBooking + sectionBalance + preferenceScore + comboPenalty;
 
     return {
       table,
