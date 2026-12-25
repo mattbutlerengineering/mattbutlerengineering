@@ -20,6 +20,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  */
 const PUBLIC_PAGE_TO_MOCKS: Record<string, string[]> = {
   PublicBookingPage: ["mockApi"],
+  PublicBookingCheckoutPage: ["mockApi"],
   PublicMenusPage: ["mockPublicMenu"],
   PublicMenuPage: ["mockPublicMenu"],
   InvitePage: ["mockPublicInvite"],
