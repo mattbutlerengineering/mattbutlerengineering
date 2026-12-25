@@ -5,6 +5,7 @@ import type {
   ClosureRefundPayload,
   JobContext,
   JobHandlerMap,
+  PostVisitFeedbackPayload,
   ReminderPayload,
   SlotAlertExpiryPayload,
   TimeUpgradeNoticePayload,
@@ -20,8 +21,9 @@ import type {
 import type { CommunicationPreference, Reservation, Venue } from "@mbe/types";
 import type { PrismaClient } from "../generated/prisma/index.js";
 import { ClosureRefundPermanentError } from "./closure-refund.js";
-import { resolveChannel } from "./contact-policy.js";
+import { canContact, resolveChannel } from "./contact-policy.js";
 import { createClosureNoticeHandler, type ClosureNoticeDeps } from "./closure-notice.js";
+import { formatVisitDateInTimezone, type PostVisitNotifier } from "./post-visit-notifier.js";
 import { PostgresJobWorker } from "./postgres-job-worker.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 
@@ -73,6 +75,8 @@ export interface ReservationJobHandlerDeps {
   ): Promise<void>;
   /** CLOSURE_NOTICE delivery; the job type is registered only when given. */
   closureNotice?: ClosureNoticeDeps;
+  /** POST_VISIT_FEEDBACK delivery; the job type is registered only when given (#13682). */
+  postVisitNotifier?: PostVisitNotifier;
   /** Logs the WAITLIST_EXPIRY legacy-payload fallback (see handleWaitlistExpiryJob below). */
   logger: JobWorkerLogger;
   /** Settles one closure outcome's deposit (closure-refund.ts). Absent = CLOSURE_REFUND is unhandled. */
@@ -212,7 +216,60 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
     });
   }
 
-  const { handleTimeWaitlistExpiry, handleSlotAlertExpiry, handleTimeUpgradeNotice } = deps;
+  const {
+    handleTimeWaitlistExpiry,
+    handleSlotAlertExpiry,
+    handleTimeUpgradeNotice,
+    postVisitNotifier,
+  } = deps;
+  async function handlePostVisitFeedbackJob(payload: PostVisitFeedbackPayload): Promise<void> {
+    if (!postVisitNotifier) return;
+    return runWithVenueContext(payload.venueId, async () => {
+      const reservation = await deps.getReservation(payload.reservationId);
+      // Re-check status at execution time: reverted, cancelled, or missing bookings never send.
+      if (!reservation || reservation.status !== "COMPLETED") return;
+
+      // Walk-in or missing email: skip cleanly without throwing or retrying.
+      if (!reservation.guestEmail?.trim()) return;
+
+      const venue = await deps.getVenue(payload.venueId);
+      if (!venue) return;
+
+      const settings = (venue.settings ?? {}) as Record<string, unknown>;
+      const venuePostVisitEmailEnabled = Boolean(settings.postVisitEmailEnabled);
+      if (!venuePostVisitEmailEnabled) return;
+
+      const communicationPreference =
+        (reservation.guest?.communicationPreference as CommunicationPreference | null) ?? null;
+      const unsubscribed = Boolean(reservation.guest?.unsubscribed);
+      if (!canContact({ unsubscribed, communicationPreference }, "marketing")) return;
+
+      const visitDate = formatVisitDateInTimezone(
+        reservation.startTime,
+        venue.ianaTimezone,
+        reservation.date
+      );
+      const rawFeedbackUrl = settings.feedbackUrl;
+      const feedbackUrl =
+        typeof rawFeedbackUrl === "string" && rawFeedbackUrl.trim() ? rawFeedbackUrl : null;
+
+      await postVisitNotifier.sendPostVisitEmail({
+        reservationId: reservation.id,
+        guestId: reservation.guestId ?? null,
+        guestEmail: reservation.guestEmail,
+        guestFirstName: reservation.guestName?.split(" ")[0] ?? null,
+        unsubscribed,
+        communicationPreference,
+        venueName: venue.name,
+        venueSlug: venue.slug ?? null,
+        originHost: reservation.originHost ?? null,
+        venuePostVisitEmailEnabled,
+        visitDate,
+        feedbackUrl,
+      });
+    });
+  }
+
   async function handleTimeWaitlistExpiryJob(payload: TimeWaitlistExpiryPayload): Promise<void> {
     if (!handleTimeWaitlistExpiry) return;
     return runWithVenueContext(payload.venueId, () => handleTimeWaitlistExpiry(payload));
@@ -237,6 +294,7 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
     [JOB_TYPES.BOOKING_REMINDER]: deliverReminder,
     [JOB_TYPES.DAY_OF_REMINDER]: deliverReminder,
     [JOB_TYPES.WAITLIST_EXPIRY]: handleWaitlistExpiryJob,
+    ...(postVisitNotifier ? { [JOB_TYPES.POST_VISIT_FEEDBACK]: handlePostVisitFeedbackJob } : {}),
     ...(handleTimeWaitlistExpiry
       ? { [JOB_TYPES.TIME_WAITLIST_EXPIRY]: handleTimeWaitlistExpiryJob }
       : {}),
