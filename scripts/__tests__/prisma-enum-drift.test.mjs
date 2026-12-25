@@ -162,6 +162,8 @@ describe("real sources", () => {
     // TimeUpgradeMode/TimeUpgradeNotificationStatus/TimeUpgradeOpeningEventOutcome (#13121)
     // stay server-internal: no client endpoints or packages/types schemas expose the venue
     // pilot switch, durable notification outbox status, or opening-event audit log yet.
+    // ScheduledJobStatus (#13680) stays server-internal: the Postgres durable job queue
+    // is an internal worker table with no client endpoint or packages/types schema.
     const { unpaired } = findEnumDrift(realPrismaEnums(), realZodEnums(), CROSS_NAME_PAIRS);
     expect(unpaired.sort()).toEqual([
       "EmailStatus",
@@ -170,6 +172,7 @@ describe("real sources", () => {
       "MembershipStatus",
       "MembershipTier",
       "RsvpStatus",
+      "ScheduledJobStatus",
       "TimeUpgradeMode",
       "TimeUpgradeNotificationStatus",
       "TimeUpgradeOpeningEventOutcome",

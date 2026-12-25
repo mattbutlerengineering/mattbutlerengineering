@@ -8,10 +8,10 @@ import { assumeAppRole } from "./assume-app-role.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 
-export const DEFAULT_POLL_INTERVAL_MS = 1_000;
-export const DEFAULT_BATCH_SIZE = 10;
-export const DEFAULT_LEASE_MS = 60_000;
-export const DEFAULT_MAX_BACKOFF_MS = 300_000;
+const DEFAULT_POLL_INTERVAL_MS = 1_000;
+const DEFAULT_BATCH_SIZE = 10;
+const DEFAULT_LEASE_MS = 60_000;
+const DEFAULT_MAX_BACKOFF_MS = 300_000;
 const MAX_ERROR_LENGTH = 500;
 
 export interface ScheduledJobRow {
