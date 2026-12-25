@@ -1,5 +1,5 @@
 import { StrictMode } from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { AnimatedNumber } from "./AnimatedNumber";
 import styles from "./AnimatedNumber.module.css";
 import { PREFERS_REDUCED_MOTION, setMatchingMedia, stubMatchMedia } from "../test/match-media";
@@ -7,7 +7,7 @@ import { PREFERS_REDUCED_MOTION, setMatchingMedia, stubMatchMedia } from "../tes
 stubMatchMedia([]);
 
 describe("AnimatedNumber", () => {
-  afterEach(() => setMatchingMedia([]));
+  afterEach(() => act(() => setMatchingMedia([])));
 
   it("renders a single accessible text node and aria-hidden visual digits across updates", async () => {
     const { rerender } = render(<AnimatedNumber value={9} data-testid="num" />);

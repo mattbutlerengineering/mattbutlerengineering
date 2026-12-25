@@ -198,11 +198,14 @@ describe("InvitePage", () => {
     expect(screen.queryByRole("link")).toBeNull();
   });
 
-  it("has a level-one heading while the invitation loads", () => {
+  it("has a level-one heading while the invitation loads", async () => {
     mockFetch.mockReturnValueOnce(new Promise(() => {}));
     renderPage();
 
     expect(screen.getByRole("heading", { level: 1, name: "Loading invitation..." })).toBeDefined();
+    await act(async () => {
+      await Promise.resolve();
+    });
   });
 
   it("renders the not-found state for an unknown token", async () => {

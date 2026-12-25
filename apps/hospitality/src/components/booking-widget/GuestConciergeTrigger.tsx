@@ -45,7 +45,7 @@ export function readBookingPrefill(searchParams: URLSearchParams): BookingPrefil
     key: `${date}:${partySize}`,
     date,
     partySize,
-    timeSlot: searchParams.get("timeSlot") || undefined,
+    timeSlot: searchParams.get("timeSlot") || searchParams.get("time") || undefined,
     ...(sectionId !== null ? { sectionId } : {}),
     ...(tableId !== null ? { tableId } : {}),
   };

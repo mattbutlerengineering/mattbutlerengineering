@@ -268,6 +268,7 @@ function page(url = "/availability/calendar?tab=calendar") {
             <Routes>
               <Route path="availability" element={<AvailabilityLayout />}>
                 <Route path="calendar" element={<AvailabilityPage />} />
+                <Route path="*" element={null} />
               </Route>
             </Routes>
           </main>
@@ -434,8 +435,10 @@ describe("AvailabilityPage", () => {
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Go to date" })).not.toBeInTheDocument()
     );
-    await frame();
-    await frame();
+    await act(async () => {
+      await frame();
+      await frame();
+    });
     expect(document.activeElement).toHaveAttribute("data-date", "2027-03-15");
   });
 
@@ -892,15 +895,16 @@ describe("AvailabilityPage", () => {
       expect(within(bar).queryByRole("button", { name: "Close…" })).not.toBeInTheDocument();
     });
 
-    it("selects the weekday's dates from the Select… menu, skipping the past ones", () => {
+    it("selects the weekday's dates from the Select… menu, skipping the past ones", async () => {
       renderPage();
       fireEvent.click(screen.getByRole("button", { name: "Select…" }));
       fireEvent.click(screen.getByRole("menuitem", { name: "Every Wednesday in October" }));
       // Today is Wed Oct 28; the 7th, 14th and 21st are behind us.
       expect(screen.getByRole("status")).toHaveTextContent("1 date selected");
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
     });
 
-    it("offers Select days on the grid too, where a plain click then picks a day", () => {
+    it("offers Select days on the grid too, where a plain click then picks a day", async () => {
       renderPage();
       fireEvent.click(screen.getByRole("button", { name: "Select…" }));
       fireEvent.click(screen.getByRole("menuitem", { name: "Select days" }));
@@ -910,6 +914,7 @@ describe("AvailabilityPage", () => {
       fireEvent.click(screen.getByRole("button", { name: /Friday, October 30/ }));
       expect(screen.getByRole("status")).toHaveTextContent("1 date selected");
       expect(screen.queryByRole("dialog", { name: /Friday, October 30/ })).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
     });
 
     it("says so when a Ctrl-click on a past date selects nothing", () => {
@@ -1098,7 +1103,7 @@ describe("AvailabilityPage", () => {
       expect(screen.queryByRole("button", { name: "Edit hours" })).not.toBeInTheDocument();
     });
 
-    it("selects the loaded dates that use the anchor day's schedule", () => {
+    it("selects the loaded dates that use the anchor day's schedule", async () => {
       daysQuery.value = {
         data: ["2026-10-28", "2026-10-29", "2026-10-30"].map(summaryFor),
         isLoading: false,
@@ -1108,6 +1113,7 @@ describe("AvailabilityPage", () => {
       fireEvent.click(screen.getByRole("button", { name: "Select…" }));
       fireEvent.click(screen.getByRole("menuitem", { name: "All dates using Weeknight" }));
       expect(screen.getByRole("status")).toHaveTextContent("3 dates selected");
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
     });
 
     it("names the schedule from the config, not the day's label", () => {

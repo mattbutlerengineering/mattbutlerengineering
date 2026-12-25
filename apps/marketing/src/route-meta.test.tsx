@@ -73,13 +73,15 @@ function installIndexHead(): void {
   document.title = DEFAULT_TITLE;
 }
 
-function renderAt(path: string) {
+async function renderAt(path: string) {
   installIndexHead();
-  render(
-    <MemoryRouter initialEntries={[path]}>
-      <App theme="light" onThemeToggle={vi.fn()} />
-    </MemoryRouter>
-  );
+  await act(async () => {
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <App theme="light" onThemeToggle={vi.fn()} />
+      </MemoryRouter>
+    );
+  });
   return { title: document.title, description: metaDescription() };
 }
 
@@ -94,12 +96,14 @@ describe("marketing route metadata", () => {
       go = useNavigate();
       return null;
     }
-    render(
-      <MemoryRouter initialEntries={["/metrics"]}>
-        <Nav />
-        <App theme="light" onThemeToggle={vi.fn()} />
-      </MemoryRouter>
-    );
+    await act(async () => {
+      render(
+        <MemoryRouter initialEntries={["/metrics"]}>
+          <Nav />
+          <App theme="light" onThemeToggle={vi.fn()} />
+        </MemoryRouter>
+      );
+    });
     expect(document.title).not.toBe(DEFAULT_TITLE);
     expect(canonicalHref()).toBe(`${ORIGIN}/metrics`);
     act(() => go("/"));
@@ -120,12 +124,14 @@ describe("marketing route metadata", () => {
       go = useNavigate();
       return null;
     }
-    render(
-      <MemoryRouter initialEntries={["/status"]}>
-        <Nav />
-        <App theme="light" onThemeToggle={vi.fn()} />
-      </MemoryRouter>
-    );
+    await act(async () => {
+      render(
+        <MemoryRouter initialEntries={["/status"]}>
+          <Nav />
+          <App theme="light" onThemeToggle={vi.fn()} />
+        </MemoryRouter>
+      );
+    });
     expect(canonicalHref()).toBe(`${ORIGIN}/status`);
     expect(metaContent('meta[property="og:title"]')).toBe(
       "System Status — Matt Butler Engineering"
@@ -155,8 +161,8 @@ describe("marketing route metadata", () => {
 
   it.each(routePaths().filter((p) => p !== "/"))(
     "%s has a non-default title and description",
-    (path) => {
-      const { title, description } = renderAt(path);
+    async (path) => {
+      const { title, description } = await renderAt(path);
       expect(title).not.toBe(DEFAULT_TITLE);
       expect(title).toContain(DEFAULT_TITLE);
       expect(description).not.toBe("Default site description");
@@ -164,18 +170,20 @@ describe("marketing route metadata", () => {
     }
   );
 
-  it("gives every route a distinct title and description", () => {
-    const seen = routePaths().map((path) => {
+  it("gives every route a distinct title and description", async () => {
+    const paths = routePaths();
+    const seen = [];
+    for (const path of paths) {
       document.body.innerHTML = "";
-      return renderAt(path);
-    });
-    const nonHome = seen.filter((_, i) => routePaths()[i] !== "/");
+      seen.push(await renderAt(path));
+    }
+    const nonHome = seen.filter((_, i) => paths[i] !== "/");
     expect(new Set(nonHome.map((m) => m.title)).size).toBe(nonHome.length);
     expect(new Set(nonHome.map((m) => m.description)).size).toBe(nonHome.length);
   });
 
-  it("keeps the homepage canonical and social url exactly as index.html wrote them", () => {
-    renderAt("/");
+  it("keeps the homepage canonical and social url exactly as index.html wrote them", async () => {
+    await renderAt("/");
     expect(document.title).toBe(DEFAULT_TITLE);
     expect(metaDescription()).toBe(DEFAULT_DESCRIPTION);
     expect(canonicalHref()).toBe(`${ORIGIN}/`);
@@ -186,8 +194,8 @@ describe("marketing route metadata", () => {
 
   it.each(routePaths().filter((path) => path !== "/" && path !== "/no-such-page"))(
     "%s canonical and social tags use that route's own url and title",
-    (path) => {
-      const { title, description } = renderAt(path);
+    async (path) => {
+      const { title, description } = await renderAt(path);
       expect(canonicalHref()).toBe(`${ORIGIN}${path}`);
       expect(metaContent('meta[property="og:url"]')).toBe(`${ORIGIN}${path}`);
       expect(metaContent('meta[property="og:title"]')).toBe(title);
@@ -198,8 +206,8 @@ describe("marketing route metadata", () => {
     }
   );
 
-  it("does not canonicalize the 404 to the homepage", () => {
-    const { title, description } = renderAt("/no-such-page");
+  it("does not canonicalize the 404 to the homepage", async () => {
+    const { title, description } = await renderAt("/no-such-page");
     expect(title).toBe("Page not found — Matt Butler Engineering");
     expect(canonicalHref()).toBeNull();
     expect(metaContent('meta[property="og:url"]')).toBeNull();
@@ -210,8 +218,8 @@ describe("marketing route metadata", () => {
     expect(metaContent('meta[name="twitter:description"]')).toBe(description);
   });
 
-  it("serves /index.html as the homepage, not the noindex 404 (#8980)", () => {
-    renderAt("/index.html");
+  it("serves /index.html as the homepage, not the noindex 404 (#8980)", async () => {
+    await renderAt("/index.html");
     expect(metaContent('meta[name="robots"]')).toBe("index, follow");
     expect(document.title).toBe(DEFAULT_TITLE);
     expect(canonicalHref()).toBe(`${ORIGIN}/`);
@@ -220,7 +228,7 @@ describe("marketing route metadata", () => {
   it.each(["acmm", "ai-health", "metrics", "shipped", "status"])(
     "serves /%s.html as the clean route, not the noindex 404 (#10828)",
     async (name) => {
-      renderAt(`/${name}.html`);
+      await renderAt(`/${name}.html`);
       await waitFor(() => expect(canonicalHref()).toBe(`${ORIGIN}/${name}`));
       expect(metaContent('meta[name="robots"]')).toBe("index, follow");
     }
@@ -232,12 +240,14 @@ describe("marketing route metadata", () => {
       go = useNavigate();
       return null;
     }
-    render(
-      <MemoryRouter initialEntries={["/no-such-page"]}>
-        <Nav />
-        <App theme="light" onThemeToggle={vi.fn()} />
-      </MemoryRouter>
-    );
+    await act(async () => {
+      render(
+        <MemoryRouter initialEntries={["/no-such-page"]}>
+          <Nav />
+          <App theme="light" onThemeToggle={vi.fn()} />
+        </MemoryRouter>
+      );
+    });
     expect(canonicalHref()).toBeNull();
     expect(metaContent('meta[name="robots"]')).toBe("noindex");
     act(() => go("/status"));

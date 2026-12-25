@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { ColorPage } from "./ColorPage.js";
 import { COLOR_GROUPS, COLOR_TOKEN_NAMES } from "./token-catalog.js";
 
@@ -45,6 +45,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanup();
   vi.restoreAllMocks();
   document.documentElement.removeAttribute("data-theme");
 });
@@ -84,6 +85,7 @@ describe("ColorPage", () => {
     expect(screen.getByText("#f8f6f3")).toBeInTheDocument();
     await act(async () => {
       document.documentElement.setAttribute("data-theme", "dark");
+      await Promise.resolve();
     });
     expect(screen.getByText("#1e1c1a")).toBeInTheDocument();
     expect(screen.queryByText("#f8f6f3")).not.toBeInTheDocument();

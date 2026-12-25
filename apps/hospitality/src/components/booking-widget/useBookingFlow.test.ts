@@ -121,6 +121,8 @@ function makeFakeApi() {
       getTimeSlots: vi.fn().mockResolvedValue([]),
       // Public, slug-scoped route (/public/v1/venues/:slug/availability).
       getPublicAvailability: vi.fn().mockResolvedValue({ data: [] }),
+      // Public sister-venue overflow route (#13701, #13702).
+      getOverflowAvailability: vi.fn().mockResolvedValue({ siblings: [] }),
       // Public closed-dates listing — what the calendar disables on first visit.
       getClosedDates: vi.fn().mockResolvedValue([]),
       // Choose Your Table: off by default so the flow holds straight away.
@@ -180,17 +182,23 @@ function renderBookingFlow(fakeApi: FakeApi, options: RenderBookingFlowOptions =
 
 describe("useBookingFlow", () => {
   describe("initial state", () => {
-    it("starts on date-party step", () => {
+    it("starts on date-party step", async () => {
       const { result } = renderBookingFlow(makeFakeApi());
       expect(result.current.state).toBe("date-party");
+      await act(async () => {
+        await Promise.resolve();
+      });
     });
 
-    it("defaults selectedDate to today (#4981)", () => {
+    it("defaults selectedDate to today (#4981)", async () => {
       const { result } = renderBookingFlow(makeFakeApi());
       expect(result.current.data.selectedDate).toBe(venueDate(new Date()));
+      await act(async () => {
+        await Promise.resolve();
+      });
     });
 
-    it("defaults selectedDate to today in the venue's timezone, not the device clock (#4981)", () => {
+    it("defaults selectedDate to today in the venue's timezone, not the device clock (#4981)", async () => {
       // 2026-01-01T04:30:00Z is still 2025-12-31 in America/Los_Angeles.
       vi.useFakeTimers();
       vi.setSystemTime(new Date("2026-01-01T04:30:00Z"));
@@ -199,12 +207,15 @@ describe("useBookingFlow", () => {
           venueTimezone: "America/Los_Angeles",
         });
         expect(result.current.data.selectedDate).toBe("2025-12-31");
+        await act(async () => {
+          await Promise.resolve();
+        });
       } finally {
         vi.useRealTimers();
       }
     });
 
-    it("has empty initial data", () => {
+    it("has empty initial data", async () => {
       const { result } = renderBookingFlow(makeFakeApi());
       const { data } = result.current;
       expect(data.selectedEndDate).toBeNull();
@@ -216,9 +227,12 @@ describe("useBookingFlow", () => {
       expect(data.depositConfig).toBeNull();
       expect(data.depositPaymentIntentId).toBeNull();
       expect(data.venueConfig).toBeNull();
+      await act(async () => {
+        await Promise.resolve();
+      });
     });
 
-    it("has no loading or error state initially", () => {
+    it("has no loading or error state initially", async () => {
       const { result } = renderBookingFlow(makeFakeApi());
       const { data } = result.current;
       expect(data.slotsLoading).toBe(false);
@@ -227,26 +241,38 @@ describe("useBookingFlow", () => {
       expect(data.holdError).toBeNull();
       expect(data.confirmLoading).toBe(false);
       expect(data.confirmError).toBeNull();
+      await act(async () => {
+        await Promise.resolve();
+      });
     });
   });
 
   describe("date and party selection", () => {
-    it("updates selectedDate", () => {
+    it("updates selectedDate", async () => {
       const { result } = renderBookingFlow(makeFakeApi());
       act(() => result.current.actions.setSelectedDate("2026-05-20"));
       expect(result.current.data.selectedDate).toBe("2026-05-20");
+      await act(async () => {
+        await Promise.resolve();
+      });
     });
 
-    it("updates selectedEndDate", () => {
+    it("updates selectedEndDate", async () => {
       const { result } = renderBookingFlow(makeFakeApi());
       act(() => result.current.actions.setSelectedEndDate("2026-05-22"));
       expect(result.current.data.selectedEndDate).toBe("2026-05-22");
+      await act(async () => {
+        await Promise.resolve();
+      });
     });
 
-    it("updates partySize", () => {
+    it("updates partySize", async () => {
       const { result } = renderBookingFlow(makeFakeApi());
       act(() => result.current.actions.setPartySize(4));
       expect(result.current.data.partySize).toBe(4);
+      await act(async () => {
+        await Promise.resolve();
+      });
     });
   });
 
@@ -293,7 +319,7 @@ describe("useBookingFlow", () => {
       expect(result.current.data.slots).toEqual([fourPmFallback]);
     });
 
-    it("clears preferred time and resets acceptable window on resetFlow (#13119)", () => {
+    it("clears preferred time and resets acceptable window on resetFlow (#13119)", async () => {
       const fakeApi = makeFakeApi();
       const { result } = renderBookingFlow(fakeApi);
 
@@ -307,9 +333,12 @@ describe("useBookingFlow", () => {
       act(() => result.current.actions.resetFlow());
       expect(result.current.data.preferredTime).toBeNull();
       expect(result.current.data.acceptableWindowMinutes).toBe(30);
+      await act(async () => {
+        await Promise.resolve();
+      });
     });
 
-    it("goToTimeSlot sets slotsLoading true while the fetch is pending", () => {
+    it("goToTimeSlot sets slotsLoading true while the fetch is pending", async () => {
       const fakeApi = makeFakeApi();
       fakeApi.availability.getPublicAvailability.mockReturnValue(new Promise(() => {}));
       const { result } = renderBookingFlow(fakeApi);
@@ -318,6 +347,9 @@ describe("useBookingFlow", () => {
       act(() => result.current.actions.goToTimeSlot());
 
       expect(result.current.data.slotsLoading).toBe(true);
+      await act(async () => {
+        await Promise.resolve();
+      });
     });
 
     it("goToTimeSlot filters out unavailable slots", async () => {
@@ -375,7 +407,7 @@ describe("useBookingFlow", () => {
   });
 
   describe("transition: time-slot -> guest-details (Hold create owned by the hook)", () => {
-    it("selectSlotAndHold sets holdLoading true while the create is pending", () => {
+    it("selectSlotAndHold sets holdLoading true while the create is pending", async () => {
       const fakeApi = makeFakeApi();
       fakeApi.holds.createForVenue.mockReturnValue(new Promise(() => {}));
       const { result } = renderBookingFlow(fakeApi);
@@ -385,6 +417,9 @@ describe("useBookingFlow", () => {
         result.current.actions.selectSlotAndHold(mockSlot);
       });
       expect(result.current.data.holdLoading).toBe(true);
+      await act(async () => {
+        await Promise.resolve();
+      });
     });
 
     it("selectSlotAndHold resolves: creates the hold via the api client, transitions to guest-details", async () => {
@@ -1488,10 +1523,13 @@ describe("useBookingFlow", () => {
   });
 
   describe("step-set derivation (single source of truth)", () => {
-    it("stepKeys excludes payment and currentStepIndex is valid before any deposit is resolved", () => {
+    it("stepKeys excludes payment and currentStepIndex is valid before any deposit is resolved", async () => {
       const { result } = renderBookingFlow(makeFakeApi());
       expect(result.current.stepKeys).not.toContain("payment");
       expect(result.current.currentStepIndex).toBe(result.current.stepKeys.indexOf("date-party"));
+      await act(async () => {
+        await Promise.resolve();
+      });
     });
 
     it("confirmReservation with a deposit config resolves stepKeys to include payment with a valid index", async () => {
@@ -1974,7 +2012,7 @@ describe("useBookingFlow", () => {
       expect(result.current.data.confirmationRevalidating).toBe(false);
     });
 
-    it("leaves an in-progress booking alone on pagehide", () => {
+    it("leaves an in-progress booking alone on pagehide", async () => {
       const fakeApi = makeFakeApi();
       const { result } = renderBookingFlow(fakeApi);
       act(() => {
@@ -1982,6 +2020,9 @@ describe("useBookingFlow", () => {
       });
       expect(result.current.state).toBe("date-party");
       expect(fakeApi.reservations.manageReservation).not.toHaveBeenCalled();
+      await act(async () => {
+        await Promise.resolve();
+      });
     });
 
     it("starts a fresh booking when the refetch fails, instead of keeping the stale confirmation", async () => {
@@ -2459,6 +2500,145 @@ describe("useBookingFlow", () => {
       });
       await waitFor(() => expect(result.current.data.slotsError).toBeTruthy());
       expect(result.current.data.slotsLoading).toBe(false);
+    });
+  });
+
+  describe("sister-venue overflow (#13702)", () => {
+    it("never calls getOverflowAvailability when primary venue has at least one open slot", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.availability.getPublicAvailability.mockResolvedValue({
+        data: [{ time: "2026-12-25T19:00:00Z", available: true }],
+      });
+
+      const { result } = renderBookingFlow(fakeApi);
+      act(() => {
+        result.current.actions.setSelectedDate("2026-12-25");
+      });
+      act(() => {
+        result.current.actions.goToTimeSlot();
+      });
+
+      await waitFor(() => expect(result.current.data.slotsLoading).toBe(false));
+      expect(fakeApi.availability.getOverflowAvailability).not.toHaveBeenCalled();
+      expect(result.current.data.overflowSiblings).toEqual([]);
+    });
+
+    it("never calls getOverflowAvailability when date is closed or booking is paused", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.availability.getPublicAvailability.mockResolvedValueOnce({
+        data: [],
+        closure: { message: "Holiday closure" },
+      });
+
+      const { result } = renderBookingFlow(fakeApi);
+      act(() => {
+        result.current.actions.setSelectedDate("2026-12-25");
+      });
+      act(() => {
+        result.current.actions.goToTimeSlot();
+      });
+      await waitFor(() => expect(result.current.data.slotsLoading).toBe(false));
+      expect(fakeApi.availability.getOverflowAvailability).not.toHaveBeenCalled();
+
+      fakeApi.availability.getPublicAvailability.mockResolvedValueOnce({
+        data: [],
+        bookingPaused: { message: "Paused" },
+      });
+      act(() => {
+        result.current.actions.goToTimeSlot();
+      });
+      await waitFor(() => expect(result.current.data.slotsLoading).toBe(false));
+      expect(fakeApi.availability.getOverflowAvailability).not.toHaveBeenCalled();
+    });
+
+    it("fetches overflow siblings when primary venue returns zero open slots and uses preferredTime", async () => {
+      const fakeApi = makeFakeApi();
+      const sibling = {
+        name: "Bistro East",
+        slug: "bistro-east",
+        ianaTimezone: "America/New_York",
+        slots: ["2026-12-25T23:30:00Z"],
+      };
+      fakeApi.availability.getPublicAvailability.mockResolvedValue({ data: [] });
+      fakeApi.availability.getOverflowAvailability.mockResolvedValue({ siblings: [sibling] });
+
+      const { result } = renderBookingFlow(fakeApi);
+      act(() => {
+        result.current.actions.setSelectedDate("2026-12-25");
+        result.current.actions.setPartySize(4);
+        result.current.actions.setPreferredTime("18:30");
+      });
+      act(() => {
+        result.current.actions.goToTimeSlot();
+      });
+
+      await waitFor(() => expect(result.current.data.overflowSiblings).toEqual([sibling]));
+      expect(fakeApi.availability.getOverflowAvailability).toHaveBeenCalledWith(DEFAULT_SLUG, {
+        date: "2026-12-25",
+        partySize: 4,
+        preferredTime: "18:30",
+      });
+    });
+
+    it("defaults preferredTime to 19:00 and degrades silently when overflow API fails", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.availability.getPublicAvailability.mockResolvedValue({ data: [] });
+      fakeApi.availability.getOverflowAvailability.mockRejectedValue(new Error("500 Internal"));
+
+      const { result } = renderBookingFlow(fakeApi);
+      act(() => {
+        result.current.actions.setSelectedDate("2026-12-25");
+      });
+      act(() => {
+        result.current.actions.goToTimeSlot();
+      });
+
+      await waitFor(() =>
+        expect(fakeApi.availability.getOverflowAvailability).toHaveBeenCalledWith(DEFAULT_SLUG, {
+          date: "2026-12-25",
+          partySize: 2,
+          preferredTime: "19:00",
+        })
+      );
+      expect(result.current.data.slotsError).toBeNull();
+      expect(result.current.data.overflowSiblings).toEqual([]);
+    });
+
+    it("carries bookingSource='group_overflow' into confirmForVenue", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.availability.getPublicAvailability.mockResolvedValue({ data: [mockSlot] });
+      const { result } = renderHook(() =>
+        useBookingFlow({
+          api: fakeApi as unknown as BookingWidgetApiClient,
+          venueSlug: DEFAULT_SLUG,
+          bookingSource: "group_overflow",
+        })
+      );
+
+      act(() => {
+        result.current.actions.setSelectedDate("2026-12-25");
+      });
+      act(() => {
+        result.current.actions.goToTimeSlot();
+      });
+      await waitFor(() => expect(result.current.data.slots).toEqual([mockSlot]));
+      await act(async () => {
+        await result.current.actions.selectSlotAndHold(mockSlot);
+      });
+      await act(async () => {
+        await result.current.actions.confirmReservation({
+          name: "Ada",
+          email: "ada@example.com",
+          phone: "555-0100",
+          notes: "",
+        });
+      });
+
+      expect(fakeApi.holds.confirmForVenue).toHaveBeenCalledWith(
+        DEFAULT_SLUG,
+        mockHold.id,
+        expect.objectContaining({ source: "group_overflow" })
+      );
     });
   });
 });

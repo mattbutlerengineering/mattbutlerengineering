@@ -224,7 +224,9 @@ describe("ToastProvider", () => {
       const trigger = screen.getByRole("button", { name: "Show Two" });
       await user.click(trigger);
       const [, secondDismiss] = await screen.findAllByRole("button", { name: /dismiss/i });
-      secondDismiss!.focus();
+      act(() => {
+        secondDismiss!.focus();
+      });
       await user.keyboard("{Enter}");
       expect(screen.getByRole("button", { name: /dismiss/i })).toHaveFocus();
       expect(screen.getByText("First")).toBeInTheDocument();

@@ -1,11 +1,13 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { localeRuntime } from "../i18n/runtime.js";
 import esMX from "../i18n/catalogs/es-MX.json";
 import { LanguageRegionCard } from "./LanguageRegionCard.js";
 
 afterEach(async () => {
-  await localeRuntime.i18n.changeLanguage("en-US");
+  await act(async () => {
+    await localeRuntime.i18n.changeLanguage("en-US");
+  });
 });
 
 describe("LanguageRegionCard", () => {

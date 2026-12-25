@@ -1850,6 +1850,12 @@
       "noTimesInSectionHeading": "No available times in {{section}}",
       "noTimesInSectionDescription": "Try any section to see all available times."
     },
+    "overflow": {
+      "heading": "Available at sister venues",
+      "description": "These nearby locations in our group have open tables for your date and party size.",
+      "localTime": "Local time: {{zone}}",
+      "slotAriaLabel": "Book {{venue}} at {{time}} ({{zone}})"
+    },
     "details": {
       "holdExpires": "Hold expires in: {{time}}",
       "holdExpired": "Expired",
@@ -2227,6 +2233,76 @@
       "notice": {
         "taken": "That time was just taken. Here are the times still open.",
         "failed": "We couldn't rebook that time. Please try again."
+      }
+    },
+    "assistant": {
+      "heading": "Connect your AI assistant",
+      "description": "Link an AI assistant with strict booking limits. You can revoke access anytime in one tap.",
+      "profileRequired": {
+        "title": "Guest profile required",
+        "body": "This reservation is not linked to a guest profile yet, so AI assistant connections are unavailable."
+      },
+      "form": {
+        "labelField": "Connection name",
+        "labelPlaceholder": "e.g., Claude Desktop",
+        "labelRequired": "Enter a name for this connection.",
+        "maxPartyLabel": "Max party size",
+        "partySizeInvalid": "Enter a whole number between 1 and {{max}}.",
+        "maxDepositLabel": "Max deposit ({{symbol}})",
+        "maxDepositHint": "Set to 0 to block bookings that require a deposit.",
+        "depositInvalid": "Enter an amount between 0 and {{max}}.",
+        "expiryLabel": "Expiration date",
+        "expiryHint": "Leave blank to keep this connection active until you revoke it.",
+        "expiryInvalid": "Choose a date between tomorrow and {{max}} days from now.",
+        "shareDietaryLabel": "Share dietary preferences",
+        "shareDietaryHint": "Let your assistant share your dietary restrictions when booking.",
+        "allowCancelLabel": "Allow cancellations",
+        "allowCancelHint": "Let your assistant cancel reservations on your behalf.",
+        "submit": "Create connection",
+        "creating": "Creating..."
+      },
+      "reveal": {
+        "warningTitle": "Save this token now",
+        "warningBody": "Your token for \"{{label}}\" won't be shown again after you leave or close this panel.",
+        "tokenLabel": "Access token",
+        "copyToken": "Copy token",
+        "tokenCopied": "Access token copied",
+        "configLabel": "MCP configuration",
+        "configHint": "Paste this JSON into Claude, ChatGPT, or another MCP client.",
+        "copyConfig": "Copy MCP config",
+        "configCopied": "MCP configuration copied",
+        "copyFailedTitle": "Copy failed",
+        "copyFailedBody": "Select the text in the field above and copy it manually.",
+        "done": "Done"
+      },
+      "list": {
+        "heading": "Active connections",
+        "empty": "No AI assistants are connected yet.",
+        "revokedBadge": "Revoked",
+        "prefix": "Prefix: {{prefix}}",
+        "scopeParty_one": "Up to {{count}} guest",
+        "scopeParty_other": "Up to {{count}} guests",
+        "scopeDeposit": "Max deposit {{amount}}",
+        "scopeDietaryOn": "Dietary info shared",
+        "scopeDietaryOff": "Dietary info hidden",
+        "scopeCancelOn": "Can cancel",
+        "scopeCancelOff": "Cannot cancel",
+        "lastUsed": "Last used {{date}}",
+        "neverUsed": "Never used",
+        "expires": "Expires {{date}}",
+        "neverExpires": "No expiration",
+        "revoke": "Revoke",
+        "revokeNamed": "Revoke {{label}}",
+        "revokedStatus": "Revoked {{label}}."
+      },
+      "errors": {
+        "actionTitle": "Action could not be completed",
+        "loadTitle": "Could not load connections",
+        "loadBody": "Please try again to view your connected AI assistants.",
+        "retry": "Try again",
+        "limitReached": "You have reached the maximum number of active assistant connections. Revoke one to create another.",
+        "mintFailed": "We could not create this connection. Please try again.",
+        "revokeFailed": "We could not revoke {{label}}. Please try again."
       }
     }
   },

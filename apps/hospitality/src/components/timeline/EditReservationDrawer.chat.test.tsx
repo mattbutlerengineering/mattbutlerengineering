@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ChatStreamRequest } from "@mattbutlerengineering/rialto";
 import type { Reservation, Table } from "@mbe/types";
 import { EditReservationDrawer } from "./EditReservationDrawer.js";
@@ -97,9 +97,18 @@ beforeEach(() => {
   streamPatch({});
 });
 
+async function settleMount() {
+  await waitFor(() => expect(api.availability.getTimeSlots).toHaveBeenCalled());
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+}
+
 describe("EditReservationDrawer with the chat off", () => {
-  it("keeps the default drawer size and offers no chat input", () => {
+  it("keeps the default drawer size and offers no chat input", async () => {
     render(<EditReservationDrawer {...props} />);
+    await settleMount();
     expect(document.querySelector("[data-rialto-drawer]")).toHaveAttribute(
       "data-rialto-drawer",
       "right-default"
@@ -107,16 +116,18 @@ describe("EditReservationDrawer with the chat off", () => {
     expect(screen.queryByRole("textbox", { name: "Chat input" })).toBeNull();
   });
 
-  it("shows no Fill with chat button when signed out", () => {
+  it("shows no Fill with chat button when signed out", async () => {
     auth.isAuthenticated = false;
     render(<EditReservationDrawer {...props} />);
+    await settleMount();
     expect(screen.queryByRole("button", { name: /fill with chat/i })).toBeNull();
   });
 });
 
 describe("EditReservationDrawer with the chat on", () => {
-  it("widens the drawer only while the chat is on", () => {
+  it("widens the drawer only while the chat is on", async () => {
     render(<EditReservationDrawer {...props} />);
+    await settleMount();
     fireEvent.click(toggle());
     expect(document.querySelector("[data-rialto-drawer]")).toHaveAttribute(
       "data-rialto-drawer",
@@ -129,8 +140,9 @@ describe("EditReservationDrawer with the chat on", () => {
     );
   });
 
-  it("puts the chat beside the form in two columns only while the chat is on", () => {
+  it("puts the chat beside the form in two columns only while the chat is on", async () => {
     render(<EditReservationDrawer {...props} />);
+    await settleMount();
     const body = screen.getByTestId("edit-reservation-drawer");
     expect(body.className).not.toContain("twoColumn");
     fireEvent.click(toggle());
