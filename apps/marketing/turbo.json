@@ -7,10 +7,16 @@
       "inputs": [
         "$TURBO_EXTENDS$",
         "!src/data/generated/**",
-        "scripts/**",
-        "$TURBO_ROOT$/scripts/rialto-component-count.mjs"
+        ".env*",
+        "e2e/fixtures/visual/**",
+        "$TURBO_ROOT$/scripts/vite-plugin-sri.mjs",
+        "$TURBO_ROOT$/scripts/rialto-component-count.mjs",
+        "$TURBO_ROOT$/apps/gen/src/**",
+        "!$TURBO_ROOT$/apps/gen/src/**/*.test.ts",
+        "!$TURBO_ROOT$/apps/gen/src/**/*.test.tsx"
       ],
-      "outputs": ["$TURBO_EXTENDS$", "src/data/generated/**"]
+      "outputs": ["$TURBO_EXTENDS$", "src/data/generated/**"],
+      "env": ["$TURBO_EXTENDS$", "VISUAL_FROZEN_DATA"]
     },
     "lint": {
       "inputs": [
@@ -28,6 +34,9 @@
       "inputs": [
         "$TURBO_EXTENDS$",
         "!src/data/generated/**",
+        "$TURBO_ROOT$/apps/gen/src/**",
+        "!$TURBO_ROOT$/apps/gen/src/**/*.test.ts",
+        "!$TURBO_ROOT$/apps/gen/src/**/*.test.tsx",
         {
           "mode": "dependencyOutputs",
           "globs": ["dist/**/*.d.ts"],

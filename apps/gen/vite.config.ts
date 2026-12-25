@@ -9,15 +9,24 @@ export default defineConfig({
     react(),
     sriPlugin(),
     sentryVitePlugin({
-      org: process.env.SENTRY_ORG,
-      project: process.env.SENTRY_PROJECT,
-      authToken: process.env.SENTRY_AUTH_TOKEN,
-      disable: !process.env.SENTRY_AUTH_TOKEN,
-      sourcemaps: { filesToDeleteAfterUpload: ["./dist/**/*.map"] },
+      // Inject debug IDs inside the bundle pipeline (before SRI hashing) while
+      // keeping builds pure and credential-free. Upload and map deletion run
+      // post-build via scripts/upload-sentry-sourcemaps.mjs.
+      release: {
+        create: false,
+        finalize: false,
+        setCommits: false,
+        inject: false,
+      },
+      sourcemaps: {
+        upload: false,
+        delete: false,
+      },
+      telemetry: false,
     }),
   ],
   build: {
-    sourcemap: true,
+    sourcemap: "hidden",
     rollupOptions: {
       output: {
         manualChunks(id: string) {
