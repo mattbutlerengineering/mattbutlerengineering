@@ -694,6 +694,35 @@ jobs:
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
             ${{ runner.os }}-turbo-
 
+      - name: Restore ESLint's cache
+        # Every package's `lint` script already passes
+        # `--cache --cache-strategy content` (eslint-lint-cache.test.mjs), but
+        # nothing persisted the `.eslintcache` files it writes, so on a fresh
+        # runner the flag was inert and every turbo `lint` cache MISS re-linted
+        # every file. Turbo's own cache cannot cover this: it restores outputs
+        # only on a HIT, when the task does not run at all.
+        # Measured locally on 4 cores, `pnpm turbo run lint --continue --force`
+        # twice (turbo forced in both, so ESLint's cache is the only
+        # difference): 189s cold -> 25s warm, -87%, 33 tasks, same findings.
+        # 3.4 MB over 29 package directories.
+        # Staleness cannot false-pass a PR: `--cache-strategy content` keys each
+        # file on a content hash AND on
+        # hash(eslintVersion_nodeVersion_stringify(config))
+        # (eslint/lib/cli-engine/lint-result-cache.js), and base.js embeds a
+        # sha1 of local-rules.js in `settings`, so a changed file, rule, local
+        # rule body, ESLint version or Node version each re-lint the file. The
+        # key below rotates on the lockfile and the shared config on top of
+        # that; it is transport only, as for prettier (#10437) and turbo.
+        # Pinned by scripts/__tests__/ci-eslint-cache.test.mjs.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            **/.eslintcache
+            !**/node_modules/**
+          key: ${{ runner.os }}-eslint-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js', 'packages/config/eslint/*.js') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-eslint-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js', 'packages/config/eslint/*.js') }}-
+
       # #10009: one turbo invocation, not `pnpm lint` then `pnpm typecheck`.
       # Both task graphs end in a long single-package tail (the big apps), so
       # running them in series left most of the 4-core runner idle twice;
