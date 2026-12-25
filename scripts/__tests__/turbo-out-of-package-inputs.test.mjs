@@ -88,14 +88,18 @@ function testRoots(dir) {
  * tracked declaration sibling of a reached module as reached.
  */
 const reachable = (imports) =>
-  new Set(
-    [...imports].flatMap((f) => [
+  new Set([
+    // Every package's vitest.config.ts imports `@mbe/config/vitest/*`: a bare
+    // package specifier the relative-import scanner cannot see, but a change
+    // there alters how the suite runs, so it belongs in the test hash.
+    ...tracked.filter((f) => f.startsWith("packages/config/vitest/")),
+    ...[...imports].flatMap((f) => [
       f,
       ...[".d.ts", ".d.mts", ".d.cts"]
         .map((ext) => f.replace(/\.[cm]?[jt]sx?$/, ext))
         .filter((sibling) => sibling !== f && tracked.includes(sibling)),
-    ])
-  );
+    ]),
+  ]);
 
 const tasksBy = {
   test: turboInputs("test"),
