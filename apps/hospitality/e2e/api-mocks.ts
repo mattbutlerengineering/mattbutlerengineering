@@ -231,6 +231,7 @@ export function buildPublicVenueConfigFixture(): PublicVenueConfig {
     theme: toPublicVenueTheme(venues.data[0].settings?.theme),
     experiences: [],
     timeUpgradesEnabled: false,
+    confirmationEmailEnabled: true,
     deposit: {
       enabled: false,
       depositType: null,
@@ -260,6 +261,7 @@ export function buildDepositEnabledPublicVenueConfigFixture(): PublicVenueConfig
     theme: toPublicVenueTheme(venues.data[0].settings?.theme),
     experiences: [],
     timeUpgradesEnabled: false,
+    confirmationEmailEnabled: true,
     deposit: {
       enabled: true,
       depositType: "flat",

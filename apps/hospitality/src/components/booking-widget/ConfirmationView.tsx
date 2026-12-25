@@ -51,6 +51,22 @@ function downloadReservationIcs(
   downloadIcsFile(icsContent, `reservation-${reservation.id.slice(-8)}.ics`);
 }
 
+/**
+ * What to say about the confirmation send (#13926). The service emails one only
+ * to a guest who gave an address, unless the venue switched it off, and never
+ * texts one. An unknown switch claims neither way.
+ */
+function contactLineKey(
+  guestEmail: string | null | undefined,
+  venueConfig: PublicVenueConfig | null | undefined
+) {
+  const enabled = venueConfig?.confirmationEmailEnabled;
+  if (!guestEmail || enabled === false) return "bookingWidget.confirmation.contactLine";
+  return enabled === true
+    ? "bookingWidget.confirmation.emailSentLine"
+    : "bookingWidget.confirmation.savedContactLine";
+}
+
 export function ConfirmationView({
   reservation,
   onNewBooking,
@@ -250,7 +266,7 @@ export function ConfirmationView({
       {/* Contact info note */}
       {active && contact && (
         <Text variant="caption" color="secondary" align="center" className={styles.contactLine}>
-          {t("bookingWidget.confirmation.contactLine", { contact })}
+          {t(contactLineKey(reservation.guestEmail, venueConfig), { contact })}
         </Text>
       )}
 

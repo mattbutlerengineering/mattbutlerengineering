@@ -261,6 +261,8 @@ export interface PublicVenueConfig {
   experiences?: BookingExperience[];
   /** True only when the venue's time-upgrade mode is ACTIVE (#13625). Never exposes internal mode. */
   timeUpgradesEnabled?: boolean;
+  /** False only when the venue switched confirmation emails off (#13926). */
+  confirmationEmailEnabled?: boolean;
 }
 
 /** Request body for `POST /public/v1/venues/:slug/deposits/payment-intent`. */

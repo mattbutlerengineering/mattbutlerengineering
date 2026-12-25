@@ -1993,6 +1993,8 @@
       "depositNotice": "Your card has been authorized for {{amount}}. The hold will be released or captured based on your cancellation timeline.",
       "cancellationPolicy": "Cancellation Policy",
       "contactLine": "No confirmation email or text is sent for this booking, so save these details. The venue has {{contact}} on your reservation.",
+      "emailSentLine": "We're emailing a confirmation to {{contact}}.",
+      "savedContactLine": "Save these details. The venue has {{contact}} on your reservation.",
       "cancel": "Cancel Reservation",
       "manage": "Manage Reservation",
       "another": "Make Another Reservation",
@@ -5496,7 +5498,7 @@
       "confirmationLabel": "Send confirmation emails",
       "confirmationHint": "Emails a confirmation with a calendar invite when a guest books online, rebooks, or changes their reservation time.",
       "reminderLabel": "Send reminder emails",
-      "reminderHint": "Emails reminders 24 hours and 2 hours before the reservation. SMS reminders still send for guests who chose SMS.",
+      "reminderHint": "Bookings made in your booking widget or by staff don't get reminders yet. A guest who changes their booking time can get them 24 hours and 2 hours before. Reminders need an email address, so phone-only guests get none. This switch affects email only, not text reminders.",
       "saved": "Guest email settings saved."
     },
     "venueGroup": {

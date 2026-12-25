@@ -210,6 +210,7 @@ describe("GET /public/v1/venues/:slug", () => {
         theme: { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" },
         experiences: [{ id: "chef", name: "Chef's Counter", prepayCents: 9500, active: true }],
         timeUpgradesEnabled: true,
+        confirmationEmailEnabled: false,
         // Everything below is an unlisted key a leak would surface.
         timeUpgradeMode: "ACTIVE",
         depositEnabled: true,
