@@ -75,13 +75,13 @@
 }
 
 .ratingStar {
-  font-size: 1.25rem;
+  font-size: var(--rialto-text-md);
   line-height: 1;
 }
 
 .ratingValue {
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: var(--rialto-text-sm);
+  font-weight: var(--rialto-weight-medium);
   line-height: 1;
 }
 
@@ -132,7 +132,7 @@
   padding-inline: var(--rialto-space-lg);
   border-radius: var(--rialto-radius-default);
   font: inherit;
-  font-weight: 600;
+  font-weight: var(--rialto-weight-medium);
   text-align: center;
   text-decoration: none;
   overflow-wrap: break-word;
