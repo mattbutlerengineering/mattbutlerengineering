@@ -1,0 +1,230 @@
+import type {
+  VenueGroupTonight,
+  VenueGroupTonightTotals,
+  VenueGroupTonightVenue,
+} from "@mbe/types";
+import { prisma } from "./database.js";
+import { getMemberVenueIds } from "./member-venues.js";
+import { venueLocalDateString } from "./slot-rules.js";
+import { runWithVenueContext } from "./venue-context-store.js";
+
+/**
+ * Counts-only Group Tonight portfolio aggregator (#13699).
+ *
+ * Authorization & RLS (ADR-020, ADR-026):
+ * - Reads the caller's active `VenueMembership` venue IDs (`venue_memberships`
+ *   has no RLS policy).
+ * - Fans out one venue at a time inside its own `runWithVenueContext(venueId, ...)`
+ *   call — zero cross-venue bypass (`app_cross_venue_venues` is never used).
+ * - Filters strictly to venues whose `venueGroupId === groupId`. If that
+ *   intersection is empty, returns `{ kind: "forbidden" }` so the route
+ *   answers 403 without leaking whether the group or any other venue exists.
+ *
+ * Privacy:
+ * - Aggregates counts, sums, and max wait estimates only. Zero guest PII,
+ *   zero reservation IDs, zero guest names/emails/phones.
+ */
+
+export type VenueGroupTonightResult =
+  { kind: "ok"; data: VenueGroupTonight } | { kind: "forbidden" };
+
+const VENUE_NAME_COLLATOR = new Intl.Collator("en-US");
+
+interface AuthorizedGroupVenue {
+  id: string;
+  name: string;
+  slug: string;
+  ianaTimezone: string;
+  currencyCode: string;
+  hostEmergencyClose: boolean;
+}
+
+async function aggregateVenueTonight(
+  venue: AuthorizedGroupVenue,
+  now: Date
+): Promise<VenueGroupTonightVenue> {
+  // "Today" must be the venue's own civil service date (ADR-029), never UTC.
+  const serviceDate = venueLocalDateString(now, venue.ianaTimezone);
+  const serviceDateUtc = new Date(`${serviceDate}T00:00:00.000Z`);
+
+  const [reservationGroups, seatedAgg, waitlistAgg, openDepositAgg, lostDemandAgg] =
+    await Promise.all([
+      prisma.reservation.groupBy({
+        by: ["status"],
+        where: {
+          venueId: venue.id,
+          date: serviceDateUtc,
+          status: { in: ["PENDING", "CONFIRMED", "COMPLETED"] },
+        },
+        _sum: { partySize: true },
+      }),
+      prisma.reservation.aggregate({
+        where: {
+          venueId: venue.id,
+          date: serviceDateUtc,
+          status: { in: ["PENDING", "CONFIRMED"] },
+          startTime: { lte: now },
+          endTime: { gt: now },
+        },
+        _sum: { partySize: true },
+      }),
+      prisma.waitlistEntry.aggregate({
+        where: {
+          venueId: venue.id,
+          status: { in: ["waiting", "notified"] },
+        },
+        _count: true,
+        _max: { estimatedWaitMinutes: true },
+      }),
+      prisma.deposit.aggregate({
+        where: {
+          status: { in: ["pending", "held"] },
+          reservation: {
+            venueId: venue.id,
+            date: serviceDateUtc,
+          },
+        },
+        _count: true,
+        _sum: { amountCents: true },
+      }),
+      prisma.noSlotSearch.aggregate({
+        where: {
+          venueId: venue.id,
+          date: serviceDateUtc,
+        },
+        _sum: { searches: true },
+      }),
+    ]);
+
+  let bookedCovers = 0;
+  let completedCovers = 0;
+  for (const group of reservationGroups) {
+    const covers = group._sum?.partySize ?? 0;
+    bookedCovers += covers;
+    if (group.status === "COMPLETED") {
+      completedCovers += covers;
+    }
+  }
+
+  return {
+    venueId: venue.id,
+    name: venue.name,
+    slug: venue.slug,
+    ianaTimezone: venue.ianaTimezone,
+    currencyCode: venue.currencyCode,
+    serviceDate,
+    bookedCovers,
+    seatedCovers: seatedAgg._sum?.partySize ?? 0,
+    completedCovers,
+    activeWaitlistCount: waitlistAgg._count ?? 0,
+    maxEstimatedWaitMinutes: waitlistAgg._max?.estimatedWaitMinutes ?? null,
+    openDepositExposureCents: openDepositAgg._sum?.amountCents ?? 0,
+    openDepositCount: openDepositAgg._count ?? 0,
+    lostDemandMissesToday: lostDemandAgg._sum?.searches ?? 0,
+    hostEmergencyClose: venue.hostEmergencyClose,
+  };
+}
+
+function summarizeTotals(venues: readonly VenueGroupTonightVenue[]): VenueGroupTonightTotals {
+  let maxEstimatedWaitMinutes: number | null = null;
+  let bookedCovers = 0;
+  let seatedCovers = 0;
+  let completedCovers = 0;
+  let activeWaitlistCount = 0;
+  let openDepositExposureCents = 0;
+  let openDepositCount = 0;
+  let lostDemandMissesToday = 0;
+  let emergencyClosedCount = 0;
+
+  for (const venue of venues) {
+    bookedCovers += venue.bookedCovers;
+    seatedCovers += venue.seatedCovers;
+    completedCovers += venue.completedCovers;
+    activeWaitlistCount += venue.activeWaitlistCount;
+    openDepositExposureCents += venue.openDepositExposureCents;
+    openDepositCount += venue.openDepositCount;
+    lostDemandMissesToday += venue.lostDemandMissesToday;
+    if (venue.hostEmergencyClose) {
+      emergencyClosedCount += 1;
+    }
+    if (venue.maxEstimatedWaitMinutes !== null) {
+      maxEstimatedWaitMinutes =
+        maxEstimatedWaitMinutes === null
+          ? venue.maxEstimatedWaitMinutes
+          : Math.max(maxEstimatedWaitMinutes, venue.maxEstimatedWaitMinutes);
+    }
+  }
+
+  return {
+    venueCount: venues.length,
+    bookedCovers,
+    seatedCovers,
+    completedCovers,
+    activeWaitlistCount,
+    maxEstimatedWaitMinutes,
+    openDepositExposureCents,
+    openDepositCount,
+    lostDemandMissesToday,
+    emergencyClosedCount,
+  };
+}
+
+async function getGroupTonight(params: {
+  groupId: string;
+  userSub: string;
+  now?: Date;
+}): Promise<VenueGroupTonightResult> {
+  const { groupId, userSub, now = new Date() } = params;
+  const memberVenueIds = await getMemberVenueIds(userSub);
+  if (memberVenueIds.length === 0) {
+    return { kind: "forbidden" };
+  }
+
+  const candidateRows = await Promise.all(
+    memberVenueIds.map((venueId) =>
+      runWithVenueContext(venueId, () =>
+        prisma.venue.findUnique({
+          where: { id: venueId },
+          select: {
+            id: true,
+            venueGroupId: true,
+            name: true,
+            slug: true,
+            ianaTimezone: true,
+            currencyCode: true,
+            hostEmergencyClose: true,
+          },
+        })
+      )
+    )
+  );
+
+  const authorizedVenues = candidateRows
+    .filter(
+      (venue): venue is NonNullable<typeof venue> =>
+        venue !== null && venue.venueGroupId === groupId
+    )
+    .sort((a, b) => VENUE_NAME_COLLATOR.compare(a.name, b.name));
+
+  if (authorizedVenues.length === 0) {
+    return { kind: "forbidden" };
+  }
+
+  const venues = await Promise.all(
+    authorizedVenues.map((venue) =>
+      runWithVenueContext(venue.id, () => aggregateVenueTonight(venue, now))
+    )
+  );
+
+  return {
+    kind: "ok",
+    data: {
+      groupId,
+      asOf: now.toISOString(),
+      totals: summarizeTotals(venues),
+      venues,
+    },
+  };
+}
+
+export const venueGroupTonightService = { getGroupTonight };

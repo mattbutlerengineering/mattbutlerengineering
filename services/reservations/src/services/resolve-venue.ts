@@ -18,7 +18,8 @@ export type EntityKind =
   | "payment_intent"
   | "setup_intent"
   | "venue"
-  | "venue_slug";
+  | "venue_slug"
+  | "guest_agent_token_hash";
 
 interface ResolvedVenueIdRow {
   app_resolve_venue_id: string | null;

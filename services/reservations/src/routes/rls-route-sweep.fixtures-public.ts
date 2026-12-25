@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import Stripe from "stripe";
+import { GUEST_AGENT_TOKEN_VERIFY_PATH } from "@mbe/types";
 import {
   ADMIN_HEADERS,
   asAdmin,
@@ -193,6 +194,26 @@ const publicFunnelFixtures: Record<string, RouteFixture> = {
         await asAdmin(ctx, {
           method: "GET",
           url: `/public/v1/venues/${UNKNOWN_SLUG}/availability?date=2026-10-01&partySize=2`,
+        }),
+        "unknown slug"
+      );
+    },
+  },
+  "GET /public/v1/venues/:slug/overflow-availability": {
+    kind: "ok",
+    run: async (ctx) => {
+      expectOk(
+        await asAdmin(ctx, {
+          method: "GET",
+          url: `/public/v1/venues/${ctx.venueA.slug}/overflow-availability?date=2026-10-01&partySize=2&preferredTime=19:00`,
+        }),
+        "get sister-venue overflow availability under the slug-resolved venue"
+      );
+
+      expectDenied(
+        await asAdmin(ctx, {
+          method: "GET",
+          url: `/public/v1/venues/${UNKNOWN_SLUG}/overflow-availability?date=2026-10-01&partySize=2&preferredTime=19:00`,
         }),
         "unknown slug"
       );
@@ -1224,6 +1245,66 @@ const tokenRouteFixtures: Record<string, RouteFixture> = {
       expect(denied.statusCode, `expected 404, got ${denied.statusCode}: ${denied.body}`).toBe(404);
     },
   },
+  "POST /public/manage/:token/agent-tokens": {
+    kind: "ok",
+    run: async (ctx) => {
+      const { generateManageToken } = await loadTokenHelpers();
+      const goneToken = generateManageToken("rls-sweep-no-such-reservation", "nobody@example.com");
+      const denied = await asAdmin(ctx, {
+        method: "POST",
+        url: `/public/manage/${goneToken}/agent-tokens`,
+        payload: { label: "RLS Sweep Agent", maxPartySize: 4, maxDepositCents: 0 },
+      });
+      expect(denied.statusCode, `expected 404, got ${denied.statusCode}: ${denied.body}`).toBe(404);
+    },
+  },
+  "GET /public/manage/:token/agent-tokens": {
+    kind: "ok",
+    run: async (ctx) => {
+      const { generateManageToken } = await loadTokenHelpers();
+      const goneToken = generateManageToken("rls-sweep-no-such-reservation", "nobody@example.com");
+      const denied = await asAdmin(ctx, {
+        method: "GET",
+        url: `/public/manage/${goneToken}/agent-tokens`,
+      });
+      expect(denied.statusCode, `expected 404, got ${denied.statusCode}: ${denied.body}`).toBe(404);
+    },
+  },
+  "DELETE /public/manage/:token/agent-tokens/:id": {
+    kind: "ok",
+    run: async (ctx) => {
+      const { generateManageToken } = await loadTokenHelpers();
+      const goneToken = generateManageToken("rls-sweep-no-such-reservation", "nobody@example.com");
+      const denied = await asAdmin(ctx, {
+        method: "DELETE",
+        url: `/public/manage/${goneToken}/agent-tokens/rls-sweep-no-such-token`,
+      });
+      expect(denied.statusCode, `expected 404, got ${denied.statusCode}: ${denied.body}`).toBe(404);
+    },
+  },
+  [`POST ${GUEST_AGENT_TOKEN_VERIFY_PATH}`]: {
+    kind: "ok",
+    run: async (ctx) => {
+      const saved = process.env.INTERNAL_SERVICE_TOKEN;
+      process.env.INTERNAL_SERVICE_TOKEN = "rls-sweep-internal-secret";
+      try {
+        const denied = await asAdmin(ctx, {
+          method: "POST",
+          url: GUEST_AGENT_TOKEN_VERIFY_PATH,
+          headers: {
+            "x-internal-service-token": "rls-sweep-internal-secret",
+            authorization: "Bearer mbe_gat_rls_sweep_missing_token",
+          },
+        });
+        expect(denied.statusCode, `expected 401, got ${denied.statusCode}: ${denied.body}`).toBe(
+          401
+        );
+      } finally {
+        if (saved === undefined) delete process.env.INTERNAL_SERVICE_TOKEN;
+        else process.env.INTERNAL_SERVICE_TOKEN = saved;
+      }
+    },
+  },
   "DELETE /public/v1/reservations/manage": {
     kind: "ok",
     run: async (ctx) => {
@@ -1322,6 +1403,45 @@ const tokenRouteFixtures: Record<string, RouteFixture> = {
         (JSON.parse(denied.body) as { code?: string }).code,
         "must carry the GUEST_NOT_FOUND extension"
       ).toBe("GUEST_NOT_FOUND");
+    },
+  },
+  // #13683: feedback token → resolveVenueId("reservation") → runWithVenueContext.
+  "GET /public/v1/feedback/:token": {
+    kind: "ok",
+    run: async (ctx) => {
+      const { generateFeedbackToken } = await import("../services/guest-feedback.js");
+      expectOk(
+        await asAdmin(ctx, {
+          method: "GET",
+          url: `/public/v1/feedback/${generateFeedbackToken(ctx.reservationA)}`,
+        }),
+        "feedback context under the resolved venue"
+      );
+
+      const denied = await asAdmin(ctx, {
+        method: "GET",
+        url: `/public/v1/feedback/${generateFeedbackToken("rls-sweep-no-such-reservation")}`,
+      });
+      expect(denied.statusCode, `expected 404, got ${denied.statusCode}: ${denied.body}`).toBe(404);
+    },
+  },
+  "POST /public/v1/feedback/:token": {
+    kind: "ok",
+    run: async (ctx) => {
+      const { generateFeedbackToken } = await import("../services/guest-feedback.js");
+      const res = await asAdmin(ctx, {
+        method: "POST",
+        url: `/public/v1/feedback/${generateFeedbackToken(ctx.reservationA)}`,
+        payload: { rating: 5 },
+      });
+      expect(res.statusCode, `expected 201, got ${res.statusCode}: ${res.body}`).toBe(201);
+
+      const denied = await asAdmin(ctx, {
+        method: "POST",
+        url: `/public/v1/feedback/${generateFeedbackToken("rls-sweep-no-such-reservation")}`,
+        payload: { rating: 5 },
+      });
+      expect(denied.statusCode, `expected 404, got ${denied.statusCode}: ${denied.body}`).toBe(404);
     },
   },
 };

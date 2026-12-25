@@ -4,6 +4,10 @@
     "gaps": ["schema"]
   },
   {
+    "key": "DELETE /api/gen/guest-mcp",
+    "gaps": ["schema", "auth"]
+  },
+  {
     "key": "DELETE /api/gen/mcp",
     "gaps": ["schema", "auth"]
   },
@@ -22,6 +26,10 @@
   {
     "key": "GET /api/gen/feedback/status",
     "gaps": ["schema"]
+  },
+  {
+    "key": "GET /api/gen/guest-mcp",
+    "gaps": ["schema", "auth"]
   },
   {
     "key": "GET /api/gen/mcp",
@@ -66,6 +74,10 @@
   {
     "key": "POST /api/gen/form-fill",
     "gaps": ["schema"]
+  },
+  {
+    "key": "POST /api/gen/guest-mcp",
+    "gaps": ["schema", "auth"]
   },
   {
     "key": "POST /api/gen/mcp",
