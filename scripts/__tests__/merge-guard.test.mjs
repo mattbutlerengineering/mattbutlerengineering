@@ -96,10 +96,10 @@ describe("evaluateMergeGuard", () => {
   });
 
   // #13857: a hold on a linked issue holds the PR too (/ship-pr, implement-queue).
-  const linked = (fetchIssueLabels) => {
+  const linked = (fetchIssueLabels, body = "Closes #42") => {
     const rollup = [{ name: "CI Gate", status: "COMPLETED", conclusion: "SUCCESS" }];
     const deps = view(rollup, ["tier:trivial"]);
-    const viewPr = () => ({ ...deps.viewPr(), body: "Closes #42" });
+    const viewPr = () => ({ ...deps.viewPr(), body });
     return evaluateMergeGuard("1", { ...deps, viewPr, fetchIssueLabels });
   };
 
@@ -107,6 +107,12 @@ describe("evaluateMergeGuard", () => {
     const d = await linked((n) => (n === 42 ? ["needs-review"] : []));
     expect(d.allow).toBe(false);
     expect(d.reason).toContain("#42");
+  });
+
+  // GitHub closes #42 here, so a comment marker in the body must not hide it.
+  it("still holds when an unclosed comment marker precedes the reference", async () => {
+    const d = await linked(() => ["needs-review"], "Skips `<!--` markers.\n\nCloses #42");
+    expect(d.allow).toBe(false);
   });
 
   it("allows when the closed issue is not held", async () => {

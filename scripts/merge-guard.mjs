@@ -32,7 +32,7 @@ import { fileURLToPath } from "node:url";
 import { evaluatePr, fetchHeadShaCheckRuns, isGraphqlBlocked } from "./ci-gate-status.mjs";
 import { isFastPathDiff, makePrReaders, NEEDS_REVIEW_LABEL } from "./fast-path-decision.mjs";
 import {
-  closingIssueNumbers,
+  holdCandidateNumbers,
   labelsOf,
   makeCiRootCauseReaders,
   readCiRootCause,
@@ -182,7 +182,7 @@ export async function evaluateMergeGuard(prNumber, deps, options = {}) {
   };
   const gated = decideMerge(input);
   if (!gated.allow) return gated;
-  const held = closingIssueNumbers(view.body).find((n) =>
+  const held = holdCandidateNumbers(view.body).find((n) =>
     labelsOf(n, deps).includes(NEEDS_REVIEW_LABEL)
   );
   if (held !== undefined) {
