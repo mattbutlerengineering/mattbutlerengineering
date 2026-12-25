@@ -124,6 +124,9 @@
       "inputs": ["dist/**", "package.json", "scripts/**"],
       "outputs": []
     },
+    "clean": {
+      "cache": false
+    },
     "test:visual": {
       "cache": false,
       "dependsOn": ["build"]
