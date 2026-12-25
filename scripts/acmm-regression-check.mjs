@@ -38,10 +38,12 @@ import { readFileSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fileRegressionIssueIfNew } from "./lib/ratchet.mjs";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import {
   SCANNABLE_IDS_BY_LEVEL,
   AGENT_INSTRUCTION_FILE_IDS,
 } from "../plugins/acmm/scripts/scannableIdsByLevel.js";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { MAX_LEVEL } from "../plugins/acmm/scripts/computeLevel.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));

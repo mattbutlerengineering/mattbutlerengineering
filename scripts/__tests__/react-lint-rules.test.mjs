@@ -7,6 +7,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import config from "../../packages/config/eslint/react.js";
 import { withTurboProbeLock } from "../lib/turbo-probe-lock.mjs";
 import { resolveWorkspaceBin } from "../lib/workspace-bin.mjs";

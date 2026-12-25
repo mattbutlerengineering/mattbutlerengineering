@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { buildPlan, selectDue } from "../../../scripts/ui-quality/ledger-audit.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));

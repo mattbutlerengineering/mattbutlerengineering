@@ -24,6 +24,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import {
   EDGE_REQUESTS_COLUMNS,
   EDGE_REQUESTS_DATASET,

@@ -8,6 +8,7 @@ import { describe, it, expect } from "vitest";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import topology from "../../infrastructure/worker/routes-config.json" with { type: "json" };
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");

@@ -6,6 +6,7 @@
 
 import { describe, it, expect } from "vitest";
 
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import depCruiserConfig from "../../.dependency-cruiser.cjs";
 
 const asList = (v) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);

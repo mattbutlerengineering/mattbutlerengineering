@@ -28,10 +28,12 @@
 import * as path from "path";
 import * as fs from "fs";
 import { fileURLToPath, pathToFileURL } from "url";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import {
   introspectComponents,
   type ComponentMetadata,
 } from "../../rialto/scripts/component-metadata.ts";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import type { CatalogMeta } from "../../rialto/src/components/catalog-meta.ts";
 
 const __filename = fileURLToPath(import.meta.url);

@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import prettier from "prettier";
 
 import { saveState, loadState, STATE_PATH } from "../state.js";
