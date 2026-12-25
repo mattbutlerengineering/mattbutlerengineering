@@ -133,12 +133,12 @@ fail=0
 
   # Opt-in (~5 min). The scripts suite always runs: its pin tests read the whole
   # repo, so turbo's affected filter cannot see them. The rest mirrors CI's
-  # `pnpm turbo test:coverage --concurrency=2`, narrowed to affected packages.
+  # `pnpm turbo run test:coverage --concurrency=2`, narrowed to affected packages.
   tests_pid=""
   if [[ " $* " == *" --include-tests "* ]]; then
     ( s1=0 s2=0
       pnpm --dir scripts test || s1=$?
-      pnpm turbo test:coverage --concurrency=2 --filter='...[origin/main]' --filter='!@mbe/scripts' || s2=$?
+      pnpm turbo run test:coverage --concurrency=2 --filter='...[origin/main]' --filter='!@mbe/scripts' || s2=$?
       exit $(( s1 || s2 )) ) 2>&1 | sed 's/^/[tests] /' &
     tests_pid=$!
   fi

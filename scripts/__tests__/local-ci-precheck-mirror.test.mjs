@@ -71,9 +71,9 @@ describe("local-ci-precheck covers repo-audit and tests", () => {
     expect(SKILL).toMatch(/wait \$audit_pid \|\| fail=1/);
   });
 
-  it("test job still runs turbo test:coverage, and the skill mirrors its command", () => {
-    expect(pnpmCommands("test").join("\n")).toContain("pnpm turbo test:coverage");
-    expect(SKILL).toContain("pnpm turbo test:coverage --concurrency=2");
+  it("test job still runs turbo run test:coverage, and the skill mirrors its command", () => {
+    expect(pnpmCommands("test").join("\n")).toContain("pnpm turbo run test:coverage");
+    expect(SKILL).toContain("pnpm turbo run test:coverage --concurrency=2");
   });
 
   it("always runs the scripts suite under --include-tests (turbo's affected filter cannot see repo-wide pins)", () => {

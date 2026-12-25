@@ -145,7 +145,7 @@ describe("ci.yml test legs", () => {
 
   it("keeps the --concurrency=2 cap and applies the leg filter", () => {
     const step = getStep(testJob, "Run tests with coverage");
-    expect(step.run).toMatch(/turbo test:coverage\s+--concurrency=2/);
+    expect(step.run).toMatch(/turbo run test:coverage\s+--concurrency=2/);
     expect(step.run).toContain("${{ matrix.filter }}");
   });
 

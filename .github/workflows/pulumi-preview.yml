@@ -81,6 +81,19 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Cache for Turbo
+        uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
+
+      # Read-only: ci.yml's prepare job is the only writer (ADR-079).
+      - name: Restore turbo local cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
+            ${{ runner.os }}-turbo-
+
       # The next two steps are byte-identical to `pulumi-up.yml`'s, and that is
       # load-bearing rather than tidy. `index.ts` reads `apps/gen/dist` and
       # `infrastructure/worker/dist/edge-router.js` straight off disk (:283,
@@ -92,8 +105,10 @@ jobs:
       # row is read as a finding, so carrier drift would be misread as a defect.
       # The workflow-shape test fails if the gen-build env var name sets or the
       # esbuild flags ever diverge between the two workflows.
+      # Same command as pulumi-up.yml: build inputs are complete (ADR-077), so
+      # turbo caches and replays @mbe/gen#build.
       - name: Build gen app (Pulumi uploads assets from dist/)
-        run: pnpm build --filter=@mbe/gen
+        run: pnpm build --filter @mbe/gen
         env:
           VITE_AUTH_AUTHORITY: ${{ secrets.VITE_AUTH_AUTHORITY || 'https://dev-ytbgmz5ls3wh4xdx.us.auth0.com' }}
           VITE_AUTH_CLIENT_ID: ${{ secrets.AUTH0_GEN_CLIENT_ID }}

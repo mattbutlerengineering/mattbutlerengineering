@@ -1,6 +1,17 @@
 {
-  "$schema": "https://turbo.build/schema.json",
+  "$schema": "https://turborepo.dev/schema.json",
   "cacheDir": ".turbo/cache",
+  "cacheMaxAge": "14d",
+  "cacheMaxSize": "2GB",
+  "futureFlags": {
+    "strictTaskEntrypointSelection": true,
+    "affectedUsingTaskInputs": true,
+    "filterUsingTasks": false,
+    "githubActionsRemoteBaseRefFallback": true,
+    "watchUsingTaskInputs": true,
+    "pruneIncludesGlobalFiles": true,
+    "errorsOnlyShowHash": true
+  },
   "remoteCache": {
     "enabled": true
   },
