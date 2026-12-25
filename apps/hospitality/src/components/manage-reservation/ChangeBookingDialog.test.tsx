@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
 import type { ManagedReservation, ManagedReservationVenue } from "@mbe/api-client";
 import { ChangeBookingDialog } from "./ChangeBookingDialog.js";
@@ -71,6 +71,17 @@ function setup(props: Partial<React.ComponentProps<typeof ChangeBookingDialog>> 
   return { onChanged, onClose };
 }
 
+async function settleMount() {
+  await waitFor(() => {
+    expect(mockGetPublicConfig).toHaveBeenCalled();
+    expect(mockGetClosedDates).toHaveBeenCalled();
+  });
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+}
+
 async function pickSlot() {
   fireEvent.click(screen.getByRole("button", { name: /find available times/i }));
   const option = await screen.findByText(/8:00/);
@@ -125,6 +136,7 @@ describe("ChangeBookingDialog", () => {
     it("marks the date closed in the dialog's calendar", async () => {
       await listClosedDate();
       fireEvent.click(screen.getByRole("button", { name: /see other dates/i }));
+      await settleMount();
 
       expect(day("2099-06-17").getAttribute("aria-disabled")).toBe("true");
       expect(day("2099-06-17").getAttribute("aria-label")).toMatch(/Private event/);
@@ -218,14 +230,16 @@ describe("ChangeBookingDialog", () => {
     });
   });
 
-  it("labels the dialog with a semantic heading", () => {
+  it("labels the dialog with a semantic heading", async () => {
     setup();
+    await settleMount();
     const titleId = screen.getByRole("dialog").getAttribute("aria-labelledby");
     const title = document.getElementById(titleId ?? "");
     expect(title?.tagName).toMatch(/^H[1-6]$/);
   });
-  it("opens prefilled with the current date and party size", () => {
+  it("opens prefilled with the current date and party size", async () => {
     setup();
+    await settleMount();
     expect(screen.getByRole("dialog")).toBeDefined();
     expect(screen.getByRole("gridcell", { selected: true }).getAttribute("data-date")).toBe(
       "2099-06-16"
@@ -233,8 +247,9 @@ describe("ChangeBookingDialog", () => {
     expect(screen.getByRole("button", { name: "4", pressed: true })).toBeDefined();
   });
 
-  it("limits party-size options by maxPartySizeChange", () => {
+  it("limits party-size options by maxPartySizeChange", async () => {
     setup();
+    await settleMount();
     expect(screen.queryByRole("button", { name: "7" })).toBeNull();
     expect(screen.getByRole("button", { name: "6" })).toBeDefined();
   });
@@ -244,8 +259,9 @@ describe("ChangeBookingDialog", () => {
   // decrease that is too large is refused exactly like an increase that is too large. The
   // dialog must block the low end too, or a guest picks an unreachable size, holds a slot,
   // and only learns it was invalid after confirming (#11643-adjacent gap).
-  it("disables party-size options below maxPartySizeChange's floor", () => {
+  it("disables party-size options below maxPartySizeChange's floor", async () => {
     setup();
+    await settleMount();
     expect(screen.getByRole("button", { name: "1" })).toHaveProperty("disabled", true);
     expect(screen.getByRole("button", { name: "2" })).toHaveProperty("disabled", false);
   });
@@ -253,11 +269,12 @@ describe("ChangeBookingDialog", () => {
   // The server treats an unset maxPartySizeChange as "no limit" on the change
   // (slot-rules.ts checkGuestModificationPolicy). The dialog must not invent a
   // cap of its own for a reservation already above the fresh-booking default of 8.
-  it("does not block changing a reservation above 8 when the venue sets no party-size-change cap", () => {
+  it("does not block changing a reservation above 8 when the venue sets no party-size-change cap", async () => {
     setup({
       venue: { ...venue, maxPartySizeChange: null },
       reservation: { ...reservation, partySize: 10 },
     });
+    await settleMount();
     expect(screen.getByRole("button", { name: /find available times/i })).not.toHaveProperty(
       "disabled",
       true

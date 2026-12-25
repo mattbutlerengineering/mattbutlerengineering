@@ -102,7 +102,7 @@ describe("useEditorProposal", () => {
 
     await user.click(screen.getByRole("button", { name: "Apply 1 change" }));
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("1 change applied"));
-    screen.getByRole("button", { name: "refetched" }).click();
+    await user.click(screen.getByRole("button", { name: "refetched" }));
 
     await waitFor(() => expect(screen.getByRole("button", { name: "T21" })).toHaveFocus());
   });

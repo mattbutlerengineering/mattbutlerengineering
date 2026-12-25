@@ -23,6 +23,7 @@ export {
   guestAgentTokenEndpoints,
   GuestAgentVerifyBodySchema,
   GUEST_AGENT_TOKEN_VERIFY_PATH,
+  GUEST_MCP_PATH,
   GUEST_AGENT_TOKEN_SERVICE_HEADER,
   type GuestAgentTokenListItem,
   type VerifiedGuestAgentToken,
@@ -50,6 +51,7 @@ export {
   GUEST_FEEDBACK_TAG_MAX,
 } from "./public-feedback.js";
 export type { GuestFeedbackSubmit, GuestFeedbackContext } from "./public-feedback.js";
+export { recoveryCaseEndpoints, RECOVERY_CASES_PREFIX } from "./recovery-cases.js";
 export { briefingEndpoints, BRIEFING_PATH } from "./briefing.js";
 export {
   reservationEventEndpoints,

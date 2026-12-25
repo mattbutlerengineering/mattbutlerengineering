@@ -15,6 +15,7 @@ import { localeRuntime } from "../i18n/runtime.js";
 const SESSION_LAPSE_COPY = getSessionLapseCopy(localeRuntime.i18n.t);
 import { useRecordCrumb } from "./availability/record-crumb.js";
 import { DashboardLayout, ROUTE_LABEL_KEYS } from "./DashboardLayout.js";
+import { launchChat } from "../hooks/useChatLaunch.js";
 import { PageHeader } from "./PageHeader.js";
 import { ChatPage } from "../pages/ChatPage.js";
 import React from "react";
@@ -105,6 +106,14 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   ChatPanel: (props: {
     onClose: () => void;
     open?: boolean;
+    mode?: "modal" | "docked";
+    onExpand?: () => void;
+    onAgentStateChange?: (state: {
+      status: "idle" | "working" | "awaitingApproval" | "error";
+      pendingCount: number;
+      hasUnread: boolean;
+    }) => void;
+    draftSeed?: { id: string; text: string };
     onUndo?: (actionId: string) => Promise<void>;
     resourceIcon?: (action: { toolName: string }) => React.ReactNode;
     headerIcon?: React.ReactNode;
@@ -116,6 +125,8 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     <div
       data-testid="chat-panel"
       data-open={String(props.open)}
+      data-mode={props.mode ?? ""}
+      data-draft-seed={props.draftSeed?.text ?? ""}
       data-has-undo={String(typeof props.onUndo === "function")}
       data-header-title={props.headerTitle ?? ""}
       data-welcome={props.welcome ? JSON.stringify(props.welcome) : ""}
@@ -124,9 +135,32 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     >
       <div data-testid="chat-header-icon">{props.headerIcon}</div>
       {props.resourceIcon?.({ toolName: "create_reservation" })}
+      {props.onExpand && <button onClick={props.onExpand}>Expand chat</button>}
+      {props.onAgentStateChange && (
+        <button
+          onClick={() =>
+            props.onAgentStateChange?.({
+              status: "awaitingApproval",
+              pendingCount: 2,
+              hasUnread: true,
+            })
+          }
+        >
+          Emit pending agent state
+        </button>
+      )}
       <button onClick={props.onClose}>Close chat</button>
       Chat Panel Content
     </div>
+  ),
+  StatusLED: ({ variant, pulse, label }: { variant?: string; pulse?: boolean; label?: string }) => (
+    <span
+      data-testid="status-led"
+      data-variant={variant ?? ""}
+      data-pulse={String(Boolean(pulse))}
+      role={label ? "img" : "presentation"}
+      aria-label={label}
+    />
   ),
   Kbd: ({ children }: { children?: React.ReactNode }) => <kbd>{children}</kbd>,
   Handshake: ({ "aria-label": ariaLabel }: { "aria-label": string }) => (
@@ -137,18 +171,37 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     onClick,
     isLoading,
     loadingText,
+    "aria-label": ariaLabel,
+    "aria-expanded": ariaExpanded,
+    "data-testid": testId,
   }: {
     children: React.ReactNode;
     onClick?: () => void;
     isLoading?: boolean;
     loadingText?: React.ReactNode;
+    "aria-label"?: string;
+    "aria-expanded"?: boolean;
+    "data-testid"?: string;
   }) => (
-    <button onClick={onClick} aria-busy={isLoading || undefined} disabled={isLoading}>
+    <button
+      onClick={onClick}
+      aria-busy={isLoading || undefined}
+      aria-label={ariaLabel}
+      aria-expanded={ariaExpanded}
+      data-testid={testId}
+      disabled={isLoading}
+    >
       {isLoading && loadingText ? loadingText : children}
     </button>
   ),
   Stack: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  Text: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
+  Text: ({
+    children,
+    "data-testid": testId,
+  }: {
+    children: React.ReactNode;
+    "data-testid"?: string;
+  }) => <span data-testid={testId}>{children}</span>,
   Heading: ({ children }: { children: React.ReactNode }) => <h2>{children}</h2>,
   useToast: () => ({ toast: vi.fn() }),
   useThemeState: () => ({
@@ -1048,5 +1101,128 @@ describe("ROUTE_LABEL_KEYS covers every static segment of every DashboardLayout 
         parent = segment;
       }
     }
+  });
+});
+
+describe("DashboardLayout docked sidecar, presence, Cmd+J, and launch handoff (#13633)", () => {
+  const mockDockedMedia = (matches: boolean) => {
+    vi.spyOn(window, "matchMedia").mockImplementation(
+      (query) =>
+        ({
+          matches: query === "(min-width: 1024px)" ? matches : false,
+          media: query,
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }) as MediaQueryList
+    );
+  };
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    mockDockedMedia(true);
+    vi.mocked(useAuth).mockReturnValue({
+      signIn: vi.fn(),
+      signOut: vi.fn(),
+      accessToken: "test-token",
+    } as unknown as ReturnType<typeof useAuth>);
+    vi.mocked(useAccessToken).mockReturnValue({
+      accessToken: "test-token",
+      refreshError: null,
+    });
+    vi.mocked(useVenueReadiness).mockReturnValue({
+      status: "operational",
+      completedSteps: ["onboarding", "operating-hours", "floor-plan"],
+      nextStep: null,
+      progress: 100,
+    });
+  });
+
+  const renderDockedLayout = (initialPath = "/timeline") => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={[initialPath]}>
+          <Routes>
+            <Route path="/" element={<DashboardLayout />}>
+              <Route path="timeline" element={<Link to="/guests">Go to guests</Link>} />
+              <Route path="guests" element={<div>Guests Content</div>} />
+              <Route path="chat" element={<ChatPage />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+  };
+
+  it("toggles docked ChatPanel via Cmd+J / Ctrl+J, persists open state, and expands to /chat", async () => {
+    const user = userEvent.setup();
+    renderDockedLayout("/timeline");
+
+    expect(screen.queryByTestId("chat-panel")).not.toBeInTheDocument();
+
+    await user.keyboard("{Control>}j{/Control}");
+    const panel = await screen.findByTestId("chat-panel");
+    expect(panel).toHaveAttribute("data-open", "true");
+    expect(panel).toHaveAttribute("data-mode", "docked");
+    expect(window.localStorage.getItem("hospitality-chat-open")).toBe("true");
+
+    await user.click(screen.getByRole("button", { name: "Expand chat" }));
+    expect(screen.getByRole("heading", { name: "Chat" })).toBeInTheDocument();
+    expect(window.localStorage.getItem("hospitality-chat-open")).toBe("false");
+  });
+
+  it("uses modal mode on viewports narrower than 1024px", async () => {
+    mockDockedMedia(false);
+    const user = userEvent.setup();
+    renderDockedLayout("/timeline");
+
+    await user.keyboard("{Control>}j{/Control}");
+    const panel = await screen.findByTestId("chat-panel");
+    expect(panel).toHaveAttribute("data-mode", "modal");
+  });
+
+  it("surfaces background pending approval counts on both sidebar and mobile chat trigger", async () => {
+    const user = userEvent.setup();
+    renderDockedLayout("/timeline");
+
+    await user.keyboard("{Control>}j{/Control}");
+    await user.click(screen.getByRole("button", { name: "Emit pending agent state" }));
+
+    expect(screen.getByTestId("chat-pending-badge")).toHaveTextContent("2");
+    expect(screen.getByTestId("mobile-chat-badge")).toHaveTextContent("2");
+    expect(screen.getByTestId("mobile-chat-trigger")).toHaveAttribute(
+      "aria-label",
+      "Open chat (2 pending approvals)"
+    );
+  });
+
+  it("opens chat pre-seeded from launchChat and reverts to live ContextChip on navigation", async () => {
+    const user = userEvent.setup();
+    renderDockedLayout("/timeline");
+
+    launchChat({
+      prompt: "We are 4 covers over cap. What should we adjust?",
+      contextLabel: "Before service · 4 covers over your pacing cap",
+      nudge: { signal: "overbooking", count: 4, serviceKey: "2026-12-25:v1" },
+    });
+
+    const panel = await screen.findByTestId("chat-panel");
+    expect(panel).toHaveAttribute("data-open", "true");
+    expect(panel).toHaveAttribute(
+      "data-draft-seed",
+      "We are 4 covers over cap. What should we adjust?"
+    );
+    expect(panel).toHaveAttribute(
+      "data-context-label",
+      "Before service · 4 covers over your pacing cap"
+    );
+
+    await user.click(screen.getByRole("link", { name: "Go to guests" }));
+    expect(screen.getByTestId("chat-panel")).toHaveAttribute("data-context-label", "Guests");
+    expect(screen.getByTestId("chat-panel")).toHaveAttribute("data-draft-seed", "");
   });
 });

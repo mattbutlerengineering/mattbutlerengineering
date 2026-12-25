@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import {
   TIME_WAITLIST_GUEST_NAME_MAX_LENGTH,
   TIME_WAITLIST_GUEST_PHONE_MAX_LENGTH,
@@ -105,7 +105,7 @@ describe("TimeWaitlistJoinView", () => {
     fireEvent.change(screen.getByTestId("input-phone"), { target: { value: "+15551234567" } });
     fireEvent.click(screen.getByText(/Join Waitlist/i));
 
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(onJoined).toHaveBeenCalled();
     });
     expect(mockApi.publicVenue.joinTimeWaitlist).toHaveBeenCalledWith(
@@ -132,14 +132,16 @@ describe("TimeWaitlistJoinView", () => {
 
     expect(mockApi.publicVenue.joinTimeWaitlist).toHaveBeenCalledTimes(1);
 
-    resolveJoin({
-      statusToken: "tok-1",
-      serviceDate: "2026-05-20",
-      requestedTime: "19:00",
-      partySize: 2,
-      status: "WAITING",
+    await act(async () => {
+      resolveJoin({
+        statusToken: "tok-1",
+        serviceDate: "2026-05-20",
+        requestedTime: "19:00",
+        partySize: 2,
+        status: "WAITING",
+      });
     });
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(onJoined).toHaveBeenCalledTimes(1);
     });
   });

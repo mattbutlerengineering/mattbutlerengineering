@@ -42,12 +42,13 @@ export const ReservationSourceSchema = z.enum([
   "staff",
 ]);
 
-/** Allowlisted booking sources accepted from unauthenticated public booking callers (#12879). */
+/** Allowlisted booking sources accepted from unauthenticated public booking callers (#12879, #13702). */
 export const PublicReservationSourceSchema = z.enum([
   "direct",
   "embed",
   "qr",
   "win_back",
+  "group_overflow",
   "post_visit",
 ]);
 

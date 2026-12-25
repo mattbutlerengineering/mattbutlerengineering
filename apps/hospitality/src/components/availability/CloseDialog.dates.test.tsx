@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, it, expect, vi } from "vitest";
-import { screen, within, fireEvent, waitFor } from "@testing-library/react";
+import { act, screen, within, fireEvent, waitFor } from "@testing-library/react";
 import type { AvailabilityBlock, AvailabilityConfigV2State, DateException } from "@mbe/types";
 
 const refresh = vi.hoisted(() => vi.fn());
@@ -291,6 +291,7 @@ describe("CloseDialog: wording and options (#7978)", () => {
     fireEvent.click(screen.getByRole("combobox", { name: "From" }));
     fireEvent.click(screen.getByRole("button", { name: /next month/i }));
     fireEvent.click(document.querySelector<HTMLElement>('[data-date="2027-01-20"]')!);
+    await pickerClosed();
     expect((screen.getByRole("combobox", { name: "From" }) as HTMLInputElement).value).toBe(
       "Jan 20, 2027"
     );
@@ -314,6 +315,7 @@ describe("CloseDialog: wording and options (#7978)", () => {
       fireEvent.click(screen.getByRole("button", { name: /next month/i }));
     }
     fireEvent.click(document.querySelector<HTMLElement>('[data-date="2027-04-20"]')!);
+    await pickerClosed();
     expect((screen.getByRole("combobox", { name: "From" }) as HTMLInputElement).value).toBe(
       "Apr 20, 2027"
     );
@@ -465,6 +467,7 @@ describe("CloseDialog: several dates (#7981)", () => {
     expect(within(dialog).getByText("Thu, Dec 24")).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("combobox", { name: "Add a date" }));
     fireEvent.click(await dayCell("2026-12-22"));
+    await pickerClosed();
     const picked = within(dialog).getByRole("list", { name: "Dates to close" });
     expect(
       within(picked)
@@ -644,14 +647,18 @@ describe("CloseDialog: deferred refocus after picking a date", () => {
     await renderDialog({ initialDate: "2026-12-15" });
     const dialog = screen.getByRole("dialog");
     const dateInput = within(dialog).getByRole("combobox", { name: "Date" });
-    dateInput.focus();
+    act(() => {
+      dateInput.focus();
+    });
     fireEvent.keyDown(dateInput, { key: "ArrowDown" });
     const cell = await waitFor(() => {
       const el = document.querySelector<HTMLElement>(`[data-date="${nextIsoDate}"]`);
       if (!el) throw new Error("no day cell");
       return el;
     });
-    cell.focus();
+    act(() => {
+      cell.focus();
+    });
 
     let queue: FrameRequestCallback[] = [];
     const rafSpy = vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
@@ -659,11 +666,13 @@ describe("CloseDialog: deferred refocus after picking a date", () => {
       return queue.length;
     });
     const flushWaves = (waves = 2) => {
-      for (let i = 0; i < waves; i++) {
-        const batch = queue;
-        queue = [];
-        for (const cb of batch) cb(performance.now());
-      }
+      act(() => {
+        for (let i = 0; i < waves; i++) {
+          const batch = queue;
+          queue = [];
+          for (const cb of batch) cb(performance.now());
+        }
+      });
     };
 
     fireEvent.click(cell);
@@ -679,24 +688,30 @@ describe("CloseDialog: deferred refocus after picking a date", () => {
   it("does not steal focus back to Date once focus moved to End date (optional)", async () => {
     const ctx = await pickDateWithQueuedRaf("2026-12-16");
     try {
-      ctx.endInput.focus();
+      act(() => {
+        ctx.endInput.focus();
+      });
       expect(ctx.endInput).toHaveFocus();
       ctx.flushWaves(2);
       expect(ctx.endInput).toHaveFocus();
     } finally {
       ctx.restore();
     }
+    await waitFor(() => expect(document.querySelector('[data-date="2026-12-16"]')).toBeNull());
   });
 
   it("restores focus to Date when focus fell to document.body after picking", async () => {
     const ctx = await pickDateWithQueuedRaf("2026-12-16");
     try {
-      (document.activeElement as HTMLElement | null)?.blur();
+      act(() => {
+        (document.activeElement as HTMLElement | null)?.blur();
+      });
       expect(document.body).toHaveFocus();
       ctx.flushWaves(2);
       expect(ctx.dateInput).toHaveFocus();
     } finally {
       ctx.restore();
     }
+    await waitFor(() => expect(document.querySelector('[data-date="2026-12-16"]')).toBeNull());
   });
 });

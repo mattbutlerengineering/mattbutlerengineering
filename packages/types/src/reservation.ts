@@ -61,8 +61,8 @@ export const RESERVATION_SOURCES = [
 export type ReservationSource = (typeof RESERVATION_SOURCES)[number];
 
 /**
- * Client-suppliable public booking sources (#12879). Excludes `"staff"` and
- * `"event_proposal"`, as well as `"regulars_club"` and `"waitlist_backfill"`
+ * Client-suppliable public booking sources (#12879, #13702). Excludes `"staff"`
+ * and `"event_proposal"`, as well as `"regulars_club"` and `"waitlist_backfill"`
  * which are derived from verified member/waitlist tokens rather than untrusted `?src=`.
  */
 export const PUBLIC_RESERVATION_SOURCES = [
@@ -70,6 +70,7 @@ export const PUBLIC_RESERVATION_SOURCES = [
   "embed",
   "qr",
   "win_back",
+  "group_overflow",
   "post_visit",
 ] as const;
 

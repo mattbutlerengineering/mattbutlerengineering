@@ -11,6 +11,7 @@ import {
   renderSitemap,
 } from "../generate-sitemap.mjs";
 import { FAMILIES } from "../regen-manifest.mjs";
+import { withTurboProbeLock } from "../lib/turbo-probe-lock.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -59,20 +60,22 @@ describe("renderSitemap", () => {
 
 describe("committed sitemap", () => {
   it("matches the generator output", () => {
-    expect(readFileSync(resolve(ROOT, SITEMAP_PATH), "utf8")).toBe(
-      buildSitemap(createRepoIo(ROOT))
-    );
+    const { actual, expected } = withTurboProbeLock(() => ({
+      actual: readFileSync(resolve(ROOT, SITEMAP_PATH), "utf8"),
+      expected: buildSitemap(createRepoIo(ROOT)),
+    }));
+    expect(actual).toBe(expected);
   });
 
   it("includes marketing routes that were previously missing", () => {
-    const xml = readFileSync(resolve(ROOT, SITEMAP_PATH), "utf8");
+    const xml = withTurboProbeLock(() => readFileSync(resolve(ROOT, SITEMAP_PATH), "utf8"));
     for (const p of ["/status", "/acmm", "/ai-health"]) {
       expect(xml).toContain(`<loc>https://mattbutlerengineering.com${p}</loc>`);
     }
   });
 
   it("lists every shipped story from the committed snapshot", () => {
-    const xml = readFileSync(resolve(ROOT, SITEMAP_PATH), "utf8");
+    const xml = withTurboProbeLock(() => readFileSync(resolve(ROOT, SITEMAP_PATH), "utf8"));
     const snapshot = JSON.parse(readFileSync(resolve(ROOT, SHIPPED_FEATURES_PATH), "utf8"));
     expect(snapshot.features.length).toBeGreaterThan(0);
     for (const f of snapshot.features) {

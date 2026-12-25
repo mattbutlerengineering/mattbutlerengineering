@@ -159,6 +159,7 @@ model Venue {
   guestAgentTokens          GuestAgentToken[]
   guestAgentAudits          GuestAgentAudit[]
   guestFeedback             GuestFeedback[]
+  recoveryCases             RecoveryCase[]
   eventRequests             EventRequest[]
   eventProposals            EventProposal[]
   timeWaitlistEntries       TimeWaitlistEntry[]
@@ -390,6 +391,7 @@ model Reservation {
   deposit            Deposit?
   events             ReservationEvent[]
   feedback           GuestFeedback?
+  recoveryCases      RecoveryCase[]
   invites            ReservationInvite[]
   timeUpgradeAuthorizations ReservationTimeUpgradeAuthorization[]
   timeUpgradeNotifications  ReservationTimeUpgradeNotification[]
@@ -829,10 +831,50 @@ model GuestFeedback {
   rating        Int
   tags          String[]
   comment       String?
-  submittedAt   DateTime    @default(now()) @map("submitted_at")
+  submittedAt   DateTime      @default(now()) @map("submitted_at")
+  recoveryCase  RecoveryCase?
 
   @@index([venueId, submittedAt])
   @@map("guest_feedback")
+}
+
+enum RecoveryCaseStatus {
+  OPEN
+  DRAFTED
+  RESOLVED
+  DISMISSED
+}
+
+enum RecoveryCaseSource {
+  FEEDBACK
+  MANUAL
+}
+
+/// Remedy Desk recovery case (#13685). Auto-created when a GuestFeedback has
+/// rating <= 3, or manually created by staff from a pasted complaint. Captures a
+/// deterministic night-of evidence snapshot at creation time. Venue-scoped with
+/// ENABLE + FORCE RLS (ADR-026).
+model RecoveryCase {
+  id               String             @id @default(cuid())
+  venueId          String             @map("venue_id")
+  venue            Venue              @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  status           RecoveryCaseStatus @default(OPEN)
+  source           RecoveryCaseSource
+  reservationId    String?            @map("reservation_id")
+  reservation      Reservation?       @relation(fields: [reservationId], references: [id], onDelete: SetNull)
+  feedbackId       String?            @unique @map("feedback_id")
+  feedback         GuestFeedback?     @relation(fields: [feedbackId], references: [id], onDelete: SetNull)
+  summary          String
+  evidenceSnapshot Json               @map("evidence_snapshot")
+  resolutionNote   String?            @map("resolution_note")
+  resolvedBySub    String?            @map("resolved_by_sub")
+  resolvedAt       DateTime?          @map("resolved_at")
+  createdAt        DateTime           @default(now()) @map("created_at")
+  updatedAt        DateTime           @updatedAt @map("updated_at")
+
+  @@index([venueId, status, createdAt])
+  @@index([reservationId])
+  @@map("recovery_cases")
 }
 
 // ── Venue availability (ADR-030) ────────────────────────────────────────────

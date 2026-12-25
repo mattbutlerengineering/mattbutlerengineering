@@ -40,7 +40,14 @@ describe("ReservationSourceSchema (#12879)", () => {
   });
 
   it("restricts PublicReservationSourceSchema and public routes to non-privileged channels", () => {
-    expect(PUBLIC_RESERVATION_SOURCES).toEqual(["direct", "embed", "qr", "win_back", "post_visit"]);
+    expect(PUBLIC_RESERVATION_SOURCES).toEqual([
+      "direct",
+      "embed",
+      "qr",
+      "win_back",
+      "group_overflow",
+      "post_visit",
+    ]);
     for (const source of PUBLIC_RESERVATION_SOURCES) {
       expect(PublicReservationSourceSchema.parse(source)).toBe(source);
     }

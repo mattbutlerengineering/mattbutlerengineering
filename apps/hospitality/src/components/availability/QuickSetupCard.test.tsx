@@ -96,12 +96,13 @@ describe("QuickSetupCard", () => {
     expect(screen.getByLabelText("Service name")).toHaveFocus();
   });
 
-  it("flags a last seating after close", () => {
+  it("flags a last seating after close", async () => {
     const { onSave } = renderCard();
     bistroWeek();
     // Dinner closes 10:00 PM; pick a later last seating.
     fireEvent.click(screen.getByLabelText("Last seating"));
     fireEvent.click(screen.getByRole("option", { name: "10:30 PM" }));
+    await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Save and open bookings" }));
     expect(onSave).not.toHaveBeenCalled();
     expect(screen.getByText("Last seating must be before closing.")).toBeInTheDocument();

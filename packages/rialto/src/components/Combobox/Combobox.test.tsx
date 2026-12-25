@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Profiler } from "react";
 import { describe, it, expect, vi, beforeAll } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 import { Combobox } from "./Combobox";
@@ -85,7 +85,9 @@ describe("Combobox — rendering & ARIA", () => {
 describe("Combobox — opening & filtering", () => {
   it("opens the listbox on focus", async () => {
     render(<Combobox label="Fruit" options={options} />);
-    screen.getByRole("combobox").focus();
+    act(() => {
+      screen.getByRole("combobox").focus();
+    });
     await waitFor(() => expect(screen.getByRole("listbox")).toBeInTheDocument());
     expect(screen.getByRole("combobox")).toHaveAttribute("aria-expanded", "true");
   });
@@ -93,7 +95,9 @@ describe("Combobox — opening & filtering", () => {
   it("opens on ArrowDown when closed", async () => {
     render(<Combobox label="Fruit" options={options} />);
     const input = screen.getByRole("combobox");
-    input.focus();
+    act(() => {
+      input.focus();
+    });
     await user.keyboard("{Escape}");
     await user.keyboard("{ArrowDown}");
     expect(screen.getByRole("listbox")).toBeInTheDocument();
@@ -172,7 +176,9 @@ describe("Combobox — single select", () => {
     const onChange = vi.fn();
     render(<Combobox label="Fruit" options={options} onChange={onChange} />);
     const input = screen.getByRole("combobox");
-    input.focus();
+    act(() => {
+      input.focus();
+    });
     await user.keyboard("{ArrowDown}{Enter}");
     expect(onChange).toHaveBeenCalledWith("apple");
   });
@@ -180,7 +186,9 @@ describe("Combobox — single select", () => {
   it("keyboard: ArrowDown/ArrowUp moves the active option", async () => {
     render(<Combobox label="Fruit" options={options} />);
     const input = screen.getByRole("combobox");
-    input.focus();
+    act(() => {
+      input.focus();
+    });
     await user.keyboard("{ArrowDown}{ArrowDown}");
     expect(input).toHaveAttribute("aria-activedescendant", expect.stringContaining("option-1"));
     await user.keyboard("{ArrowUp}");
@@ -190,7 +198,9 @@ describe("Combobox — single select", () => {
   it("keyboard: Escape closes the listbox", async () => {
     render(<Combobox label="Fruit" options={options} />);
     const input = screen.getByRole("combobox");
-    input.focus();
+    act(() => {
+      input.focus();
+    });
     await waitFor(() => expect(screen.getByRole("listbox")).toBeInTheDocument());
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
@@ -204,7 +214,9 @@ describe("Combobox — single select", () => {
       </>
     );
     const input = screen.getByRole("combobox");
-    input.focus();
+    act(() => {
+      input.focus();
+    });
     await waitFor(() => expect(screen.getByRole("listbox")).toBeInTheDocument());
     await user.keyboard("{Tab}");
     await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
@@ -215,7 +227,9 @@ describe("Combobox — single select", () => {
   it("keyboard: Home/End jump to the first/last option", async () => {
     render(<Combobox label="Fruit" options={options} />);
     const input = screen.getByRole("combobox");
-    input.focus();
+    act(() => {
+      input.focus();
+    });
     await waitFor(() => expect(screen.getByRole("listbox")).toBeInTheDocument());
     await user.keyboard("{End}");
     expect(input).toHaveAttribute("aria-activedescendant", expect.stringContaining("option-3"));
@@ -226,7 +240,9 @@ describe("Combobox — single select", () => {
   it("skips disabled options during keyboard navigation", async () => {
     render(<Combobox label="Fruit" options={withDisabled} />);
     const input = screen.getByRole("combobox");
-    input.focus();
+    act(() => {
+      input.focus();
+    });
     // index 0 (Apple) → skip disabled index 1 (Apricot) → index 2 (Banana)
     await user.keyboard("{ArrowDown}{ArrowDown}");
     expect(input).toHaveAttribute("aria-activedescendant", expect.stringContaining("option-2"));
@@ -247,7 +263,9 @@ describe("Combobox — single select", () => {
         <button>outside</button>
       </div>
     );
-    screen.getByRole("combobox").focus();
+    act(() => {
+      screen.getByRole("combobox").focus();
+    });
     await waitFor(() => expect(screen.getByRole("listbox")).toBeInTheDocument());
     await user.click(screen.getByText("outside"));
     await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
@@ -349,7 +367,9 @@ describe("Combobox — uncommitted text", () => {
         <button type="button">Next</button>
       </>
     );
-    screen.getByRole("combobox").focus();
+    act(() => {
+      screen.getByRole("combobox").focus();
+    });
     await user.tab();
     expect(onInputChange).toHaveBeenCalledWith("Banana");
   });
@@ -435,7 +455,9 @@ describe("Combobox — multi select", () => {
         onValuesChange={onValuesChange}
       />
     );
-    screen.getByRole("combobox").focus();
+    act(() => {
+      screen.getByRole("combobox").focus();
+    });
     await user.keyboard("{Backspace}");
     expect(onValuesChange).toHaveBeenCalledWith(["apple"]);
   });
@@ -451,14 +473,18 @@ describe("Combobox — multi select", () => {
 describe("Combobox — async loading & empty states", () => {
   it("shows the loading text while loading", async () => {
     render(<Combobox label="Fruit" options={[]} loading loadingText="Fetching…" />);
-    screen.getByRole("combobox").focus();
+    act(() => {
+      screen.getByRole("combobox").focus();
+    });
     const listbox = await screen.findByRole("listbox");
     expect(within(listbox).getByText("Fetching…")).toBeInTheDocument();
   });
 
   it("announces loading via the live region", async () => {
     render(<Combobox label="Fruit" options={[]} loading loadingText="Fetching…" />);
-    screen.getByRole("combobox").focus();
+    act(() => {
+      screen.getByRole("combobox").focus();
+    });
     const status = screen.getByRole("status");
     await waitFor(() => expect(status).toHaveTextContent("Fetching…"));
   });
@@ -472,7 +498,9 @@ describe("Combobox — async loading & empty states", () => {
 
   it("announces the result count via the live region", async () => {
     render(<Combobox label="Fruit" options={options} />);
-    screen.getByRole("combobox").focus();
+    act(() => {
+      screen.getByRole("combobox").focus();
+    });
     const status = screen.getByRole("status");
     await waitFor(() => expect(status).toHaveTextContent("4 results available"));
   });
@@ -528,7 +556,9 @@ describe("Combobox — accessibility (axe)", () => {
 
   it("has no violations when open with options", async () => {
     const { container } = render(<Combobox label="Fruit" options={options} />);
-    screen.getByRole("combobox").focus();
+    act(() => {
+      screen.getByRole("combobox").focus();
+    });
     await waitFor(() => expect(screen.getByRole("listbox")).toBeInTheDocument());
     expect(await axe(container)).toHaveNoViolations();
   });
@@ -542,7 +572,9 @@ describe("Combobox — accessibility (axe)", () => {
 
   it("has no violations while loading", async () => {
     const { container } = render(<Combobox label="Fruit" options={[]} loading />);
-    screen.getByRole("combobox").focus();
+    act(() => {
+      screen.getByRole("combobox").focus();
+    });
     await waitFor(() => expect(screen.getByRole("listbox")).toBeInTheDocument());
     expect(await axe(container)).toHaveNoViolations();
   });
@@ -568,7 +600,9 @@ describe("Combobox — IME (#11584)", () => {
     const onChange = vi.fn();
     render(<Combobox label="Fruit" options={options} onChange={onChange} />);
     const input = screen.getByRole("combobox");
-    input.focus();
+    act(() => {
+      input.focus();
+    });
     await user.keyboard("{ArrowDown}");
     fireEvent.keyDown(input, { key: "Enter", isComposing: true });
     expect(onChange).not.toHaveBeenCalled();
@@ -590,7 +624,9 @@ describe("Combobox — touch floor and popup naming", () => {
   it("names both the combobox and listbox popup via aria-label when label is omitted", async () => {
     const { container } = render(<Combobox aria-label="Filter guests" options={options} />);
     const input = screen.getByRole("combobox", { name: "Filter guests" });
-    input.focus();
+    act(() => {
+      input.focus();
+    });
     const listbox = await screen.findByRole("listbox", { name: "Filter guests" });
     expect(listbox).toBeInTheDocument();
     expect(
@@ -600,7 +636,9 @@ describe("Combobox — touch floor and popup naming", () => {
 
   it("falls back to placeholder for the listbox popup name when label and aria-label are omitted", async () => {
     render(<Combobox placeholder="Search guests" options={options} />);
-    screen.getByRole("combobox").focus();
+    act(() => {
+      screen.getByRole("combobox").focus();
+    });
     expect(await screen.findByRole("listbox", { name: "Search guests" })).toBeInTheDocument();
   });
 });

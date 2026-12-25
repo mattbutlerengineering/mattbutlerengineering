@@ -624,11 +624,15 @@ describe("SignIn — invalid submit focus", () => {
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "secret" } });
 
     const submit = submitButton();
-    submit.focus();
+    act(() => {
+      submit.focus();
+    });
     fireEvent.click(submit);
     expect(screen.getByLabelText("Email address")).toHaveFocus();
 
-    submit.focus();
+    act(() => {
+      submit.focus();
+    });
     fireEvent.click(submit);
     expect(screen.getByLabelText("Email address")).toHaveFocus();
   });

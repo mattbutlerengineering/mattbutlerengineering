@@ -227,6 +227,8 @@ describe("BookingWidget", () => {
       getTimeSlots: vi.fn(),
       // Public slug-scoped route — what the widget calls for slots.
       getPublicAvailability: vi.fn().mockResolvedValue({ data: [] }),
+      // Public sister-venue overflow route (#13701, #13702).
+      getOverflowAvailability: vi.fn().mockResolvedValue({ siblings: [] }),
       // Public table map — off by default unless a test turns Choose Your Table on.
       getPublicTableMap: vi.fn().mockResolvedValue({ enabled: false, tables: [] }),
       // Public closed-dates listing — read once on mount for the calendar.
@@ -277,6 +279,7 @@ describe("BookingWidget", () => {
       currency: "usd",
     });
     mockApi.availability.getClosedDates.mockResolvedValue([]);
+    mockApi.availability.getOverflowAvailability.mockResolvedValue({ siblings: [] });
     vi.mocked(usePublicApiClient).mockReturnValue(
       mockApi as unknown as ReturnType<typeof usePublicApiClient>
     );
@@ -459,7 +462,7 @@ describe("BookingWidget", () => {
     const renderMember = () =>
       render(<BookingWidget venueId="v1" venueSlug="the-oak-table" memberToken="tok" />);
 
-    it("hands the member link to the public client, so every call carries it", () => {
+    it("hands the member link to the public client, so every call carries it", async () => {
       mockApi.venues.getPublicConfig.mockResolvedValue(venueConfig);
       mockApi.publicVenue.memberStatus.mockResolvedValue({ member: true, leadDays: 7 });
       renderMember();
@@ -467,6 +470,10 @@ describe("BookingWidget", () => {
       expect(usePublicApiClient).toHaveBeenCalledWith(
         expect.objectContaining({ memberToken: "tok" })
       );
+      await waitFor(() => expect(mockApi.publicVenue.memberStatus).toHaveBeenCalled());
+      await act(async () => {
+        await Promise.resolve();
+      });
     });
 
     it("tells a member how many days early they book and opens those dates", async () => {
@@ -1048,7 +1055,7 @@ describe("BookingWidget", () => {
       expect(screen.getByText(/Call \(555\) 123-4567/)).toBeDefined();
     });
 
-    it("shows the not-configured state instead of an empty picker", () => {
+    it("shows the not-configured state instead of an empty picker", async () => {
       render(
         <BookingWidget
           venueId="v1"
@@ -1060,6 +1067,9 @@ describe("BookingWidget", () => {
       expect(screen.getByText("Not taking online bookings yet")).toBeDefined();
       expect(screen.getByText(/Call \(555\) 987-6543/)).toBeDefined();
       expect(screen.queryByText("Find Available Times")).toBeNull();
+      await act(async () => {
+        await Promise.resolve();
+      });
     });
 
     it("a closure at confirm releases the hold and offers other times inline", async () => {
@@ -1283,9 +1293,12 @@ describe("BookingWidget", () => {
       fireEvent.click(await screen.findByText(/6:00 PM/i));
     }
 
-    it("leaves focus alone on first render", () => {
+    it("leaves focus alone on first render", async () => {
       renderWidget();
       expect(document.body).toHaveFocus();
+      await act(async () => {
+        await Promise.resolve();
+      });
     });
 
     it("moves focus to the time step's heading after Find Available Times", async () => {

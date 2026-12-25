@@ -18,7 +18,7 @@
     "repo-audit": "node scripts/run-repo-audit.mjs",
     "check:prettier": "node scripts/check-prettier.mjs",
     "check:boundaries": "depcruise apps services packages tools infrastructure/worker plugins scripts infrastructure/pulumi tests --config .dependency-cruiser.cjs",
-    "check:knip": "knip",
+    "check:knip": "knip --treat-config-hints-as-errors",
     "check:circular-deps": "node scripts/check-circular-deps.js",
     "check:dep-versions": "node scripts/check-dep-versions.js",
     "check:service-bindings": "node scripts/check-service-bindings.js",

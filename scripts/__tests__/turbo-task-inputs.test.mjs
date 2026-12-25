@@ -809,9 +809,14 @@ describe("global dependency inputs ignore paths packages/config writes at runtim
     expect(runtimeOutputs.configCoverageSiblingSurvived).toBe(true);
   });
 
-  it("still resolves packages/config's own tracked source into the global hash", () => {
-    const files = readAllTaskInputsSnapshot().globalFiles;
-    expect(files).toContain("packages/config/package.json");
+  it("scopes packages/config out of globalFiles and into consuming task inputs (ADR-077)", () => {
+    const snap = readAllTaskInputsSnapshot();
+    expect(snap.globalFiles.filter((p) => p.startsWith("packages/config/"))).toEqual([]);
+    expect(snap.byTaskId["@mbe/types#lint"]).toContain("../config/eslint/base.js");
+    expect(snap.byTaskId["@mbe/types#build"]).toContain("../config/typescript/base.json");
+    expect(snap.byTaskId["@mbe/types#typecheck"]).toContain("../config/typescript/base.json");
+    expect(snap.byTaskId["@mbe/types#test"]).toContain("../config/vitest/base.js");
+    expect(snap.byTaskId["@mbe/types#test:coverage"]).toContain("../config/vitest/base.js");
   });
 });
 
@@ -980,7 +985,7 @@ describe("package-level typecheck inputs extend the root list", () => {
     encoding: "utf8",
   })
     .split("\0")
-    .filter((f) => f && f !== "turbo.json")
+    .filter((f) => f && f !== "turbo.json" && existsSync(join(ROOT, f)))
     .map((f) => [f, JSON.parse(readFileSync(join(ROOT, f), "utf8")).tasks?.typecheck?.inputs])
     .filter(([, inputs]) => inputs !== undefined);
 

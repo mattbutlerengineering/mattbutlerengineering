@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { TypographyPage } from "./TypographyPage.js";
 import { TYPOGRAPHY_GROUPS, TYPOGRAPHY_TOKEN_NAMES } from "./token-catalog.js";
 
@@ -40,6 +40,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanup();
   vi.restoreAllMocks();
   document.documentElement.removeAttribute("data-theme");
 });

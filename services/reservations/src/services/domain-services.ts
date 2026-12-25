@@ -27,6 +27,7 @@ import { accessTokenService } from "./access-token.js";
 import { accessTokenAuditService } from "./access-token-audit.js";
 import { guestAgentTokenService } from "./guest-agent-token.js";
 import { guestFeedbackService } from "./guest-feedback.js";
+import { recoveryCaseService } from "./recovery-case.js";
 import { eventRequestService } from "./event-request.js";
 import { eventProposalService } from "./eventProposal.js";
 
@@ -88,6 +89,7 @@ export interface DomainServices {
   accessTokenAuditService: typeof accessTokenAuditService;
   guestAgentTokenService: typeof guestAgentTokenService;
   guestFeedbackService: typeof guestFeedbackService;
+  recoveryCaseService: typeof recoveryCaseService;
   eventRequestService: typeof eventRequestService;
   eventProposalService: typeof eventProposalService;
 }
@@ -132,6 +134,7 @@ export const defaultDomainServices: Omit<DomainServices, BuiltInApp> = {
   accessTokenAuditService,
   guestAgentTokenService,
   guestFeedbackService,
+  recoveryCaseService,
   eventRequestService,
   eventProposalService,
 };

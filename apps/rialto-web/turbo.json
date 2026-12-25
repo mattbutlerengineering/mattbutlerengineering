@@ -17,16 +17,17 @@
     "test": {
       "inputs": [
         "$TURBO_EXTENDS$",
-        "!**/*.md",
+        "!e2e/**/*.spec.ts",
+        "!e2e/a11y.test.ts",
         "$TURBO_ROOT$/scripts/ui-quality/derive-path.*",
         "$TURBO_ROOT$/apps/marketing/public/sitemap.xml"
       ]
     },
     "test:coverage": {
       "inputs": [
-        "$TURBO_DEFAULT$",
-        "!e2e/screenshots/**",
-        "!**/*.md",
+        "$TURBO_EXTENDS$",
+        "!e2e/**/*.spec.ts",
+        "!e2e/a11y.test.ts",
         "$TURBO_ROOT$/scripts/ui-quality/derive-path.*",
         "$TURBO_ROOT$/apps/marketing/public/sitemap.xml"
       ]
