@@ -105,6 +105,21 @@ describe("OpenHandoffsBanner (#12606, #12857, #12942)", () => {
     });
   });
 
+  it.each([
+    ["claim", mockClaim],
+    ["resolve", mockResolve],
+  ])("says so when %s fails", async (action, mutation) => {
+    mockList.mockResolvedValue([HANDOFF]);
+    mutation.mockRejectedValue(new Error("boom"));
+    renderBanner();
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: new RegExp(action, "i") }, { timeout: 5000 })
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/update the handoff/i);
+  });
+
   it("never displays raw auth0 ids stored in legacy toLabel", async () => {
     mockList.mockResolvedValue([{ ...HANDOFF, toLabel: "auth0|legacy-123 (host)" }]);
     renderBanner();
@@ -145,6 +160,16 @@ describe("OpenHandoffsIndicator (#12942)", () => {
       expect(await screen.findByText("Chat Page")).toBeInTheDocument();
     }
   );
+
+  it("says so when a claim from the indicator fails", async () => {
+    mockList.mockResolvedValue([HANDOFF]);
+    mockClaim.mockRejectedValue(new Error("boom"));
+    renderIndicator("/host");
+
+    fireEvent.click(await screen.findByRole("button", { name: /claim/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/update the handoff/i);
+  });
 
   it("does not duplicate on /chat where OpenHandoffsBanner already mounts", async () => {
     mockList.mockResolvedValue([HANDOFF]);

@@ -21,6 +21,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPT_ROOT = path.resolve(here, "..");
 
 interface ExportEntry {
+  "mbe-source"?: string;
   types?: string;
   import?: string;
   default?: string;
@@ -50,26 +51,34 @@ export function buildExportsMap(
   const exportsMap: ExportsMap = {};
 
   // Root barrel — preserved for back-compat.
+  // "mbe-source" leads every entry so dependency-cruiser (which activates
+  // that custom condition) resolves workspace imports to tracked source files
+  // without a prior `pnpm build`; Node, Vite, and TypeScript ignore it.
   exportsMap["."] = {
+    "mbe-source": "./src/lib-entry.ts",
     types: "./dist/lib/lib-entry.d.ts",
     import: "./dist/lib/rialto.js",
   };
 
   // Pre-existing named subpaths.
   exportsMap["./motion"] = {
+    "mbe-source": "./src/tokens/motion.ts",
     types: "./dist/lib/tokens/motion.d.ts",
     import: "./dist/lib/motion.js",
   };
   exportsMap["./providers"] = {
+    "mbe-source": "./src/providers/index.ts",
     types: "./dist/lib/providers/index.d.ts",
     import: "./dist/lib/providers/index.js",
   };
   exportsMap["./hooks"] = {
+    "mbe-source": "./src/hooks/index.ts",
     types: "./dist/lib/hooks/index.d.ts",
     import: "./dist/lib/hooks/index.js",
   };
   for (const tag of RIALTO_LOCALE_TAGS) {
     exportsMap[`./locales/${tag}`] = {
+      "mbe-source": `./src/i18n/locales/${tag}.ts`,
       types: `./dist/lib/i18n/locales/${tag}.d.ts`,
       import: `./dist/lib/i18n/locales/${tag}.js`,
     };
@@ -93,6 +102,7 @@ export function buildExportsMap(
     componentEntries.push([
       `./${subpath}`,
       {
+        "mbe-source": `./src/components/${subpath}/index.ts`,
         types: `./dist/lib/components/${subpath}/index.d.ts`,
         import: `./dist/lib/components/${subpath}/index.js`,
       },
@@ -107,10 +117,14 @@ export function buildExportsMap(
 
   // Static, non-component subpaths.
   exportsMap["./styles"] = {
+    "mbe-source": "./src/styles-entry.css",
     types: "./dist/lib/styles.d.ts",
     default: "./dist/lib/styles.css",
   };
-  exportsMap["./manifest"] = "./dist/manifest.json";
+  exportsMap["./manifest"] = {
+    "mbe-source": "./registry.json",
+    default: "./dist/manifest.json",
+  };
 
   return exportsMap;
 }

@@ -223,22 +223,46 @@ export function pacingRefusal(
   coverCap?: number,
   servicePacing?: { covers: number; windowMinutes: number }
 ): PacingRefusal | null {
+  const activeEntries: { startTime: Date; partySize: number }[] = [
+    ...reservations,
+    ...holds.filter((h) => h.expiresAt > now),
+  ];
   const refuses = (
     scope: PacingRefusal["scope"],
     cap: number,
     windowMinutes: number
   ): PacingRefusal | null => {
-    const windowEnd = new Date(startTime.getTime() + windowMinutes * MS_PER_MINUTE);
-    const inWindow = (s: { startTime: Date }) =>
-      s.startTime >= startTime && s.startTime < windowEnd;
-    const reservationCovers = reservations
-      .filter(inWindow)
-      .reduce((sum, r) => sum + r.partySize, 0);
-    const holdCovers = holds
-      .filter((h) => h.expiresAt > now && inWindow(h))
-      .reduce((sum, h) => sum + h.partySize, 0);
-    const covers = reservationCovers + holdCovers;
-    return covers + partySize <= cap ? null : { scope, limit: cap, windowMinutes, covers };
+    const startMs = startTime.getTime();
+    const windowMs = windowMinutes * MS_PER_MINUTE;
+    const nearby = activeEntries.filter((entry) => {
+      const entryMs = entry.startTime.getTime();
+      return entryMs > startMs - windowMs && entryMs < startMs + windowMs;
+    });
+    // True sliding window: every window [winStart, winStart + windowMs) that contains
+    // `startTime` must stay within `cap`. Checking `startTime` plus every distinct booking
+    // start inside (startTime - windowMs, startTime] covers all maximal windows.
+    const candidateStarts = new Set<number>([startMs]);
+    for (const entry of nearby) {
+      const entryMs = entry.startTime.getTime();
+      if (entryMs > startMs - windowMs && entryMs <= startMs) {
+        candidateStarts.add(entryMs);
+      }
+    }
+    let maxCovers = 0;
+    for (const winStart of candidateStarts) {
+      const winEnd = winStart + windowMs;
+      let covers = 0;
+      for (const entry of nearby) {
+        const entryMs = entry.startTime.getTime();
+        if (entryMs >= winStart && entryMs < winEnd) {
+          covers += entry.partySize;
+        }
+      }
+      if (covers > maxCovers) maxCovers = covers;
+    }
+    return maxCovers + partySize <= cap
+      ? null
+      : { scope, limit: cap, windowMinutes, covers: maxCovers };
   };
 
   const rule = settings?.pacingRules?.[0];
@@ -256,6 +280,97 @@ export function checkPacingForSlot(...args: Parameters<typeof pacingRefusal>): b
   return pacingRefusal(...args) === null;
 }
 
+export interface TableSelectionOptions {
+  /** Table IDs participating in active TableCombinations; softly preserved so single parties don't break large-party combos. */
+  combinationMemberTableIds?: ReadonlySet<string>;
+  /** Minimum usable turn duration in minutes; gaps strictly between 15 and this value are penalized as unbookable orphan gaps (default 75). */
+  minUsableTurnMinutes?: number;
+}
+
+const DEFAULT_MIN_USABLE_TURN_MINUTES = 75;
+const TIGHT_PACK_GAP_MINUTES = 15;
+const TIGHT_PACK_BONUS = 20;
+const ORPHAN_GAP_PENALTY = 25;
+const COMBO_PRESERVATION_PENALTY = 15;
+
+/**
+ * Pure Tetris gap-packing & combination-preserving table score (higher is better).
+ *
+ * Balances:
+ * 1. Base fit & priority (`priority * 10 - capacity * 10`)
+ * 2. Temporal Tetris gap-packing (rewards 0-15 min tight abutment, penalizes unbookable
+ *    orphan slivers strictly between 15 min and `minUsableTurnMinutes`)
+ * 3. Combination preservation (softly prefers standalone tables over active combo members)
+ */
+export function scoreTableForSlot<T extends TableCandidate>(
+  table: T,
+  startTime: Date,
+  endTime: Date,
+  reservations: readonly ReservationSlim[],
+  holds: readonly HoldSlim[],
+  now: Date,
+  buffer?: ConflictBuffer,
+  options?: TableSelectionOptions
+): number {
+  const minUsableTurnMinutes = options?.minUsableTurnMinutes ?? DEFAULT_MIN_USABLE_TURN_MINUTES;
+  const startMs = startTime.getTime();
+  const endMs = endTime.getTime();
+
+  let nearestPrevEndMs = -Infinity;
+  let nearestNextStartMs = Infinity;
+
+  const inspect = (entry: {
+    tableId: string;
+    occupiedTableIds?: readonly string[];
+    startTime: Date;
+    endTime: Date;
+  }) => {
+    if (!occupiesTable(entry, table.id)) return;
+    const entryStartMs = entry.startTime.getTime();
+    const entryEndMs = entry.endTime.getTime();
+    if (entryEndMs <= startMs) {
+      const prevBufferMs = buffer ? buffer.forExisting(entry.startTime) * MS_PER_MINUTE : 0;
+      const effectiveEndMs = entryEndMs + prevBufferMs;
+      if (effectiveEndMs > nearestPrevEndMs) nearestPrevEndMs = effectiveEndMs;
+    } else if (entryStartMs >= endMs) {
+      const newBufferMs = buffer ? buffer.forNew * MS_PER_MINUTE : 0;
+      const effectiveStartMs = entryStartMs - newBufferMs;
+      if (effectiveStartMs < nearestNextStartMs) nearestNextStartMs = effectiveStartMs;
+    }
+  };
+
+  for (const r of reservations) inspect(r);
+  for (const h of holds) {
+    if (h.expiresAt > now) inspect(h);
+  }
+
+  let score = table.priority * 10 - table.capacity * 10;
+
+  if (nearestPrevEndMs !== -Infinity) {
+    const prevGapMin = (startMs - nearestPrevEndMs) / MS_PER_MINUTE;
+    if (prevGapMin >= 0 && prevGapMin <= TIGHT_PACK_GAP_MINUTES) {
+      score += TIGHT_PACK_BONUS;
+    } else if (prevGapMin > TIGHT_PACK_GAP_MINUTES && prevGapMin < minUsableTurnMinutes) {
+      score -= ORPHAN_GAP_PENALTY;
+    }
+  }
+
+  if (nearestNextStartMs !== Infinity) {
+    const nextGapMin = (nearestNextStartMs - endMs) / MS_PER_MINUTE;
+    if (nextGapMin >= 0 && nextGapMin <= TIGHT_PACK_GAP_MINUTES) {
+      score += TIGHT_PACK_BONUS;
+    } else if (nextGapMin > TIGHT_PACK_GAP_MINUTES && nextGapMin < minUsableTurnMinutes) {
+      score -= ORPHAN_GAP_PENALTY;
+    }
+  }
+
+  if (options?.combinationMemberTableIds?.has(table.id)) {
+    score -= COMBO_PRESERVATION_PENALTY;
+  }
+
+  return score;
+}
+
 export function selectBestTable<T extends TableCandidate>(
   candidates: readonly T[],
   startTime: Date,
@@ -263,11 +378,20 @@ export function selectBestTable<T extends TableCandidate>(
   reservations: readonly ReservationSlim[],
   holds: readonly HoldSlim[],
   now: Date,
-  buffer?: ConflictBuffer
+  buffer?: ConflictBuffer,
+  options?: TableSelectionOptions
 ): T | null {
-  return (
-    candidates.find(
-      (table) => !checkTableConflict(table.id, startTime, endTime, reservations, holds, now, buffer)
-    ) ?? null
+  const conflictFree = candidates.filter(
+    (table) => !checkTableConflict(table.id, startTime, endTime, reservations, holds, now, buffer)
   );
+  if (conflictFree.length === 0) return null;
+
+  // Operator priority, then fit, stay dominant: candidates arrive in that order, and the
+  // gap/combination score only chooses among tables equal to the first on both.
+  const first = conflictFree[0]!;
+  const score = (table: T) =>
+    scoreTableForSlot(table, startTime, endTime, reservations, holds, now, buffer, options);
+  return conflictFree
+    .filter((t) => t.priority === first.priority && t.capacity === first.capacity)
+    .reduce((best, candidate) => (score(candidate) > score(best) ? candidate : best), first);
 }

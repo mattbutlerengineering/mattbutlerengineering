@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Badge, Button, Drawer, Input, Text } from "@mattbutlerengineering/rialto";
+import {
+  Alert,
+  Badge,
+  Button,
+  Drawer,
+  Input,
+  Text,
+  useMotionPreset,
+} from "@mattbutlerengineering/rialto";
 import type { PublicGuestBotResponse, PublicGuestBotSlotChip } from "@mbe/types";
 import styles from "./GuestConciergeSheet.module.css";
 
@@ -40,14 +48,33 @@ export function GuestConciergeSheet({
   defaultPartySize,
 }: GuestConciergeSheetProps) {
   const { t, i18n } = useTranslation();
+  const motionPreset = useMotionPreset();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const submittingRef = useRef(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const wasLoadingRef = useRef(false);
 
   useEffect(() => () => abortRef.current?.abort(), []);
+
+  useEffect(() => {
+    if (wasLoadingRef.current && !loading && open) {
+      inputRef.current?.focus();
+    }
+    wasLoadingRef.current = loading;
+  }, [loading, open]);
+
+  useEffect(() => {
+    if (!open || turns.length === 0) return;
+    bottomRef.current?.scrollIntoView?.({
+      block: "end",
+      behavior: motionPreset.reduced ? "auto" : "smooth",
+    });
+  }, [open, turns.length, loading, motionPreset.reduced]);
 
   const readRateLimitDetail = async (response: Response): Promise<string | null> => {
     if (response.status !== 429) return null;
@@ -146,12 +173,13 @@ export function GuestConciergeSheet({
         <form className={styles.composer} onSubmit={(e) => void handleSubmit(e)}>
           <div className={styles.inputWrap}>
             <Input
+              ref={inputRef}
               aria-label={t("guestBot.placeholder")}
               placeholder={t("guestBot.placeholder")}
               value={input}
               maxLength={500}
               onChange={(event) => setInput(event.target.value)}
-              disabled={loading}
+              readOnly={loading}
             />
           </div>
           <Button type="submit" variant="primary" disabled={loading || !input.trim()}>
@@ -220,6 +248,7 @@ export function GuestConciergeSheet({
             {error}
           </Alert>
         ) : null}
+        <div ref={bottomRef} />
       </div>
     </Drawer>
   );

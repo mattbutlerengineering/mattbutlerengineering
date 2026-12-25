@@ -1,8 +1,9 @@
 import { useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Badge, Button, Heading, Text } from "@mattbutlerengineering/rialto";
+import { Alert, Badge, Button, Heading, Text } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../../contexts/VenueContext.js";
+import { describeApiError } from "../../lib/describe-api-error.js";
 import {
   buildTeamHandoffRecipients,
   isOpaqueAuthSubject,
@@ -41,6 +42,7 @@ export function OpenHandoffsBanner() {
   const { data: team } = useVenueTeam({ venueId: selectedVenueId });
   const claim = useClaimChatHandoff();
   const resolve = useResolveChatHandoff();
+  const mutationError = claim.error ?? resolve.error;
 
   if (!selectedVenueId || handoffs.length === 0) return null;
 
@@ -56,6 +58,11 @@ export function OpenHandoffsBanner() {
       <Heading id="open-handoffs-heading" level={3}>
         {t("chat.handoff.queueTitle", { count: handoffs.length })}
       </Heading>
+      {mutationError && (
+        <Alert variant="error" title={t("alertTitle.handoffUpdateFailed")}>
+          {describeApiError(mutationError, t).detail}
+        </Alert>
+      )}
       <ul className={styles.list}>
         {handoffs.map((handoff) => (
           <li key={handoff.id} className={styles.card}>
@@ -145,6 +152,11 @@ export function OpenHandoffsIndicator() {
           {t("chat.handoff.indicatorDetail", { recipient, detail })}
         </Text>
       </div>
+      {claim.error && (
+        <Alert variant="error" title={t("alertTitle.handoffUpdateFailed")}>
+          {describeApiError(claim.error, t).detail}
+        </Alert>
+      )}
       <div className={styles.indicatorActions}>
         {top.status === "open" && (
           <Button

@@ -15,6 +15,9 @@ const TABLES_NOT_FOUND = "One or more tables were not found in this venue";
 const DUPLICATE_NAME = "A table combination with this name already exists";
 const TOO_FEW_TABLES = "At least two distinct tables are required";
 const INVALID_SEATS = "minSeats must be at least 1 and no greater than maxSeats";
+const HAS_UPCOMING_BOOKINGS =
+  "Cannot modify or delete a table combination with upcoming reservations or active holds. " +
+  "Cancel those reservations, or wait a few minutes for holds to expire, then try again.";
 
 function mapWriteError(error: TableCombinationWriteError) {
   switch (error) {
@@ -40,6 +43,11 @@ function mapWriteError(error: TableCombinationWriteError) {
       };
     case "duplicate_name":
       return { status: 409 as const, body: createProblemDetails(409, "Conflict", DUPLICATE_NAME) };
+    case "has_upcoming_bookings":
+      return {
+        status: 409 as const,
+        body: createProblemDetails(409, "Conflict", HAS_UPCOMING_BOOKINGS),
+      };
   }
 }
 
@@ -90,7 +98,11 @@ export const tableCombinationRoutes: FastifyPluginAsync = async (fastify) => {
     docs: { summary: "Delete a joinable table combination" },
     preValidation: requireAuth,
     handler: venueScoped({ venue: "query" }, async (request, reply, { venueId }) => {
-      if (!(await tableCombinationService.delete(venueId, request.params.combinationId))) {
+      const result = await tableCombinationService.delete(venueId, request.params.combinationId);
+      if (!result.ok) {
+        if (result.error === "has_upcoming_bookings") {
+          return reply.code(409).send(createProblemDetails(409, "Conflict", HAS_UPCOMING_BOOKINGS));
+        }
         return reply.code(404).send(createProblemDetails(404, "Not Found", COMBINATION_NOT_FOUND));
       }
       return reply.code(204).send();

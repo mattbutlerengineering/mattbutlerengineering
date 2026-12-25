@@ -2377,6 +2377,41 @@ describe("useBookingFlow", () => {
       expect(result.current.data.selectedSlot).toEqual(targetSlot);
     });
 
+    it.each([
+      ["the venueTimezone prop", "America/New_York"],
+      ["the fetched venue config", undefined],
+    ])(
+      "matches a prefilled wall time against instant slots in the venue zone from %s",
+      async (_source, venueTimezone) => {
+        const fakeApi = makeFakeApi();
+        // 19:00 UTC is 14:00 in New York; 00:00 UTC the next day is 19:00 there.
+        const utcLookalike: TimeSlot = { time: "2026-12-25T19:00:00Z", available: true };
+        const venueSevenPm: TimeSlot = { time: "2026-12-26T00:00:00Z", available: true };
+        fakeApi.availability.getPublicAvailability.mockResolvedValue({
+          data: [utcLookalike, venueSevenPm],
+        });
+
+        type Prefill = { key: string; date: string; partySize: number; timeSlot?: string };
+        const { result, rerender } = renderHook(
+          ({ prefill }: { prefill: Prefill | null }) =>
+            useBookingFlow({
+              api: fakeApi as unknown as BookingWidgetApiClient,
+              venueSlug: DEFAULT_SLUG,
+              venueTimezone,
+              prefill,
+            }),
+          { initialProps: { prefill: null as Prefill | null } }
+        );
+        await waitFor(() => expect(result.current.data.venueConfig).toBeTruthy());
+
+        rerender({
+          prefill: { key: "tz", date: "2026-12-25", partySize: 2, timeSlot: "19:00" },
+        });
+
+        await waitFor(() => expect(result.current.data.selectedSlot).toEqual(venueSevenPm));
+      }
+    );
+
     it("does not overwrite a claimed backfill hold", async () => {
       const fakeApi = makeFakeApi();
       const claimHold: ReservationHold = {

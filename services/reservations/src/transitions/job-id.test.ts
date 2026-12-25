@@ -35,4 +35,12 @@ describe("custom BullMQ job ids", () => {
       validate(JOB_TYPES.POST_VISIT_FEEDBACK, postVisitFeedbackJobId("res-123"))
     ).not.toThrow();
   });
+
+  it.each([JOB_TYPES.WAITLIST_EXPIRY, JOB_TYPES.TIME_WAITLIST_EXPIRY, JOB_TYPES.SLOT_ALERT_EXPIRY])(
+    "expiry jobId for %s passes BullMQ validation",
+    (jobType) => {
+      expect(() => validate(jobType, `${jobType}_entry-123`)).not.toThrow();
+      expect(() => validate(jobType, `${jobType}:entry-123`)).toThrow(/cannot contain :/);
+    }
+  );
 });

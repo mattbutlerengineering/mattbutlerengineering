@@ -9,6 +9,7 @@ import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
 import { decrementHoldCount } from "../middleware/public-rate-limit.js";
 import { getManageTokenConfig } from "../config/manage-token.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
+import { verifiedMember } from "./public-member.js";
 import { guestActor } from "../services/reservation-events.js";
 import { sendPublicBookingRefusal } from "./booking-refusal.js";
 import { resolveOriginHost } from "../config/host-brand.js";
@@ -153,6 +154,7 @@ export const publicReservationRoutes: FastifyPluginAsync = async (fastify) => {
           guestEmail: guestEmail ?? null,
           guestPhone: guestPhone ?? null,
         });
+        const member = await verifiedMember(request, venueId);
         const result = await fastify.transitions.confirmHold(
           {
             venueId,
@@ -168,6 +170,7 @@ export const publicReservationRoutes: FastifyPluginAsync = async (fastify) => {
               guestId: link.ok ? (link.guestId ?? undefined) : undefined,
             },
             actor: guestActor(link.ok ? link.guestId : null),
+            memberEmail: member?.email,
             // Captured from the request so later guest emails brand by it (#7892).
             originHost: resolveOriginHost(request.headers.origin),
             // The widget's language, so later notices speak it; unsupported reads as en-US.

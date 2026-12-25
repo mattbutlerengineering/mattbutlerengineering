@@ -2187,6 +2187,7 @@
     "loading": "Loading menu...",
     "soldOut": "Sold out",
     "viewMenu": "View menu",
+    "bookTable": "Book a table",
     "menusHeading": "Menus"
   },
   "manageReservation": {
@@ -6462,6 +6463,8 @@
     }
   },
   "alertTitle": {
+    "nudgeUpdateFailed": "Couldn't update the nudge",
+    "handoffUpdateFailed": "Couldn't update the handoff",
     "saveFailed": "Couldn't save",
     "tokenCopyFailed": "Couldn't copy the token",
     "tokenUpdateFailed": "Couldn't update the token",
@@ -6650,6 +6653,7 @@
     "cancel": "Cancel",
     "pausedStatus": "Online booking paused for {{minutes}} min.",
     "tableCleanedStatus": "Table {{table}} marked ready.",
+    "tableOccupied": "Table {{table}} is occupied. When the party leaves, open it on Host stand, choose Mark dirty, then run this again.",
     "tableNotFound": "Table {{table}} wasn't found. Check Floor plans or type its exact name or number.",
     "tableAmbiguous": "More than one table matches {{table}}. Type its exact name or number, or check Floor plans.",
     "item86Status": "Marked {{item}} sold out.",

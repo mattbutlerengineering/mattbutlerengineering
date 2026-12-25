@@ -196,7 +196,7 @@ export function ReservationSheet({
           >
             {t("timeline.sheet.edit")}
           </Button>
-          {reservation.status !== "CANCELLED" && (
+          {(reservation.status === "PENDING" || reservation.status === "CONFIRMED") && (
             <Button
               variant="ghost"
               onClick={(event) => onCancel(event.currentTarget)}
