@@ -76,6 +76,19 @@ export interface GuestSegment {
 }
 
 /**
+ * Safe sibling-venue summary exposed ONLY when both
+ * `VenueGroup.settings.crossVenueRecognitionEnabled === true` AND an unrevoked
+ * `VenueGroupGuestConsent` row exists (#13703).
+ *
+ * Strictly limited to Regulars Club badge and dietary restrictions — never
+ * `staffNotes`, visit histories, or contact details from sister venues.
+ */
+export interface SiblingGroupRecognition {
+  regularsClub: boolean;
+  dietaryRestrictions: string[];
+}
+
+/**
  * Response shape for `GET /public/v1/venues/:slug/guests/recognize` (unauthenticated booking widget).
  *
  * Intentionally omits `lastVisit` — the booking widget UI never reads it (only
@@ -88,4 +101,5 @@ export interface GuestRecognition {
   firstName: string | null;
   visitCount: number;
   hasPreferences: boolean;
+  siblingRecognition?: SiblingGroupRecognition | null;
 }

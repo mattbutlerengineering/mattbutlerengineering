@@ -29,6 +29,7 @@ type UnscopedReason =
   | "the scoping wrapper itself"
   | "scheduled job queue cross-venue claim"
   | "scheduled job cancel by key"
+  | "venue-group sibling recognition lookup"
   | "venue-group overflow sibling lookup";
 
 // Every site below assumes `app_reservations` via `assumeAppRole` and reads
@@ -44,6 +45,8 @@ const UNSCOPED_TRANSACTIONS: Readonly<Record<string, UnscopedReason>> = {
   "services/venue-scoped-prisma.ts:get": "the scoping wrapper itself",
   "services/postgres-job-worker.ts:claimBatch": "scheduled job queue cross-venue claim",
   "services/postgres-job-scheduler.ts:cancelWithoutVenueContext": "scheduled job cancel by key",
+  "services/group-guest-consent.ts:lookupSiblingGroupRecognition":
+    "venue-group sibling recognition lookup",
   "services/group-overflow.ts:listOverflowSiblings": "venue-group overflow sibling lookup",
 };
 

@@ -24,10 +24,12 @@ const PRODUCTION_ROUTES = [
   "/slot-alerts/manage",
   "/i/:token",
   "/p/:token",
+  "/feedback/:token",
   "/callback",
   "/onboarding",
   "/timeline",
   "/dashboard",
+  "/group",
   "/reservations",
   "/guests",
   "/host",
@@ -184,6 +186,7 @@ describe("edge router hospitality status", () => {
       "/hospitality/admin",
       "/hospitality/availability/floor-plans",
       "/hospitality/i/invite-token",
+      "/hospitality/feedback/feedback-token",
       "/hospitality/v/casa-rosa",
     ]) {
       const res = await get(`${ORIGIN}${path}`, envWith(html("<html>SPA</html>")));
@@ -196,7 +199,13 @@ describe("edge router hospitality status", () => {
     expect(unknown.status).toBe(404);
     expect(await unknown.text()).toContain("SPA");
 
-    for (const path of ["/", "/timeline", "/book/casa-rosa", "/reservations/manage"]) {
+    for (const path of [
+      "/",
+      "/timeline",
+      "/book/casa-rosa",
+      "/reservations/manage",
+      "/feedback/feedback-token",
+    ]) {
       const res = await get(`${EAT_SHEET}${path}`, envWith(html("<html>SPA</html>")));
       expect(res.status, path).toBe(200);
     }

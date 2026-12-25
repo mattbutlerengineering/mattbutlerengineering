@@ -68,7 +68,6 @@ Build-time env vars (set in CI and `.env`):
 - **P0:** Timeline unusable on mobile (grid + sidebar = no room)
 - **P0:** Cross-page data divergence (no SSE on ReservationsPage)
 - **P1:** Multi-venue filtering inconsistent (some pages have it, some don't)
-- **P1:** Guest edit flow disabled
 
 ## E2E Testing Example
 

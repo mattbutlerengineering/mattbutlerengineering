@@ -56,6 +56,11 @@ const TimelinePage = lazy(() =>
   import("./pages/TimelinePage.js").then((m) => ({ default: m.TimelinePage }))
 );
 const HomePage = lazy(() => import("./pages/HomePage.js").then((m) => ({ default: m.HomePage })));
+const GroupCommandCenterPage = lazy(() =>
+  import("./pages/GroupCommandCenterPage.js").then((m) => ({
+    default: m.GroupCommandCenterPage,
+  }))
+);
 const ReservationsPage = lazy(() =>
   import("./pages/ReservationsPage.js").then((m) => ({
     default: m.ReservationsPage,
@@ -186,6 +191,9 @@ const ProposalPage = lazy(() =>
 );
 const InvitePage = lazy(() =>
   import("./pages/InvitePage.js").then((m) => ({ default: m.InvitePage }))
+);
+const PublicFeedbackPage = lazy(() =>
+  import("./pages/PublicFeedbackPage.js").then((m) => ({ default: m.PublicFeedbackPage }))
 );
 const ChatPage = lazy(() => import("./pages/ChatPage.js").then((m) => ({ default: m.ChatPage })));
 const BriefingPage = lazy(() =>
@@ -328,6 +336,17 @@ const router = createBrowserRouter(
       ),
     },
     {
+      path: "feedback/:token",
+      errorElement: <RouteErrorPage />,
+      element: (
+        <GuestSurface>
+          <Suspense fallback={<LoadingPage />}>
+            <PublicFeedbackPage />
+          </Suspense>
+        </GuestSurface>
+      ),
+    },
+    {
       element: <App />,
       errorElement: <RouteErrorPage />,
       children: [
@@ -380,6 +399,14 @@ const router = createBrowserRouter(
               element: (
                 <Suspense fallback={<LoadingPage />}>
                   <HomePage />
+                </Suspense>
+              ),
+            },
+            {
+              path: "group",
+              element: (
+                <Suspense fallback={<LoadingPage />}>
+                  <GroupCommandCenterPage />
                 </Suspense>
               ),
             },

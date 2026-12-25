@@ -1089,3 +1089,64 @@ describe("ReservationsClient time-upgrade authorization (manage token)", () => {
     expect(result).toEqual(withdrawn);
   });
 });
+
+describe("ReservationsClient public post-visit feedback (#13684)", () => {
+  beforeEach(() => {
+    mockFetch.mockReset();
+  });
+
+  it("getPublicFeedback GETs /public/v1/feedback/:token and unwraps data", async () => {
+    const context = {
+      venueName: "The Oak Table",
+      venueSlug: "the-oak-table",
+      visitDate: "2026-12-20",
+      submitted: false,
+    };
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: context }));
+
+    const result = await makeClient().getPublicFeedback("res_1.exp/sig");
+
+    const [url, options] = mockFetch.mock.calls[0]!;
+    expect(new URL(url as string).pathname).toBe("/public/v1/feedback/res_1.exp%2Fsig");
+    expect(options?.method).toBe("GET");
+    expect(result).toEqual(context);
+  });
+
+  it("submitPublicFeedback POSTs rating, tags, and comment and returns submitted: true", async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: { submitted: true } }, 201));
+
+    const result = await makeClient().submitPublicFeedback("res_1.exp.sig", {
+      rating: 5,
+      tags: ["food", "service"],
+      comment: "Wonderful evening!",
+    });
+
+    const [url, options] = mockFetch.mock.calls[0]!;
+    expect(new URL(url as string).pathname).toBe("/public/v1/feedback/res_1.exp.sig");
+    expect(options?.method).toBe("POST");
+    expect(JSON.parse(options?.body as string)).toEqual({
+      rating: 5,
+      tags: ["food", "service"],
+      comment: "Wonderful evening!",
+    });
+    expect(result).toEqual({ submitted: true });
+  });
+
+  it("surfaces 409 already submitted as ApiClientError", async () => {
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse(
+        {
+          type: "about:blank",
+          title: "Already Submitted",
+          status: 409,
+          detail: "Feedback was already submitted for this visit.",
+        },
+        409
+      )
+    );
+
+    await expect(
+      makeClient().submitPublicFeedback("res_1.exp.sig", { rating: 4 })
+    ).rejects.toMatchObject({ statusCode: 409 });
+  });
+});

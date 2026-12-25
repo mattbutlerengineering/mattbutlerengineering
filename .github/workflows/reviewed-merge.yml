@@ -26,6 +26,8 @@ permissions:
   checks: read
   # merge-guard reads the `CI Gate` commit status (a StatusContext) via the rollup.
   statuses: read
+  # merge-guard reads the labels of issues a PR closes (ADR-082).
+  issues: read
 
 # GitHub cancels the PENDING run of a concurrency group when a newer run
 # queues, even with `cancel-in-progress: false` (82% of runs cancelled, #10192),

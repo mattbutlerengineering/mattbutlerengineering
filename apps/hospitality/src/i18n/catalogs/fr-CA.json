@@ -679,6 +679,7 @@
       "help": "Aide",
       "admin": "Administration",
       "dashboard": "Tableau de bord",
+      "group": "Tous les établissements",
       "hours": "Disponibilité",
       "menus": "Menus",
       "availability": "Disponibilité",
@@ -2429,6 +2430,18 @@
     "failed": "Nous n'avons pas pu créer votre lien d'invitation. Veuillez réessayer.",
     "summary": "{{confirmed}} sur {{total}} confirmés"
   },
+  "groupRecognition": {
+    "heading": "Reconnaissance entre établissements sœurs",
+    "statusActive": "Activée",
+    "hint": "Partagez uniquement votre statut au Club des Habitués et vos restrictions alimentaires avec les autres établissements de {{group}}.",
+    "privacyNote": "Les notes du personnel, votre historique de visites et vos coordonnées restent privés dans chaque établissement. Vous pouvez désactiver cette option en tout temps.",
+    "enable": "Activer la reconnaissance",
+    "revoke": "Désactiver la reconnaissance",
+    "enabledNotice": "Reconnaissance activée dans les établissements sœurs.",
+    "revokedNotice": "Reconnaissance désactivée. Les établissements sœurs ne peuvent plus consulter votre statut.",
+    "failedTitle": "Préférence non enregistrée",
+    "failed": "Nous n'avons pas pu mettre à jour votre préférence de reconnaissance. Veuillez réessayer."
+  },
   "proposalPage": {
     "documentTitle": "Votre proposition d'événement — Hospitality",
     "venueDocumentTitle": "Votre proposition d'événement de {{venue}}",
@@ -2499,6 +2512,49 @@
     "notFoundHeading": "Invitation introuvable",
     "notFoundDescription": "Vérifiez le lien que vous avez reçu ou demandez à la personne qui vous a invité de vous le renvoyer."
   },
+  "publicFeedback": {
+    "documentTitle": "Partagez votre visite — Hospitalité",
+    "venueDocumentTitle": "Votre visite chez {{venue}}",
+    "loading": "Chargement du formulaire d'avis...",
+    "visitDate": "Visite du {{date}}",
+    "ratingHeading": "Comment s'est passée votre visite ?",
+    "ratingOption_one": "{{count}} étoile",
+    "ratingOption_many": "{{count}} d'étoiles",
+    "ratingOption_other": "{{count}} étoiles",
+    "ratingRequired": "Choisissez une note de 1 à 5 avant d'envoyer.",
+    "tagsHeading": "Qu'est-ce qui a retenu votre attention ?",
+    "tags": {
+      "food": "Nourriture",
+      "service": "Accueil et service",
+      "atmosphere": "Ambiance",
+      "value": "Rapport qualité-prix",
+      "pacing": "Rythme",
+      "drinks": "Boissons"
+    },
+    "commentLabel": "Message pour l'équipe",
+    "commentPlaceholder": "Dites-nous ce qui a rendu votre visite mémorable ou ce que nous pouvons améliorer.",
+    "commentHint": "Partagé uniquement avec l'équipe de l'établissement.",
+    "commentTooLong": "Limitez votre message à {{max}} caractères.",
+    "submit": "Envoyer l'avis",
+    "submitting": "Envoi en cours...",
+    "submitError": "Nous n'avons pas pu enregistrer votre avis. Vérifiez votre connexion et réessayez.",
+    "linkUnavailable": "Ce lien d'avis n'est plus actif.",
+    "positiveHeading": "Merci pour votre visite",
+    "positiveDescription": "Nous sommes ravis que vous ayez aimé {{venue}}. Au plaisir de vous revoir bientôt.",
+    "bookAgain": "Réserver à nouveau",
+    "regularsHeading": "Rejoignez le Club des habitués",
+    "regularsDescription": "Demandez à l'équipe d'accueil de {{venue}} lors de votre prochaine visite une invitation pour un accès prioritaire aux meilleures tables.",
+    "privateHeading": "Merci de nous en avoir informés",
+    "privateDescription": "Votre message a été transmis en privé au gérant de {{venue}} pour un suivi. Il ne sera pas publié.",
+    "alreadyHeading": "Avis déjà reçu",
+    "alreadyDescription": "Merci d'avoir partagé votre avis sur {{venue}}. Vous avez déjà répondu pour cette visite.",
+    "expiredHeading": "Ce lien d'avis a expiré",
+    "expiredDescription": "Les liens d'avis restent ouverts pendant 30 jours après votre visite. Vous pouvez toujours contacter l'établissement directement.",
+    "invalidHeading": "Lien d'avis introuvable",
+    "invalidDescription": "Vérifiez le lien reçu par courriel ou contactez l'établissement pour laisser un message.",
+    "errorHeading": "Une erreur s'est produite",
+    "errorDescription": "Nous n'avons pas pu charger cette page d'avis. Vérifiez votre connexion et réessayez."
+  },
   "offlineBanner": {
     "cached": "Affichage des données en cache de la dernière synchronisation",
     "cachedWithTime": "Affichage des données en cache de la dernière synchronisation — dernière synchronisation : {{time}}"
@@ -2523,6 +2579,7 @@
   "venueSwitcher": {
     "currentVenue": "Établissement actuel : {{name}}. Cliquez pour changer",
     "selectVenue": "Choisir un établissement",
+    "allVenues": "Tous les établissements",
     "addVenue": "Ajouter un établissement"
   },
   "errorPage": {
@@ -5346,7 +5403,8 @@
       "regulars_club": "Club des habitués",
       "event_proposal": "Proposition d'événement",
       "staff": "Personnel et sans réservation",
-      "group_overflow": "Débordement d’établissement frère"
+      "group_overflow": "Débordement d’établissement frère",
+      "post_visit": "Avis après visite"
     },
     "empty": {
       "heading": "Aucune table n'a été servie le {{date}}.",
@@ -6514,6 +6572,7 @@
     "guestAddFailed": "Invité non ajouté",
     "inviteReplied": "Réponse envoyée",
     "inviteNotReplied": "Réponse non envoyée",
+    "feedbackNotSent": "Avis non envoyé",
     "depositConfirming": "Dépôt en cours",
     "settingsSaveFailed": "Impossible d'enregistrer vos paramètres",
     "formCheck": "Vérifiez le formulaire"
@@ -6956,6 +7015,52 @@
       "raceConflict": "Votre réservation a changé pendant le traitement de votre retrait. Nous avons actualisé les détails.",
       "feedbackWarningTitle": "Demande mise à jour",
       "feedbackErrorTitle": "Action impossible"
+    }
+  },
+  "groupCommandCenter": {
+    "title": "Centre de contrôle du groupe",
+    "description": "Service en direct de ce soir dans vos établissements.",
+    "loadFailed": "L'aperçu du groupe n'a pas été chargé.",
+    "updatedAt": "Mis à jour à {{time}}",
+    "refresh": "Actualiser",
+    "refreshing": "Actualisation...",
+    "totalsHeading": "Totaux du groupe",
+    "venuesHeading": "Établissements ce soir",
+    "serviceDateLabel": "Date de service : {{date}}",
+    "emptyGroup": {
+      "heading": "Aucun groupe d'établissements",
+      "description": "Associez deux établissements ou plus dans un groupe dans Paramètres pour comparer les salles de ce soir côte à côte.",
+      "action": "Retour au tableau de bord"
+    },
+    "emptyVenues": {
+      "heading": "Aucun établissement dans ce groupe",
+      "description": "Vous n'avez pas encore d'accès actif à un établissement de ce groupe."
+    },
+    "status": {
+      "open": "Ouvert",
+      "openingSoon": "Ouvre bientôt",
+      "closed": "Fermé",
+      "emergencyClosed": "Fermeture d'urgence"
+    },
+    "stats": {
+      "bookedCovers": "Couverts réservés",
+      "seatedCovers": "Couverts attablés",
+      "completedCovers": "Couverts servis",
+      "activeWaitlist": "Liste d'attente active",
+      "depositExposure": "Dépôts en cours",
+      "lostDemand": "Demande perdue",
+      "longestWait": "jusqu'à {{minutes}} min",
+      "openDeposits_one": "{{count}} dépôt ouvert",
+      "openDeposits_many": "{{count}} dépôts ouverts",
+      "openDeposits_other": "{{count}} dépôts ouverts"
+    },
+    "actions": {
+      "host": "Poste d'accueil",
+      "hostAria": "Poste d'accueil — {{name}}",
+      "timeline": "Chronologie",
+      "timelineAria": "Chronologie — {{name}}",
+      "briefing": "Briefing du service",
+      "briefingAria": "Briefing du service — {{name}}"
     }
   }
 }
