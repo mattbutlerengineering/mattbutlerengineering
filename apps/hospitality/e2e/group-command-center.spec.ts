@@ -90,7 +90,10 @@ for (const viewport of VIEWPORTS) {
       await mockGroupTonight(directEntryPage);
       await directEntryPage.goto("group");
 
-      await directEntryPage.getByRole("button", { name: /Host stand/i }).click();
+      await directEntryPage
+        .getByTestId(`group-venue-card-${VENUE_SLUG}`)
+        .getByRole("button", { name: /Host stand/i })
+        .click();
 
       await expect(directEntryPage).toHaveURL(/\/host$/);
     });
