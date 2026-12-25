@@ -753,9 +753,14 @@ export function registerInternalGuestAgentRoutes(
         if (contactRefusal) {
           return finishAndReleaseNonce(
             400,
-            createProblemDetails(400, "Bad Request", contactRefusal, "about:blank", undefined, {
-              code: "CONTACT_REQUIRED",
-            })
+            createProblemDetails(
+              400,
+              "Bad Request",
+              `${contactRefusal} Ask the venue to add the missing contact details to your guest record, or book on the venue's booking page.`,
+              "about:blank",
+              undefined,
+              { code: "CONTACT_REQUIRED" }
+            )
           );
         }
       }

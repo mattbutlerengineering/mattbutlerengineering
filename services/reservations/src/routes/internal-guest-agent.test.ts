@@ -895,7 +895,9 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
     const expectContactRefusal = (res: Awaited<ReturnType<typeof confirm>>) => {
       expect(res.statusCode).toBe(400);
       expect(res.json().code).toBe("CONTACT_REQUIRED");
-      expect(res.json().detail).toBe("This venue requires a phone number to book.");
+      expect(res.json().detail).toBe(
+        "This venue requires a phone number to book. Ask the venue to add the missing contact details to your guest record, or book on the venue's booking page."
+      );
       expect(guestTokens.releaseConfirmNonce).toHaveBeenCalledWith("venue_1", "audit_1", 400);
       expect(payments.chargeOffSession).not.toHaveBeenCalled();
       expect(confirmHold).not.toHaveBeenCalled();
@@ -914,7 +916,9 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
       const res = await confirm();
       expect(res.statusCode).toBe(400);
       expect(res.json().code).toBe("CONTACT_REQUIRED");
-      expect(res.json().detail).toBe("This venue requires an email address to book.");
+      expect(res.json().detail).toBe(
+        "This venue requires an email address to book. Ask the venue to add the missing contact details to your guest record, or book on the venue's booking page."
+      );
       expect(guestTokens.releaseConfirmNonce).toHaveBeenCalledWith("venue_1", "audit_1", 400);
       expect(payments.chargeOffSession).not.toHaveBeenCalled();
       expect(confirmHold).not.toHaveBeenCalled();
