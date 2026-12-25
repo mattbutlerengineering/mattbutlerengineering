@@ -168,7 +168,16 @@ describe("auto-label.yml audit rule respects claimed issues (#9895)", () => {
    * and the script reads the body from there.
    */
   it("does not pass the issue body through the step environment", () => {
-    expect(WORKFLOW).not.toMatch(/ISSUE_BODY:\s*\$\{\{/);
+    // Match the expression, not one env name: the body is just as fatal under
+    // any other name, and `ISSUE_BODY:` alone would miss it.
+    expect(WORKFLOW).not.toMatch(/\$\{\{\s*github\.event\.issue\.body\s*\}\}/);
+  });
+
+  it("survives an issue opened with no description", () => {
+    // `gh api` returns `{"body": null}` for an issue with no description, so
+    // the script sees null where the old env form saw "". It must not throw,
+    // and title routing must still work.
+    expect(computeLabels("feat(x): y", [], null)).toContain("feature");
   });
 
   it("reads the issue body from a file the step fetched", () => {
