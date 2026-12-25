@@ -474,8 +474,8 @@ describe("TagGroup", () => {
   it("renders children", () => {
     render(
       <TagGroup>
-        <Tag>Alpha</Tag>
-        <Tag>Beta</Tag>
+        <Tag key="alpha">Alpha</Tag>
+        <Tag key="beta">Beta</Tag>
       </TagGroup>
     );
     expect(screen.getByText("Alpha")).toBeInTheDocument();

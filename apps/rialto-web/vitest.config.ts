@@ -1,8 +1,8 @@
 import { defaultExclude } from "vitest/config";
 import { resolve } from "path";
 import { defineVitestConfig } from "@mbe/config/vitest/react";
-import { resolveRialtoTokenCount } from "./token-count.config";
-import { resolveRialtoComponentCount } from "./component-count.config";
+import { resolveRialtoTokenCount } from "./token-count.config.ts";
+import { resolveRialtoComponentCount } from "./component-count.config.ts";
 
 export default defineVitestConfig({
   // e2e/workflow-coverage.test.ts is a plain vitest test (not a Playwright
@@ -63,7 +63,7 @@ export default defineVitestConfig({
     },
     resolve: {
       alias: {
-        "@": resolve(__dirname, "./src"),
+        "@": resolve(import.meta.dirname, "./src"),
       },
     },
     css: {

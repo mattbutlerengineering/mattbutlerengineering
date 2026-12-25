@@ -114,9 +114,14 @@ export function createEdgeOwner(): EdgeOwner {
       put: async () => undefined,
     };
 
+    const allowRateLimit = { limit: async () => ({ success: true }) };
     const env: Record<string, unknown> = {
       API_ORIGIN: "https://api.mattbutlerengineering.com",
       HEALTH_STATE: kv,
+      RATE_LIMIT_API: allowRateLimit,
+      RATE_LIMIT_PUBLIC: allowRateLimit,
+      RATE_LIMIT_HEALTH_SYSTEM: allowRateLimit,
+      RATE_LIMIT_CSP_REPORT: allowRateLimit,
     };
     for (const binding of STATIC_BINDINGS) {
       env[binding] = {

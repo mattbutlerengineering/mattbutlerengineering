@@ -210,6 +210,7 @@ describe("fileRegressionIssueIfNew (threads the injected ghClient through fileIs
   });
 
   it("fails open (treats as no-match, still files) when the search itself throws", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const ghClient = makeGhClient({
       list: vi.fn().mockImplementation(() => {
         throw new Error("gh rate limited");
@@ -225,6 +226,10 @@ describe("fileRegressionIssueIfNew (threads the injected ghClient through fileIs
 
     expect(result).toEqual({ filed: true, action: "create" });
     expect(ghClient.issue.create).toHaveBeenCalledTimes(1);
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining("[ratchet] search failed, proceeding as no-match")
+    );
+    errorSpy.mockRestore();
   });
 
   it("matches on the marker in the body only — a different marker or an unrelated body files fresh", async () => {
