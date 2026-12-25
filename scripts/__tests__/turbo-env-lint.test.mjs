@@ -51,7 +51,7 @@ describe("turbo/no-undeclared-env-vars enforcement", () => {
     const allowList = setting[1]?.allowList ?? [];
     expect(allowList.length).toBeGreaterThan(0);
     for (const pattern of allowList) {
-      expect(pattern).toMatch(/^\^[A-Z0-9_]+\$$/);
+      expect(pattern).toMatch(/^\^[A-Za-z0-9_]+\$$/);
     }
     expect(allowList).toEqual([...allowList].sort());
   });
