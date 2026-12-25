@@ -9,6 +9,38 @@ import { fixupPluginRules } from "@eslint/compat";
 // ESLint 10 removed legacy rule context methods (getFilename, getScope, etc.).
 // Once plugins ship ESLint 10 native support, remove @eslint/compat completely.
 
+// Module boundary enforcement — block backend-only packages and entrypoints in
+// frontend apps. Shared between the production rule below and the test-file
+// override, which keeps these bans but drops the framer-motion one: test
+// files legitimately import framer-motion's real useReducedMotion() to arm
+// ADR-025 tripwires and mocks (packages/rialto/src/test/*).
+const BACKEND_BOUNDARY_RESTRICTED_IMPORTS = {
+  paths: [
+    {
+      name: "@mbe/service-bootstrap",
+      message: "Backend-only package. Cannot import in frontend apps.",
+    },
+    {
+      name: "@mbe/sentry/node",
+      message: "Backend entrypoint. Use @mbe/sentry/react in frontend apps.",
+    },
+    {
+      name: "@mbe/auth/fastify",
+      message: "Backend entrypoint. Use @mbe/auth/react in frontend apps.",
+    },
+  ],
+  patterns: [
+    {
+      group: ["@mbe/agent-core", "@mbe/agent-core/*"],
+      message: "Backend-only package. Cannot import in frontend apps.",
+    },
+    {
+      group: ["@mbe/sentry/node"],
+      message: "Backend entrypoint. Cannot import in frontend apps.",
+    },
+  ],
+};
+
 export default [
   ...baseConfig,
   eslintReact.configs.recommended,
@@ -39,34 +71,21 @@ export default [
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
       // no-console (error, allow warn/error/info) and no-explicit-any (error)
       // are inherited from the base config.
-      // Module boundary enforcement — block backend-only packages and entrypoints in frontend apps
       "no-restricted-imports": [
         "error",
         {
           paths: [
+            ...BACKEND_BOUNDARY_RESTRICTED_IMPORTS.paths,
             {
-              name: "@mbe/service-bootstrap",
-              message: "Backend-only package. Cannot import in frontend apps.",
-            },
-            {
-              name: "@mbe/sentry/node",
-              message: "Backend entrypoint. Use @mbe/sentry/react in frontend apps.",
-            },
-            {
-              name: "@mbe/auth/fastify",
-              message: "Backend entrypoint. Use @mbe/auth/react in frontend apps.",
+              name: "framer-motion",
+              importNames: ["useReducedMotion"],
+              message:
+                "Never call framer-motion's useReducedMotion() directly — it ignores " +
+                '<RialtoProvider motion="reduced">. Resolve motion through Rialto\'s ' +
+                "useMotionPreset() instead (ADR-025).",
             },
           ],
-          patterns: [
-            {
-              group: ["@mbe/agent-core", "@mbe/agent-core/*"],
-              message: "Backend-only package. Cannot import in frontend apps.",
-            },
-            {
-              group: ["@mbe/sentry/node"],
-              message: "Backend entrypoint. Cannot import in frontend apps.",
-            },
-          ],
+          patterns: BACKEND_BOUNDARY_RESTRICTED_IMPORTS.patterns,
         },
       ],
       "mbe-local/prefer-rialto-components": "warn",
@@ -93,7 +112,7 @@ export default [
     },
   },
   {
-    files: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}"],
+    files: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}", "**/test/**"],
     rules: {
       "mbe-local/prefer-rialto-components": "off",
       // Test suites deliberately exercise the unlabeled render path (e.g.
@@ -103,6 +122,11 @@ export default [
       // Tests may use `any` for mock shapes without failing lint (102 existing
       // uses measured 2026-07-12, issue #3402); production code errors via base.
       "@typescript-eslint/no-explicit-any": "warn",
+      // Test files and test-support helpers (packages/rialto/src/test/*)
+      // legitimately import framer-motion's real useReducedMotion() to arm
+      // ADR-025 tripwires and build mocks; only the backend-boundary bans
+      // still apply here.
+      "no-restricted-imports": ["error", BACKEND_BOUNDARY_RESTRICTED_IMPORTS],
     },
   },
   {
