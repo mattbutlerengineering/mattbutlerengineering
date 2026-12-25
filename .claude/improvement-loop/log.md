@@ -1,46 +1,3 @@
-## 2026-12-02
-
-**queueEfficiency:** composite 0.945 (baseline n/a) — healthy
-**Difficulty distribution:** size:s:78, size:xs:57, size:l:19, size:m:41, size:xl:12
-**Issues filed:** 0
-
-## 2026-12-05 — progress-tracker (mbe-evening, fired 2026-12-03, delayed by a ~2d worker-process suspension)
-
-### Metrics
-
-| Metric                                         | Value                                                                                                          |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Created (7d, audit+ci-fix)                     | 97 (audit 9, ci-fix 88)                                                                                        |
-| Closed (7d, audit+ci-fix)                      | 81 (audit 6, ci-fix 75)                                                                                        |
-| Closure Rate                                   | 83.5% — green (>80%)                                                                                           |
-| Time-to-Close (mean)                           | ~30.7h — yellow (24-72h band)                                                                                  |
-| Agent Success                                  | N/A — 0 has-pr / 0 agent-failed open at snapshot                                                               |
-| CI Pass (main, last 20 runs, skipped excluded) | 5/5 = 100% — green (13 skipped, 1 cancelled, 1 null excluded)                                                  |
-| Queue (ready)                                  | 8 — yellow (5-10 band)                                                                                         |
-| Stale (ready>7d)                               | 3 — #9834, #9704, #9670, all explicitly precondition-blocked in their own bodies, not neglected                |
-| Blocked (agent-failed)                         | 0 — green                                                                                                      |
-| Skipped (agent-skip)                           | 0 — green                                                                                                      |
-| Daily Spend (attributed)                       | $0 via recordSpend; 1 queue-worker session dispatched today (#10925), cost_usd not recorded                    |
-| 7d Spend (attributed)                          | $0 via recordSpend; 468,086 tokens across 3 queue-worker sessions this week, cost unknown (114 rows w/o usage) |
-| Cost/Issue                                     | unknown — cost_usd null on all attributed queue-worker rows this window                                        |
-| Reverts (7d)                                   | 1 — fine (<3/week)                                                                                             |
-
-### Patterns
-
-- `ci-fix` volume (88 created / 75 closed in 7d) is dominated by `scripts/e2e-cross-branch-red.mjs`-filed per-spec-line issues for Hospitality E2E flakiness (`availability-*.spec.ts`, `timeline-*.spec.ts`, `locale-sweep.spec.ts`, `form-chat-layout.spec.ts`) — one systemic root (an advisory, non-gating suite) spawning many near-duplicate issues instead of one tracked flake. #9834 (ready, blocked) already proposes promoting it to a required check once 28 consecutive green PR runs accrue — still unmet.
-- 3 of 8 `ready` issues are explicitly precondition-blocked in their own bodies (#9834, #9704, #9670) and were correctly left unclaimed by this iteration's `implement-queue` compose step despite carrying `ready`. #9670's precondition ("on or after 2026-12-05") is now met as of today.
-- This iteration's single dispatched worker (#10925, favicon fix) opened PR #10933, sat with `CI Gate` green and no specialist/fast-path match for ~2 days (the session hosting the queue was suspended for that window), then was merged directly by the Owner rather than through this queue's gate — `reviewer_verdict` recorded as `error` (no review ran) rather than `pass`, per the fail-closed telemetry rule.
-- Queue-worker spend is visible only in tokens (468k over 3 sessions this week), never `cost_usd` — the agentCost sensor still cannot report a dollar cost for implement-queue work (#5885 gap persists).
-
-### Recommendations
-
-- No `/loop` escalation needed: queue size (8, yellow) is mostly precondition-gated backlog, not a true bottleneck.
-- Worth a human look if it recurs: a queue-driven PR sitting gate-eligible for ~2 days before a human merges it bypasses this queue's review gate entirely. Here the cause was session suspension, not a process gap — no action taken.
-
-### Skipped Issues
-
-None (0 agent-skip).
-
 ## 2026-12-05
 
 **queueEfficiency:** composite 0.961 (baseline n/a) — healthy
@@ -1281,3 +1238,13 @@ none this run (0 `agent-skip`).
 - **Coverage before this fire:** 100% (179/179), `coverage.mjs` exit 0.
 - **Observed outside the rubric (no tell id, not filed):** rialto-web at 375px — `examples/reservation-kanban` board not rendered (page ends after notes panel); `components/date-picker` inline calendar overflows its card, SAT column clipped; `components/flip-dot` dots spill past the panel's right edge; `components/paper-fold` menu panels crushed, words break per letter; `components/toolbar` "Cancel" sits outside the toolbar past the screen edge.
 - Blockers / stopped filing / pipeline bugs: none.
+## 2026-12-24 — mbe-learning-loop
+
+**Sensors:** 19/20 available (`queueEfficiency` unavailable this run: `gh-client` reports GraphQL unavailable in this cloud session and the REST fallback has no `GITHUB_TOKEN`/`GH_TOKEN` — permanent environmental constraint, not a code fix, and it did not register as a regression). `metricsFreshness`: 0 unhealthy, every watched metric fresh. `ciHealth` 100% (5/5). `mutationScore` 98.21% PASS. `e2eStability` 1 consecutive failure (10/30 non-frontend). `acmm` L6 (82/83 criteria).
+**Sentry triage (Step 1b):** skipped — `mcp__sentry__whoami` returned "Authorization Expired"; Sentry MCP not authenticated this run.
+**Regressions:** 0 detected (empty `regressions` array in `metrics/sensor-report.json`), 0 issues created, 0 fixes needed — Step 3 and the fix-protocol had nothing to act on.
+**Verifications:** 5 checked, 1 verified (#13744, CI passed on main after the fix merged), 0 failed/reopened, 4 skipped (#13716, #13713 — Lighthouse inventory not available; #13712, #13710 — no automated security verifier for `security`-labeled issues, needs a manual `cors-audit.mjs` re-run).
+**Skill proposals:** 0 (Thursday, not the Friday extraction day).
+**Threshold notes:** `verify-fixes.mjs`'s own threshold-tuner applied 1 adjustment: `bug` 0.853 → 0.883 (headroom). Issue-feedback rejection rates (90d, from `collect-ai-issue-feedback.mjs`) all well under the 30% loosen line (max 18%, `meta-improvement`, 17 total; `ci-fix` 2%, `feature` 4%, others 0%). Fix effectiveness (last 30d, non-skip verifications) = 67/75 = 89.3% — healthy, no action.
+
+Clean run: sensor report came back healthy with an empty `regressions` array, so Step 3 (triage) and the fix-protocol had nothing to act on — no PR opened, no issue filed. Metrics persisted via `scripts/persist-metrics.mjs --routine learning-loop`.
