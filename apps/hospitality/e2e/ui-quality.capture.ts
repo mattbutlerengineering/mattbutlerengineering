@@ -15,7 +15,13 @@ import {
   loadCapturePlan,
   resetManifest,
 } from "@mbe/ui-quality-capture";
-import { mockApi, mockPublicInvite, mockPublicMenu, mockPublicProposal } from "./api-mocks.js";
+import {
+  mockApi,
+  mockPublicFeedback,
+  mockPublicInvite,
+  mockPublicMenu,
+  mockPublicProposal,
+} from "./api-mocks.js";
 import { localDay } from "./local-day.js";
 
 const plan = loadCapturePlan("hospitality");
@@ -35,6 +41,7 @@ for (const entry of plan.entries) {
     await mockApi(page);
     await mockPublicMenu(page);
     await mockPublicInvite(page);
+    await mockPublicFeedback(page);
     await mockPublicProposal(page);
     // Local noon today: the mocks re-date fixtures to the runner's local day,
     // and a fixed instant keeps clocks and "today" labels stable in the pixels.
