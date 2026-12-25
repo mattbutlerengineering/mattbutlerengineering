@@ -26,7 +26,9 @@ type UnscopedReason =
   | "platform admin"
   | "user-scoped cross-venue read"
   | "user-scoped personal access token"
-  | "the scoping wrapper itself";
+  | "the scoping wrapper itself"
+  | "scheduled job queue cross-venue claim"
+  | "scheduled job cancel by key";
 
 // Every site below assumes `app_reservations` via `assumeAppRole` and reads
 // through a SECURITY DEFINER function (ADR-026 §3.1), except the wrapper,
@@ -39,6 +41,8 @@ const UNSCOPED_TRANSACTIONS: Readonly<Record<string, UnscopedReason>> = {
   "services/reservation.ts:listByUserId": "user-scoped cross-venue read",
   "services/access-token.ts:mint": "user-scoped personal access token",
   "services/venue-scoped-prisma.ts:get": "the scoping wrapper itself",
+  "services/postgres-job-worker.ts:claimBatch": "scheduled job queue cross-venue claim",
+  "services/postgres-job-scheduler.ts:cancelWithoutVenueContext": "scheduled job cancel by key",
 };
 
 /** Functions that set venue context on the transaction handed to them. */

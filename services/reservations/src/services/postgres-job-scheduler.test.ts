@@ -1,0 +1,464 @@
+import { describe, expect, it, vi } from "vitest";
+import type { PrismaClient, ScheduledJobStatus } from "../generated/prisma/index.js";
+import { JOB_TYPES } from "../jobs/job-types.js";
+import type { NotifierScheduler } from "./notifier-runtime.js";
+import { PostgresJobScheduler } from "./postgres-job-scheduler.js";
+import { runWithVenueContext } from "./venue-context-store.js";
+
+interface StoredJob {
+  id: string;
+  venueId: string;
+  jobType: string;
+  jobKey: string;
+  payload: unknown;
+  runAt: Date;
+  lockedAt: Date | null;
+  lockedBy: string | null;
+  attempts: number;
+  maxAttempts: number;
+  status: ScheduledJobStatus;
+  lastError: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+function createFakePrisma(initial: StoredJob[] = []) {
+  const rows = new Map<string, StoredJob>(initial.map((r) => [r.jobKey, { ...r }]));
+  const rawCalls: { sql: string; values: unknown[] }[] = [];
+  const unsafeCalls: string[] = [];
+  const venueContexts: (string | null)[] = [];
+  let seq = 0;
+
+  function makeTx() {
+    let activeRole: string | null = null;
+    let activeVenueId: string | null = null;
+
+    const tx = {
+      $executeRawUnsafe: vi.fn(async (sql: string) => {
+        unsafeCalls.push(sql);
+        if (sql.includes('SET LOCAL ROLE "app_reservations"')) {
+          activeRole = "app_reservations";
+        }
+        return 0;
+      }),
+      $executeRaw: vi.fn(async (strings: TemplateStringsArray, ...values: unknown[]) => {
+        const sql = strings.join("?");
+        rawCalls.push({ sql, values });
+        if (sql.includes("set_config('app.venue_id'")) {
+          activeVenueId = String(values[0] ?? "");
+          venueContexts.push(activeVenueId);
+        }
+        return 1;
+      }),
+      $queryRaw: vi.fn(async (strings: TemplateStringsArray, ...values: unknown[]) => {
+        const sql = strings.join("?");
+        rawCalls.push({ sql, values });
+        if (sql.includes("app_cancel_scheduled_job")) {
+          if (activeRole !== "app_reservations") {
+            throw new Error(
+              "expected SET LOCAL ROLE app_reservations before app_cancel_scheduled_job"
+            );
+          }
+          const jobKey = String(values[0]);
+          const row = rows.get(jobKey);
+          if (!row || row.status !== "PENDING") {
+            return [{ cancelled: false }];
+          }
+          row.status = "CANCELLED";
+          row.lockedAt = null;
+          row.lockedBy = null;
+          row.updatedAt = new Date();
+          return [{ cancelled: true }];
+        }
+        return [];
+      }),
+      scheduledJob: {
+        createMany: vi.fn(
+          async ({
+            data,
+            skipDuplicates,
+          }: {
+            data: Array<{
+              venueId: string;
+              jobType: string;
+              jobKey: string;
+              payload: unknown;
+              runAt: Date;
+              maxAttempts: number;
+              status: ScheduledJobStatus;
+              attempts: number;
+            }>;
+            skipDuplicates?: boolean;
+          }) => {
+            if (activeRole !== "app_reservations") {
+              throw new Error("expected SET LOCAL ROLE app_reservations");
+            }
+            let count = 0;
+            for (const item of data) {
+              // Enforce RLS WITH CHECK simulation
+              if (activeVenueId !== item.venueId) {
+                throw new Error(
+                  `RLS WITH CHECK violation: active=${String(activeVenueId)} row=${item.venueId}`
+                );
+              }
+              if (rows.has(item.jobKey)) {
+                if (skipDuplicates) continue;
+                throw new Error(`Unique constraint failed on job_key: ${item.jobKey}`);
+              }
+              seq += 1;
+              const now = new Date();
+              rows.set(item.jobKey, {
+                id: `job_${seq}`,
+                venueId: item.venueId,
+                jobType: item.jobType,
+                jobKey: item.jobKey,
+                payload: structuredClone(item.payload),
+                runAt: item.runAt,
+                lockedAt: null,
+                lockedBy: null,
+                attempts: item.attempts,
+                maxAttempts: item.maxAttempts,
+                status: item.status,
+                lastError: null,
+                createdAt: now,
+                updatedAt: now,
+              });
+              count += 1;
+            }
+            return { count };
+          }
+        ),
+        updateMany: vi.fn(
+          async ({
+            where,
+            data,
+          }: {
+            where: {
+              jobKey?: string;
+              venueId?: string;
+              status?: ScheduledJobStatus | { in: ScheduledJobStatus[] };
+            };
+            data: Partial<StoredJob>;
+          }) => {
+            if (activeRole !== "app_reservations") {
+              throw new Error("expected SET LOCAL ROLE app_reservations");
+            }
+            let count = 0;
+            for (const row of rows.values()) {
+              // Simulate RLS USING filter
+              if (row.venueId !== activeVenueId) continue;
+              if (where.jobKey !== undefined && row.jobKey !== where.jobKey) continue;
+              if (where.venueId !== undefined && row.venueId !== where.venueId) continue;
+              if (where.status !== undefined) {
+                if (typeof where.status === "string") {
+                  if (row.status !== where.status) continue;
+                } else if (!where.status.in.includes(row.status)) {
+                  continue;
+                }
+              }
+              Object.assign(row, data);
+              count += 1;
+            }
+            return { count };
+          }
+        ),
+      },
+    };
+    return tx;
+  }
+
+  const prisma = {
+    $transaction: vi.fn(async <T>(fn: (tx: ReturnType<typeof makeTx>) => Promise<T>) =>
+      fn(makeTx())
+    ),
+  } as unknown as PrismaClient;
+
+  return { prisma, rows, rawCalls, unsafeCalls, venueContexts };
+}
+
+function makeJob(overrides: Partial<StoredJob> = {}): StoredJob {
+  const now = new Date("2026-12-25T12:00:00.000Z");
+  return {
+    id: "job_existing",
+    venueId: "venue-a",
+    jobType: JOB_TYPES.BOOKING_REMINDER,
+    jobKey: "booking-reminder_res-1",
+    payload: { reservationId: "res-1", venueId: "venue-a" },
+    runAt: now,
+    lockedAt: null,
+    lockedBy: null,
+    attempts: 0,
+    maxAttempts: 3,
+    status: "PENDING",
+    lastError: null,
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  };
+}
+
+describe("PostgresJobScheduler", () => {
+  const fixedNow = new Date("2026-12-25T12:00:00.000Z");
+
+  it("satisfies the NotifierScheduler interface", () => {
+    const fake = createFakePrisma();
+    const scheduler: NotifierScheduler = new PostgresJobScheduler({
+      prisma: fake.prisma,
+      now: () => fixedNow,
+    });
+    expect(typeof scheduler.schedule).toBe("function");
+    expect(typeof scheduler.cancel).toBe("function");
+    expect(typeof scheduler.requeue).toBe("function");
+  });
+
+  it("schedules a job inside venue context with computed runAt and jobType maxAttempts", async () => {
+    const fake = createFakePrisma();
+    const scheduler = new PostgresJobScheduler({ prisma: fake.prisma, now: () => fixedNow });
+
+    const key = await scheduler.schedule(
+      JOB_TYPES.CLOSURE_REFUND,
+      { outcomeId: "out-1", venueId: "venue-a" },
+      15_000,
+      "closure-refund_out-1"
+    );
+
+    expect(key).toBe("closure-refund_out-1");
+    expect(fake.rows.size).toBe(1);
+    expect(fake.rows.get(key)).toMatchObject({
+      venueId: "venue-a",
+      jobType: JOB_TYPES.CLOSURE_REFUND,
+      jobKey: "closure-refund_out-1",
+      payload: { outcomeId: "out-1", venueId: "venue-a" },
+      runAt: new Date("2026-12-25T12:00:15.000Z"),
+      status: "PENDING",
+      attempts: 0,
+      maxAttempts: 8,
+    });
+    expect(fake.unsafeCalls).toContain('SET LOCAL ROLE "app_reservations"');
+    expect(fake.venueContexts).toEqual(["venue-a"]);
+  });
+
+  it("generates a unique jobKey when jobId is omitted and clamps negative delayMs to 0", async () => {
+    const fake = createFakePrisma();
+    const scheduler = new PostgresJobScheduler({ prisma: fake.prisma, now: () => fixedNow });
+
+    const k1 = await scheduler.schedule(
+      JOB_TYPES.BOOKING_REMINDER,
+      { reservationId: "res-1", venueId: "venue-a" },
+      -5_000
+    );
+    const k2 = await scheduler.schedule(
+      JOB_TYPES.BOOKING_REMINDER,
+      { reservationId: "res-2", venueId: "venue-a" },
+      0
+    );
+
+    expect(k1).not.toBe(k2);
+    expect(k1).toMatch(/^booking-reminder_/);
+    expect(k1).not.toContain(":");
+    expect(fake.rows.get(k1)?.runAt).toEqual(fixedNow);
+  });
+
+  it("is idempotent on duplicate jobKey — keeps a single row untouched", async () => {
+    const fake = createFakePrisma();
+    const scheduler = new PostgresJobScheduler({ prisma: fake.prisma, now: () => fixedNow });
+
+    const first = await scheduler.schedule(
+      JOB_TYPES.BOOKING_REMINDER,
+      { reservationId: "res-1", venueId: "venue-a" },
+      10_000,
+      "dup-key"
+    );
+    const second = await scheduler.schedule(
+      JOB_TYPES.BOOKING_REMINDER,
+      { reservationId: "res-2", venueId: "venue-a" },
+      99_000,
+      "dup-key"
+    );
+
+    expect(first).toBe("dup-key");
+    expect(second).toBe("dup-key");
+    expect(fake.rows.size).toBe(1);
+    expect(fake.rows.get("dup-key")?.payload).toEqual({
+      reservationId: "res-1",
+      venueId: "venue-a",
+    });
+    expect(fake.rows.get("dup-key")?.runAt).toEqual(new Date("2026-12-25T12:00:10.000Z"));
+  });
+
+  it("rejects scheduling without a valid venueId", async () => {
+    const fake = createFakePrisma();
+    const scheduler = new PostgresJobScheduler({ prisma: fake.prisma, now: () => fixedNow });
+
+    await expect(
+      scheduler.schedule(JOB_TYPES.WAITLIST_EXPIRY, { waitlistEntryId: "w-1" }, 1_000, "w_1")
+    ).rejects.toThrow(/venueId/);
+    await expect(
+      scheduler.schedule(
+        JOB_TYPES.BOOKING_REMINDER,
+        { reservationId: "r-1", venueId: "   " },
+        1_000,
+        "r_1"
+      )
+    ).rejects.toThrow(/venueId/);
+    expect(fake.rows.size).toBe(0);
+  });
+
+  describe("cancel", () => {
+    it("transitions a PENDING job to CANCELLED inside venue context and returns true", async () => {
+      const fake = createFakePrisma([makeJob({ jobKey: "k-pending", status: "PENDING" })]);
+      const scheduler = new PostgresJobScheduler({ prisma: fake.prisma, now: () => fixedNow });
+
+      const cancelled = await runWithVenueContext("venue-a", () => scheduler.cancel("k-pending"));
+
+      expect(cancelled).toBe(true);
+      expect(fake.rows.get("k-pending")?.status).toBe("CANCELLED");
+      expect(fake.rows.get("k-pending")?.lockedAt).toBeNull();
+      expect(fake.rows.get("k-pending")?.lockedBy).toBeNull();
+    });
+
+    it("leaves a COMPLETED job untouched and returns false", async () => {
+      const fake = createFakePrisma([
+        makeJob({ jobKey: "k-done", status: "COMPLETED", attempts: 1 }),
+      ]);
+      const scheduler = new PostgresJobScheduler({ prisma: fake.prisma, now: () => fixedNow });
+
+      const cancelledInVenue = await runWithVenueContext("venue-a", () =>
+        scheduler.cancel("k-done")
+      );
+      const cancelledGlobal = await scheduler.cancel("k-done");
+
+      expect(cancelledInVenue).toBe(false);
+      expect(cancelledGlobal).toBe(false);
+      expect(fake.rows.get("k-done")?.status).toBe("COMPLETED");
+      expect(fake.rows.get("k-done")?.attempts).toBe(1);
+    });
+
+    it.each(["PROCESSING", "FAILED", "CANCELLED"] as const)(
+      "leaves a %s job untouched and returns false",
+      async (status) => {
+        const fake = createFakePrisma([makeJob({ jobKey: `k-${status}`, status })]);
+        const scheduler = new PostgresJobScheduler({ prisma: fake.prisma, now: () => fixedNow });
+
+        const cancelled = await runWithVenueContext("venue-a", () =>
+          scheduler.cancel(`k-${status}`)
+        );
+
+        expect(cancelled).toBe(false);
+        expect(fake.rows.get(`k-${status}`)?.status).toBe(status);
+      }
+    );
+
+    it("does not allow cancelling another venue's job when venue context is set", async () => {
+      const fake = createFakePrisma([
+        makeJob({ jobKey: "k-venue-a", venueId: "venue-a", status: "PENDING" }),
+      ]);
+      const scheduler = new PostgresJobScheduler({ prisma: fake.prisma, now: () => fixedNow });
+
+      const cancelled = await runWithVenueContext("venue-b", () => scheduler.cancel("k-venue-a"));
+
+      expect(cancelled).toBe(false);
+      expect(fake.rows.get("k-venue-a")?.status).toBe("PENDING");
+    });
+
+    it("uses SECURITY DEFINER app_cancel_scheduled_job when called without venue context", async () => {
+      const fake = createFakePrisma([makeJob({ jobKey: "k-global", status: "PENDING" })]);
+      const scheduler = new PostgresJobScheduler({ prisma: fake.prisma, now: () => fixedNow });
+
+      const cancelled = await scheduler.cancel("k-global");
+
+      expect(cancelled).toBe(true);
+      expect(fake.rows.get("k-global")?.status).toBe("CANCELLED");
+      expect(fake.rawCalls.some((c) => c.sql.includes("app_cancel_scheduled_job"))).toBe(true);
+    });
+
+    it("returns false for blank or unknown jobKey", async () => {
+      const fake = createFakePrisma();
+      const scheduler = new PostgresJobScheduler({ prisma: fake.prisma, now: () => fixedNow });
+
+      expect(await scheduler.cancel("")).toBe(false);
+      expect(await scheduler.cancel("missing")).toBe(false);
+    });
+  });
+
+  describe("requeue", () => {
+    it("inserts a missing job and returns 'added'", async () => {
+      const fake = createFakePrisma();
+      const scheduler = new PostgresJobScheduler({ prisma: fake.prisma, now: () => fixedNow });
+
+      const result = await scheduler.requeue(
+        JOB_TYPES.CLOSURE_NOTICE,
+        { outcomeId: "out-1", venueId: "venue-a" },
+        "closure-notice_out-1"
+      );
+
+      expect(result).toBe("added");
+      expect(fake.rows.get("closure-notice_out-1")).toMatchObject({
+        status: "PENDING",
+        attempts: 0,
+        runAt: fixedNow,
+      });
+    });
+
+    it.each(["FAILED", "COMPLETED", "CANCELLED"] as const)(
+      "resets a %s job back to PENDING and returns 'requeued'",
+      async (status) => {
+        const fake = createFakePrisma([
+          makeJob({
+            jobKey: "k-term",
+            status,
+            attempts: 3,
+            lastError: "boom",
+            lockedAt: new Date("2026-12-25T11:00:00.000Z"),
+            lockedBy: "worker-1",
+          }),
+        ]);
+        const scheduler = new PostgresJobScheduler({ prisma: fake.prisma, now: () => fixedNow });
+
+        const result = await scheduler.requeue(
+          JOB_TYPES.BOOKING_REMINDER,
+          { reservationId: "res-new", venueId: "venue-a" },
+          "k-term"
+        );
+
+        expect(result).toBe("requeued");
+        expect(fake.rows.get("k-term")).toMatchObject({
+          status: "PENDING",
+          attempts: 0,
+          lastError: null,
+          lockedAt: null,
+          lockedBy: null,
+          runAt: fixedNow,
+          payload: { reservationId: "res-new", venueId: "venue-a" },
+        });
+      }
+    );
+
+    it.each(["PENDING", "PROCESSING"] as const)(
+      "leaves a %s job untouched and returns 'live'",
+      async (status) => {
+        const fake = createFakePrisma([
+          makeJob({
+            jobKey: "k-live",
+            status,
+            attempts: status === "PROCESSING" ? 1 : 0,
+          }),
+        ]);
+        const scheduler = new PostgresJobScheduler({ prisma: fake.prisma, now: () => fixedNow });
+
+        const result = await scheduler.requeue(
+          JOB_TYPES.BOOKING_REMINDER,
+          { reservationId: "res-other", venueId: "venue-a" },
+          "k-live"
+        );
+
+        expect(result).toBe("live");
+        expect(fake.rows.get("k-live")?.status).toBe(status);
+        expect(fake.rows.get("k-live")?.payload).toEqual({
+          reservationId: "res-1",
+          venueId: "venue-a",
+        });
+      }
+    );
+  });
+});

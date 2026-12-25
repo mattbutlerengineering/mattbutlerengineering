@@ -144,6 +144,7 @@ describe("committed reservations migrations (ADR-026 / #5369)", () => {
       "reservation_time_upgrade_notifications",
       "reservation_time_upgrade_opening_events",
       "reservations",
+      "scheduled_jobs",
       "slot_alerts",
       "table_combination_members",
       "table_combinations",
