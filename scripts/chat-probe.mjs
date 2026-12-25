@@ -21,6 +21,7 @@ import {
   F36_PROMPTS,
   buildIssue,
   createCostGuard,
+  formatDiagnostics,
   parseNdjson,
   resolveVenueId,
   runProbe,
@@ -94,6 +95,8 @@ async function main() {
   });
   const verdicts = report.results.map((r) => `${r.verdict} ${r.id}`).join("\n");
   process.stdout.write(`${verdicts}\nestimated spend: $${report.spentUsd.toFixed(3)}\n`);
+  const diagnostics = report.results.map(formatDiagnostics).filter(Boolean);
+  if (diagnostics.length > 0) process.stdout.write(`${diagnostics.join("\n")}\n`);
 
   if (issue) {
     writeFileSync(join(outDir, "issue.json"), JSON.stringify({ title: issue.title }));
