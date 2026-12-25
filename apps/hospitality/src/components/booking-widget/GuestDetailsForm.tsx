@@ -72,7 +72,7 @@ export interface GuestDetailsFormProps {
   isLoading: boolean;
   error: string | null;
   onSubmit: (details: GuestDetails) => void;
-  onBack: () => void;
+  onBack?: () => void;
   venueSlug?: string;
   api: BookingWidgetApiClient;
   /**
@@ -305,16 +305,20 @@ export function GuestDetailsForm({
 
   return (
     <div className={styles.container}>
-      <div className={styles.topBar}>
-        <Button variant="ghost" size="sm" onClick={onBack} type="button">
-          {t("bookingWidget.back")}
-        </Button>
-        {hold && holdTimeRemaining && (
-          <div className={styles.holdTimer}>
-            {t("bookingWidget.details.holdExpires", { time: holdTimeRemaining })}
-          </div>
-        )}
-      </div>
+      {(onBack || (hold && holdTimeRemaining)) && (
+        <div className={styles.topBar}>
+          {onBack && (
+            <Button variant="ghost" size="sm" onClick={onBack} type="button">
+              {t("bookingWidget.back")}
+            </Button>
+          )}
+          {hold && holdTimeRemaining && (
+            <div className={styles.holdTimer}>
+              {t("bookingWidget.details.holdExpires", { time: holdTimeRemaining })}
+            </div>
+          )}
+        </div>
+      )}
       {/* Always mounted while a hold exists so its text changes are announced;
           it changes only at the warning and expiry thresholds. */}
       {hold && (
