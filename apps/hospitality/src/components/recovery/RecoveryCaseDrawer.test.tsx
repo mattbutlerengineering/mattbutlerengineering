@@ -65,6 +65,28 @@ function SelectionHarness() {
   );
 }
 
+/**
+ * Mirrors re-selecting the SAME case from the inbox list after closing via
+ * the drawer's own close control (not Confirm/Dismiss/Resolve) — the path
+ * that never calls `apply()` and so never clears `CaseDrawerBody`'s own
+ * `reply`/`error` state itself.
+ */
+function ReopenHarness() {
+  const [caseItem] = useState(() => makeRecoveryCase());
+  const [open, setOpen] = useState(true);
+  return (
+    <>
+      <button onClick={() => setOpen(true)}>Reopen</button>
+      <RecoveryCaseDrawer
+        venueId="v1"
+        recoveryCase={open ? caseItem : null}
+        open={open}
+        onClose={() => setOpen(false)}
+      />
+    </>
+  );
+}
+
 describe("RecoveryCaseDrawer", () => {
   beforeEach(() => {
     api.update.mockReset();
@@ -156,5 +178,26 @@ describe("RecoveryCaseDrawer", () => {
     // The parent nulls out `recoveryCase` the instant `onClose` fires (as
     // RecoveryInbox does): the drawer must still be mid-exit here, not gone.
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("drops a stale reply preview when the same case is reopened after closing", async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ReopenHarness />
+      </QueryClientProvider>
+    );
+
+    await user.click(screen.getByRole("button", { name: "Draft reply" }));
+    expect(screen.getByRole("textbox", { name: "Reply preview" })).toBeInTheDocument();
+
+    // Close via the drawer's own close control, not Confirm/Dismiss/Resolve —
+    // that path never calls apply(), so it never clears `reply` itself.
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("button", { name: "Reopen" }));
+
+    expect(screen.queryByRole("textbox", { name: "Reply preview" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Reservation events" })).toBeInTheDocument();
   });
 });

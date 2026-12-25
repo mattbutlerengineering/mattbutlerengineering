@@ -186,6 +186,19 @@ function CaseDrawerBody({
   const [reply, setReply] = useState<string | null>(null);
   const [error, setError] = useState<ReturnType<typeof describeApiError> | null>(null);
 
+  // CaseDrawerBody now stays mounted across a close (its parent retains the
+  // last case so the Drawer can exit-animate), so reopening the SAME case
+  // never remounts it either — reset the preview/error state on every open,
+  // not just on mount, or a stale draft/error from the last visit survives.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setReply(null);
+      setError(null);
+    }
+  }
+
   const apply = async (
     body: { status: RecoveryCaseStatus; resolutionNote?: string },
     closeAfter: boolean
