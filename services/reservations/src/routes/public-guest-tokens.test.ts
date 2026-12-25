@@ -448,6 +448,35 @@ describe("public guest-token management API & internal verifier", () => {
       expect(logChunks.join("")).not.toContain(RAW_GUEST_TOKEN);
     });
 
+    it("rate limits each guest token separately, not the agent service's IP", async () => {
+      guestTokens.verify.mockResolvedValue({ ok: true, token: baseToken });
+      const busyToken = `${RAW_GUEST_TOKEN}busy`;
+      const as = (token: string) => ({
+        "x-internal-service-token": INTERNAL_SECRET,
+        authorization: `Bearer ${token}`,
+      });
+      for (let i = 0; i < 60; i += 1) await verify(as(busyToken), "10.0.5.1");
+
+      const busy = await verify(as(busyToken), "10.0.5.1");
+      const other = await verify(as(`${RAW_GUEST_TOKEN}other`), "10.0.5.1");
+
+      expect(busy.statusCode).toBe(429);
+      expect(other.statusCode).toBe(200);
+    });
+
+    it("keeps callers without the service secret in one IP bucket across rotating tokens", async () => {
+      const untrusted = (token: string) => ({
+        "x-internal-service-token": "wrong-secret",
+        authorization: `Bearer ${token}`,
+      });
+
+      const first = await verify(untrusted(RAW_GUEST_TOKEN), "10.0.5.2");
+      const second = await verify(untrusted(`${RAW_GUEST_TOKEN}x`), "10.0.5.2");
+
+      expect(first.headers["x-ratelimit-remaining"]).toBe("59");
+      expect(second.headers["x-ratelimit-remaining"]).toBe("58");
+    });
+
     it("fails closed with 503 when INTERNAL_SERVICE_TOKEN is unset", async () => {
       delete process.env.INTERNAL_SERVICE_TOKEN;
 
