@@ -34,6 +34,7 @@ import {
   getActiveHoldCount,
   incrementHoldCount,
 } from "../middleware/public-rate-limit.js";
+import { missingRequiredContact } from "../services/booking-contact.js";
 import { initiateGuestAgentDeposit } from "../services/guest-agent-deposit.js";
 import { createHoldDepositVoider } from "../services/hold-deposit.js";
 import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
@@ -736,6 +737,34 @@ export function registerInternalGuestAgentRoutes(
         );
       }
 
+      const depositDue = totalDepositCents > 0 && !(await depositService.getByHoldId(hold.id));
+      const savedCard = depositDue
+        ? await depositService.findGuestSavedPaymentMethod(venueId, guestId)
+        : null;
+
+      // The guest record is the contact this booking would carry (#13792). Refused before any
+      // charge, and the nonce stays usable once the record is completed. A hold bound for hosted
+      // checkout goes on: that page collects the contact itself.
+      if (!depositDue || savedCard) {
+        const contactRefusal = await missingRequiredContact(venueId, {
+          guestEmail: guest.email ?? undefined,
+          guestPhone: guest.phone ?? undefined,
+        });
+        if (contactRefusal) {
+          return finishAndReleaseNonce(
+            400,
+            createProblemDetails(
+              400,
+              "Bad Request",
+              `${contactRefusal} Ask the venue to add the missing contact details to your guest record, or book on the venue's booking page.`,
+              "about:blank",
+              undefined,
+              { code: "CONTACT_REQUIRED" }
+            )
+          );
+        }
+      }
+
       // Tracks an authorization created in this request so any subsequent failure voids the
       // manual-capture hold without ever canceling a deposit belonging to a confirmed booking.
       let authorizedDeposit: { paymentIntentId: string; depositId?: string } | null = null;
@@ -772,10 +801,10 @@ export function registerInternalGuestAgentRoutes(
       // Deposit mandate (#13694): authorize the saved card off-session, else hand back a hosted
       // checkout link. Card data never enters the MCP transport. A deposit already on the hold
       // (paid in the browser) is left to the confirm gate below.
-      if (totalDepositCents > 0 && !(await depositService.getByHoldId(hold.id))) {
+      if (depositDue) {
         const deposit = await initiateGuestAgentDeposit(
           {
-            findSavedPaymentMethod: (v, g) => depositService.findGuestSavedPaymentMethod(v, g),
+            findSavedPaymentMethod: () => Promise.resolve(savedCard),
             chargeOffSession: (options) => fastify.payments.chargeOffSession(options),
             cancelPaymentIntent: async (id, key) => {
               try {

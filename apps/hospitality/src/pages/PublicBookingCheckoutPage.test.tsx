@@ -27,6 +27,7 @@ vi.mock("../hooks/usePublicApiClient.js", () => ({
     },
     publicVenue: {
       depositIntent: vi.fn(),
+      recognizeGuest: vi.fn().mockResolvedValue({ recognized: false }),
     },
   }),
 }));
@@ -36,17 +37,37 @@ vi.mock("../components/booking-widget/PaymentStep.js", () => ({
     holdId,
     venueSlug,
     partySize,
+    guest,
     onSuccess,
+    onHoldExtended,
+    onBack,
     onCancel,
   }: {
     holdId: string;
     venueSlug: string;
     partySize: number;
+    guest: { name: string; email: string; phone: string };
     onSuccess: (pi: string) => void;
+    onHoldExtended?: (expiresAt: string) => void;
+    onBack?: () => void;
     onCancel?: () => void;
   }) => (
     <div data-testid="payment-step">
       <span>{`${venueSlug}:${holdId}:${partySize}`}</span>
+      <span data-testid="payment-guest">{`${guest.name}|${guest.email}|${guest.phone}`}</span>
+      {onHoldExtended && (
+        <button
+          type="button"
+          onClick={() => onHoldExtended(new Date(Date.now() + 25 * 60_000).toISOString())}
+        >
+          Extend hold
+        </button>
+      )}
+      {onBack && (
+        <button type="button" onClick={onBack}>
+          Back to details
+        </button>
+      )}
       <button type="button" onClick={() => onSuccess("pi_checkout_1")}>
         Complete payment
       </button>
@@ -62,8 +83,21 @@ vi.mock("../components/booking-widget/PaymentStep.js", () => ({
 vi.mock("../components/booking-widget/index.js", () => ({
   WidgetLocaleScope: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   VenueThemeScope: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  ConfirmationView: ({ reservation }: { reservation: { id: string } }) => (
-    <div data-testid="confirmation-view">{reservation.id}</div>
+  ConfirmationView: ({
+    reservation,
+    depositAmountCents,
+    depositCurrency,
+  }: {
+    reservation: { id: string };
+    depositAmountCents: number | null;
+    depositCurrency: string | null;
+  }) => (
+    <div data-testid="confirmation-view">
+      <span>{reservation.id}</span>
+      <span data-testid="confirmation-deposit">
+        {`${depositAmountCents ?? "none"}:${depositCurrency ?? "none"}`}
+      </span>
+    </div>
   ),
 }));
 
@@ -172,13 +206,26 @@ describe("PublicBookingCheckoutPage (#13694)", () => {
     expect(window.sessionStorage.getItem("mbe:checkout-session:hold_1")).toBeNull();
   });
 
-  it("recovers the session from sessionStorage after a reload", async () => {
+  it("recovers the session from sessionStorage after a reload and completes payment without contact fields when none are required", async () => {
     window.sessionStorage.setItem("mbe:checkout-session:hold_1", "sess_from_storage");
+    mockConfirmForVenue.mockResolvedValueOnce({
+      reservation: { id: "res_storage_1", status: "CONFIRMED" },
+      manageToken: "manage_storage_1",
+    });
 
     renderPage("/book/the-oak-table/checkout?holdId=hold_1");
 
     await waitFor(() => expect(screen.getByTestId("payment-step")).toBeInTheDocument());
     expect(mockSetSessionId).toHaveBeenCalledWith("sess_from_storage");
+
+    fireEvent.click(screen.getByRole("button", { name: "Complete payment" }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId("confirmation-view")).toHaveTextContent("res_storage_1")
+    );
+    expect(screen.getByTestId("confirmation-deposit")).toHaveTextContent("5000:usd");
+    expect(mockConfirmForVenue).toHaveBeenCalledWith("the-oak-table", "hold_1", {});
+    expect(window.sessionStorage.getItem("mbe:checkout-session:hold_1")).toBeNull();
   });
 
   it("shows a recovery state when holdId or session is missing", () => {
@@ -215,5 +262,135 @@ describe("PublicBookingCheckoutPage (#13694)", () => {
     await waitFor(() => expect(screen.getByTestId("booking-home")).toBeInTheDocument());
     expect(mockReleaseForVenue).toHaveBeenCalledWith("the-oak-table", "hold_1");
     expect(window.sessionStorage.getItem("mbe:checkout-session:hold_1")).toBeNull();
+  });
+
+  // #13792: a hold stores no contact, and the confirm after payment is refused without it.
+  describe("at a venue that requires contact details", () => {
+    beforeEach(() => {
+      window.sessionStorage.setItem("mbe:checkout-session:hold_1", "sess_secret");
+      mockConfirmForVenue.mockResolvedValue({
+        reservation: { id: "res_1", status: "CONFIRMED" },
+        manageToken: "manage_1",
+      });
+    });
+
+    const requireContact = (settings: { requireEmail?: boolean; requirePhone?: boolean }) =>
+      mockGetPublicConfig.mockResolvedValue({ ...venueConfigFixture, settings });
+    const type = (label: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(new RegExp(`^${label}`)), { target: { value } });
+    const submitDetails = () =>
+      fireEvent.click(screen.getByRole("button", { name: "Complete Reservation" }));
+
+    it.each([
+      {
+        settings: { requirePhone: true },
+        required: { label: "Phone", value: "5551234567" },
+        sent: { guestPhone: "5551234567" },
+        guest: "Jane Doe||5551234567",
+      },
+      {
+        settings: { requireEmail: true },
+        required: { label: "Email", value: "jane@example.com" },
+        sent: { guestEmail: "jane@example.com" },
+        guest: "Jane Doe|jane@example.com|",
+      },
+    ])(
+      "collects the required $required.label before payment and sends it in the confirm",
+      async ({ settings, required, sent, guest }) => {
+        requireContact(settings);
+        renderPage("/book/the-oak-table/checkout?holdId=hold_1");
+
+        const input = await screen.findByLabelText(new RegExp(`^${required.label}`));
+        expect(input).toBeRequired();
+        expect(screen.queryByTestId("payment-step")).toBeNull();
+
+        type("Name", "Jane Doe");
+        submitDetails();
+        expect(screen.queryByTestId("payment-step")).toBeNull();
+        expect(input).toHaveFocus();
+
+        type(required.label, required.value);
+        submitDetails();
+        expect(await screen.findByTestId("payment-guest")).toHaveTextContent(guest);
+
+        fireEvent.click(screen.getByRole("button", { name: "Complete payment" }));
+        await screen.findByTestId("confirmation-view");
+        expect(mockConfirmForVenue).toHaveBeenCalledWith(
+          "the-oak-table",
+          "hold_1",
+          expect.objectContaining({ guestName: "Jane Doe", ...sent })
+        );
+      }
+    );
+
+    it("collects both email and phone when the venue requires both", async () => {
+      requireContact({ requireEmail: true, requirePhone: true });
+      renderPage("/book/the-oak-table/checkout?holdId=hold_1");
+
+      const emailInput = await screen.findByLabelText(/^Email/);
+      const phoneInput = screen.getByLabelText(/^Phone/);
+      expect(emailInput).toBeRequired();
+      expect(phoneInput).toBeRequired();
+      expect(screen.queryByTestId("payment-step")).toBeNull();
+
+      type("Name", "Jane Doe");
+      type("Email", "jane@example.com");
+      submitDetails();
+      expect(screen.queryByTestId("payment-step")).toBeNull();
+      expect(phoneInput).toHaveFocus();
+
+      type("Phone", "5551234567");
+      submitDetails();
+      expect(await screen.findByTestId("payment-guest")).toHaveTextContent(
+        "Jane Doe|jane@example.com|5551234567"
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Complete payment" }));
+      await screen.findByTestId("confirmation-view");
+      expect(mockConfirmForVenue).toHaveBeenCalledWith(
+        "the-oak-table",
+        "hold_1",
+        expect.objectContaining({
+          guestName: "Jane Doe",
+          guestEmail: "jane@example.com",
+          guestPhone: "5551234567",
+        })
+      );
+    });
+
+    it("keeps what the guest typed when they go back from payment", async () => {
+      requireContact({ requirePhone: true });
+      renderPage("/book/the-oak-table/checkout?holdId=hold_1");
+      await screen.findByLabelText(/^Phone/);
+      type("Name", "Jane Doe");
+      type("Phone", "5551234567");
+      submitDetails();
+
+      fireEvent.click(await screen.findByRole("button", { name: "Back to details" }));
+
+      expect(await screen.findByLabelText(/^Phone/)).toHaveValue("5551234567");
+      expect(screen.getByLabelText(/^Name/)).toHaveValue("Jane Doe");
+      expect(screen.queryByTestId("payment-step")).toBeNull();
+    });
+
+    it("preserves the extended hold expiry when returning from payment to guest details", async () => {
+      requireContact({ requirePhone: true });
+      mockGetForVenue.mockResolvedValueOnce({
+        ...holdFixture,
+        expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(),
+      });
+      renderPage("/book/the-oak-table/checkout?holdId=hold_1");
+
+      await screen.findByLabelText(/^Phone/);
+      type("Name", "Jane Doe");
+      type("Phone", "5551234567");
+      submitDetails();
+
+      fireEvent.click(await screen.findByRole("button", { name: "Extend hold" }));
+      fireEvent.click(screen.getByRole("button", { name: "Back to details" }));
+
+      await screen.findByLabelText(/^Phone/);
+      expect(screen.getByText(/2[45]:\d{2}/)).toBeInTheDocument();
+    });
   });
 });
