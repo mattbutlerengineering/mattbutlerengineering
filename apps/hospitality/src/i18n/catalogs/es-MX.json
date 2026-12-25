@@ -5404,6 +5404,7 @@
       "event_proposal": "Propuesta de evento",
       "staff": "Personal y sin reserva",
       "group_overflow": "Desbordamiento de sede hermana",
+      "guest_agent": "Asistente de IA del huésped",
       "post_visit": "Opinión posvisita"
     },
     "empty": {

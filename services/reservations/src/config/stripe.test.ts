@@ -109,6 +109,7 @@ describe("getStripeConfig", () => {
 
   describe("in non-production (NODE_ENV=development)", () => {
     it("allows absent STRIPE_SECRET_KEY with a warning", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       const { getStripeConfig } = await importStripeConfig();
 
       const config = getStripeConfig({
@@ -119,9 +120,12 @@ describe("getStripeConfig", () => {
 
       expect(config.secretKey).toBe("");
       expect(config.webhookSecret).toBe("");
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/STRIPE_SECRET_KEY/));
+      warn.mockRestore();
     });
 
     it("allows empty STRIPE_SECRET_KEY with a warning", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       const { getStripeConfig } = await importStripeConfig();
 
       const config = getStripeConfig({
@@ -132,6 +136,8 @@ describe("getStripeConfig", () => {
 
       expect(config.secretKey).toBe("");
       expect(config.webhookSecret).toBe("");
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/STRIPE_SECRET_KEY/));
+      warn.mockRestore();
     });
 
     it("returns provided values when set", async () => {
@@ -150,6 +156,7 @@ describe("getStripeConfig", () => {
 
   describe("in test environment (NODE_ENV=test)", () => {
     it("allows absent secrets without throwing", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       const { getStripeConfig } = await importStripeConfig();
 
       const config = getStripeConfig({
@@ -160,6 +167,8 @@ describe("getStripeConfig", () => {
 
       expect(config.secretKey).toBe("");
       expect(config.webhookSecret).toBe("");
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/STRIPE_SECRET_KEY/));
+      warn.mockRestore();
     });
   });
 });

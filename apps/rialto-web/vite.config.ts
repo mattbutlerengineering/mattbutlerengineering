@@ -2,9 +2,9 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { sriPlugin } from "../../scripts/vite-plugin-sri.mjs";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
-import { routeHtmlPlugin } from "./route-html";
-import { resolveRialtoTokenCount } from "./token-count.config";
-import { resolveRialtoComponentCount } from "./component-count.config";
+import { routeHtmlPlugin } from "./route-html.ts";
+import { resolveRialtoTokenCount } from "./token-count.config.ts";
+import { resolveRialtoComponentCount } from "./component-count.config.ts";
 
 export default defineConfig({
   base: "/rialto/",

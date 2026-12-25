@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
-import { countRialtoComponents } from "./src/data/rialto-components";
+import { countRialtoComponents } from "./src/data/rialto-components.ts";
 
 const require = createRequire(import.meta.url);
 

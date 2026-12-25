@@ -14,6 +14,7 @@ import {
 } from "@mbe/types";
 import { mcpTokenId } from "./mcp-call-log.js";
 import { registerGuestReadTools, type GuestMcpReadDeps } from "./guest-mcp-read-tools.js";
+import { registerGuestWriteTools, type GuestMcpWriteDeps } from "./guest-mcp-write-tools.js";
 import { agentApiOrigin } from "./venue-access.js";
 
 /** Under /api/gen, the prefix edge and ingress already route to the agent service. */
@@ -48,6 +49,8 @@ export interface GuestMcpRoutesOptions {
   readonly verifyToken?: GuestTokenVerifier;
   /** Dependency overrides for the guest read tools (tests inject mocks). */
   readonly readDeps?: GuestMcpReadDeps;
+  /** Dependency overrides for the guest write tools (tests inject mocks). */
+  readonly writeDeps?: GuestMcpWriteDeps;
   readonly rateLimit?: { readonly max: number; readonly timeWindow: string };
   /**
    * Hostnames (no scheme, no port) of browser origins allowed to call the endpoint.
@@ -99,19 +102,22 @@ const defaultVerifyToken: GuestTokenVerifier = async (token) => {
 };
 
 /**
- * Stateless guest MCP server (#13691, #13692). Scoped to the verified guest
+ * Stateless guest MCP server (#13691, #13692, #13693). Scoped to the verified guest
  * token and intentionally isolated from the staff MCP endpoint.
  */
 function createGuestMcpServer(
   token: VerifiedGuestAgentToken,
+  bearerToken: string,
   log: FastifyBaseLogger,
-  readDeps?: GuestMcpReadDeps
+  readDeps?: GuestMcpReadDeps,
+  writeDeps?: GuestMcpWriteDeps
 ): McpServer {
   const server = new McpServer(
     { name: "mbe-guest", version: "1.0.0" },
     { capabilities: { tools: {} } }
   );
-  registerGuestReadTools(server, { token, log, deps: readDeps });
+  registerGuestReadTools(server, { token, bearerToken, log, deps: readDeps });
+  registerGuestWriteTools(server, { token, bearerToken, log, deps: writeDeps });
   return server;
 }
 
@@ -245,7 +251,13 @@ export const guestMcpRoutes: FastifyPluginAsync<GuestMcpRoutesOptions> = async (
     }
 
     const handler = createMcpHandler(() =>
-      createGuestMcpServer(verification.token, request.log, options.readDeps)
+      createGuestMcpServer(
+        verification.token,
+        token,
+        request.log,
+        options.readDeps,
+        options.writeDeps
+      )
     );
     reply.hijack();
     reply.raw.on("close", () => {

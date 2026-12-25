@@ -900,6 +900,7 @@ describe("evaluateTimeUpgradeOpening", () => {
   });
 
   it("rethrows unexpected P2002 errors not targeting opening events", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const row = makeCandidateDbRow();
     vi.mocked(prisma.venue.findUnique).mockResolvedValue({
       id: VENUE_ID,
@@ -931,6 +932,8 @@ describe("evaluateTimeUpgradeOpening", () => {
       code: "P2002",
       meta: { target: ["authorization_id"] },
     });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("time_upgrade_attempt_rolled_back"));
+    warn.mockRestore();
   });
 
   it("locks original table FOR SHARE before reservations and authorizations to prevent 40P01 deadlocks", async () => {
@@ -1032,6 +1035,7 @@ describe("evaluateTimeUpgradeOpening", () => {
   });
 
   it("propagates notification write failure so the enclosing transaction rolls back", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const row = makeCandidateDbRow();
     vi.mocked(prisma.venue.findUnique).mockResolvedValue({
       id: VENUE_ID,
@@ -1062,9 +1066,12 @@ describe("evaluateTimeUpgradeOpening", () => {
       "notification outbox write failed"
     );
     expect(mockTx.reservationTimeUpgradeOpeningEvent.create).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("time_upgrade_attempt_rolled_back"));
+    warn.mockRestore();
   });
 
   it("triggers onVacatedSlot post-commit with the vacated original slot and ignores backfill errors (#13626)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const row = makeCandidateDbRow({ tableId: "table-orig" });
     vi.mocked(prisma.venue.findUnique).mockResolvedValue({
       id: VENUE_ID,
@@ -1099,5 +1106,9 @@ describe("evaluateTimeUpgradeOpening", () => {
       tableId: "table-orig",
       partySize: 4,
     });
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("slot-alert backfill for upgrade-vacated slot failed")
+    );
+    warn.mockRestore();
   });
 });

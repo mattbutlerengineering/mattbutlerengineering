@@ -2964,3 +2964,32 @@ describe("reservationService", () => {
     });
   });
 });
+
+describe("reservationService.listForGuestScope (#13693)", () => {
+  const now = new Date("2026-12-25T12:00:00.000Z");
+  const closed = ["CANCELLED", "NO_SHOW", "COMPLETED"];
+
+  it.each([
+    ["upcoming", { status: { notIn: closed }, endTime: { gte: now } }, "asc"],
+    ["recent", { OR: [{ status: { in: closed } }, { endTime: { lt: now } }] }, "desc"],
+    ["all", {}, "desc"],
+  ] as const)("filters and orders %s rows in the query", async (scope, filter, order) => {
+    vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([] as never);
+
+    await reservationService.listForGuestScope({
+      venueId: "venue_1",
+      guestId: "guest_1",
+      scope,
+      limit: 5,
+      now,
+    });
+
+    expect(prisma.reservation.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: { venueId: "venue_1", guestId: "guest_1", ...filter },
+        orderBy: [{ startTime: order }],
+        take: 5,
+      })
+    );
+  });
+});

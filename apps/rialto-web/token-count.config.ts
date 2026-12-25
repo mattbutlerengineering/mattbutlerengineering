@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { countRialtoTokens } from "./src/data/rialto-tokens";
+import { countRialtoTokens } from "./src/data/rialto-tokens.ts";
 
 const require = createRequire(import.meta.url);
 const RIALTO_PACKAGE_NAME = "@mattbutlerengineering/rialto";

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ChatPanel } from "./ChatPanel.js";
@@ -105,7 +105,10 @@ describe("ChatPanel enhancements (#13632)", () => {
 
     await user.click(screen.getByRole("button", { name: "Steer" }));
     await screen.findByText("Switched to Saturday.");
-    releaseFirst();
+    await act(async () => {
+      releaseFirst();
+      await Promise.resolve();
+    });
 
     expect(bodies).toHaveLength(2);
     expect(bodies[1]?.messages).toEqual([

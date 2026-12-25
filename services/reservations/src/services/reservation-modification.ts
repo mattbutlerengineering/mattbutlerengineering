@@ -1,4 +1,4 @@
-import type { Reservation } from "@mbe/types";
+import type { Occasion, Reservation, SeatingPreference } from "@mbe/types";
 import { reservationService } from "./reservation.js";
 import { refusalDetail } from "./booking-refusal.js";
 import { venueService } from "./venue.js";
@@ -16,6 +16,8 @@ export interface ReservationChanges {
   endTime?: string;
   partySize?: number;
   specialRequests?: string;
+  occasion?: Occasion;
+  seatingPreference?: SeatingPreference;
 }
 
 /** The guest's hold on the slot a date/time/party-size change moves to. */
@@ -50,7 +52,9 @@ function hasAnyChange(changes: ReservationChanges): boolean {
     changes.startTime !== undefined ||
     changes.endTime !== undefined ||
     changes.partySize !== undefined ||
-    changes.specialRequests !== undefined
+    changes.specialRequests !== undefined ||
+    changes.occasion !== undefined ||
+    changes.seatingPreference !== undefined
   );
 }
 
@@ -209,11 +213,17 @@ export async function modifyReservation(
     return modifyViaHold(reservation, changes, deposits, hold, actor);
   }
 
-  // Only a specialRequests edit reaches here: it needs no hold, no venue and
+  // Only a notes, occasion or seating edit reaches here: it needs no hold, no venue and
   // no conflict check.
   const updateResult = await reservationService.updateWithConflictCheck(
     reservation.id,
-    { notes: changes.specialRequests },
+    {
+      ...(changes.specialRequests !== undefined && { notes: changes.specialRequests }),
+      ...(changes.occasion !== undefined && { occasion: changes.occasion }),
+      ...(changes.seatingPreference !== undefined && {
+        seatingPreference: changes.seatingPreference,
+      }),
+    },
     actor
   );
   if (!updateResult.success) {
@@ -291,6 +301,8 @@ async function modifyViaHold(
     sessionId,
     venueId,
     notes: changes.specialRequests,
+    occasion: changes.occasion,
+    seatingPreference: changes.seatingPreference,
     actor,
   });
   if (!moved.success) {

@@ -40,6 +40,7 @@ vi.mock("../services/resolve-venue.js", () => ({
 import { jwtVerify } from "jose";
 import { reservationService } from "../services/reservation.js";
 import { resolveVenueId } from "../services/resolve-venue.js";
+import { venueService } from "../services/venue.js";
 
 const INTERNAL_SECRET = "test-internal-service-secret";
 const RAW_GUEST_TOKEN = "mbe_gat_supersecretplaintextvalue1234567890abcd";
@@ -163,6 +164,10 @@ describe("public guest-token management API & internal verifier", () => {
     vi.mocked(jwtVerify).mockRejectedValue(new Error("Invalid token"));
     vi.mocked(resolveVenueId).mockResolvedValue("venue_1");
     vi.mocked(reservationService.getById).mockResolvedValue(baseReservation as never);
+    vi.mocked(venueService.getById).mockResolvedValue({
+      id: "venue_1",
+      slug: "the-oak-table",
+    } as never);
   });
 
   afterAll(async () => {
@@ -405,7 +410,7 @@ describe("public guest-token management API & internal verifier", () => {
         headers,
       });
 
-    it("validates a live guest token into { tokenId, venueId, guestId, prefix, label, scopes }", async () => {
+    it("validates a live guest token into { tokenId, venueId, venueSlug, guestId, prefix, label, scopes }", async () => {
       guestTokens.verify.mockResolvedValueOnce({ ok: true, token: baseToken });
 
       const res = await verify(
@@ -426,6 +431,7 @@ describe("public guest-token management API & internal verifier", () => {
         data: {
           tokenId: "gat_1",
           venueId: "venue_1",
+          venueSlug: "the-oak-table",
           guestId: "guest_1",
           prefix: "mbe_gat_supe",
           label: "My Dining Assistant",

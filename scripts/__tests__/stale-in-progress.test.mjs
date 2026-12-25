@@ -110,6 +110,7 @@ describe("runStaleInProgress", () => {
     expect(res).toEqual({ ready: 1, hasPr: 1, lookupFailed: false });
   });
   it("PR lookup throwing changes nothing", async () => {
+    const logSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const toReady = vi.fn();
     const toHasPr = vi.fn();
     await runStaleInProgress({
@@ -125,6 +126,8 @@ describe("runStaleInProgress", () => {
     });
     expect(toReady).not.toHaveBeenCalled();
     expect(toHasPr).not.toHaveBeenCalled();
+    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining("PR lookup failed"));
+    logSpy.mockRestore();
   });
   it("logs the lookup error", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -143,6 +146,7 @@ describe("runStaleInProgress", () => {
     error.mockRestore();
   });
   it("reports lookupFailed so the job can fail", async () => {
+    const logSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const res = await runStaleInProgress({
       issues: [issue()],
       listOpenPrs: async () => {
@@ -155,6 +159,8 @@ describe("runStaleInProgress", () => {
       dryRun: false,
     });
     expect(res.lookupFailed).toBe(true);
+    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining("PR lookup failed"));
+    logSpy.mockRestore();
   });
   it("dry run changes nothing", async () => {
     const toReady = vi.fn();

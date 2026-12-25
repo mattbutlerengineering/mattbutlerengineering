@@ -6,8 +6,12 @@ import { spawnSync } from "node:child_process";
 
 describe("check-ai-antipatterns", () => {
   let tmpDir;
+  let warnSpy;
 
   beforeEach(() => {
+    // The temp fixtures are not git repositories, so the scanner warns that it
+    // is walking the filesystem. afterEach fails on any other warning.
+    warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "ai-antipatterns-"));
     // Create a src directory by default
     fs.mkdirSync(path.join(tmpDir, "src"), { recursive: true });
@@ -15,6 +19,10 @@ describe("check-ai-antipatterns", () => {
 
   afterEach(() => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
+    for (const [message] of warnSpy.mock.calls) {
+      expect(message).toContain("git ls-files unavailable");
+    }
+    warnSpy.mockRestore();
   });
 
   // ── scanForPattern ──────────────────────────────────────────────────────────

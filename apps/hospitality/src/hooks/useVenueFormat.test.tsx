@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
 import { createInstance } from "i18next";
 import { I18nextProvider, initReactI18next } from "react-i18next";
@@ -35,11 +35,13 @@ describe("useVenueFormat", () => {
   });
 
   it("falls back to the device zone for an invalid venue zone without throwing", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { result } = renderHook(
       () => useVenueFormat({ ianaTimezone: "Bad/Zone", currencyCode: "USD" }),
       { wrapper: await wrapperFor("en-US") }
     );
     expect(() => result.current.formatTime("2024-03-15T21:30:00Z")).not.toThrow();
+    warn.mockRestore();
   });
 
   it("formatInstant renders caller-chosen fields on the venue clock", async () => {

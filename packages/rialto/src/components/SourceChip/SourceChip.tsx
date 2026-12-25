@@ -130,6 +130,7 @@ export const SourceChip = forwardRef<HTMLElement, SourceChipProps>(function Sour
 
   return (
     <HoverCard
+      inline
       content={renderPreviewContent(preview)}
       placement="top"
       openDelay={150}

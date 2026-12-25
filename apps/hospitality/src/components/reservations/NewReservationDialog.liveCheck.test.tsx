@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { NewReservationDialog } from "./NewReservationDialog.js";
 import type { Table, TimeSlot } from "@mbe/types";
 import type { StaffCheckParams, StaffCheckResult } from "../../hooks/useStaffBookingCheck.js";
@@ -106,6 +106,7 @@ describe("NewReservationDialog live availability check", () => {
 
     await waitFor(() => expect(onConfirm).toHaveBeenCalledOnce());
     expect(onConfirm.mock.calls[0]![0]).toMatchObject({ override: { reason: "Regular" } });
+    await act(async () => {});
   });
 
   it("sends no override when the check is ok", async () => {
@@ -115,6 +116,7 @@ describe("NewReservationDialog live availability check", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create Reservation" }));
     await waitFor(() => expect(onConfirm).toHaveBeenCalledOnce());
     expect(onConfirm.mock.calls[0]![0]).not.toHaveProperty("override");
+    await act(async () => {});
   });
 
   it("blocks booking inside a closure and shows why", () => {
@@ -137,6 +139,7 @@ describe("NewReservationDialog live availability check", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create Reservation" }));
     await waitFor(() => expect(onConfirm).toHaveBeenCalledOnce());
     expect(onConfirm.mock.calls[0]![0]).not.toHaveProperty("override");
+    await act(async () => {});
   });
 
   it("offers open times as one-tap shortcuts for the time field", async () => {

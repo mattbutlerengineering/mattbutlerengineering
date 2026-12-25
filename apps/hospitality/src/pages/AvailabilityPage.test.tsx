@@ -268,7 +268,10 @@ function page(url = "/availability/calendar?tab=calendar") {
             <Routes>
               <Route path="availability" element={<AvailabilityLayout />}>
                 <Route path="calendar" element={<AvailabilityPage />} />
-                <Route path="*" element={null} />
+                <Route path="hours" element={<div>Regular hours page</div>} />
+                <Route path="special-dates" element={<div>Special dates page</div>} />
+                <Route path="schedules" element={<div>Schedules page</div>} />
+                <Route path="seasonal/new" element={<div>New seasonal hours page</div>} />
               </Route>
             </Routes>
           </main>

@@ -31,7 +31,7 @@ const frozenShippedData = (): Plugin => {
       const match = /(?:^|\/)(shipped-(?:features|videos)\.json)$/.exec(source);
       if (match?.[1] === undefined) return null;
       swapped.add(match[1]);
-      return resolve(__dirname, "e2e/fixtures/visual", match[1]);
+      return resolve(import.meta.dirname, "e2e/fixtures/visual", match[1]);
     },
     buildEnd(error) {
       if (error) return;
@@ -138,8 +138,8 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      "@": resolve(__dirname, "./src"),
-      "@gen": resolve(__dirname, "../gen/src"),
+      "@": resolve(import.meta.dirname, "./src"),
+      "@gen": resolve(import.meta.dirname, "../gen/src"),
     },
   },
   server: {
