@@ -31,6 +31,7 @@ import { FloorMaterialSchema } from "./floor-plan-section.js";
 import {
   BookingExperiencesSchema,
   DepositTypeSchema,
+  PostVisitDelayHoursSchema,
   VenueGroupSettingsWriteSchema,
   VenueProfileSchema,
   VenueThemeSchema,
@@ -59,6 +60,7 @@ const VenueSettingsBodySchema = z.looseObject({
   theme: VenueThemeSchema.optional(),
   autoWinBackEnabled: z.boolean().optional(),
   guestBotEnabled: z.boolean().optional(),
+  postVisitDelayHours: PostVisitDelayHoursSchema.optional(),
   experiences: BookingExperiencesSchema.optional(),
   tonightNote: z
     .string()
@@ -75,6 +77,7 @@ const VenueSettingsPatchBodySchema = z.looseObject({
   theme: VenueThemeSchema.nullable().optional(),
   autoWinBackEnabled: z.boolean().nullable().optional(),
   guestBotEnabled: z.boolean().nullable().optional(),
+  postVisitDelayHours: PostVisitDelayHoursSchema.nullable().optional(),
   experiences: BookingExperiencesSchema.nullable().optional(),
   tonightNote: z
     .string()

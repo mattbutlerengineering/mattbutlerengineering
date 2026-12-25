@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import {
   createPostVisitNotifier,
+  formatVisitDateInTimezone,
   generateUnsubscribeToken,
+  resolvePostVisitDelayMs,
   verifyUnsubscribeToken,
 } from "./post-visit-notifier.js";
 import type { PostVisitNotifierDeps } from "./post-visit-notifier.js";
@@ -71,6 +73,14 @@ describe("createPostVisitNotifier.sendPostVisitEmail", () => {
   it("skips email when guest is unsubscribed", async () => {
     const notifier = createPostVisitNotifier(makeDeps());
     await notifier.sendPostVisitEmail(makeInput({ unsubscribed: true }));
+
+    expect(mockSendEmail).not.toHaveBeenCalled();
+    expect(mockUpdateReservationEmailStatus).not.toHaveBeenCalled();
+  });
+
+  it("skips email when guest communicationPreference is transactional_only", async () => {
+    const notifier = createPostVisitNotifier(makeDeps());
+    await notifier.sendPostVisitEmail(makeInput({ communicationPreference: "transactional_only" }));
 
     expect(mockSendEmail).not.toHaveBeenCalled();
     expect(mockUpdateReservationEmailStatus).not.toHaveBeenCalled();
@@ -165,5 +175,55 @@ describe("generateUnsubscribeToken / verifyUnsubscribeToken", () => {
     const decoded = Buffer.from(token, "base64url").toString("utf8");
     const tampered = Buffer.from(`${decoded}xyz`).toString("base64url");
     expect(verifyUnsubscribeToken(tampered)).toEqual({ valid: false });
+  });
+});
+
+// ─── Tests: delay & timezone helpers (#13682) ────────────────────────────────
+
+describe("resolvePostVisitDelayMs", () => {
+  const HOUR = 60 * 60 * 1000;
+
+  it("defaults to 3 hours when settings or postVisitDelayHours is missing or invalid", () => {
+    expect(resolvePostVisitDelayMs(null)).toBe(3 * HOUR);
+    expect(resolvePostVisitDelayMs(undefined)).toBe(3 * HOUR);
+    expect(resolvePostVisitDelayMs({})).toBe(3 * HOUR);
+    expect(resolvePostVisitDelayMs({ postVisitDelayHours: "6" })).toBe(3 * HOUR);
+    expect(resolvePostVisitDelayMs({ postVisitDelayHours: Number.NaN })).toBe(3 * HOUR);
+    expect(resolvePostVisitDelayMs({ postVisitDelayHours: Number.POSITIVE_INFINITY })).toBe(
+      3 * HOUR
+    );
+  });
+
+  it("honors explicit hours and clamps finite values to 1..48", () => {
+    expect(resolvePostVisitDelayMs({ postVisitDelayHours: 6 })).toBe(6 * HOUR);
+    expect(resolvePostVisitDelayMs({ postVisitDelayHours: 0 })).toBe(1 * HOUR);
+    expect(resolvePostVisitDelayMs({ postVisitDelayHours: -5 })).toBe(1 * HOUR);
+    expect(resolvePostVisitDelayMs({ postVisitDelayHours: 72 })).toBe(48 * HOUR);
+    expect(resolvePostVisitDelayMs({ postVisitDelayHours: 4.6 })).toBe(5 * HOUR);
+  });
+});
+
+describe("formatVisitDateInTimezone", () => {
+  it("formats a late-night booking in a negative-offset timezone to the previous local day", () => {
+    // 2026-12-25 03:30 UTC is 2026-12-24 19:30 PST (America/Los_Angeles).
+    expect(
+      formatVisitDateInTimezone("2026-12-25T03:30:00.000Z", "America/Los_Angeles", "2026-12-25")
+    ).toBe("2026-12-24");
+  });
+
+  it("formats a late-night booking in a positive-offset timezone to the next local day", () => {
+    // 2026-12-24 16:30 UTC is 2026-12-25 01:30 JST (Asia/Tokyo).
+    expect(formatVisitDateInTimezone("2026-12-24T16:30:00.000Z", "Asia/Tokyo", "2026-12-24")).toBe(
+      "2026-12-25"
+    );
+  });
+
+  it("falls back to the stored reservation date when the timezone or timestamp is invalid", () => {
+    expect(
+      formatVisitDateInTimezone("2026-12-25T03:30:00.000Z", "Invalid/Timezone", "2026-12-24")
+    ).toBe("2026-12-24");
+    expect(formatVisitDateInTimezone("not-a-date", "America/New_York", "2026-12-24")).toBe(
+      "2026-12-24"
+    );
   });
 });

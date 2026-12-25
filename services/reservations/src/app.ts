@@ -74,7 +74,10 @@ import { createDefaultSlotAlertService } from "./services/slot-alert-backfill.js
 import { runWithVenueContext } from "./services/venue-context-store.js";
 import { JOB_TYPES } from "./jobs/job-types.js";
 import { JobQueueUnavailableError } from "./services/notifier-runtime.js";
-import { createDefaultPostVisitNotifier } from "./services/post-visit-notifier.js";
+import {
+  createDefaultPostVisitNotifier,
+  resolvePostVisitDelayMs,
+} from "./services/post-visit-notifier.js";
 import { createNotifierRuntime } from "./services/notifier-runtime.js";
 import { createLapsedGuestMonitor, getAllVenueIds } from "./services/lapsed-guest-cron.js";
 import { createClosureOutcomeSweeper } from "./services/closure-outcome-sweeper.js";
@@ -517,11 +520,13 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     return result;
   };
 
+  const postVisitNotifier = createDefaultPostVisitNotifier(notificationPort);
+
   const transitions = createReservationTransitions({
     ports: {
       messaging: createDispatcherMessaging({
         dispatcher: notificationPort,
-        postVisitNotifier: createDefaultPostVisitNotifier(notificationPort),
+        postVisitNotifier,
         getVenue: (venueId) => baseServices.venueService.getById(venueId),
         logger: fastify.log,
       }),
@@ -532,6 +537,10 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     reservationService: baseServices.reservationService,
     deposits: baseServices.depositService,
     logger: fastify.log,
+    getPostVisitDelayMs: async (venueId) => {
+      const venue = await baseServices.venueService.getById(venueId);
+      return resolvePostVisitDelayMs(venue?.settings);
+    },
     onSlotFreed: ({ venueId, serviceDate, startTime }) =>
       runWithVenueContext(venueId, async () => {
         await baseServices.timeWaitlistService.onInstantFreed(
@@ -755,6 +764,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
       getReservation: (id) => services.reservationService.getById(id),
       getVenue: (id) => services.venueService.getById(id),
       dispatcher: notificationPort,
+      postVisitNotifier,
       generateManageToken,
       closureNotice: createClosureNoticeDeps({
         dispatcher: notificationPort,

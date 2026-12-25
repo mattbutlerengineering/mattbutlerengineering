@@ -1,7 +1,52 @@
 import { createHmac, timingSafeEqual } from "crypto";
+import {
+  POST_VISIT_DELAY_HOURS_DEFAULT,
+  POST_VISIT_DELAY_HOURS_MAX,
+  POST_VISIT_DELAY_HOURS_MIN,
+  type CommunicationPreference,
+} from "@mbe/types";
 import type { ThankYouEmailInput } from "../notifications/index.js";
+import { toVenueLocalTime } from "../notifications/venue-time.js";
 import { canContact } from "./contact-policy.js";
 import { getUnsubscribeTokenConfig } from "../config/unsubscribe-token.js";
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/**
+ * Resolves the post-visit email delay (ms) from `Venue.settings.postVisitDelayHours`.
+ * Defaults to 3 hours when absent or non-finite; bounds finite values to 1..48 hours.
+ */
+export function resolvePostVisitDelayMs(settings: unknown): number {
+  const raw =
+    settings && typeof settings === "object" && !Array.isArray(settings)
+      ? (settings as Record<string, unknown>).postVisitDelayHours
+      : undefined;
+  if (typeof raw !== "number" || !Number.isFinite(raw)) {
+    return POST_VISIT_DELAY_HOURS_DEFAULT * HOUR_MS;
+  }
+  const bounded = Math.min(
+    POST_VISIT_DELAY_HOURS_MAX,
+    Math.max(POST_VISIT_DELAY_HOURS_MIN, Math.round(raw))
+  );
+  return bounded * HOUR_MS;
+}
+
+/**
+ * Formats a reservation's visit date (`YYYY-MM-DD`) in the venue's IANA timezone
+ * so late-night bookings near UTC midnight display the local service day (#13682).
+ * Falls back to `fallbackDate` if the stored timezone or timestamp cannot be parsed.
+ */
+export function formatVisitDateInTimezone(
+  startTime: string,
+  ianaTimezone: string,
+  fallbackDate: string
+): string {
+  try {
+    return toVenueLocalTime(startTime, ianaTimezone, fallbackDate).date;
+  } catch {
+    return fallbackDate;
+  }
+}
 
 const UNSUBSCRIBE_SECRET = getUnsubscribeTokenConfig({
   nodeEnv: process.env.NODE_ENV,
@@ -62,6 +107,7 @@ export interface PostVisitEmailInput {
   guestEmail: string | null;
   guestFirstName: string | null;
   unsubscribed: boolean;
+  communicationPreference?: CommunicationPreference | null;
   venueName: string;
   venueSlug?: string | null;
   originHost?: string | null;
@@ -115,6 +161,7 @@ export function createPostVisitNotifier(deps: PostVisitNotifierDeps): PostVisitN
         guestEmail,
         guestFirstName,
         unsubscribed,
+        communicationPreference,
         venueName,
         venueSlug,
         originHost,
@@ -126,8 +173,19 @@ export function createPostVisitNotifier(deps: PostVisitNotifierDeps): PostVisitN
       // Gate checks — skip silently when conditions not met
       if (!venuePostVisitEmailEnabled) return;
       if (!guestEmail) return;
-      // Marketing-class message: unsubscribed guests are gated by the policy.
-      if (!canContact({ unsubscribed }, "marketing")) return;
+      // Marketing-class message: unsubscribed guests and transactional_only
+      // preferences are gated by contact-policy.ts.
+      if (
+        !canContact(
+          {
+            unsubscribed,
+            ...(communicationPreference !== undefined ? { communicationPreference } : {}),
+          },
+          "marketing"
+        )
+      ) {
+        return;
+      }
 
       const unsubscribeToken = guestId ? generateUnsubscribeToken(guestId) : "";
 
