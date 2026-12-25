@@ -2,10 +2,13 @@
 id: ADR-015
 title: Monorepo Tooling (pnpm workspaces + Turborepo)
 status: active
+amended_by: ADR-077, ADR-078, ADR-079, ADR-080
 date: 2026-06-30
 ---
 
 # ADR-015: Monorepo Tooling (pnpm workspaces + Turborepo)
+
+> **Amended by [ADR-077](ADR-077-turbo-cache-purity-and-task-input-correctness.md), [ADR-078](ADR-078-turbo-graph-parallelism-and-deferred-hashing.md), [ADR-079](ADR-079-turbo-ci-caching-change-detection-and-eviction.md), and [ADR-080](ADR-080-service-dockerfiles-use-turbo-prune-for-isolated-layer-caching.md).** Specifically: `TURBO_TOKEN`/`TURBO_TEAM` are NOT excluded from hashing when listed in `globalEnv` (ADR-077 corrects this and removes them); `lint`/`typecheck` parallelize via Transit Nodes and generated inputs use deferred hashing (ADR-078); CI caching, bounded local cache eviction, `futureFlags`, and task-level affected detection are governed by ADR-079; and service Dockerfiles adopt `turbo prune --docker` (ADR-080).
 
 ## Context
 
