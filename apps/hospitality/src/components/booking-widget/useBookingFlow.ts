@@ -23,6 +23,8 @@ import type { GuestDetails } from "./GuestDetailsForm.js";
 import { effectiveDepositPolicy, provisionalDepositRequired } from "./effectiveDepositPolicy.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { addDays, venueDate } from "../../utils/service-day.js";
+import { resolveTimeZone } from "../../utils/format.js";
+import { wallTimeInputValue } from "../../utils/venue-wall-time.js";
 
 export type BookingStep =
   | "date-party"
@@ -1355,28 +1357,12 @@ export function useBookingFlow({
             : (/T(\d{2}:\d{2})/.exec(target)?.[1] ?? null);
           const effectiveTz = venueTimezone ?? flowRef.current.data.venueConfig?.ianaTimezone;
           const formatWallHHMM = (iso: string): string => {
-            const parsed = new Date(iso);
-            const isoClock = /T(\d{2}:\d{2})/.exec(iso)?.[1] ?? iso.slice(0, 5);
-            if (
-              !Number.isNaN(parsed.getTime()) &&
-              effectiveTz &&
-              /(?:Z|[+-]\d{2}:?\d{2})$/i.test(iso)
-            ) {
-              try {
-                const parts = new Intl.DateTimeFormat("en-US", {
-                  timeZone: effectiveTz,
-                  hour: "2-digit",
-                  minute: "2-digit",
-                  hourCycle: "h23",
-                }).formatToParts(parsed);
-                const hh = parts.find((p) => p.type === "hour")?.value;
-                const mm = parts.find((p) => p.type === "minute")?.value;
-                if (hh && mm) return `${hh}:${mm}`;
-              } catch {
-                return isoClock;
-              }
+            const hasOffset = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(iso);
+            const isInstant = hasOffset && !Number.isNaN(Date.parse(iso));
+            if (isInstant && resolveTimeZone(effectiveTz)) {
+              return wallTimeInputValue(iso, effectiveTz);
             }
-            return isoClock;
+            return /T(\d{2}:\d{2})/.exec(iso)?.[1] ?? iso.slice(0, 5);
           };
           const matched =
             slots.find((slot) => slot.time === target) ??

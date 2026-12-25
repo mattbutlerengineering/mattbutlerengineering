@@ -67,7 +67,9 @@ export function PreServiceNudges({ venueId }: { readonly venueId: string }) {
             {t("briefing.nudges.title")}
           </Text>
           {mutationError && (
-            <Alert variant="error">{describeApiError(mutationError, t).detail}</Alert>
+            <Alert variant="error" title={t("alertTitle.nudgeUpdateFailed")}>
+              {describeApiError(mutationError, t).detail}
+            </Alert>
           )}
           {nudges.length === 0 && (
             <Text variant="caption" color="secondary">
@@ -177,7 +179,11 @@ export function PreServiceNudgesIndicator({ venueId }: { readonly venueId: strin
           {t(`briefing.nudges.message.${top.signal}`, { count: top.count })}
         </Text>
       </div>
-      {dismiss.error && <Alert variant="error">{describeApiError(dismiss.error, t).detail}</Alert>}
+      {dismiss.error && (
+        <Alert variant="error" title={t("alertTitle.nudgeUpdateFailed")}>
+          {describeApiError(dismiss.error, t).detail}
+        </Alert>
+      )}
       <div className={styles.actions}>
         {canAct && (
           <Button variant="secondary" size="sm" onClick={() => navigate(action.path)}>

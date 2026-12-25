@@ -6,7 +6,7 @@
 }
 
 .withConciergeClearance {
-  padding-block-end: calc(var(--rialto-space-2xl) + 3.5rem);
+  padding-block-end: calc(var(--rialto-space-4xl) + var(--rialto-space-xs));
 }
 
 .bookLink {

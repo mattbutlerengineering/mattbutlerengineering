@@ -6128,6 +6128,8 @@
     }
   },
   "alertTitle": {
+    "nudgeUpdateFailed": "Couldn't update the nudge",
+    "handoffUpdateFailed": "Couldn't update the handoff",
     "saveFailed": "Couldn't save",
     "tokenCopyFailed": "Couldn't copy the token",
     "tokenUpdateFailed": "Couldn't update the token",

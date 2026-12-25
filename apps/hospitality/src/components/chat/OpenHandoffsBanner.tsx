@@ -58,7 +58,11 @@ export function OpenHandoffsBanner() {
       <Heading id="open-handoffs-heading" level={3}>
         {t("chat.handoff.queueTitle", { count: handoffs.length })}
       </Heading>
-      {mutationError && <Alert variant="error">{describeApiError(mutationError, t).detail}</Alert>}
+      {mutationError && (
+        <Alert variant="error" title={t("alertTitle.handoffUpdateFailed")}>
+          {describeApiError(mutationError, t).detail}
+        </Alert>
+      )}
       <ul className={styles.list}>
         {handoffs.map((handoff) => (
           <li key={handoff.id} className={styles.card}>
@@ -148,7 +152,11 @@ export function OpenHandoffsIndicator() {
           {t("chat.handoff.indicatorDetail", { recipient, detail })}
         </Text>
       </div>
-      {claim.error && <Alert variant="error">{describeApiError(claim.error, t).detail}</Alert>}
+      {claim.error && (
+        <Alert variant="error" title={t("alertTitle.handoffUpdateFailed")}>
+          {describeApiError(claim.error, t).detail}
+        </Alert>
+      )}
       <div className={styles.indicatorActions}>
         {top.status === "open" && (
           <Button

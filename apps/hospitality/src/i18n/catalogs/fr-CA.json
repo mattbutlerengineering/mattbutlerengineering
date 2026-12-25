@@ -6260,6 +6260,8 @@
     }
   },
   "alertTitle": {
+    "nudgeUpdateFailed": "Impossible de mettre à jour le rappel",
+    "handoffUpdateFailed": "Impossible de mettre à jour le transfert",
     "saveFailed": "Impossible d'enregistrer",
     "tokenCopyFailed": "Impossible de copier le jeton",
     "tokenUpdateFailed": "Impossible de mettre à jour le jeton",

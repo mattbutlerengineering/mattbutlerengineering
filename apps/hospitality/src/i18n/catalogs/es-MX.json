@@ -6260,6 +6260,8 @@
     }
   },
   "alertTitle": {
+    "nudgeUpdateFailed": "No se pudo actualizar el recordatorio",
+    "handoffUpdateFailed": "No se pudo actualizar la transferencia",
     "saveFailed": "No se pudo guardar",
     "tokenCopyFailed": "No se pudo copiar el token",
     "tokenUpdateFailed": "No se pudo actualizar el token",
