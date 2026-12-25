@@ -70,6 +70,11 @@ export const REPO_AUDIT_CHECKS = [
     command: "node",
     args: ["scripts/check-agents-reference-package-list.mjs"],
   },
+  {
+    name: "check-hooks-documented",
+    command: "node",
+    args: ["scripts/check-hooks-documented.mjs"],
+  },
   { name: "check-service-bindings", command: "node", args: ["scripts/check-service-bindings.js"] },
   {
     name: "check-analytics-bindings",

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect } from "vitest";
 import { ChatPanel } from "./ChatPanel";
@@ -66,5 +66,9 @@ describe("ChatPanel composer IME (#11584)", () => {
     await user.type(input, "hello");
     fireEvent.keyDown(input, { key: "Enter" });
     expect(input).toHaveValue("");
+    await screen.findByRole("article", { name: "You said" });
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Stop" })).not.toBeInTheDocument()
+    );
   });
 });

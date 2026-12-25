@@ -1,0 +1,95 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-sm);
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding-block-start: var(--rialto-space-md);
+  border-block-start: 1px solid var(--rialto-border);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-2xs);
+}
+
+.heading {
+  font-size: var(--rialto-text-base);
+  font-weight: var(--rialto-weight-medium);
+  color: var(--rialto-text-primary);
+  margin: 0;
+}
+
+.venueList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-sm);
+  width: 100%;
+  min-width: 0;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: var(--rialto-space-md);
+  border-radius: var(--rialto-radius-default);
+  border: 1px solid var(--rialto-border);
+  background: var(--rialto-surface-elevated);
+}
+
+.cardHeader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-2xs);
+  min-width: 0;
+}
+
+.venueName {
+  font-size: var(--rialto-text-sm);
+  font-weight: var(--rialto-weight-medium);
+  color: var(--rialto-text-primary);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.slotGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: var(--rialto-space-xs);
+  width: 100%;
+  min-width: 0;
+}
+
+.slotLink {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding-block: var(--rialto-space-xs);
+  padding-inline: var(--rialto-space-sm);
+  border-radius: var(--rialto-radius-default);
+  font-size: var(--rialto-text-sm);
+  font-weight: var(--rialto-weight-medium);
+  text-decoration: none;
+  text-align: center;
+  background: var(--rialto-surface-recessed);
+  color: var(--rialto-text-primary);
+  transition: background-color var(--rialto-duration-standard) var(--rialto-ease-precision);
+}
+
+.slotLink:hover {
+  background: var(--rialto-surface);
+}
+
+.slotLink:focus-visible {
+  outline: none;
+  box-shadow: var(--rialto-shadow-focus);
+}

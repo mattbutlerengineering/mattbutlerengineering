@@ -261,6 +261,7 @@ describe("WeekChanges", () => {
       expect(await screen.findByText("Thanksgiving: open as usual")).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "Undo" }));
       expect(clearDecision).toHaveBeenCalledWith({ venueId: "venue-1", serviceDate: "2026-11-26" });
+      await waitFor(() => expect(screen.queryByText("Thanksgiving: open as usual")).toBeNull());
     });
 
     it("says Couldn't save with Retry when Open as usual fails", async () => {
