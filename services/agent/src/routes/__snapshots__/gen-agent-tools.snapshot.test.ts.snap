@@ -1876,7 +1876,7 @@ recovery: Draft and record a Recovery Desk reply to a guest complaint, with an o
     ],
   },
   {
-    "description": "Record a drafted reply as a recovery case's resolution, and optionally release a still-held deposit, for the host to follow through on. Never auto-sends: this only runs once the host confirms the exact reply text (and refund, if any) shown in the confirm card. Draft the reply with draft_recovery_reply first. Refunding here only works for a deposit whose status is held — a captured deposit (applied, forfeited, partial_refunded) must be refunded from the Timeline page. Blocked outright, with no write at all, when the guest has unsubscribed or opted out of non-essential messages.",
+    "description": "Record a drafted reply as a recovery case's resolution, and optionally release a still-held deposit; this does not itself email or message the guest — the host delivers the reply. Never auto-sends: this only runs once the host confirms the exact reply text (and refund, if any) shown in the confirm card. Draft the reply with draft_recovery_reply first. Refunding here only works for a deposit whose status is held — a captured deposit (applied, forfeited, partial_refunded) must be refunded from the Timeline page. Blocked outright, with no write at all, when the guest has unsubscribed or opted out of non-essential messages.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false,

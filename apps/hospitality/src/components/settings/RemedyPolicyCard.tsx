@@ -156,8 +156,13 @@ export function RemedyPolicyCard() {
           disabled={isSaving}
         />
         <Stack direction="row" gap="sm" justify="end">
-          <Button variant="primary" onClick={() => void handleSave()} disabled={isSaving}>
-            {isSaving ? t("settings.remedyPolicy.saving") : t("settings.remedyPolicy.save")}
+          <Button
+            variant="primary"
+            onClick={() => void handleSave()}
+            isLoading={isSaving}
+            loadingText={t("settings.remedyPolicy.saving")}
+          >
+            {t("settings.remedyPolicy.save")}
           </Button>
         </Stack>
       </Stack>

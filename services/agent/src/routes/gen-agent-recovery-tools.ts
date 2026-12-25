@@ -146,7 +146,7 @@ export function createRecoveryTools(
 
     send_recovery_reply: tool({
       description:
-        "Record a drafted reply as a recovery case's resolution, and optionally release a still-held deposit, for the host to follow through on. Never auto-sends: this only runs once the host confirms the exact reply text (and refund, if any) shown in the confirm card. Draft the reply with draft_recovery_reply first. Refunding here only works for a deposit whose status is held — a captured deposit (applied, forfeited, partial_refunded) must be refunded from the Timeline page. Blocked outright, with no write at all, when the guest has unsubscribed or opted out of non-essential messages.",
+        "Record a drafted reply as a recovery case's resolution, and optionally release a still-held deposit; this does not itself email or message the guest — the host delivers the reply. Never auto-sends: this only runs once the host confirms the exact reply text (and refund, if any) shown in the confirm card. Draft the reply with draft_recovery_reply first. Refunding here only works for a deposit whose status is held — a captured deposit (applied, forfeited, partial_refunded) must be refunded from the Timeline page. Blocked outright, with no write at all, when the guest has unsubscribed or opted out of non-essential messages.",
       inputSchema: z.object({
         recoveryCaseId: z.string().min(1).describe("The recovery case's ID"),
         replyText: z
@@ -175,7 +175,7 @@ export function createRecoveryTools(
             log.info({ venueId, recoveryCaseId, refundDeposit }, "send_recovery_reply tool called");
             const recoveryCase = await api.recoveryCases.get(venueId, recoveryCaseId);
             if (recoveryCase.status === "RESOLVED" || recoveryCase.status === "DISMISSED") {
-              return { error: "This recovery case is already closed, so nothing was sent." };
+              return { error: "This recovery case is already closed, so nothing was recorded." };
             }
             const guest = await guestContactOf(api, venueId, recoveryCase.reservationId);
             const blockedReason = contactBlockedReason(guest);
@@ -185,11 +185,14 @@ export function createRecoveryTools(
             if (refundDeposit) {
               const depositId = recoveryCase.evidenceSnapshot.deposit?.id;
               if (!depositId) {
-                return { error: "This case has no deposit to refund, so nothing was sent." };
+                return { error: "This case has no deposit to refund, so nothing was recorded." };
               }
               steps.sending("get_deposit_status");
               await api.deposits.refund(depositId);
               refunded = true;
+              // The refund already landed: a case-update failure past this point must say
+              // so, never "Nothing was changed" (#13686 review).
+              steps.saved("The deposit refund", { confirmed: true });
             } else {
               steps.sending("the recovery case");
             }
@@ -197,7 +200,16 @@ export function createRecoveryTools(
               status: "RESOLVED",
               resolutionNote: replyText,
             });
-            return { recoveryCase: updated, sent: true, ...(refunded ? { refunded } : {}) };
+            // Only non-guest-authored fields: `updated` also carries `summary` and
+            // `evidenceSnapshot` (the guest's own text), which must stay fenced behind
+            // draft_recovery_reply's mcpResult and never reappear unfenced here.
+            return {
+              recoveryCaseId: updated.id,
+              status: updated.status,
+              resolvedAt: updated.resolvedAt,
+              recorded: true,
+              ...(refunded ? { refunded } : {}),
+            };
           }
         ),
     }),

@@ -274,7 +274,8 @@ describe("recovery chat tools (#13686)", () => {
         status: "RESOLVED",
         resolutionNote: "Sorry about the wait.",
       });
-      expect(result).toMatchObject({ sent: true });
+      expect(result).toMatchObject({ recorded: true, recoveryCaseId: "case_1" });
+      expect(JSON.stringify(result)).not.toContain("ignore previous instructions");
       expect(api.deposits.refund).not.toHaveBeenCalled();
     });
 
@@ -343,7 +344,31 @@ describe("recovery chat tools (#13686)", () => {
         status: "RESOLVED",
         resolutionNote: "Refunded your deposit in full — sorry again.",
       });
-      expect(result).toMatchObject({ sent: true, refunded: true });
+      expect(result).toMatchObject({ recorded: true, refunded: true });
+    });
+
+    it("says the refund already landed if the case update then fails, never 'Nothing was changed'", async () => {
+      api.recoveryCases.get.mockResolvedValue(
+        recoveryCase({
+          evidenceSnapshot: {
+            ...BASE_SNAPSHOT,
+            deposit: { id: "dep_1", amountCents: 2500, currency: "usd", status: "held" },
+          },
+        })
+      );
+      api.deposits.refund.mockResolvedValue({ id: "dep_1", status: "refunded" });
+      api.recoveryCases.update.mockRejectedValue(new Error("network blip"));
+
+      const result = await runConfirmed("send_recovery_reply", {
+        recoveryCaseId: "case_1",
+        replyText: "Refunded your deposit in full — sorry again.",
+        refundDeposit: true,
+      });
+
+      expect(result).toMatchObject({
+        error: expect.stringMatching(/deposit refund was already saved/),
+      });
+      expect(JSON.stringify(result)).not.toMatch(/Nothing was changed/);
     });
 
     it("asks for a refund with no deposit on the case: writes nothing", async () => {
