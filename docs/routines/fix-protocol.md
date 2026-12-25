@@ -298,6 +298,16 @@ Rules:
   test that asserts nothing is a lint-rule candidate: check for an existing
   rule in the repo's lint config before you decide none fits.
 
+A CI failure fix is stricter (ADR-082): the guard is required, and the PR body
+carries both lines below. `scripts/merge-guard.mjs` refuses the merge without them.
+
+```
+ci-root-cause: <one sentence>
+ci-guard: <repo path changed in this PR>
+```
+
+With no possible guard, write `ci-guard: none - <external|judgment>: <reason>`.
+
 ## 5. Report
 
 The routine's log entry, report or heartbeat note names each PR opened and
