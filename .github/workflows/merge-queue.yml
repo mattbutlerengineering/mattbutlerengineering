@@ -34,17 +34,27 @@ concurrency:
   group: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && format('merge-queue-noop-{0}', github.run_id)) || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success' && format('merge-queue-noop-{0}', github.run_id)) || (github.event_name == 'pull_request_target' && github.event.label.name == 'reviewed' && format('merge-queue-reviewed-pr-{0}', github.event.pull_request.number)) || (github.event_name == 'pull_request_target' && github.event.label.name != 'reviewed' && format('merge-queue-pr-{0}', github.event.pull_request.number || github.run_id)) || (github.event_name == 'workflow_run' && format('merge-queue-wr-{0}', github.event.workflow_run.name)) || (github.event_name == 'schedule' && github.event.schedule == '15,45 * * * *' && 'merge-queue-reviewed-schedule') || 'merge-queue' }}
   cancel-in-progress: false
 
+# Read-only by default; each job that writes declares its own scopes.
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+  pull-requests: read
   checks: read
+  # merge-guard reads the `CI Gate` commit status (a StatusContext) via the rollup.
   statuses: read
+  # merge-guard reads the labels of issues a PR closes (ADR-082).
   issues: read
-  actions: write
 
 jobs:
   enqueue-has-pr:
     name: Enqueue has-pr PRs
+    permissions:
+      contents: write
+      pull-requests: write
+      # merge-guard reads the `CI Gate` check run and commit status.
+      checks: read
+      statuses: read
+      # merge-guard reads the labels of issues a PR closes (ADR-082).
+      issues: read
     if: >-
       (github.event_name == 'schedule' && github.event.schedule == '*/30 * * * *') ||
       github.event_name == 'workflow_dispatch' && inputs.pr_number == '' ||
@@ -114,6 +124,14 @@ jobs:
 
   enqueue-auto-merge:
     name: Enqueue auto-merge PRs
+    permissions:
+      contents: write
+      pull-requests: write
+      # merge-guard reads the `CI Gate` check run and commit status.
+      checks: read
+      statuses: read
+      # merge-guard reads the labels of issues a PR closes (ADR-082).
+      issues: read
     if: >-
       (github.event_name == 'pull_request_target' &&
         github.event.label.name != 'reviewed' &&
@@ -306,6 +324,11 @@ jobs:
 
   rescue:
     name: Rescue stale automation PRs
+    permissions:
+      contents: write
+      pull-requests: write
+      # `gh pr update-branch`, the CI re-dispatch and the run approvals.
+      actions: write
     if: >-
       (github.event_name == 'schedule' && github.event.schedule == '*/30 * * * *') ||
       (github.event_name == 'workflow_dispatch' && inputs.pr_number == '') ||
