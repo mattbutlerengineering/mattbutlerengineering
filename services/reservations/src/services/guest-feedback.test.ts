@@ -46,25 +46,50 @@ function makeClient(opts: {
   uniqueViolation?: boolean;
 }) {
   const created: unknown[] = [];
+  const createdCases: unknown[] = [];
   const reservation = {
     findFirst: vi.fn(async () => opts.reservation ?? null),
   };
+  const reservationEvent = { findMany: vi.fn(async () => []) };
+  const tableEvent = { findMany: vi.fn(async () => []) };
+  const waitlistEntry = { findMany: vi.fn(async () => []) };
   const guestFeedback = {
     findUnique: vi.fn(async () => (opts.existing ? { id: "fb_1" } : null)),
     create: vi.fn(async ({ data }: { data: unknown }) => {
       if (opts.uniqueViolation) throw Object.assign(new Error("dup"), { code: "P2002" });
+      const row = {
+        id: "fb_new",
+        submittedAt: new Date("2026-12-01T22:00:00.000Z"),
+        ...(data as object),
+      };
       created.push(data);
-      return { id: "fb_new", ...(data as object) };
+      return row;
+    }),
+  };
+  const recoveryCase = {
+    create: vi.fn(async ({ data }: { data: unknown }) => {
+      createdCases.push(data);
+      return { id: "rc_1", ...(data as object) };
     }),
   };
   const tx = {
     reservation,
+    reservationEvent,
+    tableEvent,
+    waitlistEntry,
     guestFeedback,
+    recoveryCase,
     $executeRaw: vi.fn(async () => 1),
     $executeRawUnsafe: vi.fn(async () => 1),
   };
   const client = { $transaction: vi.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)) };
-  return { client: client as unknown as PrismaClient, reservation, guestFeedback, created };
+  return {
+    client: client as unknown as PrismaClient,
+    reservation,
+    guestFeedback,
+    created,
+    createdCases,
+  };
 }
 
 const RES = {
@@ -96,8 +121,8 @@ describe("guestFeedbackService", () => {
     expect(await createGuestFeedbackService(client).getContext("venue_b", "res_1")).toBeNull();
   });
 
-  it("submit inserts one row scoped to the venue", async () => {
-    const { client, created } = makeClient({ reservation: RES });
+  it("submit inserts one row scoped to the venue and creates no recovery case for rating >= 4", async () => {
+    const { client, created, createdCases } = makeClient({ reservation: RES });
     const result = await createGuestFeedbackService(client).submit("venue_a", "res_1", {
       rating: 4,
       tags: ["service"],
@@ -113,6 +138,51 @@ describe("guestFeedbackService", () => {
         comment: "lovely",
       },
     ]);
+    expect(createdCases).toEqual([]);
+  });
+
+  it("submit auto-creates one OPEN RecoveryCase with evidenceSnapshot when rating <= 3", async () => {
+    const { client, createdCases } = makeClient({
+      reservation: {
+        ...RES,
+        startTime: new Date("2026-12-01T18:00:00.000Z"),
+        endTime: new Date("2026-12-01T19:30:00.000Z"),
+        partySize: 2,
+        status: "COMPLETED",
+        tableId: "tbl_1",
+        source: "direct",
+        guestPhone: null,
+        cancellationReason: null,
+        cancellationNote: null,
+        overrideReason: null,
+        overrideLimits: [],
+        table: { name: "T1" },
+        deposit: null,
+      },
+    });
+    const result = await createGuestFeedbackService(client).submit("venue_a", "res_1", {
+      rating: 2,
+      tags: ["wait"],
+      comment: "Long wait for table",
+    });
+    expect(result).toBe("created");
+    expect(createdCases).toHaveLength(1);
+    expect(createdCases[0]).toMatchObject({
+      venueId: "venue_a",
+      status: "OPEN",
+      source: "FEEDBACK",
+      reservationId: "res_1",
+      feedbackId: "fb_new",
+      summary: "2-star feedback: Long wait for table",
+    });
+  });
+
+  it("submit throws DuplicateGuestFeedbackError and creates no second RecoveryCase", async () => {
+    const { client, createdCases } = makeClient({ reservation: RES, uniqueViolation: true });
+    await expect(
+      createGuestFeedbackService(client).submit("venue_a", "res_1", { rating: 2 })
+    ).rejects.toBeInstanceOf(DuplicateGuestFeedbackError);
+    expect(createdCases).toEqual([]);
   });
 
   it("submit returns not_found for a reservation outside the venue", async () => {

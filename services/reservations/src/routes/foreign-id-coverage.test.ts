@@ -239,6 +239,13 @@ const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
     guard: "public-holds.ts: isPublicSelectableSection(venueId, sectionId) → 404",
     provenBy: "routes/public-sections.test.ts",
   },
+
+  // Recovery cases (#13685).
+  "POST /api/v1/recovery-cases body.reservationId": {
+    guard:
+      "recoveryCaseService.createManual verifies the reservation belongs to the scoped venueId → 404",
+    provenBy: "routes/recovery-cases.test.ts",
+  },
 };
 
 interface Schema {
@@ -313,7 +320,7 @@ function entityIdFields(spec: OpenApiSpec) {
   return [...new Set(found)].sort();
 }
 
-const EXPECTED_FIELD_COUNT = 51;
+const EXPECTED_FIELD_COUNT = 52;
 
 describe("entityIdFields", () => {
   const spec = {
