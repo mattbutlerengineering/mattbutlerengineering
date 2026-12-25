@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { chatPageContext, chatSuggestionKeys } from "./chatPageContext.js";
+import {
+  CHAT_PAGES,
+  chatPageContext,
+  chatSuggestionKeys,
+  chatWelcomeKeys,
+} from "./chatPageContext.js";
 
 describe("chatPageContext", () => {
   it("names the dashboard page the chat is open on", () => {
@@ -77,5 +82,28 @@ describe("chatSuggestionKeys", () => {
       "chat.suggestions.availability",
       "chat.suggestions.walkIn",
     ]);
+  });
+});
+
+describe("chatWelcomeKeys (#13674)", () => {
+  it("returns page-specific welcome keys for every CHAT_PAGES entry", () => {
+    const fallback = chatWelcomeKeys(undefined);
+    for (const page of CHAT_PAGES) {
+      const keys = chatWelcomeKeys(page);
+      expect(keys, page).not.toEqual(fallback);
+      expect(keys.title, page).toMatch(/^chat\.welcomePages\./);
+      expect(keys.description, page).toMatch(/^chat\.welcomePages\./);
+    }
+  });
+
+  it("falls back to the general hospitality welcome when page context is missing or unknown", () => {
+    expect(chatWelcomeKeys(undefined)).toEqual({
+      title: "chat.welcome.title",
+      description: "chat.welcome.description",
+    });
+    expect(chatWelcomeKeys("not-a-real-page")).toEqual({
+      title: "chat.welcome.title",
+      description: "chat.welcome.description",
+    });
   });
 });

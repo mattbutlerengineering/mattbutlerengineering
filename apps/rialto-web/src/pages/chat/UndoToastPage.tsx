@@ -105,6 +105,10 @@ export function UndoToastPage() {
         <div className={styles.panelFrame}>
           <ChatPanel
             standalone
+            welcome={{
+              title: "Draft a reversible change",
+              description: "Book a table and confirm it to try the undo toast.",
+            }}
             onClose={() => {}}
             api="/mock-agent"
             stream={mockStream}
