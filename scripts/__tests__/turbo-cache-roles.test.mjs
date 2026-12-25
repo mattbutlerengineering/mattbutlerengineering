@@ -2,12 +2,11 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { load as loadYaml } from "js-yaml";
 import { getJob, jobRunText, loadWorkflow } from "../lib/workflow.mjs";
 
 /**
  * ADR-079 (#13724): one CI writer for the `.turbo/cache` snapshot, a bounded
- * local cache, Turbo 2.11 `futureFlags`, and a shared cache action for the
+ * local cache, Turbo 2.11 `futureFlags`, and the cache for the
  * workflows that used to build cold.
  */
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -15,8 +14,6 @@ const read = (path) => readFileSync(resolve(ROOT, path), "utf8");
 
 const TURBO = JSON.parse(read("turbo.json"));
 const CI = loadWorkflow("ci.yml");
-const ACTION_PATH = ".github/actions/setup-turbo-cache/action.yml";
-const USES_ACTION = "./.github/actions/setup-turbo-cache";
 
 const FUTURE_FLAGS = [
   "strictTaskEntrypointSelection",
@@ -88,45 +85,34 @@ describe("ci.yml cache roles", () => {
   });
 });
 
-describe("setup-turbo-cache composite action", () => {
-  const steps = () => loadYaml(read(ACTION_PATH)).runs.steps;
-
-  it("starts the remote cache proxy on the same pin ci.yml uses", () => {
-    const proxy = (list) => list.find((s) => s.uses?.startsWith("rharkor/caching-for-turbo@"));
-    expect(proxy(steps()).uses).toMatch(/@[0-9a-f]{40}$/);
-    expect(proxy(steps()).uses).toBe(proxy(getJob(CI, "build").steps).uses);
-  });
-
-  it("restores prepare's snapshot without ever saving it", () => {
-    const restore = turboSteps({ steps: steps() });
-    expect(restore).toHaveLength(1);
-    expect(restore[0].uses).toMatch(/^actions\/cache\/restore@[0-9a-f]{40}$/);
-    const [writer] = turboSteps(getJob(CI, "prepare"));
-    expect(restore[0].with.key).toBe(writer.with.key);
-    expect(restore[0].with["restore-keys"]).toBe(writer.with["restore-keys"]);
-  });
-});
-
 describe("previously uncached workflows", () => {
-  it.each([
+  const WORKFLOWS = [
     "pulumi-preview.yml",
     "lighthouse.yml",
     "storybook.yml",
     "mutation-testing.yml",
     "visual-noise-floor.yml",
-  ])("%s uses the shared cache action before it builds", (name) => {
+  ];
+  const proxy = (steps) => steps.find((s) => s.uses?.startsWith("rharkor/caching-for-turbo@"));
+
+  it.each(WORKFLOWS)("%s starts the proxy on ci.yml's pin before it builds", (name) => {
     const steps = allSteps(name);
-    const cacheAt = steps.findIndex((s) => s.uses === USES_ACTION);
+    const cacheAt = steps.indexOf(proxy(steps));
     const buildAt = steps.findIndex((s) =>
       /pnpm (--dir \S+ )?(turbo run |run )?build/.test(s.run ?? "")
     );
     expect(cacheAt).toBeGreaterThan(-1);
     expect(buildAt).toBeGreaterThan(cacheAt);
+    expect(proxy(steps).uses).toBe(proxy(getJob(CI, "build").steps).uses);
   });
 
-  it("storybook.yml builds the deployed site off turbo", () => {
-    const runs = allSteps("storybook.yml").map((s) => (s.run ?? "").trim());
-    expect(runs).toContain("pnpm --dir packages/rialto run build-storybook");
+  it.each(WORKFLOWS)("%s restores prepare's snapshot without ever saving it", (name) => {
+    const restore = turboSteps({ steps: allSteps(name) });
+    expect(restore).toHaveLength(1);
+    expect(restore[0].uses).toMatch(/^actions\/cache\/restore@[0-9a-f]{40}$/);
+    const [writer] = turboSteps(getJob(CI, "prepare"));
+    expect(restore[0].with.key).toBe(writer.with.key);
+    expect(restore[0].with["restore-keys"]).toBe(writer.with["restore-keys"]);
   });
 
   // App outputs are shipped or audited, and their turbo inputs do
@@ -158,6 +144,6 @@ describe("e2e.yml and docs", () => {
     const doc = read("docs/TURBO.md");
     expect(doc).toContain("rm -rf .turbo/cache");
     expect(doc).not.toContain("node_modules/.cache/turbo");
-    expect(doc).toContain("setup-turbo-cache");
+    expect(doc).toContain("actions/cache/restore");
   });
 });

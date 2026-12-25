@@ -92,8 +92,18 @@ jobs:
       # row is read as a finding, so carrier drift would be misread as a defect.
       # The workflow-shape test fails if the gen-build env var name sets or the
       # esbuild flags ever diverge between the two workflows.
-      - name: Set up Turbo cache
-        uses: ./.github/actions/setup-turbo-cache
+      - name: Cache for Turbo
+        uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
+
+      # Read-only: ci.yml's prepare job is the only writer (ADR-079).
+      - name: Restore turbo local cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
+            ${{ runner.os }}-turbo-
 
       # Same split as pulumi-up.yml: only the closure may be replayed. gen's
       # turbo inputs miss index.html and public/**, which vite copies to dist.
