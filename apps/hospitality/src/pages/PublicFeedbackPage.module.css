@@ -48,7 +48,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--rialto-space-2xs);
-  min-block-size: 3.25rem;
+  min-block-size: var(--rialto-button-lg-height);
   min-inline-size: 2.75rem;
   padding-block: var(--rialto-space-xs);
   padding-inline: var(--rialto-space-2xs);
@@ -96,7 +96,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-block-size: 2.75rem;
+  min-block-size: var(--rialto-button-lg-height);
   padding-block: var(--rialto-space-xs);
   padding-inline: var(--rialto-space-md);
   border: 1px solid var(--rialto-border);
@@ -116,7 +116,7 @@
 }
 
 .submitButton {
-  min-block-size: 2.75rem;
+  min-block-size: var(--rialto-button-md-height);
   width: 100%;
 }
 
@@ -126,7 +126,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-block-size: 2.75rem;
+  min-block-size: var(--rialto-button-lg-height);
   width: 100%;
   padding-block: var(--rialto-space-sm);
   padding-inline: var(--rialto-space-lg);
