@@ -127,7 +127,10 @@ export const HOSPITALITY_SPEC_REGISTRY = Object.freeze({
   "golden-hour.spec.ts": { domains: ["host-stand", "booking-widget"], tests: 2 },
   "guests-table-width.spec.ts": { domains: ["guests"], tests: 5 },
   "guests.spec.ts": { domains: ["guests"], tests: 13 },
-  "group-command-center.spec.ts": { domains: ["briefing-dashboard"], tests: 6 },
+  "group-command-center.spec.ts": {
+    domains: ["briefing-dashboard", "booking-widget"],
+    tests: 6,
+  },
   "host-stand.spec.ts": { domains: ["host-stand", "waitlist", "i18n"], tests: 22 },
   "interaction-counter.spec.ts": { domains: ["global-guards"], tests: 3 },
   "invitation.spec.ts": { domains: ["booking-widget"], tests: 1 },

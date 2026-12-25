@@ -776,6 +776,17 @@ describe("get_group_tonight_overview chat tool (#13705)", () => {
     expect(result).not.toHaveProperty("snapshot");
   });
 
+  it("passes on a permission refusal, with no snapshot", async () => {
+    api.venueGroups.getVenueGroupTonight.mockRejectedValue(problem(403));
+
+    const result = await run();
+
+    expect(result).toEqual({
+      refused: true,
+      error: "The user doesn't have permission to see the group's overview.",
+    });
+  });
+
   it("refuses without a venue", async () => {
     const result = (await run({})) as Record<string, unknown>;
     expect(api.venues.get).not.toHaveBeenCalled();
