@@ -37,6 +37,7 @@ import {
   venueGroupService,
   VenueBootstrapForbiddenError,
   VenueCapReachedError,
+  VenueGroupHasVenuesError,
   MAX_VENUES_PER_ACCOUNT,
 } from "./venue.js";
 import { prisma } from "./database.js";
@@ -291,6 +292,14 @@ describe("venueGroupService", () => {
       vi.mocked(prisma.venueGroup.delete).mockRejectedValueOnce({ code: "P2025" } as never);
 
       expect(await venueGroupService.delete("missing")).toBe(false);
+    });
+
+    it("throws VenueGroupHasVenuesError when linked venues exist (P2003)", async () => {
+      vi.mocked(prisma.venueGroup.delete).mockRejectedValueOnce({ code: "P2003" } as never);
+
+      await expect(venueGroupService.delete("group-1")).rejects.toBeInstanceOf(
+        VenueGroupHasVenuesError
+      );
     });
   });
 });

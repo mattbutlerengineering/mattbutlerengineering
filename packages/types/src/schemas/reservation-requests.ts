@@ -31,6 +31,7 @@ import { FloorMaterialSchema } from "./floor-plan-section.js";
 import {
   BookingExperiencesSchema,
   DepositTypeSchema,
+  VenueGroupSettingsWriteSchema,
   VenueProfileSchema,
   VenueThemeSchema,
 } from "./venue.js";
@@ -518,7 +519,9 @@ export const CreateVenueGroupBodySchema = z
   .object({
     name: z.string().describe("Venue group name"),
     slug: z.string().describe("URL-friendly identifier (must be unique)"),
-    settings: JsonObjectSchema.describe("Shared settings for all venues in the group").optional(),
+    settings: VenueGroupSettingsWriteSchema.describe(
+      "Shared settings for all venues in the group"
+    ).optional(),
   })
   .describe("Venue group creation payload");
 
@@ -526,7 +529,7 @@ export const UpdateVenueGroupBodySchema = z
   .object({
     name: z.string().optional(),
     slug: z.string().optional(),
-    settings: JsonObjectSchema.optional(),
+    settings: VenueGroupSettingsWriteSchema.optional(),
   })
   .describe("Fields to update");
 
