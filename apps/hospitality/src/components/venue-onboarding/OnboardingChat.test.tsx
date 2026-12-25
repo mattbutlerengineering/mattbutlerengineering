@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { OnboardingChat } from "./OnboardingChat.js";
+import { OnboardingChat, onboardingWelcomeKeys } from "./OnboardingChat.js";
 import type { OnboardingPatchTarget } from "./onboarding-chat-patch.js";
 
 vi.mock("@mbe/auth/react", () => ({
@@ -21,7 +21,7 @@ const TARGET: OnboardingPatchTarget = {
     advanceBookingDays: 30,
   },
   hours: {
-    mode: "simple",
+    days: [1, 2, 3, 4, 5],
     services: [],
   },
   floorPlan: {
@@ -82,5 +82,70 @@ describe("OnboardingChat voice input (#12942)", () => {
       globalWithSpeech.SpeechRecognition = originalSpeech;
       globalWithSpeech.webkitSpeechRecognition = originalWebkit;
     }
+  });
+});
+
+describe("OnboardingChat contextual welcome (#13674)", () => {
+  it("shows step-specific welcome copy and updates cleanly when the step changes", () => {
+    const { rerender } = render(
+      <OnboardingChat
+        step="locationTime"
+        target={TARGET}
+        onApplied={vi.fn()}
+        onFallback={vi.fn()}
+        filled={[]}
+      />
+    );
+    expect(screen.getByText("Where is your venue located?")).toBeVisible();
+    expect(screen.queryByText(/pick a starter/i)).toBeNull();
+
+    rerender(
+      <OnboardingChat
+        step="hours"
+        target={TARGET}
+        onApplied={vi.fn()}
+        onFallback={vi.fn()}
+        filled={[]}
+      />
+    );
+    expect(screen.queryByText("Where is your venue located?")).toBeNull();
+    expect(screen.getByText("Let's set up your venue.")).toBeVisible();
+    expect(
+      screen.getByText("Tell me your opening hours and we can start building your schedule.")
+    ).toBeVisible();
+
+    rerender(
+      <OnboardingChat
+        step="settings"
+        target={TARGET}
+        onApplied={vi.fn()}
+        onFallback={vi.fn()}
+        filled={[]}
+      />
+    );
+    expect(screen.queryByText("Let's set up your venue.")).toBeNull();
+    expect(screen.getByText("How do you take reservations?")).toBeVisible();
+
+    rerender(
+      <OnboardingChat
+        step="floorPlan"
+        target={TARGET}
+        onApplied={vi.fn()}
+        onFallback={vi.fn()}
+        filled={[]}
+      />
+    );
+    expect(screen.getByText("Let's sketch your dining room.")).toBeVisible();
+  });
+
+  it("falls back to the venue-setup welcome when step context is missing or unknown", () => {
+    expect(onboardingWelcomeKeys(undefined)).toEqual({
+      title: "onboarding.chat.welcome.default.title",
+      description: "onboarding.chat.welcome.default.description",
+    });
+    expect(onboardingWelcomeKeys("unknown")).toEqual({
+      title: "onboarding.chat.welcome.default.title",
+      description: "onboarding.chat.welcome.default.description",
+    });
   });
 });

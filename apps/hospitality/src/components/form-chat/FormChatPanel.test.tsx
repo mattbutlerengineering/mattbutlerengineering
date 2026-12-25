@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useEscapeKey } from "@mattbutlerengineering/rialto/hooks";
 import type { ChatStreamRequest } from "@mattbutlerengineering/rialto";
-import { FormChatPanel } from "./FormChatPanel.js";
+import { FormChatPanel, formChatWelcomeKeys } from "./FormChatPanel.js";
 import { FormChatToggle } from "./FormChatToggle.js";
 import { useFormChat } from "./useFormChat.js";
 import type { FormChatAdapter } from "./form-chat-adapter.js";
@@ -34,19 +34,25 @@ function linesOf(...lines: unknown[]): AsyncIterable<unknown> {
 }
 
 /** A form whose draft is flat state; the adapter accepts any patch and commits it into that state. */
-function Host({ venueId = "venue-1" }: { venueId?: string | null }) {
+function Host({
+  venueId = "venue-1",
+  form = "newReservation",
+}: {
+  venueId?: string | null;
+  form?: FormChatAdapter["form"];
+}) {
   const [draft, setDraft] = useState<Record<string, string>>({
     partySize: "2",
     date: "2026-12-04",
   });
   const adapter = useMemo<FormChatAdapter>(
     () => ({
-      form: "newReservation",
+      form,
       draftOf: () => draft,
       validate: async (patch) => ({ kind: "applied", data: patch.data }),
       commit: (data) => setDraft((d) => ({ ...d, ...data })),
     }),
-    [draft]
+    [draft, form]
   );
   const chat = useFormChat(adapter, venueId);
   useEscapeKey(onFormEscape, true);
@@ -281,5 +287,48 @@ describe("FormChatPanel", () => {
     for (const icon of icons) {
       expect(icon.getAttribute("aria-hidden")).toBe("true");
     }
+  });
+
+  it("shows form-specific welcome copy and updates when the form changes (#13674)", () => {
+    const { rerender } = render(<Host form="newReservation" />);
+    fireEvent.click(toggle());
+    expect(screen.getByText("Need help with this reservation?")).toBeVisible();
+    expect(
+      screen.getByText("Tell me the guest, party size, date, and time to fill in the form.")
+    ).toBeVisible();
+
+    rerender(<Host form="editReservation" />);
+    expect(
+      screen.queryByText("Tell me the guest, party size, date, and time to fill in the form.")
+    ).toBeNull();
+    expect(screen.getByText("Need help with this reservation?")).toBeVisible();
+    expect(screen.getByText("Tell me which details you'd like to change.")).toBeVisible();
+
+    rerender(<Host form="guest" />);
+    expect(screen.queryByText("Need help with this reservation?")).toBeNull();
+    expect(screen.getByText("Updating this guest profile?")).toBeVisible();
+  });
+
+  it("keeps existing conversation intact when the form context changes (#13674)", async () => {
+    const { rerender } = render(<Host form="newReservation" />);
+    fireEvent.click(toggle());
+    await send("6 for the Garcias Friday at 7");
+    expect(await screen.findByText("ok")).toBeVisible();
+
+    rerender(<Host form="editReservation" />);
+    expect(screen.getByText("6 for the Garcias Friday at 7")).toBeVisible();
+    expect(screen.getByText("ok")).toBeVisible();
+    expect(screen.queryByText("Need help with this reservation?")).toBeNull();
+  });
+
+  it("falls back to the generic form-fill welcome when form context is missing or unknown", () => {
+    expect(formChatWelcomeKeys(undefined)).toEqual({
+      title: "formChat.welcome.default.title",
+      description: "formChat.welcome.default.description",
+    });
+    expect(formChatWelcomeKeys("unknownForm")).toEqual({
+      title: "formChat.welcome.default.title",
+      description: "formChat.welcome.default.description",
+    });
   });
 });

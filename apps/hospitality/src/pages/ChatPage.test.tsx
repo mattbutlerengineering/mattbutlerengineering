@@ -17,6 +17,11 @@ vi.mock("../constants/copilotContext.js", () => ({
       prompt: "How does tonight look?",
     },
   ],
+  useChatWelcome: () => ({
+    title: "How can I help tonight?",
+    description:
+      "Ask about reservations, tables, the floor, hours, or guests — and confirm every change before it saves.",
+  }),
   useDescribeChatAction: () => () => ({ title: "", details: [] }),
 }));
 

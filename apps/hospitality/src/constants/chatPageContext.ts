@@ -142,3 +142,73 @@ export function chatSuggestionKeys(page: string | undefined): readonly ChatSugge
     ? PAGE_SUGGESTIONS[page as keyof typeof PAGE_SUGGESTIONS]
     : GENERAL_SUGGESTIONS;
 }
+
+const WELCOME_FALLBACK = {
+  title: "chat.welcome.title",
+  description: "chat.welcome.description",
+} as const;
+
+const PAGE_WELCOME_KEYS = {
+  host: {
+    title: "chat.welcomePages.host.title",
+    description: "chat.welcomePages.host.description",
+  },
+  timeline: {
+    title: "chat.welcomePages.timeline.title",
+    description: "chat.welcomePages.timeline.description",
+  },
+  dashboard: {
+    title: "chat.welcomePages.dashboard.title",
+    description: "chat.welcomePages.dashboard.description",
+  },
+  reservations: {
+    title: "chat.welcomePages.reservations.title",
+    description: "chat.welcomePages.reservations.description",
+  },
+  guests: {
+    title: "chat.welcomePages.guests.title",
+    description: "chat.welcomePages.guests.description",
+  },
+  waitlist: {
+    title: "chat.welcomePages.waitlist.title",
+    description: "chat.welcomePages.waitlist.description",
+  },
+  briefing: {
+    title: "chat.welcomePages.briefing.title",
+    description: "chat.welcomePages.briefing.description",
+  },
+  night: {
+    title: "chat.welcomePages.night.title",
+    description: "chat.welcomePages.night.description",
+  },
+  "floor-plans": {
+    title: "chat.welcomePages.floorPlans.title",
+    description: "chat.welcomePages.floorPlans.description",
+  },
+  availability: {
+    title: "chat.welcomePages.availability.title",
+    description: "chat.welcomePages.availability.description",
+  },
+  menus: {
+    title: "chat.welcomePages.menus.title",
+    description: "chat.welcomePages.menus.description",
+  },
+  "booking-widget": {
+    title: "chat.welcomePages.bookingWidget.title",
+    description: "chat.welcomePages.bookingWidget.description",
+  },
+  settings: {
+    title: "chat.welcomePages.settings.title",
+    description: "chat.welcomePages.settings.description",
+  },
+} as const;
+
+export type ChatWelcomeKeys =
+  typeof WELCOME_FALLBACK | (typeof PAGE_WELCOME_KEYS)[keyof typeof PAGE_WELCOME_KEYS];
+
+/** Contextual welcome title/description keys for `page`, falling back when page context is absent. */
+export function chatWelcomeKeys(page: string | undefined): ChatWelcomeKeys {
+  return page && Object.hasOwn(PAGE_WELCOME_KEYS, page)
+    ? PAGE_WELCOME_KEYS[page as keyof typeof PAGE_WELCOME_KEYS]
+    : WELCOME_FALLBACK;
+}

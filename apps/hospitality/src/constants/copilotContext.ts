@@ -13,6 +13,7 @@ import { useChatFocus } from "../hooks/useChatFocus.js";
 import {
   chatPageContext,
   chatSuggestionKeys,
+  chatWelcomeKeys,
   type ChatFocus,
   type ChatSuggestionKey,
 } from "./chatPageContext.js";
@@ -161,6 +162,20 @@ export function useChatRequestContext(): Readonly<Record<string, unknown>> {
     () => (screenContext ? { ...baseContext, ...screenContext } : baseContext),
     [baseContext, screenContext]
   );
+}
+
+/** Contextual welcome copy for the current page, falling back to the general hospitality welcome. */
+export function useChatWelcome(): { readonly title: string; readonly description: string } {
+  const { t } = useTranslation();
+  const { pathname, search } = useLocation();
+  const { page } = chatPageContext(pathname, search);
+  return useMemo(() => {
+    const keys = chatWelcomeKeys(page);
+    return {
+      title: t(keys.title),
+      description: t(keys.description),
+    };
+  }, [t, page]);
 }
 
 export interface ChatStarterSignals {

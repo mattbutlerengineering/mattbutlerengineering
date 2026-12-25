@@ -9,6 +9,7 @@ import {
   HOSPITALITY_DOMAIN_CONTEXT,
   useChatRequestContext,
   useChatSuggestions,
+  useChatWelcome,
   useDescribeChatAction,
 } from "../constants/copilotContext.js";
 import { useChatStorageKey } from "../hooks/useChatStorageKey.js";
@@ -43,6 +44,7 @@ export function ChatPage() {
   const [incognito, setIncognito] = useState(false);
   const requestContext = useChatRequestContext();
   const suggestions = useChatSuggestions();
+  const welcome = useChatWelcome();
   const setChatHighlight = useSetChatHighlight();
   const describeAction = useDescribeChatAction();
   const describeDenial = useDescribeChatDenial();
@@ -100,10 +102,7 @@ export function ChatPage() {
           resourceIcon={chatResourceIcon}
           headerIcon={<ResourceChip resource="chat" size={24} />}
           headerTitle={t("chat.title")}
-          welcome={{
-            title: t("chat.welcome.title"),
-            description: t("chat.welcome.description"),
-          }}
+          welcome={welcome}
           describeTool={describeTool}
           toolSkeleton={hospitalityToolSkeleton}
           onHighlightRecord={setChatHighlight}

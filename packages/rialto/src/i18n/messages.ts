@@ -379,8 +379,10 @@ export interface RialtoMessages {
   readonly chatJumpApproval: string;
   /** ChatPanel default welcome heading shown on an empty conversation. */
   readonly chatWelcomeTitle: string;
-  /** ChatPanel default welcome description shown on an empty conversation. */
+  /** ChatPanel default welcome description shown when no starters are visible. */
   readonly chatWelcomeDescription: string;
+  /** ChatPanel default welcome description shown when starter suggestions are visible. */
+  readonly chatWelcomeDescriptionWithStarters: string;
   /** ChatPanel accessible name for the starter-suggestion group. */
   readonly chatSuggestions: string;
   /** PromptStarters accessible name for the group of starter cards. */
@@ -789,8 +791,9 @@ export const enUS: RialtoMessages = {
   chatStatusApproval: "Needs approval",
   chatJumpNewReply: "New reply",
   chatJumpApproval: "Waiting for approval",
-  chatWelcomeTitle: "How can I help?",
-  chatWelcomeDescription: "Ask a question or pick a starter below.",
+  chatWelcomeTitle: "What would you like to work on?",
+  chatWelcomeDescription: "Describe what you need and I'll walk you through it.",
+  chatWelcomeDescriptionWithStarters: "Ask a question or pick a suggestion below.",
   chatSuggestions: "Suggested questions",
   promptStarters: "Ways to start",
   followUpChips: "Suggested next steps",
