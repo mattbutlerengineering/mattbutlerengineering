@@ -1,16 +1,28 @@
-import { useCallback, useMemo } from "react";
+import { createElement, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type {
   ActionDescription,
   DomainContext,
   PendingAction,
+  Starter,
 } from "@mattbutlerengineering/rialto";
 import { useLocation } from "react-router";
 import { useVenue } from "../contexts/VenueContext.js";
 import { useChatFocus } from "../hooks/useChatFocus.js";
-import { chatPageContext, chatSuggestionKeys, type ChatFocus } from "./chatPageContext.js";
+import {
+  chatPageContext,
+  chatSuggestionKeys,
+  type ChatFocus,
+  type ChatSuggestionKey,
+} from "./chatPageContext.js";
 import { useTables } from "../hooks/useTables.js";
+import { usePreServiceNudges } from "../hooks/usePreServiceNudges.js";
+import { useWaitlist } from "../hooks/useWaitlist.js";
+import { useReservations } from "../hooks/useReservations.js";
+import { ResourceChip } from "../resource-identity/ResourceChip.js";
+import type { StickerId } from "../resource-identity/registry.js";
 import { formatCalendarDate, formatLocalTime, resolveTimeZone } from "../utils/format.js";
+import { venueDate } from "../utils/service-day.js";
 
 /**
  * Hardcoded domain context for the hospitality app's Gen Copilot.
@@ -150,12 +162,167 @@ export function useChatRequestContext(): Readonly<Record<string, unknown>> {
   );
 }
 
-/** Starter prompts for an empty chat: the questions the chat answers well on this page. */
-export function useChatSuggestions(): readonly string[] {
+export interface ChatStarterSignals {
+  readonly reservationCount?: number;
+  readonly coversCount?: number;
+  readonly activeTableCount?: number;
+  readonly totalSeats?: number;
+  readonly waitlistCount?: number;
+  readonly vipArrivalsCount?: number;
+  readonly eightySixedCount?: number;
+  readonly overbookingCount?: number;
+}
+
+type SuggestionSuffix = ChatSuggestionKey extends `chat.suggestions.${infer S}` ? S : never;
+
+const STARTER_RESOURCES: Readonly<Record<SuggestionSuffix, StickerId>> = {
+  tonight: "reservation",
+  openTables: "table",
+  availability: "availability",
+  walkIn: "walkIn",
+  tonightChanges: "availability",
+  stopOnline: "bookingWidget",
+  waitlistNext: "waitlist",
+  hostMoves: "table",
+  timelineGaps: "timeline",
+  reservationsUpcoming: "reservation",
+  reservationsDeposits: "deposit",
+  guestsVips: "guest",
+  guestsLapsing: "guest",
+  guestsNotes: "guest",
+  menusSoldOut: "menus",
+  menusMarkSoldOut: "menus",
+  menusList: "menus",
+  menusUpdatePrice: "menus",
+  floorPlansActive: "floorPlan",
+  floorPlansCapacity: "floorPlan",
+  briefingOverview: "briefing",
+};
+
+function suffixOf(key: ChatSuggestionKey): SuggestionSuffix {
+  return key.slice("chat.suggestions.".length) as SuggestionSuffix;
+}
+
+function buildStarterDescription(
+  suffix: SuggestionSuffix,
+  signals: ChatStarterSignals,
+  t: (key: string, opts?: Record<string, unknown>) => string
+): string {
+  switch (suffix) {
+    case "tonight":
+    case "briefingOverview":
+      if (signals.coversCount !== undefined && signals.reservationCount !== undefined) {
+        return t("chat.starterLive.tonight", {
+          covers: signals.coversCount,
+          count: signals.reservationCount,
+        });
+      }
+      break;
+    case "waitlistNext":
+      if (signals.waitlistCount !== undefined) {
+        return t("chat.starterLive.waitlist", { count: signals.waitlistCount });
+      }
+      break;
+    case "guestsVips":
+      if (signals.vipArrivalsCount !== undefined) {
+        return t("chat.starterLive.vips", { count: signals.vipArrivalsCount });
+      }
+      break;
+    case "openTables":
+    case "floorPlansCapacity":
+      if (signals.activeTableCount !== undefined && signals.totalSeats !== undefined) {
+        return t("chat.starterLive.tables", {
+          tables: signals.activeTableCount,
+          seats: signals.totalSeats,
+        });
+      }
+      break;
+    case "menusSoldOut":
+      if (signals.eightySixedCount !== undefined) {
+        return t("chat.starterLive.eightySixed", { count: signals.eightySixedCount });
+      }
+      break;
+    case "timelineGaps":
+    case "hostMoves":
+      if (signals.overbookingCount !== undefined && signals.overbookingCount > 0) {
+        return t("chat.starterLive.overbooking", { count: signals.overbookingCount });
+      }
+      break;
+    default:
+      break;
+  }
+  return t(`chat.starterDescriptions.${suffix}`);
+}
+
+/** Pure builder turning page suggestion keys + live venue signals into `Starter` cards. */
+export function buildChatStarters(
+  keys: readonly ChatSuggestionKey[],
+  signals: ChatStarterSignals,
+  t: (key: string, opts?: Record<string, unknown>) => string
+): readonly Starter[] {
+  return keys.map((key) => {
+    const suffix = suffixOf(key);
+    const resource = STARTER_RESOURCES[suffix];
+    return {
+      icon: createElement(ResourceChip, { resource, size: 20 }),
+      label: t(`chat.starterLabels.${suffix}`),
+      description: buildStarterDescription(suffix, signals, t),
+      prompt: t(key),
+    };
+  });
+}
+
+/**
+ * Starter cards for an empty chat: structured `PromptStarters` with ADR-071 resource icons and
+ * live venue telemetry descriptions (VIP arrivals, waitlist queue, pre-service nudges, covers,
+ * tables) falling back cleanly to static copy when data is unavailable.
+ */
+export function useChatSuggestions(): readonly Starter[] {
   const { t } = useTranslation();
   const { pathname } = useLocation();
+  const { selectedVenue } = useVenue();
+  const venueId = selectedVenue?.id ?? "";
+  const enabled = Boolean(venueId);
+  const today = useMemo(
+    () => venueDate(new Date(), selectedVenue?.ianaTimezone),
+    [selectedVenue?.ianaTimezone]
+  );
+
+  const { data: nudgesData } = usePreServiceNudges({ venueId, enabled });
+  const { data: waitlist } = useWaitlist({ venueId, enabled });
+  const { data: reservations } = useReservations({ venueId, date: today, enabled });
+  const { data: tables } = useTables({ venueId, limit: 100, enabled });
+
   const { page } = chatPageContext(pathname, "");
-  return useMemo(() => chatSuggestionKeys(page).map((key) => t(key)), [t, page]);
+
+  return useMemo(() => {
+    const activeReservations = reservations?.filter(
+      (r) => r.status !== "CANCELLED" && r.status !== "NO_SHOW"
+    );
+    const activeTables = tables?.filter((table) => table.isActive);
+    const waitlistCount = waitlist?.filter(
+      (entry) => entry.status === "waiting" || entry.status === "notified"
+    ).length;
+    const findNudgeCount = (signal: "vip_arrivals" | "eighty_sixed_items" | "overbooking") =>
+      nudgesData?.nudges.find((n) => n.signal === signal)?.count;
+
+    const signals: ChatStarterSignals = {
+      reservationCount: activeReservations?.length,
+      coversCount: activeReservations?.reduce((sum, r) => sum + r.partySize, 0),
+      activeTableCount: activeTables?.length,
+      totalSeats: activeTables?.reduce((sum, table) => sum + table.capacity, 0),
+      waitlistCount,
+      vipArrivalsCount: findNudgeCount("vip_arrivals"),
+      eightySixedCount: findNudgeCount("eighty_sixed_items"),
+      overbookingCount: findNudgeCount("overbooking"),
+    };
+
+    return buildChatStarters(
+      chatSuggestionKeys(page),
+      signals,
+      t as (key: string, opts?: Record<string, unknown>) => string
+    );
+  }, [t, page, reservations, tables, waitlist, nudgesData]);
 }
 
 const ACTION_TITLES = [

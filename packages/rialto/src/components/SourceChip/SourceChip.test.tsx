@@ -1,6 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { axe } from "vitest-axe";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { SourceChip } from "./SourceChip";
 import { isSafeSourceHref } from "./safe-href";
 import { RialtoLocaleProvider } from "../../i18n/RialtoLocaleProvider";
@@ -63,6 +63,52 @@ describe("SourceChip", () => {
     expect(
       await axe(container, { rules: { "color-contrast": { enabled: false } } })
     ).toHaveNoViolations();
+  });
+
+  it("shows structured HoverCard preview metadata when hovered and omits duplicate title", async () => {
+    render(
+      <SourceChip
+        n={1}
+        label="Reservation for Avery Chen"
+        href="/reservations/42"
+        preview={{
+          title: "Avery Chen",
+          subtitle: "Fri 7:00 PM · Party of 4",
+          badge: "Confirmed",
+          details: [{ label: "Table", value: "T12" }],
+        }}
+      />
+    );
+    const link = screen.getByRole("link", { name: "Source 1: Reservation for Avery Chen" });
+    expect(link).not.toHaveAttribute("title");
+    fireEvent.mouseEnter(link);
+    const dialog = await screen.findByRole("dialog", { name: "Preview" });
+    expect(dialog).toHaveTextContent("Avery Chen");
+    expect(dialog).toHaveTextContent("Fri 7:00 PM · Party of 4");
+    expect(dialog).toHaveTextContent("Confirmed");
+    expect(dialog).toHaveTextContent("T12");
+  });
+
+  it("fires onHighlightRecord on hover/focus and clears on leave/blur", () => {
+    const onHighlight = vi.fn();
+    render(
+      <SourceChip
+        n={1}
+        label="Reservation for Avery Chen"
+        href="/reservations/42"
+        recordRef={{ kind: "reservation", id: "42" }}
+        onHighlightRecord={onHighlight}
+      />
+    );
+    const link = screen.getByRole("link", { name: "Source 1: Reservation for Avery Chen" });
+    fireEvent.mouseEnter(link);
+    expect(onHighlight).toHaveBeenLastCalledWith({ kind: "reservation", id: "42" });
+    fireEvent.mouseLeave(link);
+    expect(onHighlight).toHaveBeenLastCalledWith(null);
+    fireEvent.focus(link);
+    expect(onHighlight).toHaveBeenLastCalledWith({ kind: "reservation", id: "42" });
+    fireEvent.blur(link);
+    expect(onHighlight).toHaveBeenLastCalledWith(null);
   });
 });
 

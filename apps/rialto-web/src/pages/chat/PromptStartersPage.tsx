@@ -72,14 +72,20 @@ export function PromptStartersPage() {
 
       <Section title="In the Chat Panel">
         <Text variant="body" color="secondary">
-          Pass a Starter object in the ChatPanel <code>suggestions</code> prop. A plain string keeps
-          its bare chip.
+          Pass a Starter object (with optional decorative icon, live description, and full prompt)
+          in the ChatPanel <code>suggestions</code> prop. Passing any Starter object switches the
+          empty state from bare chips to the structured Ways to start card group.
         </Text>
         <CodeBlock>
           {`<ChatPanel
   suggestions={[
-    { label: "Tonight's covers", description: "112 of 140 booked" },
-    "Seat a walk-in",
+    {
+      icon: <ReservationSticker />,
+      label: "Tonight's covers",
+      description: "112 of 140 booked",
+      prompt: "How many covers do we have tonight?",
+    },
+    { label: "Open tables", description: "Four free from 8:30 PM" },
   ]}
 />`}
         </CodeBlock>

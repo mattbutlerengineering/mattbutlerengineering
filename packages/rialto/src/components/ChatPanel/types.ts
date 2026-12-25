@@ -84,6 +84,11 @@ export interface ChatMessage {
   traceId?: string;
 }
 
+import type { SourceChipPreview, SourceChipRecordRef } from "../SourceChip/SourceChip.js";
+
+/** Identifies a live workspace record associated with a citation, resource card, or proposal. */
+export type ChatRecordRef = SourceChipRecordRef;
+
 /** A venue record a reply cites, shown as a numbered `SourceChip`. */
 export interface ChatSource {
   id: string;
@@ -91,6 +96,10 @@ export interface ChatSource {
   label: string;
   /** Same-origin relative path or https URL; anything else renders a chip with no link. */
   href?: string;
+  /** Optional record kind (e.g. "reservation", "table") for spatial workspace highlighting. */
+  kind?: string;
+  /** Optional structured metadata displayed inside `SourceChip`'s `HoverCard` preview. */
+  preview?: SourceChipPreview;
 }
 
 /** A thumbs up or down on one reply, named by the server's trace id for that turn. */

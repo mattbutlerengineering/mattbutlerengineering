@@ -110,6 +110,7 @@ export const esMX: RialtoMessages = {
   voiceStart: "Iniciar entrada de voz",
   voiceStop: "Detener entrada de voz",
   voiceListening: "Escuchando…",
+  voiceInterimLabel: "Oyendo:",
   voiceBlocked:
     "El micrófono está bloqueado. Permítelo en la configuración del navegador para dictar.",
   voiceFailed: "La entrada de voz se detuvo. Inténtalo de nuevo.",

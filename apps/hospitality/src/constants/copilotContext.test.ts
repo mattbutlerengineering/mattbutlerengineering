@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { chatRequestContext, describeChatAction } from "./copilotContext.js";
+import { buildChatStarters, chatRequestContext, describeChatAction } from "./copilotContext.js";
 
 describe("chatRequestContext", () => {
   it("sends the selected venue and its time zone", () => {
@@ -668,5 +668,50 @@ describe("describeChatAction timeline actions", () => {
       { label: "t:chat.actions.fields.reason", value: "t:timeline.cancel.reasons.guestCancelled" },
       { label: "t:chat.actions.fields.note", value: "Called at 5" },
     ]);
+  });
+});
+
+describe("buildChatStarters (#13631)", () => {
+  const t = (key: string, opts?: Record<string, unknown>) =>
+    opts ? `${key}:${JSON.stringify(opts)}` : key;
+
+  it("hydrates descriptions from live venue signals when available", () => {
+    const starters = buildChatStarters(
+      [
+        "chat.suggestions.tonight",
+        "chat.suggestions.waitlistNext",
+        "chat.suggestions.guestsVips",
+        "chat.suggestions.openTables",
+      ],
+      {
+        coversCount: 64,
+        reservationCount: 18,
+        waitlistCount: 3,
+        vipArrivalsCount: 2,
+        activeTableCount: 14,
+        totalSeats: 56,
+      },
+      t
+    );
+
+    expect(starters).toHaveLength(4);
+    expect(starters[0]?.label).toBe("chat.starterLabels.tonight");
+    expect(starters[0]?.description).toContain('"covers":64');
+    expect(starters[0]?.prompt).toBe("chat.suggestions.tonight");
+    expect(starters[0]?.icon).toBeTruthy();
+    expect(starters[1]?.description).toContain('"count":3');
+    expect(starters[2]?.description).toContain('"count":2');
+    expect(starters[3]?.description).toContain('"tables":14');
+  });
+
+  it("falls back cleanly to static descriptions when live signals are unavailable", () => {
+    const starters = buildChatStarters(
+      ["chat.suggestions.tonight", "chat.suggestions.waitlistNext"],
+      {},
+      t
+    );
+
+    expect(starters[0]?.description).toBe("chat.starterDescriptions.tonight");
+    expect(starters[1]?.description).toBe("chat.starterDescriptions.waitlistNext");
   });
 });

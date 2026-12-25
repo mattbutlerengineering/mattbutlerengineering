@@ -95,4 +95,95 @@ describe("ChatPanel read-mode resource cards", () => {
     expect(css).toMatch(/overflow-wrap: anywhere/);
     expect(css).not.toMatch(/(^|\s)(min-)?(width|inline-size): [1-9]\d*px/m);
   });
+
+  it("renders a shape-matched tool skeleton while a read tool runs", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const stream = vi.fn<ChatStreamFn>(() =>
+      (async function* () {
+        yield { type: "tool_status", tool: "list_today_reservations", status: "running" };
+        await gate;
+        yield CARD;
+      })()
+    );
+    render(
+      <ChatPanel
+        standalone
+        onClose={() => {}}
+        api="/api/gen/agent"
+        stream={stream}
+        domainContext={{ schemas: [] }}
+        getAccessToken={() => "token"}
+        toolSkeleton={(name) =>
+          name === "list_today_reservations" ? (
+            <div data-testid="custom-res-skeleton">Loading reservations</div>
+          ) : undefined
+        }
+      />
+    );
+    const user = userEvent.setup();
+    await user.type(screen.getByRole("textbox", { name: /chat input/i }), "tonight?{Enter}");
+    expect(await screen.findByTestId("custom-res-skeleton")).toBeInTheDocument();
+    release();
+    expect(await screen.findByRole("region", { name: "Tonight's changes" })).toBeInTheDocument();
+    expect(screen.queryByTestId("custom-res-skeleton")).toBeNull();
+  });
+
+  it("falls back to the default card skeleton for read tools when toolSkeleton is omitted", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const stream = vi.fn<ChatStreamFn>(() =>
+      (async function* () {
+        yield { type: "tool_status", tool: "get_table_status", status: "running" };
+        await gate;
+        yield { type: "text", content: "All set." };
+      })()
+    );
+    render(
+      <ChatPanel
+        standalone
+        onClose={() => {}}
+        api="/api/gen/agent"
+        stream={stream}
+        domainContext={{ schemas: [] }}
+        getAccessToken={() => "token"}
+      />
+    );
+    const user = userEvent.setup();
+    await user.type(screen.getByRole("textbox", { name: /chat input/i }), "tables?{Enter}");
+    expect(await screen.findByTestId("tool-skeleton")).toBeInTheDocument();
+    release();
+    expect(await screen.findByText("All set.")).toBeInTheDocument();
+    expect(screen.queryByTestId("tool-skeleton")).toBeNull();
+  });
+
+  it("calls onHighlightRecord when hovering a ResourceCard with a resolved recordRef", async () => {
+    const onHighlight = vi.fn();
+    const stream = vi.fn<ChatStreamFn>(() => lines(CARD));
+    render(
+      <ChatPanel
+        standalone
+        onClose={() => {}}
+        api="/api/gen/agent"
+        stream={stream}
+        domainContext={{ schemas: [] }}
+        getAccessToken={() => "token"}
+        resolveRecordRef={({ toolName }) =>
+          toolName === "list_tonight_changes" ? { kind: "reservation", id: "res-1" } : undefined
+        }
+        onHighlightRecord={onHighlight}
+      />
+    );
+    const user = userEvent.setup();
+    await user.type(screen.getByRole("textbox", { name: /chat input/i }), "what changed?{Enter}");
+    const card = await screen.findByRole("region", { name: "Tonight's changes" });
+    await user.hover(card);
+    expect(onHighlight).toHaveBeenLastCalledWith({ kind: "reservation", id: "res-1" });
+    await user.unhover(card);
+    expect(onHighlight).toHaveBeenLastCalledWith(null);
+  });
 });

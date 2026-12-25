@@ -124,11 +124,26 @@ describe("ChatPanel voice input (#12052)", () => {
     expect(stream).not.toHaveBeenCalled();
   });
 
-  it("waits for a phrase to settle before it lands in the composer", async () => {
+  it("waits for a phrase to settle before it lands in the composer, while previewing interim text", async () => {
     const { user } = renderPanel({ voiceInput: true });
     await user.click(mic()!);
     act(() => recognition().onresult?.(heard("table for", false)));
     expect(screen.getByRole("textbox", { name: /chat input/i })).toHaveValue("");
+    expect(screen.getByTestId("voice-interim-transcript")).toHaveTextContent("table for");
+    act(() => recognition().onresult?.(heard("table for four", true)));
+    expect(screen.getByRole("textbox", { name: /chat input/i })).toHaveValue("table for four");
+    expect(screen.queryByTestId("voice-interim-transcript")).toBeNull();
+  });
+
+  it("renders the active listening pulse dot only while listening", async () => {
+    const { user } = renderPanel({ voiceInput: true });
+    expect(mic()!.querySelector("span[aria-hidden='true']")).toBeNull();
+    await user.click(mic()!);
+    expect(
+      screen
+        .getByRole("button", { name: /stop voice input/i })
+        .querySelector("span[aria-hidden='true']")
+    ).not.toBeNull();
   });
 
   it("stops listening on a second press", async () => {

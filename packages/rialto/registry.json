@@ -1529,6 +1529,24 @@
           "type": "{ title?: string | undefined; description?: string | undefined; } | undefined",
           "required": false,
           "description": "Optional welcome copy rendered above starters when the conversation is empty."
+        },
+        {
+          "name": "toolSkeleton",
+          "type": "((toolName: string) => ReactNode) | undefined",
+          "required": false,
+          "description": "Optional shape-matched loading placeholder rendered while a tool runs. Return `null` to\nsuppress the placeholder for a tool, or `undefined` to fall back to the default card skeleton\nfor data-fetching tools."
+        },
+        {
+          "name": "onHighlightRecord",
+          "type": "((ref: SourceChipRecordRef | null) => void) | undefined",
+          "required": false,
+          "description": "Optional callback fired when staff hover or focus a cited `SourceChip`, `ResourceCard`, or\n`ProposalCard` that carries a record reference (`null` on leave/blur)."
+        },
+        {
+          "name": "resolveRecordRef",
+          "type": "((context: ChatRecordRefContext) => SourceChipRecordRef | undefined) | undefined",
+          "required": false,
+          "description": "Optional resolver turning a resource card or proposal into a `{ kind, id }` record reference\nfor `onHighlightRecord`."
         }
       ],
       "slots": [],
@@ -1542,6 +1560,13 @@
           "action": "Adds a new line"
         }
       ]
+    },
+    {
+      "name": "ChatRecordRef",
+      "description": "Identifies a live workspace record associated with a citation, resource card, or proposal.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
     },
     {
       "name": "ChatSource",
@@ -6544,6 +6569,18 @@
           "type": "((edits: Readonly<Record<string, unknown>>) => void) | undefined",
           "required": false,
           "description": "Every edit so far, so a host that unmounts the card can hand them back."
+        },
+        {
+          "name": "recordRef",
+          "type": "SourceChipRecordRef | undefined",
+          "required": false,
+          "description": "Record identifier forwarded to `onHighlightRecord` while hovered or focused."
+        },
+        {
+          "name": "onHighlightRecord",
+          "type": "((ref: SourceChipRecordRef | null) => void) | undefined",
+          "required": false,
+          "description": "Called on hover/focus with `recordRef`, and on leave/blur with `null`."
         }
       ],
       "slots": []
@@ -6775,6 +6812,18 @@
             2,
             3
           ]
+        },
+        {
+          "name": "recordRef",
+          "type": "SourceChipRecordRef | undefined",
+          "required": false,
+          "description": "Record identifier forwarded to `onHighlightRecord` while hovered or focused."
+        },
+        {
+          "name": "onHighlightRecord",
+          "type": "((ref: SourceChipRecordRef | null) => void) | undefined",
+          "required": false,
+          "description": "Called on hover/focus with `recordRef`, and on leave/blur with `null`."
         }
       ],
       "slots": []
@@ -7410,7 +7459,7 @@
     },
     {
       "name": "SourceChip",
-      "description": "A numbered inline citation. As a link it opens the venue record behind a\nclaim, and its accessible name says which (\"Source 1: Reservation for Avery\nChen\"), not just the number.",
+      "description": "A numbered inline citation. As a link it opens the venue record behind a\nclaim, and its accessible name says which (\"Source 1: Reservation for Avery\nChen\"), not just the number. When `preview` metadata is provided, hovering\nor focusing opens a structured `HoverCard` preview.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -7432,6 +7481,24 @@
           "description": "The record to open: a same-origin relative path or an https URL. Anything else renders a plain, non-link chip."
         },
         {
+          "name": "preview",
+          "type": "SourceChipPreview | undefined",
+          "required": false,
+          "description": "Optional structured preview rendered inside a `HoverCard` on hover/focus. Falls back to `title` when omitted."
+        },
+        {
+          "name": "recordRef",
+          "type": "SourceChipRecordRef | undefined",
+          "required": false,
+          "description": "Record identifier forwarded to `onHighlightRecord` while hovered or focused."
+        },
+        {
+          "name": "onHighlightRecord",
+          "type": "((ref: SourceChipRecordRef | null) => void) | undefined",
+          "required": false,
+          "description": "Called with `recordRef` on hover/focus and `null` on leave/blur so consumers can highlight the live record."
+        },
+        {
           "name": "className",
           "type": "string | undefined",
           "required": false
@@ -7444,6 +7511,27 @@
           "action": "Opens the record, when the chip is a link"
         }
       ]
+    },
+    {
+      "name": "SourceChipPreview",
+      "description": "Structured preview metadata rendered inside `HoverCard` on hover or focus.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
+      "name": "SourceChipPreviewDetail",
+      "description": "One labelled detail row inside a `SourceChip` preview card.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
+      "name": "SourceChipRecordRef",
+      "description": "Identifies the live workspace record a citation points to.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
     },
     {
       "name": "Spinner",

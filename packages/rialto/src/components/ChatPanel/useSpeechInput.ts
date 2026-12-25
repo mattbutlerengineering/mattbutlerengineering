@@ -27,6 +27,8 @@ interface SpeechInput {
   /** The browser can listen. False on browsers without speech recognition. */
   readonly supported: boolean;
   readonly listening: boolean;
+  /** Live, unfinalized words currently being recognized. Cleared when finalized or stopped. */
+  readonly interimTranscript: string;
   readonly error: SpeechInputError | null;
   readonly toggle: () => void;
 }
@@ -47,8 +49,9 @@ const QUIET = new Set(["no-speech", "aborted"]);
 
 /**
  * Dictation for the composer. Each settled phrase goes to `onPhrase`; phrases still being
- * recognised are ignored, so nothing half-heard lands in the box. Nothing is sent: the person
- * reviews what was heard. Listening stops when the panel unmounts.
+ * recognised are exposed as `interimTranscript` so the composer can preview them without
+ * mutating finalized input. Nothing is sent: the person reviews what was heard. Listening
+ * stops when the panel unmounts.
  */
 export function useSpeechInput(
   enabled: boolean,
@@ -58,6 +61,7 @@ export function useSpeechInput(
 ): SpeechInput {
   const Ctor = enabled ? recognitionCtor() : undefined;
   const [listening, setListening] = useState(false);
+  const [interimTranscript, setInterimTranscript] = useState("");
   const [error, setError] = useState<SpeechInputError | null>(null);
   const activeRef = useRef<Recognition | null>(null);
   const onPhraseRef = useRef(onPhrase);
@@ -88,6 +92,7 @@ export function useSpeechInput(
     if (!Ctor) return;
     if (activeRef.current) {
       activeRef.current.stop();
+      setInterimTranscript("");
       return;
     }
     const recognition = new Ctor();
@@ -95,6 +100,14 @@ export function useSpeechInput(
     recognition.interimResults = true;
     if (lang) recognition.lang = lang;
     recognition.onresult = (event) => {
+      const interimParts: string[] = [];
+      for (let i = 0; i < event.results.length; i++) {
+        const result = event.results[i];
+        if (!result || result.isFinal) continue;
+        const text = result[0]?.transcript.trim();
+        if (text) interimParts.push(text);
+      }
+      setInterimTranscript(interimParts.join(" "));
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const result = event.results[i];
         if (!result?.isFinal) continue;
@@ -105,17 +118,26 @@ export function useSpeechInput(
     recognition.onerror = (event) => {
       if (!QUIET.has(event.error)) setError(BLOCKED.has(event.error) ? "blocked" : "failed");
       setListening(false);
+      setInterimTranscript("");
       activeRef.current = null;
     };
     recognition.onend = () => {
       setListening(false);
+      setInterimTranscript("");
       activeRef.current = null;
     };
     setError(null);
+    setInterimTranscript("");
     activeRef.current = recognition;
     setListening(true);
     recognition.start();
   }, [Ctor, lang]);
 
-  return { supported: Ctor !== undefined, listening, error, toggle };
+  return {
+    supported: Ctor !== undefined,
+    listening,
+    interimTranscript: listening ? interimTranscript : "",
+    error,
+    toggle,
+  };
 }
