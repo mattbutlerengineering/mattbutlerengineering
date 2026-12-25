@@ -834,5 +834,14 @@
     "first_seen": "2026-12-17",
     "last_seen": "2026-12-17",
     "escalated_at": null
+  },
+  "hospitality|feedback/:token|r3|bugs/failed-request": {
+    "issue": 13817,
+    "carrier": "issue",
+    "state": "open",
+    "severity": "P2",
+    "first_seen": "2026-12-25",
+    "last_seen": "2026-12-25",
+    "escalated_at": null
   }
 }

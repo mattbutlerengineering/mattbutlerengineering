@@ -1758,7 +1758,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "3cef137e8cd71c81682d6de4d5fde32496fed9ca31ef435c6ecee04aa91529ef",
+    "requestSha256": "8b59c2bd8a9a5e519b3679bfbd22bf81332371fed84081b4593ad8331c7b0f95",
     "responseSha256": "42f3fa5853f63461daa895c96a8950436bc41c33cc2caeee25cae4007a8cecdb"
   },
   "reservationsEndpoints.update": {
@@ -1874,7 +1874,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "d91b8daec1802e53b08ac13bccc4b09422bf8d7ba1032c6d422da41c7063685b",
-    "responseSha256": "29d5e4fa5a826494025b963dd9bf8a121a7da230a685f3edfb8ff5e2b8890aea"
+    "responseSha256": "b04ff6f039f7eb370c31750ed550c1596a8efcb0bd07410c7167be237e49890c"
   },
   "autopilotProposalsEndpoints.get": {
     "method": "GET",

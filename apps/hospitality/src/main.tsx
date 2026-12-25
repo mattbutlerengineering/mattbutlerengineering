@@ -192,6 +192,9 @@ const ProposalPage = lazy(() =>
 const InvitePage = lazy(() =>
   import("./pages/InvitePage.js").then((m) => ({ default: m.InvitePage }))
 );
+const PublicFeedbackPage = lazy(() =>
+  import("./pages/PublicFeedbackPage.js").then((m) => ({ default: m.PublicFeedbackPage }))
+);
 const ChatPage = lazy(() => import("./pages/ChatPage.js").then((m) => ({ default: m.ChatPage })));
 const BriefingPage = lazy(() =>
   import("./pages/BriefingPage.js").then((m) => ({ default: m.BriefingPage }))
@@ -328,6 +331,17 @@ const router = createBrowserRouter(
         <GuestSurface>
           <Suspense fallback={<LoadingPage />}>
             <ProposalPage />
+          </Suspense>
+        </GuestSurface>
+      ),
+    },
+    {
+      path: "feedback/:token",
+      errorElement: <RouteErrorPage />,
+      element: (
+        <GuestSurface>
+          <Suspense fallback={<LoadingPage />}>
+            <PublicFeedbackPage />
           </Suspense>
         </GuestSurface>
       ),

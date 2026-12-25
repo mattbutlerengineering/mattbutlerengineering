@@ -68,6 +68,7 @@ const DYNAMIC_PATHS = [
   /^\/menu\/[^/]+\/[^/]+$/,
   /^\/i\/[^/]+$/,
   /^\/p\/[^/]+$/,
+  /^\/feedback\/[^/]+$/,
   /^\/events\/[^/]+$/,
   /^\/floor-plans\/[^/]+$/,
   /^\/availability\/seasonal\/[^/]+$/,

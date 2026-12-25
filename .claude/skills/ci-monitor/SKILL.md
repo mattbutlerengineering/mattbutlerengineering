@@ -239,6 +239,10 @@ gh issue create \
 *Created by automated CI monitor on $(date +%Y-%m-%d)*"
 ```
 
+**Every CI fix (ADR-082):** find the root cause, add a guard that fails without
+the fix, and put `ci-root-cause:` and `ci-guard:` lines in the fix PR body. A
+rerun, retry, longer timeout or skipped test does not close the `ci-fix` issue.
+
 ### Step 3: Check Open PR Health
 
 ```bash
