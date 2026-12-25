@@ -20,6 +20,7 @@ import {
   type VerifiedGuestAgentToken,
 } from "@mbe/types";
 import { signConfirm, verifyConfirm } from "./mcp-confirm.js";
+import { defaultFetchPublicConfig } from "./guest-mcp-read-tools.js";
 import { startMcpCall } from "./mcp-call-log.js";
 import { mcpResult, mcpToolTitle } from "./mcp-result.js";
 import { agentApiOrigin } from "./venue-access.js";
@@ -148,6 +149,7 @@ export interface GuestMcpWriteClient {
 export interface GuestMcpWriteDeps {
   readonly client?: GuestMcpWriteClient;
   readonly now?: () => number;
+  readonly venueTimeZone?: (venueSlug: string) => Promise<string | null>;
 }
 
 export interface RegisterGuestWriteToolsContext {
@@ -307,6 +309,20 @@ const refuseWithAudit = async (
   return mcpResult({ status, code, error, nothingChanged: true }, true);
 };
 
+const defaultVenueTimeZone = async (venueSlug: string): Promise<string | null> => {
+  const config = await defaultFetchPublicConfig(venueSlug).catch(() => null);
+  return config?.ianaTimezone ?? null;
+};
+
+/** `en-CA` formats a date as YYYY-MM-DD. */
+const dateInTimeZone = (instant: number, timeZone: string): string =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(instant);
+
 /**
  * Registers the 4 guest MCP write tools on `server`, scoped strictly to
  * `ctx.token` (`{ tokenId, venueId, guestId, scopes }`).
@@ -318,6 +334,7 @@ export function registerGuestWriteTools(
   const { token, bearerToken, log } = ctx;
   const client = ctx.deps?.client ?? defaultGuestMcpWriteClient;
   const now = ctx.deps?.now ?? Date.now;
+  const venueTimeZone = ctx.deps?.venueTimeZone ?? defaultVenueTimeZone;
 
   server.registerTool(
     "preview_and_hold",
@@ -893,6 +910,20 @@ export function registerGuestWriteTools(
           403,
           "PARTY_SIZE_EXCEEDED",
           `Party size ${args.partySize} exceeds this token's mandate limit of ${token.scopes.maxPartySize} guests.`
+        );
+      }
+
+      // Without a time zone the preview goes ahead; the reservations service refuses at confirm.
+      const timeZone = await venueTimeZone(token.venueSlug);
+      if (timeZone && args.date < dateInTimeZone(now(), timeZone)) {
+        call.end("refused");
+        return refuseWithAudit(
+          client,
+          bearerToken,
+          "join_slot_alert",
+          400,
+          "PAST_DATE",
+          "Cannot create a slot alert for a past date."
         );
       }
 

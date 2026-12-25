@@ -889,6 +889,7 @@ exports[`Reservation service schemas > ReservationSchema matches snapshot 1`] = 
             "event_proposal",
             "group_overflow",
             "guest_agent",
+            "post_visit",
             "staff",
           ],
           "type": "string",

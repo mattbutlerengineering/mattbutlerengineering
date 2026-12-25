@@ -515,21 +515,27 @@ export function registerInternalGuestAgentRoutes(
       );
 
       const sessionId = randomUUID();
-      const result = await holdService.create(
-        {
-          venueId,
-          date: parsed.data.date,
-          time: parsed.data.time,
-          partySize: parsed.data.partySize,
-          tableId: parsed.data.tableId,
-          combinationId: parsed.data.combinationId,
-          sectionId: parsed.data.sectionId,
-          experienceId: parsed.data.experienceId,
-          acceptedDeparture: parsed.data.acceptedDeparture,
-          holdDurationMinutes: parsed.data.holdDurationMinutes,
-        },
-        sessionId
-      );
+      let result: Awaited<ReturnType<typeof holdService.create>>;
+      try {
+        result = await holdService.create(
+          {
+            venueId,
+            date: parsed.data.date,
+            time: parsed.data.time,
+            partySize: parsed.data.partySize,
+            tableId: parsed.data.tableId,
+            combinationId: parsed.data.combinationId,
+            sectionId: parsed.data.sectionId,
+            experienceId: parsed.data.experienceId,
+            acceptedDeparture: parsed.data.acceptedDeparture,
+            holdDurationMinutes: parsed.data.holdDurationMinutes,
+          },
+          sessionId
+        );
+      } catch (error) {
+        decrementHoldCount(holdKey);
+        throw error;
+      }
 
       if (!result.success) {
         decrementHoldCount(holdKey);

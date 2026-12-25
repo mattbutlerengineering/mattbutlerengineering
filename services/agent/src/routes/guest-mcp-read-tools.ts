@@ -245,7 +245,7 @@ async function fetchInternalGuestReservations(
   }
 }
 
-async function defaultFetchPublicConfig(slug: string): Promise<PublicVenueConfig | null> {
+export async function defaultFetchPublicConfig(slug: string): Promise<PublicVenueConfig | null> {
   const origin = agentApiOrigin(process.env.API_BASE_URL);
   return fetchJson<PublicVenueConfig>(`${origin}/public/v1/venues/${encodeURIComponent(slug)}`);
 }

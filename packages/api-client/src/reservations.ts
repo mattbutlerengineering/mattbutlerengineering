@@ -18,6 +18,8 @@ import type {
   RevokeTimeUpgradeAuthorizationRequest,
   ManagedTimeUpgradeSummary,
   TimeUpgradeEligibility,
+  GuestFeedbackContext,
+  GuestFeedbackSubmit,
   GroupGuestConsentStatus,
 } from "@mbe/types";
 import {
@@ -30,6 +32,7 @@ import {
   autopilotProposalsEndpoints,
   endOfServiceEndpoints,
   lostDemandEndpoints,
+  publicFeedbackEndpoints,
   paginatedResponseSchema,
 } from "@mbe/types";
 import type { ApiClient, PerRequestOptions, QueryParams } from "./client.js";
@@ -473,6 +476,26 @@ export class ReservationsClient {
       undefined,
       inviteDataSchema
     );
+  }
+
+  /**
+   * Read the post-visit guest feedback context for a signed feedback token
+   * (public, unauthenticated). Returns zero guest PII. 401 bad/expired, 404 not found.
+   */
+  async getPublicFeedback(token: string): Promise<GuestFeedbackContext> {
+    return (await this.client.call(publicFeedbackEndpoints.get, { params: { token } })).data;
+  }
+
+  /**
+   * Submit post-visit guest feedback for a signed feedback token (public,
+   * unauthenticated). 400 validation, 401 bad/expired, 404 not found, 409 already submitted.
+   */
+  async submitPublicFeedback(
+    token: string,
+    body: GuestFeedbackSubmit
+  ): Promise<{ submitted: true }> {
+    return (await this.client.call(publicFeedbackEndpoints.submit, { params: { token }, body }))
+      .data;
   }
 
   /** Read a Big Table proposal by its link token (public, unauthenticated). 404 unknown or malformed. */

@@ -39,6 +39,7 @@ export const ReservationSourceSchema = z.enum([
   "event_proposal",
   "group_overflow",
   "guest_agent",
+  "post_visit",
   "staff",
 ]);
 
@@ -49,6 +50,7 @@ export const PublicReservationSourceSchema = z.enum([
   "qr",
   "win_back",
   "group_overflow",
+  "post_visit",
 ]);
 
 export const ReservationSchema = z.object({

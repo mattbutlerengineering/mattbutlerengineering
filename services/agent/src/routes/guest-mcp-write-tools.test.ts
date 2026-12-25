@@ -96,6 +96,7 @@ describe("guest MCP write tools (#13693)", () => {
   let currentToken: VerifiedGuestAgentToken;
   let currentNow: number;
   let usedNonces: Set<string>;
+  const venueTimeZone = vi.fn(async (_slug: string): Promise<string | null> => "Pacific/Auckland");
   let auditLog: Array<{ tool: string; statusCode: number; confirmNonce?: string | null }>;
   let client: {
     createHold: ReturnType<typeof vi.fn<GuestMcpWriteClient["createHold"]>>;
@@ -273,7 +274,7 @@ describe("guest MCP write tools (#13693)", () => {
     await app.register(rateLimit, { global: false });
     await app.register(guestMcpRoutes, {
       verifyToken: async () => ({ ok: true, token: currentToken }),
-      writeDeps: { client, now: () => currentNow },
+      writeDeps: { client, now: () => currentNow, venueTimeZone },
     });
   });
 
@@ -530,6 +531,25 @@ describe("guest MCP write tools (#13693)", () => {
       holdNonce: "a.b",
     });
     expect(parseResult(forged).code).toBe("CONFIRM_NONCE_INVALID");
+  });
+
+  it("join_slot_alert refuses a date already past in the venue's time zone at preview", async () => {
+    // 2026-12-25T12:00Z is already the 26th in Auckland.
+    const res = await callTool(app, "join_slot_alert", {
+      date: "2026-12-25",
+      windowStartMin: 1140,
+      windowEndMin: 1260,
+      partySize: 2,
+    });
+
+    expect(res.isError).toBe(true);
+    expect(parseResult(res).code).toBe("PAST_DATE");
+    expect(parseResult(res).confirmNonce).toBeUndefined();
+    expect(venueTimeZone).toHaveBeenCalledWith("the-oak-table");
+    expect(client.recordAudit).toHaveBeenCalledWith(BEARER, {
+      tool: "join_slot_alert",
+      statusCode: 400,
+    });
   });
 
   it("join_slot_alert subscribes inside mandate and refuses invalid windows or oversized parties with audit", async () => {

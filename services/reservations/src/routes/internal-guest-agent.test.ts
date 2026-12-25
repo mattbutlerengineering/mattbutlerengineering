@@ -675,6 +675,17 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
     }
   });
 
+  it("does not count a hold whose creation threw against the cap", async () => {
+    const payload = { date: "2026-12-30", time: "2026-12-30T19:00:00.000Z", partySize: 2 };
+    vi.mocked(holdService.create).mockRejectedValue(new Error("db down"));
+    for (let i = 0; i < MAX_ACTIVE_HOLDS; i++) {
+      expect((await post("/holds", payload)).statusCode).toBe(500);
+    }
+
+    vi.mocked(holdService.create).mockResolvedValue({ success: true, hold: baseHold } as never);
+    expect((await post("/holds", payload)).statusCode).toBe(201);
+  });
+
   it("rate limits each guest token separately, not the agent service's IP", async () => {
     const other = { ...authHeaders, authorization: `Bearer ${RAW_TOKEN}other` };
     const payload = { tool: "confirm_booking", statusCode: 400 };
