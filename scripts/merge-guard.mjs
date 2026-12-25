@@ -6,8 +6,8 @@
  *
  * Five PRs were merged without `CI Gate` on 2026-11-28 and the merging session
  * could not be identified, so every in-repo merge path now asks this guard
- * first. It refuses a PR labelled `needs-review` (the Owner hold, #13854), and
- * otherwise refuses unless:
+ * first. It refuses a PR held by `needs-review`, on itself or on an issue it
+ * closes (the Owner hold, #13854, #13857). Otherwise it refuses unless:
  *   - `CI Gate` is `green` on the PR's CURRENT head SHA, per
  *     `classifyCiGateStatus()` (`gate-missing`, `gate-unattributed`, `failed`,
  *     `pending` and `unknown` all refuse), and
@@ -31,7 +31,12 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { evaluatePr, fetchHeadShaCheckRuns, isGraphqlBlocked } from "./ci-gate-status.mjs";
 import { isFastPathDiff, makePrReaders, NEEDS_REVIEW_LABEL } from "./fast-path-decision.mjs";
-import { makeCiRootCauseReaders, readCiRootCause } from "./lib/ci-root-cause-evidence.mjs";
+import {
+  closingIssueNumbers,
+  labelsOf,
+  makeCiRootCauseReaders,
+  readCiRootCause,
+} from "./lib/ci-root-cause-evidence.mjs";
 import { findReviewVerdict, isAgentAuthoredPr } from "./lib/merge-review-evidence.mjs";
 import { TIER_LABEL_PREFIX } from "./merge-queue-eligibility.mjs";
 
@@ -177,6 +182,15 @@ export async function evaluateMergeGuard(prNumber, deps, options = {}) {
   };
   const gated = decideMerge(input);
   if (!gated.allow) return gated;
+  const held = closingIssueNumbers(view.body).find((n) =>
+    labelsOf(n, deps).includes(NEEDS_REVIEW_LABEL)
+  );
+  if (held !== undefined) {
+    return {
+      allow: false,
+      reason: `PR is held: linked issue #${held} carries the \`${NEEDS_REVIEW_LABEL}\` label`,
+    };
+  }
   const rootCause = readCiRootCause(view, prNumber, deps);
   if (!rootCause.ok) return { allow: false, reason: rootCause.reason };
   let filesValue;

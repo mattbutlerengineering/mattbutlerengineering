@@ -70,7 +70,7 @@ export function evaluateCiRootCause(facts) {
 }
 
 /** A number that names no issue has no labels. Any other failure propagates. */
-function labelsOf(issue, deps) {
+export function labelsOf(issue, deps) {
   try {
     return deps.fetchIssueLabels(issue);
   } catch (error) {

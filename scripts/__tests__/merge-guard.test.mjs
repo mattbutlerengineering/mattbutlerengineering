@@ -95,6 +95,32 @@ describe("evaluateMergeGuard", () => {
     expect(d.reason).toContain("needs-review");
   });
 
+  // #13857: a hold on a linked issue holds the PR too (/ship-pr, implement-queue).
+  const linked = (fetchIssueLabels) => {
+    const rollup = [{ name: "CI Gate", status: "COMPLETED", conclusion: "SUCCESS" }];
+    const deps = view(rollup, ["tier:trivial"]);
+    const viewPr = () => ({ ...deps.viewPr(), body: "Closes #42" });
+    return evaluateMergeGuard("1", { ...deps, viewPr, fetchIssueLabels });
+  };
+
+  it("refuses when an issue the PR closes is held with needs-review", async () => {
+    const d = await linked((n) => (n === 42 ? ["needs-review"] : []));
+    expect(d.allow).toBe(false);
+    expect(d.reason).toContain("#42");
+  });
+
+  it("allows when the closed issue is not held", async () => {
+    expect((await linked(() => ["area:infra"])).allow).toBe(true);
+  });
+
+  it("does not allow a merge when the closed issue's labels cannot be read", async () => {
+    await expect(
+      linked(() => {
+        throw new Error("HTTP 500");
+      })
+    ).rejects.toThrow("HTTP 500");
+  });
+
   it("refuses an empty rollup as gate-missing", async () => {
     const d = await evaluateMergeGuard("1", view([], ["tier:trivial"]));
     expect(d.allow).toBe(false);
