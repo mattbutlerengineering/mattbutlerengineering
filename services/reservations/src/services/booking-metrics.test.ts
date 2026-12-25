@@ -7,6 +7,7 @@ vi.mock("./database.js", async () => {
       reservation: { groupBy: vi.fn() },
       deposit: { count: vi.fn() },
       reservationEvent: { groupBy: vi.fn() },
+      scheduledJob: { groupBy: vi.fn() },
       venue: { findUnique: vi.fn() },
     },
   });
@@ -26,6 +27,7 @@ describe("bookingMetricsService", () => {
     vi.mocked(prisma.reservation.groupBy).mockResolvedValue([] as never);
     vi.mocked(prisma.deposit.count).mockResolvedValue(0 as never);
     vi.mocked(prisma.reservationEvent.groupBy).mockResolvedValue([] as never);
+    vi.mocked(prisma.scheduledJob.groupBy).mockResolvedValue([] as never);
   });
 
   describe("getDailyBookingMetrics", () => {
@@ -210,6 +212,67 @@ describe("bookingMetricsService", () => {
 
       const serialized = JSON.stringify(result);
       for (const forbidden of ["guestName", "guestEmail", "guestPhone", '"id":']) {
+        expect(serialized).not.toContain(forbidden);
+      }
+    });
+  });
+
+  describe("getJobQueueHealth", () => {
+    it("returns zeroed counts on an empty table scoped to the venue", async () => {
+      const result = await bookingMetricsService.getJobQueueHealth({ venueId: "venue-1" });
+
+      expect(prisma.scheduledJob.groupBy).toHaveBeenCalledWith({
+        by: ["status"],
+        where: { venueId: "venue-1" },
+        _count: true,
+      });
+      expect(result).toEqual({
+        venueId: "venue-1",
+        pending: 0,
+        processing: 0,
+        completed: 0,
+        failed: 0,
+        cancelled: 0,
+      });
+    });
+
+    it("maps groupBy status counts and never returns payloads or PII", async () => {
+      vi.mocked(prisma.scheduledJob.groupBy).mockResolvedValueOnce([
+        { status: "PENDING", _count: 4 },
+        { status: "PROCESSING", _count: 2 },
+        { status: "COMPLETED", _count: 15 },
+        { status: "FAILED", _count: 1 },
+        { status: "CANCELLED", _count: 3 },
+      ] as never);
+
+      const result = await bookingMetricsService.getJobQueueHealth({ venueId: "venue-1" });
+
+      expect(result).toEqual({
+        venueId: "venue-1",
+        pending: 4,
+        processing: 2,
+        completed: 15,
+        failed: 1,
+        cancelled: 3,
+      });
+      expect(Object.keys(result).sort()).toEqual([
+        "cancelled",
+        "completed",
+        "failed",
+        "pending",
+        "processing",
+        "venueId",
+      ]);
+      const serialized = JSON.stringify(result);
+      for (const forbidden of [
+        "payload",
+        "lastError",
+        "jobKey",
+        "guestName",
+        "guestEmail",
+        "guestPhone",
+        "reservationId",
+      ]) {
         expect(serialized).not.toContain(forbidden);
       }
     });

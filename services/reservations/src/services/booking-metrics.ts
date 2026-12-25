@@ -1,3 +1,4 @@
+import type { JobQueueHealthMetrics } from "@mbe/types";
 import { prisma } from "./database.js";
 import { RESERVATION_EVENT_KINDS, type ReservationEventKind } from "./reservation-events.js";
 import { venueLocalDateString } from "./slot-rules.js";
@@ -117,6 +118,38 @@ async function getDailyBookingMetrics(
   };
 }
 
+const SCHEDULED_JOB_STATUS_KEYS = {
+  PENDING: "pending",
+  PROCESSING: "processing",
+  COMPLETED: "completed",
+  FAILED: "failed",
+  CANCELLED: "cancelled",
+} as const;
+
+async function getJobQueueHealth(params: { venueId: string }): Promise<JobQueueHealthMetrics> {
+  const { venueId } = params;
+  const groups = await prisma.scheduledJob.groupBy({
+    by: ["status"],
+    where: { venueId },
+    _count: true,
+  });
+
+  const counts: JobQueueHealthMetrics = {
+    venueId,
+    pending: 0,
+    processing: 0,
+    completed: 0,
+    failed: 0,
+    cancelled: 0,
+  };
+  for (const group of groups) {
+    const key = SCHEDULED_JOB_STATUS_KEYS[group.status];
+    counts[key] = group._count;
+  }
+
+  return counts;
+}
+
 /** "Today" at the venue: its own IANA zone, never the UTC day. */
 async function defaultServiceDate(venueId: string, now: Date = new Date()): Promise<string> {
   const venue = await prisma.venue.findUnique({
@@ -126,4 +159,8 @@ async function defaultServiceDate(venueId: string, now: Date = new Date()): Prom
   return venueLocalDateString(now, venue?.ianaTimezone ?? "UTC");
 }
 
-export const bookingMetricsService = { getDailyBookingMetrics, defaultServiceDate };
+export const bookingMetricsService = {
+  getDailyBookingMetrics,
+  getJobQueueHealth,
+  defaultServiceDate,
+};

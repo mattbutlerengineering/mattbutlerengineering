@@ -32,19 +32,19 @@ export class JobQueueUnavailableError extends Error {
 /**
  * Single owner of the reservations notifier infrastructure. Reads the env vars
  * the notifiers used to each re-read (Twilio, REDIS_URL) once and hands out a
- * TYPED scheduler whose Redis connection is opened lazily. Replaces the
- * per-notifier lazy-singleton wrappers that duplicated this construction ritual.
+ * TYPED scheduler that connects lazily. Replaces the per-notifier
+ * lazy-singleton wrappers that duplicated this construction ritual.
  */
 export interface NotifierRuntime {
   /**
-   * Redis URL — the single source for the scheduler AND the in-process worker.
-   * Null when NODE_ENV=production and REDIS_URL is unset: production must
-   * never silently fall back to redis://localhost:6379, since no Redis is
-   * provisioned there (see #4172, tracked separately in #3763). Notification
-   * job scheduling is degraded, not the whole service.
+   * Redis URL — the single source for the BullMQ scheduler AND in-process worker.
+   * Null whenever REDIS_URL is unset (including NODE_ENV=production): the runtime
+   * falls back cleanly to the Postgres-backed durable job queue
+   * (`PostgresJobScheduler` + `PostgresJobWorker`, #13681) instead of dialing
+   * `redis://localhost:6379` or rejecting with `JobQueueUnavailableError`.
    */
   readonly redisUrl: string | null;
-  /** Typed job scheduler; opens Redis on the first schedule/cancel, not before. */
+  /** Typed job scheduler; connects lazily on the first schedule/cancel/requeue. */
   readonly scheduler: NotifierScheduler;
   /** Twilio-backed SMS port when configured, else null. */
   readonly smsAdapter: SmsPort | null;
@@ -52,33 +52,24 @@ export interface NotifierRuntime {
 
 /**
  * Constructs the notifier runtime. Reads env once; performs no I/O — the
- * JobScheduler (whose constructor opens a Redis connection) is deferred to the
- * first schedule/cancel call so buildApp() stays side-effect-free.
+ * underlying scheduler (`JobScheduler` when `REDIS_URL` is configured, else
+ * `PostgresJobScheduler`) is deferred to the first schedule/cancel/requeue call
+ * so buildApp() stays side-effect-free.
  */
 export function createNotifierRuntime(): NotifierRuntime {
   const isProduction = process.env.NODE_ENV === "production";
-  const envRedisUrl = process.env.REDIS_URL;
+  const envRedisUrl = process.env.REDIS_URL?.trim();
+  const redisUrl = envRedisUrl || null;
 
-  if (isProduction && !envRedisUrl) {
-    // No Redis is provisioned in production (#3763). Falling back to
-    // redis://localhost:6379 here would silently schedule reminder/waitlist
-    // jobs against a connection that never delivers them. Surface this
-    // loudly and greppably instead — the service still boots and serves
-    // reservations traffic in a degraded (no job scheduling) mode.
-    //
-    // Requirement for whoever provisions it: the instance must be Redis >= 6.
-    // `ioredis` is pinned to ^6 via root pnpm.overrides, and ioredis v6
-    // defaults to the RESP3 protocol, which a Redis < 6 server cannot speak.
-    // This requirement lives here rather than in the issue tracker because
-    // #3763 (which raised it) is only answerable at provisioning time, and
-    // this is the line a provisioner reads.
-    serviceLog().error(
-      "[ERROR] REDIS_URL is not set in production. Refusing to fall back to redis://localhost:6379 — " +
-        "notification job scheduling (booking reminders, waitlist expiry, post-visit notifications) is disabled until REDIS_URL is configured (see #3763)."
+  if (isProduction && !redisUrl) {
+    // No Redis is provisioned in production (#3763 / #13679). Fall back cleanly
+    // to the Postgres durable job queue (scheduled_jobs, #13680 / #13681)
+    // instead of dialing redis://localhost:6379 or rejecting with
+    // JobQueueUnavailableError.
+    serviceLog().info(
+      "REDIS_URL is not set in production; using Postgres durable job queue (scheduled_jobs)."
     );
   }
-
-  const redisUrl = envRedisUrl ?? (isProduction ? null : "redis://localhost:6379");
 
   const smsAdapter: SmsPort | null =
     process.env.TWILIO_ACCOUNT_SID &&
@@ -94,30 +85,40 @@ export function createNotifierRuntime(): NotifierRuntime {
         })
       : null;
 
-  // The JobScheduler constructor opens a Redis connection (and imports bullmq/ioredis),
-  // so defer both module load and construction to the first schedule/cancel. This is the
-  // ONE place the notifier scheduler is lazily connected — the wrappers that each did this are gone.
-  let schedulerPromise: Promise<JobScheduler> | null = null;
-  function connect(): Promise<JobScheduler> {
-    if (!redisUrl) {
-      // Never connect to redis://localhost:6379 as a blind guess (#4172).
-      return Promise.reject(new JobQueueUnavailableError());
-    }
+  // Defer both module load and construction to the first schedule/cancel/requeue.
+  // When REDIS_URL is set, use the existing BullMQ JobScheduler unchanged;
+  // otherwise fall back to the Postgres-backed durable job queue.
+  let schedulerPromise: Promise<NotifierScheduler> | null = null;
+  function connect(): Promise<NotifierScheduler> {
     if (!schedulerPromise) {
-      schedulerPromise = import("../jobs/index.js")
-        .then(({ JobScheduler: JobSchedulerCtor }) => new JobSchedulerCtor({ redisUrl }))
-        .catch((err) => {
-          schedulerPromise = null;
-          throw err;
-        });
+      if (redisUrl) {
+        schedulerPromise = import("../jobs/index.js")
+          .then(({ JobScheduler: JobSchedulerCtor }) => new JobSchedulerCtor({ redisUrl }))
+          .catch((err) => {
+            schedulerPromise = null;
+            throw err;
+          });
+      } else {
+        schedulerPromise = Promise.all([
+          import("./postgres-job-scheduler.js"),
+          import("./database.js"),
+        ])
+          .then(
+            ([{ PostgresJobScheduler: PostgresJobSchedulerCtor }, { prisma }]) =>
+              new PostgresJobSchedulerCtor({ prisma })
+          )
+          .catch((err) => {
+            schedulerPromise = null;
+            throw err;
+          });
+      }
     }
     return schedulerPromise;
   }
 
   const lazyScheduler: NotifierScheduler = {
-    // async so a throw from connect() (unconfigured REDIS_URL)
-    // surfaces as a rejected promise, not an uncaught exception — callers
-    // already await schedule()/cancel().
+    // async so a throw from connect() surfaces as a rejected promise, not an
+    // uncaught exception — callers already await schedule()/cancel()/requeue().
     async schedule<T extends JobType>(
       jobType: T,
       payload: JobPayloadMap[T],
