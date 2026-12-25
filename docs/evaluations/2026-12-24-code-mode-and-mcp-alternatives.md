@@ -1,6 +1,102 @@
-# Code Mode and MCP Alternatives — December 2026
+# Code Mode and Alternatives to MCP — December 2026
 
-> **Scope note:** On `origin/main` (`52b2de208`), this file was not yet committed alongside the proposed `ADR-081` referenced by `#13708` (tracked under `#13712`). This document records the empirical `#13708` benchmark section directly; the broader Code Mode and MCP-alternatives write-up and `ADR-081` sign-off remain tracked in `#13709` / `#13712`.
+Evaluation of **Code Mode** (programmatic tool calling inside a sandbox) and broader alternatives to the Model Context Protocol (MCP) across both MCP surfaces in this monorepo:
+
+1. **Product runtime:** `services/agent` (`POST /api/gen/mcp` and `POST /api/gen/agent`) serving hospitality venues and guests.
+2. **Developer tooling:** `.mcp.json` and `.claude/skills/` used by coding agents working on this repo.
+
+**Verdict:** Do not replace MCP wholesale on the product surface; pair narrow, `ADR-052`-compliant MCP tools and two-step confirmed writes with **opt-in read-only Code Mode** (`run_venue_query`, merged on both staff chat and `POST /api/gen/mcp` via `#13707` / PR `#13717`, gated `false` pending `#13709` live eval sign-off). On the developer-tooling surface, default to **CLI + Agent Skills** over MCP — however, the empirical `#13708` benchmark below returned **NO-GO** for retiring `@playwright/mcp@0.0.87` right now, so `#13711` is closed as `deferred` until standalone `@playwright/cli` is pinned, Chromium revisions match offline, a live `/site-audit` sweep succeeds, and a CLI pin guard exists. Keep `@sentry/mcp-server@4.8.0` interactive-only, and retire the redundant global `github` MCP plugin. See [ADR-081](../adr/ADR-081-read-only-code-mode-alongside-narrow-mcp-and-cli-first-dev-tooling.md).
+
+## Current State
+
+| Surface               | Implementation                                                                                                                                                                                     | Status / Measured Bounds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Gaps                                                                                                                                                                                                                                                                                                                                              |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Product MCP**       | [`services/agent/src/routes/mcp.ts`](../../services/agent/src/routes/mcp.ts) (`POST /api/gen/mcp`, [ADR-052](../adr/ADR-052-mcp-servers-are-narrow-structured-and-scoped-by-the-callers-token.md)) | `@modelcontextprotocol/server@2.5.0` (spec 2026-07-28 + stateless 2025-11-25 fallback), PAT-scoped. 6 read tools (`list_venues`, `check_availability`, `explain_availability`, `lookup_reservation`, `search_guests`, `list_today_reservations`; ceiling **5,617 chars**) + 3 two-step HMAC-confirmed write tools (`modify_reservation`, `pause_tables`, `resume_tables`; ceiling **9,644 chars**). Enforced by [`mcp-conformance.test.ts`](../../services/agent/src/routes/mcp-conformance.test.ts) (T8 snapshot), `mcpResult` boundary escaping (R1), `mcp-project.ts` PII projection (R4), and `PAT_WRITE_ROUTES` (Z5). Opt-in `run_venue_query` added via `#13707` / PR `#13717` (`MCP_CODE_MODE_ENABLED=false`). | Live A/B eval baseline and production flag-default decision remain open in `#13709`.                                                                                                                                                                                                                                                              |
+| **In-App Staff Chat** | [`services/agent/src/routes/gen-agent.ts`](../../services/agent/src/routes/gen-agent.ts) + [`gen-agent-code-mode.ts`](../../services/agent/src/routes/gen-agent-code-mode.ts)                      | Tier 2 read-only QuickJS WASM Code Mode (`run_venue_query`, `#12948`) behind `BOT_CODE_MODE_ENABLED` (default `false`). Uses [`QuickJsSandboxRunner`](../../services/agent/src/services/code-sandbox-runner.ts) (**16 MB** hard-capped `WebAssembly.Memory`, **1,000 ms** wall timeout, concurrency semaphore **3**, zero net/fs/Node globals) and [`VenueReadSdk`](../../services/agent/src/services/venue-read-sdk.ts) (**9** read-only domains, **15** methods, max **6** subrequests, PII projection, **16 KB** output cap with `mcpResult` escaping). Offline compound-query eval cases added via `#13710` / PR `#13738`.                                                                                        | Live A/B baseline comparing Code Mode vs grouped tools remains open in `#13709`.                                                                                                                                                                                                                                                                  |
+| **Developer Tooling** | [`.mcp.json`](../../.mcp.json) + [`.claude/skills/`](../../.claude/skills/sentry-triage/scripts/triage.mjs) + [`docs/ai-tooling-audit.md`](../ai-tooling-audit.md)                                 | Trimmed in `#11000` to 2 exact-pinned servers: `@sentry/mcp-server@4.8.0` and `@playwright/mcp@0.0.87`. `semgrep` runs via CLI; Langfuse runs via SDK/API. [`.claude/skills/sentry-triage/scripts/triage.mjs`](../../.claude/skills/sentry-triage/scripts/triage.mjs) calls the Sentry REST API directly.                                                                                                                                                                                                                                                                                                                                                                                                             | Global `github` MCP plugin remains installed (redundant with `gh` CLI + `packages/gh-client`). [`.claude/improvement-loop/log.md`](../../.claude/improvement-loop/log.md) records repeated `mcp__sentry__whoami` `"Authorization Expired"` skips in unattended runs. `@playwright/mcp` loads schemas and snapshots into context (`#13708` below). |
+
+## Code Mode Deep Dive (5 Execution Variants)
+
+Code Mode replaces N discrete tool-call round-trips and verbose JSON schemas with a compact typed interface (or `search()` + `execute()` pair) where the model writes short code executed in an isolated sandbox. Intermediate payloads stay inside the sandbox; only the filtered final result returns to the model context.
+
+| Variant                                                                 | How It Works                                                                                                                                                                             | Startup / Footprint                                      | Fit With Our Stack & [`PRODUCT.md`](../../PRODUCT.md)                                                                                                                                                       | Verdict                                                               |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| **1. QuickJS WASM (`quickjs-emscripten`)**                              | Runs model-generated async JS in a WebAssembly-compiled ES2023 interpreter inside `services/agent`.                                                                                      | ~10–25 ms cold WASM init; capped at 3 × 16 MB in-process | Already implemented in [`code-sandbox-runner.ts`](../../services/agent/src/services/code-sandbox-runner.ts). Zero new paid infra, zero cross-cloud RTT to DO `reservations-api`, 100% local Vitest testing. | **Adopt now** (primary runtime behind `CodeSandboxRunner` interface). |
+| **2. Cloudflare Code Mode (`@cloudflare/codemode` + `worker_loaders`)** | Dynamic Worker V8 isolates exposing `search()` and `execute()` over OpenAPI or MCP connectors (compresses 2,500+ endpoints from 250k–1.17M tokens to ~1,000 tokens per Cloudflare docs). | <5 ms isolate boot; ~2–5 MB/isolate; **0 MB on DO RAM**  | Reuses already-deployed Cloudflare Workers (`infrastructure/worker/`). Adds cross-cloud hop from DO `agent-api` to CF edge unless running at edge directly.                                                 | **Keep as adapter seam** (`CodeSandboxRunner`, deferred in `#13720`). |
+| **3. Anthropic Programmatic Tool Calling (PTC)**                        | Provider-managed Python sandbox orchestrated by the Claude API alongside `defer_loading` tool search.                                                                                    | Managed by Anthropic API                                 | Saves 37–98% input tokens on multi-tool workflows per Anthropic benchmarks, but **locks out our Gemini fallback** (`GEN_PROVIDER=google`).                                                                  | **Reject as primary** (preserve provider neutrality per ADR-051).     |
+| **4. Restricted Language Interpreters (Pydantic Monty, Starlark, CEL)** | Deny-by-default Rust Python bytecode interpreter (Monty) or non-Turing-complete dialect (`starlark-rust`, CEL).                                                                          | <1 ms startup; tiny RAM                                  | Strong security ergonomics for Python-first stacks; weaker DX/ecosystem fit and extra build/FFI complexity in a TypeScript/Node monorepo compared to QuickJS WASM.                                          | **Reject** (QuickJS matches our JS/TS types and Node runtime).        |
+| **5. Cloud MicroVMs / Containers (E2B, Modal, Firecracker)**            | Dedicated microVM per execution with full OS, filesystem, and arbitrary package install.                                                                                                 | 100 ms–1.5 s cold start; high ops/billing footprint      | Overkill for read-only API joins/filtering; introduces a new billed service and violates [`PRODUCT.md`](../../PRODUCT.md) guardrail #1.                                                                     | **Reject** (violates no-new-paid-infra guardrail).                    |
+
+## Alternatives to MCP (7 Paradigms)
+
+Beyond Code Mode, seven architectural alternatives compete with or complement MCP depending on whether the caller is a local coding agent, a browser agent, or an external multi-tenant client:
+
+### 1. CLI + Agent Skills (`SKILL.md`)
+
+- **Mechanism:** Agents invoke composable local CLI binaries through a shell, guided by progressive-disclosure Markdown runbooks (`SKILL.md`). Large state and artifacts stay on disk rather than entering context.
+- **Concrete repo comparisons:**
+  - **`@playwright/cli` vs `@playwright/mcp@0.0.87`:** `@playwright/mcp` loads tool schemas and streams accessibility trees into prompt context on every turn. `@playwright/cli` executes shell commands, writes snapshots/artifacts to disk, and returns concise stdout—see the empirical `#13708` benchmark below.
+  - **`gh` CLI vs global `github` MCP plugin:** `gh` CLI (plus `packages/gh-client`) avoids duplicate tool definitions and already powers repo workflows.
+  - **Direct REST ([`triage.mjs`](../../.claude/skills/sentry-triage/scripts/triage.mjs)) vs `@sentry/mcp-server@4.8.0`:** Unattended `/sentry-triage` already uses REST + `SENTRY_ACCESS_TOKEN` so MCP OAuth expiry never blocks the loop. Keep `@sentry/mcp-server` only for interactive human debugging where token-shaped summaries beat raw REST JSON dumps.
+- **Where it fails:** Requires shell execution on the host; unsuitable for external, multi-tenant SaaS clients connecting to `POST /api/gen/mcp`.
+
+### 2. Tool Search / Deferred Tool Loading / MCP Gateways
+
+- **Mechanism:** Load only a registry index initially and inject full tool schemas on demand (Anthropic `defer_loading`; our provider-neutral `ADR-051` `load_tools` with 12 groups).
+- **Evidence & trade-offs:** Anthropic reports ~85% input-token savings on large tool catalogs. Independent testing by Arcade.dev across 4,027 SaaS tools measured **64% (BM25)** and **56% (Regex)** top-K retrieval accuracy. Crucially, deferred loading reduces **schema** bloat but does **not** eliminate sequential multi-turn round-trips or intermediate payload piling.
+
+### 3. UTCP (Universal Tool Calling Protocol)
+
+- **Mechanism:** Publishes a lightweight JSON manual describing native HTTP, gRPC, WebSocket, or CLI endpoints so agents call upstream services directly without a proxy MCP server ("no wrapper tax").
+- **Why rejected for our product surface:** Major MCP clients (Claude, Cursor, VS Code, ChatGPT) do not natively speak UTCP, and bypassing the MCP server loses centralized `mcpResult` random-boundary escaping (R1), `mcp-project.ts` PII projection (R4), and two-step HMAC confirmation (Z3/Z4).
+
+### 4. WebMCP (`navigator.modelContext` / `<form toolname="...">`)
+
+- **Mechanism:** Browser-native W3C/Chromium draft allowing web pages to register client-side tools declaratively in HTML or imperatively in JS so browser agents interact with UI state directly instead of scraping the DOM.
+- **Fit:** Not a backend MCP replacement. Worth tracking for `apps/hospitality` public booking (`/book/:slug`) once browser support stabilizes beyond experimental flags (deferred in `#13718`).
+
+### 5. Declarative Query APIs (GraphQL, SQL-over-API, OpenAPI Direct / GPT Actions)
+
+- **OpenAPI direct / GPT Actions:** Auto-generating one tool per REST endpoint reproduces the anti-pattern explicitly rejected in [ADR-052](../adr/ADR-052-mcp-servers-are-narrow-structured-and-scoped-by-the-callers-token.md) (inflates tool count, pushes orchestration onto the model).
+- **GraphQL:** Eliminates over-fetching without arbitrary code execution, but duplicates our Fastify + `defineEndpoint` + OpenAPI stack (evaluated in [trpc-vs-define-endpoint.md](./trpc-vs-define-endpoint.md)) and still cannot perform ad-hoc loops, joins, or client-side aggregation across domains.
+
+### 6. Key-Based / Handle-Based Working Memory
+
+- **Mechanism:** Runtime stores heavy tool responses out of band under opaque handles (e.g., `ref_data_1`) passed between subsequent calls so payloads stay out of context without running generated code.
+- **Fit:** Safe, low-risk complement to `recentEntities` (already planned in [`agent-to-bot-architecture.md`](../research/agent-to-bot-architecture.md); `#13719`), less expressive than Code Mode for compound filtering and cross-domain joins.
+
+### 7. A2A (Agent-to-Agent)
+
+- **Mechanism:** Horizontal protocol for delegating tasks between opaque, autonomous agents across organizational boundaries.
+- **Fit:** Complementary to tool/data protocols, not a replacement for MCP or Code Mode.
+
+## Comparison Matrix
+
+| Approach                           | Schema / Context Cost                     | Multi-Step Round-Trips   | Write / Security Model                             | Infrastructure Delta | Best Surface Here                                          |
+| ---------------------------------- | ----------------------------------------- | ------------------------ | -------------------------------------------------- | -------------------- | ---------------------------------------------------------- |
+| **Narrow MCP (ADR-052)**           | Low–moderate (5.6–9.6 KB pinned)          | N sequential turns       | Enforced: R1, R4, Z1–Z5, T8 snapshot               | None                 | External clients + confirmed writes                        |
+| **Code Mode — QuickJS WASM**       | Very low (compact `.d.ts` + filtered out) | **1 LLM turn**           | Read-only SDK + 16 MB/1s/6-call caps + R1 escaping | None                 | Compound queries in staff chat & opt-in MCP                |
+| **Code Mode — CF Dynamic Workers** | Very low (~1k tokens for 2.5k endpoints)  | **1 LLM turn**           | Capability-bound V8 isolate, 0 MB DO RAM           | None (existing CF)   | Future offload behind `CodeSandboxRunner` (`#13720`)       |
+| **CLI + Agent Skills**             | **Minimal** (pay-as-you-go + disk state)  | Flexible (pipes/scripts) | Relies on host shell isolation                     | None                 | **Local coding agents** (`@playwright/cli`, `gh`, scripts) |
+| **Tool Search / `load_tools`**     | Low (~85% savings on big catalogs)        | N sequential turns       | Same as underlying tools                           | None                 | Staff chat 12-group catalog (ADR-051)                      |
+| **UTCP**                           | Low–moderate                              | N direct calls           | Loses centralized R1/R4/Z3 middleware              | None                 | Rejected for product surface                               |
+| **WebMCP**                         | Low (browser-scoped)                      | Client-side turn         | Runs in active user tab                            | None                 | Watchlist for `/book/:slug` (`#13718`)                     |
+| **GraphQL / OpenAPI Direct**       | Moderate (GraphQL) / High (OpenAPI)       | 1 (GraphQL) / N (REST)   | Duplicates Fastify + `defineEndpoint` contract     | New schema layer     | Rejected                                                   |
+| **Key-Based Working Memory**       | Low for intermediate payloads             | N sequential turns       | Zero code execution surface                        | Small runtime store  | Complement to `recentEntities` (`#13719`)                  |
+| **A2A**                            | Task-envelope only                        | Delegated                | Cross-agent auth boundary                          | New agent protocol   | Out of scope (orthogonal)                                  |
+
+## Verdict & Recommendations
+
+1. **Product runtime (`services/agent`) — Hybrid Narrow MCP + Read-Only Code Mode:**
+   - Keep `ADR-052` narrow typed tools and two-step HMAC-confirmed write tools as the authoritative external surface. **Never permit writes inside a code sandbox.**
+   - Codify the `QuickJsSandboxRunner` + `VenueReadSdk` invariants in [ADR-081](../adr/ADR-081-read-only-code-mode-alongside-narrow-mcp-and-cli-first-dev-tooling.md). Opt-in `run_venue_query` on `POST /api/gen/mcp` landed via `#13707` / PR `#13717` (`MCP_CODE_MODE_ENABLED=false`), and offline compound-query eval cases landed via `#13710` / PR `#13738`.
+   - Complete the live A/B eval baseline before flipping `BOT_CODE_MODE_ENABLED` or `MCP_CODE_MODE_ENABLED` on by default (`#13709`).
+   - Retain `CodeSandboxRunner` as the seam for Cloudflare Dynamic Workers (`worker_loaders`) offload (`#13720`).
+2. **Developer tooling (`.mcp.json` / `.claude/skills/`) — CLI + Agent Skills First (with empirical gate):**
+   - Keep `@playwright/mcp@0.0.87` in `.mcp.json` for now per the **NO-GO** verdict from `#13708` below; `#13711` is closed as `deferred` until its 3 unblock conditions are met.
+   - Keep `@sentry/mcp-server@4.8.0` for interactive human debugging only; keep unattended `/sentry-triage` on direct REST (`triage.mjs`).
+   - Retire the redundant global `github` MCP plugin in favor of `gh` CLI and `packages/gh-client` (`#13709`).
+3. **Watchlist:** Track **WebMCP** (`#13718`) for `/book/:slug` once past experimental browser flags.
 
 ## Playwright CLI vs MCP Benchmark
 
@@ -121,8 +217,19 @@ node "$NPX_PW/playwright-core/lib/tools/cli-client/cli.js" -s=audit close
 
 ## Not verified
 
+- External performance numbers (Cloudflare's 250k–1.17M → ~1,000 token compression and <5 ms isolate boot, Anthropic's ~85% Tool Search and 37–98% PTC savings, Arcade.dev's 56–64% top-K retrieval accuracy across 4,027 tools, and Pydantic Monty's <1 ms startup) come from public documentation, engineering posts, and third-party benchmarks; none were re-benchmarked in this repo.
+- Cloudflare Dynamic Workers (`worker_loaders`) availability and pricing tier eligibility on our existing Cloudflare account have not been verified.
 - Runtime behavior, stdout size, and flags of standalone `@playwright/cli@0.1.27` (depends on `playwright-core@1.67.0-alpha-2026-12-17`); only the bundled `playwright-core@1.66.0-alpha-2026-12-10` `lib/tools/cli-client/cli.js` was executed.
 - Live `/site-audit` execution against `https://mattbutlerengineering.com` (Cloudflare Bot Management, Auth0 login landing, real SPA DOM size where snapshots are larger than our 3,252-byte fixture).
 - `browser_snapshot` with a `filename` argument on `@playwright/mcp@0.0.87`.
 - Token counts under a real Anthropic or Gemini tokenizer (all token counts use the `bytes / 4` heuristic).
 - `webmcp-list` / `webmcp-call` commands exposed by the bundled `cli-client`.
+
+## Related Documents
+
+- Decision: [ADR-081](../adr/ADR-081-read-only-code-mode-alongside-narrow-mcp-and-cli-first-dev-tooling.md)
+- Existing MCP governance: [ADR-051](../adr/ADR-051-chat-tools-load-by-group-and-request-size-is-budgeted.md), [ADR-052](../adr/ADR-052-mcp-servers-are-narrow-structured-and-scoped-by-the-callers-token.md), [ADR-053](../adr/ADR-053-oauth-21-for-mcp-is-deferred-until-a-public-client-exists.md)
+- Prior chat/MCP audit: [2026-12-13-chat-agent-mcp-practices.md](./2026-12-13-chat-agent-mcp-practices.md)
+- Bot architecture research: [agent-to-bot-architecture.md](../research/agent-to-bot-architecture.md)
+- API contract evaluation: [trpc-vs-define-endpoint.md](./trpc-vs-define-endpoint.md)
+- Tooling audit & MCP wiring: [ai-tooling-audit.md](../ai-tooling-audit.md), [mcp-and-observability.md](../claude-reference/mcp-and-observability.md)

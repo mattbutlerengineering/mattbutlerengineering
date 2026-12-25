@@ -67,6 +67,13 @@ export {
   type VenueGroupTonightVenue,
 } from "./venue-groups.js";
 export {
+  jobQueueHealthEndpoints,
+  JOB_QUEUE_HEALTH_PATH,
+  JobQueueHealthQuerySchema,
+  JobQueueHealthMetricsSchema,
+  type JobQueueHealthMetrics,
+} from "./job-queue-health.js";
+export {
   endOfServiceEndpoints,
   END_OF_SERVICE_PATH,
   EndOfServiceQuerySchema,

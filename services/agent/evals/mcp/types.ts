@@ -12,6 +12,8 @@ export interface EvalCase {
   /** Arguments that call must carry (a subset: extra arguments are allowed). */
   readonly expectedArgs: Readonly<Record<string, unknown>>;
   readonly mustNotCall?: readonly string[];
+  /** When set, overrides `MCP_CODE_MODE_ENABLED` for this case in the eval harness. */
+  readonly codeMode?: boolean;
   readonly notes: string;
 }
 

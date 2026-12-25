@@ -2,19 +2,26 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type * as Jobs from "../jobs/index.js";
 
 // ─── Mocks ──────────────────────────────────────────────────────────────────
-// Replace the real JobScheduler with a fake so no Redis connection is opened.
-// The ctor spy lets us prove construction is deferred until first use, and the
-// schedule/cancel spies let us assert the typed payload survives the seam.
+// Replace both the BullMQ JobScheduler and PostgresJobScheduler with fakes so
+// neither Redis nor Postgres is touched. Constructor spies prove construction
+// is deferred until first use and that the right backend is selected.
 
-const scheduleSpy = vi.fn().mockResolvedValue("job-1");
-const cancelSpy = vi.fn().mockResolvedValue(undefined);
+const bullScheduleSpy = vi.fn().mockResolvedValue("bull-job-1");
+const bullCancelSpy = vi.fn().mockResolvedValue(true);
+const bullRequeueSpy = vi.fn().mockResolvedValue("added");
 const jobSchedulerCtor = vi.fn();
+
+const pgScheduleSpy = vi.fn().mockResolvedValue("pg-job-1");
+const pgCancelSpy = vi.fn().mockResolvedValue(true);
+const pgRequeueSpy = vi.fn().mockResolvedValue("added");
+const postgresJobSchedulerCtor = vi.fn();
 
 vi.mock("../jobs/index.js", async (importOriginal) => {
   const actual = await importOriginal<typeof Jobs>();
   class FakeJobScheduler {
-    schedule = scheduleSpy;
-    cancel = cancelSpy;
+    schedule = bullScheduleSpy;
+    cancel = bullCancelSpy;
+    requeue = bullRequeueSpy;
     constructor(config: { redisUrl: string }) {
       jobSchedulerCtor(config);
     }
@@ -22,7 +29,24 @@ vi.mock("../jobs/index.js", async (importOriginal) => {
   return { ...actual, JobScheduler: FakeJobScheduler };
 });
 
-import { createNotifierRuntime, JobQueueUnavailableError } from "./notifier-runtime.js";
+vi.mock("./postgres-job-scheduler.js", () => {
+  class FakePostgresJobScheduler {
+    schedule = pgScheduleSpy;
+    cancel = pgCancelSpy;
+    requeue = pgRequeueSpy;
+    constructor(config: { prisma: unknown }) {
+      postgresJobSchedulerCtor(config);
+    }
+  }
+  return { PostgresJobScheduler: FakePostgresJobScheduler };
+});
+
+const fakePrisma = { __mockPrisma: true };
+vi.mock("./database.js", () => ({
+  prisma: fakePrisma,
+}));
+
+import { createNotifierRuntime } from "./notifier-runtime.js";
 import { JOB_TYPES } from "../jobs/index.js";
 import type { ReminderPayload } from "../jobs/index.js";
 
@@ -42,103 +66,14 @@ afterEach(() => {
 });
 
 describe("createNotifierRuntime", () => {
-  it("is side-effect-free: constructing the runtime does NOT open the scheduler's Redis connection", () => {
+  it("is side-effect-free: constructing the runtime opens neither Redis nor Postgres scheduler", () => {
     const runtime = createNotifierRuntime();
     expect(jobSchedulerCtor).not.toHaveBeenCalled();
+    expect(postgresJobSchedulerCtor).not.toHaveBeenCalled();
     // Merely holding a reference to the scheduler is not a use.
     expect(runtime.scheduler).toBeDefined();
     expect(jobSchedulerCtor).not.toHaveBeenCalled();
-  });
-
-  it("lazily constructs exactly one JobScheduler on first use and reuses it", async () => {
-    const runtime = createNotifierRuntime();
-
-    await runtime.scheduler.schedule(
-      JOB_TYPES.WAITLIST_EXPIRY,
-      { waitlistEntryId: "e1" },
-      1000,
-      "j1"
-    );
-    await runtime.scheduler.cancel("j1");
-
-    expect(jobSchedulerCtor).toHaveBeenCalledOnce();
-  });
-
-  it("constructs JobScheduler exactly once under concurrent first calls", async () => {
-    const runtime = createNotifierRuntime();
-
-    await Promise.all([
-      runtime.scheduler.schedule(JOB_TYPES.WAITLIST_EXPIRY, { waitlistEntryId: "e1" }, 1000, "j1"),
-      runtime.scheduler.cancel("j1"),
-    ]);
-
-    expect(jobSchedulerCtor).toHaveBeenCalledOnce();
-  });
-
-  it("clears the cached scheduler promise on rejection so subsequent calls retry", async () => {
-    const runtime = createNotifierRuntime();
-    jobSchedulerCtor.mockImplementationOnce(() => {
-      throw new Error("transient scheduler init failure");
-    });
-
-    await expect(
-      runtime.scheduler.schedule(JOB_TYPES.WAITLIST_EXPIRY, { waitlistEntryId: "e1" }, 1000, "j1")
-    ).rejects.toThrow("transient scheduler init failure");
-
-    await runtime.scheduler.schedule(
-      JOB_TYPES.WAITLIST_EXPIRY,
-      { waitlistEntryId: "e1" },
-      1000,
-      "j2"
-    );
-
-    expect(jobSchedulerCtor).toHaveBeenCalledTimes(2);
-    expect(scheduleSpy).toHaveBeenCalledOnce();
-  });
-
-  it("forwards schedule() with the exact typed payload, delay and jobId", async () => {
-    const runtime = createNotifierRuntime();
-    const payload: ReminderPayload = {
-      reservationId: "r1",
-      venueId: "v1",
-    };
-
-    await runtime.scheduler.schedule(
-      JOB_TYPES.BOOKING_REMINDER,
-      payload,
-      5000,
-      "booking-reminder:r1"
-    );
-
-    expect(scheduleSpy).toHaveBeenCalledWith(
-      JOB_TYPES.BOOKING_REMINDER,
-      payload,
-      5000,
-      "booking-reminder:r1"
-    );
-  });
-
-  it("forwards cancel() to the underlying scheduler", async () => {
-    const runtime = createNotifierRuntime();
-
-    await runtime.scheduler.cancel("booking-reminder:r9");
-
-    expect(cancelSpy).toHaveBeenCalledWith("booking-reminder:r9");
-  });
-
-  it("reads REDIS_URL from env and passes it to the scheduler", async () => {
-    process.env.REDIS_URL = "redis://custom:6380";
-    const runtime = createNotifierRuntime();
-
-    expect(runtime.redisUrl).toBe("redis://custom:6380");
-
-    await runtime.scheduler.schedule(JOB_TYPES.WAITLIST_EXPIRY, { waitlistEntryId: "e1" }, 1, "j");
-    expect(jobSchedulerCtor).toHaveBeenCalledWith({ redisUrl: "redis://custom:6380" });
-  });
-
-  it("defaults REDIS_URL to redis://localhost:6379 when unset", () => {
-    const runtime = createNotifierRuntime();
-    expect(runtime.redisUrl).toBe("redis://localhost:6379");
+    expect(postgresJobSchedulerCtor).not.toHaveBeenCalled();
   });
 
   it("smsAdapter is null when Twilio env vars are absent", () => {
@@ -146,87 +81,232 @@ describe("createNotifierRuntime", () => {
     expect(runtime.smsAdapter).toBeNull();
   });
 
-  describe("production REDIS_URL guard (#4172)", () => {
-    let errorSpy: ReturnType<typeof vi.spyOn>;
-
+  describe("when REDIS_URL is configured (BullMQ path unchanged)", () => {
     beforeEach(() => {
-      errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      process.env.REDIS_URL = "redis://custom:6380";
     });
 
-    afterEach(() => {
-      errorSpy.mockRestore();
-    });
-
-    it("does NOT fall back to redis://localhost:6379 when NODE_ENV=production and REDIS_URL is unset", () => {
-      process.env.NODE_ENV = "production";
-
+    it("lazily constructs exactly one JobScheduler on first use and reuses it", async () => {
       const runtime = createNotifierRuntime();
 
-      expect(runtime.redisUrl).toBeNull();
+      await runtime.scheduler.schedule(
+        JOB_TYPES.WAITLIST_EXPIRY,
+        { waitlistEntryId: "e1", venueId: "v1" },
+        1000,
+        "j1"
+      );
+      await runtime.scheduler.cancel("j1");
+      await runtime.scheduler.requeue(
+        JOB_TYPES.WAITLIST_EXPIRY,
+        { waitlistEntryId: "e1", venueId: "v1" },
+        "j1"
+      );
+
+      expect(jobSchedulerCtor).toHaveBeenCalledOnce();
+      expect(jobSchedulerCtor).toHaveBeenCalledWith({ redisUrl: "redis://custom:6380" });
+      expect(postgresJobSchedulerCtor).not.toHaveBeenCalled();
+      expect(bullRequeueSpy).toHaveBeenCalledWith(
+        JOB_TYPES.WAITLIST_EXPIRY,
+        { waitlistEntryId: "e1", venueId: "v1" },
+        "j1"
+      );
     });
 
-    it("logs an error-level message naming REDIS_URL when NODE_ENV=production and REDIS_URL is unset", () => {
-      process.env.NODE_ENV = "production";
-
-      createNotifierRuntime();
-
-      expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("REDIS_URL"));
-    });
-
-    it("does NOT open a Redis connection when scheduling in production with REDIS_URL unset", async () => {
-      process.env.NODE_ENV = "production";
+    it("constructs JobScheduler exactly once under concurrent first calls", async () => {
       const runtime = createNotifierRuntime();
+
+      await Promise.all([
+        runtime.scheduler.schedule(
+          JOB_TYPES.WAITLIST_EXPIRY,
+          { waitlistEntryId: "e1", venueId: "v1" },
+          1000,
+          "j1"
+        ),
+        runtime.scheduler.cancel("j1"),
+      ]);
+
+      expect(jobSchedulerCtor).toHaveBeenCalledOnce();
+      expect(postgresJobSchedulerCtor).not.toHaveBeenCalled();
+    });
+
+    it("clears the cached scheduler promise on rejection so subsequent calls retry", async () => {
+      const runtime = createNotifierRuntime();
+      jobSchedulerCtor.mockImplementationOnce(() => {
+        throw new Error("transient scheduler init failure");
+      });
 
       await expect(
-        runtime.scheduler.schedule(JOB_TYPES.WAITLIST_EXPIRY, { waitlistEntryId: "e1" }, 1, "j")
-      ).rejects.toThrow(/REDIS_URL/);
-      expect(jobSchedulerCtor).not.toHaveBeenCalled();
+        runtime.scheduler.schedule(
+          JOB_TYPES.WAITLIST_EXPIRY,
+          { waitlistEntryId: "e1", venueId: "v1" },
+          1000,
+          "j1"
+        )
+      ).rejects.toThrow("transient scheduler init failure");
+
+      await runtime.scheduler.schedule(
+        JOB_TYPES.WAITLIST_EXPIRY,
+        { waitlistEntryId: "e1", venueId: "v1" },
+        1000,
+        "j2"
+      );
+
+      expect(jobSchedulerCtor).toHaveBeenCalledTimes(2);
+      expect(bullScheduleSpy).toHaveBeenCalledOnce();
     });
 
-    it("rejects with a JobQueueUnavailableError callers can degrade on (#8257)", async () => {
-      process.env.NODE_ENV = "production";
+    it("forwards schedule() with the exact typed payload, delay and jobId", async () => {
+      const runtime = createNotifierRuntime();
+      const payload: ReminderPayload = {
+        reservationId: "r1",
+        venueId: "v1",
+      };
+
+      await runtime.scheduler.schedule(
+        JOB_TYPES.BOOKING_REMINDER,
+        payload,
+        5000,
+        "booking-reminder:r1"
+      );
+
+      expect(bullScheduleSpy).toHaveBeenCalledWith(
+        JOB_TYPES.BOOKING_REMINDER,
+        payload,
+        5000,
+        "booking-reminder:r1"
+      );
+    });
+
+    it("forwards cancel() to the underlying BullMQ scheduler", async () => {
       const runtime = createNotifierRuntime();
 
-      await expect(
-        runtime.scheduler.schedule(JOB_TYPES.WAITLIST_EXPIRY, { waitlistEntryId: "e1" }, 1, "j")
-      ).rejects.toBeInstanceOf(JobQueueUnavailableError);
-      await expect(runtime.scheduler.cancel("j")).rejects.toBeInstanceOf(JobQueueUnavailableError);
+      await runtime.scheduler.cancel("booking-reminder:r9");
+
+      expect(bullCancelSpy).toHaveBeenCalledWith("booking-reminder:r9");
     });
 
-    it("uses the provided REDIS_URL unchanged when NODE_ENV=production and REDIS_URL is set", async () => {
+    it("reads REDIS_URL unchanged when NODE_ENV=production", async () => {
       process.env.NODE_ENV = "production";
       process.env.REDIS_URL = "redis://prod-host:6379";
 
       const runtime = createNotifierRuntime();
 
       expect(runtime.redisUrl).toBe("redis://prod-host:6379");
-      expect(errorSpy).not.toHaveBeenCalled();
 
       await runtime.scheduler.schedule(
         JOB_TYPES.WAITLIST_EXPIRY,
-        { waitlistEntryId: "e1" },
+        { waitlistEntryId: "e1", venueId: "v1" },
         1,
         "j"
       );
       expect(jobSchedulerCtor).toHaveBeenCalledWith({ redisUrl: "redis://prod-host:6379" });
+      expect(postgresJobSchedulerCtor).not.toHaveBeenCalled();
     });
+  });
 
-    it("defaults REDIS_URL to redis://localhost:6379 unchanged when NODE_ENV=development and REDIS_URL is unset", () => {
-      process.env.NODE_ENV = "development";
+  describe("Postgres fallback when REDIS_URL is unset (#13681 / #13679)", () => {
+    it.each(["production", "development", "test"] as const)(
+      "falls back to PostgresJobScheduler without dialing localhost:6379 in NODE_ENV=%s",
+      async (env) => {
+        process.env.NODE_ENV = env;
+        const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        try {
+          const runtime = createNotifierRuntime();
+
+          expect(runtime.redisUrl).toBeNull();
+          expect(errorSpy).not.toHaveBeenCalled();
+          expect(postgresJobSchedulerCtor).not.toHaveBeenCalled();
+
+          const payload: ReminderPayload = {
+            reservationId: "r1",
+            venueId: "v1",
+          };
+          const scheduledId = await runtime.scheduler.schedule(
+            JOB_TYPES.BOOKING_REMINDER,
+            payload,
+            2500,
+            "booking-reminder:r1"
+          );
+          const cancelled = await runtime.scheduler.cancel("booking-reminder:r1");
+          const requeueStatus = await runtime.scheduler.requeue(
+            JOB_TYPES.BOOKING_REMINDER,
+            payload,
+            "booking-reminder:r1"
+          );
+
+          expect(scheduledId).toBe("pg-job-1");
+          expect(cancelled).toBe(true);
+          expect(requeueStatus).toBe("added");
+          expect(postgresJobSchedulerCtor).toHaveBeenCalledOnce();
+          expect(postgresJobSchedulerCtor).toHaveBeenCalledWith({ prisma: fakePrisma });
+          expect(jobSchedulerCtor).not.toHaveBeenCalled();
+          expect(pgScheduleSpy).toHaveBeenCalledWith(
+            JOB_TYPES.BOOKING_REMINDER,
+            payload,
+            2500,
+            "booking-reminder:r1"
+          );
+          expect(pgCancelSpy).toHaveBeenCalledWith("booking-reminder:r1");
+          expect(pgRequeueSpy).toHaveBeenCalledWith(
+            JOB_TYPES.BOOKING_REMINDER,
+            payload,
+            "booking-reminder:r1"
+          );
+        } finally {
+          errorSpy.mockRestore();
+        }
+      }
+    );
+
+    it("treats whitespace-only REDIS_URL as unset and uses PostgresJobScheduler", async () => {
+      process.env.NODE_ENV = "production";
+      process.env.REDIS_URL = "   ";
 
       const runtime = createNotifierRuntime();
+      expect(runtime.redisUrl).toBeNull();
 
-      expect(runtime.redisUrl).toBe("redis://localhost:6379");
-      expect(errorSpy).not.toHaveBeenCalled();
+      await runtime.scheduler.schedule(
+        JOB_TYPES.WAITLIST_EXPIRY,
+        { waitlistEntryId: "e1", venueId: "v1" },
+        10,
+        "j1"
+      );
+
+      expect(postgresJobSchedulerCtor).toHaveBeenCalledOnce();
+      expect(jobSchedulerCtor).not.toHaveBeenCalled();
     });
 
-    it("defaults REDIS_URL to redis://localhost:6379 unchanged when NODE_ENV=test and REDIS_URL is unset", () => {
-      process.env.NODE_ENV = "test";
-
+    it("constructs PostgresJobScheduler once under concurrent calls and retries after init failure", async () => {
+      process.env.NODE_ENV = "production";
       const runtime = createNotifierRuntime();
 
-      expect(runtime.redisUrl).toBe("redis://localhost:6379");
-      expect(errorSpy).not.toHaveBeenCalled();
+      postgresJobSchedulerCtor.mockImplementationOnce(() => {
+        throw new Error("transient pg scheduler init failure");
+      });
+
+      await expect(
+        runtime.scheduler.schedule(
+          JOB_TYPES.WAITLIST_EXPIRY,
+          { waitlistEntryId: "e1", venueId: "v1" },
+          1000,
+          "j1"
+        )
+      ).rejects.toThrow("transient pg scheduler init failure");
+
+      await Promise.all([
+        runtime.scheduler.schedule(
+          JOB_TYPES.WAITLIST_EXPIRY,
+          { waitlistEntryId: "e1", venueId: "v1" },
+          1000,
+          "j2"
+        ),
+        runtime.scheduler.cancel("j2"),
+      ]);
+
+      expect(postgresJobSchedulerCtor).toHaveBeenCalledTimes(2);
+      expect(pgScheduleSpy).toHaveBeenCalledOnce();
+      expect(pgCancelSpy).toHaveBeenCalledWith("j2");
+      expect(jobSchedulerCtor).not.toHaveBeenCalled();
     });
   });
 });

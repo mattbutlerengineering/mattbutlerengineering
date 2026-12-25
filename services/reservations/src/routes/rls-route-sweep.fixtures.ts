@@ -11,6 +11,7 @@ import {
   autopilotProposalsEndpoints,
   endOfServiceEndpoints,
   guestsEndpoints,
+  jobQueueHealthEndpoints,
   lostDemandEndpoints,
   FLOOR_PLANS_PREFIX,
   TABLE_COMBINATIONS_PREFIX,
@@ -2468,6 +2469,7 @@ const bookingMetricsFixtures: Record<string, RouteFixture> = {
     "/api/v1/reservations/metrics/daily",
     "&date=2026-10-01"
   ),
+  "GET /api/v1/reservations/metrics/jobs": okScopedByQuery(jobQueueHealthEndpoints.get.path),
   "GET /api/v1/reservations/metrics/end-of-service": okScopedByQuery(
     endOfServiceEndpoints.get.path,
     "&date=2026-10-01"
