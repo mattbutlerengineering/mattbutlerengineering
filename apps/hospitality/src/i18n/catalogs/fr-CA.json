@@ -5710,6 +5710,20 @@
         "staff_only": "Personnel seulement"
       }
     },
+    "remedyPolicy": {
+      "title": "Politique de réparation",
+      "lateSeatingThresholdLabel": "Seuil de retard de placement (minutes)",
+      "lateSeatingThresholdHint": "Le retard, en minutes, à partir duquel la réparation pour retard de placement s'applique.",
+      "lateSeatingRemedyLabel": "Réparation pour retard de placement",
+      "depositDisputeRemedyLabel": "Réparation pour litige de dépôt",
+      "generalRemedyLabel": "Réparation générale",
+      "remedyHint": "Jusqu'à {{max}} caractères; laissez vide pour ignorer.",
+      "toneGuidelinesLabel": "Consignes de ton",
+      "toneGuidelinesHint": "Jusqu'à {{max}} caractères; laissez vide pour ignorer.",
+      "save": "Enregistrer la politique de réparation",
+      "saving": "Enregistrement…",
+      "saved": "Politique de réparation enregistrée."
+    },
     "autonomy": {
       "title": "Autonomie de l’assistant",
       "description": "Choisissez le niveau d’action de l’assistant de clavardage pour chaque type de tâche.",

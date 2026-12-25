@@ -91,6 +91,7 @@ export {
   type AgentAutonomyLevel,
   type AgentAutonomySettings,
 } from "./agent-autonomy.js";
+export { RecoveryCasesClient } from "./recovery-cases.js";
 export {
   ChatConversationsClient,
   type ChatProposalState,
@@ -151,6 +152,7 @@ import { ChatHandoffsClient } from "./chat-handoffs.js";
 import { AgentMemoryClient } from "./agent-memory.js";
 import { VenueKnowledgeClient } from "./venue-knowledge.js";
 import { AgentAutonomyClient } from "./agent-autonomy.js";
+import { RecoveryCasesClient } from "./recovery-cases.js";
 /**
  * Create a configured API client for the MBE platform
  */
@@ -205,5 +207,6 @@ export function createApiClient(config: {
     agentMemory: new AgentMemoryClient(client),
     venueKnowledge: new VenueKnowledgeClient(client),
     agentAutonomy: new AgentAutonomyClient(client),
+    recoveryCases: new RecoveryCasesClient(client),
   };
 }

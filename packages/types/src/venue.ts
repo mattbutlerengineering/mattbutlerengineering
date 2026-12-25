@@ -1,6 +1,7 @@
 import type { Experience } from "./golden-hour.js";
 import type {
   BookingExperience,
+  RemedyPolicy,
   VenueGroupSettings,
   VenueProfile,
   VenueTheme,
@@ -145,6 +146,8 @@ export interface VenueSettings {
   guestBotEnabled?: boolean;
   /** Optional bookable experiences (tasting menus, chef's counter, etc.) with optional prepayCents (#12879). */
   experiences?: BookingExperience[];
+  /** Operator-authored remedy rules the agent's recovery-reply tool grounds drafts in (#13686). */
+  remedyPolicy?: RemedyPolicy;
 }
 
 export type DepositType = "flat" | "per_person";
