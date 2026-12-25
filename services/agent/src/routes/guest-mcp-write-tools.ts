@@ -498,7 +498,7 @@ export function registerGuestWriteTools(
     {
       title: mcpToolTitle("confirm_booking"),
       description:
-        "Confirm a held booking using the signed confirmNonce returned by preview_and_hold. If a deposit is due and no saved card can cover it, returns code DEPOSIT_CHECKOUT_REQUIRED with a checkoutUrl: give that link to the guest so they pay and finish the booking in their browser (never ask for card details; this confirmNonce is spent, so do not retry it). Records source='guest_agent' and attaches guest dietary preferences only when shareDietary is true.",
+        "Confirm a held booking using the signed confirmNonce returned by preview_and_hold. If a deposit is due and no saved card can cover it, returns code DEPOSIT_CHECKOUT_REQUIRED with a checkoutUrl: give that link to the guest so they pay and finish the booking in their browser (never ask for card details; the confirmNonce is NOT spent on this refusal, so it may be retried). Records source='guest_agent' and attaches guest dietary preferences only when shareDietary is true.",
       inputSchema: CONFIRM_BOOKING_INPUT_SCHEMA,
       annotations: WRITE_ANNOTATIONS,
     },

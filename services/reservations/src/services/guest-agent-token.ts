@@ -347,6 +347,19 @@ export function createGuestAgentTokenService(
         });
       });
     },
+
+    /**
+     * Releases a reserved `confirmNonce` when an attempt stops before executing (e.g.
+     * `402 DEPOSIT_CHECKOUT_REQUIRED`), keeping the audit row with its status code.
+     */
+    async releaseConfirmNonce(venueId: string, id: string, statusCode: number): Promise<void> {
+      await inVenueTransaction(client, venueId, async (tx) => {
+        await tx.guestAgentAudit.updateMany({
+          where: { id, venueId },
+          data: { confirmNonce: null, statusCode },
+        });
+      });
+    },
   };
 }
 

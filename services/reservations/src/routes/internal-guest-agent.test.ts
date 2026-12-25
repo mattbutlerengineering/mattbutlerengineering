@@ -167,6 +167,7 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
     revoke: vi.fn(),
     recordAudit: vi.fn(),
     recordAuditStatus: vi.fn(),
+    releaseConfirmNonce: vi.fn(),
   };
   const slotAlertService = {
     createAlert: vi.fn(),
@@ -211,6 +212,7 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
     guestTokens.verify.mockResolvedValue({ ok: true, token: baseToken });
     guestTokens.recordAudit.mockResolvedValue("audit_1");
     guestTokens.recordAuditStatus.mockResolvedValue(undefined);
+    guestTokens.releaseConfirmNonce.mockResolvedValue(undefined);
     vi.mocked(venueService.getPolicyById).mockResolvedValue({
       id: "venue_1",
       slug: "the-oak-table",
@@ -672,12 +674,13 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
     beforeEach(() => {
       vi.mocked(holdService.getById).mockResolvedValue(paidHold as never);
       vi.mocked(depositService.getByHoldId).mockResolvedValue(null);
+      depositService.getById.mockResolvedValue(null);
     });
 
     const confirm = (nonce: string) =>
       post("/holds/confirm", { holdId: "hold_1", sessionId: "sess_1", confirmNonce: nonce });
 
-    it("returns a hosted checkout link and never confirms when no card is saved", async () => {
+    it("returns a hosted checkout link, releases the confirm nonce, and never confirms when no card is saved", async () => {
       depositService.findGuestSavedPaymentMethod.mockResolvedValueOnce(null);
 
       const res = await confirm("nonce_no_card");
@@ -685,7 +688,10 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
       expect(res.statusCode).toBe(402);
       expect(res.json().code).toBe("DEPOSIT_CHECKOUT_REQUIRED");
       expect(res.json().checkoutUrl).toContain("https://book.example.test");
-      expect(res.json().checkoutUrl).toContain("hold_1");
+      expect(res.json().checkoutUrl).toContain("/book/the-oak-table/checkout?holdId=hold_1");
+      expect(res.json().checkoutUrl).toContain("#session=sess_1");
+      expect(guestTokens.releaseConfirmNonce).toHaveBeenCalledWith("venue_1", "audit_1", 402);
+      expect(guestTokens.recordAuditStatus).not.toHaveBeenCalled();
       expect(depositService.findGuestSavedPaymentMethod).toHaveBeenCalledWith("venue_1", "guest_1");
       expect(payments.chargeOffSession).not.toHaveBeenCalled();
       expect(confirmHold).not.toHaveBeenCalled();
@@ -716,7 +722,7 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
       expect(confirmHold).toHaveBeenCalledTimes(1);
     });
 
-    it("falls back to hosted checkout on 3DS", async () => {
+    it("falls back to hosted checkout on 3DS and releases the confirm nonce", async () => {
       depositService.findGuestSavedPaymentMethod.mockResolvedValueOnce({
         customerId: "cus_1",
         paymentMethodId: "pm_1",
@@ -727,8 +733,124 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
 
       expect(res.statusCode).toBe(402);
       expect(res.json().code).toBe("DEPOSIT_CHECKOUT_REQUIRED");
+      expect(guestTokens.releaseConfirmNonce).toHaveBeenCalledWith("venue_1", "audit_1", 402);
+      expect(guestTokens.recordAuditStatus).not.toHaveBeenCalled();
+      expect(payments.cancelPaymentIntent).toHaveBeenCalledWith(
+        "pi_3ds",
+        "guest-agent-hold-hold_1:void"
+      );
       expect(depositService.create).not.toHaveBeenCalled();
       expect(confirmHold).not.toHaveBeenCalled();
+    });
+
+    it("releases the confirm nonce when hosted checkout is unavailable", async () => {
+      const saved = process.env.GUEST_AGENT_CHECKOUT_BASE_URL;
+      delete process.env.GUEST_AGENT_CHECKOUT_BASE_URL;
+      try {
+        depositService.findGuestSavedPaymentMethod.mockResolvedValueOnce(null);
+
+        const res = await confirm("nonce_no_checkout");
+
+        expect(res.statusCode).toBe(503);
+        expect(res.json().title).toBe("Checkout Unavailable");
+        expect(guestTokens.releaseConfirmNonce).toHaveBeenCalledWith("venue_1", "audit_1", 503);
+        expect(guestTokens.recordAuditStatus).not.toHaveBeenCalled();
+      } finally {
+        process.env.GUEST_AGENT_CHECKOUT_BASE_URL = saved;
+      }
+    });
+
+    it("voids an authorized manual-capture PaymentIntent when confirmHold returns 409", async () => {
+      depositService.findGuestSavedPaymentMethod.mockResolvedValueOnce({
+        customerId: "cus_1",
+        paymentMethodId: "pm_1",
+      });
+      payments.chargeOffSession.mockResolvedValueOnce({ id: "pi_409", status: "requires_capture" });
+      depositService.create.mockResolvedValueOnce({ id: "dep_409" });
+      depositService.getById.mockResolvedValueOnce(null);
+      vi.mocked(confirmHold).mockResolvedValueOnce({
+        success: false,
+        refusal: { kind: "unavailable", detail: "Slot taken" },
+      } as never);
+
+      const res = await confirm("nonce_409");
+
+      expect(res.statusCode).toBe(409);
+      expect(payments.cancelPaymentIntent).toHaveBeenCalledWith(
+        "pi_409",
+        "guest-agent-hold-hold_1:confirm-rollback"
+      );
+    });
+
+    it("voids an authorized PaymentIntent via holdDepositVoider when the deposit row is still unlinked", async () => {
+      depositService.findGuestSavedPaymentMethod.mockResolvedValueOnce({
+        customerId: "cus_1",
+        paymentMethodId: "pm_1",
+      });
+      payments.chargeOffSession.mockResolvedValueOnce({
+        id: "pi_held",
+        status: "requires_capture",
+      });
+      depositService.create.mockResolvedValueOnce({ id: "dep_held" });
+      depositService.getById.mockResolvedValue({
+        id: "dep_held",
+        reservationId: null,
+        status: "held",
+        stripePaymentIntentId: "pi_held",
+      });
+      depositService.refund.mockResolvedValueOnce({ id: "dep_held", status: "refunded" });
+      vi.mocked(confirmHold).mockResolvedValueOnce({
+        success: false,
+        refusal: { kind: "unavailable", detail: "Slot taken" },
+      } as never);
+
+      const res = await confirm("nonce_held_409");
+
+      expect(res.statusCode).toBe(409);
+      expect(depositService.refund).toHaveBeenCalledWith("dep_held", { onlyUnlinked: true });
+    });
+
+    it("voids an authorized PaymentIntent without masking the original error when confirmHold throws or cancel fails", async () => {
+      depositService.findGuestSavedPaymentMethod.mockResolvedValueOnce({
+        customerId: "cus_1",
+        paymentMethodId: "pm_1",
+      });
+      payments.chargeOffSession.mockResolvedValueOnce({
+        id: "pi_throw",
+        status: "requires_capture",
+      });
+      depositService.create.mockResolvedValueOnce({ id: "dep_throw" });
+      depositService.getById.mockResolvedValueOnce(null);
+      payments.cancelPaymentIntent.mockRejectedValueOnce(new Error("stripe down"));
+      vi.mocked(confirmHold).mockRejectedValueOnce(new Error("db exploded"));
+
+      const res = await confirm("nonce_throw");
+
+      expect(res.statusCode).toBe(500);
+      expect(payments.cancelPaymentIntent).toHaveBeenCalledWith(
+        "pi_throw",
+        "guest-agent-hold-hold_1:confirm-rollback"
+      );
+    });
+
+    it("voids an authorized PaymentIntent when deposit persistence throws", async () => {
+      depositService.findGuestSavedPaymentMethod.mockResolvedValueOnce({
+        customerId: "cus_1",
+        paymentMethodId: "pm_1",
+      });
+      payments.chargeOffSession.mockResolvedValueOnce({
+        id: "pi_persist_fail",
+        status: "requires_capture",
+      });
+      depositService.create.mockRejectedValueOnce(new Error("write failed"));
+
+      const res = await confirm("nonce_persist_fail");
+
+      expect(res.statusCode).toBe(500);
+      expect(payments.cancelPaymentIntent).toHaveBeenCalledWith(
+        "pi_persist_fail",
+        "guest-agent-hold-hold_1:confirm-rollback"
+      );
     });
 
     it("refuses a deposit above maxDepositCents without any Stripe call", async () => {
