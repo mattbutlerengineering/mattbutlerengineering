@@ -356,11 +356,11 @@ async function mockPublicRoutes(page: Page): Promise<void> {
     route.request().method() === "GET"
       ? route.fulfill(
           ok({
-            groupEnabled: false,
+            available: false,
+            groupName: null,
             consented: false,
             consentedAt: null,
             revokedAt: null,
-            siblingCount: 0,
           })
         )
       : route.fallback()

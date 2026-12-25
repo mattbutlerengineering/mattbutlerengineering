@@ -1,3 +1,34 @@
+# Three stages (ADR-080): `turbo prune` derives this service's slice of the
+# monorepo from the lockfile, so there are no hand-maintained COPY lists and the
+# install layers only change with the pruned manifests and lockfile.
+
+# Prepare stage
+FROM node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914 AS prepare
+
+WORKDIR /app
+
+# Standalone turbo, pinned to root devDependencies.turbo. The checksums are the
+# release's published SHA256SUMS values; bump all three together.
+# Plain wget + sha256sum (not `ADD --checksum`) keeps this portable across builders.
+ARG TURBO_VERSION=2.11.13
+RUN set -eu; \
+    case "$(uname -m)" in \
+      x86_64) arch=x86_64; sum=58533bbdb051dfa633d84200012e35817cee801bab9df47c33e24140e3ebfc43 ;; \
+      aarch64) arch=aarch64; sum=20142d3afa8c0978d812cde57d9e970f982620724836cee13cd0ba6cae0d0f4c ;; \
+      *) echo "unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
+    esac; \
+    wget -q -O /tmp/turbo.tar.gz "https://github.com/vercel/turborepo/releases/download/v${TURBO_VERSION}/turbo-${TURBO_VERSION}-${arch}-unknown-linux-musl.tar.gz"; \
+    echo "${sum}  /tmp/turbo.tar.gz" > /tmp/turbo.sha256; \
+    sha256sum -c /tmp/turbo.sha256; \
+    tar -xzf /tmp/turbo.tar.gz -C /usr/local/bin turbo; \
+    chmod 755 /usr/local/bin/turbo; \
+    rm /tmp/turbo.tar.gz /tmp/turbo.sha256
+
+COPY . .
+ENV TURBO_TELEMETRY_DISABLED=1
+# out/json: pruned lockfile, manifests and patches/. out/full: sources.
+RUN turbo prune @mbe/reservations-service --docker
+
 # Build stage
 FROM node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914 AS builder
 
@@ -5,65 +36,26 @@ RUN corepack enable && corepack prepare pnpm@9.15.4 --activate
 
 WORKDIR /app
 
-# Copy workspace config
-COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
-# Root package.json declares pnpm.patchedDependencies; pnpm hashes the patch
-# file during install, so the patches/ dir must be present or install exits 254.
-COPY patches ./patches
-
-# Copy package.json files for all workspace packages we depend on
-COPY packages/types/package.json ./packages/types/
-COPY packages/auth/package.json ./packages/auth/
-COPY packages/config/package.json ./packages/config/
-COPY packages/sentry/package.json ./packages/sentry/
-COPY packages/database/package.json ./packages/database/
-COPY packages/cancellation-policy/package.json ./packages/cancellation-policy/
-COPY packages/availability/package.json ./packages/availability/
-COPY packages/service-bootstrap/package.json ./packages/service-bootstrap/
-COPY services/reservations/package.json ./services/reservations/
-
-# Install all dependencies.
+COPY --from=prepare /app/out/json/ ./
 # --ignore-scripts: the `postinstall: prisma generate` script would run here,
 # before the Prisma schema is copied (below), and fail with "Could not find
-# Prisma Schema". The client is generated explicitly via `db:generate` in the
-# build step after the schema is copied. (postinstall still runs for local/CI.)
-RUN pnpm install --frozen-lockfile --ignore-scripts
+# Prisma Schema". Turbo runs `db:generate` before the build instead.
+# The store is pruned in the same RUN so the layer does not carry every package twice (#12699).
+RUN pnpm install --frozen-lockfile --ignore-scripts && \
+    rm -rf "$(pnpm store path)"
 
-# Copy tsconfig files (needed for build, changes rarely)
-COPY packages/types/tsconfig.json ./packages/types/
-COPY packages/auth/tsconfig.json ./packages/auth/
-COPY packages/config/typescript ./packages/config/typescript
-COPY packages/sentry/tsconfig.json ./packages/sentry/
-COPY packages/database/tsconfig.json ./packages/database/
-COPY packages/cancellation-policy/tsconfig.json ./packages/cancellation-policy/
-COPY packages/availability/tsconfig.json ./packages/availability/
-COPY packages/service-bootstrap/tsconfig.json ./packages/service-bootstrap/
-COPY services/reservations/tsconfig.json services/reservations/tsconfig.build.json ./services/reservations/
+# Source code (most frequently changing layer — last)
+COPY --from=prepare /app/out/full/ ./
+ENV TURBO_TELEMETRY_DISABLED=1
+RUN pnpm turbo run build --filter=@mbe/reservations-service...
 
-# Copy Prisma schema and config (needed for db:generate)
-COPY services/reservations/prisma ./services/reservations/prisma
-COPY services/reservations/prisma.config.ts ./services/reservations/
-
-# Copy source code (most frequently changing layer — last)
-COPY packages/types/src ./packages/types/src
-COPY packages/auth/src ./packages/auth/src
-COPY packages/sentry/src ./packages/sentry/src
-COPY packages/database/src ./packages/database/src
-COPY packages/cancellation-policy/src ./packages/cancellation-policy/src
-COPY packages/availability/src ./packages/availability/src
-COPY packages/service-bootstrap/src ./packages/service-bootstrap/src
-COPY services/reservations/src ./services/reservations/src
-
-# Build workspace packages and service in a single layer
-RUN pnpm --filter @mbe/types build && \
-    pnpm --filter @mbe/auth build && \
-    pnpm --filter @mbe/sentry build && \
-    pnpm --filter @mbe/database build && \
-    pnpm --filter @mbe/cancellation-policy build && \
-    pnpm --filter @mbe/availability build && \
-    pnpm --filter @mbe/service-bootstrap build && \
-    pnpm --filter @mbe/reservations-service db:generate && \
-    pnpm --filter @mbe/reservations-service build
+# Gather every dist/ so the runner needs one COPY and no per-package list.
+# The generated Prisma client goes into dist/ (tsc doesn't copy its .js files).
+RUN mkdir -p services/reservations/dist/generated/prisma /artifacts && \
+    cp -R services/reservations/src/generated/prisma/. services/reservations/dist/generated/prisma && \
+    find packages services -name node_modules -prune -o -type d -name dist -prune -print > /tmp/artifacts.txt && \
+    tar -cf /tmp/artifacts.tar -T /tmp/artifacts.txt && \
+    tar -xf /tmp/artifacts.tar -C /artifacts
 
 # Production stage
 FROM node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914 AS runner
@@ -76,40 +68,15 @@ WORKDIR /app
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 app
 
-# Copy workspace config
-COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
-# Root package.json declares pnpm.patchedDependencies; pnpm hashes the patch
-# file during install, so the patches/ dir must be present or install exits 254.
-COPY patches ./patches
-
-# Copy package.json files
-COPY packages/types/package.json ./packages/types/
-COPY packages/auth/package.json ./packages/auth/
-COPY packages/config/package.json ./packages/config/
-COPY packages/sentry/package.json ./packages/sentry/
-COPY packages/database/package.json ./packages/database/
-COPY packages/cancellation-policy/package.json ./packages/cancellation-policy/
-COPY packages/availability/package.json ./packages/availability/
-COPY packages/service-bootstrap/package.json ./packages/service-bootstrap/
-COPY services/reservations/package.json ./services/reservations/
+COPY --from=prepare /app/out/json/ ./
 
 # Install production dependencies only (Prisma client is copied from builder)
 ENV NODE_ENV=production
-RUN pnpm install --frozen-lockfile --prod --ignore-scripts
+RUN pnpm install --frozen-lockfile --prod --ignore-scripts && \
+    rm -rf "$(pnpm store path)"
 
-# Copy compiled workspace packages
-COPY --from=builder /app/packages/types/dist ./packages/types/dist
-COPY --from=builder /app/packages/auth/dist ./packages/auth/dist
-COPY --from=builder /app/packages/sentry/dist ./packages/sentry/dist
-COPY --from=builder /app/packages/database/dist ./packages/database/dist
-COPY --from=builder /app/packages/cancellation-policy/dist ./packages/cancellation-policy/dist
-COPY --from=builder /app/packages/availability/dist ./packages/availability/dist
-COPY --from=builder /app/packages/service-bootstrap/dist ./packages/service-bootstrap/dist
-
-# Copy built reservations service
-COPY --from=builder /app/services/reservations/dist ./services/reservations/dist
-# Copy generated Prisma client (tsc doesn't copy .js files from src/ to dist/)
-COPY --from=builder /app/services/reservations/src/generated/prisma ./services/reservations/dist/generated/prisma
+# Compiled workspace packages and service, with the generated Prisma client
+COPY --from=builder /artifacts/ ./
 
 USER app
 

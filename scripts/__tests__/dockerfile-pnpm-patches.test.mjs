@@ -61,32 +61,26 @@ describe("Dockerfiles and pnpm patchedDependencies", () => {
     }
   });
 
-  it("every Dockerfile running `pnpm install` also copies patches/", () => {
-    const offenders = [];
-    for (const file of findDockerfiles(ROOT)) {
-      const text = readFileSync(file, "utf8");
-      if (!/^\s*RUN\s+.*\bpnpm install\b/m.test(text)) continue;
-      if (!/^\s*COPY\s+patches\b/m.test(text)) offenders.push(relative(ROOT, file));
-    }
-    expect(
-      offenders,
-      `these run pnpm install without COPYing patches/: ${offenders.join(", ")}`
-    ).toEqual([]);
-  });
+  // A stage gets patches/ either by copying the directory or, in the turbo
+  // prune layout (ADR-080), with the pruned manifests in out/json.
+  const PATCH_SOURCE = /^\s*COPY\s+(?:patches\b|--from=prepare\s+\/app\/out\/json\/)/m;
 
-  it("copies patches/ in every build stage that installs, not just the first", () => {
-    // Multi-stage service Dockerfiles install twice (builder, then --prod
-    // runtime). A single COPY in stage 1 does not carry into stage 2, so the
-    // runtime stage fails identically. Count both.
+  it("every stage running `pnpm install` gets patches/ first", () => {
     const offenders = [];
     for (const file of findDockerfiles(ROOT)) {
-      const text = readFileSync(file, "utf8");
-      const installs = (text.match(/^\s*RUN\s+.*\bpnpm install\b/gm) ?? []).length;
-      if (installs === 0) continue;
-      const copies = (text.match(/^\s*COPY\s+patches\b/gm) ?? []).length;
-      if (copies < installs)
-        offenders.push(`${relative(ROOT, file)} (${installs} installs, ${copies} copies)`);
+      for (const stage of readFileSync(file, "utf8").split(/^(?=FROM )/m)) {
+        const install = stage.search(/^\s*RUN\s+.*\bpnpm install\b/m);
+        if (install === -1) continue;
+        if (!PATCH_SOURCE.test(stage.slice(0, install)))
+          offenders.push(`${relative(ROOT, file)}: ${stage.split("\n")[0]}`);
+      }
     }
     expect(offenders, `stages install without patches/: ${offenders.join(", ")}`).toEqual([]);
+  });
+
+  it("turbo prune is configured to put patches/ into the pruned output", () => {
+    const turbo = JSON.parse(readFileSync(resolve(ROOT, "turbo.json"), "utf8"));
+    expect(turbo.globalDependencies).toContain("patches/**");
+    expect(turbo.futureFlags.pruneIncludesGlobalFiles).toBe(true);
   });
 });

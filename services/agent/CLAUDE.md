@@ -46,7 +46,7 @@ Required: `DATABASE_URL`, `ANTHROPIC_API_KEY`, `GITHUB_TOKEN`. Required in prod:
 
 ## Dockerfile gotchas
 
-- `pnpm --filter <pkg> build` does NOT cascade to workspace deps. When adding a new workspace dep that needs compiling, add its build step to the RUN chain in dep order, and COPY lines for its `src/`, `tsconfig*.json`, plus any build config (for rialto: `vite.config.lib.ts` + `scripts/`).
+- The image is built with `turbo prune` (ADR-080), so a new workspace dependency needs no Dockerfile edit. `scripts/check-dockerfile-deps.js` holds the layout.
 - `packages/api-client` uses conditional exports — `production` resolves to `dist/`, `default` to `src/`. Runner stage copies `dist/`.
 
 ## Related Documentation
