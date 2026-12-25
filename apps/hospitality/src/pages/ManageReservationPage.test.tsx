@@ -41,6 +41,12 @@ vi.mock("../components/manage-reservation/PartyInviteCard.js", () => ({
   PartyInviteCard: ({ token }: { token: string }) => <div data-testid="party-invite">{token}</div>,
 }));
 
+vi.mock("../components/manage-reservation/GroupRecognitionCard.js", () => ({
+  GroupRecognitionCard: ({ token }: { token: string }) => (
+    <div data-testid="group-recognition">{token}</div>
+  ),
+}));
+
 // Stubbed except in the "cancellation fee disclosure" suite below: the real hook fetches the
 // venue policy via a second network call, which would consume these tests' queued fetch
 // responses. `policy: null` matches today's default (no policy fetched) so every other test's

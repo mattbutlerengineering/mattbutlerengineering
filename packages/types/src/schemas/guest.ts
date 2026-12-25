@@ -40,12 +40,28 @@ export const GuestSegmentSchema = z.object({
   count: z.number(),
 });
 
+export const SiblingGroupRecognitionSchema = z.object({
+  regularsClub: z.boolean(),
+  dietaryRestrictions: z.array(z.string()),
+});
+
 export const GuestRecognitionSchema = z.object({
   recognized: z.boolean(),
   firstName: z.string().nullable(),
   visitCount: z.number(),
   hasPreferences: z.boolean(),
+  siblingRecognition: SiblingGroupRecognitionSchema.nullable().optional(),
 });
+
+/** Opt-in consent status for cross-venue group recognition on the guest manage page (#13703). */
+export const GroupGuestConsentStatusSchema = z.object({
+  available: z.boolean(),
+  groupName: z.string().nullable(),
+  consented: z.boolean(),
+  consentedAt: z.string().nullable(),
+  revokedAt: z.string().nullable(),
+});
+export type GroupGuestConsentStatus = z.infer<typeof GroupGuestConsentStatusSchema>;
 
 /** One row of GET /api/v1/guests/lapsing (guestService.scanLapsedGuests). */
 export const LapsingGuestSchema = z.object({

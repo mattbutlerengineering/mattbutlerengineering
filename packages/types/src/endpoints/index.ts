@@ -55,6 +55,7 @@ export {
   venueTimeUpgradeEndpoints,
   MANAGE_TIME_UPGRADE_PATH,
 } from "./time-upgrade.js";
+export { groupRecognitionEndpoints, MANAGE_GROUP_RECOGNITION_PATH } from "./group-recognition.js";
 export { confirmAttendanceEndpoint, CONFIRM_ATTENDANCE_PATH } from "./confirm-attendance.js";
 export { reservationsEndpoints, RESERVATIONS_PREFIX } from "./reservations.js";
 export { venueGroupEndpoints, VENUE_GROUPS_PREFIX } from "./venue-groups.js";

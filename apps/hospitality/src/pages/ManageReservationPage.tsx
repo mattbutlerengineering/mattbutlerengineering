@@ -13,6 +13,7 @@ import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { useFocusAfter } from "../hooks/useFocusAfter.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { ChangeBookingDialog } from "../components/manage-reservation/ChangeBookingDialog.js";
+import { GroupRecognitionCard } from "../components/manage-reservation/GroupRecognitionCard.js";
 import { NightOfCard } from "../components/manage-reservation/NightOfCard.js";
 import { PartyInviteCard } from "../components/manage-reservation/PartyInviteCard.js";
 import { TimeUpgradeCard } from "../components/manage-reservation/TimeUpgradeCard.js";
@@ -458,6 +459,8 @@ function ManageReservationPageContent() {
             )}
 
             {canCancel && <PartyInviteCard key={`party-invite-${token}`} token={token} />}
+
+            <GroupRecognitionCard key={`group-recognition-${token}`} token={token} />
 
             {venue && !isNightOf && reservation.status !== "CANCELLED" && (
               <Card>

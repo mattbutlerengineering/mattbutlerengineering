@@ -2288,6 +2288,18 @@
     "failed": "No pudimos crear tu enlace de invitación. Inténtalo de nuevo.",
     "summary": "{{confirmed}} de {{total}} confirmados"
   },
+  "groupRecognition": {
+    "heading": "Reconocimiento en restaurantes hermanos",
+    "statusActive": "Activado",
+    "hint": "Comparte únicamente tu estado de Club de Habituales y tus restricciones alimentarias con otros restaurantes de {{group}}.",
+    "privacyNote": "Las notas del personal, tu historial de visitas y tus datos de contacto permanecen privados en cada restaurante. Puedes desactivarlo en cualquier momento.",
+    "enable": "Activar reconocimiento",
+    "revoke": "Desactivar reconocimiento",
+    "enabledNotice": "Reconocimiento activado en restaurantes hermanos.",
+    "revokedNotice": "Reconocimiento desactivado. Los restaurantes hermanos ya no pueden ver tu estado.",
+    "failedTitle": "Preferencia no guardada",
+    "failed": "No pudimos actualizar tu preferencia de reconocimiento. Inténtalo de nuevo."
+  },
   "proposalPage": {
     "documentTitle": "Tu propuesta de evento — Hospitality",
     "venueDocumentTitle": "Tu propuesta de evento de {{venue}}",
