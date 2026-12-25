@@ -5,13 +5,6 @@ import type {
   VenueProfile,
   VenueTheme,
 } from "./schemas/venue.js";
-export {
-  VenueGroupSettingsSchema,
-  VenueGroupSettingsWriteSchema,
-  VENUE_GROUP_OVERFLOW_WINDOW_MIN,
-  VENUE_GROUP_OVERFLOW_WINDOW_MAX,
-  VENUE_GROUP_OVERFLOW_WINDOW_DEFAULT,
-} from "./schemas/venue.js";
 export type { VenueGroupSettings };
 
 export interface VenueGroup {
