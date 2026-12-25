@@ -571,7 +571,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": false,
     "requestSha256": "4fc82f785be209f9314c97541ddfe590ba9aa31e833ddebe4cf04b4c6f949283",
-    "responseSha256": "d14ae3ad7a28de1311ba3062851c00414190f327136c63d699837d65d80b4576"
+    "responseSha256": "94837977af54579a24f6ef2c299e69169ed1c42170277d41ff26226931ba8a67"
   },
   "guestAgentInternalEndpoints.previewReservation": {
     "method": "POST",

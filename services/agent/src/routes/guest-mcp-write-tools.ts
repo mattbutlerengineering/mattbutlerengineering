@@ -71,6 +71,8 @@ export type InternalResult<T> =
       readonly status: number;
       readonly code?: string;
       readonly error: string;
+      /** Hosted PaymentElement checkout for a deposit (#13694); card data never travels here. */
+      readonly checkoutUrl?: string;
     };
 
 export interface GuestMcpWriteClient {
@@ -205,7 +207,17 @@ async function callInternalJson<T>(
         : typeof json?.title === "string"
           ? json.title
           : "Request could not be completed.";
-    return { ok: false, status: response.status, ...(code ? { code } : {}), error: detail };
+    const checkoutUrl =
+      typeof json?.checkoutUrl === "string" && json.checkoutUrl.startsWith("https://")
+        ? json.checkoutUrl
+        : undefined;
+    return {
+      ok: false,
+      status: response.status,
+      ...(code ? { code } : {}),
+      error: detail,
+      ...(checkoutUrl ? { checkoutUrl } : {}),
+    };
   }
 
   const data = json && "data" in json ? (json.data as T) : (json as T);
@@ -486,7 +498,7 @@ export function registerGuestWriteTools(
     {
       title: mcpToolTitle("confirm_booking"),
       description:
-        "Confirm a held booking using the signed confirmNonce returned by preview_and_hold. Records source='guest_agent' and attaches guest dietary preferences only when shareDietary is true.",
+        "Confirm a held booking using the signed confirmNonce returned by preview_and_hold. If a deposit is due and no saved card can cover it, returns code DEPOSIT_CHECKOUT_REQUIRED with a checkoutUrl: give that link to the guest so they pay and finish the booking in their browser (never ask for card details; the confirmNonce is NOT spent on this refusal, so it may be retried). Records source='guest_agent' and attaches guest dietary preferences only when shareDietary is true.",
       inputSchema: CONFIRM_BOOKING_INPUT_SCHEMA,
       annotations: WRITE_ANNOTATIONS,
     },
@@ -569,6 +581,7 @@ export function registerGuestWriteTools(
             status: res.status,
             ...(res.code ? { code: res.code } : {}),
             error: res.error,
+            ...(res.checkoutUrl ? { checkoutUrl: res.checkoutUrl } : {}),
           },
           true
         );

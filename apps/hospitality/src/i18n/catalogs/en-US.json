@@ -2143,6 +2143,20 @@
     "loading": "Loading venue...",
     "tagline": "Reserve your table online",
     "poweredBy": "Powered by {{brand}}",
+    "checkout": {
+      "documentTitle": "Complete deposit — Hospitality",
+      "venueDocumentTitle": "Complete deposit — {{venue}}",
+      "heading": "Complete your deposit to confirm this table",
+      "summaryTitle": "Held reservation",
+      "missingLinkHeading": "Checkout link incomplete",
+      "missingLinkDescription": "This checkout link is missing your hold or session details. Return to the booking page to start a new reservation.",
+      "expiredHeading": "Reservation hold expired",
+      "expiredDescription": "We could no longer find an active hold for this link. Choose a new time on the booking page to reserve.",
+      "unavailableHeading": "Online deposit unavailable",
+      "unavailableDescription": "Online deposit checkout is unavailable right now. Return to the booking page or contact the venue directly.",
+      "unavailableCall": "Online deposit checkout is unavailable right now. Please call {{phone}} to confirm your table.",
+      "backToBooking": "Return to booking page"
+    },
     "floorPlanHeading": "Floor plan",
     "floorPlanLabel": "The room layout",
     "floorPlanSummary_one": "{{count}} table in the room",
@@ -2763,6 +2777,7 @@
       "update_guest": "Update a guest",
       "add_guest_note": "Add a staff note",
       "send_win_back": "Invite a guest back",
+      "send_recovery_reply": "Record a recovery reply",
       "add_to_waitlist": "Add to the waitlist",
       "notify_waitlist_party": "Tell a party their table is ready",
       "seat_waitlist_party": "Seat a waiting party",
@@ -2840,7 +2855,10 @@
         "type": "Type",
         "cuisines": "Cuisines",
         "website": "Website",
-        "party": "Party"
+        "party": "Party",
+        "recoveryCaseId": "Recovery case",
+        "replyText": "Reply",
+        "refundDeposit": "Release held deposit"
       },
       "yesNo": {
         "yes": "Yes",
@@ -5248,6 +5266,54 @@
       "action": "Open Timeline"
     }
   },
+  "recovery": {
+    "title": "Recovery Desk",
+    "listLabel": "Recovery cases",
+    "loadError": "Couldn't load recovery cases.",
+    "rating": "{{rating}} of 5",
+    "waitDelta": "{{minutes}} min late",
+    "status": {
+      "OPEN": "Open",
+      "DRAFTED": "Drafted",
+      "RESOLVED": "Resolved",
+      "DISMISSED": "Dismissed"
+    },
+    "filter": {
+      "all": "All",
+      "open": "Open",
+      "drafted": "Drafted"
+    },
+    "empty": {
+      "heading": "No cases need recovery",
+      "description": "Low guest ratings and flagged nights land here for you to follow up.",
+      "filtered": "No cases match this filter."
+    },
+    "draft": {
+      "opening": "Thank you for telling us about your visit, and we are sorry it fell short.",
+      "late": "We seated you {{minutes}} minutes after your reservation time, and that is not the welcome we want for you.",
+      "closing": "We would be glad to make it right on your next visit."
+    },
+    "drawer": {
+      "title": "Recovery case",
+      "feedback": "Guest feedback",
+      "reservationEvents": "Reservation events",
+      "tableEvents": "Table events",
+      "tableChange": "{{from}} to {{to}}",
+      "waitlist": "Waitlist",
+      "waitlistEntry": "Party of {{size}}, {{status}}",
+      "deposit": "Deposit",
+      "depositState": "{{amount}} deposit, {{status}}",
+      "savedReply": "Saved reply",
+      "draftReply": "Draft reply",
+      "resolve": "Mark resolved",
+      "dismiss": "Dismiss",
+      "back": "Back",
+      "confirmDraft": "Confirm draft",
+      "replyPreview": "Reply preview",
+      "replyHint": "Edit the wording. Nothing is saved until you confirm.",
+      "updateError": "Couldn't update this case."
+    }
+  },
   "night": {
     "title": "The night in numbers",
     "description": "How service went, on one screen",
@@ -5262,6 +5328,10 @@
     "tableTurns": "Table turns",
     "noShows": "No-shows",
     "turnedAway": "Turned away",
+    "satisfaction": {
+      "averageRating": "Average guest rating",
+      "openCases": "Open recovery cases"
+    },
     "attribution": {
       "title": "Booking channels & direct revenue",
       "directCovers": "Direct covers",

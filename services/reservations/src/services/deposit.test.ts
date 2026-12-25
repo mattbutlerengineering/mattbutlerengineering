@@ -5,6 +5,7 @@ const { mockDepositDb, mockGuestDb, mockEventDb } = vi.hoisted(() => ({
   mockDepositDb: {
     findUnique: vi.fn(),
     findUniqueOrThrow: vi.fn(),
+    findFirst: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
     updateMany: vi.fn(),
@@ -2341,6 +2342,37 @@ describe("DepositService", () => {
         select: { id: true, stripeCustomerId: true },
       });
       expect(mockGuestDb.findUnique).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("findGuestSavedPaymentMethod (#13694)", () => {
+    it("returns a saved method only from this venue's guest and reservations", async () => {
+      mockGuestDb.findFirst.mockResolvedValueOnce({ stripeCustomerId: "cus_1" });
+      mockDepositDb.findFirst.mockResolvedValueOnce({ stripePaymentMethodId: "pm_1" });
+
+      const result = await depositService.findGuestSavedPaymentMethod("venue-1", "guest-1");
+
+      expect(result).toEqual({ customerId: "cus_1", paymentMethodId: "pm_1" });
+      expect(mockGuestDb.findFirst).toHaveBeenCalledWith({
+        where: { id: "guest-1", venueId: "venue-1" },
+        select: { stripeCustomerId: true },
+      });
+      expect(mockDepositDb.findFirst).toHaveBeenCalledWith({
+        where: {
+          stripeCustomerId: "cus_1",
+          stripePaymentMethodId: { not: null },
+          reservation: { venueId: "venue-1", guestId: "guest-1" },
+        },
+        orderBy: { createdAt: "desc" },
+        select: { stripePaymentMethodId: true },
+      });
+    });
+
+    it("returns null when the guest has no Stripe customer in this venue", async () => {
+      mockGuestDb.findFirst.mockResolvedValueOnce(null);
+
+      expect(await depositService.findGuestSavedPaymentMethod("venue-1", "guest-1")).toBeNull();
+      expect(mockDepositDb.findFirst).not.toHaveBeenCalled();
     });
   });
 

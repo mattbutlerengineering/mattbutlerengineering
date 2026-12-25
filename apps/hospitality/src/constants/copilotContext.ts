@@ -365,6 +365,7 @@ const ACTION_TITLES = [
   "update_guest",
   "add_guest_note",
   "send_win_back",
+  "send_recovery_reply",
   "add_to_waitlist",
   "notify_waitlist_party",
   "seat_waitlist_party",
@@ -439,6 +440,9 @@ const ACTION_FIELDS = [
   "cuisines",
   "website",
   "party",
+  "recoveryCaseId",
+  "replyText",
+  "refundDeposit",
 ] as const;
 
 const TABLE_STATUSES = {
@@ -521,6 +525,7 @@ const VALUE_KEYS: Readonly<Record<string, Readonly<Record<string, ChatActionKey>
   requireEmail: YES_NO,
   confirmationEmailEnabled: YES_NO,
   reminderEmailEnabled: YES_NO,
+  refundDeposit: YES_NO,
 };
 
 const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
