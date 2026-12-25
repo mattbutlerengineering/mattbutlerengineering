@@ -120,6 +120,11 @@ export const REPO_AUDIT_CHECKS = [
     command: "node",
     args: ["scripts/check-wrangler-config.mjs"],
   },
+  {
+    name: "check-edge-worker-prefix-boundary",
+    command: "node",
+    args: ["scripts/check-edge-worker-prefix-boundary.mjs"],
+  },
   { name: "check-schema-compat", command: "node", args: ["scripts/check-schema-compat.js"] },
   { name: "check-ci-dispatch", command: "node", args: ["scripts/check-ci-dispatch.mjs"] },
   { name: "check-sri-built", command: "node", args: ["scripts/check-sri-built.mjs"] },
