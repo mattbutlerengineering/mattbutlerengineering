@@ -41,9 +41,34 @@ const noUnvalidatedRequestInput = {
   },
 };
 
+// #13650: a guest's reservation SMS named the wrong day because
+// `toLocaleDateString` was called with no `timeZone`, leaving the service
+// container's zone to decide. Scoped here, not in base.js, for the reason
+// above: only a service's own preset can tell server-rendered guest copy
+// (emails, SMS, ICS invites) from an app's client-side rendering, where the
+// reader's local zone IS the right one. Zero violations when it landed, so
+// it enforces as an error with no suppressions.
+const requireExplicitTimeZone = {
+  files: ["**/src/**/*.ts"],
+  ignores: ["**/generated/**", "**/*.test.ts", "**/*.spec.ts"],
+  rules: {
+    "mbe-local/require-explicit-time-zone": "error",
+  },
+};
+
 // Node tier + the no-console rule: the three services.
-export default [...nodeConfig, serviceNoConsole, noUnvalidatedRequestInput];
+export default [
+  ...nodeConfig,
+  serviceNoConsole,
+  noUnvalidatedRequestInput,
+  requireExplicitTimeZone,
+];
 
 // Base tier + the no-console rule: packages/service-bootstrap, which lints
 // with the base rules only (no type-aware node tier).
-export const serviceBaseConfig = [...baseConfig, serviceNoConsole, noUnvalidatedRequestInput];
+export const serviceBaseConfig = [
+  ...baseConfig,
+  serviceNoConsole,
+  noUnvalidatedRequestInput,
+  requireExplicitTimeZone,
+];

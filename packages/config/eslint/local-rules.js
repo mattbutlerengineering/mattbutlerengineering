@@ -350,6 +350,77 @@ export default {
         };
       },
     },
+    // #13650: `twilio-sms-adapter.ts` formatted a reservation date with
+    // `toLocaleDateString("en-US", { month: "long", day: "numeric" })` — no
+    // `timeZone`, so the service container's zone, not the venue's, decided
+    // which day a guest's SMS named. The same trap sits behind every booking
+    // confirmation email and ICS invite, so services must always name a zone.
+    // Options this rule cannot read (a variable, a spread) are left alone.
+    "require-explicit-time-zone": {
+      meta: {
+        type: "problem",
+        docs: {
+          description: "Require an explicit timeZone when a service formats a date for a guest",
+        },
+        schema: [],
+      },
+      create(context) {
+        const message =
+          "Date formatting in a service must name an explicit `timeZone`; without one the server process's zone decides what a guest reads (#13650).";
+
+        /** Does this options argument settle the zone, or hide it from us? */
+        function optionsSettleZone(options) {
+          if (!options) return false;
+          if (options.type !== "ObjectExpression") return true;
+          return options.properties.some(
+            (p) =>
+              p.type === "SpreadElement" ||
+              (!p.computed &&
+                ((p.key.type === "Identifier" && p.key.name === "timeZone") ||
+                  (p.key.type === "Literal" && p.key.value === "timeZone")))
+          );
+        }
+
+        function isDateTimeFormat(callee) {
+          return (
+            callee.type === "MemberExpression" &&
+            !callee.computed &&
+            callee.object.type === "Identifier" &&
+            callee.object.name === "Intl" &&
+            callee.property.type === "Identifier" &&
+            callee.property.name === "DateTimeFormat"
+          );
+        }
+
+        // `toLocaleString` is deliberately absent: it is Number's and
+        // BigInt's method too, so flagging it would fire on money and count
+        // formatting that has no zone to name.
+        const dateMethods = new Set(["toLocaleDateString", "toLocaleTimeString"]);
+
+        function check(node) {
+          if (optionsSettleZone(node.arguments[1])) return;
+          context.report({ node, message });
+        }
+
+        return {
+          NewExpression(node) {
+            if (isDateTimeFormat(node.callee)) check(node);
+          },
+          CallExpression(node) {
+            const callee = node.callee;
+            if (isDateTimeFormat(callee)) return check(node);
+            if (
+              callee.type === "MemberExpression" &&
+              !callee.computed &&
+              callee.property.type === "Identifier" &&
+              dateMethods.has(callee.property.name)
+            ) {
+              check(node);
+            }
+          },
+        };
+      },
+    },
     "no-unvalidated-request-input": {
       meta: {
         type: "problem",
