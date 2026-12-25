@@ -24,23 +24,34 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const TURBO_BIN = join(ROOT, "node_modules", ".bin", "turbo");
 const WATCHED_FILE = "apps/hospitality/e2e/fixtures/group-recognition-mock.ts";
 const TASKS = ["test", "test:coverage", "test:coverage:shard1", "test:coverage:shard2"];
+const SCRIPTS_TASKS = ["test", "test:coverage"];
+const SPEC_FILES = [
+  "apps/hospitality/e2e/visual.spec.ts",
+  "apps/hospitality/e2e/locale-sweep.spec.ts",
+];
 
-function hospitalityTaskHashes() {
+function dryRun(pkg, taskNames) {
   const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
   delete env.TURBO_TOKEN;
   delete env.TURBO_TEAM;
   const stdout = execFileSync(
     TURBO_BIN,
-    ["run", ...TASKS, "--filter=@mbe/hospitality", "--dry-run=json"],
+    ["run", ...taskNames, `--filter=${pkg}`, "--dry-run=json"],
     { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
   );
   const { tasks } = JSON.parse(stdout);
-  const hashOf = (task) => {
-    const found = tasks.find((t) => t.taskId === `@mbe/hospitality#${task}`);
-    if (!found) throw new Error(`dry-run has no task @mbe/hospitality#${task}`);
-    return found.hash;
+  return (task) => {
+    const found = tasks.find((t) => t.taskId === `${pkg}#${task}`);
+    if (!found) throw new Error(`dry-run has no task ${pkg}#${task}`);
+    return found;
   };
-  return Object.fromEntries(TASKS.map((task) => [task, hashOf(task)]));
+}
+
+const dryRunTask = (pkg, task) => dryRun(pkg, [task])(task);
+
+function hospitalityTaskHashes() {
+  const taskOf = dryRun("@mbe/hospitality", TASKS);
+  return Object.fromEntries(TASKS.map((task) => [task, taskOf(task).hash]));
 }
 
 function atomicWrite(target, contents) {
@@ -93,4 +104,16 @@ describe("@mbe/hospitality test tasks see the shared group-recognition mock modu
       expect(restored).toEqual(baseline);
     }
   );
+});
+
+// The specs themselves are not hospitality test inputs, so their wiring is
+// guarded by hospitality-guest-mock-wiring.test.mjs in @mbe/scripts. Reads the
+// dry-run input list rather than mutating a spec: that package hashes all of
+// apps/**, where concurrent lanes write caches that would move an A/B/A hash.
+describe("@mbe/scripts test tasks hash the specs whose guest mocks they guard", () => {
+  it.each(SCRIPTS_TASKS)("lists both specs as %s inputs", { timeout: 120_000 }, (task) => {
+    const inputs = Object.keys(dryRunTask("@mbe/scripts", task).inputs);
+
+    expect(inputs).toEqual(expect.arrayContaining(SPEC_FILES.map((file) => `../${file}`)));
+  });
 });

@@ -137,16 +137,7 @@ describe("group-recognition mock bodies match GroupGuestConsentStatusSchema", ()
     );
     expect(parsed).toEqual(EXPECTED_HIDDEN_STATUS);
   });
-
-  // #13859: spec files are excluded from turbo's test inputs, so the shared
-  // module is the hashed source of truth for the visual and locale-sweep mocks.
-  it.each(["e2e/visual.spec.ts", "e2e/locale-sweep.spec.ts"])(
-    "%s imports HIDDEN_GROUP_RECOGNITION instead of inlining a mock body",
-    (relativePath) => {
-      const src = readFileSync(resolve(APP_ROOT, relativePath), "utf8");
-      expect(src).toContain(
-        'import { HIDDEN_GROUP_RECOGNITION } from "./fixtures/group-recognition-mock.js";'
-      );
-    }
-  );
 });
+// That visual.spec.ts and locale-sweep.spec.ts serve this constant is pinned by
+// scripts/__tests__/hospitality-guest-mock-wiring.test.mjs: spec files are not
+// turbo inputs of this package's tests (#13859).

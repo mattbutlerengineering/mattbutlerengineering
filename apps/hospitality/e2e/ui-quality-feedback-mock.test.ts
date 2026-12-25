@@ -37,11 +37,4 @@ describe("mockPublicFeedback", () => {
     const src = readFileSync(resolve(__dirname, "ui-quality.capture.ts"), "utf8");
     expect(src).toContain("mockPublicFeedback(page)");
   });
-
-  // #13816: Apps Visual Regression failed on unmocked guest requests from these two routes.
-  it("is answered by the visual harness's route table", () => {
-    const src = readFileSync(resolve(__dirname, "visual.spec.ts"), "utf8");
-    expect(src).toContain("public\\/v1\\/feedback\\/");
-    expect(src).toContain("manage\\/group-recognition");
-  });
 });
