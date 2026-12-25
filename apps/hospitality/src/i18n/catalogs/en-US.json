@@ -2316,6 +2316,18 @@
     "failed": "We couldn't create your invitation link. Please try again.",
     "summary": "{{confirmed}} of {{total}} confirmed"
   },
+  "groupRecognition": {
+    "heading": "Sister venue recognition",
+    "statusActive": "Enabled",
+    "hint": "Share only your Regulars Club status and dietary restrictions with other venues in {{group}}.",
+    "privacyNote": "Staff notes, visit history, and contact details stay private to each venue. You can turn this off anytime.",
+    "enable": "Enable recognition",
+    "revoke": "Turn off recognition",
+    "enabledNotice": "Recognition enabled across sister venues.",
+    "revokedNotice": "Recognition turned off. Sister venues can no longer view your status.",
+    "failedTitle": "Preference not saved",
+    "failed": "We couldn't update your recognition setting. Please try again."
+  },
   "proposalPage": {
     "documentTitle": "Your event proposal — Hospitality",
     "venueDocumentTitle": "Your event proposal from {{venue}}",
@@ -2731,6 +2743,16 @@
       "expired": "The time to undo this change has passed.",
       "alreadyUndone": "That change was already undone.",
       "notUndoable": "This change can't be undone from chat."
+    },
+    "presence": {
+      "working": "Agent is working",
+      "pendingApproval_one": "{{count}} pending approval",
+      "pendingApproval_other": "{{count}} pending approvals",
+      "open": "Open chat",
+      "openPending_one": "Open chat ({{count}} pending approval)",
+      "openPending_other": "Open chat ({{count}} pending approvals)",
+      "error": "Agent needs attention",
+      "unread": "New chat reply"
     }
   },
   "availabilitySpecial": {
@@ -5019,7 +5041,13 @@
       },
       "indicatorRegion": "Pre-service heads-up",
       "indicatorBadge_one": "Before service · {{count}}",
-      "indicatorBadge_other": "Before service · {{count}}"
+      "indicatorBadge_other": "Before service · {{count}}",
+      "askAgent": "Ask agent",
+      "askAgentPrompt": {
+        "overbooking": "We are {{count}} covers over our pacing cap before service. What should we adjust?",
+        "vip_arrivals": "We have {{count}} VIP arrivals before service. Help me prepare tables and notes.",
+        "eighty_sixed_items": "We have {{count}} 86’d menu items before service. Summarize what staff should know."
+      }
     },
     "guest": "Guest",
     "covers_one": "{{count}} cover",

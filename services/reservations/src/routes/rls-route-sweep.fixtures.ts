@@ -121,6 +121,7 @@ export interface RouteFixture {
 
 const API_ROOT = "/api";
 const EVENT_REQUESTS_URL = `${API_ROOT}/v1/event-requests`;
+const RECOVERY_CASES_URL = `${API_ROOT}/v1/recovery-cases`;
 
 export interface SweepContext {
   app: FastifyInstance;
@@ -2395,6 +2396,47 @@ const waitlistFixtures: Record<string, RouteFixture> = {
       "RlsUnscopedQueryError"
     );
     expectDenied(await asMember(ctx, { method: "GET", url: url(ctx.venueB.id) }), "member venue B");
+  }),
+  // Remedy Desk recovery cases (#13685): venue-named staff routes.
+  "GET /api/v1/recovery-cases": okScopedByQuery(RECOVERY_CASES_URL),
+  "POST /api/v1/recovery-cases": ok(async (ctx) => {
+    const payload = { summary: "RLS Sweep Complaint" };
+    const created = await asMember(ctx, {
+      method: "POST",
+      url: `${RECOVERY_CASES_URL}?venueId=${ctx.venueA.id}`,
+      payload,
+    });
+    expect(created.statusCode, `member venue A: expected 201, got ${created.statusCode}`).toBe(201);
+    expectDenied(
+      await asMember(ctx, {
+        method: "POST",
+        url: `${RECOVERY_CASES_URL}?venueId=${ctx.venueB.id}`,
+        payload,
+      }),
+      "member venue B"
+    );
+  }),
+  "GET /api/v1/recovery-cases/:id": ok(async (ctx) => {
+    const url = (venueId: string) => `${RECOVERY_CASES_URL}/unknown-id?venueId=${venueId}`;
+    const own = await asMember(ctx, { method: "GET", url: url(ctx.venueA.id) });
+    expect(own.statusCode, `member venue A: expected 404, got ${own.statusCode}`).toBe(404);
+    expect(ctx.lastRlsErrorName, "member venue A: RLS tripwire fired").not.toBe(
+      "RlsUnscopedQueryError"
+    );
+    expectDenied(await asMember(ctx, { method: "GET", url: url(ctx.venueB.id) }), "member venue B");
+  }),
+  "PATCH /api/v1/recovery-cases/:id": ok(async (ctx) => {
+    const url = (venueId: string) => `${RECOVERY_CASES_URL}/unknown-id?venueId=${venueId}`;
+    const payload = { status: "DISMISSED" };
+    const own = await asMember(ctx, { method: "PATCH", url: url(ctx.venueA.id), payload });
+    expect(own.statusCode, `member venue A: expected 404, got ${own.statusCode}`).toBe(404);
+    expect(ctx.lastRlsErrorName, "member venue A: RLS tripwire fired").not.toBe(
+      "RlsUnscopedQueryError"
+    );
+    expectDenied(
+      await asMember(ctx, { method: "PATCH", url: url(ctx.venueB.id), payload }),
+      "member venue B"
+    );
   }),
   "GET /api/v1/waitlist/:id": okEntityRead(
     (id) => `/api/v1/waitlist/${id}`,

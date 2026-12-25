@@ -95,7 +95,7 @@ test.describe("Chat page viewport fit", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("timeline");
     await page.getByRole("button", { name: "Chat", exact: true }).click();
-    const drawer = page.getByRole("dialog", { name: "Chat" });
+    const drawer = page.getByRole("complementary", { name: "Chat" });
     await expect(drawer.getByTestId("resource-sticker-chat")).toHaveCount(1);
 
     await drawer.getByRole("button", { name: "Incognito" }).click();
@@ -123,7 +123,7 @@ test.describe("Chat page viewport fit", () => {
 
     await page.goto("timeline");
     await page.getByRole("button", { name: "Chat", exact: true }).click();
-    await expect(page.getByRole("dialog", { name: "Chat" })).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "Chat" })).toBeVisible();
     const drawerInfinite = await page.evaluate(
       () =>
         document.getAnimations().filter((a) => a.effect?.getTiming().iterations === Infinity).length

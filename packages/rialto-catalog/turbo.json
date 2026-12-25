@@ -1,7 +1,7 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "extends": ["//"],
-  "//": "typecheck: root inputs (inherited via $TURBO_EXTENDS$, so later root edits still apply) plus the rialto files scripts/generate-catalog.ts imports by relative path (../../rialto/scripts/component-metadata.ts, ../../rialto/src/components/catalog-meta.ts). tsconfig.test.json type-checks scripts/, so without these an edit to the imported rialto file alone would replay a cached green (docs/fixes/test-typecheck-coverage).",
+  "//": "typecheck: root inputs (inherited via $TURBO_EXTENDS$) plus the rialto files scripts/generate-catalog.ts imports by relative path. Markdown exclusions are inherited from root turbo.json (ADR-077).",
   "tasks": {
     "typecheck": {
       "inputs": [
@@ -9,12 +9,6 @@
         "$TURBO_ROOT$/packages/rialto/scripts/component-metadata.ts",
         "$TURBO_ROOT$/packages/rialto/src/components/catalog-meta.ts"
       ]
-    },
-    "test": {
-      "inputs": ["$TURBO_EXTENDS$", "!**/*.md"]
-    },
-    "test:coverage": {
-      "inputs": ["$TURBO_EXTENDS$", "!**/*.md"]
     }
   }
 }

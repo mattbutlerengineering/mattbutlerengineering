@@ -9,6 +9,7 @@ import {
   useReenablePreServiceNudge,
 } from "../hooks/usePreServiceNudges.js";
 import { useIsManager } from "../hooks/useIsManager.js";
+import { launchChat } from "../hooks/useChatLaunch.js";
 import { availabilityPath } from "./availability/availability-address.js";
 import styles from "./PreServiceNudges.module.css";
 
@@ -190,6 +191,19 @@ export function PreServiceNudgesIndicator({ venueId }: { readonly venueId: strin
             {t(ACTION_LABEL_KEYS[action.kind])}
           </Button>
         )}
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() =>
+            launchChat({
+              prompt: t(`briefing.nudges.askAgentPrompt.${top.signal}`, { count: top.count }),
+              contextLabel: `${t("briefing.nudges.title")} · ${t(`briefing.nudges.message.${top.signal}`, { count: top.count })}`,
+              nudge: { signal: top.signal, count: top.count, serviceKey },
+            })
+          }
+        >
+          {t("briefing.nudges.askAgent")}
+        </Button>
         <Button
           variant="ghost"
           size="sm"

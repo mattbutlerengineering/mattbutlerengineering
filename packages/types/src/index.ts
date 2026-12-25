@@ -96,6 +96,7 @@ export type {
   Guest,
   GuestRiskScore,
   GuestRecognition,
+  SiblingGroupRecognition,
   StaffNote,
   CommunicationPreference,
   CreateGuestRequest,
@@ -104,6 +105,7 @@ export type {
   GuestSegment,
   LapsingGuest,
 } from "./guest.js";
+export type { GroupGuestConsentStatus } from "./schemas/guest.js";
 
 // Guest agent token types (Link Once Guest MCP, #13689)
 export {

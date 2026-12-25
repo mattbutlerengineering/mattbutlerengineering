@@ -1,0 +1,14 @@
+.cardInset {
+  padding: var(--rialto-space-lg);
+}
+
+.statusRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rialto-space-sm);
+}
+
+.hint {
+  margin: 0;
+}

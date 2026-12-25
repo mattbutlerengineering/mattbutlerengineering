@@ -21,7 +21,8 @@
     "test": {
       "inputs": [
         "$TURBO_EXTENDS$",
-        "!**/*.md",
+        "!e2e/**/*.spec.ts",
+        "!e2e/a11y.test.ts",
         "$TURBO_ROOT$/plugins/acmm/scripts/agent-pr.js",
         "$TURBO_ROOT$/scripts/audit-coverage.mjs",
         "$TURBO_ROOT$/scripts/build-sensor-report.mjs",
@@ -53,9 +54,9 @@
     },
     "test:coverage": {
       "inputs": [
-        "$TURBO_DEFAULT$",
-        "!e2e/screenshots/**",
-        "!**/*.md",
+        "$TURBO_EXTENDS$",
+        "!e2e/**/*.spec.ts",
+        "!e2e/a11y.test.ts",
         "$TURBO_ROOT$/plugins/acmm/scripts/agent-pr.js",
         "$TURBO_ROOT$/scripts/audit-coverage.mjs",
         "$TURBO_ROOT$/scripts/build-sensor-report.mjs",

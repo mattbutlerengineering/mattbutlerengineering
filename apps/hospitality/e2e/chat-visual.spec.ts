@@ -173,7 +173,7 @@ test("resized staff chat drawer and resize handle", async ({ mockedPage: page, u
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("timeline");
   await page.getByRole("button", { name: "Chat", exact: true }).click();
-  const drawer = page.getByRole("dialog", { name: "Chat" });
+  const drawer = page.getByRole("complementary", { name: "Chat" });
   await drawer.getByRole("separator", { name: "Resize chat" }).press("End");
   await expect(drawer).toHaveCSS("width", "720px");
   await page.evaluate(() => document.fonts.ready);
@@ -195,7 +195,9 @@ test("chat page welcome and streaming turn in dark mode", async ({
     .poll(() => page.evaluate(() => document.documentElement.dataset["theme"]))
     .toBe("dark");
   await expect(page.getByText("How can I help tonight?")).toBeVisible();
-  await expect(page.getByRole("main").getByTestId("resource-sticker-chat")).toHaveCount(2);
+  await expect(
+    page.getByRole("main").getByTestId("resource-sticker-chat").filter({ visible: true })
+  ).toHaveCount(2);
   await page.evaluate(() => document.fonts.ready);
   await prepareVisualCapture(page, { route: "chat", viewport: { width: 1280, height: 720 } });
   expect(unmockedApi, "dark chat welcome reached API requests no mock answered").toEqual([]);

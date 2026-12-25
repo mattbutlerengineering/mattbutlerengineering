@@ -110,14 +110,32 @@ enum VenueRole {
 }
 
 model VenueGroup {
-  id        String   @id @default(cuid())
-  name      String
-  slug      String   @unique
-  settings  Json?
-  venues    Venue[]
-  createdAt DateTime @default(now()) @map("created_at")
+  id            String                   @id @default(cuid())
+  name          String
+  slug          String                   @unique
+  settings      Json?
+  venues        Venue[]
+  guestConsents VenueGroupGuestConsent[]
+  createdAt     DateTime                 @default(now()) @map("created_at")
 
   @@map("venue_groups")
+}
+
+/// Opt-in guest consent for cross-venue Regulars Club & dietary recognition (#13703).
+/// Keyed by `(venueGroupId, guestEmailHash)` where `guestEmailHash` is a server-keyed
+/// HMAC-SHA256 digest of the trimmed lowercase guest email — never stores raw email.
+/// Group-scoped (like `venue_groups`), not venue-scoped, so it carries no `app.venue_id`
+/// RLS policy; revocation sets `revokedAt` (no DELETE grant for `app_reservations`).
+model VenueGroupGuestConsent {
+  id             String     @id @default(cuid())
+  venueGroupId   String     @map("venue_group_id")
+  venueGroup     VenueGroup @relation(fields: [venueGroupId], references: [id], onDelete: Cascade)
+  guestEmailHash String     @map("guest_email_hash")
+  consentedAt    DateTime   @default(now()) @map("consented_at")
+  revokedAt      DateTime?  @map("revoked_at")
+
+  @@unique([venueGroupId, guestEmailHash])
+  @@map("venue_group_guest_consents")
 }
 
 model Venue {
@@ -159,6 +177,7 @@ model Venue {
   guestAgentTokens          GuestAgentToken[]
   guestAgentAudits          GuestAgentAudit[]
   guestFeedback             GuestFeedback[]
+  recoveryCases             RecoveryCase[]
   eventRequests             EventRequest[]
   eventProposals            EventProposal[]
   timeWaitlistEntries       TimeWaitlistEntry[]
@@ -390,6 +409,7 @@ model Reservation {
   deposit            Deposit?
   events             ReservationEvent[]
   feedback           GuestFeedback?
+  recoveryCases      RecoveryCase[]
   invites            ReservationInvite[]
   timeUpgradeAuthorizations ReservationTimeUpgradeAuthorization[]
   timeUpgradeNotifications  ReservationTimeUpgradeNotification[]
@@ -829,10 +849,50 @@ model GuestFeedback {
   rating        Int
   tags          String[]
   comment       String?
-  submittedAt   DateTime    @default(now()) @map("submitted_at")
+  submittedAt   DateTime      @default(now()) @map("submitted_at")
+  recoveryCase  RecoveryCase?
 
   @@index([venueId, submittedAt])
   @@map("guest_feedback")
+}
+
+enum RecoveryCaseStatus {
+  OPEN
+  DRAFTED
+  RESOLVED
+  DISMISSED
+}
+
+enum RecoveryCaseSource {
+  FEEDBACK
+  MANUAL
+}
+
+/// Remedy Desk recovery case (#13685). Auto-created when a GuestFeedback has
+/// rating <= 3, or manually created by staff from a pasted complaint. Captures a
+/// deterministic night-of evidence snapshot at creation time. Venue-scoped with
+/// ENABLE + FORCE RLS (ADR-026).
+model RecoveryCase {
+  id               String             @id @default(cuid())
+  venueId          String             @map("venue_id")
+  venue            Venue              @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  status           RecoveryCaseStatus @default(OPEN)
+  source           RecoveryCaseSource
+  reservationId    String?            @map("reservation_id")
+  reservation      Reservation?       @relation(fields: [reservationId], references: [id], onDelete: SetNull)
+  feedbackId       String?            @unique @map("feedback_id")
+  feedback         GuestFeedback?     @relation(fields: [feedbackId], references: [id], onDelete: SetNull)
+  summary          String
+  evidenceSnapshot Json               @map("evidence_snapshot")
+  resolutionNote   String?            @map("resolution_note")
+  resolvedBySub    String?            @map("resolved_by_sub")
+  resolvedAt       DateTime?          @map("resolved_at")
+  createdAt        DateTime           @default(now()) @map("created_at")
+  updatedAt        DateTime           @updatedAt @map("updated_at")
+
+  @@index([venueId, status, createdAt])
+  @@index([reservationId])
+  @@map("recovery_cases")
 }
 
 // ── Venue availability (ADR-030) ────────────────────────────────────────────

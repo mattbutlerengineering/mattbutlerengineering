@@ -2,6 +2,8 @@ export { ChatPanel } from "./ChatPanel.js";
 export type {
   ActionDescription,
   ChatAgentScope,
+  ChatAgentState,
+  ChatDraftSeed,
   ChatPanelProps,
   ChatRecordRefContext,
   ComponentRegistry,
