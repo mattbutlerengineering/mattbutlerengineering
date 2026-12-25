@@ -128,11 +128,26 @@ describe("guest MCP endpoint (/api/gen/guest-mcp)", () => {
       mcpHeaders(gat("ok"))
     );
     expect(res.statusCode).toBe(200);
-    expect(parseMcpBody(res.body)).toMatchObject({
-      jsonrpc: "2.0",
-      id: 1,
-      result: { tools: [] },
-    });
+    const body = parseMcpBody(res.body) as {
+      jsonrpc: string;
+      id: number;
+      result: { tools: Array<{ name: string; annotations: Record<string, unknown> }> };
+    };
+    expect(body.jsonrpc).toBe("2.0");
+    expect(body.id).toBe(1);
+    expect(body.result.tools.map((t) => t.name)).toEqual([
+      "search_availability",
+      "get_venue_info",
+      "list_my_reservations",
+    ]);
+    for (const tool of body.result.tools) {
+      expect(tool.annotations).toMatchObject({
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      });
+    }
     expect(verifyToken).toHaveBeenCalledWith(gat("ok"));
   });
 
