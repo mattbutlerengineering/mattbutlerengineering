@@ -61,6 +61,7 @@ const RAW_TRANSPORT_ROUTE_FILES = new Set([
   "services/agent/src/routes/webhooks.ts",
   "services/agent/src/routes/remediation.ts",
   "services/agent/src/routes/mcp.ts",
+  "services/agent/src/routes/guest-mcp.ts",
   "services/agent/src/routes/session-events.ts",
 ]);
 

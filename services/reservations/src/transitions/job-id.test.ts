@@ -2,7 +2,7 @@ import { Job } from "bullmq";
 import type { Queue } from "bullmq";
 import { describe, expect, it } from "vitest";
 import { JOB_TYPES } from "../jobs/job-types.js";
-import { reminderJobId } from "./plan.js";
+import { postVisitFeedbackJobId, reminderJobId } from "./plan.js";
 
 // Minimal queue stand-in: validateOptions only reads opts, never the datastore.
 const fakeQueue = {
@@ -29,4 +29,10 @@ describe("custom BullMQ job ids", () => {
       expect(() => validate(jobType, reminderJobId(jobType, "res-123"))).not.toThrow();
     }
   );
+
+  it("postVisitFeedbackJobId passes BullMQ validation", () => {
+    expect(() =>
+      validate(JOB_TYPES.POST_VISIT_FEEDBACK, postVisitFeedbackJobId("res-123"))
+    ).not.toThrow();
+  });
 });

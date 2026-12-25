@@ -454,25 +454,31 @@ describe("reservation transitions — effects per entry point", () => {
       } as never);
     }
 
-    it("COMPLETED sends the post-visit thank-you when the venue enables it", async () => {
+    it("COMPLETED schedules a post-visit feedback job with default 3h delay and emits no immediate email (#13682)", async () => {
       arrangeUpdate({ status: "COMPLETED" });
       const response = await send(patch({ status: "COMPLETED" }));
       expect(response.statusCode).toBe(200);
-      expect(rec.effects.messages).toEqual([
-        { kind: "post-visit-thank-you", guestEmail: GUEST_EMAIL },
-      ]);
-      expect(rec.effects.jobs).toEqual([]);
+      expect(rec.effects.messages).toEqual([]);
       expect(rec.effects.depositOps).toEqual([]);
+      expect(rec.scheduledJobs.get(`post-visit_${RES_ID}`)).toEqual({
+        jobType: "post-visit-feedback",
+        delayMs: 3 * HOUR,
+        payload: { reservationId: RES_ID, venueId: "venue-1" },
+      });
     });
 
-    it("COMPLETED sends nothing when the venue's post-visit flag is off", async () => {
+    it("COMPLETED honors venue settings.postVisitDelayHours when scheduling (#13682)", async () => {
       vi.mocked(venueService.getById).mockResolvedValue({
         ...VENUE,
-        settings: { postVisitEmailEnabled: false },
+        settings: { postVisitEmailEnabled: true, postVisitDelayHours: 12 },
       } as never);
       arrangeUpdate({ status: "COMPLETED" });
       await send(patch({ status: "COMPLETED" }));
-      expect(rec.effects.messages).toEqual([]);
+      expect(rec.scheduledJobs.get(`post-visit_${RES_ID}`)).toEqual({
+        jobType: "post-visit-feedback",
+        delayMs: 12 * HOUR,
+        payload: { reservationId: RES_ID, venueId: "venue-1" },
+      });
     });
 
     it("COMPLETED emits reservation:updated (D7)", async () => {

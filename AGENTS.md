@@ -15,7 +15,7 @@
 
 ## Project Structure
 
-- `apps/` — Frontend React (Vite) applications: `marketing` (/), `hospitality` (/hospitality), `rialto-web` (/rialto), `gen` (/gen).
+- `apps/` — Frontend React (Vite) applications: `marketing` (/), `hospitality` (/hospitality), `rialto-web` (/rialto), `gen` (/gen), plus `shell` (conformance E2E harness).
 - `services/` — Backend Fastify/Node APIs: `users` (3001), `agent` (3003), `reservations` (3004).
 - `packages/` — Shared libraries; each has its own `CLAUDE.md` except `hospitality-sidenav`, which doesn't yet. Inventory: [docs/agents-reference.md § Packages](./docs/agents-reference.md#packages).
 - `infrastructure/` — Pulumi (IaC) and Docker configuration.

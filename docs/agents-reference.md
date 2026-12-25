@@ -46,8 +46,7 @@ The system includes a **Chaos Agent** and **Revert RCA Loop** to ensure high sig
 
 ### `mbe` CLI
 
-`mbe` CLI subcommands (real binary):
-`agent`, `check-adr`, `check-deps`, `check-model`, `issue`, `loop`, `users`, `login`/`logout`/`whoami`, `sync-rules`. Run `mbe --help` for current list.
+See [docs/claude-reference/cli-commands.md](claude-reference/cli-commands.md) for the current list of `mbe` CLI commands (drift-checked against `tools/cli/src/command-loaders.ts`), or run `mbe --help`.
 
 ## Routing, Auth0 and Deployment
 
@@ -90,7 +89,7 @@ semgrep --config "p/security-audit" --error .  # Semgrep registry rules
 
 The monorepo uses Turborepo for orchestration and caching. To maximize velocity:
 
-- **Remote Caching:** Configured via Vercel Remote Cache. See [docs/TURBO.md](TURBO.md) for setup instructions. CI authenticates automatically using `TURBO_TOKEN` and `TURBO_TEAM` variables.
+- **Remote Caching:** CI uses [`rharkor/caching-for-turbo`](https://github.com/rharkor/caching-for-turbo) (a local proxy backed by GitHub Actions cache) so turbo tasks share cache across jobs/runs without Vercel secrets. See [docs/TURBO.md](TURBO.md) for CI details and optional local Vercel Remote Cache setup.
 - **Selective Typechecking:** Use `pnpm turbo typecheck --filter='...[HEAD]'` to only check packages affected by current changes.
 - **Generated artifacts:** run `pnpm regen`; `pnpm regen --check` (pre-push and CI) fails on drift. There are no `post-commit` or `post-checkout` hooks (#6633).
 

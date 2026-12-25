@@ -31,6 +31,7 @@ import { FloorMaterialSchema } from "./floor-plan-section.js";
 import {
   BookingExperiencesSchema,
   DepositTypeSchema,
+  PostVisitDelayHoursSchema,
   VenueGroupSettingsWriteSchema,
   VenueProfileSchema,
   VenueThemeSchema,
@@ -59,6 +60,7 @@ const VenueSettingsBodySchema = z.looseObject({
   theme: VenueThemeSchema.optional(),
   autoWinBackEnabled: z.boolean().optional(),
   guestBotEnabled: z.boolean().optional(),
+  postVisitDelayHours: PostVisitDelayHoursSchema.optional(),
   experiences: BookingExperiencesSchema.optional(),
   tonightNote: z
     .string()
@@ -75,6 +77,7 @@ const VenueSettingsPatchBodySchema = z.looseObject({
   theme: VenueThemeSchema.nullable().optional(),
   autoWinBackEnabled: z.boolean().nullable().optional(),
   guestBotEnabled: z.boolean().nullable().optional(),
+  postVisitDelayHours: PostVisitDelayHoursSchema.nullable().optional(),
   experiences: BookingExperiencesSchema.nullable().optional(),
   tonightNote: z
     .string()
@@ -654,6 +657,14 @@ export const PublicAvailabilityQuerySchema = z.object({
     .optional(),
   /** Preferred guest-selectable section on the active floor plan (#10485). */
   sectionId: z.string().min(1).optional(),
+});
+
+/** Query string for `GET /public/v1/venues/:slug/overflow-availability` (#13701). */
+export const PublicOverflowAvailabilityQuerySchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  partySize: z.string(),
+  /** Primary venue-local preferred time (HH:mm). */
+  preferredTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
 });
 
 /** Guest table map (#12503): `time` is the slot's ISO start, exactly as the availability route lists it. */

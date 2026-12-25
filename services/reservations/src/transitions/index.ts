@@ -69,6 +69,8 @@ export interface ReservationTransitionsDeps {
   deposits: DepositService;
   logger: EffectLogger;
   now?: () => Date;
+  /** Resolves the delay (ms) before firing POST_VISIT_FEEDBACK when a reservation completes (#13682). */
+  getPostVisitDelayMs?: (venueId: string) => Promise<number>;
   /** Called after a reservation cancellation commits, so the time-based waitlist can re-run the pipeline (ADR-042). */
   onSlotFreed?: (info: {
     venueId: string;
@@ -168,6 +170,7 @@ export function createReservationTransitions(
     deposits,
     logger,
     now = () => new Date(),
+    getPostVisitDelayMs,
     onSlotFreed,
     onCancelledBackfill,
     onHoldConfirmed,
@@ -275,8 +278,25 @@ export function createReservationTransitions(
     async updateByStaff(before, patch, actor) {
       const result = await reservationService.updateWithConflictCheck(before.id, patch, actor);
       if (result.success && result.reservation) {
+        let postVisitDelayMs: number | undefined;
+        if (patch.status === "COMPLETED" && result.reservation.venueId && getPostVisitDelayMs) {
+          try {
+            postVisitDelayMs = await getPostVisitDelayMs(result.reservation.venueId);
+          } catch (err) {
+            logger.error(
+              { err, venueId: result.reservation.venueId, reservationId: result.reservation.id },
+              "Post-visit delay lookup failed; using default delay"
+            );
+          }
+        }
         await settle(
-          { kind: "staff-updated", before, after: result.reservation, patch },
+          {
+            kind: "staff-updated",
+            before,
+            after: result.reservation,
+            patch,
+            ...(postVisitDelayMs !== undefined ? { postVisitDelayMs } : {}),
+          },
           before.venueId
         );
         const slotMoved =

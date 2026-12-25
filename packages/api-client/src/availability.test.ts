@@ -239,6 +239,35 @@ describe("AvailabilityClient", () => {
     });
   });
 
+  describe("getOverflowAvailability (public, slug-scoped, #13701)", () => {
+    it("requests sister-venue overflow slots and returns the validated siblings list", async () => {
+      const body = {
+        siblings: [
+          {
+            name: "Sister Bistro",
+            slug: "sister-bistro",
+            ianaTimezone: "America/Los_Angeles",
+            slots: ["2026-06-01T19:15:00.000Z"],
+          },
+        ],
+      };
+      mockFetch.mockResolvedValueOnce(jsonResponse(body));
+
+      const result = await new AvailabilityClient(makeApiClient()).getOverflowAvailability(
+        "joes-bistro",
+        { date: "2026-06-01", partySize: 4, preferredTime: "19:00" }
+      );
+
+      const [url] = mockFetch.mock.calls[0]!;
+      const parsed = new URL(url as string);
+      expect(parsed.pathname).toBe("/public/v1/venues/joes-bistro/overflow-availability");
+      expect(parsed.searchParams.get("date")).toBe("2026-06-01");
+      expect(parsed.searchParams.get("partySize")).toBe("4");
+      expect(parsed.searchParams.get("preferredTime")).toBe("19:00");
+      expect(result).toEqual(body);
+    });
+  });
+
   describe("getPublicTableMap (public, slug-scoped)", () => {
     it("requests the slot's table map and unwraps data", async () => {
       const data = { enabled: true, tables: [] };

@@ -119,19 +119,52 @@ describe("planEffects — the effects table", () => {
   describe("staff-updated", () => {
     const fact = (
       patch: Record<string, unknown>,
-      after: Partial<Reservation> = {}
+      after: Partial<Reservation> = {},
+      postVisitDelayMs?: number
     ): TransitionFact => ({
       kind: "staff-updated",
       before: res(),
       after: res(after),
       patch,
+      ...(postVisitDelayMs !== undefined ? { postVisitDelayMs } : {}),
     });
 
-    it("status → COMPLETED: post-visit thank-you in the background, reservation:updated (D7)", () => {
-      expect(view(plan(fact({ status: "COMPLETED" }, { status: "COMPLETED" })))).toEqual([
-        "messaging:post-visit-thank-you [background/log]",
+    it("status → COMPLETED: schedules POST_VISIT_FEEDBACK with default 3h delay and emits reservation:updated (D7, #13682)", () => {
+      const planned = plan(fact({ status: "COMPLETED" }, { status: "COMPLETED" }));
+      expect(view(planned)).toEqual([
+        "jobs:schedule post-visit_res-1 @3h [background/log]",
         "events:reservation:updated [await/log]",
       ]);
+      expect(planned[0]!.effect).toMatchObject({
+        port: "jobs",
+        op: {
+          op: "schedule",
+          jobType: "post-visit-feedback",
+          jobId: "post-visit_res-1",
+          delayMs: 3 * HOUR,
+          payload: { reservationId: "res-1", venueId: "venue-1" },
+        },
+      });
+    });
+
+    it("status → COMPLETED: uses the resolved postVisitDelayMs when provided", () => {
+      const planned = plan(fact({ status: "COMPLETED" }, { status: "COMPLETED" }, 12 * HOUR));
+      expect(view(planned)).toEqual([
+        "jobs:schedule post-visit_res-1 @12h [background/log]",
+        "events:reservation:updated [await/log]",
+      ]);
+    });
+
+    it("status → COMPLETED: schedules no job when venueId is missing", () => {
+      expect(
+        view(plan(fact({ status: "COMPLETED" }, { status: "COMPLETED", venueId: null })))
+      ).toEqual(["events:reservation:updated [await/log]"]);
+    });
+
+    it("status → COMPLETED: suppresses POST_VISIT_FEEDBACK when outbound policy is suppressed", () => {
+      expect(
+        view(plan(fact({ status: "COMPLETED" }, { status: "COMPLETED" }), SUPPRESSED))
+      ).toEqual(["events:reservation:updated [await/log]"]);
     });
 
     it("time change: replace-if-present both reminders at the new time, never schedule (D8)", () => {
@@ -173,7 +206,7 @@ describe("planEffects — the effects table", () => {
       expect(view(planned).filter((v) => v.startsWith("events:"))).toEqual([
         "events:reservation:updated [await/log]",
       ]);
-      expect(view(planned)).toContain("messaging:post-visit-thank-you [background/log]");
+      expect(view(planned)).toContain("jobs:schedule post-visit_res-1 @3h [background/log]");
     });
   });
 

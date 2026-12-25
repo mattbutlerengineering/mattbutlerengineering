@@ -178,6 +178,17 @@ export function toPublicBookingExperiences(stored: unknown): BookingExperience[]
   return parsed.success ? parsed.data.filter((exp) => exp.active !== false) : [];
 }
 
+export const POST_VISIT_DELAY_HOURS_MIN = 1;
+export const POST_VISIT_DELAY_HOURS_MAX = 48;
+export const POST_VISIT_DELAY_HOURS_DEFAULT = 3;
+
+/** Hours to wait after a reservation is marked COMPLETED before sending post-visit feedback (#13682). */
+export const PostVisitDelayHoursSchema = z
+  .number()
+  .int()
+  .min(POST_VISIT_DELAY_HOURS_MIN)
+  .max(POST_VISIT_DELAY_HOURS_MAX);
+
 export const VENUE_GROUP_OVERFLOW_WINDOW_MIN = 5;
 export const VENUE_GROUP_OVERFLOW_WINDOW_MAX = 240;
 export const VENUE_GROUP_OVERFLOW_WINDOW_DEFAULT = 45;
