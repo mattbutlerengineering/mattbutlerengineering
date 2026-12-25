@@ -34,6 +34,8 @@ permissions:
   # merge-guard reads the `CI Gate` check run and commit status.
   checks: read
   statuses: read
+  # merge-guard reads the labels of issues a PR closes (ADR-082).
+  issues: read
 
 jobs:
   evaluate:
