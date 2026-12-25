@@ -1627,7 +1627,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "ee87ce085a8cd4f824f028cb19f19cb9d99c56d7cf43d1b69fa24f96b2b005e5",
-    "responseSha256": "f958d9397d535f5a20969f1f8ee19a4cdf14ca74176ee44b8f5d0d8a1ff12377"
+    "responseSha256": "8e72cb071713169d0b286f2321efeb0deb728b3f4f6b127e8bf7dcf449dab6ed"
   },
   "venueGroupEndpoints.get": {
     "method": "GET",
@@ -1638,7 +1638,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "d822fe9753d9c1eae1a116c151fa9f92d868ee895c13d4bb53b009fecee383b1",
-    "responseSha256": "d14bbfee3e867f0dcea7fbedf0fe5527acf5a421ff34449517ade004323e0990"
+    "responseSha256": "80884eef6d1eb3659dd8744eb2bfb00e76b998998ac42f1b9b12c80b6e38c178"
   },
   "venueGroupEndpoints.create": {
     "method": "POST",
@@ -1648,8 +1648,8 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "14fa50c1362443d1360005ea8b7badd8fafa5a2be541a7dd774b393199eb735c",
-    "responseSha256": "72f6a18af08ad82f867415abad7747ca1cbec09c615de0410f20837ca080d9e9"
+    "requestSha256": "5c1a6e176918c2e15705a56f9da1c3e3f414b80dbf76796e6c8dede3a0cf5ddd",
+    "responseSha256": "dcbc5374f7b586cf11908849adc7807eb235836cf158ff9b29d3d9f4934da11f"
   },
   "venueGroupEndpoints.update": {
     "method": "PATCH",
@@ -1660,8 +1660,8 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "40dc6b57334abe1047db0a3bf3d507e16ff6502d923f308532a62a365e2f0e30",
-    "responseSha256": "ae5e323c303b591baaf1afa02ce1d0488797c7d7b9d7e4ac6fdfe1fdc28b9611"
+    "requestSha256": "2b33d093108c8b2655353ae412ba3cf3831230af148b8a092d8bc09cab6db74c",
+    "responseSha256": "5f1e59c568a0c3a52fc599a67b64853e9e86c88f2586da3a5b49e0d66a6778e9"
   },
   "venueGroupEndpoints.delete": {
     "method": "DELETE",
@@ -1672,7 +1672,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "d822fe9753d9c1eae1a116c151fa9f92d868ee895c13d4bb53b009fecee383b1",
-    "responseSha256": "f867774e74080204d014a507687103493fd11da134275cb3e3d4651c2e2e37b1"
+    "responseSha256": "15ea25f09f1feaf91eb7fdcdf796557125df2708d06f472a913c0353aecadd3a"
   },
   "endOfServiceEndpoints.get": {
     "method": "GET",
