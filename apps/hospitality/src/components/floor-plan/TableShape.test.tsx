@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, waitFor, fireEvent } from "@testing-library/react";
+import { render, waitFor, fireEvent, act, cleanup } from "@testing-library/react";
 import React from "react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -307,6 +307,13 @@ function setTheme(theme: "light" | "dark"): void {
   }
 }
 
+async function applyTheme(theme: "light" | "dark"): Promise<void> {
+  await act(async () => {
+    setTheme(theme);
+    await Promise.resolve();
+  });
+}
+
 function resetDocumentTheme(): void {
   document.documentElement.removeAttribute("data-theme");
   document.documentElement.removeAttribute("style");
@@ -321,6 +328,7 @@ describe("TableShape", () => {
   });
 
   afterEach(() => {
+    cleanup();
     resetDocumentTheme();
   });
 
@@ -511,7 +519,7 @@ describe("TableShape", () => {
       setThemeVar("--rialto-surface", "rgb(1, 1, 1)");
       render(<TableShape table={makeTable()} {...defaultProps} />);
       setThemeVar("--rialto-surface", "rgb(2, 2, 2)");
-      setTheme("dark");
+      await applyTheme("dark");
       await waitFor(() => expect(plate()?.getAttribute("data-fill")).toBe("rgb(2, 2, 2)"));
     });
 
@@ -829,7 +837,7 @@ describe("TableShape", () => {
       expect(tableSurface().getAttribute("data-fill")).toBe("rgb(1, 1, 1)");
 
       setThemeVar("--rialto-success", "rgb(2, 2, 2)");
-      setTheme("dark");
+      await applyTheme("dark");
 
       await waitFor(() => {
         expect(tableSurface().getAttribute("data-fill")).toBe("rgb(2, 2, 2)");

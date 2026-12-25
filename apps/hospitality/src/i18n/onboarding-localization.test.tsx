@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { localeRuntime } from "./runtime.js";
@@ -258,6 +258,8 @@ describe("currency option labels", () => {
     // lose on worker load.
     const option = await screen.findByRole("option", { name: "USD - dólar estadounidense" });
     await waitFor(() => expect(option).toBeVisible());
-    await localeRuntime.i18n.changeLanguage("en-US");
+    await act(async () => {
+      await localeRuntime.i18n.changeLanguage("en-US");
+    });
   });
 });

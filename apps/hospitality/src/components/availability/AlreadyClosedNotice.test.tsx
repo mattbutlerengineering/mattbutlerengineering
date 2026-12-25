@@ -11,7 +11,7 @@ vi.mock("@mbe/auth/react", () => ({ useAuth: () => ({ user: { id: "auth0|me" } }
 
 import { CloseDialog } from "./CloseDialog.js";
 import { chooseWhat, chooseWhen } from "./close-dialog-test-helpers.js";
-import { fakeApi, renderWithApi, resetFakeApi } from "./closure-api-test-helpers.js";
+import { fakeApi, flushPending, renderWithApi, resetFakeApi } from "./closure-api-test-helpers.js";
 import { fixtureConfigV2 } from "./test-fixture-v2.js";
 
 const AXE_OPTIONS = { rules: { "color-contrast": { enabled: false } } };
@@ -76,7 +76,9 @@ describe("closing a date that is already closed (#8006)", () => {
   });
 
   it("warns, naming the closure that already closes it, and still lets the Manager save", async () => {
-    const { container } = renderDialog([closure()]);
+    const { container, client } = renderDialog([closure()]);
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    await flushPending();
 
     expect(screen.getByText("Already closed")).toBeTruthy();
     expect(screen.getByText("Already closed on Fri, Dec 25: Whole venue.")).toBeTruthy();
@@ -85,6 +87,8 @@ describe("closing a date that is already closed (#8006)", () => {
 
     fireEvent.click(screen.getByTestId("close-primary"));
     await waitFor(() => expect(fakeApi.availability.createClosureV2).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    await flushPending();
   });
 
   it("warns for the one date of several that is closed already, naming that date (#7981)", () => {
@@ -151,7 +155,7 @@ describe("closing a date that is already closed (#8006)", () => {
     ).toBeTruthy();
   });
 
-  it("lists a few dates and counts the rest", () => {
+  it("lists a few dates and counts the rest", async () => {
     const year = closure({ startsOn: "2026-12-01", endsOn: "2027-06-30" });
     renderDialog([year], { initialDate: "2026-12-07" });
     pick("Date range");
@@ -161,5 +165,6 @@ describe("closing a date that is already closed (#8006)", () => {
         "Already closed on Mon, Dec 7, Tue, Dec 8, Wed, Dec 9 and 4 more dates: Whole venue · Tue, Dec 1 to Wed, Jun 30."
       )
     ).toBeTruthy();
+    await waitFor(() => expect(document.querySelector('[data-date="2026-12-13"]')).toBeNull());
   });
 });

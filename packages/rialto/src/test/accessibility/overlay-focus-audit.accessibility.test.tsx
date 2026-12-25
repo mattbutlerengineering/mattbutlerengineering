@@ -58,6 +58,10 @@ function flush() {
   });
 }
 
+async function flushAsync() {
+  await act(() => vi.runAllTimersAsync());
+}
+
 const menuItems = [
   { id: "off", label: "Off", disabled: true, onSelect: noop },
   { id: "one", label: "One", onSelect: noop },
@@ -201,7 +205,7 @@ describe("DropdownMenu — non-modal menu", () => {
     return { ...utils, trigger };
   }
 
-  it("ArrowDown on the closed trigger opens the menu and focuses the first enabled item", () => {
+  it("ArrowDown on the closed trigger opens the menu and focuses the first enabled item", async () => {
     const { getByText } = render(
       <>
         <button>Before</button>
@@ -219,7 +223,7 @@ describe("DropdownMenu — non-modal menu", () => {
     press("ArrowDown");
     expect(active().textContent).toBe("Two");
     press("Escape");
-    flush();
+    await flushAsync();
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     expect(active()).toBe(trigger);
   });
@@ -241,7 +245,7 @@ describe("DropdownMenu — non-modal menu", () => {
     expect(active().textContent).toBe("Three");
   });
 
-  it("Tab closes the menu without trapping and does not pull focus back to the trigger", () => {
+  it("Tab closes the menu without trapping and does not pull focus back to the trigger", async () => {
     const { trigger, getByText } = setup();
     expect(trigger).toHaveAttribute("aria-expanded", "true");
 
@@ -250,14 +254,15 @@ describe("DropdownMenu — non-modal menu", () => {
 
     // The browser's default Tab action moves focus on; the return-focus restore must not undo it.
     getByText("After").focus();
-    flush();
+    await flushAsync();
     expect(active()).toBe(getByText("After"));
   });
 
-  it("Shift+Tab also closes the menu", () => {
+  it("Shift+Tab also closes the menu", async () => {
     const { trigger } = setup();
     expect(press("Tab", { shiftKey: true })).toBe(true);
     expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await flushAsync();
   });
 });
 
@@ -494,7 +499,7 @@ describe("Nested overlays inside a Dialog — trap hands off and returns cleanly
     );
   }
 
-  it("Popover traps Tab on its own panel, then Escape closes only it and returns focus", () => {
+  it("Popover traps Tab on its own panel, then Escape closes only it and returns focus", async () => {
     const onClose = vi.fn();
     const { getByText, getByRole, getByLabelText } = render(<PopoverInDialog onClose={onClose} />);
     const trigger = getByText("Pop");
@@ -509,7 +514,7 @@ describe("Nested overlays inside a Dialog — trap hands off and returns cleanly
     expect(getByRole("dialog", { name: "Inner" }).contains(active())).toBe(true);
 
     press("Escape");
-    flush();
+    await flushAsync();
     expect(onClose).not.toHaveBeenCalled();
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     expect(active()).toBe(trigger);
@@ -538,7 +543,7 @@ describe("Nested overlays inside a Dialog — trap hands off and returns cleanly
     );
   }
 
-  it("DropdownMenu: Escape closes only the menu and returns focus to its trigger", () => {
+  it("DropdownMenu: Escape closes only the menu and returns focus to its trigger", async () => {
     const onClose = vi.fn();
     const { getByText } = render(<MenuInDialog onClose={onClose} />);
     const trigger = getByText("Actions");
@@ -547,13 +552,13 @@ describe("Nested overlays inside a Dialog — trap hands off and returns cleanly
     expect(active().textContent).toBe("Alpha");
 
     press("Escape");
-    flush();
+    await flushAsync();
     expect(onClose).not.toHaveBeenCalled();
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     expect(active()).toBe(trigger);
   });
 
-  it("DropdownMenu: Tab out of the menu keeps focus inside the Dialog trap", () => {
+  it("DropdownMenu: Tab out of the menu keeps focus inside the Dialog trap", async () => {
     const onClose = vi.fn();
     const { getByText, getByRole } = render(<MenuInDialog onClose={onClose} />);
     const trigger = getByText("Actions");
@@ -563,7 +568,7 @@ describe("Nested overlays inside a Dialog — trap hands off and returns cleanly
     press("Tab");
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     expect(getByRole("dialog").contains(active())).toBe(true);
-    flush();
+    await flushAsync();
     expect(getByRole("dialog").contains(active())).toBe(true);
     expect(onClose).not.toHaveBeenCalled();
   });

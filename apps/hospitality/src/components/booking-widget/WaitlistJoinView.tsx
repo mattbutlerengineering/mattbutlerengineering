@@ -9,6 +9,7 @@ import {
 import { Button, Input, Alert, Text, Heading, Checkbox } from "@mattbutlerengineering/rialto";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { manageSlotAlertUrl } from "../../lib/host-brand.js";
+import { isValidGuestEmail } from "./guest-email.js";
 import { useTranslation } from "react-i18next";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { useNow } from "../../hooks/useNow.js";
@@ -62,8 +63,6 @@ const SLOT_ALERT_WINDOWS = [
 ] as const;
 
 type SlotAlertWindowLabelKey = (typeof SLOT_ALERT_WINDOWS)[number]["labelKey"];
-
-const SIMPLE_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function formatSlotAlertWindow(
   windowStartMin: number,
@@ -140,7 +139,7 @@ export function WaitlistJoinView({
     ? null
     : !hasAnyContact
       ? t("bookingWidget.slotAlert.contactRequired")
-      : trimmedEmail.length > 0 && !SIMPLE_EMAIL_RE.test(trimmedEmail)
+      : trimmedEmail.length > 0 && !isValidGuestEmail(trimmedEmail)
         ? t("bookingWidget.slotAlert.invalidEmail")
         : null;
   const alertPhoneError =
@@ -203,7 +202,7 @@ export function WaitlistJoinView({
         emailRef.current?.focus();
         return;
       }
-      if (cleanEmail && !SIMPLE_EMAIL_RE.test(cleanEmail)) {
+      if (cleanEmail && !isValidGuestEmail(cleanEmail)) {
         emailRef.current?.focus();
         return;
       }

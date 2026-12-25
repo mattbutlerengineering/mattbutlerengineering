@@ -445,7 +445,9 @@ describe("UpcomingHolidays", () => {
       expect(vi.mocked(props.onReopen).mock.calls[0]![0]).toBe("closure-1");
       expect(setDecision).not.toHaveBeenCalled();
 
-      vi.mocked(props.onReopen).mock.calls[0]![1]();
+      act(() => {
+        vi.mocked(props.onReopen).mock.calls[0]![1]();
+      });
       await waitFor(() => expect(setDecision).toHaveBeenCalledTimes(1));
       expect(saveConfig).not.toHaveBeenCalled();
     });

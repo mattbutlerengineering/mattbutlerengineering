@@ -2277,6 +2277,77 @@
         "taken": "Cette heure vient d'être prise. Voici les heures encore disponibles.",
         "failed": "Nous n'avons pas pu réserver cette heure. Veuillez réessayer."
       }
+    },
+    "assistant": {
+      "heading": "Connectez votre assistant IA",
+      "description": "Associez un assistant IA avec des limites de réservation strictes. Vous pouvez révoquer l’accès en un seul geste.",
+      "profileRequired": {
+        "title": "Profil client requis",
+        "body": "Cette réservation n’est pas encore liée à un profil client; les connexions d’assistant IA ne sont donc pas disponibles."
+      },
+      "form": {
+        "labelField": "Nom de la connexion",
+        "labelPlaceholder": "p. ex., Claude sur ordinateur",
+        "labelRequired": "Saisissez un nom pour cette connexion.",
+        "maxPartyLabel": "Nombre maximal de convives",
+        "partySizeInvalid": "Saisissez un nombre entier entre 1 et {{max}}.",
+        "maxDepositLabel": "Dépôt maximal ({{symbol}})",
+        "maxDepositHint": "Indiquez 0 pour bloquer les réservations exigeant un dépôt.",
+        "depositInvalid": "Saisissez un montant entre 0 et {{max}}.",
+        "expiryLabel": "Date d’expiration",
+        "expiryHint": "Laissez vide pour garder cette connexion active jusqu’à sa révocation.",
+        "expiryInvalid": "Choisissez une date entre demain et dans {{max}} jours.",
+        "shareDietaryLabel": "Partager les préférences alimentaires",
+        "shareDietaryHint": "Autorise votre assistant à transmettre vos restrictions alimentaires lors d’une réservation.",
+        "allowCancelLabel": "Autoriser les annulations",
+        "allowCancelHint": "Autorise votre assistant à annuler des réservations en votre nom.",
+        "submit": "Créer la connexion",
+        "creating": "Création en cours…"
+      },
+      "reveal": {
+        "warningTitle": "Enregistrez ce jeton maintenant",
+        "warningBody": "Votre jeton pour « {{label}} » ne sera plus affiché après avoir quitté ou fermé ce panneau.",
+        "tokenLabel": "Jeton d’accès",
+        "copyToken": "Copier le jeton",
+        "tokenCopied": "Jeton d’accès copié",
+        "configLabel": "Configuration MCP",
+        "configHint": "Collez ce JSON dans Claude, ChatGPT ou un autre client MCP.",
+        "copyConfig": "Copier la configuration MCP",
+        "configCopied": "Configuration MCP copiée",
+        "copyFailedTitle": "Échec de la copie",
+        "copyFailedBody": "Sélectionnez le texte du champ ci-dessus et copiez-le manuellement.",
+        "done": "Terminé"
+      },
+      "list": {
+        "heading": "Connexions actives",
+        "empty": "Aucun assistant IA n’est encore connecté.",
+        "revokedBadge": "Révoquée",
+        "prefix": "Préfixe : {{prefix}}",
+        "scopeParty_one": "Jusqu’à {{count}} convive",
+        "scopeParty_many": "Jusqu’à {{count}} convives",
+        "scopeParty_other": "Jusqu’à {{count}} convives",
+        "scopeDeposit": "Dépôt max. {{amount}}",
+        "scopeDietaryOn": "Préférences alimentaires partagées",
+        "scopeDietaryOff": "Préférences alimentaires masquées",
+        "scopeCancelOn": "Annulation autorisée",
+        "scopeCancelOff": "Annulation interdite",
+        "lastUsed": "Dernière utilisation {{date}}",
+        "neverUsed": "Jamais utilisé",
+        "expires": "Expire le {{date}}",
+        "neverExpires": "Aucune expiration",
+        "revoke": "Révoquer",
+        "revokeNamed": "Révoquer {{label}}",
+        "revokedStatus": "{{label}} a été révoqué."
+      },
+      "errors": {
+        "actionTitle": "Impossible de terminer l’action",
+        "loadTitle": "Impossible de charger les connexions",
+        "loadBody": "Veuillez réessayer pour afficher vos assistants IA connectés.",
+        "retry": "Réessayer",
+        "limitReached": "Vous avez atteint le nombre maximal de connexions actives. Révoquez-en une pour en créer une autre.",
+        "mintFailed": "Nous n’avons pas pu créer cette connexion. Veuillez réessayer.",
+        "revokeFailed": "Nous n’avons pas pu révoquer {{label}}. Veuillez réessayer."
+      }
     }
   },
   "partyInvite": {

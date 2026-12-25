@@ -123,6 +123,8 @@ describe("ChatPanel streaming announcements (#11999)", () => {
     expect(status).toHaveTextContent("Generating reply");
     expect(status).not.toHaveTextContent("Friday is");
     release();
+    await screen.findByText("Friday is fully booked.");
+    await within(status).findByText("Reply ready");
   });
 
   it("announces that the reply is ready, once, when streaming ends", async () => {

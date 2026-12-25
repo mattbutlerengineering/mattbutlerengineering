@@ -2,7 +2,7 @@
  * Unit tests for the Autocomplete component.
  */
 import { describe, it, expect, vi, beforeAll } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 import { Autocomplete } from "./Autocomplete";
@@ -221,7 +221,9 @@ describe("Autocomplete", () => {
   it("shows listbox when input is focused with existing value", async () => {
     render(<Autocomplete label="Fruit" options={options} value="App" onChange={vi.fn()} />);
     const input = screen.getByLabelText("Fruit");
-    input.focus();
+    act(() => {
+      input.focus();
+    });
     // onFocus triggers setIsOpen(true) when inputValue is truthy
     await waitFor(() => {
       expect(screen.getByRole("listbox")).toBeInTheDocument();

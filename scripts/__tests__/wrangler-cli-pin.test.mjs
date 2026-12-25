@@ -77,3 +77,16 @@ describe("wrangler pin version", () => {
     expect(minor).toBeGreaterThanOrEqual(163);
   });
 });
+
+describe("CLAUDE.md manual deploy command (#13757)", () => {
+  const claudeMd = readFileSync(resolve(ROOT, "CLAUDE.md"), "utf8");
+
+  it("pins the manual static-site deploy command to PINNED_VERSION", () => {
+    expect(claudeMd).toContain(`pnpm dlx wrangler@${PINNED_VERSION} deploy`);
+  });
+
+  it("contains no floating @latest or @3 wrangler pin", () => {
+    const floating = [...claudeMd.matchAll(/\bwrangler@(latest|3)\b/g)].map(([full]) => full);
+    expect(floating).toEqual([]);
+  });
+});

@@ -267,7 +267,9 @@ describe("GuestCard", () => {
 
     describe("in es-MX", () => {
       afterEach(async () => {
-        await localeRuntime.i18n.changeLanguage("en-US");
+        await act(async () => {
+          await localeRuntime.i18n.changeLanguage("en-US");
+        });
       });
 
       it("shows the localized label, not the raw slug, for a preset restriction", async () => {

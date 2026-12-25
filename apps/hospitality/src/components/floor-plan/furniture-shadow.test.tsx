@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, waitFor } from "@testing-library/react";
+import { render, waitFor, act, cleanup } from "@testing-library/react";
 import React from "react";
 import type { Table } from "@mbe/types";
 
@@ -125,13 +125,23 @@ function setTheme(theme: "light" | "dark"): void {
   else document.documentElement.removeAttribute("data-theme");
 }
 
+async function applyTheme(theme: "light" | "dark"): Promise<void> {
+  await act(async () => {
+    setTheme(theme);
+    await Promise.resolve();
+  });
+}
+
 describe("floor-plan contact shadows (#7845)", () => {
   beforeEach(() => {
     toSpy.mockClear();
     reducedMotion = false;
     setTheme("light");
   });
-  afterEach(() => setTheme("light"));
+  afterEach(() => {
+    cleanup();
+    setTheme("light");
+  });
 
   it("blurs the table's shadow node, not a hard offset copy", () => {
     render(<TableShape table={table} {...props} />);
@@ -167,7 +177,7 @@ describe("floor-plan contact shadows (#7845)", () => {
     render(<TableShape table={table} {...props} />);
     expect(shadowNode().getAttribute("data-shadow-color")).toBe(SHADOW_TONES.light);
 
-    setTheme("dark");
+    await applyTheme("dark");
 
     await waitFor(() => {
       expect(shadowNode().getAttribute("data-shadow-color")).toBe(SHADOW_TONES.dark);
@@ -240,6 +250,7 @@ describe("static furniture is cached per table (#7845)", () => {
     setTheme("light");
   });
   afterEach(() => {
+    cleanup();
     setTheme("light");
     vi.unstubAllGlobals();
   });
@@ -286,7 +297,7 @@ describe("static furniture is cached per table (#7845)", () => {
     });
     render(<TableShape table={table} {...props} />);
     flipped = true;
-    setTheme("dark");
+    await applyTheme("dark");
     await waitFor(() => expect(baked.length).toBeGreaterThan(0));
     // Every bake after the flip, not just the last, must see the new tones: SeatArt and
     // TableArt read the theme with useSyncExternalStore at render, from the already-flipped DOM.

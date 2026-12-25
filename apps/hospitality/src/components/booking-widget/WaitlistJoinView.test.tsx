@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
 import { GUEST_NAME_MAX_LENGTH, GUEST_PHONE_MAX_LENGTH } from "@mbe/types";
 import { WaitlistJoinView } from "./WaitlistJoinView.js";
@@ -310,7 +310,10 @@ describe("WaitlistJoinView", () => {
       expect(screen.getByText(/Joining.../i)).toBeDefined();
     });
 
-    resolveJoin({ position: 1, estimatedWaitMinutes: 15 });
+    await act(async () => {
+      resolveJoin({ position: 1, estimatedWaitMinutes: 15 });
+      await pendingJoin;
+    });
   });
 
   describe("future-date Notify Me slot alert flow (#12877)", () => {
@@ -448,6 +451,23 @@ describe("WaitlistJoinView", () => {
       fireEvent.click(screen.getByRole("button", { name: "Notify me if a table opens" }));
 
       expect(screen.getByTestId("input-error")).toBeDefined();
+      expect(mockApi.publicVenue.createSlotAlert).not.toHaveBeenCalled();
+    });
+
+    it("rejects a future-date alert email the server's guestEmail schema would also reject", () => {
+      // Valid-looking to a naive "has an @ and a dot" regex, but a doubled dot in the
+      // local part fails the server's z.email() check (#9996 class: the widget must
+      // reject exactly what the API rejects, not let the guest submit and then fail).
+      render(<WaitlistJoinView {...FUTURE_PROPS} />);
+      fireEvent.change(screen.getByTestId("input-name"), { target: { value: "Alex Rivera" } });
+      fireEvent.change(screen.getByTestId("input-email"), {
+        target: { value: "a..b@example.com" },
+      });
+      fireEvent.click(screen.getByRole("checkbox"));
+      fireEvent.click(screen.getByRole("button", { name: "Notify me if a table opens" }));
+
+      expect(screen.getByTestId("input-error")).toBeDefined();
+      expect(screen.getByTestId("input-email").getAttribute("aria-invalid")).toBe("true");
       expect(mockApi.publicVenue.createSlotAlert).not.toHaveBeenCalled();
     });
 

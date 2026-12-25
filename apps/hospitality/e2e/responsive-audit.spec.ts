@@ -277,6 +277,8 @@ const VISUAL_ROUTES: ReadonlyArray<readonly [RegExp, unknown]> = [
     /\/public\/v1\/reservations\/manage\/invite$/,
     { invited: true, confirmed: 2, declined: 1, partySize: 4 },
   ],
+  // ManageReservationPage's AI assistant card reads active guest agent tokens (#13695).
+  [/\/public\/manage\/[^/]+\/agent-tokens$/, []],
   // `/i/:token`. Not api-mocks' mockPublicInvite: that dates the invite on the runner's real day.
   [
     /\/public\/v1\/invites\/[^/?]+$/,

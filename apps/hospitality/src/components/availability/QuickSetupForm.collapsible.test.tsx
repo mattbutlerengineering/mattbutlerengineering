@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 vi.mock("../../hooks/useTables.js", () => ({
   useTables: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
 }));
@@ -190,7 +190,9 @@ describe("QuickSetupForm lines under edit", () => {
   it("keeps a line open and focused when its problem is fixed from inside it", () => {
     render(<Harness initial={weekWithUnnamedDinner()} collapsible live />);
     const name = screen.getByLabelText("Service name") as HTMLInputElement;
-    name.focus();
+    act(() => {
+      name.focus();
+    });
     fireEvent.change(name, { target: { value: "Dinner" } });
     expect(screen.getByLabelText("Service name")).toBe(name);
     expect(document.activeElement).toBe(name);
@@ -208,7 +210,9 @@ describe("QuickSetupForm lines under edit", () => {
   it("keeps rows mounted when the viewport crosses the phone width, and opens the focused one", () => {
     const { rerender } = render(<Harness initial={week()} />);
     const lunchName = screen.getAllByLabelText("Service name")[0] as HTMLInputElement;
-    lunchName.focus();
+    act(() => {
+      lunchName.focus();
+    });
 
     rerender(<Harness initial={week()} collapsible />);
     expect(screen.getAllByLabelText("Service name")).toHaveLength(1);

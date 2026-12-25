@@ -38,6 +38,11 @@ vi.mock("../hooks/usePublicApiClient.js", () => ({
       getManagedInviteSummary: () =>
         Promise.resolve({ invited: false, confirmed: 0, declined: 0, partySize: 2 }),
     },
+    guestAgentTokens: {
+      list: () => Promise.resolve([]),
+      mint: vi.fn(),
+      revoke: vi.fn(),
+    },
   }),
 }));
 vi.mock("../components/booking-widget/useBookingFlow.js", () => ({

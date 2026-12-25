@@ -107,7 +107,9 @@ describe("ChatHistory", () => {
     it("moves with Arrow Up and Down without wrapping past the ends", async () => {
       setup();
       const [first, second, third] = rowButtons();
-      first?.focus();
+      act(() => {
+        first?.focus();
+      });
       await userEvent.keyboard("{ArrowDown}");
       expect(second).toHaveFocus();
       expect(second).toHaveAttribute("tabindex", "0");
@@ -121,7 +123,9 @@ describe("ChatHistory", () => {
     it("jumps with Home and End", async () => {
       setup();
       const [first, , third] = rowButtons();
-      first?.focus();
+      act(() => {
+        first?.focus();
+      });
       await userEvent.keyboard("{End}");
       expect(third).toHaveFocus();
       await userEvent.keyboard("{Home}");
@@ -130,7 +134,9 @@ describe("ChatHistory", () => {
 
     it("opens the focused thread with Enter", async () => {
       const { onOpen } = setup();
-      rowButtons()[1]?.focus();
+      act(() => {
+        rowButtons()[1]?.focus();
+      });
       await userEvent.keyboard("{Enter}");
       expect(onOpen).toHaveBeenCalledWith("a");
     });
@@ -141,7 +147,9 @@ describe("ChatHistory", () => {
         const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
         setup();
         const [patio, move, pastry] = rowButtons();
-        patio?.focus();
+        act(() => {
+          patio?.focus();
+        });
         await user.keyboard("pas");
         expect(pastry).toHaveFocus();
         act(() => {
@@ -196,7 +204,9 @@ describe("ChatHistory", () => {
 
     it("starts the confirm with the Delete key and puts focus on Keep", async () => {
       const { onDelete } = setup();
-      rowButtons()[0]?.focus();
+      act(() => {
+        rowButtons()[0]?.focus();
+      });
       await userEvent.keyboard("{Delete}");
       expect(screen.getByText("Delete this chat?")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Keep" })).toHaveFocus();
@@ -205,7 +215,9 @@ describe("ChatHistory", () => {
 
     it("cancels the confirm with Escape", async () => {
       const { onDelete } = setup();
-      rowButtons()[0]?.focus();
+      act(() => {
+        rowButtons()[0]?.focus();
+      });
       await userEvent.keyboard("{Delete}{Escape}");
       expect(screen.queryByText("Delete this chat?")).not.toBeInTheDocument();
       expect(onDelete).not.toHaveBeenCalled();
@@ -214,7 +226,9 @@ describe("ChatHistory", () => {
 
     it("moves focus to the next thread after a confirmed delete", async () => {
       const { rerender, onDelete, onOpen, onNew } = setup();
-      rowButtons()[0]?.focus();
+      act(() => {
+        rowButtons()[0]?.focus();
+      });
       await userEvent.keyboard("{Delete}");
       await userEvent.click(screen.getByRole("button", { name: "Delete" }));
       rerender(

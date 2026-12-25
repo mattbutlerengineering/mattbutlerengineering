@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Table, WaitlistEntry } from "@mbe/types";
 import { SeatDialog } from "./SeatDialog.js";
@@ -115,7 +115,9 @@ describe("SeatDialog: text them first", () => {
     const send = screen.getByRole("button", { name: "Send text" });
     await userEvent.dblClick(send);
     expect(onTextFirst).toHaveBeenCalledTimes(1);
-    resolve(sent);
+    await act(async () => {
+      resolve(sent);
+    });
   });
 
   it("closes after a sent text", async () => {

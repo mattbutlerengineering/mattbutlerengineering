@@ -327,7 +327,7 @@ describe("dismiss focus", () => {
     expect(document.activeElement).not.toBe(document.body);
   });
 
-  it("skips chips that are already leaving and lands on the group when none remain", () => {
+  it("skips chips that are already leaving and lands on the group when none remain", async () => {
     const { container } = render(<CircuitGroup />);
     const group = groupOf(container);
     const names = ["Fiorano", "Monza", "Mugello"];
@@ -338,6 +338,9 @@ describe("dismiss focus", () => {
     }
     expect(group).toHaveFocus();
     expect(document.activeElement).not.toBe(document.body);
+    await waitFor(() =>
+      expect(screen.queryAllByRole("button", { name: /Remove / })).toHaveLength(0)
+    );
   });
 
   it("moves focus to the group when the last chip is dismissed", async () => {
@@ -423,7 +426,7 @@ describe("dismiss focus", () => {
     expect(onDismiss).toHaveBeenCalledTimes(3);
   });
 
-  it("leaves focus alone when a chip is dismissed from outside", () => {
+  it("leaves focus alone when a chip is dismissed from outside", async () => {
     render(
       <>
         <button type="button">Elsewhere</button>
@@ -434,6 +437,9 @@ describe("dismiss focus", () => {
     elsewhere.focus();
     fireEvent.click(screen.getByRole("button", { name: "Remove Fiorano" }));
     expect(elsewhere).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Remove Fiorano" })).not.toBeInTheDocument()
+    );
   });
 
   it("moves focus from an interactive chip's remove button to the next chip", async () => {
