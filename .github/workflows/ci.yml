@@ -938,6 +938,54 @@ jobs:
           # scripts/__tests__/ci-container-buildx-no-cleanup.test.mjs
           cleanup: false
 
+      # `build-service-images.sh` asks for the GitHub Actions layer cache
+      # (`--cache-from type=gha`), but the runner hands
+      # `ACTIONS_RUNTIME_TOKEN` and `ACTIONS_RESULTS_URL` only to JavaScript
+      # actions, never to a `run:` step. So BuildKit had no credential for the
+      # cache service: the import found nothing and the export was thrown away
+      # without a word, because `--cache-to` carries `ignore-error=true`.
+      # Measured on four `Container Checks` jobs across three branches
+      # (160096681439, 160090489293, 160088265378, 160083889391, 2026-12-25):
+      # ZERO `importing cache manifest` lines in every one, and exactly 20
+      # CACHED stages each -- the intra-run dedupe between the three builds on
+      # the shared BuildKit instance, not a restore. Every execution rebuilt
+      # all three images from source.
+      #
+      # Re-exporting the two variables gives the build step the credential the
+      # backend reads. `core.setSecret` masks the token first, so a later step
+      # cannot print it. Nothing is weakened: BuildKit keys each layer by the
+      # instruction and the files its COPY reads, so a changed source file
+      # invalidates that layer and every layer after it, and all three images
+      # are still built and still smoke-booted on every execution. Pinned by
+      # scripts/__tests__/ci-container-gha-cache-auth.test.mjs.
+      - name: Expose the Actions cache credentials to the build step
+        if: ${{ !cancelled() }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const token = process.env.ACTIONS_RUNTIME_TOKEN;
+            const url = process.env.ACTIONS_RESULTS_URL;
+            if (!token || !url) {
+              core.warning(
+                "ACTIONS_RUNTIME_TOKEN or ACTIONS_RESULTS_URL is missing; the gha layer cache stays a no-op",
+              );
+              return;
+            }
+            core.setSecret(token);
+            core.exportVariable("ACTIONS_RUNTIME_TOKEN", token);
+            core.exportVariable("ACTIONS_RESULTS_URL", url);
+            // BuildKit otherwise picks cache service v2 by sniffing
+            // `results-receiver.actions.githubusercontent.com` out of the URL,
+            // which it documents as best-effort. The runner hands this flag to
+            // actions only, so pass it on when it is there and let the
+            // heuristic stand in when it is not.
+            if (process.env.ACTIONS_CACHE_SERVICE_V2) {
+              core.exportVariable(
+                "ACTIONS_CACHE_SERVICE_V2",
+                process.env.ACTIONS_CACHE_SERVICE_V2,
+              );
+            }
+
       # The three builds are independent, but Actions steps cannot
       # overlap, so three build steps added up: 93 + 104 + 190 = 387s of a
       # 470s job, which made this job the wall-clock tail of `ci.yml` (every
