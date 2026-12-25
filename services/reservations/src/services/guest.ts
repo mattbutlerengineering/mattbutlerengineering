@@ -18,6 +18,9 @@ import { runLapsedGuestScan, type LapsedGuestScanDeps } from "./lapsed-guest-sca
 import { buildGuestUpdateData } from "./guest-identity.js";
 import { assessGuestReliability } from "./guest-reliability.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
+import type { GuestExportRecord } from "./guest-export.js";
+
+const EXPORT_BATCH_SIZE = 500;
 
 function mapPrismaGuest(guest: {
   id: string;
@@ -209,6 +212,49 @@ export const guestService = {
       data: guests.map((g) => mapPrismaGuest(g)),
       pagination: toPaginationMeta(page, limit, total),
     };
+  },
+
+  /**
+   * Keyset-paged read for the CSV export (#13704): one bounded batch at a time, so a large venue
+   * never loads whole into memory. Selects only the export columns (no ids, notes or tokens
+   * leave the database layer). Must be consumed inside the venue's RLS context.
+   */
+  async *exportBatches(
+    venueId: string,
+    batchSize = EXPORT_BATCH_SIZE
+  ): AsyncGenerator<GuestExportRecord[]> {
+    let cursor: string | undefined;
+    for (;;) {
+      const rows = await prisma.guest.findMany({
+        where: { venueId },
+        orderBy: { id: "asc" },
+        take: batchSize,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phone: true,
+          visitCount: true,
+          noShowCount: true,
+          lastVisit: true,
+          lifetimeSpend: true,
+          tags: true,
+          dietaryRestrictions: true,
+          communicationPreference: true,
+          unsubscribed: true,
+        },
+      });
+      if (rows.length === 0) return;
+      yield rows.map(({ id: _id, ...row }) => ({
+        ...row,
+        lifetimeSpend: row.lifetimeSpend?.toString() ?? null,
+        tags: row.tags as string[] | null,
+        dietaryRestrictions: row.dietaryRestrictions as string[] | null,
+      }));
+      if (rows.length < batchSize) return;
+      cursor = rows[rows.length - 1]?.id;
+    }
   },
 
   async getById(id: string): Promise<Guest | null> {
