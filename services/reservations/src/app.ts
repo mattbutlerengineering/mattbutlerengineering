@@ -63,6 +63,7 @@ import { stripeWebhookRoutes, setStripeWebhookLogger } from "./routes/stripe-web
 import { waitlistRoutes } from "./routes/waitlist.js";
 import { timeWaitlistRoutes } from "./routes/time-waitlist.js";
 import { publicUnsubscribeRoutes } from "./routes/public-unsubscribe.js";
+import { publicFeedbackRoutes } from "./routes/public-feedback.js";
 import { briefingRoutes } from "./routes/briefing.js";
 import { bookingMetricsRoutes } from "./routes/booking-metrics.js";
 import { reservationEventRoutes } from "./routes/reservation-events.js";
@@ -77,7 +78,10 @@ import { createDefaultSlotAlertService } from "./services/slot-alert-backfill.js
 import { runWithVenueContext } from "./services/venue-context-store.js";
 import { JOB_TYPES } from "./jobs/job-types.js";
 import { JobQueueUnavailableError } from "./services/notifier-runtime.js";
-import { createDefaultPostVisitNotifier } from "./services/post-visit-notifier.js";
+import {
+  createDefaultPostVisitNotifier,
+  resolvePostVisitDelayMs,
+} from "./services/post-visit-notifier.js";
 import { createNotifierRuntime } from "./services/notifier-runtime.js";
 import { createLapsedGuestMonitor, getAllVenueIds } from "./services/lapsed-guest-cron.js";
 import { createClosureOutcomeSweeper } from "./services/closure-outcome-sweeper.js";
@@ -526,11 +530,13 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     return result;
   };
 
+  const postVisitNotifier = createDefaultPostVisitNotifier(notificationPort);
+
   const transitions = createReservationTransitions({
     ports: {
       messaging: createDispatcherMessaging({
         dispatcher: notificationPort,
-        postVisitNotifier: createDefaultPostVisitNotifier(notificationPort),
+        postVisitNotifier,
         getVenue: (venueId) => baseServices.venueService.getById(venueId),
         logger: fastify.log,
       }),
@@ -541,6 +547,10 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     reservationService: baseServices.reservationService,
     deposits: baseServices.depositService,
     logger: fastify.log,
+    getPostVisitDelayMs: async (venueId) => {
+      const venue = await baseServices.venueService.getById(venueId);
+      return resolvePostVisitDelayMs(venue?.settings);
+    },
     onSlotFreed: ({ venueId, serviceDate, startTime }) =>
       runWithVenueContext(venueId, async () => {
         await baseServices.timeWaitlistService.onInstantFreed(
@@ -737,6 +747,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   await fastify.register(publicProposalRoutes);
   await fastify.register(modifyReservationRoutes);
   await fastify.register(publicUnsubscribeRoutes);
+  await fastify.register(publicFeedbackRoutes);
 
   // Deposit routes
   await fastify.register(depositRoutes, { prefix: "/api/v1/deposits" });
@@ -766,6 +777,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
       getReservation: (id) => services.reservationService.getById(id),
       getVenue: (id) => services.venueService.getById(id),
       dispatcher: notificationPort,
+      postVisitNotifier,
       generateManageToken,
       closureNotice: createClosureNoticeDeps({
         dispatcher: notificationPort,

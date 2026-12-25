@@ -328,4 +328,58 @@ describe("reservation transitions — verbs", () => {
     expect(key2).toContain(shrunk1.endTime);
     expect(key2).toContain(shrunk2.endTime);
   });
+
+  it("resolves postVisitDelayMs only on COMPLETED and falls back to default when lookup fails (#13682)", async () => {
+    const getPostVisitDelayMs = vi
+      .fn()
+      .mockResolvedValueOnce(6 * 60 * 60 * 1000)
+      .mockRejectedValueOnce(new Error("venue read failed"));
+    const logger = { error: vi.fn() };
+    const messaging = createInMemoryMessaging();
+    const jobs = createInMemoryJobs();
+    const events = createInMemoryEvents();
+    const reservationService = {
+      update: vi.fn(),
+      updateWithConflictCheck: vi.fn(),
+      createWalkIn: vi.fn(),
+      createWithConflictCheck: vi.fn(),
+    };
+    const transitions = createReservationTransitions({
+      ports: { messaging, jobs, events },
+      policy: async () => ({ outbound: "live" }),
+      reservationService,
+      deposits,
+      logger,
+      now: () => NOW,
+      getPostVisitDelayMs,
+    });
+
+    const completed = { ...reservation, status: "COMPLETED" } as Reservation;
+    reservationService.updateWithConflictCheck
+      .mockResolvedValueOnce({ success: true, reservation: completed })
+      .mockResolvedValueOnce({ success: true, reservation: completed });
+
+    await transitions.updateByStaff(reservation, { status: "COMPLETED" });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(getPostVisitDelayMs).toHaveBeenCalledWith("venue-1");
+    expect(jobs.jobs.get("post-visit_res-1")).toEqual({
+      jobType: "post-visit-feedback",
+      delayMs: 6 * 60 * 60 * 1000,
+      payload: { reservationId: "res-1", venueId: "venue-1" },
+    });
+
+    await transitions.updateByStaff(reservation, { status: "COMPLETED" });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ venueId: "venue-1", reservationId: "res-1" }),
+      "Post-visit delay lookup failed; using default delay"
+    );
+    expect(jobs.jobs.get("post-visit_res-1")).toEqual({
+      jobType: "post-visit-feedback",
+      delayMs: 3 * 60 * 60 * 1000,
+      payload: { reservationId: "res-1", venueId: "venue-1" },
+    });
+  });
 });

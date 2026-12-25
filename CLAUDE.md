@@ -74,7 +74,7 @@ GH Actions runs on this account (verify with `gh run list --limit 5`). To ship w
 
 ## MCP Servers & Observability
 
-- **Langfuse, Semgrep, Playwright:** [docs/claude-reference/mcp-and-observability.md](./docs/claude-reference/mcp-and-observability.md).
+- **Langfuse, Sentry, Semgrep, Playwright:** [docs/claude-reference/mcp-and-observability.md](./docs/claude-reference/mcp-and-observability.md).
 - **Stripe:** from the user-level `stripe` plugin. Test-mode keys only (`sk_test_…`, prefer read-only RAKs); **never** `sk_live_…`.
 
 ## Session Learning
