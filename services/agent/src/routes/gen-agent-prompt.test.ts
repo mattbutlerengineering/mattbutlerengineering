@@ -106,6 +106,17 @@ describe("buildAgentSystemPrompt", () => {
     expect(prompt).toMatch(/plain words/i);
   });
 
+  it("routes table status updates to update_table_status and resolves 'any' matching table without ask_choice (#13713)", () => {
+    // Daily chat probe #13713: "Update any available table's status to occupied right now."
+    // must propose update_table_status for confirmation instead of opening walkIn or calling ask_choice.
+    const staticPrompt = buildStaticAgentPrompt({ catalogPrompt: "CATALOG" });
+
+    expect(staticPrompt).toMatch(/update_table_status/);
+    expect(staticPrompt).toMatch(/not offer_form/i);
+    expect(staticPrompt).toMatch(/for "any" table.*get_table_status.*pick one/i);
+    expect(staticPrompt).toMatch(/instead of ask_choice/i);
+  });
+
   it("points staff at the Confirm button, never at typing yes", () => {
     // Live run 2026-10-24: the model said "Reply yes to confirm", but typing a
     // message while a confirm is pending cancels it in the chat UI.
