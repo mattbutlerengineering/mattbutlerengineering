@@ -277,6 +277,11 @@ export function ChatPanelPage() {
               value:
                 "Dictation previews live interim transcript words beside the composer before finalizing into the input. Read tools display shape-matched Skeleton cards via toolSkeleton while results stream in.",
             },
+            {
+              label: "Docked sidecar & presence",
+              value:
+                'Pass mode="docked" for a non-modal role="complementary" workspace panel at >= 1024px (automatic modal fallback below 1024px), onExpand to pop into a full view, and onAgentStateChange to surface background status and approval counts. Scrolled-up readers get a floating "New reply" or "Waiting for approval" pill above the composer.',
+            },
           ]}
         />
       </Section>

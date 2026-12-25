@@ -19,6 +19,18 @@
   border: 1px solid var(--rialto-border);
 }
 
+.docked {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  flex-shrink: 0;
+  height: 100%;
+  border-block: 0;
+  border-inline-end: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
 :global([data-theme="dark"]) .panel {
   background: var(--rialto-surface-elevated);
 }

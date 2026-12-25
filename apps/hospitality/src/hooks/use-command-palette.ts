@@ -45,6 +45,8 @@ function buildNavItems(
   sections: readonly NavSection[],
   runAction: (action: NavAction) => void
 ): CommandItem[] {
+  const modKey =
+    typeof navigator !== "undefined" && navigator.platform?.includes("Mac") ? "\u2318" : "Ctrl";
   return sections.flatMap((section) => {
     const group = sectionGroupName(section);
     return section.items.map((item) => ({
@@ -52,6 +54,7 @@ function buildNavItems(
       label: item.label,
       group,
       icon: iconFor(item.id, item.resource),
+      ...(item.id === "chat" ? { shortcut: [modKey, "J"] } : {}),
       onSelect: () => runAction(item.action),
     }));
   });

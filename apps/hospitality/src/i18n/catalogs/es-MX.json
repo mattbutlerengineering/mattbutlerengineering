@@ -2706,6 +2706,16 @@
       "expired": "Ya pasó el tiempo para deshacer este cambio.",
       "alreadyUndone": "Ese cambio ya se deshizo.",
       "notUndoable": "Este cambio no se puede deshacer desde el chat."
+    },
+    "presence": {
+      "working": "El agente está trabajando",
+      "pendingApproval_one": "{{count}} aprobación pendiente",
+      "pendingApproval_other": "{{count}} aprobaciones pendientes",
+      "open": "Abrir chat",
+      "openPending_one": "Abrir chat ({{count}} aprobación pendiente)",
+      "openPending_other": "Abrir chat ({{count}} aprobaciones pendientes)",
+      "error": "El agente necesita atención",
+      "unread": "Nueva respuesta del chat"
     }
   },
   "availabilitySpecial": {
@@ -5068,7 +5078,13 @@
       "indicatorRegion": "Aviso antes del servicio",
       "indicatorBadge_one": "Antes del servicio · {{count}}",
       "indicatorBadge_many": "Antes del servicio · {{count}}",
-      "indicatorBadge_other": "Antes del servicio · {{count}}"
+      "indicatorBadge_other": "Antes del servicio · {{count}}",
+      "askAgent": "Preguntar al agente",
+      "askAgentPrompt": {
+        "overbooking": "Estamos {{count}} cubiertos por encima del límite antes del servicio. ¿Qué debemos ajustar?",
+        "vip_arrivals": "Tenemos {{count}} llegadas VIP antes del servicio. Ayúdame a preparar mesas y notas.",
+        "eighty_sixed_items": "Tenemos {{count}} platillos agotados antes del servicio. Resume lo que debe saber el equipo."
+      }
     },
     "guest": "Invitado",
     "covers_one": "{{count}} cubierto",

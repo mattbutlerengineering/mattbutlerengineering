@@ -10,9 +10,10 @@ import {
   ChatPanel,
   Kbd,
   Button,
+  StatusLED,
   Text,
 } from "@mattbutlerengineering/rialto";
-import type { BreadcrumbItem } from "@mattbutlerengineering/rialto";
+import type { BreadcrumbItem, ChatAgentState } from "@mattbutlerengineering/rialto";
 import { registry } from "@mbe/rialto-catalog";
 import {
   HOSPITALITY_DOMAIN_CONTEXT,
@@ -31,6 +32,7 @@ import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
 import { useChatFeedback } from "../hooks/useChatFeedback.js";
 import { useChatUndo } from "../hooks/useChatUndo.js";
 import { useChatHandoffPanel } from "../hooks/useChatHandoff.js";
+import { useChatLaunchListener, type ChatLaunchRequest } from "../hooks/useChatLaunch.js";
 import { FloorPlanProposalProvider, useFloorPlanProposal } from "../hooks/useFloorPlanProposal.js";
 import { getSessionLapseCopy } from "../constants/session-lapse-copy.js";
 import { useCommandPalette } from "../hooks/use-command-palette.js";
@@ -146,6 +148,49 @@ function pageLabelFor(t: TFunction, segments: string[]): string {
 /** The search-hint key cap; a key name, not translatable text. */
 const SEARCH_KEY = "K";
 
+const CHAT_OPEN_STORAGE_KEY = "hospitality-chat-open";
+const DOCKED_MEDIA_QUERY = "(min-width: 1024px)";
+const IDLE_CHAT_AGENT_STATE: ChatAgentState = {
+  status: "idle",
+  pendingCount: 0,
+  hasUnread: false,
+};
+
+function readChatOpenPreference(): boolean {
+  try {
+    return window.localStorage.getItem(CHAT_OPEN_STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function writeChatOpenPreference(open: boolean): boolean {
+  try {
+    window.localStorage.setItem(CHAT_OPEN_STORAGE_KEY, String(open));
+    return true;
+  } catch {
+    // Storage may be unavailable (e.g. private browsing restrictions).
+    return false;
+  }
+}
+
+function readIsDockedViewport(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return true;
+  return window.matchMedia(DOCKED_MEDIA_QUERY).matches;
+}
+
+function useIsDockedViewport(): boolean {
+  const [isDocked, setIsDocked] = useState(readIsDockedViewport);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia(DOCKED_MEDIA_QUERY);
+    const onChange = () => setIsDocked(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  return isDocked;
+}
+
 /** Intermediate path segments with no route of their own (e.g. "/help" only
  * exists as a parent of "/help/availability"), so their crumb must not link
  * anywhere (#12429). */
@@ -231,16 +276,26 @@ function DashboardLayoutInner() {
   useSSESync();
   useArrivalAlerts();
 
-  const [chatOpen, setChatOpen] = useState(false);
+  const isDockedViewport = useIsDockedViewport();
+  const [chatOpen, setChatOpen] = useState(() =>
+    readIsDockedViewport() ? readChatOpenPreference() : false
+  );
   const [chatIncognito, setChatIncognito] = useState(false);
-  const [chatMounted, setChatMounted] = useState(false);
+  const [chatMounted, setChatMounted] = useState(() =>
+    readIsDockedViewport() ? readChatOpenPreference() : false
+  );
+  const [chatAgentState, setChatAgentState] = useState<ChatAgentState>(IDLE_CHAT_AGENT_STATE);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const setChatOpenPersisted = useCallback((next: boolean) => {
+    setChatOpen(next);
+    writeChatOpenPreference(next);
+  }, []);
   const handleOpenChatSettings = useCallback(
     (hash: "#chat-autonomy" | "#chat-memory") => {
-      setChatOpen(false);
+      setChatOpenPersisted(false);
       navigate(`/settings${hash}`);
     },
-    [navigate]
+    [navigate, setChatOpenPersisted]
   );
   const chatAgentScope = useMemo(
     () => ({
@@ -258,6 +313,39 @@ function DashboardLayoutInner() {
   const showRefreshBanner = refreshError !== null && refreshError !== dismissedRefreshError;
 
   const path = location.pathname.replace(/^\/hospitality/, "");
+  const [chatLaunchEntry, setChatLaunchEntry] = useState<{
+    request: ChatLaunchRequest;
+    path: string;
+    baseContextLabel: string | undefined;
+  } | null>(null);
+  const handleChatLaunch = useCallback(
+    (request: ChatLaunchRequest) => {
+      setChatLaunchEntry({ request, path, baseContextLabel: chatContextLabel });
+      setChatMounted(true);
+      setChatOpenPersisted(true);
+    },
+    [path, chatContextLabel, setChatOpenPersisted]
+  );
+  useChatLaunchListener(handleChatLaunch);
+  const activeChatLaunch =
+    chatLaunchEntry !== null &&
+    chatLaunchEntry.path === path &&
+    chatLaunchEntry.baseContextLabel === chatContextLabel
+      ? chatLaunchEntry.request
+      : null;
+  const effectiveChatContextLabel = activeChatLaunch?.contextLabel ?? chatContextLabel;
+  const effectiveChatScreenContext = useMemo(
+    () =>
+      activeChatLaunch?.nudge
+        ? { ...chatScreenContext, nudge: activeChatLaunch.nudge }
+        : chatScreenContext,
+    [activeChatLaunch, chatScreenContext]
+  );
+  const chatDraftSeed = useMemo(
+    () =>
+      activeChatLaunch ? { id: activeChatLaunch.id, text: activeChatLaunch.prompt } : undefined,
+    [activeChatLaunch]
+  );
 
   // Per-route document title (#4973): every dashboard route previously
   // inherited the static "Dashboard - Matt Butler Engineering" title, so tab
@@ -362,17 +450,34 @@ function DashboardLayoutInner() {
 
   const toggleChat = useCallback(() => {
     setChatMounted(true);
-    setChatOpen((prev) => !prev);
+    setChatOpen((prev) => {
+      const next = !prev;
+      writeChatOpenPreference(next);
+      return next;
+    });
   }, []);
+
+  // Global Cmd+J / Ctrl+J chat sidecar toggle (mirrors Cmd+K guardrails).
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.repeat && e.key.toLowerCase() === "j") {
+        if (path === "/chat") return;
+        e.preventDefault();
+        toggleChat();
+      }
+    };
+    document.addEventListener("keydown", handler);
+    return () => document.removeEventListener("keydown", handler);
+  }, [path, toggleChat]);
 
   const { setChatOpener } = useFloorPlanProposal();
   useEffect(
     () =>
       setChatOpener(() => {
         setChatMounted(true);
-        setChatOpen(true);
+        setChatOpenPersisted(true);
       }),
-    [setChatOpener]
+    [setChatOpener, setChatOpenPersisted]
   );
 
   // One resolver for every surface (sidebar, command palette) — no sentinel paths to intercept.
@@ -541,6 +646,7 @@ function DashboardLayoutInner() {
                 onAction={runAction}
                 isMobileOpen={isMobileMenuOpen}
                 onMobileClose={handleMobileClose}
+                chatAgentState={chatAgentState}
                 headerSlot={<VenueSwitcher onNavigate={navigate} />}
                 footerSlot={
                   <>
@@ -590,6 +696,46 @@ function DashboardLayoutInner() {
                 <Breadcrumb items={breadcrumbs} />
                 <SystemHealthBadge />
                 <OnlinePausedPill />
+                {/* 1-tap chat trigger on narrow viewports (< 768px) with 44px+ touch floor. */}
+                <Button
+                  type="button"
+                  className={styles.mobileChatTrigger}
+                  onClick={toggleChat}
+                  aria-expanded={chatOpen}
+                  aria-label={
+                    chatAgentState.pendingCount > 0
+                      ? t("chat.presence.openPending", { count: chatAgentState.pendingCount })
+                      : t("chat.presence.open")
+                  }
+                  data-testid="mobile-chat-trigger"
+                >
+                  <ResourceChip resource="chat" size={20} />
+                  {(chatAgentState.status === "working" || chatAgentState.status === "error") && (
+                    <Text as="span" className={styles.mobileChatLed}>
+                      <StatusLED
+                        variant={chatAgentState.status === "error" ? "danger" : "accent"}
+                        size="xs"
+                        pulse={chatAgentState.status === "working"}
+                      />
+                    </Text>
+                  )}
+                  {chatAgentState.pendingCount > 0 && (
+                    <Text
+                      as="span"
+                      className={styles.mobileChatBadge}
+                      data-testid="mobile-chat-badge"
+                    >
+                      {chatAgentState.pendingCount}
+                    </Text>
+                  )}
+                  {chatAgentState.status === "idle" &&
+                    chatAgentState.pendingCount === 0 &&
+                    chatAgentState.hasUnread && (
+                      <Text as="span" className={styles.mobileChatLed}>
+                        <StatusLED variant="accent" size="xs" />
+                      </Text>
+                    )}
+                </Button>
                 {/* In the bar rather than floating, so it never sits over the page (visible < 768px). */}
                 <Button
                   className={styles.mobileSidebarToggle}
@@ -612,59 +758,72 @@ function DashboardLayoutInner() {
                 </PageIdentityScope>
               </ErrorBoundary>
             </main>
-          </div>
 
-          {chatMounted && (
-            <div data-chat-wrapper="" style={{ zIndex: "var(--rialto-z-overlay)" }}>
-              <ChatPanel
-                key={`${chatIncognito ? `${chatStorageKey}:incognito` : chatStorageKey}:${chatSessionRevision}`}
-                storageKey={chatStorageKey}
-                drawerResize={{
-                  storageKey: "hospitality-chat-width",
-                  label: t("layout.resizeChat"),
-                }}
-                remote={chatRemote}
-                open={chatOpen}
-                onClose={() => setChatOpen(false)}
-                api="/api/gen/agent"
-                stream={chatStream}
-                domainContext={HOSPITALITY_DOMAIN_CONTEXT}
-                getAccessToken={getAccessToken}
-                registry={registry}
-                requestContext={chatBaseContext}
-                contextLabel={chatContextLabel}
-                screenContext={chatScreenContext}
-                suggestions={chatSuggestions}
-                describeAction={describeChatAction}
-                describeDenial={describeChatDenial}
-                describeTool={describeChatTool}
-                toolSkeleton={hospitalityToolSkeleton}
-                onHighlightRecord={setChatHighlight}
-                resolveRecordRef={resolveChatRecordRef}
-                onFeedback={sendChatFeedback}
-                onUndo={onChatUndo}
-                resourceIcon={chatResourceIcon}
-                headerIcon={<ResourceChip resource="chat" size={24} />}
-                headerTitle={t("chat.title")}
-                welcome={{
-                  title: t("chat.welcome.title"),
-                  description: t("chat.welcome.description"),
-                }}
-                history={chatHistory}
-                agentScope={chatAgentScope}
-                onNavigate={onChatNavigate}
-                voiceInput
-                handoffDraft={chatHandoffDraft}
-                onHandoff={onChatHandoff}
-                incognito={chatIncognito}
-                onIncognitoChange={setChatIncognito}
-                onManageMemory={() => {
-                  setChatOpen(false);
-                  navigate("/settings#chat-memory");
-                }}
-              />
-            </div>
-          )}
+            {chatMounted && path !== "/chat" && (
+              <div
+                data-chat-wrapper=""
+                className={isDockedViewport && chatOpen ? styles.dockedChatWrapper : undefined}
+                style={
+                  isDockedViewport && chatOpen ? undefined : { zIndex: "var(--rialto-z-overlay)" }
+                }
+              >
+                <ChatPanel
+                  key={`${chatIncognito ? `${chatStorageKey}:incognito` : chatStorageKey}:${chatSessionRevision}`}
+                  storageKey={chatStorageKey}
+                  drawerResize={{
+                    storageKey: "hospitality-chat-width",
+                    label: t("layout.resizeChat"),
+                  }}
+                  mode={isDockedViewport ? "docked" : "modal"}
+                  onExpand={() => {
+                    setChatOpenPersisted(false);
+                    navigate("/chat");
+                  }}
+                  onAgentStateChange={setChatAgentState}
+                  draftSeed={chatDraftSeed}
+                  remote={chatRemote}
+                  open={chatOpen}
+                  onClose={() => setChatOpenPersisted(false)}
+                  api="/api/gen/agent"
+                  stream={chatStream}
+                  domainContext={HOSPITALITY_DOMAIN_CONTEXT}
+                  getAccessToken={getAccessToken}
+                  registry={registry}
+                  requestContext={chatBaseContext}
+                  contextLabel={effectiveChatContextLabel}
+                  screenContext={effectiveChatScreenContext}
+                  suggestions={chatSuggestions}
+                  describeAction={describeChatAction}
+                  describeDenial={describeChatDenial}
+                  describeTool={describeChatTool}
+                  toolSkeleton={hospitalityToolSkeleton}
+                  onHighlightRecord={setChatHighlight}
+                  resolveRecordRef={resolveChatRecordRef}
+                  onFeedback={sendChatFeedback}
+                  onUndo={onChatUndo}
+                  resourceIcon={chatResourceIcon}
+                  headerIcon={<ResourceChip resource="chat" size={24} />}
+                  headerTitle={t("chat.title")}
+                  welcome={{
+                    title: t("chat.welcome.title"),
+                    description: t("chat.welcome.description"),
+                  }}
+                  history={chatHistory}
+                  agentScope={chatAgentScope}
+                  onNavigate={onChatNavigate}
+                  voiceInput
+                  handoffDraft={chatHandoffDraft}
+                  onHandoff={onChatHandoff}
+                  incognito={chatIncognito}
+                  onIncognitoChange={setChatIncognito}
+                  onManageMemory={() => {
+                    setChatOpenPersisted(false);
+                    navigate("/settings#chat-memory");
+                  }}
+                />
+              </div>
+            )}
+          </div>
         </div>
       </SubnavSlotContext.Provider>
     </RecordCrumbContext.Provider>
