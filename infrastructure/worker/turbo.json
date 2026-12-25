@@ -1,0 +1,17 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "//": "Several of this package's own vitest files read files OUTSIDE infrastructure/worker/** to cross-check the worker's route matcher against the apps it fronts: hospitality-routes.test.js reads apps/hospitality/src/main.tsx, gen-routes.test.js reads apps/gen/src/routes.tsx, marketing-routes.test.js and rialto-routes.test.js read apps/marketing/public/sitemap.xml, marketing-routes.test.js also reads apps/marketing/src/utils/route-meta-data.ts, and workerd-smoke.test.js reads .github/workflows/pulumi-up.yml. Root turbo.json's test task inputs ($TURBO_DEFAULT$) hash only this package's own tree, so a route added to one of those files alone left this task's hash byte-identical and a cached run could silently serve a stale green on a real route-matcher drift (#13744, caught by #13743). Pinned by turbo-task-inputs.test.js, which mutates each watched file and asserts the dry-run hash moves.",
+  "tasks": {
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/hospitality/src/main.tsx",
+        "$TURBO_ROOT$/apps/gen/src/routes.tsx",
+        "$TURBO_ROOT$/apps/marketing/public/sitemap.xml",
+        "$TURBO_ROOT$/apps/marketing/src/utils/route-meta-data.ts",
+        "$TURBO_ROOT$/.github/workflows/pulumi-up.yml"
+      ]
+    }
+  }
+}
