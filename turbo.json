@@ -4,15 +4,7 @@
   "remoteCache": {
     "enabled": true
   },
-  "globalDependencies": [
-    "eslint.config.js",
-    "packages/config/**",
-    "!packages/config/coverage/**",
-    "!packages/config/.turbo/**",
-    "!packages/config/test-results/**",
-    "!packages/config/**/*.md",
-    "patches/**"
-  ],
+  "globalDependencies": ["patches/**"],
   "globalPassThroughEnv": [
     "CI",
     "NODE_ENV",
@@ -21,7 +13,6 @@
     "AUTH_AUDIENCE",
     "ANTHROPIC_API_KEY"
   ],
-  "globalEnv": ["TURBO_TOKEN", "TURBO_TEAM"],
   "tasks": {
     "build-storybook": {
       "dependsOn": ["^build"],
@@ -39,10 +30,11 @@
         "package.json",
         "tsconfig*.json",
         "vite.config*.ts",
-        "prisma/schema.prisma"
+        "prisma/schema.prisma",
+        "$TURBO_ROOT$/packages/config/typescript/*.json"
       ],
-      "outputs": ["dist/**", "generated/**", ".next/**", "!.next/cache/**"],
-      "env": ["VITE_*", "PUBLIC_*"],
+      "outputs": ["dist/**", "generated/**"],
+      "env": ["VITE_*"],
       "passThroughEnv": ["SENTRY_AUTH_TOKEN", "SENTRY_ORG", "SENTRY_PROJECT"]
     },
     "dev": {
@@ -57,6 +49,8 @@
         "package.json",
         "eslint.config.js",
         "$TURBO_ROOT$/eslint.config.js",
+        "$TURBO_ROOT$/packages/config/eslint/*.js",
+        "$TURBO_ROOT$/packages/config/eslint/*.d.ts",
         "tsconfig*.json"
       ],
       "outputs": []
@@ -71,32 +65,54 @@
         "*.ts",
         "package.json",
         "tsconfig*.json",
-        "$TURBO_ROOT$/packages/config/typescript/**",
+        "$TURBO_ROOT$/packages/config/typescript/*.json",
         "$TURBO_ROOT$/scripts/run-typecheck.mjs"
       ],
       "outputs": []
     },
     "test": {
       "dependsOn": ["^build", "db:generate"],
-      "inputs": ["$TURBO_DEFAULT$", "!e2e/screenshots/**"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!e2e/screenshots/**",
+        "!**/*.md",
+        "$TURBO_ROOT$/packages/config/vitest/*.js",
+        "$TURBO_ROOT$/packages/config/vitest/*.d.ts"
+      ],
+      "outputs": ["test-results/**"]
     },
     "test:coverage": {
-      "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "!e2e/screenshots/**"],
-      "outputs": ["coverage/**"],
-      "passThroughEnv": ["DATABASE_URL"]
+      "dependsOn": ["^build", "db:generate"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!e2e/screenshots/**",
+        "!**/*.md",
+        "$TURBO_ROOT$/packages/config/vitest/*.js",
+        "$TURBO_ROOT$/packages/config/vitest/*.d.ts"
+      ],
+      "outputs": ["coverage/**", "test-results/**"]
     },
     "test:coverage:shard1": {
-      "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "!e2e/screenshots/**"],
-      "outputs": ["coverage/**"],
-      "passThroughEnv": ["DATABASE_URL"]
+      "dependsOn": ["^build", "db:generate"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!e2e/screenshots/**",
+        "!**/*.md",
+        "$TURBO_ROOT$/packages/config/vitest/*.js",
+        "$TURBO_ROOT$/packages/config/vitest/*.d.ts"
+      ],
+      "outputs": ["coverage/**", "test-results/**"]
     },
     "test:coverage:shard2": {
-      "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "!e2e/screenshots/**"],
-      "outputs": ["coverage/**"],
-      "passThroughEnv": ["DATABASE_URL"]
+      "dependsOn": ["^build", "db:generate"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!e2e/screenshots/**",
+        "!**/*.md",
+        "$TURBO_ROOT$/packages/config/vitest/*.js",
+        "$TURBO_ROOT$/packages/config/vitest/*.d.ts"
+      ],
+      "outputs": ["coverage/**", "test-results/**"]
     },
     "size": {
       "dependsOn": ["build"],
@@ -108,15 +124,16 @@
       "inputs": ["dist/**", "package.json", "scripts/**"],
       "outputs": []
     },
-    "clean": {
-      "cache": false
-    },
     "test:visual": {
       "cache": false,
       "dependsOn": ["build"]
     },
     "db:generate": {
-      "inputs": ["prisma/schema.prisma"],
+      "inputs": [
+        "prisma/schema.prisma",
+        "prisma.config.ts",
+        "$TURBO_ROOT$/packages/database/src/prisma-config.ts"
+      ],
       "outputs": ["src/generated/**"]
     },
     "db:migrate": {
