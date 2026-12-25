@@ -48,6 +48,15 @@ describe("findUndocumentedHooks", () => {
     expect(findings).toEqual([]);
   });
 
+  it("flags a hook named in plain prose between two separate code spans", () => {
+    const findings = findUndocumentedHooks({
+      scripts: ["new-hook.sh"],
+      docsContent: "`foo` new-hook.sh `bar`",
+      baseline: [],
+    });
+    expect(findings).toEqual(["new-hook.sh"]);
+  });
+
   it("does not flag a baselined hook even when undocumented", () => {
     const findings = findUndocumentedHooks({
       scripts: ["hook-input.mjs"],
