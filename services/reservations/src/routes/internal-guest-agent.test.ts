@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import type { GuestAgentToken } from "@mbe/types";
 import { buildApp } from "../app.js";
@@ -865,6 +865,92 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
       expect(res.json().code).toBe("DEPOSIT_EXCEEDED");
       expect(depositService.findGuestSavedPaymentMethod).not.toHaveBeenCalled();
       expect(payments.chargeOffSession).not.toHaveBeenCalled();
+    });
+  });
+
+  // #13792: the guest record is the contact an agent booking uses.
+  describe("required contact at confirm", () => {
+    const confirm = () =>
+      post("/holds/confirm", {
+        holdId: "hold_1",
+        sessionId: "sess_1",
+        confirmNonce: "nonce_contact",
+      });
+    const savedCard = { customerId: "cus_1", paymentMethodId: "pm_1" };
+
+    beforeEach(() => {
+      vi.mocked(venueService.getById).mockResolvedValue({
+        settings: { requireEmail: true, requirePhone: true },
+      } as never);
+      vi.mocked(guestService.getById).mockResolvedValue({ ...baseGuest, phone: null } as never);
+      vi.mocked(holdService.getById).mockResolvedValue(baseHold as never);
+      vi.mocked(depositService.getByHoldId).mockResolvedValue(null);
+    });
+
+    afterEach(() => {
+      vi.mocked(venueService.getById).mockReset();
+      depositService.findGuestSavedPaymentMethod.mockReset();
+    });
+
+    const expectContactRefusal = (res: Awaited<ReturnType<typeof confirm>>) => {
+      expect(res.statusCode).toBe(400);
+      expect(res.json().code).toBe("CONTACT_REQUIRED");
+      expect(res.json().detail).toBe("This venue requires a phone number to book.");
+      expect(guestTokens.releaseConfirmNonce).toHaveBeenCalledWith("venue_1", "audit_1", 400);
+      expect(payments.chargeOffSession).not.toHaveBeenCalled();
+      expect(confirmHold).not.toHaveBeenCalled();
+    };
+
+    it("refuses a booking without a deposit and releases the nonce", async () => {
+      expectContactRefusal(await confirm());
+    });
+
+    it("refuses when a required email is missing and releases the nonce", async () => {
+      vi.mocked(venueService.getById).mockResolvedValue({
+        settings: { requireEmail: true },
+      } as never);
+      vi.mocked(guestService.getById).mockResolvedValue({ ...baseGuest, email: null } as never);
+
+      const res = await confirm();
+      expect(res.statusCode).toBe(400);
+      expect(res.json().code).toBe("CONTACT_REQUIRED");
+      expect(res.json().detail).toBe("This venue requires an email address to book.");
+      expect(guestTokens.releaseConfirmNonce).toHaveBeenCalledWith("venue_1", "audit_1", 400);
+      expect(payments.chargeOffSession).not.toHaveBeenCalled();
+      expect(confirmHold).not.toHaveBeenCalled();
+    });
+
+    it("refuses before charging a saved card", async () => {
+      vi.mocked(holdService.getById).mockResolvedValue({
+        ...baseHold,
+        upgradeFeeCents: 5_000,
+      } as never);
+      depositService.findGuestSavedPaymentMethod.mockResolvedValue(savedCard);
+
+      expectContactRefusal(await confirm());
+    });
+
+    it("still hands off to hosted checkout, which collects the contact, when no card is saved", async () => {
+      vi.mocked(holdService.getById).mockResolvedValue({
+        ...baseHold,
+        upgradeFeeCents: 5_000,
+      } as never);
+      depositService.findGuestSavedPaymentMethod.mockResolvedValue(null);
+
+      const res = await confirm();
+
+      expect(res.statusCode).toBe(402);
+      expect(res.json().code).toBe("DEPOSIT_CHECKOUT_REQUIRED");
+    });
+
+    it("confirms when the guest record has everything the venue requires", async () => {
+      vi.mocked(guestService.getById).mockResolvedValue(baseGuest as never);
+      vi.mocked(confirmHold).mockResolvedValueOnce({
+        success: true,
+        reservation: baseReservation,
+      } as never);
+
+      expect((await confirm()).statusCode).toBe(201);
     });
   });
 

@@ -11,7 +11,12 @@ import {
   VenueThemeScope,
   WidgetLocaleScope,
 } from "../components/booking-widget/index.js";
+import {
+  GuestDetailsForm,
+  type GuestDetails,
+} from "../components/booking-widget/GuestDetailsForm.js";
 import { PaymentStep } from "../components/booking-widget/PaymentStep.js";
+import { confirmBody } from "../components/booking-widget/useBookingFlow.js";
 import { effectiveDepositPolicy } from "../components/booking-widget/effectiveDepositPolicy.js";
 import { useDepositCancellationTerms } from "../components/booking-widget/formatDepositCancellationTerms.js";
 import { PageHeader } from "../components/PageHeader.js";
@@ -87,7 +92,7 @@ function PublicBookingCheckoutContent({
 }: {
   stripePublishableKey?: string;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const { venueSlug } = useParams<{ venueSlug: string }>();
@@ -101,6 +106,10 @@ function PublicBookingCheckoutContent({
     clientSecret: string;
     intentType: DepositIntentType;
   } | null>(null);
+  // A hold stores no contact, so a venue that requires one has it collected here, before the card
+  // is authorised: the confirm that follows payment is refused without it (#13792).
+  const [guestDetails, setGuestDetails] = useState<GuestDetails | undefined>();
+  const [detailsSubmitted, setDetailsSubmitted] = useState(false);
   const [finalizing, setFinalizing] = useState(false);
   const [finalizeError, setFinalizeError] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState<{
@@ -255,7 +264,7 @@ function PublicBookingCheckoutContent({
             const { reservation, manageToken } = await api.holds.confirmForVenue(
               venue.slug,
               hold.id,
-              {}
+              guestDetails ? confirmBody(guestDetails, i18n.language) : {}
             );
             if (!mountedRef.current) return;
             clearStoredSession(hold.id);
@@ -285,7 +294,7 @@ function PublicBookingCheckoutContent({
         }
       }
     },
-    [api, venue, hold, t]
+    [api, venue, hold, guestDetails, i18n.language, t]
   );
 
   const handleCancel = useCallback(() => {
@@ -295,6 +304,10 @@ function PublicBookingCheckoutContent({
     }
     navigate(venueSlug ? `/book/${encodeURIComponent(venueSlug)}` : FALLBACK_HOME_URL);
   }, [api, venue, hold, navigate, venueSlug]);
+
+  const requireEmail = venueConfig?.settings.requireEmail === true;
+  const requirePhone = venueConfig?.settings.requirePhone === true;
+  const contactRequired = requireEmail || requirePhone;
 
   const backHref = venueSlug ? `/book/${encodeURIComponent(venueSlug)}` : FALLBACK_HOME_URL;
   const renderRecovery = (heading: string, description: string) => (
@@ -321,7 +334,7 @@ function PublicBookingCheckoutContent({
     </main>
   );
 
-  if (!venueSlug || !holdId || !sessionId) {
+  if (!venueSlug || !holdId || (!sessionId && !confirmed)) {
     return renderRecovery(
       t("publicBooking.checkout.missingLinkHeading"),
       t("publicBooking.checkout.missingLinkDescription")
@@ -386,6 +399,26 @@ function PublicBookingCheckoutContent({
                 }
                 onNewBooking={() => navigate(backHref)}
               />
+            ) : effectivePaymentConfig && hold && contactRequired && !detailsSubmitted ? (
+              <GuestDetailsForm
+                api={api}
+                venueSlug={venue.slug}
+                slot={{ time: hold.startTime, available: true }}
+                hold={effectiveExpiresAt ? { ...hold, expiresAt: effectiveExpiresAt } : hold}
+                date={hold.date}
+                partySize={hold.partySize}
+                venueTimezone={venue.ianaTimezone}
+                isLoading={false}
+                error={null}
+                requireEmail={requireEmail}
+                requirePhone={requirePhone}
+                initialDetails={guestDetails}
+                onSubmit={(details) => {
+                  setGuestDetails(details);
+                  setDetailsSubmitted(true);
+                }}
+                onBack={handleCancel}
+              />
             ) : effectivePaymentConfig && hold ? (
               <Stack gap="md">
                 <Card>
@@ -408,7 +441,7 @@ function PublicBookingCheckoutContent({
                   depositConfig={effectivePaymentConfig}
                   partySize={hold.partySize}
                   holdId={hold.id}
-                  guest={{ name: "", email: "", phone: "" }}
+                  guest={guestDetails ?? { name: "", email: "", phone: "" }}
                   venueSlug={venue.slug}
                   stripePublishableKey={stripePublishableKey}
                   onSuccess={handleDepositSuccess}
@@ -420,6 +453,7 @@ function PublicBookingCheckoutContent({
                     existingIntent?.holdId === hold.id ? existingIntent.intentType : null
                   }
                   onIntentCreated={handleIntentCreated}
+                  onBack={contactRequired ? () => setDetailsSubmitted(false) : undefined}
                   onCancel={handleCancel}
                   finalizing={finalizing}
                   finalizeError={finalizeError}
