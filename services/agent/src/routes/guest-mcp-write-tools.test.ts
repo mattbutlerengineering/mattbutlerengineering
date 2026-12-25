@@ -336,6 +336,22 @@ describe("guest MCP write tools (#13693)", () => {
     expect(JSON.stringify(body)).not.toContain("secret-session-id");
   });
 
+  it("preview_and_hold refuses a time that is not an ISO datetime with 400 and audit", async () => {
+    const res = await callTool(app, "preview_and_hold", {
+      date: "2026-12-30",
+      time: "7pm",
+      partySize: 2,
+    });
+
+    expect(res.isError).toBe(true);
+    expect(parseResult(res)).toMatchObject({ status: 400, code: "INVALID_TIME" });
+    expect(client.createHold).not.toHaveBeenCalled();
+    expect(client.recordAudit).toHaveBeenCalledWith(BEARER, {
+      tool: "preview_and_hold",
+      statusCode: 400,
+    });
+  });
+
   it("confirm_booking confirms with source=guest_agent, gates dietary by shareDietary, and blocks replay/tampered/expired/missing nonces", async () => {
     const preview = await callTool(app, "preview_and_hold", {
       date: "2026-12-30",
