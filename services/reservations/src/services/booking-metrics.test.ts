@@ -7,6 +7,7 @@ vi.mock("./database.js", async () => {
       reservation: { groupBy: vi.fn() },
       deposit: { count: vi.fn() },
       reservationEvent: { groupBy: vi.fn() },
+      scheduledJob: { groupBy: vi.fn() },
       venue: { findUnique: vi.fn() },
     },
   });
@@ -26,6 +27,7 @@ describe("bookingMetricsService", () => {
     vi.mocked(prisma.reservation.groupBy).mockResolvedValue([] as never);
     vi.mocked(prisma.deposit.count).mockResolvedValue(0 as never);
     vi.mocked(prisma.reservationEvent.groupBy).mockResolvedValue([] as never);
+    vi.mocked(prisma.scheduledJob.groupBy).mockResolvedValue([] as never);
   });
 
   describe("getDailyBookingMetrics", () => {
@@ -239,6 +241,91 @@ describe("bookingMetricsService", () => {
       );
 
       expect(date).toBe("2026-06-20");
+    });
+  });
+
+  describe("getJobQueueHealth", () => {
+    it("groups scheduled jobs by status scoped to the venue", async () => {
+      await bookingMetricsService.getJobQueueHealth({ venueId: "venue-1" });
+
+      expect(prisma.scheduledJob.groupBy).toHaveBeenCalledWith({
+        by: ["status"],
+        where: { venueId: "venue-1" },
+        _count: true,
+      });
+    });
+
+    it("returns zeroed counts on an empty table with no errors", async () => {
+      const result = await bookingMetricsService.getJobQueueHealth({ venueId: "venue-1" });
+
+      expect(result).toEqual({
+        venueId: "venue-1",
+        pending: 0,
+        processing: 0,
+        completed: 0,
+        failed: 0,
+        cancelled: 0,
+      });
+    });
+
+    it("maps populated status counts and defaults absent statuses to zero", async () => {
+      vi.mocked(prisma.scheduledJob.groupBy).mockResolvedValueOnce([
+        { status: "PENDING", _count: 4 },
+        { status: "PROCESSING", _count: 1 },
+        { status: "FAILED", _count: 2 },
+      ] as never);
+
+      const result = await bookingMetricsService.getJobQueueHealth({ venueId: "venue-1" });
+
+      expect(result).toEqual({
+        venueId: "venue-1",
+        pending: 4,
+        processing: 1,
+        completed: 0,
+        failed: 2,
+        cancelled: 0,
+      });
+    });
+
+    it("returns aggregate counts only and never leaks payload, errors, job keys, or PII", async () => {
+      vi.mocked(prisma.scheduledJob.groupBy).mockResolvedValueOnce([
+        {
+          status: "FAILED",
+          _count: 1,
+          payload: { guestEmail: "jane@example.com", reservationId: "res-1" },
+          lastError: "boom",
+          jobKey: "booking-reminder:res-1",
+          guestName: "Jane",
+          guestEmail: "jane@example.com",
+          guestPhone: "+15551230000",
+          reservationId: "res-1",
+          id: "sj-1",
+        },
+      ] as never);
+
+      const result = await bookingMetricsService.getJobQueueHealth({ venueId: "venue-1" });
+
+      expect(Object.keys(result).sort()).toEqual([
+        "cancelled",
+        "completed",
+        "failed",
+        "pending",
+        "processing",
+        "venueId",
+      ]);
+      const serialized = JSON.stringify(result);
+      for (const forbidden of [
+        "payload",
+        "lastError",
+        "jobKey",
+        "guestName",
+        "guestEmail",
+        "guestPhone",
+        "reservationId",
+        '"id":',
+      ]) {
+        expect(serialized).not.toContain(forbidden);
+      }
     });
   });
 });

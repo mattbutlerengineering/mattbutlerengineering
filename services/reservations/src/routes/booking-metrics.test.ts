@@ -9,6 +9,7 @@ vi.mock("../services/booking-metrics.js", () => ({
   bookingMetricsService: {
     getDailyBookingMetrics: vi.fn(),
     defaultServiceDate: vi.fn(),
+    getJobQueueHealth: vi.fn(),
   },
 }));
 
@@ -100,6 +101,16 @@ import { bookingMetricsService } from "../services/booking-metrics.js";
 import { jwtVerify } from "jose";
 
 const METRICS_URL = "/api/v1/reservations/metrics/daily";
+const JOB_QUEUE_URL = "/api/v1/reservations/metrics/job-queue";
+
+const mockJobQueueHealth = {
+  venueId: "venue-abc",
+  pending: 3,
+  processing: 1,
+  completed: 12,
+  failed: 2,
+  cancelled: 0,
+};
 
 const mockMetrics = {
   date: "2026-06-19",
@@ -422,5 +433,133 @@ describe("GET /api/v1/reservations/metrics/daily — venue authorization (ADR-02
       detail: "venueId query parameter is required",
     });
     expect(lookup).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /api/v1/reservations/metrics/job-queue (#13681)", () => {
+  let app: FastifyInstance;
+  let activeLookup: VenueMembershipLookup = async () => false;
+  let nextTest: () => void;
+  const originalEnv = process.env;
+
+  const JOB_QUEUE_FORBIDDEN_KEYS = [...FORBIDDEN_PII_KEYS, "payload", "lastError", "jobKey"];
+
+  beforeAll(async () => {
+    process.env = {
+      ...originalEnv,
+      AUTH_AUTHORITY: "https://test.auth0.com",
+      AUTH_AUDIENCE: "https://api.example.com",
+    };
+    app = await buildApp({
+      logger: false,
+      venueMembershipLookup: (sub, venueId) => activeLookup(sub, venueId),
+    });
+    await app.ready();
+    ({ nextTest } = perTestClientIp(app));
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    process.env = originalEnv;
+  });
+
+  function signInAs(permissions: string[], lookup: VenueMembershipLookup) {
+    activeLookup = lookup;
+    vi.mocked(jwtVerify).mockResolvedValue({
+      payload: createMockJWTPayload({ sub: "auth0|operator", permissions }),
+      protectedHeader: { alg: "RS256" },
+    } as never);
+  }
+
+  beforeEach(() => {
+    nextTest();
+  });
+
+  afterEach(() => {
+    activeLookup = async () => false;
+    vi.clearAllMocks();
+  });
+
+  it("returns 401 when not authenticated", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: `${JOB_QUEUE_URL}?venueId=venue-abc`,
+    });
+
+    expect(response.statusCode).toBe(401);
+  });
+
+  it("returns 400 problem-details when venueId is missing (admin)", async () => {
+    signInAs(["admin"], vi.fn<VenueMembershipLookup>().mockResolvedValue(false));
+
+    const response = await app.inject({
+      method: "GET",
+      url: JOB_QUEUE_URL,
+      headers: { authorization: "Bearer valid-token" },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(JSON.parse(response.body)).toMatchObject({
+      status: 400,
+      title: "Bad Request",
+      detail: expect.stringContaining("venueId"),
+    });
+  });
+
+  it("returns 403 for a non-member without calling getJobQueueHealth", async () => {
+    const lookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(false);
+    signInAs(["staff"], lookup);
+
+    const response = await app.inject({
+      method: "GET",
+      url: `${JOB_QUEUE_URL}?venueId=venue-abc`,
+      headers: { authorization: "Bearer valid-token" },
+    });
+
+    expect(response.statusCode).toBe(403);
+    expect(lookup).toHaveBeenCalledWith("auth0|operator", "venue-abc");
+    expect(bookingMetricsService.getJobQueueHealth).not.toHaveBeenCalled();
+  });
+
+  it("returns counts-only job queue health summary for a venue member", async () => {
+    const lookup = vi
+      .fn<VenueMembershipLookup>()
+      .mockImplementation(async (_sub, venueId) => venueId === "venue-abc");
+    signInAs(["staff"], lookup);
+    vi.mocked(bookingMetricsService.getJobQueueHealth).mockResolvedValueOnce(mockJobQueueHealth);
+
+    const response = await app.inject({
+      method: "GET",
+      url: `${JOB_QUEUE_URL}?venueId=venue-abc`,
+      headers: { authorization: "Bearer valid-token" },
+    });
+
+    expect(response.statusCode).toBe(200);
+    const body = JSON.parse(response.body);
+    expect(body.data).toEqual(mockJobQueueHealth);
+    expect(findForbiddenKey(body, JOB_QUEUE_FORBIDDEN_KEYS)).toBeNull();
+  });
+
+  it("returns zeroed counts when the queue table is empty", async () => {
+    const emptyCounts = {
+      venueId: "venue-abc",
+      pending: 0,
+      processing: 0,
+      completed: 0,
+      failed: 0,
+      cancelled: 0,
+    };
+    const lookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(true);
+    signInAs(["staff"], lookup);
+    vi.mocked(bookingMetricsService.getJobQueueHealth).mockResolvedValueOnce(emptyCounts);
+
+    const response = await app.inject({
+      method: "GET",
+      url: `${JOB_QUEUE_URL}?venueId=venue-abc`,
+      headers: { authorization: "Bearer valid-token" },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse(response.body).data).toEqual(emptyCounts);
   });
 });

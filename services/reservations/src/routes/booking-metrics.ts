@@ -4,6 +4,7 @@ import {
   autopilotProposalsEndpoints,
   createProblemDetails,
   endOfServiceEndpoints,
+  jobQueueHealthEndpoints,
   lostDemandEndpoints,
 } from "@mbe/types";
 import { requireAuth } from "@mbe/auth/fastify";
@@ -196,6 +197,33 @@ export const bookingMetricsRoutes: FastifyPluginAsync = async (fastify) => {
           now: new Date(),
         });
         return { data: estimate };
+      }
+    ),
+  });
+
+  // Durable Postgres job queue health summary (#13681): counts only, zero payloads, zero PII.
+  registerEndpoint(fastify, jobQueueHealthEndpoints.get, {
+    docs: {
+      summary: "Get scheduled job queue health counts",
+      operationId: "getJobQueueHealth",
+      description:
+        "Counts-only health summary for the venue's scheduled job queue (pending, processing, " +
+        "completed, failed, cancelled). Never returns job payloads, error text, job keys, or PII. " +
+        "Requires venue membership.",
+      tags: ["Metrics"],
+      security: [{ bearerAuth: [] }],
+    },
+    preValidation: requireAuth,
+    handler: venueScoped(
+      {
+        venue: {
+          from: "query",
+          field: "venueId",
+          missing: "venueId query parameter is required",
+        },
+      },
+      async (_request, _reply, { venueId }) => {
+        return { data: await bookingMetricsService.getJobQueueHealth({ venueId }) };
       }
     ),
   });

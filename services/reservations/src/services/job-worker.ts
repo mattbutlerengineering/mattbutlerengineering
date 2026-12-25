@@ -18,9 +18,11 @@ import type {
   ReminderOptions,
 } from "../notifications/index.js";
 import type { CommunicationPreference, Reservation, Venue } from "@mbe/types";
+import type { PrismaClient } from "../generated/prisma/index.js";
 import { ClosureRefundPermanentError } from "./closure-refund.js";
 import { resolveChannel } from "./contact-policy.js";
 import { createClosureNoticeHandler, type ClosureNoticeDeps } from "./closure-notice.js";
+import { PostgresJobWorker } from "./postgres-job-worker.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 
 const LIVE_REMINDER_STATUSES: ReadonlySet<Reservation["status"]> = new Set([
@@ -249,28 +251,70 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
   };
 }
 
-export interface ReservationJobWorkerConfig {
-  redisUrl: string;
-  handlers: JobHandlerMap;
-  queueName?: string;
-}
+export type ReservationJobWorkerConfig =
+  | {
+      backend?: "bullmq";
+      redisUrl: string;
+      handlers: JobHandlerMap;
+      queueName?: string;
+    }
+  | {
+      backend: "postgres";
+      prisma: PrismaClient;
+      handlers: JobHandlerMap;
+      pollIntervalMs?: number;
+      batchSize?: number;
+      leaseMs?: number;
+    };
 
 export interface ReservationJobRuntime {
   /** Constructs and starts the in-process worker (begins consuming jobs). */
   start(log: FastifyBaseLogger): void;
-  /** Gracefully closes the worker and its Redis connection. */
+  /** Gracefully closes the worker and stops timers/connections. */
   stop(): Promise<void>;
 }
 
 /**
- * Wraps the jobs module's JobWorker with a start/stop lifecycle so worker
- * construction (which opens the Redis consumer) is deferred out of buildApp,
- * keeping app construction side-effect-free. Mirrors createLapsedGuestMonitor's
+ * Wraps either BullMQ's JobWorker or PostgresJobWorker with a start/stop
+ * lifecycle so worker construction is deferred out of buildApp, keeping app
+ * construction side-effect-free. Mirrors createLapsedGuestMonitor's
  * onReady/onClose wiring.
  */
 export function createReservationJobWorker(
   config: ReservationJobWorkerConfig
 ): ReservationJobRuntime {
+  if (config.backend === "postgres") {
+    let postgresWorker: PostgresJobWorker | null = null;
+
+    return {
+      start(log: FastifyBaseLogger): void {
+        if (postgresWorker) return;
+        postgresWorker = new PostgresJobWorker({
+          prisma: config.prisma,
+          handlers: config.handlers,
+          logger: log,
+          ...(config.pollIntervalMs !== undefined ? { pollIntervalMs: config.pollIntervalMs } : {}),
+          ...(config.batchSize !== undefined ? { batchSize: config.batchSize } : {}),
+          ...(config.leaseMs !== undefined ? { leaseMs: config.leaseMs } : {}),
+        });
+        postgresWorker.start();
+        log.info(
+          { backend: "postgres", workerId: postgresWorker.workerId },
+          "reservations job worker started"
+        );
+      },
+
+      async stop(): Promise<void> {
+        if (!postgresWorker) return;
+        const active = postgresWorker;
+        await active.stop();
+        if (postgresWorker === active) {
+          postgresWorker = null;
+        }
+      },
+    };
+  }
+
   let worker: JobWorker | null = null;
 
   return {

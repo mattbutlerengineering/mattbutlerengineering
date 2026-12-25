@@ -12,12 +12,16 @@
  * to the handler map) exactly as the real worker wires it, so firing a captured
  * job exercises the genuine dequeue → dispatch → handler path.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { FastifyBaseLogger } from "fastify";
 import type { Reservation, Venue } from "@mbe/types";
 import { UnrecoverableError } from "bullmq";
 import { InvalidRecipientError, PartialDeliveryError } from "../notifications/index.js";
 import { ClosureRefundPermanentError } from "./closure-refund.js";
+import type { PrismaClient, ScheduledJobStatus } from "../generated/prisma/index.js";
+import type { ClosureNoticeDeps } from "./closure-notice.js";
+import { PostgresJobScheduler } from "./postgres-job-scheduler.js";
+import { PostgresJobWorker, type ScheduledJobRow } from "./postgres-job-worker.js";
 
 interface JobsModuleShape {
   dispatchJob(handlers: unknown, job: { name: string; data: unknown }): Promise<void>;
@@ -608,6 +612,367 @@ describe("SLOT_ALERT_EXPIRY handler (#12877)", () => {
       alertId: "alert_1",
       venueId: "venue_42",
     });
+    expect(getCurrentVenueId()).toBeNull();
+  });
+});
+
+interface FakeScheduledJobStore {
+  rows: ScheduledJobRow[];
+  prisma: PrismaClient;
+  claimCalls: number;
+}
+
+function createFakeScheduledJobStore(
+  onClaim?: (callIndex: number) => Promise<void> | void
+): FakeScheduledJobStore {
+  const rows: ScheduledJobRow[] = [];
+  let idSeq = 0;
+  let claimCalls = 0;
+
+  const tx = {
+    $executeRaw: vi.fn().mockResolvedValue(0),
+    $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+    $queryRaw: vi.fn(async (strings: TemplateStringsArray, ...values: unknown[]) => {
+      const sql = strings.join("?");
+      if (!sql.includes("app_claim_scheduled_jobs")) return [];
+      claimCalls += 1;
+      if (onClaim) await onClaim(claimCalls);
+      const workerId = values[0] as string;
+      const batchSize = values[1] as number;
+      const now = values[3] as Date;
+      const claimed: ScheduledJobRow[] = [];
+      for (const row of rows) {
+        if (claimed.length >= batchSize) break;
+        if (row.status === "PENDING" && row.runAt <= now) {
+          row.status = "PROCESSING";
+          row.lockedAt = now;
+          row.lockedBy = workerId;
+          row.attempts += 1;
+          row.updatedAt = now;
+          claimed.push({ ...row });
+        }
+      }
+      return claimed;
+    }),
+    scheduledJob: {
+      createMany: vi.fn(
+        async (args: {
+          data: Array<{
+            venueId: string;
+            jobType: string;
+            jobKey: string;
+            payload: unknown;
+            runAt: Date;
+            maxAttempts: number;
+            status: ScheduledJobStatus;
+            attempts: number;
+          }>;
+          skipDuplicates?: boolean;
+        }) => {
+          let count = 0;
+          for (const item of args.data) {
+            if (args.skipDuplicates && rows.some((r) => r.jobKey === item.jobKey)) continue;
+            idSeq += 1;
+            rows.push({
+              id: `sj_${idSeq}`,
+              venueId: item.venueId,
+              jobType: item.jobType,
+              jobKey: item.jobKey,
+              payload: item.payload,
+              runAt: item.runAt,
+              lockedAt: null,
+              lockedBy: null,
+              attempts: item.attempts,
+              maxAttempts: item.maxAttempts,
+              status: item.status,
+              lastError: null,
+              createdAt: item.runAt,
+              updatedAt: item.runAt,
+            });
+            count += 1;
+          }
+          return { count };
+        }
+      ),
+      updateMany: vi.fn(
+        async (args: {
+          where: {
+            id?: string;
+            jobKey?: string;
+            venueId?: string;
+            status?: ScheduledJobStatus | { in: ScheduledJobStatus[] };
+            lockedBy?: string;
+          };
+          data: Partial<ScheduledJobRow>;
+        }) => {
+          let count = 0;
+          for (const row of rows) {
+            if (args.where.id !== undefined && row.id !== args.where.id) continue;
+            if (args.where.jobKey !== undefined && row.jobKey !== args.where.jobKey) continue;
+            if (args.where.venueId !== undefined && row.venueId !== args.where.venueId) continue;
+            if (args.where.lockedBy !== undefined && row.lockedBy !== args.where.lockedBy) continue;
+            if (args.where.status !== undefined) {
+              if (typeof args.where.status === "string") {
+                if (row.status !== args.where.status) continue;
+              } else if (!args.where.status.in.includes(row.status)) {
+                continue;
+              }
+            }
+            Object.assign(row, args.data);
+            count += 1;
+          }
+          return { count };
+        }
+      ),
+    },
+  };
+
+  const prisma = {
+    $transaction: vi.fn(async (fn: (client: typeof tx) => unknown) => fn(tx)),
+  } as unknown as PrismaClient;
+
+  return {
+    rows,
+    prisma,
+    get claimCalls() {
+      return claimCalls;
+    },
+  };
+}
+
+describe("createReservationJobWorker — Postgres backend (#13681)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("is side-effect-free before start(), idempotent on repeated start(), and stops cleanly when idle", async () => {
+    vi.useFakeTimers();
+    const store = createFakeScheduledJobStore();
+    const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as unknown as FastifyBaseLogger;
+
+    const runtime = createReservationJobWorker({
+      backend: "postgres",
+      prisma: store.prisma,
+      handlers: createReservationJobHandlers(makeDeps()),
+      pollIntervalMs: 100,
+    });
+
+    await vi.advanceTimersByTimeAsync(500);
+    expect(store.claimCalls).toBe(0);
+
+    runtime.start(log);
+    runtime.start(log);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.claimCalls).toBe(1);
+    expect(log.info).toHaveBeenCalledOnce();
+
+    await runtime.stop();
+    const callsAfterStop = store.claimCalls;
+    await vi.advanceTimersByTimeAsync(500);
+    expect(store.claimCalls).toBe(callsAfterStop);
+  });
+
+  it("awaits an in-flight poll tick on stop() and schedules no further polls", async () => {
+    let releaseTick!: () => void;
+    let tickStarted!: () => void;
+    const started = new Promise<void>((resolve) => {
+      tickStarted = resolve;
+    });
+    const gate = new Promise<void>((resolve) => {
+      releaseTick = resolve;
+    });
+
+    const store = createFakeScheduledJobStore(async (callIndex) => {
+      if (callIndex === 1) {
+        tickStarted();
+        await gate;
+      }
+    });
+    const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as unknown as FastifyBaseLogger;
+
+    const runtime = createReservationJobWorker({
+      backend: "postgres",
+      prisma: store.prisma,
+      handlers: createReservationJobHandlers(makeDeps()),
+      pollIntervalMs: 10,
+    });
+
+    runtime.start(log);
+    await started;
+
+    let stopResolved = false;
+    const stopPromise = runtime.stop().then(() => {
+      stopResolved = true;
+    });
+    await Promise.resolve();
+    expect(stopResolved).toBe(false);
+
+    releaseTick();
+    await stopPromise;
+    expect(stopResolved).toBe(true);
+    expect(store.claimCalls).toBe(1);
+
+    const POST_STOP_WAIT_MS = 40;
+    await new Promise((resolve) => setTimeout(resolve, POST_STOP_WAIT_MS));
+    expect(store.claimCalls).toBe(1);
+  });
+
+  it("registers and dispatches all 7 lifecycle handlers + TIME_UPGRADE_NOTICE through PostgresJobScheduler and PostgresJobWorker", async () => {
+    const fixedNow = new Date("2026-12-24T12:00:00.000Z");
+    const store = createFakeScheduledJobStore();
+    const observedContexts: Record<string, string | null> = {};
+
+    const deps = makeDeps();
+    const handleTimeWaitlistExpiry = vi.fn(async () => {
+      observedContexts[JOB_TYPES.TIME_WAITLIST_EXPIRY] = getCurrentVenueId();
+    });
+    const handleSlotAlertExpiry = vi.fn(async () => {
+      observedContexts[JOB_TYPES.SLOT_ALERT_EXPIRY] = getCurrentVenueId();
+    });
+    const handleTimeUpgradeNotice = vi.fn(async () => {
+      observedContexts[JOB_TYPES.TIME_UPGRADE_NOTICE] = getCurrentVenueId();
+    });
+    const runClosureRefund = vi.fn(async () => {
+      observedContexts[JOB_TYPES.CLOSURE_REFUND] = getCurrentVenueId();
+    });
+    const closureNotice: ClosureNoticeDeps = {
+      load: vi.fn(async (outcomeId: string) => {
+        observedContexts[JOB_TYPES.CLOSURE_NOTICE] = getCurrentVenueId();
+        return {
+          outcomeId,
+          venueId: "venue_1",
+          reservationId: "res_1",
+          action: "cancel" as const,
+          deliveries: {},
+          rebooked: false,
+          closureDate: "2026-12-24",
+          message: "Closed for private event",
+          startTime: new Date("2026-12-24T19:00:00.000Z"),
+          partySize: 2,
+          guestName: "Jane",
+          guestEmail: "jane@example.com",
+          guestPhone: null,
+          preference: "email_only" as const,
+          refund: null,
+          venueName: "The Oak Table",
+          timezone: "America/Los_Angeles",
+          originHost: null,
+          locale: "en-US" as const,
+        };
+      }),
+      offers: vi.fn().mockResolvedValue([]),
+      manageUrl: vi.fn().mockReturnValue("https://example.com/manage"),
+      record: vi.fn().mockResolvedValue(undefined),
+      sendEmail: vi.fn().mockResolvedValue(undefined),
+      sendSms: vi.fn().mockResolvedValue(undefined),
+      smsEnabled: false,
+      logger: { warn: vi.fn() },
+    };
+
+    deps.dispatcher.sendBookingReminder.mockImplementation(async () => {
+      observedContexts["reminder"] = getCurrentVenueId();
+    });
+    deps.handleWaitlistExpiry.mockImplementation(async () => {
+      observedContexts[JOB_TYPES.WAITLIST_EXPIRY] = getCurrentVenueId();
+    });
+
+    const handlers = createReservationJobHandlers({
+      ...deps,
+      handleTimeWaitlistExpiry,
+      handleSlotAlertExpiry,
+      handleTimeUpgradeNotice,
+      closureNotice,
+      runClosureRefund,
+    });
+
+    const scheduler = new PostgresJobScheduler({ prisma: store.prisma, now: () => fixedNow });
+    await scheduler.schedule(
+      JOB_TYPES.BOOKING_REMINDER,
+      { reservationId: "res_1", venueId: "venue_1" },
+      0,
+      "booking-reminder:res_1"
+    );
+    await scheduler.schedule(
+      JOB_TYPES.DAY_OF_REMINDER,
+      { reservationId: "res_1", venueId: "venue_1" },
+      0,
+      "day-of-reminder:res_1"
+    );
+    await scheduler.schedule(
+      JOB_TYPES.WAITLIST_EXPIRY,
+      { waitlistEntryId: "wl_1", venueId: "venue_1" },
+      0,
+      "waitlist-expiry:wl_1"
+    );
+    await scheduler.schedule(
+      JOB_TYPES.TIME_WAITLIST_EXPIRY,
+      { timeWaitlistEntryId: "twl_1", venueId: "venue_1" },
+      0,
+      "time-waitlist-expiry:twl_1"
+    );
+    await scheduler.schedule(
+      JOB_TYPES.SLOT_ALERT_EXPIRY,
+      { alertId: "alert_1", venueId: "venue_1" },
+      0,
+      "slot-alert-expiry:alert_1"
+    );
+    await scheduler.schedule(
+      JOB_TYPES.CLOSURE_NOTICE,
+      { outcomeId: "out_notice_1", venueId: "venue_1" },
+      0,
+      "closure-notice:out_notice_1"
+    );
+    await scheduler.schedule(
+      JOB_TYPES.CLOSURE_REFUND,
+      { outcomeId: "out_refund_1", venueId: "venue_1" },
+      0,
+      "closure-refund:out_refund_1"
+    );
+    await scheduler.schedule(
+      JOB_TYPES.TIME_UPGRADE_NOTICE,
+      { notificationId: "tun_1", venueId: "venue_1" },
+      0,
+      "time-upgrade-notice:tun_1"
+    );
+
+    const worker = new PostgresJobWorker({
+      prisma: store.prisma,
+      handlers,
+      batchSize: 20,
+      now: () => fixedNow,
+    });
+
+    const result = await worker.pollOnce();
+
+    expect(store.rows.filter((r) => r.status !== "COMPLETED")).toEqual([]);
+    expect(result).toEqual({ claimed: 8, completed: 8, retried: 0, failed: 0 });
+    expect(deps.dispatcher.sendBookingReminder).toHaveBeenCalledTimes(2);
+    expect(deps.handleWaitlistExpiry).toHaveBeenCalledWith({ waitlistEntryId: "wl_1" });
+    expect(handleTimeWaitlistExpiry).toHaveBeenCalledWith({
+      timeWaitlistEntryId: "twl_1",
+      venueId: "venue_1",
+    });
+    expect(handleSlotAlertExpiry).toHaveBeenCalledWith({ alertId: "alert_1", venueId: "venue_1" });
+    expect(closureNotice.load).toHaveBeenCalledWith("out_notice_1");
+    expect(closureNotice.sendEmail).toHaveBeenCalledOnce();
+    expect(runClosureRefund).toHaveBeenCalledWith(
+      { outcomeId: "out_refund_1", venueId: "venue_1" },
+      { isFinalAttempt: false }
+    );
+    expect(handleTimeUpgradeNotice).toHaveBeenCalledWith(
+      { notificationId: "tun_1", venueId: "venue_1" },
+      { isFinalAttempt: false }
+    );
+    expect(observedContexts).toEqual({
+      reminder: "venue_1",
+      [JOB_TYPES.WAITLIST_EXPIRY]: "venue_1",
+      [JOB_TYPES.TIME_WAITLIST_EXPIRY]: "venue_1",
+      [JOB_TYPES.SLOT_ALERT_EXPIRY]: "venue_1",
+      [JOB_TYPES.CLOSURE_NOTICE]: "venue_1",
+      [JOB_TYPES.CLOSURE_REFUND]: "venue_1",
+      [JOB_TYPES.TIME_UPGRADE_NOTICE]: "venue_1",
+    });
+    expect(store.rows.every((r) => r.status === "COMPLETED")).toBe(true);
     expect(getCurrentVenueId()).toBeNull();
   });
 });

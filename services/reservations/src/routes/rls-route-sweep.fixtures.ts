@@ -11,6 +11,7 @@ import {
   autopilotProposalsEndpoints,
   endOfServiceEndpoints,
   guestsEndpoints,
+  jobQueueHealthEndpoints,
   lostDemandEndpoints,
   FLOOR_PLANS_PREFIX,
   TABLE_COMBINATIONS_PREFIX,
@@ -2473,6 +2474,7 @@ const bookingMetricsFixtures: Record<string, RouteFixture> = {
     lostDemandEndpoints.whatIf.path,
     "&weekday=2&time=21:30&from=2026-10-01&to=2026-10-28"
   ),
+  "GET /api/v1/reservations/metrics/job-queue": okScopedByQuery(jobQueueHealthEndpoints.get.path),
 };
 
 /**

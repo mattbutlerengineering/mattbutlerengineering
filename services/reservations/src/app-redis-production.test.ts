@@ -2,14 +2,19 @@ import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 
 /**
- * Boot-level coverage for #4172: in production with REDIS_URL unset, buildApp()
- * must still resolve and the app must stay healthy — degraded (no job
- * scheduling), never a fatal crash. Mirrors notifier-runtime.test.ts's jobs-module
- * mock so no real Redis connection is ever attempted, and additionally spies on
- * JobWorker construction to prove the in-process worker never starts.
+ * Boot-level coverage for #13681 (superseding #4172's disabled-queue mode):
+ * - In production with REDIS_URL unset, buildApp() boots cleanly with the
+ *   Postgres durable job queue worker (`PostgresJobWorker`), logs an info-level
+ *   message (not error), never opens a Redis connection, and stops the poller
+ *   cleanly on app.close().
+ * - In production with REDIS_URL configured, buildApp() continues to use the
+ *   BullMQ JobWorker and never starts PostgresJobWorker.
  */
 const jobSchedulerCtor = vi.fn();
 const jobWorkerCtor = vi.fn();
+const postgresWorkerCtor = vi.fn();
+const postgresWorkerStart = vi.fn();
+const postgresWorkerStop = vi.fn().mockResolvedValue(undefined);
 
 vi.mock("./jobs/index.js", async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
@@ -18,7 +23,8 @@ vi.mock("./jobs/index.js", async (importOriginal) => {
       jobSchedulerCtor(config);
     }
     schedule = vi.fn().mockResolvedValue("job-1");
-    cancel = vi.fn().mockResolvedValue(undefined);
+    cancel = vi.fn().mockResolvedValue(true);
+    requeue = vi.fn().mockResolvedValue("added");
   }
   class FakeJobWorker {
     constructor(config: unknown) {
@@ -27,6 +33,18 @@ vi.mock("./jobs/index.js", async (importOriginal) => {
     close = vi.fn().mockResolvedValue(undefined);
   }
   return { ...actual, JobScheduler: FakeJobScheduler, JobWorker: FakeJobWorker };
+});
+
+vi.mock("./services/postgres-job-worker.js", () => {
+  class FakePostgresJobWorker {
+    readonly workerId = "pg-worker-test";
+    constructor(config: unknown) {
+      postgresWorkerCtor(config);
+    }
+    start = postgresWorkerStart;
+    stop = postgresWorkerStop;
+  }
+  return { PostgresJobWorker: FakePostgresJobWorker };
 });
 
 vi.mock("./services/database.js", async () => {
@@ -45,21 +63,31 @@ vi.stubGlobal("fetch", mockFetch);
 const { prisma } = await import("./services/database.js");
 const { buildApp } = await import("./app.js");
 
-describe("buildApp() in production with REDIS_URL unset (#4172)", () => {
+function mockQueryRaw() {
+  vi.mocked(prisma.$queryRaw).mockImplementation((async (strings: TemplateStringsArray) => {
+    const sql = Array.isArray(strings) ? strings.join("?") : String(strings);
+    if (sql.includes("app_claim_scheduled_jobs")) return [];
+    return [{ "?column?": 1 }];
+  }) as never);
+}
+
+describe("buildApp() in production with REDIS_URL unset (#13681)", () => {
   const ORIGINAL_ENV = process.env;
   let app: FastifyInstance;
-  let bootErrorLines: string[];
+  let bootLogLines: string[];
   let bootJobSchedulerCalls: unknown[][];
   let bootJobWorkerCalls: unknown[][];
+  let bootPostgresWorkerCalls: unknown[][];
+  let bootPostgresStartCalls: number;
+  let stopCallsAtClose: number;
 
-  // The three tests below assert independent properties of the exact same
-  // boot (fail-closed health, the startup error log, the worker never
-  // starting) under identical env and mocks, so one buildApp() call serves
-  // all three instead of paying Fastify's cold bootstrap three times. Vitest's
-  // default clearMocks wipes every mock's call history before each `it`, so
-  // this boot's one-time side effects are snapshotted here rather than read
-  // off the live mocks from inside the tests below.
   beforeAll(async () => {
+    jobSchedulerCtor.mockClear();
+    jobWorkerCtor.mockClear();
+    postgresWorkerCtor.mockClear();
+    postgresWorkerStart.mockClear();
+    postgresWorkerStop.mockClear();
+
     process.env = { ...ORIGINAL_ENV };
     process.env.NODE_ENV = "production";
     process.env.AUTH_AUTHORITY = "https://example.us.auth0.com";
@@ -67,22 +95,26 @@ describe("buildApp() in production with REDIS_URL unset (#4172)", () => {
     process.env.MANAGE_TOKEN_SECRET = "test-manage-token-secret";
     process.env.SENTRY_DSN = "https://key@o1.ingest.sentry.io/2";
     delete process.env.REDIS_URL;
-    // The boot error now goes through the app's pino logger (ADR-062): capture its lines.
-    bootErrorLines = [];
-    const stream = { write: (line: string) => void bootErrorLines.push(line) };
 
-    vi.mocked(prisma.$queryRaw).mockResolvedValue([{ "?column?": 1 }]);
+    bootLogLines = [];
+    const stream = { write: (line: string) => void bootLogLines.push(line) };
+
+    mockQueryRaw();
     mockFetch.mockResolvedValue({ ok: true, status: 200 });
 
-    app = await buildApp({ logger: { level: "error", stream } });
+    app = await buildApp({ logger: { level: "info", stream } });
     await app.ready();
 
     bootJobSchedulerCalls = [...jobSchedulerCtor.mock.calls];
     bootJobWorkerCalls = [...jobWorkerCtor.mock.calls];
+    bootPostgresWorkerCalls = [...postgresWorkerCtor.mock.calls];
+    bootPostgresStartCalls = postgresWorkerStart.mock.calls.length;
   });
 
   afterAll(async () => {
     await app.close();
+    stopCallsAtClose = postgresWorkerStop.mock.calls.length;
+    expect(stopCallsAtClose).toBe(1);
     process.env = ORIGINAL_ENV;
   });
 
@@ -92,12 +124,72 @@ describe("buildApp() in production with REDIS_URL unset (#4172)", () => {
     expect(response.statusCode).toBe(200);
   });
 
-  it("logs an error-level message naming REDIS_URL at startup", () => {
-    expect(bootErrorLines.some((line) => line.includes("REDIS_URL"))).toBe(true);
+  it("logs an info-level message naming REDIS_URL and Postgres (no error-level log)", () => {
+    const parsed = bootLogLines.map((line) => JSON.parse(line) as { level: number; msg?: string });
+    expect(
+      parsed.some(
+        (entry) =>
+          entry.level === 30 &&
+          typeof entry.msg === "string" &&
+          entry.msg.includes("REDIS_URL") &&
+          entry.msg.includes("Postgres")
+      )
+    ).toBe(true);
+    expect(
+      parsed.some(
+        (entry) =>
+          entry.level >= 50 && typeof entry.msg === "string" && entry.msg.includes("REDIS_URL")
+      )
+    ).toBe(false);
   });
 
-  it("never starts the job worker (no connection against a bogus URL)", () => {
+  it("never constructs BullMQ JobScheduler or JobWorker and starts PostgresJobWorker instead", () => {
     expect(bootJobWorkerCalls).toHaveLength(0);
     expect(bootJobSchedulerCalls).toHaveLength(0);
+    expect(bootPostgresWorkerCalls).toHaveLength(1);
+    expect(bootPostgresStartCalls).toBe(1);
+  });
+});
+
+describe("buildApp() in production with REDIS_URL set (#13681)", () => {
+  const ORIGINAL_ENV = process.env;
+  let app: FastifyInstance;
+  let bootJobWorkerCalls: unknown[][];
+  let bootPostgresWorkerCalls: unknown[][];
+
+  beforeAll(async () => {
+    jobSchedulerCtor.mockClear();
+    jobWorkerCtor.mockClear();
+    postgresWorkerCtor.mockClear();
+    postgresWorkerStart.mockClear();
+    postgresWorkerStop.mockClear();
+
+    process.env = { ...ORIGINAL_ENV };
+    process.env.NODE_ENV = "production";
+    process.env.AUTH_AUTHORITY = "https://example.us.auth0.com";
+    process.env.AUTH_AUDIENCE = "https://api.example.com";
+    process.env.MANAGE_TOKEN_SECRET = "test-manage-token-secret";
+    process.env.SENTRY_DSN = "https://key@o1.ingest.sentry.io/2";
+    process.env.REDIS_URL = "redis://prod-redis:6379";
+
+    mockQueryRaw();
+    mockFetch.mockResolvedValue({ ok: true, status: 200 });
+
+    app = await buildApp({ logger: false });
+    await app.ready();
+
+    bootJobWorkerCalls = [...jobWorkerCtor.mock.calls];
+    bootPostgresWorkerCalls = [...postgresWorkerCtor.mock.calls];
+  });
+
+  afterAll(async () => {
+    await app.close();
+    process.env = ORIGINAL_ENV;
+  });
+
+  it("starts BullMQ JobWorker and does not start PostgresJobWorker", () => {
+    expect(bootJobWorkerCalls).toHaveLength(1);
+    expect(bootJobWorkerCalls[0]?.[0]).toMatchObject({ redisUrl: "redis://prod-redis:6379" });
+    expect(bootPostgresWorkerCalls).toHaveLength(0);
   });
 });

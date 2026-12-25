@@ -184,8 +184,8 @@ export class PostgresJobWorker {
     }, delayMs);
   }
 
-  private claimBatch(now: Date): Promise<ScheduledJobRow[]> {
-    return this.prisma.$transaction(async (tx) => {
+  private async claimBatch(now: Date): Promise<ScheduledJobRow[]> {
+    const rows = await this.prisma.$transaction(async (tx) => {
       await assumeAppRole(tx);
       return tx.$queryRaw<ScheduledJobRow[]>`
         SELECT
@@ -206,6 +206,7 @@ export class PostgresJobWorker {
         FROM app_claim_scheduled_jobs(${this.workerId}, ${this.batchSize}, ${this.leaseMs}, ${now})
       `;
     });
+    return Array.isArray(rows) ? rows : [];
   }
 
   private async processJob(job: ScheduledJobRow): Promise<"completed" | "retried" | "failed"> {

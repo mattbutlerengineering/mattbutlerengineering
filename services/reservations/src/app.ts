@@ -303,11 +303,12 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   const notificationPort = options.notificationPort ?? createNotificationPort();
   fastify.decorate("notificationPort", notificationPort);
 
-  // Single owner of the notifier infrastructure (issue #3088): reads env
+  // Single owner of the notifier infrastructure (issue #3088 / #13681): reads env
   // (Twilio, REDIS_URL) once and hands the notifiers + worker a typed,
-  // lazily-connected scheduler. Construction opens no Redis connection, so
-  // buildApp() stays side-effect-free.
-  const notifierRuntime = createNotifierRuntime();
+  // lazily-connected scheduler (BullMQ when REDIS_URL is set, Postgres
+  // ScheduledJob otherwise). Construction performs no I/O, so buildApp() stays
+  // side-effect-free.
+  const notifierRuntime = createNotifierRuntime({ prisma });
 
   // Wire waitlist notifier — injectable for testing, default env-backed for production
   const waitlistNotifier =
@@ -743,70 +744,72 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     fastify.addHook("onReady", async () => lapsedGuestMonitor.start(fastify.log));
     fastify.addHook("onClose", async () => lapsedGuestMonitor.stop());
 
-    // Wire the in-process job worker (issue #3078 / ADR-019): dequeues the
-    // BOOKING_REMINDER / DAY_OF_REMINDER / WAITLIST_EXPIRY jobs enqueued via
-    // the JobScheduler and delivers them through the notification dispatcher +
-    // waitlist re-notify path. Handlers are built eagerly (pure closures);
-    // worker construction — which opens the Redis consumer — is deferred to
+    // Wire the in-process job worker (issue #3078 / ADR-019 / #13681): dequeues
+    // lifecycle jobs through BullMQ when REDIS_URL is configured or through the
+    // Postgres durable job queue (ScheduledJob) when REDIS_URL is unset.
+    // Handlers are built eagerly (pure closures); worker construction — which
+    // opens the Redis consumer or starts the Postgres poller — is deferred to
     // onReady so buildApp() stays side-effect-free.
-    //
-    // notifierRuntime.redisUrl is null when NODE_ENV=production and REDIS_URL
-    // is unset (#4172) — starting the worker against a bogus URL would
-    // silently fail to consume anything, so skip it entirely instead.
-    if (notifierRuntime.redisUrl) {
-      const { createReservationJobHandlers, createReservationJobWorker } =
-        await import("./services/job-worker.js");
-      const jobWorker = createReservationJobWorker({
-        redisUrl: notifierRuntime.redisUrl,
-        handlers: createReservationJobHandlers({
-          getReservation: (id) => services.reservationService.getById(id),
-          getVenue: (id) => services.venueService.getById(id),
-          dispatcher: notificationPort,
-          generateManageToken,
-          closureNotice: createClosureNoticeDeps({
-            dispatcher: notificationPort,
-            generateManageToken,
-            manageBaseUrl: resolveManageBaseUrl(process.env),
-            // Closure-notice manage links follow the booking's origin host (#7892).
-            hostBrand: createHostBrandResolver(process.env),
-            logger: fastify.log,
-          }),
-          handleWaitlistExpiry: (input) => waitlistNotifier.handleExpiry(input),
-          handleTimeWaitlistExpiry: async (input) => {
-            await services.timeWaitlistService.handleOfferExpiry(
-              input.venueId,
-              input.timeWaitlistEntryId
-            );
-          },
-          handleSlotAlertExpiry: async (input) => {
-            await services.slotAlertService.handleAlertExpiry(input.venueId, input.alertId);
-          },
-          handleTimeUpgradeNotice: async (input, opts) => {
-            await deliverTimeUpgradeNotice(input, timeUpgradeNoticeDeps, opts);
-          },
-          logger: fastify.log,
-          runClosureRefund: (payload, opts) =>
-            runClosureRefundJob(
-              { deposits: services.depositService, payments, store: closureRefundStore },
-              payload,
-              opts
-            ),
-        }),
-      });
-      fastify.addHook("onReady", async () => jobWorker.start(fastify.log));
-      fastify.addHook("onClose", async () => jobWorker.stop());
+    const { createReservationJobHandlers, createReservationJobWorker } =
+      await import("./services/job-worker.js");
+    const handlers = createReservationJobHandlers({
+      getReservation: (id) => services.reservationService.getById(id),
+      getVenue: (id) => services.venueService.getById(id),
+      dispatcher: notificationPort,
+      generateManageToken,
+      closureNotice: createClosureNoticeDeps({
+        dispatcher: notificationPort,
+        generateManageToken,
+        manageBaseUrl: resolveManageBaseUrl(process.env),
+        // Closure-notice manage links follow the booking's origin host (#7892).
+        hostBrand: createHostBrandResolver(process.env),
+        logger: fastify.log,
+      }),
+      handleWaitlistExpiry: (input) => waitlistNotifier.handleExpiry(input),
+      handleTimeWaitlistExpiry: async (input) => {
+        await services.timeWaitlistService.handleOfferExpiry(
+          input.venueId,
+          input.timeWaitlistEntryId
+        );
+      },
+      handleSlotAlertExpiry: async (input) => {
+        await services.slotAlertService.handleAlertExpiry(input.venueId, input.alertId);
+      },
+      handleTimeUpgradeNotice: async (input, opts) => {
+        await deliverTimeUpgradeNotice(input, timeUpgradeNoticeDeps, opts);
+      },
+      logger: fastify.log,
+      runClosureRefund: (payload, opts) =>
+        runClosureRefundJob(
+          { deposits: services.depositService, payments, store: closureRefundStore },
+          payload,
+          opts
+        ),
+    });
+    const jobWorker = notifierRuntime.redisUrl
+      ? createReservationJobWorker({
+          backend: "bullmq",
+          redisUrl: notifierRuntime.redisUrl,
+          handlers,
+        })
+      : createReservationJobWorker({
+          backend: "postgres",
+          prisma,
+          handlers,
+        });
+    fastify.addHook("onReady", async () => jobWorker.start(fastify.log));
+    fastify.addHook("onClose", async () => jobWorker.stop());
 
-      // Re-enqueues closure refunds/notices lost after commit (#7681).
-      const closureOutcomeSweeper = createClosureOutcomeSweeper({
-        getVenueIds: () => getAllVenueIds(prisma),
-        store: createPrismaClosureOutcomeSweepStore(),
-        jobs: notifierRuntime.scheduler,
-        notices: services.closureNoticeService,
-        log: fastify.log,
-      });
-      fastify.addHook("onReady", async () => closureOutcomeSweeper.start());
-      fastify.addHook("onClose", async () => closureOutcomeSweeper.stop());
-    }
+    // Re-enqueues closure refunds/notices lost after commit (#7681).
+    const closureOutcomeSweeper = createClosureOutcomeSweeper({
+      getVenueIds: () => getAllVenueIds(prisma),
+      store: createPrismaClosureOutcomeSweepStore(),
+      jobs: notifierRuntime.scheduler,
+      notices: services.closureNoticeService,
+      log: fastify.log,
+    });
+    fastify.addHook("onReady", async () => closureOutcomeSweeper.start());
+    fastify.addHook("onClose", async () => closureOutcomeSweeper.stop());
   }
 
   // Self-heal the public demo venue (#9877). Production only: NODE_ENV=production is

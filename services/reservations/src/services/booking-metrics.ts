@@ -1,3 +1,4 @@
+import type { JobQueueHealthSummary } from "@mbe/types";
 import { prisma } from "./database.js";
 import { RESERVATION_EVENT_KINDS, type ReservationEventKind } from "./reservation-events.js";
 import { venueLocalDateString } from "./slot-rules.js";
@@ -126,4 +127,43 @@ async function defaultServiceDate(venueId: string, now: Date = new Date()): Prom
   return venueLocalDateString(now, venue?.ianaTimezone ?? "UTC");
 }
 
-export const bookingMetricsService = { getDailyBookingMetrics, defaultServiceDate };
+const SCHEDULED_JOB_STATUS_KEYS = {
+  PENDING: "pending",
+  PROCESSING: "processing",
+  COMPLETED: "completed",
+  FAILED: "failed",
+  CANCELLED: "cancelled",
+} as const;
+
+/**
+ * Counts-only health summary for a venue's durable Postgres job queue (#13681).
+ * Returns aggregate status counts only — never payloads, errors, job keys, or PII.
+ */
+async function getJobQueueHealth(params: { venueId: string }): Promise<JobQueueHealthSummary> {
+  const { venueId } = params;
+  const groups = await prisma.scheduledJob.groupBy({
+    by: ["status"],
+    where: { venueId },
+    _count: true,
+  });
+
+  const summary: JobQueueHealthSummary = {
+    venueId,
+    pending: 0,
+    processing: 0,
+    completed: 0,
+    failed: 0,
+    cancelled: 0,
+  };
+  for (const group of groups) {
+    const key = SCHEDULED_JOB_STATUS_KEYS[group.status];
+    summary[key] = group._count;
+  }
+  return summary;
+}
+
+export const bookingMetricsService = {
+  getDailyBookingMetrics,
+  defaultServiceDate,
+  getJobQueueHealth,
+};

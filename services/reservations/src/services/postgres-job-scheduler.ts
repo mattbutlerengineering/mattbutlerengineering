@@ -2,9 +2,9 @@ import { randomUUID } from "node:crypto";
 import type { Prisma, PrismaClient } from "../generated/prisma/index.js";
 import { jobOptionsFor } from "../jobs/job-types.js";
 import type { JobPayloadMap, JobType } from "../jobs/job-types.js";
+import type { JobScheduler } from "../jobs/index.js";
 import { assumeAppRole } from "./assume-app-role.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
-import type { NotifierScheduler } from "./notifier-runtime.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
 
 export interface PostgresJobSchedulerConfig {
@@ -45,7 +45,7 @@ function resolvePayloadVenueId(payload: unknown): string {
  * `app_cancel_scheduled_job()` function so ADR-026 `FORCE ROW LEVEL SECURITY`
  * holds without bypassing RLS.
  */
-export class PostgresJobScheduler implements NotifierScheduler {
+export class PostgresJobScheduler implements Pick<JobScheduler, "schedule" | "cancel" | "requeue"> {
   private readonly prisma: PrismaClient;
   private readonly now: () => Date;
 
