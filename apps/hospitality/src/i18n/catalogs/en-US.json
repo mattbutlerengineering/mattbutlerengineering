@@ -1584,6 +1584,11 @@
     "shown_one": "{{count}} guest shown",
     "shown_other": "{{count}} guests shown",
     "addGuest": "Add Guest",
+    "export": {
+      "button": "Export CSV",
+      "exporting": "Exporting…",
+      "failed": "Couldn't export guests."
+    },
     "addAGuest": "Add a Guest",
     "regulars": {
       "title": "Regulars Club",

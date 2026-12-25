@@ -301,6 +301,16 @@ export const GuestSegmentsQuerySchema = z.object({
   venueId: z.string().describe("Venue ID to get segments for"),
 });
 
+export const ExportGuestsQuerySchema = z.object({
+  venueId: z.string().describe("Venue ID to export guests for"),
+  format: z.enum(["csv"]).default("csv").describe("Export format"),
+  segment: z.enum(["all", "vip", "repeat", "new"]).default("all").describe("Guest segment"),
+  marketingOnly: z
+    .enum(["true", "false"])
+    .default("false")
+    .describe("true omits guests who may not receive marketing"),
+});
+
 export const CreateGuestBodySchema = z.object({
   venueId: z.string().describe("Venue ID"),
   email: z.email().describe("Guest email").optional(),

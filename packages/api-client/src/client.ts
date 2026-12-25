@@ -126,6 +126,8 @@ export interface PerRequestOptions {
    * the client-wide `getAccessToken` token.
    */
   headers?: Record<string, string>;
+  /** Return the success body as raw text (a CSV download), skipping JSON parsing and schemas. */
+  asText?: boolean;
 }
 
 export class ApiClient {
@@ -199,6 +201,10 @@ export class ApiClient {
 
     if (response.status === 204) {
       return undefined as T;
+    }
+
+    if (override?.asText) {
+      return (await response.text()) as T;
     }
 
     const data = await response.json();

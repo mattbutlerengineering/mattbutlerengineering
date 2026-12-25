@@ -21,6 +21,17 @@
     "requestSha256": "bfa57939f83b467c47cb316cf06e608c064ad2b283312616075ed88c24fc5d1d",
     "responseSha256": "004ed45fd3ea2398715e121fb5ce59aecd4a2b90c8be1e260cd102e6f1a7b2f1"
   },
+  "guestsEndpoints.export": {
+    "method": "GET",
+    "url": "/api/v1/guests/export",
+    "request": {
+      "querystring": ["format", "marketingOnly", "segment", "venueId"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "bdcf545fdd2f2201754374db542ad5595e11c0ae2fda8d6661e736c8ef08ffd7",
+    "responseSha256": "030767c4bc810f655a141d22624d9f6c2bb46af7d1e176be70f81295b19f33da"
+  },
   "guestsEndpoints.getSegments": {
     "method": "GET",
     "url": "/api/v1/guests/segments",

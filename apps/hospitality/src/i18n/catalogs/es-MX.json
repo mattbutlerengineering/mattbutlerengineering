@@ -1625,6 +1625,11 @@
     "shown_many": "{{count}} de clientes mostrados",
     "shown_other": "{{count}} clientes mostrados",
     "addGuest": "Agregar cliente",
+    "export": {
+      "button": "Exportar CSV",
+      "exporting": "Exportando…",
+      "failed": "No se pudieron exportar los clientes."
+    },
     "addAGuest": "Agregar un cliente",
     "regulars": {
       "title": "Club de clientes frecuentes",

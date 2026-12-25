@@ -25,6 +25,7 @@ import { useReservations } from "../hooks/useReservations.js";
 import { useFormState } from "../hooks/use-form-state.js";
 import { GuestTable } from "../components/crm/GuestTable.js";
 import { GuestDrawer } from "../components/crm/GuestDrawer.js";
+import { GuestExportButton } from "../components/crm/GuestExportButton.js";
 import { RegularsClubPanel } from "../components/crm/RegularsClubPanel.js";
 import { SearchOrchestrator } from "../components/crm/SearchOrchestrator.js";
 import styles from "./GuestsPage.module.css";
@@ -265,9 +266,12 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
         title={t("guests.title")}
         description={t("guests.description")}
         aside={
-          <Button variant="primary" onClick={() => setAddDialogOpen(true)}>
-            {t("guests.addGuest")}
-          </Button>
+          <>
+            {selectedVenueId && <GuestExportButton venueId={selectedVenueId} />}
+            <Button variant="primary" onClick={() => setAddDialogOpen(true)}>
+              {t("guests.addGuest")}
+            </Button>
+          </>
         }
       />
       <SearchOrchestrator
