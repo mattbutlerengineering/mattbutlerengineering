@@ -45,15 +45,36 @@ describe("ci.yml Container Checks can authenticate to the GHA layer cache", () =
     expect(BUILD_SCRIPT).toContain("type=gha,mode=max,scope=${name}");
   });
 
+  // Asserting the variable NAMES alone would be satisfied by the
+  // `process.env` reads and the warning string, so deleting the two
+  // `core.exportVariable` calls -- which restores the silent no-op this whole
+  // change exists to end -- would still pass. Pin the export calls themselves.
   it("exports both cache-service variables the backend reads", () => {
     expect(authIndex).toBeGreaterThanOrEqual(0);
     const script = steps[authIndex].with.script;
-    expect(script).toContain("ACTIONS_RUNTIME_TOKEN");
-    expect(script).toContain("ACTIONS_RESULTS_URL");
+    expect(script).toContain('core.exportVariable("ACTIONS_RUNTIME_TOKEN"');
+    expect(script).toContain('core.exportVariable("ACTIONS_RESULTS_URL"');
   });
 
-  it("masks the runtime token so it cannot be printed by a later step", () => {
-    expect(steps[authIndex].with.script).toContain("core.setSecret");
+  it("masks the runtime token before exporting it, so a later step cannot print it", () => {
+    const script = steps[authIndex].with.script;
+    expect(script).toContain("core.setSecret(token)");
+    expect(script.indexOf("core.setSecret(token)")).toBeLessThan(
+      script.indexOf('core.exportVariable("ACTIONS_RUNTIME_TOKEN"')
+    );
+  });
+
+  // Without this flag BuildKit selects cache service v2 by sniffing the
+  // results-receiver host out of the URL, which it documents as best effort.
+  it("passes the cache-service-v2 flag through when the runner provides it", () => {
+    const flat = steps[authIndex].with.script.replace(/\s+/g, " ");
+    expect(flat).toContain('core.exportVariable( "ACTIONS_CACHE_SERVICE_V2"');
+  });
+
+  it("falls back to a warning rather than failing the job when the runner withholds them", () => {
+    const script = steps[authIndex].with.script;
+    expect(script).toContain("core.warning");
+    expect(script).toMatch(/if \(!token \|\| !url\) \{/);
   });
 
   it("exports them from a first-party JS action, which is the only step kind the runner gives them to", () => {

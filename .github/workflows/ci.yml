@@ -971,6 +971,17 @@ jobs:
             core.setSecret(token);
             core.exportVariable("ACTIONS_RUNTIME_TOKEN", token);
             core.exportVariable("ACTIONS_RESULTS_URL", url);
+            // BuildKit otherwise picks cache service v2 by sniffing
+            // `results-receiver.actions.githubusercontent.com` out of the URL,
+            // which it documents as best-effort. The runner hands this flag to
+            // actions only, so pass it on when it is there and let the
+            // heuristic stand in when it is not.
+            if (process.env.ACTIONS_CACHE_SERVICE_V2) {
+              core.exportVariable(
+                "ACTIONS_CACHE_SERVICE_V2",
+                process.env.ACTIONS_CACHE_SERVICE_V2,
+              );
+            }
 
       # The three builds are independent, but Actions steps cannot
       # overlap, so three build steps added up: 93 + 104 + 190 = 387s of a
