@@ -46,6 +46,11 @@ vi.mock("../hooks/usePublicApiClient.js", () => ({
           siblingCount: 0,
         }),
     },
+    guestAgentTokens: {
+      list: () => Promise.resolve([]),
+      mint: vi.fn(),
+      revoke: vi.fn(),
+    },
   }),
 }));
 vi.mock("../components/booking-widget/useBookingFlow.js", () => ({

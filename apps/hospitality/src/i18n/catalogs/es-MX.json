@@ -2276,6 +2276,77 @@
         "taken": "Ese horario acaba de ocuparse. Estos son los horarios que siguen disponibles.",
         "failed": "No pudimos reservar ese horario. Inténtalo de nuevo."
       }
+    },
+    "assistant": {
+      "heading": "Conecta tu asistente de IA",
+      "description": "Vincula un asistente de IA con límites estrictos para reservar. Puedes revocar el acceso en cualquier momento con un toque.",
+      "profileRequired": {
+        "title": "Se requiere perfil de cliente",
+        "body": "Esta reservación aún no está vinculada a un perfil de cliente, por lo que no se pueden crear conexiones de asistentes de IA."
+      },
+      "form": {
+        "labelField": "Nombre de la conexión",
+        "labelPlaceholder": "p. ej., Claude en escritorio",
+        "labelRequired": "Ingresa un nombre para esta conexión.",
+        "maxPartyLabel": "Máximo de personas",
+        "partySizeInvalid": "Ingresa un número entero entre 1 y {{max}}.",
+        "maxDepositLabel": "Depósito máximo ({{symbol}})",
+        "maxDepositHint": "Usa 0 para impedir reservaciones que requieran depósito.",
+        "depositInvalid": "Ingresa un monto entre 0 y {{max}}.",
+        "expiryLabel": "Fecha de vencimiento",
+        "expiryHint": "Déjalo en blanco para mantener esta conexión activa hasta que la revoques.",
+        "expiryInvalid": "Elige una fecha entre mañana y dentro de {{max}} días.",
+        "shareDietaryLabel": "Compartir preferencias alimentarias",
+        "shareDietaryHint": "Permite que tu asistente comparta tus restricciones alimentarias al reservar.",
+        "allowCancelLabel": "Permitir cancelaciones",
+        "allowCancelHint": "Permite que tu asistente cancele reservaciones en tu nombre.",
+        "submit": "Crear conexión",
+        "creating": "Creando..."
+      },
+      "reveal": {
+        "warningTitle": "Guarda esta clave ahora",
+        "warningBody": "Tu clave para \"{{label}}\" no se volverá a mostrar cuando salgas o cierres este panel.",
+        "tokenLabel": "Clave de acceso",
+        "copyToken": "Copiar clave",
+        "tokenCopied": "Clave de acceso copiada",
+        "configLabel": "Configuración MCP",
+        "configHint": "Pega este JSON en Claude, ChatGPT u otro cliente MCP.",
+        "copyConfig": "Copiar configuración MCP",
+        "configCopied": "Configuración MCP copiada",
+        "copyFailedTitle": "No se pudo copiar",
+        "copyFailedBody": "Selecciona el texto del campo anterior y cópialo manualmente.",
+        "done": "Listo"
+      },
+      "list": {
+        "heading": "Conexiones activas",
+        "empty": "Aún no hay asistentes de IA conectados.",
+        "revokedBadge": "Revocada",
+        "prefix": "Prefijo: {{prefix}}",
+        "scopeParty_one": "Hasta {{count}} persona",
+        "scopeParty_many": "Hasta {{count}} personas",
+        "scopeParty_other": "Hasta {{count}} personas",
+        "scopeDeposit": "Depósito máx. {{amount}}",
+        "scopeDietaryOn": "Datos alimentarios compartidos",
+        "scopeDietaryOff": "Datos alimentarios ocultos",
+        "scopeCancelOn": "Puede cancelar",
+        "scopeCancelOff": "No puede cancelar",
+        "lastUsed": "Último uso {{date}}",
+        "neverUsed": "Sin usar",
+        "expires": "Vence {{date}}",
+        "neverExpires": "Sin vencimiento",
+        "revoke": "Revocar",
+        "revokeNamed": "Revocar {{label}}",
+        "revokedStatus": "Se revocó {{label}}."
+      },
+      "errors": {
+        "actionTitle": "No se pudo completar la acción",
+        "loadTitle": "No se pudieron cargar las conexiones",
+        "loadBody": "Inténtalo de nuevo para ver tus asistentes de IA conectados.",
+        "retry": "Reintentar",
+        "limitReached": "Alcanzaste el límite de conexiones activas. Revoca una para crear otra.",
+        "mintFailed": "No pudimos crear esta conexión. Inténtalo de nuevo.",
+        "revokeFailed": "No pudimos revocar {{label}}. Inténtalo de nuevo."
+      }
     }
   },
   "partyInvite": {

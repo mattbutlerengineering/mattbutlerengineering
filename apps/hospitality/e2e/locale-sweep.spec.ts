@@ -365,6 +365,10 @@ async function mockPublicRoutes(page: Page): Promise<void> {
         )
       : route.fallback()
   );
+  // The AI assistant card lists connected guest agent tokens on mount (#13695).
+  await page.route("**/public/manage/*/agent-tokens", (route) =>
+    route.request().method() === "GET" ? route.fulfill(ok([])) : route.fallback()
+  );
 }
 
 /** The target locale's own text for a catalog key — the sweep drives the UI by what the guest reads. */

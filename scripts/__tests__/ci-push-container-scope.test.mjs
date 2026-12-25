@@ -66,6 +66,10 @@ describe("ci.yml scopes Container Checks on a push to main", () => {
       "packages/types/src/index.ts",
       ".hadolint.yaml",
       ".github/workflows/ci.yml",
+      // The build commands moved out of ci.yml into this script. Without it in
+      // the list, a PR editing only the script would skip Container Checks and
+      // land an unexercised change to the very job the script drives.
+      "scripts/ci/build-service-images.sh",
     ]) {
       const { outputs, status } = runFilter({ files: [file] });
       expect(status, file).toBe(0);

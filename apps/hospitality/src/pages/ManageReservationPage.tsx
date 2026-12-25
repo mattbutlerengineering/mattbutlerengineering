@@ -15,6 +15,7 @@ import { PageHeader } from "../components/PageHeader.js";
 import { ChangeBookingDialog } from "../components/manage-reservation/ChangeBookingDialog.js";
 import { GroupRecognitionCard } from "../components/manage-reservation/GroupRecognitionCard.js";
 import { NightOfCard } from "../components/manage-reservation/NightOfCard.js";
+import { GuestAssistantCard } from "../components/manage-reservation/GuestAssistantCard.js";
 import { PartyInviteCard } from "../components/manage-reservation/PartyInviteCard.js";
 import { TimeUpgradeCard } from "../components/manage-reservation/TimeUpgradeCard.js";
 import { VenueCancelledCard } from "../components/manage-reservation/VenueCancelledCard.js";
@@ -461,6 +462,15 @@ function ManageReservationPageContent() {
             {canCancel && <PartyInviteCard key={`party-invite-${token}`} token={token} />}
 
             <GroupRecognitionCard key={`group-recognition-${token}`} token={token} />
+
+            {canCancel && (
+              <GuestAssistantCard
+                key={`guest-assistant-${token}`}
+                token={token}
+                ianaTimezone={venue?.ianaTimezone ?? ""}
+                currencyCode={(deposit?.currency ?? currencyCode ?? "USD").toUpperCase()}
+              />
+            )}
 
             {venue && !isNightOf && reservation.status !== "CANCELLED" && (
               <Card>
