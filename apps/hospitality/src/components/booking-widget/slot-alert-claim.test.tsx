@@ -69,6 +69,8 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   ),
   Input: ({
     label,
+    error: _error,
+    hint: _hint,
     value,
     onChange,
     ...props

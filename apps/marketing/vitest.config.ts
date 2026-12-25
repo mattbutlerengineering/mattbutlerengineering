@@ -35,8 +35,8 @@ export default defineVitestConfig({
   extend: {
     resolve: {
       alias: {
-        "@": resolve(__dirname, "./src"),
-        "@gen": resolve(__dirname, "../gen/src"),
+        "@": resolve(import.meta.dirname, "./src"),
+        "@gen": resolve(import.meta.dirname, "../gen/src"),
       },
     },
     test: {

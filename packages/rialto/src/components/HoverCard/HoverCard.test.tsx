@@ -179,6 +179,24 @@ describe("HoverCard", () => {
     });
   });
 
+  describe("inline mode", () => {
+    it("renders a span wrapper so HoverCard is valid inside a paragraph", () => {
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      const { container } = render(
+        <p>
+          Inline text{" "}
+          <HoverCard inline content={<span>Preview</span>}>
+            <a href="/x">1</a>
+          </HoverCard>
+        </p>
+      );
+      expect(container.querySelector("p > span")).toBeInTheDocument();
+      expect(container.querySelector("p > div")).toBeNull();
+      expect(errorSpy).not.toHaveBeenCalled();
+      errorSpy.mockRestore();
+    });
+  });
+
   describe("ref forwarding", () => {
     it("forwards ref to the wrapper div", () => {
       const ref = { current: null as HTMLDivElement | null };

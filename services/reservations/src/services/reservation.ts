@@ -186,6 +186,37 @@ export const reservationService = {
   },
 
   /**
+   * One guest's reservations for the guest-agent list (#13693). Filtered and ordered in the
+   * query, so the limit applies to matching rows and not to the oldest ones.
+   */
+  async listForGuestScope(options: {
+    venueId: string;
+    guestId: string;
+    scope: "upcoming" | "recent" | "all";
+    limit: number;
+    now: Date;
+  }): Promise<Reservation[]> {
+    const { venueId, guestId, scope, limit, now } = options;
+    const closed = [...NOT_BOOKED_STATUSES, "COMPLETED" as const];
+    const filter: Prisma.ReservationWhereInput =
+      scope === "upcoming"
+        ? { status: { notIn: closed }, endTime: { gte: now } }
+        : scope === "recent"
+          ? { OR: [{ status: { in: closed } }, { endTime: { lt: now } }] }
+          : {};
+
+    const rows = await inVenueTransaction(prisma, venueId, (tx) =>
+      tx.reservation.findMany({
+        where: { venueId, guestId, ...filter },
+        orderBy: [{ startTime: scope === "upcoming" ? "asc" : "desc" }],
+        take: limit,
+        include: { table: true },
+      })
+    );
+    return rows.map(toReservation);
+  },
+
+  /**
    * A diner's own reservations can span whatever venues they booked at
    * (ADR-026 §3.2 item 2, #5369) — a single `reservation.findMany({ where:
    * { userId } })` has no single venue to name, so it returns ZERO rows under

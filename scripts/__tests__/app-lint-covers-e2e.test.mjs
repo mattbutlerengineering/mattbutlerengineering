@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { fingerprint } from "../lib/turbo-fingerprint.mjs";
 import { withTurboProbeLock } from "../lib/turbo-probe-lock.mjs";
 
 /**
@@ -103,7 +104,7 @@ function allLintHashes() {
   });
   const { tasks } = JSON.parse(stdout);
   if (tasks.length === 0) throw new Error("dry-run resolved no lint tasks");
-  return Object.fromEntries(tasks.map((t) => [t.taskId, t.hash]));
+  return Object.fromEntries(tasks.map((t) => [t.taskId, fingerprint(t)]));
 }
 
 describe("app lint covers e2e", () => {

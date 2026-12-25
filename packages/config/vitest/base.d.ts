@@ -30,6 +30,8 @@ export interface VitestPresetOptions {
   extend?: ViteUserConfig;
 }
 
+export declare const WARNING_GUARD_SETUP_FILE: string;
+
 /**
  * Builds a vitest UserConfig from the axes that actually vary across the
  * workspace's per-package configs, optionally layering a variant-specific

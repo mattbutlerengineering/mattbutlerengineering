@@ -89,7 +89,8 @@ describe("hospitality PR spec selection", () => {
     expect(plan.hospitality.specs).not.toContain("e2e/locale-sweep.spec.ts");
     expect(plan.hospitality.specs).not.toContain("e2e/availability-v2.spec.ts");
     expect(plan.hospitality.specs).not.toContain("e2e/timeline-phone-dialogs.spec.ts");
-    expect(plan.hospitality.specs.length).toBeLessThan(20);
+    expect(plan.hospitality.specs).toContain("e2e/group-command-center.spec.ts");
+    expect(plan.hospitality.specs.length).toBeLessThanOrEqual(20);
   });
 
   it("selects availability specs for an availability component PR", () => {

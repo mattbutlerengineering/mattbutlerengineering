@@ -671,9 +671,11 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     done: repliedWithSomething ? t.chatReplyReady : "",
   });
   const showEmptyState = messages.length === 0 && !isStreaming;
-  const welcomeTitle = welcome?.title ?? t.chatWelcomeTitle;
-  const welcomeDescription = welcome?.description ?? t.chatWelcomeDescription;
   const showSuggestions = showEmptyState && (suggestions?.length ?? 0) > 0;
+  const welcomeTitle = welcome?.title ?? t.chatWelcomeTitle;
+  const welcomeDescription =
+    welcome?.description ??
+    (showSuggestions ? t.chatWelcomeDescriptionWithStarters : t.chatWelcomeDescription);
   // The agent's next steps and question belong to the reply that is last, once it has finished.
   const lastReply = !isStreaming && messages.at(-1)?.role === "assistant" ? messages.at(-1) : null;
 

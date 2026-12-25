@@ -1,0 +1,169 @@
+/* ── Group Command Center (/group) ───────────── */
+
+.section {
+  margin-block-end: var(--rialto-space-xl);
+}
+
+.sectionHeading {
+  margin-block-end: var(--rialto-space-md);
+}
+
+.headerAside {
+  display: flex;
+  align-items: center;
+  gap: var(--rialto-space-sm);
+  flex-wrap: wrap;
+}
+
+.updatedAt {
+  white-space: nowrap;
+}
+
+/* ── Group totals header ─────────────────────── */
+
+.statsGrid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--rialto-space-md);
+}
+
+.statTile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--rialto-space-2xs);
+  min-inline-size: 0;
+  padding: var(--rialto-space-md);
+  border-radius: var(--rialto-radius-soft);
+  background: var(--rialto-surface-recessed);
+  border: 1px solid var(--rialto-border);
+}
+
+.statMeta {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ── Responsive venue card grid ──────────────── */
+
+.venueGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: var(--rialto-space-lg);
+}
+
+.venueCard {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--rialto-space-md);
+  min-inline-size: 0;
+}
+
+.venueHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--rialto-space-sm);
+}
+
+.venueTitleBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-2xs);
+  min-inline-size: 0;
+}
+
+.venueName {
+  overflow-wrap: anywhere;
+}
+
+.statusBadge {
+  flex-shrink: 0;
+}
+
+.metricsList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--rialto-space-sm) var(--rialto-space-md);
+  margin: 0;
+  padding: 0;
+}
+
+.metricItem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-2xs);
+  min-inline-size: 0;
+}
+
+.metricLabel {
+  color: var(--rialto-text-tertiary);
+}
+
+.metricValue {
+  color: var(--rialto-text-primary);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.metricSub {
+  color: var(--rialto-text-secondary);
+}
+
+.actionsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-xs);
+  padding-block-start: var(--rialto-space-sm);
+  border-block-start: 1px solid var(--rialto-border);
+}
+
+/* ── Skeletons ───────────────────────────────── */
+
+.skeletonStats {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--rialto-space-md);
+  margin-block-end: var(--rialto-space-xl);
+}
+
+.skeletonStat {
+  block-size: 96px;
+  border-radius: var(--rialto-radius-soft);
+}
+
+.skeletonCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: var(--rialto-space-lg);
+}
+
+.skeletonCard {
+  block-size: 240px;
+  border-radius: var(--rialto-radius-soft);
+}
+
+/* ── Responsive breakpoints ──────────────────── */
+
+@media (max-width: 1024px) {
+  .statsGrid,
+  .skeletonStats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .statsGrid,
+  .skeletonStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Drill-in buttons stay finger-sized on touch screens and phone/tablet widths (WCAG 2.5.8). */
+@media (pointer: coarse), (max-width: 1024px) {
+  .actionsRow > button {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+}

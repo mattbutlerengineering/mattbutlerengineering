@@ -86,6 +86,10 @@ export function SourceChipPage() {
         <div className={styles.panelFrame}>
           <ChatPanel
             standalone
+            welcome={{
+              title: "Ask with record citations",
+              description: "Ask about a guest to inspect numbered source chips and previews.",
+            }}
             onClose={() => {}}
             api="/mock-agent"
             stream={mockStream}

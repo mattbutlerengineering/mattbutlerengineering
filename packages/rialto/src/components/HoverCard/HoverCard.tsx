@@ -46,6 +46,8 @@ export interface HoverCardProps {
   openDelay?: number;
   /** Delay in ms before hiding after mouse leaves (default 200ms) */
   closeDelay?: number;
+  /** Render inline phrasing elements (`<span>`) so the card can live inside a `<p>` without invalid HTML nesting. */
+  inline?: boolean;
   /** Additional class on the panel */
   className?: string;
 }
@@ -78,7 +80,7 @@ const motionOrigin: Record<Placement, { y: number; scale: number }> = {
 };
 
 /* ── Component ──────────────────────────────── */
-export const HoverCard = forwardRef<HTMLDivElement, HoverCardProps>(
+export const HoverCard = forwardRef<HTMLElement, HoverCardProps>(
   (
     {
       children,
@@ -86,6 +88,7 @@ export const HoverCard = forwardRef<HTMLDivElement, HoverCardProps>(
       placement = "bottom",
       openDelay = 400,
       closeDelay: closeDelayMs = 200,
+      inline = false,
       className,
     },
     ref
@@ -96,7 +99,7 @@ export const HoverCard = forwardRef<HTMLDivElement, HoverCardProps>(
     const closeTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
     const motionPreset = useMotionPreset();
     const shouldReduceMotion = motionPreset.reduced;
-    const panelRef = useRef<HTMLDivElement>(null);
+    const panelRef = useRef<HTMLElement>(null);
 
     // The panel is centred on its trigger (`translate: -50%`). On a 375px
     // screen a short trigger near the left edge opens the card at a negative
@@ -153,9 +156,12 @@ export const HoverCard = forwardRef<HTMLDivElement, HoverCardProps>(
 
     const origin = motionOrigin[placement];
 
+    const Wrapper = inline ? "span" : "div";
+    const MotionPanel = inline ? motion.span : motion.div;
+
     return (
-      <div
-        ref={ref}
+      <Wrapper
+        ref={ref as React.Ref<never>}
         className={cn(styles.wrapper, className)}
         onMouseEnter={scheduleOpen}
         onMouseLeave={scheduleClose}
@@ -165,8 +171,8 @@ export const HoverCard = forwardRef<HTMLDivElement, HoverCardProps>(
         {withFocusableTrigger(children)}
         <AnimatePresence>
           {open && (
-            <motion.div
-              ref={panelRef}
+            <MotionPanel
+              ref={panelRef as React.Ref<never>}
               className={cn(styles.panel, styles[placement])}
               role="dialog"
               aria-label={messages.preview}
@@ -178,10 +184,10 @@ export const HoverCard = forwardRef<HTMLDivElement, HoverCardProps>(
               transition={motionPreset.springGentle}
             >
               {content}
-            </motion.div>
+            </MotionPanel>
           )}
         </AnimatePresence>
-      </div>
+      </Wrapper>
     );
   }
 );

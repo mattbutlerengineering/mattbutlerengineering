@@ -168,6 +168,7 @@ describe("confirmHold", () => {
   it.each([90, 60])(
     "rechecks the accepted stay against a current %i minute experience",
     async (durationMinutes) => {
+      const info = vi.spyOn(console, "info").mockImplementation(() => {});
       const experience = {
         id: "show",
         name: "Show",
@@ -197,11 +198,15 @@ describe("confirmHold", () => {
         guestDetails: {},
       });
       expect(result.success).toBe(durationMinutes === 90);
-      if (durationMinutes === 90)
+      if (durationMinutes === 90) {
         expect(create).toHaveBeenCalledWith(
           expect.objectContaining({ data: expect.objectContaining({ experience }) })
         );
-      else expect(create).not.toHaveBeenCalled();
+        expect(info).toHaveBeenCalledWith(expect.stringContaining("experience_confirmed"));
+      } else {
+        expect(create).not.toHaveBeenCalled();
+      }
+      info.mockRestore();
     }
   );
   describe("Slice 1: Happy path", () => {

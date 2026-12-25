@@ -351,6 +351,20 @@ async function mockPublicRoutes(page: Page): Promise<void> {
       ? route.fulfill(ok({ invited: true, confirmed: 2, declined: 0, partySize: 4 }))
       : route.fallback()
   );
+  // The group recognition card reads consent state on mount (#13703).
+  await page.route("**/public/v1/reservations/manage/group-recognition", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill(
+          ok({
+            groupEnabled: false,
+            consented: false,
+            consentedAt: null,
+            revokedAt: null,
+            siblingCount: 0,
+          })
+        )
+      : route.fallback()
+  );
   // The AI assistant card lists connected guest agent tokens on mount (#13695).
   await page.route("**/public/manage/*/agent-tokens", (route) =>
     route.request().method() === "GET" ? route.fulfill(ok([])) : route.fallback()

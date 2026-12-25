@@ -33,7 +33,7 @@ describe("parseReviewerVerdict", () => {
 
   // #9308: the formats the pipeline really posts. Bodies captured verbatim from
   // merged PRs #8917 (verdict hook, pass), #8861 (verdict hook, flag) and #9162
-  // (reviewed-merge.yml). Nothing has posted the "Review gate" form since #6670.
+  // (merge-queue reviewed-merge job). Nothing has posted the "Review gate" form since #6670.
   const HOOK_PASS_8917 =
     "reviewer-verdict: pass (score 8, threshold 7)\n\nImplement-queue gate for #8915: CI Gate green, no hold labels, no gate-path files (6 files, count matches `changed_files`), no specialist matched (`fast-path-decision.mjs`: full review).";
   const HOOK_FLAG_8861 =

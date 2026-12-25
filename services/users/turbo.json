@@ -1,0 +1,39 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!src/generated/**",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["src/generated/**"],
+          "from": ["db:generate"]
+        }
+      ]
+    },
+    "lint": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!src/generated/**",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["src/generated/**"],
+          "from": ["db:generate"]
+        }
+      ]
+    },
+    "typecheck": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!src/generated/**",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["src/generated/**"],
+          "from": ["db:generate"]
+        }
+      ]
+    }
+  }
+}

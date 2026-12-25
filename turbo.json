@@ -36,11 +36,16 @@
       "env": ["VITE_*"]
     },
     "dev": {
+      "dependsOn": ["^build"],
       "cache": false,
       "persistent": true
     },
+    "transit": {
+      "dependsOn": ["^transit"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md"]
+    },
     "lint": {
-      "dependsOn": ["^build", "db:generate"],
+      "dependsOn": ["transit", "db:generate"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "!**/*.md",
@@ -52,7 +57,7 @@
       "outputs": []
     },
     "typecheck": {
-      "dependsOn": ["^build", "db:generate"],
+      "dependsOn": ["transit", "db:generate"],
       "env": ["MBE_TYPECHECK_ENGINE"],
       "inputs": [
         "$TURBO_DEFAULT$",
@@ -114,7 +119,11 @@
     },
     "size:check": {
       "dependsOn": ["build"],
-      "inputs": ["dist/**", "package.json", "scripts/**"],
+      "inputs": [
+        "package.json",
+        "scripts/**",
+        { "mode": "dependencyOutputs", "globs": ["dist/**"], "from": ["build"] }
+      ],
       "outputs": []
     },
     "clean": {

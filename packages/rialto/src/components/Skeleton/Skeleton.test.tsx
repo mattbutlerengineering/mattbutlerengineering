@@ -4,17 +4,29 @@ import { Skeleton, SkeletonGroup } from "./Skeleton";
 describe("Skeleton", () => {
   describe("rendering", () => {
     it("renders a single div by default", () => {
-      const { container } = render(<Skeleton />);
-      expect(container.querySelector("div")).toBeInTheDocument();
+      const { container } = render(
+        <SkeletonGroup>
+          <Skeleton />
+        </SkeletonGroup>
+      );
+      expect(container.querySelector("[aria-hidden='true']")).toBeInTheDocument();
     });
 
     it("applies skeleton CSS class", () => {
-      const { container } = render(<Skeleton />);
-      expect(container.firstElementChild?.className).toMatch(/skeleton/);
+      const { container } = render(
+        <SkeletonGroup>
+          <Skeleton />
+        </SkeletonGroup>
+      );
+      expect(container.querySelector("[aria-hidden='true']")?.className).toMatch(/skeleton/);
     });
 
     it("has aria-hidden=true", () => {
-      const { container } = render(<Skeleton />);
+      const { container } = render(
+        <SkeletonGroup>
+          <Skeleton />
+        </SkeletonGroup>
+      );
       // Single line renders the outer div with aria-hidden
       expect(container.querySelector("[aria-hidden='true']")).toBeInTheDocument();
     });
@@ -22,46 +34,78 @@ describe("Skeleton", () => {
 
   describe("variant", () => {
     it("applies rect class by default", () => {
-      const { container } = render(<Skeleton variant="rect" />);
-      expect(container.firstElementChild?.className).toMatch(/rect/);
+      const { container } = render(
+        <SkeletonGroup>
+          <Skeleton variant="rect" />
+        </SkeletonGroup>
+      );
+      expect(container.querySelector("[aria-hidden='true']")?.className).toMatch(/rect/);
     });
 
     it("applies circle class", () => {
-      const { container } = render(<Skeleton variant="circle" />);
-      expect(container.firstElementChild?.className).toMatch(/circle/);
+      const { container } = render(
+        <SkeletonGroup>
+          <Skeleton variant="circle" />
+        </SkeletonGroup>
+      );
+      expect(container.querySelector("[aria-hidden='true']")?.className).toMatch(/circle/);
     });
 
     it("applies card class", () => {
-      const { container } = render(<Skeleton variant="card" />);
-      expect(container.firstElementChild?.className).toMatch(/card/);
+      const { container } = render(
+        <SkeletonGroup>
+          <Skeleton variant="card" />
+        </SkeletonGroup>
+      );
+      expect(container.querySelector("[aria-hidden='true']")?.className).toMatch(/card/);
     });
 
     it("applies text class", () => {
-      const { container } = render(<Skeleton variant="text" />);
-      expect(container.firstElementChild?.className).toMatch(/text/);
+      const { container } = render(
+        <SkeletonGroup>
+          <Skeleton variant="text" />
+        </SkeletonGroup>
+      );
+      expect(container.querySelector("[aria-hidden='true']")?.className).toMatch(/text/);
     });
 
     it("applies heading class", () => {
-      const { container } = render(<Skeleton variant="heading" />);
-      expect(container.firstElementChild?.className).toMatch(/heading/);
+      const { container } = render(
+        <SkeletonGroup>
+          <Skeleton variant="heading" />
+        </SkeletonGroup>
+      );
+      expect(container.querySelector("[aria-hidden='true']")?.className).toMatch(/heading/);
     });
   });
 
   describe("size props", () => {
     it("applies numeric width as px style", () => {
-      const { container } = render(<Skeleton width={200} />);
+      const { container } = render(
+        <SkeletonGroup>
+          <Skeleton width={200} />
+        </SkeletonGroup>
+      );
       const el = container.querySelector("[aria-hidden='true']") as HTMLElement;
       expect(el.style.width).toBe("200px");
     });
 
     it("applies string width directly", () => {
-      const { container } = render(<Skeleton width="50%" />);
+      const { container } = render(
+        <SkeletonGroup>
+          <Skeleton width="50%" />
+        </SkeletonGroup>
+      );
       const el = container.querySelector("[aria-hidden='true']") as HTMLElement;
       expect(el.style.width).toBe("50%");
     });
 
     it("applies numeric height as px style", () => {
-      const { container } = render(<Skeleton height={100} />);
+      const { container } = render(
+        <SkeletonGroup>
+          <Skeleton height={100} />
+        </SkeletonGroup>
+      );
       const el = container.querySelector("[aria-hidden='true']") as HTMLElement;
       expect(el.style.height).toBe("100px");
     });
@@ -69,21 +113,33 @@ describe("Skeleton", () => {
 
   describe("multi-line text skeleton", () => {
     it("renders multiple child divs for lines>1 with text variant", () => {
-      const { container } = render(<Skeleton variant="text" lines={3} />);
+      const { container } = render(
+        <SkeletonGroup>
+          <Skeleton variant="text" lines={3} />
+        </SkeletonGroup>
+      );
       // Wrapper div + 3 inner divs
-      const inner = container.firstElementChild?.querySelectorAll("div");
+      const inner = container.querySelector("[aria-hidden='true']")?.querySelectorAll("div");
       expect(inner).toHaveLength(3);
     });
 
     it("renders multiple child divs for lines>1 with heading variant", () => {
-      const { container } = render(<Skeleton variant="heading" lines={2} />);
-      const inner = container.firstElementChild?.querySelectorAll("div");
+      const { container } = render(
+        <SkeletonGroup>
+          <Skeleton variant="heading" lines={2} />
+        </SkeletonGroup>
+      );
+      const inner = container.querySelector("[aria-hidden='true']")?.querySelectorAll("div");
       expect(inner).toHaveLength(2);
     });
 
     it("last line div has 60% width for natural paragraph look", () => {
-      const { container } = render(<Skeleton variant="text" lines={3} />);
-      const children = container.firstElementChild?.querySelectorAll("div");
+      const { container } = render(
+        <SkeletonGroup>
+          <Skeleton variant="text" lines={3} />
+        </SkeletonGroup>
+      );
+      const children = container.querySelector("[aria-hidden='true']")?.querySelectorAll("div");
       const last = children?.[2] as HTMLElement;
       expect(last.style.width).toBe("60%");
     });
@@ -91,22 +147,34 @@ describe("Skeleton", () => {
 
   describe("circle auto-height", () => {
     it("sets height equal to width for circle when no height given", () => {
-      const { container } = render(<Skeleton variant="circle" width={48} />);
-      const el = container.firstElementChild as HTMLElement;
+      const { container } = render(
+        <SkeletonGroup>
+          <Skeleton variant="circle" width={48} />
+        </SkeletonGroup>
+      );
+      const el = container.querySelector("[aria-hidden='true']") as HTMLElement;
       expect(el.style.height).toBe("48px");
     });
   });
 
   describe("className and ref", () => {
     it("forwards custom className", () => {
-      const { container } = render(<Skeleton className="my-skeleton" />);
+      const { container } = render(
+        <SkeletonGroup>
+          <Skeleton className="my-skeleton" />
+        </SkeletonGroup>
+      );
       // className goes on the single/wrapper element
-      expect(container.firstElementChild?.className).toMatch(/my-skeleton/);
+      expect(container.querySelector("[aria-hidden='true']")?.className).toMatch(/my-skeleton/);
     });
 
     it("forwards ref to the div element", () => {
       const ref = { current: null as HTMLDivElement | null };
-      render(<Skeleton ref={ref} />);
+      render(
+        <SkeletonGroup>
+          <Skeleton ref={ref} />
+        </SkeletonGroup>
+      );
       expect(ref.current).toBeInstanceOf(HTMLDivElement);
     });
   });
@@ -190,7 +258,11 @@ describe("SkeletonGroup", () => {
 describe("Skeleton — additional coverage", () => {
   describe("string height", () => {
     it("applies string height directly", () => {
-      const { container } = render(<Skeleton height="5rem" />);
+      const { container } = render(
+        <SkeletonGroup>
+          <Skeleton height="5rem" />
+        </SkeletonGroup>
+      );
       const el = container.querySelector("[aria-hidden='true']") as HTMLElement;
       expect(el.style.height).toBe("5rem");
     });
@@ -198,14 +270,22 @@ describe("Skeleton — additional coverage", () => {
 
   describe("circle auto-height with string width", () => {
     it("sets height equal to string width for circle when no height given", () => {
-      const { container } = render(<Skeleton variant="circle" width="3rem" />);
-      const el = container.firstElementChild as HTMLElement;
+      const { container } = render(
+        <SkeletonGroup>
+          <Skeleton variant="circle" width="3rem" />
+        </SkeletonGroup>
+      );
+      const el = container.querySelector("[aria-hidden='true']") as HTMLElement;
       expect(el.style.height).toBe("3rem");
     });
 
     it("does not override explicit height on circle", () => {
-      const { container } = render(<Skeleton variant="circle" width={48} height={60} />);
-      const el = container.firstElementChild as HTMLElement;
+      const { container } = render(
+        <SkeletonGroup>
+          <Skeleton variant="circle" width={48} height={60} />
+        </SkeletonGroup>
+      );
+      const el = container.querySelector("[aria-hidden='true']") as HTMLElement;
       // explicit height wins — auto-height condition requires !height
       expect(el.style.height).toBe("60px");
     });
@@ -213,25 +293,38 @@ describe("Skeleton — additional coverage", () => {
 
   describe("gap as string", () => {
     it("renders multi-line skeleton with string gap", () => {
-      const { container } = render(<Skeleton variant="text" lines={2} gap="1rem" />);
-      const wrapper = container.firstElementChild as HTMLElement;
+      const { container } = render(
+        <SkeletonGroup>
+          <Skeleton variant="text" lines={2} gap="1rem" />
+        </SkeletonGroup>
+      );
+      const wrapper = container.querySelector("[aria-hidden='true']") as HTMLElement;
       expect(wrapper.style.gap).toBe("1rem");
     });
   });
 
   describe("lines=1 with text variant renders single div", () => {
     it("renders a single div (not multi-line wrapper) for lines=1", () => {
-      const { container } = render(<Skeleton variant="text" lines={1} />);
+      const { container } = render(
+        <SkeletonGroup>
+          <Skeleton variant="text" lines={1} />
+        </SkeletonGroup>
+      );
       // Single element — no wrapper with children
-      expect(container.firstElementChild?.tagName).toBe("DIV");
-      expect(container.firstElementChild?.querySelectorAll("div")).toHaveLength(0);
+      const el = container.querySelector("[aria-hidden='true']");
+      expect(el?.tagName).toBe("DIV");
+      expect(el?.querySelectorAll("div")).toHaveLength(0);
     });
   });
 
   describe("rect variant with explicit dimensions", () => {
     it("applies both width and height", () => {
-      const { container } = render(<Skeleton variant="rect" width={100} height={50} />);
-      const el = container.firstElementChild as HTMLElement;
+      const { container } = render(
+        <SkeletonGroup>
+          <Skeleton variant="rect" width={100} height={50} />
+        </SkeletonGroup>
+      );
+      const el = container.querySelector("[aria-hidden='true']") as HTMLElement;
       expect(el.style.width).toBe("100px");
       expect(el.style.height).toBe("50px");
     });
@@ -239,9 +332,14 @@ describe("Skeleton — additional coverage", () => {
 
   describe("card variant", () => {
     it("renders single card div with card class and aria-hidden", () => {
-      const { container } = render(<Skeleton variant="card" width={300} height={180} />);
-      expect(container.querySelector("[aria-hidden='true']")).toBeInTheDocument();
-      expect(container.firstElementChild?.className).toMatch(/card/);
+      const { container } = render(
+        <SkeletonGroup>
+          <Skeleton variant="card" width={300} height={180} />
+        </SkeletonGroup>
+      );
+      const el = container.querySelector("[aria-hidden='true']");
+      expect(el).toBeInTheDocument();
+      expect(el?.className).toMatch(/card/);
     });
   });
 });

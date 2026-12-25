@@ -52,9 +52,9 @@ export function getActiveHoldCount(ip: string): number {
   return pruneExpiredHolds(ip).length;
 }
 
-export function incrementHoldCount(ip: string): void {
+export function incrementHoldCount(ip: string, ttlMs = HOLD_TTL_MS): void {
   const active = pruneExpiredHolds(ip);
-  active.push(Date.now() + HOLD_TTL_MS);
+  active.push(Date.now() + ttlMs);
   holdExpiryMap.set(ip, active);
 }
 

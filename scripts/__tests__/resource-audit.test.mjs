@@ -1,4 +1,4 @@
-import { describe, test, expect } from "vitest";
+import { describe, test, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -394,6 +394,7 @@ describe("refreshTrackedCount", () => {
   });
 
   test("still comments when the edit throws, so the finding is never lost", () => {
+    const logSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const gh = fakeGhClient();
     gh.issue.edit = () => {
       throw new Error("gh issue edit: GraphQL error on a Projects-classic field");
@@ -401,6 +402,8 @@ describe("refreshTrackedCount", () => {
     refreshTrackedCount(gh, 4670, "Orphaned resources found (165)", "t", "b", 12);
     expect(gh.calls.comment).toHaveLength(1);
     expect(gh.calls.comment[0][1]).toContain("**12**");
+    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining("could not edit issue #4670"));
+    logSpy.mockRestore();
   });
 });
 
@@ -444,6 +447,7 @@ describe("refreshReopenedIssue", () => {
   });
 
   test("still comments when the edit throws", () => {
+    const logSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const gh = fakeGhClient();
     gh.issue.edit = () => {
       throw new Error("edit failed");
@@ -451,5 +455,7 @@ describe("refreshReopenedIssue", () => {
     refreshReopenedIssue(gh, 4670, "Orphaned resources found (1)", "t", "b", 15);
     expect(gh.calls.comment).toHaveLength(1);
     expect(gh.calls.comment[0][1]).toContain("**15**");
+    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining("could not edit issue #4670"));
+    logSpy.mockRestore();
   });
 });

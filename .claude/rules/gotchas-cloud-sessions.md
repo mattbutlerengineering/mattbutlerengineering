@@ -27,4 +27,4 @@ paths:
   - **Large MCP results land on disk, not in context**: an over-cap result is written to a file and the tool returns its path; read it with `jq`, don't re-query.
   - **Pin error-shape detectors to a string captured verbatim from a real log** (#6312). `--search "label:a label:b"` ANDs labels (comma form ORs); REST `state_reason` is lowercase.
 
-- **Auto mode's classifier denies PR merges (`[Merge Without Review]`, #6125).** Locally a `.claude/settings.json` allow rule matching one plain merge call passes; cloud routines ignore it (2026-11-07). Still denied: stop merging; routines use `reviewed-merge.yml`.
+- **Auto mode's classifier denies PR merges (`[Merge Without Review]`, #6125).** Locally a `.claude/settings.json` allow rule matching one plain merge call passes; cloud routines ignore it (2026-11-07). Still denied: stop merging; routines use the `merge-queue.yml` reviewed-merge job (#13628).

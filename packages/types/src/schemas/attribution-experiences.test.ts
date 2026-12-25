@@ -26,6 +26,8 @@ describe("ReservationSourceSchema (#12879)", () => {
       "regulars_club",
       "event_proposal",
       "group_overflow",
+      "guest_agent",
+      "post_visit",
       "staff",
     ]);
     for (const source of RESERVATION_SOURCES) {
@@ -45,11 +47,18 @@ describe("ReservationSourceSchema (#12879)", () => {
       "qr",
       "win_back",
       "group_overflow",
+      "post_visit",
     ]);
     for (const source of PUBLIC_RESERVATION_SOURCES) {
       expect(PublicReservationSourceSchema.parse(source)).toBe(source);
     }
-    for (const forbidden of ["staff", "event_proposal", "regulars_club", "waitlist_backfill"]) {
+    for (const forbidden of [
+      "staff",
+      "event_proposal",
+      "regulars_club",
+      "waitlist_backfill",
+      "guest_agent",
+    ]) {
       expect(PublicReservationSourceSchema.safeParse(forbidden).success).toBe(false);
       expect(
         PublicHoldConfirmBodySchema.safeParse({ guestName: "Ada", source: forbidden }).success

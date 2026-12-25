@@ -9,13 +9,15 @@ import { getJob, jobRunText, listWorkflowFiles, loadWorkflow } from "../lib/work
 const read = (name) =>
   readFileSync(fileURLToPath(new URL(`../../.github/workflows/${name}`, import.meta.url)), "utf-8");
 
-describe("auto-merge.yml (Auto-Merge Policy)", () => {
-  const src = read("auto-merge.yml");
+describe("merge-queue.yml auto-merge enqueuer", () => {
+  const src = read("merge-queue.yml");
+  const doc = load(src);
+  const job = doc.jobs["enqueue-auto-merge"];
 
   it("skips pull_request_target events for PRs without the auto-merge label", () => {
-    expect(src).toMatch(
-      /github\.event_name == 'pull_request_target' &&\s*contains\(github\.event\.pull_request\.labels\.\*\.name, 'auto-merge'\)/
-    );
+    expect(job.if).toContain("github.event_name == 'pull_request_target'");
+    expect(job.if).toContain("contains(github.event.pull_request.labels.*.name, 'auto-merge')");
+    expect(job.if).toContain("github.event.label.name != 'reviewed'");
   });
 
   // The `check_suite` trigger was a third copy of signals the other triggers
@@ -41,23 +43,25 @@ describe("auto-merge.yml (Auto-Merge Policy)", () => {
   });
 
   it("keeps a trigger for each input merge-guard reads", () => {
-    const doc = load(src);
     const on = doc.on ?? doc[true];
-    expect(on.workflow_run).toEqual({ workflows: ["CI"], types: ["completed"] });
+    expect(on.workflow_run.workflows).toEqual(expect.arrayContaining(["CI"]));
     expect(on.pull_request_target.types).toEqual(
       expect.arrayContaining(["labeled", "synchronize"])
     );
-    expect(src).toContain("github.event.workflow_run.conclusion == 'success'");
+    expect(job.if).toContain("github.event.workflow_run.name == 'CI'");
+    expect(job.if).toContain("github.event.workflow_run.conclusion == 'success'");
   });
 });
 
-describe("merge-queue.yml", () => {
+describe("merge-queue.yml has-pr enqueuer", () => {
   const src = read("merge-queue.yml");
+  const doc = load(src);
+  const job = doc.jobs["enqueue-has-pr"];
 
   it("skips PR events unless the PR carries has-pr or needs-review", () => {
-    expect(src).toContain("github.event_name != 'pull_request_target'");
-    expect(src).toContain("contains(github.event.pull_request.labels.*.name, 'has-pr')");
-    expect(src).toContain("contains(github.event.pull_request.labels.*.name, 'needs-review')");
+    expect(job.if).toContain("github.event.label.name != 'reviewed'");
+    expect(job.if).toContain("contains(github.event.pull_request.labels.*.name, 'has-pr')");
+    expect(job.if).toContain("contains(github.event.pull_request.labels.*.name, 'needs-review')");
   });
 
   it("still runs on schedule and dispatch, and keeps every PR event type", () => {

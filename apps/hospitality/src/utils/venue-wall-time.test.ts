@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { venueWallTimeToInstant, wallTimeInputValue } from "./venue-wall-time.js";
 
 const LA = "America/Los_Angeles";
@@ -42,10 +42,12 @@ describe("venueWallTimeToInstant", () => {
   });
 
   it("falls back to the device clock when the zone is missing or invalid", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const device = new Date("2026-05-10T19:00:00").toISOString();
     expect(venueWallTimeToInstant("2026-05-10", "19:00", undefined).toISOString()).toBe(device);
     expect(venueWallTimeToInstant("2026-05-10", "19:00", "").toISOString()).toBe(device);
     expect(venueWallTimeToInstant("2026-05-10", "19:00", "Bad/Zone").toISOString()).toBe(device);
+    warn.mockRestore();
   });
 });
 

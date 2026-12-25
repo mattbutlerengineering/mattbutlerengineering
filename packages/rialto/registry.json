@@ -1,5 +1,5 @@
 {
-  "version": "4.1.0",
+  "version": "4.1.1",
   "components": [
     {
       "name": "Accordion",
@@ -4719,6 +4719,13 @@
           "required": false,
           "description": "Delay in ms before hiding after mouse leaves (default 200ms)",
           "default": "200"
+        },
+        {
+          "name": "inline",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Render inline phrasing elements (`<span>`) so the card can live inside a `<p>` without invalid HTML nesting.",
+          "default": "false"
         },
         {
           "name": "className",

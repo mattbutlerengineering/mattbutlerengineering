@@ -258,7 +258,7 @@ Resend key `mbe-reservations-api-prod`, **Sending access** only, all domains. Bo
 
 > **Set 2026-11-08.** Every workflow below reads `${{ secrets.AUTOMATION_PAT || secrets.GITHUB_TOKEN }}`,
 > so removing the secret silently returns them to the broken `GITHUB_TOKEN` behavior described below.
-> `reviewed-merge.yml` reads it without a fallback and fails loudly when it is missing.
+> `merge-queue.yml`'s reviewed-merge job reads it without a fallback and fails loudly when it is missing.
 
 **Why `GITHUB_TOKEN` doesn't work here:** GitHub has a hard-coded, non-configurable
 anti-privilege-escalation rule: a `pull_request` event whose head commit was pushed using the
@@ -287,7 +287,7 @@ no longer attributed to `github-actions[bot]`.
 `drift-fix.yml`, `pr-metrics.yml`, `acmm-regression.yml`, `acmm-cold-start.yml`,
 `changelog.yml`, `revert-watchdog.yml`, `auto-rollback.yml`.
 
-**`reviewed-merge.yml` merges with it.** Cloud routines cannot merge (the auto-mode classifier
+**`merge-queue.yml`'s reviewed-merge job merges with it.** Cloud routines cannot merge (the auto-mode classifier
 denies it, #6125), so they post a `reviewed-merge: <head sha> PASS <score>/10` verdict and add the
 `reviewed` label; the workflow merges with this token so main's push workflows fire. A PR that
 changes `.github/workflows/**` merges only if the token also has Workflows write.

@@ -87,8 +87,8 @@ export function allFailuresPrecede(failingRuns, workflowModifiedAt) {
  *
  * A high-frequency trigger cannot, even on the same workflow file. Five
  * scheduled workflows carry one: `codeql.yml` (`pull_request`),
- * `reviewed-merge.yml` (`pull_request_target`, `workflow_run`),
- * `automation-pr-rescue.yml` and `auto-rollback.yml` (`workflow_run`), and
+ * `merge-queue.yml` (`pull_request_target`, `workflow_run`),
+ * `auto-rollback.yml` (`workflow_run`), and
  * `merge-queue.yml` (`pull_request_target`). Those runs land on pull-request
  * and `workflow_run` activity rather than on the schedule, and keep
  * re-landing, so their successes would always postdate the newest scheduled

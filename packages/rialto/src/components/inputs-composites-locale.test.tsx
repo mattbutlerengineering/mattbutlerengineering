@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { RialtoLocaleProvider } from "../i18n/RialtoLocaleProvider";
 import { esMX } from "../i18n/locales/es-MX";
 import { frCA } from "../i18n/locales/fr-CA";
@@ -156,17 +156,41 @@ describe("inputs and composites localize built-in text", () => {
   for (const c of CASES) {
     for (const [en, es, fr] of c.texts) {
       it(`${c.name}: "${en}" is English with no provider`, () => {
-        render(<>{c.ui()}</>);
-        expect(present(en)).toBe(true);
+        const errorSpy =
+          c.name === "ErrorBoundary"
+            ? vi.spyOn(console, "error").mockImplementation(() => {})
+            : null;
+        try {
+          render(<>{c.ui()}</>);
+          expect(present(en)).toBe(true);
+        } finally {
+          errorSpy?.mockRestore();
+        }
       });
       it(`${c.name}: "${en}" follows es-MX`, () => {
-        render(<RialtoLocaleProvider messages={esMX}>{c.ui()}</RialtoLocaleProvider>);
-        expect(present(es)).toBe(true);
-        if (es !== en) expect(present(en)).toBe(false);
+        const errorSpy =
+          c.name === "ErrorBoundary"
+            ? vi.spyOn(console, "error").mockImplementation(() => {})
+            : null;
+        try {
+          render(<RialtoLocaleProvider messages={esMX}>{c.ui()}</RialtoLocaleProvider>);
+          expect(present(es)).toBe(true);
+          if (es !== en) expect(present(en)).toBe(false);
+        } finally {
+          errorSpy?.mockRestore();
+        }
       });
       it(`${c.name}: "${en}" follows fr-CA`, () => {
-        render(<RialtoLocaleProvider messages={frCA}>{c.ui()}</RialtoLocaleProvider>);
-        expect(present(fr)).toBe(true);
+        const errorSpy =
+          c.name === "ErrorBoundary"
+            ? vi.spyOn(console, "error").mockImplementation(() => {})
+            : null;
+        try {
+          render(<RialtoLocaleProvider messages={frCA}>{c.ui()}</RialtoLocaleProvider>);
+          expect(present(fr)).toBe(true);
+        } finally {
+          errorSpy?.mockRestore();
+        }
       });
     }
   }

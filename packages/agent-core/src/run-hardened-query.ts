@@ -25,7 +25,7 @@ import { mapSdkMessage } from "./event-mapper.js";
 import { sanitizeStreamChunk } from "./sanitize-output.js";
 import { ContextWindowExhaustedError } from "./retry.js";
 import { CircuitBreaker, CircuitState } from "./circuit-breaker.js";
-import { createPreToolUseGuard, createToolPermissionHandler } from "./tool-permissions.js";
+import { createPreToolUseGuard } from "./tool-permissions.js";
 import { buildCliEnv, CLAUDE_AUTH_ENV } from "./adapters/cli-env.js";
 import { AGENT_SANDBOX } from "./sandbox.js";
 import { emitEvent } from "./utils.js";
@@ -173,7 +173,6 @@ export async function runHardenedQuery(
   const onExternalAbort = (): void => abortController.abort(config.signal?.reason);
   config.signal?.addEventListener("abort", onExternalAbort, { once: true });
 
-  const canUseTool = createToolPermissionHandler(config.cwd);
   const detector = createStuckDetector(config.stuckDetectorConfig);
   const contextBudget = createContextBudget(config.model);
 
@@ -208,9 +207,9 @@ export async function runHardenedQuery(
               },
             }),
         ...(config.outputFormat !== undefined ? { outputFormat: config.outputFormat } : {}),
-        // canUseTool is not asked about allowedTools entries; the hook is what
-        // enforces the checks.
-        canUseTool: async (toolName, input) => canUseTool(toolName, input),
+        // Enforcement lives in the PreToolUse hook: allowedTools entries are
+        // approved before canUseTool is consulted, and passing canUseTool beside
+        // bare allowedTools names emits CLAUDE_SDK_CAN_USE_TOOL_SHADOWED.
         hooks: { PreToolUse: [createPreToolUseGuard(config.cwd)] },
       },
     });

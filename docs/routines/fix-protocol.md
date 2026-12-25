@@ -121,7 +121,7 @@ section 4.
    blocked by `scripts/pr-budget.mjs`.
 
 Never bundle a finding that section 3 holds for the Owner (security, policy, or
-a guardrail path) with fixes `reviewed-merge.yml` can merge: give it its own
+a guardrail path) with fixes `merge-queue.yml` (`reviewed-merge` job) can merge: give it its own
 `needs-review` pull request, which does not count against rule 8.
 
 If one finding's gates cannot go green, drop its commit and keep the rest.
@@ -144,12 +144,12 @@ under section 4, with what you learned in the issue body.
 4. On a pass with a score of 7 or higher, post a second PR comment whose
    first line is exactly
    `reviewed-merge: <head SHA, all 40 characters> PASS <score>/10`, then add
-   the `reviewed` label. `reviewed-merge.yml` merges the PR once `CI Gate` is
+   the `reviewed` label. `merge-queue.yml` (`reviewed-merge` job) merges the PR once `CI Gate` is
    green on that SHA. Do not push to the branch after this comment, because
    the verdict names the head SHA.
 5. Never call the merge endpoint yourself and never enable auto-merge. The
    cloud auto-mode classifier denies merges from routine sessions (#6125), and
-   `reviewed-merge.yml` is the merge path.
+   `merge-queue.yml` (`reviewed-merge` job) is the merge path.
 
 **Before every later push, confirm the PR is still open (#10184).** Someone
 else can merge or close the PR while the review runs, and a merge deletes its
@@ -201,7 +201,7 @@ commit sits on a branch that no PR reads.
   `packages/agent-core/src/pr-risk-classifier.ts`. A reviewer must never be
   the only check on an edit to its own rules.
 
-`reviewed-merge.yml` already holds every PR that touches a gate path
+`merge-queue.yml` (`reviewed-merge` job) already holds every PR that touches a gate path
 (`docs/adr/**`, `docs/design/**`, any `prd.md` or `architecture.md`), so those
 need no extra step.
 
@@ -297,6 +297,16 @@ Rules:
   defect ("it is semantic"), is not an answer. A test that cannot fail or a
   test that asserts nothing is a lint-rule candidate: check for an existing
   rule in the repo's lint config before you decide none fits.
+
+A CI failure fix is stricter (ADR-082): the guard is required, and the PR body
+carries both lines below. `scripts/merge-guard.mjs` refuses the merge without them.
+
+```
+ci-root-cause: <one sentence>
+ci-guard: <repo path changed in this PR>
+```
+
+With no possible guard, write `ci-guard: none - <external|judgment>: <reason>`.
 
 ## 5. Report
 

@@ -21,12 +21,41 @@ export { holidayDecisionEndpoints } from "./holiday-decisions.js";
 export { accessTokenEndpoints } from "./access-tokens.js";
 export {
   guestAgentTokenEndpoints,
+  guestAgentInternalEndpoints,
   GuestAgentVerifyBodySchema,
+  GuestAgentReservationScopeSchema,
+  GuestAgentReservationListQuerySchema,
+  GuestAgentReservationProjectionSchema,
+  GuestAgentCreateHoldBodySchema,
+  GuestAgentCreateHoldResponseDataSchema,
+  GuestAgentConfirmHoldBodySchema,
+  GuestAgentConfirmHoldResponseDataSchema,
+  GuestAgentPreviewReservationBodySchema,
+  GuestAgentCancellationFeePreviewSchema,
+  GuestAgentPreviewReservationResponseDataSchema,
+  GuestAgentModifyOrCancelBodySchema,
+  GuestAgentCreateSlotAlertBodySchema,
+  GuestAgentSlotAlertResponseDataSchema,
+  GuestAgentRecordAuditBodySchema,
   GUEST_AGENT_TOKEN_VERIFY_PATH,
+  GUEST_AGENT_INTERNAL_PREFIX,
+  GUEST_AGENT_RESERVATIONS_PATH,
+  GUEST_AGENT_HOLDS_PATH,
+  GUEST_AGENT_HOLDS_CONFIRM_PATH,
+  GUEST_AGENT_RESERVATION_PREVIEW_PATH,
+  GUEST_AGENT_RESERVATION_MODIFY_OR_CANCEL_PATH,
+  GUEST_AGENT_SLOT_ALERTS_PATH,
+  GUEST_AGENT_AUDIT_PATH,
   GUEST_MCP_PATH,
   GUEST_AGENT_TOKEN_SERVICE_HEADER,
   type GuestAgentTokenListItem,
   type VerifiedGuestAgentToken,
+  type GuestAgentReservationScope,
+  type GuestAgentReservationProjection,
+  type GuestAgentCreateHoldResponseData,
+  type GuestAgentConfirmHoldResponseData,
+  type GuestAgentPreviewReservationResponseData,
+  type GuestAgentSlotAlertResponseData,
 } from "./guest-agent-tokens.js";
 export { depositEndpoints, DEPOSITS_PREFIX } from "./deposits.js";
 export { depositStatusEndpoints, RESERVATION_DEPOSIT_STATUS_PATH } from "./deposit-status.js";
@@ -78,6 +107,7 @@ export {
   venueTimeUpgradeEndpoints,
   MANAGE_TIME_UPGRADE_PATH,
 } from "./time-upgrade.js";
+export { groupRecognitionEndpoints, MANAGE_GROUP_RECOGNITION_PATH } from "./group-recognition.js";
 export { confirmAttendanceEndpoint, CONFIRM_ATTENDANCE_PATH } from "./confirm-attendance.js";
 export { reservationsEndpoints, RESERVATIONS_PREFIX } from "./reservations.js";
 export {

@@ -19,7 +19,16 @@
       "env": ["$TURBO_EXTENDS$", "VISUAL_FROZEN_DATA"]
     },
     "lint": {
-      "inputs": ["$TURBO_EXTENDS$", "!src/data/generated/**"]
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!src/data/generated/**",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["dist/**/*.d.ts"],
+          "from": ["@mattbutlerengineering/rialto#build"]
+        }
+      ],
+      "dependsOn": ["$TURBO_EXTENDS$", "@mattbutlerengineering/rialto#build"]
     },
     "typecheck": {
       "inputs": [
@@ -27,8 +36,14 @@
         "!src/data/generated/**",
         "$TURBO_ROOT$/apps/gen/src/**",
         "!$TURBO_ROOT$/apps/gen/src/**/*.test.ts",
-        "!$TURBO_ROOT$/apps/gen/src/**/*.test.tsx"
-      ]
+        "!$TURBO_ROOT$/apps/gen/src/**/*.test.tsx",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["dist/**/*.d.ts"],
+          "from": ["@mattbutlerengineering/rialto#build"]
+        }
+      ],
+      "dependsOn": ["$TURBO_EXTENDS$", "@mattbutlerengineering/rialto#build"]
     },
     "test": {
       "inputs": [

@@ -22,6 +22,10 @@ import { resolveVenueId } from "../services/resolve-venue.js";
 import { runWithVenueContext } from "../services/venue-context-store.js";
 import { reservationNotFoundProblem } from "./load-reservation-for-manage.js";
 import { verifyManageToken } from "./public-reservations.js";
+import {
+  guestAgentRateLimitKey,
+  registerInternalGuestAgentRoutes,
+} from "./internal-guest-agent.js";
 import { VENUE_SCOPE } from "./venue-scope.js";
 
 const sha256 = (value: string): Buffer => createHash("sha256").update(value).digest();
@@ -68,7 +72,7 @@ interface VerifiedGuestScope {
  * tokens for `services/agent` behind `x-internal-service-token`.
  */
 export const publicGuestTokenRoutes: FastifyPluginAsync = async (fastify) => {
-  const { guestAgentTokenService, reservationService } = fastify.services;
+  const { guestAgentTokenService, reservationService, venueService } = fastify.services;
 
   // Per-guest limiters evaluated after the manage token resolves `{ venueId, guestId }`.
   // Paired with route-level per-IP `config.rateLimit`.
@@ -292,9 +296,22 @@ export const publicGuestTokenRoutes: FastifyPluginAsync = async (fastify) => {
       );
     }
 
+    const venue = await runWithVenueContext(venueId, () => venueService.getById(venueId));
+    if (!venue?.slug) {
+      return sendProblem(
+        reply,
+        401,
+        "Invalid Token",
+        "Guest agent token is invalid, revoked, or expired.",
+        "about:blank",
+        "NOT_FOUND"
+      );
+    }
+
     const data: VerifiedGuestAgentToken = {
       tokenId: result.token.id,
       venueId: result.token.venueId,
+      venueSlug: venue.slug,
       guestId: result.token.guestId,
       prefix: result.token.prefix,
       label: result.token.label,
@@ -314,7 +331,13 @@ export const publicGuestTokenRoutes: FastifyPluginAsync = async (fastify) => {
       summary: "Verify a guest agent bearer token for internal services",
       tags: ["Internal"],
     },
-    config: { rateLimit: { max: 60, timeWindow: "1 minute" } },
+    config: {
+      rateLimit: {
+        max: 60,
+        timeWindow: "1 minute",
+        keyGenerator: guestAgentRateLimitKey({ secretsMatch, extractBearer }),
+      },
+    },
     preValidation: async (request) => {
       const parsed = GuestAgentVerifyBodySchema.safeParse(request.body ?? {});
       if (request.body === undefined && parsed.success) {
@@ -322,5 +345,11 @@ export const publicGuestTokenRoutes: FastifyPluginAsync = async (fastify) => {
       }
     },
     handler: verifyHandler,
+  });
+
+  registerInternalGuestAgentRoutes(fastify, {
+    secretsMatch,
+    extractBearer,
+    sendProblem,
   });
 };

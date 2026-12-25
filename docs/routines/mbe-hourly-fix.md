@@ -17,7 +17,7 @@ rule for editing the live trigger.
 helps the end user, development speed or development quality, and land it on
 `main`. It rotates three lenses by UTC hour so no single area starves.
 
-**Merge scope.** Every PR goes through `reviewed-merge.yml` per
+**Merge scope.** Every PR goes through `merge-queue.yml` (`reviewed-merge` job) per
 [`fix-protocol.md`](./fix-protocol.md). The routine skips findings whose fix
 would touch a guardrail path, a security fix, or a product decision, and files
 an issue for them instead, so each PR it opens can merge without the Owner. It
@@ -36,7 +36,7 @@ read by `scripts/routine-liveness.mjs` through `scripts/routines/mbe-hourly-fix.
 ## Prompt
 
 ```text
-You are the hourly mbe-hourly-fix routine for the mattbutlerengineering monorepo. You run in an isolated cloud checkout; never commit directly to main. Your job: find ONE problem in the repo whose fix has a positive impact on the end user, on development speed, or on development quality, fix it in ONE small pull request, and hand that PR to `reviewed-merge.yml` so it merges to main on a green `CI Gate`. Read `docs/routines/fix-protocol.md` before you change anything; it governs every PR and issue you create.
+You are the hourly mbe-hourly-fix routine for the mattbutlerengineering monorepo. You run in an isolated cloud checkout; never commit directly to main. Your job: find ONE problem in the repo whose fix has a positive impact on the end user, on development speed, or on development quality, fix it in ONE small pull request, and hand that PR to `merge-queue.yml` (`reviewed-merge` job) so it merges to main on a green `CI Gate`. Read `docs/routines/fix-protocol.md` before you change anything; it governs every PR and issue you create.
 Read docs/routines/agent-neutral.md first: it says how to read skill, reviewer and tool names in this prompt on any agent.
 
 GitHub access: every GraphQL-backed `gh` subcommand answers HTTP 403 in this sandbox — the whole `gh pr`/`issue`/`label`/`search`/`release`/`repo` family that reads or writes metadata, not a named few (`gh pr diff <N> --repo <owner/repo>` is REST-backed and does work). Use `gh api` REST calls with the full path `repos/mattbutlerengineering/mattbutlerengineering/...`; that is the only GitHub path, because the built-in `mcp__github__*` tools are retired bar `subscribe_pr_activity`/`unsubscribe_pr_activity` (measured 2026-12-01). `gh run list` is not blocked and works.
@@ -55,7 +55,7 @@ Never make these changes: skipping, deleting or `.only`-ing tests; lowering cove
 
 STEP 3 — Fix them per `docs/routines/fix-protocol.md` section 2, in ONE pull request with one commit and one test per finding. Branch `fix/mbe-hourly-fix-<slug>` off fresh `origin/main`. TDD per finding: one failing test first, confirm it fails, minimal change, confirm it passes. If a finding's gates cannot go green, drop its commit and keep the rest. For a speed fix with no behavior change, verify by measurement instead (time the affected task before and after). Run `pnpm lint`, `pnpm typecheck` and `pnpm test` from inside each affected package directory. Title the PR `<type>(<scope>): <summary of the batch> (mbe-hourly-fix)`. The body states the lens, then one section per finding: its evidence, root cause, fix, the mechanism added (or the one-line reason none fits), and who benefits. Push once per review round; every extra push cancels queued CI and costs 15-30 minutes of runner time.
 
-STEP 4 — Review and hand off per `docs/routines/fix-protocol.md` section 3. Dispatch the `reviewer` subagent, post the `reviewer-verdict:` comment, and on a pass with a score of 7 or higher post the `reviewed-merge: <40-char head SHA> PASS <score>/10` comment and add the `reviewed` label so `reviewed-merge.yml` merges it on green `CI Gate`. Do not push after that comment. On a second flag, label the PR `needs-review` and move on. Never call the merge endpoint and never enable auto-merge yourself.
+STEP 4 — Review and hand off per `docs/routines/fix-protocol.md` section 3. Dispatch the `reviewer` subagent, post the `reviewer-verdict:` comment, and on a pass with a score of 7 or higher post the `reviewed-merge: <40-char head SHA> PASS <score>/10` comment and add the `reviewed` label so `merge-queue.yml` (`reviewed-merge` job) merges it on green `CI Gate`. Do not push after that comment. On a second flag, label the PR `needs-review` and move on. Never call the merge endpoint and never enable auto-merge yourself.
 
 STEP 5 — When no fix is in context. If the finding's cause could not be established, or its fix needs the Owner, or touches a guardrail path, or is bigger than this fire allows, file at most one issue per `docs/routines/fix-protocol.md` section 4 with the evidence you gathered. This repo is public: describe a security finding without exploit detail and label it `security` + `needs-review`. Deduplicate first. Zero PRs and zero issues is a valid outcome; never pad findings.
 

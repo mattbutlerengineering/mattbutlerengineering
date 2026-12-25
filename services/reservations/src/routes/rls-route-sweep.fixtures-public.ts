@@ -1,7 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import Stripe from "stripe";
-import { GUEST_AGENT_TOKEN_VERIFY_PATH } from "@mbe/types";
+import {
+  GUEST_AGENT_AUDIT_PATH,
+  GUEST_AGENT_HOLDS_CONFIRM_PATH,
+  GUEST_AGENT_HOLDS_PATH,
+  GUEST_AGENT_RESERVATIONS_PATH,
+  GUEST_AGENT_RESERVATION_MODIFY_OR_CANCEL_PATH,
+  GUEST_AGENT_RESERVATION_PREVIEW_PATH,
+  GUEST_AGENT_SLOT_ALERTS_PATH,
+  GUEST_AGENT_TOKEN_VERIFY_PATH,
+} from "@mbe/types";
 import {
   ADMIN_HEADERS,
   asAdmin,
@@ -1200,6 +1209,42 @@ const tokenRouteFixtures: Record<string, RouteFixture> = {
       expect(denied.statusCode, `expected 404, got ${denied.statusCode}: ${denied.body}`).toBe(404);
     },
   },
+  "GET /public/v1/reservations/manage/group-recognition": {
+    kind: "ok",
+    run: async (ctx) => {
+      const { generateManageToken } = await loadTokenHelpers();
+      const goneToken = generateManageToken("rls-sweep-no-such-reservation", "nobody@example.com");
+      const denied = await asAdmin(ctx, {
+        method: "GET",
+        url: `/public/v1/reservations/manage/group-recognition?token=${goneToken}`,
+      });
+      expect(denied.statusCode, `expected 404, got ${denied.statusCode}: ${denied.body}`).toBe(404);
+    },
+  },
+  "POST /public/v1/reservations/manage/group-recognition": {
+    kind: "ok",
+    run: async (ctx) => {
+      const { generateManageToken } = await loadTokenHelpers();
+      const goneToken = generateManageToken("rls-sweep-no-such-reservation", "nobody@example.com");
+      const denied = await asAdmin(ctx, {
+        method: "POST",
+        url: `/public/v1/reservations/manage/group-recognition?token=${goneToken}`,
+      });
+      expect(denied.statusCode, `expected 404, got ${denied.statusCode}: ${denied.body}`).toBe(404);
+    },
+  },
+  "DELETE /public/v1/reservations/manage/group-recognition": {
+    kind: "ok",
+    run: async (ctx) => {
+      const { generateManageToken } = await loadTokenHelpers();
+      const goneToken = generateManageToken("rls-sweep-no-such-reservation", "nobody@example.com");
+      const denied = await asAdmin(ctx, {
+        method: "DELETE",
+        url: `/public/v1/reservations/manage/group-recognition?token=${goneToken}`,
+      });
+      expect(denied.statusCode, `expected 404, got ${denied.statusCode}: ${denied.body}`).toBe(404);
+    },
+  },
   "POST /public/v1/reservations/manage/time-upgrade": {
     kind: "ok",
     run: async (ctx) => {
@@ -1305,6 +1350,69 @@ const tokenRouteFixtures: Record<string, RouteFixture> = {
       }
     },
   },
+  ...Object.fromEntries(
+    (
+      [
+        ["GET", GUEST_AGENT_RESERVATIONS_PATH, undefined],
+        [
+          "POST",
+          GUEST_AGENT_HOLDS_PATH,
+          { date: "2026-12-30", time: "2026-12-30T19:00:00.000Z", partySize: 2 },
+        ],
+        [
+          "POST",
+          GUEST_AGENT_HOLDS_CONFIRM_PATH,
+          { holdId: "h1", sessionId: "s1", confirmNonce: "n1" },
+        ],
+        ["POST", GUEST_AGENT_RESERVATION_PREVIEW_PATH, { action: "cancel" }],
+        [
+          "POST",
+          GUEST_AGENT_RESERVATION_MODIFY_OR_CANCEL_PATH,
+          { action: "cancel", confirmNonce: "n1" },
+        ],
+        [
+          "POST",
+          GUEST_AGENT_SLOT_ALERTS_PATH,
+          {
+            date: "2026-12-30",
+            windowStartMin: 1140,
+            windowEndMin: 1260,
+            partySize: 2,
+            confirmNonce: "n1",
+          },
+        ],
+        ["POST", GUEST_AGENT_AUDIT_PATH, { tool: "confirm_booking", statusCode: 400 }],
+      ] as const
+    ).map(([method, path, payload]) => [
+      `${method} ${path}`,
+      {
+        kind: "ok" as const,
+        run: async (ctx: SweepContext) => {
+          const saved = process.env.INTERNAL_SERVICE_TOKEN;
+          process.env.INTERNAL_SERVICE_TOKEN = "rls-sweep-internal-secret";
+          try {
+            const url = path.replace(":id", "rls-sweep-no-such-reservation");
+            const denied = await asAdmin(ctx, {
+              method,
+              url,
+              headers: {
+                "x-internal-service-token": "rls-sweep-internal-secret",
+                authorization: "Bearer mbe_gat_rls_sweep_missing_token",
+              },
+              ...(payload ? { payload } : {}),
+            });
+            expect(
+              denied.statusCode,
+              `expected 401, got ${denied.statusCode}: ${denied.body}`
+            ).toBe(401);
+          } finally {
+            if (saved === undefined) delete process.env.INTERNAL_SERVICE_TOKEN;
+            else process.env.INTERNAL_SERVICE_TOKEN = saved;
+          }
+        },
+      },
+    ])
+  ),
   "DELETE /public/v1/reservations/manage": {
     kind: "ok",
     run: async (ctx) => {

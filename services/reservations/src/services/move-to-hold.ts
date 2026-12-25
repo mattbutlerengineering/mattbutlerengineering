@@ -1,7 +1,7 @@
 import { Prisma } from "../generated/prisma/index.js";
 import { isPrismaNotFound } from "@mbe/database";
 import { checkExperience } from "./golden-hour.js";
-import type { Reservation } from "@mbe/types";
+import type { Occasion, Reservation, SeatingPreference } from "@mbe/types";
 import { prisma } from "./database.js";
 import { bookSlot } from "./book-slot.js";
 import type { GateRejection } from "./assert-bookable.js";
@@ -39,6 +39,9 @@ export interface MoveToHoldInput {
   venueId: string;
   /** Written in the same transaction as the move when provided. */
   notes?: string;
+  /** Written with the move when provided, like `notes`. */
+  occasion?: Occasion;
+  seatingPreference?: SeatingPreference;
   /** Who moved it; recorded on the `moved` event. Defaults to {@link SYSTEM_ACTOR}. */
   actor?: ReservationEventActor;
 }
@@ -65,6 +68,7 @@ export type MoveToHoldResult =
  */
 export async function moveReservationToHold(input: MoveToHoldInput): Promise<MoveToHoldResult> {
   const { reservation, holdId, sessionId, venueId, notes, actor = SYSTEM_ACTOR } = input;
+  const { occasion, seatingPreference } = input;
 
   if (NOT_BOOKED_STATUSES.includes(reservation.status) || reservation.status === "COMPLETED") {
     return {
@@ -139,6 +143,8 @@ export async function moveReservationToHold(input: MoveToHoldInput): Promise<Mov
               combinationId: hold.combinationId ?? null,
               partySize: hold.partySize,
               ...(notes !== undefined && { notes }),
+              ...(occasion !== undefined && { occasion }),
+              ...(seatingPreference !== undefined && { seatingPreference }),
             },
             include: {
               table: true,

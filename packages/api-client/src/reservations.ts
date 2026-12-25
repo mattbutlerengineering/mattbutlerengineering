@@ -18,16 +18,21 @@ import type {
   RevokeTimeUpgradeAuthorizationRequest,
   ManagedTimeUpgradeSummary,
   TimeUpgradeEligibility,
+  GuestFeedbackContext,
+  GuestFeedbackSubmit,
+  GroupGuestConsentStatus,
 } from "@mbe/types";
 import {
   ReservationSchema,
   ReservationStatusSchema,
   VenueThemeSchema,
   ManageReservationLookupSchema,
+  groupRecognitionEndpoints,
   timeUpgradeEndpoints,
   autopilotProposalsEndpoints,
   endOfServiceEndpoints,
   lostDemandEndpoints,
+  publicFeedbackEndpoints,
   paginatedResponseSchema,
 } from "@mbe/types";
 import type { ApiClient, PerRequestOptions, QueryParams } from "./client.js";
@@ -473,6 +478,26 @@ export class ReservationsClient {
     );
   }
 
+  /**
+   * Read the post-visit guest feedback context for a signed feedback token
+   * (public, unauthenticated). Returns zero guest PII. 401 bad/expired, 404 not found.
+   */
+  async getPublicFeedback(token: string): Promise<GuestFeedbackContext> {
+    return (await this.client.call(publicFeedbackEndpoints.get, { params: { token } })).data;
+  }
+
+  /**
+   * Submit post-visit guest feedback for a signed feedback token (public,
+   * unauthenticated). 400 validation, 401 bad/expired, 404 not found, 409 already submitted.
+   */
+  async submitPublicFeedback(
+    token: string,
+    body: GuestFeedbackSubmit
+  ): Promise<{ submitted: true }> {
+    return (await this.client.call(publicFeedbackEndpoints.submit, { params: { token }, body }))
+      .data;
+  }
+
   /** Read a Big Table proposal by its link token (public, unauthenticated). 404 unknown or malformed. */
   async getProposal(token: string): Promise<ProposalData> {
     return this.client.getOne<ProposalData>(
@@ -538,6 +563,39 @@ export class ReservationsClient {
       z.object({ data: managedInviteSummarySchema })
     );
     return response.data;
+  }
+
+  /** Opt-in cross-venue group recognition consent status for this reservation (#13703). */
+  async getManagedGroupRecognition(token: string): Promise<GroupGuestConsentStatus> {
+    return (
+      await this.client.call(
+        groupRecognitionEndpoints.get,
+        { query: {} },
+        { headers: { Authorization: `Bearer ${token}` } }
+      )
+    ).data;
+  }
+
+  /** Explicitly opt in to cross-venue Regulars Club and dietary recognition (#13703). */
+  async enableManagedGroupRecognition(token: string): Promise<GroupGuestConsentStatus> {
+    return (
+      await this.client.call(
+        groupRecognitionEndpoints.enable,
+        { query: {} },
+        { headers: { Authorization: `Bearer ${token}` } }
+      )
+    ).data;
+  }
+
+  /** Revoke cross-venue group recognition consent in 1 tap (#13703). */
+  async revokeManagedGroupRecognition(token: string): Promise<GroupGuestConsentStatus> {
+    return (
+      await this.client.call(
+        groupRecognitionEndpoints.revoke,
+        { query: {} },
+        { headers: { Authorization: `Bearer ${token}` } }
+      )
+    ).data;
   }
 
   /**

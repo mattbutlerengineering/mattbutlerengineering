@@ -11,7 +11,7 @@ import { useChatFeedback } from "../../hooks/useChatFeedback.js";
 import { ChipBeside } from "../../resource-identity/ChipBeside.js";
 import { ResourceChip } from "../../resource-identity/ResourceChip.js";
 import { applyFormPatch } from "./apply-form-patch.js";
-import type { FormChatAdapter } from "./form-chat-adapter.js";
+import type { FormChatAdapter, FormId } from "./form-chat-adapter.js";
 import { createFormChatStream } from "./form-chat-stream.js";
 import { describeErrors } from "./describe-errors.js";
 import { useLatest } from "./useLatest.js";
@@ -42,6 +42,57 @@ interface FormChatPanelProps {
   date?: string;
   /** A line from the form itself, shown in the chat (e.g. that its changes were discarded). */
   notice?: string;
+}
+
+const FORM_CHAT_WELCOME_KEYS = {
+  newReservation: {
+    title: "formChat.welcome.newReservation.title",
+    description: "formChat.welcome.newReservation.description",
+  },
+  walkIn: {
+    title: "formChat.welcome.walkIn.title",
+    description: "formChat.welcome.walkIn.description",
+  },
+  editReservation: {
+    title: "formChat.welcome.editReservation.title",
+    description: "formChat.welcome.editReservation.description",
+  },
+  guest: {
+    title: "formChat.welcome.guest.title",
+    description: "formChat.welcome.guest.description",
+  },
+  bookingRules: {
+    title: "formChat.welcome.bookingRules.title",
+    description: "formChat.welcome.bookingRules.description",
+  },
+  regularHours: {
+    title: "formChat.welcome.regularHours.title",
+    description: "formChat.welcome.regularHours.description",
+  },
+  seasonalHours: {
+    title: "formChat.welcome.seasonalHours.title",
+    description: "formChat.welcome.seasonalHours.description",
+  },
+  specialDates: {
+    title: "formChat.welcome.specialDates.title",
+    description: "formChat.welcome.specialDates.description",
+  },
+  closeVenue: {
+    title: "formChat.welcome.closeVenue.title",
+    description: "formChat.welcome.closeVenue.description",
+  },
+} as const satisfies Record<FormId, { title: string; description: string }>;
+
+const FORM_CHAT_WELCOME_FALLBACK = {
+  title: "formChat.welcome.default.title",
+  description: "formChat.welcome.default.description",
+} as const;
+
+/** Contextual welcome keys for a form-fill chat, with a form-assistant fallback. */
+export function formChatWelcomeKeys(form: string | undefined) {
+  return form && Object.hasOwn(FORM_CHAT_WELCOME_KEYS, form)
+    ? FORM_CHAT_WELCOME_KEYS[form as FormId]
+    : FORM_CHAT_WELCOME_FALLBACK;
 }
 
 /**
@@ -119,6 +170,10 @@ export function FormChatPanel({
     ...(timeZone ? { timeZone } : {}),
   };
   const suggestions = useMemo(() => [t(`formChat.example.${adapter.form}`)], [t, adapter.form]);
+  const welcome = useMemo(() => {
+    const keys = formChatWelcomeKeys(adapter.form);
+    return { title: t(keys.title), description: t(keys.description) };
+  }, [t, adapter.form]);
 
   if (!chat.available) return null;
 
@@ -172,6 +227,7 @@ export function FormChatPanel({
           getAccessToken={getAccessToken}
           requestContext={requestContext}
           suggestions={suggestions}
+          welcome={welcome}
           describeTool={describeTool}
           onFeedback={sendFeedback}
           headerIcon={<ResourceChip resource="chat" size={20} />}
