@@ -41,25 +41,30 @@ export interface SourceChipProps {
   className?: string;
 }
 
+// A SourceChip can sit inside a <p> (a chat citation), and HoverCard's `inline`
+// wraps the panel in a <span> for that reason — but a <div>/<p>/<dl> inside it
+// is still invalid there (#13815): React warns and a browser would close the
+// outer <p> early. Every element here is a phrasing-content <span> instead;
+// the classes still set `display: flex/block` so the layout is unchanged.
 function renderPreviewContent(preview: SourceChipPreview) {
   return (
-    <div className={styles.preview}>
-      <div className={styles.previewHeader}>
+    <span className={styles.preview}>
+      <span className={styles.previewHeader}>
         <strong className={styles.previewTitle}>{preview.title}</strong>
         {preview.badge && <span className={styles.previewBadge}>{preview.badge}</span>}
-      </div>
-      {preview.subtitle && <p className={styles.previewSubtitle}>{preview.subtitle}</p>}
+      </span>
+      {preview.subtitle && <span className={styles.previewSubtitle}>{preview.subtitle}</span>}
       {preview.details && preview.details.length > 0 && (
-        <dl className={styles.previewDetails}>
+        <span className={styles.previewDetails}>
           {preview.details.map((detail) => (
-            <div key={`${detail.label}:${detail.value}`} className={styles.previewDetailRow}>
-              <dt className={styles.previewDetailLabel}>{detail.label}</dt>
-              <dd className={styles.previewDetailValue}>{detail.value}</dd>
-            </div>
+            <span key={`${detail.label}:${detail.value}`} className={styles.previewDetailRow}>
+              <span className={styles.previewDetailLabel}>{detail.label}</span>
+              <span className={styles.previewDetailValue}>{detail.value}</span>
+            </span>
           ))}
-        </dl>
+        </span>
       )}
-    </div>
+    </span>
   );
 }
 
