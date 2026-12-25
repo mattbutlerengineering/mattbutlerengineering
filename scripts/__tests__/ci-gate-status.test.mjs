@@ -562,4 +562,95 @@ describe("ci-gate-status", () => {
       expect(result.state).toBe("green");
     });
   });
+
+  describe("several CI Gate entries on one head (#13826)", () => {
+    const T1 = "2026-01-01T00:00:00Z";
+    const T2 = "2026-01-01T01:00:00Z";
+    const gate = (conclusion, completedAt) => ({
+      __typename: "CheckRun",
+      name: "CI Gate",
+      status: "COMPLETED",
+      conclusion,
+      completedAt,
+    });
+    const statusGate = (state, startedAt) => ({
+      __typename: "StatusContext",
+      context: "CI Gate",
+      state,
+      startedAt,
+    });
+
+    async function stateOf(...rollup) {
+      const { classifyCiGateStatus } = await import("../ci-gate-status.mjs");
+      const forward = classifyCiGateStatus(rollup, []).state;
+      // Array order must never matter.
+      expect(classifyCiGateStatus([...rollup].reverse(), []).state).toBe(forward);
+      return forward;
+    }
+
+    test("newer success supersedes an older failure", async () => {
+      expect(await stateOf(gate("FAILURE", T1), gate("SUCCESS", T2))).toBe("green");
+    });
+
+    test("newer success check run and status supersede an older failed check run", async () => {
+      expect(
+        await stateOf(gate("FAILURE", T1), gate("SUCCESS", T2), statusGate("SUCCESS", T2))
+      ).toBe("green");
+    });
+
+    test("falls back to startedAt when completedAt is absent", async () => {
+      const older = { ...gate("FAILURE"), startedAt: T1 };
+      const newer = { ...gate("SUCCESS"), startedAt: T2 };
+      expect(await stateOf(older, newer)).toBe("green");
+    });
+
+    test("newer failure after an older success is failed", async () => {
+      expect(await stateOf(gate("SUCCESS", T1), gate("FAILURE", T2))).toBe("failed");
+    });
+
+    test("a tie between success and failure is failed", async () => {
+      expect(await stateOf(gate("SUCCESS", T1), gate("FAILURE", T1))).toBe("failed");
+    });
+
+    test("any unfinished CI Gate run is pending, even beside a success", async () => {
+      const running = { name: "CI Gate", status: "IN_PROGRESS", conclusion: null };
+      expect(await stateOf(gate("SUCCESS", T2), running)).toBe("pending");
+    });
+
+    test("a pending CI Gate commit status is pending beside a successful run", async () => {
+      expect(await stateOf(gate("SUCCESS", T2), statusGate("PENDING", T1))).toBe("pending");
+    });
+
+    test("a failure without a timestamp is never turned green", async () => {
+      expect(await stateOf(gate("FAILURE"), gate("SUCCESS", T2))).toBe("failed");
+    });
+
+    test("a success without a timestamp does not supersede a failure", async () => {
+      expect(await stateOf(gate("FAILURE", T1), gate("SUCCESS"))).toBe("failed");
+    });
+
+    test("a newer success commit status does not override a failed check run", async () => {
+      // GitHub requires the latest check run AND the latest status to pass.
+      expect(await stateOf(gate("FAILURE", T1), statusGate("SUCCESS", T2))).toBe("failed");
+    });
+
+    test("a failed commit status is failed despite a newer successful run", async () => {
+      expect(await stateOf(statusGate("FAILURE", T1), gate("SUCCESS", T2))).toBe("failed");
+    });
+
+    test("cloud REST mode keeps timestamps so a newer success wins", async () => {
+      const { evaluatePr } = await import("../ci-gate-status.mjs");
+      const run = (conclusion, completed_at) => ({
+        name: "CI Gate",
+        status: "completed",
+        conclusion,
+        completed_at,
+      });
+      const result = evaluatePr("1", {
+        viewPr: () => ({ statusCheckRollup: null, headRefOid: "abc" }),
+        fetchCheckRuns: () => [run("failure", T1), run("success", T2)],
+      });
+      expect(result.state).toBe("green");
+    });
+  });
 });

@@ -106,6 +106,14 @@ const PARKED_CHECK_STATUSES = new Set(["WAITING"]);
  */
 const UNSETTLED_STATUS_STATES = new Set(["PENDING", "EXPECTED"]);
 
+/** True for a commit-status rollup entry, false for a check run. */
+function isStatusContext(entry) {
+  return (
+    entry.__typename === "StatusContext" ||
+    (entry.status === undefined && typeof entry.state === "string")
+  );
+}
+
 /**
  * Normalize a `statusCheckRollup` entry to a shape-agnostic outcome.
  *
@@ -134,11 +142,7 @@ const UNSETTLED_STATUS_STATES = new Set(["PENDING", "EXPECTED"]);
  * @returns {{ settled: boolean, success: boolean, detail: string }}
  */
 function describeGateOutcome(gate) {
-  const isStatusContext =
-    gate.__typename === "StatusContext" ||
-    (gate.status === undefined && typeof gate.state === "string");
-
-  if (isStatusContext) {
+  if (isStatusContext(gate)) {
     const state = typeof gate.state === "string" ? gate.state.toUpperCase() : undefined;
     if (state === undefined || UNSETTLED_STATUS_STATES.has(state)) {
       return { settled: false, success: false, detail: state ?? "pending" };
@@ -179,6 +183,52 @@ function resolveLatestCheckRun(checkRuns, name) {
   });
 }
 
+/** ISO 8601 time of a rollup entry, or `null` when it carries none. */
+function gateTime(gate) {
+  return gate.completedAt || gate.startedAt || null;
+}
+
+/**
+ * Reduce every `CI Gate` entry on a head to one outcome (#13826). A PR opened
+ * as a draft keeps its failed draft-guard run beside the later passing one, so
+ * array order says nothing. Fail-closed:
+ *
+ * - any unfinished entry wins (pending);
+ * - a failure is superseded only by a strictly newer success of the SAME shape,
+ *   since GitHub requires both the latest check run and the latest commit
+ *   status of a required name to pass;
+ * - a failure or success without a timestamp can never supersede or be
+ *   superseded.
+ *
+ * @param {object[]} gates non-empty
+ * @returns {{ settled: boolean, success: boolean, detail: string }}
+ */
+function resolveGateOutcome(gates) {
+  const entries = gates.map((gate) => ({
+    outcome: describeGateOutcome(gate),
+    isStatus: isStatusContext(gate),
+    time: gateTime(gate),
+  }));
+
+  const unsettled = entries.find(({ outcome }) => !outcome.settled);
+  if (unsettled) return unsettled.outcome;
+
+  const isSuperseded = (failure) =>
+    failure.time !== null &&
+    entries.some(
+      (other) =>
+        other.outcome.success &&
+        other.isStatus === failure.isStatus &&
+        other.time !== null &&
+        other.time > failure.time
+    );
+  const standing = entries.find((entry) => !entry.outcome.success && !isSuperseded(entry));
+
+  // With no standing failure at least one success exists: the newest entry of a
+  // shape cannot be a superseded failure.
+  return (standing ?? entries.find(({ outcome }) => outcome.success)).outcome;
+}
+
 /**
  * Pure classifier: given a PR's `statusCheckRollup` array and (optionally)
  * its head SHA's raw check-runs array, decide whether its `CI Gate` check
@@ -203,9 +253,9 @@ export function classifyCiGateStatus(statusCheckRollup, headShaCheckRuns, option
   const checkRuns = Array.isArray(headShaCheckRuns) ? headShaCheckRuns : [];
   // `statusCheckRollup` mixes two GraphQL shapes — CheckRun (`.name`) and
   // StatusContext (`.context`) — so match either (#3987 review follow-up).
-  const gate = rollup.find((check) => (check?.name ?? check?.context) === CI_GATE_CHECK_NAME);
+  const gates = rollup.filter((check) => (check?.name ?? check?.context) === CI_GATE_CHECK_NAME);
 
-  if (!gate) {
+  if (gates.length === 0) {
     // CI Gate aggregates every other job and reports last, so its absence
     // is the expected state for the first several minutes of every PR's
     // CI run — not just the #3968 "CI never ran" failure mode. Only
@@ -265,10 +315,10 @@ export function classifyCiGateStatus(statusCheckRollup, headShaCheckRuns, option
     };
   }
 
-  // Shape-agnostic: `gate` may be a CheckRun or a StatusContext, and the two
+  // Shape-agnostic: an entry may be a CheckRun or a StatusContext, and the two
   // describe completion with entirely different fields (see
   // `describeGateOutcome`).
-  const outcome = describeGateOutcome(gate);
+  const outcome = resolveGateOutcome(gates);
 
   if (!outcome.settled) {
     return {
@@ -306,6 +356,8 @@ export function evaluatePr(prNumber, { viewPr, fetchCheckRuns }) {
         name: run?.name,
         status: typeof run?.status === "string" ? run.status.toUpperCase() : undefined,
         conclusion: typeof run?.conclusion === "string" ? run.conclusion.toUpperCase() : null,
+        startedAt: run?.started_at,
+        completedAt: run?.completed_at,
       }));
   return classifyCiGateStatus(rollup, checkRuns ?? [], {
     checkRunsFetchFailed: checkRuns === null,
