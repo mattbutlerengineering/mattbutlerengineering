@@ -107,7 +107,7 @@
       },
       "regularHours": {
         "title": "Réglage des horaires habituels?",
-        "description": "Indiquez le nom du service, les jours d'ouverture et les heures d'ouverture et de fermeture."
+        "description": "Indiquez le nom du service, les jours d'ouverture, ainsi que l'heure de début et de fin."
       },
       "seasonalHours": {
         "title": "Ajout d'un horaire saisonnier?",
@@ -263,7 +263,7 @@
         },
         "hours": {
           "title": "Configurons votre établissement.",
-          "description": "Indiquez vos heures d'ouverture et nous commencerons à bâtir votre horaire."
+          "description": "Indiquez vos heures de service et nous commencerons à bâtir votre horaire."
         },
         "settings": {
           "title": "Comment prenez-vous les réservations?",
