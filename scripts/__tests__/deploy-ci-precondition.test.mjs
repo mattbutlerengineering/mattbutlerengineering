@@ -264,7 +264,7 @@ describe("deploy-services workflow wiring", () => {
     // This is the #5663 fix: a dispatch on a commit with zero ci.yml runs
     // must stop `ci-gate` (and therefore `deploy`, which needs: [ci-gate])
     // within about a minute, instead of falling through to
-    // `lewagon/wait-on-check-action`'s 1500s discovery timeout (#13810).
+    // `lewagon/wait-on-check-action`'s 1800s discovery timeout.
     const failFastStep = DEPLOY_WORKFLOW_CODE.match(/Fail fast[\s\S]*?run: \|[\s\S]*?exit 1/)?.[0];
     expect(failFastStep).toBeTruthy();
     expect(failFastStep).toMatch(/\.failFast/);

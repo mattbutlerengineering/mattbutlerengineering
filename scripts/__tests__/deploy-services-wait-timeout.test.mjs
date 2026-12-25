@@ -11,15 +11,17 @@
 //
 // `checks-discovery-timeout` cannot bound it, which is the trap this file
 // exists to keep anyone from walking back into. Discovery is only the first
-// phase: of the 7 `Wait for CI` jobs that ran past 24.5 min since 2026-12-18,
-// 5 had already found `Build` and were waiting for it to FINISH (job
-// 159899020970 logged `Checks queued: Build` 413 s in and was killed at
-// 1800.5 s), so shortening discovery leaves them exactly as they were.
+// phase, and once it has succeeded the action polls for the check to FINISH
+// under no deadline of its own: of the 7 `Wait for CI` jobs that ran past
+// 24.5 min since 2026-12-18, 6 had already found `Build` (job 159899020970
+// logged `Checks queued: Build` 413 s in and was killed at 1800.5 s), so
+// shortening discovery leaves them exactly as they were.
 //
 // The bound is therefore a step-level `timeout-minutes` on the wait step. Job
-// start to step start is 7-12 s, so it must sit below the job cap with room to
-// spare, and `checks-discovery-timeout` must not be shortened below it either,
-// or discovery silently becomes the binding deadline again.
+// start to step start measured 4-25 s over the newest 800 runs, so it must sit
+// below the job cap with room to spare, and `checks-discovery-timeout` must not
+// be shortened below it either, or discovery silently becomes the binding
+// deadline again.
 import { readFileSync } from "node:fs";
 import { load } from "js-yaml";
 import { describe, expect, it } from "vitest";
@@ -88,15 +90,55 @@ describe("deploy-services.yml Wait for CI budgets", () => {
   it("never accepts a failed or absent Build as a reason to deploy", () => {
     // Both are the action's own escape hatches: `allowed-conclusions` would let
     // a red `Build` pass the gate, and `fail-on-no-checks: false` would let a
-    // commit with no `Build` at all pass it.
+    // commit with no `Build` at all pass it. `skipped` is deliberately NOT
+    // matched: it is half of the action's own default (`success,skipped`), so
+    // rejecting it would fail the input that changes nothing. Whether a skipped
+    // `Build` should block is a separate decision, not this change's.
     const allowed = waitStep.with["allowed-conclusions"];
     if (allowed !== undefined) {
-      expect(String(allowed)).not.toMatch(/failure|cancelled|timed_out|skipped/);
+      expect(String(allowed)).not.toMatch(/failure|cancelled|timed_out|neutral/);
     }
     const failOnNoChecks = waitStep.with["fail-on-no-checks"];
     if (failOnNoChecks !== undefined) {
       expect(String(failOnNoChecks)).not.toBe("false");
     }
+  });
+
+  it("has exactly one wait, so none can be left unbounded", () => {
+    // A second `wait-on-check-action` step would sit outside every assertion
+    // below and re-open the hole, since only the first one is inspected.
+    const waits = ciGate.steps.filter((s) =>
+      (s.uses ?? "").startsWith("lewagon/wait-on-check-action")
+    );
+    expect(waits).toHaveLength(1);
+    expect(waits[0]).toBe(waitStep);
+  });
+
+  it("keeps the poll frequent enough for the bound to mean anything", () => {
+    // `wait-interval: 1800` would satisfy every assertion above and still time
+    // out any `Build` not already finished at the first poll.
+    const interval = Number(waitStep.with["wait-interval"]);
+    expect(Number.isFinite(interval)).toBe(true);
+    expect(interval).toBeLessThanOrEqual(60);
+  });
+
+  it("keeps the steps ahead of the wait inside the cap's head-room", () => {
+    // A slow step inserted before the wait puts the job back over its cap with
+    // the wait still inside its own bound, which is the pre-#13812 shape again.
+    // Job start to step start measured 4-25 s, so the guard is that every step
+    // ahead of the wait is one of the known cheap ones.
+    const steps = ciGate.steps;
+    const ahead = steps.slice(
+      0,
+      steps.findIndex((s) => s.name === "Wait for CI workflow")
+    );
+    expect(ahead.map((s) => s.name)).toEqual([
+      "Checkout",
+      "Check out the circuit-breaker state",
+      "Check state",
+      "Assess CI status for this commit",
+      "Fail fast when no CI run will ever exist for this commit",
+    ]);
   });
 
   it("still gates the deploy on this job", () => {
