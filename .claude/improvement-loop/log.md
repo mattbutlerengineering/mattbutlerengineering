@@ -1265,3 +1265,19 @@ none this run (0 `agent-skip`).
 - **Coverage before this fire:** 97.7% (175/179) — `coverage.mjs` exit 1 (breach): uncovered hospitality `slot-alerts/manage`, rialto-web `components/agent-mark`, `components/copy-button`, `components/hospitality-scene` (all four captured and judged this fire).
 - **Observed outside the rubric (no tell id, not filed):** rialto-web `demos/dashboard` at 375px the cookie banner overlaps the stat cards; `components/split-flap` desktop blank below the fold and board overflows its card at 375px; `components/textarea` 375px blank below "Auto-resize"; `components/table` and `components/steps` overflow the right edge at 375px.
 - Blockers / stopped filing / pipeline bugs: none.
+
+## 2026-12-24 — mbe-ui-quality
+
+- **Run:** manual fire at 2026-12-25 03:53 UTC (second fire for 2026-12-24).
+- **State:** `state.mjs checkout` source `branch` (`ui-quality/ledger` at 3de1edb, merged `origin/main` 3228620, nothing resolved).
+- **Builds:** cli, rialto, marketing, rialto-web, hospitality all built (exit 0). Browser resolved (`chrome-headless-shell` 1243).
+- **Routes:** 40 due (+33 `unreachable:auth` hospitality, 1 `unreachable:build` rialto-web `*` no-fixture) / 39 captured / 39 audited (marketing 0, rialto-web 35, hospitality 4).
+- **Unjudged:** 0. **Dropped tells:** 0. Mechanical findings: 0. Judged findings: 0.
+- **Calibration stamp:** `failed` (claude-opus-5-5, rubric v3: agreement 0.4, 3 inversions vs pass mark 0.8/0). Rating pairs/record skipped; calibration not re-run.
+- **Rubric migration:** `migrate --from 1|2 --to 3` rekeyed 0, retired 0.
+- **Issues:** created 0, reopened 0, commented 0 (plan empty). Seeds: 0. Checkpoint commit skipped (nothing changed).
+- **Fix PRs:** none — plan had no `fix_pr_candidate`.
+- **P1 breaches escalated:** 0 (0 open P1).
+- **Coverage before this fire:** 100% (179/179), `coverage.mjs` exit 0.
+- **Observed outside the rubric (no tell id, not filed):** rialto-web at 375px — `examples/reservation-kanban` board not rendered (page ends after notes panel); `components/date-picker` inline calendar overflows its card, SAT column clipped; `components/flip-dot` dots spill past the panel's right edge; `components/paper-fold` menu panels crushed, words break per letter; `components/toolbar` "Cancel" sits outside the toolbar past the screen edge.
+- Blockers / stopped filing / pipeline bugs: none.
