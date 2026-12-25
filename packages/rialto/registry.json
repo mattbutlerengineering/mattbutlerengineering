@@ -4662,6 +4662,13 @@
           "default": "200"
         },
         {
+          "name": "inline",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Render inline phrasing elements (`<span>`) so the card can live inside a `<p>` without invalid HTML nesting.",
+          "default": "false"
+        },
+        {
           "name": "className",
           "type": "string | undefined",
           "required": false,

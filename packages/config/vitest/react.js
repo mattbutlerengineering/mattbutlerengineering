@@ -1,6 +1,6 @@
 import react from "@vitejs/plugin-react";
 import { configDefaults } from "vitest/config";
-import { buildVitestPreset } from "#vitest-base";
+import { buildVitestPreset, WARNING_GUARD_SETUP_FILE } from "#vitest-base";
 
 /**
  * React vitest preset: jsdom environment (overridable) + @vitejs/plugin-react.
@@ -99,6 +99,7 @@ function splitByDom(config, domInclude, domPool, domPoolExclude, nodeIsolate) {
     ...shared,
     name: "node",
     environment: "node",
+    setupFiles: [WARNING_GUARD_SETUP_FILE],
     ...(nodeIsolate === undefined ? {} : { isolate: nodeIsolate }),
     ...(include ? { include } : {}),
     // Every dom glob, pooled or not, stays out of node: an unpooled file still needs

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineVitestConfig, partitionPureVitestFiles, requiresTestIsolation } from "./node.js";
+import { WARNING_GUARD_SETUP_FILE } from "./base.js";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -150,7 +151,7 @@ describe("defineVitestConfig (node preset)", () => {
       },
     });
 
-    expect(config.test?.setupFiles).toEqual(["./setup.ts"]);
+    expect(config.test?.setupFiles).toEqual([WARNING_GUARD_SETUP_FILE, "./setup.ts"]);
     expect(config.test?.env).toEqual({ FOO: "bar" });
     expect(config.test?.coverage?.thresholds).toEqual({ lines: 80 });
   });

@@ -8,6 +8,7 @@
 .panel {
   composes: glass from "../../styles/surfaces.module.css";
 
+  display: block;
   position: absolute;
   z-index: 50;
   min-width: 15rem;

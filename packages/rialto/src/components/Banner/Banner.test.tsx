@@ -118,12 +118,16 @@ describe("Banner", () => {
 
   describe("dismiss focus", () => {
     it("moves focus to the next banner's dismiss button after Enter", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       const user = userEvent.setup();
       render(
         <>
           <Banner dismissible>First strip</Banner>
           <Banner dismissible>Second strip</Banner>
         </>
+      );
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining("Banner is meant to be one-per-page")
       );
       const [first, second] = screen.getAllByRole("button", { name: "Dismiss" });
       first!.focus();
@@ -134,6 +138,7 @@ describe("Banner", () => {
       await waitFor(() => expect(screen.queryByText("First strip")).not.toBeInTheDocument());
       expect(second).toHaveFocus();
       expect(screen.getByText("Second strip")).toBeInTheDocument();
+      warn.mockRestore();
     });
 
     it("moves focus to the next control after a click on Dismiss", async () => {

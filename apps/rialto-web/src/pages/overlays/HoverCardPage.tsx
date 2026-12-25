@@ -167,7 +167,10 @@ export function HoverCardPage() {
                     color: "var(--rialto-text-primary)",
                   }}
                 >
-                  1:25.410 <Text style={{ color: "var(--rialto-success)" }}>−0.342</Text>
+                  1:25.410{" "}
+                  <Text as="span" style={{ color: "var(--rialto-success)" }}>
+                    −0.342
+                  </Text>
                 </Text>
               </div>
             }

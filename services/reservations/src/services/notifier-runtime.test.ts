@@ -210,11 +210,19 @@ describe("createNotifierRuntime", () => {
       async (env) => {
         process.env.NODE_ENV = env;
         const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const infoSpy = vi.spyOn(console, "info").mockImplementation(() => undefined);
         try {
           const runtime = createNotifierRuntime();
 
           expect(runtime.redisUrl).toBeNull();
           expect(errorSpy).not.toHaveBeenCalled();
+          if (env === "production") {
+            expect(infoSpy).toHaveBeenCalledWith(
+              expect.stringContaining("REDIS_URL is not set in production")
+            );
+          } else {
+            expect(infoSpy).not.toHaveBeenCalled();
+          }
           expect(postgresJobSchedulerCtor).not.toHaveBeenCalled();
 
           const payload: ReminderPayload = {
@@ -254,6 +262,7 @@ describe("createNotifierRuntime", () => {
           );
         } finally {
           errorSpy.mockRestore();
+          infoSpy.mockRestore();
         }
       }
     );
@@ -261,52 +270,65 @@ describe("createNotifierRuntime", () => {
     it("treats whitespace-only REDIS_URL as unset and uses PostgresJobScheduler", async () => {
       process.env.NODE_ENV = "production";
       process.env.REDIS_URL = "   ";
+      const infoSpy = vi.spyOn(console, "info").mockImplementation(() => undefined);
 
-      const runtime = createNotifierRuntime();
-      expect(runtime.redisUrl).toBeNull();
+      try {
+        const runtime = createNotifierRuntime();
+        expect(runtime.redisUrl).toBeNull();
+        expect(infoSpy).toHaveBeenCalledWith(
+          expect.stringContaining("REDIS_URL is not set in production")
+        );
 
-      await runtime.scheduler.schedule(
-        JOB_TYPES.WAITLIST_EXPIRY,
-        { waitlistEntryId: "e1", venueId: "v1" },
-        10,
-        "j1"
-      );
+        await runtime.scheduler.schedule(
+          JOB_TYPES.WAITLIST_EXPIRY,
+          { waitlistEntryId: "e1", venueId: "v1" },
+          10,
+          "j1"
+        );
 
-      expect(postgresJobSchedulerCtor).toHaveBeenCalledOnce();
-      expect(jobSchedulerCtor).not.toHaveBeenCalled();
+        expect(postgresJobSchedulerCtor).toHaveBeenCalledOnce();
+        expect(jobSchedulerCtor).not.toHaveBeenCalled();
+      } finally {
+        infoSpy.mockRestore();
+      }
     });
 
     it("constructs PostgresJobScheduler once under concurrent calls and retries after init failure", async () => {
       process.env.NODE_ENV = "production";
-      const runtime = createNotifierRuntime();
+      const infoSpy = vi.spyOn(console, "info").mockImplementation(() => undefined);
+      try {
+        const runtime = createNotifierRuntime();
 
-      postgresJobSchedulerCtor.mockImplementationOnce(() => {
-        throw new Error("transient pg scheduler init failure");
-      });
+        postgresJobSchedulerCtor.mockImplementationOnce(() => {
+          throw new Error("transient pg scheduler init failure");
+        });
 
-      await expect(
-        runtime.scheduler.schedule(
-          JOB_TYPES.WAITLIST_EXPIRY,
-          { waitlistEntryId: "e1", venueId: "v1" },
-          1000,
-          "j1"
-        )
-      ).rejects.toThrow("transient pg scheduler init failure");
+        await expect(
+          runtime.scheduler.schedule(
+            JOB_TYPES.WAITLIST_EXPIRY,
+            { waitlistEntryId: "e1", venueId: "v1" },
+            1000,
+            "j1"
+          )
+        ).rejects.toThrow("transient pg scheduler init failure");
 
-      await Promise.all([
-        runtime.scheduler.schedule(
-          JOB_TYPES.WAITLIST_EXPIRY,
-          { waitlistEntryId: "e1", venueId: "v1" },
-          1000,
-          "j2"
-        ),
-        runtime.scheduler.cancel("j2"),
-      ]);
+        await Promise.all([
+          runtime.scheduler.schedule(
+            JOB_TYPES.WAITLIST_EXPIRY,
+            { waitlistEntryId: "e1", venueId: "v1" },
+            1000,
+            "j2"
+          ),
+          runtime.scheduler.cancel("j2"),
+        ]);
 
-      expect(postgresJobSchedulerCtor).toHaveBeenCalledTimes(2);
-      expect(pgScheduleSpy).toHaveBeenCalledOnce();
-      expect(pgCancelSpy).toHaveBeenCalledWith("j2");
-      expect(jobSchedulerCtor).not.toHaveBeenCalled();
+        expect(postgresJobSchedulerCtor).toHaveBeenCalledTimes(2);
+        expect(pgScheduleSpy).toHaveBeenCalledOnce();
+        expect(pgCancelSpy).toHaveBeenCalledWith("j2");
+        expect(jobSchedulerCtor).not.toHaveBeenCalled();
+      } finally {
+        infoSpy.mockRestore();
+      }
     });
   });
 });

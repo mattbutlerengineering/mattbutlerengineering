@@ -26,11 +26,16 @@ function createStatefulKv() {
 }
 
 function createEnv() {
+  const rateLimit = { limit: vi.fn(async () => ({ success: true })) };
   return {
     API_ORIGIN: "https://api.mattbutlerengineering.com",
     HEALTH_STATE: createStatefulKv(),
     ANALYTICS: { writeDataPoint: vi.fn() },
     MARKETING: { fetch: vi.fn(async () => new Response("<html></html>")) },
+    RATE_LIMIT_API: rateLimit,
+    RATE_LIMIT_PUBLIC: rateLimit,
+    RATE_LIMIT_HEALTH_SYSTEM: rateLimit,
+    RATE_LIMIT_CSP_REPORT: rateLimit,
   };
 }
 
@@ -105,12 +110,15 @@ describe("origin proxy circuit breaker", () => {
   });
 
   it("returns problem+json 503 for /public when the origin is unreachable", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     globalThis.fetch = vi.fn(async () => {
       throw new Error("connect refused");
     });
     const response = await get("/public/v1/venues/x");
     expect(response.status).toBe(503);
     expect(response.headers.get("Content-Type")).toContain(PROBLEM_JSON);
+    expect(errorSpy).toHaveBeenCalledWith("API proxy error:", "connect refused");
+    errorSpy.mockRestore();
   });
 
   it("allows a probe after the open window and closes on success", async () => {

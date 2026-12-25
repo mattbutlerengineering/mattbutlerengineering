@@ -18,6 +18,7 @@ import {
   Meter,
   SegmentedControl,
   Skeleton,
+  SkeletonGroup,
   Stat,
   StatusLED,
   Text,
@@ -73,7 +74,9 @@ function ValueSlot({
   if (kind === "connecting") {
     return (
       <Text as="span" data-skeleton-slot className={styles.slot}>
-        <Skeleton variant="text" width={width} />
+        <SkeletonGroup>
+          <Skeleton variant="text" width={width} />
+        </SkeletonGroup>
       </Text>
     );
   }

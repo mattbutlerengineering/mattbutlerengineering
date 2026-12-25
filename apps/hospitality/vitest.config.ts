@@ -77,7 +77,7 @@ const config = defineVitestConfig({
   extend: {
     resolve: {
       alias: {
-        "@": resolve(__dirname, "./src"),
+        "@": resolve(import.meta.dirname, "./src"),
       },
     },
     css: {

@@ -111,10 +111,6 @@ describe("agent references", () => {
       .filter((name) => !referencedAgents.has(name))
       .sort();
 
-    if (undispatched.length > 0) {
-      console.info(`[agent-references] declared but never dispatched: ${undispatched.join(", ")}`);
-    }
-
     // Non-failing by design. An agent may legitimately be dispatched by a human
     // or a caller outside this repo, so an unreferenced agent is a signal to
     // read, not a defect to block on. Asserting the report is well-formed keeps

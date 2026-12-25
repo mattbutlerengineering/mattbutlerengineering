@@ -327,6 +327,7 @@ export const generatedSchemas = {
     placement: z.enum(["bottom", "top"]).optional(),
     openDelay: z.number().optional(),
     closeDelay: z.number().optional(),
+    inline: z.boolean().optional(),
   }),
   IconButton: z.object({
     icon: z.string().optional(),

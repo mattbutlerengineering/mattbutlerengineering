@@ -416,7 +416,11 @@ describe("Smoke tests — every component renders without crashing", () => {
   });
 
   it("Skeleton", () => {
-    const { container } = render(<Skeleton width={200} height={20} />);
+    const { container } = render(
+      <SkeletonGroup>
+        <Skeleton width={200} height={20} />
+      </SkeletonGroup>
+    );
     // Skeleton is intentionally aria-hidden (a decorative loading placeholder),
     // so its rendering contract is verified via the dimensions derived from props.
     const placeholder = container.querySelector('[aria-hidden="true"]');

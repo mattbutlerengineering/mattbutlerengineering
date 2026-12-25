@@ -107,7 +107,14 @@ function createMockAnalytics() {
   };
 }
 
+function createMockRateLimiter() {
+  return {
+    limit: vi.fn(async () => ({ success: true })),
+  };
+}
+
 function createEnv() {
+  const rateLimit = createMockRateLimiter();
   return {
     API_ORIGIN: "https://api.mattbutlerengineering.com",
     MARKETING: createMockBinding("MARKETING"),
@@ -116,6 +123,10 @@ function createEnv() {
     GEN: createMockBinding("GEN"),
     HEALTH_STATE: createMockKv(),
     ANALYTICS: createMockAnalytics(),
+    RATE_LIMIT_API: rateLimit,
+    RATE_LIMIT_PUBLIC: rateLimit,
+    RATE_LIMIT_HEALTH_SYSTEM: rateLimit,
+    RATE_LIMIT_CSP_REPORT: rateLimit,
   };
 }
 
@@ -1093,6 +1104,7 @@ describe("Edge Router", () => {
     // exceeded. Containment lives in writeAnalytics itself, so this covers the
     // API passthrough call site as well as the static one exercised here.
     it("still serves the response when writeDataPoint throws", async () => {
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
       const envWithBrokenAnalytics = {
         ...env,
         ANALYTICS: {
@@ -1106,6 +1118,11 @@ describe("Edge Router", () => {
       const response = await edgeRouter.fetch(makeRequest("/"), envWithBrokenAnalytics);
       expect(response.status).toBe(200);
       expect(envWithBrokenAnalytics.ANALYTICS.writeDataPoint).toHaveBeenCalledTimes(1);
+      expect(errorSpy).toHaveBeenCalledWith(
+        "Analytics write failed:",
+        "Analytics Engine unavailable"
+      );
+      errorSpy.mockRestore();
     });
 
     it("writes analytics data point when a static-site binding returns 5xx", async () => {
