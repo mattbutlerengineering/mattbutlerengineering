@@ -9,10 +9,10 @@ are in `git log`; none of their numbers carry over.
 
 ## Result
 
-`apps/gen/src/components/TemplateGallery.tsx` ships **45** templates. They reach
-**77 of 79** catalog components.
+`apps/gen/src/components/TemplateGallery.tsx` ships **47** templates. They reach
+**79 of 79** catalog components.
 
-Unreached (2): LoyaltyCard, PaymentCard.
+Unreached (0): none.
 
 Before #9655 the gallery had 38 templates reaching 54 of 77. The 15 components it gained
 are CommandPalette, ContextMenu, FileUpload, HoverCard, ImageUpload, Meter, Progress,
@@ -61,17 +61,15 @@ is a separate decision; do not widen that guard to dodge it.
 The generator can only use `catalog.componentNames` from `@mbe/rialto-catalog/catalog`.
 Counted from source for this pass:
 
-- `packages/rialto/src/components/` has **102** component directories (`_ambient` is a
+- `packages/rialto/src/components/` has **128** component directories (`_ambient` is a
   shared utility directory, not a component).
-- **85** of them have a co-located `*.catalog.ts`.
-- **8** of those are marked `include: false` and are kept out of the catalog: Calendar,
-  ChatPanel, DatePicker, DateRange, Form, FormField, TimePicker, Toast.
-- That leaves **77** components on offer.
+- **88** of them have a co-located `*.catalog.ts`.
+- **9** of those are marked `include: false` and are kept out of the catalog: Calendar,
+  ChatHistory, ChatPanel, DatePicker, DateRange, Form, FormField, TimePicker, Toast.
+- That leaves **79** components on offer.
 
-The 18 directories with no catalog metadata are Chalkboard, Champagne, Constellation,
-Contour, DustMotes, Ember, FeedbackDialog, Fireflies, FlipDot, Letterboard, NeonSign,
-SilkFlow, SplitFlap, Steam, TapeChart, Toolbar, VisuallyHidden and WatchLoader. The
-decorative and ambient ones were deferred on purpose by #9524 and are out of scope here.
+The other 40 directories have no catalog metadata. The decorative and ambient ones among
+them were deferred on purpose by #9524 and are out of scope here.
 
 The previous revision of this document gave the catalog as "82 of 97". That figure counted
 `*.catalog.ts` files and did not subtract the `include: false` ones.
@@ -130,14 +128,14 @@ what ranks the unreached list.
 | InputGroup       | Yes          | checkout-form ("shipping, payment"), _semantic_                                                                                | 22    |
 | Kbd              | Yes          | keyboard-shortcuts ("physical keyboard key")                                                                                   | 67    |
 | Listbox          | Yes          | host-stand-sections ("Listbox")                                                                                                | 7     |
-| LoyaltyCard      | No (#13420)  | not yet reached by a template prompt (added in #13420)                                                                         | 0     |
+| LoyaltyCard      | Yes (#13794) | regulars-club-card ("LoyaltyCard")                                                                                             | 0     |
 | Meter            | Yes (#9655)  | capacity-monitor ("as meters")                                                                                                 | 54    |
 | Navbar           | Yes (#12579) | app-shell ("a Navbar pinned to the bottom")                                                                                    | 5     |
 | NavigationMenu   | Yes          | app-shell ("NavigationMenu")                                                                                                   | 6     |
 | NumberInput      | Yes          | inventory-editor ("stepper-based number inputs")                                                                               | 32    |
 | PageHeader       | Yes          | docs-wiki-page ("a page header")                                                                                               | 208   |
 | Pagination       | Yes          | data-table ("pagination")                                                                                                      | 42    |
-| PaymentCard      | No (#13420)  | not yet reached by a template prompt (added in #13420)                                                                         | 0     |
+| PaymentCard      | Yes (#13794) | deposit-card-preview ("PaymentCard")                                                                                           | 0     |
 | PinInput         | Yes          | secure-verification ("6-digit PinInput")                                                                                       | 26    |
 | Popover          | Yes          | appointment-scheduler ("a Popover")                                                                                            | 19    |
 | Progress         | Yes (#9655)  | survey-form and guest-list-import ("a progress bar")                                                                           | 56    |
@@ -167,13 +165,12 @@ what ranks the unreached list.
 | Tooltip          | Yes          | help-center-page ("help Tooltips")                                                                                             | 54    |
 | Tree             | Yes (#9655)  | floor-plan-browser ("as a tree")                                                                                               | 12    |
 
-Reached: 74 by a claim, plus 3 implied primitives, makes 77. Unreached: 2.
+Reached: 76 by a claim, plus 3 implied primitives, makes 79. Unreached: 0.
 
-## The unreached one
+## Unreached components
 
-None. SourceChip was the last, left out because a still gallery screen has no claim to
-cite. The `cited-answer` template is a chat reply, which does: a short answer whose claims
-each end in a numbered chip that opens the record behind it.
+None. After `cited-answer` covered SourceChip, LoyaltyCard and PaymentCard (added in #13420)
+are now reached by `regulars-club-card` and `deposit-card-preview` (#13794).
 
 ## Templates changed by #9655
 
@@ -214,3 +211,13 @@ counts for the six newly reached components were re-grepped with the method abov
 | app-shell                     | Navbar                      |
 | restaurant-reservations-board | ReservationList             |
 | guest-list-import             | GuestCards                  |
+
+## Templates added by #13794
+
+Two hospitality Data Display templates were added so the 3D cards from #13420 are reached
+in the gallery. Both are display-only with sample data.
+
+| Template (`id`)      | Category     | Component it newly reaches |
+| -------------------- | ------------ | -------------------------- |
+| regulars-club-card   | Data Display | LoyaltyCard                |
+| deposit-card-preview | Data Display | PaymentCard                |
