@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Prisma, PrismaClient } from "../generated/prisma/index.js";
+import type { Prisma, PrismaClient, ScheduledJobStatus } from "../generated/prisma/index.js";
 import { jobOptionsFor } from "../jobs/job-types.js";
 import type { JobPayloadMap, JobType } from "../jobs/job-types.js";
 import type { JobScheduler } from "../jobs/scheduler.js";
@@ -33,7 +33,9 @@ function resolvePayloadVenueId(payload: unknown): string {
  *
  * - `schedule()` is idempotent on `jobKey` via `createMany(..., skipDuplicates: true)`,
  *   which compiles to `INSERT ... ON CONFLICT DO NOTHING` — duplicate keys leave
- *   the existing row untouched and keep a single row persisted.
+ *   a live, `COMPLETED` or `FAILED` row untouched and keep a single row persisted.
+ *   A `CANCELLED` row is revived as `PENDING` with the new payload and `runAt`, so
+ *   cancel-then-schedule on one id works (#13932).
  * - `cancel()` only transitions `PENDING` rows to `CANCELLED`, leaving
  *   `PROCESSING`, `COMPLETED`, `FAILED`, and already-`CANCELLED` rows untouched
  *   and returning `false` (matching BullMQ `queue.remove()` semantics).
@@ -62,28 +64,10 @@ export class PostgresJobScheduler implements NotifierScheduler {
     delayMs: number,
     jobId?: string
   ): Promise<string> {
-    const venueId = resolvePayloadVenueId(payload);
     const jobKey = jobId !== undefined ? jobId : `${jobType}_${randomUUID()}`;
     const runAt = new Date(this.now().getTime() + Math.max(0, delayMs));
-    const maxAttempts = jobOptionsFor(jobType).attempts;
 
-    await inVenueTransaction(this.prisma, venueId, async (tx) => {
-      await tx.scheduledJob.createMany({
-        data: [
-          {
-            venueId,
-            jobType,
-            jobKey,
-            payload: payload as unknown as Prisma.InputJsonValue,
-            runAt,
-            maxAttempts,
-            status: "PENDING",
-            attempts: 0,
-          },
-        ],
-        skipDuplicates: true,
-      });
-    });
+    await this.insertOrRevive(jobType, payload, jobKey, runAt, ["CANCELLED"]);
 
     return jobKey;
   }
@@ -117,24 +101,37 @@ export class PostgresJobScheduler implements NotifierScheduler {
     payload: JobPayloadMap[T],
     jobId: string
   ): Promise<"added" | "requeued" | "live"> {
+    return this.insertOrRevive(jobType, payload, jobId, this.now(), [
+      "FAILED",
+      "COMPLETED",
+      "CANCELLED",
+    ]);
+  }
+
+  /**
+   * Inserts the job, or resets the existing row to `PENDING` when its status is
+   * in `revivable`; any other existing row is left untouched (`"live"`).
+   */
+  private insertOrRevive<T extends JobType>(
+    jobType: T,
+    payload: JobPayloadMap[T],
+    jobKey: string,
+    runAt: Date,
+    revivable: ScheduledJobStatus[]
+  ): Promise<"added" | "requeued" | "live"> {
     const venueId = resolvePayloadVenueId(payload);
-    const now = this.now();
-    const maxAttempts = jobOptionsFor(jobType).attempts;
+    const fields = {
+      jobType,
+      payload: payload as unknown as Prisma.InputJsonValue,
+      runAt,
+      maxAttempts: jobOptionsFor(jobType).attempts,
+      status: "PENDING" as const,
+      attempts: 0,
+    };
 
     return inVenueTransaction(this.prisma, venueId, async (tx) => {
       const created = await tx.scheduledJob.createMany({
-        data: [
-          {
-            venueId,
-            jobType,
-            jobKey: jobId,
-            payload: payload as unknown as Prisma.InputJsonValue,
-            runAt: now,
-            maxAttempts,
-            status: "PENDING",
-            attempts: 0,
-          },
-        ],
+        data: [{ venueId, jobKey, ...fields }],
         skipDuplicates: true,
       });
       if (created.count === 1) {
@@ -143,21 +140,16 @@ export class PostgresJobScheduler implements NotifierScheduler {
 
       const updated = await tx.scheduledJob.updateMany({
         where: {
-          jobKey: jobId,
+          jobKey,
           venueId,
-          status: { in: ["FAILED", "COMPLETED", "CANCELLED"] },
+          status: { in: revivable },
         },
         data: {
-          jobType,
-          payload: payload as unknown as Prisma.InputJsonValue,
-          runAt: now,
+          ...fields,
           lockedAt: null,
           lockedBy: null,
-          attempts: 0,
-          maxAttempts,
-          status: "PENDING",
           lastError: null,
-          updatedAt: now,
+          updatedAt: this.now(),
         },
       });
       return updated.count === 1 ? "requeued" : "live";
