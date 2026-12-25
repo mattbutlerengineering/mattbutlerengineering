@@ -1125,6 +1125,13 @@
       "title": "Deposit Exposure",
       "atRisk": "Deposits at risk",
       "noShowExposure": "No-show exposure"
+    },
+    "channels": {
+      "title": "Today’s bookings by channel",
+      "empty": "No bookings for today yet.",
+      "noFee": "Direct and assistant bookings carry no marketplace fee.",
+      "unspecified": "Not recorded",
+      "loadFailed": "Couldn’t load booking channels"
     }
   },
   "inviteRsvpChip": {

@@ -22,7 +22,7 @@ import {
 } from "@mbe/types/schemas";
 import { localDay, onLocalDay } from "./local-day.js";
 import { onScenarioDay, scenarioDay, type ScenarioClock } from "./helpers/scenario-clock.js";
-import { createProblemDetails } from "@mbe/types";
+import { BOOKING_CHANNELS, createProblemDetails } from "@mbe/types";
 
 /** Optional scenario clock override for Node-side fixtures/mocks. */
 export type MockApiOptions = Partial<ScenarioClock>;
@@ -1553,6 +1553,17 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
       anyTimeSearches: 0,
       nights: 4,
       perNight: 0,
+    })
+  );
+  // The Home dashboard's booking-channel card (#13696): a day with no bookings by default.
+  route("**/api/v1/reservations/metrics/daily?*", (route) =>
+    jsonOk(route, {
+      date: clock.day(),
+      venueId: "ven_e2e_001",
+      reservations: { pending: 0, confirmed: 0, cancelled: 0, completed: 0, noShow: 0 },
+      deposits: { held: 0, applied: 0, refunded: 0, forfeited: 0 },
+      events: { byKind: {}, rejectedTransitions: 0 },
+      bySource: Object.fromEntries(BOOKING_CHANNELS.map((channel) => [channel, 0])),
     })
   );
   // The Timeline's Autopilot panel (#9492): no suggestions by default, so it renders nothing.
