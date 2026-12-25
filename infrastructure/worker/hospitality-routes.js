@@ -63,6 +63,7 @@ const STATIC_PATHS = new Set([
 
 const DYNAMIC_PATHS = [
   /^\/book\/[^/]+$/,
+  /^\/book\/[^/]+\/checkout$/,
   /^\/v\/[^/]+$/,
   /^\/menu\/[^/]+$/,
   /^\/menu\/[^/]+\/[^/]+$/,

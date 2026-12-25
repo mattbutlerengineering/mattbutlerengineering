@@ -648,6 +648,30 @@ describe("guestAgentTokenService.recordAudit", () => {
       })
     ).rejects.toBeInstanceOf(DuplicateGuestAgentConfirmNonceError);
   });
+
+  it("releases a confirmNonce so a refused attempt can be retried", async () => {
+    const { client, state } = fakeClient();
+    const svc = createGuestAgentTokenService(client, () => NOW);
+
+    const id = await svc.recordAudit({
+      tokenId: "gat_1",
+      venueId: VENUE_A,
+      tool: "confirm_booking",
+      confirmNonce: "nonce-retry",
+    });
+    await svc.releaseConfirmNonce(VENUE_A, id, 402);
+
+    expect(state.audits[0]?.confirmNonce).toBeNull();
+    expect(state.audits[0]?.statusCode).toBe(402);
+
+    const retriedId = await svc.recordAudit({
+      tokenId: "gat_1",
+      venueId: VENUE_A,
+      tool: "confirm_booking",
+      confirmNonce: "nonce-retry",
+    });
+    expect(retriedId).toBe("gaa_2");
+  });
 });
 
 describe("validateMandate", () => {

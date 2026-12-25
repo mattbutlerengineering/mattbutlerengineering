@@ -15,6 +15,7 @@ const main = readFileSync(join(SRC, "main.tsx"), "utf8");
 
 const GUEST_ROUTES = [
   "book/:venueSlug",
+  "book/:venueSlug/checkout",
   "menu/:venueSlug",
   "menu/:venueSlug/:menuSlug",
   "reservations/manage",
@@ -71,10 +72,13 @@ describe("guest surfaces carry no identity", () => {
     expect(owners(SRC)).toEqual(["DashboardLayout.tsx"]);
   });
 
-  it.each(["/book/some-venue", "/menu/some-venue", "/reservations/manage", "/i/abc"])(
-    "the resolver names no resource for %s",
-    (path) => {
-      expect(resourceForPath(path, "")).toBeNull();
-    }
-  );
+  it.each([
+    "/book/some-venue",
+    "/book/some-venue/checkout",
+    "/menu/some-venue",
+    "/reservations/manage",
+    "/i/abc",
+  ])("the resolver names no resource for %s", (path) => {
+    expect(resourceForPath(path, "")).toBeNull();
+  });
 });
