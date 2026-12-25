@@ -1685,6 +1685,17 @@
     "requestSha256": "d822fe9753d9c1eae1a116c151fa9f92d868ee895c13d4bb53b009fecee383b1",
     "responseSha256": "f867774e74080204d014a507687103493fd11da134275cb3e3d4651c2e2e37b1"
   },
+  "jobQueueHealthEndpoints.get": {
+    "method": "GET",
+    "url": "/api/v1/reservations/metrics/jobs",
+    "request": {
+      "querystring": ["venueId"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "ec96a41c6f769676322cd232ff8ba08020c3262995beab885a57826d530567d7",
+    "responseSha256": "1481ac391d9c6bef8df939c2d0e6b1987d02e013210f90f60a9c1dd62d98617e"
+  },
   "endOfServiceEndpoints.get": {
     "method": "GET",
     "url": "/api/v1/reservations/metrics/end-of-service",
