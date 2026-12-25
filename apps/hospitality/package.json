@@ -342,15 +342,14 @@
       "limit": "3 kB"
     },
     {
-<<<<<<< HEAD
       "name": "PublicBookingCheckoutPage lazy chunk (#13694; 2.56 kB brotlied measured)",
       "path": "dist/assets/PublicBookingCheckoutPage-*.js",
       "limit": "3.5 kB"
-=======
+    },
+    {
       "name": "PreServiceNudges shared chunk (crossed the 5 kB raw floor with the dismiss and re-enable error alerts, #13767; 1.89 kB gzip, 5.3 kB raw)",
       "path": "dist/assets/PreServiceNudges-*.js",
       "limit": "3 kB"
->>>>>>> origin/main
     }
   ],
   "dependencies": {
