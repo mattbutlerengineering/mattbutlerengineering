@@ -850,10 +850,6 @@ node scripts/routines/export-antigravity.mjs --profile daily
 node scripts/routines/export-antigravity.mjs --profile all
 ```
 
-- Once the automations are live, remove `paused` for the active routines in
-  `scripts/routine-manifest.mjs` and `scripts/routines/*.json` (reversing
-  `#13088`) so `routine-liveness.yml` tracks them again.
-
 ## Editing a routine
 
 Call the discrete Claude Code Remote MCP trigger tools directly, e.g.
