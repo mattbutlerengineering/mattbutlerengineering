@@ -41,6 +41,12 @@ vi.mock("../components/manage-reservation/PartyInviteCard.js", () => ({
   PartyInviteCard: ({ token }: { token: string }) => <div data-testid="party-invite">{token}</div>,
 }));
 
+vi.mock("../components/manage-reservation/GroupRecognitionCard.js", () => ({
+  GroupRecognitionCard: ({ token }: { token: string }) => (
+    <div data-testid="group-recognition">{token}</div>
+  ),
+}));
+
 // Stand-in for the AI assistant card (covered by its own suite): its token list fetch would
 // otherwise consume the queued fetch responses these tests script.
 vi.mock("../components/manage-reservation/GuestAssistantCard.js", () => ({

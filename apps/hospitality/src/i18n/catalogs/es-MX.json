@@ -615,6 +615,7 @@
       "help": "Ayuda",
       "admin": "Administración",
       "dashboard": "Panel",
+      "group": "Todos los locales",
       "hours": "Disponibilidad",
       "menus": "Menús",
       "availability": "Disponibilidad",
@@ -1894,6 +1895,12 @@
       "noTimesInSectionHeading": "No hay horarios disponibles en {{section}}",
       "noTimesInSectionDescription": "Prueba cualquier sección para ver todos los horarios disponibles."
     },
+    "overflow": {
+      "heading": "Disponible en sedes hermanas",
+      "description": "Estas ubicaciones cercanas de nuestro grupo tienen mesas disponibles para tu fecha y número de personas.",
+      "localTime": "Hora local: {{zone}}",
+      "slotAriaLabel": "Reservar en {{venue}} a las {{time}} ({{zone}})"
+    },
     "details": {
       "holdExpires": "La reserva temporal vence en: {{time}}",
       "holdExpired": "Vencida",
@@ -2359,6 +2366,18 @@
     "failed": "No pudimos crear tu enlace de invitación. Inténtalo de nuevo.",
     "summary": "{{confirmed}} de {{total}} confirmados"
   },
+  "groupRecognition": {
+    "heading": "Reconocimiento en restaurantes hermanos",
+    "statusActive": "Activado",
+    "hint": "Comparte únicamente tu estado de Club de Habituales y tus restricciones alimentarias con otros restaurantes de {{group}}.",
+    "privacyNote": "Las notas del personal, tu historial de visitas y tus datos de contacto permanecen privados en cada restaurante. Puedes desactivarlo en cualquier momento.",
+    "enable": "Activar reconocimiento",
+    "revoke": "Desactivar reconocimiento",
+    "enabledNotice": "Reconocimiento activado en restaurantes hermanos.",
+    "revokedNotice": "Reconocimiento desactivado. Los restaurantes hermanos ya no pueden ver tu estado.",
+    "failedTitle": "Preferencia no guardada",
+    "failed": "No pudimos actualizar tu preferencia de reconocimiento. Inténtalo de nuevo."
+  },
   "proposalPage": {
     "documentTitle": "Tu propuesta de evento — Hospitality",
     "venueDocumentTitle": "Tu propuesta de evento de {{venue}}",
@@ -2453,6 +2472,7 @@
   "venueSwitcher": {
     "currentVenue": "Local actual: {{name}}. Haz clic para cambiar",
     "selectVenue": "Seleccionar local",
+    "allVenues": "Todos los locales",
     "addVenue": "Agregar local"
   },
   "errorPage": {
@@ -2777,6 +2797,18 @@
       "expired": "Ya pasó el tiempo para deshacer este cambio.",
       "alreadyUndone": "Ese cambio ya se deshizo.",
       "notUndoable": "Este cambio no se puede deshacer desde el chat."
+    },
+    "presence": {
+      "working": "El agente está trabajando",
+      "pendingApproval_one": "{{count}} aprobación pendiente",
+      "pendingApproval_many": "{{count}} aprobaciones pendientes",
+      "pendingApproval_other": "{{count}} aprobaciones pendientes",
+      "open": "Abrir chat",
+      "openPending_one": "Abrir chat ({{count}} aprobación pendiente)",
+      "openPending_many": "Abrir chat ({{count}} aprobaciones pendientes)",
+      "openPending_other": "Abrir chat ({{count}} aprobaciones pendientes)",
+      "error": "El agente necesita atención",
+      "unread": "Nueva respuesta del chat"
     }
   },
   "availabilitySpecial": {
@@ -5139,7 +5171,13 @@
       "indicatorRegion": "Aviso antes del servicio",
       "indicatorBadge_one": "Antes del servicio · {{count}}",
       "indicatorBadge_many": "Antes del servicio · {{count}}",
-      "indicatorBadge_other": "Antes del servicio · {{count}}"
+      "indicatorBadge_other": "Antes del servicio · {{count}}",
+      "askAgent": "Preguntar al agente",
+      "askAgentPrompt": {
+        "overbooking": "Estamos {{count}} cubiertos por encima del límite antes del servicio. ¿Qué debemos ajustar?",
+        "vip_arrivals": "Tenemos {{count}} llegadas VIP antes del servicio. Ayúdame a preparar mesas y notas.",
+        "eighty_sixed_items": "Tenemos {{count}} platillos agotados antes del servicio. Resume lo que debe saber el equipo."
+      }
     },
     "guest": "Invitado",
     "covers_one": "{{count}} cubierto",
@@ -6814,6 +6852,52 @@
       "raceConflict": "Tu reservación cambió mientras procesábamos tu retiro. Actualizamos los detalles más recientes.",
       "feedbackWarningTitle": "Solicitud actualizada",
       "feedbackErrorTitle": "No se pudo completar la acción"
+    }
+  },
+  "groupCommandCenter": {
+    "title": "Centro de control del grupo",
+    "description": "Servicio en vivo de esta noche en todos tus locales.",
+    "loadFailed": "No se cargó el resumen del grupo.",
+    "updatedAt": "Actualizado {{time}}",
+    "refresh": "Actualizar",
+    "refreshing": "Actualizando...",
+    "totalsHeading": "Totales del grupo",
+    "venuesHeading": "Locales esta noche",
+    "serviceDateLabel": "Fecha de servicio: {{date}}",
+    "emptyGroup": {
+      "heading": "Aún no hay grupo de locales",
+      "description": "Vincula dos o más locales en un grupo en Configuración para comparar las salas de esta noche lado a lado.",
+      "action": "Volver al panel"
+    },
+    "emptyVenues": {
+      "heading": "No hay locales en este grupo",
+      "description": "Todavía no tienes acceso activo a ningún local en este grupo."
+    },
+    "status": {
+      "open": "Abierto",
+      "openingSoon": "Abre pronto",
+      "closed": "Cerrado",
+      "emergencyClosed": "Cierre de emergencia"
+    },
+    "stats": {
+      "bookedCovers": "Cubiertos reservados",
+      "seatedCovers": "Cubiertos en mesa",
+      "completedCovers": "Cubiertos completados",
+      "activeWaitlist": "Lista de espera activa",
+      "depositExposure": "Depósitos pendientes",
+      "lostDemand": "Demanda perdida",
+      "longestWait": "hasta {{minutes}} min",
+      "openDeposits_one": "{{count}} depósito abierto",
+      "openDeposits_many": "{{count}} depósitos abiertos",
+      "openDeposits_other": "{{count}} depósitos abiertos"
+    },
+    "actions": {
+      "host": "Puesto de anfitrión",
+      "hostAria": "Puesto de anfitrión — {{name}}",
+      "timeline": "Cronología",
+      "timelineAria": "Cronología — {{name}}",
+      "briefing": "Resumen de turno",
+      "briefingAria": "Resumen de turno — {{name}}"
     }
   }
 }

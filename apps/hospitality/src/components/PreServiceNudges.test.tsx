@@ -9,6 +9,10 @@ const hooks = vi.hoisted(() => ({
   dismiss: vi.fn(),
   reenable: vi.fn(),
   isManager: vi.fn(() => true),
+  launchChat: vi.fn(),
+}));
+vi.mock("../hooks/useChatLaunch.js", () => ({
+  launchChat: hooks.launchChat,
 }));
 vi.mock("../hooks/usePreServiceNudges.js", () => ({
   usePreServiceNudges: hooks.query,
@@ -214,6 +218,29 @@ describe("PreServiceNudgesIndicator (#12944)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Pause online booking" }));
     expect(screen.getByTestId("location").textContent).toBe("/availability?pause=1");
+  });
+
+  it("opens chat pre-seeded with the active nudge context when 'Ask agent' is clicked (#13633)", () => {
+    load({
+      serviceKey: KEY,
+      nudges: [
+        {
+          signal: "overbooking",
+          serviceKey: KEY,
+          count: 4,
+          action: { kind: "pause_online_booking", path: "/availability?pause=1" },
+        },
+      ],
+      suppressedSignals: [],
+    });
+    renderIndicator("/host");
+
+    fireEvent.click(screen.getByRole("button", { name: "Ask agent" }));
+    expect(hooks.launchChat).toHaveBeenCalledWith({
+      prompt: "We are 4 covers over our pacing cap before service. What should we adjust?",
+      contextLabel: "Before service · 4 covers over your pacing cap",
+      nudge: { signal: "overbooking", count: 4, serviceKey: KEY },
+    });
   });
 
   it("uses accent badge variant for non-overbooking top nudges", () => {

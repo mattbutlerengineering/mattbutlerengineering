@@ -239,6 +239,8 @@ describe("BookingWidget", () => {
       getTimeSlots: vi.fn(),
       // Public slug-scoped route — what the widget calls for slots.
       getPublicAvailability: vi.fn().mockResolvedValue({ data: [] }),
+      // Public sister-venue overflow route (#13701, #13702).
+      getOverflowAvailability: vi.fn().mockResolvedValue({ siblings: [] }),
       // Public table map — off by default unless a test turns Choose Your Table on.
       getPublicTableMap: vi.fn().mockResolvedValue({ enabled: false, tables: [] }),
       // Public closed-dates listing — read once on mount for the calendar.
@@ -289,6 +291,7 @@ describe("BookingWidget", () => {
       currency: "usd",
     });
     mockApi.availability.getClosedDates.mockResolvedValue([]);
+    mockApi.availability.getOverflowAvailability.mockResolvedValue({ siblings: [] });
     vi.mocked(usePublicApiClient).mockReturnValue(
       mockApi as unknown as ReturnType<typeof usePublicApiClient>
     );

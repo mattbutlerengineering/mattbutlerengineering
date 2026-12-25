@@ -43,6 +43,20 @@ describe("readBookingPrefill (#12949)", () => {
     });
   });
 
+  it("supports ?time= alias for prefilled slot handoff (#13702)", () => {
+    const prefill = readBookingPrefill(
+      new URLSearchParams(
+        "date=2026-12-25&partySize=4&time=2026-12-25T23%3A00%3A00Z&source=group_overflow"
+      )
+    );
+    expect(prefill).toEqual({
+      key: "2026-12-25:4",
+      date: "2026-12-25",
+      partySize: 4,
+      timeSlot: "2026-12-25T23:00:00Z",
+    });
+  });
+
   it("rejects impossible calendar dates, clamps partySize to 1..20, and forwards tableId", () => {
     expect(readBookingPrefill(new URLSearchParams("date=2026-02-31&partySize=2"))).toBeNull();
     expect(readBookingPrefill(new URLSearchParams("date=2026-13-01&partySize=2"))).toBeNull();

@@ -606,6 +606,7 @@
       "help": "Help",
       "admin": "Admin",
       "dashboard": "Dashboard",
+      "group": "All venues",
       "hours": "Availability",
       "menus": "Menus",
       "availability": "Availability",
@@ -1850,6 +1851,12 @@
       "noTimesInSectionHeading": "No available times in {{section}}",
       "noTimesInSectionDescription": "Try any section to see all available times."
     },
+    "overflow": {
+      "heading": "Available at sister venues",
+      "description": "These nearby locations in our group have open tables for your date and party size.",
+      "localTime": "Local time: {{zone}}",
+      "slotAriaLabel": "Book {{venue}} at {{time}} ({{zone}})"
+    },
     "details": {
       "holdExpires": "Hold expires in: {{time}}",
       "holdExpired": "Expired",
@@ -2309,6 +2316,18 @@
     "failed": "We couldn't create your invitation link. Please try again.",
     "summary": "{{confirmed}} of {{total}} confirmed"
   },
+  "groupRecognition": {
+    "heading": "Sister venue recognition",
+    "statusActive": "Enabled",
+    "hint": "Share only your Regulars Club status and dietary restrictions with other venues in {{group}}.",
+    "privacyNote": "Staff notes, visit history, and contact details stay private to each venue. You can turn this off anytime.",
+    "enable": "Enable recognition",
+    "revoke": "Turn off recognition",
+    "enabledNotice": "Recognition enabled across sister venues.",
+    "revokedNotice": "Recognition turned off. Sister venues can no longer view your status.",
+    "failedTitle": "Preference not saved",
+    "failed": "We couldn't update your recognition setting. Please try again."
+  },
   "proposalPage": {
     "documentTitle": "Your event proposal — Hospitality",
     "venueDocumentTitle": "Your event proposal from {{venue}}",
@@ -2402,6 +2421,7 @@
   "venueSwitcher": {
     "currentVenue": "Current venue: {{name}}. Click to switch",
     "selectVenue": "Select venue",
+    "allVenues": "All venues",
     "addVenue": "Add Venue"
   },
   "errorPage": {
@@ -2724,6 +2744,16 @@
       "expired": "The time to undo this change has passed.",
       "alreadyUndone": "That change was already undone.",
       "notUndoable": "This change can't be undone from chat."
+    },
+    "presence": {
+      "working": "Agent is working",
+      "pendingApproval_one": "{{count}} pending approval",
+      "pendingApproval_other": "{{count}} pending approvals",
+      "open": "Open chat",
+      "openPending_one": "Open chat ({{count}} pending approval)",
+      "openPending_other": "Open chat ({{count}} pending approvals)",
+      "error": "Agent needs attention",
+      "unread": "New chat reply"
     }
   },
   "availabilitySpecial": {
@@ -5012,7 +5042,13 @@
       },
       "indicatorRegion": "Pre-service heads-up",
       "indicatorBadge_one": "Before service · {{count}}",
-      "indicatorBadge_other": "Before service · {{count}}"
+      "indicatorBadge_other": "Before service · {{count}}",
+      "askAgent": "Ask agent",
+      "askAgentPrompt": {
+        "overbooking": "We are {{count}} covers over our pacing cap before service. What should we adjust?",
+        "vip_arrivals": "We have {{count}} VIP arrivals before service. Help me prepare tables and notes.",
+        "eighty_sixed_items": "We have {{count}} 86’d menu items before service. Summarize what staff should know."
+      }
     },
     "guest": "Guest",
     "covers_one": "{{count}} cover",
@@ -6674,6 +6710,51 @@
       "raceConflict": "Your reservation changed while we were processing your withdrawal. We refreshed your latest details.",
       "feedbackWarningTitle": "Request updated",
       "feedbackErrorTitle": "Action could not be completed"
+    }
+  },
+  "groupCommandCenter": {
+    "title": "Group Command Center",
+    "description": "Tonight's live service across your venues.",
+    "loadFailed": "Group overview not loaded.",
+    "updatedAt": "Updated {{time}}",
+    "refresh": "Refresh",
+    "refreshing": "Refreshing...",
+    "totalsHeading": "Group totals",
+    "venuesHeading": "Venues tonight",
+    "serviceDateLabel": "Service date: {{date}}",
+    "emptyGroup": {
+      "heading": "No venue group yet",
+      "description": "Link two or more venues into a group in Settings to compare tonight's rooms side by side.",
+      "action": "Back to dashboard"
+    },
+    "emptyVenues": {
+      "heading": "No venues in this group",
+      "description": "You do not have active access to any venues in this group yet."
+    },
+    "status": {
+      "open": "Open",
+      "openingSoon": "Opening soon",
+      "closed": "Closed",
+      "emergencyClosed": "Emergency close"
+    },
+    "stats": {
+      "bookedCovers": "Booked covers",
+      "seatedCovers": "Seated covers",
+      "completedCovers": "Completed covers",
+      "activeWaitlist": "Active waitlist",
+      "depositExposure": "Deposit exposure",
+      "lostDemand": "Lost demand",
+      "longestWait": "up to {{minutes}} min",
+      "openDeposits_one": "{{count}} open deposit",
+      "openDeposits_other": "{{count}} open deposits"
+    },
+    "actions": {
+      "host": "Host stand",
+      "hostAria": "Host stand — {{name}}",
+      "timeline": "Timeline",
+      "timelineAria": "Timeline — {{name}}",
+      "briefing": "Briefing",
+      "briefingAria": "Briefing — {{name}}"
     }
   }
 }

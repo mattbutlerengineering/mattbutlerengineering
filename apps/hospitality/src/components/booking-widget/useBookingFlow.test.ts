@@ -121,6 +121,8 @@ function makeFakeApi() {
       getTimeSlots: vi.fn().mockResolvedValue([]),
       // Public, slug-scoped route (/public/v1/venues/:slug/availability).
       getPublicAvailability: vi.fn().mockResolvedValue({ data: [] }),
+      // Public sister-venue overflow route (#13701, #13702).
+      getOverflowAvailability: vi.fn().mockResolvedValue({ siblings: [] }),
       // Public closed-dates listing — what the calendar disables on first visit.
       getClosedDates: vi.fn().mockResolvedValue([]),
       // Choose Your Table: off by default so the flow holds straight away.
@@ -2498,6 +2500,145 @@ describe("useBookingFlow", () => {
       });
       await waitFor(() => expect(result.current.data.slotsError).toBeTruthy());
       expect(result.current.data.slotsLoading).toBe(false);
+    });
+  });
+
+  describe("sister-venue overflow (#13702)", () => {
+    it("never calls getOverflowAvailability when primary venue has at least one open slot", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.availability.getPublicAvailability.mockResolvedValue({
+        data: [{ time: "2026-12-25T19:00:00Z", available: true }],
+      });
+
+      const { result } = renderBookingFlow(fakeApi);
+      act(() => {
+        result.current.actions.setSelectedDate("2026-12-25");
+      });
+      act(() => {
+        result.current.actions.goToTimeSlot();
+      });
+
+      await waitFor(() => expect(result.current.data.slotsLoading).toBe(false));
+      expect(fakeApi.availability.getOverflowAvailability).not.toHaveBeenCalled();
+      expect(result.current.data.overflowSiblings).toEqual([]);
+    });
+
+    it("never calls getOverflowAvailability when date is closed or booking is paused", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.availability.getPublicAvailability.mockResolvedValueOnce({
+        data: [],
+        closure: { message: "Holiday closure" },
+      });
+
+      const { result } = renderBookingFlow(fakeApi);
+      act(() => {
+        result.current.actions.setSelectedDate("2026-12-25");
+      });
+      act(() => {
+        result.current.actions.goToTimeSlot();
+      });
+      await waitFor(() => expect(result.current.data.slotsLoading).toBe(false));
+      expect(fakeApi.availability.getOverflowAvailability).not.toHaveBeenCalled();
+
+      fakeApi.availability.getPublicAvailability.mockResolvedValueOnce({
+        data: [],
+        bookingPaused: { message: "Paused" },
+      });
+      act(() => {
+        result.current.actions.goToTimeSlot();
+      });
+      await waitFor(() => expect(result.current.data.slotsLoading).toBe(false));
+      expect(fakeApi.availability.getOverflowAvailability).not.toHaveBeenCalled();
+    });
+
+    it("fetches overflow siblings when primary venue returns zero open slots and uses preferredTime", async () => {
+      const fakeApi = makeFakeApi();
+      const sibling = {
+        name: "Bistro East",
+        slug: "bistro-east",
+        ianaTimezone: "America/New_York",
+        slots: ["2026-12-25T23:30:00Z"],
+      };
+      fakeApi.availability.getPublicAvailability.mockResolvedValue({ data: [] });
+      fakeApi.availability.getOverflowAvailability.mockResolvedValue({ siblings: [sibling] });
+
+      const { result } = renderBookingFlow(fakeApi);
+      act(() => {
+        result.current.actions.setSelectedDate("2026-12-25");
+        result.current.actions.setPartySize(4);
+        result.current.actions.setPreferredTime("18:30");
+      });
+      act(() => {
+        result.current.actions.goToTimeSlot();
+      });
+
+      await waitFor(() => expect(result.current.data.overflowSiblings).toEqual([sibling]));
+      expect(fakeApi.availability.getOverflowAvailability).toHaveBeenCalledWith(DEFAULT_SLUG, {
+        date: "2026-12-25",
+        partySize: 4,
+        preferredTime: "18:30",
+      });
+    });
+
+    it("defaults preferredTime to 19:00 and degrades silently when overflow API fails", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.availability.getPublicAvailability.mockResolvedValue({ data: [] });
+      fakeApi.availability.getOverflowAvailability.mockRejectedValue(new Error("500 Internal"));
+
+      const { result } = renderBookingFlow(fakeApi);
+      act(() => {
+        result.current.actions.setSelectedDate("2026-12-25");
+      });
+      act(() => {
+        result.current.actions.goToTimeSlot();
+      });
+
+      await waitFor(() =>
+        expect(fakeApi.availability.getOverflowAvailability).toHaveBeenCalledWith(DEFAULT_SLUG, {
+          date: "2026-12-25",
+          partySize: 2,
+          preferredTime: "19:00",
+        })
+      );
+      expect(result.current.data.slotsError).toBeNull();
+      expect(result.current.data.overflowSiblings).toEqual([]);
+    });
+
+    it("carries bookingSource='group_overflow' into confirmForVenue", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.availability.getPublicAvailability.mockResolvedValue({ data: [mockSlot] });
+      const { result } = renderHook(() =>
+        useBookingFlow({
+          api: fakeApi as unknown as BookingWidgetApiClient,
+          venueSlug: DEFAULT_SLUG,
+          bookingSource: "group_overflow",
+        })
+      );
+
+      act(() => {
+        result.current.actions.setSelectedDate("2026-12-25");
+      });
+      act(() => {
+        result.current.actions.goToTimeSlot();
+      });
+      await waitFor(() => expect(result.current.data.slots).toEqual([mockSlot]));
+      await act(async () => {
+        await result.current.actions.selectSlotAndHold(mockSlot);
+      });
+      await act(async () => {
+        await result.current.actions.confirmReservation({
+          name: "Ada",
+          email: "ada@example.com",
+          phone: "555-0100",
+          notes: "",
+        });
+      });
+
+      expect(fakeApi.holds.confirmForVenue).toHaveBeenCalledWith(
+        DEFAULT_SLUG,
+        mockHold.id,
+        expect.objectContaining({ source: "group_overflow" })
+      );
     });
   });
 });

@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Heading } from "@mattbutlerengineering/rialto";
+import { Heading, StatusLED, type ChatAgentState } from "@mattbutlerengineering/rialto";
 import type { NavSection, NavItem } from "../nav-sections.js";
 import { useSubnavSlot } from "./availability/rail/subnav-slot.js";
 import type { NavAction } from "../nav-actions.js";
@@ -87,6 +87,8 @@ export interface DashboardSidebarProps {
   headerSlot?: ReactNode;
   /** Optional slot pinned below all nav sections (e.g. the locale picker) */
   footerSlot?: ReactNode;
+  /** Optional live background chat agent status shown on the `chat` nav item. */
+  chatAgentState?: ChatAgentState;
 }
 
 /* ── Component ───────────────────────────────── */
@@ -102,6 +104,7 @@ export function DashboardSidebar({
   onMobileClose,
   headerSlot,
   footerSlot,
+  chatAgentState,
 }: DashboardSidebarProps) {
   const { t } = useTranslation();
   const [collapsed, setCollapsed] = useState<Set<string>>(loadCollapsed);
@@ -281,6 +284,11 @@ export function DashboardSidebar({
   const renderNavItem = (item: NavItem) => {
     const active = isItemActive(item);
     const isHost = subnav !== null && item.id === subnavHost;
+    const isChat = item.id === "chat" && chatAgentState !== undefined;
+    const showChatLed =
+      isChat && (chatAgentState.status === "working" || chatAgentState.status === "error");
+    const showChatPending = isChat && chatAgentState.pendingCount > 0;
+    const showChatUnread = isChat && !showChatLed && !showChatPending && chatAgentState.hasUnread;
     return (
       <li key={item.id} className={styles.navItem}>
         <button
@@ -295,6 +303,36 @@ export function DashboardSidebar({
             {item.label}
             <NavBadge badge={item.badge} />
           </span>
+          {(showChatLed || showChatPending || showChatUnread) && (
+            <span className={styles.navPresence} data-testid="chat-nav-presence">
+              {showChatLed && (
+                <StatusLED
+                  variant={chatAgentState.status === "error" ? "danger" : "accent"}
+                  size="xs"
+                  pulse={chatAgentState.status === "working"}
+                  label={
+                    chatAgentState.status === "error"
+                      ? t("chat.presence.error")
+                      : t("chat.presence.working")
+                  }
+                />
+              )}
+              {showChatUnread && (
+                <StatusLED variant="accent" size="xs" label={t("chat.presence.unread")} />
+              )}
+              {showChatPending && (
+                <span
+                  className={styles.navPendingBadge}
+                  data-testid="chat-pending-badge"
+                  aria-label={t("chat.presence.pendingApproval", {
+                    count: chatAgentState.pendingCount,
+                  })}
+                >
+                  {chatAgentState.pendingCount}
+                </span>
+              )}
+            </span>
+          )}
         </button>
       </li>
     );

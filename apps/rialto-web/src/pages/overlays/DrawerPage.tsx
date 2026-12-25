@@ -24,6 +24,7 @@ export function DrawerPage() {
   const [drawerLeft, setDrawerLeft] = useState(false);
   const [drawerBottom, setDrawerBottom] = useState(false);
   const [drawerAssistant, setDrawerAssistant] = useState(false);
+  const [drawerDocked, setDrawerDocked] = useState(false);
   const [streaming, setStreaming] = useState(true);
   const [tireCompound, setTireCompound] = useState("");
 
@@ -47,7 +48,43 @@ export function DrawerPage() {
           <Button variant="secondary" size="sm" onClick={() => setDrawerAssistant(true)}>
             Assistant Header
           </Button>
+          <Button variant="secondary" size="sm" onClick={() => setDrawerDocked((prev) => !prev)}>
+            {drawerDocked ? "Close Docked" : "Docked Sidecar"}
+          </Button>
         </div>
+
+        {/* Docked Sidecar Drawer */}
+        {drawerDocked && (
+          <div
+            style={{
+              display: "flex",
+              height: "280px",
+              marginTop: "var(--rialto-space-md)",
+              border: "1px solid var(--rialto-border)",
+              borderRadius: "var(--rialto-radius-soft)",
+              overflow: "hidden",
+            }}
+          >
+            <div style={{ flex: 1, padding: "var(--rialto-space-md)" }}>
+              <Text variant="body" color="secondary">
+                Main workspace remains fully interactive while the docked sidecar is open.
+              </Text>
+            </div>
+            <Drawer
+              open={drawerDocked}
+              mode="docked"
+              onClose={() => setDrawerDocked(false)}
+              onExpand={() => setDrawerDocked(false)}
+              title="Docked Sidecar"
+              resize={{ storageKey: "rialto-showcase-docked-drawer", label: "Resize sidecar" }}
+            >
+              <Text variant="body" color="secondary">
+                Renders as a non-modal complementary landmark on viewports at least 1024px wide,
+                falling back to a modal dialog on narrower screens.
+              </Text>
+            </Drawer>
+          </div>
+        )}
 
         {/* Assistant Drawer showcasing header slots */}
         <Drawer
@@ -218,8 +255,11 @@ export function DrawerPage() {
       <Section title="Accessibility">
         <DataList
           items={[
-            { label: "Role", value: "role=dialog with aria-modal=true" },
-            { label: "Focus", value: "Focus trapped inside drawer while open" },
+            {
+              label: "Role",
+              value: "role=dialog with aria-modal=true (or role=complementary when mode=docked)",
+            },
+            { label: "Focus", value: "Focus trapped inside modal drawer; non-modal when docked" },
             { label: "Close", value: "Escape key and backdrop click dismiss" },
             { label: "Motion", value: "Slide animation respects prefers-reduced-motion" },
             {

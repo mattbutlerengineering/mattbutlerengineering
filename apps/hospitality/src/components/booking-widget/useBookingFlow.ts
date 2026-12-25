@@ -12,6 +12,7 @@ import {
   type PublicSection,
   type PublicVenueConfig,
   type BookingPaused,
+  type OverflowSiblingAvailability,
   type TimeWaitlistEligibleSlot,
   type TimeWaitlistJoinResult,
   type SlotAlertResponse,
@@ -72,6 +73,8 @@ export interface BookingFlowData {
   /** Chosen section ID, or null for "Any section" (#10485). */
   selectedSectionId: string | null;
   slots: TimeSlot[];
+  /** Open sister-venue overflow slots loaded strictly when primary venue is sold out (#13702). */
+  overflowSiblings: OverflowSiblingAvailability[];
   /** Full times eligible for the time-based waitlist (`no_table` or `pacing`, waitlist open; ADR-042). */
   waitlistTimes: TimeWaitlistEligibleSlot[];
   selectedWaitlistSlot: TimeWaitlistEligibleSlot | null;
@@ -200,6 +203,7 @@ type BookingFlowAction =
     }
   | { type: "GO_TO_DATE_PARTY"; depositRequired: boolean }
   | { type: "SET_SLOTS"; listing: SlotListing }
+  | { type: "SET_OVERFLOW_SIBLINGS"; siblings: OverflowSiblingAvailability[] }
   | { type: "SELECT_SLOT"; slot: TimeSlot }
   | { type: "CLOSED_MID_BOOKING"; message: string }
   | { type: "CLOSED_DATES_REQUESTED" }
@@ -263,6 +267,8 @@ type BookingFlowAction =
   | { type: "SET_GUEST_DETAILS"; details: GuestDetails };
 
 const DEFAULT_ACCEPTABLE_WINDOW_MINUTES = 30;
+/** Default venue-local time (HH:mm) for overflow lookup when the guest left preferred time as "Any time". */
+const DEFAULT_OVERFLOW_PREFERRED_TIME = "19:00";
 
 const INITIAL_DATA: BookingFlowData = {
   selectedDate: null,
@@ -273,6 +279,7 @@ const INITIAL_DATA: BookingFlowData = {
   publicSections: [],
   selectedSectionId: null,
   slots: [],
+  overflowSiblings: [],
   waitlistTimes: [],
   selectedWaitlistSlot: null,
   timeWaitlistResult: null,
@@ -422,7 +429,9 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           selectedSlot: null,
           tableChoice: null,
           holdError: null,
-          ...(action.reloadSlots ? { slotsLoading: true, slotsError: null } : {}),
+          ...(action.reloadSlots
+            ? { slotsLoading: true, slotsError: null, overflowSiblings: [] }
+            : {}),
         },
       };
 
@@ -432,6 +441,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         data: {
           ...state.data,
           selectedSlot: null,
+          overflowSiblings: [],
           hold: null,
           paymentIntentSecret: null,
           depositRequired: action.depositRequired,
@@ -486,6 +496,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           ...state.data,
           selectedSlot: null,
           slots: [],
+          overflowSiblings: [],
           waitlistTimes: [],
           selectedWaitlistSlot: null,
           hold: null,
@@ -510,11 +521,13 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         date && listing.closure
           ? { ...otherClosures, [date]: listing.closure.message }
           : otherClosures;
+      const hasSoldOut = listing.slots.length === 0 && !listing.closure && !listing.bookingPaused;
       return {
         ...state,
         data: {
           ...state.data,
           slots: listing.slots,
+          overflowSiblings: hasSoldOut ? state.data.overflowSiblings : [],
           waitlistTimes: listing.waitlistTimes ?? [],
           closures,
           bookingPaused: listing.bookingPaused ?? null,
@@ -523,6 +536,12 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         },
       };
     }
+
+    case "SET_OVERFLOW_SIBLINGS":
+      return {
+        ...state,
+        data: { ...state.data, overflowSiblings: action.siblings },
+      };
 
     case "SELECT_SLOT":
       return { ...state, data: { ...state.data, selectedSlot: action.slot } };
@@ -1066,6 +1085,8 @@ export function useBookingFlow({
   const refreshGenerationRef = useRef(0);
   // Bumped on every slot fetch so rapid section switches never paint stale times.
   const slotsGenerationRef = useRef(0);
+  // Bumped whenever overflow results are invalidated so stale sibling slots never appear.
+  const overflowGenerationRef = useRef(0);
   const tableChoiceGenerationRef = useRef(0);
   const confirmInFlightRef = useRef<string | null>(null);
   const paymentConfirmInFlightRef = useRef<string | null>(null);
@@ -1133,24 +1154,90 @@ export function useBookingFlow({
     [api, venueSlug, flowState.data.selectedDate, flowState.data.partySize]
   );
 
+  const loadOverflowIfSoldOut = useCallback(
+    (
+      listing: SlotListing,
+      params: {
+        date: string;
+        partySize: number;
+        sectionId: string | null;
+        preferredTime: string | null;
+      }
+    ) => {
+      const generation = ++overflowGenerationRef.current;
+      const shouldFetch =
+        Boolean(venueSlug) &&
+        listing.slots.length === 0 &&
+        !listing.closure &&
+        !listing.bookingPaused &&
+        params.sectionId === null &&
+        typeof api.availability.getOverflowAvailability === "function";
+
+      if (!shouldFetch || !venueSlug) {
+        dispatch({ type: "SET_OVERFLOW_SIBLINGS", siblings: [] });
+        return;
+      }
+
+      try {
+        Promise.resolve(
+          api.availability.getOverflowAvailability(venueSlug, {
+            date: params.date,
+            partySize: params.partySize,
+            preferredTime: params.preferredTime ?? DEFAULT_OVERFLOW_PREFERRED_TIME,
+          })
+        )
+          .then((response) => {
+            if (overflowGenerationRef.current !== generation) return;
+            dispatch({ type: "SET_OVERFLOW_SIBLINGS", siblings: response?.siblings ?? [] });
+          })
+          .catch(() => {
+            // Degrade silently so Waitlist / Slot Alert UI stays intact (#13702).
+            if (overflowGenerationRef.current !== generation) return;
+            dispatch({ type: "SET_OVERFLOW_SIBLINGS", siblings: [] });
+          });
+      } catch {
+        // Degrade silently if the transport throws synchronously (#13702).
+        if (overflowGenerationRef.current !== generation) return;
+        dispatch({ type: "SET_OVERFLOW_SIBLINGS", siblings: [] });
+      }
+    },
+    [api, venueSlug]
+  );
+
   const setSelectedSectionId = useCallback(
     (sectionId: string | null) => {
       const shouldReload =
         flowRef.current.step === "time-slot" && Boolean(venueSlug && flowState.data.selectedDate);
+      overflowGenerationRef.current += 1;
       dispatch({ type: "SET_SECTION", sectionId, reloadSlots: shouldReload });
-      if (!shouldReload) return;
+      if (!shouldReload || !flowState.data.selectedDate) return;
+      const date = flowState.data.selectedDate;
+      const partySize = flowState.data.partySize;
       const generation = ++slotsGenerationRef.current;
       fetchSlots(sectionId)
         .then((listing) => {
           if (slotsGenerationRef.current !== generation) return;
           dispatch({ type: "SET_SLOTS", listing });
+          loadOverflowIfSoldOut(listing, {
+            date,
+            partySize,
+            sectionId,
+            preferredTime: flowRef.current.data.preferredTime,
+          });
         })
         .catch((err: unknown) => {
           if (slotsGenerationRef.current !== generation) return;
           dispatch({ type: "SET_SLOTS_ERROR", error: describeApiError(err, i18n.t).detail });
         });
     },
-    [venueSlug, flowState.data.selectedDate, fetchSlots, i18n]
+    [
+      venueSlug,
+      flowState.data.selectedDate,
+      flowState.data.partySize,
+      fetchSlots,
+      loadOverflowIfSoldOut,
+      i18n,
+    ]
   );
 
   // Release a hold by ID — errors are ignored, the hold expires anyway.
@@ -1280,10 +1367,21 @@ export function useBookingFlow({
       return;
     }
     const generation = ++slotsGenerationRef.current;
+    overflowGenerationRef.current += 1;
+    const date = flowState.data.selectedDate;
+    const partySize = flowState.data.partySize;
     fetchSlots()
       .then((listing) => {
         if (slotsGenerationRef.current !== generation) return;
         dispatch({ type: "SET_SLOTS", listing });
+        if (date) {
+          loadOverflowIfSoldOut(listing, {
+            date,
+            partySize,
+            sectionId: flowRef.current.data.selectedSectionId,
+            preferredTime: flowRef.current.data.preferredTime,
+          });
+        }
       })
       .catch((err: unknown) => {
         if (slotsGenerationRef.current !== generation) return;
@@ -1293,8 +1391,11 @@ export function useBookingFlow({
     flowState.data.hold,
     flowState.data.isClaimedBackfillHold,
     flowState.data.depositConfig,
+    flowState.data.selectedDate,
+    flowState.data.partySize,
     releaseHold,
     fetchSlots,
+    loadOverflowIfSoldOut,
     venueSlug,
     stripePublishableKey,
     i18n,
@@ -1324,6 +1425,7 @@ export function useBookingFlow({
     });
     if (!venueSlug) return;
     const generation = ++slotsGenerationRef.current;
+    overflowGenerationRef.current += 1;
     api.availability
       .getPublicAvailability(venueSlug, {
         date: prefill.date,
@@ -1335,14 +1437,21 @@ export function useBookingFlow({
         const slots = [...response.data, ...(response.offers ?? [])].filter(
           (slot) => slot.available
         );
+        const listing: SlotListing = {
+          slots,
+          closure: response.closure,
+          bookingPaused: response.bookingPaused,
+          waitlistTimes: response.waitlistTimes,
+        };
         dispatch({
           type: "SET_SLOTS",
-          listing: {
-            slots,
-            closure: response.closure,
-            bookingPaused: response.bookingPaused,
-            waitlistTimes: response.waitlistTimes,
-          },
+          listing,
+        });
+        loadOverflowIfSoldOut(listing, {
+          date: prefill.date,
+          partySize: prefill.partySize,
+          sectionId: prefill.sectionId ?? flowRef.current.data.selectedSectionId,
+          preferredTime: flowRef.current.data.preferredTime,
         });
         if (prefill.timeSlot) {
           const target = prefill.timeSlot;
@@ -1363,11 +1472,12 @@ export function useBookingFlow({
         if (slotsGenerationRef.current !== generation) return;
         dispatch({ type: "SET_SLOTS_ERROR", error: describeApiError(err, i18n.t).detail });
       });
-  }, [prefill, api, venueSlug, stripePublishableKey, releaseHold, i18n]);
+  }, [prefill, api, venueSlug, stripePublishableKey, releaseHold, loadOverflowIfSoldOut, i18n]);
 
   const goToDateParty = useCallback(() => {
     confirmInFlightRef.current = null;
     slotsGenerationRef.current += 1;
+    overflowGenerationRef.current += 1;
     tableChoiceGenerationRef.current += 1;
     const holdId = flowState.data.hold?.id;
     if (holdId && !flowState.data.isClaimedBackfillHold) {
@@ -1581,17 +1691,34 @@ export function useBookingFlow({
     confirmInFlightRef.current = null;
     paymentConfirmInFlightRef.current = null;
     const generation = ++slotsGenerationRef.current;
+    overflowGenerationRef.current += 1;
+    const date = flowState.data.selectedDate;
+    const partySize = flowState.data.partySize;
     dispatch({ type: "EXPIRE_HOLD", error: i18n.t("bookingWidget.errors.holdExpired") });
     fetchSlots()
       .then((listing) => {
         if (slotsGenerationRef.current !== generation) return;
         dispatch({ type: "SET_SLOTS", listing });
+        if (date) {
+          loadOverflowIfSoldOut(listing, {
+            date,
+            partySize,
+            sectionId: flowRef.current.data.selectedSectionId,
+            preferredTime: flowRef.current.data.preferredTime,
+          });
+        }
       })
       .catch(() => {
         if (slotsGenerationRef.current !== generation) return;
         dispatch({ type: "SET_SLOTS_ERROR", error: i18n.t("bookingWidget.errors.reloadFailed") });
       });
-  }, [fetchSlots, i18n]);
+  }, [
+    fetchSlots,
+    loadOverflowIfSoldOut,
+    flowState.data.selectedDate,
+    flowState.data.partySize,
+    i18n,
+  ]);
 
   const confirmReservation = useCallback(
     async (details: GuestDetails): Promise<void> => {
@@ -1767,6 +1894,7 @@ export function useBookingFlow({
     confirmInFlightRef.current = null;
     paymentConfirmInFlightRef.current = null;
     slotsGenerationRef.current += 1;
+    overflowGenerationRef.current += 1;
     tableChoiceGenerationRef.current += 1;
     // A refetch started by Back must not paint over a booking the guest already restarted.
     refreshGenerationRef.current += 1;

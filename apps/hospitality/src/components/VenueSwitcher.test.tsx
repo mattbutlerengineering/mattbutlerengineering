@@ -68,6 +68,9 @@ const VENUE_B: Venue = {
   updatedAt: "2025-01-01T00:00:00Z",
 };
 
+const GROUP_VENUE_A: Venue = { ...VENUE_A, venueGroupId: "group-1" };
+const GROUP_VENUE_B: Venue = { ...VENUE_B, venueGroupId: "group-1" };
+
 /* ── Tests ──────────────────────────────────────────────────── */
 
 describe("VenueSwitcher", () => {
@@ -109,6 +112,20 @@ describe("VenueSwitcher", () => {
       await userEvent.click(screen.getByRole("button", { name: /Current venue/ }));
       await userEvent.click(screen.getByText("Add Venue"));
       expect(onNavigate).toHaveBeenCalledWith("/onboarding");
+    });
+
+    it("omits All venues for a single-venue operator even when linked to a group", async () => {
+      mockContextValue = {
+        venues: [GROUP_VENUE_A],
+        selectedVenueId: GROUP_VENUE_A.id,
+        selectedVenue: GROUP_VENUE_A,
+        setVenueId: mockSetVenueId,
+        isLoading: false,
+        isMultiVenue: false,
+      };
+      render(<VenueSwitcher onNavigate={onNavigate} />);
+      await userEvent.click(screen.getByRole("button", { name: /Current venue/ }));
+      expect(screen.queryByRole("button", { name: "All venues" })).toBeNull();
     });
   });
 
@@ -297,6 +314,29 @@ describe("VenueSwitcher", () => {
       await userEvent.click(screen.getByRole("button", { name: /Current venue/ }));
       await userEvent.keyboard("{ArrowDown}{Enter}");
       expect(mockSetVenueId).toHaveBeenCalledWith(VENUE_B.id);
+    });
+
+    it("omits All venues when multiple venues are not assigned to a group", async () => {
+      render(<VenueSwitcher onNavigate={onNavigate} />);
+      await userEvent.click(screen.getByRole("button", { name: /Current venue/ }));
+      expect(screen.queryByRole("button", { name: "All venues" })).toBeNull();
+    });
+
+    it("shows All venues for a multi-venue group operator and navigates to /group", async () => {
+      mockContextValue = {
+        venues: [GROUP_VENUE_A, GROUP_VENUE_B],
+        selectedVenueId: GROUP_VENUE_A.id,
+        selectedVenue: GROUP_VENUE_A,
+        setVenueId: mockSetVenueId,
+        isLoading: false,
+        isMultiVenue: true,
+      };
+      render(<VenueSwitcher onNavigate={onNavigate} />);
+      await userEvent.click(screen.getByRole("button", { name: /Current venue/ }));
+      const allVenuesButton = screen.getByRole("button", { name: "All venues" });
+      await userEvent.click(allVenuesButton);
+      expect(onNavigate).toHaveBeenCalledWith("/group");
+      expect(screen.queryByRole("listbox")).toBeNull();
     });
   });
 
