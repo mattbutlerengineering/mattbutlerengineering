@@ -10,6 +10,7 @@
  * bookkeeping/automation PRs.
  */
 import { describe, it, expect } from "vitest";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { AGENT_LABEL, isAgentPr, isBookkeepingPr } from "../../plugins/acmm/scripts/agent-pr.js";
 
 /** @type {Array<[string, object, boolean]>} */

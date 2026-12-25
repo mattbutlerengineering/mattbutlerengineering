@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import type { Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { sriPlugin } from "../../scripts/vite-plugin-sri.mjs";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import { VitePWA } from "vite-plugin-pwa";

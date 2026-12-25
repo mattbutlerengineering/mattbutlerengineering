@@ -12,6 +12,7 @@
  */
 
 import { existsSync, readFileSync } from "node:fs";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { resolveDataFile } from "../../../scripts/metrics-store.mjs";
 
 /**

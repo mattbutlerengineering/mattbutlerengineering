@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { buildAcceptanceEntry, fetchClosedPrsInRange, filterPrsInWindow } from "../pr-metrics.mjs";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { isAgentPr } from "../../plugins/acmm/scripts/agent-pr.js";
 
 /**

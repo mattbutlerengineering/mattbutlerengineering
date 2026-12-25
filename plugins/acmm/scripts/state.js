@@ -7,6 +7,7 @@
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import prettier from "prettier";
 
 /**

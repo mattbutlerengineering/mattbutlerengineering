@@ -1,6 +1,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { execFileSync as _execFileSync } from "node:child_process";
 import { AUDIT_FRESHNESS_CRITERION } from "./audit-freshness.js";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { resolveDataFile } from "../../../scripts/metrics-store.mjs";
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
