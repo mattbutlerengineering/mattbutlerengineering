@@ -198,6 +198,26 @@ const publicFunnelFixtures: Record<string, RouteFixture> = {
       );
     },
   },
+  "GET /public/v1/venues/:slug/overflow-availability": {
+    kind: "ok",
+    run: async (ctx) => {
+      expectOk(
+        await asAdmin(ctx, {
+          method: "GET",
+          url: `/public/v1/venues/${ctx.venueA.slug}/overflow-availability?date=2026-10-01&partySize=2&preferredTime=19:00`,
+        }),
+        "get sister-venue overflow availability under the slug-resolved venue"
+      );
+
+      expectDenied(
+        await asAdmin(ctx, {
+          method: "GET",
+          url: `/public/v1/venues/${UNKNOWN_SLUG}/overflow-availability?date=2026-10-01&partySize=2&preferredTime=19:00`,
+        }),
+        "unknown slug"
+      );
+    },
+  },
   "GET /public/v1/venues/:slug/sections": {
     kind: "ok",
     run: async (ctx) => {
