@@ -8,6 +8,7 @@ Point-in-time evaluations of third-party tools, providers, and architectural cho
 
 | Date       | Evaluation                                                                             | Topic                                                                                                                   |
 | ---------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-24 | [Code Mode and alternatives to MCP](./2026-12-24-code-mode-and-mcp-alternatives.md)    | Evaluation: hybrid read-only Code Mode alongside narrow MCP; empirical Playwright CLI vs MCP benchmark (NO-GO for now)  |
 | 2026-12-21 | [tRPC vs Fastify + `defineEndpoint` + OpenAPI](./trpc-vs-define-endpoint.md)           | Evaluation (#12959): stay on Fastify + `defineEndpoint` + OpenAPI; widen parity guard, ratchet routes, add query helper |
 | 2026-12-13 | [CI, Actions, docs and ADR practices](./2026-12-13-ci-actions-docs-adr-practices.md)   | Audit and research (#12082): no job timeouts or workflow linter; actionlint + zizmor, lychee, keep check-adr            |
 | 2026-12-13 | [Chat, agent and MCP practices](./2026-12-13-chat-agent-mcp-practices.md)              | Audit and research (#12064): what the agent service does today, gaps ranked by venue impact                             |
