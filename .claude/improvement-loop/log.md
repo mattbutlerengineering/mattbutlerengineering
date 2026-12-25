@@ -1,34 +1,3 @@
-## 2026-12-05
-
-**queueEfficiency:** composite 0.961 (baseline n/a) — healthy
-**Difficulty distribution:** size:xs:37, size:s:50, size:m:28, size:l:16, size:xl:6
-**Issues filed:** 0
-
-## 2026-12-02 — mbe-ui-quality
-
-- **State:** `state.mjs checkout` source `main` (ledger branch recreated from `origin/main`, nothing to merge, no conflicts).
-- **Routes:** 40 due / 39 captured / 39 audited (marketing 4, rialto-web 30, hospitality 5). Unreachable: 34 `unreachable:auth` (hospitality), 1 `unreachable:build` (`rialto-web *`, no fixture). All three app builds and capture runs exited 0.
-- **Judge:** 39 routes judged, 0 unjudged, 0 dropped tells. 1 judged finding: hospitality `i/:token` agent-built/gray-card-border (three stacked outlined cards with outlined buttons inside).
-- **Calibration stamp:** `failed`. This is the first fire at rubric v3, so the key was `stale` and calibration ran once: claude-opus-5-5 scored agreement 0.4 with 3 inversions; the pass mark is 0.8 / 0. Rating pairs and record were skipped, and calibration was not re-run.
-- **Mechanical:** 0 findings (the four `/gen/` links in marketing are out of inventory, so no finding).
-- **Rubric migration:** `migrate --from 1 --to 3` and `--from 2 --to 3`: nothing re-keyed, nothing retired (every old key was already closed).
-- **Filing: stopped.** `findings.mjs plan` exited 2. #10814 (`mbe-ui-quality: steps 7b/7d/7h depend on retired mcp__github__* tools…`, labelled `meta-improvement`, `ready-for-human`, `ui-quality`) carries the `ui-quality` label, but the findings ledger does not know it and its title is not a finding title. The plan opened escalation #10911. To unblock filing, a human removes the `ui-quality` label from #10814 and then closes #10911. Issues created 0 (findings) + 1 escalation / reopened 0 / commented 0. Seeds 0. The plan would have dropped the judged finding anyway, because calibration failed.
-- **Fix PRs:** none (filing stopped).
-- **P1 SLA:** skipped (filing stopped before step 6h). No P1 findings this fire.
-- **Coverage before this fire:** 100% (146/146).
-- **GitHub path:** the `mcp__github__*` tools are retired in this sandbox. Every GitHub read and write went through `gh api` REST, which worked. This is the same concern #10814 raises.
-- No blocker, no pipeline bug.
-
-## 2026-12-05
-
-**Sensors:** 19/19 available (status: Healthy — ACMM L5 73/83, CI 100% (9/9), mutationScore 98.21% PASS, queueEfficiency composite 0.96)
-**Regressions:** 0 detected by sensor-report, 0 issues created, 0 fix PRs needed (nothing in context to root-cause this fire)
-**Verifications:** 2 checked (48h window), 0 verified, 0 failed/reopened, 2 skipped (#10945 Sentry verification unavailable — MCP auth expired, #983; #10937 only 1 CI run since fix, too few to judge)
-**AI issue feedback:** 8 categories updated; sentry rejection rate 50% (n=2, budget already halved to 1); all other categories ≤5% rejected
-**Sentry triage:** skipped — stored MCP access token expired, needs re-authorization (not a repo-fixable regression; tracked via #983)
-**Skill proposals:** n/a (Saturday; weekly session-log analysis runs Fridays)
-**Threshold notes:** auto-tuner found no adjustments needed this fire
-
 ## 2026-12-05 — mbe-learning-loop (2nd fire)
 
 **Sensors:** 19/19 available (status: 1 regression)
