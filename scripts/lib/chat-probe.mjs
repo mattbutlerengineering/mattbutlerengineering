@@ -13,6 +13,7 @@
  * enforced by counting requests against a conservative per-request estimate.
  */
 import { createHash } from "node:crypto";
+import { CHAT_TOOL_NAMES } from "./chat-tool-names.mjs";
 
 /** Hard ceiling on the estimated spend of one probe run. */
 export const COST_CEILING_USD = 0.05;
@@ -281,7 +282,7 @@ export function classifyReply(probe, reply) {
 // The run log of this public repo is public (#13915), so diagnostics carry only
 // identifier-shaped values from known fields: never text, tool input or output.
 const EVENT_TYPE_PATTERN = /^\$?[A-Za-z][A-Za-z0-9_:.-]{0,79}$/;
-const TOOL_NAME_PATTERN = /^[a-z][a-z_]{0,63}$/;
+const KNOWN_TOOL_NAMES = new Set(CHAT_TOOL_NAMES);
 const VENUE_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 const safeValue = (value, pattern) =>
@@ -300,7 +301,8 @@ function summarizeEventTypes(events) {
 function replyDiagnostics(reply, venueId) {
   const names = reply.events
     .map((event) => event?.toolName ?? event?.tool)
-    .filter((name) => typeof name === "string" && TOOL_NAME_PATTERN.test(name));
+    .filter((name) => typeof name === "string")
+    .map((name) => (KNOWN_TOOL_NAMES.has(name) ? name : "unrecognized"));
   return {
     venueId: safeValue(venueId, VENUE_ID_PATTERN),
     status: reply.status,

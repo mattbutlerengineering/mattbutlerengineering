@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { CHAT_TOOL_NAMES } from "../lib/chat-tool-names.mjs";
 import {
   COST_CEILING_USD,
   DEPLOY_COST_CEILING_USD,
@@ -414,7 +415,7 @@ describe("failure diagnostics (#13915)", () => {
     });
     const logged = `${JSON.stringify(result.diagnostics)}\n${formatDiagnostics(result)}`;
     expect(logged).not.toMatch(/Hannah|example\.com/);
-    expect(result.diagnostics.toolNames).toEqual(["search_guests"]);
+    expect(result.diagnostics.toolNames).toEqual(["search_guests", "unrecognized"]);
     expect(result.diagnostics.eventTypes).toEqual([
       "text",
       "tool_status",
@@ -422,6 +423,34 @@ describe("failure diagnostics (#13915)", () => {
       "unrecognized",
       "$genError",
     ]);
+  });
+
+  it("never prints a model-invented tool name", async () => {
+    const result = await runOne(write, {
+      status: 200,
+      events: [
+        { type: "tool_status", tool: "lookup_hannah_smith", status: "running" },
+        { type: "tool_status", tool: "get_table_status", status: "running" },
+        { type: "resource_card", toolName: "seat_hannah_smith" },
+      ],
+    });
+    expect(result.diagnostics.toolNames).toEqual(["unrecognized", "get_table_status"]);
+    expect(JSON.stringify(result.diagnostics) + formatDiagnostics(result)).not.toContain("hannah");
+  });
+
+  it("knows exactly the chat tools the agent service defines (drift)", () => {
+    const routes = join(dirname(fileURLToPath(import.meta.url)), "../../services/agent/src/routes");
+    const read = (file) => readFileSync(join(routes, file), "utf8");
+    const built = [
+      ...read("__snapshots__/gen-agent-tools.snapshot.test.ts.snap").matchAll(
+        /^ {4}"name": "([a-z_]+)",$/gm
+      ),
+    ].map((match) => match[1]);
+    // Added per request, so the snapshot of built tools does not list it.
+    const codeMode = /CODE_MODE_TOOL_NAME = "([a-z_]+)"/.exec(read("gen-agent-code-mode.ts"))[1];
+
+    expect(built).toContain("update_table_status");
+    expect([...CHAT_TOOL_NAMES].sort()).toEqual([...built, codeMode].sort());
   });
 
   it("says none when a failed reply had no events", async () => {
