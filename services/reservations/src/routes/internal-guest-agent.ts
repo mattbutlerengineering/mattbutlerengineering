@@ -33,6 +33,7 @@ import {
   getActiveHoldCount,
   incrementHoldCount,
 } from "../middleware/public-rate-limit.js";
+import { initiateGuestAgentDeposit } from "../services/guest-agent-deposit.js";
 import { createHoldDepositVoider } from "../services/hold-deposit.js";
 import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
 import { guestActor } from "../services/reservation-events.js";
@@ -60,6 +61,21 @@ interface InternalGuestAgentContext {
   readonly guestId: string;
   readonly token: GuestAgentToken;
   readonly mandate: GuestAgentMandate;
+}
+
+/**
+ * Hosted PaymentElement checkout for a guest-agent hold (#13694). The hold's session id rides in
+ * the URL fragment, so it reaches the guest's browser but never a server log. Null (fail closed)
+ * when no checkout origin is configured or the venue is unknown.
+ */
+function guestCheckoutUrl(
+  slug: string | undefined,
+  holdId: string,
+  sessionId: string
+): string | null {
+  const base = process.env.GUEST_AGENT_CHECKOUT_BASE_URL?.trim().replace(/\/+$/, "");
+  if (!base || !slug) return null;
+  return `${base}/book/${encodeURIComponent(slug)}/checkout?holdId=${encodeURIComponent(holdId)}#session=${encodeURIComponent(sessionId)}`;
 }
 
 const TERMINAL_STATUSES = new Set(["CANCELLED", "COMPLETED", "NO_SHOW"]);
@@ -692,6 +708,82 @@ export function registerInternalGuestAgentRoutes(
             { code: mandateCheck.reason }
           )
         );
+      }
+
+      // Deposit mandate (#13694): authorize the saved card off-session, else hand back a hosted
+      // checkout link. Card data never enters the MCP transport. A deposit already on the hold
+      // (paid in the browser) is left to the confirm gate below.
+      if (totalDepositCents > 0 && !(await depositService.getByHoldId(hold.id))) {
+        const deposit = await initiateGuestAgentDeposit(
+          {
+            findSavedPaymentMethod: (v, g) => depositService.findGuestSavedPaymentMethod(v, g),
+            chargeOffSession: (options) => fastify.payments.chargeOffSession(options),
+            cancelPaymentIntent: async (id, key) => {
+              await fastify.payments.cancelPaymentIntent(id, key);
+            },
+            checkoutUrl: (_venueId, holdId, sessionId) =>
+              guestCheckoutUrl(policy?.slug, holdId, sessionId),
+          },
+          {
+            venueId,
+            guestId,
+            holdId: hold.id,
+            sessionId: parsed.data.sessionId,
+            amountCents: totalDepositCents,
+            currency: (policy?.currencyCode ?? DEFAULT_CURRENCY_CODE).toLowerCase(),
+            maxDepositCents: mandate.maxDepositCents,
+          }
+        );
+        if (deposit.kind === "mandate_exceeded") {
+          return finish(
+            403,
+            createProblemDetails(
+              403,
+              "Mandate Limit Exceeded",
+              deposit.message,
+              "urn:mbe:problem:mandate-exceeded",
+              undefined,
+              { code: deposit.code }
+            )
+          );
+        }
+        if (deposit.kind === "checkout_required") {
+          return finish(
+            402,
+            createProblemDetails(
+              402,
+              "Payment Required",
+              "Pay the deposit and finish the booking through the hosted checkout link.",
+              "about:blank",
+              undefined,
+              { code: "DEPOSIT_CHECKOUT_REQUIRED", checkoutUrl: deposit.checkoutUrl }
+            )
+          );
+        }
+        if (deposit.kind === "checkout_unavailable") {
+          return finish(
+            503,
+            createProblemDetails(
+              503,
+              "Checkout Unavailable",
+              "Hosted deposit checkout is not available right now.",
+              "about:blank",
+              undefined,
+              { code: "CHECKOUT_UNAVAILABLE" }
+            )
+          );
+        }
+        if (deposit.kind === "authorized") {
+          const created = await depositService.create({
+            holdId: hold.id,
+            amountCents: deposit.amountCents,
+            currency: (policy?.currencyCode ?? DEFAULT_CURRENCY_CODE).toLowerCase(),
+            stripePaymentIntentId: deposit.paymentIntentId,
+            stripeCustomerId: deposit.customerId,
+            stripePaymentMethodId: deposit.paymentMethodId,
+          });
+          await depositService.hold(created.id, deposit.paymentIntentId);
+        }
       }
 
       // Attach dietary preferences ONLY when the guest explicitly granted `shareDietary`.

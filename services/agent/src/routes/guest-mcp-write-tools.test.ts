@@ -443,6 +443,32 @@ describe("guest MCP write tools (#13693)", () => {
     expect(parseResult(res)).toMatchObject({ status: 410, code: "HOLD_EXPIRED" });
   });
 
+  it("confirm_booking relays the hosted checkout link when a deposit needs the browser (#13694)", async () => {
+    const preview = await callTool(app, "preview_and_hold", {
+      date: "2026-12-30",
+      time: "2026-12-30T19:00:00.000Z",
+      partySize: 2,
+    });
+    client.confirmHold.mockResolvedValueOnce({
+      ok: false,
+      status: 402,
+      code: "DEPOSIT_CHECKOUT_REQUIRED",
+      error: "Pay the deposit and finish the booking through the hosted checkout link.",
+      checkoutUrl: "https://book.example.test/book/oak/checkout?holdId=hold_1#session=s",
+    });
+
+    const res = await callTool(app, "confirm_booking", {
+      confirmNonce: String(parseResult(preview).confirmNonce),
+    });
+    expect(res.isError).toBe(true);
+    expect(parseResult(res)).toMatchObject({
+      status: 402,
+      code: "DEPOSIT_CHECKOUT_REQUIRED",
+      checkoutUrl: "https://book.example.test/book/oak/checkout?holdId=hold_1#session=s",
+    });
+    expect(JSON.stringify(parseResult(res))).not.toMatch(/card|pan|cvc/i);
+  });
+
   it("modify_or_cancel_reservation enforces allowCancel, previews cancellation fee, and executes with single-use confirmNonce", async () => {
     const refused = await callTool(app, "modify_or_cancel_reservation", {
       reservationId: "res_1",

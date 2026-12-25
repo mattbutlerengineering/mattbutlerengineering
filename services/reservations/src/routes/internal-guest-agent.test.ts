@@ -176,6 +176,13 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
     getById: vi.fn(),
     getByHoldId: vi.fn(),
     refund: vi.fn(),
+    findGuestSavedPaymentMethod: vi.fn(),
+    create: vi.fn(),
+    hold: vi.fn(),
+  };
+  const payments = {
+    chargeOffSession: vi.fn(),
+    cancelPaymentIntent: vi.fn(),
   };
 
   beforeAll(async () => {
@@ -186,6 +193,7 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
       logger: false,
       notificationPort: stubNotifications(),
       jobs: stubJobs(),
+      payments: payments as never,
       services: {
         guestAgentTokenService: guestTokens as never,
         slotAlertService: slotAlertService as never,
@@ -217,6 +225,7 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
     vi.mocked(guestService.getById).mockResolvedValue(baseGuest as never);
     vi.mocked(rebookRequiresDeposit).mockResolvedValue(false);
     vi.mocked(depositService.getByReservationId).mockResolvedValue(null);
+    process.env.GUEST_AGENT_CHECKOUT_BASE_URL = "https://book.example.test";
   });
 
   afterAll(async () => {
@@ -637,6 +646,86 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
       expect.objectContaining({ tool, confirmNonce: null, statusCode: 409 })
     );
     expect(slotAlertService.createAlert).not.toHaveBeenCalled();
+  });
+
+  describe("deposit mandate at confirm (#13694)", () => {
+    const paidHold = { ...baseHold, upgradeFeeCents: 5_000 };
+
+    beforeEach(() => {
+      vi.mocked(holdService.getById).mockResolvedValue(paidHold as never);
+      vi.mocked(depositService.getByHoldId).mockResolvedValue(null);
+    });
+
+    const confirm = (nonce: string) =>
+      post("/holds/confirm", { holdId: "hold_1", sessionId: "sess_1", confirmNonce: nonce });
+
+    it("returns a hosted checkout link and never confirms when no card is saved", async () => {
+      depositService.findGuestSavedPaymentMethod.mockResolvedValueOnce(null);
+
+      const res = await confirm("nonce_no_card");
+
+      expect(res.statusCode).toBe(402);
+      expect(res.json().code).toBe("DEPOSIT_CHECKOUT_REQUIRED");
+      expect(res.json().checkoutUrl).toContain("https://book.example.test");
+      expect(res.json().checkoutUrl).toContain("hold_1");
+      expect(depositService.findGuestSavedPaymentMethod).toHaveBeenCalledWith("venue_1", "guest_1");
+      expect(payments.chargeOffSession).not.toHaveBeenCalled();
+      expect(confirmHold).not.toHaveBeenCalled();
+    });
+
+    it("authorizes the saved card off-session, records the held deposit, then confirms", async () => {
+      depositService.findGuestSavedPaymentMethod.mockResolvedValueOnce({
+        customerId: "cus_1",
+        paymentMethodId: "pm_1",
+      });
+      payments.chargeOffSession.mockResolvedValueOnce({ id: "pi_1", status: "requires_capture" });
+      depositService.create.mockResolvedValueOnce({ id: "dep_1" });
+      vi.mocked(confirmHold).mockResolvedValueOnce({
+        success: true,
+        reservation: baseReservation,
+      } as never);
+
+      const res = await confirm("nonce_saved_card");
+
+      expect(res.statusCode).toBe(201);
+      expect(payments.chargeOffSession).toHaveBeenCalledWith(
+        expect.objectContaining({ amountCents: 5_000, captureMethod: "manual" })
+      );
+      expect(depositService.create).toHaveBeenCalledWith(
+        expect.objectContaining({ holdId: "hold_1", stripePaymentIntentId: "pi_1" })
+      );
+      expect(depositService.hold).toHaveBeenCalledWith("dep_1", "pi_1");
+      expect(confirmHold).toHaveBeenCalledTimes(1);
+    });
+
+    it("falls back to hosted checkout on 3DS", async () => {
+      depositService.findGuestSavedPaymentMethod.mockResolvedValueOnce({
+        customerId: "cus_1",
+        paymentMethodId: "pm_1",
+      });
+      payments.chargeOffSession.mockResolvedValueOnce({ id: "pi_3ds", status: "requires_action" });
+
+      const res = await confirm("nonce_3ds");
+
+      expect(res.statusCode).toBe(402);
+      expect(res.json().code).toBe("DEPOSIT_CHECKOUT_REQUIRED");
+      expect(depositService.create).not.toHaveBeenCalled();
+      expect(confirmHold).not.toHaveBeenCalled();
+    });
+
+    it("refuses a deposit above maxDepositCents without any Stripe call", async () => {
+      vi.mocked(holdService.getById).mockResolvedValue({
+        ...paidHold,
+        upgradeFeeCents: 10_001,
+      } as never);
+
+      const res = await confirm("nonce_over_cap");
+
+      expect(res.statusCode).toBe(403);
+      expect(res.json().code).toBe("DEPOSIT_EXCEEDED");
+      expect(depositService.findGuestSavedPaymentMethod).not.toHaveBeenCalled();
+      expect(payments.chargeOffSession).not.toHaveBeenCalled();
+    });
   });
 
   it("caps a guest's active holds and frees a slot when one is confirmed", async () => {
