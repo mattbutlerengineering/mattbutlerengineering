@@ -108,6 +108,14 @@ describe("collapsing 0fr grid panels across apps/hospitality/src", () => {
               `${relative(SRC_DIR, file)}: ${trimmed} must set min-block-size: 0 or min-height: 0`
             );
           }
+          // #13878: `clip` keeps the automatic minimum on both axes, not just the
+          // block axis, so a collapsing panel also needs its inline-axis minimum
+          // reset or translated content can widen it past the panel.
+          if (!/\bmin-(?:inline-size|width)\s*:\s*0(?:px|rem|em|%)?\s*(?:;|$)/.test(rule.body)) {
+            violations.push(
+              `${relative(SRC_DIR, file)}: ${trimmed} must set min-inline-size: 0 or min-width: 0`
+            );
+          }
         }
       }
     }
