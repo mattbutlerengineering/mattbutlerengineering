@@ -7,7 +7,7 @@ import { createMutationHook } from "./create-mutation-hook.js";
 
 const CHAT_CONVERSATIONS_QUERY_KEY = "chatConversations" as const;
 
-export const useChatConversations = createQueryHook<
+const useChatConversations = createQueryHook<
   ChatConversationSummary[],
   { venueId?: string | null; limit?: number }
 >({
@@ -17,7 +17,7 @@ export const useChatConversations = createQueryHook<
   getEnabled: (params) => Boolean(params?.venueId),
 });
 
-export const useDeleteChatConversation = createMutationHook<{ venueId: string; id: string }, void>({
+const useDeleteChatConversation = createMutationHook<{ venueId: string; id: string }, void>({
   mutationFn: async (api, { venueId, id }) => {
     await api.chatConversations.remove(id, venueId);
   },
