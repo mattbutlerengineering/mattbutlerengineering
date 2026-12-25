@@ -49,6 +49,27 @@ describe("mbe-ui-studio routine", () => {
     expect(prompt).toContain("Never write to the `ui-quality/ledger` branch");
   });
 
+  it("counts only the Owner's unmarked comments, never a bot's", () => {
+    expect(prompt).toContain('`user.type` is "User"');
+    expect(prompt).toContain("`user.login` is `mattbutlerengineering`");
+  });
+
+  it("gates a follow-up push like a first one", () => {
+    expect(prompt).toContain("gates of step 8a and the reviewer of step 8f");
+    expect(prompt).toContain("Before every later push");
+  });
+
+  it("asks only for checks the sandbox can run", () => {
+    expect(prompt).not.toContain("Run the existing e2e specs");
+    expect(prompt).toContain("Hospitality E2E");
+  });
+
+  it("rebuilds before measuring bundle size", () => {
+    const size = prompt.indexOf("pnpm size:check");
+    const build = prompt.lastIndexOf("pnpm build --filter @mbe/hospitality...", size);
+    expect(build).toBeGreaterThan(prompt.indexOf("(8) Gates"));
+  });
+
   it("posts a heartbeat on every fire", () => {
     expect(prompt).toContain("heartbeat: mbe-ui-studio");
     expect(prompt).toContain("issues/6211/comments");

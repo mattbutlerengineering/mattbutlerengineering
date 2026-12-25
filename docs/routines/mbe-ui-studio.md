@@ -38,14 +38,14 @@ Hard rules, for the whole fire:
 (1) Setup. `pnpm install --frozen-lockfile`, then `pnpm build --filter @mbe/cli...` and `pnpm build --filter @mbe/hospitality...`. Then `node scripts/ui-quality/browser.mjs resolve`. Exit 0 prints a Chromium path: `export UI_QUALITY_CHROMIUM=<that path>`. Exit 3 means no browser: you cannot judge a design you cannot see, so go to step 9 with `error`.
 
 (2) Finish before starting. List open pull requests whose title ends with `(mbe-ui-studio)`.
-  - For each, read its issue comments, review comments and reviews. A comment without `<!-- mbe-automation -->` is from the Owner. If one is newer than the last commit on that branch and has no reply, address it on that branch, push, reply (ending the reply with `<!-- mbe-automation -->`), and go to step 9. Start nothing new.
+  - For each, read its issue comments, review comments and reviews. A comment or review is from the Owner only when its `user.type` is "User", its `user.login` is `mattbutlerengineering` and its body has no `<!-- mbe-automation -->`. Ignore every bot comment. If an Owner one is newer than the last commit on that branch and has no reply, address it on that branch, run the gates of step 8a and the reviewer of step 8f again, follow "Before every later push" in docs/routines/fix-protocol.md, push, reply (ending the reply with `<!-- mbe-automation -->`), and go to step 9. Start nothing new.
   - Two or more are open: start nothing and go to step 9 with `noop`.
 
 (3) Ground yourself. Read PRODUCT.md, apps/hospitality/CLAUDE.md, apps/hospitality/docs/reference.md, .claude/rules/ui-quality.md, docs/ui-quality/rubric.md, docs/ui-quality/responsive.md, packages/rialto/CLAUDE.md, packages/rialto/docs/decision-tree/index.md, packages/rialto/docs/patterns/index.md, packages/rialto/docs/content/index.md and packages/rialto/docs/motion.md. Look at the images in docs/ui-quality/reference/ to set your bar.
 
 (4) Pick one screen. Capture candidates and open the images:
       pnpm --dir apps/hospitality exec playwright test --config playwright.responsive.config.ts -g "<route> @"
-  Images land in /tmp/responsive-audit/. Route names are the hospitality rows of metrics/ui-quality-ledger.jsonl.
+  Images land in /tmp/responsive-audit/, or /tmp/responsive-audit-stress/ with `RESPONSIVE_DATA=stress`. Route names are the hospitality rows of metrics/ui-quality-ledger.jsonl.
   Rank by who feels it: the guest booking and reservation management screens first, then the screens an operator uses during service. Among those, take the one with the widest gap between what it is and what it should be.
   Skip a screen if an open pull request touches its files, or if a `(mbe-ui-studio)` pull request for it was merged or closed in the last 30 days. A closed one means the Owner rejected it: read why.
   Keep the "before" images outside the checkout. Later captures overwrite them.
@@ -58,7 +58,7 @@ Hard rules, for the whole fire:
   Then compare before and after side by side. If the new screen is not clearly better, open no pull request: go to step 9 with `noop` and say what fell short.
 
 (8) Gates and pull request.
-  a. From inside apps/hospitality run `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm responsive:check` and `pnpm size:check`. Run the existing e2e specs that name the screen. Check the screen with axe and leave zero violations. From the repo root run `pnpm check:i18n-catalogs`.
+  a. From inside apps/hospitality run `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm responsive:check`, `pnpm build --filter @mbe/hospitality...` and then `pnpm size:check`. Do not run the Auth0 e2e specs: they need credentials and network this sandbox lacks, and the required `Hospitality E2E` check runs them on the pull request. Check the screen with axe and leave zero violations: write a temporary spec using `@axe-core/playwright` and a temporary config that extends playwright.responsive.config.ts with a `testMatch` for it, then delete both before committing. From the repo root run `pnpm check:i18n-catalogs`.
   b. Commit on a branch `ui-studio/<screen>-<YYYY-MM-DD>` with a Conventional Commits message.
   c. Publish screenshots on the branch `ui-studio/shots`, which is never merged. Work in a separate temporary worktree so your branch is untouched, creating `ui-studio/shots` as an orphan branch if it does not exist. Add before and after images under `<YYYY-MM-DD>-<screen>/`, commit, push, and note the commit SHA.
   d. Follow docs/routines/fix-protocol.md section 2 step 7 (the competing pull request check). Then push your branch and open the pull request as a draft: `gh api -X POST repos/mattbutlerengineering/mattbutlerengineering/pulls -f title="feat(hospitality): redesign <screen> (mbe-ui-studio)" -f head=<branch> -f base=main -F draft=true -F body=@<file>`.
