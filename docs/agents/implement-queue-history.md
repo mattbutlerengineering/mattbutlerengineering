@@ -82,8 +82,8 @@ session: the daily telemetry reconciler parses it for `review_coverage` (#9308).
   auto-mode classifier runs; a compound form can be denied (#6125).
 - Matt's no-tier-hold policy dates to 2026-07-12, reaffirmed 2026-08-06, when a
   tier check in Phase 2 parked three review-gate-passed PRs and nothing merged.
-  The unreviewed paths, `merge-queue.yml` (`isAutoMergeEligible`) and
-  `auto-merge.yml` (#3857), still block on tier. `docs/change-tiers.md`'s "T2+
+  The unreviewed paths, `merge-queue.yml` (`isAutoMergeEligible` and the
+  `enqueue-auto-merge` job, #3857/#13628), still block on tier. `docs/change-tiers.md`'s "T2+
   requires Matt's approval" is advisory for sessions that run the review gate.
 
 ## lock

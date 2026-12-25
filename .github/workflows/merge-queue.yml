@@ -1,48 +1,61 @@
 name: Merge Queue
 
-# SECURITY: this runs on pull_request_target with a write token. It checks out
-# the BASE repo only (no `ref:` — never the PR head) so the eligibility script
-# and its trusted-author list cannot be edited by the PR being evaluated, and
-# passes every PR-derived value through `env:`, never by interpolating
-# `${{ }}` into a script body.
+# SECURITY: this runs on pull_request_target with write tokens in some jobs.
+# Every job checks out the BASE repo only (no `ref:` — never the PR head), so
+# scripts cannot be edited by the PR being evaluated, and passes every
+# PR-derived value through `env:`, never by interpolating `${{ }}` into a
+# script body.
+#
+# Consolidates the former merge-queue / auto-merge / reviewed-merge /
+# automation-pr-rescue workflows (#13168, #13628). Native GitHub Merge Queue is
+# unavailable for this user-owned repo (Owner decision: don't do this for now),
+# so this workflow remains the thin enqueuer over merge-guard.mjs.
 
 on:
   pull_request_target:
     types: [labeled, unlabeled, synchronize, opened, reopened]
   workflow_run:
-    workflows: [CI]
+    workflows: [CI, Parallel PR Review, E2E Tests]
     types: [completed]
   schedule:
     - cron: "*/30 * * * *" # Every 30 minutes fallback
-  workflow_dispatch: {}
+    - cron: "15,45 * * * *" # Reviewed-merge fallback (best-effort)
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Open PR to evaluate (auto-merge label path)
+        required: false
+        type: string
 
+# Concurrency is per-arm. A no-op / non-relevant event must not displace a real
+# merge or rescue run. cancel-in-progress stays false so a mid-merge/rescue run
+# is never killed.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.event_name }}
+  group: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && format('merge-queue-noop-{0}', github.run_id)) || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success' && format('merge-queue-noop-{0}', github.run_id)) || (github.event_name == 'pull_request_target' && github.event.label.name == 'reviewed' && format('merge-queue-reviewed-pr-{0}', github.event.pull_request.number)) || (github.event_name == 'pull_request_target' && github.event.label.name != 'reviewed' && format('merge-queue-pr-{0}', github.event.pull_request.number || github.run_id)) || (github.event_name == 'workflow_run' && format('merge-queue-wr-{0}', github.event.workflow_run.name)) || (github.event_name == 'schedule' && github.event.schedule == '15,45 * * * *' && 'merge-queue-reviewed-schedule') || 'merge-queue' }}
   cancel-in-progress: false
 
 permissions:
   contents: write
   pull-requests: write
-  # merge-guard reads the `CI Gate` check run and commit status.
   checks: read
   statuses: read
-  # merge-guard reads the labels of issues a PR closes (ADR-082).
   issues: read
+  actions: write
 
 jobs:
-  auto-merge:
-    # decideAutoMergeAction only enables with has-pr and only disables on
-    # needs-review, so a PR event for a PR with neither label is a guaranteed
-    # skip: skip the job (no runner) instead (#10011). On workflow_run, only
-    # fire for successful non-push CI runs so eligible PRs arm immediately
-    # after CI instead of waiting up to 30m for cron. Cron/dispatch always run.
+  enqueue-has-pr:
+    name: Enqueue has-pr PRs
     if: >-
-      (github.event_name != 'pull_request_target' ||
-        contains(github.event.pull_request.labels.*.name, 'has-pr') ||
-        contains(github.event.pull_request.labels.*.name, 'needs-review')) &&
-      (github.event_name != 'workflow_run' ||
-        (github.event.workflow_run.conclusion == 'success' &&
-          github.event.workflow_run.event != 'push'))
+      (github.event_name == 'schedule' && github.event.schedule == '*/30 * * * *') ||
+      github.event_name == 'workflow_dispatch' && inputs.pr_number == '' ||
+      (github.event_name == 'pull_request_target' &&
+        github.event.label.name != 'reviewed' &&
+        (contains(github.event.pull_request.labels.*.name, 'has-pr') ||
+          contains(github.event.pull_request.labels.*.name, 'needs-review'))) ||
+      (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.name == 'CI' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event != 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -51,18 +64,10 @@ jobs:
         with:
           persist-credentials: false
 
-      # merge-guard classifies an unreviewed agent diff from TypeScript source
-      # (nothing is installed here), which needs the repo's Node.
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-
-      # Note: Do NOT add `gh auth login --with-token` here. The gh CLI
-      # auto-picks GITHUB_TOKEN from env and exits 1 when --with-token
-      # is invoked while the env var is set ("The value of the
-      # GITHUB_TOKEN environment variable is being used for
-      # authentication."). The step below relies on env-based auth.
 
       - name: Enable auto-merge for verified agent PRs
         env:
@@ -84,15 +89,6 @@ jobs:
 
             LABELS=$(gh pr view "$pr" --json labels -q '[.labels[].name] | join(",")')
 
-            # Eligibility (has-pr/needs-review + tier:* gating) is a pure,
-            # unit-tested decision in scripts/merge-queue-eligibility.mjs
-            # (#3787) — this step is a thin caller. docs/change-tiers.md:
-            # T2 and above (tier:standard/sensitive/critical) always require
-            # Matt's personal approval, so they must never get auto-merge
-            # enabled here regardless of the needs-review label.
-            # #5983: has-pr can land before tier-classifier's tier:* label, so
-            # an earlier enable must be actively disabled once a blocking
-            # label arrives (skipping alone leaves auto-merge on).
             AUTO_ENABLED=$(gh pr view "$pr" --json autoMergeRequest -q '.autoMergeRequest != null')
             RESULT=$(node scripts/merge-queue-eligibility.mjs check --labels "$LABELS" --auto-merge-enabled "$AUTO_ENABLED")
             echo "$RESULT"
@@ -101,8 +97,6 @@ jobs:
             REASON=$(echo "$RESULT" | jq -r '.reason')
 
             if [ "$ACTION" = "enable" ]; then
-              # #11658: CI Gate green, tier label and (agent PRs) a review
-              # verdict, or no auto-merge. A refusal is retried by the cron.
               SHA=$(gh pr view "$pr" --json headRefOid -q .headRefOid)
               if ! node scripts/merge-guard.mjs check --pr "$pr" --sha "$SHA"; then
                 echo "Skipping #$pr: merge-guard refused"
@@ -117,3 +111,223 @@ jobs:
               echo "Skipping #$pr: $REASON"
             fi
           done
+
+  enqueue-auto-merge:
+    name: Enqueue auto-merge PRs
+    if: >-
+      (github.event_name == 'pull_request_target' &&
+        github.event.label.name != 'reviewed' &&
+        contains(github.event.pull_request.labels.*.name, 'auto-merge')) ||
+      (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.name == 'CI' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event != 'push') ||
+      (github.event_name == 'workflow_dispatch' &&
+        inputs.pr_number != '' &&
+        github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Determine PR number
+        id: pr
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          INPUT_PR_NUMBER: ${{ inputs.pr_number }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request_target" ]; then
+            echo "number=$EVENT_PR_NUMBER" >> "$GITHUB_OUTPUT"
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [[ ! "$INPUT_PR_NUMBER" =~ ^[0-9]+$ ]]; then
+              echo "::error::pr_number must be a number"
+              exit 1
+            fi
+            echo "number=$INPUT_PR_NUMBER" >> "$GITHUB_OUTPUT"
+          else
+            PR_NUM=$(gh pr list --state open --limit 200 --json number,headRefOid \
+              -q ".[] | select(.headRefOid == \"$HEAD_SHA\") | .number" | head -1)
+            if [ -z "$PR_NUM" ]; then
+              echo "No open PR found for SHA $HEAD_SHA"
+              echo "number=" >> "$GITHUB_OUTPUT"
+            else
+              echo "number=$PR_NUM" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
+      - name: Check auto-merge eligibility
+        if: steps.pr.outputs.number != ''
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          echo "Evaluating PR #$PR_NUMBER for auto-merge..."
+
+          PR_JSON=$(gh pr view "$PR_NUMBER" --json labels,author,mergeable,reviewDecision,headRefOid)
+          AUTHOR=$(echo "$PR_JSON" | jq -r '.author.login')
+          LABELS=$(echo "$PR_JSON" | jq -r '.labels[].name' 2>/dev/null || echo "")
+          LABELS_CSV=$(echo "$PR_JSON" | jq -r '[.labels[].name] | join(",")')
+
+          echo "Author: $AUTHOR"
+          echo "Labels: $LABELS"
+
+          HAS_AUTO_MERGE=false
+          for label in $LABELS; do
+            if [ "$label" = "auto-merge" ]; then
+              HAS_AUTO_MERGE=true
+            fi
+          done
+
+          if [ "$HAS_AUTO_MERGE" = "false" ]; then
+            echo "Skipping: PR does not have 'auto-merge' label"
+            exit 0
+          fi
+
+          RESULT=$(node scripts/merge-queue-eligibility.mjs check --labels "$LABELS_CSV" --mode automation)
+          echo "$RESULT"
+
+          ELIGIBLE=$(echo "$RESULT" | jq -r '.eligible')
+          REASON=$(echo "$RESULT" | jq -r '.reason')
+
+          if [ "$ELIGIBLE" = "false" ]; then
+            if echo "$REASON" | grep -q '^blocked by tier:'; then
+              echo "::warning::PR blocked by tier gate: $REASON"
+              gh pr comment "$PR_NUMBER" --body "**Auto-merge blocked**: $REASON.
+
+          Please request a manual review before merging." || true
+            else
+              echo "Skipping: $REASON"
+            fi
+            exit 0
+          fi
+
+          AUTHOR_RESULT=$(node scripts/merge-queue-eligibility.mjs check-author --login "$AUTHOR")
+          echo "$AUTHOR_RESULT"
+          IS_TRUSTED=$(echo "$AUTHOR_RESULT" | jq -r '.trusted')
+
+          if [ "$IS_TRUSTED" = "false" ]; then
+            echo "::warning::Skipping: Author '$AUTHOR' is not in trusted auto-merge list (see scripts/merge-queue-eligibility.mjs TRUSTED_AUTOMATION_AUTHORS)"
+            exit 0
+          fi
+
+          SHA=$(echo "$PR_JSON" | jq -r '.headRefOid')
+          if ! node scripts/merge-guard.mjs check --pr "$PR_NUMBER" --sha "$SHA"; then
+            echo "Skipping: merge-guard refused #$PR_NUMBER"
+            exit 0
+          fi
+
+          echo "Enabling auto-merge for PR #$PR_NUMBER (squash)"
+          gh pr merge "$PR_NUMBER" --auto --squash --match-head-commit "$SHA" || echo "Auto-merge could not be enabled for #$PR_NUMBER"
+
+  reviewed-merge:
+    name: Merge reviewed PRs
+    if: >-
+      (github.event_name == 'pull_request_target' && github.event.label.name == 'reviewed') ||
+      (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.name != 'CI' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event != 'push') ||
+      (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.name == 'CI' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event != 'push') ||
+      (github.event_name == 'schedule' && github.event.schedule == '15,45 * * * *') ||
+      github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout base
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Decide
+        id: decide
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -o pipefail
+          if [ "$EVENT_NAME" = "pull_request_target" ]; then
+            PRS="$EVENT_PR_NUMBER"
+          else
+            PRS=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&labels=reviewed&per_page=100" --jq '.[] | select(.pull_request) | .number')
+          fi
+          : > decisions.jsonl
+          for pr in $PRS; do
+            node scripts/reviewed-merge.mjs decide --pr "$pr" | tee -a decisions.jsonl
+          done
+
+      - name: Merge
+        env:
+          MERGE_TOKEN: ${{ secrets.AUTOMATION_PAT }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -o pipefail
+          if [ -z "$MERGE_TOKEN" ]; then
+            echo "::error::AUTOMATION_PAT is not set; nothing can merge."
+            exit 1
+          fi
+          jq -c 'select(.action == "merge")' decisions.jsonl | while read -r d; do
+            pr=$(echo "$d" | jq -r .pr)
+            sha=$(echo "$d" | jq -r .sha)
+            if ! GH_TOKEN="$GITHUB_TOKEN" node scripts/merge-guard.mjs check --pr "$pr" --sha "$sha"; then
+              echo "::warning::#$pr merge-guard refused"
+              continue
+            fi
+            echo "$d" | jq '{merge_method: "squash", sha, commit_title: .commitTitle}' > "merge-$pr.json"
+            if ! GH_TOKEN="$MERGE_TOKEN" gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$pr/merge" --input "merge-$pr.json" --jq '"merged #'"$pr"' as \(.sha)"'; then
+              if GH_TOKEN="$MERGE_TOKEN" gh pr merge "$pr" --auto --squash --match-head-commit "$sha"; then
+                echo "armed auto-merge on #$pr at ${sha:0:9} (waiting on remaining required checks)"
+              else
+                echo "::warning::#$pr merge refused (head moved, conflict, or branch rules)"
+              fi
+            else
+              break
+            fi
+          done
+
+  rescue:
+    name: Rescue stale automation PRs
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '*/30 * * * *') ||
+      (github.event_name == 'workflow_dispatch' && inputs.pr_number == '') ||
+      (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.name == 'CI' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event != 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.AUTOMATION_PAT || secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Rescue stale automation/* PRs
+        run: |
+          node scripts/rescue-automation-prs.mjs \
+            ${{ github.event_name == 'workflow_run' && '--only=tier-labels' || '' }}
