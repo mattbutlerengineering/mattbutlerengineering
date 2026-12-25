@@ -1,6 +1,6 @@
 /// <reference types="@fastify/rate-limit" />
 import { createHash } from "node:crypto";
-import type { FastifyPluginAsync, FastifyReply } from "fastify";
+import type { FastifyBaseLogger, FastifyPluginAsync, FastifyReply } from "fastify";
 import { McpServer, createMcpHandler, validateOriginHeader } from "@modelcontextprotocol/server";
 import { toNodeHandler } from "@modelcontextprotocol/node";
 import { z } from "zod";
@@ -13,6 +13,7 @@ import {
   type VerifiedGuestAgentToken,
 } from "@mbe/types";
 import { mcpTokenId } from "./mcp-call-log.js";
+import { registerGuestReadTools, type GuestMcpReadDeps } from "./guest-mcp-read-tools.js";
 import { agentApiOrigin } from "./venue-access.js";
 
 /** Under /api/gen, the prefix edge and ingress already route to the agent service. */
@@ -45,6 +46,8 @@ export type GuestTokenVerifier = (token: string) => Promise<VerifyGuestTokenResu
 export interface GuestMcpRoutesOptions {
   /** Validates a guest agent token against reservations (tests inject a mock). */
   readonly verifyToken?: GuestTokenVerifier;
+  /** Dependency overrides for the guest read tools (tests inject mocks). */
+  readonly readDeps?: GuestMcpReadDeps;
   readonly rateLimit?: { readonly max: number; readonly timeWindow: string };
   /**
    * Hostnames (no scheme, no port) of browser origins allowed to call the endpoint.
@@ -96,11 +99,20 @@ const defaultVerifyToken: GuestTokenVerifier = async (token) => {
 };
 
 /**
- * Stateless guest MCP server shell (#13691). Guest-scoped read tools are added
- * in Part 4/8; this endpoint is intentionally isolated from the staff MCP endpoint.
+ * Stateless guest MCP server (#13691, #13692). Scoped to the verified guest
+ * token and intentionally isolated from the staff MCP endpoint.
  */
-function createGuestMcpServer(): McpServer {
-  return new McpServer({ name: "mbe-guest", version: "1.0.0" }, { capabilities: { tools: {} } });
+function createGuestMcpServer(
+  token: VerifiedGuestAgentToken,
+  log: FastifyBaseLogger,
+  readDeps?: GuestMcpReadDeps
+): McpServer {
+  const server = new McpServer(
+    { name: "mbe-guest", version: "1.0.0" },
+    { capabilities: { tools: {} } }
+  );
+  registerGuestReadTools(server, { token, log, deps: readDeps });
+  return server;
 }
 
 const unauthorized = (reply: FastifyReply, detail: string) =>
@@ -232,7 +244,9 @@ export const guestMcpRoutes: FastifyPluginAsync<GuestMcpRoutesOptions> = async (
         .send(createProblemDetails(400, "Bad Request", "Invalid MCP JSON-RPC request body."));
     }
 
-    const handler = createMcpHandler(() => createGuestMcpServer());
+    const handler = createMcpHandler(() =>
+      createGuestMcpServer(verification.token, request.log, options.readDeps)
+    );
     reply.hijack();
     reply.raw.on("close", () => {
       void handler.close();

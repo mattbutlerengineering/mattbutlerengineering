@@ -154,8 +154,11 @@ jobs:
           # the hadolint and Trivy scans lint, what the images copy at the root
           # (lockfile, workspace manifests, patches), the service/package build
           # and runtime inputs (excluding markdown and test files), the ignore
-          # and hadolint configs, and this workflow, which defines the scan and
-          # docker build / smoke-boot steps. Declared once because the push scope
+          # and hadolint configs, this workflow, which defines the scan and
+          # docker build / smoke-boot steps, and the parallel builder script those
+          # build steps call -- without it, a change to the build commands, which
+          # used to live in this workflow, would skip the very job it drives.
+          # Declared once because the push scope
           # and the pull_request scope below must diff the SAME list — two copies
           # drift, and a path missing from one arm is a scan gap on that arm. Do
           # not read this as the rialto list: that one deliberately omits
@@ -178,6 +181,7 @@ jobs:
             ':!packages/**/*.test.*'
             .hadolint.yaml
             .github/workflows/ci.yml
+            scripts/ci/build-service-images.sh
           )
           # Files exercised by the edge-router workerd bundle smoke test (#13109).
           WORKER_PATHS=(
@@ -927,17 +931,29 @@ jobs:
         if: ${{ !cancelled() }}
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
-      - name: Build and smoke-boot services/users/Dockerfile
+      # The three builds are independent, but Actions steps cannot
+      # overlap, so three build steps added up: 93 + 104 + 190 = 387s of a
+      # 470s job, which made this job the wall-clock tail of `ci.yml` (every
+      # PR run over 11.3 min in the 29 newest ran it; median 10.6 min against
+      # 7.2 min without) on the critical path to `CI Gate` 53% of the time.
+      # One step backgrounds all three on one BuildKit instance, which also
+      # dedupes the stages the Dockerfiles share. The script collects each
+      # build's own exit status, so a failing image still fails this job --
+      # pinned, with the smoke-boot assertions below, by
+      # scripts/__tests__/ci-container-parallel-build.test.mjs.
+      - name: Build service images in parallel
         if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
-          docker buildx build \
-            --load \
-            -f services/users/Dockerfile \
-            -t mbe-users-smoke:ci \
-            --cache-from type=gha,scope=users \
-            --cache-to type=gha,mode=max,scope=users,ignore-error=true \
-            .
+          bash scripts/ci/build-service-images.sh \
+            users:services/users/Dockerfile \
+            reservations:services/reservations/Dockerfile \
+            agent:services/agent/Dockerfile
+
+      - name: Smoke-boot services/users/Dockerfile
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
           set +e
           OUTPUT=$(timeout 20 docker run --rm mbe-users-smoke:ci 2>&1)
           STATUS=$?
@@ -957,17 +973,10 @@ jobs:
           fi
           echo "PASS: users container built and resolved all ESM/Prisma modules cleanly"
 
-      - name: Build and smoke-boot services/reservations/Dockerfile
+      - name: Smoke-boot services/reservations/Dockerfile
         if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
-          docker buildx build \
-            --load \
-            -f services/reservations/Dockerfile \
-            -t mbe-reservations-smoke:ci \
-            --cache-from type=gha,scope=reservations \
-            --cache-to type=gha,mode=max,scope=reservations,ignore-error=true \
-            .
           set +e
           OUTPUT=$(timeout 20 docker run --rm \
             -e MANAGE_TOKEN_SECRET=ci-smoke-placeholder \
@@ -990,17 +999,10 @@ jobs:
           fi
           echo "PASS: reservations container built and resolved all ESM/Prisma modules cleanly"
 
-      - name: Build and smoke-boot services/agent/Dockerfile
+      - name: Smoke-boot services/agent/Dockerfile
         if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
-          docker buildx build \
-            --load \
-            -f services/agent/Dockerfile \
-            -t mbe-agent-smoke:ci \
-            --cache-from type=gha,scope=agent \
-            --cache-to type=gha,mode=max,scope=agent,ignore-error=true \
-            .
           set +e
           OUTPUT=$(timeout 20 docker run --rm mbe-agent-smoke:ci 2>&1)
           STATUS=$?

@@ -316,3 +316,29 @@ describe("the real tables doc", () => {
     }
   });
 });
+
+describe("docs/agents-reference.md mbe CLI section", () => {
+  test("links to claude-reference/cli-commands.md instead of duplicating subcommands inline", async () => {
+    const { buildReachableCliCommandNames, extractBacktickTokens } =
+      await import("../check-claude-md-table-drift.mjs");
+    const repoRoot = path.resolve(import.meta.dirname, "../..");
+    const content = fs.readFileSync(path.join(repoRoot, "docs", "agents-reference.md"), "utf-8");
+    const lines = content.split("\n");
+    const startIdx = lines.findIndex((l) => l.trim() === "### `mbe` CLI");
+    expect(startIdx).toBeGreaterThanOrEqual(0);
+
+    let endIdx = lines.length;
+    for (let i = startIdx + 1; i < lines.length; i++) {
+      if (/^#{2,3}\s/.test(lines[i])) {
+        endIdx = i;
+        break;
+      }
+    }
+    const section = lines.slice(startIdx + 1, endIdx).join("\n");
+
+    expect(section).toMatch(/\]\(\.?\/?claude-reference\/cli-commands\.md\)/);
+    const reachable = buildReachableCliCommandNames(repoRoot);
+    const inlineCommands = extractBacktickTokens(section).filter((tok) => reachable.has(tok));
+    expect(inlineCommands).toEqual([]);
+  });
+});
