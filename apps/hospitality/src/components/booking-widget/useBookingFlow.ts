@@ -369,7 +369,7 @@ export function deriveStepKeys(depositRequired: boolean): BookingStep[] {
 /** Waits before each confirm attempt after paying, to outlast the webhook that marks the deposit held. */
 const PAYMENT_CONFIRM_DELAYS_MS = [0, 500, 1000, 2000, 3000] as const;
 
-function confirmBody(details: GuestDetails, locale: string, source?: ReservationSource) {
+export function confirmBody(details: GuestDetails, locale: string, source?: ReservationSource) {
   const publicSource = source ? PublicReservationSourceSchema.safeParse(source) : null;
   return {
     guestName: details.name,
