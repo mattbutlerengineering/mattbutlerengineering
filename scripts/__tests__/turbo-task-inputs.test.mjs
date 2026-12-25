@@ -207,7 +207,9 @@ function appendProbes(targets, fn) {
       originals.set(target, original);
       const comment = target.endsWith(".md")
         ? `\n<!-- turbo-input-hash-probe ${process.pid}-${Date.now()} -->\n`
-        : `\n// turbo-input-hash-probe ${process.pid}-${Date.now()}\n`;
+        : target.endsWith(".json")
+          ? "\n"
+          : `\n// turbo-input-hash-probe ${process.pid}-${Date.now()}\n`;
       atomicWrite(target, Buffer.concat([original, Buffer.from(comment)]));
     }
     result = fn();
@@ -277,12 +279,12 @@ function allBuildAndTestTaskHashes() {
   delete env.TURBO_TEAM;
   const stdout = execFileSync(
     TURBO_BIN,
-    ["run", "build", "typecheck", "test", "test:coverage", "--dry-run=json"],
+    ["run", "build", "lint", "typecheck", "test", "test:coverage", "--dry-run=json"],
     {
       cwd: ROOT,
       encoding: "utf8",
       env,
-      maxBuffer: 64 * 1024 * 1024,
+      maxBuffer: 256 * 1024 * 1024,
     }
   );
   const { tasks } = JSON.parse(stdout);
@@ -521,6 +523,18 @@ function readPackageTestProbeSnapshot() {
       for (const file of roundFiles) typecheckMutated.set(file, hashes);
     }
 
+    // Dependency-independent lint + typecheck regression probes (ADR-077 rule 8 / #13725):
+    // mutate at most one file per package per round so one dry-run answers both packages.
+    const lintTypecheckMutated = new Map();
+    for (const round of LINT_TYPECHECK_PROBE_ROUNDS) {
+      const roundFiles = round.map(([, file]) => file);
+      const hashes = appendProbes(
+        roundFiles.map((file) => join(ROOT, file)),
+        () => lintAndTypecheckHashes(["@mbe/agent-service", "@mbe/marketing"])
+      );
+      for (const file of roundFiles) lintTypecheckMutated.set(file, hashes);
+    }
+
     const restoredFull = allBuildAndTestTaskHashes();
     const restored = Object.fromEntries(
       Object.entries(restoredFull).filter(
@@ -545,6 +559,11 @@ function readPackageTestProbeSnapshot() {
       mutated: typecheckMutated,
       restored: restoredFull,
     };
+    const lintAndTypecheck = {
+      baseline: fullBaseline,
+      mutated: lintTypecheckMutated,
+      restored: restoredFull,
+    };
     return {
       baseline,
       fullBaseline,
@@ -554,6 +573,7 @@ function readPackageTestProbeSnapshot() {
       scripts,
       builds,
       typecheck,
+      lintAndTypecheck,
       runtimeOutputs: {
         tasks: runtimeOutputProbe.tasks,
         globalFiles: runtimeOutputProbe.globalFiles,
@@ -802,6 +822,46 @@ const TYPECHECK_PROBES = [
   ["@mbe/rialto-web", "infrastructure/worker/csp.js"],
 ];
 
+/**
+ * ADR-077 rule 8 / #13725: live hash-mutation probes for `lint` and `typecheck`
+ * covering files the old narrow allowlists missed (`evals/**`,
+ * `eslint-suppressions.json`, `pwa/**`, `vite.config.ts`). Grouped into rounds
+ * with <=1 file per independent leaf package so each round takes one dry-run.
+ */
+const LINT_TYPECHECK_PROBE_ROUNDS = [
+  [
+    ["@mbe/agent-service", "services/agent/evals/chat/score.ts", ["lint", "typecheck"]],
+    ["@mbe/marketing", "apps/marketing/pwa/workbox-options.ts", ["lint", "typecheck"]],
+  ],
+  [
+    ["@mbe/agent-service", "services/agent/eslint-suppressions.json", ["lint"]],
+    ["@mbe/marketing", "apps/marketing/vite.config.ts", ["lint", "typecheck"]],
+  ],
+];
+
+const LINT_TYPECHECK_PROBES = LINT_TYPECHECK_PROBE_ROUNDS.flat().flatMap(([pkg, file, tasks]) =>
+  tasks.map((task) => [pkg, task, file])
+);
+
+function lintAndTypecheckHashes(pkgs) {
+  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+  delete env.TURBO_TOKEN;
+  delete env.TURBO_TEAM;
+  const stdout = execFileSync(
+    TURBO_BIN,
+    ["run", "lint", "typecheck", ...pkgs.map((pkg) => `--filter=${pkg}`), "--dry-run=json"],
+    {
+      cwd: ROOT,
+      encoding: "utf8",
+      env,
+      maxBuffer: 128 * 1024 * 1024,
+    }
+  );
+  const { tasks } = JSON.parse(stdout);
+  if (tasks.length === 0) throw new Error("dry-run resolved no tasks");
+  return Object.fromEntries(tasks.map((task) => [task.taskId, fingerprint(task)]));
+}
+
 /** Shared with `packageTestProbes()` so baseline and restore dry-runs are not repeated. */
 function typecheckProbes() {
   return packageTestProbes().typecheck;
@@ -817,6 +877,22 @@ describe("app typecheck hashes see e2e/, root-level tests, and allowJs imports",
     expect(mutated.get(file)[taskId]).not.toBe(baseline[taskId]);
     expect(restored[taskId]).toBe(baseline[taskId]);
   });
+});
+
+describe("lint and typecheck hashes see evals/, eslint-suppressions.json, pwa/, and vite.config.ts (ADR-077 rule 8)", () => {
+  it.each(LINT_TYPECHECK_PROBES)(
+    "%s#%s responds to %s",
+    { timeout: 300_000 },
+    (pkg, task, file) => {
+      const { baseline, mutated, restored } = packageTestProbes().lintAndTypecheck;
+      const taskId = `${pkg}#${task}`;
+      if (!(taskId in baseline)) throw new Error(`dry-run has no task ${taskId}`);
+      expect(mutated.get(file)[taskId], `${taskId} did not move on ${file}`).not.toBe(
+        baseline[taskId]
+      );
+      expect(restored[taskId], `${taskId} did not restore after ${file}`).toBe(baseline[taskId]);
+    }
+  );
 });
 
 /** `<pkg>#build` dry-run hashes for one or more packages (nothing executes, nothing caches). */
