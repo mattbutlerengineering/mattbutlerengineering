@@ -15,7 +15,8 @@ import { withTurboProbeLock } from "../lib/turbo-probe-lock.mjs";
  * entry for that file (#13847 item 1). A PR that edited only the fixtures
  * file left `@mbe/hospitality`'s test hashes unchanged, so turbo (and CI)
  * could replay a cached pass instead of re-running a suite whose outcome
- * can change with that file.
+ * can change with that file. The same test imports
+ * `scripts/ui-quality/ledger-audit.mjs` (#13847 item 2), so it is probed too.
  *
  * Mirrors the A/B/A dry-run hash probe pattern from
  * `scripts/__tests__/edge-worker-turbo-inputs.test.mjs` (#13744, the same
@@ -25,7 +26,8 @@ import { withTurboProbeLock } from "../lib/turbo-probe-lock.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const TURBO_BIN = join(ROOT, "node_modules", ".bin", "turbo");
-const WATCHED_FILE = "scripts/ui-quality/route-fixtures.json";
+const FIXTURES_FILE = "scripts/ui-quality/route-fixtures.json";
+const WATCHED_FILES = [FIXTURES_FILE, "scripts/ui-quality/ledger-audit.mjs"];
 const TASKS = ["test", "test:coverage", "test:coverage:shard1", "test:coverage:shard2"];
 
 function hospitalityTaskHashes() {
@@ -53,7 +55,7 @@ function atomicWrite(target, contents) {
 }
 
 /**
- * Other suites `JSON.parse` `WATCHED_FILE` without taking the probe lock (e.g.
+ * Other suites `JSON.parse` `FIXTURES_FILE` without taking the probe lock (e.g.
  * `ui-quality-ledger.test.mjs`), so the probe appends only a newline: the bytes
  * change, the parsed JSON does not. The `//` comment that
  * `edge-worker-turbo-inputs.test.mjs` appends would be a `SyntaxError` here.
@@ -77,35 +79,45 @@ function appendWhitespaceProbe(target, fn) {
   return result;
 }
 
-let snapshot;
-function probes() {
-  snapshot ??= withTurboProbeLock(() => {
-    const baseline = hospitalityTaskHashes();
-    const mutated = appendWhitespaceProbe(join(ROOT, WATCHED_FILE), hospitalityTaskHashes);
-    const restored = hospitalityTaskHashes();
-    return { baseline, mutated, restored };
-  });
-  return snapshot;
+const snapshots = new Map();
+function probes(file) {
+  if (!snapshots.has(file)) {
+    snapshots.set(
+      file,
+      withTurboProbeLock(() => {
+        const baseline = hospitalityTaskHashes();
+        const mutated = appendWhitespaceProbe(join(ROOT, file), hospitalityTaskHashes);
+        const restored = hospitalityTaskHashes();
+        return { baseline, mutated, restored };
+      })
+    );
+  }
+  return snapshots.get(file);
 }
 
-describe("@mbe/hospitality test tasks see scripts/ui-quality/route-fixtures.json", () => {
+describe.each(WATCHED_FILES)("@mbe/hospitality test tasks see %s", (file) => {
   it.each(TASKS)(
-    "moves the %s hash when the fixtures file changes and restores cleanly",
+    "moves the %s hash when the file changes and restores cleanly",
     { timeout: 120_000 },
     (task) => {
-      const { baseline, mutated, restored } = probes();
-      expect(
-        mutated.hashes[task],
-        `fixtures change did not move @mbe/hospitality#${task}`
-      ).not.toBe(baseline[task]);
+      const { baseline, mutated, restored } = probes(file);
+      expect(mutated.hashes[task], `${file} did not move @mbe/hospitality#${task}`).not.toBe(
+        baseline[task]
+      );
       expect(restored).toEqual(baseline);
     }
   );
+});
 
-  it("probes by appending only whitespace, so concurrent readers see the same JSON", () => {
-    const { original, probed } = probes().mutated;
-    expect(probed.subarray(0, original.length).equals(original)).toBe(true);
-    expect(probed.subarray(original.length).toString("utf8")).toMatch(/^\s+$/);
-    expect(JSON.parse(probed.toString("utf8"))).toEqual(JSON.parse(original.toString("utf8")));
-  });
+describe("the fixtures probe", () => {
+  it(
+    "appends only whitespace, so concurrent readers see the same JSON",
+    { timeout: 120_000 },
+    () => {
+      const { original, probed } = probes(FIXTURES_FILE).mutated;
+      expect(probed.subarray(0, original.length).equals(original)).toBe(true);
+      expect(probed.subarray(original.length).toString("utf8")).toMatch(/^\s+$/);
+      expect(JSON.parse(probed.toString("utf8"))).toEqual(JSON.parse(original.toString("utf8")));
+    }
+  );
 });
