@@ -53,25 +53,18 @@ function atomicWrite(target, contents) {
 }
 
 /**
- * `WATCHED_FILE` is strict JSON with no comment syntax, and
- * `apps/hospitality/e2e/ui-quality-public-mock-coverage.test.ts` (and any
- * other suite that races it under an unfiltered `turbo run test`, e.g.
- * `nightly-compliance.yml`) `JSON.parse`s it at describe-block setup. A
- * trailing `//` comment, valid for every other file the mirrored
- * `edge-worker-turbo-inputs.test.mjs` pattern probes, is invalid here and
- * would throw a `SyntaxError` in a concurrent reader caught mid-mutation.
- * Round-trip through `JSON.parse`/`JSON.stringify` with a throwaway key
- * instead, so the file stays valid JSON for the whole mutation window.
+ * Other suites `JSON.parse` `WATCHED_FILE` without taking the probe lock (e.g.
+ * `ui-quality-ledger.test.mjs`), so the probe appends only a newline: the bytes
+ * change, the parsed JSON does not. The `//` comment that
+ * `edge-worker-turbo-inputs.test.mjs` appends would be a `SyntaxError` here.
  */
-function mutateJsonProbe(target, fn) {
+function appendWhitespaceProbe(target, fn) {
   const original = readFileSync(target);
-  const parsed = JSON.parse(original.toString("utf8"));
-  const mutated = { ...parsed, __turboInputHashProbe: `${process.pid}-${Date.now()}` };
   let result;
   let fnError;
   try {
-    atomicWrite(target, JSON.stringify(mutated, null, 2) + "\n");
-    result = fn();
+    atomicWrite(target, Buffer.concat([original, Buffer.from("\n")]));
+    result = { hashes: fn(), original, probed: readFileSync(target) };
   } catch (error) {
     fnError = error;
   } finally {
@@ -88,7 +81,7 @@ let snapshot;
 function probes() {
   snapshot ??= withTurboProbeLock(() => {
     const baseline = hospitalityTaskHashes();
-    const mutated = mutateJsonProbe(join(ROOT, WATCHED_FILE), hospitalityTaskHashes);
+    const mutated = appendWhitespaceProbe(join(ROOT, WATCHED_FILE), hospitalityTaskHashes);
     const restored = hospitalityTaskHashes();
     return { baseline, mutated, restored };
   });
@@ -101,10 +94,18 @@ describe("@mbe/hospitality test tasks see scripts/ui-quality/route-fixtures.json
     { timeout: 120_000 },
     (task) => {
       const { baseline, mutated, restored } = probes();
-      expect(mutated[task], `fixtures change did not move @mbe/hospitality#${task}`).not.toBe(
-        baseline[task]
-      );
+      expect(
+        mutated.hashes[task],
+        `fixtures change did not move @mbe/hospitality#${task}`
+      ).not.toBe(baseline[task]);
       expect(restored).toEqual(baseline);
     }
   );
+
+  it("probes by appending only whitespace, so concurrent readers see the same JSON", () => {
+    const { original, probed } = probes().mutated;
+    expect(probed.subarray(0, original.length).equals(original)).toBe(true);
+    expect(probed.subarray(original.length).toString("utf8")).toMatch(/^\s+$/);
+    expect(JSON.parse(probed.toString("utf8"))).toEqual(JSON.parse(original.toString("utf8")));
+  });
 });
