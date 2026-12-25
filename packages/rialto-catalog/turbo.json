@@ -7,8 +7,14 @@
       "inputs": [
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/packages/rialto/scripts/component-metadata.ts",
-        "$TURBO_ROOT$/packages/rialto/src/components/catalog-meta.ts"
-      ]
+        "$TURBO_ROOT$/packages/rialto/src/components/catalog-meta.ts",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["dist/**/*.d.ts"],
+          "from": ["@mattbutlerengineering/rialto#build"]
+        }
+      ],
+      "dependsOn": ["$TURBO_EXTENDS$", "@mattbutlerengineering/rialto#build"]
     }
   }
 }

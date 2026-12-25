@@ -4,7 +4,16 @@
   "//": "typecheck: inherits root inputs plus scripts/venue-journey/report.mjs (imported by e2e/journeys/journey-recorder.ts). test/test:coverage*: uses $TURBO_DEFAULT$ (not $TURBO_EXTENDS$) so docs/ARCHITECTURE.md stays hashed (src/sse-events-docs.test.ts readFileSync's it) while excluding unread markdown and Playwright-only specs (e2e/**/*.spec.ts, e2e/a11y.test.ts) (ADR-077).",
   "tasks": {
     "typecheck": {
-      "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/scripts/venue-journey/report.mjs"]
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/scripts/venue-journey/report.mjs",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["dist/**/*.d.ts"],
+          "from": ["@mattbutlerengineering/rialto#build"]
+        }
+      ],
+      "dependsOn": ["$TURBO_EXTENDS$", "@mattbutlerengineering/rialto#build"]
     },
     "test": {
       "inputs": [

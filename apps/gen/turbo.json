@@ -26,6 +26,17 @@
         "$TURBO_ROOT$/packages/config/vitest/*.js",
         "$TURBO_ROOT$/packages/config/vitest/*.d.ts"
       ]
+    },
+    "typecheck": {
+      "dependsOn": ["$TURBO_EXTENDS$", "@mattbutlerengineering/rialto#build"],
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["dist/**/*.d.ts"],
+          "from": ["@mattbutlerengineering/rialto#build"]
+        }
+      ]
     }
   }
 }

@@ -16,7 +16,16 @@
       "inputs": ["$TURBO_EXTENDS$", "!src/data/generated/**"]
     },
     "typecheck": {
-      "inputs": ["$TURBO_EXTENDS$", "!src/data/generated/**"]
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!src/data/generated/**",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["dist/**/*.d.ts"],
+          "from": ["@mattbutlerengineering/rialto#build"]
+        }
+      ],
+      "dependsOn": ["$TURBO_EXTENDS$", "@mattbutlerengineering/rialto#build"]
     },
     "test": {
       "inputs": [

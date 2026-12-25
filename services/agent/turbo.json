@@ -1,0 +1,41 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!src/generated/**",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["src/generated/**"],
+          "from": ["db:generate"]
+        }
+      ]
+    },
+    "lint": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!src/generated/**",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["src/generated/**", "dist/**/*.d.ts"],
+          "from": ["db:generate", "@mattbutlerengineering/rialto#build"]
+        }
+      ],
+      "dependsOn": ["$TURBO_EXTENDS$", "@mattbutlerengineering/rialto#build"]
+    },
+    "typecheck": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!src/generated/**",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["src/generated/**", "dist/**/*.d.ts"],
+          "from": ["db:generate", "@mattbutlerengineering/rialto#build"]
+        }
+      ],
+      "dependsOn": ["$TURBO_EXTENDS$", "@mattbutlerengineering/rialto#build"]
+    }
+  }
+}
