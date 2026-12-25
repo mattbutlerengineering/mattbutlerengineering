@@ -337,6 +337,20 @@ export function formatCount(count: number, locale: string = LOCALE): string {
   return formatter.format(count);
 }
 
+/** An average rating to one decimal in the locale's digits (4.2 / 4,2). */
+export function formatRating(rating: number, locale: string = LOCALE): string {
+  const key = `rating\0${locale}`;
+  let formatter = numberFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    });
+    numberFormatters.set(key, formatter);
+  }
+  return formatter.format(rating);
+}
+
 /**
  * Format a YYYY-MM-DD date string in the locale's numeric short form
  * (en-US "03/15/2024", en-GB "15/03/2024").

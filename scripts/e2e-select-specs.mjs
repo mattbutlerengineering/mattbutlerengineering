@@ -144,6 +144,7 @@ export const HOSPITALITY_SPEC_REGISTRY = Object.freeze({
   "onboarding.spec.ts": { domains: ["onboarding"], tests: 10 },
   "profile.spec.ts": { domains: ["settings"], tests: 1 },
   "realtime-collaboration.spec.ts": { domains: ["timeline"], tests: 3 },
+  "recovery-desk.spec.ts": { domains: ["guests"], tests: 4 },
   "regulars-club.spec.ts": { domains: ["guests"], tests: 1 },
   "rehearsal.spec.ts": { domains: ["floor-plan", "timeline"], tests: 3 },
   "reservations.spec.ts": { domains: ["reservations"], tests: 9 },
