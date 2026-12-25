@@ -7,550 +7,689 @@
   "types": "./dist/lib/lib-entry.d.ts",
   "exports": {
     ".": {
+      "mbe-source": "./src/lib-entry.ts",
       "types": "./dist/lib/lib-entry.d.ts",
       "import": "./dist/lib/rialto.js"
     },
     "./motion": {
+      "mbe-source": "./src/tokens/motion.ts",
       "types": "./dist/lib/tokens/motion.d.ts",
       "import": "./dist/lib/motion.js"
     },
     "./providers": {
+      "mbe-source": "./src/providers/index.ts",
       "types": "./dist/lib/providers/index.d.ts",
       "import": "./dist/lib/providers/index.js"
     },
     "./hooks": {
+      "mbe-source": "./src/hooks/index.ts",
       "types": "./dist/lib/hooks/index.d.ts",
       "import": "./dist/lib/hooks/index.js"
     },
     "./locales/en-GB": {
+      "mbe-source": "./src/i18n/locales/en-GB.ts",
       "types": "./dist/lib/i18n/locales/en-GB.d.ts",
       "import": "./dist/lib/i18n/locales/en-GB.js"
     },
     "./locales/es-MX": {
+      "mbe-source": "./src/i18n/locales/es-MX.ts",
       "types": "./dist/lib/i18n/locales/es-MX.d.ts",
       "import": "./dist/lib/i18n/locales/es-MX.js"
     },
     "./locales/fr-CA": {
+      "mbe-source": "./src/i18n/locales/fr-CA.ts",
       "types": "./dist/lib/i18n/locales/fr-CA.d.ts",
       "import": "./dist/lib/i18n/locales/fr-CA.js"
     },
     "./Accordion": {
+      "mbe-source": "./src/components/Accordion/index.ts",
       "types": "./dist/lib/components/Accordion/index.d.ts",
       "import": "./dist/lib/components/Accordion/index.js"
     },
     "./AgentActivity": {
+      "mbe-source": "./src/components/AgentActivity/index.ts",
       "types": "./dist/lib/components/AgentActivity/index.d.ts",
       "import": "./dist/lib/components/AgentActivity/index.js"
     },
     "./AgentLabel": {
+      "mbe-source": "./src/components/AgentLabel/index.ts",
       "types": "./dist/lib/components/AgentLabel/index.d.ts",
       "import": "./dist/lib/components/AgentLabel/index.js"
     },
     "./AgentMark": {
+      "mbe-source": "./src/components/AgentMark/index.ts",
       "types": "./dist/lib/components/AgentMark/index.d.ts",
       "import": "./dist/lib/components/AgentMark/index.js"
     },
     "./Alert": {
+      "mbe-source": "./src/components/Alert/index.ts",
       "types": "./dist/lib/components/Alert/index.d.ts",
       "import": "./dist/lib/components/Alert/index.js"
     },
     "./AppBar": {
+      "mbe-source": "./src/components/AppBar/index.ts",
       "types": "./dist/lib/components/AppBar/index.d.ts",
       "import": "./dist/lib/components/AppBar/index.js"
     },
     "./AspectRatio": {
+      "mbe-source": "./src/components/AspectRatio/index.ts",
       "types": "./dist/lib/components/AspectRatio/index.d.ts",
       "import": "./dist/lib/components/AspectRatio/index.js"
     },
     "./Autocomplete": {
+      "mbe-source": "./src/components/Autocomplete/index.ts",
       "types": "./dist/lib/components/Autocomplete/index.d.ts",
       "import": "./dist/lib/components/Autocomplete/index.js"
     },
     "./Avatar": {
+      "mbe-source": "./src/components/Avatar/index.ts",
       "types": "./dist/lib/components/Avatar/index.d.ts",
       "import": "./dist/lib/components/Avatar/index.js"
     },
     "./Badge": {
+      "mbe-source": "./src/components/Badge/index.ts",
       "types": "./dist/lib/components/Badge/index.d.ts",
       "import": "./dist/lib/components/Badge/index.js"
     },
     "./Banner": {
+      "mbe-source": "./src/components/Banner/index.ts",
       "types": "./dist/lib/components/Banner/index.d.ts",
       "import": "./dist/lib/components/Banner/index.js"
     },
     "./BarChart": {
+      "mbe-source": "./src/components/BarChart/index.ts",
       "types": "./dist/lib/components/BarChart/index.d.ts",
       "import": "./dist/lib/components/BarChart/index.js"
     },
     "./Breadcrumb": {
+      "mbe-source": "./src/components/Breadcrumb/index.ts",
       "types": "./dist/lib/components/Breadcrumb/index.d.ts",
       "import": "./dist/lib/components/Breadcrumb/index.js"
     },
     "./Button": {
+      "mbe-source": "./src/components/Button/index.ts",
       "types": "./dist/lib/components/Button/index.d.ts",
       "import": "./dist/lib/components/Button/index.js"
     },
     "./Calendar": {
+      "mbe-source": "./src/components/Calendar/index.ts",
       "types": "./dist/lib/components/Calendar/index.d.ts",
       "import": "./dist/lib/components/Calendar/index.js"
     },
     "./Card": {
+      "mbe-source": "./src/components/Card/index.ts",
       "types": "./dist/lib/components/Card/index.d.ts",
       "import": "./dist/lib/components/Card/index.js"
     },
     "./Chalkboard": {
+      "mbe-source": "./src/components/Chalkboard/index.ts",
       "types": "./dist/lib/components/Chalkboard/index.d.ts",
       "import": "./dist/lib/components/Chalkboard/index.js"
     },
     "./Champagne": {
+      "mbe-source": "./src/components/Champagne/index.ts",
       "types": "./dist/lib/components/Champagne/index.d.ts",
       "import": "./dist/lib/components/Champagne/index.js"
     },
     "./ChatHistory": {
+      "mbe-source": "./src/components/ChatHistory/index.ts",
       "types": "./dist/lib/components/ChatHistory/index.d.ts",
       "import": "./dist/lib/components/ChatHistory/index.js"
     },
     "./ChatPanel": {
+      "mbe-source": "./src/components/ChatPanel/index.ts",
       "types": "./dist/lib/components/ChatPanel/index.d.ts",
       "import": "./dist/lib/components/ChatPanel/index.js"
     },
     "./Checkbox": {
+      "mbe-source": "./src/components/Checkbox/index.ts",
       "types": "./dist/lib/components/Checkbox/index.d.ts",
       "import": "./dist/lib/components/Checkbox/index.js"
     },
     "./ChoiceCard": {
+      "mbe-source": "./src/components/ChoiceCard/index.ts",
       "types": "./dist/lib/components/ChoiceCard/index.d.ts",
       "import": "./dist/lib/components/ChoiceCard/index.js"
     },
     "./Collapsible": {
+      "mbe-source": "./src/components/Collapsible/index.ts",
       "types": "./dist/lib/components/Collapsible/index.d.ts",
       "import": "./dist/lib/components/Collapsible/index.js"
     },
     "./Combobox": {
+      "mbe-source": "./src/components/Combobox/index.ts",
       "types": "./dist/lib/components/Combobox/index.d.ts",
       "import": "./dist/lib/components/Combobox/index.js"
     },
     "./CommandPalette": {
+      "mbe-source": "./src/components/CommandPalette/index.ts",
       "types": "./dist/lib/components/CommandPalette/index.d.ts",
       "import": "./dist/lib/components/CommandPalette/index.js"
     },
     "./ConfirmDialog": {
+      "mbe-source": "./src/components/ConfirmDialog/index.ts",
       "types": "./dist/lib/components/ConfirmDialog/index.d.ts",
       "import": "./dist/lib/components/ConfirmDialog/index.js"
     },
     "./Constellation": {
+      "mbe-source": "./src/components/Constellation/index.ts",
       "types": "./dist/lib/components/Constellation/index.d.ts",
       "import": "./dist/lib/components/Constellation/index.js"
     },
     "./ContextChip": {
+      "mbe-source": "./src/components/ContextChip/index.ts",
       "types": "./dist/lib/components/ContextChip/index.d.ts",
       "import": "./dist/lib/components/ContextChip/index.js"
     },
     "./ContextMenu": {
+      "mbe-source": "./src/components/ContextMenu/index.ts",
       "types": "./dist/lib/components/ContextMenu/index.d.ts",
       "import": "./dist/lib/components/ContextMenu/index.js"
     },
     "./Contour": {
+      "mbe-source": "./src/components/Contour/index.ts",
       "types": "./dist/lib/components/Contour/index.d.ts",
       "import": "./dist/lib/components/Contour/index.js"
     },
     "./CopyButton": {
+      "mbe-source": "./src/components/CopyButton/index.ts",
       "types": "./dist/lib/components/CopyButton/index.d.ts",
       "import": "./dist/lib/components/CopyButton/index.js"
     },
     "./DataList": {
+      "mbe-source": "./src/components/DataList/index.ts",
       "types": "./dist/lib/components/DataList/index.d.ts",
       "import": "./dist/lib/components/DataList/index.js"
     },
     "./DataTable": {
+      "mbe-source": "./src/components/DataTable/index.ts",
       "types": "./dist/lib/components/DataTable/index.d.ts",
       "import": "./dist/lib/components/DataTable/index.js"
     },
     "./DatePicker": {
+      "mbe-source": "./src/components/DatePicker/index.ts",
       "types": "./dist/lib/components/DatePicker/index.d.ts",
       "import": "./dist/lib/components/DatePicker/index.js"
     },
     "./DateRange": {
+      "mbe-source": "./src/components/DateRange/index.ts",
       "types": "./dist/lib/components/DateRange/index.d.ts",
       "import": "./dist/lib/components/DateRange/index.js"
     },
     "./DateRangePicker": {
+      "mbe-source": "./src/components/DateRangePicker/index.ts",
       "types": "./dist/lib/components/DateRangePicker/index.d.ts",
       "import": "./dist/lib/components/DateRangePicker/index.js"
     },
     "./DepartureBoard": {
+      "mbe-source": "./src/components/DepartureBoard/index.ts",
       "types": "./dist/lib/components/DepartureBoard/index.d.ts",
       "import": "./dist/lib/components/DepartureBoard/index.js"
     },
     "./Dialog": {
+      "mbe-source": "./src/components/Dialog/index.ts",
       "types": "./dist/lib/components/Dialog/index.d.ts",
       "import": "./dist/lib/components/Dialog/index.js"
     },
     "./DisabledTooltip": {
+      "mbe-source": "./src/components/DisabledTooltip/index.ts",
       "types": "./dist/lib/components/DisabledTooltip/index.d.ts",
       "import": "./dist/lib/components/DisabledTooltip/index.js"
     },
     "./Divider": {
+      "mbe-source": "./src/components/Divider/index.ts",
       "types": "./dist/lib/components/Divider/index.d.ts",
       "import": "./dist/lib/components/Divider/index.js"
     },
     "./Drawer": {
+      "mbe-source": "./src/components/Drawer/index.ts",
       "types": "./dist/lib/components/Drawer/index.d.ts",
       "import": "./dist/lib/components/Drawer/index.js"
     },
     "./DropdownMenu": {
+      "mbe-source": "./src/components/DropdownMenu/index.ts",
       "types": "./dist/lib/components/DropdownMenu/index.d.ts",
       "import": "./dist/lib/components/DropdownMenu/index.js"
     },
     "./DustMotes": {
+      "mbe-source": "./src/components/DustMotes/index.ts",
       "types": "./dist/lib/components/DustMotes/index.d.ts",
       "import": "./dist/lib/components/DustMotes/index.js"
     },
     "./Ember": {
+      "mbe-source": "./src/components/Ember/index.ts",
       "types": "./dist/lib/components/Ember/index.d.ts",
       "import": "./dist/lib/components/Ember/index.js"
     },
     "./EmptyState": {
+      "mbe-source": "./src/components/EmptyState/index.ts",
       "types": "./dist/lib/components/EmptyState/index.d.ts",
       "import": "./dist/lib/components/EmptyState/index.js"
     },
     "./ErrorBoundary": {
+      "mbe-source": "./src/components/ErrorBoundary/index.ts",
       "types": "./dist/lib/components/ErrorBoundary/index.d.ts",
       "import": "./dist/lib/components/ErrorBoundary/index.js"
     },
     "./FeedbackDialog": {
+      "mbe-source": "./src/components/FeedbackDialog/index.ts",
       "types": "./dist/lib/components/FeedbackDialog/index.d.ts",
       "import": "./dist/lib/components/FeedbackDialog/index.js"
     },
     "./FileUpload": {
+      "mbe-source": "./src/components/FileUpload/index.ts",
       "types": "./dist/lib/components/FileUpload/index.d.ts",
       "import": "./dist/lib/components/FileUpload/index.js"
     },
     "./Fireflies": {
+      "mbe-source": "./src/components/Fireflies/index.ts",
       "types": "./dist/lib/components/Fireflies/index.d.ts",
       "import": "./dist/lib/components/Fireflies/index.js"
     },
     "./FlipDot": {
+      "mbe-source": "./src/components/FlipDot/index.ts",
       "types": "./dist/lib/components/FlipDot/index.d.ts",
       "import": "./dist/lib/components/FlipDot/index.js"
     },
     "./FollowUpChips": {
+      "mbe-source": "./src/components/FollowUpChips/index.ts",
       "types": "./dist/lib/components/FollowUpChips/index.d.ts",
       "import": "./dist/lib/components/FollowUpChips/index.js"
     },
     "./Footer": {
+      "mbe-source": "./src/components/Footer/index.ts",
       "types": "./dist/lib/components/Footer/index.d.ts",
       "import": "./dist/lib/components/Footer/index.js"
     },
     "./Form": {
+      "mbe-source": "./src/components/Form/index.ts",
       "types": "./dist/lib/components/Form/index.d.ts",
       "import": "./dist/lib/components/Form/index.js"
     },
     "./FormField": {
+      "mbe-source": "./src/components/FormField/index.ts",
       "types": "./dist/lib/components/FormField/index.d.ts",
       "import": "./dist/lib/components/FormField/index.js"
     },
     "./GlobalNav": {
+      "mbe-source": "./src/components/GlobalNav/index.ts",
       "types": "./dist/lib/components/GlobalNav/index.d.ts",
       "import": "./dist/lib/components/GlobalNav/index.js"
     },
     "./GuestCards": {
+      "mbe-source": "./src/components/GuestCards/index.ts",
       "types": "./dist/lib/components/GuestCards/index.d.ts",
       "import": "./dist/lib/components/GuestCards/index.js"
     },
     "./Handshake": {
+      "mbe-source": "./src/components/Handshake/index.ts",
       "types": "./dist/lib/components/Handshake/index.d.ts",
       "import": "./dist/lib/components/Handshake/index.js"
     },
     "./Heading": {
+      "mbe-source": "./src/components/Heading/index.ts",
       "types": "./dist/lib/components/Heading/index.d.ts",
       "import": "./dist/lib/components/Heading/index.js"
     },
     "./Hero": {
+      "mbe-source": "./src/components/Hero/index.ts",
       "types": "./dist/lib/components/Hero/index.d.ts",
       "import": "./dist/lib/components/Hero/index.js"
     },
     "./HospitalityScene": {
+      "mbe-source": "./src/components/HospitalityScene/index.ts",
       "types": "./dist/lib/components/HospitalityScene/index.d.ts",
       "import": "./dist/lib/components/HospitalityScene/index.js"
     },
     "./HoverCard": {
+      "mbe-source": "./src/components/HoverCard/index.ts",
       "types": "./dist/lib/components/HoverCard/index.d.ts",
       "import": "./dist/lib/components/HoverCard/index.js"
     },
     "./IconButton": {
+      "mbe-source": "./src/components/IconButton/index.ts",
       "types": "./dist/lib/components/IconButton/index.d.ts",
       "import": "./dist/lib/components/IconButton/index.js"
     },
     "./ImageUpload": {
+      "mbe-source": "./src/components/ImageUpload/index.ts",
       "types": "./dist/lib/components/ImageUpload/index.d.ts",
       "import": "./dist/lib/components/ImageUpload/index.js"
     },
     "./Input": {
+      "mbe-source": "./src/components/Input/index.ts",
       "types": "./dist/lib/components/Input/index.d.ts",
       "import": "./dist/lib/components/Input/index.js"
     },
     "./InputGroup": {
+      "mbe-source": "./src/components/InputGroup/index.ts",
       "types": "./dist/lib/components/InputGroup/index.d.ts",
       "import": "./dist/lib/components/InputGroup/index.js"
     },
     "./Kbd": {
+      "mbe-source": "./src/components/Kbd/index.ts",
       "types": "./dist/lib/components/Kbd/index.d.ts",
       "import": "./dist/lib/components/Kbd/index.js"
     },
     "./KitchenTimerLoader": {
+      "mbe-source": "./src/components/KitchenTimerLoader/index.ts",
       "types": "./dist/lib/components/KitchenTimerLoader/index.d.ts",
       "import": "./dist/lib/components/KitchenTimerLoader/index.js"
     },
     "./Letterboard": {
+      "mbe-source": "./src/components/Letterboard/index.ts",
       "types": "./dist/lib/components/Letterboard/index.d.ts",
       "import": "./dist/lib/components/Letterboard/index.js"
     },
     "./Listbox": {
+      "mbe-source": "./src/components/Listbox/index.ts",
       "types": "./dist/lib/components/Listbox/index.d.ts",
       "import": "./dist/lib/components/Listbox/index.js"
     },
     "./LoyaltyCard": {
+      "mbe-source": "./src/components/LoyaltyCard/index.ts",
       "types": "./dist/lib/components/LoyaltyCard/index.d.ts",
       "import": "./dist/lib/components/LoyaltyCard/index.js"
     },
     "./Meter": {
+      "mbe-source": "./src/components/Meter/index.ts",
       "types": "./dist/lib/components/Meter/index.d.ts",
       "import": "./dist/lib/components/Meter/index.js"
     },
     "./Navbar": {
+      "mbe-source": "./src/components/Navbar/index.ts",
       "types": "./dist/lib/components/Navbar/index.d.ts",
       "import": "./dist/lib/components/Navbar/index.js"
     },
     "./NavigationMenu": {
+      "mbe-source": "./src/components/NavigationMenu/index.ts",
       "types": "./dist/lib/components/NavigationMenu/index.d.ts",
       "import": "./dist/lib/components/NavigationMenu/index.js"
     },
     "./NeonSign": {
+      "mbe-source": "./src/components/NeonSign/index.ts",
       "types": "./dist/lib/components/NeonSign/index.d.ts",
       "import": "./dist/lib/components/NeonSign/index.js"
     },
     "./NumberInput": {
+      "mbe-source": "./src/components/NumberInput/index.ts",
       "types": "./dist/lib/components/NumberInput/index.d.ts",
       "import": "./dist/lib/components/NumberInput/index.js"
     },
     "./PageHeader": {
+      "mbe-source": "./src/components/PageHeader/index.ts",
       "types": "./dist/lib/components/PageHeader/index.d.ts",
       "import": "./dist/lib/components/PageHeader/index.js"
     },
     "./Pagination": {
+      "mbe-source": "./src/components/Pagination/index.ts",
       "types": "./dist/lib/components/Pagination/index.d.ts",
       "import": "./dist/lib/components/Pagination/index.js"
     },
     "./PaperEnvelope": {
+      "mbe-source": "./src/components/PaperEnvelope/index.ts",
       "types": "./dist/lib/components/PaperEnvelope/index.d.ts",
       "import": "./dist/lib/components/PaperEnvelope/index.js"
     },
     "./PaperFold": {
+      "mbe-source": "./src/components/PaperFold/index.ts",
       "types": "./dist/lib/components/PaperFold/index.d.ts",
       "import": "./dist/lib/components/PaperFold/index.js"
     },
     "./PaperLoader": {
+      "mbe-source": "./src/components/PaperLoader/index.ts",
       "types": "./dist/lib/components/PaperLoader/index.d.ts",
       "import": "./dist/lib/components/PaperLoader/index.js"
     },
     "./PaperReceipt": {
+      "mbe-source": "./src/components/PaperReceipt/index.ts",
       "types": "./dist/lib/components/PaperReceipt/index.d.ts",
       "import": "./dist/lib/components/PaperReceipt/index.js"
     },
     "./PaperStamp": {
+      "mbe-source": "./src/components/PaperStamp/index.ts",
       "types": "./dist/lib/components/PaperStamp/index.d.ts",
       "import": "./dist/lib/components/PaperStamp/index.js"
     },
     "./PaperTear": {
+      "mbe-source": "./src/components/PaperTear/index.ts",
       "types": "./dist/lib/components/PaperTear/index.d.ts",
       "import": "./dist/lib/components/PaperTear/index.js"
     },
     "./PaperTicket": {
+      "mbe-source": "./src/components/PaperTicket/index.ts",
       "types": "./dist/lib/components/PaperTicket/index.d.ts",
       "import": "./dist/lib/components/PaperTicket/index.js"
     },
     "./PaymentCard": {
+      "mbe-source": "./src/components/PaymentCard/index.ts",
       "types": "./dist/lib/components/PaymentCard/index.d.ts",
       "import": "./dist/lib/components/PaymentCard/index.js"
     },
     "./PinInput": {
+      "mbe-source": "./src/components/PinInput/index.ts",
       "types": "./dist/lib/components/PinInput/index.d.ts",
       "import": "./dist/lib/components/PinInput/index.js"
     },
     "./PlanPreview": {
+      "mbe-source": "./src/components/PlanPreview/index.ts",
       "types": "./dist/lib/components/PlanPreview/index.d.ts",
       "import": "./dist/lib/components/PlanPreview/index.js"
     },
     "./Popover": {
+      "mbe-source": "./src/components/Popover/index.ts",
       "types": "./dist/lib/components/Popover/index.d.ts",
       "import": "./dist/lib/components/Popover/index.js"
     },
     "./Progress": {
+      "mbe-source": "./src/components/Progress/index.ts",
       "types": "./dist/lib/components/Progress/index.d.ts",
       "import": "./dist/lib/components/Progress/index.js"
     },
     "./PromptStarters": {
+      "mbe-source": "./src/components/PromptStarters/index.ts",
       "types": "./dist/lib/components/PromptStarters/index.d.ts",
       "import": "./dist/lib/components/PromptStarters/index.js"
     },
     "./ReservationList": {
+      "mbe-source": "./src/components/ReservationList/index.ts",
       "types": "./dist/lib/components/ReservationList/index.d.ts",
       "import": "./dist/lib/components/ReservationList/index.js"
     },
     "./ScrollArea": {
+      "mbe-source": "./src/components/ScrollArea/index.ts",
       "types": "./dist/lib/components/ScrollArea/index.d.ts",
       "import": "./dist/lib/components/ScrollArea/index.js"
     },
     "./SegmentedControl": {
+      "mbe-source": "./src/components/SegmentedControl/index.ts",
       "types": "./dist/lib/components/SegmentedControl/index.d.ts",
       "import": "./dist/lib/components/SegmentedControl/index.js"
     },
     "./Select": {
+      "mbe-source": "./src/components/Select/index.ts",
       "types": "./dist/lib/components/Select/index.d.ts",
       "import": "./dist/lib/components/Select/index.js"
     },
     "./Sidebar": {
+      "mbe-source": "./src/components/Sidebar/index.ts",
       "types": "./dist/lib/components/Sidebar/index.d.ts",
       "import": "./dist/lib/components/Sidebar/index.js"
     },
     "./SilkFlow": {
+      "mbe-source": "./src/components/SilkFlow/index.ts",
       "types": "./dist/lib/components/SilkFlow/index.d.ts",
       "import": "./dist/lib/components/SilkFlow/index.js"
     },
     "./Skeleton": {
+      "mbe-source": "./src/components/Skeleton/index.ts",
       "types": "./dist/lib/components/Skeleton/index.d.ts",
       "import": "./dist/lib/components/Skeleton/index.js"
     },
     "./Slider": {
+      "mbe-source": "./src/components/Slider/index.ts",
       "types": "./dist/lib/components/Slider/index.d.ts",
       "import": "./dist/lib/components/Slider/index.js"
     },
     "./SourceChip": {
+      "mbe-source": "./src/components/SourceChip/index.ts",
       "types": "./dist/lib/components/SourceChip/index.d.ts",
       "import": "./dist/lib/components/SourceChip/index.js"
     },
     "./SplitFlap": {
+      "mbe-source": "./src/components/SplitFlap/index.ts",
       "types": "./dist/lib/components/SplitFlap/index.d.ts",
       "import": "./dist/lib/components/SplitFlap/index.js"
     },
     "./SplitScreenExit": {
+      "mbe-source": "./src/components/SplitScreenExit/index.ts",
       "types": "./dist/lib/components/SplitScreenExit/index.d.ts",
       "import": "./dist/lib/components/SplitScreenExit/index.js"
     },
     "./Stack": {
+      "mbe-source": "./src/components/Stack/index.ts",
       "types": "./dist/lib/components/Stack/index.d.ts",
       "import": "./dist/lib/components/Stack/index.js"
     },
     "./Stat": {
+      "mbe-source": "./src/components/Stat/index.ts",
       "types": "./dist/lib/components/Stat/index.d.ts",
       "import": "./dist/lib/components/Stat/index.js"
     },
     "./StatusLED": {
+      "mbe-source": "./src/components/StatusLED/index.ts",
       "types": "./dist/lib/components/StatusLED/index.d.ts",
       "import": "./dist/lib/components/StatusLED/index.js"
     },
     "./Steam": {
+      "mbe-source": "./src/components/Steam/index.ts",
       "types": "./dist/lib/components/Steam/index.d.ts",
       "import": "./dist/lib/components/Steam/index.js"
     },
     "./Steps": {
+      "mbe-source": "./src/components/Steps/index.ts",
       "types": "./dist/lib/components/Steps/index.d.ts",
       "import": "./dist/lib/components/Steps/index.js"
     },
     "./StickerPeel": {
+      "mbe-source": "./src/components/StickerPeel/index.ts",
       "types": "./dist/lib/components/StickerPeel/index.d.ts",
       "import": "./dist/lib/components/StickerPeel/index.js"
     },
     "./Table": {
+      "mbe-source": "./src/components/Table/index.ts",
       "types": "./dist/lib/components/Table/index.d.ts",
       "import": "./dist/lib/components/Table/index.js"
     },
     "./Tabs": {
+      "mbe-source": "./src/components/Tabs/index.ts",
       "types": "./dist/lib/components/Tabs/index.d.ts",
       "import": "./dist/lib/components/Tabs/index.js"
     },
     "./Tag": {
+      "mbe-source": "./src/components/Tag/index.ts",
       "types": "./dist/lib/components/Tag/index.d.ts",
       "import": "./dist/lib/components/Tag/index.js"
     },
     "./TagsInput": {
+      "mbe-source": "./src/components/TagsInput/index.ts",
       "types": "./dist/lib/components/TagsInput/index.d.ts",
       "import": "./dist/lib/components/TagsInput/index.js"
     },
     "./TapeChart": {
+      "mbe-source": "./src/components/TapeChart/index.ts",
       "types": "./dist/lib/components/TapeChart/index.d.ts",
       "import": "./dist/lib/components/TapeChart/index.js"
     },
     "./Text": {
+      "mbe-source": "./src/components/Text/index.ts",
       "types": "./dist/lib/components/Text/index.d.ts",
       "import": "./dist/lib/components/Text/index.js"
     },
     "./TextArea": {
+      "mbe-source": "./src/components/TextArea/index.ts",
       "types": "./dist/lib/components/TextArea/index.d.ts",
       "import": "./dist/lib/components/TextArea/index.js"
     },
     "./ThemeToggle": {
+      "mbe-source": "./src/components/ThemeToggle/index.ts",
       "types": "./dist/lib/components/ThemeToggle/index.d.ts",
       "import": "./dist/lib/components/ThemeToggle/index.js"
     },
     "./TiltCard": {
+      "mbe-source": "./src/components/TiltCard/index.ts",
       "types": "./dist/lib/components/TiltCard/index.d.ts",
       "import": "./dist/lib/components/TiltCard/index.js"
     },
     "./TimePicker": {
+      "mbe-source": "./src/components/TimePicker/index.ts",
       "types": "./dist/lib/components/TimePicker/index.d.ts",
       "import": "./dist/lib/components/TimePicker/index.js"
     },
     "./TimeSlots": {
+      "mbe-source": "./src/components/TimeSlots/index.ts",
       "types": "./dist/lib/components/TimeSlots/index.d.ts",
       "import": "./dist/lib/components/TimeSlots/index.js"
     },
     "./Timeline": {
+      "mbe-source": "./src/components/Timeline/index.ts",
       "types": "./dist/lib/components/Timeline/index.d.ts",
       "import": "./dist/lib/components/Timeline/index.js"
     },
     "./Toast": {
+      "mbe-source": "./src/components/Toast/index.ts",
       "types": "./dist/lib/components/Toast/index.d.ts",
       "import": "./dist/lib/components/Toast/index.js"
     },
     "./Toggle": {
+      "mbe-source": "./src/components/Toggle/index.ts",
       "types": "./dist/lib/components/Toggle/index.d.ts",
       "import": "./dist/lib/components/Toggle/index.js"
     },
     "./Toolbar": {
+      "mbe-source": "./src/components/Toolbar/index.ts",
       "types": "./dist/lib/components/Toolbar/index.d.ts",
       "import": "./dist/lib/components/Toolbar/index.js"
     },
     "./Tooltip": {
+      "mbe-source": "./src/components/Tooltip/index.ts",
       "types": "./dist/lib/components/Tooltip/index.d.ts",
       "import": "./dist/lib/components/Tooltip/index.js"
     },
     "./Tree": {
+      "mbe-source": "./src/components/Tree/index.ts",
       "types": "./dist/lib/components/Tree/index.d.ts",
       "import": "./dist/lib/components/Tree/index.js"
     },
     "./UndoToast": {
+      "mbe-source": "./src/components/UndoToast/index.ts",
       "types": "./dist/lib/components/UndoToast/index.d.ts",
       "import": "./dist/lib/components/UndoToast/index.js"
     },
     "./VisuallyHidden": {
+      "mbe-source": "./src/components/VisuallyHidden/index.ts",
       "types": "./dist/lib/components/VisuallyHidden/index.d.ts",
       "import": "./dist/lib/components/VisuallyHidden/index.js"
     },
     "./WatchLoader": {
+      "mbe-source": "./src/components/WatchLoader/index.ts",
       "types": "./dist/lib/components/WatchLoader/index.d.ts",
       "import": "./dist/lib/components/WatchLoader/index.js"
     },
     "./Wizard": {
+      "mbe-source": "./src/components/Wizard/index.ts",
       "types": "./dist/lib/components/Wizard/index.d.ts",
       "import": "./dist/lib/components/Wizard/index.js"
     },
     "./styles": {
+      "mbe-source": "./src/styles-entry.css",
       "types": "./dist/lib/styles.d.ts",
       "default": "./dist/lib/styles.css"
     },
-    "./manifest": "./dist/manifest.json"
+    "./manifest": {
+      "mbe-source": "./registry.json",
+      "default": "./dist/manifest.json"
+    }
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"

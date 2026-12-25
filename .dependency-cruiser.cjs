@@ -269,7 +269,9 @@ module.exports = {
     combinedDependencies: true,
     enhancedResolveOptions: {
       exportsFields: ["exports"],
-      conditionNames: ["types", "import", "require", "default"],
+      // "mbe-source" leads so depcruise resolves workspace packages like
+      // @mattbutlerengineering/rialto to tracked source files without a prior `pnpm build`.
+      conditionNames: ["mbe-source", "types", "import", "require", "default"],
       mainFields: ["module", "main", "types"],
     },
     cache: { folder: "node_modules/.cache/dependency-cruiser" },
