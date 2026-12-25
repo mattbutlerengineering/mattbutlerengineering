@@ -144,6 +144,16 @@ export {
   type VenueGroupTonightVenue,
 } from "./venue-groups.js";
 export {
+  bookingChannelEndpoints,
+  BOOKING_CHANNELS,
+  DAILY_BOOKING_METRICS_PATH,
+  BookingSourceCountsSchema,
+  DailyBookingMetricsSchema,
+  type BookingChannel,
+  type BookingSourceCounts,
+  type DailyBookingMetricsBody,
+} from "./booking-channels.js";
+export {
   jobQueueHealthEndpoints,
   JOB_QUEUE_HEALTH_PATH,
   JobQueueHealthQuerySchema,

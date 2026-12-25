@@ -1990,6 +1990,17 @@
     "requestSha256": "d822fe9753d9c1eae1a116c151fa9f92d868ee895c13d4bb53b009fecee383b1",
     "responseSha256": "15ea25f09f1feaf91eb7fdcdf796557125df2708d06f472a913c0353aecadd3a"
   },
+  "bookingChannelEndpoints.daily": {
+    "method": "GET",
+    "url": "/api/v1/reservations/metrics/daily",
+    "request": {
+      "querystring": ["date", "venueId"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "0e31d64a4bdc15b1149d9a5e817a1fd4dc58ab46109e14c13509acf39fbe60b5",
+    "responseSha256": "da00fe19caa422378006d841a9664fc9fcad9c0d4010408e642b412da4523526"
+  },
   "jobQueueHealthEndpoints.get": {
     "method": "GET",
     "url": "/api/v1/reservations/metrics/jobs",

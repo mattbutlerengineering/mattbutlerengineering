@@ -1158,6 +1158,13 @@
       "title": "Exposición de depósitos",
       "atRisk": "Depósitos en riesgo",
       "noShowExposure": "Exposición por inasistencias"
+    },
+    "channels": {
+      "title": "Reservaciones de hoy por canal",
+      "empty": "Aún no hay reservaciones para hoy.",
+      "noFee": "Las reservaciones directas y por asistente no pagan comisión de marketplace.",
+      "unspecified": "Sin registro",
+      "loadFailed": "No se pudieron cargar los canales de reservación"
     }
   },
   "inviteRsvpChip": {

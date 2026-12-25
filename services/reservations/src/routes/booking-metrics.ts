@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
-import type { ProblemDetails } from "@mbe/types";
 import {
   autopilotProposalsEndpoints,
+  bookingChannelEndpoints,
   createProblemDetails,
   endOfServiceEndpoints,
   jobQueueHealthEndpoints,
@@ -11,7 +11,7 @@ import { requireAuth } from "@mbe/auth/fastify";
 import { registerEndpoint } from "@mbe/service-bootstrap";
 import { validateDateString } from "@mbe/database";
 import { venueScoped } from "./venue-scope.js";
-import { bookingMetricsService, type DailyBookingMetrics } from "../services/booking-metrics.js";
+import { bookingMetricsService } from "../services/booking-metrics.js";
 import { autopilotProposalsService } from "../services/autopilot-proposals.js";
 import { lostDemandWhatIfService } from "../services/lost-demand-what-if.js";
 import { endOfServiceSummaryService } from "../services/end-of-service-summary.js";
@@ -201,47 +201,22 @@ export const bookingMetricsRoutes: FastifyPluginAsync = async (fastify) => {
     ),
   });
 
-  fastify.get<{
-    Querystring: { date?: string; venueId?: string };
-    Reply: { data: DailyBookingMetrics } | ProblemDetails;
-  }>(
-    "/daily",
-    {
-      preValidation: requireAuth,
-      schema: {
-        summary: "Get daily booking-funnel counts",
-        operationId: "getDailyBookingMetrics",
-        description:
-          "Internal aggregation route for booking-funnel telemetry. Returns counts-only " +
-          "reservation, deposit and reservation-event aggregates for a given day and venue — never a " +
-          "reservation id, guest name, email, or phone number.",
-        tags: ["Metrics"],
-        security: [{ bearerAuth: [] }],
-        querystring: {
-          type: "object",
-          properties: {
-            date: { type: "string", description: "YYYY-MM-DD, defaults to today" },
-            venueId: { type: "string" },
-          },
-        },
-        response: {
-          200: {
-            description: "Daily booking-funnel counts",
-            type: "object",
-            properties: {
-              data: { type: "object", additionalProperties: true },
-            },
-          },
-          400: { description: "Missing or invalid query parameters", $ref: "Error#" },
-          401: { description: "Authentication required", $ref: "Error#" },
-          403: { description: "No access to the requested venue", $ref: "Error#" },
-        },
-      },
+  registerEndpoint(fastify, bookingChannelEndpoints.daily, {
+    docs: {
+      summary: "Get daily booking-funnel counts",
+      operationId: "getDailyBookingMetrics",
+      description:
+        "Internal aggregation route for booking-funnel telemetry. Returns counts-only " +
+        "reservation, deposit, reservation-event and booking-channel aggregates for a given " +
+        "day and venue — never a reservation id, guest name, email, or phone number.",
+      tags: ["Metrics"],
+      security: [{ bearerAuth: [] }],
     },
+    preValidation: requireAuth,
     // Venue authorization (ADR-020) and RLS context (ADR-026) come from
     // venueScoped. A platform admin who omits venueId gets this route's own
     // 400 detail; a non-admin gets 403.
-    venueScoped(
+    handler: venueScoped(
       {
         venue: {
           from: "query",
@@ -260,8 +235,8 @@ export const bookingMetricsRoutes: FastifyPluginAsync = async (fastify) => {
         const data = await bookingMetricsService.getDailyBookingMetrics({ date, venueId });
         return { data };
       }
-    )
-  );
+    ),
+  });
 
   // Durable Postgres job queue health summary (#13681): counts only, zero payloads, zero PII.
   registerEndpoint(fastify, jobQueueHealthEndpoints.get, {

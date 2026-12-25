@@ -126,6 +126,7 @@ export const HOSPITALITY_SPEC_REGISTRY = Object.freeze({
   "form-chat-layout.spec.ts": { domains: ["chat"], tests: 27 },
   "form-chat-safety.spec.ts": { domains: ["chat"], tests: 18 },
   "golden-hour.spec.ts": { domains: ["host-stand", "booking-widget"], tests: 2 },
+  "guest-assistant.spec.ts": { domains: ["reservations"], tests: 1 },
   "guests-table-width.spec.ts": { domains: ["guests"], tests: 5 },
   "guests.spec.ts": { domains: ["guests"], tests: 13 },
   "group-command-center.spec.ts": {
@@ -323,6 +324,12 @@ const HOSPITALITY_NARROW_RULES = [
     pattern:
       /^apps\/hospitality\/src\/(components\/crm\/|pages\/GuestsPage[^/]*$|hooks\/use(Guest|RegularsClub)[^/]*$)/,
     domains: ["guests"],
+  },
+
+  // The guest's assistant-link card: its spec sits in "reservations", beside booking-widget's rule
+  {
+    pattern: /^apps\/hospitality\/src\/components\/manage-reservation\/GuestAssistantCard[^/]*$/,
+    domains: ["reservations"],
   },
 
   // Reservations list
