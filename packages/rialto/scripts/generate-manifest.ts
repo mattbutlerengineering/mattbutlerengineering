@@ -54,7 +54,7 @@ function main() {
   };
 
   const components = introspectComponents(rootDir);
-  const manifest = buildManifest(components, pkg.version, new Date().toISOString());
+  const manifest = buildManifest(components, pkg.version, "1970-01-01T00:00:00.000Z");
 
   // Ensure output directory exists
   fs.mkdirSync(path.dirname(outPath), { recursive: true });

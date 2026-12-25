@@ -33,6 +33,7 @@ export const CORE_TOOL_NAMES: readonly string[] = [
   "get_guest_dossier",
   "get_briefing",
   "get_tonight_overview",
+  "get_group_tonight_overview",
   "inspect_ref",
   "render_component",
   ...CONVERSATION_TOOL_NAMES,

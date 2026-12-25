@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { fingerprint } from "../lib/turbo-fingerprint.mjs";
 import { withTurboProbeLock } from "../lib/turbo-probe-lock.mjs";
 import { discoverPrismaServices } from "../discover-prisma-services.mjs";
 
@@ -49,6 +50,7 @@ const OWN_SOURCE = join(ROOT, "scripts/visual-tolerance.mjs");
 const OWN_README = join(ROOT, "scripts/README.md");
 // typecheck-covers-tests.test.mjs reads every package's tsconfig*.json.
 const PACKAGE_TSCONFIG = join(ROOT, "packages/cancellation-policy/tsconfig.test.json");
+const ROOT_TURBO_JSON = join(ROOT, "turbo.json");
 
 /**
  * Paths that build/test tooling writes into while a concurrent `turbo run` is
@@ -89,11 +91,10 @@ function readAllTaskInputsSnapshot() {
   const byTaskId = Object.fromEntries(
     parsed.tasks.map((t) => [t.taskId, Object.keys(t.inputs ?? {})])
   );
-  const hashesByTaskId = Object.fromEntries(parsed.tasks.map((t) => [t.taskId, t.hash]));
+  const hashesByTaskId = Object.fromEntries(parsed.tasks.map((t) => [t.taskId, fingerprint(t)]));
   allTaskInputsCache = {
-    tasks: parsed.tasks
-      .filter((t) => !t.taskId.endsWith("#size:check"))
-      .map((t) => ({ taskId: t.taskId, inputs: Object.keys(t.inputs ?? {}) })),
+    raw: parsed.tasks,
+    tasks: parsed.tasks.map((t) => ({ taskId: t.taskId, inputs: Object.keys(t.inputs ?? {}) })),
     byTaskId,
     hashesByTaskId,
     globalFiles: Object.keys(parsed.globalCacheInputs?.files ?? {}),
@@ -120,7 +121,7 @@ function taskHashes() {
   const hashOf = (taskId) => {
     const task = tasks.find((t) => t.taskId === taskId);
     if (!task) throw new Error(`dry-run has no task ${taskId}`);
-    return task.hash;
+    return fingerprint(task);
   };
   return {
     test: hashOf("@mbe/scripts#test"),
@@ -155,7 +156,12 @@ function appendProbe(target, fn) {
       target,
       Buffer.concat([
         original,
-        Buffer.from(`\n// turbo-input-hash-probe ${process.pid}-${Date.now()}\n`),
+        // Root turbo.json is JSON.parsed by unlocked readers, so it only gets whitespace.
+        Buffer.from(
+          target === ROOT_TURBO_JSON
+            ? "\n"
+            : `\n// turbo-input-hash-probe ${process.pid}-${Date.now()}\n`
+        ),
       ])
     );
     result = fn();
@@ -287,7 +293,7 @@ function allBuildAndTestTaskHashes() {
   );
   const { tasks } = JSON.parse(stdout);
   if (tasks.length === 0) throw new Error("dry-run resolved no tasks");
-  return Object.fromEntries(tasks.map((task) => [task.taskId, task.hash]));
+  return Object.fromEntries(tasks.map((task) => [task.taskId, fingerprint(task)]));
 }
 
 function allTestTaskHashes() {
@@ -302,7 +308,7 @@ function allTestTaskHashes() {
   });
   const { tasks } = JSON.parse(stdout);
   if (tasks.length === 0) throw new Error("dry-run resolved no tasks");
-  return Object.fromEntries(tasks.map((task) => [task.taskId, task.hash]));
+  return Object.fromEntries(tasks.map((task) => [task.taskId, fingerprint(task)]));
 }
 
 /**
@@ -405,7 +411,7 @@ function marketingAndScriptsDryRun() {
   const tasks = Object.fromEntries(
     parsed.tasks
       .filter((t) => MARKETING_WATCHED_TASKS.includes(t.taskId))
-      .map((t) => [t.taskId, { hash: t.hash, inputs: Object.keys(t.inputs ?? {}) }])
+      .map((t) => [t.taskId, { hash: fingerprint(t), inputs: Object.keys(t.inputs ?? {}) }])
   );
   return {
     tasks,
@@ -469,6 +475,7 @@ function readPackageTestProbeSnapshot() {
       packageTsconfig: appendProbe(PACKAGE_TSCONFIG, taskHashes),
       ownSource: appendProbe(OWN_SOURCE, taskHashes),
       ownReadme: appendProbe(OWN_README, taskHashes),
+      rootTurboJson: appendProbe(ROOT_TURBO_JSON, taskHashes),
     };
     const buildBaseline = {
       "@mattbutlerengineering/rialto": fullBaseline["@mattbutlerengineering/rialto#build"],
@@ -634,69 +641,6 @@ describe("a Playwright spec edit does not invalidate hospitality's vitest suite"
   });
 });
 
-/**
- * The one runtime-written input set this guard does NOT yet forbid: each Prisma
- * service's own `src/generated/prisma` tree, hashed into its `build`, `lint`
- * and `typecheck` because root `turbo.json` gives all three a bare `src/**`
- * input and the Prisma client is generated INTO `src/`.
- *
- * It is NOT asserted to be harmless. Whether these may be excluded turns on
- * whether turbo folds the in-graph `db:generate` task hash (which hashes
- * `prisma/schema.prisma`) into its dependents, and `lint`/`typecheck` do not
- * list the schema themselves. Until that is measured, excluding them could let
- * a schema change replay a stale typecheck, so they must STAY hashed. Tracked
- * as a bottleneck row by the `mbe-dev-speed` routine (#10180), refs #10009.
- *
- * That "must stay hashed" is the reason the expectation below is derived from
- * the filesystem instead of being a literal list, and the reason it is an
- * equality rather than a subset check. Three forms were wrong before this one:
- *
- *   - Formatted strings embedding the NUMBER of files Prisma emits ("21") and
- *     an example path. Reddens on a `prisma`/`@prisma/client` bump that emits a
- *     different file set (the WASM-era files here did not exist in the
- *     `.so.node` era), on exactly the dependency-bump pull requests this repo
- *     merges several times a day.
- *   - The same, as bare task IDs. Still reddens wherever the gitignored,
- *     postinstall-generated client is absent — a fresh clone before install,
- *     `pnpm install --ignore-scripts` — because zero offenders then face a
- *     nine-entry expectation.
- *   - A subset check ("nothing OUTSIDE the list"). Immune to both of those, but
- *     it drops the forcing function: appending `"!**` + `/src/generated/**"` to
- *     root `turbo.json`'s `build`/`lint`/`typecheck` inputs would take 63 files
- *     out of nine task hashes and stay GREEN, and nothing else in the repo pins
- *     that the generated client is hashed into a service's typecheck. That edit
- *     is a cache-correctness regression, not list staleness, and it is
- *     plausibly the next change this routine reaches for.
- *
- * Deriving the expectation from `existsSync` separates the two cases the other
- * forms conflated: a service whose client is on disk MUST appear as an
- * offender, and one whose client is absent must not. So an exclusion that
- * un-hashes the client reddens, a turbo release that stopped reporting
- * gitignored-but-hashed inputs reddens, a fourth Prisma service reddens, and a
- * tree with no generated client passes.
- */
-/**
- * The Prisma services, read from the tree rather than listed here, so a fourth
- * service cannot redden this test for a reason unrelated to cache
- * correctness. `discoverPrismaServices()` is the repo's single source of truth
- * for the list (`check-destructive-migrations.js`, `.husky/pre-push` and
- * `ci.yml` read the same helper); the package name comes from each service's
- * own `package.json`, so a rename needs no edit here either.
- */
-function prismaServices() {
-  return discoverPrismaServices().map((dir) => ({
-    dir: join("services", dir),
-    pkg: JSON.parse(readFileSync(join(ROOT, "services", dir, "package.json"), "utf8")).name,
-  }));
-}
-
-/** The task IDs that MUST carry Prisma-client inputs, given what is on disk. */
-function expectedPrismaClientInputTasks() {
-  return prismaServices()
-    .filter(({ dir }) => existsSync(join(ROOT, dir, "src/generated/prisma")))
-    .flatMap(({ pkg }) => [`${pkg}#build`, `${pkg}#lint`, `${pkg}#typecheck`]);
-}
-
 function scriptsProbes() {
   return packageTestProbes().scripts;
 }
@@ -723,17 +667,9 @@ describe("@mbe/scripts turbo task hashes see the suite's real inputs", () => {
           paths: inputs.filter((p) => RUNTIME_WRITTEN_PATH.test(p)),
         }))
         .filter(({ paths }) => paths.length > 0);
-      // Fails closed in BOTH directions, which is the whole point: an extra
-      // offender is a new glob hashing build output, and a MISSING one is the
-      // Prisma client having stopped being hashed. See the comment on
-      // prismaServices() for the three weaker forms this replaced.
-      const detail = offenders
-        .map(({ taskId, paths }) => `${taskId}: ${paths.length} (e.g. ${paths[0]})`)
-        .join("; ");
-      expect(
-        offenders.map(({ taskId }) => taskId).sort(),
-        `runtime-written task inputs: ${detail || "none"}`
-      ).toEqual(expectedPrismaClientInputTasks().sort());
+      // No exceptions: generated Prisma clients and `size:check`'s `dist/` are
+      // hashed after the writing dependency finishes (ADR-078), never eagerly.
+      expect(offenders).toEqual([]);
     }
   );
 
@@ -757,6 +693,17 @@ describe("@mbe/scripts turbo task hashes see the suite's real inputs", () => {
       const { baseline, packageTsconfig, restored } = scriptsProbes();
       expect(packageTsconfig.test).not.toBe(baseline.test);
       expect(packageTsconfig.coverage).not.toBe(baseline.coverage);
+      expect(restored).toEqual(baseline);
+    }
+  );
+
+  it(
+    "test and test:coverage respond to root turbo.json (turbo-marketing-build-inputs reads it)",
+    { timeout: 120_000 },
+    () => {
+      const { baseline, rootTurboJson, restored } = scriptsProbes();
+      expect(rootTurboJson.test).not.toBe(baseline.test);
+      expect(rootTurboJson.coverage).not.toBe(baseline.coverage);
       expect(restored).toEqual(baseline);
     }
   );
@@ -851,7 +798,7 @@ function allTypecheckHashes() {
   );
   const { tasks } = JSON.parse(stdout);
   if (tasks.length === 0) throw new Error("dry-run resolved no tasks");
-  return Object.fromEntries(tasks.map((task) => [task.taskId, task.hash]));
+  return Object.fromEntries(tasks.map((task) => [task.taskId, fingerprint(task)]));
 }
 
 /**
@@ -910,7 +857,7 @@ function buildHashes(pkgs) {
     pkgs.map((pkg) => {
       const task = tasks.find((t) => t.taskId === `${pkg}#build`);
       if (!task) throw new Error(`dry-run has no task ${pkg}#build`);
-      return [pkg, task.hash];
+      return [pkg, fingerprint(task)];
     })
   );
 }
@@ -1251,11 +1198,157 @@ describe("@mbe/marketing build-generated src/data/generated files do not poison 
         expect(after[taskId]?.hash, `${taskId} hash rotated on src/data/generated write`).toBe(
           fullBaseline[taskId]
         );
-        const offenders = (after[taskId]?.inputs ?? []).filter((p) =>
-          p.includes("src/data/generated/")
+        // repo-stats.json is a deliberate build input (#13843), present if collected locally.
+        const offenders = (after[taskId]?.inputs ?? []).filter(
+          (p) => p.includes("src/data/generated/") && !p.endsWith("/repo-stats.json")
         );
         expect(offenders, `${taskId} hashed src/data/generated/*`).toEqual([]);
       }
     }
   );
+});
+
+const RIALTO = "@mattbutlerengineering/rialto";
+const RIALTO_BUILD = `${RIALTO}#build`;
+const RIALTO_IMPL = "packages/rialto/src/components/Accordion/Accordion.tsx";
+const TYPES_SOURCE = "packages/types/src/index.ts";
+
+function manifests() {
+  const listed = execFileSync("git", ["ls-files", "*/package.json"], {
+    cwd: ROOT,
+    encoding: "utf8",
+  });
+  return listed
+    .split("\n")
+    .filter(Boolean)
+    .map((file) => JSON.parse(readFileSync(join(ROOT, file), "utf8")));
+}
+
+/** Workspace packages whose dependency closure reaches rialto. */
+function rialtoConsumers() {
+  const deps = new Map(
+    manifests().map((m) => [m.name, Object.keys({ ...m.dependencies, ...m.devDependencies })])
+  );
+  const reaches = (name, seen = new Set()) =>
+    (deps.get(name) ?? []).some((dep) => {
+      if (dep === RIALTO) return true;
+      if (seen.has(dep)) return false;
+      seen.add(dep);
+      return reaches(dep, seen);
+    });
+  return [...deps.keys()].filter((name) => name !== RIALTO && reaches(name));
+}
+
+/**
+ * `--dry-run=json` drops structured inputs from `resolvedTaskDefinition`, so the
+ * globs come from the owning config; `hash: null` is the behavioural half.
+ */
+function deferredGlobs(task, from) {
+  const own = join(ROOT, task.directory, "turbo.json");
+  const root = JSON.parse(readFileSync(join(ROOT, "turbo.json"), "utf8")).tasks;
+  const pkg = existsSync(own) ? JSON.parse(readFileSync(own, "utf8")).tasks : {};
+  const inputs = pkg[task.task]?.inputs ?? root[task.task]?.inputs ?? [];
+  return inputs.filter((i) => i.mode && i.from.includes(from)).flatMap((i) => i.globs);
+}
+
+describe("static checks run beside upstream builds, not behind them (ADR-078)", () => {
+  const task = (taskId) => {
+    const found = readAllTaskInputsSnapshot().raw.find((t) => t.taskId === taskId);
+    if (!found) throw new Error(`dry-run has no task ${taskId}`);
+    return found;
+  };
+  const staticChecks = () =>
+    readAllTaskInputsSnapshot().raw.filter(
+      (t) => ["lint", "typecheck"].includes(t.task) && t.command !== "<NONEXISTENT>"
+    );
+
+  it("lint and typecheck wait on no upstream build except rialto's", { timeout: 180_000 }, () => {
+    const offenders = staticChecks().flatMap((t) =>
+      t.dependencies
+        .filter((d) => d.endsWith("#build") && d !== RIALTO_BUILD)
+        .map((d) => `${t.taskId} -> ${d}`)
+    );
+    expect(offenders).toEqual([]);
+    for (const t of staticChecks()) expect(t.dependencies).toContain(`${t.package}#transit`);
+  });
+
+  // Lint is type-aware too (`projectService` in packages/config/eslint/base.js),
+  // so it reads the same declarations typecheck does.
+  it(
+    "every rialto consumer lints and typechecks against its built declarations",
+    {
+      timeout: 180_000,
+    },
+    () => {
+      const consumers = rialtoConsumers();
+      const checked = staticChecks().filter((t) => consumers.includes(t.package));
+      expect(checked.filter((t) => t.task === "typecheck").length).toBeGreaterThanOrEqual(7);
+      expect(checked.filter((t) => t.task === "lint").length).toBeGreaterThanOrEqual(6);
+      for (const t of checked) {
+        expect(t.dependencies, t.taskId).toContain(RIALTO_BUILD);
+        expect(deferredGlobs(t, RIALTO_BUILD), t.taskId).toContain("dist/**/*.d.ts");
+        expect(t.hash, t.taskId).toBeNull();
+      }
+      for (const kind of ["lint", "typecheck"]) {
+        expect(deferredGlobs(task(`@mbe/rialto-web#${kind}`), RIALTO_BUILD), kind).toContain(
+          "dist/manifest.json"
+        );
+        for (const service of ["agent-service", "reservations-service", "users-service"]) {
+          expect(task(`@mbe/route-contract#${kind}`).dependencies, kind).toContain(
+            `@mbe/${service}#db:generate`
+          );
+        }
+      }
+    }
+  );
+
+  it(
+    "Prisma services and size:check hash written files after the writer",
+    { timeout: 180_000 },
+    () => {
+      for (const dir of discoverPrismaServices()) {
+        const manifest = join(ROOT, "services", dir, "package.json");
+        const { name } = JSON.parse(readFileSync(manifest, "utf8"));
+        for (const kind of ["build", "lint", "typecheck"]) {
+          const t = task(`${name}#${kind}`);
+          expect(deferredGlobs(t, "db:generate"), t.taskId).toContain("src/generated/**");
+          expect(t.hash, t.taskId).toBeNull();
+        }
+      }
+      expect(deferredGlobs(task(`${RIALTO}#size:check`), "build")).toContain("dist/**");
+    }
+  );
+
+  it(
+    "an upstream source edit moves downstream keys; a rialto implementation edit does not",
+    { timeout: 300_000 },
+    () => {
+      const transitHashes = () => {
+        const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+        delete env.TURBO_TOKEN;
+        delete env.TURBO_TEAM;
+        const stdout = execFileSync(TURBO_BIN, ["run", "lint", "typecheck", "--dry-run=json"], {
+          cwd: ROOT,
+          encoding: "utf8",
+          env,
+          maxBuffer: 256 * 1024 * 1024,
+        });
+        return Object.fromEntries(JSON.parse(stdout).tasks.map((t) => [t.taskId, fingerprint(t)]));
+      };
+      const types = probeAgainstBaseline(join(ROOT, TYPES_SOURCE), transitHashes);
+      for (const id of ["@mbe/types#transit", "@mbe/api-client#transit", "@mbe/api-client#lint"]) {
+        expect(types.mutated[id], id).not.toBe(types.baseline[id]);
+      }
+      const impl = probeAgainstBaseline(join(ROOT, RIALTO_IMPL), transitHashes);
+      for (const id of [`${RIALTO}#transit`, "@mbe/hospitality#transit", "@mbe/hospitality#lint"]) {
+        expect(impl.mutated[id], id).toBe(impl.baseline[id]);
+      }
+      expect(impl.mutated[`${RIALTO}#typecheck`]).not.toBe(impl.baseline[`${RIALTO}#typecheck`]);
+    }
+  );
+
+  it("dev builds upstream packages first", () => {
+    const { tasks } = JSON.parse(readFileSync(join(ROOT, "turbo.json"), "utf8"));
+    expect(tasks.dev.dependsOn).toEqual(["^build"]);
+  });
 });

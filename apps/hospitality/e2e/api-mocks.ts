@@ -493,6 +493,19 @@ export async function mockPublicInvite(page: Page, options?: MockApiOptions): Pr
   );
 }
 
+/** Serve an open feedback request for the guest feedback route (`/feedback/:token`); call after `mockApi`. */
+export async function mockPublicFeedback(page: Page, options?: MockApiOptions): Promise<void> {
+  const clock = resolveMockClock(options);
+  await page.route(/\/public\/v1\/feedback\/[^/?]+(\?.*)?$/, (route) =>
+    jsonOk(route, {
+      venueName: "E2E Test Bistro",
+      venueSlug: "e2e-test-bistro",
+      visitDate: clock.day(-1),
+      submitted: false,
+    })
+  );
+}
+
 /** Serve a sent Big Table proposal for the guest proposal route (`/p/:token`); call after `mockApi`. */
 export async function mockPublicProposal(page: Page, options?: MockApiOptions): Promise<void> {
   const clock = resolveMockClock(options);

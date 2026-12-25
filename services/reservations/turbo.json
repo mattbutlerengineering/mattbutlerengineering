@@ -26,6 +26,39 @@
         "$TURBO_ROOT$/packages/config/vitest/*.js",
         "$TURBO_ROOT$/packages/config/vitest/*.d.ts"
       ]
+    },
+    "build": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!src/generated/**",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["src/generated/**"],
+          "from": ["db:generate"]
+        }
+      ]
+    },
+    "lint": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!src/generated/**",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["src/generated/**"],
+          "from": ["db:generate"]
+        }
+      ]
+    },
+    "typecheck": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!src/generated/**",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["src/generated/**"],
+          "from": ["db:generate"]
+        }
+      ]
     }
   }
 }

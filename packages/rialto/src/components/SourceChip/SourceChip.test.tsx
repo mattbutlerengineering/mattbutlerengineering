@@ -110,6 +110,32 @@ describe("SourceChip", () => {
     fireEvent.blur(link);
     expect(onHighlight).toHaveBeenLastCalledWith(null);
   });
+
+  it("does not warn of invalid DOM nesting when a preview opens inside a paragraph", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(
+      <p>
+        <SourceChip
+          n={1}
+          label="Reservation for Avery Chen"
+          href="/reservations/42"
+          preview={{
+            title: "Avery Chen",
+            subtitle: "Fri 7:00 PM · Party of 4",
+            details: [{ label: "Table", value: "T12" }],
+          }}
+        />
+      </p>
+    );
+    const link = screen.getByRole("link", { name: "Source 1: Reservation for Avery Chen" });
+    fireEvent.mouseEnter(link);
+    await screen.findByRole("dialog", { name: "Preview" });
+    const nestingWarnings = error.mock.calls.filter((call) =>
+      String(call[0]).includes("cannot be a descendant of")
+    );
+    expect(nestingWarnings).toEqual([]);
+    error.mockRestore();
+  });
 });
 
 describe("isSafeSourceHref", () => {

@@ -64,9 +64,12 @@ describe("ci.yml turbo caching (local + remote)", () => {
   for (const job of CACHE_JOBS) {
     const step = turboCacheStep(jobOf(job));
 
-    it(`${job} job restores/saves .turbo/cache via actions/cache`, () => {
+    // ADR-079: prepare saves the snapshot, every other job only restores it.
+    const action = job === "prepare" ? /^actions\/cache@/ : /^actions\/cache\/restore@/;
+
+    it(`${job} job mounts .turbo/cache with the role ADR-079 gives it`, () => {
       expect(step).toBeDefined();
-      expect(step.uses).toMatch(/^actions\/cache@/);
+      expect(step.uses).toMatch(action);
       expect(step.with.path).toMatch(/\.turbo\/cache/);
     });
 

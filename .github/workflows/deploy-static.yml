@@ -258,19 +258,13 @@ jobs:
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
             ${{ runner.os }}-turbo-
 
-      # `^...` is the closure WITHOUT the app, and the split is the whole
-      # safety argument. `dist/` is what the wrangler step uploads, and
-      # `@mbe/marketing#build`'s turbo inputs cover neither `index.html` nor
-      # `public/**`, which vite copies into `dist` — so a replayed app task
-      # would deploy a bundle without the commit's change, to production. The
-      # closure carries no VITE_* value, so all three jobs share one entry.
-      # `preview-deploy.yml`, `rialto-web-e2e.yml`, `e2e.yml` and
-      # `apps-visual.yml` all record the same split.
-      - name: Build the app's workspace closure
-        run: pnpm build --filter '@mbe/marketing^...'
-
+      # With complete build inputs (ADR-077) and Sentry upload decoupled from
+      # vite build, Turbo caches and replays @mbe/marketing#build directly.
+      # The repo stats collected above are hashed, so fresh stats rebuild (#13843).
+      # `VITE_*` stays on the build step; `SENTRY_*` moves to the post-build
+      # upload step so dist/ is byte-identical regardless of auth tokens.
       - name: Build marketing
-        run: pnpm --dir apps/marketing build
+        run: pnpm build --filter @mbe/marketing
         env:
           # Only marketing sets this: apps/marketing/index.html alone reads it,
           # for scripts/check-deploy-sha.mjs.
@@ -278,25 +272,25 @@ jobs:
           # Vite inlines VITE_SENTRY_DSN at build time, and packages/sentry
           # enables itself on DSN length alone, so omitting it makes
           # initSentry() early-return and ship a Sentry SDK that reports
-          # nothing — silently. The three SENTRY_* vars drive
-          # sentryVitePlugin's source-map upload (it self-disables without
-          # SENTRY_AUTH_TOKEN), so without them any report that does arrive
-          # has a minified stack trace. All four are required here just as
-          # for hospitality, but the DSN and project differ: marketing and
-          # rialto-web report to the `mattbutlerengineering` Sentry project
-          # (where scripts/sentry-heartbeat-targets.mjs expects them), while
-          # the shared VITE_SENTRY_DSN / SENTRY_PROJECT secrets belong to
-          # `hospitality`. scripts/__tests__/deploy-static-sentry-env.test.mjs
-          # pins both the presence and the per-app routing.
+          # nothing — silently. Marketing and rialto-web report to the
+          # `mattbutlerengineering` Sentry project (where
+          # scripts/sentry-heartbeat-targets.mjs expects them), while the shared
+          # VITE_SENTRY_DSN / SENTRY_PROJECT secrets belong to `hospitality`.
+          # scripts/__tests__/deploy-static-sentry-env.test.mjs pins both the
+          # presence and the per-app routing.
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN_MBE }}
+
+      - name: Upload Sentry source maps
+        run: |
+          set -euo pipefail
+          node scripts/upload-sentry-sourcemaps.mjs apps/marketing/dist
+        env:
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
           SENTRY_PROJECT: mattbutlerengineering
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
-      # Fail closed if sentryVitePlugin did not run: every chunk must carry a
-      # debug ID and no .map may remain. A tokenless or cache-replayed build
-      # otherwise deploys unsymbolicated bundles with nothing red
-      # (maintenance:static-sourcemaps-confirm).
+      # Fail closed if debug-ID injection or post-build upload/deletion did not
+      # run: every chunk must carry a debug ID and no .map may remain.
       - name: Verify Sentry source maps uploaded
         run: |
           set -euo pipefail
@@ -372,11 +366,8 @@ jobs:
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
             ${{ runner.os }}-turbo-
 
-      - name: Build the app's workspace closure
-        run: pnpm build --filter '@mbe/hospitality^...'
-
       - name: Build hospitality
-        run: pnpm --dir apps/hospitality build
+        run: pnpm build --filter @mbe/hospitality
         env:
           VITE_AUTH_AUTHORITY: ${{ secrets.VITE_AUTH_AUTHORITY || 'https://dev-ytbgmz5ls3wh4xdx.us.auth0.com' }}
           VITE_AUTH_CLIENT_ID: ${{ secrets.AUTH0_HOSPITALITY_CLIENT_ID }}
@@ -386,14 +377,18 @@ jobs:
           VITE_STRIPE_PUBLISHABLE_KEY: ${{ secrets.VITE_STRIPE_PUBLISHABLE_KEY }}
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
           VITE_APP_COMMIT: ${{ github.sha }}
+
+      - name: Upload Sentry source maps
+        run: |
+          set -euo pipefail
+          node scripts/upload-sentry-sourcemaps.mjs apps/hospitality/dist
+        env:
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
           SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
-      # Fail closed if sentryVitePlugin did not run: every chunk must carry a
-      # debug ID and no .map may remain. A tokenless or cache-replayed build
-      # otherwise deploys unsymbolicated bundles with nothing red
-      # (maintenance:static-sourcemaps-confirm).
+      # Fail closed if debug-ID injection or post-build upload/deletion did not
+      # run: every chunk must carry a debug ID and no .map may remain.
       - name: Verify Sentry source maps uploaded
         run: |
           set -euo pipefail
@@ -458,25 +453,26 @@ jobs:
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
             ${{ runner.os }}-turbo-
 
-      - name: Build the app's workspace closure
-        run: pnpm build --filter '@mbe/rialto-web^...'
-
       - name: Build rialto-web
-        run: pnpm --dir apps/rialto-web build
+        run: pnpm build --filter @mbe/rialto-web
         env:
-          # See the marketing build step above for why all four are required
-          # together and why this app reports to `mattbutlerengineering`, not
-          # `hospitality`; rialto-web had no build env at all, so its Sentry
-          # SDK shipped inert from 2026-04-02 until the shared DSN was wired.
+          # See the marketing build step above for why this app reports to
+          # `mattbutlerengineering`, not `hospitality`; rialto-web had no build
+          # env at all, so its Sentry SDK shipped inert from 2026-04-02 until
+          # the shared DSN was wired.
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN_MBE }}
+
+      - name: Upload Sentry source maps
+        run: |
+          set -euo pipefail
+          node scripts/upload-sentry-sourcemaps.mjs apps/rialto-web/dist
+        env:
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
           SENTRY_PROJECT: mattbutlerengineering
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
-      # Fail closed if sentryVitePlugin did not run: every chunk must carry a
-      # debug ID and no .map may remain. A tokenless or cache-replayed build
-      # otherwise deploys unsymbolicated bundles with nothing red
-      # (maintenance:static-sourcemaps-confirm).
+      # Fail closed if debug-ID injection or post-build upload/deletion did not
+      # run: every chunk must carry a debug ID and no .map may remain.
       - name: Verify Sentry source maps uploaded
         run: |
           set -euo pipefail

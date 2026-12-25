@@ -6,15 +6,15 @@ GitHub Actions workflows for the mattbutlerengineering monorepo. Organized by fu
 
 These run on every push or pull request and gate merges.
 
-| Workflow              | Trigger      | Purpose                                                    |
-| --------------------- | ------------ | ---------------------------------------------------------- |
-| `ci.yml`              | push, PR     | Lint, typecheck, test, build, coverage, architecture audit |
-| `deploy-static.yml`   | push to main | Deploy static sites to Cloudflare Workers                  |
-| `deploy-services.yml` | push to main | Deploy API services to DigitalOcean App Platform           |
-| `pulumi-up.yml`       | push to main | Apply infrastructure changes via Pulumi                    |
-| `release.yml`         | hourly cron  | Open the changesets version PR (no publish)                |
-| `merge-queue.yml`     | PR, schedule | Manage merge queue and conflict detection                  |
-| `post-merge.yml`      | push to main | Post-merge reconciliation (dep-graph, schema baselines)    |
+| Workflow              | Trigger                    | Purpose                                                                  |
+| --------------------- | -------------------------- | ------------------------------------------------------------------------ |
+| `ci.yml`              | push, PR                   | Lint, typecheck, test, build, coverage, architecture audit               |
+| `deploy-static.yml`   | push to main               | Deploy static sites to Cloudflare Workers                                |
+| `deploy-services.yml` | push to main               | Deploy API services to DigitalOcean App Platform                         |
+| `pulumi-up.yml`       | push to main               | Apply infrastructure changes via Pulumi                                  |
+| `release.yml`         | hourly cron                | Open the changesets version PR (no publish)                              |
+| `merge-queue.yml`     | PR, workflow_run, schedule | Consolidated merge enqueuer (has-pr, auto-merge, reviewed merge, rescue) |
+| `post-merge.yml`      | push to main               | Post-merge reconciliation (dep-graph, schema baselines)                  |
 
 ## PR Quality Gates
 
@@ -45,7 +45,6 @@ Run on cron schedules for ongoing health and compliance.
 | `audit-scout.yml`              | monthly   | Improvement opportunity scan             |
 | `audit-sweep.yml`              | weekly    | Rotating zone site audit                 |
 | `auto-qa-tune.yml`             | scheduled | Tune QA thresholds                       |
-| `automation-pr-rescue.yml`     | scheduled | Update-branch stale automation/\* PRs    |
 | `backup-verify.yml`            | scheduled | Verify database backups                  |
 | `branch-cleanup.yml`           | scheduled | Delete merged/stale branches             |
 | `changelog.yml`                | scheduled | Generate changelog                       |
@@ -74,7 +73,6 @@ Run on cron schedules for ongoing health and compliance.
 | Workflow                    | Trigger        | Purpose                                    |
 | --------------------------- | -------------- | ------------------------------------------ |
 | `auto-label.yml`            | issue events   | Auto-label new issues                      |
-| `auto-merge.yml`            | PR             | Auto-merge policy enforcement              |
 | `auto-rollback.yml`         | manual         | Rollback agent regressions                 |
 | `circuit-breaker.yml`       | manual         | Circuit breaker for runaway automation     |
 | `dependabot-auto-merge.yml` | PR             | Auto-merge Dependabot dev dependency bumps |
