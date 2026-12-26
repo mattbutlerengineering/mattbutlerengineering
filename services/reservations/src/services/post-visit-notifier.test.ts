@@ -20,6 +20,7 @@ function makeDeps(overrides: Partial<PostVisitNotifierDeps> = {}): PostVisitNoti
     sendThankYouEmail: mockSendEmail,
     updateReservationEmailStatus: mockUpdateReservationEmailStatus,
     updateGuestUnsubscribed: mockUpdateGuestUnsubscribed,
+    findGuestEmail: vi.fn().mockResolvedValue("jane@example.com"),
     ...overrides,
   };
 }
@@ -124,6 +125,26 @@ describe("createPostVisitNotifier.sendPostVisitEmail", () => {
         unsubscribeToken: expect.any(String),
       })
     );
+  });
+
+  const sentToken = () => mockSendEmail.mock.calls[0]![0].unsubscribeToken;
+
+  it("issues the unsubscribe token for the profile's own email, whatever the case", async () => {
+    const findGuestEmail = vi.fn().mockResolvedValue("Jane@Example.com");
+    await createPostVisitNotifier(makeDeps({ findGuestEmail })).sendPostVisitEmail(makeInput());
+
+    expect(findGuestEmail).toHaveBeenCalledWith("guest-1");
+    expect(verifyUnsubscribeToken(sentToken()).guestId).toBe("guest-1");
+  });
+
+  it.each([
+    ["another email", "other@example.com"],
+    ["no email", null],
+  ])("sends without a token when the profile has %s", async (_label, profileEmail) => {
+    const findGuestEmail = vi.fn().mockResolvedValue(profileEmail);
+    await createPostVisitNotifier(makeDeps({ findGuestEmail })).sendPostVisitEmail(makeInput());
+
+    expect(sentToken()).toBe("");
   });
 
   it("threads venueSlug and originHost so the thank-you email includes a one-tap Book again link", async () => {

@@ -8,6 +8,7 @@ import {
 import type { ThankYouEmailInput } from "../notifications/index.js";
 import { toVenueLocalTime } from "../notifications/venue-time.js";
 import { canContact } from "./contact-policy.js";
+import { isProfileEmail } from "./guest-profile-email.js";
 import { getUnsubscribeTokenConfig } from "../config/unsubscribe-token.js";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -99,6 +100,7 @@ export interface PostVisitNotifierDeps {
   sendThankYouEmail(input: ThankYouEmailInput): Promise<void>;
   updateReservationEmailStatus(reservationId: string, status: "SENT" | "FAILED"): Promise<void>;
   updateGuestUnsubscribed(guestId: string): Promise<void>;
+  findGuestEmail(guestId: string): Promise<string | null>;
 }
 
 export interface PostVisitEmailInput {
@@ -147,11 +149,19 @@ export function createDefaultPostVisitNotifier(notifier: ThankYouSender): PostVi
         data: { unsubscribed: true },
       });
     },
+    async findGuestEmail(guestId) {
+      const { prisma } = await import("./database.js");
+      const guest = await prisma.guest.findUnique({
+        where: { id: guestId },
+        select: { email: true },
+      });
+      return guest?.email ?? null;
+    },
   });
 }
 
 export function createPostVisitNotifier(deps: PostVisitNotifierDeps): PostVisitNotifier {
-  const { sendThankYouEmail, updateReservationEmailStatus } = deps;
+  const { sendThankYouEmail, updateReservationEmailStatus, findGuestEmail } = deps;
 
   return {
     async sendPostVisitEmail(input: PostVisitEmailInput): Promise<void> {
@@ -187,7 +197,11 @@ export function createPostVisitNotifier(deps: PostVisitNotifierDeps): PostVisitN
         return;
       }
 
-      const unsubscribeToken = guestId ? generateUnsubscribeToken(guestId) : "";
+      // The token changes the profile's preference, so it goes only to the profile's own email.
+      const unsubscribeToken =
+        guestId && isProfileEmail(await findGuestEmail(guestId), guestEmail)
+          ? generateUnsubscribeToken(guestId)
+          : "";
 
       try {
         await sendThankYouEmail({
