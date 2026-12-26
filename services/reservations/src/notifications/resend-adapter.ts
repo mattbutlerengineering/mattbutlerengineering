@@ -10,7 +10,7 @@ import type {
 } from "./port.js";
 import { buildBookingEmailContent } from "./booking-email-content.js";
 import { escapeHtml, sanitizeUrl } from "./email-content.js";
-import { buildVenueBookUrl } from "./manage-url.js";
+import { buildFeedbackUrl, buildVenueBookUrl } from "./manage-url.js";
 import {
   EmailNotConfiguredError,
   InvalidRecipientError,
@@ -309,6 +309,7 @@ export class ResendNotificationAdapter implements NotificationPort {
       originHost,
       visitDate,
       feedbackUrl,
+      feedbackToken,
       unsubscribeToken,
     } = input;
 
@@ -324,6 +325,9 @@ export class ResendNotificationAdapter implements NotificationPort {
     const feedbackSection = safeFeedbackUrl
       ? `<p><a href="${escapeHtml(safeFeedbackUrl)}">Share your feedback</a> — it helps us improve.</p>`
       : "";
+
+    const privateFeedbackUrl = buildFeedbackUrl(brand.manageBaseUrl, feedbackToken);
+    const privateFeedbackSection = `<p><a href="${escapeHtml(privateFeedbackUrl)}">Tell the team privately about your visit</a></p>`;
 
     const rawBookAgainUrl = venueSlug
       ? buildVenueBookUrl(brand.manageBaseUrl, venueSlug, "direct")
@@ -341,6 +345,7 @@ export class ResendNotificationAdapter implements NotificationPort {
   <p>We loved having you at <strong>${safeVenueName}</strong> on ${safeVisitDate}.</p>
   <p>We hope to see you again soon.</p>
   ${bookAgainSection}
+  ${privateFeedbackSection}
   ${feedbackSection}
   <hr style="margin-top:32px" />
   <p style="font-size:0.8em;color:#888">
