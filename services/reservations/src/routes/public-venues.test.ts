@@ -31,6 +31,7 @@ vi.mock("jose", () => ({
   createRemoteJWKSet: vi.fn(() => vi.fn()),
 }));
 
+import { NotificationDispatcher } from "../notifications/notification-dispatcher.js";
 import { resolveVenueId } from "../services/resolve-venue.js";
 import type { PublicVenueConfig } from "@mbe/types";
 import { PublicVenueConfigSchema } from "@mbe/types/schemas";
@@ -64,6 +65,19 @@ const mockPublicConfig: PublicVenueConfig = {
   },
   timeUpgradesEnabled: false,
 };
+
+async function buildAppWithSms(smsEnabled: boolean): Promise<FastifyInstance> {
+  const built = await buildApp({
+    logger: false,
+    services: { venueService },
+    notificationPort: new NotificationDispatcher({
+      emailAdapter: { emailEnabled: true } as never,
+      smsAdapter: smsEnabled ? ({} as never) : null,
+    }),
+  });
+  await built.ready();
+  return built;
+}
 
 describe("GET /public/v1/venues/:slug", () => {
   let app: FastifyInstance;
@@ -287,5 +301,28 @@ describe("GET /public/v1/venues/:slug", () => {
 
       expect(data.profile).toEqual({ address: PROFILE.address });
     });
+  });
+});
+
+// #14089: the booking widget needs to know whether production can text.
+describe("GET /public/v1/venues/:slug smsEnabled (#14089)", () => {
+  const apps = new Map<boolean, FastifyInstance>();
+
+  beforeAll(async () => {
+    process.env.AUTH_BYPASS_IN_TESTS = "true";
+    for (const on of [false, true]) apps.set(on, await buildAppWithSms(on));
+  });
+
+  afterAll(async () => {
+    for (const built of apps.values()) await built.close();
+    delete process.env.AUTH_BYPASS_IN_TESTS;
+  });
+
+  it.each([false, true])("reports smsEnabled=%s from the notification dispatcher", async (on) => {
+    vi.mocked(venueService.getPublicConfigBySlug).mockResolvedValueOnce(mockPublicConfig);
+    const res = await apps
+      .get(on)!
+      .inject({ method: "GET", url: "/public/v1/venues/the-oak-table" });
+    expect(res.json().data.smsEnabled).toBe(on);
   });
 });

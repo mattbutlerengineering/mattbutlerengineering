@@ -356,6 +356,8 @@ export const PublicVenueConfigSchema = z.object({
   timeUpgradesEnabled: z.boolean().optional(),
   /** False only when the venue switched confirmation emails off (#13926). Optional for older API servers. */
   confirmationEmailEnabled: z.boolean().optional(),
+  /** False when the deployment cannot send SMS (#14089). Optional for older API servers; clients treat missing as false. */
+  smsEnabled: z.boolean().optional(),
 });
 
 const DepositIntentTypeSchema = z.enum(["payment", "setup"]);

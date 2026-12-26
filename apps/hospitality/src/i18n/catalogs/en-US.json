@@ -2055,6 +2055,8 @@
       "phoneOptional": "Phone (optional)",
       "contactHint": "Provide an email or phone number so we can send your 15-minute claim link.",
       "contactRequired": "Enter an email address or phone number so we can notify you.",
+      "emailRequired": "Enter an email address so we can notify you.",
+      "emailRequiredHint": "Email required: we can’t text yet, so we’ll send your 15-minute claim link by email.",
       "invalidEmail": "Please enter a valid email address.",
       "submitting": "Saving alert...",
       "submit": "Notify me if a table opens",

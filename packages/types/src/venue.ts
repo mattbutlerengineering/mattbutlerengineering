@@ -263,6 +263,8 @@ export interface PublicVenueConfig {
   timeUpgradesEnabled?: boolean;
   /** False only when the venue switched confirmation emails off (#13926). */
   confirmationEmailEnabled?: boolean;
+  /** False when the deployment cannot send SMS (#14089). Missing means false. */
+  smsEnabled?: boolean;
 }
 
 /** Request body for `POST /public/v1/venues/:slug/deposits/payment-intent`. */

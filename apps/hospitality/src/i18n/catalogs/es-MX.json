@@ -2101,6 +2101,8 @@
       "phoneOptional": "Teléfono (opcional)",
       "contactHint": "Proporciona un correo electrónico o teléfono para enviarte tu enlace de 15 minutos.",
       "contactRequired": "Ingresa un correo electrónico o un número de teléfono para avisarte.",
+      "emailRequired": "Ingresa un correo electrónico para avisarte.",
+      "emailRequiredHint": "Correo obligatorio: aún no enviamos mensajes de texto, así que te mandaremos por correo tu enlace de 15 minutos.",
       "invalidEmail": "Ingresa un correo electrónico válido.",
       "submitting": "Guardando aviso...",
       "submit": "Avísame si se libera una mesa",
