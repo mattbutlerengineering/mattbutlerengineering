@@ -31,6 +31,7 @@ export default tseslint.config(
       "@typescript-eslint/consistent-type-imports": "error",
       "mbe-local/no-tailwind-classes": "error",
       "mbe-local/require-rfc-7807-errors": "error",
+      "mbe-local/require-exit-code-in-main-catch": "error",
       // Immutability-first convention (AGENTS.md): never mutate function arguments.
       "no-param-reassign": "error",
       // Repo convention: no console.log in production code — use the observability
