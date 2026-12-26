@@ -16,6 +16,7 @@ import {
 import { useVenue } from "../contexts/VenueContext.js";
 import { useApiClient } from "../hooks/useApiClient.js";
 import { currentServiceDate } from "../utils/current-service-date.js";
+import { describeApiError } from "../lib/describe-api-error.js";
 import { formatInstant, resolveTimeZone } from "../utils/format.js";
 import { serviceMinuteOf } from "../utils/service-day.js";
 import styles from "./CommandPalette.module.css";
@@ -155,8 +156,15 @@ export function CommandPalette({
       toast({ title: t("commandPalette.noVenue"), variant: "error" });
       return;
     }
-    const timeZone = resolveTimeZone(selectedVenue.ianaTimezone);
-    const date = todayInZone(timeZone);
+    const timeZone = resolveTimeZone(selectedVenue.ianaTimezone) ?? "UTC";
+    let date = todayInZone(timeZone);
+    try {
+      const state = await api.availability.getConfigV2(selectedVenue.id);
+      date = currentServiceDate(state.config, timeZone, new Date());
+    } catch (err) {
+      // Fall back to venue-local calendar date if config cannot be fetched.
+      console.warn("Venue config unavailable; using the calendar date", err);
+    }
     const [briefingRes, tablesRes, waitlistRes] = await Promise.allSettled([
       api.briefing.list({ venueId: selectedVenue.id, date }),
       api.tables.list({ venueId: selectedVenue.id, limit: TABLES_LIMIT, activeOnly: true }),
@@ -167,7 +175,7 @@ export function CommandPalette({
       tablesRes.status === "rejected" &&
       waitlistRes.status === "rejected"
     ) {
-      toast({ title: t("commandPalette.commandFailed"), variant: "error" });
+      toast({ title: describeApiError(briefingRes.reason, t).detail, variant: "error" });
       return;
     }
     const briefing = briefingRes.status === "fulfilled" ? briefingRes.value : [];
@@ -202,16 +210,32 @@ export function CommandPalette({
           });
           return;
         }
-        await api.tables.updateStatus(matched.table.id, "READY");
+        const tableLabel = matched.table.name ?? matched.table.tableNumber ?? tableRef;
+        if (matched.table.status === "AVAILABLE") {
+          toast({
+            title: t("commandPalette.tableCleanedStatus", { table: tableLabel }),
+            variant: "success",
+          });
+          return;
+        }
+        if (matched.table.status === "OCCUPIED") {
+          toast({
+            title: t("commandPalette.tableOccupied", { table: tableLabel }),
+            variant: "error",
+          });
+          return;
+        }
+        if (matched.table.status === "DIRTY") {
+          await api.tables.updateStatus(matched.table.id, "READY");
+        }
+        await api.tables.updateStatus(matched.table.id, "AVAILABLE");
         void queryClient.invalidateQueries();
         toast({
-          title: t("commandPalette.tableCleanedStatus", {
-            table: matched.table.name ?? matched.table.tableNumber ?? tableRef,
-          }),
+          title: t("commandPalette.tableCleanedStatus", { table: tableLabel }),
           variant: "success",
         });
-      } catch {
-        toast({ title: t("commandPalette.commandFailed"), variant: "error" });
+      } catch (err) {
+        toast({ title: describeApiError(err, t).detail, variant: "error" });
       }
     },
     [api, queryClient, selectedVenue, t, toast]
@@ -264,8 +288,8 @@ export function CommandPalette({
           title: t("commandPalette.item86Status", { item: target.item.name }),
           variant: "success",
         });
-      } catch {
-        toast({ title: t("commandPalette.commandFailed"), variant: "error" });
+      } catch (err) {
+        toast({ title: describeApiError(err, t).detail, variant: "error" });
       }
     },
     [api, queryClient, selectedVenue, t, toast]
@@ -294,12 +318,12 @@ export function CommandPalette({
       void queryClient.invalidateQueries();
       setActiveCard(null);
       toast({ title: t("commandPalette.pausedStatus", { minutes }), variant: "success" });
-    } catch {
+    } catch (err) {
       setActiveCard({
         kind: "pauseConfirm",
         minutes,
         busy: false,
-        error: t("commandPalette.commandFailed"),
+        error: describeApiError(err, t).detail,
       });
     }
   }, [activeCard, api, queryClient, selectedVenue, t, toast]);

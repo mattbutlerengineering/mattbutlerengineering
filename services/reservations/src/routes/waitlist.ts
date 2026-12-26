@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { createProblemDetails, waitlistEndpoints } from "@mbe/types";
-import type { WaitlistEntry } from "@mbe/types";
+import type { WaitlistEntry, WaitlistNotificationChannel } from "@mbe/types";
 import { requireAuth } from "@mbe/auth/fastify";
 import { registerEndpoint } from "@mbe/service-bootstrap";
 import type { OnPositionsImproved, WaitlistEntryData } from "../services/waitlist.js";
@@ -25,6 +25,12 @@ const entryVenue = {
   notFound: ENTRY_NOT_FOUND,
 } as const;
 
+function toNotificationChannel(
+  value: string | null | undefined
+): WaitlistNotificationChannel | null {
+  return value === "sms" || value === "email" ? value : null;
+}
+
 /**
  * The entry as the wire carries it: timestamps as ISO strings, which is what the
  * response serializer made of the service's `Date`s before the schema was typed.
@@ -32,6 +38,8 @@ const entryVenue = {
 function toWire(entry: WaitlistEntryData): WaitlistEntry {
   return {
     ...entry,
+    guestEmail: entry.guestEmail ?? null,
+    notifiedChannel: toNotificationChannel(entry.notifiedChannel),
     notifiedAt: entry.notifiedAt?.toISOString() ?? null,
     expiresAt: entry.expiresAt?.toISOString() ?? null,
     createdAt: entry.createdAt.toISOString(),
@@ -134,6 +142,7 @@ export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
             id: entry.id,
             guestPhone: entry.guestPhone,
             guestName: entry.guestName,
+            guestEmail: entry.guestEmail ?? null,
             venueId: entry.venueId,
           });
         } catch (err) {

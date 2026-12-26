@@ -6,6 +6,7 @@ export {
 } from "./provider-rejected-error.js";
 export type {
   BookingNotificationInput,
+  NotificationPort,
   ProviderDeliveryReceipt,
   ThankYouEmailInput,
   TimeUpgradeEmailInput,

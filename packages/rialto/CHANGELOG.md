@@ -1,5 +1,11 @@
 # @mattbutlerengineering/rialto
 
+## 4.1.3
+
+### Patch Changes
+
+- [#13767](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13767) [`93f89a9`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/93f89a91841b4d9cd7cf96432707b7b24241d242) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Fix keyboard and accessibility edge cases in Select, CommandPalette, Combobox, TiltCard, DropdownMenu, ChatPanel speech input, LoyaltyCard, and AnimatedNumber.
+
 ## 4.1.2
 
 ### Patch Changes

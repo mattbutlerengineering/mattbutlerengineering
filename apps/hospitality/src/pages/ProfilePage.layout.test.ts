@@ -56,6 +56,12 @@ describe("ProfilePage edit panel reveal", () => {
       /\bmin-(?:block-size|height)\s*:\s*0(?:px|rem|em|%)?\s*(?:;|$)/
     );
   });
+
+  // #13878: `clip`, unlike `hidden`, keeps the automatic minimum on both axes, so a
+  // long translated button label would widen the card past its panel.
+  it("resets min-inline-size to 0 so translated content cannot widen the panel", () => {
+    expect(childRule!.body).toMatch(/\bmin-(?:inline-size|width)\s*:\s*0\s*(?:;|$)/);
+  });
 });
 
 describe("collapsing 0fr grid panels across apps/hospitality/src", () => {
@@ -100,6 +106,14 @@ describe("collapsing 0fr grid panels across apps/hospitality/src", () => {
           if (!/\bmin-(?:block-size|height)\s*:\s*0(?:px|rem|em|%)?\s*(?:;|$)/.test(rule.body)) {
             violations.push(
               `${relative(SRC_DIR, file)}: ${trimmed} must set min-block-size: 0 or min-height: 0`
+            );
+          }
+          // #13878: `clip` keeps the automatic minimum on both axes, not just the
+          // block axis, so a collapsing panel also needs its inline-axis minimum
+          // reset or translated content can widen it past the panel.
+          if (!/\bmin-(?:inline-size|width)\s*:\s*0(?:px|rem|em|%)?\s*(?:;|$)/.test(rule.body)) {
+            violations.push(
+              `${relative(SRC_DIR, file)}: ${trimmed} must set min-inline-size: 0 or min-width: 0`
             );
           }
         }

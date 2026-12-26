@@ -643,7 +643,8 @@
       "chat": "Chat",
       "menus": "Menus",
       "availability": "Availability",
-      "events": "Events"
+      "events": "Events",
+      "activity": "Activity"
     }
   },
   "layout": {
@@ -674,7 +675,8 @@
       "hours": "Availability",
       "menus": "Menus",
       "availability": "Availability",
-      "chat": "Chat"
+      "chat": "Chat",
+      "activity": "Activity"
     },
     "venuesNotLoaded": "Venues not loaded.",
     "floorPlansNotLoaded": "Floor plans not loaded.",
@@ -1039,7 +1041,8 @@
       "walkIn": "Walk-in",
       "floorPlan": "View Floor Plan",
       "guestLookup": "Guest Lookup",
-      "bookingWidget": "Booking Widget"
+      "bookingWidget": "Booking Widget",
+      "activityLog": "View activity log"
     },
     "stats": {
       "reservations": "Today's Reservations",
@@ -1125,6 +1128,13 @@
       "title": "Deposit Exposure",
       "atRisk": "Deposits at risk",
       "noShowExposure": "No-show exposure"
+    },
+    "channels": {
+      "title": "Today’s bookings by channel",
+      "empty": "No bookings for today yet.",
+      "noFee": "Direct and assistant bookings carry no marketplace fee.",
+      "unspecified": "Not recorded",
+      "loadFailed": "Couldn’t load booking channels"
     }
   },
   "inviteRsvpChip": {
@@ -1748,6 +1758,10 @@
       "phonePlaceholder": "(555) 123-4567",
       "phoneRequired": "Guest phone is required.",
       "phoneInvalid": "Enter a valid phone number.",
+      "guestEmail": "Email (optional)",
+      "emailPlaceholder": "guest@example.com",
+      "emailHint": "Only used to let them know when their table is ready.",
+      "emailInvalid": "Enter a valid email address.",
       "partySize": "Party Size",
       "partySizeOther": "Other party size",
       "submit": "Add to Waitlist",
@@ -1760,6 +1774,7 @@
       "wait": "~{{minutes}} min",
       "waitUnavailable": "Estimate unavailable",
       "notified": "Notified",
+      "emailed": "Emailed",
       "table": "Table",
       "tableOption": "{{name}} (seats {{capacity}})",
       "noTables": "No tables available",
@@ -1779,6 +1794,7 @@
     "announce": {
       "added": "Added {{name}}, party of {{size}}, to the waitlist.",
       "notified": "Notified {{name}}.",
+      "notifiedEmail": "Emailed {{name}} that a table is ready. Email may take a moment.",
       "removed": "Removed {{name}} from the waitlist.",
       "seated": "Seated {{name}} at {{table}}.",
       "viewOnTimeline": "View on Timeline"
@@ -1938,6 +1954,8 @@
       "emailPlaceholder": "john@example.com",
       "phone": "Phone",
       "phonePlaceholder": "(555) 123-4567",
+      "emailRequired": "This venue needs an email address to book.",
+      "phoneRequired": "This venue needs a phone number to book.",
       "contactHint": "Please provide either email or phone for confirmation.",
       "emailInvalid": "Enter a full email address, like name@example.com.",
       "phoneInvalid": "Enter a phone number with at least 7 digits.",
@@ -1981,6 +1999,8 @@
       "depositNotice": "Your card has been authorized for {{amount}}. The hold will be released or captured based on your cancellation timeline.",
       "cancellationPolicy": "Cancellation Policy",
       "contactLine": "No confirmation email or text is sent for this booking, so save these details. The venue has {{contact}} on your reservation.",
+      "emailSentLine": "We're emailing a confirmation to {{contact}}.",
+      "savedContactLine": "Save these details. The venue has {{contact}} on your reservation.",
       "cancel": "Cancel Reservation",
       "manage": "Manage Reservation",
       "another": "Make Another Reservation",
@@ -2094,6 +2114,10 @@
       "phone": "Phone",
       "phonePlaceholder": "+1 (555) 123-4567",
       "phoneHint": "Required for SMS notifications when your table is ready.",
+      "emailOptional": "Email (optional)",
+      "emailPlaceholder": "you@example.com",
+      "emailHint": "Only used to let you know when your table is ready.",
+      "invalidEmail": "Please enter a valid email address.",
       "invalidPhone": "Please enter a valid phone number.",
       "nameRequired": "Enter your name so the venue knows who to expect.",
       "phoneRequired": "Enter a phone number so we can text you when your table is ready.",
@@ -2104,7 +2128,7 @@
       "estimatedWait": "Estimated wait",
       "estimateUnavailable": "Estimate unavailable",
       "waitMinutes": "{{minutes}} min",
-      "smsNote": "We'll send you an SMS when your table is ready. Please keep your phone nearby.",
+      "smsNote": "Keep this page open for live updates. We'll also notify you by text or email when provided.",
       "reserveInstead": "Make a Reservation Instead",
       "outcomes": {
         "notifiedHeading": "Your table is ready",
@@ -2136,11 +2160,28 @@
     "loading": "Loading venue...",
     "tagline": "Reserve your table online",
     "poweredBy": "Powered by {{brand}}",
+    "checkout": {
+      "documentTitle": "Complete deposit — Hospitality",
+      "venueDocumentTitle": "Complete deposit — {{venue}}",
+      "heading": "Complete your deposit to confirm this table",
+      "summaryTitle": "Held reservation",
+      "invalidLinkHeading": "Checkout link not valid",
+      "invalidLinkDescription": "This link has expired or does not match this booking. Ask for a new link.",
+      "missingLinkHeading": "Checkout link incomplete",
+      "missingLinkDescription": "This checkout link is missing your hold or session details. Return to the booking page to start a new reservation.",
+      "expiredHeading": "Reservation hold expired",
+      "expiredDescription": "We could no longer find an active hold for this link. Choose a new time on the booking page to reserve.",
+      "unavailableHeading": "Online deposit unavailable",
+      "unavailableDescription": "Online deposit checkout is unavailable right now. Return to the booking page or contact the venue directly.",
+      "unavailableCall": "Online deposit checkout is unavailable right now. Please call {{phone}} to confirm your table.",
+      "backToBooking": "Return to booking page"
+    },
     "floorPlanHeading": "Floor plan",
     "floorPlanLabel": "The room layout",
     "floorPlanSummary_one": "{{count}} table in the room",
     "floorPlanSummary_other": "{{count}} tables in the room",
     "venue": {
+      "beforeYouGo": "Before you go",
       "hours": "Hours",
       "todayHours": "Today · {{hours}}",
       "showAllHours": "All hours",
@@ -2187,6 +2228,7 @@
     "loading": "Loading menu...",
     "soldOut": "Sold out",
     "viewMenu": "View menu",
+    "bookTable": "Book a table",
     "menusHeading": "Menus"
   },
   "manageReservation": {
@@ -2755,6 +2797,7 @@
       "update_guest": "Update a guest",
       "add_guest_note": "Add a staff note",
       "send_win_back": "Invite a guest back",
+      "send_recovery_reply": "Record a recovery reply",
       "add_to_waitlist": "Add to the waitlist",
       "notify_waitlist_party": "Tell a party their table is ready",
       "seat_waitlist_party": "Seat a waiting party",
@@ -2832,7 +2875,10 @@
         "type": "Type",
         "cuisines": "Cuisines",
         "website": "Website",
-        "party": "Party"
+        "party": "Party",
+        "recoveryCaseId": "Recovery case",
+        "replyText": "Reply",
+        "refundDeposit": "Release held deposit"
       },
       "yesNo": {
         "yes": "Yes",
@@ -3762,7 +3808,8 @@
         "reverted": "Undone: {{summary}}",
         "regularWeekChanged": "Changed regular hours from {{from}}: {{days}}"
       },
-      "preFoldReadOnly": "Before hours fold — read-only"
+      "preFoldReadOnly": "Before hours fold — read-only",
+      "viewAllActivity": "View all venue activity"
     },
     "editor": {
       "edit": "Edit {{name}}",
@@ -5240,6 +5287,54 @@
       "action": "Open Timeline"
     }
   },
+  "recovery": {
+    "title": "Recovery Desk",
+    "listLabel": "Recovery cases",
+    "loadError": "Couldn't load recovery cases.",
+    "rating": "{{rating}} of 5",
+    "waitDelta": "{{minutes}} min late",
+    "status": {
+      "OPEN": "Open",
+      "DRAFTED": "Drafted",
+      "RESOLVED": "Resolved",
+      "DISMISSED": "Dismissed"
+    },
+    "filter": {
+      "all": "All",
+      "open": "Open",
+      "drafted": "Drafted"
+    },
+    "empty": {
+      "heading": "No cases need recovery",
+      "description": "Low guest ratings and flagged nights land here for you to follow up.",
+      "filtered": "No cases match this filter."
+    },
+    "draft": {
+      "opening": "Thank you for telling us about your visit, and we are sorry it fell short.",
+      "late": "We seated you {{minutes}} minutes after your reservation time, and that is not the welcome we want for you.",
+      "closing": "We would be glad to make it right on your next visit."
+    },
+    "drawer": {
+      "title": "Recovery case",
+      "feedback": "Guest feedback",
+      "reservationEvents": "Reservation events",
+      "tableEvents": "Table events",
+      "tableChange": "{{from}} to {{to}}",
+      "waitlist": "Waitlist",
+      "waitlistEntry": "Party of {{size}}, {{status}}",
+      "deposit": "Deposit",
+      "depositState": "{{amount}} deposit, {{status}}",
+      "savedReply": "Saved reply",
+      "draftReply": "Draft reply",
+      "resolve": "Mark resolved",
+      "dismiss": "Dismiss",
+      "back": "Back",
+      "confirmDraft": "Confirm draft",
+      "replyPreview": "Reply preview",
+      "replyHint": "Edit the wording. Nothing is saved until you confirm.",
+      "updateError": "Couldn't update this case."
+    }
+  },
   "night": {
     "title": "The night in numbers",
     "description": "How service went, on one screen",
@@ -5254,6 +5349,10 @@
     "tableTurns": "Table turns",
     "noShows": "No-shows",
     "turnedAway": "Turned away",
+    "satisfaction": {
+      "averageRating": "Average guest rating",
+      "openCases": "Open recovery cases"
+    },
     "attribution": {
       "title": "Booking channels & direct revenue",
       "directCovers": "Direct covers",
@@ -5405,6 +5504,15 @@
       "label": "Enable Guest Concierge",
       "hint": "Read-only slots, menu, and public FAQs.",
       "saved": "Saved."
+    },
+    "guestEmails": {
+      "title": "Guest emails",
+      "description": "Choose which automatic emails guests receive for their reservations. Both are on by default. Cancellations, modifications, closures, and SMS reminders are not affected.",
+      "confirmationLabel": "Send confirmation emails",
+      "confirmationHint": "Emails a confirmation with a calendar invite when a guest books online, rebooks, or changes their reservation time.",
+      "reminderLabel": "Send reminder emails",
+      "reminderHint": "Bookings made in your booking widget or by staff don't get reminders yet. A guest who changes their booking time can get them 24 hours and 2 hours before. Reminders need an email address, so phone-only guests get none. This switch affects email only, not text reminders.",
+      "saved": "Guest email settings saved."
     },
     "venueGroup": {
       "title": "Venue group",
@@ -5577,6 +5685,20 @@
         "guest_public": "Guest-visible",
         "staff_only": "Staff-only"
       }
+    },
+    "remedyPolicy": {
+      "title": "Remedy Policy",
+      "lateSeatingThresholdLabel": "Late-seating threshold (minutes)",
+      "lateSeatingThresholdHint": "How late a party must be seated before the late-seating remedy applies.",
+      "lateSeatingRemedyLabel": "Late-seating remedy",
+      "depositDisputeRemedyLabel": "Deposit-dispute remedy",
+      "generalRemedyLabel": "General remedy",
+      "remedyHint": "Up to {{max}} characters; leave empty to skip.",
+      "toneGuidelinesLabel": "Tone guidelines",
+      "toneGuidelinesHint": "Up to {{max}} characters; leave empty to skip.",
+      "save": "Save remedy policy",
+      "saving": "Saving…",
+      "saved": "Remedy policy saved."
     },
     "autonomy": {
       "title": "Assistant autonomy",
@@ -6396,6 +6518,8 @@
     }
   },
   "alertTitle": {
+    "nudgeUpdateFailed": "Couldn't update the nudge",
+    "handoffUpdateFailed": "Couldn't update the handoff",
     "saveFailed": "Couldn't save",
     "tokenCopyFailed": "Couldn't copy the token",
     "tokenUpdateFailed": "Couldn't update the token",
@@ -6489,15 +6613,19 @@
       "alreadyTexted": "Already texted",
       "gone": "{{name}} is no longer waiting.",
       "failed": "{{name}} was not texted. {{detail}}",
-      "smsNotConfigured": "Text messaging is not set up right now. Let them know in person.",
-      "smsDeliveryFailed": "The text message could not be sent.",
+      "smsNotConfigured": "Not delivered — call the guest. Messaging is not set up right now.",
+      "smsDeliveryFailed": "Not delivered — call the guest. The message could not be sent.",
       "texted": "Texted",
       "textedAt": "Texted at {{time}}",
+      "emailed": "Emailed",
+      "emailedAt": "Emailed at {{time}}",
+      "emailDelayHint": "Email may take a moment",
       "countdown": "{{time}} left to claim",
       "minutesLeft_one": "{{count}} minute left to claim",
       "minutesLeft_other": "{{count}} minutes left to claim",
       "announce": {
         "sent": "Texted {{name}} that a table is ready.",
+        "sentEmail": "Emailed {{name}} that a table is ready. Email may take a moment.",
         "alreadyTexted": "{{name}} was already texted.",
         "gone": "{{name}} is no longer waiting.",
         "failed": "{{name}} was not texted. Try again."
@@ -6584,6 +6712,7 @@
     "cancel": "Cancel",
     "pausedStatus": "Online booking paused for {{minutes}} min.",
     "tableCleanedStatus": "Table {{table}} marked ready.",
+    "tableOccupied": "Table {{table}} is occupied. When the party leaves, open it on Host stand, choose Mark dirty, then run this again.",
     "tableNotFound": "Table {{table}} wasn't found. Check Floor plans or type its exact name or number.",
     "tableAmbiguous": "More than one table matches {{table}}. Type its exact name or number, or check Floor plans.",
     "item86Status": "Marked {{item}} sold out.",
@@ -6918,6 +7047,58 @@
       "timelineAria": "Timeline — {{name}}",
       "briefing": "Briefing",
       "briefingAria": "Briefing — {{name}}"
+    }
+  },
+  "activity": {
+    "title": "Activity",
+    "description": "Operational timeline for {{scope}}",
+    "live": {
+      "connected": "Live",
+      "reconnecting": "Reconnecting"
+    },
+    "presets": {
+      "label": "Time range",
+      "tonight": "Tonight",
+      "7d": "Last 7 days",
+      "30d": "Last 30 days",
+      "all": "All time"
+    },
+    "categories": {
+      "label": "Event category",
+      "all": "All",
+      "reservation": "Reservations",
+      "table": "Tables",
+      "availability": "Availability"
+    },
+    "filters": {
+      "venueLabel": "Venue",
+      "allVenues": "All venues in group",
+      "actorLabel": "Actor",
+      "allActors": "All actors",
+      "fromLabel": "From",
+      "toLabel": "To",
+      "searchLabel": "Search",
+      "searchPlaceholder": "Search summary, table, or actor"
+    },
+    "actors": {
+      "staff": "Staff",
+      "guest": "Guest",
+      "agent": "AI Agent",
+      "system": "System"
+    },
+    "days": {
+      "today": "Today",
+      "yesterday": "Yesterday"
+    },
+    "viaAgent": "via AI agent",
+    "byActor": "By {{actor}}",
+    "loadOlder": "Load older activity",
+    "loadFailed": "Activity timeline could not be loaded.",
+    "empty": {
+      "tonightHeading": "No activity tonight yet",
+      "tonightDescription": "New reservations, table updates, and availability changes will appear here as they happen.",
+      "filteredHeading": "No matching activity",
+      "filteredDescription": "Try expanding the date range or clearing your filters."
     }
   }
 }

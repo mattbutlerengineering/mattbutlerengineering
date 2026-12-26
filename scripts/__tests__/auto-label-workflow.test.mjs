@@ -100,16 +100,20 @@ describe("auto-label.yml negated-closing-refs job (#9773)", () => {
 describe("auto-label.yml audit rule respects claimed issues (#9895)", () => {
   const script = /node - <<'NODE'\n([\s\S]*?)\n\s*NODE\n/.exec(WORKFLOW)?.[1] ?? "";
 
-  function computeLabels(title, existing) {
+  function computeLabels(title, existing, body = "") {
     const dir = mkdtempSync(join(tmpdir(), "auto-label-"));
     const out = join(dir, "out");
     writeFileSync(out, "");
+    // The step fetches the issue to a file and the script reads the body from
+    // there, so the harness hands it a file too rather than an env var.
+    const issueJson = join(dir, "issue.json");
+    writeFileSync(issueJson, JSON.stringify({ body }));
     execFileSync(process.execPath, ["-"], {
       input: script,
       env: {
         ...process.env,
         ISSUE_TITLE: title,
-        ISSUE_BODY: "",
+        ISSUE_JSON: issueJson,
         ISSUE_LABELS: JSON.stringify(existing),
         GITHUB_OUTPUT: out,
       },
@@ -146,5 +150,54 @@ describe("auto-label.yml audit rule respects claimed issues (#9895)", () => {
     expect(WORKFLOW).toMatch(
       /ISSUE_LABELS:\s*\$\{\{\s*toJSON\(github\.event\.issue\.labels\.\*\.name\)\s*\}\}/
     );
+  });
+
+  /**
+   * Linux caps a single environment string at MAX_ARG_STRLEN (32 pages =
+   * 131072 bytes). `ISSUE_BODY: ${{ github.event.issue.body }}` put the whole
+   * body in the job environment, so once an issue body passed that size
+   * `execve` of the step's own `/usr/bin/bash` failed with E2BIG before any
+   * step code ran:
+   *
+   *   An error occurred trying to start process '/usr/bin/bash' with working
+   *   directory '/home/runner/work/...'. Argument list too long
+   *
+   * The cap counts the NUL, so with `ISSUE_BODY=` at 11 bytes a 131060-byte
+   * body was the largest that still exec'd and 131061 was the first to fail
+   * (bisected). #10180's body measured 152146 characters = 153857 UTF-8 bytes
+   * (912 non-ASCII); the cap is in BYTES and `jq length` counts codepoints, so
+   * measure a body with `utf8bytelength`. Once that ledger passed the cap,
+   * every edit of it that reached a runner before this fix red-lined the
+   * `label` job and applied no label at all (earlier edits, while it was still
+   * under the cap, went green: run 49587236481 on 2026-12-15 is one) —
+   * 9 of 2026-12-25's `issues`-event `auto-label` runs died this way. A file
+   * has no such cap, so the step fetches the issue and the script reads the
+   * body from there.
+   */
+  it("does not pass the issue body through the step environment", () => {
+    // Match the expression, not one env name: the body is just as fatal under
+    // any other name, and `ISSUE_BODY:` alone would miss it. Do not anchor the
+    // closing braces either — `${{ github.event.issue.body || '' }}` and
+    // `${{ toJSON(github.event.issue.body) }}` are the same E2BIG, and so is
+    // any `body_html`/`body_text` sibling, so do not word-anchor the field.
+    expect(WORKFLOW).not.toMatch(/\$\{\{[^}]*github\.event\.issue\.body/);
+  });
+
+  it("survives an issue opened with no description", () => {
+    // `gh api` returns `{"body": null}` for an issue with no description, so
+    // the script sees null where the old env form saw "". It must not throw,
+    // and title routing must still work.
+    expect(computeLabels("feat(x): y", [], null)).toContain("feature");
+  });
+
+  it("reads the issue body from a file the step fetched", () => {
+    expect(WORKFLOW).toMatch(/gh api "repos\/\$GH_REPO\/issues\/\$ISSUE_NUMBER" > "\$ISSUE_JSON"/);
+    expect(script).toMatch(/readFileSync\(process\.env\.ISSUE_JSON/);
+  });
+
+  it("still routes a body keyword when the body is larger than MAX_ARG_STRLEN", () => {
+    const body = `${"filler ".repeat(25_000)}\naffects packages/rialto\n`;
+    expect(body.length).toBeGreaterThan(131_072);
+    expect(computeLabels("chore: big ledger", [], body)).toContain("area:rialto");
   });
 });

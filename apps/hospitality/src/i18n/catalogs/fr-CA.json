@@ -652,7 +652,8 @@
       "chat": "Clavardage",
       "menus": "Menus",
       "availability": "Disponibilité",
-      "events": "Événements"
+      "events": "Événements",
+      "activity": "Activité"
     }
   },
   "layout": {
@@ -683,7 +684,8 @@
       "hours": "Disponibilité",
       "menus": "Menus",
       "availability": "Disponibilité",
-      "chat": "Clavardage"
+      "chat": "Clavardage",
+      "activity": "Activité"
     },
     "venuesNotLoaded": "Les établissements n'ont pas été chargés.",
     "floorPlansNotLoaded": "Les plans de salle n'ont pas été chargés.",
@@ -1063,7 +1065,8 @@
       "walkIn": "Sans réservation",
       "floorPlan": "Voir le plan de salle",
       "guestLookup": "Chercher un client",
-      "bookingWidget": "Widget de réservation"
+      "bookingWidget": "Widget de réservation",
+      "activityLog": "Voir le journal d’activité"
     },
     "stats": {
       "reservations": "Réservations du jour",
@@ -1155,6 +1158,13 @@
       "title": "Exposition aux dépôts",
       "atRisk": "Dépôts à risque",
       "noShowExposure": "Exposition aux absences"
+    },
+    "channels": {
+      "title": "Réservations d’aujourd’hui par canal",
+      "empty": "Aucune réservation pour aujourd’hui.",
+      "noFee": "Les réservations directes et par assistant ne comportent aucuns frais de plateforme.",
+      "unspecified": "Non précisé",
+      "loadFailed": "Impossible de charger les canaux de réservation"
     }
   },
   "inviteRsvpChip": {
@@ -1789,6 +1799,10 @@
       "phonePlaceholder": "514 123-4567",
       "phoneRequired": "Le téléphone du client est obligatoire.",
       "phoneInvalid": "Saisissez un numéro de téléphone valide.",
+      "guestEmail": "Courriel (facultatif)",
+      "emailPlaceholder": "client@exemple.com",
+      "emailHint": "Utilisé uniquement pour aviser le client quand sa table est prête.",
+      "emailInvalid": "Saisissez une adresse courriel valide.",
       "partySize": "Convives",
       "partySizeOther": "Autre taille de groupe",
       "submit": "Ajouter à la liste d’attente",
@@ -1801,6 +1815,7 @@
       "wait": "~{{minutes}} min",
       "waitUnavailable": "Estimation non disponible",
       "notified": "Avisé",
+      "emailed": "Courriel envoyé",
       "table": "Table",
       "tableOption": "{{name}} ({{capacity}} places)",
       "noTables": "Aucune table disponible",
@@ -1820,6 +1835,7 @@
     "announce": {
       "added": "{{name}}, groupe de {{size}}, a été ajouté à la liste d’attente.",
       "notified": "{{name}} a été avisé.",
+      "notifiedEmail": "Un courriel a été envoyé à {{name}} pour dire que sa table est prête. La livraison peut prendre un instant.",
       "removed": "{{name}} a été retiré de la liste d’attente.",
       "seated": "{{name}} a été installé à {{table}}.",
       "viewOnTimeline": "Voir dans la chronologie"
@@ -1981,6 +1997,8 @@
       "emailPlaceholder": "jean@exemple.com",
       "phone": "Téléphone",
       "phonePlaceholder": "514 123-4567",
+      "emailRequired": "Cet établissement exige une adresse courriel pour réserver.",
+      "phoneRequired": "Cet établissement exige un numéro de téléphone pour réserver.",
       "contactHint": "Veuillez fournir un courriel ou un numéro de téléphone pour la confirmation.",
       "emailInvalid": "Entrez une adresse courriel complète, comme nom@exemple.com.",
       "phoneInvalid": "Entrez un numéro de téléphone d'au moins 7 chiffres.",
@@ -2026,6 +2044,8 @@
       "depositNotice": "Votre carte a été autorisée pour {{amount}}. La retenue sera libérée ou prélevée selon le délai d’annulation.",
       "cancellationPolicy": "Politique d’annulation",
       "contactLine": "Aucun courriel ni texto de confirmation n’est envoyé pour cette réservation, alors conservez ces détails. L’établissement a {{contact}} à votre réservation.",
+      "emailSentLine": "Nous envoyons une confirmation par courriel à {{contact}}.",
+      "savedContactLine": "Conservez ces détails. L’établissement a {{contact}} à votre réservation.",
       "cancel": "Annuler la réservation",
       "manage": "Gérer la réservation",
       "another": "Faire une autre réservation",
@@ -2141,6 +2161,10 @@
       "phone": "Téléphone",
       "phonePlaceholder": "514 123-4567",
       "phoneHint": "Requis pour vous aviser par texto quand votre table est prête.",
+      "emailOptional": "Courriel (facultatif)",
+      "emailPlaceholder": "vous@exemple.com",
+      "emailHint": "Utilisé uniquement pour vous aviser quand votre table est prête.",
+      "invalidEmail": "Veuillez entrer une adresse courriel valide.",
       "invalidPhone": "Veuillez entrer un numéro de téléphone valide.",
       "nameRequired": "Entrez votre nom pour que le restaurant sache qui attendre.",
       "phoneRequired": "Entrez un numéro de téléphone pour que nous vous texto quand votre table sera prête.",
@@ -2151,7 +2175,7 @@
       "estimatedWait": "Attente estimée",
       "estimateUnavailable": "Estimation non disponible",
       "waitMinutes": "{{minutes}} min",
-      "smsNote": "Nous vous enverrons un texto quand votre table sera prête. Gardez votre téléphone à portée de main.",
+      "smsNote": "Gardez cette page ouverte pour suivre votre place en direct. Nous vous aviserons aussi par texto ou courriel si vous en fournissez un.",
       "reserveInstead": "Plutôt faire une réservation",
       "outcomes": {
         "notifiedHeading": "Votre table est prête",
@@ -2183,12 +2207,29 @@
     "loading": "Chargement de l’établissement...",
     "tagline": "Réservez votre table en ligne",
     "poweredBy": "Propulsé par {{brand}}",
+    "checkout": {
+      "documentTitle": "Compléter le dépôt — Hospitality",
+      "venueDocumentTitle": "Compléter le dépôt — {{venue}}",
+      "heading": "Complétez votre dépôt pour confirmer cette table",
+      "summaryTitle": "Réservation retenue",
+      "invalidLinkHeading": "Lien de paiement non valide",
+      "invalidLinkDescription": "Ce lien est expiré ou ne correspond pas à cette réservation. Demandez un nouveau lien.",
+      "missingLinkHeading": "Lien de paiement incomplet",
+      "missingLinkDescription": "Il manque les détails de votre réservation retenue ou de votre session dans ce lien. Retournez à la page de réservation pour recommencer.",
+      "expiredHeading": "La réservation retenue a expiré",
+      "expiredDescription": "Nous ne trouvons plus de réservation retenue active pour ce lien. Choisissez une nouvelle heure sur la page de réservation.",
+      "unavailableHeading": "Dépôt en ligne indisponible",
+      "unavailableDescription": "Le paiement du dépôt en ligne est indisponible pour le moment. Retournez à la page de réservation ou contactez l’établissement.",
+      "unavailableCall": "Le paiement du dépôt en ligne est indisponible pour le moment. Appelez le {{phone}} pour confirmer votre table.",
+      "backToBooking": "Retour à la page de réservation"
+    },
     "floorPlanHeading": "Plan de salle",
     "floorPlanLabel": "Disposition de la salle",
     "floorPlanSummary_one": "{{count}} table dans la salle",
     "floorPlanSummary_many": "{{count}} tables dans la salle",
     "floorPlanSummary_other": "{{count}} tables dans la salle",
     "venue": {
+      "beforeYouGo": "Avant de venir",
       "hours": "Horaires",
       "todayHours": "Aujourd’hui · {{hours}}",
       "showAllHours": "Tous les horaires",
@@ -2235,6 +2276,7 @@
     "loading": "Chargement du menu...",
     "soldOut": "Épuisé",
     "viewMenu": "Voir le menu",
+    "bookTable": "Réserver une table",
     "menusHeading": "Menus"
   },
   "manageReservation": {
@@ -2807,6 +2849,7 @@
       "update_guest": "Modifier un client",
       "add_guest_note": "Ajouter une note du personnel",
       "send_win_back": "Inviter un client à revenir",
+      "send_recovery_reply": "Enregistrer une réponse de récupération",
       "add_to_waitlist": "Ajouter à la liste d'attente",
       "notify_waitlist_party": "Avertir un groupe que sa table est prête",
       "seat_waitlist_party": "Placer un groupe en attente",
@@ -2884,7 +2927,10 @@
         "type": "Type",
         "cuisines": "Cuisines",
         "website": "Site web",
-        "party": "Groupe"
+        "party": "Groupe",
+        "recoveryCaseId": "Dossier de récupération",
+        "replyText": "Réponse",
+        "refundDeposit": "Libérer le dépôt retenu"
       },
       "yesNo": {
         "yes": "Oui",
@@ -3847,7 +3893,8 @@
         "reverted": "Annulé : {{summary}}",
         "regularWeekChanged": "Heures habituelles modifiées dès le {{from}} : {{days}}"
       },
-      "preFoldReadOnly": "Avant la fusion des horaires — lecture seule"
+      "preFoldReadOnly": "Avant la fusion des horaires — lecture seule",
+      "viewAllActivity": "Voir toute l’activité de l’établissement"
     },
     "editor": {
       "edit": "Modifier {{name}}",
@@ -5371,6 +5418,54 @@
       "action": "Ouvrir la Chronologie"
     }
   },
+  "recovery": {
+    "title": "Bureau de récupération",
+    "listLabel": "Dossiers de récupération",
+    "loadError": "Impossible de charger les dossiers de récupération.",
+    "rating": "{{rating}} sur 5",
+    "waitDelta": "{{minutes}} min de retard",
+    "status": {
+      "OPEN": "Ouvert",
+      "DRAFTED": "Brouillon prêt",
+      "RESOLVED": "Résolu",
+      "DISMISSED": "Écarté"
+    },
+    "filter": {
+      "all": "Tous",
+      "open": "Ouverts",
+      "drafted": "Brouillons"
+    },
+    "empty": {
+      "heading": "Aucun dossier à récupérer",
+      "description": "Les mauvaises notes et les soirées signalées arrivent ici pour que vous en fassiez le suivi.",
+      "filtered": "Aucun dossier ne correspond à ce filtre."
+    },
+    "draft": {
+      "opening": "Merci de nous avoir parlé de votre visite; nous sommes désolés qu'elle n'ait pas été à la hauteur.",
+      "late": "Nous vous avons installé {{minutes}} minutes après l'heure de votre réservation, et ce n'est pas l'accueil que nous voulons vous offrir.",
+      "closing": "Nous serions ravis de nous reprendre lors de votre prochaine visite."
+    },
+    "drawer": {
+      "title": "Dossier de récupération",
+      "feedback": "Commentaires du client",
+      "reservationEvents": "Événements de la réservation",
+      "tableEvents": "Événements de la table",
+      "tableChange": "{{from}} à {{to}}",
+      "waitlist": "Liste d'attente",
+      "waitlistEntry": "Groupe de {{size}}, {{status}}",
+      "deposit": "Dépôt",
+      "depositState": "Dépôt de {{amount}}, {{status}}",
+      "savedReply": "Réponse enregistrée",
+      "draftReply": "Rédiger une réponse",
+      "resolve": "Marquer comme résolu",
+      "dismiss": "Écarter",
+      "back": "Retour",
+      "confirmDraft": "Confirmer le brouillon",
+      "replyPreview": "Aperçu de la réponse",
+      "replyHint": "Modifiez le texte. Rien n'est enregistré avant votre confirmation.",
+      "updateError": "Impossible de mettre à jour ce dossier."
+    }
+  },
   "night": {
     "title": "La soirée en chiffres",
     "description": "Le déroulement du service, sur un seul écran",
@@ -5385,6 +5480,10 @@
     "tableTurns": "Rotations de table",
     "noShows": "Absences",
     "turnedAway": "Clients refusés",
+    "satisfaction": {
+      "averageRating": "Note moyenne des clients",
+      "openCases": "Dossiers de récupération ouverts"
+    },
     "attribution": {
       "title": "Canaux de réservation et revenus directs",
       "directCovers": "Couverts directs",
@@ -5537,6 +5636,15 @@
       "label": "Activer le concierge",
       "hint": "Créneaux, menu et infos publiques en lecture seule.",
       "saved": "Enregistré."
+    },
+    "guestEmails": {
+      "title": "Courriels aux clients",
+      "description": "Choisissez quels courriels automatiques les clients reçoivent pour leurs réservations. Les deux sont activés par défaut. Les annulations, modifications, fermetures et rappels par SMS ne sont pas touchés.",
+      "confirmationLabel": "Envoyer les courriels de confirmation",
+      "confirmationHint": "Envoie une confirmation avec une invitation de calendrier lorsqu'un client réserve en ligne, réserve de nouveau ou change l'heure de sa réservation.",
+      "reminderLabel": "Envoyer les courriels de rappel",
+      "reminderHint": "Les réservations faites dans votre module de réservation ou par le personnel ne reçoivent pas encore de rappels. Un client qui change l’heure de sa réservation peut en recevoir 24 heures et 2 heures avant. Les rappels exigent une adresse courriel : les clients avec seulement un téléphone n’en reçoivent aucun. Cet interrupteur ne touche que les courriels, pas les rappels par SMS.",
+      "saved": "Paramètres de courriels enregistrés."
     },
     "venueGroup": {
       "title": "Groupe d'établissements",
@@ -5709,6 +5817,20 @@
         "guest_public": "Visible pour les clients",
         "staff_only": "Personnel seulement"
       }
+    },
+    "remedyPolicy": {
+      "title": "Politique de réparation",
+      "lateSeatingThresholdLabel": "Seuil de retard de placement (minutes)",
+      "lateSeatingThresholdHint": "Le retard, en minutes, à partir duquel la réparation pour retard de placement s'applique.",
+      "lateSeatingRemedyLabel": "Réparation pour retard de placement",
+      "depositDisputeRemedyLabel": "Réparation pour litige de dépôt",
+      "generalRemedyLabel": "Réparation générale",
+      "remedyHint": "Jusqu'à {{max}} caractères; laissez vide pour ignorer.",
+      "toneGuidelinesLabel": "Consignes de ton",
+      "toneGuidelinesHint": "Jusqu'à {{max}} caractères; laissez vide pour ignorer.",
+      "save": "Enregistrer la politique de réparation",
+      "saving": "Enregistrement…",
+      "saved": "Politique de réparation enregistrée."
     },
     "autonomy": {
       "title": "Autonomie de l’assistant",
@@ -6532,6 +6654,8 @@
     }
   },
   "alertTitle": {
+    "nudgeUpdateFailed": "Impossible de mettre à jour le rappel",
+    "handoffUpdateFailed": "Impossible de mettre à jour le transfert",
     "saveFailed": "Impossible d'enregistrer",
     "tokenCopyFailed": "Impossible de copier le jeton",
     "tokenUpdateFailed": "Impossible de mettre à jour le jeton",
@@ -6626,16 +6750,20 @@
       "alreadyTexted": "Texto déjà envoyé",
       "gone": "{{name}} n'est plus en attente.",
       "failed": "Le texto à {{name}} n'a pas été envoyé. {{detail}}",
-      "smsNotConfigured": "L'envoi de textos n'est pas configuré pour le moment. Prévenez-les en personne.",
-      "smsDeliveryFailed": "Le texto n'a pas pu être envoyé.",
+      "smsNotConfigured": "Non livré — appelez le client. La messagerie n'est pas configurée pour le moment.",
+      "smsDeliveryFailed": "Non livré — appelez le client. Le message n'a pas pu être envoyé.",
       "texted": "Texto envoyé",
       "textedAt": "Texto envoyé à {{time}}",
+      "emailed": "Courriel envoyé",
+      "emailedAt": "Courriel envoyé à {{time}}",
+      "emailDelayHint": "Le courriel peut prendre un instant",
       "countdown": "{{time}} pour la réclamer",
       "minutesLeft_one": "{{count}} minute pour réclamer la table",
       "minutesLeft_many": "{{count}} de minutes pour réclamer la table",
       "minutesLeft_other": "{{count}} minutes pour réclamer la table",
       "announce": {
         "sent": "Texto envoyé à {{name}}: sa table est prête.",
+        "sentEmail": "Courriel envoyé à {{name}} : sa table est prête. La livraison peut prendre un instant.",
         "alreadyTexted": "{{name}} a déjà reçu un texto.",
         "gone": "{{name}} n'est plus en attente.",
         "failed": "Le texto à {{name}} n'a pas été envoyé. Réessayez."
@@ -6727,6 +6855,7 @@
     "cancel": "Annuler",
     "pausedStatus": "Réservations en ligne suspendues pour {{minutes}} min.",
     "tableCleanedStatus": "Table {{table}} marquée prête.",
+    "tableOccupied": "La table {{table}} est occupée. Après le départ des clients, ouvrez-la dans Poste d'accueil, choisissez Marquer à nettoyer, puis relancez la commande.",
     "tableNotFound": "Table {{table}} introuvable. Vérifiez Plans de salle ou saisissez son nom ou numéro exact.",
     "tableAmbiguous": "Plusieurs tables correspondent à {{table}}. Saisissez son nom ou numéro exact ou vérifiez Plans de salle.",
     "item86Status": "{{item}} marqué épuisé.",
@@ -7062,6 +7191,58 @@
       "timelineAria": "Chronologie — {{name}}",
       "briefing": "Briefing du service",
       "briefingAria": "Briefing du service — {{name}}"
+    }
+  },
+  "activity": {
+    "title": "Activité",
+    "description": "Chronologie opérationnelle pour {{scope}}",
+    "live": {
+      "connected": "En direct",
+      "reconnecting": "Reconnexion"
+    },
+    "presets": {
+      "label": "Période",
+      "tonight": "Ce soir",
+      "7d": "7 derniers jours",
+      "30d": "30 derniers jours",
+      "all": "Tout l’historique"
+    },
+    "categories": {
+      "label": "Catégorie d’événement",
+      "all": "Tout",
+      "reservation": "Réservations",
+      "table": "Tables",
+      "availability": "Disponibilité"
+    },
+    "filters": {
+      "venueLabel": "Établissement",
+      "allVenues": "Tous les établissements du groupe",
+      "actorLabel": "Auteur",
+      "allActors": "Tous",
+      "fromLabel": "Du",
+      "toLabel": "Au",
+      "searchLabel": "Rechercher",
+      "searchPlaceholder": "Rechercher un résumé, une table ou un auteur"
+    },
+    "actors": {
+      "staff": "Équipe",
+      "guest": "Client",
+      "agent": "Agent IA",
+      "system": "Système"
+    },
+    "days": {
+      "today": "Aujourd’hui",
+      "yesterday": "Hier"
+    },
+    "viaAgent": "via agent IA",
+    "byActor": "Par {{actor}}",
+    "loadOlder": "Charger les activités précédentes",
+    "loadFailed": "Impossible de charger la chronologie d’activité.",
+    "empty": {
+      "tonightHeading": "Aucune activité ce soir pour le moment",
+      "tonightDescription": "Les nouvelles réservations, mises à jour de table et modifications de disponibilité s’afficheront ici.",
+      "filteredHeading": "Aucune activité correspondante",
+      "filteredDescription": "Essayez d’élargir la période ou de réinitialiser vos filtres."
     }
   }
 }

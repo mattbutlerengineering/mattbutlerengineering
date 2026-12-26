@@ -5,6 +5,7 @@ export const WaitlistJoinRequestSchema = z.object({
   partySize: z.number(),
   guestName: z.string(),
   guestPhone: z.string(),
+  guestEmail: z.string().optional(),
 });
 
 export const WaitlistJoinResultSchema = z.object({
@@ -21,10 +22,13 @@ export const WaitlistStatusSchema = z.enum([
   "cancelled",
 ]);
 
+export const WaitlistNotificationChannelSchema = z.enum(["sms", "email"]);
+
 export const WaitlistEstimateSchema = z.object({
   position: z.number(),
   estimatedWaitMinutes: z.number().nullable(),
   status: WaitlistStatusSchema,
+  expiresAt: z.string().nullable().optional(),
 });
 
 export const WaitlistEntrySchema = z.object({
@@ -33,10 +37,12 @@ export const WaitlistEntrySchema = z.object({
   partySize: z.number(),
   guestName: z.string(),
   guestPhone: z.string(),
+  guestEmail: z.string().nullable().optional(),
   position: z.number(),
   estimatedWaitMinutes: z.number().nullable(),
   status: WaitlistStatusSchema,
   notifiedAt: z.string().nullable(),
+  notifiedChannel: WaitlistNotificationChannelSchema.nullable().optional(),
   expiresAt: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),

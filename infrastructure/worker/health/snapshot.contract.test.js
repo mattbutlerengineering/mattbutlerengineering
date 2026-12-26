@@ -5,6 +5,7 @@
  */
 
 import { describe, it, expect } from "vitest";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { systemHealthSchema } from "../../../packages/types/src/schemas/health-system.js";
 import { parseHealthSnapshot } from "./snapshot.js";
 

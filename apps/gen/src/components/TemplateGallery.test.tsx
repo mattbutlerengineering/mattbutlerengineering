@@ -93,7 +93,7 @@ describe("TemplateGallery", () => {
     render(<TemplateGallery {...defaultProps} />);
     expect(screen.getByRole("button", { name: /^Dashboards/ }).textContent).toContain("4");
     expect(screen.getByRole("button", { name: /^Forms/ }).textContent).toContain("12");
-    expect(screen.getByRole("button", { name: /^Data Display/ }).textContent).toContain("16");
+    expect(screen.getByRole("button", { name: /^Data Display/ }).textContent).toContain("18");
     expect(screen.getByRole("button", { name: /^Marketing/ }).textContent).toContain("6");
     expect(screen.getByRole("button", { name: /^Feedback/ }).textContent).toContain("7");
   });
@@ -335,6 +335,35 @@ describe("TemplateGallery", () => {
 
     fireEvent.click(card);
     expect(onSelect).toHaveBeenCalledWith(expect.stringMatching(/ScrollArea/));
+  });
+
+  it("includes a Regulars Club Card template that elicits LoyaltyCard usage", () => {
+    const onSelect = vi.fn();
+    render(<TemplateGallery {...defaultProps} onSelect={onSelect} />);
+    const searchInput = screen.getByRole("textbox", { name: /search templates/i });
+    fireEvent.change(searchInput, { target: { value: "regulars club" } });
+
+    const card = screen.getByRole("button", { name: /^Regulars Club Card /i });
+    expect(card).toBeDefined();
+    expect(card.textContent).toContain("Data Display");
+
+    fireEvent.click(card);
+    expect(onSelect).toHaveBeenCalledWith(expect.stringMatching(/LoyaltyCard/));
+  });
+
+  it("includes a Deposit Card Preview template that elicits PaymentCard usage", () => {
+    const onSelect = vi.fn();
+    render(<TemplateGallery {...defaultProps} onSelect={onSelect} />);
+    const searchInput = screen.getByRole("textbox", { name: /search templates/i });
+    fireEvent.change(searchInput, { target: { value: "deposit card" } });
+
+    const card = screen.getByRole("button", { name: /^Deposit Card Preview /i });
+    expect(card).toBeDefined();
+    expect(card.textContent).toContain("Data Display");
+
+    fireEvent.click(card);
+    expect(onSelect).toHaveBeenCalledWith(expect.stringMatching(/PaymentCard/));
+    expect(onSelect).toHaveBeenCalledWith(expect.stringMatching(/display-only/i));
   });
 
   it("resets to All category and clears search when reopened", () => {

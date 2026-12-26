@@ -18,7 +18,13 @@ export default defineConfig({
   // Zero retries (below): a flaky audit should fail, not self-heal.
   retries: 0,
   reporter: [["list"]],
-  use: { ...baseConfig.use, baseURL: BASE_URL, timezoneId: "UTC" },
+  use: {
+    ...baseConfig.use,
+    baseURL: BASE_URL,
+    timezoneId: "UTC",
+    // Cloud routine sandboxes ship a Chromium that Playwright does not find by itself.
+    launchOptions: { executablePath: process.env.UI_QUALITY_CHROMIUM || undefined },
+  },
   projects: [
     { name: "setup", testMatch: /responsive-auth\.setup\.ts/ },
     // Touch widths run with a coarse pointer so `(pointer: coarse)` rules apply, as on a phone or iPad.

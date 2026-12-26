@@ -260,6 +260,32 @@ describe("Waitlist Routes", () => {
       });
     });
 
+    it("passes optional guestEmail to service and returns it on wire", async () => {
+      vi.mocked(waitlistService.create).mockResolvedValue({
+        ...mockEntry,
+        guestEmail: "alice@example.com",
+      } as never);
+
+      const response = await app.inject({
+        method: "POST",
+        url: WAITLIST_URL,
+        headers: AUTH_HEADERS,
+        payload: {
+          venueId: "venue-1",
+          partySize: 3,
+          guestName: "Alice",
+          guestPhone: "555-1234",
+          guestEmail: "alice@example.com",
+        },
+      });
+
+      expect(response.statusCode).toBe(201);
+      expect(JSON.parse(response.body).data.guestEmail).toBe("alice@example.com");
+      expect(waitlistService.create).toHaveBeenCalledWith(
+        expect.objectContaining({ guestEmail: "alice@example.com" })
+      );
+    });
+
     it("passes avgTurnTimeMinutes to service", async () => {
       vi.mocked(waitlistService.create).mockResolvedValue({
         ...mockEntry,
@@ -602,7 +628,11 @@ describe("Waitlist Routes", () => {
 
   describe("PUT /api/v1/waitlist/:id/notify", () => {
     it("returns 200 and notifies the guest when entry exists", async () => {
-      vi.mocked(waitlistService.getById).mockResolvedValue(mockEntry as never);
+      vi.mocked(waitlistService.getById).mockResolvedValue({
+        ...mockEntry,
+        guestEmail: "alice@example.com",
+        notifiedChannel: "email",
+      } as never);
 
       const response = await app.inject({
         method: "PUT",
@@ -613,6 +643,14 @@ describe("Waitlist Routes", () => {
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
       expect(body.data.id).toBe("entry-1");
+      expect(body.data.notifiedChannel).toBe("email");
+      expect(app.waitlistNotifier.notifyTableReady).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "entry-1",
+          guestEmail: "alice@example.com",
+          venueId: "venue-1",
+        })
+      );
     });
 
     it("returns 404 when entry not found", async () => {
@@ -751,6 +789,8 @@ describe("Waitlist Routes", () => {
     };
     const notifiedWire = {
       ...notified,
+      guestEmail: null,
+      notifiedChannel: null,
       notifiedAt: "2026-05-25T10:30:00.000Z",
       expiresAt: "2026-05-25T10:35:00.000Z",
       createdAt: "2026-05-25T10:00:00.000Z",
@@ -758,6 +798,8 @@ describe("Waitlist Routes", () => {
     };
     const plainWire = {
       ...mockEntry,
+      guestEmail: null,
+      notifiedChannel: null,
       createdAt: "2026-05-25T10:00:00.000Z",
       updatedAt: "2026-05-25T10:00:00.000Z",
     };

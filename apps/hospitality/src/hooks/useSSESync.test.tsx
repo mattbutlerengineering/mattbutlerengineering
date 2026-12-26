@@ -1026,17 +1026,17 @@ describe("useSSESync — every catalog event is subscribed and handled", () => {
 
 describe("useSSESync — per-event invalidation contract", () => {
   const EXPECTED_INVALIDATIONS: ReadonlyArray<readonly [string, readonly string[]]> = [
-    ["reservation:created", ["reservations"]],
-    ["reservation:updated", ["reservations"]],
-    ["reservation:cancelled", ["reservations"]],
+    ["reservation:created", ["reservations", "activity"]],
+    ["reservation:updated", ["reservations", "activity"]],
+    ["reservation:cancelled", ["reservations", "activity"]],
     ["hold:created", []],
     ["hold:released", []],
-    ["hold:confirmed", ["reservations"]],
-    ["table:updated", ["tables"]],
+    ["hold:confirmed", ["reservations", "activity"]],
+    ["table:updated", ["tables", "activity"]],
     ["floor-plan:created", ["floorPlans"]],
     ["guest:lapsing", ["lapsingGuests"]],
     ["table-status:changed", []],
-    ["reservation:guest-signal", ["reservations", "tables"]],
+    ["reservation:guest-signal", ["reservations", "tables", "activity"]],
     ["presence:changed", []],
   ];
 

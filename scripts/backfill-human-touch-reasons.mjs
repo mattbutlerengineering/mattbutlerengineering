@@ -78,6 +78,7 @@ import { execFileSync } from "node:child_process";
 import { createGhClient } from "@mbe/gh-client";
 import { readTelemetryRows, updateTelemetry, telemetryPath } from "./queue-telemetry-store.mjs";
 import { classifyHumanTouch } from "./classify-human-touch.mjs";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { isAgentPr } from "../plugins/acmm/scripts/pr-outcomes.js";
 
 const DEFAULT_MAX_CALLS = 50;

@@ -19,6 +19,7 @@ const CONCEPT_ROUTES: readonly (readonly [string, ConceptId])[] = [
   ["/settings", "settings"],
   ["/terminology", "terminology"],
   ["/admin", "users"],
+  ["/activity", "activity"],
 ];
 
 const normalize = (pathname: string): string => pathname.replace(/\/+$/, "").toLowerCase();

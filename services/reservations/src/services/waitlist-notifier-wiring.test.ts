@@ -1,12 +1,14 @@
 import { describe, it, expect, vi } from "vitest";
 
 const markNotified = vi.fn();
+const setNotifiedChannel = vi.fn().mockResolvedValue(null);
 vi.mock("./waitlist.js", () => ({
   waitlistService: {
     expire: vi.fn(),
     listWaiting: vi.fn(),
     markNotified: (...args: unknown[]) => markNotified(...args),
     revertNotified: vi.fn(),
+    setNotifiedChannel: (...args: unknown[]) => setNotifiedChannel(...args),
   },
 }));
 
@@ -103,5 +105,38 @@ describe("createDefaultWaitlistNotifier wiring", () => {
     ).rejects.toMatchObject({ code: "sms-delivery-failed" });
 
     expect(sendWaitlistPositionUpdate).not.toHaveBeenCalled();
+  });
+
+  it("wires emailAdapter fallback and persists notifiedChannel when SMS is null (#13793)", async () => {
+    setNotifiedChannel.mockClear();
+    const sendWaitlistTableReady = vi.fn().mockResolvedValue(undefined);
+    markNotified.mockResolvedValueOnce({ id: "a" });
+    const notifier = createDefaultWaitlistNotifier(
+      {
+        smsAdapter: null,
+        scheduler: { schedule: vi.fn().mockResolvedValue("job") },
+      } as never,
+      {
+        emailAdapter: { emailEnabled: true, sendWaitlistTableReady },
+        getVenueName: async () => "The Oak Table",
+      }
+    );
+
+    const result = await notifier.notifyTableReady({
+      id: "a",
+      guestPhone: "+1",
+      guestName: "Alice",
+      guestEmail: "alice@example.com",
+      venueId: "venue-1",
+    });
+
+    expect(result).toBe(true);
+    expect(sendWaitlistTableReady).toHaveBeenCalledWith({
+      guestEmail: "alice@example.com",
+      guestName: "Alice",
+      venueName: "The Oak Table",
+      waitlistEntryId: "a",
+    });
+    expect(setNotifiedChannel).toHaveBeenCalledWith("a", "email");
   });
 });

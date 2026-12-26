@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { derivePath } from "../../scripts/ui-quality/derive-path.mjs";
 import { extractLayoutDescription } from "./src/data/layout-description.js";
 import {

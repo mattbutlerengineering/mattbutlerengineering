@@ -12,14 +12,34 @@ import { load } from "js-yaml";
 const ROOT = resolve(import.meta.dirname, "../..");
 const SHA = "a".repeat(40);
 
+// #11122: both paths now live in the `enqueue-auto-merge` job, so a case names
+// the STEP that enables auto-merge, not the job. Keyed on the job, `find` would
+// return the first of the two merge steps for both cases and silently stop
+// executing the second path's real `run:` block.
 const CASES = [
-  { file: "merge-queue.yml", job: "enqueue-has-pr", labels: ["has-pr", "tier:trivial"] },
-  { file: "merge-queue.yml", job: "enqueue-auto-merge", labels: ["auto-merge", "tier:trivial"] },
+  {
+    file: "merge-queue.yml",
+    job: "enqueue-auto-merge",
+    step: "Enable auto-merge for verified agent PRs",
+    labels: ["has-pr", "tier:trivial"],
+  },
+  {
+    file: "merge-queue.yml",
+    job: "enqueue-auto-merge",
+    step: "Check auto-merge eligibility",
+    labels: ["auto-merge", "tier:trivial"],
+  },
 ];
 
 const workflow = (file) => load(readFileSync(join(ROOT, ".github/workflows", file), "utf8"));
 const steps = (file, job) => workflow(file).jobs[job].steps;
-const mergeStep = (file, job) => steps(file, job).find((s) => s.run?.includes("gh pr merge"));
+const mergeStep = (file, job, step) => {
+  const found = steps(file, job).find((s) => s.name === step);
+  if (!found?.run?.includes("gh pr merge")) {
+    throw new Error(`step "${step}" of ${file} ${job} no longer enables auto-merge`);
+  }
+  return found;
+};
 
 // Answers every `gh pr view` the two steps make; records every `pr merge`.
 const GH_STUB = `#!/bin/bash
@@ -43,7 +63,7 @@ exec "$REAL_NODE" "$@"
 let dir;
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-function runStep(file, job, labels, guardExit) {
+function runStep(file, job, step, labels, guardExit) {
   dir = mkdtempSync(join(tmpdir(), "guard-wf-"));
   for (const [name, body] of [
     ["gh", GH_STUB],
@@ -55,7 +75,7 @@ function runStep(file, job, labels, guardExit) {
   const [ghLog, guardLog] = [join(dir, "gh.log"), join(dir, "guard.log")];
   writeFileSync(ghLog, "");
   writeFileSync(guardLog, "");
-  execFileSync("bash", ["-e", "-c", mergeStep(file, job).run], {
+  execFileSync("bash", ["-e", "-c", mergeStep(file, job, step).run], {
     cwd: ROOT,
     stdio: ["ignore", "pipe", "pipe"],
     env: {
@@ -78,15 +98,15 @@ function runStep(file, job, labels, guardExit) {
   return { merges: lines(ghLog), guards: lines(guardLog) };
 }
 
-describe.each(CASES)("$file $job merge-guard", ({ file, job, labels }) => {
+describe.each(CASES)("$file $job $step merge-guard", ({ file, job, step, labels }) => {
   it("enables auto-merge only for the head the guard allowed", () => {
-    const { merges, guards } = runStep(file, job, labels, 0);
+    const { merges, guards } = runStep(file, job, step, labels, 0);
     expect(guards).toEqual([`scripts/merge-guard.mjs check --pr 7 --sha ${SHA}`]);
     expect(merges).toEqual([`pr merge 7 --auto --squash --match-head-commit ${SHA}`]);
   });
 
   it.each([1, 2])("enables nothing when the guard exits %i, without failing the job", (code) => {
-    const { merges, guards } = runStep(file, job, labels, code);
+    const { merges, guards } = runStep(file, job, step, labels, code);
     expect(guards).toHaveLength(1);
     expect(merges).toEqual([]);
   });
@@ -101,7 +121,11 @@ describe.each(CASES)("$file $job merge-guard", ({ file, job, labels }) => {
     const all = steps(file, job);
     const setup = all.findIndex((s) => s.uses?.startsWith("actions/setup-node@"));
     expect(setup).toBeGreaterThan(-1);
-    expect(setup).toBeLessThan(all.indexOf(all.find((s) => s.run?.includes("gh pr merge"))));
+    // `mergeStep` re-reads the file, so match by name rather than identity; the
+    // call still throws unless that step is the one that enables auto-merge.
+    expect(setup).toBeLessThan(
+      all.indexOf(all.find((s) => s.name === mergeStep(file, job, step).name))
+    );
     expect(all[setup].with["node-version-file"]).toBe(".nvmrc");
   });
 });

@@ -537,4 +537,70 @@ describe("ResendNotificationAdapter", () => {
       expect(call.html).toContain("Book again at The Oak Table");
     });
   });
+
+  describe("sendWaitlistTableReady", () => {
+    it("sends escaped HTML email with plain subject and idempotency key", async () => {
+      const adapter = new ResendNotificationAdapter({
+        resend: mockResend as never,
+        fromAddress: "bookings@mbe.dev",
+        manageBaseUrl: "https://app.mbe.dev",
+        publicApiBaseUrl: "https://api.mbe.dev",
+      });
+
+      await adapter.sendWaitlistTableReady({
+        guestEmail: "alice@example.com",
+        guestName: "<script>Alice</script>",
+        venueName: "O'Brien's & Co",
+        waitlistEntryId: "wl-42",
+      });
+
+      expect(mockSend).toHaveBeenCalledOnce();
+      const [payload, options] = mockSend.mock.calls[0]!;
+      expect(payload.from).toBe("bookings@mbe.dev");
+      expect(payload.to).toBe("alice@example.com");
+      expect(payload.subject).toBe("Your table at O'Brien's & Co is ready");
+      expect(payload.html).not.toContain("<script>");
+      expect(payload.html).toContain("&lt;script&gt;Alice&lt;/script&gt;");
+      expect(payload.html).toContain("O&#39;Brien&#39;s &amp; Co");
+      expect(options).toEqual({ idempotencyKey: "waitlist-table-ready:wl-42" });
+    });
+
+    it("omits idempotency key when waitlistEntryId is absent and handles null guestName", async () => {
+      const adapter = new ResendNotificationAdapter({
+        resend: mockResend as never,
+        fromAddress: "bookings@mbe.dev",
+        manageBaseUrl: "https://app.mbe.dev",
+        publicApiBaseUrl: "https://api.mbe.dev",
+      });
+
+      await adapter.sendWaitlistTableReady({
+        guestEmail: "guest@example.com",
+        guestName: null,
+        venueName: "The Oak Table",
+      });
+
+      const [payload, options] = mockSend.mock.calls[0]!;
+      expect(payload.subject).toBe("Your table at The Oak Table is ready");
+      expect(payload.html).toContain("<p>Hi,</p>");
+      expect(options).toBeUndefined();
+    });
+
+    it("throws EmailNotConfiguredError when resend is null", async () => {
+      const adapter = new ResendNotificationAdapter({
+        resend: null,
+        fromAddress: "bookings@mbe.dev",
+        manageBaseUrl: "https://app.mbe.dev",
+        publicApiBaseUrl: "https://api.mbe.dev",
+      });
+
+      await expect(
+        adapter.sendWaitlistTableReady({
+          guestEmail: "alice@example.com",
+          guestName: "Alice",
+          venueName: "The Oak Table",
+        })
+      ).rejects.toBeInstanceOf(EmailNotConfiguredError);
+      expect(mockSend).not.toHaveBeenCalled();
+    });
+  });
 });

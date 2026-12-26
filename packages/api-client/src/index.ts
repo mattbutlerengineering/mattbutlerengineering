@@ -4,6 +4,7 @@ export { parseProblemDetails } from "./problem-details.js";
 export { retry } from "./retry.js";
 export type { RetryOptions } from "./retry.js";
 
+export { ActivityClient } from "./activity.js";
 export { UsersClient } from "./users.js";
 export { ReservationsClient, type ListReservationsParams } from "./reservations.js";
 export { VenuesClient, VenueGroupsClient } from "./venues.js";
@@ -91,6 +92,7 @@ export {
   type AgentAutonomyLevel,
   type AgentAutonomySettings,
 } from "./agent-autonomy.js";
+export { RecoveryCasesClient } from "./recovery-cases.js";
 export {
   ChatConversationsClient,
   type ChatProposalState,
@@ -123,6 +125,7 @@ export type {
 
 import { ApiClient } from "./client.js";
 import type { ApiClientError, ApiValidationError } from "./client.js";
+import { ActivityClient } from "./activity.js";
 import { UsersClient } from "./users.js";
 import { ReservationsClient } from "./reservations.js";
 import { VenuesClient, VenueGroupsClient } from "./venues.js";
@@ -151,6 +154,7 @@ import { ChatHandoffsClient } from "./chat-handoffs.js";
 import { AgentMemoryClient } from "./agent-memory.js";
 import { VenueKnowledgeClient } from "./venue-knowledge.js";
 import { AgentAutonomyClient } from "./agent-autonomy.js";
+import { RecoveryCasesClient } from "./recovery-cases.js";
 /**
  * Create a configured API client for the MBE platform
  */
@@ -175,6 +179,7 @@ export function createApiClient(config: {
 
   return {
     client,
+    activity: new ActivityClient(client),
     users: new UsersClient(client),
     reservations: new ReservationsClient(client),
     venues: new VenuesClient(client),
@@ -205,5 +210,6 @@ export function createApiClient(config: {
     agentMemory: new AgentMemoryClient(client),
     venueKnowledge: new VenueKnowledgeClient(client),
     agentAutonomy: new AgentAutonomyClient(client),
+    recoveryCases: new RecoveryCasesClient(client),
   };
 }

@@ -61,6 +61,11 @@ const GroupCommandCenterPage = lazy(() =>
     default: m.GroupCommandCenterPage,
   }))
 );
+const ActivityPage = lazy(() =>
+  import("./pages/ActivityPage.js").then((m) => ({
+    default: m.ActivityPage,
+  }))
+);
 const ReservationsPage = lazy(() =>
   import("./pages/ReservationsPage.js").then((m) => ({
     default: m.ReservationsPage,
@@ -166,6 +171,11 @@ const PublicBookingPage = lazy(() =>
     default: m.PublicBookingPage,
   }))
 );
+const PublicBookingCheckoutPage = lazy(() =>
+  import("./pages/PublicBookingCheckoutPage.js").then((m) => ({
+    default: m.PublicBookingCheckoutPage,
+  }))
+);
 const PublicMenusPage = lazy(() =>
   import("./pages/PublicMenusPage.js").then((m) => ({
     default: m.PublicMenusPage,
@@ -252,6 +262,18 @@ const router = createBrowserRouter(
         <GuestSurface>
           <Suspense fallback={<LoadingPage />}>
             <PublicBookingPage />
+          </Suspense>
+        </GuestSurface>
+      ),
+    },
+    // Hosted deposit checkout for resuming a held booking (#13694)
+    {
+      path: "book/:venueSlug/checkout",
+      errorElement: <RouteErrorPage />,
+      element: (
+        <GuestSurface>
+          <Suspense fallback={<LoadingPage />}>
+            <PublicBookingCheckoutPage />
           </Suspense>
         </GuestSurface>
       ),
@@ -407,6 +429,14 @@ const router = createBrowserRouter(
               element: (
                 <Suspense fallback={<LoadingPage />}>
                   <GroupCommandCenterPage />
+                </Suspense>
+              ),
+            },
+            {
+              path: "activity",
+              element: (
+                <Suspense fallback={<LoadingPage />}>
+                  <ActivityPage />
                 </Suspense>
               ),
             },

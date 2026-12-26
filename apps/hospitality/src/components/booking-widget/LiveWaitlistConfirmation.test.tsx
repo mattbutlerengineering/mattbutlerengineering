@@ -58,6 +58,10 @@ function renderLiveWithNullSnapshot() {
 }
 
 describe("LiveWaitlistConfirmation", () => {
+  it("polls every 10 seconds for live ready updates", () => {
+    expect(WAITLIST_ESTIMATE_POLL_MS).toBe(10_000);
+  });
+
   it("renders 'estimate unavailable' for a null join-time estimate", () => {
     renderLiveWithNullSnapshot();
     expect(screen.getByText(/estimate unavailable/i)).toBeDefined();

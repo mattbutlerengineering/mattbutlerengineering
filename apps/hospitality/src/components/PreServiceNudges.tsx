@@ -1,7 +1,8 @@
 import { useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
-import { Badge, Button, Card, Text } from "@mattbutlerengineering/rialto";
+import { Alert, Badge, Button, Card, Text } from "@mattbutlerengineering/rialto";
 import type { NudgeActionKind, PreServiceNudge, PreServiceNudgeAction } from "@mbe/types";
+import { describeApiError } from "../lib/describe-api-error.js";
 import {
   useDismissPreServiceNudge,
   usePreServiceNudges,
@@ -54,6 +55,7 @@ export function PreServiceNudges({ venueId }: { readonly venueId: string }) {
   const { data } = usePreServiceNudges({ venueId, enabled: Boolean(venueId) });
   const dismiss = useDismissPreServiceNudge();
   const reenable = useReenablePreServiceNudge();
+  const mutationError = dismiss.error ?? reenable.error;
 
   if (!data || data.serviceKey === null) return null;
   const { serviceKey, nudges, suppressedSignals } = data;
@@ -65,6 +67,11 @@ export function PreServiceNudges({ venueId }: { readonly venueId: string }) {
           <Text id="pre-service-nudges-title" variant="label" color="primary">
             {t("briefing.nudges.title")}
           </Text>
+          {mutationError && (
+            <Alert variant="error" title={t("alertTitle.nudgeUpdateFailed")}>
+              {describeApiError(mutationError, t).detail}
+            </Alert>
+          )}
           {nudges.length === 0 && (
             <Text variant="caption" color="secondary">
               {t("briefing.nudges.quiet")}
@@ -92,6 +99,7 @@ export function PreServiceNudges({ venueId }: { readonly venueId: string }) {
                         aria-label={t("briefing.nudges.dismissLabel", {
                           signal: t(`briefing.nudges.signal.${nudge.signal}`),
                         })}
+                        disabled={dismiss.isPending}
                         onClick={() =>
                           dismiss.mutate({ venueId, signal: nudge.signal, serviceKey })
                         }
@@ -116,6 +124,7 @@ export function PreServiceNudges({ venueId }: { readonly venueId: string }) {
                   <Button
                     variant="ghost"
                     size="sm"
+                    disabled={reenable.isPending}
                     onClick={() => reenable.mutate({ venueId, signal })}
                   >
                     {t("briefing.nudges.reenable", {
@@ -171,6 +180,11 @@ export function PreServiceNudgesIndicator({ venueId }: { readonly venueId: strin
           {t(`briefing.nudges.message.${top.signal}`, { count: top.count })}
         </Text>
       </div>
+      {dismiss.error && (
+        <Alert variant="error" title={t("alertTitle.nudgeUpdateFailed")}>
+          {describeApiError(dismiss.error, t).detail}
+        </Alert>
+      )}
       <div className={styles.actions}>
         {canAct && (
           <Button variant="secondary" size="sm" onClick={() => navigate(action.path)}>
@@ -196,6 +210,7 @@ export function PreServiceNudgesIndicator({ venueId }: { readonly venueId: strin
           aria-label={t("briefing.nudges.dismissLabel", {
             signal: t(`briefing.nudges.signal.${top.signal}`),
           })}
+          disabled={dismiss.isPending}
           onClick={() => dismiss.mutate({ venueId, signal: top.signal, serviceKey })}
         >
           {t("briefing.nudges.dismiss")}

@@ -197,6 +197,7 @@ const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
   "POST /api/v1/venues/:id/availability/check body.tableId": { none: "filter only" },
 
   // Venue groups: a group sits above venues, and placing a venue in one is admin-only.
+  "GET /api/venues/activity query.venueGroupId": { none: "filter only" },
   "GET /api/v1/venues query.venueGroupId": { none: "filter only" },
   "POST /api/v1/venues body.venueGroupId": {
     guard: "venues.ts POST: admin-only when venueGroupId is set",
@@ -362,7 +363,7 @@ function entityIdFields(spec: OpenApiSpec) {
   return [...new Set(found)].sort();
 }
 
-const EXPECTED_FIELD_COUNT = 62;
+const EXPECTED_FIELD_COUNT = 63;
 
 describe("entityIdFields", () => {
   const spec = {

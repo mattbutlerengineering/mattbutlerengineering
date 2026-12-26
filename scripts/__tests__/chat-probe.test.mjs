@@ -1,7 +1,12 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, existsSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
+import { CHAT_TOOL_NAMES } from "../lib/chat-tool-names.mjs";
 import {
   COST_CEILING_USD,
   DEPLOY_COST_CEILING_USD,
@@ -10,6 +15,7 @@ import {
   F36_COST_CEILING_USD,
   F36_PROMPTS,
   ISSUE_TITLE_PREFIX,
+  NoAvailableTableError,
   PROBE_PROMPTS,
   PROMPT_DELAY_MS,
   buildIssue,
@@ -17,10 +23,13 @@ import {
   classifyReply,
   createCostGuard,
   dedupeKey,
+  formatDiagnostics,
   parseNdjson,
   resolveVenueId,
   runProbe,
 } from "../lib/chat-probe.mjs";
+
+const execFileAsync = promisify(execFile);
 
 const text = (content) => ({ type: "text", content });
 const element = (type = "StatusLED") => ({
@@ -370,29 +379,203 @@ describe("buildRequestBody / never confirms", () => {
   });
 });
 
-describe("resolveVenueId", () => {
-  it("returns the configured venue id without calling listVenues", async () => {
-    let calls = 0;
-    const listVenues = async () => {
-      calls += 1;
-      return [{ id: "should-not-be-used" }];
-    };
-    const id = await resolveVenueId({ configuredVenueId: "v1", listVenues });
-    expect(id).toBe("v1");
-    expect(calls).toBe(0);
+describe("failure diagnostics (#13915)", () => {
+  const context = { venueId: "venue_1", timeZone: "UTC" };
+  const write = prompt({ id: "w", expect: "confirm" });
+  const runOne = async (probe, reply) => {
+    const report = await runProbe({ send: async () => reply, context, prompts: [probe] });
+    return report.results[0];
+  };
+
+  it("records venue id, status, event types and tool names on a failed case", async () => {
+    const result = await runOne(write, {
+      status: 200,
+      events: [
+        { type: "tool_status", tool: "get_table_status", status: "running" },
+        { type: "resource_card", toolName: "get_table_status" },
+        text("No table"),
+        text(" is free."),
+      ],
+    });
+    expect(result.diagnostics).toEqual({
+      venueId: "venue_1",
+      status: 200,
+      eventTypes: ["tool_status", "resource_card", "text x2"],
+      toolNames: ["get_table_status"],
+    });
+    expect(formatDiagnostics(result)).toBe(
+      "diagnostics w: venue=venue_1 status=200 events=tool_status,resource_card,text x2 tools=get_table_status"
+    );
   });
 
-  it("falls back to the E2E user's first venue when unset", async () => {
-    const listVenues = async () => [{ id: "v2" }, { id: "v3" }];
-    const id = await resolveVenueId({ configuredVenueId: "", listVenues });
+  it("never carries reply text, tool arguments or guest data", async () => {
+    const secret = "Hannah Smith hannah@example.com";
+    const result = await runOne(write, {
+      status: 200,
+      events: [
+        text(secret),
+        { type: "tool_status", tool: "search_guests", output: { name: secret } },
+        { type: "question", question: secret, options: [secret] },
+        { type: secret, toolName: secret, toolInput: { guest: secret } },
+        { $genError: secret },
+      ],
+    });
+    const logged = `${JSON.stringify(result.diagnostics)}\n${formatDiagnostics(result)}`;
+    expect(logged).not.toMatch(/Hannah|example\.com/);
+    expect(result.diagnostics.toolNames).toEqual(["search_guests", "unrecognized"]);
+    expect(result.diagnostics.eventTypes).toEqual([
+      "text",
+      "tool_status",
+      "question",
+      "unrecognized",
+      "$genError",
+    ]);
+  });
+
+  it("never prints a model-invented tool name", async () => {
+    const result = await runOne(write, {
+      status: 200,
+      events: [
+        { type: "tool_status", tool: "lookup_hannah_smith", status: "running" },
+        { type: "tool_status", tool: "get_table_status", status: "running" },
+        { type: "resource_card", toolName: "seat_hannah_smith" },
+      ],
+    });
+    expect(result.diagnostics.toolNames).toEqual(["unrecognized", "get_table_status"]);
+    expect(JSON.stringify(result.diagnostics) + formatDiagnostics(result)).not.toContain("hannah");
+  });
+
+  it("knows exactly the chat tools the agent service defines (drift)", () => {
+    const routes = join(dirname(fileURLToPath(import.meta.url)), "../../services/agent/src/routes");
+    const read = (file) => readFileSync(join(routes, file), "utf8");
+    const built = [
+      ...read("__snapshots__/gen-agent-tools.snapshot.test.ts.snap").matchAll(
+        /^ {4}"name": "([a-z_]+)",$/gm
+      ),
+    ].map((match) => match[1]);
+    // Added per request, so the snapshot of built tools does not list it.
+    const codeMode = /CODE_MODE_TOOL_NAME = "([a-z_]+)"/.exec(read("gen-agent-code-mode.ts"))[1];
+
+    expect(built).toContain("update_table_status");
+    expect([...CHAT_TOOL_NAMES].sort()).toEqual([...built, codeMode].sort());
+  });
+
+  it("says none when a failed reply had no events", async () => {
+    const result = await runOne(write, { status: 500, events: [] });
+    expect(formatDiagnostics(result)).toBe(
+      "diagnostics w: venue=venue_1 status=500 events=none tools=none"
+    );
+  });
+
+  it("records nothing for a passing case", async () => {
+    const result = await runOne(prompt(), { status: 200, events: [text("ok")] });
+    expect(result).not.toHaveProperty("diagnostics");
+    expect(formatDiagnostics(result)).toBeNull();
+  });
+});
+
+describe("resolveVenueId", () => {
+  it("returns the configured venue id without calling listVenues or listTables", async () => {
+    let venueCalls = 0;
+    let tableCalls = 0;
+    const listVenues = async () => {
+      venueCalls += 1;
+      return [{ id: "should-not-be-used" }];
+    };
+    const listTables = async () => {
+      tableCalls += 1;
+      return [{ status: "AVAILABLE" }];
+    };
+    const id = await resolveVenueId({ configuredVenueId: "v1", listVenues, listTables });
+    expect(id).toBe("v1");
+    expect(venueCalls).toBe(0);
+    expect(tableCalls).toBe(0);
+  });
+
+  it("picks the first visible venue with an AVAILABLE table when unset (#13915)", async () => {
+    const checkedVenues = [];
+    const listVenues = async () => [{ id: "v1" }, { id: "v2" }, { id: "v3" }];
+    const listTables = async (venueId) => {
+      checkedVenues.push(venueId);
+      if (venueId === "v1") return [{ status: "OCCUPIED" }, { status: "DIRTY" }];
+      if (venueId === "v2") return [{ status: "READY" }, { status: "AVAILABLE" }];
+      return [{ status: "AVAILABLE" }];
+    };
+    const id = await resolveVenueId({ configuredVenueId: "", listVenues, listTables });
     expect(id).toBe("v2");
+    expect(checkedVenues).toEqual(["v1", "v2"]);
+  });
+
+  it("throws NoAvailableTableError when visible venues exist but none has an AVAILABLE table (#13915)", async () => {
+    const listVenues = async () => [{ id: "v1" }, { id: "v2" }];
+    const listTables = async (venueId) =>
+      venueId === "v1" ? [{ status: "OCCUPIED" }] : [{ status: "READY" }, { status: "DIRTY" }];
+    await expect(
+      resolveVenueId({ configuredVenueId: "", listVenues, listTables })
+    ).rejects.toBeInstanceOf(NoAvailableTableError);
+    await expect(resolveVenueId({ configuredVenueId: "", listVenues, listTables })).rejects.toThrow(
+      /no available table/i
+    );
   });
 
   it("throws when the E2E user has no visible venue", async () => {
     const listVenues = async () => [];
-    await expect(resolveVenueId({ configuredVenueId: "", listVenues })).rejects.toThrow(
+    const listTables = async () => [{ status: "AVAILABLE" }];
+    await expect(resolveVenueId({ configuredVenueId: "", listVenues, listTables })).rejects.toThrow(
       /no venue/i
     );
+  });
+});
+
+describe("chat-probe runner venue lookup (#13915)", () => {
+  it("lists venues and tables with GET only, reports no available table distinctly, and writes no issue files", async () => {
+    const requests = [];
+    const server = createServer((req, res) => {
+      requests.push({ method: req.method, url: req.url });
+      res.setHeader("content-type", "application/json");
+      if (req.url?.startsWith("/api/v1/venues")) {
+        res.end(JSON.stringify({ data: [{ id: "v1" }, { id: "v2" }] }));
+        return;
+      }
+      if (req.url?.startsWith("/api/v1/tables")) {
+        res.end(JSON.stringify({ data: [{ id: "t1", status: "OCCUPIED" }] }));
+        return;
+      }
+      res.statusCode = 404;
+      res.end(JSON.stringify({ error: "unexpected request" }));
+    });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address();
+    const outDir = mkdtempSync(join(tmpdir(), "chat-probe-13915-"));
+    try {
+      const { stdout, stderr } = await execFileAsync(
+        process.execPath,
+        [join(root, "scripts/chat-probe.mjs"), outDir],
+        {
+          env: {
+            ...process.env,
+            CHAT_PROBE_TOKEN: "test-token",
+            CHAT_PROBE_VENUE_ID: "",
+            CHAT_PROBE_URL: `http://127.0.0.1:${port}/api/gen/agent`,
+          },
+        }
+      );
+      expect(stdout + stderr).toMatch(/no available table/i);
+      expect(requests).toEqual([
+        { method: "GET", url: "/api/v1/venues?limit=25" },
+        { method: "GET", url: "/api/v1/tables?venueId=v1&activeOnly=true&limit=100" },
+        { method: "GET", url: "/api/v1/tables?venueId=v2&activeOnly=true&limit=100" },
+      ]);
+      const report = JSON.parse(readFileSync(join(outDir, "report.json"), "utf8"));
+      expect(report.status).toBe("skipped");
+      expect(report.reason).toBe("no-available-table");
+      expect(report.results).toEqual([]);
+      expect(existsSync(join(outDir, "issue.json"))).toBe(false);
+      expect(existsSync(join(outDir, "issue-body.md"))).toBe(false);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+      rmSync(outDir, { recursive: true, force: true });
+    }
   });
 });
 

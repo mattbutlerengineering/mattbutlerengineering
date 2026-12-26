@@ -142,10 +142,13 @@ describe("nightly-compliance.yml Lint, typecheck, test step", () => {
     expect(testInvocation).toMatch(/--concurrency=(\d+)/);
 
     const nightlyCap = Number(testInvocation.match(/--concurrency=(\d+)/)[1]);
-    const ci = readFileSync(resolve(ROOT, ".github/workflows/ci.yml"), "utf8");
-    const ciCaps = [
-      ...ci.matchAll(/turbo (?:run )?test(?::coverage)?[^\n]*--concurrency=(\d+)/g),
-    ].map((m) => Number(m[1]));
+    // Pin the property, not a line shape: #13849 replaced the literal task in
+    // `pnpm turbo run ...` with a loop over matrix tasks.
+    const ciTestRun = getStep(
+      getJob(loadWorkflow("ci.yml"), "test"),
+      "Run tests with coverage"
+    ).run;
+    const ciCaps = [...ciTestRun.matchAll(/--concurrency=(\d+)/g)].map((m) => Number(m[1]));
 
     expect(ciCaps.length, "ci.yml's test job no longer declares a concurrency cap").toBeGreaterThan(
       0
@@ -269,6 +272,15 @@ describe("nightly-compliance.yml Run gating scripts step", () => {
         "check-provider-scopes",
       ])
     );
+  });
+
+  // check-ci-root-cause requires --pr <N> from a pull_request event and runs in
+  // ci-root-cause.yml; invoking it bare in nightly-compliance fails every night
+  // with a usage error (#13876).
+  it("excludes check-ci-root-cause, which needs a --pr <N> arg and runs in ci-root-cause.yml (#13876)", () => {
+    const excludedBlock = step.match(/excluded=\(([\s\S]*?)\n\s*\)/);
+    const excludedNames = [...excludedBlock[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    expect(excludedNames).toContain("check-ci-root-cause");
   });
 
   it("still captures each script's exit status via if, not a masked bare call", () => {

@@ -45,7 +45,11 @@ export function WaitlistConfirmationView({
   const outcome = outcomeKeys(status);
   if (outcome) {
     return (
-      <div className={styles.container}>
+      <div
+        className={styles.container}
+        role={status === "notified" ? "status" : undefined}
+        aria-live={status === "notified" ? "polite" : undefined}
+      >
         <Heading className={styles.heading}>{t(outcome.heading)}</Heading>
         <Text className={styles.smsNote}>{t(outcome.body)}</Text>
         <Button variant="ghost" onClick={onNewBooking} type="button">

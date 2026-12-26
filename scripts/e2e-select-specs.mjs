@@ -45,7 +45,7 @@ import { isE2eIrrelevant, suitesForPaths } from "./e2e-changed-suites.mjs";
 const DEFAULT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 export const FULL_HOSPITALITY_SHARDS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8]);
-export const FULL_HOSPITALITY_SHARD_WEIGHTS = "8:13:10:14:14:15:14:12";
+export const FULL_HOSPITALITY_SHARD_WEIGHTS = "8:13:12:15:15:16:10:11";
 
 /** Thresholds for Hospitality dynamic shard sizing (1 / 2 / 4 / 8 shards). */
 const HOSPITALITY_ONE_SHARD_MAX_TESTS = 110;
@@ -126,6 +126,7 @@ export const HOSPITALITY_SPEC_REGISTRY = Object.freeze({
   "form-chat-layout.spec.ts": { domains: ["chat"], tests: 27 },
   "form-chat-safety.spec.ts": { domains: ["chat"], tests: 18 },
   "golden-hour.spec.ts": { domains: ["host-stand", "booking-widget"], tests: 2 },
+  "guest-assistant.spec.ts": { domains: ["reservations"], tests: 1 },
   "guests-table-width.spec.ts": { domains: ["guests"], tests: 5 },
   "guests.spec.ts": { domains: ["guests"], tests: 13 },
   "group-command-center.spec.ts": {
@@ -144,6 +145,7 @@ export const HOSPITALITY_SPEC_REGISTRY = Object.freeze({
   "onboarding.spec.ts": { domains: ["onboarding"], tests: 10 },
   "profile.spec.ts": { domains: ["settings"], tests: 1 },
   "realtime-collaboration.spec.ts": { domains: ["timeline"], tests: 3 },
+  "recovery-desk.spec.ts": { domains: ["guests"], tests: 4 },
   "regulars-club.spec.ts": { domains: ["guests"], tests: 1 },
   "rehearsal.spec.ts": { domains: ["floor-plan", "timeline"], tests: 3 },
   "reservations.spec.ts": { domains: ["reservations"], tests: 9 },
@@ -322,6 +324,12 @@ const HOSPITALITY_NARROW_RULES = [
     pattern:
       /^apps\/hospitality\/src\/(components\/crm\/|pages\/GuestsPage[^/]*$|hooks\/use(Guest|RegularsClub)[^/]*$)/,
     domains: ["guests"],
+  },
+
+  // The guest's assistant-link card: its spec sits in "reservations", beside booking-widget's rule
+  {
+    pattern: /^apps\/hospitality\/src\/components\/manage-reservation\/GuestAssistantCard[^/]*$/,
+    domains: ["reservations"],
   },
 
   // Reservations list

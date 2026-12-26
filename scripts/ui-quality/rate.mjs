@@ -383,6 +383,23 @@ function calibrationStatusCommand(ctx) {
   return STATUS_EXIT[calibration.status];
 }
 
+const MODEL_TIER_ALIASES = new Set(["haiku", "sonnet", "opus"]);
+
+/**
+ * True when `modelId` satisfies `declared` from the routine doc's `model:`
+ * frontmatter. Exact match always passes; an unversioned tier alias
+ * (`haiku`, `sonnet`, `opus`) matches any concrete model ID in that tier
+ * (e.g. `claude-opus-5-6`) so upgrading to the newest model never prints a
+ * false drift warning while cross-tier drift still logs.
+ */
+export function matchesDeclaredModel(declared, modelId) {
+  if (declared === modelId) return true;
+  if (MODEL_TIER_ALIASES.has(declared)) {
+    return new RegExp(`^claude-${declared}(?:-|$)`, "i").test(modelId);
+  }
+  return false;
+}
+
 /**
  * The required `--model-id`: the judging session's own exact model id. The
  * routine doc's `model:` is the declared config and can drift from the
@@ -392,7 +409,7 @@ function requireModelId(ctx) {
   const modelId = flag(ctx.argv, "--model-id");
   if (!modelId) throw new Error("--model-id <the judging session's exact model id> is required");
   const declared = routineModelId(ctx.root);
-  if (declared !== null && declared !== modelId) {
+  if (declared !== null && !matchesDeclaredModel(declared, modelId)) {
     ctx.stderr(
       `rate.mjs ${ctx.argv[0]}: --model-id ${modelId} differs from ${ROUTINE_DOC} model: ${declared}\n`
     );

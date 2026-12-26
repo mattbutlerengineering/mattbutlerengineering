@@ -32,7 +32,20 @@ jobs:
       # Untrusted inputs are read from env vars only; never inlined in shell.
       ISSUE_NUMBER: ${{ github.event.issue.number }}
       ISSUE_TITLE: ${{ github.event.issue.title }}
-      ISSUE_BODY: ${{ github.event.issue.body }}
+      # The body is deliberately NOT passed through env. Linux caps a single
+      # environment string at MAX_ARG_STRLEN (32 pages = 131072 bytes), so once
+      # the env string passes that size `execve` of this job's own
+      # `/usr/bin/bash` fails with E2BIG — "Argument list too long" — before
+      # any step code runs, and the whole job goes red without applying a
+      # label. The cap counts the NUL, so with `ISSUE_BODY=` at 11 bytes a
+      # 131060-byte body was the largest that still exec'd and 131061 was the
+      # first to fail. #10180's body measured 152146 characters = 153857 UTF-8
+      # bytes (912 non-ASCII): the cap is in BYTES, and `jq length` counts
+      # codepoints, so measure with `utf8bytelength`. 9 of 2026-12-25's
+      # `issues`-event runs died this way. A file has no such cap, so the step
+      # below fetches the issue into one and the script reads it from there.
+      # Still never interpolated into a shell body.
+      ISSUE_JSON: issue.json
       # The labels the issue carries now, so the audit rule can skip a claimed one (#9895).
       ISSUE_LABELS: ${{ toJSON(github.event.issue.labels.*.name) }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -46,10 +59,12 @@ jobs:
       - name: Compute labels
         id: compute
         run: |
+          gh api "repos/$GH_REPO/issues/$ISSUE_NUMBER" > "$ISSUE_JSON"
           node - <<'NODE'
           const fs = require('node:fs');
           const title = process.env.ISSUE_TITLE || '';
-          const body = process.env.ISSUE_BODY || '';
+          // Read from the fetched file, never from env: see the ISSUE_JSON comment.
+          const body = JSON.parse(fs.readFileSync(process.env.ISSUE_JSON, 'utf8')).body || '';
           const text = `${title}\n\n${body}`.toLowerCase();
           const labels = new Set();
 

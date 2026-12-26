@@ -86,8 +86,14 @@ vi.mock("../components/agent-autonomy/AgentAutonomyCard.js", () => ({
 vi.mock("../components/settings/VenueKnowledgeCard.js", () => ({
   VenueKnowledgeCard: () => <div data-testid="venue-knowledge-card" />,
 }));
+vi.mock("../components/settings/RemedyPolicyCard.js", () => ({
+  RemedyPolicyCard: () => <div data-testid="remedy-policy-card" />,
+}));
 vi.mock("../components/settings/GuestBotSettingsCard.js", () => ({
   GuestBotSettingsCard: () => <div data-testid="guest-bot-settings-card" />,
+}));
+vi.mock("../components/settings/GuestEmailsSettingsCard.js", () => ({
+  GuestEmailsSettingsCard: () => <div data-testid="guest-emails-settings-card" />,
 }));
 vi.mock("../components/settings/TimeUpgradeModeCard.js", () => ({
   TimeUpgradeModeCard: () => <div data-testid="time-upgrade-settings-card" />,
@@ -379,6 +385,13 @@ describe("SettingsPage", () => {
     renderPage();
     await waitFor(() => {
       expect(screen.getByTestId("venue-group-settings-card")).toBeDefined();
+    });
+  });
+
+  it("renders the Guest emails settings card after loading (#13791)", async () => {
+    renderPage();
+    await waitFor(() => {
+      expect(screen.getByTestId("guest-emails-settings-card")).toBeDefined();
     });
   });
 

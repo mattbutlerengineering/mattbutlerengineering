@@ -98,6 +98,17 @@ describe("HostStandPanel", () => {
     }
   });
 
+  it("does not list a confirmed party whose start time has passed, as it may already be seated", () => {
+    render(
+      <HostStandPanel
+        now={NOW}
+        waitlist={[]}
+        reservations={[res({ startTime: "2026-12-15T17:45:00Z", guestName: "Early" })]}
+      />
+    );
+    expect(screen.queryByText("Early")).toBeNull();
+  });
+
   it("shows calm empty sentences for both lists", () => {
     render(<HostStandPanel now={NOW} waitlist={[]} reservations={[]} />);
     expect(screen.getByText("Nobody waiting")).toBeTruthy();

@@ -100,6 +100,7 @@ export const ROUTE_LABEL_KEYS = {
   admin: "layout.routes.admin",
   dashboard: "layout.routes.dashboard",
   group: "layout.routes.group",
+  activity: "layout.routes.activity",
   // `/setup` and `/setup/hours` only redirect to the Availability hub (#10032).
   setup: "layout.routes.availability",
   chat: "layout.routes.chat",

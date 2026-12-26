@@ -15,6 +15,30 @@ export {
   type EndpointSuccess,
   type EndpointRouteGeneric,
 } from "./define.js";
+export {
+  activityEndpoints,
+  ACTIVITY_PATH,
+  ACTIVITY_DEFAULT_LIMIT,
+  ACTIVITY_MAX_LIMIT,
+  ACTIVITY_CATEGORIES,
+  ACTIVITY_ACTOR_TYPES,
+  ACTIVITY_QUERY_ACTOR_TYPES,
+  ActivityCategorySchema,
+  ActivityActorTypeSchema,
+  ActivityQueryActorTypeSchema,
+  ActivityQuerySchema,
+  ActivityDetailSchema,
+  ActivityItemSchema,
+  ActivityPageSchema,
+  type ActivityCategory,
+  type ActivityActorType,
+  type ActivityQueryActorType,
+  type ActivityQuery,
+  type ActivityQueryParsed,
+  type ActivityDetail,
+  type ActivityItem,
+  type ActivityPage,
+} from "./activity.js";
 export { guestsEndpoints, GUESTS_PREFIX } from "./guests.js";
 export { availabilityConfigEndpoints, AVAILABILITY_CONFIG_PREFIX } from "./availability-config.js";
 export { holidayDecisionEndpoints } from "./holiday-decisions.js";
@@ -94,7 +118,12 @@ export { tableEndpoints, TABLES_PREFIX } from "./tables.js";
 export { waitlistEndpoints, WAITLIST_PREFIX, TIME_WAITLIST_PREFIX } from "./waitlist.js";
 export { slotAlertEndpoints, PUBLIC_SLOT_ALERTS_BASE_PATH } from "./slot-alert.js";
 export { availabilityEndpoints, AVAILABILITY_PREFIX } from "./availability.js";
-export { holdEndpoints, HOLDS_PREFIX, HOLD_SESSION_HEADER } from "./holds.js";
+export {
+  holdEndpoints,
+  HOLDS_PREFIX,
+  HOLD_SESSION_HEADER,
+  GUEST_CHECKOUT_TOKEN_HEADER,
+} from "./holds.js";
 export {
   manageReservationEndpoints,
   MANAGE_RESERVATION_PATH,
@@ -119,6 +148,16 @@ export {
   type VenueGroupTonightTotals,
   type VenueGroupTonightVenue,
 } from "./venue-groups.js";
+export {
+  bookingChannelEndpoints,
+  BOOKING_CHANNELS,
+  DAILY_BOOKING_METRICS_PATH,
+  BookingSourceCountsSchema,
+  DailyBookingMetricsSchema,
+  type BookingChannel,
+  type BookingSourceCounts,
+  type DailyBookingMetricsBody,
+} from "./booking-channels.js";
 export {
   jobQueueHealthEndpoints,
   JOB_QUEUE_HEALTH_PATH,

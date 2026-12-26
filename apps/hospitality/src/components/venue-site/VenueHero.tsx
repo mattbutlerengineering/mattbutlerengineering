@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Text } from "@mattbutlerengineering/rialto";
+import { Button, Heading, Text } from "@mattbutlerengineering/rialto";
 import type { OperatingHours, VenueProfile } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { directionsUrl } from "./directionsUrl.js";
@@ -36,6 +36,7 @@ export function VenueHero({ profile, name, operatingHours, ianaTimezone, now }: 
   const [tick, setTick] = useState(() => now ?? new Date());
   const [hoursExpanded, setHoursExpanded] = useState(false);
   const hoursListId = useId();
+  const headingId = useId();
   // A pinned `now` (tests) stays fixed; otherwise keep the open-now chip honest on a long-lived tab.
   useEffect(() => {
     if (now) return;
@@ -101,7 +102,10 @@ export function VenueHero({ profile, name, operatingHours, ianaTimezone, now }: 
   }
 
   return (
-    <section className={styles.hero} data-testid="venue-hero">
+    <section className={styles.hero} data-testid="venue-hero" aria-labelledby={headingId}>
+      <Heading level={2} size={5} id={headingId}>
+        {t("publicBooking.venue.beforeYouGo")}
+      </Heading>
       {identity.length > 0 ? (
         <Text variant="body" color="secondary">
           {identity.join(" · ")}

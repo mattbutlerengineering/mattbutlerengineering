@@ -819,6 +819,76 @@ export default {
         };
       },
     },
+    "no-early-return-before-open-prop": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Disallow a component that takes an `open` prop from returning null based on a " +
+            "different, nullable prop instead. A parent commonly nulls its data prop the " +
+            "same instant it flips `open` to false (RecoveryCaseDrawer.tsx): that early " +
+            "return unmounts the whole subtree — any rialto Drawer/Dialog inside it included " +
+            "— in the same commit, before its AnimatePresence exit transition ever runs. Keep " +
+            "rendering the last non-null value instead (see RecoveryCaseDrawer.tsx) and let " +
+            "`open` alone control visibility, the way useReturnFocus.ts's own docs describe.",
+        },
+        schema: [],
+      },
+      create(context) {
+        const propNames = (pattern) => {
+          if (pattern.type !== "ObjectPattern") return null;
+          const names = [];
+          for (const prop of pattern.properties) {
+            if (prop.type !== "Property" || prop.computed || prop.key.type !== "Identifier") {
+              continue;
+            }
+            names.push(prop.key.name);
+          }
+          return names;
+        };
+
+        const isReturnNull = (stmt) =>
+          stmt?.type === "ReturnStatement" &&
+          stmt.argument?.type === "Literal" &&
+          stmt.argument.value === null;
+
+        const checkComponent = (fn) => {
+          if (fn.params.length !== 1) return;
+          const names = propNames(fn.params[0]);
+          if (!names || !names.includes("open")) return;
+          if (fn.body.type !== "BlockStatement") return;
+
+          for (const stmt of fn.body.body) {
+            if (stmt.type !== "IfStatement") continue;
+            const test = stmt.test;
+            if (test.type !== "UnaryExpression" || test.operator !== "!") continue;
+            if (test.argument.type !== "Identifier") continue;
+            const guarded = test.argument.name;
+            if (guarded === "open" || !names.includes(guarded)) continue;
+
+            const consequent =
+              stmt.consequent.type === "BlockStatement" ? stmt.consequent.body[0] : stmt.consequent;
+            if (!isReturnNull(consequent)) continue;
+
+            context.report({
+              node: stmt,
+              message:
+                `This component takes an "open" prop but returns null based on "${guarded}" ` +
+                `instead. If a parent nulls "${guarded}" in the same update that sets open to ` +
+                "false, this subtree (any Drawer/Dialog inside it included) unmounts before " +
+                "its exit animation can run. Keep rendering the last non-null value while it " +
+                "closes instead.",
+            });
+          }
+        };
+
+        return {
+          FunctionDeclaration: checkComponent,
+          FunctionExpression: checkComponent,
+          ArrowFunctionExpression: checkComponent,
+        };
+      },
+    },
     "no-nameless-role-filter": {
       meta: {
         type: "problem",
@@ -872,6 +942,75 @@ export default {
             context.report({
               node,
               message: `getByRole("${roleArg.value}", { name }) can never match: the "${roleArg.value}" role's accessible name is prohibited by WAI-ARIA 1.2, so this filters on a name that is always empty. Use .filter({ hasText }) instead.`,
+            });
+          },
+        };
+      },
+    },
+    "no-member-list-owner-derivation": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Disallow deriving owner permission from a venue team member list via " +
+            ".some/.find(m => m.isViewer && m.isOwner) — a platform admin has no " +
+            "membership row at the venue, so this always reads false for them even " +
+            "though the API's `viewerCanChangeOwners` field already covers owner-or-admin " +
+            "(the TonightNoteCard bug). Read `viewerCanChangeOwners` off the team response instead.",
+        },
+        schema: [],
+      },
+      create(context) {
+        function isMemberFieldAccess(expr, paramName, fieldName) {
+          return (
+            expr?.type === "MemberExpression" &&
+            !expr.computed &&
+            expr.property.type === "Identifier" &&
+            expr.property.name === fieldName &&
+            expr.object.type === "Identifier" &&
+            expr.object.name === paramName
+          );
+        }
+
+        function checksIsViewerAndIsOwner(predicate, paramName) {
+          if (predicate?.type !== "LogicalExpression" || predicate.operator !== "&&") {
+            return false;
+          }
+          const sides = [predicate.left, predicate.right];
+          return (
+            sides.some((s) => isMemberFieldAccess(s, paramName, "isViewer")) &&
+            sides.some((s) => isMemberFieldAccess(s, paramName, "isOwner"))
+          );
+        }
+
+        return {
+          CallExpression(node) {
+            const callee = node.callee;
+            if (
+              callee.type !== "MemberExpression" ||
+              callee.computed ||
+              (callee.property.name !== "some" && callee.property.name !== "find")
+            ) {
+              return;
+            }
+            const [fn] = node.arguments;
+            if (
+              !fn ||
+              (fn.type !== "ArrowFunctionExpression" && fn.type !== "FunctionExpression") ||
+              fn.params.length !== 1 ||
+              fn.params[0].type !== "Identifier"
+            ) {
+              return;
+            }
+            const paramName = fn.params[0].name;
+            const predicate =
+              fn.body.type === "BlockStatement"
+                ? fn.body.body.find((s) => s.type === "ReturnStatement")?.argument
+                : fn.body;
+            if (!checksIsViewerAndIsOwner(predicate, paramName)) return;
+            context.report({
+              node,
+              message: `.${callee.property.name}(${paramName} => ${paramName}.isViewer && ${paramName}.isOwner) reads false for a platform admin, who has no membership row at this venue. Use the team response's \`viewerCanChangeOwners\` field instead.`,
             });
           },
         };

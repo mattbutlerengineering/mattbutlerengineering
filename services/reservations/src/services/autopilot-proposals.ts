@@ -3,6 +3,7 @@ import { currentServiceDateV2, expandSectionBlocks } from "@mbe/availability";
 import { buildLiveSnapshot } from "../autopilot/live-snapshot.js";
 import { proposeMoves, type Proposal } from "../autopilot/proposal-engine.js";
 import { loadConfigStateV2 } from "./availability-config-v2.js";
+import { bookableTableWhere } from "./bookable-tables.js";
 import { prisma } from "./database.js";
 import { venueLocalDateString } from "./slot-rules.js";
 
@@ -70,7 +71,7 @@ async function getProposals(params: GetProposalsParams): Promise<AutopilotPropos
   const date = params.date ?? (await currentServiceDay(venueId, now));
   const [tables, reservations, waitlist] = await Promise.all([
     prisma.table.findMany({
-      where: { venueId },
+      where: bookableTableWhere(venueId),
       select: {
         id: true,
         name: true,

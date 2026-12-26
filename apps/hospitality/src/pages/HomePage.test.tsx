@@ -37,6 +37,7 @@ import { useSSEStatus, useSSEEventFeed } from "../hooks/useSSESync.js";
 import { useLapsingGuests, useSendWinBack } from "../hooks/useGuests.js";
 import React from "react";
 import { useLostDemand } from "../hooks/useLostDemand.js";
+import { useBookingChannels } from "../hooks/useBookingChannels.js";
 import type { Venue, LapsingGuest, LostDemand } from "@mbe/types";
 
 const LOST_DEMAND: LostDemand = {
@@ -68,6 +69,7 @@ vi.mock("../hooks/useSSESync.js", () => ({
 }));
 
 vi.mock("../hooks/useLostDemand.js", () => ({ useLostDemand: vi.fn() }));
+vi.mock("../hooks/useBookingChannels.js", () => ({ useBookingChannels: vi.fn() }));
 
 vi.mock("../hooks/useGuests.js", () => ({
   useLapsingGuests: vi.fn(),
@@ -178,6 +180,9 @@ vi.mock("../components/dashboard", () => ({
     venueId: string | null;
   }) => (
     <div data-testid="add-seating-what-if" data-total={demand?.total ?? 0} data-venue={venueId} />
+  ),
+  ChannelAttributionWidget: ({ bySource }: { bySource: { direct: number } }) => (
+    <div data-testid="channel-attribution-widget" data-direct={bySource.direct} />
   ),
   DepositExposureWidget: ({
     depositAtRiskCount,
@@ -320,6 +325,11 @@ describe("HomePage", () => {
       isLoading: false,
       error: null,
       isPlaceholderData: false,
+      refetch: vi.fn(),
+    });
+    vi.mocked(useBookingChannels).mockReturnValue({
+      data: undefined,
+      error: null,
       refetch: vi.fn(),
     });
   });
@@ -644,6 +654,48 @@ describe("HomePage", () => {
     expect(screen.getByTestId("turned-away-heatmap").getAttribute("data-total")).toBe("9");
     // The what-if reads the same data, beside the heatmap.
     expect(screen.getByTestId("add-seating-what-if").getAttribute("data-total")).toBe("9");
+  });
+
+  it("shows the channel mix for the selected venue once it has loaded", () => {
+    vi.mocked(useVenue).mockReturnValue(venueContextValue(VENUE));
+    vi.mocked(useBookingChannels).mockReturnValue({
+      data: {
+        date: "2026-08-31",
+        venueId: "venue-1",
+        bySource: { direct: 7 },
+      } as never,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    renderPage();
+
+    expect(useBookingChannels).toHaveBeenCalledWith({ venueId: "venue-1" });
+    expect(screen.getByTestId("channel-attribution-widget").getAttribute("data-direct")).toBe("7");
+  });
+
+  it("renders no channel card before the channel mix arrives", () => {
+    renderPage();
+
+    expect(screen.queryByTestId("channel-attribution-widget")).toBeNull();
+  });
+
+  it("shows an actionable error with retry when the channel query fails", () => {
+    const refetch = vi.fn();
+    vi.mocked(useBookingChannels).mockReturnValue({
+      data: undefined,
+      error: new Error("boom"),
+      refetch,
+    });
+
+    renderPage();
+
+    expect(screen.getByTestId("error-banner").textContent).toContain(
+      "Couldn’t load booking channels"
+    );
+    expect(screen.queryByTestId("channel-attribution-widget")).toBeNull();
+    fireEvent.click(screen.getByText("Retry"));
+    expect(refetch).toHaveBeenCalledTimes(1);
   });
 
   it("shows an actionable error with retry when the turned-away query fails", () => {

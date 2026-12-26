@@ -97,12 +97,14 @@ const REACHED: Readonly<Record<string, readonly Claim[]>> = {
   InputGroup: [["checkout-form", "shipping, payment"]],
   Kbd: [["keyboard-shortcuts", "physical keyboard key"]],
   Listbox: [["host-stand-sections", "Listbox"]],
+  LoyaltyCard: [["regulars-club-card", "LoyaltyCard"]],
   Meter: [["capacity-monitor", "as meters"]],
   Navbar: [["app-shell", "a Navbar pinned to the bottom"]],
   NavigationMenu: [["app-shell", "NavigationMenu"]],
   NumberInput: [["inventory-editor", "stepper-based number inputs"]],
   PageHeader: [["docs-wiki-page", "a page header"]],
   Pagination: [["data-table", "pagination"]],
+  PaymentCard: [["deposit-card-preview", "PaymentCard"]],
   PinInput: [["secure-verification", "6-digit PinInput"]],
   Popover: [["appointment-scheduler", "a Popover"]],
   Progress: [
@@ -159,7 +161,7 @@ const IMPLIED = ["Divider", "Stack", "Text"] as const;
 
 // On the catalog, and no template prompt reaches for it. The audit doc gives
 // the reason for each. Moving a name out of here means adding a REACHED claim.
-const UNREACHED = ["LoyaltyCard", "PaymentCard"] as readonly string[];
+const UNREACHED = [] as readonly string[];
 
 // What #9655 set out to do: the gallery now asks for each of these, where
 // before it asked for none of them.
@@ -210,7 +212,7 @@ describe("TEMPLATES coverage of the offered catalog", () => {
       templates: TEMPLATES.length,
       covered: Object.keys(REACHED).length + IMPLIED.length,
       unreached: UNREACHED.length,
-    }).toEqual({ catalog: 79, templates: 45, covered: 77, unreached: 2 });
+    }).toEqual({ catalog: 79, templates: 47, covered: 79, unreached: 0 });
   });
 
   it("keeps the audit doc on the same numbers and the same unreached list", () => {
@@ -228,5 +230,14 @@ describe("TEMPLATES coverage of the offered catalog", () => {
     expect(row("DateRangePicker")).toMatch(/\| Yes\s+\|/);
     expect(row("DateRangePicker")).toContain("covers-report");
     expect(doc).not.toContain("A real gap");
+  });
+
+  it("shows LoyaltyCard and PaymentCard as reached in the audit doc", () => {
+    const doc = readFileSync(AUDIT_DOC, "utf8");
+    const row = (name: string) => doc.split("\n").find((l) => l.startsWith(`| ${name} `)) ?? "";
+    expect(row("LoyaltyCard")).toMatch(/\| Yes \(#13794\)\s*\|/);
+    expect(row("LoyaltyCard")).toContain("regulars-club-card");
+    expect(row("PaymentCard")).toMatch(/\| Yes \(#13794\)\s*\|/);
+    expect(row("PaymentCard")).toContain("deposit-card-preview");
   });
 });

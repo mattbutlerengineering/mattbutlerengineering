@@ -17,6 +17,7 @@ const EAT_SHEET = "https://eat-sheet.com";
 const PRODUCTION_ROUTES = [
   "/",
   "/book/:venueSlug",
+  "/book/:venueSlug/checkout",
   "/v/:venueSlug",
   "/menu/:venueSlug",
   "/menu/:venueSlug/:menuSlug",
@@ -30,6 +31,7 @@ const PRODUCTION_ROUTES = [
   "/timeline",
   "/dashboard",
   "/group",
+  "/activity",
   "/reservations",
   "/guests",
   "/host",

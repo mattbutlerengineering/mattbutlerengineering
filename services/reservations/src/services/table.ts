@@ -271,7 +271,40 @@ export const tableService = {
 
   async delete(id: string): Promise<boolean> {
     try {
-      await inVenueTransaction(prisma, getCurrentVenueId(), async (tx) => {
+      const venueId = getCurrentVenueId();
+      await inVenueTransaction(prisma, venueId, async (tx) => {
+        if (tx.reservation && tx.reservationHold) {
+          const now = new Date();
+          const comboWhere = {
+            ...(venueId ? { venueId } : {}),
+            combination: { members: { some: { tableId: id } } },
+          };
+          const [upcomingComboReservation, activeComboHold] = await Promise.all([
+            tx.reservation.findFirst({
+              where: {
+                ...comboWhere,
+                status: { notIn: ["CANCELLED", "NO_SHOW", "COMPLETED"] },
+                endTime: { gt: now },
+              },
+              select: { id: true },
+            }),
+            tx.reservationHold.findFirst({
+              where: {
+                ...comboWhere,
+                expiresAt: { gt: now },
+              },
+              select: { id: true },
+            }),
+          ]);
+          if (upcomingComboReservation || activeComboHold) {
+            const err = new Error(
+              "Cannot delete a table that belongs to a combination with upcoming reservations or active holds. " +
+                "Cancel those reservations, or wait a few minutes for holds to expire, then try again."
+            ) as Error & { statusCode?: number };
+            err.statusCode = 409;
+            throw err;
+          }
+        }
         if (tx.tableCombination) {
           await tx.tableCombination.updateMany({
             where: { members: { some: { tableId: id } } },

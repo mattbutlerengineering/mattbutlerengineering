@@ -72,7 +72,10 @@ describe("local-ci-precheck covers repo-audit and tests", () => {
   });
 
   it("test job still runs turbo run test:coverage, and the skill mirrors its command", () => {
-    expect(pnpmCommands("test").join("\n")).toContain("pnpm turbo run test:coverage");
+    // #13849 loops over matrix tasks (serial hospitality shards in one leg),
+    // so the literal `test:coverage` task lives in the matrix include.
+    expect(JSON.stringify(CI.jobs.test.strategy.matrix.include)).toContain("test:coverage");
+    expect(pnpmCommands("test").join("\n")).toContain('pnpm turbo run "$TASK" --concurrency=2');
     expect(SKILL).toContain("pnpm turbo run test:coverage --concurrency=2");
   });
 

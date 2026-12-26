@@ -31,6 +31,8 @@ import { sendBookingRefusal, PUBLIC_CONFIRM_VIEW, PUBLIC_HOLD_VIEW } from "./boo
 import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
 import { resolveOriginHost } from "../config/host-brand.js";
 import { createHoldDepositVoider } from "../services/hold-deposit.js";
+import { missingRequiredContact, requiredContactGaps } from "../services/booking-contact.js";
+import { checkoutDetails, readCheckoutGuest, sendInvalidGuestLink } from "./checkout-guest.js";
 import { notifyHoldsReleased } from "../services/hold-expiry.js";
 
 const SESSION_ID_HEADER = "x-session-id";
@@ -70,6 +72,20 @@ function readSessionId(request: FastifyRequest, reply: FastifyReply, verb: strin
 /** The session id `readSessionId` already validated in `before`. */
 function sessionIdOf(request: FastifyRequest): string {
   return request.headers[SESSION_ID_HEADER] as string;
+}
+
+/**
+ * A checkout token's holder is shown no name or contact taken from the guest record (#13902), and
+ * gets no manage token for one: the token carries the email in readable form, so it reaches the
+ * guest in the confirmation email instead.
+ */
+function publicConfirmation(
+  reservation: Reservation,
+  manageToken: string | undefined,
+  fromRecord: boolean
+) {
+  if (!fromRecord) return { data: reservation, manageToken };
+  return { data: { ...reservation, guestName: null, guestEmail: null, guestPhone: null } };
 }
 
 export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
@@ -356,7 +372,15 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
             .send(createProblemDetails(404, "Not Found", "Hold not found or expired."));
         }
 
-        return reply.send({ data: hold });
+        const checkout = await readCheckoutGuest(request, { venueId, holdId });
+        if (checkout.invalid) return sendInvalidGuestLink(reply);
+        if (!checkout.guest) return reply.send({ data: hold });
+        // Which required details the page still has to ask for. Never the details themselves.
+        const guestContactMissing = await requiredContactGaps(venueId, {
+          guestEmail: checkout.guest.email ?? undefined,
+          guestPhone: checkout.guest.phone ?? undefined,
+        });
+        return reply.send({ data: { ...hold, guestContactMissing } });
       }
     )
   );
@@ -411,15 +435,34 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
         // would let an anonymous caller smuggle a `guestId` and attach its
         // reservation to someone else's guest record.
         const {
-          guestName,
-          guestEmail,
-          guestPhone,
+          guestName: typedName,
+          guestEmail: typedEmail,
+          guestPhone: typedPhone,
           notes,
           occasion,
           seatingPreference,
           locale,
           source,
         } = request.body;
+        // A checkout link's signed token names the guest (#13902). `checkoutDetails` decides
+        // whether this booking carries their record's name and contact or only what was typed.
+        const checkout = await readCheckoutGuest(request, { venueId, holdId });
+        if (checkout.invalid) return sendInvalidGuestLink(reply);
+        const record = checkout.guest;
+        const details = checkoutDetails(record, {
+          name: typedName,
+          email: typedEmail,
+          phone: typedPhone,
+        });
+        const { name: guestName, email: guestEmail, phone: guestPhone } = details;
+        const contactRefusal = await missingRequiredContact(venueId, { guestEmail, guestPhone });
+        if (contactRefusal) {
+          return reply.status(400).send(
+            createProblemDetails(400, "Bad Request", contactRefusal, undefined, undefined, {
+              code: "CONTACT_REQUIRED",
+            })
+          );
+        }
         // Only mint a manage token when an email was actually supplied: a
         // phone-only booking is stored with `guestEmail: null`, and a token
         // signed with "" could never validate against it. Minted once, for the
@@ -430,21 +473,30 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
         // BEFORE the hold becomes a reservation (ADR-040): a deposit that is owed but not yet
         // authorised keeps the hold and creates nothing. A failed read must not let a booking
         // that owes a deposit through, so it surfaces as an error the guest can retry.
-        const depositRequired = await rebookRequiresDeposit(venueId, {
-          guestEmail: guestEmail ?? null,
-          guestPhone: guestPhone ?? null,
-        });
+        const depositRequired = await rebookRequiresDeposit(
+          venueId,
+          { guestEmail: guestEmail ?? null, guestPhone: guestPhone ?? null },
+          record
+        );
         const member = await verifiedMember(request, venueId);
         const result = await fastify.transitions.confirmHold(
           {
             holdId,
             sessionId,
             venueId,
-            guestDetails: { guestName, guestEmail, guestPhone, notes, occasion, seatingPreference },
+            guestDetails: {
+              ...(record ? { guestId: record.id } : {}),
+              guestName,
+              guestEmail,
+              guestPhone,
+              notes,
+              occasion,
+              seatingPreference,
+            },
             depositRequired,
             voidDeposit: holdDepositVoider.voidDeposit,
-            // No guest record exists yet, so the guest actor carries no id.
-            actor: guestActor(null),
+            // Without a checkout token no guest record is known, so the actor carries no id.
+            actor: guestActor(record?.id ?? null),
             // A member-window hold books only for the verified member it was made for (#9625).
             memberEmail: member?.email,
             // Captured from the request so later guest emails brand by it (#7892).
@@ -476,8 +528,11 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
             .status(201)
             // The deposit, if one was owed, is already authorised: nothing is left to pay.
             .send({
-              data: withoutGuestLink(result.reservation),
-              manageToken,
+              ...publicConfirmation(
+                withoutGuestLink(result.reservation),
+                manageToken,
+                details.fromRecord
+              ),
               depositRequired: false,
             })
         );

@@ -34,12 +34,15 @@ import {
   getActiveHoldCount,
   incrementHoldCount,
 } from "../middleware/public-rate-limit.js";
+import { missingRequiredContact } from "../services/booking-contact.js";
+import { initiateGuestAgentDeposit } from "../services/guest-agent-deposit.js";
 import { createHoldDepositVoider } from "../services/hold-deposit.js";
 import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
 import { guestActor } from "../services/reservation-events.js";
 import { resolveVenueId } from "../services/resolve-venue.js";
 import { runWithVenueContext } from "../services/venue-context-store.js";
 import type { VenuePolicy } from "../services/venue.js";
+import { generateGuestCheckoutToken } from "../services/guest-checkout-token.js";
 import { generateManageToken } from "./public-reservations.js";
 import { VENUE_SCOPE } from "./venue-scope.js";
 
@@ -61,6 +64,24 @@ interface InternalGuestAgentContext {
   readonly guestId: string;
   readonly token: GuestAgentToken;
   readonly mandate: GuestAgentMandate;
+}
+
+/**
+ * Hosted PaymentElement checkout for a guest-agent hold (#13694). The hold's session id and the
+ * signed guest token (#13902) ride in the URL fragment, so they reach the guest's browser but
+ * never a server log. Null (fail closed) when no checkout origin is configured or the venue is
+ * unknown.
+ */
+function guestCheckoutUrl(
+  slug: string | undefined,
+  holdId: string,
+  sessionId: string,
+  guestToken: string
+): string | null {
+  const base = process.env.GUEST_AGENT_CHECKOUT_BASE_URL?.trim().replace(/\/+$/, "");
+  if (!base || !slug) return null;
+  const fragment = new URLSearchParams({ session: sessionId, guest: guestToken });
+  return `${base}/book/${encodeURIComponent(slug)}/checkout?holdId=${encodeURIComponent(holdId)}#${fragment}`;
 }
 
 const TERMINAL_STATUSES = new Set(["CANCELLED", "COMPLETED", "NO_SHOW"]);
@@ -670,6 +691,14 @@ export function registerInternalGuestAgentRoutes(
         return reply.code(status).send(body);
       };
 
+      const finishAndReleaseNonce = async (
+        status: number,
+        body: ReturnType<typeof createProblemDetails>
+      ) => {
+        await guestAgentTokenService.releaseConfirmNonce(venueId, auditId, status);
+        return reply.code(status).send(body);
+      };
+
       const found = await findGuestHold(venueId, parsed.data.holdId, parsed.data.sessionId);
       if (!found.ok) {
         return finish(found.refusal.status, toProblem(found.refusal));
@@ -687,10 +716,11 @@ export function registerInternalGuestAgentRoutes(
         );
       }
 
-      const depositRequired = await rebookRequiresDeposit(venueId, {
-        guestEmail: guest.email ?? null,
-        guestPhone: guest.phone ?? null,
-      });
+      const depositRequired = await rebookRequiresDeposit(
+        venueId,
+        { guestEmail: guest.email ?? null, guestPhone: guest.phone ?? null },
+        guest
+      );
       const baseDepositCents = computeBaseDepositCents(policy, hold.partySize, depositRequired);
       const totalDepositCents = baseDepositCents + (hold.upgradeFeeCents ?? 0);
 
@@ -712,6 +742,163 @@ export function registerInternalGuestAgentRoutes(
         );
       }
 
+      const depositDue = totalDepositCents > 0 && !(await depositService.getByHoldId(hold.id));
+      const savedCard = depositDue
+        ? await depositService.findGuestSavedPaymentMethod(venueId, guestId)
+        : null;
+
+      // The guest record is the contact this booking would carry (#13792). Refused before any
+      // charge, and the nonce stays usable once the record is completed. A hold bound for hosted
+      // checkout goes on: that page collects the contact itself.
+      if (!depositDue || savedCard) {
+        const contactRefusal = await missingRequiredContact(venueId, {
+          guestEmail: guest.email ?? undefined,
+          guestPhone: guest.phone ?? undefined,
+        });
+        if (contactRefusal) {
+          return finishAndReleaseNonce(
+            400,
+            createProblemDetails(
+              400,
+              "Bad Request",
+              `${contactRefusal} Ask the venue to add the missing contact details to your guest record, or book on the venue's booking page.`,
+              "about:blank",
+              undefined,
+              { code: "CONTACT_REQUIRED" }
+            )
+          );
+        }
+      }
+
+      // Tracks an authorization created in this request so any subsequent failure voids the
+      // manual-capture hold without ever canceling a deposit belonging to a confirmed booking.
+      let authorizedDeposit: { paymentIntentId: string; depositId?: string } | null = null;
+      const voidOrphanedDeposit = async (): Promise<void> => {
+        if (!authorizedDeposit) return;
+        const { paymentIntentId, depositId } = authorizedDeposit;
+        authorizedDeposit = null;
+        try {
+          if (depositId) {
+            const current = await depositService.getById(depositId);
+            if (current) {
+              if (
+                current.reservationId !== null ||
+                (current.status !== "held" && current.status !== "pending")
+              ) {
+                return;
+              }
+              await holdDepositVoider.voidDeposit(depositId);
+              return;
+            }
+          }
+          await fastify.payments.cancelPaymentIntent(
+            paymentIntentId,
+            `guest-agent-hold-${hold.id}:confirm-rollback`
+          );
+        } catch (cancelErr) {
+          request.log.error(
+            { err: cancelErr, holdId: hold.id, paymentIntentId, depositId },
+            "failed to void orphaned guest-agent deposit payment intent"
+          );
+        }
+      };
+
+      // Deposit mandate (#13694): authorize the saved card off-session, else hand back a hosted
+      // checkout link. Card data never enters the MCP transport. A deposit already on the hold
+      // (paid in the browser) is left to the confirm gate below.
+      if (depositDue) {
+        const deposit = await initiateGuestAgentDeposit(
+          {
+            findSavedPaymentMethod: () => Promise.resolve(savedCard),
+            chargeOffSession: (options) => fastify.payments.chargeOffSession(options),
+            cancelPaymentIntent: async (id, key) => {
+              try {
+                await fastify.payments.cancelPaymentIntent(id, key);
+              } catch (cancelErr) {
+                request.log.error(
+                  { err: cancelErr, holdId: hold.id, paymentIntentId: id },
+                  "failed to cancel guest-agent payment intent"
+                );
+                throw cancelErr;
+              }
+            },
+            checkoutUrl: (_venueId, holdId, sessionId) =>
+              guestCheckoutUrl(
+                policy?.slug,
+                holdId,
+                sessionId,
+                generateGuestCheckoutToken({ venueId, holdId, guestId }, hold.expiresAt)
+              ),
+          },
+          {
+            venueId,
+            guestId,
+            holdId: hold.id,
+            sessionId: parsed.data.sessionId,
+            amountCents: totalDepositCents,
+            currency: (policy?.currencyCode ?? DEFAULT_CURRENCY_CODE).toLowerCase(),
+            maxDepositCents: mandate.maxDepositCents,
+          }
+        );
+        if (deposit.kind === "mandate_exceeded") {
+          return finish(
+            403,
+            createProblemDetails(
+              403,
+              "Mandate Limit Exceeded",
+              deposit.message,
+              "urn:mbe:problem:mandate-exceeded",
+              undefined,
+              { code: deposit.code }
+            )
+          );
+        }
+        if (deposit.kind === "checkout_required") {
+          return finishAndReleaseNonce(
+            402,
+            createProblemDetails(
+              402,
+              "Payment Required",
+              "Pay the deposit and finish the booking through the hosted checkout link.",
+              "about:blank",
+              undefined,
+              { code: "DEPOSIT_CHECKOUT_REQUIRED", checkoutUrl: deposit.checkoutUrl }
+            )
+          );
+        }
+        if (deposit.kind === "checkout_unavailable") {
+          return finishAndReleaseNonce(
+            503,
+            createProblemDetails(
+              503,
+              "Checkout Unavailable",
+              "Hosted deposit checkout is not available right now.",
+              "about:blank",
+              undefined,
+              { code: "CHECKOUT_UNAVAILABLE" }
+            )
+          );
+        }
+        if (deposit.kind === "authorized") {
+          authorizedDeposit = { paymentIntentId: deposit.paymentIntentId };
+          try {
+            const created = await depositService.create({
+              holdId: hold.id,
+              amountCents: deposit.amountCents,
+              currency: (policy?.currencyCode ?? DEFAULT_CURRENCY_CODE).toLowerCase(),
+              stripePaymentIntentId: deposit.paymentIntentId,
+              stripeCustomerId: deposit.customerId,
+              stripePaymentMethodId: deposit.paymentMethodId,
+            });
+            authorizedDeposit = { paymentIntentId: deposit.paymentIntentId, depositId: created.id };
+            await depositService.hold(created.id, deposit.paymentIntentId);
+          } catch (error) {
+            await voidOrphanedDeposit();
+            throw error;
+          }
+        }
+      }
+
       // Attach dietary preferences ONLY when the guest explicitly granted `shareDietary`.
       const dietaryRestrictions =
         token.shareDietary && Array.isArray(guest.dietaryRestrictions)
@@ -726,33 +913,40 @@ export function registerInternalGuestAgentRoutes(
       const mergedNotes =
         [parsed.data.notes?.trim(), dietaryLine].filter(Boolean).join("\n") || undefined;
 
-      const result = await fastify.transitions.confirmHold(
-        {
-          holdId: parsed.data.holdId,
-          sessionId: parsed.data.sessionId,
-          venueId,
-          guestDetails: {
-            guestId: guest.id,
-            guestName: guest.name,
-            guestEmail: guest.email ?? undefined,
-            guestPhone: guest.phone ?? undefined,
-            notes: mergedNotes,
-            occasion: parsed.data.occasion,
-            seatingPreference: parsed.data.seatingPreference,
+      let result: Awaited<ReturnType<typeof fastify.transitions.confirmHold>>;
+      try {
+        result = await fastify.transitions.confirmHold(
+          {
+            holdId: parsed.data.holdId,
+            sessionId: parsed.data.sessionId,
+            venueId,
+            guestDetails: {
+              guestId: guest.id,
+              guestName: guest.name,
+              guestEmail: guest.email ?? undefined,
+              guestPhone: guest.phone ?? undefined,
+              notes: mergedNotes,
+              occasion: parsed.data.occasion,
+              seatingPreference: parsed.data.seatingPreference,
+            },
+            depositRequired,
+            voidDeposit: holdDepositVoider.voidDeposit,
+            actor: guestActor(guest.id),
+            source: "guest_agent",
           },
-          depositRequired,
-          voidDeposit: holdDepositVoider.voidDeposit,
-          actor: guestActor(guest.id),
-          source: "guest_agent",
-        },
-        {
-          door: "public-hold",
-          manageToken: (reservation) =>
-            guest.email ? generateManageToken(reservation.id, guest.email) : undefined,
-        }
-      );
+          {
+            door: "public-hold",
+            manageToken: (reservation) =>
+              guest.email ? generateManageToken(reservation.id, guest.email) : undefined,
+          }
+        );
+      } catch (error) {
+        await voidOrphanedDeposit();
+        throw error;
+      }
 
       if (!result.success) {
+        await voidOrphanedDeposit();
         const mapped = mapConfirmRefusal(result.refusal.kind);
         return finish(
           mapped.status,

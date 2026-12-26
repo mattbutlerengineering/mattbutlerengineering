@@ -1,6 +1,7 @@
 import type { Deposit, DepositStatus, Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
+import { isProfileEmail } from "./guest-profile-email.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
 import {
   recordReservationEvent,
@@ -1680,6 +1681,39 @@ export class DepositService {
       if (guest) return { guestId: guest.id, stripeCustomerId: guest.stripeCustomerId };
     }
     return null;
+  }
+
+  /**
+   * The guest's saved off-session payment method for THIS venue (#13694, matching #13487). Both the
+   * guest's Stripe customer and the deposit that saved the method must belong to `venueId`, so a
+   * customer or card saved at another venue is never reused. Only a card saved on a booking made
+   * with the profile's own email counts.
+   */
+  async findGuestSavedPaymentMethod(
+    venueId: string,
+    guestId: string
+  ): Promise<{ customerId: string; paymentMethodId: string } | null> {
+    const guest = await prisma.guest.findFirst({
+      where: { id: guestId, venueId },
+      select: { stripeCustomerId: true, email: true },
+    });
+    if (!guest?.stripeCustomerId || !guest.email) return null;
+    // Compared here, not in the query: Prisma's insensitive match reads `_` and `%` as wildcards.
+    const candidates = await prisma.deposit.findMany({
+      where: {
+        stripeCustomerId: guest.stripeCustomerId,
+        stripePaymentMethodId: { not: null },
+        reservation: { venueId, guestId },
+      },
+      orderBy: { createdAt: "desc" },
+      select: { stripePaymentMethodId: true, reservation: { select: { guestEmail: true } } },
+    });
+    const saved = candidates.find((deposit) =>
+      isProfileEmail(guest.email, deposit.reservation?.guestEmail)
+    );
+    return saved?.stripePaymentMethodId
+      ? { customerId: guest.stripeCustomerId, paymentMethodId: saved.stripePaymentMethodId }
+      : null;
   }
 
   /**

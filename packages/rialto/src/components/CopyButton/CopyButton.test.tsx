@@ -9,6 +9,9 @@ import { esMX } from "../../i18n/locales/es-MX";
 import { frCA } from "../../i18n/locales/fr-CA";
 
 const TOOLTIP_WAIT_MS = 450;
+// Matches Tooltip's own default `delay` prop (Tooltip.tsx) — the hover delay
+// the tooltip-open assertions below fast-forward through via fake timers.
+const TOOLTIP_OPEN_DELAY_MS = 400;
 
 function mockClipboard(impl?: (text: string) => Promise<void>) {
   const writeText = vi.fn(impl ?? (async () => {}));
@@ -324,35 +327,48 @@ describe("CopyButton", () => {
 
   describe("tooltip", () => {
     it("shows tooltip by default in icon-only mode and updates from Copy to Copied", async () => {
-      const user = userEvent.setup();
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<CopyButton value="RES-1" />);
       const button = screen.getByRole("button");
 
       await user.hover(button);
-      expect(await screen.findByRole("tooltip")).toHaveTextContent("Copy");
+      act(() => {
+        vi.advanceTimersByTime(TOOLTIP_OPEN_DELAY_MS);
+      });
+      expect(screen.getByRole("tooltip")).toHaveTextContent("Copy");
 
       await user.click(button);
       await waitFor(() => expect(screen.getByRole("tooltip")).toHaveTextContent("Copied"));
     });
 
     it("disables tooltip by default when visible label children are shown", async () => {
-      const user = userEvent.setup();
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<CopyButton value="RES-1">Copy link</CopyButton>);
       await user.hover(screen.getByRole("button"));
-      await new Promise((r) => setTimeout(r, TOOLTIP_WAIT_MS));
+      act(() => {
+        vi.advanceTimersByTime(TOOLTIP_WAIT_MS);
+      });
       expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
     });
 
     it("allows disabling tooltip or supplying custom tooltip content", async () => {
-      const user = userEvent.setup();
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       const { rerender } = render(<CopyButton value="RES-1" tooltip={false} />);
       await user.hover(screen.getByRole("button"));
-      await new Promise((r) => setTimeout(r, TOOLTIP_WAIT_MS));
+      act(() => {
+        vi.advanceTimersByTime(TOOLTIP_WAIT_MS);
+      });
       expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
 
       rerender(<CopyButton value="RES-1" tooltip="Copy invite URL" />);
       await user.hover(screen.getByRole("button"));
-      expect(await screen.findByRole("tooltip")).toHaveTextContent("Copy invite URL");
+      act(() => {
+        vi.advanceTimersByTime(TOOLTIP_OPEN_DELAY_MS);
+      });
+      expect(screen.getByRole("tooltip")).toHaveTextContent("Copy invite URL");
     });
   });
 

@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { SCANNABLE_IDS_BY_LEVEL } from "../../plugins/acmm/scripts/scannableIdsByLevel.js";
 import {
   isUnmeasurable,

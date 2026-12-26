@@ -114,7 +114,6 @@ export function formatAutomationsMarkdown(specs, { profile = "daily" } = {}) {
     "2. Ensure `.agents/environment.json` is on `main` (runs `pnpm install --frozen-lockfile && pnpm build --filter @mbe/cli...`).",
     "3. Under **Project Settings > Environment > Network secrets**, add a GitHub PAT bound to `api.github.com` as a Bearer token (or configure `GH_TOKEN` in Environment variables) so `gh api` works headlessly.",
     "4. Open the **Automations** tab (or a Web chat inside that Remote Project) and paste each `/automation` block below.",
-    "5. Once active, remove `paused` for those routines in `scripts/routine-manifest.mjs` and `scripts/routines/*.json` (reversing `#13088`) so `routine-liveness.yml` tracks them again.",
     "",
     "## Summary",
     "",

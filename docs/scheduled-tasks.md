@@ -198,6 +198,16 @@ opens with a frontmatter block (`trigger_id`, `cron`, `model`,
 verbatim prompt in a fenced code block. Fetched and diffed against the live
 trigger via `RemoteTrigger get` on 2026-08-03 (#3582).
 
+Every active routine's `model:` frontmatter uses an unversioned tier alias
+(`sonnet`, `opus`, or `haiku`) rather than a pinned version string so routines
+automatically track the newest release of their tier (enforced by
+`scripts/__tests__/routine-governance.test.mjs`). Local runners
+(`scripts/routines/run.mjs`) pass the same unversioned aliases to
+`claude`/`omp` (and CLI defaults to `codex`/`gemini`); live `claude.ai`
+triggers should be set to the same alias via `update_trigger` (or to the
+latest concrete model ID if the trigger API rejects bare aliases, verified with
+`get_trigger`).
+
 **Why this exists — three incidents:**
 
 1. **`update` clobbers `job_config` wholesale, not a deep merge.** Sending
@@ -388,7 +398,8 @@ queue-efficiency optimization in one persist PR. Keep the local
      `sessionErrors` list on its row, or `testsPass`/`typecheckPass` false) is a
      scored failure row under exit **0**, not a non-run, and is committed like
      any other row. Files a `ready` issue only when the command exits
-     **1** (a genuine run whose pass rate regressed past `--threshold`). This
+     **1** (a genuine run whose pass rate fell below `--threshold 70`; its row is
+     committed too). This
      is the only _scheduled_ eval — the daily optimizer fires eval only on a
      flagged regression, never on every run; on the subscription it consumes
      plan quota, not API dollars.
@@ -668,9 +679,23 @@ new weekday schedule slot** (see Plan budget below).
 > `scripts/routines/mbe-daily-guard.json` (heartbeat signature, `periodDays: 1`).
 
 - **When:** daily 10:30am PT (`CRON_TZ=America/Los_Angeles 30 10 * * *`). Trigger:
-  `trig_014DV4n8BqzFcQj4JaTAStJu`. Model: sonnet (`claude-sonnet-5-5`).
+  `trig_014DV4n8BqzFcQj4JaTAStJu`. Model: sonnet.
 - **What it does:** daily CI/guardrail watch — checks recent workflow/gate health
   and ships at most 1 reviewed fix PR per fire (plus heartbeat on #6211, #12480).
+
+## `mbe-ui-studio`
+
+> **Prompt:** [`routines/mbe-ui-studio.md`](./routines/mbe-ui-studio.md).
+> This section describes intent; the file is the prompt. Manifest:
+> `scripts/routines/mbe-ui-studio.json` (heartbeat signature, `periodDays: 3`).
+
+- **When:** Tue, Wed, Thu, Sat 1:17pm PT (`CRON_TZ=America/Los_Angeles 17 13 * * 2,3,4,6`). Model: opus. Trigger:
+  `trig_01675567apM22H8sAbVyZfB5`.
+- **What it does:** redesigns one `apps/hospitality` screen and opens one PR,
+  `feat(hospitality): redesign <screen> (mbe-ui-studio)`, with before and after
+  screenshots (#13899).
+- **Guardrails:** never merges; every PR carries `needs-review`; it stops while
+  two of its PRs are open.
 
 ## Plan budget (Max 20x)
 
@@ -686,6 +711,8 @@ it does **not** count against the claude.ai plan quota):
 - Every 3 hours: + `mbe-dev-speed` (sonnet) → up to 8 more runs a day; most refresh the ledger and open nothing
 
 `mbe-hourly-fix` (added 2026-11-28, #10151) adds up to 24 sonnet fires a day; a fire whose PR is still open exits after one heartbeat.
+
+`mbe-ui-studio` (added 2026-12-25, #13899) adds four opus fires a week (Tue, Wed, Thu, Sat).
 
 `mbe-feature-drain` (added 2026-10-16) sits on top of that baseline: one hourly
 sonnet trigger (up to 24 fires/day since 2026-11-18, down from 48). A fire with
@@ -833,10 +860,6 @@ node scripts/routines/export-antigravity.mjs --profile daily
 # Include hourly/3-hourly routines too (watch 5-hour quota):
 node scripts/routines/export-antigravity.mjs --profile all
 ```
-
-- Once the automations are live, remove `paused` for the active routines in
-  `scripts/routine-manifest.mjs` and `scripts/routines/*.json` (reversing
-  `#13088`) so `routine-liveness.yml` tracks them again.
 
 ## Editing a routine
 

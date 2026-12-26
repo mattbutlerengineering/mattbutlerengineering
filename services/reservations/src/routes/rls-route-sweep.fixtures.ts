@@ -4,6 +4,7 @@ import { venueThemeEndpoints, venueTimeUpgradeEndpoints } from "@mbe/types";
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from "fastify";
 import {
   ACCESS_TOKENS_PREFIX,
+  ACTIVITY_PATH,
   CURRENT_ACCESS_TOKEN_PATH,
   AVAILABILITY_PREFIX,
   AVAILABILITY_CONFIG_PREFIX,
@@ -668,6 +669,24 @@ const notRlsFixtures: Record<string, RouteFixture> = {
         url: `${VENUE_GROUP_TONIGHT_PREFIX}/does-not-exist/tonight`,
       }),
       "group tonight (403 when caller has no venues in group)"
+    );
+  }),
+  "GET /api/venues/activity": ok(async (ctx) => {
+    expectOk(
+      await asAdmin(ctx, { method: "GET", url: `${ACTIVITY_PATH}?venueId=${ctx.venueA.id}` }),
+      "admin venue A activity"
+    );
+    expectOk(
+      await asAdmin(ctx, { method: "GET", url: `${ACTIVITY_PATH}?venueId=${ctx.venueB.id}` }),
+      "admin venue B activity"
+    );
+    expectOk(
+      await asMember(ctx, { method: "GET", url: `${ACTIVITY_PATH}?venueId=${ctx.venueA.id}` }),
+      "member venue A activity"
+    );
+    expectDenied(
+      await asMember(ctx, { method: "GET", url: `${ACTIVITY_PATH}?venueId=${ctx.venueB.id}` }),
+      "member venue B activity"
     );
   }),
 

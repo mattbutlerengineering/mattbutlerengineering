@@ -189,6 +189,33 @@ export const PostVisitDelayHoursSchema = z
   .min(POST_VISIT_DELAY_HOURS_MIN)
   .max(POST_VISIT_DELAY_HOURS_MAX);
 
+/** Longest a remedy policy's free-text field may be, in characters. */
+export const REMEDY_TEXT_MAX_LENGTH = 500;
+export const TONE_GUIDELINES_MAX_LENGTH = 500;
+export const LATE_SEATING_THRESHOLD_MINUTES_MIN = 1;
+export const LATE_SEATING_THRESHOLD_MINUTES_MAX = 240;
+
+/**
+ * Operator-authored remedy policy stored at `Venue.settings.remedyPolicy`
+ * (Durable Lifecycle & Recovery Desk [7/8], #13686). Every field is optional:
+ * a venue that never set one up is valid, and the agent's recovery-reply
+ * draft tool falls back to `generalRemedy` when no more specific rule fits.
+ */
+export const RemedyPolicySchema = z.object({
+  lateSeatingThresholdMinutes: z
+    .number()
+    .int()
+    .min(LATE_SEATING_THRESHOLD_MINUTES_MIN)
+    .max(LATE_SEATING_THRESHOLD_MINUTES_MAX)
+    .optional(),
+  lateSeatingRemedy: z.string().trim().max(REMEDY_TEXT_MAX_LENGTH).optional(),
+  depositDisputeRemedy: z.string().trim().max(REMEDY_TEXT_MAX_LENGTH).optional(),
+  generalRemedy: z.string().trim().max(REMEDY_TEXT_MAX_LENGTH).optional(),
+  toneGuidelines: z.string().trim().max(TONE_GUIDELINES_MAX_LENGTH).optional(),
+});
+
+export type RemedyPolicy = z.infer<typeof RemedyPolicySchema>;
+
 export const VENUE_GROUP_OVERFLOW_WINDOW_MIN = 5;
 export const VENUE_GROUP_OVERFLOW_WINDOW_MAX = 240;
 export const VENUE_GROUP_OVERFLOW_WINDOW_DEFAULT = 45;
@@ -311,6 +338,8 @@ export const PublicVenueConfigSchema = z.object({
     maxAdvanceBooking: z.number().optional(),
     slotIntervalMinutes: z.number().optional(),
     guestBotEnabled: z.boolean().optional(),
+    requireEmail: z.boolean().optional(),
+    requirePhone: z.boolean().optional(),
   }),
   deposit: PublicVenueDepositSchema,
   /**
@@ -325,6 +354,8 @@ export const PublicVenueConfigSchema = z.object({
   experiences: BookingExperiencesSchema.optional(),
   /** True only when the venue's time-upgrade mode is ACTIVE (#13625). Optional for older API servers. */
   timeUpgradesEnabled: z.boolean().optional(),
+  /** False only when the venue switched confirmation emails off (#13926). Optional for older API servers. */
+  confirmationEmailEnabled: z.boolean().optional(),
 });
 
 const DepositIntentTypeSchema = z.enum(["payment", "setup"]);

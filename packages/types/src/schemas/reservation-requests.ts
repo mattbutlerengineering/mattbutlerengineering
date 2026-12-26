@@ -32,11 +32,13 @@ import {
   BookingExperiencesSchema,
   DepositTypeSchema,
   PostVisitDelayHoursSchema,
+  RemedyPolicySchema,
   VenueGroupSettingsWriteSchema,
   VenueProfileSchema,
   VenueThemeSchema,
 } from "./venue.js";
 import { ServiceDateSchema } from "./availability-config.js";
+import { SLOT_ALERT_GUEST_EMAIL_MAX_LENGTH } from "./slot-alert.js";
 
 /** Arbitrary JSON object payload (derives to a bare `{ type: "object" }`). */
 const JsonObjectSchema = z.record(z.string(), z.unknown());
@@ -58,8 +60,11 @@ const VenueSettingsBodySchema = z.looseObject({
   goldenHourExperiences: experiencesSchema.optional(),
   profile: VenueProfileSchema.optional(),
   theme: VenueThemeSchema.optional(),
+  remedyPolicy: RemedyPolicySchema.optional(),
   autoWinBackEnabled: z.boolean().optional(),
   guestBotEnabled: z.boolean().optional(),
+  confirmationEmailEnabled: z.boolean().optional(),
+  reminderEmailEnabled: z.boolean().optional(),
   postVisitDelayHours: PostVisitDelayHoursSchema.optional(),
   experiences: BookingExperiencesSchema.optional(),
   tonightNote: z
@@ -75,8 +80,11 @@ const VenueSettingsPatchBodySchema = z.looseObject({
   goldenHourExperiences: experiencesSchema.nullable().optional(),
   profile: VenueProfileSchema.nullable().optional(),
   theme: VenueThemeSchema.nullable().optional(),
+  remedyPolicy: RemedyPolicySchema.nullable().optional(),
   autoWinBackEnabled: z.boolean().nullable().optional(),
   guestBotEnabled: z.boolean().nullable().optional(),
+  confirmationEmailEnabled: z.boolean().nullable().optional(),
+  reminderEmailEnabled: z.boolean().nullable().optional(),
   postVisitDelayHours: PostVisitDelayHoursSchema.nullable().optional(),
   experiences: BookingExperiencesSchema.nullable().optional(),
   tonightNote: z
@@ -626,6 +634,7 @@ export const CreateWaitlistBodySchema = z.object({
   partySize: z.number().int().min(1),
   guestName: z.string().regex(/\S/),
   guestPhone: z.string(),
+  guestEmail: z.email().max(SLOT_ALERT_GUEST_EMAIL_MAX_LENGTH).optional(),
   avgTurnTimeMinutes: z.number().int().min(1).optional(),
 });
 
@@ -813,4 +822,5 @@ export const PublicWaitlistBodySchema = z.object({
   partySize: z.number().int().min(1),
   guestName: z.string().regex(/\S/).max(GUEST_NAME_MAX_LENGTH),
   guestPhone: z.string().max(GUEST_PHONE_MAX_LENGTH),
+  guestEmail: z.email().max(SLOT_ALERT_GUEST_EMAIL_MAX_LENGTH).optional(),
 });

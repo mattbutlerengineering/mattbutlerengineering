@@ -575,6 +575,8 @@ export const venueService = {
         maxAdvanceBooking: settings?.maxAdvanceBooking,
         slotIntervalMinutes: settings?.slotIntervalMinutes,
         ...(settings?.guestBotEnabled === true ? { guestBotEnabled: true } : {}),
+        ...(settings?.requireEmail === true ? { requireEmail: true } : {}),
+        ...(settings?.requirePhone === true ? { requirePhone: true } : {}),
       },
       deposit: {
         enabled: venue.depositEnabled,
@@ -594,6 +596,7 @@ export const venueService = {
       theme: toPublicVenueTheme(settings?.theme),
       ...(experiences.length > 0 ? { experiences } : {}),
       timeUpgradesEnabled: venue.timeUpgradeMode === "ACTIVE",
+      confirmationEmailEnabled: settings?.confirmationEmailEnabled !== false,
     };
   },
 

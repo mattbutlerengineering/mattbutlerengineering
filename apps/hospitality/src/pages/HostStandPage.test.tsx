@@ -215,6 +215,22 @@ describe("HostStandPage", () => {
     expect(screen.queryByTestId("offline-banner")).toBeNull();
   });
 
+  it.each([
+    ["OCCUPIED", "seated"],
+    ["DIRTY", "needs-bussing"],
+  ])("keeps a %s table over a live 'available'", (status, shown) => {
+    h.tables.mockReturnValue(ok([{ ...table, status }]));
+    h.statuses.mockReturnValue({ statuses: new Map([["t1", "available"]]), isStale: false });
+    renderPage();
+    expect(screen.getByTestId("canvas").dataset.t1Status).toBe(shown);
+  });
+
+  it("keeps the last-known status while offline (#4216)", () => {
+    h.statuses.mockReturnValue({ statuses: new Map([["t1", "reserved"]]), isStale: true });
+    renderPage();
+    expect(screen.getByTestId("canvas").dataset.t1Status).toBe("reserved");
+  });
+
   it("passes stale to the canvas and shows the offline banner when SSE is down", () => {
     h.statuses.mockReturnValue({ statuses: new Map(), isStale: true });
     h.sse.mockReturnValue({ isConnected: false, error: null });
@@ -507,7 +523,7 @@ describe("HostStandPage", () => {
         expect(h.toast).toHaveBeenCalledWith(
           expect.objectContaining({
             title:
-              "Maya was not texted. Text messaging is not set up right now. Let them know in person.",
+              "Maya was not texted. Not delivered — call the guest. Messaging is not set up right now.",
           })
         )
       );
@@ -517,7 +533,7 @@ describe("HostStandPage", () => {
       const dialog = screen.getByRole("dialog");
       expect(
         within(dialog).getByText(
-          "Maya was not texted. Text messaging is not set up right now. Let them know in person."
+          "Maya was not texted. Not delivered — call the guest. Messaging is not set up right now."
         )
       ).toBeVisible();
       expect(h.seat).not.toHaveBeenCalled();
@@ -545,7 +561,8 @@ describe("HostStandPage", () => {
       await waitFor(() =>
         expect(h.toast).toHaveBeenCalledWith(
           expect.objectContaining({
-            title: "Maya was not texted. The text message could not be sent.",
+            title:
+              "Maya was not texted. Not delivered — call the guest. The message could not be sent.",
           })
         )
       );
@@ -554,7 +571,9 @@ describe("HostStandPage", () => {
       );
       const dialog = screen.getByRole("dialog");
       expect(
-        within(dialog).getByText("Maya was not texted. The text message could not be sent.")
+        within(dialog).getByText(
+          "Maya was not texted. Not delivered — call the guest. The message could not be sent."
+        )
       ).toBeVisible();
       expect(h.seat).not.toHaveBeenCalled();
     });

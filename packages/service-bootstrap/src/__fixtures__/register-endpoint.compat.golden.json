@@ -1,4 +1,25 @@
 {
+  "activityEndpoints.list": {
+    "method": "GET",
+    "url": "/api/venues/activity",
+    "request": {
+      "querystring": [
+        "actorType",
+        "categories",
+        "cursor",
+        "from",
+        "limit",
+        "q",
+        "to",
+        "venueGroupId",
+        "venueId"
+      ]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "2f1632e52ea55d524f07e3ef2160588f05d487272b327e3c69e159c6f2cb1d79",
+    "responseSha256": "94b81da505576337e38b5612a90092f25bc26066043a5137c345cc1b3328ce17"
+  },
   "guestsEndpoints.list": {
     "method": "GET",
     "url": "/api/v1/guests",
@@ -571,7 +592,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": false,
     "requestSha256": "4fc82f785be209f9314c97541ddfe590ba9aa31e833ddebe4cf04b4c6f949283",
-    "responseSha256": "d14ae3ad7a28de1311ba3062851c00414190f327136c63d699837d65d80b4576"
+    "responseSha256": "94837977af54579a24f6ef2c299e69169ed1c42170277d41ff26226931ba8a67"
   },
   "guestAgentInternalEndpoints.previewReservation": {
     "method": "POST",
@@ -838,7 +859,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "72463b1fadabd97bcc5ad94d1a7e17dadc7e840a7e75f24821dc39080e170170",
-    "responseSha256": "d2798e42c95c667bd7033cfb9f2e95ce629a06b2f1ebf591de9191832d3c3e78"
+    "responseSha256": "fe9a2602985a84f448dc0391777e021611ecb7c456e33f4595334b445df2c4bc"
   },
   "venueTeamEndpoints.get": {
     "method": "GET",
@@ -1437,12 +1458,19 @@
     "method": "POST",
     "url": "/api/v1/waitlist",
     "request": {
-      "body": ["avgTurnTimeMinutes", "guestName", "guestPhone", "partySize", "venueId"]
+      "body": [
+        "avgTurnTimeMinutes",
+        "guestEmail",
+        "guestName",
+        "guestPhone",
+        "partySize",
+        "venueId"
+      ]
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "bbc99a2abecb90bb83497cb559794d2befd3eca0f13a5996e9119963d969c88a",
-    "responseSha256": "1a1ffa29e1efb78d609bd81aac664ba6d85383cf241f9cc35df5943cb4a0188c"
+    "requestSha256": "32fe809291257e62cd323e57d6c0a85fcded0a76eb4a1b8738011c5f3644b3c8",
+    "responseSha256": "1b490b82080306769305e04816bdf0bc1377a956b8dd59c8270b60f0a5532dd3"
   },
   "waitlistEndpoints.list": {
     "method": "GET",
@@ -1453,7 +1481,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "627f3bb3034bbb35764125485dab511b17016364d31d636536579ef86e5c0657",
-    "responseSha256": "3288596b97d6ad218954dcad9ea2d06d727aa008eaaff7c757d41662a5221908"
+    "responseSha256": "0c0d36bdcdf4ca015136c279cb7825174b597e5fbd308b0bbceff24d508733a8"
   },
   "waitlistEndpoints.get": {
     "method": "GET",
@@ -1464,7 +1492,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "bbc4ba590b6bc330af6914a714cb2739e2af96e34d54c6fbe2c1d5f18fd2d360"
+    "responseSha256": "14285c9b75494b45b726b923af891f1c8572abf56e024c6ea7a009c2e24e6e53"
   },
   "waitlistEndpoints.notify": {
     "method": "PUT",
@@ -1475,7 +1503,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "94177843cc0d59177f3bbcfbfcb55a429defaf42922faef2904f9847f16f042c"
+    "responseSha256": "fc17ca2b650a336ebc7019d4b1e5d7bb5bd6b1975d84cacf6fa5128ee9577edc"
   },
   "waitlistEndpoints.seat": {
     "method": "PUT",
@@ -1486,7 +1514,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "d3ec59d03c1dd4d203dbdaeb28d23bc57052f399eaefaa4181d0e0d4f2e31640"
+    "responseSha256": "b08c66ecefd95fc1c214db91fdd9c4fb64dd723527a657e09208dbf77cd55687"
   },
   "waitlistEndpoints.cancel": {
     "method": "PUT",
@@ -1497,7 +1525,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "f4e44400004eb1e138dc495867085b7b7a3b254817ac369d4d3de85cbf939875"
+    "responseSha256": "61b83e530067a1a38548f6c6a1f2cbf8c185bbb741949da8d9d963a296b51c7d"
   },
   "waitlistEndpoints.expire": {
     "method": "PUT",
@@ -1508,7 +1536,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "1481add4d96a132879e6a7bf3fccddf32651bebd0960228b1a63822ab1e3a868"
+    "responseSha256": "a67b3400590522a791d83d37111474d272c5d1cdf5c206b5e5e61c37c11bc30c"
   },
   "slotAlertEndpoints.status": {
     "method": "GET",
@@ -1968,6 +1996,17 @@
     "schemaHeadersAbsent": true,
     "requestSha256": "d822fe9753d9c1eae1a116c151fa9f92d868ee895c13d4bb53b009fecee383b1",
     "responseSha256": "15ea25f09f1feaf91eb7fdcdf796557125df2708d06f472a913c0353aecadd3a"
+  },
+  "bookingChannelEndpoints.daily": {
+    "method": "GET",
+    "url": "/api/v1/reservations/metrics/daily",
+    "request": {
+      "querystring": ["date", "venueId"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "0e31d64a4bdc15b1149d9a5e817a1fd4dc58ab46109e14c13509acf39fbe60b5",
+    "responseSha256": "da00fe19caa422378006d841a9664fc9fcad9c0d4010408e642b412da4523526"
   },
   "jobQueueHealthEndpoints.get": {
     "method": "GET",

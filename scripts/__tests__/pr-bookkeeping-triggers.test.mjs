@@ -9,15 +9,23 @@ import { getJob, jobRunText, listWorkflowFiles, loadWorkflow } from "../lib/work
 const read = (name) =>
   readFileSync(fileURLToPath(new URL(`../../.github/workflows/${name}`, import.meta.url)), "utf-8");
 
+// #11122: both unreviewed enqueue paths share the `enqueue-auto-merge` job, so
+// the gate that decides whether a path runs is the `if:` of its own step; the
+// job `if:` is only their union. Assert the step gate, or a path could widen
+// without the assertion noticing. `.if` is undefined on an ungated step, and
+// `String(undefined)` fails every `toContain` below rather than passing blank.
+const stepArm = (doc, step) =>
+  String(doc.jobs["enqueue-auto-merge"].steps.find((s) => s.name === step || s.id === step)?.if);
+
 describe("merge-queue.yml auto-merge enqueuer", () => {
   const src = read("merge-queue.yml");
   const doc = load(src);
-  const job = doc.jobs["enqueue-auto-merge"];
+  const job = stepArm(doc, "pr");
 
   it("skips pull_request_target events for PRs without the auto-merge label", () => {
-    expect(job.if).toContain("github.event_name == 'pull_request_target'");
-    expect(job.if).toContain("contains(github.event.pull_request.labels.*.name, 'auto-merge')");
-    expect(job.if).toContain("github.event.label.name != 'reviewed'");
+    expect(job).toContain("github.event_name == 'pull_request_target'");
+    expect(job).toContain("contains(github.event.pull_request.labels.*.name, 'auto-merge')");
+    expect(job).toContain("github.event.label.name != 'reviewed'");
   });
 
   // The `check_suite` trigger was a third copy of signals the other triggers
@@ -48,20 +56,71 @@ describe("merge-queue.yml auto-merge enqueuer", () => {
     expect(on.pull_request_target.types).toEqual(
       expect.arrayContaining(["labeled", "synchronize"])
     );
-    expect(job.if).toContain("github.event.workflow_run.name == 'CI'");
-    expect(job.if).toContain("github.event.workflow_run.conclusion == 'success'");
+    expect(job).toContain("github.event.workflow_run.name == 'CI'");
+    expect(job).toContain("github.event.workflow_run.conclusion == 'success'");
+  });
+
+  // #11122: on a `CI` success every enqueue path is evaluated, and a job that
+  // reaches a runner bills a full minute however little it does. Measured
+  // 2026-12-25: 94 executing merge-queue jobs, p50 10 s, max 22 s, so all 94
+  // billed the 1-minute floor. The two unreviewed enqueue paths have
+  // byte-identical `permissions:`, the same `secrets.GITHUB_TOKEN` and the
+  // same `workflow_run` arm, so they share ONE job and each path carries its
+  // own step-level `if:`. Two jobs here is two billed minutes for ~20 s of
+  // GitHub API reads.
+  it("evaluates both unreviewed enqueue paths in one job", () => {
+    const enqueuers = Object.entries(doc.jobs)
+      .filter(([, j]) =>
+        (j.steps ?? []).some((s) => s.run?.includes("merge-queue-eligibility.mjs"))
+      )
+      .map(([id]) => id);
+    expect(enqueuers).toEqual(["enqueue-auto-merge"]);
+  });
+
+  // Sharing a job means GitHub's implicit `success()` would let a failure in
+  // the has-pr step skip the auto-merge path, which two separate jobs never
+  // did: one 502 from a `gh pr view` on an unrelated has-pr PR would stop an
+  // `auto-merge` PR being armed, and no schedule arm retries that path.
+  it("arms auto-merge even when the has-pr step fails", () => {
+    for (const step of ["pr", "Check auto-merge eligibility"]) {
+      expect(stepArm(doc, step)).toContain("!cancelled()");
+    }
+    // `!cancelled()` waives the implicit gate on the setup steps too, so the
+    // path that runs merge-guard from source requires them back explicitly.
+    expect(stepArm(doc, "pr")).toContain("steps.checkout.outcome == 'success'");
+    expect(stepArm(doc, "pr")).toContain("steps.node.outcome == 'success'");
+  });
+
+  // The step `if:`s decide which path runs; the job `if:` decides whether any
+  // runner starts at all. Drop an arm from it and every step assertion above
+  // still passes while that path silently stops running.
+  it("starts a runner for every event either path runs on", () => {
+    const union = String(doc.jobs["enqueue-auto-merge"].if).replace(/\s+/g, " ");
+    for (const clause of [
+      "github.event.workflow_run.name == 'CI'",
+      "github.event.workflow_run.conclusion == 'success'",
+      "github.event.workflow_run.event != 'push'",
+      "github.event.schedule == '*/30 * * * *'",
+      "inputs.pr_number == '' || github.ref == 'refs/heads/main'",
+      "github.event.label.name != 'reviewed'",
+      "contains(github.event.pull_request.labels.*.name, 'has-pr')",
+      "contains(github.event.pull_request.labels.*.name, 'needs-review')",
+      "contains(github.event.pull_request.labels.*.name, 'auto-merge')",
+    ]) {
+      expect(union).toContain(clause);
+    }
   });
 });
 
 describe("merge-queue.yml has-pr enqueuer", () => {
   const src = read("merge-queue.yml");
   const doc = load(src);
-  const job = doc.jobs["enqueue-has-pr"];
+  const job = stepArm(doc, "Enable auto-merge for verified agent PRs");
 
   it("skips PR events unless the PR carries has-pr or needs-review", () => {
-    expect(job.if).toContain("github.event.label.name != 'reviewed'");
-    expect(job.if).toContain("contains(github.event.pull_request.labels.*.name, 'has-pr')");
-    expect(job.if).toContain("contains(github.event.pull_request.labels.*.name, 'needs-review')");
+    expect(job).toContain("github.event.label.name != 'reviewed'");
+    expect(job).toContain("contains(github.event.pull_request.labels.*.name, 'has-pr')");
+    expect(job).toContain("contains(github.event.pull_request.labels.*.name, 'needs-review')");
   });
 
   it("still runs on schedule and dispatch, and keeps every PR event type", () => {

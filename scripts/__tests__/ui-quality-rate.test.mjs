@@ -13,7 +13,13 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildPairs, main, positionOf, scoreOf } from "../ui-quality/rate.mjs";
+import {
+  buildPairs,
+  main,
+  matchesDeclaredModel,
+  positionOf,
+  scoreOf,
+} from "../ui-quality/rate.mjs";
 import { calibrationPairs, validateCalibrationSet } from "../ui-quality/calibration.mjs";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -306,6 +312,40 @@ describe("rate.mjs pairs + record", () => {
     expect(res.code).toBe(0);
     expect(res.err.split("\n").filter((l) => /model/.test(l))).toHaveLength(1);
     expect(JSON.parse(readRatings(other).split("\n")[0]).model_id).toBe("claude-opus-5");
+  });
+
+  it("matchesDeclaredModel accepts concrete models within an unversioned tier alias and rejects cross-tier drift", () => {
+    expect(matchesDeclaredModel("opus", "claude-opus-5-6")).toBe(true);
+    expect(matchesDeclaredModel("opus", "claude-opus-5-5")).toBe(true);
+    expect(matchesDeclaredModel("opus", "opus")).toBe(true);
+    expect(matchesDeclaredModel("opus", "claude-sonnet-5-6")).toBe(false);
+    expect(matchesDeclaredModel("opus", "unknown")).toBe(false);
+    expect(matchesDeclaredModel("claude-opus-5", "claude-opus-5")).toBe(true);
+    expect(matchesDeclaredModel("claude-opus-5", "claude-opus-5-5")).toBe(false);
+  });
+
+  it("an unversioned routine model: opus accepts claude-opus-* silently and warns on cross-tier drift or unknown", () => {
+    const aliasRoot = makeRoot({ routineModel: "opus" });
+    run(aliasRoot, ["pairs"]);
+    writeFileSync(
+      join(aliasRoot, "v.json"),
+      JSON.stringify(fullVerdicts(readPlan(aliasRoot), () => "tie"))
+    );
+
+    const sameTier = record(aliasRoot, "v.json", "claude-opus-5-6");
+    expect(sameTier.code).toBe(0);
+    expect(sameTier.err).not.toMatch(/model/);
+
+    const crossTier = record(aliasRoot, "v.json", "claude-sonnet-5-6");
+    expect(crossTier.code).toBe(0);
+    expect(crossTier.err.split("\n").filter((l) => /model/.test(l))).toHaveLength(1);
+    expect(JSON.parse(readRatings(aliasRoot).trim().split("\n").at(-1)).model_id).toBe(
+      "claude-sonnet-5-6"
+    );
+
+    const unknownRes = record(aliasRoot, "v.json", "unknown");
+    expect(unknownRes.code).toBe(0);
+    expect(unknownRes.err.split("\n").filter((l) => /model/.test(l))).toHaveLength(1);
   });
 
   it("exits 2 and appends nothing on a missing verdict", () => {
