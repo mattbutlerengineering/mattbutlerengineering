@@ -268,6 +268,11 @@ export const REPO_AUDIT_CHECKS = [
     args: ["scripts/check-date-validation-coverage.mjs"],
   },
   {
+    name: "check-duplicate-400-contract",
+    command: "node",
+    args: ["scripts/check-duplicate-400-contract.mjs"],
+  },
+  {
     name: "check-coverage-ratchet",
     command: "node",
     args: ["scripts/check-coverage-ratchet.mjs"],
