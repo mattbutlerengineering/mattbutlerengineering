@@ -76,6 +76,40 @@ describe("merge-queue.yml auto-merge enqueuer", () => {
       .map(([id]) => id);
     expect(enqueuers).toEqual(["enqueue-auto-merge"]);
   });
+
+  // Sharing a job means GitHub's implicit `success()` would let a failure in
+  // the has-pr step skip the auto-merge path, which two separate jobs never
+  // did: one 502 from a `gh pr view` on an unrelated has-pr PR would stop an
+  // `auto-merge` PR being armed, and no schedule arm retries that path.
+  it("arms auto-merge even when the has-pr step fails", () => {
+    for (const step of ["pr", "Check auto-merge eligibility"]) {
+      expect(stepArm(doc, step)).toContain("!cancelled()");
+    }
+    // `!cancelled()` waives the implicit gate on the setup steps too, so the
+    // path that runs merge-guard from source requires them back explicitly.
+    expect(stepArm(doc, "pr")).toContain("steps.checkout.outcome == 'success'");
+    expect(stepArm(doc, "pr")).toContain("steps.node.outcome == 'success'");
+  });
+
+  // The step `if:`s decide which path runs; the job `if:` decides whether any
+  // runner starts at all. Drop an arm from it and every step assertion above
+  // still passes while that path silently stops running.
+  it("starts a runner for every event either path runs on", () => {
+    const union = String(doc.jobs["enqueue-auto-merge"].if).replace(/\s+/g, " ");
+    for (const clause of [
+      "github.event.workflow_run.name == 'CI'",
+      "github.event.workflow_run.conclusion == 'success'",
+      "github.event.workflow_run.event != 'push'",
+      "github.event.schedule == '*/30 * * * *'",
+      "inputs.pr_number == '' || github.ref == 'refs/heads/main'",
+      "github.event.label.name != 'reviewed'",
+      "contains(github.event.pull_request.labels.*.name, 'has-pr')",
+      "contains(github.event.pull_request.labels.*.name, 'needs-review')",
+      "contains(github.event.pull_request.labels.*.name, 'auto-merge')",
+    ]) {
+      expect(union).toContain(clause);
+    }
+  });
 });
 
 describe("merge-queue.yml has-pr enqueuer", () => {

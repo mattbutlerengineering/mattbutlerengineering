@@ -82,11 +82,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+      - id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
         with:
           persist-credentials: false
 
       - name: Setup Node
+        id: node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
@@ -148,11 +150,19 @@ jobs:
 
       - name: Determine PR number
         id: pr
-        # The former `enqueue-auto-merge` job's `if:`, verbatim. The
-        # eligibility step below already skips on an empty `number`, so
-        # this one gate keeps the whole auto-merge path off the other events.
+        # The former `enqueue-auto-merge` job's `if:`, verbatim, behind
+        # `!cancelled()`. The two paths were separate jobs, so a failure in the
+        # has-pr step above left this one alone; in one job GitHub's implicit
+        # `success()` would skip it instead, and a 502 from one `gh pr view` on
+        # an unrelated has-pr PR would stop an `auto-merge` PR being armed with
+        # no cron arm to retry it. The checkout and Node it needs are required
+        # explicitly, because `!cancelled()` waives the implicit gate on those
+        # too. The job still goes red on a has-pr failure.
         if: >-
-          (github.event_name == 'pull_request_target' &&
+          !cancelled() &&
+          steps.checkout.outcome == 'success' &&
+          steps.node.outcome == 'success' &&
+          ((github.event_name == 'pull_request_target' &&
             github.event.label.name != 'reviewed' &&
             contains(github.event.pull_request.labels.*.name, 'auto-merge')) ||
           (github.event_name == 'workflow_run' &&
@@ -161,7 +171,7 @@ jobs:
             github.event.workflow_run.event != 'push') ||
           (github.event_name == 'workflow_dispatch' &&
             inputs.pr_number != '' &&
-            github.ref == 'refs/heads/main')
+            github.ref == 'refs/heads/main'))
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EVENT_NAME: ${{ github.event_name }}
@@ -189,7 +199,9 @@ jobs:
           fi
 
       - name: Check auto-merge eligibility
-        if: steps.pr.outputs.number != ''
+        # `number` is empty when the step above failed or was skipped, so this
+        # only restores independence from the has-pr step (see `pr` above).
+        if: ${{ !cancelled() && steps.pr.outputs.number != '' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ steps.pr.outputs.number }}
