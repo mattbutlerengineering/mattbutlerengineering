@@ -75,15 +75,16 @@ Production infrastructure secrets are injected by Pulumi at deploy time (see `in
 > `DATABASE_URL` on the three API services and the three `db-migrate-*` pre-deploy jobs. Updating a
 > GitHub secret of that name does nothing at runtime.
 
-**What the database is** (from `infrastructure/pulumi/index.ts`, `infrastructure/migrate/`,
-[ADR-026](adr/ADR-026-postgres-rls-venue-backstop.md) and `services/reservations/CLAUDE.md`):
+**What the database is** (from `infrastructure/pulumi/README.md`, `infrastructure/pulumi/index.ts`,
+`infrastructure/migrate/`, the reservations migrations and `services/reservations/CLAUDE.md`):
 
-- **DigitalOcean Managed PostgreSQL 16**, one cluster shared by users, reservations and agent. ADR-026
-  measured Postgres 16.13 and states DO Managed Postgres grants no true superuser.
-- **The connection user is the table owner, which ADR-026 names `doadmin`** ("`doadmin` in
-  production"). The service process connects as that owner, and `db-migrate-reservations` receives the
-  _same_ `databaseUrl` secret. The old runbook's `mbe_app` user does not appear anywhere in the repo.
-  The repo cannot show the username inside the encrypted URL: confirm it (step 1) before relying on this.
+- **Postgres 17.6 on Supabase** (#13993), shared by users, reservations and agent through the one
+  `databaseUrl` secret. Pulumi does not create the database.
+  [ADR-026](adr/ADR-026-postgres-rls-venue-backstop.md) was written against DigitalOcean Managed
+  PostgreSQL 16 and its `doadmin` user; do not read those as today's server or login.
+- **The connection user is expected to be the table owner.** The service process connects as it, and
+  `db-migrate-reservations` receives the _same_ `databaseUrl` secret. The repo cannot show the username
+  inside the encrypted URL: confirm it and the owner (step 1) before relying on this.
 - **RLS roles (ADR-026):** `app_reservations` is `NOLOGIN NOINHERIT`
   (`20261009000000_create_app_reservations_role`). `20261009000100_grant_app_reservations_and_force_rls`
   runs `GRANT app_reservations TO CURRENT_USER` (the migrate/owner role becomes a member so it can
@@ -95,7 +96,7 @@ Production infrastructure secrets are injected by Pulumi at deploy time (see `in
   lacks membership in `app_reservations` fails with `42501`, and one that cannot own or act as the
   owner breaks migrations. RLS policies admit the owner by `pg_has_role(current_user, relowner)`, so
   the replacement login must behave as a member of the owner.
-- **No dual-credential overlap exists.** A DO database user has exactly one password, and resetting it
+- **No dual-credential overlap exists.** A Postgres role has exactly one password, and resetting it
   invalidates the old one immediately. Do **not** reset the existing user's password (or run
   `ALTER USER ... PASSWORD`) first: every service would fail to connect until a deploy landed. Use a
   second login role instead.
@@ -113,23 +114,40 @@ new one is in use.
 1. **Identify the current login role and database.** From a trusted workstation (never CI logs), run
    `pulumi config get databaseUrl --stack prod` with `PULUMI_CONFIG_PASSPHRASE` set, and note the
    user, host, port and database name (do not paste the URL anywhere). Connect with `psql` and run:
+
    ```sql
    SELECT current_user, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user;
    SELECT relowner::regrole FROM pg_class WHERE oid = 'public.venues'::regclass;
    SELECT roleid::regrole, member::regrole FROM pg_auth_members
     WHERE roleid = 'app_reservations'::regrole;
    ```
+
    Record the owner and the members of `app_reservations`. The new role must reproduce them.
-2. **Create a second login role** in the DO console (Databases > cluster > Users & Databases), name it
-   `mbe-svc-YYYYMM`. Do not touch the existing user. Then, as the owner, replicate its grants and
-   memberships (substitute the owner and role names found in step 1):
+
+   Then check that this session may make those grants. Since Postgres 16, granting membership in a role
+   needs the ADMIN option on that role (or superuser); `CREATEROLE` alone is not enough:
+
    ```sql
+   SELECT pg_has_role(current_user, '<owner>', 'MEMBER WITH ADMIN OPTION')          AS admin_on_owner,
+          pg_has_role(current_user, 'app_reservations', 'MEMBER WITH ADMIN OPTION') AS admin_on_app;
+   ```
+
+   **Both must be true, or STOP: create nothing and escalate.** No role holds ADMIN on itself, so a
+   non-superuser connected as the owner gets `false` for `admin_on_owner`; you then need a session as a
+   superuser or as a role that was granted the owner `WITH ADMIN OPTION`. `admin_on_app` is true for the
+   role whose migration created `app_reservations` (`20261009000000_create_app_reservations_role`).
+
+2. **Create a second login role** named `mbe-svc-YYYYMM`, from the session that passed the check in
+   step 1. Do not touch the existing user. Set the password with `\password` so it never appears in
+   shell or SQL history, then replicate the grants and memberships (substitute the owner name):
+   ```sql
+   CREATE ROLE "mbe-svc-YYYYMM" LOGIN;
+   \password "mbe-svc-YYYYMM"
    GRANT "<owner>" TO "mbe-svc-YYYYMM";
    GRANT app_reservations TO "mbe-svc-YYYYMM";
    ```
-   On PG15+ the first `GRANT`, run as non-superuser `doadmin`, may fail with `42501` (no implicit ADMIN
-   OPTION). If it does, the second-role path is blocked: **STOP and do nothing further** (drop the unused
-   new user in the DO console) and escalate.
+   If either `GRANT` fails with `42501`, the second-role path is blocked: **STOP and do nothing further**
+   (`DROP ROLE` the unused new role) and escalate.
    Prefer `ALTER ROLE "mbe-svc-YYYYMM" IN DATABASE "<db>" SET role = '<owner>';` so objects created by
    migrations stay owned by the original owner. Verify as the new role, without touching production data:
    ```sql
@@ -138,10 +156,11 @@ new one is in use.
    BEGIN; SET LOCAL ROLE "app_reservations"; SELECT count(*) FROM venues; ROLLBACK;
    ```
    If either `pg_has_role` is false, or `SET LOCAL ROLE` raises `42501`, stop and fix grants; do not
-   proceed. Leave any new grants additive: no `BYPASSRLS` (not creatable on DO, per ADR-026).
+   proceed. Leave any new grants additive: never give the role `BYPASSRLS`.
 3. **Build the URL** for the new role: `postgresql://mbe-svc-YYYYMM:<password>@<host>:<port>/<db>?sslmode=require`
-   (host, port and database from step 1; the DO console shows the pooled and direct hosts, and migrations
-   need the same kind of host as the current URL).
+   (host, port and database from step 1; keep the same kind of host as the current URL). The repo does
+   not record how the Supabase pooler expects the username of an added role: check that in the Supabase
+   dashboard or docs, and prove the URL connects with `psql` before step 4.
 4. **Update the live app spec (this is what changes runtime).** Needs `DO_APP_ID` and doctl auth:
    ```bash
    doctl apps spec get "$DO_APP_ID" > spec.yaml   # holds secret values: never commit it
@@ -173,7 +192,7 @@ new one is in use.
    return rows: a broken RLS grant answers 404/empty, not 5xx (see `services/reservations/CLAUDE.md`).
 
 7. **Retire the old role** only after step 6 shows zero connections from it, ideally a day later:
-   remove its password or delete the user in the DO console.
+   remove its password (`ALTER ROLE "<old>" PASSWORD NULL;`). Do not drop a role that owns the tables.
 
 **Rollback (before step 7):** a Pulumi config revert alone is a no-op under `ignoreChanges`. Restore the
 OLD `DATABASE_URL` in the live spec by the same route (`doctl apps spec get` -> `yq` -> `doctl apps update
