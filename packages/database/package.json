@@ -26,15 +26,15 @@
     "typecheck": "tsc --noEmit -p tsconfig.test.json"
   },
   "dependencies": {
-    "@prisma/adapter-pg": "^7.10.1",
-    "pg": "^8.23.1"
+    "@prisma/adapter-pg": "catalog:",
+    "pg": "catalog:"
   },
   "devDependencies": {
     "@mbe/config": "workspace:*",
     "@types/node": "catalog:",
-    "@types/pg": "^8.23.1",
+    "@types/pg": "catalog:",
     "@vitest/coverage-v8": "catalog:",
-    "prisma": "^7.10.1",
+    "prisma": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },

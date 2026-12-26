@@ -157,3 +157,39 @@ describe("check-dep-versions", () => {
     });
   });
 });
+
+describe("catalog bypasses", async () => {
+  const { parseCatalogNames, readCatalogNames, findCatalogBypasses, discoverPackageJsons } =
+    await import("../check-dep-versions.js");
+
+  test("reads catalog entry names from pnpm-workspace.yaml, quoted or bare", () => {
+    const yaml = [
+      "packages:",
+      '  - "apps/*"',
+      "",
+      "catalog:",
+      '  zod: "^4.6.6"',
+      '  "@types/node": "^26.6.11"',
+      "",
+      "other:",
+      "  ignored: 1",
+    ].join("\n");
+
+    expect(parseCatalogNames(yaml)).toEqual(["zod", "@types/node"]);
+  });
+
+  test("flags a catalogued dependency pinned with its own range", () => {
+    const packages = [
+      { path: "apps/a/package.json", deps: { zod: "^4.6.6", react: "catalog:" } },
+      { path: "apps/b/package.json", deps: { zod: "catalog:", local: "workspace:*" } },
+    ];
+
+    expect(findCatalogBypasses(packages, ["zod", "react"])).toEqual([
+      { path: "apps/a/package.json", dep: "zod", version: "^4.6.6" },
+    ]);
+  });
+
+  test("finds none in the real workspace", () => {
+    expect(findCatalogBypasses(discoverPackageJsons(), readCatalogNames())).toEqual([]);
+  });
+});
