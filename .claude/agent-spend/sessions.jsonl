@@ -85,9 +85,3 @@
 {"date":"2026-12-18","timestamp":"2026-12-18T01:59:55.448Z","costUsd":0,"model":"claude-sonnet-5","adapter":"claude-cli","status":"failed","inputTokens":0,"outputTokens":0}
 {"date":"2026-12-18","timestamp":"2026-12-18T02:00:07.103Z","costUsd":0,"model":"claude-sonnet-5","adapter":"claude-cli","status":"failed","inputTokens":0,"outputTokens":0}
 {"date":"2026-12-18","timestamp":"2026-12-18T02:00:19.512Z","costUsd":0,"model":"claude-sonnet-5","adapter":"claude-cli","status":"failed","inputTokens":0,"outputTokens":0}
-{"date":"2026-12-26","timestamp":"2026-12-26T01:23:00.375Z","costUsd":0,"model":"claude-sonnet-5-5","adapter":"agy","status":"failed","inputTokens":0,"outputTokens":0}
-{"date":"2026-12-26","timestamp":"2026-12-26T01:23:19.241Z","costUsd":0,"model":"claude-sonnet-5-5","adapter":"agy","status":"failed","inputTokens":0,"outputTokens":0}
-{"date":"2026-12-26","timestamp":"2026-12-26T01:23:32.129Z","costUsd":0,"model":"claude-sonnet-5-5","adapter":"agy","status":"failed","inputTokens":0,"outputTokens":0}
-{"date":"2026-12-26","timestamp":"2026-12-26T01:23:39.548Z","costUsd":0,"model":"claude-sonnet-5-5","adapter":"agy","status":"failed","inputTokens":0,"outputTokens":0}
-{"date":"2026-12-26","timestamp":"2026-12-26T01:23:48.165Z","costUsd":0,"model":"claude-sonnet-5-5","adapter":"agy","status":"failed","inputTokens":0,"outputTokens":0}
-{"date":"2026-12-26","timestamp":"2026-12-26T01:23:55.147Z","costUsd":0,"model":"claude-sonnet-5-5","adapter":"agy","status":"failed","inputTokens":0,"outputTokens":0}
