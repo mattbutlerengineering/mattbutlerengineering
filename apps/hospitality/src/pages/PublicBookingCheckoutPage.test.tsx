@@ -11,6 +11,7 @@ const mockConfirmForVenue = vi.fn();
 const mockReleaseForVenue = vi.fn();
 const mockSetSessionId = vi.fn();
 const mockGetSessionId = vi.fn();
+const mockSetGuestToken = vi.fn();
 
 vi.mock("../hooks/usePublicApiClient.js", () => ({
   usePublicApiClient: () => ({
@@ -24,6 +25,7 @@ vi.mock("../hooks/usePublicApiClient.js", () => ({
       releaseForVenue: mockReleaseForVenue,
       setSessionId: mockSetSessionId,
       getSessionId: mockGetSessionId,
+      setGuestToken: mockSetGuestToken,
     },
     publicVenue: {
       depositIntent: vi.fn(),
@@ -42,7 +44,9 @@ vi.mock("../components/booking-widget/PaymentStep.js", () => ({
     onHoldExtended,
     onBack,
     onCancel,
+    guestToken,
   }: {
+    guestToken?: string;
     holdId: string;
     venueSlug: string;
     partySize: number;
@@ -54,6 +58,7 @@ vi.mock("../components/booking-widget/PaymentStep.js", () => ({
   }) => (
     <div data-testid="payment-step">
       <span>{`${venueSlug}:${holdId}:${partySize}`}</span>
+      <span data-testid="payment-guest-token">{guestToken}</span>
       <span data-testid="payment-guest">{`${guest.name}|${guest.email}|${guest.phone}`}</span>
       {onHoldExtended && (
         <button
@@ -454,6 +459,88 @@ describe("PublicBookingCheckoutPage (#13694)", () => {
         expectedBody
       );
       expect(window.sessionStorage.getItem("mbe:checkout-session:hold_1")).toBeNull();
+    });
+  });
+
+  // #13902: an agent's checkout link carries a signed token that says who the guest is.
+  describe("with a guest token in the link", () => {
+    const GUEST_KEY = "mbe:checkout-guest:hold_1";
+    const url = "/book/the-oak-table/checkout?holdId=hold_1#session=sess_secret&guest=gc1.p.s";
+    const missing = (email: boolean, phone: boolean) =>
+      mockGetForVenue.mockResolvedValue({
+        ...holdFixture,
+        guestContactMissing: { email, phone },
+      });
+
+    beforeEach(() => {
+      mockGetPublicConfig.mockResolvedValue({
+        ...venueConfigFixture,
+        settings: { requireEmail: true },
+      });
+      mockConfirmForVenue.mockResolvedValue({ reservation: { id: "res_1" } });
+      window.history.replaceState(null, "", url);
+    });
+
+    it("stores the token, strips it from the URL and asks for nothing the record has", async () => {
+      missing(false, false);
+      renderPage(url);
+
+      expect(await screen.findByTestId("payment-guest-token")).toHaveTextContent("gc1.p.s");
+      expect(mockSetGuestToken).toHaveBeenCalledWith("gc1.p.s");
+      expect(window.sessionStorage.getItem(GUEST_KEY)).toBe("gc1.p.s");
+      expect(window.location.hash).toBe("");
+      expect(screen.queryByLabelText(/^Email/)).toBeNull();
+
+      fireEvent.click(screen.getByRole("button", { name: "Complete payment" }));
+      await screen.findByTestId("confirmation-view");
+      expect(mockConfirmForVenue).toHaveBeenCalledWith("the-oak-table", "hold_1", {});
+      expect(window.sessionStorage.getItem(GUEST_KEY)).toBeNull();
+    });
+
+    it("keeps the token across a reload", async () => {
+      window.sessionStorage.setItem("mbe:checkout-session:hold_1", "sess_secret");
+      window.sessionStorage.setItem(GUEST_KEY, "gc1.stored.s");
+      missing(false, false);
+
+      renderPage("/book/the-oak-table/checkout?holdId=hold_1");
+
+      await screen.findByTestId("payment-step");
+      expect(mockSetGuestToken).toHaveBeenCalledWith("gc1.stored.s");
+    });
+
+    it("asks only for the required detail the record lacks", async () => {
+      missing(true, false);
+      renderPage(url);
+
+      const email = await screen.findByLabelText(/^Email/);
+      expect(screen.queryByLabelText(/^Name/)).toBeNull();
+      expect(screen.queryByLabelText(/^Phone/)).toBeNull();
+
+      fireEvent.change(email, { target: { value: "jane@example.com" } });
+      fireEvent.click(screen.getByRole("button", { name: "Complete Reservation" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Complete payment" }));
+      await screen.findByTestId("confirmation-view");
+
+      const body = mockConfirmForVenue.mock.calls[0]![2];
+      expect(body).toMatchObject({ guestEmail: "jane@example.com" });
+      expect(body.guestName).toBeUndefined();
+    });
+
+    it("says the link is not valid when the server refuses the token", async () => {
+      mockGetForVenue.mockRejectedValue(
+        new ApiClientError({
+          type: "about:blank",
+          title: "Forbidden",
+          status: 403,
+          detail: "nope",
+          code: "GUEST_LINK_INVALID",
+        })
+      );
+
+      renderPage(url);
+
+      expect(await screen.findByText("Checkout link not valid")).toBeInTheDocument();
+      expect(screen.queryByTestId("payment-step")).toBeNull();
     });
   });
 });

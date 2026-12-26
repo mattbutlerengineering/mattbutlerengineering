@@ -171,6 +171,16 @@ describe("PublicVenueClient.depositIntent", () => {
     expect((options?.headers as Record<string, string>)["x-session-id"]).toBe("sess-123");
   });
 
+  it("sends a checkout guest token as a header, never in the URL or body (#13902)", async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: fakeIntent }));
+
+    await makeClient().depositIntent("the-oak-table", { holdId: "h1" }, "sess-123", "gc1.p.s");
+
+    const [url, options] = mockFetch.mock.calls[0]!;
+    expect((options?.headers as Record<string, string>)["x-guest-token"]).toBe("gc1.p.s");
+    expect(`${url}${options?.body as string}`).not.toContain("gc1.p.s");
+  });
+
   it("unwraps and returns the validated payment intent", async () => {
     mockFetch.mockResolvedValueOnce(jsonResponse({ data: fakeIntent }));
 

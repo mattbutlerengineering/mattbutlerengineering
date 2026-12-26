@@ -12,6 +12,7 @@ import { createHoldDepositVoider } from "../services/hold-deposit.js";
 import { PAYMENT_HOLD_MINUTES } from "../services/hold-expiry.js";
 import type { Deposit } from "../generated/prisma/index.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
+import { readCheckoutGuest, sendInvalidGuestLink } from "./checkout-guest.js";
 
 interface CreatePublicPaymentIntentBody {
   reservationId?: string;
@@ -123,7 +124,7 @@ export const publicDepositRoutes: FastifyPluginAsync = async (fastify) => {
         return createHoldDeposit(fastify, request, reply, {
           policy,
           holdId,
-          guest: { email: guestEmail, name: guestName, phone: guestPhone },
+          typed: { email: guestEmail, name: guestName, phone: guestPhone },
         });
       }
 
@@ -474,11 +475,11 @@ async function createHoldDeposit(
       depositAmountCents: number | null;
     };
     holdId: string;
-    guest: { email?: string; name?: string; phone?: string };
+    typed: { email?: string; name?: string; phone?: string };
   }
 ) {
   const { depositService, holdService } = fastify.services;
-  const { policy, holdId, guest } = input;
+  const { policy, holdId, typed } = input;
 
   // Missing, expired and another venue's hold answer the same, so a hold id reveals nothing.
   const hold = await holdService.getById(holdId);
@@ -499,15 +500,27 @@ async function createHoldDeposit(
       );
   }
 
-  // The same verdict hold-confirm acts on, from the contact the guest has typed: a deposits-off
+  // The same identity hold-confirm books (#13902): the checkout token's guest record first, the
+  // typed details only where it has none.
+  const checkout = await readCheckoutGuest(request, { venueId: policy.id, holdId });
+  if (checkout.invalid) return sendInvalidGuestLink(reply);
+  const record = checkout.guest;
+  const guest = {
+    email: record?.email || typed.email,
+    name: record?.name || typed.name,
+    phone: record?.phone || typed.phone,
+  };
+
+  // The same verdict hold-confirm acts on: a deposits-off
   // venue still takes a deposit from a risky guest (#11764, #10479) or when the hold carries a
   // snapshotted seat-selection upgrade fee (#12876). "Any table" holds always carry null (free).
   const baseRequired =
     policy.depositAmountCents !== null &&
-    (await rebookRequiresDeposit(policy.id, {
-      guestEmail: guest.email ?? null,
-      guestPhone: guest.phone ?? null,
-    }));
+    (await rebookRequiresDeposit(
+      policy.id,
+      { guestEmail: guest.email ?? null, guestPhone: guest.phone ?? null },
+      record
+    ));
   const upgradeFeeCents = Math.max(0, hold.upgradeFeeCents ?? 0);
   if (!baseRequired && upgradeFeeCents <= 0) {
     return reply
@@ -550,6 +563,7 @@ async function createHoldDeposit(
     amountCents,
     currency,
     holdId,
+    guestId: record?.id,
     guestEmail: guest.email,
     guestName: guest.name,
     guestPhone: guest.phone,

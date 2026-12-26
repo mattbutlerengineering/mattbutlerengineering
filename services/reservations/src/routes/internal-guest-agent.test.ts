@@ -690,6 +690,10 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
       expect(res.json().checkoutUrl).toContain("https://book.example.test");
       expect(res.json().checkoutUrl).toContain("/book/the-oak-table/checkout?holdId=hold_1");
       expect(res.json().checkoutUrl).toContain("#session=sess_1");
+      // #13902: the guest token rides in the fragment too, never in the query string.
+      const url = new URL(res.json().checkoutUrl);
+      expect([...url.searchParams.keys()]).toEqual(["holdId"]);
+      expect(new URLSearchParams(url.hash.slice(1)).get("guest")).toMatch(/^gc1\./);
       expect(guestTokens.releaseConfirmNonce).toHaveBeenCalledWith("venue_1", "audit_1", 402);
       expect(guestTokens.recordAuditStatus).not.toHaveBeenCalled();
       expect(depositService.findGuestSavedPaymentMethod).toHaveBeenCalledWith("venue_1", "guest_1");

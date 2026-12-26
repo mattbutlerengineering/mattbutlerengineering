@@ -25,6 +25,8 @@ export interface PaymentStepProps {
   /** What the guest typed, so the server can judge whether a deposit is owed of them. */
   guest: { name: string; email: string; phone: string };
   venueSlug: string;
+  /** From an agent's checkout link: tells the server which guest this deposit is for (#13902). */
+  guestToken?: string;
   stripePublishableKey: string;
   /** Called once the card or payment method is confirmed; the booking is confirmed afterwards. */
   onSuccess: (intentId: string) => void;
@@ -181,6 +183,7 @@ export function PaymentStep({
   holdId,
   guest,
   venueSlug,
+  guestToken,
   stripePublishableKey,
   onSuccess,
   onHoldExtended,
@@ -250,7 +253,8 @@ export function PaymentStep({
           guestName: currentGuest.name || undefined,
           guestPhone: currentGuest.phone || undefined,
         },
-        sessionId
+        sessionId,
+        ...(guestToken === undefined ? [] : [guestToken])
       );
       inFlightRef.current = { key: requestKey, promise };
     }
@@ -274,7 +278,7 @@ export function PaymentStep({
     return () => {
       cancelled = true;
     };
-  }, [api, venueSlug, holdId, existingClientSecret, sessionId, requestKey]);
+  }, [api, venueSlug, holdId, existingClientSecret, sessionId, guestToken, requestKey]);
 
   const intent: ResolvedIntent | null = useMemo(() => {
     if (existingClientSecret) {

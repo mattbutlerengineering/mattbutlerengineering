@@ -2155,6 +2155,8 @@
       "venueDocumentTitle": "Complete deposit — {{venue}}",
       "heading": "Complete your deposit to confirm this table",
       "summaryTitle": "Held reservation",
+      "invalidLinkHeading": "Checkout link not valid",
+      "invalidLinkDescription": "This link has expired or does not match this booking. Ask for a new link.",
       "missingLinkHeading": "Checkout link incomplete",
       "missingLinkDescription": "This checkout link is missing your hold or session details. Return to the booking page to start a new reservation.",
       "expiredHeading": "Reservation hold expired",
