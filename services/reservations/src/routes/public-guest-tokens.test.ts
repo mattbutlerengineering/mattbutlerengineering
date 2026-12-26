@@ -123,6 +123,8 @@ function createFakeGuestAgentTokenService() {
 describe("public guest-token management API & internal verifier", () => {
   let app: FastifyInstance;
   let guestTokens: ReturnType<typeof createFakeGuestAgentTokenService>;
+  const getGuest = vi.fn();
+  const linkedGuest = { id: "guest_1", venueId: "venue_1", email: "jane@example.com" };
   let logChunks: string[];
   const savedEnv = {
     authority: process.env.AUTH_AUTHORITY,
@@ -146,7 +148,10 @@ describe("public guest-token management API & internal verifier", () => {
       logger: { level: "info", stream: logStream },
       notificationPort: stubNotifications(),
       jobs: stubJobs(),
-      services: { guestAgentTokenService: guestTokens as never },
+      services: {
+        guestAgentTokenService: guestTokens as never,
+        guestService: { getById: getGuest } as never,
+      },
     });
     await app.ready();
   });
@@ -160,6 +165,7 @@ describe("public guest-token management API & internal verifier", () => {
     vi.mocked(resolveVenueId).mockReset();
     vi.mocked(reservationService.getById).mockReset();
     logChunks.length = 0;
+    getGuest.mockReset().mockResolvedValue(linkedGuest);
     process.env.INTERNAL_SERVICE_TOKEN = INTERNAL_SECRET;
     vi.mocked(jwtVerify).mockRejectedValue(new Error("Invalid token"));
     vi.mocked(resolveVenueId).mockResolvedValue("venue_1");
@@ -181,6 +187,59 @@ describe("public guest-token management API & internal verifier", () => {
   });
 
   const validToken = () => generateManageToken("res_1", "jane@example.com");
+
+  describe("the manage token email must be the linked guest record's own", () => {
+    const base = () => `/public/manage/${validToken()}/agent-tokens`;
+    const routes = [
+      {
+        name: "mint",
+        request: () => ({
+          method: "POST" as const,
+          url: base(),
+          payload: {
+            label: "My Dining Assistant",
+            maxPartySize: 4,
+            maxDepositCents: 10_000,
+            shareDietary: true,
+            allowCancel: false,
+          },
+        }),
+      },
+      { name: "list", request: () => ({ method: "GET" as const, url: base() }) },
+      {
+        name: "revoke",
+        request: () => ({ method: "DELETE" as const, url: `${base()}/gat_1` }),
+      },
+    ];
+
+    describe.each(routes)("$name", ({ request }) => {
+      it.each([
+        ["another email", { ...linkedGuest, email: "other@example.com" }],
+        ["no email", { ...linkedGuest, email: null }],
+        ["another venue", { ...linkedGuest, venueId: "venue_2" }],
+        ["no record", null],
+      ])("refuses when the linked record has %s", async (_label, record) => {
+        getGuest.mockResolvedValue(record);
+
+        const response = await app.inject(request());
+
+        expect(response.statusCode).toBe(403);
+        expect(getGuest).toHaveBeenCalledWith("guest_1");
+        expect(guestTokens.mint).not.toHaveBeenCalled();
+        expect(guestTokens.list).not.toHaveBeenCalled();
+        expect(guestTokens.revoke).not.toHaveBeenCalled();
+      });
+    });
+
+    it("ignores letter case", async () => {
+      getGuest.mockResolvedValue({ ...linkedGuest, email: "Jane@Example.com" });
+      guestTokens.list.mockResolvedValue([]);
+
+      const response = await app.inject({ method: "GET", url: base() });
+
+      expect(response.statusCode).toBe(200);
+    });
+  });
 
   describe("POST /public/manage/:token/agent-tokens", () => {
     const mintBody = {
