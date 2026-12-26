@@ -21,12 +21,14 @@
  * Closes #1086
  */
 
-import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createGhClient } from "@mbe/gh-client";
 import { read, write, resolvePath } from "../metrics-store.mjs";
+import { fetchClosedPrsInRange, PR_FETCH_LIMIT } from "../pr-metrics.mjs";
 
 const RUBBER_STAMP_DEFAULT_MINUTES = 5;
+const FETCH_TIMEOUT_MS = 5 * 60 * 1000;
 
 /* ── CLI args ────────────────────────────────────────────── */
 
@@ -58,27 +60,24 @@ function parseArgs(argv) {
  */
 
 /**
- * Fetch closed PRs from GitHub CLI.
+ * Fetch every PR closed between `sinceMs` and `nowMs`. No fixed sample size: a
+ * newest-100 cap reported exactly 100 for any busy week (#14077). The range
+ * fetch splits on the search cap and throws rather than under-count (#10399).
  *
- * @param {number} limit
+ * @param {{ pr: { list: (args: string[]) => ClosedPR[] } }} ghClient
+ * @param {number} sinceMs
+ * @param {number} nowMs
  * @returns {ClosedPR[]}
  */
-function fetchClosedPrs(limit) {
-  const raw = execFileSync(
-    "gh",
-    [
-      "pr",
-      "list",
-      "--state",
-      "closed",
-      "--limit",
-      String(limit),
-      "--json",
-      "author,reviews,createdAt,closedAt",
-    ],
-    { encoding: "utf-8" }
+function fetchClosedPrsForWindow(ghClient, sinceMs, nowMs) {
+  const day = (ms) => new Date(ms).toISOString().slice(0, 10);
+  return fetchClosedPrsInRange(
+    ghClient,
+    day(sinceMs),
+    day(nowMs),
+    PR_FETCH_LIMIT,
+    "number,author,reviews,createdAt,closedAt"
   );
-  return JSON.parse(raw);
 }
 
 /**
@@ -438,11 +437,15 @@ function persistEntry(entry) {
 function main() {
   const { dryRun, days, thresholdMinutes } = parseArgs(process.argv);
 
-  const sinceMs = Date.now() - days * 24 * 60 * 60 * 1000;
+  const nowMs = Date.now();
+  const sinceMs = nowMs - days * 24 * 60 * 60 * 1000;
+
+  // A week is several hundred PRs with reviews: well past the 15 s default.
+  const ghClient = createGhClient({ timeoutMs: FETCH_TIMEOUT_MS });
 
   let allPrs;
   try {
-    allPrs = fetchClosedPrs(100);
+    allPrs = fetchClosedPrsForWindow(ghClient, sinceMs, nowMs);
   } catch (err) {
     console.error(`Failed to fetch PRs: ${err.message}`);
     process.exit(1);
@@ -466,6 +469,7 @@ function main() {
 
 export {
   parseArgs,
+  fetchClosedPrsForWindow,
   filterByWindow,
   countPrsPerReviewer,
   meanReviewTimePerReviewer,
