@@ -140,9 +140,16 @@ describe("createPostVisitNotifier.sendPostVisitEmail", () => {
   it.each([
     ["another email", "other@example.com"],
     ["no email", null],
-  ])("sends without a token when the profile has %s", async (_label, profileEmail) => {
+  ])("sends nothing when the profile has %s", async (_label, profileEmail) => {
     const findGuestEmail = vi.fn().mockResolvedValue(profileEmail);
     await createPostVisitNotifier(makeDeps({ findGuestEmail })).sendPostVisitEmail(makeInput());
+
+    expect(mockSendEmail).not.toHaveBeenCalled();
+    expect(mockUpdateReservationEmailStatus).not.toHaveBeenCalled();
+  });
+
+  it("still sends for a booking with no linked profile", async () => {
+    await createPostVisitNotifier(makeDeps()).sendPostVisitEmail(makeInput({ guestId: null }));
 
     expect(sentToken()).toBe("");
   });
