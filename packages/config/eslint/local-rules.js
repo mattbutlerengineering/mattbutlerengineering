@@ -166,13 +166,26 @@ export default {
             (attribute) => attribute.type === "JSXAttribute" && attribute.name.name === name
           );
 
-        // A descendant JSXText node whose trimmed text is exactly "*" — the
-        // hand-rolled marker this rule exists to catch (`<Text>*</Text>`, or a
-        // bare `*` directly inside the label).
+        // A trailing "*" (optionally trailing whitespace) — the hand-rolled
+        // marker this rule exists to catch, whether it is the label's whole
+        // text ("*"), tacked onto the visible name ("Name *"), or a string
+        // literal in a JSX expression ({"*"}).
+        const ASTERISK_TAIL = /\*\s*$/;
+        const isAsteriskMarkerText = (value) =>
+          typeof value === "string" && ASTERISK_TAIL.test(value);
+
+        // A descendant carrying that marker text, at any depth: a JSXText
+        // node, a string-literal JSXExpressionContainer (`{"*"}`), or nested
+        // inside a wrapper element (`<Text>*</Text>`).
         const hasVisibleAsteriskMarker = (children) =>
           children.some((child) => {
-            if (child.type === "JSXText") return child.value.trim() === "*";
+            if (child.type === "JSXText") return isAsteriskMarkerText(child.value);
             if (child.type === "JSXElement") return hasVisibleAsteriskMarker(child.children);
+            if (child.type === "JSXExpressionContainer") {
+              return (
+                child.expression.type === "Literal" && isAsteriskMarkerText(child.expression.value)
+              );
+            }
             return false;
           });
 
@@ -202,11 +215,28 @@ export default {
             for (const forId of markedLabelForIds) {
               const control = controlsById.get(forId);
               if (!control) continue;
-              const hasRequired = control.attributes.some(
-                (attribute) =>
-                  attribute.type === "JSXAttribute" && attribute.name.name === "required"
-              );
-              if (hasRequired) continue;
+              const isSatisfied = control.attributes.some((attribute) => {
+                if (attribute.type !== "JSXAttribute") return false;
+                // A literal `required` (boolean shorthand, `required={true}`,
+                // or `required` with no value) wires up the native attribute.
+                if (attribute.name.name === "required") return true;
+                // `aria-required="true"` / `aria-required={true}` already
+                // tells assistive tech the field is required, whatever the
+                // native `required` attribute says — nothing left to flag.
+                if (attribute.name.name === "aria-required") {
+                  if (!attribute.value) return true;
+                  const value =
+                    attribute.value.type === "Literal"
+                      ? attribute.value.value
+                      : attribute.value.type === "JSXExpressionContainer" &&
+                          attribute.value.expression.type === "Literal"
+                        ? attribute.value.expression.value
+                        : undefined;
+                  return value === true || value === "true";
+                }
+                return false;
+              });
+              if (isSatisfied) continue;
               context.report({
                 node: control,
                 message: `<${control.name.name} id="${forId}"> is paired with a label showing a required marker (*) but has no "required" prop — assistive tech never learns the field is required.`,

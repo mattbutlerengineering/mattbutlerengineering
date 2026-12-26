@@ -39,6 +39,22 @@ ruleTester.run("require-required-prop-with-visible-marker", rule, {
     {
       code: 'const x = () => (<><label htmlFor="missing">Name <Text>*</Text></label><Input id="n" /></>);\n',
     },
+    // A bare `*` text marker, control already required.
+    {
+      code: 'const x = () => (<><label htmlFor="n">Name *</label><Input id="n" required /></>);\n',
+    },
+    // A string-literal `{"*"}` marker, control already required.
+    {
+      code: 'const x = () => (<><label htmlFor="n">Name {"*"}</label><Input id="n" required /></>);\n',
+    },
+    // aria-required="true" already tells assistive tech the field is
+    // required, whatever the native `required` attribute says.
+    {
+      code: 'const x = () => (<><label htmlFor="n">Name <Text>*</Text></label><Input id="n" aria-required="true" /></>);\n',
+    },
+    {
+      code: 'const x = () => (<><label htmlFor="n">Name <Text>*</Text></label><Input id="n" aria-required={true} /></>);\n',
+    },
   ],
   invalid: [
     // The exact AddTableDialog.tsx / NewFloorPlanDialog.tsx shape, label before control.
@@ -55,6 +71,22 @@ ruleTester.run("require-required-prop-with-visible-marker", rule, {
     {
       code: 'const x = () => (<><label htmlFor="bio"><span>Bio <Text>*</Text></span></label><TextArea id="bio" /></>);\n',
       errors: [{ message: message("TextArea", "bio") }],
+    },
+    // A bare `*` tacked onto the visible text, no wrapper element — the gap
+    // a stricter "the whole text node is exactly *" check would miss.
+    {
+      code: 'const x = () => (<><label htmlFor="n">Name *</label><Input id="n" /></>);\n',
+      errors: [{ message: message("Input", "n") }],
+    },
+    // A string-literal `{"*"}` marker — same gap, different JSX shape.
+    {
+      code: 'const x = () => (<><label htmlFor="n">Name {"*"}</label><Input id="n" /></>);\n',
+      errors: [{ message: message("Input", "n") }],
+    },
+    // aria-required="false" does not satisfy the requirement.
+    {
+      code: 'const x = () => (<><label htmlFor="n">Name <Text>*</Text></label><Input id="n" aria-required="false" /></>);\n',
+      errors: [{ message: message("Input", "n") }],
     },
   ],
 });
