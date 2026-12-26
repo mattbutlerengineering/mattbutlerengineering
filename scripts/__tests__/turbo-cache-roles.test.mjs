@@ -55,8 +55,9 @@ describe("turbo.json", () => {
 describe("ci.yml cache roles", () => {
   it("prepare is the only job that saves .turbo/cache", () => {
     const steps = turboSteps(getJob(CI, "prepare"));
-    expect(steps).toHaveLength(1);
-    expect(steps[0].uses).toMatch(/^actions\/cache@[0-9a-f]{40}$/);
+    expect(steps).toHaveLength(2);
+    expect(steps[0].uses).toMatch(/^actions\/cache\/restore@[0-9a-f]{40}$/);
+    expect(steps[1].uses).toMatch(/^actions\/cache\/save@[0-9a-f]{40}$/);
 
     const writers = Object.entries(CI.jobs)
       .filter(([, job]) =>

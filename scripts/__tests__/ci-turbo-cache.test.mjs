@@ -64,12 +64,10 @@ describe("ci.yml turbo caching (local + remote)", () => {
   for (const job of CACHE_JOBS) {
     const step = turboCacheStep(jobOf(job));
 
-    // ADR-079: prepare saves the snapshot, every other job only restores it.
-    const action = job === "prepare" ? /^actions\/cache@/ : /^actions\/cache\/restore@/;
-
-    it(`${job} job mounts .turbo/cache with the role ADR-079 gives it`, () => {
+    // ADR-079: every job restores; only prepare saves, in a separate step.
+    it(`${job} job restores .turbo/cache without an implicit post-job save`, () => {
       expect(step).toBeDefined();
-      expect(step.uses).toMatch(action);
+      expect(step.uses).toMatch(/^actions\/cache\/restore@/);
       expect(step.with.path).toMatch(/\.turbo\/cache/);
     });
 
@@ -120,6 +118,23 @@ describe("ci.yml turbo caching (local + remote)", () => {
     expect(buildIdx).toBeGreaterThan(-1);
     expect(pruneIdx).toBeGreaterThan(buildIdx);
     expect(prepareJob.steps[pruneIdx].if).toBe("steps.filter.outputs.has_code == 'true'");
+  });
+
+  it("prepare saves the pruned snapshot on main only (#14050)", () => {
+    // A save per PR push minted ~10 GB a day and LRU-evicted the per-task
+    // `turbogha_*` entries lint and typecheck depend on.
+    const { steps } = jobOf("prepare");
+    const pruneIdx = steps.findIndex((s) =>
+      String(s.run ?? "").includes("scripts/prune-turbo-cache.mjs")
+    );
+    const saveIdx = steps.findIndex((s) => String(s.uses ?? "").startsWith("actions/cache/save@"));
+    expect(pruneIdx).toBeGreaterThan(-1);
+    expect(saveIdx).toBeGreaterThan(pruneIdx);
+    expect(steps[saveIdx].if).toBe(
+      "steps.filter.outputs.has_code == 'true' && github.ref == 'refs/heads/main'"
+    );
+    expect(steps[saveIdx].with.path).toBe(".turbo/cache");
+    expect(steps[saveIdx].with.key).toBe(turboCacheStep(jobOf("prepare")).with.key);
   });
 
   it("removes the dead Vercel TURBO_TOKEN login/link guards", () => {

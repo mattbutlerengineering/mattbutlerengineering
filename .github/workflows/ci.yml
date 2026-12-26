@@ -457,10 +457,11 @@ jobs:
 
       - name: Restore turbo local cache
         if: steps.filter.outputs.has_code == 'true'
-        # #6665: Prepare is the one job that saves this key now. Typecheck and
-        # Test restore it exactly (same sha) once Prepare ends, so none of them
-        # rebuilds the `^build` closure.
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        # ADR-079: restore on every run, save only on main (the save step below,
+        # #14050). On main, downstream jobs restore this sha exactly (#6665). On
+        # other refs they fall back through restore-keys to main's snapshot and
+        # to the per-task remote cache.
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
           key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
@@ -480,13 +481,22 @@ jobs:
 
       - name: Prune turbo local cache
         if: steps.filter.outputs.has_code == 'true'
-        # Bound `.turbo/cache` before actions/cache saves the snapshot: without
+        # Bound `.turbo/cache` before the snapshot is saved: without
         # GC, the lockfile-independent fallback grew each tarball to ~723 MB
         # (~8.7 GB across 12 refs), overflowing GitHub's 10 GB cache quota and
         # evicting per-task `turbogha_*` remote caches (driving Static Checks
         # from ~2m to 7m+). Pins 100% of HEAD's live turbo hashes first, then
         # retains newest recent hashes up to 96 MB.
         run: node scripts/prune-turbo-cache.mjs
+
+      - name: Save turbo local cache
+        # #14050: a save per PR push minted ~10 GB a day and evicted the
+        # per-task `turbogha_*` entries that lint and typecheck depend on.
+        if: steps.filter.outputs.has_code == 'true' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
 
   # Docs-only PRs skip the entire Build chain (which is where `pnpm repo-audit`
   # runs `prettier --check .`) because it is gated on `has_code == 'true'`, and
@@ -680,8 +690,8 @@ jobs:
         # Bound on growth: `prepare` runs `node scripts/prune-turbo-cache.mjs`
         # after building library packages, pinning 100% of HEAD's live task
         # hashes from `turbo --dry-run=json` and trimming dead historical
-        # hashes to a 96 MB cap before `actions/cache` saves the tarball. That
-        # keeps total repo cache well under GitHub's 10 GB LRU quota so
+        # hashes to a 96 MB cap. `prepare` saves that tarball on main only
+        # (#14050), which keeps the repo cache under GitHub's 10 GB LRU quota so
         # per-task `turbogha_*` remote caches are not evicted.
         #
         # Staleness is impossible either way: `.turbo/cache` is content-
