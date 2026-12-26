@@ -838,10 +838,21 @@
   "hospitality|feedback/:token|r3|bugs/failed-request": {
     "issue": 13817,
     "carrier": "issue",
-    "state": "open",
+    "state": "closed",
+    "closed_at": "2026-12-26",
+    "state_reason": "issue_closed",
     "severity": "P2",
     "first_seen": "2026-12-25",
     "last_seen": "2026-12-25",
+    "escalated_at": null
+  },
+  "rialto-web|components/confirm-dialog|r3|accessibility/heading-content-mismatch": {
+    "issue": 14018,
+    "carrier": "issue",
+    "state": "open",
+    "severity": "P2",
+    "first_seen": "2026-12-26",
+    "last_seen": "2026-12-26",
     "escalated_at": null
   }
 }

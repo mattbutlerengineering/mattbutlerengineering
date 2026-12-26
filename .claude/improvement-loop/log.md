@@ -1382,3 +1382,18 @@ none this run (0 `agent-skip`).
 **Step 3d (file-or-fix, max 1):** no action taken — no finding from 3b or 3c cleared the bar this run (context cost improved, not regressed; no tooling finding named a concrete applicable change).
 **Step 4 (regression triage):** not run — `sensorResult.regressions` is `[]` (no flagged regression), so there is nothing for `isRealRegression` to triage. 0 issues filed under this step.
 **Step 5 (async eval):** fired detached per the skill (never awaited synchronously): `nohup node tools/cli/dist/index.js agent eval --adapter agy >/tmp/queue-eval.log 2>&1 &`, disowned, pid 31593. First line already in /tmp/queue-eval.log: `eval-bugfix-party-size: verification skipped — task did not run (0 turns, $0 cost)`.
+
+## 2026-12-26 — mbe-ui-quality
+
+- **State:** `state.mjs checkout` source `branch` (`ui-quality/ledger`, merged `origin/main` 087170a68, auto-resolved `metrics/ui-quality-ledger.jsonl`).
+- **Builds:** cli, rialto, marketing, rialto-web, hospitality all built (exit 0). Browser resolved (`chrome-headless-shell` 1243).
+- **Routes:** 40 due (+35 `unreachable:auth` hospitality, 1 `unreachable:build` rialto-web `*` no-fixture) / 39 captured / 39 audited (marketing 6, rialto-web 32, hospitality 1).
+- **Unjudged:** 0. **Dropped tells:** 0. Mechanical findings: 0. Judged findings: 1 (rialto-web `components/confirm-dialog` — `accessibility/heading-content-mismatch`: "Usage Example" section holds only prose guidance, no example).
+- **Calibration stamp:** `failed` (claude-opus-5-5, rubric v3: agreement 0.4, 3 inversions vs pass mark 0.8/0). Rating pairs/record skipped; calibration not re-run.
+- **Rubric migration:** `migrate --from 1|2 --to 3` rekeyed 0, retired 0.
+- **Issues:** created 1 (#14018, came back with `ui-quality`), reopened 0, commented 0; plan `close` for the `hospitality feedback/:token` `bugs/failed-request` seed (#13817 already closed, route re-audited clean). Seeds: 0. Checkpoint pushed (d6051cb93).
+- **Fix PRs:** none — plan had no `fix_pr_candidate`.
+- **P1 breaches escalated:** 0 (0 open P1).
+- **Coverage before this fire:** 98.3% (180/183; uncovered `hospitality book/:venueSlug/checkout`, `marketing designs`, `marketing designs/:slug`), `coverage.mjs` exit 1 (coverage breach). After this fire: 100% (183/183).
+- **Notes:** marketing `designs/:slug` capture renders the 404 page (no published design fixture); rialto-web `components/field-diff` capture looks cut off below the demo card — both worth a capture-fixture check.
+- Blockers / stopped filing / pipeline bugs: none.
