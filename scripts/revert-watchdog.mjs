@@ -527,7 +527,7 @@ export function buildAuditCiFixBody(sha, ghsaIds) {
 
 Per .claude/rules/gotchas.md § Dependencies, this is expected: the advisory database updates live and can red \`main\` with zero code change. No revert was proposed and no broken-main issue was filed for this commit.
 
-**Fix:** add a scoped \`pnpm.overrides\` entry for the patched version, or — if no override is possible — \`pnpm.auditConfig.ignoreGhsas\` alongside this tracking issue.`;
+**Fix:** add a scoped \`overrides\` entry in \`pnpm-workspace.yaml\` for the patched version, or — if no override is possible — \`audit.ignore\` there alongside this tracking issue.`;
 }
 
 const AUDIT_CI_FIX_TITLE_PATTERN =

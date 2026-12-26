@@ -32,7 +32,7 @@ RUN turbo prune @mbe/agent-service --docker
 # Build stage
 FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS builder
 
-RUN npm install -g pnpm@9.15.4
+RUN npm install -g pnpm@12.31.0
 
 WORKDIR /app
 
@@ -60,7 +60,7 @@ RUN mkdir -p services/agent/dist/generated/prisma /artifacts && \
 # Production stage
 FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS runner
 
-RUN npm install -g pnpm@9.15.4
+RUN npm install -g pnpm@12.31.0
 
 WORKDIR /app
 

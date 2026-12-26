@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { resolve, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readWorkspaceConfig } from "./helpers/workspace-config.mjs";
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const workspace = readWorkspaceConfig();
 
 /**
  * GHSA-gcqx-w48m-w2h4 (deepmerge prototype poisoning). `pnpm audit --json`
@@ -11,10 +9,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
  * cannot clear it. Dev-tooling-only path (vite-plugin-pwa > workbox-build).
  */
 describe("deepmerge advisory ignore (#8123)", () => {
-  const pkg = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8"));
-
   it("ignores GHSA-gcqx-w48m-w2h4 and keeps the other ignores", () => {
-    const ignored = pkg.pnpm.auditConfig?.ignoreGhsas ?? [];
+    const ignored = workspace.audit?.ignore ?? [];
     expect(ignored).toContain("GHSA-gcqx-w48m-w2h4");
     expect(ignored).toContain("GHSA-mrhx-c7xc-m3w5");
   });

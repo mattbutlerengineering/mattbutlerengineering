@@ -33,7 +33,7 @@ This document defines how changes are classified by risk level, who reviews each
 - Bug fixes with accompanying tests
 - Changes to app source code (`apps/*/src/`) not touching auth or deploy config
 - New ADRs (`docs/adr/`, status: proposed)
-- DevDependency-only `pnpm.overrides` changes
+- DevDependency-only `pnpm-workspace.yaml` `overrides` changes
 - Route handler changes that do not alter auth/validation surface
 
 **Review requirement:** 1 human reviewer approval + all CI checks.

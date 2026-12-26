@@ -19,7 +19,7 @@ Review a proposed dependency bump and report whether it is safe to merge.
 
 1. **Scope**: Which packages in the workspace consume this dependency? (`grep -r "\"<dep>\"" --include=package.json`)
 2. **Breaking changes**: Check the dependency's CHANGELOG or release notes for breaking changes between the current and target version
-3. **Override pattern**: If this is a `pnpm.overrides` entry, verify it uses the scoped pattern `"pkg@<range": "^patched"` — NOT the open range `"pkg": ">=patched"` which can pull unwanted majors
+3. **Override pattern**: If this is an `overrides` entry in `pnpm-workspace.yaml`, verify it uses the scoped pattern `"pkg@<range": "^patched"` — NOT the open range `"pkg": ">=patched"` which can pull unwanted majors
 4. **Peer dependency conflicts**: Run `pnpm install --frozen-lockfile` to verify no peer conflicts arise
 5. **Type compatibility**: For `@types/*` packages, verify the types still align with the runtime package version
 6. **Build verification**: `pnpm build --filter='...[HEAD]'` to catch compile errors
