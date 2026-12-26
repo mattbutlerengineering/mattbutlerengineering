@@ -1055,7 +1055,7 @@ describe("WaitlistPage", () => {
       expect(screen.getByLabelText(/guest phone/i)).toHaveValue("555-999-0000");
     });
 
-    it("submits exactly { venueId, partySize, guestName, guestPhone } after a pick — no guestId (SC9) — and success resets the strip", async () => {
+    it("submits exactly { venueId, partySize, guestName, guestPhone, guestEmail } after a pick — no guestId (SC9) — and success resets the strip", async () => {
       const mutateAsync = vi
         .fn()
         .mockResolvedValue(makeEntry({ guestName: "Alice Johnson", partySize: 2 }));
@@ -1074,9 +1074,11 @@ describe("WaitlistPage", () => {
         partySize: 2,
         guestName: "Alice Johnson",
         guestPhone: "+15551234567",
+        guestEmail: "alice@example.com",
       });
       expect(payload).not.toHaveProperty("guestId");
       expect(Object.keys(payload).sort()).toEqual([
+        "guestEmail",
         "guestName",
         "guestPhone",
         "partySize",
@@ -1217,7 +1219,7 @@ describe("WaitlistPage", () => {
       const banner = await screen.findByRole("alert");
       expect(banner).toHaveTextContent("Not notified.");
       expect(banner).toHaveTextContent(
-        "Text messaging is not set up right now. Let them know in person."
+        "Not delivered — call the guest. Messaging is not set up right now."
       );
       expect(pageStatus()).not.toHaveTextContent(/Notified Jordan Lee/);
     });
@@ -1249,8 +1251,53 @@ describe("WaitlistPage", () => {
 
       const banner = await screen.findByRole("alert");
       expect(banner).toHaveTextContent("Not notified.");
-      expect(banner).toHaveTextContent("The text message could not be sent.");
+      expect(banner).toHaveTextContent(
+        "Not delivered — call the guest. The message could not be sent."
+      );
       expect(pageStatus()).not.toHaveTextContent(/Notified Jordan Lee/);
+    });
+
+    it("announces emailed copy when notify reports channel 'email' (#13793)", async () => {
+      const notifyMutateAsync = vi
+        .fn()
+        .mockResolvedValue(
+          makeEntry({ id: "wl-1", guestName: "Jordan Lee", notifiedChannel: "email" })
+        );
+      mockMutationHooks({ notify: { mutateAsync: notifyMutateAsync } });
+      vi.mocked(useWaitlist).mockReturnValue({
+        data: [makeEntry({ id: "wl-1", guestName: "Jordan Lee" })],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: "Notify" }));
+
+      await waitFor(() => {
+        expect(pageStatus()).toHaveTextContent(
+          "Emailed Jordan Lee that a table is ready. Email may take a moment."
+        );
+      });
+    });
+
+    it("renders Emailed badge instead of Notified when notifiedChannel is 'email' (#13793)", () => {
+      vi.mocked(useWaitlist).mockReturnValue({
+        data: [
+          makeEntry({
+            id: "wl-email",
+            guestName: "Jordan Lee",
+            notifiedAt: "2026-12-26T01:00:00.000Z",
+            notifiedChannel: "email",
+          }),
+        ],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+
+      renderPage();
+      expect(screen.getByText("Emailed")).toBeInTheDocument();
     });
 
     it("a 409 on notify (another host's tap already sent it) is treated as success, not a failure (#12443)", async () => {

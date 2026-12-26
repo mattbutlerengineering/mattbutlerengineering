@@ -4,6 +4,7 @@ import type {
   BookingNotificationInput,
   ProviderDeliveryReceipt,
   TimeUpgradeEmailInput,
+  WaitlistTableReadyEmailInput,
   WinBackNotificationInput,
   ThankYouEmailInput,
 } from "./port.js";
@@ -164,6 +165,33 @@ export class ResendNotificationAdapter implements NotificationPort {
       subject: input.subject,
       html: input.html,
     });
+  }
+
+  async sendWaitlistTableReady(input: WaitlistTableReadyEmailInput): Promise<void> {
+    if (!this.resend) throw new EmailNotConfiguredError();
+    const safeVenueName = escapeHtml(input.venueName);
+    const safeGuestName = input.guestName?.trim() ? escapeHtml(input.guestName.trim()) : null;
+    const greeting = safeGuestName ? `Hi ${safeGuestName},` : "Hi,";
+    const idempotency = input.waitlistEntryId
+      ? { idempotencyKey: `waitlist-table-ready:${input.waitlistEntryId}` }
+      : undefined;
+    await this.send(
+      {
+        from: this.fromAddress,
+        to: input.guestEmail,
+        subject: `Your table at ${input.venueName} is ready`,
+        html: `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8" /><title>Your table is ready</title></head>
+<body style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px">
+  <h2>Your table at ${safeVenueName} is ready</h2>
+  <p>${greeting}</p>
+  <p>Please check in with the host stand now — we can only hold your table for a few minutes.</p>
+</body>
+</html>`,
+      },
+      idempotency
+    );
   }
 
   async sendBookingConfirmation(input: BookingNotificationInput): Promise<void> {

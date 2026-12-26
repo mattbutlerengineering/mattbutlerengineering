@@ -574,10 +574,12 @@ model WaitlistEntry {
   partySize            Int            @map("party_size")
   guestName            String         @map("guest_name")
   guestPhone           String         @map("guest_phone")
+  guestEmail           String?        @map("guest_email")
   position             Int
   estimatedWaitMinutes Int?           @map("estimated_wait_minutes")
   status               WaitlistStatus @default(waiting)
   notifiedAt           DateTime?      @map("notified_at")
+  notifiedChannel      String?        @map("notified_channel")
   expiresAt            DateTime?      @map("expires_at")
   createdAt            DateTime       @default(now()) @map("created_at")
   updatedAt            DateTime       @updatedAt @map("updated_at")

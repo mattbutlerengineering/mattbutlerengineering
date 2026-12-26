@@ -21,11 +21,12 @@ export interface NotifiedBadgeProps {
   entry: WaitlistEntry;
 }
 
-/** "Texted" plus the time left to claim the table: text only, one tick a second, no animation. */
+/** "Texted" / "Emailed" plus the time left to claim the table: text only, one tick a second, no animation. */
 export function NotifiedBadge({ entry }: NotifiedBadgeProps) {
   const { t } = useTranslation();
   const fmt = useVenueFormat();
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const isEmail = entry.notifiedChannel === "email";
   const hasDeadline = claimRemainingMs(entry.expiresAt, nowMs) !== null;
 
   useEffect(() => {
@@ -36,11 +37,11 @@ export function NotifiedBadge({ entry }: NotifiedBadgeProps) {
 
   const remaining = claimRemainingMs(entry.expiresAt, nowMs);
   if (remaining === null) {
+    const atKey = isEmail ? "hostStand.text.emailedAt" : "hostStand.text.textedAt";
+    const labelKey = isEmail ? "hostStand.text.emailed" : "hostStand.text.texted";
     return (
       <Text color="secondary">
-        {entry.notifiedAt
-          ? t("hostStand.text.textedAt", { time: fmt.formatTime(entry.notifiedAt) })
-          : t("hostStand.text.texted")}
+        {entry.notifiedAt ? t(atKey, { time: fmt.formatTime(entry.notifiedAt) }) : t(labelKey)}
       </Text>
     );
   }
@@ -56,8 +57,13 @@ export function NotifiedBadge({ entry }: NotifiedBadgeProps) {
   return (
     <Text as="span" className={styles.badge}>
       <Text as="span" color="primary">
-        {t("hostStand.text.texted")}
+        {isEmail ? t("hostStand.text.emailed") : t("hostStand.text.texted")}
       </Text>
+      {isEmail && (
+        <Text as="span" color="secondary">
+          {t("hostStand.text.emailDelayHint")}
+        </Text>
+      )}
       <Text
         as="span"
         color="secondary"

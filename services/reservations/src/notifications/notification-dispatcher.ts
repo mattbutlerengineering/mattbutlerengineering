@@ -4,6 +4,7 @@ import type {
   BookingNotificationInput,
   ProviderDeliveryReceipt,
   TimeUpgradeEmailInput,
+  WaitlistTableReadyEmailInput,
   WinBackNotificationInput,
   ThankYouEmailInput,
 } from "./port.js";
@@ -100,6 +101,14 @@ export class NotificationDispatcher {
       throw new Error("Email adapter does not support time-upgrade notices");
     }
     return this.emailAdapter.sendTimeUpgradeNotice(input);
+  }
+
+  /** Walk-in waitlist "table is ready" email fallback (#13793). */
+  async sendWaitlistTableReady(input: WaitlistTableReadyEmailInput): Promise<void> {
+    if (!this.emailAdapter.sendWaitlistTableReady) {
+      throw new Error("Email adapter does not support waitlist table-ready notices");
+    }
+    await this.emailAdapter.sendWaitlistTableReady(input);
   }
 
   /** Committed time-upgrade notice by SMS; returns provider acceptance receipt. */

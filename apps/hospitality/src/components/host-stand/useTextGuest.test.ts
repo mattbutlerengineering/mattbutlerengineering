@@ -55,6 +55,12 @@ describe("useTextGuest", () => {
     expect(h.mutateAsync).toHaveBeenCalledWith("w1");
   });
 
+  it("carries notifiedChannel when returned by the server (#13793)", async () => {
+    h.mutateAsync.mockResolvedValue(entry({ status: "notified", notifiedChannel: "email" }));
+    const { result } = renderHook(() => useTextGuest());
+    expect(await result.current.text(entry())).toEqual({ kind: "sent", channel: "email" });
+  });
+
   it("sends nothing for an entry that is already notified", async () => {
     const { result } = renderHook(() => useTextGuest());
     expect(await result.current.text(entry({ status: "notified" }))).toEqual({
@@ -108,7 +114,7 @@ describe("useTextGuest", () => {
     expect(await result.current.text(entry())).toEqual({
       kind: "failed",
       reason: "sms-not-configured",
-      detail: "Text messaging is not set up right now. Let them know in person.",
+      detail: "Not delivered — call the guest. Messaging is not set up right now.",
     });
   });
 
@@ -130,7 +136,7 @@ describe("useTextGuest", () => {
     expect(await result.current.text(entry())).toEqual({
       kind: "failed",
       reason: "sms-delivery-failed",
-      detail: "The text message could not be sent.",
+      detail: "Not delivered — call the guest. The message could not be sent.",
     });
   });
 

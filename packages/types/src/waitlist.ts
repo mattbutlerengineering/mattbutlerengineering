@@ -4,6 +4,7 @@ export interface WaitlistJoinRequest {
   partySize: number;
   guestName: string;
   guestPhone: string;
+  guestEmail?: string;
 }
 
 /** Response shape for `POST /public/v1/venues/:slug/waitlist` (unauthenticated booking widget). */
@@ -23,9 +24,13 @@ export interface WaitlistEstimate {
   position: number;
   estimatedWaitMinutes: number | null;
   status: WaitlistStatus;
+  expiresAt?: string | null;
 }
 
 export type WaitlistStatus = "waiting" | "notified" | "seated" | "expired" | "cancelled";
+
+/** Delivery channel used when notifying a waitlisted guest their table is ready. */
+export type WaitlistNotificationChannel = "sms" | "email";
 
 /** Full waitlist entry shape returned by the authenticated staff-facing waitlist routes. */
 export interface WaitlistEntry {
@@ -34,10 +39,12 @@ export interface WaitlistEntry {
   partySize: number;
   guestName: string;
   guestPhone: string;
+  guestEmail?: string | null;
   position: number;
   estimatedWaitMinutes: number | null;
   status: WaitlistStatus;
   notifiedAt: string | null;
+  notifiedChannel?: WaitlistNotificationChannel | null;
   expiresAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -49,6 +56,7 @@ export interface CreateWaitlistEntryRequest {
   partySize: number;
   guestName: string;
   guestPhone: string;
+  guestEmail?: string;
   avgTurnTimeMinutes?: number;
 }
 

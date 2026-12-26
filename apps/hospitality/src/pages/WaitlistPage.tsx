@@ -17,9 +17,10 @@ import {
   Text,
   useToast,
 } from "@mattbutlerengineering/rialto";
-import { isValidGuestPhone } from "@mbe/types";
+import { SLOT_ALERT_GUEST_EMAIL_MAX_LENGTH, isValidGuestPhone } from "@mbe/types";
 import type { Guest, Reservation, Table, WaitlistEntry } from "@mbe/types";
 import { ApiClientError } from "@mbe/api-client";
+import { isValidGuestEmail } from "../components/booking-widget/guest-email.js";
 import { useVenue } from "../contexts/VenueContext.js";
 import {
   useCancelWaitlistEntry,
@@ -97,6 +98,7 @@ function formatWait(minutes: number | null, t: TFunction): string {
 interface WaitlistFormData {
   guestName: string;
   guestPhone: string;
+  guestEmail: string;
 }
 
 function AddToWaitlistForm({
@@ -128,25 +130,30 @@ function AddToWaitlistForm({
     watch,
     formState: { errors },
   } = useForm<WaitlistFormData>({
-    defaultValues: { guestName: "", guestPhone: "" },
+    defaultValues: { guestName: "", guestPhone: "", guestEmail: "" },
   });
   const guestName = watch("guestName");
 
   const handlePick = (guest: Guest) => {
     setValue("guestName", guest.name);
     const { next, snapshot } = applyPick(
-      { guestPhone: getValues("guestPhone") },
+      { guestPhone: getValues("guestPhone"), guestEmail: getValues("guestEmail") },
       { email: guest.email, phone: guest.phone }
     );
     setValue("guestPhone", next.guestPhone);
+    setValue("guestEmail", next.guestEmail);
     setRecognised({ guest, snapshot });
     announce(pickAnnouncement("recognised", guest, t));
   };
 
   const handleClear = () => {
     if (!recognised) return;
-    const restored = applyClear({ guestPhone: getValues("guestPhone") }, recognised.snapshot);
+    const restored = applyClear(
+      { guestPhone: getValues("guestPhone"), guestEmail: getValues("guestEmail") },
+      recognised.snapshot
+    );
     setValue("guestPhone", restored.guestPhone);
+    setValue("guestEmail", restored.guestEmail);
     setRecognised(null);
     // The typed name stays; selecting it makes "type a different name" a single keystroke.
     setFocus("guestName", { shouldSelect: true });
@@ -157,12 +164,14 @@ function AddToWaitlistForm({
     if (submittingRef.current) return;
     submittingRef.current = true;
     setSubmitFailure(null);
+    const trimmedEmail = data.guestEmail.trim();
     try {
       const entry = await createEntry({
         venueId,
         partySize,
         guestName: data.guestName.trim(),
         guestPhone: data.guestPhone.trim(),
+        ...(trimmedEmail ? { guestEmail: trimmedEmail } : {}),
       });
       reset();
       setPartySize(2);
@@ -177,7 +186,8 @@ function AddToWaitlistForm({
   };
 
   const otherSizeInvalid = isOtherPartySizeInvalid(otherPartySize);
-  const validationMessage = errors.guestName?.message ?? errors.guestPhone?.message;
+  const validationMessage =
+    errors.guestName?.message ?? errors.guestPhone?.message ?? errors.guestEmail?.message;
 
   return (
     <Card>
@@ -223,6 +233,20 @@ function AddToWaitlistForm({
               {...register("guestPhone", {
                 required: t("waitlist.form.phoneRequired"),
                 validate: (value) => isValidGuestPhone(value) || t("waitlist.form.phoneInvalid"),
+              })}
+            />
+            <Input
+              label={t("waitlist.form.guestEmail")}
+              type="email"
+              placeholder={t("waitlist.form.emailPlaceholder")}
+              hint={t("waitlist.form.emailHint")}
+              maxLength={SLOT_ALERT_GUEST_EMAIL_MAX_LENGTH}
+              disabled={isPending}
+              {...register("guestEmail", {
+                validate: (value) => {
+                  const trimmed = value.trim();
+                  return !trimmed || isValidGuestEmail(trimmed) || t("waitlist.form.emailInvalid");
+                },
               })}
             />
           </div>
@@ -338,8 +362,13 @@ function WaitlistRow({
   const handleNotify = async () => {
     setFailure(null);
     try {
-      await notify(entry.id);
-      onNotified(entry);
+      const updated = await notify(entry.id);
+      onNotified({
+        ...entry,
+        ...(updated?.notifiedChannel !== undefined
+          ? { notifiedChannel: updated.notifiedChannel }
+          : {}),
+      });
     } catch (err) {
       // A 409 means this tap sent nothing (#12443). "not-waiting": the party was seated,
       // cancelled or expired, so no text went out. Otherwise another host's notify won the race.
@@ -432,7 +461,9 @@ function WaitlistRow({
         </Text>
         {entry.notifiedAt && (
           <Badge variant="success" size="sm">
-            {t("waitlist.row.notified")}
+            {entry.notifiedChannel === "email"
+              ? t("waitlist.row.emailed")
+              : t("waitlist.row.notified")}
           </Badge>
         )}
         <div className={styles.actions}>
@@ -554,7 +585,11 @@ export function WaitlistPage() {
   };
 
   const handleNotified = (entry: WaitlistEntry) => {
-    announce(t("waitlist.announce.notified", { name: entry.guestName }));
+    announce(
+      entry.notifiedChannel === "email"
+        ? t("waitlist.announce.notifiedEmail", { name: entry.guestName })
+        : t("waitlist.announce.notified", { name: entry.guestName })
+    );
     // The list is status "waiting" only (the service's listWaiting), so a notified party leaves it
     // on the refetch — opener and row both go, and rule (d) falls through to the next entry.
     focusAfterRemoval(entry);
