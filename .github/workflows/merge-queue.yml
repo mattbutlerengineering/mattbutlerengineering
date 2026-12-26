@@ -45,8 +45,17 @@ permissions:
   issues: read
 
 jobs:
-  enqueue-has-pr:
-    name: Enqueue has-pr PRs
+  # #11122: the has-pr enqueuer used to be a second job here. The two had
+  # byte-identical `permissions:`, the same `secrets.GITHUB_TOKEN`, the same
+  # base checkout and the same `workflow_run` arm, so every `CI` success took
+  # two runners for ~20 s of GitHub API reads and billed two whole minutes
+  # (measured 2026-12-25: 94 executing jobs, p50 10 s, max 22 s, every one of
+  # them billed the 1-minute floor). They are one job. Each path keeps its
+  # former job `if:` verbatim on its own step, so the same script still runs
+  # on exactly the same events — the union below only decides whether the
+  # runner starts at all.
+  enqueue-auto-merge:
+    name: Enqueue PRs
     permissions:
       contents: write
       pull-requests: write
@@ -55,22 +64,25 @@ jobs:
       statuses: read
       # merge-guard reads the labels of issues a PR closes (ADR-082).
       issues: read
+    # The union of the two paths' arms, and nothing wider: a dispatch with
+    # `pr_number` set off `main` still starts no runner.
     if: >-
-      (github.event_name == 'schedule' && github.event.schedule == '*/30 * * * *') ||
-      github.event_name == 'workflow_dispatch' && inputs.pr_number == '' ||
-      (github.event_name == 'pull_request_target' &&
-        github.event.label.name != 'reviewed' &&
-        (contains(github.event.pull_request.labels.*.name, 'has-pr') ||
-          contains(github.event.pull_request.labels.*.name, 'needs-review'))) ||
       (github.event_name == 'workflow_run' &&
         github.event.workflow_run.name == 'CI' &&
         github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event != 'push')
+        github.event.workflow_run.event != 'push') ||
+      (github.event_name == 'schedule' && github.event.schedule == '*/30 * * * *') ||
+      (github.event_name == 'workflow_dispatch' &&
+        (inputs.pr_number == '' || github.ref == 'refs/heads/main')) ||
+      (github.event_name == 'pull_request_target' &&
+        github.event.label.name != 'reviewed' &&
+        (contains(github.event.pull_request.labels.*.name, 'has-pr') ||
+          contains(github.event.pull_request.labels.*.name, 'needs-review') ||
+          contains(github.event.pull_request.labels.*.name, 'auto-merge')))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
         with:
           persist-credentials: false
 
@@ -80,6 +92,18 @@ jobs:
           node-version-file: .nvmrc
 
       - name: Enable auto-merge for verified agent PRs
+        # The former `enqueue-has-pr` job's `if:`, verbatim.
+        if: >-
+          (github.event_name == 'schedule' && github.event.schedule == '*/30 * * * *') ||
+          (github.event_name == 'workflow_dispatch' && inputs.pr_number == '') ||
+          (github.event_name == 'pull_request_target' &&
+            github.event.label.name != 'reviewed' &&
+            (contains(github.event.pull_request.labels.*.name, 'has-pr') ||
+              contains(github.event.pull_request.labels.*.name, 'needs-review'))) ||
+          (github.event_name == 'workflow_run' &&
+            github.event.workflow_run.name == 'CI' &&
+            github.event.workflow_run.conclusion == 'success' &&
+            github.event.workflow_run.event != 'push')
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EVENT_NAME: ${{ github.event_name }}
@@ -122,41 +146,22 @@ jobs:
             fi
           done
 
-  enqueue-auto-merge:
-    name: Enqueue auto-merge PRs
-    permissions:
-      contents: write
-      pull-requests: write
-      # merge-guard reads the `CI Gate` check run and commit status.
-      checks: read
-      statuses: read
-      # merge-guard reads the labels of issues a PR closes (ADR-082).
-      issues: read
-    if: >-
-      (github.event_name == 'pull_request_target' &&
-        github.event.label.name != 'reviewed' &&
-        contains(github.event.pull_request.labels.*.name, 'auto-merge')) ||
-      (github.event_name == 'workflow_run' &&
-        github.event.workflow_run.name == 'CI' &&
-        github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event != 'push') ||
-      (github.event_name == 'workflow_dispatch' &&
-        inputs.pr_number != '' &&
-        github.ref == 'refs/heads/main')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
-        with:
-          persist-credentials: false
-
-      - name: Setup Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-
       - name: Determine PR number
         id: pr
+        # The former `enqueue-auto-merge` job's `if:`, verbatim. The
+        # eligibility step below already skips on an empty `number`, so
+        # this one gate keeps the whole auto-merge path off the other events.
+        if: >-
+          (github.event_name == 'pull_request_target' &&
+            github.event.label.name != 'reviewed' &&
+            contains(github.event.pull_request.labels.*.name, 'auto-merge')) ||
+          (github.event_name == 'workflow_run' &&
+            github.event.workflow_run.name == 'CI' &&
+            github.event.workflow_run.conclusion == 'success' &&
+            github.event.workflow_run.event != 'push') ||
+          (github.event_name == 'workflow_dispatch' &&
+            inputs.pr_number != '' &&
+            github.ref == 'refs/heads/main')
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EVENT_NAME: ${{ github.event_name }}
