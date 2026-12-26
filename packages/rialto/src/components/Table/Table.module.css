@@ -50,6 +50,7 @@
   color: var(--rialto-text-secondary);
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  text-align: start;
   white-space: nowrap;
   border-bottom: 1px solid var(--rialto-border);
   user-select: none;

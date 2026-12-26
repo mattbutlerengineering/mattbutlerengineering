@@ -303,7 +303,7 @@ function SentryErrorsPanel({ sentryErrors }: { sentryErrors: SentryErrorsMetrics
 
   return (
     <div data-testid="sentry-errors-panel">
-      <div role="group" aria-labelledby={captionId}>
+      <div className={styles.sentryTable} role="group" aria-labelledby={captionId}>
         <Text id={captionId} className={styles.tableCaption}>
           Sentry error events by project{windowText}
           {sentryErrors.collectedAt == null
