@@ -20,7 +20,10 @@ function setVenue(settings: VenueSettings | null): void {
 
 function setTeam(isOwner: boolean): void {
   teamState.value = {
-    data: { members: [{ userSub: "me", role: "manager", isViewer: true, isOwner }] },
+    data: {
+      members: [{ userSub: "me", role: "manager", isViewer: true, isOwner }],
+      viewerCanChangeOwners: isOwner,
+    },
     isLoading: false,
   };
 }
@@ -37,6 +40,15 @@ describe("TonightNoteCard", () => {
     setTeam(false);
     render(<TonightNoteCard />, { wrapper: ToastProvider });
     expect(screen.queryByLabelText("Tonight note")).toBeNull();
+  });
+
+  it("renders for a platform admin who has no membership row at this venue", () => {
+    teamState.value = {
+      data: { members: [], viewerCanChangeOwners: true },
+      isLoading: false,
+    };
+    render(<TonightNoteCard />, { wrapper: ToastProvider });
+    expect(screen.getByLabelText("Tonight note")).toBeInTheDocument();
   });
 
   it("seeds the field from the stored note", () => {

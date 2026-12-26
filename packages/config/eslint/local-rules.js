@@ -947,5 +947,74 @@ export default {
         };
       },
     },
+    "no-member-list-owner-derivation": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Disallow deriving owner permission from a venue team member list via " +
+            ".some/.find(m => m.isViewer && m.isOwner) — a platform admin has no " +
+            "membership row at the venue, so this always reads false for them even " +
+            "though the API's `viewerCanChangeOwners` field already covers owner-or-admin " +
+            "(the TonightNoteCard bug). Read `viewerCanChangeOwners` off the team response instead.",
+        },
+        schema: [],
+      },
+      create(context) {
+        function isMemberFieldAccess(expr, paramName, fieldName) {
+          return (
+            expr?.type === "MemberExpression" &&
+            !expr.computed &&
+            expr.property.type === "Identifier" &&
+            expr.property.name === fieldName &&
+            expr.object.type === "Identifier" &&
+            expr.object.name === paramName
+          );
+        }
+
+        function checksIsViewerAndIsOwner(predicate, paramName) {
+          if (predicate?.type !== "LogicalExpression" || predicate.operator !== "&&") {
+            return false;
+          }
+          const sides = [predicate.left, predicate.right];
+          return (
+            sides.some((s) => isMemberFieldAccess(s, paramName, "isViewer")) &&
+            sides.some((s) => isMemberFieldAccess(s, paramName, "isOwner"))
+          );
+        }
+
+        return {
+          CallExpression(node) {
+            const callee = node.callee;
+            if (
+              callee.type !== "MemberExpression" ||
+              callee.computed ||
+              (callee.property.name !== "some" && callee.property.name !== "find")
+            ) {
+              return;
+            }
+            const [fn] = node.arguments;
+            if (
+              !fn ||
+              (fn.type !== "ArrowFunctionExpression" && fn.type !== "FunctionExpression") ||
+              fn.params.length !== 1 ||
+              fn.params[0].type !== "Identifier"
+            ) {
+              return;
+            }
+            const paramName = fn.params[0].name;
+            const predicate =
+              fn.body.type === "BlockStatement"
+                ? fn.body.body.find((s) => s.type === "ReturnStatement")?.argument
+                : fn.body;
+            if (!checksIsViewerAndIsOwner(predicate, paramName)) return;
+            context.report({
+              node,
+              message: `.${callee.property.name}(${paramName} => ${paramName}.isViewer && ${paramName}.isOwner) reads false for a platform admin, who has no membership row at this venue. Use the team response's \`viewerCanChangeOwners\` field instead.`,
+            });
+          },
+        };
+      },
+    },
   },
 };

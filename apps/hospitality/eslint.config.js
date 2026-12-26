@@ -85,6 +85,16 @@ export default [
     rules: { "mbe-local/no-bare-error-alert": "error" },
   },
   {
+    // The TonightNoteCard bug: `team.data?.members.some((m) => m.isViewer && m.isOwner)`
+    // reads false for a platform admin, who has no membership row at a venue they
+    // don't belong to, even though the team API's `viewerCanChangeOwners` already
+    // covers owner-or-admin. Scoped to src/** since this is the one place the app
+    // re-derives team permission from the raw member list.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    rules: { "mbe-local/no-member-list-owner-derivation": "error" },
+  },
+  {
     // The venue slug feeds a guest-facing booking URL: stripping non-ASCII
     // characters without normalizing first silently drops accented letters
     // (e.g. "Café" -> "caf"). Scoped to this file only — the same pre-existing
