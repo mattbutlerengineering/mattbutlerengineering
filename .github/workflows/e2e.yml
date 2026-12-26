@@ -172,7 +172,7 @@ jobs:
     # Redis backs the reservations service's notification job queue (issue #3309).
     services:
       postgres:
-        image: postgres:15
+        image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
         env:
           POSTGRES_USER: test
           POSTGRES_PASSWORD: test
@@ -206,7 +206,7 @@ jobs:
       # container every reservation write that schedules a notification fails
       # and ioredis retries :6379 forever, flooding the event loop (issue #3309).
       redis:
-        image: redis:7
+        image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
         # Same 5s/10 as the postgres service above, for the same reason and
         # with the same unchanged 50s deadline (#10009). Redis is ready far
         # faster than postgres, so the 10s interval was pure waiting.

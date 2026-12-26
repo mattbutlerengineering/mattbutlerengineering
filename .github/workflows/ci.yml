@@ -1110,13 +1110,13 @@ jobs:
       contents: read
       issues: read
     # #10012: also hosts the former `migrations` (Validate Migrations) and
-    # `rls-integration` jobs, which shared this postgres:15 service shape. The
+    # `rls-integration` jobs, which shared this Postgres service shape. The
     # steps for both run last, after the build, audit and size checks.
     timeout-minutes: 25
 
     services:
       postgres:
-        image: postgres:15
+        image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
         env:
           POSTGRES_USER: test
           POSTGRES_PASSWORD: test
@@ -1155,8 +1155,8 @@ jobs:
         # before the +2.07s poll, so it is worth about 4s more (~3.8
         # runner-min/day) and is a follow-up with its own measurement, not a
         # free upgrade. backup-verify.yml has run 5s/10 since it was written,
-        # which is where the values come from — but it is `postgres:16-alpine`
-        # with a `-U verify` probe, so it is a precedent, not a control.
+        # which is where the values come from — but it runs a `-U verify`
+        # probe, so it is a precedent, not a control.
         #
         # Retries rise 5 -> 10 in step with the interval so the deadline is
         # unchanged: a slow container still gets interval x retries = 50s to
@@ -1330,7 +1330,7 @@ jobs:
           done
 
       # Migration Dry-Run (folded in from its own job, #10010): PR-only. Test
-      # Prisma migrations against a fresh postgres:16 container on PRs that
+      # Prisma migrations against a fresh Postgres container on PRs that
       # change a migration. Needs full history to diff against origin/main, hence
       # the fetch-depth: 0 checkout above.
       - name: Dry-run - check for migration changes
@@ -1360,7 +1360,7 @@ jobs:
         if: ${{ !cancelled() && steps.dry-run-changes.outputs.has_migrations == 'true' }}
         run: |
           for i in 1 2 3; do
-            if docker pull postgres:16-alpine; then
+            if docker pull postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325; then
               break
             fi
             echo "Pull attempt $i failed, retrying in 10s..."
@@ -1371,7 +1371,7 @@ jobs:
             -e POSTGRES_USER=dryrun \
             -e POSTGRES_PASSWORD=dryrun_test \
             -e POSTGRES_DB=dryrun \
-            postgres:16-alpine
+            postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
           for i in $(seq 1 20); do
             if docker exec dryrun-postgres pg_isready -h 127.0.0.1 -U dryrun; then
               break
@@ -1471,7 +1471,7 @@ jobs:
       # rls-owner-enforcement.integration.test.ts asserts the connection is
       # both the OWNER of all seven RLS tables (pg_has_role against
       # pg_class.relowner) and rolsuper=false/rolbypassrls=false. The
-      # postgres:15 image's default POSTGRES_USER is a superuser, which fails
+      # postgres image's default POSTGRES_USER is a superuser, which fails
       # both assertions and — per ADR-026 §3.1 — a superuser bypasses RLS
       # unconditionally, so a run through it would prove nothing. This
       # provisions a role shaped like the one DO Managed Postgres gives us in
@@ -1479,6 +1479,12 @@ jobs:
       # just CREATEDB) is required too — rls-isolation.integration.test.ts's
       # own beforeAll creates a second, ordinary probe role through this same
       # connection, and only a role with CREATEROLE can do that.
+      #
+      # Since Postgres 16, CREATEROLE alone cannot grant a role someone else
+      # created. Roles are cluster-wide, so app_reservations already exists
+      # here (the superuser "test" deploy above made it). In production the
+      # owner creates it itself and so holds ADMIN on it, with no INHERIT or
+      # SET until the migration grants them: the last statement mirrors that.
       - name: Provision a non-superuser table-owner role (production shape)
         if: ${{ !cancelled() && needs.prepare.outputs.has_backend == 'true' }}
         env:
@@ -1491,7 +1497,8 @@ jobs:
           set -o pipefail
           psql -v ON_ERROR_STOP=1 \
             -c "CREATE ROLE rls_owner LOGIN PASSWORD 'rls_owner_ci_pw' CREATEDB CREATEROLE;" \
-            -c "CREATE DATABASE rls_scratch OWNER rls_owner;"
+            -c "CREATE DATABASE rls_scratch OWNER rls_owner;" \
+            -c "GRANT app_reservations TO rls_owner WITH ADMIN TRUE, INHERIT FALSE, SET FALSE;"
 
       # Deploys as rls_owner, not the "test" superuser service account, so
       # rls_owner ends up OWNING every table it creates — the production
@@ -1524,8 +1531,8 @@ jobs:
       # PR 3) is the fifth: proves app_resolve_venue_id and
       # app_reservation_venue_ids_for_user against the same owner role, under
       # its own FORCE window (so a pass means the admitting policy actually
-      # ran, not owner-bypass). Measured locally against this same postgres:15
-      # + rls_owner setup: 5 files pass in a few seconds, well inside the 15s
+      # ran, not owner-bypass). Measured locally on Postgres 15 with this
+      # rls_owner setup: 5 files pass in a few seconds, well inside the 15s
       # hookTimeout that bounds the advisory-lock wait.
       - name: Run RLS integration suites against the owner role
         id: rls-run
