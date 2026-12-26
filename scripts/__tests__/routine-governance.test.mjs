@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseFrontmatter } from "../routines/run.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const stems = (dir, ext) =>
@@ -11,6 +12,7 @@ const stems = (dir, ext) =>
 
 // Prompt files for routines retired from the trigger list (no liveness to watch).
 const PROMPT_ONLY = new Set(["mbe-prune"]);
+const ALLOWED_MODEL_ALIASES = new Set(["haiku", "sonnet", "opus"]);
 
 describe("routine governance", () => {
   const fragments = stems("scripts/routines", ".json");
@@ -28,5 +30,21 @@ describe("routine governance", () => {
       (n) => n.startsWith("mbe-") && !PROMPT_ONLY.has(n) && !names.has(n)
     );
     expect(missing, "add scripts/routines/<name>.json").toEqual([]);
+  });
+
+  it("every active mbe-* prompt file uses an unversioned model tier alias (haiku|sonnet|opus)", () => {
+    const offenders = [];
+    for (const name of prompts) {
+      if (!name.startsWith("mbe-")) continue;
+      const fm = parseFrontmatter(readFileSync(join(root, "docs/routines", `${name}.md`), "utf8"));
+      if (fm.status === "retired") continue;
+      if (!ALLOWED_MODEL_ALIASES.has(fm.model)) {
+        offenders.push(`${name}.md: ${fm.model}`);
+      }
+    }
+    expect(
+      offenders,
+      "use an unversioned model alias (haiku|sonnet|opus) so routines track the newest release of their tier"
+    ).toEqual([]);
   });
 });

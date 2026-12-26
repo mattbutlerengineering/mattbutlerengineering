@@ -1,5 +1,5 @@
 import { createProblemDetails } from "@mbe/types";
-import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
+import Fastify, { LogController, type FastifyInstance, type FastifyServerOptions } from "fastify";
 import addFormats from "ajv-formats";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
@@ -232,7 +232,7 @@ export async function createServiceApp(
     ...(config.maxParamLength !== undefined
       ? { routerOptions: { maxParamLength: config.maxParamLength } }
       : {}),
-    disableRequestLogging: true,
+    logController: new LogController({ disableRequestLogging: true }),
     // Production path is client -> Cloudflare edge worker -> DO ingress ->
     // container. The worker overwrites X-Forwarded-For with CF-Connecting-IP
     // (infrastructure/worker/origin-proxy.js); DO ingress may append one more
@@ -263,7 +263,13 @@ export async function createServiceApp(
   await fastify.register(cors, {
     origin: corsOrigins,
     credentials: true,
-    allowedHeaders: ["Content-Type", "Authorization", "x-member-token", "x-session-id"],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "x-guest-token",
+      "x-member-token",
+      "x-session-id",
+    ],
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
   });
 

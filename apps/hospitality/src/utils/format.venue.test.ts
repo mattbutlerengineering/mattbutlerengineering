@@ -111,8 +111,9 @@ describe("invalid IANA zone", () => {
   });
 
   it("formatTimeIn does not throw on a bad zone", () => {
-    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     expect(() => formatTimeIn("2024-03-15T21:30:00Z", "Bad/Zone")).not.toThrow();
+    warn.mockRestore();
   });
 });
 

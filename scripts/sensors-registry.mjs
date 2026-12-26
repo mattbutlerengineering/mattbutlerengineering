@@ -457,8 +457,22 @@ export function buildFlakyTestRuns(ghRuns, deps = {}) {
     const matching = artifacts.filter(
       (a) => a.name.startsWith(FLAKY_TESTS_ARTIFACT_PREFIX) && !a.expired
     );
-
+    // A rerun (`gh run rerun --failed`) re-uploads the same-named artifact
+    // under a fresh id; the API lists both as non-expired under the same
+    // databaseId (confirmed live on run 51741576236: two non-expired
+    // "test-results-node26-hospitality-2" artifacts). Reading the stale
+    // attempt too attaches its own transient failure — a worker crash or
+    // network blip, not the test's own behavior — to the same headSha as
+    // the clean rerun's pass, which computeFlakyTests then reports as that
+    // test being flaky. Artifact ids are assigned in upload order, so the
+    // highest id per name is the latest attempt.
+    const latestByName = new Map();
     for (const artifact of matching) {
+      const current = latestByName.get(artifact.name);
+      if (!current || artifact.id > current.id) latestByName.set(artifact.name, artifact);
+    }
+
+    for (const artifact of latestByName.values()) {
       const zipBuffer = safe(() => downloadZip(artifact.id));
       if (!zipBuffer) continue;
       const entries = safe(() => extractEntries(zipBuffer), []);

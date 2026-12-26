@@ -123,7 +123,7 @@ function generateComponentSection(component: ManifestComponent): string {
 }
 
 function generate(): void {
-  console.log(`Reading manifest from ${MANIFEST_PATH}`);
+  console.info(`Reading manifest from ${MANIFEST_PATH}`);
 
   let raw: string;
   try {
@@ -144,7 +144,7 @@ function generate(): void {
   const header = [
     "# Rialto Component Reference",
     "",
-    `> Auto-generated from manifest v${manifest.version} on ${new Date().toISOString().substring(0, 10)}`,
+    `> Auto-generated from manifest v${manifest.version}`,
     "> Do not edit — run `pnpm generate` to regenerate.",
     "",
     "---",
@@ -162,13 +162,13 @@ function generate(): void {
   if (existsSync(OUTPUT_PATH)) {
     const existing = readFileSync(OUTPUT_PATH, "utf-8");
     if (existing === output) {
-      console.log("Output unchanged — skipping write.");
+      console.info("Output unchanged — skipping write.");
       return;
     }
   }
 
   writeFileSync(OUTPUT_PATH, output, "utf-8");
-  console.log(
+  console.info(
     `Generated ${OUTPUT_PATH} (${manifest.components.length} components, ${sections.length} with props)`
   );
 }

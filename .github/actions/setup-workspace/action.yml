@@ -16,7 +16,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
     # Node version source: explicit input (matrix) when provided, else .nvmrc.
     # No `cache: "pnpm"`: the node_modules cache below is keyed on the same
@@ -35,7 +35,7 @@ runs:
         node-version: ${{ inputs.node-version }}
 
     - name: Restore node_modules
-      uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           node_modules

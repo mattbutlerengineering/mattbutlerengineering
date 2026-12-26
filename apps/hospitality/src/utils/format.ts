@@ -337,6 +337,20 @@ export function formatCount(count: number, locale: string = LOCALE): string {
   return formatter.format(count);
 }
 
+/** An average rating to one decimal in the locale's digits (4.2 / 4,2). */
+export function formatRating(rating: number, locale: string = LOCALE): string {
+  const key = `rating\0${locale}`;
+  let formatter = numberFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    });
+    numberFormatters.set(key, formatter);
+  }
+  return formatter.format(rating);
+}
+
 /**
  * Format a YYYY-MM-DD date string in the locale's numeric short form
  * (en-US "03/15/2024", en-GB "15/03/2024").
@@ -427,4 +441,17 @@ export function formatDurationLabel(ms: number, locale: string): string {
     listFormatters.set(locale, listFormatter);
   }
   return listFormatter.format(parts);
+}
+
+/** Localized relative timestamp ("5 minutes ago", "yesterday") for activity feeds. */
+export function formatRelativeTime(iso: string, now: Date, locale: string = LOCALE): string {
+  const diffSec = Math.round((now.getTime() - Date.parse(iso)) / 1000);
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  if (Math.abs(diffSec) < 60) return rtf.format(-Math.max(0, diffSec), "second");
+  const diffMin = Math.round(diffSec / 60);
+  if (Math.abs(diffMin) < 60) return rtf.format(-diffMin, "minute");
+  const diffHr = Math.round(diffMin / 60);
+  if (Math.abs(diffHr) < 24) return rtf.format(-diffHr, "hour");
+  const diffDay = Math.round(diffHr / 24);
+  return rtf.format(-diffDay, "day");
 }

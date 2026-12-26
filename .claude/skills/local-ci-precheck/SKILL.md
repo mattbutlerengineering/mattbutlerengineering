@@ -29,6 +29,7 @@ In parallel, from the repo root:
 | 2    | `pnpm turbo run lint typecheck --continue`                                                                             | `static-checks` (Lint and Typecheck)                     |
 | 3    | `pnpm check:knip` (own lane; memory-heavy, skip with `--skip-knip`)                                                    | `static-checks` (knip step)                              |
 | 3b   | `pnpm check:mcp-servers` (seconds; ADR-052 MCP conformance and `.mcp.json` pins)                                       | `static-checks` (MCP servers step)                       |
+| 3c   | `pnpm turbo boundaries` (seconds; ADR-077 rule 8 package boundaries)                                                   | `static-checks` (Turbo boundaries step)                  |
 | 4    | `pnpm build --filter @mbe/cli... && pnpm --filter @mbe/cli start check-adr && pnpm --filter @mbe/cli start check-deps` | `static-checks` (Arch. Audit)                            |
 | 5    | dep-graph regen + `git diff --exit-code` (see Drift lane)                                                              | `build` / `integrity` drift                              |
 | 6    | `pnpm turbo run size:check --filter='...[origin/main]'` (affected packages only; see Size lane)                        | `build` bundle size budgets                              |
@@ -103,6 +104,7 @@ fail=0
     knip_pid=$!
   fi
   ( pnpm check:mcp-servers && \
+    pnpm turbo boundaries && \
     pnpm --filter @mbe/cli start check-adr && \
     pnpm --filter @mbe/cli start check-deps ) 2>&1 | sed 's/^/[arch-audit] /' &
   arch_pid=$!
@@ -133,12 +135,12 @@ fail=0
 
   # Opt-in (~5 min). The scripts suite always runs: its pin tests read the whole
   # repo, so turbo's affected filter cannot see them. The rest mirrors CI's
-  # `pnpm turbo test:coverage --concurrency=2`, narrowed to affected packages.
+  # `pnpm turbo run test:coverage --concurrency=2`, narrowed to affected packages.
   tests_pid=""
   if [[ " $* " == *" --include-tests "* ]]; then
     ( s1=0 s2=0
       pnpm --dir scripts test || s1=$?
-      pnpm turbo test:coverage --concurrency=2 --filter='...[origin/main]' --filter='!@mbe/scripts' || s2=$?
+      pnpm turbo run test:coverage --concurrency=2 --filter='...[origin/main]' --filter='!@mbe/scripts' || s2=$?
       exit $(( s1 || s2 )) ) 2>&1 | sed 's/^/[tests] /' &
     tests_pid=$!
   fi

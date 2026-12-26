@@ -29,7 +29,7 @@ describe("focusFirstFilledField", () => {
   it("gives the wrapper a name that says which field was filled from chat", () => {
     renderStep(["ianaTimezone"]);
     focusFirstFilledField(true);
-    expect(document.activeElement?.getAttribute("aria-label")).toBe("Timezone, filled from chat");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Time zone, filled from chat");
   });
 
   it("keeps unmarked fields out of the Review path, the tab order and the accessibility tree as groups", () => {

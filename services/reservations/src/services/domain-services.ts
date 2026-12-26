@@ -7,6 +7,7 @@ import type { ClosureNoticeService } from "./closure-notice-service.js";
 import type { ClosureCommandService, TonightCommandService } from "./closure-verbs.js";
 import { venueService, venueGroupService } from "./venue.js";
 import { venueGroupTonightService } from "./venue-group-tonight.js";
+import { activityService } from "./activity.js";
 import { tableService } from "./table.js";
 import { reservationService } from "./reservation.js";
 import { guestService } from "./guest.js";
@@ -66,6 +67,7 @@ export interface DomainServices {
   venueService: typeof venueService;
   venueGroupService: typeof venueGroupService;
   venueGroupTonightService: typeof venueGroupTonightService;
+  activityService: typeof activityService;
   tableService: typeof tableService;
   reservationService: typeof reservationService;
   guestService: typeof guestService;
@@ -117,6 +119,7 @@ export const defaultDomainServices: Omit<DomainServices, BuiltInApp> = {
   venueService,
   venueGroupService,
   venueGroupTonightService,
+  activityService,
   tableService,
   reservationService,
   guestService,

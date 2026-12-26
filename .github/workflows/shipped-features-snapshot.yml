@@ -38,7 +38,7 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -165,7 +165,7 @@ jobs:
         run: node scripts/wait-for-tier-label.mjs --pr "$PR_NUMBER"
 
       - name: Enable auto-merge
-        # Through the same eligibility gate auto-merge.yml enforces, never a
+        # Through the same eligibility gate merge-queue.yml enforces, never a
         # bare `gh pr merge --auto`. A skip is the gate failing closed.
         if: steps.create-pr.outputs.pull-request-number
         env:

@@ -27,6 +27,13 @@ export default defineVitestConfig({
       maxWorkers: 1,
       testTimeout: 30_000,
       hookTimeout: 30_000,
+      env: {
+        MANAGE_TOKEN_SECRET: "test-manage-token-secret",
+        UNSUBSCRIBE_TOKEN_SECRET: "test-unsubscribe-token-secret",
+        STRIPE_SECRET_KEY: "sk_test_placeholder",
+        STRIPE_WEBHOOK_SECRET: "whsec_test_placeholder",
+        PUBLIC_API_BASE_URL: "https://api.test.invalid",
+      },
       server: {
         deps: {
           external: [

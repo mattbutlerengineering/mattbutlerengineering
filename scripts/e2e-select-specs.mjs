@@ -45,7 +45,7 @@ import { isE2eIrrelevant, suitesForPaths } from "./e2e-changed-suites.mjs";
 const DEFAULT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 export const FULL_HOSPITALITY_SHARDS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8]);
-export const FULL_HOSPITALITY_SHARD_WEIGHTS = "8:13:10:14:14:15:14:12";
+export const FULL_HOSPITALITY_SHARD_WEIGHTS = "8:13:12:15:15:16:10:11";
 
 /** Thresholds for Hospitality dynamic shard sizing (1 / 2 / 4 / 8 shards). */
 const HOSPITALITY_ONE_SHARD_MAX_TESTS = 110;
@@ -68,6 +68,7 @@ const EXCLUDED_E2E_FILES = Object.freeze({
     "mid-month-clock.test.ts",
     "workflow-coverage.test.ts",
     "cancelled-message-locator.test.ts",
+    "ui-quality-feedback-mock.test.ts",
     "ui-quality-invite-mock.test.ts",
     "ui-quality-proposal-mock.test.ts",
     "visual.spec.ts",
@@ -125,8 +126,13 @@ export const HOSPITALITY_SPEC_REGISTRY = Object.freeze({
   "form-chat-layout.spec.ts": { domains: ["chat"], tests: 27 },
   "form-chat-safety.spec.ts": { domains: ["chat"], tests: 18 },
   "golden-hour.spec.ts": { domains: ["host-stand", "booking-widget"], tests: 2 },
+  "guest-assistant.spec.ts": { domains: ["reservations"], tests: 1 },
   "guests-table-width.spec.ts": { domains: ["guests"], tests: 5 },
   "guests.spec.ts": { domains: ["guests"], tests: 13 },
+  "group-command-center.spec.ts": {
+    domains: ["briefing-dashboard", "booking-widget"],
+    tests: 6,
+  },
   "host-stand.spec.ts": { domains: ["host-stand", "waitlist", "i18n"], tests: 22 },
   "interaction-counter.spec.ts": { domains: ["global-guards"], tests: 3 },
   "invitation.spec.ts": { domains: ["booking-widget"], tests: 1 },
@@ -139,6 +145,7 @@ export const HOSPITALITY_SPEC_REGISTRY = Object.freeze({
   "onboarding.spec.ts": { domains: ["onboarding"], tests: 10 },
   "profile.spec.ts": { domains: ["settings"], tests: 1 },
   "realtime-collaboration.spec.ts": { domains: ["timeline"], tests: 3 },
+  "recovery-desk.spec.ts": { domains: ["guests"], tests: 4 },
   "regulars-club.spec.ts": { domains: ["guests"], tests: 1 },
   "rehearsal.spec.ts": { domains: ["floor-plan", "timeline"], tests: 3 },
   "reservations.spec.ts": { domains: ["reservations"], tests: 9 },
@@ -262,7 +269,7 @@ const HOSPITALITY_NARROW_RULES = [
   // testIgnored specs/harnesses, visual/journey/responsive configs, build/test helpers, and lint/meta configs (never executed by e2e.yml)
   {
     pattern:
-      /^apps\/hospitality\/(e2e\/(journeys\/|launch-demo\/|screenshots\/|fixtures\/visual\/|fixtures\/floor-plan-detail-visual\.json$|helpers\/visual-capture\.ts$|visual\.spec\.ts$|chat-visual\.spec\.ts$|ui-quality\.capture\.ts$|noise-floor-perturbation\.css$|__rule-fixture__\.ts$|cancelled-message-locator\.test\.ts$|mid-month-clock\.test\.ts$|ui-quality-(invite|proposal)-mock\.test\.ts$|responsive-.*|workflow-coverage\.test\.ts$|fixtures\/.*\.test\.tsx?$)|playwright\.(visual|noise-floor|journey|responsive)\.config\.ts$|scripts\/|src\/test\/|\.claude\/|\.coverage-thresholds\.json$|\.cursorrules$|\.env\.example$|\.gitignore$|eslint\.config\.js$|eslint-suppressions\.json$)/,
+      /^apps\/hospitality\/(e2e\/(journeys\/|launch-demo\/|screenshots\/|fixtures\/visual\/|fixtures\/floor-plan-detail-visual\.json$|helpers\/visual-capture\.ts$|visual\.spec\.ts$|chat-visual\.spec\.ts$|ui-quality\.capture\.ts$|noise-floor-perturbation\.css$|__rule-fixture__\.ts$|cancelled-message-locator\.test\.ts$|mid-month-clock\.test\.ts$|ui-quality-(feedback|invite|proposal)-mock\.test\.ts$|responsive-.*|workflow-coverage\.test\.ts$|fixtures\/.*\.test\.tsx?$)|playwright\.(visual|noise-floor|journey|responsive)\.config\.ts$|scripts\/|src\/test\/|\.claude\/|\.coverage-thresholds\.json$|\.cursorrules$|\.env\.example$|\.gitignore$|eslint\.config\.js$|eslint-suppressions\.json$)/,
     domains: ["core"],
   },
   // Chat constants and timeline utils
@@ -317,6 +324,12 @@ const HOSPITALITY_NARROW_RULES = [
     pattern:
       /^apps\/hospitality\/src\/(components\/crm\/|pages\/GuestsPage[^/]*$|hooks\/use(Guest|RegularsClub)[^/]*$)/,
     domains: ["guests"],
+  },
+
+  // The guest's assistant-link card: its spec sits in "reservations", beside booking-widget's rule
+  {
+    pattern: /^apps\/hospitality\/src\/components\/manage-reservation\/GuestAssistantCard[^/]*$/,
+    domains: ["reservations"],
   },
 
   // Reservations list

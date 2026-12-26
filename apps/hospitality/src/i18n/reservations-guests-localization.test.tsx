@@ -103,6 +103,10 @@ vi.mock("../hooks/useRegularsClub.js", () => ({
   useInviteMember: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useRevokeMember: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
+vi.mock("../hooks/useRecoveryCases.js", () => ({
+  useRecoveryCases: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
+  useUpdateRecoveryCase: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
 vi.mock("../hooks/useApiClient.js", async () => {
   const { fakeApi } = await import("../components/availability/closure-api-test-helpers.js");
   const api = { ...fakeApi, reservations: {} };

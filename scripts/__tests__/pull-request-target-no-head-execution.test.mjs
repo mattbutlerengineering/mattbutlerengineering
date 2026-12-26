@@ -90,7 +90,7 @@ describe("pull_request_target workflows never use PR-head content", () => {
   it("covers the classifier, both arming workflows and the dependabot workflow", () => {
     expect(WORKFLOWS.map((w) => w.file).sort()).toEqual(
       expect.arrayContaining([
-        "auto-merge.yml",
+        "merge-queue.yml",
         "dependabot-auto-merge.yml",
         "merge-queue.yml",
         "tier-classifier.yml",
@@ -107,7 +107,7 @@ describe("pull_request_target workflows never use PR-head content", () => {
 });
 
 describe("findHeadExecution flags a step added to a real workflow", () => {
-  const base = WORKFLOWS.find((w) => w.file === "auto-merge.yml").text;
+  const base = WORKFLOWS.find((w) => w.file === "merge-queue.yml").text;
   // Append a step to the job's `steps:` list (the last list in the file's
   // first job); the mutation is applied to an in-memory copy only.
   const withStep = (stepYaml) => {

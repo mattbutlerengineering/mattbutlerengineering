@@ -43,26 +43,30 @@ async function stepOneSize(page: ChatPage | undefined, focus?: ChatFocus): Promi
 // Measured 2026-12-25 after adding core read tool inspect_ref (#13719, compact
 // schema for reading slices/fields of stashed oversized read outputs so multi-step
 // turns avoid resending raw large payloads). Ceilings bumped to measured + ~250 chars
-// (rounded to 50); static cached prefix is untouched.
+// (rounded to 50); static cached prefix is untouched. Raised 300 chars on every page
+// (2026-12-25, #13705) for get_group_tonight_overview, a counts-only group read tool.
+// Raised on every page again (2026-12-25, #13686) for the new "recovery" tool group's
+// line in load_tools' always-sent description (draft_recovery_reply / send_recovery_reply
+// are not preloaded on any page, so only that one line's bytes land everywhere).
 const CEILINGS: Record<ChatPage | "none", number> = {
-  none: 33_050,
-  host: 36_150,
-  timeline: 34_650,
-  dashboard: 46_100,
-  reservations: 34_650,
-  guests: 37_050,
-  waitlist: 36_100,
-  briefing: 33_100,
-  night: 39_200,
-  "floor-plans": 35_200,
-  availability: 50_150,
-  menus: 37_950,
-  "booking-widget": 33_150,
-  settings: 36_100,
+  none: 33_650,
+  host: 36_750,
+  timeline: 35_300,
+  dashboard: 46_700,
+  reservations: 35_250,
+  guests: 37_650,
+  waitlist: 36_750,
+  briefing: 33_750,
+  night: 39_800,
+  "floor-plans": 35_850,
+  availability: 50_750,
+  menus: 38_550,
+  "booking-widget": 33_750,
+  settings: 36_750,
 };
 
-// Floor plan open in the editor: measured 36_000 (2026-12-25, #13719).
-const EDITOR_OPEN_CEILING = 36_250;
+// Floor plan open in the editor: measured 36_601 (2026-12-25, #13686, same load_tools growth).
+const EDITOR_OPEN_CEILING = 36_900;
 
 // Cached static prefix alone: measured 16_822 (2026-12-20, #12941); raised to
 // 17_350 (2026-12-24, #13713) for the table-status routing rule (update_table_status

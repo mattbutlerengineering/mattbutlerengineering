@@ -516,7 +516,7 @@ describe.concurrent("hook seam: Bash hooks read the command from the stdin paylo
     git(unpushedTree, "add", "b.ts");
     git(unpushedTree, "commit", "-qm", "unpushed worktree ts change");
     git(unpushedTree, "branch", "--set-upstream-to=origin/feature");
-  });
+  }, 120_000);
 
   afterAll(() => {
     rmSync(templateRoot, { recursive: true, force: true });
@@ -1315,7 +1315,7 @@ describe.concurrent("hook seam: path hooks act on the tree the edited file lives
         `console.log("advisory-from-${label} " + process.argv[2]);\n`
       );
     }
-  });
+  }, 120_000);
 
   afterAll(() => {
     rmSync(pathTpl, { recursive: true, force: true });

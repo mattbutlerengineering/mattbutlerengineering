@@ -193,15 +193,7 @@ describe("FloorPlanStep", () => {
     setWideViewport(true);
   });
 
-  describe("heading and picker", () => {
-    it("renders the step heading and caption", () => {
-      render(<FloorPlanStep {...makeProps()} />);
-      expect(screen.getByText("Floor Plan")).toBeInTheDocument();
-      expect(
-        screen.getByText("Start from a layout like yours, then arrange it.")
-      ).toBeInTheDocument();
-    });
-
+  describe("picker", () => {
     it("offers the seven room templates and the four sizes", () => {
       render(<FloorPlanStep {...makeProps()} />);
 

@@ -62,7 +62,22 @@ describe("WaitlistConfirmationView", () => {
     render(
       <WaitlistConfirmationView position={2} estimatedWaitMinutes={30} onNewBooking={vi.fn()} />
     );
-    expect(screen.getByText(/SMS/i)).toBeDefined();
+    expect(screen.getByText(/keep this page open/i)).toBeDefined();
+    expect(screen.getByText(/text or email/i)).toBeDefined();
+  });
+
+  it("exposes a polite status live region when notified", () => {
+    render(
+      <WaitlistConfirmationView
+        position={1}
+        estimatedWaitMinutes={0}
+        status="notified"
+        onNewBooking={vi.fn()}
+      />
+    );
+    const live = screen.getByRole("status");
+    expect(live).toHaveAttribute("aria-live", "polite");
+    expect(live).toHaveTextContent(/your table is ready/i);
   });
 
   it("prints the queue position on a ticket stub (#11273)", () => {

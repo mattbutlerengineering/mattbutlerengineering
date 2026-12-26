@@ -267,6 +267,7 @@ export const GEN_WRITE_TOOL_NAMES = [
   "seat_reservation",
   "mark_no_show",
   "approve_autopilot_move",
+  "send_recovery_reply",
 ] as const;
 
 /**
@@ -304,8 +305,10 @@ export const GEN_READ_TOOL_NAMES = [
   "estimate_added_seating",
   "get_briefing",
   "get_tonight_overview",
+  "get_group_tonight_overview",
   "get_guest_dossier",
   "inspect_ref",
+  "draft_recovery_reply",
 ] as const;
 
 /** Set form of {@link GEN_WRITE_TOOL_NAMES}, shared so callers never build their own copy. */

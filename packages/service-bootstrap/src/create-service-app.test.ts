@@ -398,6 +398,13 @@ describe("createServiceApp", () => {
     );
   });
 
+  it("allows the checkout guest token request header (#13902)", async () => {
+    const cors = await import("@fastify/cors");
+    app = await createServiceApp(createTestConfig());
+    const opts = getPluginOpts(vi.mocked(cors.default)) as { allowedHeaders: string[] };
+    expect(opts.allowedHeaders).toContain("x-guest-token");
+  });
+
   it("includes dev origins in development mode", async () => {
     process.env.NODE_ENV = "development";
     const cors = await import("@fastify/cors");
@@ -495,8 +502,12 @@ describe("createServiceApp (default config, built once)", () => {
     expect(typeof app.inject).toBe("function");
   });
 
-  it("disables request logging by default", () => {
-    expect(app.initialConfig.disableRequestLogging).toBe(true);
+  it("disables request logging by default", async () => {
+    const info = vi.spyOn(app.log, "info");
+    await app.inject({ method: "GET", url: "/health" });
+    expect(info).not.toHaveBeenCalledWith(expect.anything(), "incoming request");
+    expect(info).not.toHaveBeenCalledWith(expect.anything(), "request completed");
+    info.mockRestore();
   });
 
   it("uses strict false for AJV", () => {

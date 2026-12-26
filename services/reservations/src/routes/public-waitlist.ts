@@ -21,6 +21,7 @@ interface PublicWaitlistJoinBody {
   partySize: number;
   guestName: string;
   guestPhone: string;
+  guestEmail?: string;
 }
 
 /**
@@ -69,7 +70,7 @@ export const publicWaitlistRoutes: FastifyPluginAsync = async (fastify) => {
     },
     publicVenueScoped({ slug: (request) => request.params.slug }, async (request, reply) => {
       const { slug } = request.params;
-      const { partySize, guestName, guestPhone } = request.body;
+      const { partySize, guestName, guestPhone, guestEmail } = request.body;
 
       // ADR-026 §3.3 item 3: resolve via the SECURITY DEFINER function, then
       // run the rest of the join inside that venue's RLS context — never the
@@ -95,6 +96,7 @@ export const publicWaitlistRoutes: FastifyPluginAsync = async (fastify) => {
         partySize,
         guestName,
         guestPhone,
+        ...(guestEmail ? { guestEmail } : {}),
       });
 
       // Fire-and-forget: SMS delivery failures must not block the response
@@ -179,6 +181,7 @@ export const publicWaitlistRoutes: FastifyPluginAsync = async (fastify) => {
             position: entry.position,
             estimatedWaitMinutes: (live ?? entry).estimatedWaitMinutes,
             status: entry.status,
+            expiresAt: entry.expiresAt?.toISOString() ?? null,
           },
         });
       }

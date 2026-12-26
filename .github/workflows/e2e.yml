@@ -248,11 +248,11 @@ jobs:
           esac
 
       - name: Install pnpm
-        uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version-file: ".nvmrc"
           cache: pnpm
 
       - name: Install dependencies
@@ -686,11 +686,11 @@ jobs:
         run: node scripts/merge-origin-main.mjs
 
       - name: Install pnpm
-        uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version-file: ".nvmrc"
           cache: pnpm
 
       - name: Install dependencies
@@ -717,11 +717,8 @@ jobs:
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
             ${{ runner.os }}-turbo-
 
-      - name: Build rialto (styles export requires dist/)
-        run: pnpm build --filter @mattbutlerengineering/rialto
-
       - name: Build marketing
-        run: pnpm --dir apps/marketing build
+        run: pnpm build --filter @mbe/marketing
 
       - name: Install Playwright
         run: bash scripts/playwright-install-with-retry.sh
@@ -800,11 +797,11 @@ jobs:
         run: node scripts/merge-origin-main.mjs
 
       - name: Install pnpm
-        uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version-file: ".nvmrc"
           cache: pnpm
 
       - name: Install dependencies
@@ -831,9 +828,7 @@ jobs:
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
             ${{ runner.os }}-turbo-
 
-      - name: Build rialto (styles export requires dist/)
-        run: pnpm build --filter @mattbutlerengineering/rialto
-
+      # The closure includes rialto, whose styles export requires dist/.
       - name: Build gen workspace dependencies
         run: pnpm build --filter '@mbe/gen^...'
 

@@ -53,6 +53,11 @@ describe("NewFloorPlanDialog", () => {
     });
   });
 
+  it("marks the name field required, matching its visible asterisk", () => {
+    render(<NewFloorPlanDialog {...defaultProps} />);
+    expect(screen.getByLabelText(/Name/)).toBeRequired();
+  });
+
   it("marks the invalid field aria-invalid and describes it by the error message", async () => {
     const { container } = render(<NewFloorPlanDialog {...defaultProps} />);
     const input = screen.getByLabelText(/Name/);

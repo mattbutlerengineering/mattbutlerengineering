@@ -20,6 +20,7 @@ const TOOL_RESOURCES: Readonly<Record<string, ResourceId>> = {
   update_guest: "guest",
   add_guest_note: "guest",
   send_win_back: "guest",
+  send_recovery_reply: "guest",
   search_guests: "guest",
   list_lapsing_guests: "guest",
   get_deposit_status: "deposit",

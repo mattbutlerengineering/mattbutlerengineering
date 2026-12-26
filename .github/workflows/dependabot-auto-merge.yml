@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout base repo (policy script only)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -54,7 +54,15 @@ jobs:
 
       - name: Auto-merge
         if: steps.decide.outputs.action == 'merge'
-        run: gh pr merge --auto --squash "$PR_URL"
+        # `--auto` merges on green checks alone, so it must not arm a held PR
+        # (#13857). Labels are read live; a failed read fails the step.
+        run: |
+          labels=$(gh pr view "$PR_URL" --json labels --jq '.labels[].name')
+          if grep -qx needs-review <<<"$labels"; then
+            echo "Held by needs-review: auto-merge not enabled"
+          else
+            gh pr merge --auto --squash "$PR_URL"
+          fi
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

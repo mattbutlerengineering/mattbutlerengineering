@@ -43,6 +43,7 @@ import type { ClientPair, HttpMethod } from "./types.js";
 export const EXEMPT_METHODS: Readonly<Record<string, string>> = {
   "holds.setSessionId": "pure setter — stores the session id for later hold calls",
   "holds.getSessionId": "pure getter — returns the stored session id",
+  "holds.setGuestToken": "pure setter — stores the checkout guest token for later hold calls",
   "holds.sessionHeaders": "private header builder; throws when ownership is unprovable",
 };
 
@@ -185,6 +186,7 @@ function buildRoster(): { roster: RosterEntry[]; transportClassName: string } {
     { name: "reservations", instance: api.reservations },
     { name: "venues", instance: api.venues },
     { name: "venueGroups", instance: api.venueGroups },
+    { name: "activity", instance: api.activity },
     { name: "tables", instance: api.tables },
     { name: "guests", instance: api.guests },
     { name: "floorPlans", instance: api.floorPlans },
@@ -217,6 +219,7 @@ function buildRoster(): { roster: RosterEntry[]; transportClassName: string } {
     { name: "agentMemory", instance: api.agentMemory },
     { name: "venueKnowledge", instance: api.venueKnowledge },
     { name: "agentAutonomy", instance: api.agentAutonomy },
+    { name: "recoveryCases", instance: api.recoveryCases },
     { name: "events", instance: api.events },
     // NOT in createApiClient (index.ts:81-97 omits it) — it extends ApiClient
     // and takes a ClientConfig directly (agent-sessions.ts:38-41). Missed

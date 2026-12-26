@@ -144,6 +144,146 @@ export default {
         };
       },
     },
+    "require-required-prop-with-visible-marker": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Require a `required` prop on an Input/Select/TextArea whose paired <label> shows a hand-rolled required marker (*) — otherwise the visible asterisk promises something the native control never tells assistive tech (a sighted user sees it before typing; a screen-reader user only learns it from the error after submitting)",
+        },
+        schema: [],
+      },
+      create(context) {
+        const TARGET_COMPONENTS = new Set(["Input", "Select", "TextArea"]);
+
+        const literalAttrValue = (attribute) => {
+          if (!attribute || attribute.type !== "JSXAttribute" || !attribute.value) return null;
+          return attribute.value.type === "Literal" ? attribute.value.value : null;
+        };
+
+        const findAttr = (element, name) =>
+          element.attributes.find(
+            (attribute) => attribute.type === "JSXAttribute" && attribute.name.name === name
+          );
+
+        // A trailing "*" (optionally trailing whitespace) — the hand-rolled
+        // marker this rule exists to catch, whether it is the label's whole
+        // text ("*"), tacked onto the visible name ("Name *"), or a string
+        // literal in a JSX expression ({"*"}).
+        const ASTERISK_TAIL = /\*\s*$/;
+        const isAsteriskMarkerText = (value) =>
+          typeof value === "string" && ASTERISK_TAIL.test(value);
+
+        // An expression inside `{...}` that can render a visible asterisk:
+        // a string literal (`{"*"}`), a JSX element or fragment (`{<Text>*</Text>}`),
+        // or a conditional/logical branch producing one (`{show && <Text>*</Text>}`,
+        // `{isReq ? "*" : null}`, `{override || <Text>*</Text>}`).
+        const hasAsteriskInExpression = (node) => {
+          if (!node) return false;
+          if (node.type === "Literal") return isAsteriskMarkerText(node.value);
+          if (node.type === "JSXElement" || node.type === "JSXFragment") {
+            return hasVisibleAsteriskMarker(node.children);
+          }
+          if (node.type === "ConditionalExpression") {
+            return (
+              hasAsteriskInExpression(node.consequent) || hasAsteriskInExpression(node.alternate)
+            );
+          }
+          if (node.type === "LogicalExpression") {
+            // For `cond && <Text>*</Text>`, `left` is the guard; for `||`/`??`,
+            // either side may render.
+            return (
+              hasAsteriskInExpression(node.right) ||
+              (node.operator !== "&&" && hasAsteriskInExpression(node.left))
+            );
+          }
+          return false;
+        };
+
+        // A descendant carrying that marker text, at any depth: a JSXText
+        // node, a JSXExpressionContainer (`{"*"}`, `{show && <Text>*</Text>}`,
+        // `{req ? <Text>*</Text> : null}`), or nested inside a wrapper element
+        // or fragment (`<Text>*</Text>`).
+        const hasVisibleAsteriskMarker = (children) =>
+          children.some((child) => {
+            if (child.type === "JSXText") return isAsteriskMarkerText(child.value);
+            if (child.type === "JSXElement" || child.type === "JSXFragment") {
+              return hasVisibleAsteriskMarker(child.children);
+            }
+            if (child.type === "JSXExpressionContainer") {
+              return hasAsteriskInExpression(child.expression);
+            }
+            return false;
+          });
+
+        // Every TARGET_COMPONENTS opening element, keyed by its literal `id`.
+        // A <label htmlFor> can appear before or after its control in
+        // document order, so matching happens once at Program:exit instead of
+        // as each node is visited.
+        const controlsById = new Map();
+        const markedLabelForIds = [];
+
+        return {
+          JSXOpeningElement(node) {
+            if (node.name.type !== "JSXIdentifier" || !TARGET_COMPONENTS.has(node.name.name)) {
+              return;
+            }
+            const id = literalAttrValue(findAttr(node, "id"));
+            if (typeof id === "string") controlsById.set(id, node);
+          },
+          JSXElement(node) {
+            const opening = node.openingElement;
+            if (opening.name.type !== "JSXIdentifier" || opening.name.name !== "label") return;
+            const forId = literalAttrValue(findAttr(opening, "htmlFor"));
+            if (typeof forId !== "string") return;
+            if (hasVisibleAsteriskMarker(node.children)) markedLabelForIds.push(forId);
+          },
+          "Program:exit"() {
+            for (const forId of markedLabelForIds) {
+              const control = controlsById.get(forId);
+              if (!control) continue;
+              const isSatisfied = control.attributes.some((attribute) => {
+                if (attribute.type !== "JSXAttribute") return false;
+                // Boolean shorthand (`required`), `required={true}`, or a
+                // dynamic expression (`required={isRequired}`) wires up the
+                // native attribute; statically falsy values (`required={false}`,
+                // `required={null}`, `required={undefined}`) do not.
+                if (attribute.name.name === "required") {
+                  if (!attribute.value) return true;
+                  if (attribute.value.type === "JSXExpressionContainer") {
+                    const expr = attribute.value.expression;
+                    if (expr.type === "Literal") return Boolean(expr.value);
+                    if (expr.type === "Identifier" && expr.name === "undefined") return false;
+                    return true;
+                  }
+                  return true;
+                }
+                // `aria-required="true"` / `aria-required={true}` already
+                // tells assistive tech the field is required, whatever the
+                // native `required` attribute says — nothing left to flag.
+                if (attribute.name.name === "aria-required") {
+                  if (!attribute.value) return true;
+                  const value =
+                    attribute.value.type === "Literal"
+                      ? attribute.value.value
+                      : attribute.value.type === "JSXExpressionContainer" &&
+                          attribute.value.expression.type === "Literal"
+                        ? attribute.value.expression.value
+                        : undefined;
+                  return value === true || value === "true";
+                }
+                return false;
+              });
+              if (isSatisfied) continue;
+              context.report({
+                node: control,
+                message: `<${control.name.name} id="${forId}"> is paired with a label showing a required marker (*) but has no "required" prop — assistive tech never learns the field is required.`,
+              });
+            }
+          },
+        };
+      },
+    },
     "no-literal-ui-strings": {
       meta: {
         type: "problem",
@@ -819,6 +959,76 @@ export default {
         };
       },
     },
+    "no-early-return-before-open-prop": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Disallow a component that takes an `open` prop from returning null based on a " +
+            "different, nullable prop instead. A parent commonly nulls its data prop the " +
+            "same instant it flips `open` to false (RecoveryCaseDrawer.tsx): that early " +
+            "return unmounts the whole subtree — any rialto Drawer/Dialog inside it included " +
+            "— in the same commit, before its AnimatePresence exit transition ever runs. Keep " +
+            "rendering the last non-null value instead (see RecoveryCaseDrawer.tsx) and let " +
+            "`open` alone control visibility, the way useReturnFocus.ts's own docs describe.",
+        },
+        schema: [],
+      },
+      create(context) {
+        const propNames = (pattern) => {
+          if (pattern.type !== "ObjectPattern") return null;
+          const names = [];
+          for (const prop of pattern.properties) {
+            if (prop.type !== "Property" || prop.computed || prop.key.type !== "Identifier") {
+              continue;
+            }
+            names.push(prop.key.name);
+          }
+          return names;
+        };
+
+        const isReturnNull = (stmt) =>
+          stmt?.type === "ReturnStatement" &&
+          stmt.argument?.type === "Literal" &&
+          stmt.argument.value === null;
+
+        const checkComponent = (fn) => {
+          if (fn.params.length !== 1) return;
+          const names = propNames(fn.params[0]);
+          if (!names || !names.includes("open")) return;
+          if (fn.body.type !== "BlockStatement") return;
+
+          for (const stmt of fn.body.body) {
+            if (stmt.type !== "IfStatement") continue;
+            const test = stmt.test;
+            if (test.type !== "UnaryExpression" || test.operator !== "!") continue;
+            if (test.argument.type !== "Identifier") continue;
+            const guarded = test.argument.name;
+            if (guarded === "open" || !names.includes(guarded)) continue;
+
+            const consequent =
+              stmt.consequent.type === "BlockStatement" ? stmt.consequent.body[0] : stmt.consequent;
+            if (!isReturnNull(consequent)) continue;
+
+            context.report({
+              node: stmt,
+              message:
+                `This component takes an "open" prop but returns null based on "${guarded}" ` +
+                `instead. If a parent nulls "${guarded}" in the same update that sets open to ` +
+                "false, this subtree (any Drawer/Dialog inside it included) unmounts before " +
+                "its exit animation can run. Keep rendering the last non-null value while it " +
+                "closes instead.",
+            });
+          }
+        };
+
+        return {
+          FunctionDeclaration: checkComponent,
+          FunctionExpression: checkComponent,
+          ArrowFunctionExpression: checkComponent,
+        };
+      },
+    },
     "no-nameless-role-filter": {
       meta: {
         type: "problem",
@@ -872,6 +1082,75 @@ export default {
             context.report({
               node,
               message: `getByRole("${roleArg.value}", { name }) can never match: the "${roleArg.value}" role's accessible name is prohibited by WAI-ARIA 1.2, so this filters on a name that is always empty. Use .filter({ hasText }) instead.`,
+            });
+          },
+        };
+      },
+    },
+    "no-member-list-owner-derivation": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Disallow deriving owner permission from a venue team member list via " +
+            ".some/.find(m => m.isViewer && m.isOwner) — a platform admin has no " +
+            "membership row at the venue, so this always reads false for them even " +
+            "though the API's `viewerCanChangeOwners` field already covers owner-or-admin " +
+            "(the TonightNoteCard bug). Read `viewerCanChangeOwners` off the team response instead.",
+        },
+        schema: [],
+      },
+      create(context) {
+        function isMemberFieldAccess(expr, paramName, fieldName) {
+          return (
+            expr?.type === "MemberExpression" &&
+            !expr.computed &&
+            expr.property.type === "Identifier" &&
+            expr.property.name === fieldName &&
+            expr.object.type === "Identifier" &&
+            expr.object.name === paramName
+          );
+        }
+
+        function checksIsViewerAndIsOwner(predicate, paramName) {
+          if (predicate?.type !== "LogicalExpression" || predicate.operator !== "&&") {
+            return false;
+          }
+          const sides = [predicate.left, predicate.right];
+          return (
+            sides.some((s) => isMemberFieldAccess(s, paramName, "isViewer")) &&
+            sides.some((s) => isMemberFieldAccess(s, paramName, "isOwner"))
+          );
+        }
+
+        return {
+          CallExpression(node) {
+            const callee = node.callee;
+            if (
+              callee.type !== "MemberExpression" ||
+              callee.computed ||
+              (callee.property.name !== "some" && callee.property.name !== "find")
+            ) {
+              return;
+            }
+            const [fn] = node.arguments;
+            if (
+              !fn ||
+              (fn.type !== "ArrowFunctionExpression" && fn.type !== "FunctionExpression") ||
+              fn.params.length !== 1 ||
+              fn.params[0].type !== "Identifier"
+            ) {
+              return;
+            }
+            const paramName = fn.params[0].name;
+            const predicate =
+              fn.body.type === "BlockStatement"
+                ? fn.body.body.find((s) => s.type === "ReturnStatement")?.argument
+                : fn.body;
+            if (!checksIsViewerAndIsOwner(predicate, paramName)) return;
+            context.report({
+              node,
+              message: `.${callee.property.name}(${paramName} => ${paramName}.isViewer && ${paramName}.isOwner) reads false for a platform admin, who has no membership row at this venue. Use the team response's \`viewerCanChangeOwners\` field instead.`,
             });
           },
         };

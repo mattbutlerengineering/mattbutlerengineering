@@ -22,6 +22,7 @@ const STATIC_PATHS = new Set([
   "/timeline",
   "/dashboard",
   "/group",
+  "/activity",
   "/reservations",
   "/reservations/manage",
   "/slot-alerts/manage",
@@ -63,6 +64,7 @@ const STATIC_PATHS = new Set([
 
 const DYNAMIC_PATHS = [
   /^\/book\/[^/]+$/,
+  /^\/book\/[^/]+\/checkout$/,
   /^\/v\/[^/]+$/,
   /^\/menu\/[^/]+$/,
   /^\/menu\/[^/]+\/[^/]+$/,

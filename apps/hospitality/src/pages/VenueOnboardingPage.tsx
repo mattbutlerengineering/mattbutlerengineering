@@ -6,6 +6,8 @@ import { Button, Card, Text, Stack, useToast } from "@mattbutlerengineering/rial
 import { useVenue } from "../contexts/VenueContext.js";
 import { useApiClient } from "../hooks/useApiClient.js";
 import { StepIndicator } from "../components/venue-onboarding/StepIndicator";
+import { StepHeading } from "../components/venue-onboarding/StepHeading.js";
+import { ONBOARDING_STEPS } from "../components/venue-onboarding/onboarding-steps.js";
 import { isValidSlug } from "../components/venue-onboarding/BasicInfoStep";
 import { WelcomeStep } from "../components/venue-onboarding/WelcomeStep";
 import { LocationTimeStep } from "../components/venue-onboarding/LocationTimeStep";
@@ -219,6 +221,8 @@ export function VenueOnboardingPage() {
   const planFrozen = chatStep === "floorPlan" && launch.venueId !== null;
   const showChat = chatStep !== undefined && !chatSteppedAside && !planFrozen;
 
+  const chatNote = showChat ? t("onboarding.chat.sharedFields") : undefined;
+
   // The floor plan canvas wants more room than the 40rem review card — widen
   // the container on step 5 only; the chat steps need room for two columns.
   const containerClassName = [
@@ -284,10 +288,11 @@ export function VenueOnboardingPage() {
 
               {step === 2 && (
                 <>
-                  <Text variant="label">{t("onboarding.locationTime.heading")}</Text>
-                  <Text variant="caption" color="secondary">
-                    {t("onboarding.locationTime.intro")}
-                  </Text>
+                  <StepHeading
+                    title={t("onboarding.locationTime.heading")}
+                    intro={t("onboarding.locationTime.intro")}
+                    note={chatNote}
+                  />
                   <LocationTimeStep
                     data={data.locationTime}
                     errors={errors.locationTime}
@@ -303,10 +308,11 @@ export function VenueOnboardingPage() {
 
               {step === 3 && (
                 <>
-                  <Text variant="label">{t("onboarding.hours.heading")}</Text>
-                  <Text variant="caption" color="secondary">
-                    {t("onboarding.hours.intro")}
-                  </Text>
+                  <StepHeading
+                    title={t("onboarding.hours.heading")}
+                    intro={t("onboarding.hours.intro")}
+                    note={chatNote}
+                  />
                   <QuickSetupHoursStep
                     draft={data.hoursDraft}
                     errors={errors.operatingHours ?? undefined}
@@ -320,10 +326,11 @@ export function VenueOnboardingPage() {
 
               {step === 4 && (
                 <>
-                  <Text variant="label">{t("onboarding.settings.heading")}</Text>
-                  <Text variant="caption" color="secondary">
-                    {t("onboarding.settings.intro")}
-                  </Text>
+                  <StepHeading
+                    title={t("onboarding.settings.heading")}
+                    intro={t("onboarding.settings.intro")}
+                    note={chatNote}
+                  />
                   <SettingsStep
                     data={data.settings}
                     errors={errors.settings}
@@ -332,7 +339,6 @@ export function VenueOnboardingPage() {
                       actions.setStepData("settings", settings);
                     }}
                     onValidate={actions.validateStep}
-                    onAdvance={actions.next}
                     filled={chat.filledFields}
                   />
                   <ThemeOptionalSection
@@ -343,25 +349,32 @@ export function VenueOnboardingPage() {
               )}
 
               {step === 5 && (
-                <FloorPlanStep
-                  draft={data.floorPlan}
-                  error={errors.floorPlan}
-                  onSelectTemplate={(templateId) => {
-                    chat.noteEdit(
-                      "floorPlan",
-                      draftFromTemplate(templateId, data.floorPlan.sizeId)
-                    );
-                    actions.setTemplate(templateId);
-                  }}
-                  onSelectSize={(sizeId) => {
-                    chat.noteEdit("floorPlan", resizeDraft(data.floorPlan, sizeId));
-                    actions.setRoomSize(sizeId);
-                  }}
-                  onAddTable={actions.addDraftTable}
-                  onMoveTable={actions.moveDraftTable}
-                  onRemoveTable={actions.removeDraftTable}
-                  readOnly={launch.venueId !== null}
-                />
+                <>
+                  <StepHeading
+                    title={t("onboarding.floorPlan.heading")}
+                    intro={t("onboarding.floorPlan.intro")}
+                    note={chatNote}
+                  />
+                  <FloorPlanStep
+                    draft={data.floorPlan}
+                    error={errors.floorPlan}
+                    onSelectTemplate={(templateId) => {
+                      chat.noteEdit(
+                        "floorPlan",
+                        draftFromTemplate(templateId, data.floorPlan.sizeId)
+                      );
+                      actions.setTemplate(templateId);
+                    }}
+                    onSelectSize={(sizeId) => {
+                      chat.noteEdit("floorPlan", resizeDraft(data.floorPlan, sizeId));
+                      actions.setRoomSize(sizeId);
+                    }}
+                    onAddTable={actions.addDraftTable}
+                    onMoveTable={actions.moveDraftTable}
+                    onRemoveTable={actions.removeDraftTable}
+                    readOnly={launch.venueId !== null}
+                  />
+                </>
               )}
 
               {step === 6 && (
@@ -390,7 +403,9 @@ export function VenueOnboardingPage() {
 
                 {step < TOTAL_STEPS && (
                   <Button variant="primary" onClick={actions.next}>
-                    {t("onboarding.actions.next")}
+                    {t("onboarding.actions.nextTo", {
+                      step: t(`onboarding.steps.${ONBOARDING_STEPS[step]!.id}.label`),
+                    })}
                   </Button>
                 )}
               </Stack>

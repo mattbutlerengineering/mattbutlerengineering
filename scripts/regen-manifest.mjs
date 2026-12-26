@@ -157,7 +157,8 @@ export const FAMILIES = [
     changedBy(path) {
       return ROUTER_FILES.some((file) => path === file || path.endsWith(`/${file}`)) ||
         path.endsWith("scripts/ui-quality/derive-path.mjs") ||
-        path === "apps/marketing/src/data/shipped-features.json"
+        path === "apps/marketing/src/data/shipped-features.json" ||
+        isDesignDoc(path)
         ? { command: this.command, outputs: this.outputs }
         : null;
     },
@@ -178,6 +179,18 @@ export const FAMILIES = [
     changedBy(path) {
       return path === "apps/marketing/src/data/shipped-features.json" ||
         path === "scripts/generate-shipped-slugs.mjs"
+        ? { command: this.command, outputs: this.outputs }
+        : null;
+    },
+  },
+  {
+    id: "design-edge-slugs",
+    label:
+      "infrastructure/worker/design-slugs.generated.js (design names the edge router serves as 200)",
+    command: "node scripts/design-docs.mjs generate",
+    outputs: ["infrastructure/worker/design-slugs.generated.js"],
+    changedBy(path) {
+      return isDesignDoc(path) || path === "scripts/design-docs.mjs"
         ? { command: this.command, outputs: this.outputs }
         : null;
     },
@@ -308,6 +321,15 @@ function isRegenExcluded(path) {
 }
 
 /** True when `path` is a dependency manifest that can change the dep graph. */
+/** A published readable design (#13964); the folder's README is not one. */
+function isDesignDoc(path) {
+  return (
+    path.startsWith("apps/marketing/src/content/designs/") &&
+    path.endsWith(".md") &&
+    !path.endsWith("/README.md")
+  );
+}
+
 function isDependencyManifestChange(path) {
   return DEP_MANIFEST_RE.test(path) && !isRegenExcluded(path);
 }

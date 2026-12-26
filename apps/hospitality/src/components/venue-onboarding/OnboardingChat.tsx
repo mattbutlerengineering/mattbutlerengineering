@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@mbe/auth/react";
@@ -20,6 +20,7 @@ import {
   focusFirstFilledField,
   type FilledItem,
 } from "./useOnboardingChatState.js";
+import { useClippedEdges } from "./useClippedEdges.js";
 import styles from "./OnboardingChat.module.css";
 
 import type { OnboardingChatStep } from "./onboarding-chat-types.js";
@@ -58,6 +59,35 @@ function summarize({ field, value }: FilledItem, t: TFunction): string {
 /** The steps whose form fields carry the "Filled from chat" mark the Review action focuses. */
 const MARKED_STEPS: readonly OnboardingChatStep[] = ["locationTime", "settings"];
 
+/** The wizard step each chat step's Next button leads to. */
+const NEXT_STEP = {
+  locationTime: "hours",
+  hours: "settings",
+  settings: "floorPlan",
+  floorPlan: "launch",
+} as const satisfies Record<OnboardingChatStep, string>;
+
+/** Moves focus to the form's heading, for the steps whose fields carry no chat mark. */
+function focusStepHeading(reducedMotion: boolean): void {
+  const heading = document.querySelector<HTMLElement>("[data-step-heading]");
+  if (!heading) return;
+  heading.focus({ preventScroll: true });
+  heading.scrollIntoView?.({ block: "start", behavior: reducedMotion ? "auto" : "smooth" });
+}
+
+/** Brings the summary into view when the chat fills something new, not when it mounts with it. */
+function useRevealNewFill(filled: readonly FilledItem[]) {
+  const ref = useRef<HTMLDivElement>(null);
+  const signature = filled.map(({ field, value }) => `${field}:${value}`).join("|");
+  const shown = useRef(signature);
+  useEffect(() => {
+    if (shown.current === signature) return;
+    shown.current = signature;
+    if (signature !== "") ref.current?.scrollIntoView?.({ block: "nearest" });
+  }, [signature]);
+  return ref;
+}
+
 /** A stable getter for the newest `value`, safe to call from callbacks that outlive a render. */
 function useLatest<T>(value: T): () => T {
   const ref = useRef(value);
@@ -78,6 +108,37 @@ interface OnboardingChatProps {
   filled: readonly FilledItem[];
 }
 
+const ONBOARDING_WELCOME_KEYS = {
+  locationTime: {
+    title: "onboarding.chat.welcome.locationTime.title",
+    description: "onboarding.chat.welcome.locationTime.description",
+  },
+  hours: {
+    title: "onboarding.chat.welcome.hours.title",
+    description: "onboarding.chat.welcome.hours.description",
+  },
+  settings: {
+    title: "onboarding.chat.welcome.settings.title",
+    description: "onboarding.chat.welcome.settings.description",
+  },
+  floorPlan: {
+    title: "onboarding.chat.welcome.floorPlan.title",
+    description: "onboarding.chat.welcome.floorPlan.description",
+  },
+} as const satisfies Record<OnboardingChatStep, { title: string; description: string }>;
+
+const ONBOARDING_WELCOME_FALLBACK = {
+  title: "onboarding.chat.welcome.default.title",
+  description: "onboarding.chat.welcome.default.description",
+} as const;
+
+/** Contextual welcome keys for an onboarding step, with a venue-setup fallback. */
+export function onboardingWelcomeKeys(step: string | undefined) {
+  return step && Object.hasOwn(ONBOARDING_WELCOME_KEYS, step)
+    ? ONBOARDING_WELCOME_KEYS[step as OnboardingChatStep]
+    : ONBOARDING_WELCOME_FALLBACK;
+}
+
 /**
  * The lead surface on a chat-supported onboarding step (#9474): rialto's `ChatPanel` over a
  * stream that applies typed patches through the step validator. Nothing is written to the
@@ -95,6 +156,10 @@ export function OnboardingChat({
   const sendFeedback = useChatFeedback();
   const { accessToken } = useAuth();
   const { reduced } = useMotionPreset();
+  const panelRef = useRef<HTMLDivElement>(null);
+  useClippedEdges(panelRef);
+  const summaryRef = useRevealNewFill(filled);
+  const filledHeadingId = useId();
 
   // The stream outlives renders (ChatPanel keeps it in a ref), so it reads the wizard's data and
   // the callbacks as they are when a patch arrives, not as they were when it was built.
@@ -129,13 +194,17 @@ export function OnboardingChat({
     [step, draft, i18n.language, browserTimeZone]
   );
   const suggestions = useMemo(() => [t(`onboarding.chat.suggestion.${step}`)], [t, step]);
+  const welcome = useMemo(() => {
+    const keys = onboardingWelcomeKeys(step);
+    return { title: t(keys.title), description: t(keys.description) };
+  }, [t, step]);
 
   return (
     <section className={styles.chat} aria-label={t("onboarding.chat.region")}>
-      <Text variant="label">{t("onboarding.chat.heading")}</Text>
-      <div className={styles.panel}>
+      <div ref={panelRef} className={styles.panel}>
         <ChatPanel
           standalone
+          headerTitle={t("onboarding.chat.heading")}
           onClose={NOOP}
           api={ONBOARDING_CHAT_API}
           stream={stream}
@@ -143,6 +212,7 @@ export function OnboardingChat({
           getAccessToken={getAccessToken}
           requestContext={requestContext}
           suggestions={suggestions}
+          welcome={welcome}
           describeTool={describeTool}
           onFeedback={sendFeedback}
           voiceInput
@@ -150,19 +220,37 @@ export function OnboardingChat({
       </div>
       {filled.length > 0 && (
         // On a phone the form is below the fold of the chat, so say what changed right here.
-        <div className={styles.summary}>
-          <Text variant="caption" color="secondary">
-            {filled.map((item) => summarize(item, t)).join(" · ")}
+        <div ref={summaryRef} className={styles.summary}>
+          <Text variant="label" id={filledHeadingId}>
+            {t("onboarding.chat.filledHeading")}
           </Text>
-          {MARKED_STEPS.includes(step) && (
-            <Button
-              variant="secondary"
-              aria-label={t("onboarding.chat.reviewLabel")}
-              onClick={() => focusFirstFilledField(reduced)}
-            >
-              {t("onboarding.chat.review")}
-            </Button>
-          )}
+          <ul className={styles.filledList} aria-labelledby={filledHeadingId}>
+            {filled.map((item) => (
+              <li key={item.field}>
+                <Text variant="caption" color="secondary">
+                  {summarize(item, t)}
+                </Text>
+              </li>
+            ))}
+          </ul>
+          <Text variant="caption">
+            {t("onboarding.chat.nextHint", {
+              next: t("onboarding.actions.nextTo", {
+                step: t(`onboarding.steps.${NEXT_STEP[step]}.label`),
+              }),
+            })}
+          </Text>
+          <Button
+            variant="secondary"
+            aria-label={t("onboarding.chat.reviewLabel")}
+            onClick={() =>
+              MARKED_STEPS.includes(step)
+                ? focusFirstFilledField(reduced)
+                : focusStepHeading(reduced)
+            }
+          >
+            {t("onboarding.chat.review")}
+          </Button>
         </div>
       )}
     </section>

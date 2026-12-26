@@ -65,21 +65,34 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version-file: ".nvmrc"
           cache: "pnpm"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Cache for Turbo
+        uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
+
+      # Read-only: ci.yml's prepare job is the only writer (ADR-079).
+      - name: Restore turbo local cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
+            ${{ runner.os }}-turbo-
 
       # The next two steps are byte-identical to `pulumi-up.yml`'s, and that is
       # load-bearing rather than tidy. `index.ts` reads `apps/gen/dist` and
@@ -92,8 +105,10 @@ jobs:
       # row is read as a finding, so carrier drift would be misread as a defect.
       # The workflow-shape test fails if the gen-build env var name sets or the
       # esbuild flags ever diverge between the two workflows.
+      # Same command as pulumi-up.yml: build inputs are complete (ADR-077), so
+      # turbo caches and replays @mbe/gen#build.
       - name: Build gen app (Pulumi uploads assets from dist/)
-        run: pnpm build --filter=@mbe/gen
+        run: pnpm build --filter @mbe/gen
         env:
           VITE_AUTH_AUTHORITY: ${{ secrets.VITE_AUTH_AUTHORITY || 'https://dev-ytbgmz5ls3wh4xdx.us.auth0.com' }}
           VITE_AUTH_CLIENT_ID: ${{ secrets.AUTH0_GEN_CLIENT_ID }}

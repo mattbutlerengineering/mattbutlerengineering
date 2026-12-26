@@ -10,14 +10,14 @@ describe("WelcomeStep", () => {
     render(<WelcomeStep data={emptyData} errors={{}} onChange={() => {}} />);
 
     expect(screen.getByText(/give your venue a home/i)).toBeInTheDocument();
-    expect(screen.getByText(/booking page/i)).toBeInTheDocument();
+    expect(screen.getByText(/a web address for your booking page/i)).toBeInTheDocument();
   });
 
   it("renders the venue name and slug fields", () => {
     render(<WelcomeStep data={emptyData} errors={{}} onChange={() => {}} />);
 
     expect(screen.getByLabelText(/Venue Name/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/^Slug$/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Booking page address$/i)).toBeInTheDocument();
   });
 
   it("calls onChange with the typed name and an auto-generated slug", () => {
@@ -45,7 +45,9 @@ describe("WelcomeStep", () => {
       />
     );
 
-    fireEvent.change(screen.getByLabelText(/^Slug$/i), { target: { value: "my-cafe" } });
+    fireEvent.change(screen.getByLabelText(/^Booking page address$/i), {
+      target: { value: "my-cafe" },
+    });
 
     expect(onChange).toHaveBeenLastCalledWith({
       name: "Cafe",
@@ -64,7 +66,7 @@ describe("WelcomeStep", () => {
       />
     );
 
-    expect(screen.getByText(/slug is available/i)).toBeInTheDocument();
+    expect(screen.getByText(/this address is available/i)).toBeInTheDocument();
   });
 
   it("surfaces a taken-slug error", () => {

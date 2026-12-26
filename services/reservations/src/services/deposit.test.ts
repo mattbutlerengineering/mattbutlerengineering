@@ -5,6 +5,8 @@ const { mockDepositDb, mockGuestDb, mockEventDb } = vi.hoisted(() => ({
   mockDepositDb: {
     findUnique: vi.fn(),
     findUniqueOrThrow: vi.fn(),
+    findFirst: vi.fn(),
+    findMany: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
     updateMany: vi.fn(),
@@ -2341,6 +2343,64 @@ describe("DepositService", () => {
         select: { id: true, stripeCustomerId: true },
       });
       expect(mockGuestDb.findUnique).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("findGuestSavedPaymentMethod (#13694)", () => {
+    const savedOn = (paymentMethodId: string, guestEmail: string | null) => ({
+      stripePaymentMethodId: paymentMethodId,
+      reservation: { guestEmail },
+    });
+
+    it("returns a saved method only from this venue's guest and reservations", async () => {
+      mockGuestDb.findFirst.mockResolvedValueOnce({
+        stripeCustomerId: "cus_1",
+        email: "jane@example.com",
+      });
+      mockDepositDb.findMany.mockResolvedValueOnce([savedOn("pm_1", "Jane@Example.com")]);
+
+      const result = await depositService.findGuestSavedPaymentMethod("venue-1", "guest-1");
+
+      expect(result).toEqual({ customerId: "cus_1", paymentMethodId: "pm_1" });
+      expect(mockGuestDb.findFirst).toHaveBeenCalledWith({
+        where: { id: "guest-1", venueId: "venue-1" },
+        select: { stripeCustomerId: true, email: true },
+      });
+      expect(mockDepositDb.findMany).toHaveBeenCalledWith({
+        where: {
+          stripeCustomerId: "cus_1",
+          stripePaymentMethodId: { not: null },
+          reservation: { venueId: "venue-1", guestId: "guest-1" },
+        },
+        orderBy: { createdAt: "desc" },
+        select: { stripePaymentMethodId: true, reservation: { select: { guestEmail: true } } },
+      });
+    });
+
+    it("skips a newer method saved on a booking made with another email", async () => {
+      mockGuestDb.findFirst.mockResolvedValueOnce({
+        stripeCustomerId: "cus_1",
+        email: "jane@example.com",
+      });
+      mockDepositDb.findMany.mockResolvedValueOnce([
+        savedOn("pm_other", "other@example.com"),
+        savedOn("pm_none", null),
+        savedOn("pm_own", "jane@example.com"),
+      ]);
+
+      const result = await depositService.findGuestSavedPaymentMethod("venue-1", "guest-1");
+
+      expect(result?.paymentMethodId).toBe("pm_own");
+    });
+
+    it.each([
+      ["no Stripe customer", null],
+      ["no email", { stripeCustomerId: "cus_1", email: null }],
+    ])("returns null when the guest has %s", async (_label, guest) => {
+      mockGuestDb.findFirst.mockResolvedValueOnce(guest);
+
+      expect(await depositService.findGuestSavedPaymentMethod("venue-1", "guest-1")).toBeNull();
+      expect(mockDepositDb.findMany).not.toHaveBeenCalled();
     });
   });
 

@@ -1,14 +1,28 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "extends": ["//"],
-  "//": "typecheck: inherits root inputs plus scripts/venue-journey/report.mjs (imported by e2e/journeys/journey-recorder.ts). test/test:coverage*: uses $TURBO_DEFAULT$ (not $TURBO_EXTENDS$) so docs/ARCHITECTURE.md stays hashed (src/sse-events-docs.test.ts readFileSync's it) while excluding unread markdown and Playwright-only specs (e2e/**/*.spec.ts, e2e/a11y.test.ts) (ADR-077).",
+  "//": "build: inherits root $TURBO_DEFAULT$ (index.html, public/**, vite.manualChunks.ts, etc.) plus .env* and scripts/vite-plugin-sri.mjs. typecheck: inherits root inputs plus scripts/venue-journey/report.mjs (imported by e2e/journeys/journey-recorder.ts). test/test:coverage*: uses $TURBO_DEFAULT$ (not $TURBO_EXTENDS$) so docs/ARCHITECTURE.md stays hashed (src/sse-events-docs.test.ts readFileSync's it) while excluding unread markdown and Playwright-only specs (e2e/**/*.spec.ts, e2e/a11y.test.ts) (ADR-077); plus scripts/ui-quality/route-fixtures.json, read by e2e/ui-quality-public-mock-coverage.test.ts (#13847 item 1). A negation glob wins over a later positive re-include, so the guest-mock guards do not read specs here: mock bodies they validate live in hashed non-spec modules (e2e/fixtures/group-recognition-mock.ts), and what visual.spec.ts and locale-sweep.spec.ts serve is asserted by scripts/__tests__/hospitality-guest-mock-wiring.test.mjs, whose package hashes apps/** (#13859).",
   "tasks": {
+    "build": {
+      "inputs": ["$TURBO_EXTENDS$", ".env*", "$TURBO_ROOT$/scripts/vite-plugin-sri.mjs"]
+    },
     "typecheck": {
-      "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/scripts/venue-journey/report.mjs"]
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/scripts/venue-journey/report.mjs",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["dist/**/*.d.ts"],
+          "from": ["@mattbutlerengineering/rialto#build"]
+        }
+      ],
+      "dependsOn": ["$TURBO_EXTENDS$", "@mattbutlerengineering/rialto#build"]
     },
     "test": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/ui-quality/route-fixtures.json",
+        "$TURBO_ROOT$/scripts/ui-quality/ledger-audit.mjs",
         "!e2e/screenshots/**",
         "!README.md",
         "!CLAUDE.md",
@@ -32,6 +46,8 @@
     "test:coverage": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/ui-quality/route-fixtures.json",
+        "$TURBO_ROOT$/scripts/ui-quality/ledger-audit.mjs",
         "!e2e/screenshots/**",
         "!README.md",
         "!CLAUDE.md",
@@ -55,6 +71,8 @@
     "test:coverage:shard1": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/ui-quality/route-fixtures.json",
+        "$TURBO_ROOT$/scripts/ui-quality/ledger-audit.mjs",
         "!e2e/screenshots/**",
         "!README.md",
         "!CLAUDE.md",
@@ -78,6 +96,8 @@
     "test:coverage:shard2": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/ui-quality/route-fixtures.json",
+        "$TURBO_ROOT$/scripts/ui-quality/ledger-audit.mjs",
         "!e2e/screenshots/**",
         "!README.md",
         "!CLAUDE.md",
@@ -96,6 +116,17 @@
         "!e2e/a11y.test.ts",
         "$TURBO_ROOT$/packages/config/vitest/*.js",
         "$TURBO_ROOT$/packages/config/vitest/*.d.ts"
+      ]
+    },
+    "lint": {
+      "dependsOn": ["$TURBO_EXTENDS$", "@mattbutlerengineering/rialto#build"],
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["dist/**/*.d.ts"],
+          "from": ["@mattbutlerengineering/rialto#build"]
+        }
       ]
     }
   }

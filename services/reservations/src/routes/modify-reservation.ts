@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
+import type { ReservationChanges } from "../services/reservation-modification.js";
 import {
   createProblemDetails,
   manageReservationEndpoints,
@@ -53,7 +54,13 @@ export const modifyReservationRoutes: FastifyPluginAsync = async (fastify) => {
             );
         }
 
-        const { holdId, ...changes } = request.body ?? {};
+        const { holdId, ...body } = request.body ?? {};
+        // The body schema lets unknown fields through; occasion and seating are not editable here.
+        const {
+          occasion: _occasion,
+          seatingPreference: _seating,
+          ...changes
+        } = body as typeof body & Pick<ReservationChanges, "occasion" | "seatingPreference">;
         const sessionId = request.headers[SESSION_ID_HEADER];
         if (holdId && (typeof sessionId !== "string" || sessionId.length === 0)) {
           return reply

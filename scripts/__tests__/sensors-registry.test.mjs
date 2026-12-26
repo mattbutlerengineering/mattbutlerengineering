@@ -758,6 +758,7 @@ describe("sensors-registry", () => {
     // #5005 scoping (the real E2E workflow, not an unrelated one); the
     // branch filter added nothing but the bug, so it's dropped here.
     it("e2eStability scopes ghClient.workflow.runs to the E2E workflow only, without a branch filter that a pull_request-triggered workflow can never match (#8632)", () => {
+      const logSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
       const ghClient = {
         workflow: {
           runs: vi.fn().mockReturnValue([
@@ -794,6 +795,10 @@ describe("sensors-registry", () => {
       ]);
       expect(typeof result.available).toBe("boolean");
       expect(result).not.toEqual({ available: false, reason: "no_runs" });
+      expect(logSpy).toHaveBeenCalledWith(
+        expect.stringContaining("PR file list could not be fetched")
+      );
+      logSpy.mockRestore();
     });
 
     // #3946: same swallow #3937/#3944 fixed for ci/issues/issueFeedback, still
@@ -1149,7 +1154,7 @@ describe("sensors-registry", () => {
       ];
       const listRunArtifacts = vi.fn((id) => {
         if (id === 1) throw new Error("artifact expired");
-        return [{ id: 9, name: "test-results-node22", expired: false }];
+        return [{ id: 9, name: "test-results-node26", expired: false }];
       });
       const downloadArtifactZip = vi.fn().mockReturnValue(Buffer.from("zip"));
       const extractZipEntries = vi
@@ -1185,8 +1190,8 @@ describe("sensors-registry", () => {
     it("filters artifacts to the test-results-node* prefix, excluding expired ones", () => {
       const ghRuns = [{ status: "completed", databaseId: 42, headSha: "abc123" }];
       const listRunArtifacts = vi.fn().mockReturnValue([
-        { id: 1, name: "test-results-node22", expired: false },
-        { id: 2, name: "test-results-node22", expired: true },
+        { id: 1, name: "test-results-node26", expired: false },
+        { id: 2, name: "test-results-node26", expired: true },
         { id: 3, name: "unrelated-artifact", expired: false },
       ]);
       const downloadArtifactZip = vi.fn().mockReturnValue(Buffer.from("zip"));
@@ -1202,7 +1207,7 @@ describe("sensors-registry", () => {
       const ghRuns = [{ status: "completed", databaseId: 42, headSha: "abc123" }];
       const listRunArtifacts = vi
         .fn()
-        .mockReturnValue([{ id: 1, name: "test-results-node22", expired: false }]);
+        .mockReturnValue([{ id: 1, name: "test-results-node26", expired: false }]);
       const downloadArtifactZip = vi.fn().mockReturnValue(Buffer.from("zip"));
       const extractZipEntries = vi.fn().mockReturnValue([
         { name: "services/foo/test-results/junit.xml", data: Buffer.from("<xml/>") },
@@ -1228,7 +1233,7 @@ describe("sensors-registry", () => {
       ];
       const listRunArtifacts = vi.fn().mockImplementation((runId) => {
         if (runId === 1) throw new Error("network error");
-        return [{ id: 99, name: "test-results-node22", expired: false }];
+        return [{ id: 99, name: "test-results-node26", expired: false }];
       });
       const downloadArtifactZip = vi.fn().mockReturnValue(Buffer.from("zip"));
       const extractZipEntries = vi
@@ -1250,7 +1255,7 @@ describe("sensors-registry", () => {
       const ghRuns = [{ status: "completed", databaseId: 1, headSha: "abc" }];
       const listRunArtifacts = vi
         .fn()
-        .mockReturnValue([{ id: 1, name: "test-results-node22", expired: false }]);
+        .mockReturnValue([{ id: 1, name: "test-results-node26", expired: false }]);
       const downloadArtifactZip = vi.fn().mockImplementation(() => {
         throw new Error("410: artifact expired");
       });
@@ -1258,6 +1263,35 @@ describe("sensors-registry", () => {
       const rows = buildFlakyTestRuns(ghRuns, { listRunArtifacts, downloadArtifactZip });
 
       expect(rows).toEqual([]);
+    });
+
+    // A rerun (`gh run rerun --failed`) re-uploads the same-named artifact
+    // under a fresh id without the API expiring or removing the earlier
+    // attempt's: both list as non-expired under the same databaseId
+    // (confirmed live on run 51741576236 — two non-expired
+    // "test-results-node26-hospitality-2" artifacts, ids 17833468276 and
+    // 17833748829). Processing both attaches the stale attempt's own
+    // transient failures (worker OOM, a network blip — not the test's own
+    // behavior) to the same headSha as the clean rerun's pass, which
+    // `computeFlakyTests` then reports as that test being flaky. Artifact
+    // ids are assigned in upload order, so the highest id per name is the
+    // latest attempt; only it should be read.
+    it("reads only the highest-id artifact per name, dropping a rerun's stale earlier attempt", () => {
+      const ghRuns = [{ status: "completed", databaseId: 42, headSha: "abc123" }];
+      const listRunArtifacts = vi.fn().mockReturnValue([
+        { id: 100, name: "test-results-node26-hospitality-1", expired: false },
+        { id: 300, name: "test-results-node26-hospitality-1", expired: false }, // the rerun
+        { id: 200, name: "test-results-node26-hospitality-2", expired: false },
+      ]);
+      const downloadArtifactZip = vi.fn().mockReturnValue(Buffer.from("zip"));
+      const extractZipEntries = vi.fn().mockReturnValue([]);
+
+      buildFlakyTestRuns(ghRuns, { listRunArtifacts, downloadArtifactZip, extractZipEntries });
+
+      expect(downloadArtifactZip).toHaveBeenCalledTimes(2);
+      expect(downloadArtifactZip).toHaveBeenCalledWith(300);
+      expect(downloadArtifactZip).not.toHaveBeenCalledWith(100);
+      expect(downloadArtifactZip).toHaveBeenCalledWith(200);
     });
   });
 

@@ -82,4 +82,18 @@ describe("NotifiedBadge", () => {
     expect(screen.queryByTestId("claim-countdown")).toBeNull();
     expect(screen.getByText(/Texted at T17:58/)).toBeInTheDocument();
   });
+
+  it("distinguishes Emailed entries with a delivery delay hint", () => {
+    vi.useFakeTimers({ now: NOW });
+    render(<NotifiedBadge entry={notified({ notifiedChannel: "email" })} />);
+    expect(screen.getByText("Emailed")).toBeInTheDocument();
+    expect(screen.getByText("Email may take a moment")).toBeInTheDocument();
+    expect(screen.queryByText("Texted")).toBeNull();
+  });
+
+  it("falls back to when it was emailed when there is no deadline", () => {
+    vi.useFakeTimers({ now: NOW });
+    render(<NotifiedBadge entry={notified({ notifiedChannel: "email", expiresAt: null })} />);
+    expect(screen.getByText(/Emailed at T17:58/)).toBeInTheDocument();
+  });
 });

@@ -1,5 +1,23 @@
 # @mattbutlerengineering/rialto
 
+## 4.1.3
+
+### Patch Changes
+
+- [#13767](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13767) [`93f89a9`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/93f89a91841b4d9cd7cf96432707b7b24241d242) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Fix keyboard and accessibility edge cases in Select, CommandPalette, Combobox, TiltCard, DropdownMenu, ChatPanel speech input, LoyaltyCard, and AnimatedNumber.
+
+## 4.1.2
+
+### Patch Changes
+
+- [#13809](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13809) [`27a76d8`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/27a76d870f63304d07b43c5454a5f1434b1a36e1) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Update default ChatPanel welcome copy so it avoids mentioning starters when none are visible and add `chatWelcomeDescriptionWithStarters` for empty chats with suggestions.
+
+- [#13746](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13746) [`8a20f7f`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/8a20f7feec7f86da5159f3e1d74485f02232e3fd) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add non-modal `mode="docked"` sidecar support (with automatic `< 1024px` modal fallback and `complementary` landmark) and optional `onExpand` header control to `Drawer` and `ChatPanel`, add `onAgentStateChange` background presence reporting and `draftSeed` prefill support to `ChatPanel`, and add a floating "New reply" / "Waiting for approval" jump-to-latest pill above the composer when scrolled up.
+
+- [#13807](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13807) [`37e27fc`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/37e27fc86bd71ded8665620a762771ed88ed9c5c) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add optional `inline` prop on `HoverCard` (rendering `<span>` phrasing elements) and pass it from `SourceChip` so inline citations inside `<p>` emit no invalid HTML nesting warnings.
+
+- [#13822](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13822) [`d09e2d3`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/d09e2d3ec12823e80c430884b792409991b35a3e) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - SourceChip's hover preview no longer renders `div`/`p`/`dl` inside the inline HoverCard panel. A SourceChip used inline in a `<p>` (chat citations) could hit invalid HTML nesting on hover; the preview now uses `span`s throughout, matching the layout via the existing CSS classes.
+
 ## 4.1.1
 
 ### Patch Changes

@@ -17,6 +17,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRepoIo as createDesignIo, publishedDesignSlugs } from "./design-docs.mjs";
 import { RIALTO_WEB_REGISTRY, createRepoIo, extractApp } from "./ui-quality/routes.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -28,7 +29,7 @@ const isStaticPage = (row) => row.kind === "page" && !/[:*]/.test(row.route);
 const toPath = (route) => (route === "/" ? "/" : `/${route}`);
 
 /** Absolute site paths (sorted, unique) with their priority. */
-export function collectEntries(marketingRows, rialtoRows, storySlugs = []) {
+export function collectEntries(marketingRows, rialtoRows, storySlugs = [], designSlugs = []) {
   const marketing = marketingRows
     .filter(isStaticPage)
     .map((r) => ({ path: toPath(r.route), priority: r.route === "/" ? "1.0" : "0.6" }));
@@ -47,7 +48,9 @@ export function collectEntries(marketingRows, rialtoRows, storySlugs = []) {
   ];
   // `/shipped/:slug` is dynamic, so the route inventory skips it: one URL per story.
   const stories = storySlugs.map((slug) => ({ path: `/shipped/${slug}`, priority: "0.5" }));
-  const all = [...marketing, ...rialto, ...fixed, ...stories];
+  // `/designs/:slug` too: one URL per published design (#13964).
+  const designs = designSlugs.map((slug) => ({ path: `/designs/${slug}`, priority: "0.5" }));
+  const all = [...marketing, ...rialto, ...fixed, ...stories, ...designs];
   return [...new Map(all.map((e) => [e.path, e])).values()].sort((a, b) =>
     a.path < b.path ? -1 : a.path > b.path ? 1 : 0
   );
@@ -74,7 +77,12 @@ function readStorySlugs() {
 
 export function buildSitemap(io) {
   return renderSitemap(
-    collectEntries(extractApp("marketing", io), extractApp("rialto-web", io), readStorySlugs())
+    collectEntries(
+      extractApp("marketing", io),
+      extractApp("rialto-web", io),
+      readStorySlugs(),
+      publishedDesignSlugs(createDesignIo(ROOT))
+    )
   );
 }
 

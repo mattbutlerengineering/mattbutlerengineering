@@ -46,6 +46,6 @@ export const tableCombinationEndpoints = {
     path: COMBINATION_PATH,
     params: combinationIdParams,
     query: TableCombinationVenueQuerySchema,
-    responses: { 204: { body: null }, 404: problem() },
+    responses: { 204: { body: null }, 404: problem(), 409: problem() },
   }),
 };

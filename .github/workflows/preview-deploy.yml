@@ -76,7 +76,7 @@ jobs:
       # only for an app this run will actually deploy (#10009).
       apps: ${{ steps.check.outputs.apps || '[]' }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -94,7 +94,7 @@ jobs:
             echo "stale=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v3
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         if: steps.sha-check.outputs.stale != 'true'
         with:
@@ -164,15 +164,15 @@ jobs:
         include: ${{ fromJSON(needs.detect-changes.outputs.apps) }}
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version-file: ".nvmrc"
           cache: "pnpm"
 
       - name: Install dependencies
@@ -202,24 +202,12 @@ jobs:
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
             ${{ runner.os }}-turbo-
 
-      # `^...` is the closure WITHOUT the app, and the split is the whole
-      # safety argument. The app's own `dist/` is what the wrangler step
-      # uploads, and `@mbe/<app>#build`'s turbo inputs cover neither
-      # `index.html` nor `public/**`, which vite copies into `dist` — so a
-      # replayed app task would serve a bundle without the PR's change (a PR
-      # touching only `apps/marketing/public/sitemap.xml`, or adding a `<link>`
-      # to `index.html`, hashes identically). `rialto-web-e2e.yml`'s CSP build
-      # records the same decision; `e2e.yml` and `apps-visual.yml` cache the
-      # closure the same way and build the app separately.
-      - name: Build the app's workspace closure
-        env:
-          PKG: ${{ matrix.package }}
-        run: pnpm build --filter "$PKG^..."
-
+      # With complete build inputs (ADR-077) and Sentry upload decoupled from
+      # vite build, Turbo caches and replays the full app build directly.
       - name: Build the app
         env:
-          APP: ${{ matrix.app }}
-        run: pnpm --dir "apps/$APP" build
+          PKG: ${{ matrix.package }}
+        run: pnpm build --filter "$PKG"
 
       - name: Deploy preview Worker
         id: deploy
@@ -339,7 +327,7 @@ jobs:
       # stderr, so a too-old Node would read as "No preview" and leak Workers.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version-file: ".nvmrc"
 
       - name: Delete preview Workers
         env:

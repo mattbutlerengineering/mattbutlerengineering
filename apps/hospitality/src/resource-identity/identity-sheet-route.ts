@@ -8,6 +8,7 @@ export function identitySheetRoutes(): RouteObject[] {
   return [
     {
       path: "dev/identity-sheet",
+      HydrateFallback: () => null,
       lazy: async () => ({
         Component: (await import("./IdentityPage.js")).IdentityPage,
       }),

@@ -22,6 +22,10 @@ import { resolveVenueId } from "../services/resolve-venue.js";
 import { runWithVenueContext } from "../services/venue-context-store.js";
 import { reservationNotFoundProblem } from "./load-reservation-for-manage.js";
 import { verifyManageToken } from "./public-reservations.js";
+import {
+  guestAgentRateLimitKey,
+  registerInternalGuestAgentRoutes,
+} from "./internal-guest-agent.js";
 import { VENUE_SCOPE } from "./venue-scope.js";
 
 const sha256 = (value: string): Buffer => createHash("sha256").update(value).digest();
@@ -63,12 +67,14 @@ interface VerifiedGuestScope {
  *
  * Guest routes live at `/public/manage/:token/agent-tokens` (covered by the
  * existing `/public` edge and DO ingress prefix) and require a valid manage
- * token tied to a reservation with a non-null `guestId`. The internal verifier
+ * token tied to a reservation with a non-null `guestId`, issued for the email on
+ * that guest's profile. The internal verifier
  * at `GUEST_AGENT_TOKEN_VERIFY_PATH` validates `Bearer mbe_gat_...`
  * tokens for `services/agent` behind `x-internal-service-token`.
  */
 export const publicGuestTokenRoutes: FastifyPluginAsync = async (fastify) => {
-  const { guestAgentTokenService, reservationService } = fastify.services;
+  const { guestAgentTokenService, guestService, reservationService, venueService } =
+    fastify.services;
 
   // Per-guest limiters evaluated after the manage token resolves `{ venueId, guestId }`.
   // Paired with route-level per-IP `config.rateLimit`.
@@ -125,6 +131,19 @@ export const publicGuestTokenRoutes: FastifyPluginAsync = async (fastify) => {
           "This reservation is not linked to a guest profile. A guest profile is required to manage agent tokens.",
           "urn:mbe:problem:guest-profile-required",
           "GUEST_PROFILE_REQUIRED"
+        );
+      }
+
+      // Agent tokens belong to the guest profile, so the manage token must be for the profile's
+      // own email, not only the booking's.
+      const guest = await guestService.getById(reservation.guestId);
+      const profileEmail = guest?.venueId === venueId ? guest.email?.toLowerCase() : undefined;
+      if (!profileEmail || profileEmail !== result.guestEmail?.toLowerCase()) {
+        return sendProblem(
+          reply,
+          403,
+          "Forbidden",
+          "Agent tokens can only be managed with the email on the guest profile."
         );
       }
 
@@ -292,9 +311,22 @@ export const publicGuestTokenRoutes: FastifyPluginAsync = async (fastify) => {
       );
     }
 
+    const venue = await runWithVenueContext(venueId, () => venueService.getById(venueId));
+    if (!venue?.slug) {
+      return sendProblem(
+        reply,
+        401,
+        "Invalid Token",
+        "Guest agent token is invalid, revoked, or expired.",
+        "about:blank",
+        "NOT_FOUND"
+      );
+    }
+
     const data: VerifiedGuestAgentToken = {
       tokenId: result.token.id,
       venueId: result.token.venueId,
+      venueSlug: venue.slug,
       guestId: result.token.guestId,
       prefix: result.token.prefix,
       label: result.token.label,
@@ -314,7 +346,13 @@ export const publicGuestTokenRoutes: FastifyPluginAsync = async (fastify) => {
       summary: "Verify a guest agent bearer token for internal services",
       tags: ["Internal"],
     },
-    config: { rateLimit: { max: 60, timeWindow: "1 minute" } },
+    config: {
+      rateLimit: {
+        max: 60,
+        timeWindow: "1 minute",
+        keyGenerator: guestAgentRateLimitKey({ secretsMatch, extractBearer }),
+      },
+    },
     preValidation: async (request) => {
       const parsed = GuestAgentVerifyBodySchema.safeParse(request.body ?? {});
       if (request.body === undefined && parsed.success) {
@@ -322,5 +360,11 @@ export const publicGuestTokenRoutes: FastifyPluginAsync = async (fastify) => {
       }
     },
     handler: verifyHandler,
+  });
+
+  registerInternalGuestAgentRoutes(fastify, {
+    secretsMatch,
+    extractBearer,
+    sendProblem,
   });
 };

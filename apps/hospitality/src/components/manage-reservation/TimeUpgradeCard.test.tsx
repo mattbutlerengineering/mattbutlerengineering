@@ -260,13 +260,17 @@ describe("TimeUpgradeCard (#13120)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Withdraw request" }));
 
+    // Wait for the badge, the outcome of the whole handler (revoke, then the
+    // local state update, then onRefresh), not just the revoke call: the mock
+    // records that call synchronously, before it resolves, so a waitFor keyed
+    // on it alone can pass before the badge or onRefresh actually update (#13942).
     await waitFor(() => {
-      expect(mockApi.revokeManagedTimeUpgrade).toHaveBeenCalledWith("tok-1", "rtua_1", {
-        expectedVersion: 2,
-      });
+      expect(screen.getByTestId("time-upgrade-status-badge")).toHaveTextContent("Withdrawn");
+    });
+    expect(mockApi.revokeManagedTimeUpgrade).toHaveBeenCalledWith("tok-1", "rtua_1", {
+      expectedVersion: 2,
     });
     expect(onRefresh).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId("time-upgrade-status-badge")).toHaveTextContent("Withdrawn");
   });
 
   it("refreshes authoritative state and explains clearly on 409 already-consumed move race", async () => {

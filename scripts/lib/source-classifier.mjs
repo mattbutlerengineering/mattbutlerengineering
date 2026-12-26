@@ -1,7 +1,7 @@
 /**
  * The PR-risk classifier loaded straight from `packages/agent-core/src`: no
  * install, no build, no stale dist. `merge-guard.mjs` runs in
- * `reviewed-merge.yml`, which holds the PAT and so installs nothing (#11232).
+ * the merge-queue reviewed-merge job, which holds the PAT and so installs nothing (#11232, #13628).
  *
  * Node strips the types itself (22.18+). The one gap is that the sources import
  * each other as `./x.js`, which the resolve hook points back at `./x.ts`. Both

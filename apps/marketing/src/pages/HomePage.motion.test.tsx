@@ -104,8 +104,12 @@ describe("HomePage entrance choreography", () => {
     // `controls.set("visible")` writes through Framer's motion values, which
     // land in the DOM on the next render frame rather than synchronously.
     await waitFor(() => {
+      // framer-motion 15 renders opacity 0 as 0.001, so match anything below 1.
       const hidden = [...container.querySelectorAll("[data-reveal], [data-reveal] *")].filter(
-        (node) => (node as HTMLElement).style.opacity === "0"
+        (node) => {
+          const { opacity } = (node as HTMLElement).style;
+          return opacity !== "" && Number(opacity) < 1;
+        }
       );
       expect(hidden).toEqual([]);
     });

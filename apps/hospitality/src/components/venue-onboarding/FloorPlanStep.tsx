@@ -166,11 +166,6 @@ export function FloorPlanStep({
 
   return (
     <div className={styles.stepContainer}>
-      <Text variant="label">{t("onboarding.floorPlan.heading")}</Text>
-      <Text variant="body" color="secondary">
-        {t("onboarding.floorPlan.intro")}
-      </Text>
-
       {readOnly && (
         <div className={styles.lockedBanner}>
           <Text variant="body" color="secondary">
@@ -197,7 +192,7 @@ export function FloorPlanStep({
       {isWideViewport ? (
         <div className={styles.canvasArea}>
           {!readOnly && (
-            <Button variant="primary" onClick={() => setAddDialogOpen(true)}>
+            <Button variant="secondary" onClick={() => setAddDialogOpen(true)}>
               {t("onboarding.floorPlan.addTable")}
             </Button>
           )}

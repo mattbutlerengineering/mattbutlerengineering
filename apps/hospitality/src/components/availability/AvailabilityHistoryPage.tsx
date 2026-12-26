@@ -41,6 +41,8 @@ export interface AvailabilityHistoryPageProps {
   readonly viewerRole: TeamRole | undefined;
   /** Open the calendar's drawer for a service date. */
   readonly onOpenDay: (date: string) => void;
+  /** Open the unified venue activity timeline filtered to availability changes. */
+  readonly onViewAllActivity?: () => void;
 }
 
 interface EntryRowProps {
@@ -116,7 +118,7 @@ function EntryRow({ entry, mine, canRevert, reverting, onRevert, onOpenDay }: En
  * Revert. A page inside the Availability layout at `availability/history`.
  */
 export function AvailabilityHistoryPage(props: AvailabilityHistoryPageProps) {
-  const { venueId, viewerRole, onOpenDay } = props;
+  const { venueId, viewerRole, onOpenDay, onViewAllActivity } = props;
   const { focusAfter } = useFocusAfter();
   useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
   const { t } = useTranslation();
@@ -210,7 +212,16 @@ export function AvailabilityHistoryPage(props: AvailabilityHistoryPageProps) {
 
   return (
     <div className={styles.page} data-testid="history-page">
-      <PageHeader title={t("availability.history.title")} />
+      <PageHeader
+        title={t("availability.history.title")}
+        aside={
+          onViewAllActivity ? (
+            <Button variant="secondary" size="sm" onClick={onViewAllActivity}>
+              {t("availability.history.viewAllActivity")}
+            </Button>
+          ) : undefined
+        }
+      />
       <Stack gap="md">
         <div className={styles.filters}>
           <Select

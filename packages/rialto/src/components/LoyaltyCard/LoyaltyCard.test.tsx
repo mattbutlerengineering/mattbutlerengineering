@@ -135,4 +135,17 @@ describe("LoyaltyCard", () => {
       await axe(container, { rules: { "color-contrast": { enabled: false } } })
     ).toHaveNoViolations();
   });
+
+  it("omits non-finite points and visits instead of rendering NaN or Infinity", () => {
+    render(
+      <LoyaltyCard
+        venueName="Osteria Rialto"
+        memberName="Elena Rossi"
+        points={Number.NaN}
+        visits={Number.POSITIVE_INFINITY}
+      />
+    );
+    expect(screen.queryByText("NaN")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Infinity|∞/)).not.toBeInTheDocument();
+  });
 });

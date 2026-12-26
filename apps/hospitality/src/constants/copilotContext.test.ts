@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { buildChatStarters, chatRequestContext, describeChatAction } from "./copilotContext.js";
 
 describe("chatRequestContext", () => {
@@ -24,9 +24,11 @@ describe("chatRequestContext", () => {
   });
 
   it("drops a zone the runtime rejects, so the server never 400s the whole chat on it", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(chatRequestContext({ id: "venue-1", ianaTimezone: "Bad/Zone" })).toEqual({
       venueId: "venue-1",
     });
+    warn.mockRestore();
   });
 });
 
@@ -770,5 +772,49 @@ describe("describeChatAction blast-radius impact (#13632)", () => {
         () => undefined
       ).impact
     ).toBeUndefined();
+  });
+});
+
+describe("describeChatAction recovery reply (#13894)", () => {
+  const t = (key: string) => `t:${key}`;
+
+  it("titles send_recovery_reply and labels its fields with Yes/No for refundDeposit", () => {
+    const withRefund = describeChatAction(
+      {
+        actionId: "rec1",
+        toolName: "send_recovery_reply",
+        toolInput: {
+          recoveryCaseId: "case_1",
+          replyText: "We refunded your deposit.",
+          refundDeposit: true,
+        },
+      },
+      t,
+      () => undefined
+    );
+    const withoutRefund = describeChatAction(
+      {
+        actionId: "rec2",
+        toolName: "send_recovery_reply",
+        toolInput: {
+          recoveryCaseId: "case_1",
+          replyText: "Sorry for the delay.",
+          refundDeposit: false,
+        },
+      },
+      t,
+      () => undefined
+    );
+
+    expect(withRefund.title).toBe("t:chat.actions.send_recovery_reply");
+    expect(withRefund.details).toEqual([
+      { label: "t:chat.actions.fields.recoveryCaseId", value: "case_1" },
+      { label: "t:chat.actions.fields.replyText", value: "We refunded your deposit." },
+      { label: "t:chat.actions.fields.refundDeposit", value: "t:chat.actions.yesNo.yes" },
+    ]);
+    expect(withoutRefund.details[2]).toEqual({
+      label: "t:chat.actions.fields.refundDeposit",
+      value: "t:chat.actions.yesNo.no",
+    });
   });
 });

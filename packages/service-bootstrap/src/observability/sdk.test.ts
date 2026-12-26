@@ -128,10 +128,12 @@ describe("initTelemetry", () => {
     vi.resetModules();
     vi.clearAllMocks();
     process.env = { ...originalEnv };
+    vi.spyOn(console, "info").mockImplementation(() => {});
   });
 
   afterEach(() => {
     process.env = originalEnv;
+    vi.restoreAllMocks();
   });
 
   it("derives service.version from DEPLOY_SHA, and 'unknown' when unset (never 0.0.0)", async () => {
@@ -246,10 +248,12 @@ describe("initTelemetry — NodeSDK constructor shape per telemetry mode", () =>
     for (const key of TELEMETRY_KEYS) {
       delete process.env[key];
     }
+    vi.spyOn(console, "info").mockImplementation(() => {});
   });
 
   afterEach(() => {
     process.env = originalEnv;
+    vi.restoreAllMocks();
   });
 
   async function initAndCaptureConfig(): Promise<Record<string, unknown>> {

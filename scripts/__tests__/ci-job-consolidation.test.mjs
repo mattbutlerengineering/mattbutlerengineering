@@ -70,13 +70,11 @@ describe("ci.yml job consolidation (#10010)", () => {
   // #10012: every job a push asks for takes a runner slot and its own queue wait.
   // The unconditional jobs of a code PR (everything but the conditional
   // containers, a11y, storybook, docs-format and main-only report-health) were
-  // 10; more than 7 would undo the fan-out cut. The bound is one-sided on
-  // purpose: #10009 folded the rialto leg into `rest` and #11158 the
-  // reservations leg, each because its own runner cost more fixed overhead
-  // than the work it did, so the count is 6 today. Dropping a leg is only a
-  // regression if a package stops being selected, which
-  // ci-test-shards.test.mjs checks directly.
-  it("a code PR fans out to at most 7 unconditional jobs (#10012)", () => {
+  // 10; #10012 cut them to 7, and #13849 cut them to 6 by running both
+  // hospitality shards in one `test` leg (ci-test-shards.test.mjs pins that
+  // both shards still run). Tight to 6 so neither the fan-out nor the demand
+  // cut can silently regress.
+  it("a code PR fans out to 6 unconditional jobs (#10012, #13849)", () => {
     const conditional = [
       "containers",
       "a11y-attribution",
@@ -89,7 +87,7 @@ describe("ci.yml job consolidation (#10010)", () => {
     // prepare, static-checks, build, test (2 matrix legs), ci-gate
     expect(always.sort()).toEqual(["build", "ci-gate", "prepare", "static-checks", "test"]);
     const legs = CI.jobs.test.strategy.matrix.leg.length;
-    expect(always.length - 1 + legs).toBeLessThanOrEqual(7);
+    expect(always.length - 1 + legs).toBe(6);
   });
 
   it("container scans run only when Dockerfiles, build context or lockfile changed", () => {

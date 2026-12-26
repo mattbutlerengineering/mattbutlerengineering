@@ -9,11 +9,13 @@ import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
 import { decrementHoldCount } from "../middleware/public-rate-limit.js";
 import { getManageTokenConfig } from "../config/manage-token.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
+import { verifiedMember } from "./public-member.js";
 import { guestActor } from "../services/reservation-events.js";
 import { sendPublicBookingRefusal } from "./booking-refusal.js";
 import { resolveOriginHost } from "../config/host-brand.js";
 import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
 import { createHoldDepositVoider } from "../services/hold-deposit.js";
+import { missingRequiredContact } from "../services/booking-contact.js";
 
 const TOKEN_SECRET = getManageTokenConfig({
   nodeEnv: process.env.NODE_ENV,
@@ -137,6 +139,9 @@ export const publicReservationRoutes: FastifyPluginAsync = async (fastify) => {
         // Validated in `before`.
         const sessionId = request.headers[SESSION_ID_HEADER] as string;
 
+        const contactRefusal = await missingRequiredContact(venueId, { guestEmail, guestPhone });
+        if (contactRefusal) throw new AppError("CONTACT_REQUIRED", 400, contactRefusal);
+
         // Read-only recognition by the contact the guest typed — never by an id in the body,
         // which the schema does not declare and this handler never reads (SC12). Both lookups
         // run whenever their input is present, so a known contact costs the same as an unknown
@@ -153,6 +158,7 @@ export const publicReservationRoutes: FastifyPluginAsync = async (fastify) => {
           guestEmail: guestEmail ?? null,
           guestPhone: guestPhone ?? null,
         });
+        const member = await verifiedMember(request, venueId);
         const result = await fastify.transitions.confirmHold(
           {
             venueId,
@@ -168,6 +174,7 @@ export const publicReservationRoutes: FastifyPluginAsync = async (fastify) => {
               guestId: link.ok ? (link.guestId ?? undefined) : undefined,
             },
             actor: guestActor(link.ok ? link.guestId : null),
+            memberEmail: member?.email,
             // Captured from the request so later guest emails brand by it (#7892).
             originHost: resolveOriginHost(request.headers.origin),
             // The widget's language, so later notices speak it; unsupported reads as en-US.

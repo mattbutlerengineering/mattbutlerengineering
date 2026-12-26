@@ -189,9 +189,15 @@ describe("sections and mobile drawer behaviour", () => {
     expect(within(container).queryByRole("button", { name: "Menus" })).toBeNull();
     a.unmount();
 
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     window.localStorage.setItem("hospitality-sidebar-collapsed", "{not json");
     const b = mountSideNav(container, makeProps());
     expect(within(container).getByRole("button", { name: "Menus" })).toBeInTheDocument();
+    expect(warnSpy).toHaveBeenCalledWith(
+      "hospitality-sidenav: could not read collapsed sections",
+      expect.any(SyntaxError)
+    );
+    warnSpy.mockRestore();
     b.unmount();
   });
 

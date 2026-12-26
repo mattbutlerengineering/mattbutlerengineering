@@ -17,6 +17,7 @@ const EAT_SHEET = "https://eat-sheet.com";
 const PRODUCTION_ROUTES = [
   "/",
   "/book/:venueSlug",
+  "/book/:venueSlug/checkout",
   "/v/:venueSlug",
   "/menu/:venueSlug",
   "/menu/:venueSlug/:menuSlug",
@@ -30,6 +31,7 @@ const PRODUCTION_ROUTES = [
   "/timeline",
   "/dashboard",
   "/group",
+  "/activity",
   "/reservations",
   "/guests",
   "/host",
@@ -153,12 +155,22 @@ describe("edge router hospitality status", () => {
   const html = (body) =>
     new Response(body, { status: 200, headers: { "Content-Type": "text/html" } });
   const envWith = (response) => ({
+    API_ORIGIN: "https://api.mattbutlerengineering.com",
     HOSPITALITY: { fetch: vi.fn(async () => response) },
     MARKETING: { fetch: vi.fn(async () => html("<html>m</html>")) },
     RIALTO: { fetch: vi.fn(async () => html("<html>r</html>")) },
     GEN: { fetch: vi.fn(async () => html("<html>g</html>")) },
   });
-  const get = (url, env) => edgeRouter.fetch(new Request(url), env);
+  const get = async (url, env) => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(null, { status: 404 }));
+    try {
+      return await edgeRouter.fetch(new Request(url), env);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  };
 
   it("answers an unknown /hospitality page with 404 and the SPA HTML", async () => {
     for (const path of [

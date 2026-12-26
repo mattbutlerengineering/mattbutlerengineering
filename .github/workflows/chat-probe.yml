@@ -22,9 +22,9 @@ name: Chat Probe
 # verification set (#9470) under its own $0.10 ceiling (F36_COST_CEILING_USD).
 #
 # `CHAT_PROBE_VENUE_ID` (docs/SECRETS.md) is optional: when unset, the probe
-# resolves the E2E user's first visible venue through the reservations API
-# instead of skipping. The job still needs the E2E Auth0 secrets; without
-# those it skips with a visible notice.
+# resolves the E2E user's first visible venue that has an `AVAILABLE` table
+# through the reservations API instead of skipping. The job still needs the E2E
+# Auth0 secrets; without those it skips with a visible notice.
 on:
   schedule:
     - cron: "17 15 * * *"
@@ -59,7 +59,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version-file: ".nvmrc"
 
       - name: Check probe secrets
         id: secrets

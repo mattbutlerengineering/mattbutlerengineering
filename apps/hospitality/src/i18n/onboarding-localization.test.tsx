@@ -89,7 +89,6 @@ interface Expectations {
   slugRequired: string;
   hoursAtLeastOne: string;
   recommendedButton: string;
-  floorPlanHeading: string;
   roomCard: string;
   roomSizeLabel: string;
   launchButton: string;
@@ -107,10 +106,9 @@ const CASES: readonly Expectations[] = [
     currencyLabel: "Moneda",
     currencyOption: "MXN - peso mexicano",
     currencyRequired: "La moneda es obligatoria",
-    slugRequired: "El identificador es obligatorio",
+    slugRequired: "Ingresa la dirección de la página de reservaciones",
     hoursAtLeastOne: "Al menos un día debe estar abierto",
-    recommendedButton: "Usar ajustes recomendados",
-    floorPlanHeading: "Plano del salón",
+    recommendedButton: "Restablecer los recomendados",
     roomCard: "Alta cocina",
     roomSizeLabel: "Tamaño del salón",
     launchButton: "Lanzar local",
@@ -126,10 +124,9 @@ const CASES: readonly Expectations[] = [
     currencyLabel: "Devise",
     currencyOption: "MXN - peso mexicain",
     currencyRequired: "La devise est obligatoire",
-    slugRequired: "L’identifiant est obligatoire",
+    slugRequired: "Saisissez l'adresse de la page de réservation",
     hoursAtLeastOne: "Au moins un jour doit être ouvert",
-    recommendedButton: "Utiliser les paramètres recommandés",
-    floorPlanHeading: "Plan de salle",
+    recommendedButton: "Rétablir les valeurs recommandées",
     roomCard: "Gastronomique",
     roomSizeLabel: "Taille de la salle",
     launchButton: "Lancer l’établissement",
@@ -183,7 +180,11 @@ describe.each(CASES)("venue onboarding wizard in $tag", (c) => {
   it("translates the settings and floor plan steps", () => {
     render(
       <>
-        <SettingsStep data={RECOMMENDED_SETTINGS} errors={{}} onChange={noop} onAdvance={noop} />
+        <SettingsStep
+          data={{ ...RECOMMENDED_SETTINGS, maxPartySize: "4" }}
+          errors={{}}
+          onChange={noop}
+        />
         <FloorPlanStep
           draft={RESTAURANT_DRAFT}
           error={null}
@@ -196,7 +197,6 @@ describe.each(CASES)("venue onboarding wizard in $tag", (c) => {
       </>
     );
     expect(screen.getByRole("button", { name: c.recommendedButton })).toBeInTheDocument();
-    expect(screen.getByText(c.floorPlanHeading)).toBeInTheDocument();
     // The room picker's own copy: a card named in the active locale, and the
     // size group beside it (#7256).
     expect(

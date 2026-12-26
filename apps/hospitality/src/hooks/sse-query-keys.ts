@@ -3,6 +3,7 @@ import { RESERVATIONS_QUERY_KEY } from "./useReservations.js";
 import { TABLES_QUERY_KEY } from "./useTables.js";
 import { FLOOR_PLANS_QUERY_KEY } from "./useFloorPlans.js";
 import { LAPSING_GUESTS_QUERY_KEY } from "./useGuests.js";
+import { ACTIVITY_QUERY_KEY } from "./useActivity.js";
 
 /**
  * Pins this app's query-key constants to the SSE catalog's SseQueryKey
@@ -16,4 +17,5 @@ export const SSE_INVALIDATION_QUERY_KEYS = [
   TABLES_QUERY_KEY,
   FLOOR_PLANS_QUERY_KEY,
   LAPSING_GUESTS_QUERY_KEY,
+  ACTIVITY_QUERY_KEY,
 ] as const satisfies readonly SseQueryKey[];

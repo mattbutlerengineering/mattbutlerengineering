@@ -45,7 +45,7 @@ jobs:
       # Shallow is fine: the sweep reads the remote through `git ls-remote` and
       # dates commits through the GitHub git-database API. It never needs the
       # diff images themselves, which is the whole point of not fetching them.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Sweep
         env:

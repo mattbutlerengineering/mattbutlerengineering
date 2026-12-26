@@ -5,6 +5,17 @@
   "tasks": {
     "build": {
       "inputs": ["$TURBO_EXTENDS$", "scripts/**", "!scripts/**/*.test.ts"]
+    },
+    "typecheck": {
+      "dependsOn": ["$TURBO_EXTENDS$", "@mattbutlerengineering/rialto#build"],
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["dist/**/*.d.ts"],
+          "from": ["@mattbutlerengineering/rialto#build"]
+        }
+      ]
     }
   }
 }

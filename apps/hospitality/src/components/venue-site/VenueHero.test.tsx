@@ -45,6 +45,12 @@ function renderHero(p: VenueProfile | undefined, h: OperatingHours | null) {
 }
 
 describe("VenueHero", () => {
+  it("titles the details as a named section, now that they follow the booking card", () => {
+    renderHero(profile, hours);
+    const heading = screen.getByRole("heading", { level: 2, name: "Before you go" });
+    expect(screen.getByRole("region", { name: "Before you go" })).toContainElement(heading);
+  });
+
   it("shows description, cuisines, open-now chip, today's hours, directions and website with weekly hours collapsed by default", () => {
     renderHero(profile, hours);
     expect(screen.getByText("Handmade pasta and a long wine list.")).toBeInTheDocument();

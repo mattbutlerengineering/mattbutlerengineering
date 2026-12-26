@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Page } from "@playwright/test";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import {
   classifyJourneyStepOutcome,
   redactSecrets,

@@ -5,6 +5,7 @@ import { registerSchemas } from "./schemas/index.js";
 import { tableRoutes } from "./routes/tables.js";
 import { reservationRoutes } from "./routes/reservations.js";
 import { venueRoutes, venueGroupTonightRoutes } from "./routes/venues.js";
+import { activityRoutes } from "./routes/activity.js";
 import { venueTeamRoutes } from "./routes/venue-team.js";
 import { venueThemeRoutes } from "./routes/venue-theme.js";
 import { accessTokenRoutes, currentAccessTokenRoutes } from "./routes/access-tokens.js";
@@ -17,6 +18,7 @@ import {
   ACCESS_TOKENS_PREFIX,
   AVAILABILITY_CONFIG_PREFIX,
   CURRENT_ACCESS_TOKEN_PATH,
+  GUEST_AGENT_INTERNAL_PREFIX,
   GUEST_AGENT_TOKEN_VERIFY_PATH,
   GUESTS_PREFIX,
   RECOVERY_CASES_PREFIX,
@@ -250,9 +252,13 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
       // client sends the manage token as Authorization. Public routes
       // authenticate themselves (manage token, x-member-token, or nothing).
       // The trailing slash keeps a path like /publicity on the JWT hook.
-      // Internal guest-agent token verifier authenticates with
-      // x-internal-service-token and validates mbe_gat_ bearers itself.
-      authExcludePaths: ["/public/", GUEST_AGENT_TOKEN_VERIFY_PATH],
+      // Internal guest-agent token verifier and write routes authenticate with
+      // x-internal-service-token and validate mbe_gat_ bearers themselves.
+      authExcludePaths: [
+        "/public/",
+        GUEST_AGENT_TOKEN_VERIFY_PATH,
+        `${GUEST_AGENT_INTERNAL_PREFIX}/`,
+      ],
       // Manage tokens in `/public/manage/:token/agent-tokens` are base64url HMAC
       // payloads that exceed Fastify's 100-char default param limit (414).
       maxParamLength: 512,
@@ -326,7 +332,14 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
 
   // Wire waitlist notifier — injectable for testing, default env-backed for production
   const waitlistNotifier =
-    options.waitlistNotifier ?? createDefaultWaitlistNotifier(notifierRuntime);
+    options.waitlistNotifier ??
+    createDefaultWaitlistNotifier(notifierRuntime, {
+      emailAdapter: notificationPort,
+      getVenueName: async (venueId) => {
+        const venue = await fastify.services.venueService.getById(venueId);
+        return venue?.name ?? null;
+      },
+    });
   fastify.decorate("waitlistNotifier", waitlistNotifier);
 
   // Wire the live reservation events emitter — the single instance SSE clients
@@ -691,6 +704,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   const venuesPrefix = "/api/v1/venues";
   await fastify.register(venueRoutes, { prefix: venuesPrefix });
   await fastify.register(venueGroupTonightRoutes, { prefix: VENUE_GROUP_TONIGHT_PREFIX });
+  await fastify.register(activityRoutes);
   await fastify.register(venueTeamRoutes, { prefix: venuesPrefix });
   await fastify.register(venueThemeRoutes, { prefix: venuesPrefix });
   await fastify.register(venueTimeUpgradeRoutes, { prefix: venuesPrefix });

@@ -117,26 +117,26 @@ function renderPage() {
 
 function goToLocationStep() {
   fireEvent.change(screen.getByLabelText("Venue Name"), { target: { value: "Bistro" } });
-  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
   // A known starting point whatever time zone the test machine runs in.
-  fireEvent.change(screen.getByLabelText("Timezone"), { target: { value: "America/New_York" } });
+  fireEvent.change(screen.getByLabelText("Time zone"), { target: { value: "America/New_York" } });
 }
 
 function goToHoursStep() {
   goToLocationStep();
-  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 }
 
 function goToSettingsStep() {
   goToHoursStep();
   fireEvent.click(screen.getByRole("button", { name: "Dinner" }));
   fireEvent.click(screen.getByRole("button", { name: "Weekdays" }));
-  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 }
 
 function goToFloorPlanStep() {
   goToSettingsStep();
-  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 }
 
 async function say(text: string) {
@@ -174,6 +174,14 @@ Object.defineProperty(window, "matchMedia", {
   }),
 });
 
+/** The chat's "Filled in" list, one phrase per field. */
+function filledList(chat: HTMLElement): string {
+  return within(within(chat).getByRole("list", { name: "Filled in" }))
+    .getAllByRole("listitem")
+    .map((item) => item.textContent)
+    .join(" · ");
+}
+
 function selectValue(label: string): string {
   return (screen.getByLabelText(label) as HTMLSelectElement).value;
 }
@@ -191,9 +199,9 @@ describe("onboarding chat beside the form", () => {
 
     goToLocationStep();
     expect(screen.getByRole("group", { name: "Chat" })).toBeTruthy();
-    expect(screen.getByLabelText("Timezone")).toBeTruthy();
+    expect(screen.getByLabelText("Time zone")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
     expect(screen.getByRole("group", { name: "Chat" })).toBeTruthy();
     expect(
       screen.getByRole("button", { name: "Dinner Tuesday to Saturday, 5 to 10:30" })
@@ -201,10 +209,10 @@ describe("onboarding chat beside the form", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Dinner" }));
     fireEvent.click(screen.getByRole("button", { name: "Weekdays" }));
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
     expect(screen.getByRole("group", { name: "Chat" })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
     expect(
       screen.getByRole("button", { name: "A casual bistro, a bit bigger than cozy" })
     ).toBeTruthy();
@@ -235,7 +243,7 @@ describe("onboarding chat beside the form", () => {
 
     await say("We're a bistro in Lisbon");
 
-    await waitFor(() => expect(selectValue("Timezone")).toBe("Europe/Lisbon"));
+    await waitFor(() => expect(selectValue("Time zone")).toBe("Europe/Lisbon"));
     expect(selectValue("Currency")).toBe("EUR");
     expect(screen.getAllByText("Filled from chat")).toHaveLength(2);
     const status = pageStatus();
@@ -251,7 +259,7 @@ describe("onboarding chat beside the form", () => {
 
     const log = screen.getByRole("group", { name: "Chat" });
     await waitFor(() => expect(within(log).getByText(/I left your form as it was/)).toBeTruthy());
-    expect(selectValue("Timezone")).toBe("America/New_York");
+    expect(selectValue("Time zone")).toBe("America/New_York");
     expect(screen.queryByText("Filled from chat")).toBeNull();
   });
 
@@ -263,7 +271,7 @@ describe("onboarding chat beside the form", () => {
     await say("whatever");
 
     await waitFor(() => expect(reportHandledError).toHaveBeenCalledTimes(1));
-    expect(selectValue("Timezone")).toBe("America/New_York");
+    expect(selectValue("Time zone")).toBe("America/New_York");
   });
 
   it("sends a hand edit as the draft on the next request, with only this step's history", async () => {
@@ -332,11 +340,9 @@ describe("onboarding chat beside the form", () => {
       "Reservation length, largest party, and days ahead filled from chat"
     );
     // The summary says what each number means.
-    expect(
-      screen.getByText(
-        "Reservation length: 120 min · Parties up to 12 · Bookable up to 60 days ahead"
-      )
-    ).toBeTruthy();
+    expect(filledList(screen.getByRole("region", { name: "Setup assistant" }))).toBe(
+      "Reservation length: 120 min · Parties up to 12 · Bookable up to 60 days ahead"
+    );
   });
 
   it("fills the hours card from an hours patch, so Next is allowed, and says what it filled", async () => {
@@ -359,14 +365,15 @@ describe("onboarding chat beside the form", () => {
       )
     );
     const chat = screen.getByRole("region", { name: "Setup assistant" });
-    expect(within(chat).getByText(/Service: Dinner · Opens 17:00 · Closes 22:30/)).toBeTruthy();
-    // Hours have no "Filled from chat" marks, so there is no Review action to land nowhere.
-    expect(
-      within(chat).queryByRole("button", { name: "Review the fields filled from chat" })
-    ).toBeNull();
+    expect(filledList(chat)).toContain("Service: Dinner · Opens 17:00 · Closes 22:30");
+    // Hours have no "Filled from chat" marks, so Review goes to the form's heading.
+    fireEvent.click(
+      within(chat).getByRole("button", { name: "Review the fields filled from chat" })
+    );
+    expect(document.activeElement?.textContent).toContain("Regular hours");
 
     // The step's own gate accepts what the chat filled: Next moves on to Settings.
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
     expect(screen.getByRole("button", { name: /Parties up to 8/ })).toBeTruthy();
   });
 
@@ -394,9 +401,9 @@ describe("onboarding chat beside the form", () => {
 
     await waitFor(() => expect(liveStatus()).toBe("Room layout and room size filled from chat"));
     const chat = screen.getByRole("region", { name: "Setup assistant" });
-    expect(within(chat).getByText("Room: Café · Size: Standard")).toBeTruthy();
+    expect(filledList(chat)).toBe("Room: Café · Size: Standard");
     // The step's gate is satisfied: Next reaches Launch, where there is no chat.
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
     expect(screen.queryByRole("group", { name: "Chat" })).toBeNull();
   });
 
@@ -471,7 +478,7 @@ describe("onboarding chat beside the form", () => {
     await waitFor(() =>
       expect(within(log).getByText(/time zone "America\/Detroit" isn't in the list/)).toBeTruthy()
     );
-    expect(selectValue("Timezone")).toBe("America/New_York");
+    expect(selectValue("Time zone")).toBe("America/New_York");
     expect(screen.queryByText("Filled from chat")).toBeNull();
   });
 
@@ -486,7 +493,7 @@ describe("onboarding chat beside the form", () => {
     await say("Lisbon, euros");
 
     await waitFor(() => expect(selectValue("Currency")).toBe("EUR"));
-    expect(selectValue("Timezone")).toBe("Europe/Lisbon");
+    expect(selectValue("Time zone")).toBe("Europe/Lisbon");
   });
 
   it("summarises what was filled in the chat, and Review moves focus to the first filled field", async () => {
@@ -497,14 +504,12 @@ describe("onboarding chat beside the form", () => {
     await say("Lisbon, euros");
 
     const chat = screen.getByRole("region", { name: "Setup assistant" });
-    await waitFor(() =>
-      expect(within(chat).getByText("Time zone: Lisbon · Currency: EUR")).toBeTruthy()
-    );
+    await waitFor(() => expect(filledList(chat)).toBe("Time zone: Lisbon · Currency: EUR"));
     fireEvent.click(
       within(chat).getByRole("button", { name: "Review the fields filled from chat" })
     );
     expect(document.activeElement).toBe(
-      screen.getByLabelText("Timezone").closest("[data-filled-from-chat]")
+      screen.getByLabelText("Time zone").closest("[data-filled-from-chat]")
     );
   });
 
@@ -553,17 +558,23 @@ describe("one sentence fills hours and settings", () => {
     await say(SENTENCE);
 
     const chat = screen.getByRole("region", { name: "Setup assistant" });
-    await waitFor(() => expect(within(chat).getByText(/Opens 17:00 · Closes 22:00/)).toBeTruthy());
+    await waitFor(() => expect(filledList(chat)).toContain("Opens 17:00 · Closes 22:00"));
     // The sentence names no service, so the name stays as it was; the owner types one.
     const serviceName = screen.getByRole("textbox", { name: "Service name" }) as HTMLInputElement;
     expect(serviceName.value).toBe("");
     fireEvent.change(serviceName, { target: { value: "Dinner" } });
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
     expect(spinValue(/^Largest party/)).toBe("60");
     expect(spinValue(/^Default Reservation Duration/)).toBe("90");
     expect(spinValue(/^How far ahead/)).toBe("30");
     expect(mockStream).toHaveBeenCalledTimes(1);
-    expect(mockApiClient.venues.getBySlug).not.toHaveBeenCalled();
+    // The page checks the venue's slug 500ms after it is typed, so on a slow runner that call has
+    // already happened and on a fast one it has not. Wait for it, then assert it is the only one:
+    // the chat resolves no venue.
+    await waitFor(() => expect(mockApiClient.venues.getBySlug).toHaveBeenCalledWith("bistro"), {
+      timeout: 5000,
+    });
+    expect(mockApiClient.venues.getBySlug).toHaveBeenCalledTimes(1);
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
   });
@@ -590,5 +601,51 @@ describe("one sentence fills hours and settings", () => {
       lastSeating: expect.any(String),
       days: "tue,wed,thu,fri,sat,sun",
     });
+  });
+});
+
+describe("onboarding steps say what they need (#13968)", () => {
+  const SHARED = "Describe it in chat or fill in the form. Chat fills the form for you.";
+  const primaries = () =>
+    [...document.querySelectorAll<HTMLButtonElement>("button")].filter((button) => {
+      // The brand-colour preview draws a sample of the guest page's button, not an action.
+      return /primary/.test(button.className) && !button.closest('[data-testid="theme-preview"]');
+    });
+  const stepHeading = () => screen.getByRole("heading", { level: 2 }).textContent;
+
+  it("gives every step one level-2 heading, one primary action and a named Next", () => {
+    renderPage();
+    const steps = [
+      { heading: "Let's give your venue a home on the platform", next: "Next: Location" },
+      { heading: "Location & Time", next: "Next: Hours" },
+      { heading: "Regular hours", next: "Next: Settings" },
+      { heading: "Venue Settings", next: "Next: Floor plan" },
+      { heading: "Floor Plan", next: "Next: Launch" },
+    ];
+    fireEvent.change(screen.getByLabelText("Venue Name"), { target: { value: "Bistro Lisboa" } });
+
+    for (const [index, { heading, next }] of steps.entries()) {
+      expect(stepHeading()).toBe(heading);
+      expect(primaries().map((button) => button.textContent)).toEqual([next]);
+      // Steps 2 to 5 have chat beside the form.
+      expect(screen.queryByText(SHARED) !== null).toBe(index > 0);
+      if (heading === "Location & Time") {
+        fireEvent.change(screen.getByLabelText("Time zone"), {
+          target: { value: "America/New_York" },
+        });
+        fireEvent.change(screen.getByLabelText("Currency"), { target: { value: "USD" } });
+      }
+      if (heading === "Regular hours") {
+        fireEvent.click(screen.getByRole("button", { name: "Dinner" }));
+        fireEvent.click(screen.getByRole("button", { name: "Weekdays" }));
+      }
+      if (heading === "Floor Plan") {
+        fireEvent.click(screen.getByRole("radio", { name: /^Café — / }));
+      }
+      fireEvent.click(screen.getByRole("button", { name: next }));
+    }
+
+    expect(stepHeading()).toBe("Review and launch");
+    expect(primaries().map((button) => button.textContent)).toEqual(["Launch Venue"]);
   });
 });

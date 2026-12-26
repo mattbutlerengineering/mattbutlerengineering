@@ -372,7 +372,7 @@ export function ProfilePage() {
                     showOptional
                   />
                   <Divider spacing="compact" />
-                  <Stack gap="sm" direction="row">
+                  <Stack gap="sm" direction="row" wrap>
                     <Button variant="primary" type="submit" disabled={isSaving || isNameEmpty}>
                       {isSaving ? t("profile.form.saving") : t("profile.form.save")}
                     </Button>

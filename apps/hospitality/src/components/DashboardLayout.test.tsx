@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter, Routes, Route, useParams } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -778,12 +778,10 @@ describe("DashboardLayout", () => {
     const welcome = JSON.parse(
       screen.getByTestId("chat-panel").getAttribute("data-welcome") || "{}"
     ) as { title?: string; description?: string };
-    expect(welcome.title).toBeTruthy();
+    expect(welcome.title).toBe("What's happening on the timeline?");
     expect(welcome.description).toMatch(/reservations/i);
     expect(welcome.description).toMatch(/tables/i);
-    expect(welcome.description).toMatch(/floor/i);
-    expect(welcome.description).toMatch(/hours/i);
-    expect(welcome.description).toMatch(/guests/i);
+    expect(welcome.description).toMatch(/walk-in/i);
   });
 
   describe("session refresh banner", () => {
@@ -1151,6 +1149,7 @@ describe("DashboardLayout docked sidecar, presence, Cmd+J, and launch handoff (#
               <Route path="timeline" element={<Link to="/guests">Go to guests</Link>} />
               <Route path="guests" element={<div>Guests Content</div>} />
               <Route path="chat" element={<ChatPage />} />
+              <Route path="unknown-route" element={<div>Unknown Page</div>} />
             </Route>
           </Routes>
         </MemoryRouter>
@@ -1204,10 +1203,13 @@ describe("DashboardLayout docked sidecar, presence, Cmd+J, and launch handoff (#
     const user = userEvent.setup();
     renderDockedLayout("/timeline");
 
-    launchChat({
-      prompt: "We are 4 covers over cap. What should we adjust?",
-      contextLabel: "Before service · 4 covers over your pacing cap",
-      nudge: { signal: "overbooking", count: 4, serviceKey: "2026-12-25:v1" },
+    // Dispatches a window event the layout answers with a state update.
+    act(() => {
+      launchChat({
+        prompt: "We are 4 covers over cap. What should we adjust?",
+        contextLabel: "Before service · 4 covers over your pacing cap",
+        nudge: { signal: "overbooking", count: 4, serviceKey: "2026-12-25:v1" },
+      });
     });
 
     const panel = await screen.findByTestId("chat-panel");
@@ -1224,5 +1226,37 @@ describe("DashboardLayout docked sidecar, presence, Cmd+J, and launch handoff (#
     await user.click(screen.getByRole("link", { name: "Go to guests" }));
     expect(screen.getByTestId("chat-panel")).toHaveAttribute("data-context-label", "Guests");
     expect(screen.getByTestId("chat-panel")).toHaveAttribute("data-draft-seed", "");
+  });
+
+  it("updates welcome copy on navigation and falls back for unknown routes (#13674)", async () => {
+    const user = userEvent.setup();
+    renderDockedLayout("/timeline");
+    await user.keyboard("{Control>}j{/Control}");
+
+    const timelineWelcome = JSON.parse(
+      screen.getByTestId("chat-panel").getAttribute("data-welcome") || "{}"
+    ) as { title?: string; description?: string };
+    expect(timelineWelcome.title).toBe("What's happening on the timeline?");
+
+    await user.click(screen.getByRole("link", { name: "Go to guests" }));
+    const guestsWelcome = JSON.parse(
+      screen.getByTestId("chat-panel").getAttribute("data-welcome") || "{}"
+    ) as { title?: string; description?: string };
+    expect(guestsWelcome.title).toBe("Looking up a guest?");
+    expect(guestsWelcome.title).not.toBe(timelineWelcome.title);
+    expect(guestsWelcome.description).toMatch(/VIP arrivals/i);
+  });
+
+  it("uses the general hospitality welcome fallback on a route without chat page context (#13674)", async () => {
+    const user = userEvent.setup();
+    renderDockedLayout("/unknown-route");
+    await user.keyboard("{Control>}j{/Control}");
+
+    const fallbackWelcome = JSON.parse(
+      screen.getByTestId("chat-panel").getAttribute("data-welcome") || "{}"
+    ) as { title?: string; description?: string };
+    expect(fallbackWelcome.title).toBe("How can I help tonight?");
+    expect(fallbackWelcome.description).toMatch(/reservations/i);
+    expect(fallbackWelcome.description).toMatch(/guests/i);
   });
 });

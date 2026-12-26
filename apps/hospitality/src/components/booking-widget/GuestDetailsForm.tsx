@@ -72,7 +72,7 @@ export interface GuestDetailsFormProps {
   isLoading: boolean;
   error: string | null;
   onSubmit: (details: GuestDetails) => void;
-  onBack: () => void;
+  onBack?: () => void;
   venueSlug?: string;
   api: BookingWidgetApiClient;
   /**
@@ -88,6 +88,9 @@ export interface GuestDetailsFormProps {
   onDetailsChange?: (details: GuestDetails) => void;
   /** IANA timezone to display the reservation summary time in; falls back to device-local (#4976). */
   venueTimezone?: string;
+  /** The venue's required contact details (#13792). With neither, either one will do. */
+  requireEmail?: boolean;
+  requirePhone?: boolean;
 }
 
 /** "m:ss" left on the hold, or null once it has expired. */
@@ -130,6 +133,8 @@ export function GuestDetailsForm({
   initialDetails,
   onDetailsChange,
   venueTimezone,
+  requireEmail = false,
+  requirePhone = false,
 }: GuestDetailsFormProps) {
   const [nameInput, setNameInput] = useState(initialDetails?.name ?? "");
   const [email, setEmail] = useState(initialDetails?.email ?? "");
@@ -221,16 +226,24 @@ export function GuestDetailsForm({
   // whitespace, and a whitespace-only email means no email.
   const trimmedEmail = email.trim();
   const trimmedPhone = phone.trim();
-  const contactError = submitAttempted && trimmedEmail.length === 0 && trimmedPhone.length === 0;
+  const eitherContact = !requireEmail && !requirePhone;
+  const noContact = trimmedEmail.length === 0 && trimmedPhone.length === 0;
+  const contactError = submitAttempted && eitherContact && noContact;
+  const emailMissing = requireEmail && trimmedEmail.length === 0;
+  const phoneMissing = requirePhone && trimmedPhone.length === 0;
+  const emailRequiredError = submitAttempted && emailMissing;
+  const phoneRequiredError = submitAttempted && phoneMissing;
   // A malformed address is flagged once the guest leaves the field (or
   // submits), never mid-keystroke, and clears as soon as it is fixed.
   const emailMalformed = trimmedEmail.length > 0 && !isValidGuestEmail(trimmedEmail);
   const emailFormatError = (emailBlurred || submitAttempted) && emailMalformed;
   const emailHint = contactError
     ? t("bookingWidget.details.contactHint")
-    : emailFormatError
-      ? t("bookingWidget.details.emailInvalid")
-      : undefined;
+    : emailRequiredError
+      ? t("bookingWidget.details.emailRequired")
+      : emailFormatError
+        ? t("bookingWidget.details.emailInvalid")
+        : undefined;
   // Same timing as the email check above.
   const phoneMalformed = trimmedPhone.length > 0 && !isValidGuestPhone(trimmedPhone);
   const phoneFormatError = (phoneBlurred || submitAttempted) && phoneMalformed;
@@ -243,11 +256,11 @@ export function GuestDetailsForm({
         nameRef.current?.focus();
         return;
       }
-      if ((trimmedEmail.length === 0 && trimmedPhone.length === 0) || emailMalformed) {
+      if ((eitherContact && noContact) || emailMissing || emailMalformed) {
         emailRef.current?.focus();
         return;
       }
-      if (phoneMalformed) {
+      if (phoneMissing || phoneMalformed) {
         phoneRef.current?.focus();
         return;
       }
@@ -269,6 +282,10 @@ export function GuestDetailsForm({
       notes,
       occasion,
       seatingPreference,
+      eitherContact,
+      noContact,
+      emailMissing,
+      phoneMissing,
       emailMalformed,
       phoneMalformed,
       onSubmit,
@@ -288,16 +305,20 @@ export function GuestDetailsForm({
 
   return (
     <div className={styles.container}>
-      <div className={styles.topBar}>
-        <Button variant="ghost" size="sm" onClick={onBack} type="button">
-          {t("bookingWidget.back")}
-        </Button>
-        {hold && holdTimeRemaining && (
-          <div className={styles.holdTimer}>
-            {t("bookingWidget.details.holdExpires", { time: holdTimeRemaining })}
-          </div>
-        )}
-      </div>
+      {(onBack || (hold && holdTimeRemaining)) && (
+        <div className={styles.topBar}>
+          {onBack && (
+            <Button variant="ghost" size="sm" onClick={onBack} type="button">
+              {t("bookingWidget.back")}
+            </Button>
+          )}
+          {hold && holdTimeRemaining && (
+            <div className={styles.holdTimer}>
+              {t("bookingWidget.details.holdExpires", { time: holdTimeRemaining })}
+            </div>
+          )}
+        </div>
+      )}
       {/* Always mounted while a hold exists so its text changes are announced;
           it changes only at the warning and expiry thresholds. */}
       {hold && (
@@ -368,7 +389,8 @@ export function GuestDetailsForm({
           ref={emailRef}
           id={emailId}
           label={t("bookingWidget.details.email")}
-          error={contactError || emailFormatError}
+          required={requireEmail}
+          error={contactError || emailRequiredError || emailFormatError}
           hint={emailHint}
           type="email"
           autoComplete="email"
@@ -385,13 +407,18 @@ export function GuestDetailsForm({
         <Input
           ref={phoneRef}
           label={t("bookingWidget.details.phone")}
-          error={contactError || phoneFormatError}
+          required={requirePhone}
+          error={contactError || phoneRequiredError || phoneFormatError}
           hint={
             contactError
               ? undefined
-              : phoneFormatError
-                ? t("bookingWidget.details.phoneInvalid")
-                : t("bookingWidget.details.contactHint")
+              : phoneRequiredError
+                ? t("bookingWidget.details.phoneRequired")
+                : phoneFormatError
+                  ? t("bookingWidget.details.phoneInvalid")
+                  : eitherContact
+                    ? t("bookingWidget.details.contactHint")
+                    : undefined
           }
           // fieldHintId is the id rialto's useField gives the hint region. Spread only
           // in the error state: rialto applies rest props after its own

@@ -9,11 +9,13 @@ import { loadWorkflow, getJob, getStep } from "../lib/workflow.mjs";
  * turbo `--filter`, joined by the `ci-gate` coverage steps (docs/features/ci-test-matrix-split).
  *
  * The invariant that matters: every workspace package that defines
- * `test:coverage` runs in exactly ONE leg. Zero legs means its tests silently
- * stop gating; two means it runs (and uploads coverage) twice. The `rest` leg
- * is derived by exclusion so a new package can never fall outside every leg,
- * which leaves this guard to catch double-coverage and drift (a named package
- * that no longer exists).
+ * `test:coverage` runs in exactly ONE leg, or in one complete shard set within
+ * a leg. Zero means its tests silently stop gating; a partial shard set means
+ * coverage is incomplete. Since #13849 the two balanced `@mbe/hospitality`
+ * shards run SERIALLY in one `hospitality` leg (one runner slot per code PR),
+ * while `rest` is derived by exclusion so a new package can never fall outside
+ * every leg. This guard catches double-coverage, missing shards and drift (a
+ * named package that no longer exists).
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -27,8 +29,10 @@ const gateJob = getJob(workflow, "ci-gate") ?? {
 };
 
 const NAMED_LEGS = {
-  "hospitality-1": { pkg: "@mbe/hospitality", task: "test:coverage:shard1" },
-  "hospitality-2": { pkg: "@mbe/hospitality", task: "test:coverage:shard2" },
+  hospitality: {
+    pkg: "@mbe/hospitality",
+    tasks: ["test:coverage:shard1", "test:coverage:shard2"],
+  },
 };
 
 const NAMED_PACKAGES = [...new Set(Object.values(NAMED_LEGS).map((l) => l.pkg))].sort();
@@ -44,7 +48,9 @@ function legFilters() {
       .map((t) => t.replace(/^--filter=/, ""));
     return {
       leg,
-      task: entry.task ?? "test:coverage",
+      tasks: String(entry.task ?? "test:coverage")
+        .split(/\s+/)
+        .filter(Boolean),
       includes: tokens.filter((t) => !t.startsWith("!")),
       excludes: tokens.filter((t) => t.startsWith("!")).map((t) => t.slice(1)),
     };
@@ -87,11 +93,12 @@ describe("ci.yml test legs", () => {
       expect(legs.find((l) => l.leg === leg)).toMatchObject({
         includes: [spec.pkg],
         excludes: [],
-        task: spec.task,
+        tasks: spec.tasks,
       });
     }
     const rest = legs.find((l) => l.leg === "rest");
     expect(rest.includes).toEqual([]);
+    expect(rest.tasks).toEqual(["test:coverage"]);
     expect([...rest.excludes].sort()).toEqual(NAMED_PACKAGES);
   });
 
@@ -129,8 +136,10 @@ describe("ci.yml test legs", () => {
     for (const pkg of packages) {
       const hits = legs.filter((leg) => selects(leg, pkg));
       if (pkg === "@mbe/hospitality") {
-        expect(hits.map((l) => l.leg).sort()).toEqual(["hospitality-1", "hospitality-2"]);
-        expect(hits.map((l) => l.task).sort()).toEqual([
+        // #13849: both shards in ONE leg (one runner slot), still a complete
+        // partition of the suite and both coverage-final.json files uploaded.
+        expect(hits.map((l) => l.leg)).toEqual(["hospitality"]);
+        expect(hits.flatMap((l) => l.tasks).sort()).toEqual([
           "test:coverage:shard1",
           "test:coverage:shard2",
         ]);
@@ -143,10 +152,15 @@ describe("ci.yml test legs", () => {
     }
   });
 
-  it("keeps the --concurrency=2 cap and applies the leg filter", () => {
+  it("runs each leg's tasks serially with the --concurrency=2 cap and the leg filter", () => {
     const step = getStep(testJob, "Run tests with coverage");
-    expect(step.run).toMatch(/turbo test:coverage\s+--concurrency=2/);
-    expect(step.run).toContain("${{ matrix.filter }}");
+    expect(step.env).toMatchObject({ TASKS: "${{ matrix.task }}", FILTER: "${{ matrix.filter }}" });
+    // Fail-closed: a failing first shard must fail the job, never publish a
+    // green CI Gate from half the coverage.
+    expect(step.run).toContain("set -euo pipefail");
+    expect(step.run).toContain('read -r -a TASK_LIST <<< "$TASKS"');
+    expect(step.run).toContain('for TASK in "${TASK_LIST[@]}"; do');
+    expect(step.run).toContain('pnpm turbo run "$TASK" --concurrency=2 "${FILTER_PARTS[@]}"');
   });
 
   it("uploads per-leg coverage and test-results artifacts at fixed depths", () => {

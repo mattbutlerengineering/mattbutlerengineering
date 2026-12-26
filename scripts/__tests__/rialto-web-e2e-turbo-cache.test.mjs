@@ -86,22 +86,15 @@ describe("rialto-web-e2e.yml building jobs restore the turbo cache (#10009)", ()
     expect(local).toBeLessThan(build);
   });
 
-  // The CSP build is the one build whose output is actually served (`vite
-  // preview` against dist/), and it must NOT become a turbo task.
-  // `@mbe/rialto-web#build`'s inputs exclude `index.html`, `public/**`,
-  // `route-html.ts` and the count configs, so a replay would serve main's dist/
-  // for a PR that changed only index.html — and this suite exists for exactly
-  // that violation class. `pnpm --dir` runs the package script directly, so
-  // turbo never sees the task and cannot replay it.
-  it("keeps the CSP build off turbo, so dist/ can never be replayed", () => {
+  // With complete build inputs (ADR-077) and Sentry upload decoupled from
+  // vite build, the CSP build routes directly through Turbo so dist/ is reused.
+  it("routes the CSP build through turbo with complete inputs (ADR-077)", () => {
     const step = getStep(
       getJob(RWE, "functional"),
       "Build rialto-web (the CSP suite runs against built output)"
     );
     expect(step).not.toBeNull();
-    expect(step.run).toMatch(/pnpm\s+--dir\s+apps\/rialto-web\s+build/);
-    // A `--filter` on the app package itself is the replayable form.
-    expect(step.run).not.toMatch(/--filter[=\s]+["']?@mbe\/rialto-web["']?\s*$/m);
+    expect(step.run).toMatch(/pnpm\s+build\s+--filter[= ]+['"]?@mbe\/rialto-web['"]?\b/);
   });
 
   // Derived-set equality, not a hand-written list: a renamed or newly added

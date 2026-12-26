@@ -1,4 +1,4 @@
-import { useRef, useEffect } from "react";
+import { useRef, useEffect, useState } from "react";
 import { useParams, useSearchParams, useLocation, Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -86,6 +86,9 @@ function PublicBookingPageContent() {
   // updated via BookingWidget's onHoldChange — see the pagehide handler below.
   const activeHoldRef = useRef<{ holdId: string; sessionId: string | null } | null>(null);
   const { prefill, applySlotChip } = useBookingPrefill(searchParams);
+  const [liveCriteria, setLiveCriteria] = useState<{ date: string; partySize: number } | null>(
+    null
+  );
 
   const {
     data: venue,
@@ -159,7 +162,7 @@ function PublicBookingPageContent() {
         method: "DELETE",
         keepalive: true,
         headers: activeHold.sessionId ? { "x-session-id": activeHold.sessionId } : undefined,
-      });
+      }).catch(() => undefined);
     };
 
     const handlePageHide = () => {
@@ -201,7 +204,7 @@ function PublicBookingPageContent() {
           method: "DELETE",
           keepalive: true,
           headers: hold.sessionId ? { "x-session-id": hold.sessionId } : undefined,
-        });
+        }).catch(() => undefined);
       }, 0);
     };
   }, [venueSlug]);
@@ -215,7 +218,9 @@ function PublicBookingPageContent() {
     // real navigable link instead of a JS-only back action in that case.
     const canGoBack = window.history.length > 1;
     return (
-      <main className={styles.page}>
+      <main
+        className={`${styles.page} ${venueConfig?.settings?.guestBotEnabled === true ? styles.withConciergeClearance : ""}`}
+      >
         <div className={styles.errorCenter}>
           <EmptyState
             variant="elevated"
@@ -245,7 +250,9 @@ function PublicBookingPageContent() {
   // refetches on reconnect, and that must not unmount a half-filled booking widget.
   if (isLoading || (isConfigLoading && !isConfigFetched)) {
     return (
-      <main className={styles.page}>
+      <main
+        className={`${styles.page} ${venueConfig?.settings?.guestBotEnabled === true ? styles.withConciergeClearance : ""}`}
+      >
         <header className={styles.header}>
           <PageHeader title={t("publicBooking.loading")} />
         </header>
@@ -257,36 +264,33 @@ function PublicBookingPageContent() {
 
   return (
     <VenueThemeScope theme={venueConfig?.theme}>
-      <main className={styles.page}>
-        <header className={styles.header}>
-          <PageHeader
-            title={venue.name}
-            description={
-              <>
-                <Text variant="body" color="secondary">
-                  {t("publicBooking.tagline")}
-                </Text>
-                {menus && menus.length > 0 ? (
-                  <Text variant="body">
-                    <Link className={styles.menuLink} to={`/menu/${venueSlug}`} viewTransition>
-                      {t("publicMenu.viewMenu")}
-                    </Link>
+      <main
+        className={`${styles.page} ${venueConfig?.settings?.guestBotEnabled === true ? styles.withConciergeClearance : ""}`}
+      >
+        {/* One grid, booking first in the DOM: a phone (and the tab order) reaches the calendar
+            straight after the venue name; from 1025px the details sit beside the booking column. */}
+        <ContentReveal className={styles.layout}>
+          <header className={styles.intro} data-region="intro">
+            <PageHeader
+              title={venue.name}
+              description={
+                <>
+                  <Text variant="body" color="secondary">
+                    {t("publicBooking.tagline")}
                   </Text>
-                ) : null}
-              </>
-            }
-          />
-        </header>
+                  {menus && menus.length > 0 ? (
+                    <Text variant="body">
+                      <Link className={styles.menuLink} to={`/menu/${venueSlug}`} viewTransition>
+                        {t("publicMenu.viewMenu")}
+                      </Link>
+                    </Text>
+                  ) : null}
+                </>
+              }
+            />
+          </header>
 
-        <ContentReveal>
-          <VenueHero
-            name={venue.name}
-            profile={venueConfig?.profile}
-            operatingHours={venue.operatingHours}
-            ianaTimezone={venue.ianaTimezone}
-          />
-
-          <div className={styles.widgetWrapper}>
+          <div className={styles.booking} data-region="booking">
             <BookingWidget
               venueId={venue.id}
               venueSlug={venue.slug}
@@ -301,17 +305,25 @@ function PublicBookingPageContent() {
               slotAlertClaimToken={slotAlertClaimToken}
               claimedSlotAlert={claimedSlotAlert}
               prefill={prefill}
+              initialVenueConfig={venueConfig}
+              onSearchCriteriaChange={setLiveCriteria}
               onHoldChange={(info) => {
                 activeHoldRef.current = info;
               }}
             />
           </div>
 
-          {floorPlanPeek?.enabled && floorPlanPeek.tables.length > 0 ? (
-            <div className={styles.widgetWrapper}>
+          <div className={styles.details} data-region="details">
+            <VenueHero
+              name={venue.name}
+              profile={venueConfig?.profile}
+              operatingHours={venue.operatingHours}
+              ianaTimezone={venue.ianaTimezone}
+            />
+            {floorPlanPeek?.enabled && floorPlanPeek.tables.length > 0 ? (
               <FloorPlanPeek tables={floorPlanPeek.tables} />
-            </div>
-          ) : null}
+            ) : null}
+          </div>
         </ContentReveal>
 
         <footer className={styles.footer}>
@@ -326,8 +338,8 @@ function PublicBookingPageContent() {
           venueName={venue.name}
           apiBaseUrl={BASE_URL}
           onSelectSlotChip={applySlotChip}
-          defaultDate={prefill?.date}
-          defaultPartySize={prefill?.partySize}
+          defaultDate={liveCriteria?.date ?? prefill?.date}
+          defaultPartySize={liveCriteria?.partySize ?? prefill?.partySize}
         />
       </main>
     </VenueThemeScope>

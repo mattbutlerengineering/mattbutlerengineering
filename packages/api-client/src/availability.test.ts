@@ -633,6 +633,22 @@ describe("HoldsClient — public, slug-scoped (#4487)", () => {
       expect(hold).toEqual(fakeHold);
     });
 
+    it("sends the checkout guest token only while one is set (#13902)", async () => {
+      mockFetch.mockImplementation(async () => jsonResponse({ data: fakeHold }));
+      const holdsClient = new HoldsClient(makeApiClient());
+      holdsClient.setSessionId("sess-abc");
+      const sent = (call: number) =>
+        (mockFetch.mock.calls[call]![1]?.headers as Record<string, string>)["x-guest-token"];
+
+      holdsClient.setGuestToken("gc1.p.s");
+      await holdsClient.getForVenue("the-oak-table", "h1");
+      holdsClient.setGuestToken(null);
+      await holdsClient.getForVenue("the-oak-table", "h1");
+
+      expect(sent(0)).toBe("gc1.p.s");
+      expect(sent(1)).toBeUndefined();
+    });
+
     it("throws when no session ID is set", async () => {
       await expect(
         new HoldsClient(makeApiClient()).getForVenue("the-oak-table", "h1")

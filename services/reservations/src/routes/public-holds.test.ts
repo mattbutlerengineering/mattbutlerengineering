@@ -716,6 +716,66 @@ describe("POST /public/v1/venues/:slug/holds/:holdId/confirm", () => {
     expect(confirmHold).not.toHaveBeenCalled();
   });
 
+  // #13792: the venue's required contact details bind the server, not only the widget.
+  it("refuses a confirm without the phone number the venue requires", async () => {
+    vi.mocked(venueService.getById).mockResolvedValueOnce({
+      ...mockVenue,
+      settings: { requirePhone: true },
+    });
+    vi.mocked(confirmHold).mockClear();
+
+    const response = await app.inject({
+      method: "POST",
+      url: CONFIRM_URL,
+      headers: { "x-session-id": "sess_1" },
+      payload: { guestName: "Jane Doe", guestEmail: "jane@example.com" },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json().code).toBe("CONTACT_REQUIRED");
+    expect(response.json().detail).toBe("This venue requires a phone number to book.");
+    expect(confirmHold).not.toHaveBeenCalled();
+  });
+
+  it("refuses a confirm without the email address the venue requires", async () => {
+    vi.mocked(venueService.getById).mockResolvedValueOnce({
+      ...mockVenue,
+      settings: { requireEmail: true },
+    });
+    vi.mocked(confirmHold).mockClear();
+
+    const response = await app.inject({
+      method: "POST",
+      url: CONFIRM_URL,
+      headers: { "x-session-id": "sess_1" },
+      payload: { guestName: "Jane Doe", guestPhone: "5551234567" },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json().code).toBe("CONTACT_REQUIRED");
+    expect(response.json().detail).toBe("This venue requires an email address to book.");
+    expect(confirmHold).not.toHaveBeenCalled();
+  });
+
+  // The schema only caps guestPhone's length; a malformed one must still be refused server-side,
+  // not just by the booking widget's own client-side check.
+  it("refuses a confirm with a malformed phone number", async () => {
+    vi.mocked(venueService.getById).mockResolvedValueOnce(mockVenue);
+    vi.mocked(confirmHold).mockClear();
+
+    const response = await app.inject({
+      method: "POST",
+      url: CONFIRM_URL,
+      headers: { "x-session-id": "sess_1" },
+      payload: { guestName: "Jane Doe", guestEmail: "jane@example.com", guestPhone: "123" },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json().code).toBe("INVALID_GUEST_PHONE");
+    expect(response.json().detail).toBe("Enter a valid phone number.");
+    expect(confirmHold).not.toHaveBeenCalled();
+  });
+
   it("confirms the hold, scoping it to the slug's venue, and returns 201", async () => {
     vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
     vi.mocked(confirmHold).mockResolvedValueOnce({
@@ -943,10 +1003,11 @@ describe("POST /public/v1/venues/:slug/holds/:holdId/confirm", () => {
       expect(response.statusCode).toBe(201);
       // Payment came first (ADR-040): a confirmed booking has nothing left to pay.
       expect(response.json().depositRequired).toBe(false);
-      expect(rebookRequiresDeposit).toHaveBeenCalledWith("venue_1", {
-        guestEmail: "ada@example.com",
-        guestPhone: "+15550001",
-      });
+      expect(rebookRequiresDeposit).toHaveBeenCalledWith(
+        "venue_1",
+        { guestEmail: "ada@example.com", guestPhone: "+15550001" },
+        null
+      );
       expect(confirmHold).toHaveBeenCalledWith(
         expect.objectContaining({ depositRequired: verdict, voidDeposit: expect.any(Function) })
       );

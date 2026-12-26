@@ -2,9 +2,13 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { isKnownMarketingPath } from "../../infrastructure/worker/marketing-routes.js";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { isKnownGenPath } from "../../infrastructure/worker/gen-routes.js";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { isKnownRialtoPath } from "../../infrastructure/worker/rialto-routes.js";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { isKnownHospitalityPath } from "../../infrastructure/worker/hospitality-routes.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));

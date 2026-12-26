@@ -1,8 +1,11 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "extends": ["//"],
-  "//": "Package Configuration for @mbe/gen. Uses $TURBO_DEFAULT$ (not $TURBO_EXTENDS$) so docs/template-coverage-audit.md stays hashed — src/components/TemplateGallery.coverage.test.tsx readFileSync's it — because root turbo.json negates !**/*.md and turbo applies ! globs as a final filter (ADR-077). Also excludes Playwright-only specs (e2e/**/*.spec.ts, e2e/a11y.test.ts).",
+  "//": "Package Configuration for @mbe/gen. build inherits root $TURBO_DEFAULT$ (index.html, public/**, src/**, vite.config.ts, etc.) plus .env* and scripts/vite-plugin-sri.mjs. test/test:coverage use $TURBO_DEFAULT$ (not $TURBO_EXTENDS$) so docs/template-coverage-audit.md stays hashed — src/components/TemplateGallery.coverage.test.tsx readFileSync's it — because root turbo.json negates !**/*.md and turbo applies ! globs as a final filter (ADR-077). Also excludes Playwright-only specs (e2e/**/*.spec.ts, e2e/a11y.test.ts).",
   "tasks": {
+    "build": {
+      "inputs": ["$TURBO_EXTENDS$", ".env*", "$TURBO_ROOT$/scripts/vite-plugin-sri.mjs"]
+    },
     "test": {
       "inputs": [
         "$TURBO_DEFAULT$",
@@ -25,6 +28,28 @@
         "!e2e/a11y.test.ts",
         "$TURBO_ROOT$/packages/config/vitest/*.js",
         "$TURBO_ROOT$/packages/config/vitest/*.d.ts"
+      ]
+    },
+    "typecheck": {
+      "dependsOn": ["$TURBO_EXTENDS$", "@mattbutlerengineering/rialto#build"],
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["dist/**/*.d.ts"],
+          "from": ["@mattbutlerengineering/rialto#build"]
+        }
+      ]
+    },
+    "lint": {
+      "dependsOn": ["$TURBO_EXTENDS$", "@mattbutlerengineering/rialto#build"],
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["dist/**/*.d.ts"],
+          "from": ["@mattbutlerengineering/rialto#build"]
+        }
       ]
     }
   }

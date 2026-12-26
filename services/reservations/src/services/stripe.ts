@@ -94,6 +94,8 @@ export interface ChargeOffSessionOptions {
   customerId: string;
   paymentMethodId: string;
   reservationId?: string;
+  /** `"manual"` authorizes only (deposit hold); defaults to Stripe's immediate capture. */
+  captureMethod?: "manual" | "automatic";
   metadata?: Record<string, string>;
   /** Deterministic idempotency key so retries never double-charge off-session. */
   idempotencyKey?: string;
@@ -262,6 +264,7 @@ export class StripeService {
       payment_method: options.paymentMethodId,
       off_session: true,
       confirm: true,
+      ...(options.captureMethod ? { capture_method: options.captureMethod } : {}),
       automatic_payment_methods: { enabled: true, allow_redirects: "never" },
       metadata: {
         ...(options.reservationId ? { reservationId: options.reservationId } : {}),

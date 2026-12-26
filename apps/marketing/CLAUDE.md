@@ -8,7 +8,7 @@ Page/route inventory, key components and the E2E spec inventory: [docs/reference
 
 ## Pages
 
-Routes: `/`, `/status`, `/metrics`, `/shipped`, `/shipped/:slug`, `/work/chat-fills-forms`, `*` (404). Full table: [docs/reference.md](./docs/reference.md#pages).
+Routes: `/`, `/status`, `/metrics`, `/shipped`, `/shipped/:slug`, `/work/chat-fills-forms`, `/designs`, `/designs/:slug` (content: [src/content/designs](./src/content/designs/README.md)), `*` (404). Full table: [docs/reference.md](./docs/reference.md#pages).
 
 Fallback redirects: `/rialto/*` and `/hospitality/*` redirect to their respective apps (safety net for edge router failures).
 

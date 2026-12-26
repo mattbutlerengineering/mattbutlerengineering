@@ -94,7 +94,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -210,10 +210,10 @@ jobs:
         run: node scripts/wait-for-tier-label.mjs --pr "$PR_NUMBER"
 
       - name: Enable auto-merge
-        # Through the same eligibility gate auto-merge.yml consults, not a bare
+        # Through the same eligibility gate merge-queue.yml consults, not a bare
         # `gh pr merge --auto` — an ungated call would be a permanent bypass of
         # the tier gate (#3972). Failing closed here is the documented safe
-        # direction; automation-pr-rescue.yml keeps a not-merged PR visible and
+        # direction; merge-queue.yml (`rescue` job) keeps a not-merged PR visible and
         # up to date (#3966).
         if: steps.create-pr.outputs.pull-request-number
         env:
@@ -260,7 +260,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

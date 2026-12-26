@@ -1,6 +1,6 @@
 {
   "schema": "acmm-metrics/v1",
-  "generatedAt": "2026-12-24T11:18:15.614Z",
+  "generatedAt": "2026-12-25T20:44:15.117Z",
   "level": 6,
   "levelName": "Fully Autonomous",
   "role": "Strategist",
@@ -14,12 +14,12 @@
     "total": 8
   },
   "behavioral": {
-    "ciFlakeRate": 0.05305305305305305,
-    "agentPrAcceptanceRate": 0.9529569892473119,
-    "agentPrRevertRate": 0.0014104372355430183,
-    "evalPassRate": 0.7647,
+    "ciFlakeRate": 0.05811623246492986,
+    "agentPrAcceptanceRate": 0.9421965317919075,
+    "agentPrRevertRate": 0.0015337423312883436,
+    "evalPassRate": 0.5517,
     "evalsStale": false,
-    "evalsLastRun": "2026-12-13T01:28:01.197Z",
+    "evalsLastRun": "2026-12-25T17:16:41.860Z",
     "evalMedianScore": 1
   },
   "history": [
@@ -904,128 +904,134 @@
       "level": 6,
       "detected": 82,
       "total": 83
+    },
+    {
+      "date": "2026-12-25",
+      "level": 6,
+      "detected": 82,
+      "total": 83
     }
   ],
   "recentAgentChanges": [
     {
-      "number": 13641,
-      "title": "fix(reservations): clear dedupe on store failure, admit rate limits atomically, and honor tables > pacing precedence",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13641",
-      "mergedAt": "2026-12-24T10:57:42Z"
+      "number": 13895,
+      "title": "chore(turbo): clean turbo boundaries with tracked allowlist and guard test (mbe-feature-drain #13725)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13895",
+      "mergedAt": "2026-12-25T20:31:11Z"
     },
     {
-      "number": 13453,
-      "title": "docs(kb): seed docs/kb with 5 non-inferable cross-service pages",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13453",
-      "mergedAt": "2026-12-24T10:49:23Z"
+      "number": 13913,
+      "title": "test(hospitality): wait for the send button before retrying a proposal",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13913",
+      "mergedAt": "2026-12-25T20:30:39Z"
     },
     {
-      "number": 13639,
-      "title": "fix(reservations): guard invalid queue positions and overlapping bookings in estimateWaitFromTurnover",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13639",
-      "mergedAt": "2026-12-24T10:41:30Z"
+      "number": 13909,
+      "title": "test(hospitality): widen the 0fr-panel drift guard to the inline axis (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13909",
+      "mergedAt": "2026-12-25T19:51:34Z"
     },
     {
-      "number": 13637,
-      "title": "fix(agent): harden chat agent, Code Mode, guest bot, and eval runner from live red-team sweep",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13637",
-      "mergedAt": "2026-12-24T10:39:59Z"
+      "number": 13905,
+      "title": "feat(routines): add mbe-ui-studio, a four-times-a-week screen redesign routine",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13905",
+      "mergedAt": "2026-12-25T19:46:08Z"
     },
     {
-      "number": 13635,
-      "title": "fix(reservations): guard duplicate start/overlapping scans and preserve priority order in lapsed-guest-cron",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13635",
-      "mergedAt": "2026-12-24T10:25:31Z"
+      "number": 13903,
+      "title": "fix(hospitality): Recovery Case Drawer keeps its close animation (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13903",
+      "mergedAt": "2026-12-25T19:16:31Z"
     },
     {
-      "number": 13624,
-      "title": "fix(agent): prevent RangeError/TypeError 500s on multi-byte or non-string webhook signatures",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13624",
-      "mergedAt": "2026-12-24T10:10:02Z"
+      "number": 13890,
+      "title": "feat(hospitality): Recovery Desk inbox, case drawer and night satisfaction KPIs (mbe-feature-drain #13687)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13890",
+      "mergedAt": "2026-12-25T18:22:42Z"
     },
     {
-      "number": 13616,
-      "title": "fix(reservations): harden extractBrand against malformed font encodings, negative HSL hues, and transparent colors",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13616",
-      "mergedAt": "2026-12-24T09:58:36Z"
+      "number": 13825,
+      "title": "feat: deposit mandate enforcement for guest-agent bookings (mbe-feature-drain #13694)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13825",
+      "mergedAt": "2026-12-25T18:22:35Z"
     },
     {
-      "number": 13620,
-      "title": "fix(marketing): use Rialto useMotionPreset in ContactSection and FactorySection",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13620",
-      "mergedAt": "2026-12-24T09:54:00Z"
+      "number": 13896,
+      "title": "fix(agent): say recovery replies are recorded, not sent, and report released deposits",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13896",
+      "mergedAt": "2026-12-25T18:22:24Z"
     },
     {
-      "number": 13607,
-      "title": "fix(rialto-web): use useMotionPreset in CookieBanner and reset CookiePreferencesDialog edits on close",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13607",
-      "mergedAt": "2026-12-24T09:43:42Z"
+      "number": 13888,
+      "title": "docs(ci): correct the E2BIG boundary and drop a moving denominator (mbe-weekly-improve held)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13888",
+      "mergedAt": "2026-12-25T18:02:14Z"
     },
     {
-      "number": 13604,
-      "title": "fix(agent-core): ignore '\\ No newline at end of file' markers in parseDiff line numbering",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13604",
-      "mergedAt": "2026-12-24T09:43:30Z"
+      "number": 13892,
+      "title": "fix(hospitality): keep the Profile edit card within narrow screens",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13892",
+      "mergedAt": "2026-12-25T17:59:52Z"
     },
     {
-      "number": 13602,
-      "title": "fix(rialto): support OTP autofill and guard disabled/paste/length in PinInput",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13602",
-      "mergedAt": "2026-12-24T09:32:03Z"
+      "number": 13893,
+      "title": "test(reservations): cover the staff time-waitlist route (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13893",
+      "mergedAt": "2026-12-25T17:52:28Z"
     },
     {
-      "number": 13596,
-      "title": "fix(agent-core): guard finally cleanup and duplicate-execute clobbering in SessionLifecycleOrchestrator",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13596",
-      "mergedAt": "2026-12-24T09:29:50Z"
+      "number": 13889,
+      "title": "test(agent): use a letters-only marker in the venue-knowledge log check",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13889",
+      "mergedAt": "2026-12-25T17:49:09Z"
     },
     {
-      "number": 13600,
-      "title": "fix(marketing): handle unverifiable/non-finite gates and add error alert role in MetricsPage",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13600",
-      "mergedAt": "2026-12-24T09:10:17Z"
+      "number": 13767,
+      "title": "fix: harden hospitality, rialto and service edge cases from audit",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13767",
+      "mergedAt": "2026-12-25T17:39:44Z"
     },
     {
-      "number": 13598,
-      "title": "fix(rialto-web): avoid stealing focus when ShowcaseSidebar closes for another overlay",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13598",
-      "mergedAt": "2026-12-24T09:01:02Z"
+      "number": 13879,
+      "title": "fix(architecture): resolve rialto to source in depcruise via mbe-source condition",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13879",
+      "mergedAt": "2026-12-25T17:28:24Z"
     },
     {
-      "number": 13594,
-      "title": "fix(rialto-web): restore ShowcaseSidebar drawer focus, announce empty search, and validate storage",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13594",
-      "mergedAt": "2026-12-24T08:51:43Z"
+      "number": 13884,
+      "title": "fix(ci): weekly improve 2026-12-25 — read auto-label's issue body from a file, not env",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13884",
+      "mergedAt": "2026-12-25T17:28:16Z"
     },
     {
-      "number": 13592,
-      "title": "fix(agent-core): validate persisted JSON shape in loadMemory and match prevention tactics case-insensitively",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13592",
-      "mergedAt": "2026-12-24T08:50:21Z"
+      "number": 13872,
+      "title": "feat(agent): add Recovery Desk reply drafting and resolution tool (mbe-daily-issue #13686)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13872",
+      "mergedAt": "2026-12-25T17:00:47Z"
     },
     {
-      "number": 13591,
-      "title": "fix(marketing): harden AcmmPage formatters, abort fetch on unmount, and add error alert role",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13591",
-      "mergedAt": "2026-12-24T08:43:45Z"
+      "number": 13877,
+      "title": "ci(scripts): guard boundary-unsafe pathname.startsWith in edge worker (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13877",
+      "mergedAt": "2026-12-25T16:58:44Z"
     },
     {
-      "number": 13588,
-      "title": "fix(agent-core): avoid misclassifying is_error: false and undefined content in stuck-detector",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13588",
-      "mergedAt": "2026-12-24T08:36:03Z"
+      "number": 13875,
+      "title": "fix(hospitality): clip Profile edit panel without making it a scroll container (#13861)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13875",
+      "mergedAt": "2026-12-25T16:45:00Z"
     },
     {
-      "number": 13586,
-      "title": "fix(rialto): guard Slider bounds, step quantization, pointer cancel, and disabled keys",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13586",
-      "mergedAt": "2026-12-24T08:34:07Z"
+      "number": 13848,
+      "title": "perf(ci): give Container Checks a credential for the GHA layer cache (mbe-dev-speed)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13848",
+      "mergedAt": "2026-12-25T16:39:50Z"
     },
     {
-      "number": 13584,
-      "title": "fix(agent-core): propagate cancel to async iterators and preserve NDJSON framing in sanitize-output",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13584",
-      "mergedAt": "2026-12-24T08:22:45Z"
+      "number": 13827,
+      "title": "fix(ci): read the newest CI Gate run in the merge guard",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13827",
+      "mergedAt": "2026-12-25T16:28:45Z"
     }
   ],
   "detectedByLevel": {
@@ -1040,35 +1046,35 @@
       "level": 3,
       "name": "ci-flake-rate",
       "passed": true,
-      "value": 0.05305305305305305,
+      "value": 0.05811623246492986,
       "threshold": 0.2
     },
     {
       "level": 4,
       "name": "agent-pr-acceptance",
       "passed": true,
-      "value": 0.9529569892473119,
+      "value": 0.9421965317919075,
       "threshold": 0.5
     },
     {
       "level": 5,
       "name": "auto-qa-tuning-history",
       "passed": true,
-      "value": 77,
+      "value": 80,
       "threshold": 1
     },
     {
       "level": 6,
       "name": "agent-pr-revert-rate",
       "passed": true,
-      "value": 0.0014104372355430183,
+      "value": 0.0015337423312883436,
       "threshold": 0.1
     },
     {
       "level": 6,
       "name": "human-touch-ratio",
       "passed": true,
-      "value": 0.3624823695345557,
+      "value": 0.42024539877300615,
       "threshold": 0.5
     }
   ]

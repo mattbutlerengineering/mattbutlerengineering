@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Stack, Input, Button } from "@mattbutlerengineering/rialto";
@@ -14,8 +15,7 @@ export interface SettingsData {
 }
 
 /**
- * Recommended settings for the "Use recommended settings" one-click action and
- * the wizard's initial pre-fill (see `INITIAL_SETTINGS` in useOnboardingWizard.ts).
+ * Recommended settings: the wizard's initial pre-fill and what "Reset to recommended" restores (see `INITIAL_SETTINGS` in useOnboardingWizard.ts).
  * Single source of truth — do not duplicate these values elsewhere.
  */
 export const RECOMMENDED_SETTINGS: SettingsData = {
@@ -29,8 +29,6 @@ interface SettingsStepProps {
   errors: Partial<Record<keyof SettingsData, string>>;
   onChange: (data: SettingsData) => void;
   onValidate?: () => void;
-  /** Advances the wizard to the next step. Wired to the "Use recommended settings" action. */
-  onAdvance: () => void;
   /** Fields the chat just filled; each is marked in the form. */
   filled?: readonly string[];
 }
@@ -75,20 +73,22 @@ export function SettingsStep({
   errors,
   onChange,
   onValidate,
-  onAdvance,
   filled = [],
 }: SettingsStepProps) {
   const { t } = useTranslation();
-  const handleUseRecommended = () => {
+  const edited = (Object.keys(RECOMMENDED_SETTINGS) as (keyof SettingsData)[]).some(
+    (field) => data[field] !== RECOMMENDED_SETTINGS[field]
+  );
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const reset = () => {
     onChange(RECOMMENDED_SETTINGS);
-    onAdvance();
+    // The reset button unmounts with the edit it undoes; keep focus in the form.
+    containerRef.current?.querySelector("input")?.focus();
   };
 
   return (
-    <div className={styles.stepContainer}>
-      <Button variant="primary" onClick={handleUseRecommended}>
-        {t("onboarding.settings.useRecommended")}
-      </Button>
+    <div ref={containerRef} className={styles.stepContainer}>
       <Stack gap="md">
         <FilledField
           filled={filled.includes("defaultReservationDuration")}
@@ -152,6 +152,11 @@ export function SettingsStep({
           />
         </FilledField>
       </Stack>
+      {edited && (
+        <Button variant="secondary" onClick={reset}>
+          {t("onboarding.settings.reset")}
+        </Button>
+      )}
     </div>
   );
 }

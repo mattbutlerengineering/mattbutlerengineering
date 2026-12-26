@@ -24,6 +24,7 @@ import {
   isGraphqlUnavailableError,
   MissingGithubTokenError,
 } from "@mbe/gh-client";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { isAgentPr } from "../plugins/acmm/scripts/agent-pr.js";
 import { extractClosedIssue, isBackfillRow } from "./collect-queue-telemetry-from-github.mjs";
 import { readTelemetryRows } from "./queue-telemetry-store.mjs";

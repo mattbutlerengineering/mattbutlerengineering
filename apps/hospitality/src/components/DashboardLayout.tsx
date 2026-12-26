@@ -19,6 +19,7 @@ import {
   HOSPITALITY_DOMAIN_CONTEXT,
   useChatScreenContext,
   useChatSuggestions,
+  useChatWelcome,
   useDescribeChatAction,
 } from "../constants/copilotContext.js";
 import { useChatStorageKey } from "../hooks/useChatStorageKey.js";
@@ -99,6 +100,7 @@ export const ROUTE_LABEL_KEYS = {
   admin: "layout.routes.admin",
   dashboard: "layout.routes.dashboard",
   group: "layout.routes.group",
+  activity: "layout.routes.activity",
   // `/setup` and `/setup/hours` only redirect to the Availability hub (#10032).
   setup: "layout.routes.availability",
   chat: "layout.routes.chat",
@@ -259,6 +261,7 @@ function DashboardLayoutInner() {
     screenContext: chatScreenContext,
   } = useChatScreenContext();
   const chatSuggestions = useChatSuggestions();
+  const chatWelcome = useChatWelcome();
   const setChatHighlight = useSetChatHighlight();
   const describeChatAction = useDescribeChatAction();
   const describeChatDenial = useDescribeChatDenial();
@@ -805,10 +808,7 @@ function DashboardLayoutInner() {
                   resourceIcon={chatResourceIcon}
                   headerIcon={<ResourceChip resource="chat" size={24} />}
                   headerTitle={t("chat.title")}
-                  welcome={{
-                    title: t("chat.welcome.title"),
-                    description: t("chat.welcome.description"),
-                  }}
+                  welcome={chatWelcome}
                   history={chatHistory}
                   agentScope={chatAgentScope}
                   onNavigate={onChatNavigate}

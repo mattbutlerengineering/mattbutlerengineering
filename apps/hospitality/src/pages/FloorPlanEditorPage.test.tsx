@@ -498,6 +498,7 @@ beforeEach(async () => {
   mockUseTableStatuses.mockReturnValue({ statuses: new Map(), isStale: false });
   mockGuestSignalBadges.mockReturnValue(new Map());
   mockSectionsList.mockResolvedValue([]);
+  mockTeamGet.mockResolvedValue({ viewerRole: "manager" });
   const mod = await import("./FloorPlanEditorPage.js");
   FloorPlanEditorPage = mod.FloorPlanEditorPage;
 });
@@ -789,7 +790,7 @@ describe("FloorPlanEditorPage", () => {
             { id: "gone", x: 0, y: 0, width: 50, height: 50 },
           ],
         },
-        tables: [{ ...FLOOR_PLAN.tables![0]!, sectionId: "sec-1" }],
+        tables: [{ ...TABLE_A, sectionId: "sec-1" }],
       });
       mockSectionsList.mockResolvedValue([
         { id: "sec-1", venueId: "venue-1", floorPlanId: "fp-1", name: "Patio", color: "#3366cc" },

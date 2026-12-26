@@ -58,7 +58,7 @@ jobs:
       actions: write # `gh run rerun` in the recovery step below
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -75,7 +75,7 @@ jobs:
       # failed `circuit-check` job used to skip it. Pinned by
       # scripts/__tests__/deploy-services-circuit-gate.test.mjs.
       - name: Check out the circuit-breaker state
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: |
@@ -199,6 +199,39 @@ jobs:
       - name: Wait for CI workflow
         if: steps.circuit.outputs.blocked != 'true'
         uses: lewagon/wait-on-check-action@369769072fe522a3a8a85c03c96af1e5242a1994 # v1.9.1
+        # Bounds the WAIT, which is the whole of this job's work, inside the
+        # job's own 30-minute cap, so the step ends and the job concludes
+        # `failure` instead of the job being killed and concluding `cancelled`.
+        #
+        # Why the conclusion matters (#13812): `summarizeDeploys` in
+        # dev-speed-report.mjs builds `failuresByStep` from `failure` job
+        # conclusions only, and docs/runbooks/deploys-unhealthy.md keys on a
+        # failing step. A `cancelled` run is indistinguishable from an ordinary
+        # superseded one, so a stuck deploy was unreportable. Measured
+        # 2026-12-25: 14 consecutive pushes to `main` went undeployed (oldest
+        # 168.9 min against a 23.2 min `leadP90`) while the report read
+        # `failuresByStep: {}`. (The path is written without its `scripts/`
+        # prefix on purpose: knip-entry-roots.mjs scans this directory for
+        # `scripts/<file>.mjs` and would read a bare path here as a reference
+        # knip can see, making that file's knip.jsonc entry redundant.)
+        #
+        # Why a STEP timeout and not a shorter `checks-discovery-timeout`:
+        # discovery is only the first phase, and once it has succeeded the
+        # action polls for the check to FINISH under no deadline of its own. Of
+        # the 7 `Wait for CI` jobs that ran past 24.5 min since 2026-12-18, 6
+        # had already found `Build` -- job 159899020970 logged
+        # `Checks queued: Build` 413 s in and was killed at 1800.5 s -- so no
+        # discovery deadline can bound them. Job start to step start measured
+        # 4-25 s over the newest 800 runs, so 29 min leaves the job cap room to
+        # never be the deadline that fires. Runner queue time sits before the
+        # job's `started_at` and counts against neither budget.
+        #
+        # What this gives up: of 658 successful waits in those 800 runs, none
+        # since 2026-11-29 exceeded 1166 s, and the four that passed 29 min
+        # (1804-1940 s, 11-20 and 11-28) predate the 30 min job cap and are
+        # already lost to it. Pinned by
+        # scripts/__tests__/deploy-services-wait-timeout.test.mjs.
+        timeout-minutes: 29
         with:
           ref: ${{ github.sha }}
           check-name: "Build"
@@ -210,6 +243,8 @@ jobs:
           # 600s also proved insufficient under whole-account runner-queue
           # congestion (2026-07-05 and 2026-07-09: CI's first job started
           # ~10 min after push, Build appeared ~13 min in), so allow 30 min.
+          # Left at 30 so this change takes nothing away from the discovery
+          # window; the step timeout above is the one deadline that binds.
           checks-discovery-timeout: 1800
 
   blocked:
@@ -243,7 +278,7 @@ jobs:
           token: ${{ secrets.DIGITALOCEAN_TOKEN }}
 
       - name: Check out the repo
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -440,7 +475,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/report-deploy-health

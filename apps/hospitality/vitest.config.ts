@@ -18,7 +18,9 @@ const config = defineVitestConfig({
     "e2e/workflow-coverage.test.ts",
     "e2e/cancelled-message-locator.test.ts",
     "e2e/ui-quality-invite-mock.test.ts",
+    "e2e/ui-quality-feedback-mock.test.ts",
     "e2e/ui-quality-proposal-mock.test.ts",
+    "e2e/ui-quality-public-mock-coverage.test.ts",
     "e2e/launch-demo/**/*.test.ts",
   ],
   // Everything else runs under node with no setup file (#10158). A new `.test.ts` that
@@ -77,7 +79,7 @@ const config = defineVitestConfig({
   extend: {
     resolve: {
       alias: {
-        "@": resolve(__dirname, "./src"),
+        "@": resolve(import.meta.dirname, "./src"),
       },
     },
     css: {

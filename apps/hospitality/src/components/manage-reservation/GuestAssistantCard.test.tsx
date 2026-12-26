@@ -264,7 +264,7 @@ describe("GuestAssistantCard", () => {
     expect(screen.getByRole("button", { name: "Revoke Claude Desktop" })).toBeInTheDocument();
   });
 
-  it("shows an informational message when the reservation has no linked guest profile", async () => {
+  it("renders nothing when the reservation has no linked guest profile", async () => {
     listTokens.mockRejectedValueOnce(
       new ApiClientError({
         type: "urn:mbe:problem:guest-profile-required",
@@ -279,10 +279,24 @@ describe("GuestAssistantCard", () => {
       <GuestAssistantCard token="manage-tok" ianaTimezone="America/New_York" currencyCode="USD" />
     );
 
-    expect(
-      await screen.findByText(enUS.manageReservation.assistant.profileRequired.title)
-    ).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId("guest-assistant-card")).toBeNull());
+    expect(screen.queryByText(enUS.manageReservation.assistant.profileRequired.title)).toBeNull();
     expect(screen.queryByRole("button", { name: "Create connection" })).toBeNull();
+  });
+
+  it("still surfaces other load errors", async () => {
+    listTokens.mockRejectedValueOnce(
+      new ApiClientError({ type: "about:blank", title: "Server", status: 500, detail: "boom" })
+    );
+
+    render(
+      <GuestAssistantCard token="manage-tok" ianaTimezone="America/New_York" currencyCode="USD" />
+    );
+
+    expect(
+      await screen.findByText(enUS.manageReservation.assistant.errors.loadTitle)
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("guest-assistant-card")).toBeInTheDocument();
   });
 
   it("shows limit-reached error on HTTP 409 when minting", async () => {

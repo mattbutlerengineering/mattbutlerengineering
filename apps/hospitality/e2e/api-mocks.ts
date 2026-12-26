@@ -22,7 +22,7 @@ import {
 } from "@mbe/types/schemas";
 import { localDay, onLocalDay } from "./local-day.js";
 import { onScenarioDay, scenarioDay, type ScenarioClock } from "./helpers/scenario-clock.js";
-import { createProblemDetails } from "@mbe/types";
+import { BOOKING_CHANNELS, createProblemDetails } from "@mbe/types";
 
 /** Optional scenario clock override for Node-side fixtures/mocks. */
 export type MockApiOptions = Partial<ScenarioClock>;
@@ -231,6 +231,7 @@ export function buildPublicVenueConfigFixture(): PublicVenueConfig {
     theme: toPublicVenueTheme(venues.data[0].settings?.theme),
     experiences: [],
     timeUpgradesEnabled: false,
+    confirmationEmailEnabled: true,
     deposit: {
       enabled: false,
       depositType: null,
@@ -260,6 +261,7 @@ export function buildDepositEnabledPublicVenueConfigFixture(): PublicVenueConfig
     theme: toPublicVenueTheme(venues.data[0].settings?.theme),
     experiences: [],
     timeUpgradesEnabled: false,
+    confirmationEmailEnabled: true,
     deposit: {
       enabled: true,
       depositType: "flat",
@@ -489,6 +491,19 @@ export async function mockPublicInvite(page: Page, options?: MockApiOptions): Pr
       partySize: 4,
       rsvps: [{ firstName: "Sam", status: "IN" }],
       status: "CONFIRMED",
+    })
+  );
+}
+
+/** Serve an open feedback request for the guest feedback route (`/feedback/:token`); call after `mockApi`. */
+export async function mockPublicFeedback(page: Page, options?: MockApiOptions): Promise<void> {
+  const clock = resolveMockClock(options);
+  await page.route(/\/public\/v1\/feedback\/[^/?]+(\?.*)?$/, (route) =>
+    jsonOk(route, {
+      venueName: "E2E Test Bistro",
+      venueSlug: "e2e-test-bistro",
+      visitDate: clock.day(-1),
+      submitted: false,
     })
   );
 }
@@ -1044,6 +1059,14 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
 
   // Venue Groups
   route("**/api/v1/venues/groups*", (route) => emptyPaginated(route));
+  route(/\/api\/(?:v1\/)?venues\/activity(\?|$)/, (route) =>
+    jsonOk(route, {
+      items: [],
+      nextCursor: null,
+      venues: [],
+      venueGroup: null,
+    })
+  );
   route(/\/api\/v1\/venue-groups\/([^/?]+)\/tonight(\?|$)/, (route) => {
     const match = route
       .request()
@@ -1504,6 +1527,8 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
   route("**/api/v1/guests/export?*", (route) =>
     route.fulfill({ status: 200, contentType: "text/csv", body: "name,email\r\n" })
   );
+  // The Guests page Recovery Desk inbox (#13687): empty by default; recovery-desk.spec mounts its own.
+  route("**/api/v1/recovery-cases?*", (route) => jsonOk(route, []));
   // The Home dashboard's lapsing-guests widget. Empty by default; specs that render the widget
   // mount their own route after mockApi (locale-sweep, visual).
   route("**/api/v1/guests/lapsing?*", (route) => jsonOk(route, []));
@@ -1540,6 +1565,17 @@ export async function mockApi(page: Page, options?: MockApiOptions): Promise<Sse
       anyTimeSearches: 0,
       nights: 4,
       perNight: 0,
+    })
+  );
+  // The Home dashboard's booking-channel card (#13696): a day with no bookings by default.
+  route("**/api/v1/reservations/metrics/daily?*", (route) =>
+    jsonOk(route, {
+      date: clock.day(),
+      venueId: "ven_e2e_001",
+      reservations: { pending: 0, confirmed: 0, cancelled: 0, completed: 0, noShow: 0 },
+      deposits: { held: 0, applied: 0, refunded: 0, forfeited: 0 },
+      events: { byKind: {}, rejectedTransitions: 0 },
+      bySource: Object.fromEntries(BOOKING_CHANNELS.map((channel) => [channel, 0])),
     })
   );
   // The Timeline's Autopilot panel (#9492): no suggestions by default, so it renders nothing.

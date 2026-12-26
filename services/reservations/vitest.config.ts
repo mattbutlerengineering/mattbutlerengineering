@@ -1,6 +1,10 @@
+import { createRequire } from "node:module";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineVitestConfig, partitionPureVitestFiles } from "@mbe/config/vitest/node";
+
+const require = createRequire(import.meta.url);
+const WARNING_GUARD_SETUP_FILE = require.resolve("@mbe/config/vitest/warning-guard");
 
 // The CI integration step names its files explicitly. They share one Postgres
 // instance and time out during setup with the unit suite's six workers.
@@ -50,14 +54,28 @@ const base = defineVitestConfig({
       hookTimeout: 15000,
       env: {
         AUTH_BYPASS_IN_TESTS: "true",
+        MANAGE_TOKEN_SECRET: "test-manage-token-secret",
+        UNSUBSCRIBE_TOKEN_SECRET: "test-unsubscribe-token-secret",
+        STRIPE_SECRET_KEY: "sk_test_placeholder",
+        STRIPE_WEBHOOK_SECRET: "whsec_test_placeholder",
+        PUBLIC_API_BASE_URL: "https://api.test.invalid",
       },
     },
   },
 });
 
-let config = base;
+let config: typeof base;
 
-if (!integrationRun) {
+if (integrationRun) {
+  // These suites run against real Postgres, where `pool_alert` and `slow_query`
+  // telemetry and pg's own deprecation notice depend on machine timing. The
+  // warning guard would fail healthy tests, so it covers the unit run only.
+  // `base.test.setupFiles` already holds the preset's guard entry.
+  config = {
+    ...base,
+    test: { ...base.test, setupFiles: [SETUP_FILE] },
+  };
+} else {
   const { shared: sharedFiles, isolated: isolatedFiles } = partitionPureVitestFiles(ROOT_DIR, [
     "src",
   ]);
@@ -78,7 +96,7 @@ if (!integrationRun) {
       coverage,
       reporters,
       outputFile,
-      setupFiles: [SETUP_FILE],
+      setupFiles: [WARNING_GUARD_SETUP_FILE, SETUP_FILE],
       maxWorkers: 6,
       projects: [
         {
@@ -88,7 +106,7 @@ if (!integrationRun) {
             ...projectBase,
             name: "isolated",
             isolate: true,
-            setupFiles: [SETUP_FILE],
+            setupFiles: [WARNING_GUARD_SETUP_FILE, SETUP_FILE],
             include: isolatedFiles,
           },
         },
@@ -99,6 +117,7 @@ if (!integrationRun) {
             ...projectBase,
             name: "shared",
             isolate: false,
+            setupFiles: [WARNING_GUARD_SETUP_FILE],
             include: sharedFiles,
           },
         },

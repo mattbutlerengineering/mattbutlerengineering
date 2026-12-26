@@ -128,7 +128,7 @@ not a new row in the catalog below and not an edit of the builtin array in
 > routes of marketing, rialto-web and hospitality against a local build,
 > judges them against `docs/ui-quality/rubric.md`, and files what the scripts
 > under `scripts/ui-quality/` plan — issues, backlog seeds and at most three fix
-> PRs, each reviewed and handed to `reviewed-merge.yml` per the fix protocol. Its state lives on the rolling `ui-quality/ledger` branch,
+> PRs, each reviewed and handed to `merge-queue.yml` (`reviewed-merge` job) per the fix protocol. Its state lives on the rolling `ui-quality/ledger` branch,
 > which every fire checks out first (`state.mjs checkout`); every fire, no-op
 > ones included, commits `chore(ui-quality): ledger <date>` there — its
 > liveness signature, dated by that commit — and opens the PR only when none
@@ -152,7 +152,7 @@ not a new row in the catalog below and not an edit of the builtin array in
 >
 > It acts on at most 3 deduped findings a day under the shared
 > [fix protocol](./routines/fix-protocol.md): a finding it can root-cause
-> becomes a reviewed `(mbe-auditor)` PR handed to `reviewed-merge.yml`, and only
+> becomes a reviewed `(mbe-auditor)` PR handed to `merge-queue.yml` (`reviewed-merge` job), and only
 > the rest become `ready`+`audit` issues. Security fixes are the exception:
 > they get `security`+`needs-review` and wait for a human merge.
 
@@ -162,7 +162,7 @@ not a new row in the catalog below and not an edit of the builtin array in
 > PRs a fire, #10001) all read
 > [`routines/fix-protocol.md`](./routines/fix-protocol.md) from their checkout.
 > A finding they can root-cause is fixed in a PR, reviewed by the `reviewer`
-> subagent and handed to `reviewed-merge.yml`. A fire that files an issue also
+> subagent and handed to `merge-queue.yml` (`reviewed-merge` job). A fire that files an issue also
 > fixes it (#11615), unless the cause is out of reach, a human must act, the
 > gates cannot go green, or a pull request limit is reached. Editing the protocol file
 > changes every one of them on the next fire, with no live-trigger update.
@@ -197,6 +197,16 @@ opens with a frontmatter block (`trigger_id`, `cron`, `model`,
 `environment_id`, `cadence`) so it is self-identifying, followed by the
 verbatim prompt in a fenced code block. Fetched and diffed against the live
 trigger via `RemoteTrigger get` on 2026-08-03 (#3582).
+
+Every active routine's `model:` frontmatter uses an unversioned tier alias
+(`sonnet`, `opus`, or `haiku`) rather than a pinned version string so routines
+automatically track the newest release of their tier (enforced by
+`scripts/__tests__/routine-governance.test.mjs`). Local runners
+(`scripts/routines/run.mjs`) pass the same unversioned aliases to
+`claude`/`omp` (and CLI defaults to `codex`/`gemini`); live `claude.ai`
+triggers should be set to the same alias via `update_trigger` (or to the
+latest concrete model ID if the trigger API rejects bare aliases, verified with
+`get_trigger`).
 
 **Why this exists — three incidents:**
 
@@ -276,7 +286,7 @@ scorecard and the next batch is generated automatically.
 `progress-tracker` and `optimize-implement-queue`, but CCR's auto-mode
 classifier blocks self-authored review verdicts and GraphQL-backed queue hooks
 return HTTP 403 there. Hourly `mbe-feature-drain` owns the cloud drain (via
-REST + `reviewed-merge.yml`), while `mbe-evening` focuses on daily metrics and
+REST + `merge-queue.yml` (`reviewed-merge` job)), while `mbe-evening` focuses on daily metrics and
 queue-efficiency optimization in one persist PR. Keep the local
 `/loop 30m /idea-to-prod:implement-queue` as the interactive heavy drain.
 
@@ -388,7 +398,8 @@ queue-efficiency optimization in one persist PR. Keep the local
      `sessionErrors` list on its row, or `testsPass`/`typecheckPass` false) is a
      scored failure row under exit **0**, not a non-run, and is committed like
      any other row. Files a `ready` issue only when the command exits
-     **1** (a genuine run whose pass rate regressed past `--threshold`). This
+     **1** (a genuine run whose pass rate fell below `--threshold 70`; its row is
+     committed too). This
      is the only _scheduled_ eval — the daily optimizer fires eval only on a
      flagged regression, never on every run; on the subscription it consumes
      plan quota, not API dollars.
@@ -419,7 +430,7 @@ queue-efficiency optimization in one persist PR. Keep the local
     stays distinct from the threshold-regression exit **1**, and a non-run
     result is still never appended to `metrics/eval-reports.jsonl`, so it
     can't poison the baseline either way.
-- **Hands passing PRs to `reviewed-merge.yml`** per [`routines/fix-protocol.md`](./routines/fix-protocol.md); never merges in-session. The headline PR is titled `<type>(<scope>): weekly improve <date> — <short description>`
+- **Hands passing PRs to `merge-queue.yml` (`reviewed-merge` job)** per [`routines/fix-protocol.md`](./routines/fix-protocol.md); never merges in-session. The headline PR is titled `<type>(<scope>): weekly improve <date> — <short description>`
   (e.g. `fix(routines): weekly improve 2026-09-19 — dedupe stale worktree reaper`) —
   this signature is what makes the routine's liveness verifiable (#5344; see
   `mbe-weekly-retro` Pass 1). It also appends a dated entry to
@@ -452,7 +463,7 @@ queue-efficiency optimization in one persist PR. Keep the local
 - **Dedup is mandatory** — see the note under the routine catalog. `mbe-auditor`'s
   Friday lens covers the same surface earlier the same day and fixes what it
   can, so doc-rot leaves files an open `(mbe-auditor)` PR touches alone.
-- **Hands passing PRs to `reviewed-merge.yml`** per [`routines/fix-protocol.md`](./routines/fix-protocol.md); never merges in-session. One PR titled `docs: weekly rot sweep <date>`;
+- **Hands passing PRs to `merge-queue.yml` (`reviewed-merge` job)** per [`routines/fix-protocol.md`](./routines/fix-protocol.md); never merges in-session. One PR titled `docs: weekly rot sweep <date>`;
   `ready` issues only for rot it could not safely fix itself.
 - **Liveness is a heartbeat** on #6211, posted on every fire, because a clean week
   opens no PR (#12598).
@@ -553,7 +564,7 @@ queue-efficiency optimization in one persist PR. Keep the local
   record a launch video. It never records anything: the browser recorder needs a local
   dev server. The Owner approves by running `/idea-to-prod:launch-demo` locally, or
   closes the issue to skip. Steps to publish: [`launch-demo.md`](./launch-demo.md).
-- **Hands passing PRs to `reviewed-merge.yml`** per [`routines/fix-protocol.md`](./routines/fix-protocol.md); never merges in-session. Most of its PRs touch `CLAUDE.md` or
+- **Hands passing PRs to `merge-queue.yml` (`reviewed-merge` job)** per [`routines/fix-protocol.md`](./routines/fix-protocol.md); never merges in-session. Most of its PRs touch `CLAUDE.md` or
   `.claude/**`, so they are held with `needs-review` for the Owner.
 
 ## `optimize-implement-queue` (folded into `mbe-evening`)
@@ -624,7 +635,7 @@ new weekday schedule slot** (see Plan budget below).
   [`routines/fix-protocol.md`](./routines/fix-protocol.md). It opens PRs, not
   issues: a draft PR for a larger fix, a revert PR for a `slower` change. Feeds
   #10009 (ADR-036: p90 under 15 minutes).
-- **Merges:** a fix outside the guardrail paths goes through `reviewed-merge.yml`.
+- **Merges:** a fix outside the guardrail paths goes through `merge-queue.yml` (`reviewed-merge` job).
   A fix under `.github/**` or another guardrail path opens with `needs-review`
   for the Owner (Owner, 2026-11-27, #10044). It holds the hand-off while `main`
   is red or a services deploy is undeployed (#9948).
@@ -644,7 +655,7 @@ new weekday schedule slot** (see Plan budget below).
   them in one PR of under about 400 lines titled `… (mbe-hourly-fix)`, one
   commit per fix, per [`routines/fix-protocol.md`](./routines/fix-protocol.md)
   (#10151, batching #10188).
-- **Merges:** every PR goes through `reviewed-merge.yml`. Findings whose fix
+- **Merges:** every PR goes through `merge-queue.yml` (`reviewed-merge` job). Findings whose fix
   needs a guardrail path, a security fix or a product decision become issues.
 - **Guardrails:** at most one of its PRs open at once; never weakens a gate.
 
@@ -668,9 +679,23 @@ new weekday schedule slot** (see Plan budget below).
 > `scripts/routines/mbe-daily-guard.json` (heartbeat signature, `periodDays: 1`).
 
 - **When:** daily 10:30am PT (`CRON_TZ=America/Los_Angeles 30 10 * * *`). Trigger:
-  `trig_014DV4n8BqzFcQj4JaTAStJu`. Model: sonnet (`claude-sonnet-5-5`).
+  `trig_014DV4n8BqzFcQj4JaTAStJu`. Model: sonnet.
 - **What it does:** daily CI/guardrail watch — checks recent workflow/gate health
   and ships at most 1 reviewed fix PR per fire (plus heartbeat on #6211, #12480).
+
+## `mbe-ui-studio`
+
+> **Prompt:** [`routines/mbe-ui-studio.md`](./routines/mbe-ui-studio.md).
+> This section describes intent; the file is the prompt. Manifest:
+> `scripts/routines/mbe-ui-studio.json` (heartbeat signature, `periodDays: 3`).
+
+- **When:** Tue, Wed, Thu, Sat 1:17pm PT (`CRON_TZ=America/Los_Angeles 17 13 * * 2,3,4,6`). Model: opus. Trigger:
+  `trig_01675567apM22H8sAbVyZfB5`.
+- **What it does:** redesigns one `apps/hospitality` screen and opens one PR,
+  `feat(hospitality): redesign <screen> (mbe-ui-studio)`, with before and after
+  screenshots (#13899).
+- **Guardrails:** never merges; every PR carries `needs-review`; it stops while
+  two of its PRs are open.
 
 ## Plan budget (Max 20x)
 
@@ -686,6 +711,8 @@ it does **not** count against the claude.ai plan quota):
 - Every 3 hours: + `mbe-dev-speed` (sonnet) → up to 8 more runs a day; most refresh the ledger and open nothing
 
 `mbe-hourly-fix` (added 2026-11-28, #10151) adds up to 24 sonnet fires a day; a fire whose PR is still open exits after one heartbeat.
+
+`mbe-ui-studio` (added 2026-12-25, #13899) adds four opus fires a week (Tue, Wed, Thu, Sat).
 
 `mbe-feature-drain` (added 2026-10-16) sits on top of that baseline: one hourly
 sonnet trigger (up to 24 fires/day since 2026-11-18, down from 48). A fire with
@@ -756,14 +783,14 @@ GitHub drops and delays `schedule:` runs under load. The 2026-11-17 workflow
 audit measured `*/30` workflows firing 4 to 5 times a day instead of 48, and
 daily jobs starting 5 to 10 hours late. Treat every Actions cron as best-effort.
 
-- **`merge-queue.yml` and `reviewed-merge.yml` already have event triggers**
-  (`pull_request_target` on label changes; `reviewed-merge` also `workflow_run`
-  completion). Their cron (`*/30`, `15,45`) is only a sweep for missed events, so
-  dropped ticks are expected and harmless. No change.
-- **`automation-pr-rescue.yml` is cron-only (`*/30`).** Its job is to catch PRs
-  whose events never fired (the `GITHUB_TOKEN` anti-recursion gap), so an event
-  trigger would defeat it. Left as is: merge-queue, reviewed-merge and the rescue
-  are policy-sensitive and need an Owner decision before any redesign.
+- **`merge-queue.yml` already has event triggers** (`pull_request_target` on
+  label changes and `workflow_run` completion). Its crons (`*/30`, `15,45`) are
+  only sweeps for missed events, so dropped ticks are expected and harmless.
+  No change.
+- **The `rescue` job in `merge-queue.yml`** also runs on `workflow_run` completion
+  for tier labels, while its full pass stays cron-driven (`*/30`) to catch PRs
+  whose events never fired (the `GITHUB_TOKEN` anti-recursion gap). Merging and
+  rescue are policy-sensitive and need an Owner decision before any redesign.
 - **Late daily and weekly jobs** (`chaos-agent`, `nightly-compliance`, `drift-fix`,
   `sentry-heartbeat`, `auto-rollback`) have no event equivalent; a late start does
   not change their result, so they stay on cron. Liveness checks use a 2x-period
@@ -833,10 +860,6 @@ node scripts/routines/export-antigravity.mjs --profile daily
 # Include hourly/3-hourly routines too (watch 5-hour quota):
 node scripts/routines/export-antigravity.mjs --profile all
 ```
-
-- Once the automations are live, remove `paused` for the active routines in
-  `scripts/routine-manifest.mjs` and `scripts/routines/*.json` (reversing
-  `#13088`) so `routine-liveness.yml` tracks them again.
 
 ## Editing a routine
 

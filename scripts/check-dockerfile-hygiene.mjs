@@ -8,7 +8,7 @@
  * Rules:
  *   - from-digest: a `FROM` of a real image (not a reference to an earlier
  *     `AS <alias>` stage in the same file) must pin `@sha256:<64-hex>`. A tag
- *     or branch-like reference (`node:22-alpine`) is mutable upstream.
+ *     or branch-like reference (`node:26-alpine`) is mutable upstream.
  *   - non-root-user: the file's final stage must run as a non-root `USER`
  *     by the time its last `CMD`/`ENTRYPOINT` executes (or, if it declares
  *     neither, by the end of the stage) — a container that falls back to

@@ -26,7 +26,10 @@ function runCli(args) {
   return JSON.parse(stdout);
 }
 const WORKFLOW = readFileSync(resolve(ROOT, ".github/workflows/merge-queue.yml"), "utf8");
-const AUTO_MERGE_WORKFLOW = readFileSync(resolve(ROOT, ".github/workflows/auto-merge.yml"), "utf8");
+const AUTO_MERGE_WORKFLOW = readFileSync(
+  resolve(ROOT, ".github/workflows/merge-queue.yml"),
+  "utf8"
+);
 const SKILL_MD = readFileSync(resolve(ROOT, ".claude/implement-queue.md"), "utf8");
 
 // The three opt-in automation-PR producers (#3966) — each opens a PR from an
@@ -192,11 +195,11 @@ describe("implement-queue profile wiring (#3807, revised #3861; moved to the que
 
   it("keeps tier binding for the UNREVIEWED workflow paths, so the eligibility functions stay load-bearing", () => {
     // The carve-out is reviewed-vs-unreviewed, not "tier no longer matters".
-    // merge-queue.yml and auto-merge.yml run no review gate, so they must
-    // keep gating on tier via this module. If this assertion ever has to be
-    // deleted, the two workflows have lost their only tier gate.
+    // The unreviewed enqueuer jobs in merge-queue.yml run no review gate, so
+    // they must keep gating on tier via this module. If this assertion ever has
+    // to be deleted, those jobs have lost their only tier gate.
     expect(noTierHoldSection).toMatch(/merge-queue\.yml/);
-    expect(noTierHoldSection).toMatch(/auto-merge\.yml/);
+    expect(noTierHoldSection).toMatch(/enqueue-auto-merge/);
     expect(noTierHoldSection).toMatch(/isAutoMergeEligible/);
   });
 
@@ -481,7 +484,7 @@ describe("check-merge CLI subcommand", () => {
 // from tier-classifier.yml.
 // ---------------------------------------------------------------------------
 
-describe("auto-merge.yml wiring (#3857)", () => {
+describe("merge-queue auto-merge enqueuer wiring (#3857/#13628)", () => {
   it("invokes merge-queue-eligibility.mjs in automation mode instead of a bespoke sensitive-path regex", () => {
     expect(AUTO_MERGE_WORKFLOW).toMatch(/node scripts\/merge-queue-eligibility\.mjs check/);
     expect(AUTO_MERGE_WORKFLOW).toMatch(/--mode automation/);
@@ -578,7 +581,7 @@ describe("isTrustedAutomationAuthor", () => {
   });
 });
 
-describe("auto-merge.yml author-check wiring (#3871)", () => {
+describe("merge-queue auto-merge author-check wiring (#3871/#13628)", () => {
   it("invokes the shared check-author subcommand instead of a hand-rolled TRUSTED_AUTHORS loop", () => {
     expect(AUTO_MERGE_WORKFLOW).toMatch(/node scripts\/merge-queue-eligibility\.mjs check-author/);
     expect(AUTO_MERGE_WORKFLOW).not.toMatch(/TRUSTED_AUTHORS=/);
@@ -655,7 +658,7 @@ describe.each(Object.entries(PRODUCER_WORKFLOWS))(
 // ---------------------------------------------------------------------------
 
 describe.each([
-  { name: "auto-merge.yml", source: AUTO_MERGE_WORKFLOW },
+  { name: "merge-queue.yml", source: AUTO_MERGE_WORKFLOW },
   { name: "merge-queue.yml", source: WORKFLOW },
 ])("$name runs base code only (pull_request_target)", ({ source }) => {
   const onBlock = source.slice(source.indexOf("\non:") + 1, source.indexOf("\npermissions:"));

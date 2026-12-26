@@ -36,6 +36,9 @@ describe("parseFrontmatter", () => {
 
 describe("tierFor", () => {
   it("maps opus models to deep and everything else to standard", () => {
+    expect(tierFor("opus")).toBe("deep");
+    expect(tierFor("sonnet")).toBe("standard");
+    expect(tierFor("haiku")).toBe("standard");
     expect(tierFor("claude-opus-5-5")).toBe("deep");
     expect(tierFor("claude-sonnet-5")).toBe("standard");
     expect(tierFor(undefined)).toBe("standard");

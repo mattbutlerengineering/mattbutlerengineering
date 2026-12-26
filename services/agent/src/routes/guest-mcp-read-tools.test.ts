@@ -1,11 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import Fastify, { type FastifyInstance } from "fastify";
 import rateLimit from "@fastify/rate-limit";
-import type {
-  PublicMenuDetail,
-  PublicSection,
-  PublicVenueConfig,
-  VerifiedGuestAgentToken,
+import {
+  GUEST_AGENT_RESERVATIONS_PATH,
+  GUEST_AGENT_TOKEN_SERVICE_HEADER,
+  type PublicMenuDetail,
+  type PublicSection,
+  type PublicVenueConfig,
+  type VerifiedGuestAgentToken,
 } from "@mbe/types";
 import {
   createMemoryVenueKnowledgeRepository,
@@ -26,6 +28,7 @@ const gat = (name: string) => `mbe_gat_${name.padEnd(43, "x")}`;
 const TOKEN_A: VerifiedGuestAgentToken = {
   tokenId: "tok_guest_a",
   venueId: "venue_a",
+  venueSlug: "the-oak-table",
   guestId: "guest_a",
   prefix: "mbe_gat_okxx",
   label: "Assistant A",
@@ -296,8 +299,11 @@ describe("guest MCP read tools (#13692)", () => {
 
   it("registers all 3 read tools with READ_ONLY annotations and strict schemas", async () => {
     const tools = await listTools(app);
-    expect(tools.map((t) => t.name)).toEqual([...GUEST_MCP_READ_TOOL_NAMES]);
-    for (const tool of tools) {
+    const readTools = tools.filter((t) =>
+      (GUEST_MCP_READ_TOOL_NAMES as readonly string[]).includes(t.name)
+    );
+    expect(readTools.map((t) => t.name)).toEqual([...GUEST_MCP_READ_TOOL_NAMES]);
+    for (const tool of readTools) {
       expect(tool.title?.trim()).toBeTruthy();
       expect(tool.description?.trim()).toBeTruthy();
       expect(tool.inputSchema.type).toBe("object");
@@ -557,12 +563,27 @@ describe("guest MCP read tools (#13692)", () => {
     });
   });
 
-  describe("default fail-closed adapters", () => {
-    it("fails closed with error results when internal venue/reservation adapters are unset", async () => {
+  describe("default adapters wired to token.venueSlug and internal reservations API", () => {
+    const savedEnv = {
+      apiBaseUrl: process.env.API_BASE_URL,
+      serviceToken: process.env.INTERNAL_SERVICE_TOKEN,
+    };
+    const originalFetch = globalThis.fetch;
+
+    afterEach(() => {
+      globalThis.fetch = originalFetch;
+      if (savedEnv.apiBaseUrl === undefined) delete process.env.API_BASE_URL;
+      else process.env.API_BASE_URL = savedEnv.apiBaseUrl;
+      if (savedEnv.serviceToken === undefined) delete process.env.INTERNAL_SERVICE_TOKEN;
+      else process.env.INTERNAL_SERVICE_TOKEN = savedEnv.serviceToken;
+    });
+
+    it("fails closed when INTERNAL_SERVICE_TOKEN is unset or token.venueSlug is empty", async () => {
+      delete process.env.INTERNAL_SERVICE_TOKEN;
       const defaultApp = Fastify({ logger: false });
       await defaultApp.register(rateLimit, { global: false });
       await defaultApp.register(guestMcpRoutes, {
-        verifyToken: async () => ({ ok: true, token: TOKEN_A }),
+        verifyToken: async () => ({ ok: true, token: { ...TOKEN_A, venueSlug: "" } }),
         readDeps: { knowledgeRepository: knowledgeRepo },
       });
       try {
@@ -577,6 +598,71 @@ describe("guest MCP read tools (#13692)", () => {
 
         const resv = await callTool(defaultApp, "list_my_reservations", {});
         expect(resv.isError).toBe(true);
+      } finally {
+        await defaultApp.close();
+      }
+    });
+
+    it("uses token.venueSlug for public venue reads and x-internal-service-token for list_my_reservations", async () => {
+      process.env.API_BASE_URL = "http://reservations.internal";
+      process.env.INTERNAL_SERVICE_TOKEN = "test-internal-secret";
+      const fetchSpy = vi.fn<typeof fetch>(async (url) => {
+        const href = String(url);
+        if (href.includes(GUEST_AGENT_RESERVATIONS_PATH)) {
+          return new Response(
+            JSON.stringify({
+              data: [
+                {
+                  id: "res_wire_1",
+                  venueId: "venue_a",
+                  guestId: "guest_a",
+                  date: "2026-06-20",
+                  startTime: "2026-06-20T23:00:00.000Z",
+                  endTime: "2026-06-21T00:30:00.000Z",
+                  partySize: 2,
+                  status: "CONFIRMED",
+                },
+              ],
+            }),
+            { status: 200, headers: { "content-type": "application/json" } }
+          );
+        }
+        if (href.includes("/menus")) {
+          return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ data: VENUE_CONFIG }), { status: 200 });
+      });
+      globalThis.fetch = fetchSpy;
+
+      const defaultApp = Fastify({ logger: false });
+      await defaultApp.register(rateLimit, { global: false });
+      await defaultApp.register(guestMcpRoutes, {
+        verifyToken: async () => ({ ok: true, token: TOKEN_A }),
+        readDeps: { knowledgeRepository: knowledgeRepo },
+      });
+      try {
+        const info = await callTool(defaultApp, "get_venue_info", {});
+        expect(info.isError).toBeFalsy();
+        expect(fetchSpy).toHaveBeenCalledWith(
+          "http://reservations.internal/public/v1/venues/the-oak-table",
+          expect.objectContaining({ method: "GET" })
+        );
+
+        const resv = await callTool(defaultApp, "list_my_reservations", {
+          scope: "upcoming",
+          limit: 5,
+        });
+        expect(resv.isError).toBeFalsy();
+        expect(fetchSpy).toHaveBeenCalledWith(
+          `http://reservations.internal${GUEST_AGENT_RESERVATIONS_PATH}?scope=upcoming&limit=5`,
+          expect.objectContaining({
+            method: "GET",
+            headers: expect.objectContaining({
+              authorization: `Bearer ${gat("ok")}`,
+              [GUEST_AGENT_TOKEN_SERVICE_HEADER]: "test-internal-secret",
+            }),
+          })
+        );
       } finally {
         await defaultApp.close();
       }

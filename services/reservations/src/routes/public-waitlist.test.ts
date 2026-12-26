@@ -248,6 +248,35 @@ describe("POST /public/v1/venues/:slug/waitlist", () => {
     expect(waitlistService.create).not.toHaveBeenCalled();
   });
 
+  it("forwards optional guestEmail to waitlistService.create", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/public/v1/venues/the-oak-table/waitlist",
+      payload: { ...validPayload, guestEmail: "alice@example.com" },
+    });
+
+    expect(res.statusCode).toBe(201);
+    expect(waitlistService.create).toHaveBeenCalledWith(
+      expect.objectContaining({ guestEmail: "alice@example.com" })
+    );
+  });
+
+  it("returns 400 when guestEmail is invalid or empty string", async () => {
+    const invalid = await app.inject({
+      method: "POST",
+      url: "/public/v1/venues/the-oak-table/waitlist",
+      payload: { ...validPayload, guestEmail: "not-an-email" },
+    });
+    expect(invalid.statusCode).toBe(400);
+
+    const empty = await app.inject({
+      method: "POST",
+      url: "/public/v1/venues/the-oak-table/waitlist",
+      payload: { ...validPayload, guestEmail: "" },
+    });
+    expect(empty.statusCode).toBe(400);
+  });
+
   it("contract: live response validates against the shared WaitlistJoinResult Zod schema", async () => {
     const res = await app.inject({
       method: "POST",
@@ -293,7 +322,34 @@ describe("GET /public/v1/venues/:slug/waitlist/status", () => {
 
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.payload) as { data: Record<string, unknown> };
-    expect(body.data).toEqual({ position: 4, estimatedWaitMinutes: 12, status: "waiting" });
+    expect(body.data).toEqual({
+      position: 4,
+      estimatedWaitMinutes: 12,
+      status: "waiting",
+      expiresAt: null,
+    });
+  });
+
+  it("returns expiresAt when notified and never leaks guest PII", async () => {
+    vi.mocked(waitlistService.getById).mockResolvedValue({
+      ...mockEntry,
+      guestEmail: "alice@example.com",
+      status: "notified",
+      expiresAt: new Date("2026-05-25T10:15:00.000Z"),
+    } as never);
+
+    const res = await app.inject({ method: "GET", url: urlFor(goodToken()) });
+
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.payload) as { data: Record<string, unknown> };
+    expect(body.data).toEqual({
+      position: 4,
+      estimatedWaitMinutes: 12,
+      status: "notified",
+      expiresAt: "2026-05-25T10:15:00.000Z",
+    });
+    expect(res.payload).not.toContain("alice@example.com");
+    expect(res.payload).not.toContain("5551234567");
   });
 
   it("returns a null estimate when the live estimator has none, even if one is stored", async () => {
@@ -306,7 +362,12 @@ describe("GET /public/v1/venues/:slug/waitlist/status", () => {
 
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.payload) as { data: Record<string, unknown> };
-    expect(body.data).toEqual({ position: 4, estimatedWaitMinutes: null, status: "waiting" });
+    expect(body.data).toEqual({
+      position: 4,
+      estimatedWaitMinutes: null,
+      status: "waiting",
+      expiresAt: null,
+    });
   });
 
   it("rejects a bare entry id used as a token", async () => {

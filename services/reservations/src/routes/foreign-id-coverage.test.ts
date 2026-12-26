@@ -197,6 +197,7 @@ const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
   "POST /api/v1/venues/:id/availability/check body.tableId": { none: "filter only" },
 
   // Venue groups: a group sits above venues, and placing a venue in one is admin-only.
+  "GET /api/venues/activity query.venueGroupId": { none: "filter only" },
   "GET /api/v1/venues query.venueGroupId": { none: "filter only" },
   "POST /api/v1/venues body.venueGroupId": {
     guard: "venues.ts POST: admin-only when venueGroupId is set",
@@ -238,6 +239,48 @@ const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
   "POST /public/v1/venues/:slug/holds body.sectionId": {
     guard: "public-holds.ts: isPublicSelectableSection(venueId, sectionId) → 404",
     provenBy: "routes/public-sections.test.ts",
+  },
+
+  // Internal guest-agent MCP routes (#13693).
+  "POST /api/v1/internal/guest-agent/holds body.tableId": {
+    guard: "holdService: isTableInVenue scopes tableId to the token's venueId",
+    provenBy: "routes/internal-guest-agent.test.ts",
+  },
+  "POST /api/v1/internal/guest-agent/holds body.combinationId": {
+    guard: "holdService: resolveActiveCombination scopes combinationId to the token's venueId",
+    provenBy: "routes/internal-guest-agent.test.ts",
+  },
+  "POST /api/v1/internal/guest-agent/holds body.sectionId": {
+    guard: "holdService: sectionId narrows availability strictly inside the token's venueId",
+    provenBy: "routes/internal-guest-agent.test.ts",
+  },
+  "POST /api/v1/internal/guest-agent/holds body.experienceId": {
+    guard: "holdService: experienceId matches only offers calculated for the token's venueId",
+    provenBy: "routes/internal-guest-agent.test.ts",
+  },
+  "POST /api/v1/internal/guest-agent/holds/confirm body.holdId": {
+    guard: "internal-guest-agent.ts findGuestHold: hold.venueId !== venueId → 404 HOLD_NOT_FOUND",
+    provenBy: "routes/internal-guest-agent.test.ts",
+  },
+  "POST /api/v1/internal/guest-agent/holds/confirm body.sessionId": {
+    guard: "internal-guest-agent.ts findGuestHold: session mismatch → 403 HOLD_SESSION_MISMATCH",
+    provenBy: "routes/internal-guest-agent.test.ts",
+  },
+  "POST /api/v1/internal/guest-agent/reservations/:id/preview body.holdId": {
+    guard: "internal-guest-agent.ts findGuestHold: hold.venueId !== venueId → 404 HOLD_NOT_FOUND",
+    provenBy: "routes/internal-guest-agent.test.ts",
+  },
+  "POST /api/v1/internal/guest-agent/reservations/:id/preview body.sessionId": {
+    guard: "internal-guest-agent.ts findGuestHold: hold.sessionId !== sessionId → 403",
+    provenBy: "routes/internal-guest-agent.test.ts",
+  },
+  "POST /api/v1/internal/guest-agent/reservations/:id/modify-or-cancel body.holdId": {
+    guard: "internal-guest-agent.ts findGuestHold, then moveReservationToHold: foreign hold → 404",
+    provenBy: "routes/internal-guest-agent.test.ts",
+  },
+  "POST /api/v1/internal/guest-agent/reservations/:id/modify-or-cancel body.sessionId": {
+    guard: "modifyByGuest: moveReservationToHold checks hold.sessionId === sessionId",
+    provenBy: "routes/internal-guest-agent.test.ts",
   },
 
   // Recovery cases (#13685).
@@ -320,7 +363,7 @@ function entityIdFields(spec: OpenApiSpec) {
   return [...new Set(found)].sort();
 }
 
-const EXPECTED_FIELD_COUNT = 52;
+const EXPECTED_FIELD_COUNT = 63;
 
 describe("entityIdFields", () => {
   const spec = {

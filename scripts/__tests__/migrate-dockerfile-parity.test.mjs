@@ -66,8 +66,14 @@ describe("infrastructure/migrate Prisma 7 parity (#13103)", () => {
     expect(services.length).toBeGreaterThanOrEqual(3);
     for (const service of services) {
       const pkg = JSON.parse(readRepoFile(`services/${service}/package.json`));
-      const declared = pkg.devDependencies?.prisma;
-      expect(declared, `services/${service}/package.json devDependencies.prisma`).toBeDefined();
+      const own = pkg.devDependencies?.prisma;
+      expect(own, `services/${service}/package.json devDependencies.prisma`).toBeDefined();
+      // `catalog:` defers to the single pin in pnpm-workspace.yaml.
+      const declared =
+        own === "catalog:"
+          ? readRepoFile("pnpm-workspace.yaml").match(/^ {2}prisma: "([^"]+)"$/m)?.[1]
+          : own;
+      expect(declared, "pnpm-workspace.yaml catalog entry for prisma").toBeDefined();
       const base = declared.replace(/^[\^~]/, "");
       expect(base, `services/${service} prisma pin should match lockfile`).toBe(lockfileVersion);
     }

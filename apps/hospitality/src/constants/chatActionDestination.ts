@@ -93,6 +93,9 @@ const DESTINATIONS: Readonly<Record<string, Destination>> = {
   update_guest: guests,
   add_guest_note: guests,
   send_win_back: guests,
+  // No Recovery Desk page exists yet (Durable Lifecycle & Recovery Desk [8/8], #13687);
+  // the guest-facing follow-up lands on Guests in the meantime, like send_win_back.
+  send_recovery_reply: guests,
   add_to_waitlist: waitlist,
   notify_waitlist_party: waitlist,
   seat_waitlist_party: waitlist,

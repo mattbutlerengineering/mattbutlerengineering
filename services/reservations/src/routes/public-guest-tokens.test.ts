@@ -40,6 +40,7 @@ vi.mock("../services/resolve-venue.js", () => ({
 import { jwtVerify } from "jose";
 import { reservationService } from "../services/reservation.js";
 import { resolveVenueId } from "../services/resolve-venue.js";
+import { venueService } from "../services/venue.js";
 
 const INTERNAL_SECRET = "test-internal-service-secret";
 const RAW_GUEST_TOKEN = "mbe_gat_supersecretplaintextvalue1234567890abcd";
@@ -122,6 +123,8 @@ function createFakeGuestAgentTokenService() {
 describe("public guest-token management API & internal verifier", () => {
   let app: FastifyInstance;
   let guestTokens: ReturnType<typeof createFakeGuestAgentTokenService>;
+  const getGuest = vi.fn();
+  const linkedGuest = { id: "guest_1", venueId: "venue_1", email: "jane@example.com" };
   let logChunks: string[];
   const savedEnv = {
     authority: process.env.AUTH_AUTHORITY,
@@ -145,7 +148,10 @@ describe("public guest-token management API & internal verifier", () => {
       logger: { level: "info", stream: logStream },
       notificationPort: stubNotifications(),
       jobs: stubJobs(),
-      services: { guestAgentTokenService: guestTokens as never },
+      services: {
+        guestAgentTokenService: guestTokens as never,
+        guestService: { getById: getGuest } as never,
+      },
     });
     await app.ready();
   });
@@ -159,10 +165,15 @@ describe("public guest-token management API & internal verifier", () => {
     vi.mocked(resolveVenueId).mockReset();
     vi.mocked(reservationService.getById).mockReset();
     logChunks.length = 0;
+    getGuest.mockReset().mockResolvedValue(linkedGuest);
     process.env.INTERNAL_SERVICE_TOKEN = INTERNAL_SECRET;
     vi.mocked(jwtVerify).mockRejectedValue(new Error("Invalid token"));
     vi.mocked(resolveVenueId).mockResolvedValue("venue_1");
     vi.mocked(reservationService.getById).mockResolvedValue(baseReservation as never);
+    vi.mocked(venueService.getById).mockResolvedValue({
+      id: "venue_1",
+      slug: "the-oak-table",
+    } as never);
   });
 
   afterAll(async () => {
@@ -176,6 +187,59 @@ describe("public guest-token management API & internal verifier", () => {
   });
 
   const validToken = () => generateManageToken("res_1", "jane@example.com");
+
+  describe("the manage token email must be the linked guest record's own", () => {
+    const base = () => `/public/manage/${validToken()}/agent-tokens`;
+    const routes = [
+      {
+        name: "mint",
+        request: () => ({
+          method: "POST" as const,
+          url: base(),
+          payload: {
+            label: "My Dining Assistant",
+            maxPartySize: 4,
+            maxDepositCents: 10_000,
+            shareDietary: true,
+            allowCancel: false,
+          },
+        }),
+      },
+      { name: "list", request: () => ({ method: "GET" as const, url: base() }) },
+      {
+        name: "revoke",
+        request: () => ({ method: "DELETE" as const, url: `${base()}/gat_1` }),
+      },
+    ];
+
+    describe.each(routes)("$name", ({ request }) => {
+      it.each([
+        ["another email", { ...linkedGuest, email: "other@example.com" }],
+        ["no email", { ...linkedGuest, email: null }],
+        ["another venue", { ...linkedGuest, venueId: "venue_2" }],
+        ["no record", null],
+      ])("refuses when the linked record has %s", async (_label, record) => {
+        getGuest.mockResolvedValue(record);
+
+        const response = await app.inject(request());
+
+        expect(response.statusCode).toBe(403);
+        expect(getGuest).toHaveBeenCalledWith("guest_1");
+        expect(guestTokens.mint).not.toHaveBeenCalled();
+        expect(guestTokens.list).not.toHaveBeenCalled();
+        expect(guestTokens.revoke).not.toHaveBeenCalled();
+      });
+    });
+
+    it("ignores letter case", async () => {
+      getGuest.mockResolvedValue({ ...linkedGuest, email: "Jane@Example.com" });
+      guestTokens.list.mockResolvedValue([]);
+
+      const response = await app.inject({ method: "GET", url: base() });
+
+      expect(response.statusCode).toBe(200);
+    });
+  });
 
   describe("POST /public/manage/:token/agent-tokens", () => {
     const mintBody = {
@@ -405,7 +469,7 @@ describe("public guest-token management API & internal verifier", () => {
         headers,
       });
 
-    it("validates a live guest token into { tokenId, venueId, guestId, prefix, label, scopes }", async () => {
+    it("validates a live guest token into { tokenId, venueId, venueSlug, guestId, prefix, label, scopes }", async () => {
       guestTokens.verify.mockResolvedValueOnce({ ok: true, token: baseToken });
 
       const res = await verify(
@@ -426,6 +490,7 @@ describe("public guest-token management API & internal verifier", () => {
         data: {
           tokenId: "gat_1",
           venueId: "venue_1",
+          venueSlug: "the-oak-table",
           guestId: "guest_1",
           prefix: "mbe_gat_supe",
           label: "My Dining Assistant",
@@ -440,6 +505,35 @@ describe("public guest-token management API & internal verifier", () => {
       expect(jwtVerify).not.toHaveBeenCalled();
       expect(res.body).not.toContain(RAW_GUEST_TOKEN);
       expect(logChunks.join("")).not.toContain(RAW_GUEST_TOKEN);
+    });
+
+    it("rate limits each guest token separately, not the agent service's IP", async () => {
+      guestTokens.verify.mockResolvedValue({ ok: true, token: baseToken });
+      const busyToken = `${RAW_GUEST_TOKEN}busy`;
+      const as = (token: string) => ({
+        "x-internal-service-token": INTERNAL_SECRET,
+        authorization: `Bearer ${token}`,
+      });
+      for (let i = 0; i < 60; i += 1) await verify(as(busyToken), "10.0.5.1");
+
+      const busy = await verify(as(busyToken), "10.0.5.1");
+      const other = await verify(as(`${RAW_GUEST_TOKEN}other`), "10.0.5.1");
+
+      expect(busy.statusCode).toBe(429);
+      expect(other.statusCode).toBe(200);
+    });
+
+    it("keeps callers without the service secret in one IP bucket across rotating tokens", async () => {
+      const untrusted = (token: string) => ({
+        "x-internal-service-token": "wrong-secret",
+        authorization: `Bearer ${token}`,
+      });
+
+      const first = await verify(untrusted(RAW_GUEST_TOKEN), "10.0.5.2");
+      const second = await verify(untrusted(`${RAW_GUEST_TOKEN}x`), "10.0.5.2");
+
+      expect(first.headers["x-ratelimit-remaining"]).toBe("59");
+      expect(second.headers["x-ratelimit-remaining"]).toBe("58");
     });
 
     it("fails closed with 503 when INTERNAL_SERVICE_TOKEN is unset", async () => {

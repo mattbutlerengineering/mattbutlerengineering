@@ -6,6 +6,11 @@
  * Run: pnpm check:boundaries
  */
 
+const { resolutionFingerprint } = require("./scripts/lib/depcruise-cache-key.cjs");
+
+/** Every workspace root `check:boundaries` scans (tests/ is test code throughout, see TEST_PATHS). */
+const ALL_SOURCE = "^(apps|services|packages|tools|infrastructure|plugins|scripts)/";
+
 /** Source files allowed to depend on devDependencies / other test code. */
 const TEST_PATHS = [
   "\\.test\\.[cm]?[jt]sx?$",
@@ -81,7 +86,7 @@ module.exports = {
       comment:
         "Runtime code must not import test code (src/test/, __tests__, e2e). Data the product needs at runtime belongs in src/data/ or a package.",
       from: {
-        path: "^(apps|services|packages|tools)/",
+        path: ALL_SOURCE,
         pathNot: [
           ...TEST_PATHS,
           "(^|/)prisma/seed\\.ts$",
@@ -207,6 +212,17 @@ module.exports = {
       to: { dependencyTypes: ["deprecated"] },
     },
     {
+      name: "no-deprecated-core",
+      severity: "error",
+      comment:
+        "Import of a deprecated node core module. async_hooks is left out: it hosts the stable AsyncLocalStorage.",
+      from: {},
+      to: {
+        dependencyTypes: ["core"],
+        path: "^(node:)?(punycode|domain|constants|sys|_linklist|_stream_wrap)$",
+      },
+    },
+    {
       name: "not-to-unresolvable",
       severity: "error",
       comment: "Import that cannot be resolved — a typo, missing install or deleted file.",
@@ -218,7 +234,7 @@ module.exports = {
       severity: "error",
       comment:
         "Production source may not import devDependencies — breaks at deploy time when devDeps are pruned.",
-      from: { path: "^(apps|services|packages|tools)/", pathNot: TEST_PATHS },
+      from: { path: ALL_SOURCE, pathNot: TEST_PATHS },
       to: {
         dependencyTypes: ["npm-dev"],
         dependencyTypesNot: ["type-only"],
@@ -243,6 +259,9 @@ module.exports = {
           "(^|/)infrastructure/pulumi/github\\.ts$",
           // Compile-time contracts checked by `pnpm typecheck`, never imported.
           "(^|/)[^/]+\\.typecheck\\.[cm]?[jt]sx?$",
+          // Fixtures may be loaded by URL (`new URL("./x.fixture.ts", import.meta.url)`),
+          // which the import graph cannot see. knip still reports an unreferenced one.
+          "(^|/)[^/]+\\.fixture\\.[cm]?[jt]sx?$",
           ...TEST_PATHS,
         ],
       },
@@ -269,10 +288,17 @@ module.exports = {
     combinedDependencies: true,
     enhancedResolveOptions: {
       exportsFields: ["exports"],
-      conditionNames: ["types", "import", "require", "default"],
+      // "mbe-source" leads so depcruise resolves workspace packages like
+      // @mattbutlerengineering/rialto to tracked source files without a prior `pnpm build`.
+      conditionNames: ["mbe-source", "types", "import", "require", "default"],
       mainFields: ["module", "main", "types"],
     },
-    cache: { folder: "node_modules/.cache/dependency-cruiser" },
+    // Namespaced by a fingerprint of the lockfile and built workspace dist/
+    // folders: the cache only tracks cruised files, so a pre-build result
+    // would otherwise be replayed after the build.
+    cache: {
+      folder: `node_modules/.cache/dependency-cruiser/${resolutionFingerprint(__dirname)}`,
+    },
     reporterOptions: {
       text: { highlightFocused: true },
     },

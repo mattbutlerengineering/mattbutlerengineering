@@ -37,8 +37,13 @@
   transition: grid-template-rows var(--rialto-duration-slow) var(--rialto-ease-smooth);
 }
 
+/* overflow: clip (not hidden) avoids making the expanding Card a programmatic
+   scroll container whose scrollTop clamps downward mid-transition (#13861);
+   min-block-size: 0 lets the 0fr grid track still collapse to zero height. */
 .editPanel > * {
-  overflow: hidden;
+  overflow: clip;
+  min-block-size: 0;
+  min-inline-size: 0;
 }
 
 .editPanelOpen {

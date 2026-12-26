@@ -9,9 +9,11 @@ import { calculateDepositAmount, shouldUseSetupIntent } from "../services/deposi
 import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
 import { StripeOperationError } from "../services/stripe.js";
 import { createHoldDepositVoider } from "../services/hold-deposit.js";
+import { isProfileEmail } from "../services/guest-profile-email.js";
 import { PAYMENT_HOLD_MINUTES } from "../services/hold-expiry.js";
 import type { Deposit } from "../generated/prisma/index.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
+import { checkoutDetails, readCheckoutGuest, sendInvalidGuestLink } from "./checkout-guest.js";
 
 interface CreatePublicPaymentIntentBody {
   reservationId?: string;
@@ -70,7 +72,8 @@ function ownsReservation(request: FastifyRequest, originSessionId: string | null
  * 5. Returns the client_secret for Stripe.js to confirm on the frontend.
  */
 export const publicDepositRoutes: FastifyPluginAsync = async (fastify) => {
-  const { depositService, reservationService, venueService, tableService } = fastify.services;
+  const { depositService, reservationService, venueService, tableService, guestService } =
+    fastify.services;
 
   fastify.post<{
     Params: { slug: string };
@@ -123,7 +126,7 @@ export const publicDepositRoutes: FastifyPluginAsync = async (fastify) => {
         return createHoldDeposit(fastify, request, reply, {
           policy,
           holdId,
-          guest: { email: guestEmail, name: guestName, phone: guestPhone },
+          typed: { email: guestEmail, name: guestName, phone: guestPhone },
         });
       }
 
@@ -194,13 +197,20 @@ export const publicDepositRoutes: FastifyPluginAsync = async (fastify) => {
       const currency = policy.currencyCode.toLowerCase();
 
       const useSetupIntent = shouldUseSetupIntent(reservation.startTime);
+      // The linked profile's saved customer is reused or linked only for its own email.
+      const profile =
+        useSetupIntent && reservation.guestId
+          ? await guestService.getById(reservation.guestId)
+          : null;
+      const ownsProfile =
+        profile?.venueId === policy.id && isProfileEmail(profile.email, reservation.guestEmail);
       const opened = await openIntent(fastify, request, reply, {
         venueId: policy.id,
         keyBase: reservationId,
         amountCents: depositAmountCents,
         currency,
         reservationId,
-        guestId: reservation.guestId,
+        guestId: ownsProfile ? reservation.guestId : null,
         guestEmail,
         guestName,
         guestPhone,
@@ -474,11 +484,11 @@ async function createHoldDeposit(
       depositAmountCents: number | null;
     };
     holdId: string;
-    guest: { email?: string; name?: string; phone?: string };
+    typed: { email?: string; name?: string; phone?: string };
   }
 ) {
   const { depositService, holdService } = fastify.services;
-  const { policy, holdId, guest } = input;
+  const { policy, holdId, typed } = input;
 
   // Missing, expired and another venue's hold answer the same, so a hold id reveals nothing.
   const hold = await holdService.getById(holdId);
@@ -499,15 +509,22 @@ async function createHoldDeposit(
       );
   }
 
-  // The same verdict hold-confirm acts on, from the contact the guest has typed: a deposits-off
+  // The same identity and details hold-confirm books (#13902), see `checkoutDetails`.
+  const checkout = await readCheckoutGuest(request, { venueId: policy.id, holdId });
+  if (checkout.invalid) return sendInvalidGuestLink(reply);
+  const record = checkout.guest;
+  const guest = checkoutDetails(record, typed);
+
+  // The same verdict hold-confirm acts on: a deposits-off
   // venue still takes a deposit from a risky guest (#11764, #10479) or when the hold carries a
   // snapshotted seat-selection upgrade fee (#12876). "Any table" holds always carry null (free).
   const baseRequired =
     policy.depositAmountCents !== null &&
-    (await rebookRequiresDeposit(policy.id, {
-      guestEmail: guest.email ?? null,
-      guestPhone: guest.phone ?? null,
-    }));
+    (await rebookRequiresDeposit(
+      policy.id,
+      { guestEmail: guest.email ?? null, guestPhone: guest.phone ?? null },
+      record
+    ));
   const upgradeFeeCents = Math.max(0, hold.upgradeFeeCents ?? 0);
   if (!baseRequired && upgradeFeeCents <= 0) {
     return reply
@@ -550,6 +567,8 @@ async function createHoldDeposit(
     amountCents,
     currency,
     holdId,
+    // The guest's saved Stripe customer is reused or linked only for their own contact.
+    guestId: guest.fromRecord ? record?.id : undefined,
     guestEmail: guest.email,
     guestName: guest.name,
     guestPhone: guest.phone,

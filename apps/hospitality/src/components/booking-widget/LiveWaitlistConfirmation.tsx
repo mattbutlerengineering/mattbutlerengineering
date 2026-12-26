@@ -4,7 +4,7 @@ import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import { WaitlistConfirmationView } from "./WaitlistConfirmationView.js";
 
 /** How often the guest's own place in line is re-read from the server. */
-export const WAITLIST_ESTIMATE_POLL_MS = 30_000;
+export const WAITLIST_ESTIMATE_POLL_MS = 10_000;
 
 export interface LiveWaitlistConfirmationProps {
   api: BookingWidgetApiClient;

@@ -12,6 +12,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { classifyEvalsReading } from "./evals-freshness.js";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { resolveDataFile } from "../../../scripts/metrics-store.mjs";
 
 /**

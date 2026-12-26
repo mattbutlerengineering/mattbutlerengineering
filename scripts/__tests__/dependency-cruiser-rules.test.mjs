@@ -6,6 +6,7 @@
 
 import { describe, it, expect } from "vitest";
 
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import depCruiserConfig from "../../.dependency-cruiser.cjs";
 
 const asList = (v) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
@@ -289,4 +290,37 @@ describe("hygiene rules", () => {
   ])("defines %s at error severity", (name) => {
     expect(rule(name).severity).toBe("error");
   });
+});
+
+describe("not-to-dev-dep / not-to-test scope", () => {
+  // Measured zero hits when widened, so every workspace root is held to them.
+  it.each([
+    "infrastructure/worker/src/index.ts",
+    "infrastructure/pulumi/index.ts",
+    "plugins/acmm/scripts/audit.js",
+    "scripts/regen.mjs",
+  ])("covers %s", (from) => {
+    expect(sideMatches(rule("not-to-dev-dep").from, from)).toBe(true);
+    expect(sideMatches(rule("not-to-test").from, from)).toBe(true);
+  });
+  it("still exempts test files", () => {
+    expect(sideMatches(rule("not-to-dev-dep").from, "infrastructure/worker/src/a.test.ts")).toBe(
+      false
+    );
+  });
+});
+
+describe("no-deprecated-core", () => {
+  const to = () => rule("no-deprecated-core").to;
+  it.each(["punycode", "node:punycode", "domain", "sys", "constants"])("flags %s", (mod) => {
+    expect(to().dependencyTypes).toEqual(["core"]);
+    expect(sideMatches(to(), mod)).toBe(true);
+  });
+  it.each(["async_hooks", "node:async_hooks", "fs", "node:path", "node:constants-ish"])(
+    "allows %s",
+    (mod) => {
+      // async_hooks hosts AsyncLocalStorage (stable), used by the reservations service.
+      expect(sideMatches(to(), mod)).toBe(false);
+    }
+  );
 });

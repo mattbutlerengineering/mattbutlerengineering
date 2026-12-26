@@ -1,4 +1,9 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig, mergeConfig } from "vitest/config";
+
+export const WARNING_GUARD_SETUP_FILE = fileURLToPath(
+  new URL("./warning-guard.js", import.meta.url)
+);
 
 const DEFAULT_REPORTER = ["text", "json", "html"];
 
@@ -30,6 +35,7 @@ export function buildVitestPreset(options, presetConfig = {}) {
     globals: options.globals ?? true,
     environment: options.environment ?? "node",
     testTimeout: 15000,
+    setupFiles: [WARNING_GUARD_SETUP_FILE],
     ...(options.include ? { include: options.include } : {}),
     reporters: ["default", "junit"],
     outputFile: { junit: "test-results/junit.xml" },

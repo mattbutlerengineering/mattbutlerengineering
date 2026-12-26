@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { EmptyState, Text } from "@mattbutlerengineering/rialto";
 import type { PublicMenuDetail } from "@mbe/types";
@@ -8,10 +9,14 @@ import styles from "./PublicMenu.module.css";
 /** Guest-facing menu: title, sections in order, items with description and price. */
 export function PublicMenuDocument({
   venueName,
+  venueSlug,
   menu,
+  conciergeEnabled = false,
 }: {
   venueName: string;
+  venueSlug?: string;
   menu: PublicMenuDetail;
+  conciergeEnabled?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const sections = [...menu.sections]
@@ -19,7 +24,7 @@ export function PublicMenuDocument({
     .sort((a, b) => a.displayOrder - b.displayOrder);
 
   return (
-    <main className={styles.page}>
+    <main className={`${styles.page} ${conciergeEnabled ? styles.withConciergeClearance : ""}`}>
       <header className={styles.header}>
         <PageHeader
           title={menu.name}
@@ -31,6 +36,13 @@ export function PublicMenuDocument({
               {menu.description ? (
                 <Text variant="body" color="secondary">
                   {menu.description}
+                </Text>
+              ) : null}
+              {venueSlug ? (
+                <Text variant="body">
+                  <Link className={styles.bookLink} to={`/book/${venueSlug}`} viewTransition>
+                    {t("publicMenu.bookTable")}
+                  </Link>
                 </Text>
               ) : null}
             </>

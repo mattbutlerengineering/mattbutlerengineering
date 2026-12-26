@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const api = vi.hoisted(() => ({ getEndOfServiceSummary: vi.fn() }));
+const recoveryApi = vi.hoisted(() => ({ list: vi.fn() }));
 const timeUpgradesApi = vi.hoisted(() => ({
   getReport: vi.fn().mockResolvedValue({
     venueId: "v1",
@@ -28,7 +29,11 @@ const timeUpgradesApi = vi.hoisted(() => ({
 }));
 
 vi.mock("../hooks/useApiClient.js", () => ({
-  useApiClient: vi.fn(() => ({ reservations: api, timeUpgrades: timeUpgradesApi })),
+  useApiClient: vi.fn(() => ({
+    reservations: api,
+    timeUpgrades: timeUpgradesApi,
+    recoveryCases: recoveryApi,
+  })),
 }));
 vi.mock("../contexts/VenueContext.js", () => ({
   useVenue: vi.fn(() => ({
@@ -51,6 +56,7 @@ vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
 }));
 
 import { NightSummaryPage } from "./NightSummaryPage.js";
+import { makeRecoveryCase } from "../components/recovery/recovery-fixtures.js";
 
 const summary = (over: Record<string, unknown> = {}) => ({
   date: "2026-11-20",
@@ -78,6 +84,46 @@ describe("NightSummaryPage", () => {
     api.getEndOfServiceSummary.mockReset();
     lastDay.value = { date: "2026-11-20", status: "ready" };
     api.getEndOfServiceSummary.mockResolvedValue(summary());
+    recoveryApi.list.mockReset();
+    recoveryApi.list.mockResolvedValue([]);
+  });
+
+  it("shows average guest rating and open recovery cases without guest details", async () => {
+    const base = makeRecoveryCase();
+    const withRating = (id: string, rating: number, status: "OPEN" | "RESOLVED") =>
+      makeRecoveryCase({
+        id,
+        status,
+        evidenceSnapshot: {
+          ...base.evidenceSnapshot,
+          feedback: {
+            id: `fb_${id}`,
+            rating,
+            tags: [],
+            comment: "Private comment",
+            submittedAt: "2026-11-20T22:00:00Z",
+          },
+        },
+      });
+    recoveryApi.list.mockResolvedValue([
+      withRating("a", 2, "OPEN"),
+      withRating("b", 4, "RESOLVED"),
+    ]);
+    renderPage();
+
+    const rating = await screen.findByRole("group", { name: "Average guest rating" });
+    expect(rating).toHaveTextContent("3.0");
+    expect(screen.getByRole("group", { name: "Open recovery cases" })).toHaveTextContent("1");
+    expect(screen.queryByText("Private comment")).not.toBeInTheDocument();
+    expect(recoveryApi.list).toHaveBeenCalledWith("v1");
+  });
+
+  it("shows a dash for the rating when no rated cases exist for the night", async () => {
+    renderPage();
+
+    const rating = await screen.findByRole("group", { name: "Average guest rating" });
+    expect(rating).toHaveTextContent("—");
+    expect(screen.getByRole("group", { name: "Open recovery cases" })).toHaveTextContent("0");
   });
 
   it("shows covers, table turns and no-shows for the service date", async () => {

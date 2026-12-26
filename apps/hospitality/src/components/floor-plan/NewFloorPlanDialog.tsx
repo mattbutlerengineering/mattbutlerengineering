@@ -119,6 +119,7 @@ export function NewFloorPlanDialog({
           <Input
             id="floor-plan-name"
             type="text"
+            required
             placeholder={t("floorPlan.newDialog.placeholder")}
             disabled={isSubmitting}
             error={!!errors.name}

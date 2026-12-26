@@ -83,7 +83,7 @@ jobs:
       has_dep_changes: ${{ steps.filter.outputs.has_dep_changes }}
       dep_sync_scope: ${{ steps.dep-sync-scope.outputs.scope }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -152,7 +152,8 @@ jobs:
           )
           # The files `Container Checks` reads (#10010, #13104): the Dockerfiles
           # the hadolint and Trivy scans lint, what the images copy at the root
-          # (lockfile, workspace manifests, patches), the service/package build
+          # (lockfile, workspace manifests, patches, .npmrc), turbo.json, which
+          # drives `turbo prune` and the in-image build, the service/package build
           # and runtime inputs (excluding markdown and test files), the ignore
           # and hadolint configs, this workflow, which defines the scan and
           # docker build / smoke-boot steps, and the parallel builder script those
@@ -172,6 +173,8 @@ jobs:
             pnpm-lock.yaml
             pnpm-workspace.yaml
             package.json
+            .npmrc
+            turbo.json
             patches/
             services/
             packages/
@@ -447,15 +450,6 @@ jobs:
           path: services/*/src/generated
           key: prisma-clients-${{ hashFiles('services/*/prisma/schema.prisma') }}
 
-      - name: Generate Prisma clients
-        if: steps.filter.outputs.has_code == 'true' && steps.cache-prisma.outputs.cache-hit != 'true'
-        run: |
-          # Derive service list from the workspace — no hardcoded names
-          for SERVICE in $(node scripts/discover-prisma-services.mjs); do
-            PKG=$(node -e "const p=require('./services/$SERVICE/package.json'); process.stdout.write(p.name)")
-            pnpm --filter "$PKG" db:generate
-          done
-
       - name: Cache for Turbo
         if: steps.filter.outputs.has_code == 'true'
         # #6665: see the Typecheck job's identical step for rationale.
@@ -519,7 +513,7 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -561,6 +555,11 @@ jobs:
       - name: Check skill sources
         run: node scripts/check-skill-sources.mjs
 
+      # #13964: an architecture.md edit is markdown-only, and it is what makes
+      # the published readable design stale.
+      - name: Check readable designs
+        run: node scripts/design-docs.mjs check
+
   # #10010: the sub-minute static checks each took a full runner slot, its own
   # queue wait and 30-60 s of boot. They now share three jobs, each check its
   # own named step so a failure stays attributable by step. Later steps run
@@ -590,7 +589,7 @@ jobs:
     timeout-minutes: 25
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           # Full history, carried over from the old repo-checks job.
@@ -692,7 +691,7 @@ jobs:
         # resolutions can never be served for them. The GitHub cache key is
         # transport only; turbo's hash is the correctness authority.
         # Pinned by scripts/__tests__/ci-turbo-cache.test.mjs.
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
           key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
@@ -723,6 +722,13 @@ jobs:
       - name: Dead code and unused dependencies (knip)
         if: ${{ !cancelled() }}
         run: pnpm check:knip
+
+      # ADR-077 rule 8 / #13725: package boundaries. Its own uncached step: the
+      # vitest wrapper (turbo-boundaries.test.mjs) sits inside a cacheable turbo
+      # task, so a cache hit can skip it. `boundaries` itself is never cached.
+      - name: Turbo boundaries
+        if: ${{ !cancelled() }}
+        run: pnpm turbo boundaries
 
       # ADR-052: every MCP server has a conformance test; .mcp.json is pinned.
       - name: MCP servers meet ADR-052
@@ -773,6 +779,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: node scripts/check-skill-sources.mjs
 
+      - name: Check readable designs
+        if: ${{ !cancelled() }}
+        run: node scripts/design-docs.mjs check
+
   # Container scans, Dockerfile lint, and real docker build + smoke-boot checks
   # run whenever a Dockerfile, .dockerignore, the lockfile/workspace manifests,
   # patches, or service/package non-test/non-doc sources changed
@@ -794,7 +804,7 @@ jobs:
       security-events: write
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -929,7 +939,68 @@ jobs:
       # client before failing fast with "Missing SENTRY_DSN in production".
       - name: Set up Docker Buildx
         if: ${{ !cancelled() }}
-        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          # The action's post step runs `docker buildx rm` on the
+          # docker-container builder it created, and that is the last thing
+          # this job does: 45.8s on job 160032276888 (run 51765953450), 11% of
+          # a 408s job, all of it after the final smoke-boot printed PASS. The
+          # runner is ephemeral (`ubuntu-latest`) and is destroyed with the
+          # builder still on it, so the removal buys nothing. No verdict can
+          # change: every lint, scan, build and smoke-boot has already
+          # concluded by the post phase, and the GHA layer cache is exported by
+          # `docker buildx build --cache-to` during the build step, not here.
+          # Pinned, with the ephemeral-runner precondition, by
+          # scripts/__tests__/ci-container-buildx-no-cleanup.test.mjs
+          cleanup: false
+
+      # `build-service-images.sh` asks for the GitHub Actions layer cache
+      # (`--cache-from type=gha`), but the runner hands
+      # `ACTIONS_RUNTIME_TOKEN` and `ACTIONS_RESULTS_URL` only to JavaScript
+      # actions, never to a `run:` step. So BuildKit had no credential for the
+      # cache service: the import found nothing and the export was thrown away
+      # without a word, because `--cache-to` carries `ignore-error=true`.
+      # Measured on four `Container Checks` jobs across three branches
+      # (160096681439, 160090489293, 160088265378, 160083889391, 2026-12-25):
+      # ZERO `importing cache manifest` lines in every one, and exactly 20
+      # CACHED stages each -- the intra-run dedupe between the three builds on
+      # the shared BuildKit instance, not a restore. Every execution rebuilt
+      # all three images from source.
+      #
+      # Re-exporting the two variables gives the build step the credential the
+      # backend reads. `core.setSecret` masks the token first, so a later step
+      # cannot print it. Nothing is weakened: BuildKit keys each layer by the
+      # instruction and the files its COPY reads, so a changed source file
+      # invalidates that layer and every layer after it, and all three images
+      # are still built and still smoke-booted on every execution. Pinned by
+      # scripts/__tests__/ci-container-gha-cache-auth.test.mjs.
+      - name: Expose the Actions cache credentials to the build step
+        if: ${{ !cancelled() }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const token = process.env.ACTIONS_RUNTIME_TOKEN;
+            const url = process.env.ACTIONS_RESULTS_URL;
+            if (!token || !url) {
+              core.warning(
+                "ACTIONS_RUNTIME_TOKEN or ACTIONS_RESULTS_URL is missing; the gha layer cache stays a no-op",
+              );
+              return;
+            }
+            core.setSecret(token);
+            core.exportVariable("ACTIONS_RUNTIME_TOKEN", token);
+            core.exportVariable("ACTIONS_RESULTS_URL", url);
+            // BuildKit otherwise picks cache service v2 by sniffing
+            // `results-receiver.actions.githubusercontent.com` out of the URL,
+            // which it documents as best-effort. The runner hands this flag to
+            // actions only, so pass it on when it is there and let the
+            // heuristic stand in when it is not.
+            if (process.env.ACTIONS_CACHE_SERVICE_V2) {
+              core.exportVariable(
+                "ACTIONS_CACHE_SERVICE_V2",
+                process.env.ACTIONS_CACHE_SERVICE_V2,
+              );
+            }
 
       # The three builds are independent, but Actions steps cannot
       # overlap, so three build steps added up: 93 + 104 + 190 = 387s of a
@@ -1105,7 +1176,7 @@ jobs:
           - 5432:5432
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           # Full history: repo-audit's check-rialto-changeset diffs against
@@ -1139,7 +1210,7 @@ jobs:
 
       - name: Restore turbo local cache
         # #4504: see the Typecheck job's identical step for rationale.
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
           key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
@@ -1491,7 +1562,7 @@ jobs:
     if: needs.prepare.outputs.has_code == 'true' && github.event_name == 'pull_request' && (startsWith(github.head_ref, 'agent-') || startsWith(github.head_ref, 'worktree-agent-'))
     needs: [prepare]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -1583,29 +1654,35 @@ jobs:
       fail-fast: false
       matrix:
         # Single Node major, identical on every trigger (pull_request, push,
-        # merge_group, schedule). Node 20 was previously tested only on
-        # non-PR events, which let a Node-20-only failure land on main before
-        # anyone saw it (#3558) — see #3570 and .claude/rules/gotchas.md.
-        node-version: [22]
-        # Shard `@mbe/hospitality` (the CI critical path at p90 545s) across
-        # two Turbo-cached Vitest shards (`test:coverage:shard1` / `shard2`).
-        # Total unconditional jobs stay at 7 (<= #10012's budget), unchanged
-        # PRs stay 2s Turbo cache hits, and `ci-gate` merges both shards'
-        # coverage and enforces `apps/hospitality/.coverage-thresholds.json`.
-        leg: [hospitality-1, hospitality-2, rest]
+        # merge_group, schedule). The value must match `.nvmrc` (guarded by
+        # scripts/__tests__/node-version-pins.test.mjs / ci-node-matrix.test.mjs).
+        # #3558/#3570: a PR-vs-push matrix split once let a Node-20-only failure
+        # land on main undetected.
+        node-version: [26]
+        # #12970 split `@mbe/hospitality` into two matrix legs to cut the
+        # suite's wall time, holding #10012's budget of 7 unconditional jobs
+        # for a code PR. #13849 measured that the extra concurrent runner slot
+        # costs 6-9 min of queue under the 20-job account cap while the two
+        # shards' own steps sum to 4-5 min even on cold-cache runs: demand,
+        # not run time, is the binding constraint. Both Turbo-cached Vitest
+        # shards (`test:coverage:shard1` / `shard2`) now run SERIALLY in one
+        # `hospitality` leg on one runner, so a code PR starts 6 unconditional
+        # jobs instead of 7. Each shard still gets the full 4-vCPU runner and
+        # `--concurrency=2` (12 shared workers would risk hook timeouts),
+        # unchanged PRs stay 2s Turbo cache hits, and `ci-gate` still merges
+        # both shards' coverage and enforces
+        # `apps/hospitality/.coverage-thresholds.json`.
+        leg: [hospitality, rest]
         include:
-          - leg: hospitality-1
+          - leg: hospitality
             filter: "--filter=@mbe/hospitality"
-            task: "test:coverage:shard1"
-          - leg: hospitality-2
-            filter: "--filter=@mbe/hospitality"
-            task: "test:coverage:shard2"
+            task: "test:coverage:shard1 test:coverage:shard2"
           - leg: rest
             filter: "--filter=!@mbe/hospitality"
             task: "test:coverage"
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -1640,7 +1717,7 @@ jobs:
 
       - name: Restore turbo local cache
         # #4504: see the Typecheck job's identical step for rationale.
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
           key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
@@ -1688,12 +1765,20 @@ jobs:
         # this line still declares a cap and fails if the nightly runs the
         # suite more parallel than this job — the mismatch behind ten red
         # nights (#5203 … #5517).
+        env:
+          TASKS: ${{ matrix.task }}
+          FILTER: ${{ matrix.filter }}
         run: |
-          if [ "${{ matrix.task }}" = "test:coverage" ]; then
-            pnpm turbo test:coverage --concurrency=2 ${{ matrix.filter }}
-          else
-            pnpm turbo ${{ matrix.task }} --concurrency=2 ${{ matrix.filter }}
-          fi
+          set -euo pipefail
+          # One task for `rest`, both hospitality shards serially in one job
+          # (#13849): a failed first shard still fails this step and skips the
+          # second, so no partial coverage can look green. Matrix values come
+          # through env so shellcheck does not read GHA expressions as a subshell.
+          read -r -a TASK_LIST <<< "$TASKS"
+          read -r -a FILTER_PARTS <<< "$FILTER"
+          for TASK in "${TASK_LIST[@]}"; do
+            pnpm turbo run "$TASK" --concurrency=2 "${FILTER_PARTS[@]}"
+          done
 
       - name: Run edge router bundle smoke test in workerd
         if: matrix.leg == 'rest' && needs.prepare.outputs.has_worker == 'true'
@@ -1829,13 +1914,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
+          node-version-file: ".nvmrc"
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -1902,7 +1987,7 @@ jobs:
       # Checkout is needed here (unlike a bare status-check job) because the
       # "Publish CI Gate commit status" step below invokes the pure mapping
       # in scripts/ci-gate-commit-status.mjs (#4025).
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Determine target SHA for commit status
@@ -2213,9 +2298,10 @@ jobs:
           else
             echo "::warning::Could not dispatch workflow-lint.yml on $BRANCH. Its workflow-lint.yml may predate workflow_dispatch; rebase onto main."
           fi
-      # #11688: a run dispatched by GITHUB_TOKEN fires no workflow_run, so
-      # auto-merge.yml, which refused while CI Gate was pending, is asked again
-      # from here. `--ref main`: never this branch's copy of that workflow.
+      # #11688/#13628: a run dispatched by GITHUB_TOKEN fires no workflow_run, so
+      # merge-queue.yml (enqueue-auto-merge job), which refused while CI Gate was
+      # pending, is asked again from here. `--ref main`: never this branch's copy of
+      # that workflow.
       - name: Re-evaluate auto-merge
         if: ${{ !cancelled() && steps.pr.outputs.number != '' }}
         env:
@@ -2229,5 +2315,5 @@ jobs:
             echo "PR #$PR_NUMBER has no auto-merge label; nothing to re-evaluate."
             exit 0
           fi
-          gh workflow run auto-merge.yml --repo "$REPO" --ref main -f pr_number="$PR_NUMBER" ||
-            echo "::warning::Could not dispatch auto-merge.yml for PR #$PR_NUMBER"
+          gh workflow run merge-queue.yml --repo "$REPO" --ref main -f pr_number="$PR_NUMBER" ||
+            echo "::warning::Could not dispatch merge-queue.yml for PR #$PR_NUMBER"

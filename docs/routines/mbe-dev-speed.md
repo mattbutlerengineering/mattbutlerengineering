@@ -2,7 +2,7 @@
 trigger_id: trig_01VrmRCQDPuMKjcrbuP7sj2t
 environment_id: env_012GDG167Tpz55u8MEpDkL2y
 cron: "57 */3 * * *"
-model: claude-sonnet-5-5
+model: sonnet
 cadence: Every 3 hours at :57
 ---
 
@@ -36,7 +36,7 @@ row as `accepted`: do not file a decision issue for it. Only a breach of
 `CI_PUSH_TO_GATE_P90_MAX_MIN` reopens it, through the p90 guard above.
 
 **Merge scope (Owner, 2026-11-27).** A fix outside the guardrail paths goes
-through `reviewed-merge.yml` per [`fix-protocol.md`](./fix-protocol.md). A fix
+through `merge-queue.yml` (`reviewed-merge` job) per [`fix-protocol.md`](./fix-protocol.md). A fix
 under `.github/**` or any other guardrail path opens with `needs-review` for
 the Owner. The routine never merges by itself, and it holds the hand-off while
 `main` is red or a services deploy looks stuck (#9948, #10514).
@@ -103,7 +103,7 @@ File an issue only when the next step is the Owner's alone (the one exception is
 
 STEP 4 — Review and hand off per `docs/routines/fix-protocol.md` section 3. If the diff touches any guardrail path the protocol lists (`.github/**`, `.claude/**`, `docs/routines/**`, root `CLAUDE.md` or `AGENTS.md`, or the merge and review scripts it names), label the PR `needs-review` and do not add `reviewed`; the Owner merges those.
 Otherwise, before you hand off, check the hand-off hold. Read the newest completed `ci.yml` run on main (`gh api 'repos/mattbutlerengineering/mattbutlerengineering/actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=1'`) and `deploys.undeployed`, `deploys.oldestUndeployedMin` and `deploys.leadP90` from STEP 1. A deploy is stuck when `deploys.undeployed` is above 0 and `deploys.oldestUndeployedMin` is greater than `deploys.leadP90`; a young undeployed push is normal on a busy `main` and does not hold (#10514). If that run's conclusion is `failure`, or a deploy is stuck, do NOT post `reviewed-merge:` and do NOT add `reviewed`: a merge now cancels the main CI run a deploy is waiting on. Leave the PR open and set its bottleneck row to `held #PR (main red)` or `held #PR (deploy stuck)`.
-When the hold is clear, on a reviewer pass with a score of 7 or higher, post the `reviewed-merge:` comment and add the `reviewed` label so `reviewed-merge.yml` merges it on green `CI Gate`. On every fire, re-check each `held` row first and hand its PR off when the hold has cleared. Never call the merge endpoint and never enable auto-merge yourself.
+When the hold is clear, on a reviewer pass with a score of 7 or higher, post the `reviewed-merge:` comment and add the `reviewed` label so `merge-queue.yml` (`reviewed-merge` job) merges it on green `CI Gate`. On every fire, re-check each `held` row first and hand its PR off when the hold has cleared. Never call the merge endpoint and never enable auto-merge yourself.
 
 LEDGER WRITE — on every fire, including `noop`, WIP-cap and `error` fires. Read the ledger body again, apply this fire's changes to that fresh copy (the `Updated:` line with the script's three header lines, both tables), and write it back with one call: put the body in a file and run `gh api -X PATCH repos/mattbutlerengineering/mattbutlerengineering/issues/10180 -F body=@<file>`. Keep the marker line first and `<!-- mbe-automation -->` last. Keep the 40 newest `Changes tried` rows; move older rows into one comment on the same issue titled `Ledger archive`. If the write fails, say so in the heartbeat note.
 

@@ -4,10 +4,6 @@ import reactHooksPlugin from "eslint-plugin-react-hooks";
 import eslintReact from "@eslint-react/eslint-plugin";
 import jsxA11y from "eslint-plugin-jsx-a11y";
 import reactRefresh from "eslint-plugin-react-refresh";
-import { fixupPluginRules } from "@eslint/compat";
-
-// ESLint 10 removed legacy rule context methods (getFilename, getScope, etc.).
-// Once plugins ship ESLint 10 native support, remove @eslint/compat completely.
 
 // Module boundary enforcement — block backend-only packages and entrypoints in
 // frontend apps. Shared between the production rule below and the test-file
@@ -90,8 +86,10 @@ export default [
       ],
       "mbe-local/prefer-rialto-components": "warn",
       "mbe-local/require-accessible-field-label": "error",
+      "mbe-local/require-required-prop-with-visible-marker": "error",
       "mbe-local/scroll-to-anchor-moves-focus": "error",
       "mbe-local/no-static-aria-selected": "error",
+      "mbe-local/no-early-return-before-open-prop": "error",
       "react/jsx-no-undef": "off",
       // Warn on hardcoded hex colors in JSX — prefer Rialto CSS tokens (var(--rialto-*))
       "no-restricted-syntax": [

@@ -1,11 +1,13 @@
 import { defineConfig } from "vite";
 import type { Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { sriPlugin } from "../../scripts/vite-plugin-sri.mjs";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import { VitePWA } from "vite-plugin-pwa";
 import { resolve } from "path";
 import { workboxPrecacheGlobPatterns, workboxRuntimeCaching } from "./pwa/workbox-options.js";
+import { readDesignRoutes } from "./pwa/design-routes.js";
 import { routeHtmlPlugin } from "./pwa/route-html.js";
 import { ROUTE_META } from "./src/utils/route-meta-data.js";
 
@@ -31,7 +33,7 @@ const frozenShippedData = (): Plugin => {
       const match = /(?:^|\/)(shipped-(?:features|videos)\.json)$/.exec(source);
       if (match?.[1] === undefined) return null;
       swapped.add(match[1]);
-      return resolve(__dirname, "e2e/fixtures/visual", match[1]);
+      return resolve(import.meta.dirname, "e2e/fixtures/visual", match[1]);
     },
     buildEnd(error) {
       if (error) return;
@@ -51,7 +53,10 @@ export default defineConfig({
     ...(process.env.VISUAL_FROZEN_DATA === "1" ? [frozenShippedData()] : []),
     react(),
     sriPlugin(),
-    routeHtmlPlugin(ROUTE_META),
+    routeHtmlPlugin([
+      ...ROUTE_META,
+      ...readDesignRoutes(resolve(import.meta.dirname, "src/content/designs")),
+    ]),
     VitePWA({
       // Registered in src/main.tsx via registerServiceWorker, which handles a failed
       // fetch of sw.js; the injected registerSW.js did not.
@@ -103,20 +108,24 @@ export default defineConfig({
       },
     }),
     sentryVitePlugin({
-      org: process.env.SENTRY_ORG,
-      project: process.env.SENTRY_PROJECT,
-      authToken: process.env.SENTRY_AUTH_TOKEN,
-      disable: !process.env.SENTRY_AUTH_TOKEN,
-      sourcemaps: { filesToDeleteAfterUpload: ["./dist/**/*.map"] },
-      // Without this the plugin only logs a failed upload and the build passes,
-      // shipping unsymbolicated bundles silently. Only runs when enabled (token set).
-      errorHandler: (err) => {
-        throw err;
+      // Inject debug IDs inside the bundle pipeline (before SRI hashing) while
+      // keeping builds pure and credential-free. Upload and map deletion run
+      // post-build via scripts/upload-sentry-sourcemaps.mjs.
+      release: {
+        create: false,
+        finalize: false,
+        setCommits: false,
+        inject: false,
       },
+      sourcemaps: {
+        upload: false,
+        delete: false,
+      },
+      telemetry: false,
     }),
   ],
   build: {
-    sourcemap: true,
+    sourcemap: "hidden",
     rollupOptions: {
       output: {
         manualChunks(id) {
@@ -138,8 +147,8 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      "@": resolve(__dirname, "./src"),
-      "@gen": resolve(__dirname, "../gen/src"),
+      "@": resolve(import.meta.dirname, "./src"),
+      "@gen": resolve(import.meta.dirname, "../gen/src"),
     },
   },
   server: {

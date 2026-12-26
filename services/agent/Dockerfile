@@ -1,88 +1,66 @@
-# Build stage
-FROM node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914 AS builder
+# Three stages (ADR-080): `turbo prune` derives this service's slice of the
+# monorepo from the lockfile, so there are no hand-maintained COPY lists and the
+# install layers only change with the pruned manifests and lockfile.
 
-RUN corepack enable && corepack prepare pnpm@9.15.4 --activate
+# Prepare stage
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS prepare
 
 WORKDIR /app
 
-# Copy workspace config
-COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
-# Root package.json declares pnpm.patchedDependencies; pnpm hashes the patch
-# file during install, so the patches/ dir must be present or install exits 254.
-COPY patches ./patches
+# Standalone turbo, pinned to root devDependencies.turbo. The checksums are the
+# release's published SHA256SUMS values; bump all three together.
+# Plain wget + sha256sum (not `ADD --checksum`) keeps this portable across builders.
+ARG TURBO_VERSION=2.11.13
+RUN set -eu; \
+    case "$(uname -m)" in \
+      x86_64) arch=x86_64; sum=58533bbdb051dfa633d84200012e35817cee801bab9df47c33e24140e3ebfc43 ;; \
+      aarch64) arch=aarch64; sum=20142d3afa8c0978d812cde57d9e970f982620724836cee13cd0ba6cae0d0f4c ;; \
+      *) echo "unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
+    esac; \
+    wget -q -O /tmp/turbo.tar.gz "https://github.com/vercel/turborepo/releases/download/v${TURBO_VERSION}/turbo-${TURBO_VERSION}-${arch}-unknown-linux-musl.tar.gz"; \
+    echo "${sum}  /tmp/turbo.tar.gz" > /tmp/turbo.sha256; \
+    sha256sum -c /tmp/turbo.sha256; \
+    tar -xzf /tmp/turbo.tar.gz -C /usr/local/bin turbo; \
+    chmod 755 /usr/local/bin/turbo; \
+    rm /tmp/turbo.tar.gz /tmp/turbo.sha256
 
-# Copy package.json files for all workspace packages we depend on
-COPY packages/types/package.json ./packages/types/
-COPY packages/config/package.json ./packages/config/
-COPY packages/auth/package.json ./packages/auth/
-COPY packages/availability/package.json ./packages/availability/
-COPY packages/api-client/package.json ./packages/api-client/
-COPY packages/agent-core/package.json ./packages/agent-core/
-COPY packages/rialto/package.json ./packages/rialto/
-COPY packages/rialto-catalog/package.json ./packages/rialto-catalog/
-COPY packages/sentry/package.json ./packages/sentry/
-COPY packages/database/package.json ./packages/database/
-COPY packages/service-bootstrap/package.json ./packages/service-bootstrap/
-COPY services/agent/package.json ./services/agent/
+COPY . .
+ENV TURBO_TELEMETRY_DISABLED=1
+# out/json: pruned lockfile, manifests and patches/. out/full: sources.
+RUN turbo prune @mbe/agent-service --docker
 
-# Install all dependencies.
+# Build stage
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS builder
+
+RUN npm install -g pnpm@9.15.4
+
+WORKDIR /app
+
+COPY --from=prepare /app/out/json/ ./
 # --ignore-scripts: the `postinstall: prisma generate` script would run here,
 # before the Prisma schema is copied (below), and fail with "Could not find
-# Prisma Schema". The client is generated explicitly via `db:generate` in the
-# build step after the schema is copied. (postinstall still runs for local/CI.)
+# Prisma Schema". Turbo runs `db:generate` before the build instead.
 # The store is pruned in the same RUN so the layer does not carry every package twice (#12699).
 RUN pnpm install --frozen-lockfile --ignore-scripts && \
     rm -rf "$(pnpm store path)"
 
-# Copy tsconfig files (needed for build, changes rarely)
-COPY packages/types/tsconfig.json ./packages/types/
-COPY packages/config/typescript ./packages/config/typescript
-COPY packages/auth/tsconfig.json ./packages/auth/
-COPY packages/availability/tsconfig.json ./packages/availability/
-COPY packages/api-client/tsconfig.json ./packages/api-client/
-COPY packages/agent-core/tsconfig.json ./packages/agent-core/
-COPY packages/rialto/tsconfig.json packages/rialto/tsconfig.lib.json ./packages/rialto/
-COPY packages/rialto-catalog/tsconfig.json packages/rialto-catalog/tsconfig.build.json ./packages/rialto-catalog/
-COPY packages/sentry/tsconfig.json ./packages/sentry/
-COPY packages/database/tsconfig.json ./packages/database/
-COPY packages/service-bootstrap/tsconfig.json ./packages/service-bootstrap/
-COPY services/agent/tsconfig.json ./services/agent/
+# Source code (most frequently changing layer — last)
+COPY --from=prepare /app/out/full/ ./
+ENV TURBO_TELEMETRY_DISABLED=1
+RUN pnpm turbo run build --filter=@mbe/agent-service...
 
-# Copy Prisma schema (needed for db:generate)
-COPY services/agent/prisma ./services/agent/prisma
-
-# Copy source code (most frequently changing layer — last)
-COPY packages/types/src ./packages/types/src
-COPY packages/auth/src ./packages/auth/src
-COPY packages/availability/src ./packages/availability/src
-COPY packages/api-client/src ./packages/api-client/src
-COPY packages/agent-core/src ./packages/agent-core/src
-COPY packages/rialto/src ./packages/rialto/src
-COPY packages/rialto/scripts ./packages/rialto/scripts
-COPY packages/rialto/vite.config.lib.ts ./packages/rialto/vite.config.lib.ts
-COPY packages/rialto-catalog/src ./packages/rialto-catalog/src
-COPY packages/sentry/src ./packages/sentry/src
-COPY packages/database/src ./packages/database/src
-COPY packages/service-bootstrap/src ./packages/service-bootstrap/src
-COPY services/agent/src ./services/agent/src
-# Build workspace packages and service in a single layer
-RUN pnpm --filter @mbe/types build && \
-    pnpm --filter @mbe/auth build && \
-    pnpm --filter @mbe/availability build && \
-    pnpm --filter @mbe/agent-core build && \
-    pnpm --filter @mbe/api-client build && \
-    pnpm --filter @mattbutlerengineering/rialto build && \
-    pnpm --filter @mbe/rialto-catalog build && \
-    pnpm --filter @mbe/sentry build && \
-    pnpm --filter @mbe/database build && \
-    pnpm --filter @mbe/service-bootstrap build && \
-    pnpm --filter @mbe/agent-service db:generate && \
-    pnpm --filter @mbe/agent-service build
+# Gather every dist/ so the runner needs one COPY and no per-package list.
+# The generated Prisma client goes into dist/ (tsc doesn't copy its .js files).
+RUN mkdir -p services/agent/dist/generated/prisma /artifacts && \
+    cp -R services/agent/src/generated/prisma/. services/agent/dist/generated/prisma && \
+    find packages services -name node_modules -prune -o -type d -name dist -prune -print > /tmp/artifacts.txt && \
+    tar -cf /tmp/artifacts.tar -T /tmp/artifacts.txt && \
+    tar -xf /tmp/artifacts.tar -C /artifacts
 
 # Production stage
-FROM node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914 AS runner
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS runner
 
-RUN corepack enable && corepack prepare pnpm@9.15.4 --activate
+RUN npm install -g pnpm@9.15.4
 
 WORKDIR /app
 
@@ -90,25 +68,7 @@ WORKDIR /app
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 app
 
-# Copy workspace config
-COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
-# Root package.json declares pnpm.patchedDependencies; pnpm hashes the patch
-# file during install, so the patches/ dir must be present or install exits 254.
-COPY patches ./patches
-
-# Copy package.json files
-COPY packages/types/package.json ./packages/types/
-COPY packages/config/package.json ./packages/config/
-COPY packages/auth/package.json ./packages/auth/
-COPY packages/availability/package.json ./packages/availability/
-COPY packages/api-client/package.json ./packages/api-client/
-COPY packages/agent-core/package.json ./packages/agent-core/
-COPY packages/rialto/package.json ./packages/rialto/
-COPY packages/rialto-catalog/package.json ./packages/rialto-catalog/
-COPY packages/sentry/package.json ./packages/sentry/
-COPY packages/database/package.json ./packages/database/
-COPY packages/service-bootstrap/package.json ./packages/service-bootstrap/
-COPY services/agent/package.json ./services/agent/
+COPY --from=prepare /app/out/json/ ./
 
 # Install production dependencies only (Prisma client is copied from builder)
 # quickjs-emscripten ships prebuilt WASM (@jitl/quickjs-wasmfile-*) — zero native compilation.
@@ -117,22 +77,8 @@ RUN pnpm install --frozen-lockfile --prod --ignore-scripts && \
     rm -rf "$(pnpm store path)" && \
     node --input-type=module -e "import { createRequire } from 'node:module'; import { dirname, join } from 'node:path'; import { existsSync } from 'node:fs'; const req = createRequire('/app/services/agent/package.json'); const qjsReq = createRequire(req.resolve('quickjs-emscripten/package.json')); const entry = qjsReq.resolve('@jitl/quickjs-wasmfile-release-sync'); const wasm = join(dirname(entry), 'emscripten-module.wasm'); if (!existsSync(wasm)) throw new Error('Missing QuickJS WASM asset: ' + wasm);"
 
-# Copy compiled workspace packages
-COPY --from=builder /app/packages/types/dist ./packages/types/dist
-COPY --from=builder /app/packages/auth/dist ./packages/auth/dist
-COPY --from=builder /app/packages/availability/dist ./packages/availability/dist
-COPY --from=builder /app/packages/agent-core/dist ./packages/agent-core/dist
-COPY --from=builder /app/packages/api-client/dist ./packages/api-client/dist
-COPY --from=builder /app/packages/rialto/dist ./packages/rialto/dist
-COPY --from=builder /app/packages/rialto-catalog/dist ./packages/rialto-catalog/dist
-COPY --from=builder /app/packages/sentry/dist ./packages/sentry/dist
-COPY --from=builder /app/packages/database/dist ./packages/database/dist
-COPY --from=builder /app/packages/service-bootstrap/dist ./packages/service-bootstrap/dist
-
-# Copy built agent service
-COPY --from=builder /app/services/agent/dist ./services/agent/dist
-# Copy generated Prisma client (tsc doesn't copy .js files from src/ to dist/)
-COPY --from=builder /app/services/agent/src/generated/prisma ./services/agent/dist/generated/prisma
+# Compiled workspace packages and service, with the generated Prisma client
+COPY --from=builder /artifacts/ ./
 
 USER app
 

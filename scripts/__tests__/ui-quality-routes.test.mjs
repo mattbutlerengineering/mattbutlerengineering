@@ -47,9 +47,9 @@ describe("hospitality adapter", () => {
   const rows = extractApp("hospitality", io);
   const byRoute = Object.fromEntries(rows.map((r) => [r.route, r]));
 
-  it("yields 56 route templates (52 leaf paths + 3 index routes, plus 3 ADR-041 routes, slot-alerts/manage, group, and feedback/:token)", () => {
-    expect(rows).toHaveLength(56);
-    expect(new Set(rows.map((r) => r.route)).size).toBe(56);
+  it("yields 58 route templates (52 leaf paths + 3 index routes, plus 3 ADR-041 routes, slot-alerts/manage, group, activity, feedback/:token, and book/:venueSlug/checkout)", () => {
+    expect(rows).toHaveLength(58);
+    expect(new Set(rows.map((r) => r.route)).size).toBe(58);
   });
 
   it("reads the closing summary at `night` (#9483)", () => {
@@ -117,15 +117,15 @@ describe("hospitality adapter", () => {
     expect(byRoute["reservations/manage"].auth).toBe("public");
     expect(byRoute["timeline"].auth).toBe("auth0");
     expect(byRoute["/"].auth).toBe("auth0");
-    expect(rows.filter((r) => r.auth === "auth0")).toHaveLength(47);
+    expect(rows.filter((r) => r.auth === "auth0")).toHaveLength(48);
   });
 
   it("classifies callback as a redirect and * as not-found", () => {
     expect(byRoute["callback"].kind).toBe("redirect");
     expect(byRoute["*"].kind).toBe("not-found");
     expect(byRoute["timeline"].kind).toBe("page");
-    // 42 after adding group command center (#13700) and public feedback/:token (#13684).
-    expect(rows.filter((r) => r.kind === "page")).toHaveLength(42);
+    // 44 after adding group command center (#13700), public feedback/:token (#13684), book/:venueSlug/checkout (#13694), and activity (#13898).
+    expect(rows.filter((r) => r.kind === "page")).toHaveLength(44);
     // /setup/hours moved to the Availability page (#7513); the old path stays as a <Navigate>.
     expect(byRoute["setup/hours"].kind).toBe("redirect");
     // /setup moved to the Availability map (#8864), then the hub (#10032); it stays a redirect.
@@ -210,8 +210,8 @@ describe("marketing adapter", () => {
   const rows = extractApp("marketing", io);
   const byRoute = Object.fromEntries(rows.map((r) => [r.route, r]));
 
-  it("yields 14 rows: 9 pages, 4 <Navigate> redirects (weekly retired, #8629; index.html, #8980), 1 not-found", () => {
-    expect(rows).toHaveLength(14);
+  it("yields 16 rows: 11 pages, 4 <Navigate> redirects (weekly retired, #8629; index.html, #8980), 1 not-found", () => {
+    expect(rows).toHaveLength(16);
     expect(rows.filter((r) => r.kind === "redirect").map((r) => r.route)).toEqual([
       "hospitality/*",
       "index.html",
@@ -300,7 +300,7 @@ describe("routes.mjs all", () => {
       .trimEnd()
       .split("\n")
       .map((l) => JSON.parse(l));
-    expect(rows).toHaveLength(56 + 14 + 162);
+    expect(rows).toHaveLength(58 + 16 + 162);
     const keys = rows.map((r) => `${r.app}\u0000${r.route}`);
     expect(keys).toEqual([...keys].sort());
     expect([...new Set(rows.map((r) => r.app))]).toEqual([

@@ -46,6 +46,7 @@ interface ListBlock {
 type Block = ParagraphBlock | ListBlock;
 
 const LIST_ITEM = /^ {0,3}[-*] (.*)$/;
+const INDENTED = /^[ \t]/;
 
 export function SafeMarkdown({ source }: { readonly source: string }) {
   const blocks = parseBlocks(source);
@@ -147,6 +148,11 @@ function parseBlocks(source: string): readonly Block[] {
     if (line.trim() === "") {
       flushParagraph();
       flushList();
+      continue;
+    }
+    // An indented line under a list item is that item, hard-wrapped.
+    if (list !== null && INDENTED.test(line)) {
+      list = [...list.slice(0, -1), `${list.at(-1)?.trim()} ${line.trim()}`];
       continue;
     }
     flushList();

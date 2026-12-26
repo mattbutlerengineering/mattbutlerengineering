@@ -561,3 +561,53 @@ describe("per-person deposit guard on partySize change (#2931 — decision: Bloc
     }
   );
 });
+
+describe("modifyReservation occasion and seating preference (#13693)", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("persists them on an edit that moves no slot", async () => {
+    vi.mocked(reservationService.updateWithConflictCheck).mockResolvedValueOnce({
+      success: true,
+      reservation: makeReservation(),
+    });
+
+    await modifyReservation(
+      makeReservation(),
+      { occasion: "birthday", seatingPreference: "patio" },
+      deposits
+    );
+
+    expect(reservationService.updateWithConflictCheck).toHaveBeenCalledWith(
+      "res_1",
+      { occasion: "birthday", seatingPreference: "patio" },
+      undefined
+    );
+  });
+
+  it("persists them with a move onto a hold", async () => {
+    vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce({
+      id: "hold_1",
+      venueId: "venue_1",
+      sessionId: "sess_1",
+      date: new Date("2026-06-16T00:00:00Z"),
+      startTime: new Date("2026-06-16T19:00:00Z"),
+      endTime: new Date("2026-06-16T21:00:00Z"),
+      partySize: 4,
+    } as never);
+    vi.mocked(moveReservationToHold).mockResolvedValueOnce({
+      success: true,
+      reservation: makeReservation(),
+    });
+
+    await modifyReservation(
+      makeReservation(),
+      { occasion: "birthday", seatingPreference: "patio" },
+      deposits,
+      { holdId: "hold_1", sessionId: "sess_1" }
+    );
+
+    expect(moveReservationToHold).toHaveBeenCalledWith(
+      expect.objectContaining({ occasion: "birthday", seatingPreference: "patio" })
+    );
+  });
+});

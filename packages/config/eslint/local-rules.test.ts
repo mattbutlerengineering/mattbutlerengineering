@@ -262,3 +262,84 @@ ruleTester.run("no-static-aria-selected", noStaticAriaSelected, {
     },
   ],
 });
+
+const noEarlyReturnBeforeOpenProp = localRules.rules["no-early-return-before-open-prop"];
+if (!noEarlyReturnBeforeOpenProp)
+  throw new Error("no-early-return-before-open-prop rule not found");
+
+ruleTester.run("no-early-return-before-open-prop", noEarlyReturnBeforeOpenProp, {
+  valid: [
+    // Guards on `open` itself — that's the prop this rule exists to protect, not a problem.
+    {
+      code: "function D({ data, open, onClose }) { if (!open) return null; return <Drawer open={open} onClose={onClose}>{data}</Drawer>; }",
+    },
+    // No `open` prop at all — not an overlay-visibility component this rule describes.
+    {
+      code: "function D({ data, onClose }) { if (!data) return null; return <Drawer onClose={onClose}>{data}</Drawer>; }",
+    },
+    // Guards on a different prop but doesn't return null (e.g. bare `return`) — nothing unmounts.
+    {
+      code: "function D({ data, open, onClose }) { if (!data) return; return <Drawer open={open} onClose={onClose}>{data}</Drawer>; }",
+    },
+    // The fix: guards on a local value (derived, e.g. via useState) that holds the last
+    // non-null prop while closing, never on the raw prop itself.
+    {
+      code: "function D({ data, open, onClose }) { const [last, setLast] = useState(data); const shown = data ?? last; if (!shown) return null; return <Drawer open={open} onClose={onClose}>{shown}</Drawer>; }",
+    },
+  ],
+  invalid: [
+    // The RecoveryCaseDrawer bug (#13903): nulling `recoveryCase` the instant `onClose`
+    // fires unmounts the Drawer before its exit animation runs.
+    {
+      code: "function RecoveryCaseDrawer({ recoveryCase, open, onClose }) { if (!recoveryCase) return null; return <CaseDrawerBody recoveryCase={recoveryCase} open={open} onClose={onClose} />; }",
+      errors: 1,
+    },
+    // Same shape, block-bodied `if`.
+    {
+      code: "function GuestDrawer({ guest, open, onClose }) { if (!guest) { return null; } return <Drawer open={open} onClose={onClose}>{guest.name}</Drawer>; }",
+      errors: 1,
+    },
+  ],
+});
+
+const noMemberListOwnerDerivation = localRules.rules["no-member-list-owner-derivation"];
+if (!noMemberListOwnerDerivation) {
+  throw new Error("no-member-list-owner-derivation rule not found");
+}
+
+// The TonightNoteCard bug: `team.data?.members.some((m) => m.isViewer && m.isOwner)`
+// reads false for a platform admin, who has no membership row at the venue, even
+// though the team API's `viewerCanChangeOwners` already covers owner-or-admin.
+ruleTester.run("no-member-list-owner-derivation", noMemberListOwnerDerivation, {
+  valid: [
+    // The fix shape: read the precomputed field directly.
+    { code: "const isOwner = team.data?.viewerCanChangeOwners === true;" },
+    // .some on an unrelated predicate.
+    { code: 'const hasManager = members.some((m) => m.role === "manager");' },
+    // Checks isOwner alone — not the buggy isViewer-gated combination.
+    { code: "const anyOwner = members.some((m) => m.isOwner);" },
+    // Two different params compared across two different member rows — not this shape.
+    { code: "const x = members.some((m) => m.isViewer) && other.some((n) => n.isOwner);" },
+  ],
+  invalid: [
+    {
+      code: "const isOwner = team.data?.members.some((m) => m.isViewer && m.isOwner) ?? false;",
+      errors: 1,
+    },
+    // Operand order swapped.
+    {
+      code: "const isOwner = members.some((m) => m.isOwner && m.isViewer);",
+      errors: 1,
+    },
+    // `.find` instead of `.some`.
+    {
+      code: "const viewerRow = members.find((m) => m.isViewer && m.isOwner);",
+      errors: 1,
+    },
+    // Block-bodied callback with an explicit `return`.
+    {
+      code: "const isOwner = members.some((m) => { return m.isViewer && m.isOwner; });",
+      errors: 1,
+    },
+  ],
+});

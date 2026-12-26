@@ -1,10 +1,11 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import { sriPlugin } from "../../scripts/vite-plugin-sri.mjs";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
-import { routeHtmlPlugin } from "./route-html";
-import { resolveRialtoTokenCount } from "./token-count.config";
-import { resolveRialtoComponentCount } from "./component-count.config";
+import { routeHtmlPlugin } from "./route-html.ts";
+import { resolveRialtoTokenCount } from "./token-count.config.ts";
+import { resolveRialtoComponentCount } from "./component-count.config.ts";
 
 export default defineConfig({
   base: "/rialto/",
@@ -17,20 +18,24 @@ export default defineConfig({
     sriPlugin(),
     routeHtmlPlugin(),
     sentryVitePlugin({
-      org: process.env.SENTRY_ORG,
-      project: process.env.SENTRY_PROJECT,
-      authToken: process.env.SENTRY_AUTH_TOKEN,
-      disable: !process.env.SENTRY_AUTH_TOKEN,
-      sourcemaps: { filesToDeleteAfterUpload: ["./dist/**/*.map"] },
-      // Without this the plugin only logs a failed upload and the build passes,
-      // shipping unsymbolicated bundles silently. Only runs when enabled (token set).
-      errorHandler: (err) => {
-        throw err;
+      // Inject debug IDs inside the bundle pipeline (before SRI hashing) while
+      // keeping builds pure and credential-free. Upload and map deletion run
+      // post-build via scripts/upload-sentry-sourcemaps.mjs.
+      release: {
+        create: false,
+        finalize: false,
+        setCommits: false,
+        inject: false,
       },
+      sourcemaps: {
+        upload: false,
+        delete: false,
+      },
+      telemetry: false,
     }),
   ],
   build: {
-    sourcemap: true,
+    sourcemap: "hidden",
     rollupOptions: {
       output: {
         manualChunks(id) {

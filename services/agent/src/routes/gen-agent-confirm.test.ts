@@ -104,6 +104,7 @@ describe("POST /api/gen/agent/confirm (#12940)", () => {
   let confirmedRunStore: ConfirmedRunStore;
   let conversations: ReturnType<typeof createMemoryChatConversationRepository>;
   let autonomy: AutonomySettingsMap;
+  const autonomyGet = vi.fn(async () => autonomy);
   const createApi = vi.fn();
 
   const DEFAULT_AUTONOMY: AutonomySettingsMap = {
@@ -135,7 +136,7 @@ describe("POST /api/gen/agent/confirm (#12940)", () => {
     await app.register(genAgentConfirmRoutes, {
       createApi,
       confirmedRunStore: delegate(() => confirmedRunStore),
-      autonomyRepository: { get: vi.fn(async () => autonomy) },
+      autonomyRepository: { get: autonomyGet },
       conversationRepository: delegate(() => conversations),
       undoStore: delegate(() => undoStore),
     });
@@ -321,6 +322,24 @@ describe("POST /api/gen/agent/confirm (#12940)", () => {
       type: "/errors/permission-denied",
       status: 403,
     });
+    expect(api.tables.updateStatus).not.toHaveBeenCalled();
+  });
+
+  it("fails closed with 503 when autonomy settings cannot be loaded", async () => {
+    await build();
+    autonomyGet.mockRejectedValueOnce(new Error("db unavailable"));
+
+    const res = await post({
+      venueId: "v1",
+      actionConfirm: {
+        actionId: "act-autonomy-down",
+        toolName: "update_table_status",
+        toolInput: { table: "3", status: "READY" },
+      },
+    });
+
+    expect(res.statusCode).toBe(503);
+    expect(res.headers["content-type"]).toContain("application/problem+json");
     expect(api.tables.updateStatus).not.toHaveBeenCalled();
   });
 

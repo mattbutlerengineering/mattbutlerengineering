@@ -736,10 +736,36 @@ describe("venueService", () => {
           noShowFeePercent: 100,
         },
         timeUpgradesEnabled: false,
+        confirmationEmailEnabled: true,
         // This venue's settings carry no `profile`, so the allow-listed
         // projection is empty rather than absent (#7250).
         profile: {},
       });
+    });
+
+    it("publishes the contact requirements only when switched on (#13792)", async () => {
+      vi.mocked(prisma.venue.findFirst).mockResolvedValueOnce(
+        makePrismaVenue({ settings: { requirePhone: true, requireEmail: false } }) as never
+      );
+
+      const result = await venueService.getPublicConfigBySlug("test-venue");
+
+      expect(result?.settings.requirePhone).toBe(true);
+      expect(result?.settings).not.toHaveProperty("requireEmail");
+    });
+
+    it("publishes whether confirmation emails are on, defaulting to on (#13926)", async () => {
+      vi.mocked(prisma.venue.findFirst).mockResolvedValueOnce(
+        makePrismaVenue({ settings: {} }) as never
+      );
+      const unset = await venueService.getPublicConfigBySlug("test-venue");
+      expect(unset?.confirmationEmailEnabled).toBe(true);
+
+      vi.mocked(prisma.venue.findFirst).mockResolvedValueOnce(
+        makePrismaVenue({ settings: { confirmationEmailEnabled: false } }) as never
+      );
+      const off = await venueService.getPublicConfigBySlug("test-venue");
+      expect(off?.confirmationEmailEnabled).toBe(false);
     });
 
     it("exposes timeUpgradesEnabled strictly when timeUpgradeMode is ACTIVE without leaking the mode (#13625)", async () => {

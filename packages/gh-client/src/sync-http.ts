@@ -77,7 +77,7 @@ export interface SyncHttpOptions {
 }
 
 export function createSyncHttp(opts: SyncHttpOptions = {}): SyncHttp {
-  const exec = opts.exec ?? (execFileSync as SyncExecFn);
+  const exec: SyncExecFn = opts.exec ?? execFileSync;
 
   return (req) => {
     const out = exec(process.execPath, ["--no-warnings", "-e", FETCH_BRIDGE_SCRIPT], {
@@ -127,7 +127,7 @@ process.stdin.on("end", async () => {
 `;
 
 export function createSyncBinaryHttp(opts: SyncHttpOptions = {}): SyncBinaryHttp {
-  const exec = opts.exec ?? (execFileSync as SyncExecFn);
+  const exec: SyncExecFn = opts.exec ?? execFileSync;
 
   return (req) => {
     const out = exec(process.execPath, ["--no-warnings", "-e", BINARY_FETCH_BRIDGE_SCRIPT], {

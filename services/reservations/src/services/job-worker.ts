@@ -124,6 +124,14 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
         reservation.guest?.communicationPreference as CommunicationPreference | null
       );
 
+      // `reminderEmailEnabled` governs email reminders only (unset means on).
+      // SMS reminders still deliver when the guest opted into SMS and has a phone.
+      const reminderEmailDisabled = venue.settings?.reminderEmailEnabled === false;
+      const canSendSms =
+        (preference === "sms_only" || preference === "both") &&
+        Boolean(reservation.guestPhone?.trim());
+      if (reminderEmailDisabled && !canSendSms) return;
+
       const input: BookingNotificationInput = {
         reservationId: reservation.id,
         date: reservation.date,
@@ -147,9 +155,12 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
       // delivery the delivered channels are persisted on the job before the
       // rethrow, so the retry sends only what is still undelivered.
       const alreadyDelivered: ReminderChannel[] = payload.deliveredChannels ?? [];
+      const skipChannels: ReminderChannel[] = reminderEmailDisabled
+        ? [...new Set<ReminderChannel>([...alreadyDelivered, "email"])]
+        : alreadyDelivered;
       try {
         await deps.dispatcher.sendBookingReminder(input, preference, {
-          skipChannels: alreadyDelivered,
+          skipChannels,
         });
       } catch (err) {
         if (err instanceof PartialDeliveryError) {

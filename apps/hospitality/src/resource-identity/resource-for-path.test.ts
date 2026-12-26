@@ -39,6 +39,7 @@ describe("resourceForPath", () => {
 
   it.each([
     "/briefing",
+    "/activity",
     "/night",
     "/timeline",
     "/dashboard",

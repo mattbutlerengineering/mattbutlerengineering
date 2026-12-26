@@ -512,7 +512,9 @@ async function releaseWorktree(
     return;
   }
   try {
-    // Bounded at 60 s by agent-core's own git timeout.
+    // Unbounded: the recursive unlink is `rm`, and only the `git worktree
+    // prune` that follows it carries agent-core's 60 s git timeout. A slow
+    // delete therefore finishes late instead of being killed part-way.
     await removeWorktree(repoPath, worktreePath);
   } catch (err) {
     // Best-effort: a leftover worktree is litter, not a scoring error — but

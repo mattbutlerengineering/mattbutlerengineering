@@ -65,12 +65,14 @@ export {
   estimateDurationForService,
   filterSuitableTables,
   overlapWindow,
+  scoreTableForSlot,
   selectBestTable,
   type EngineSettings,
   type HoldSlim,
   type ReservationSlim,
   type TableCandidate,
   type TableFilter,
+  type TableSelectionOptions,
 } from "./slot-rules.js";
 export {
   filterSuitableCombinations,

@@ -224,6 +224,25 @@ describe("useCombobox", () => {
       act(() => result.current.handleKeyDown(keyEvent("Tab")));
       expect(result.current.open).toBe(false);
     });
+
+    it("Space selects the focused option while open and opens without typeahead when closed", () => {
+      const onSelect = vi.fn();
+      const { result } = renderHook(() => useCombobox({ items, onSelect }));
+      act(() => result.current.handleKeyDown(keyEvent(" ")));
+      expect(result.current.open).toBe(true);
+      act(() => result.current.handleKeyDown(keyEvent("ArrowDown")));
+      act(() => result.current.handleKeyDown(keyEvent(" ")));
+      expect(onSelect).toHaveBeenCalledWith(items[1]!.value);
+      expect(result.current.open).toBe(false);
+    });
+
+    it("closed type-ahead commits a match without popping the menu open", () => {
+      const onSelect = vi.fn();
+      const { result } = renderHook(() => useCombobox({ items, onSelect }));
+      act(() => result.current.handleKeyDown(keyEvent(items[1]!.label[0]!)));
+      expect(onSelect).toHaveBeenCalledWith(items[1]!.value);
+      expect(result.current.open).toBe(false);
+    });
   });
 
   describe("click-outside", () => {

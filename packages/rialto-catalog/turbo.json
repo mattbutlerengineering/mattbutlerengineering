@@ -1,14 +1,31 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "extends": ["//"],
-  "//": "typecheck: root inputs (inherited via $TURBO_EXTENDS$) plus the rialto files scripts/generate-catalog.ts imports by relative path. Markdown exclusions are inherited from root turbo.json (ADR-077).",
+  "//": "lint is type-aware and typecheck resolves @mattbutlerengineering/rialto through its built declarations, so both wait for rialto#build (ADR-078). typecheck: root inputs (inherited via $TURBO_EXTENDS$) plus the rialto files scripts/generate-catalog.ts imports by relative path. Markdown exclusions are inherited from root turbo.json (ADR-077).",
   "tasks": {
+    "lint": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["dist/**/*.d.ts"],
+          "from": ["@mattbutlerengineering/rialto#build"]
+        }
+      ],
+      "dependsOn": ["$TURBO_EXTENDS$", "@mattbutlerengineering/rialto#build"]
+    },
     "typecheck": {
       "inputs": [
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/packages/rialto/scripts/component-metadata.ts",
-        "$TURBO_ROOT$/packages/rialto/src/components/catalog-meta.ts"
-      ]
+        "$TURBO_ROOT$/packages/rialto/src/components/catalog-meta.ts",
+        {
+          "mode": "dependencyOutputs",
+          "globs": ["dist/**/*.d.ts"],
+          "from": ["@mattbutlerengineering/rialto#build"]
+        }
+      ],
+      "dependsOn": ["$TURBO_EXTENDS$", "@mattbutlerengineering/rialto#build"]
     }
   }
 }

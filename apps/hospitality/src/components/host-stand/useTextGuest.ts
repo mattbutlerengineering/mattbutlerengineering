@@ -1,7 +1,7 @@
 import { useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { isValidGuestPhone } from "@mbe/types";
-import type { WaitlistEntry } from "@mbe/types";
+import type { WaitlistEntry, WaitlistNotificationChannel } from "@mbe/types";
 import { ApiClientError } from "@mbe/api-client";
 import { useNotifyWaitlistEntry } from "../../hooks/useWaitlist.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
@@ -28,9 +28,9 @@ export function classifySmsFailure(error: unknown): {
   return { reason: code as SmsFailureReason, key: entry[1] };
 }
 
-/** What happened when the host asked to text a waiting party "your table is ready". */
+/** What happened when the host asked to notify a waiting party "your table is ready". */
 export type NotifyOutcome =
-  | { readonly kind: "sent" }
+  | { readonly kind: "sent"; readonly channel?: WaitlistNotificationChannel }
   /** Another host texted this party first, or lost the atomic transition some other way (#12443). */
   | { readonly kind: "already-texted" }
   /** Seated, cancelled or expired: no text goes out. */
@@ -65,8 +65,11 @@ export function useTextGuest() {
       if (inFlight.current.has(entry.id)) return { kind: "in-flight" };
       inFlight.current.add(entry.id);
       try {
-        await mutateAsync(entry.id);
-        return { kind: "sent" };
+        const updated = await mutateAsync(entry.id);
+        return {
+          kind: "sent",
+          ...(updated?.notifiedChannel ? { channel: updated.notifiedChannel } : {}),
+        };
       } catch (error) {
         if (error instanceof ApiClientError && error.statusCode === 409) {
           return error.problemDetails.code === "not-waiting"

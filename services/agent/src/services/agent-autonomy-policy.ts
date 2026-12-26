@@ -61,6 +61,7 @@ export const WRITE_TOOL_TASK_TYPE: Readonly<Record<string, AutonomyTaskType>> = 
   update_guest: "guests",
   add_guest_note: "guests",
   send_win_back: "guests",
+  send_recovery_reply: "guests",
   // Venue settings & profile
   update_venue_settings: "settings",
   update_venue_profile: "settings",
@@ -75,6 +76,7 @@ export const NEVER_AUTONOMOUS_TOOLS: ReadonlySet<string> = new Set([
   "close_repeating_days",
   "update_venue_settings",
   "update_venue_profile",
+  "send_recovery_reply",
 ]);
 
 export function defaultAutonomySettings(): AutonomySettingsMap {

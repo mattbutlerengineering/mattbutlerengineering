@@ -76,6 +76,10 @@ vi.mock("../components/crm/RegularsClubPanel.js", () => ({
   RegularsClubPanel: () => <div data-testid="regulars-club" />,
 }));
 
+vi.mock("../components/recovery/RecoveryInbox.js", () => ({
+  RecoveryInbox: () => <div data-testid="recovery-inbox" />,
+}));
+
 vi.mock("../components/crm/GuestCard.js", () => ({
   GuestCard: ({ guestId }: { guestId: string | null | undefined }) => (
     <div data-testid="guest-card" data-guest-id={guestId} />

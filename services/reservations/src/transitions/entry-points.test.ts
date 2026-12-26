@@ -608,6 +608,33 @@ describe("reservation transitions — effects per entry point", () => {
       expect(rec.effects.jobs).toEqual([]);
     });
 
+    it("time change with confirmationEmailEnabled: false suppresses confirmation, still sends modified email and reschedules reminders (#13791)", async () => {
+      vi.mocked(venueService.getById).mockResolvedValue({
+        ...VENUE,
+        settings: { ...VENUE.settings, confirmationEmailEnabled: false },
+      } as never);
+      arrangeHeldMove(newTime);
+      const response = await send(heldMove());
+      expect(response.statusCode).toBe(200);
+      expect(kinds()).toEqual(["booking-modified"]);
+      expect(rec.effects.jobs).toEqual([
+        { op: "cancel", jobId: `booking-reminder_${RES_ID}` },
+        { op: "cancel", jobId: `day-of-reminder_${RES_ID}` },
+        {
+          op: "schedule",
+          jobType: "booking-reminder",
+          jobId: `booking-reminder_${RES_ID}`,
+          delayMs: (96 - 24) * HOUR,
+        },
+        {
+          op: "schedule",
+          jobType: "day-of-reminder",
+          jobId: `day-of-reminder_${RES_ID}`,
+          delayMs: (96 - 2) * HOUR,
+        },
+      ]);
+    });
+
     it("emits reservation:updated", async () => {
       arrangeHeldMove(newTime);
       await send(heldMove());
@@ -728,6 +755,43 @@ describe("reservation transitions — effects per entry point", () => {
       arrangeConfirm();
       await send(doors["public-hold"]());
       expect(eventTypes()).toEqual(["hold:confirmed"]);
+    });
+
+    it("public-booking with confirmationEmailEnabled: false suppresses confirmation and still schedules both reminders (#13791)", async () => {
+      vi.mocked(venueService.getById).mockResolvedValue({
+        ...VENUE,
+        settings: { ...VENUE.settings, confirmationEmailEnabled: false },
+      } as never);
+      arrangeConfirm();
+      const response = await send(doors["public-booking"]());
+      expect(response.statusCode).toBe(201);
+      expect(rec.effects.messages).toEqual([]);
+      expect(rec.effects.jobs).toEqual([
+        {
+          op: "schedule",
+          jobType: "booking-reminder",
+          jobId: `booking-reminder_${RES_ID}`,
+          delayMs: (72 - 24) * HOUR,
+        },
+        {
+          op: "schedule",
+          jobType: "day-of-reminder",
+          jobId: `day-of-reminder_${RES_ID}`,
+          delayMs: (72 - 2) * HOUR,
+        },
+      ]);
+    });
+
+    it("public-hold with confirmationEmailEnabled: false suppresses confirmation (#13791)", async () => {
+      vi.mocked(venueService.getById).mockResolvedValue({
+        ...VENUE,
+        settings: { ...VENUE.settings, confirmationEmailEnabled: false },
+      } as never);
+      arrangeConfirm();
+      const response = await send(doors["public-hold"]());
+      expect(response.statusCode).toBe(201);
+      expect(rec.effects.messages).toEqual([]);
+      expect(rec.effects.jobs).toEqual([]);
     });
   });
 

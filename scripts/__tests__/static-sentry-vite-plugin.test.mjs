@@ -7,23 +7,14 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
 
 /**
- * The static apps deploy-static.yml builds with a Sentry auth token.
- *
- * Enumerated, not globbed, for the same reason as STATIC_APPS in
- * deploy-static-sentry-env.test.mjs: a glob silently drops the app it can no
- * longer find. `apps/gen` also uses sentryVitePlugin but is not deployed by
- * deploy-static.yml, so it is out of scope here.
+ * All four Vite apps keep sentryVitePlugin strictly for deterministic debug-ID
+ * injection inside Vite's bundle pipeline (ADR-077). Upload and `dist/**\/*.map`
+ * deletion run post-build in `scripts/upload-sentry-sourcemaps.mjs` so
+ * `vite build` produces an identical `dist/` tree whether `SENTRY_AUTH_TOKEN`
+ * is set or unset.
  */
-const STATIC_APPS = ["marketing", "hospitality", "rialto-web"];
+const VITE_APPS = ["gen", "marketing", "hospitality", "rialto-web"];
 
-/**
- * The text of the `sentryVitePlugin({ ... })` call in a vite config, with
- * comment lines removed, or null when there is no such call.
- *
- * Brace-counted from the call's opening `(` so nested option objects
- * (`sourcemaps: { ... }`) stay inside the block. Comment lines are dropped so a
- * comment that merely mentions `errorHandler` cannot satisfy the assertion.
- */
 function sentryPluginCall(source) {
   const start = source.indexOf("sentryVitePlugin({");
   if (start === -1) return null;
@@ -43,37 +34,21 @@ function sentryPluginCall(source) {
   return null;
 }
 
-/** `errorHandler: (e) => { throw e; }` — the handler must rethrow what it was given. */
-const RETHROWING_HANDLER = /errorHandler:\s*\((\w+)\)\s*=>\s*\{\s*throw\s+\1;?\s*\}/;
-
-describe("sentryVitePlugin fails the build when a source-map upload fails", () => {
-  /**
-   * Without `errorHandler`, @sentry/bundler-plugins' handleRecoverableError
-   * only calls `logger.error(...)` for a failed debug-ID upload or release
-   * step, and the build goes green — a bad or under-scoped token would ship
-   * unsymbolicated bundles with nothing red anywhere
-   * (maintenance:static-sourcemaps-confirm, Evidence E7).
-   */
-  it.each(STATIC_APPS)("apps/%s/vite.config.ts supplies a rethrowing errorHandler", (app) => {
-    const call = sentryPluginCall(
-      readFileSync(resolve(ROOT, `apps/${app}/vite.config.ts`), "utf8")
-    );
+describe("sentryVitePlugin is decoupled from upload and map deletion (ADR-077)", () => {
+  it.each(VITE_APPS)("apps/%s/vite.config.ts only injects debug IDs during vite build", (app) => {
+    const source = readFileSync(resolve(ROOT, `apps/${app}/vite.config.ts`), "utf8");
+    const call = sentryPluginCall(source);
     expect(call, `apps/${app}/vite.config.ts has no sentryVitePlugin call`).not.toBeNull();
-    expect(call).toMatch(RETHROWING_HANDLER);
+    expect(call).toContain("upload: false");
+    expect(call).toContain("delete: false");
+    expect(call).toContain("create: false");
+    expect(call).toContain("finalize: false");
+    expect(call).toContain("setCommits: false");
+    expect(call).toContain("inject: false");
+    expect(call).not.toContain("SENTRY_AUTH_TOKEN");
+    expect(call).not.toContain("SENTRY_ORG");
+    expect(call).not.toContain("SENTRY_PROJECT");
+    expect(call).not.toContain("filesToDeleteAfterUpload");
+    expect(source).toContain('sourcemap: "hidden"');
   });
-
-  /**
-   * The handler only runs when the plugin is enabled. Keeping the
-   * token-gated `disable` is what lets a local or CI build with no token still
-   * succeed instead of failing on a missing credential.
-   */
-  it.each(STATIC_APPS)(
-    "apps/%s/vite.config.ts still disables the plugin without a token",
-    (app) => {
-      const call = sentryPluginCall(
-        readFileSync(resolve(ROOT, `apps/${app}/vite.config.ts`), "utf8")
-      );
-      expect(call).toContain("disable: !process.env.SENTRY_AUTH_TOKEN");
-    }
-  );
 });

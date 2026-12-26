@@ -26,12 +26,10 @@ const MAX_BUFFER_BYTES = 64 * 1024 * 1024;
  * Returns the trimmed stdout string on success; throws on failure.
  */
 export function createExecRunner(opts: ExecRunnerOptions = {}) {
-  const runner = opts.runner ?? (execFileSync as ExecRunner);
+  const runner: ExecRunner = opts.runner ?? execFileSync;
   const timeout = opts.timeoutMs ?? 15_000;
 
   return function run(cmd: string, args: string[]): string {
-    return (
-      runner(cmd, args, { encoding: "utf-8", timeout, maxBuffer: MAX_BUFFER_BYTES }) as string
-    ).trim();
+    return runner(cmd, args, { encoding: "utf-8", timeout, maxBuffer: MAX_BUFFER_BYTES }).trim();
   };
 }

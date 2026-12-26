@@ -1,7 +1,9 @@
 import { existsSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { describe, it, expect } from "vitest";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import usersConfig from "../../stryker.config.mjs";
+// @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
 import reservationsConfig from "../../stryker.reservations.config.mjs";
 
 describe("stryker.reservations.config.mjs (#9333)", () => {
@@ -23,8 +25,10 @@ describe("stryker.reservations.config.mjs (#9333)", () => {
   });
 
   it("runs the stryker vitest config with the same absolute setup file (#9616)", async () => {
+    // @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
     const { default: base } = await import("../../services/reservations/vitest.config.ts");
     const { default: narrowed } =
+      // @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
       await import("../../services/reservations/vitest.stryker.config.ts");
     expect(narrowed.test?.setupFiles).toEqual(base.test?.setupFiles);
     expect(narrowed.test?.include?.length).toBeGreaterThan(0);
@@ -32,9 +36,11 @@ describe("stryker.reservations.config.mjs (#9333)", () => {
   });
 
   it("gives vitest an absolute setupFiles path that exists (#9616)", async () => {
+    // @boundaries-ignore ADR-077 #13725: tracked cross-package import, pending extraction
     const { default: vitestConfig } = await import("../../services/reservations/vitest.config.ts");
     const setupFiles = vitestConfig.test?.setupFiles ?? [];
-    expect(setupFiles).toHaveLength(1);
+    // The warning guard preset plus the service's own setup file.
+    expect(setupFiles.some((file) => file.endsWith("vitest.setup.ts"))).toBe(true);
     for (const file of setupFiles) {
       expect(isAbsolute(file)).toBe(true);
       expect(existsSync(file)).toBe(true);

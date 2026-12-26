@@ -128,7 +128,16 @@ describe("deploy-static.yml runs the guard between each build and its deploy", (
     expect(job, `job deploy-${app} not found`).not.toBeNull();
 
     const steps = job.steps;
-    const buildIndex = steps.findIndex((s) => s.run?.includes(`pnpm --dir apps/${app} build`));
+    const buildIndex = steps.findIndex((s) => s.run?.includes(`pnpm build --filter @mbe/${app}`));
+    const uploadIndex = steps.findIndex((s) =>
+      codeLines(s).some((line) => {
+        const tokens = line.trim().split(/\s+/);
+        return (
+          tokens.includes("scripts/upload-sentry-sourcemaps.mjs") &&
+          tokens.includes(`apps/${app}/dist`)
+        );
+      })
+    );
     const guardIndex = steps.findIndex((s) =>
       codeLines(s).some((line) => {
         const tokens = line.trim().split(/\s+/);
@@ -144,9 +153,11 @@ describe("deploy-static.yml runs the guard between each build and its deploy", (
     );
 
     expect(buildIndex, `deploy-${app} has no build step`).not.toBe(-1);
+    expect(uploadIndex, `deploy-${app} has no upload-sentry-sourcemaps step`).not.toBe(-1);
     expect(guardIndex, `deploy-${app} has no verify-sentry-sourcemaps step`).not.toBe(-1);
     expect(deployIndex, `deploy-${app} has no deploy step`).not.toBe(-1);
-    expect(guardIndex).toBeGreaterThan(buildIndex);
+    expect(uploadIndex).toBeGreaterThan(buildIndex);
+    expect(guardIndex).toBeGreaterThan(uploadIndex);
     expect(guardIndex).toBeLessThan(deployIndex);
     expect(
       codeLines(steps[guardIndex]).some(

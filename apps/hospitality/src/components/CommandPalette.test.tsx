@@ -153,15 +153,13 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     const input = screen.getByRole("combobox");
     await user.type(input, "tonight");
     const option = await screen.findByRole("option", { name: /tonight/i });
-    const start = performance.now();
     await user.click(option);
 
-    await waitFor(() => {
-      expect(mockApi.briefing.list).toHaveBeenCalledTimes(1);
-      expect(mockApi.tables.list).toHaveBeenCalledTimes(1);
-      expect(mockApi.waitlist.list).toHaveBeenCalledTimes(1);
-    });
-    expect(performance.now() - start).toBeLessThan(300);
+    // No `waitFor`: a local command is a chain of promises, so its call has landed when the click
+    // resolves, and any delay fails here. A wall-clock budget measured the runner's load (#13823).
+    expect(mockApi.briefing.list).toHaveBeenCalledTimes(1);
+    expect(mockApi.tables.list).toHaveBeenCalledTimes(1);
+    expect(mockApi.waitlist.list).toHaveBeenCalledTimes(1);
     expect(fetchSpy).not.toHaveBeenCalled();
 
     // Renders tonight's key metrics (6 covers, 2 bookings, 1 open table, 1 waiting)
@@ -170,21 +168,85 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     expect(summaryDialog).toHaveTextContent(/2/);
   });
 
-  it("executes 'clean T4' locally in <300ms without calling /api/gen/agent and confirms via toast", async () => {
+  it("executes 'clean T4' locally with no delay and without calling /api/gen/agent and confirms via toast", async () => {
     const user = userEvent.setup();
     renderPalette();
 
     await user.type(screen.getByRole("combobox"), "clean T4");
     const option = await screen.findByRole("option", { name: /clean T4/i });
-    const start = performance.now();
     await user.click(option);
 
-    await waitFor(() => {
-      expect(mockApi.tables.updateStatus).toHaveBeenCalledWith("t4", "READY");
-    });
-    expect(performance.now() - start).toBeLessThan(300);
+    expect(mockApi.tables.updateStatus).toHaveBeenCalledWith("t4", "READY");
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(await screen.findByText(/Table T4 marked ready/i)).toBeInTheDocument();
+  });
+
+  async function cleanT4(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(screen.getByRole("combobox"), "clean T4");
+    await user.click(await screen.findByRole("option", { name: /clean T4/i }));
+  }
+
+  const tableT4 = (status: string) => ({
+    data: [{ id: "t4", name: "T4", tableNumber: "4", status, capacity: 4 }],
+  });
+
+  it("takes a dirty table through READY to AVAILABLE", async () => {
+    const user = userEvent.setup();
+    renderPalette();
+
+    await cleanT4(user);
+
+    expect(await screen.findByText(/Table T4 marked ready/i)).toBeInTheDocument();
+    expect(mockApi.tables.updateStatus.mock.calls).toEqual([
+      ["t4", "READY"],
+      ["t4", "AVAILABLE"],
+    ]);
+  });
+
+  it("finishes the AVAILABLE write on a retry after it failed", async () => {
+    mockApi.tables.updateStatus
+      .mockResolvedValueOnce({ id: "t4", status: "READY" })
+      .mockRejectedValueOnce(new Error("boom"));
+    const user = userEvent.setup();
+    renderPalette();
+
+    await cleanT4(user);
+    expect(await screen.findByText(/something went wrong/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Table T4 marked ready/i)).not.toBeInTheDocument();
+
+    // The first write landed, so the retry finds the table READY.
+    mockApi.tables.list.mockResolvedValue(tableT4("READY"));
+    mockApi.tables.updateStatus.mockClear();
+    await user.clear(screen.getByRole("combobox"));
+    await cleanT4(user);
+
+    expect(await screen.findByText(/Table T4 marked ready/i)).toBeInTheDocument();
+    expect(mockApi.tables.updateStatus.mock.calls).toEqual([["t4", "AVAILABLE"]]);
+  });
+
+  it("writes nothing when the table is already available", async () => {
+    mockApi.tables.list.mockResolvedValue(tableT4("AVAILABLE"));
+    const user = userEvent.setup();
+    renderPalette();
+
+    await cleanT4(user);
+
+    expect(await screen.findByText(/Table T4 marked ready/i)).toBeInTheDocument();
+    expect(mockApi.tables.updateStatus).not.toHaveBeenCalled();
+  });
+
+  it("tells the host what to do when the table to clean is occupied (ADR-044)", async () => {
+    mockApi.tables.list.mockResolvedValue({
+      data: [{ id: "t4", name: "T4", tableNumber: "4", status: "OCCUPIED", capacity: 4 }],
+    });
+    const user = userEvent.setup();
+    renderPalette();
+
+    await user.type(screen.getByRole("combobox"), "clean T4");
+    await user.click(await screen.findByRole("option", { name: /clean T4/i }));
+
+    expect(await screen.findByText(/T4 is occupied.*Mark dirty/i)).toBeInTheDocument();
+    expect(mockApi.tables.updateStatus).not.toHaveBeenCalled();
   });
 
   it("fails closed when 'clean Unknown' does not match a venue table with actionable next step", async () => {
@@ -199,21 +261,17 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("executes '86 ribeye' locally in <300ms and confirms via toast", async () => {
+  it("executes '86 ribeye' locally with no delay and confirms via toast", async () => {
     const user = userEvent.setup();
     renderPalette();
 
     await user.type(screen.getByRole("combobox"), "86 ribeye");
     const option = await screen.findByRole("option", { name: /86 ribeye/i });
-    const start = performance.now();
     await user.click(option);
 
-    await waitFor(() => {
-      expect(mockApi.menus.updateItem).toHaveBeenCalledWith("v1", "m1", "s1", "i1", {
-        status: "SOLD_OUT",
-      });
+    expect(mockApi.menus.updateItem).toHaveBeenCalledWith("v1", "m1", "s1", "i1", {
+      status: "SOLD_OUT",
     });
-    expect(performance.now() - start).toBeLessThan(300);
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(await screen.findByText(/Marked Ribeye sold out/i)).toBeInTheDocument();
   });
@@ -240,19 +298,15 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     const confirmBtn = await screen.findByRole("button", { name: /confirm/i });
     expect(mockApi.availability.setTonight).not.toHaveBeenCalled();
 
-    const start = performance.now();
     await user.click(confirmBtn);
 
-    await waitFor(() => {
-      expect(mockApi.availability.setTonight).toHaveBeenCalledWith(
-        "v1",
-        expect.objectContaining({
-          expectedVersion: 7,
-          change: expect.objectContaining({ type: "pause_online" }),
-        })
-      );
-    });
-    expect(performance.now() - start).toBeLessThan(300);
+    expect(mockApi.availability.setTonight).toHaveBeenCalledWith(
+      "v1",
+      expect.objectContaining({
+        expectedVersion: 7,
+        change: expect.objectContaining({ type: "pause_online" }),
+      })
+    );
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(await screen.findByText(/Online booking paused for 30 min/i)).toBeInTheDocument();
   });
@@ -368,7 +422,7 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     // When the mutation fails, dialog stays open and shows an assertive role="alert".
     rejectSave(new Error("boom"));
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent(/could not run/i);
+    expect(alert).toHaveTextContent(/something went wrong/i);
     expect(screen.getByRole("dialog", { name: /pause online bookings/i })).toBeInTheDocument();
   });
 });

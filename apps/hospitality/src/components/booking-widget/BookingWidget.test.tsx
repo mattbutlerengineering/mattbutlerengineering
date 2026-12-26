@@ -48,8 +48,16 @@ vi.mock("@stripe/stripe-js/pure", () => ({
   loadStripe: vi.fn().mockResolvedValue(null),
 }));
 
-type MockInputProps = React.InputHTMLAttributes<HTMLInputElement> & { label?: string };
-type MockTextAreaProps = React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label?: string };
+type MockInputProps = React.InputHTMLAttributes<HTMLInputElement> & {
+  label?: string;
+  error?: React.ReactNode;
+  hint?: React.ReactNode;
+};
+type MockTextAreaProps = React.TextareaHTMLAttributes<HTMLTextAreaElement> & {
+  label?: string;
+  error?: React.ReactNode;
+  hint?: React.ReactNode;
+};
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
   PaperLoader: (props: { "aria-label": string }) => (
@@ -160,15 +168,16 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     </div>
   ),
   Input: (props: MockInputProps) => {
-    const id = props.id || props.label?.replace(/\s+/g, "-").toLowerCase() || "input";
+    const { error: _error, hint: _hint, label, ...inputProps } = props;
+    const id = inputProps.id || label?.replace(/\s+/g, "-").toLowerCase() || "input";
     return (
       <div>
-        <label htmlFor={id}>{props.label}</label>
+        <label htmlFor={id}>{label}</label>
         <input
           id={id}
-          {...props}
+          {...inputProps}
           onChange={(e) =>
-            props.onChange?.({
+            inputProps.onChange?.({
               target: { value: e.target.value },
             } as unknown as React.ChangeEvent<HTMLInputElement>)
           }
@@ -178,15 +187,18 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   },
   Label: ({ children }: { children: React.ReactNode }) => <label>{children}</label>,
   TextArea: (props: MockTextAreaProps) => {
-    const id = props.id || props.label?.replace(/\s+/g, "-").toLowerCase() || "textarea";
+    const { error: _error, hint: _hint, label, ...textAreaProps } = props;
+    const id = textAreaProps.id || label?.replace(/\s+/g, "-").toLowerCase() || "textarea";
     return (
       <div>
-        <label htmlFor={id}>{props.label}</label>
+        <label htmlFor={id}>{label}</label>
         <textarea
           id={id}
-          {...props}
+          {...textAreaProps}
           onChange={(e) =>
-            props.onChange?.(e.target.value as unknown as React.ChangeEvent<HTMLTextAreaElement>)
+            textAreaProps.onChange?.(
+              e.target.value as unknown as React.ChangeEvent<HTMLTextAreaElement>
+            )
           }
         />
       </div>
@@ -2052,5 +2064,128 @@ describe("BookingWidget", () => {
       expect(await screen.findByRole("button", { name: "Find Available Times" })).toBeDefined();
       expect(screen.queryByRole("heading", { name: "Reservation Confirmed!" })).toBeNull();
     });
+  });
+
+  // #13792: BookingWidget passes the venue's required contact settings to GuestDetailsForm.
+  it("forwards requirePhone from venue config to GuestDetailsForm", async () => {
+    const slots = [{ time: `${FUTURE_DATE}T18:00:00`, available: true }];
+    mockApi.venues.getPublicConfig.mockResolvedValue({
+      name: "The Oak Table",
+      slug: "the-oak-table",
+      ianaTimezone: "America/New_York",
+      currencyCode: "USD",
+      operatingHours: null,
+      settings: { requirePhone: true },
+      deposit: {
+        enabled: false,
+        depositType: null,
+        amountCents: null,
+        freeCancellationHours: null,
+        lateCancellationFeePercent: null,
+        noShowFeePercent: null,
+      },
+    });
+    mockApi.availability.getPublicAvailability.mockResolvedValue({ data: slots });
+    mockApi.holds.createForVenue.mockResolvedValue({
+      hold: { id: "hold-req-phone", expiresAt: new Date(Date.now() + 600000).toISOString() },
+    });
+    mockApi.holds.confirmForVenue.mockResolvedValue({
+      reservation: {
+        id: "res-req-phone",
+        status: "CONFIRMED",
+        date: FUTURE_DATE,
+        startTime: `${FUTURE_DATE}T18:00:00`,
+        endTime: `${FUTURE_DATE}T19:30:00`,
+        partySize: 2,
+        guestName: "Jane Doe",
+      },
+      manageToken: "tok_req_phone",
+    });
+
+    renderWidget();
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: FUTURE_DATE } });
+    fireEvent.click(screen.getByText("Find Available Times"));
+    fireEvent.click(await screen.findByText(/6:00 PM/i));
+
+    const phoneInput = await screen.findByLabelText("Phone");
+    await waitFor(() => expect(phoneInput).toBeRequired());
+
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Jane Doe" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "jane@example.com" } });
+    fireEvent.click(screen.getByText("Complete Reservation"));
+
+    expect(mockApi.holds.confirmForVenue).not.toHaveBeenCalled();
+    expect(phoneInput).toHaveFocus();
+
+    fireEvent.change(phoneInput, { target: { value: "5551234567" } });
+    fireEvent.click(screen.getByText("Complete Reservation"));
+
+    await screen.findByRole("heading", { name: "Reservation Confirmed!" });
+    expect(mockApi.holds.confirmForVenue).toHaveBeenCalledWith(
+      "the-oak-table",
+      "hold-req-phone",
+      expect.objectContaining({ guestPhone: "5551234567" })
+    );
+  });
+
+  it("forwards requireEmail from venue config to GuestDetailsForm", async () => {
+    const slots = [{ time: `${FUTURE_DATE}T18:00:00`, available: true }];
+    mockApi.venues.getPublicConfig.mockResolvedValue({
+      name: "The Oak Table",
+      slug: "the-oak-table",
+      ianaTimezone: "America/New_York",
+      currencyCode: "USD",
+      operatingHours: null,
+      settings: { requireEmail: true },
+      deposit: {
+        enabled: false,
+        depositType: null,
+        amountCents: null,
+        freeCancellationHours: null,
+        lateCancellationFeePercent: null,
+        noShowFeePercent: null,
+      },
+    });
+    mockApi.availability.getPublicAvailability.mockResolvedValue({ data: slots });
+    mockApi.holds.createForVenue.mockResolvedValue({
+      hold: { id: "hold-req-email", expiresAt: new Date(Date.now() + 600000).toISOString() },
+    });
+    mockApi.holds.confirmForVenue.mockResolvedValue({
+      reservation: {
+        id: "res-req-email",
+        status: "CONFIRMED",
+        date: FUTURE_DATE,
+        startTime: `${FUTURE_DATE}T18:00:00`,
+        endTime: `${FUTURE_DATE}T19:30:00`,
+        partySize: 2,
+        guestName: "Jane Doe",
+      },
+      manageToken: "tok_req_email",
+    });
+
+    renderWidget();
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: FUTURE_DATE } });
+    fireEvent.click(screen.getByText("Find Available Times"));
+    fireEvent.click(await screen.findByText(/6:00 PM/i));
+
+    const emailInput = await screen.findByLabelText("Email");
+    await waitFor(() => expect(emailInput).toBeRequired());
+
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Jane Doe" } });
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "5551234567" } });
+    fireEvent.click(screen.getByText("Complete Reservation"));
+
+    expect(mockApi.holds.confirmForVenue).not.toHaveBeenCalled();
+    expect(emailInput).toHaveFocus();
+
+    fireEvent.change(emailInput, { target: { value: "jane@example.com" } });
+    fireEvent.click(screen.getByText("Complete Reservation"));
+
+    await screen.findByRole("heading", { name: "Reservation Confirmed!" });
+    expect(mockApi.holds.confirmForVenue).toHaveBeenCalledWith(
+      "the-oak-table",
+      "hold-req-email",
+      expect.objectContaining({ guestEmail: "jane@example.com" })
+    );
   });
 });

@@ -390,7 +390,9 @@ describe("startServiceServer", () => {
   });
 
   it("calls process.exit(1) on startup error", async () => {
-    const buildApp = vi.fn().mockRejectedValue(new Error("startup boom"));
+    const err = new Error("startup boom");
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const buildApp = vi.fn().mockRejectedValue(err);
 
     await startServiceServer({
       serviceName: "test-api",
@@ -398,11 +400,15 @@ describe("startServiceServer", () => {
       buildApp,
     });
 
+    expect(errorSpy).toHaveBeenCalledWith(err);
     expect(process.exit).toHaveBeenCalledWith(1);
+    errorSpy.mockRestore();
   });
 
   it("calls process.exit(1) when fastify.listen fails", async () => {
-    const mockFastify = makeMockFastify(new Error("port in use"));
+    const err = new Error("port in use");
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const mockFastify = makeMockFastify(err);
 
     await startServiceServer({
       serviceName: "test-api",
@@ -410,6 +416,8 @@ describe("startServiceServer", () => {
       buildApp: vi.fn().mockResolvedValue(mockFastify),
     });
 
+    expect(errorSpy).toHaveBeenCalledWith(err);
     expect(process.exit).toHaveBeenCalledWith(1);
+    errorSpy.mockRestore();
   });
 });

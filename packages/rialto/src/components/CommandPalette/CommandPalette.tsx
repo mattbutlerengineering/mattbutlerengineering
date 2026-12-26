@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useId,
   forwardRef,
   type ReactNode,
 } from "react";
@@ -223,9 +224,19 @@ export const CommandPalette = forwardRef<HTMLDivElement, CommandPaletteProps>(
     /* ── Focus trap inside panel when open ───── */
     useFocusTrap(panelRef, open);
 
+    const baseId = useId();
+    const listboxId = `${baseId}-listbox`;
+    const optionId = (id: string) => `${baseId}-item-${id}`;
+
     /* ── Clamp active index when results change  */
     useEffect(() => {
-      setActiveIndex((prev) => Math.min(prev, Math.max(0, flatItems.length - 1)));
+      setActiveIndex((prev) =>
+        flatItems.length === 0
+          ? 0
+          : Number.isFinite(prev)
+            ? Math.max(0, Math.min(prev, flatItems.length - 1))
+            : 0
+      );
     }, [flatItems.length]);
 
     /* ── Scroll active item into view ────────── */
@@ -249,18 +260,26 @@ export const CommandPalette = forwardRef<HTMLDivElement, CommandPaletteProps>(
         switch (e.key) {
           case "ArrowDown":
             e.preventDefault();
-            setActiveIndex((i) => (i + 1) % flatItems.length);
+            if (flatItems.length === 0) return;
+            setActiveIndex((i) => (Number.isFinite(i) ? (i + 1) % flatItems.length : 0));
             break;
           case "ArrowUp":
             e.preventDefault();
-            setActiveIndex((i) => (i - 1 + flatItems.length) % flatItems.length);
+            if (flatItems.length === 0) return;
+            setActiveIndex((i) =>
+              Number.isFinite(i)
+                ? (i - 1 + flatItems.length) % flatItems.length
+                : flatItems.length - 1
+            );
             break;
           case "Home":
             e.preventDefault();
+            if (flatItems.length === 0) return;
             setActiveIndex(0);
             break;
           case "End":
             e.preventDefault();
+            if (flatItems.length === 0) return;
             setActiveIndex(flatItems.length - 1);
             break;
           case "Enter":
@@ -327,9 +346,9 @@ export const CommandPalette = forwardRef<HTMLDivElement, CommandPaletteProps>(
                   role="combobox"
                   aria-label={messages.searchCommands}
                   aria-expanded={true}
-                  aria-controls="cmd-palette-listbox"
+                  aria-controls={listboxId}
                   aria-activedescendant={
-                    flatItems[activeIndex] ? `cmd-item-${flatItems[activeIndex].id}` : undefined
+                    flatItems[activeIndex] ? optionId(flatItems[activeIndex].id) : undefined
                   }
                   placeholder={placeholder}
                   value={query}
@@ -346,7 +365,7 @@ export const CommandPalette = forwardRef<HTMLDivElement, CommandPaletteProps>(
               <div
                 className={styles.results}
                 ref={listRef}
-                id="cmd-palette-listbox"
+                id={listboxId}
                 role="listbox"
                 aria-label={messages.commandResults}
               >
@@ -366,7 +385,7 @@ export const CommandPalette = forwardRef<HTMLDivElement, CommandPaletteProps>(
                       return (
                         <div
                           key={item.id}
-                          id={`cmd-item-${item.id}`}
+                          id={optionId(item.id)}
                           className={styles.item}
                           role="option"
                           tabIndex={-1}

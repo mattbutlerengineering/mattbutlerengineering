@@ -1,6 +1,7 @@
 import type { Experience } from "./golden-hour.js";
 import type {
   BookingExperience,
+  RemedyPolicy,
   VenueGroupSettings,
   VenueProfile,
   VenueTheme,
@@ -107,7 +108,9 @@ export interface VenueSettings {
   memberWeeklyBookingCap?: number;
   requirePhone?: boolean;
   requireEmail?: boolean;
+  /** Send booking confirmation emails (email only). Unset means on (#13791). */
   confirmationEmailEnabled?: boolean;
+  /** Send booking reminder emails (email only; SMS unaffected). Unset means on (#13791). */
   reminderEmailEnabled?: boolean;
   /** Hours to wait after a reservation is marked COMPLETED before sending the post-visit feedback email (default 3, bounded 1..48; #13682). */
   postVisitDelayHours?: number;
@@ -145,6 +148,8 @@ export interface VenueSettings {
   guestBotEnabled?: boolean;
   /** Optional bookable experiences (tasting menus, chef's counter, etc.) with optional prepayCents (#12879). */
   experiences?: BookingExperience[];
+  /** Operator-authored remedy rules the agent's recovery-reply tool grounds drafts in (#13686). */
+  remedyPolicy?: RemedyPolicy;
 }
 
 export type DepositType = "flat" | "per_person";
@@ -229,6 +234,9 @@ export interface PublicVenueSettings {
   maxAdvanceBooking?: number;
   slotIntervalMinutes?: number;
   guestBotEnabled?: boolean;
+  /** Present and true only when the venue requires it to book (#13792). */
+  requireEmail?: boolean;
+  requirePhone?: boolean;
 }
 
 /** Response shape for `GET /public/v1/venues/:slug` (unauthenticated booking widget). */
@@ -253,6 +261,8 @@ export interface PublicVenueConfig {
   experiences?: BookingExperience[];
   /** True only when the venue's time-upgrade mode is ACTIVE (#13625). Never exposes internal mode. */
   timeUpgradesEnabled?: boolean;
+  /** False only when the venue switched confirmation emails off (#13926). */
+  confirmationEmailEnabled?: boolean;
 }
 
 /** Request body for `POST /public/v1/venues/:slug/deposits/payment-intent`. */

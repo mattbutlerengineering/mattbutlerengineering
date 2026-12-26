@@ -1,0 +1,3 @@
+# Orca (https://orca.computer) worktree hooks. New worktrees have no node_modules.
+scripts:
+  setup: pnpm bootstrap:worktree

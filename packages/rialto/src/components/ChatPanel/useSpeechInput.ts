@@ -130,7 +130,16 @@ export function useSpeechInput(
     setInterimTranscript("");
     activeRef.current = recognition;
     setListening(true);
-    recognition.start();
+    try {
+      recognition.start();
+    } catch (err) {
+      recognition.onresult = null;
+      recognition.onerror = null;
+      recognition.onend = null;
+      activeRef.current = null;
+      setListening(false);
+      setError(err instanceof Error && err.name === "NotAllowedError" ? "blocked" : "failed");
+    }
   }, [Ctor, lang]);
 
   return {
