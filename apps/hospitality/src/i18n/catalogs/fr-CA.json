@@ -2217,6 +2217,7 @@
     "floorPlanSummary_many": "{{count}} tables dans la salle",
     "floorPlanSummary_other": "{{count}} tables dans la salle",
     "venue": {
+      "beforeYouGo": "Avant de venir",
       "hours": "Horaires",
       "todayHours": "Aujourd’hui · {{hours}}",
       "showAllHours": "Tous les horaires",

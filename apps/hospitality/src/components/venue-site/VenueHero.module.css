@@ -1,10 +1,7 @@
 .hero {
-  /* Same cap as the booking card header so both share a left edge (#10118). */
-  max-inline-size: 28rem;
-  margin-inline: auto;
+  /* Width and placement come from the booking page's grid (PublicBookingPage.module.css). */
   min-inline-size: 0;
   overflow-wrap: anywhere;
-  margin-block-end: var(--rialto-space-xl);
   display: flex;
   flex-direction: column;
   gap: var(--rialto-space-md);
@@ -25,7 +22,8 @@
 .hoursSummaryBar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  /* "All hours" sits beside today's hours, not stranded at the far edge of a wide column. */
+  justify-content: flex-start;
   flex-wrap: wrap;
   gap: var(--rialto-space-xs) var(--rialto-space-md);
 }

@@ -2169,6 +2169,7 @@
     "floorPlanSummary_one": "{{count}} table in the room",
     "floorPlanSummary_other": "{{count}} tables in the room",
     "venue": {
+      "beforeYouGo": "Before you go",
       "hours": "Hours",
       "todayHours": "Today · {{hours}}",
       "showAllHours": "All hours",
