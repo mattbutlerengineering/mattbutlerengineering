@@ -224,6 +224,7 @@ describe("ResendNotificationAdapter", () => {
         venueName: "Oak",
         visitDate: "2026-06-15",
         feedbackUrl: null,
+        feedbackToken: "res_1.exp.sig",
         unsubscribeToken: "t",
       })
     ).resolves.toBeUndefined();
@@ -347,6 +348,7 @@ describe("ResendNotificationAdapter", () => {
       venueName: "The Oak Table",
       visitDate: "2026-06-15",
       feedbackUrl: "https://feedback.example.com",
+      feedbackToken: "res_1.exp.sig",
       unsubscribeToken: "tok_unsub123",
     };
 
@@ -383,7 +385,7 @@ describe("ResendNotificationAdapter", () => {
       expect(call.html).toContain("https://feedback.example.com");
     });
 
-    it("omits feedback section when feedbackUrl is null", async () => {
+    it("keeps only the private link when feedbackUrl is null", async () => {
       const adapter = new ResendNotificationAdapter({
         resend: mockResend as never,
         fromAddress: "bookings@mbe.dev",
@@ -394,7 +396,8 @@ describe("ResendNotificationAdapter", () => {
       await adapter.sendThankYouEmail({ ...thankYouInput, feedbackUrl: null });
 
       const call = mockSend.mock.calls[0]![0];
-      expect(call.html).not.toContain("feedback");
+      expect(call.html).not.toContain("Share your feedback");
+      expect(call.html).toContain('href="https://app.mbe.dev/hospitality/feedback/res_1.exp.sig"');
     });
 
     it("escapes HTML in guest name and venue name", async () => {

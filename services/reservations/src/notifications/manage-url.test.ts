@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildFeedbackUrl,
   buildManageUrl,
   buildSlotAlertClaimUrl,
   buildTimeWaitlistClaimUrl,
@@ -54,6 +55,20 @@ describe("buildTimeWaitlistClaimUrl", () => {
   it("drops /hospitality basename on eat-sheet.com origins", () => {
     expect(buildTimeWaitlistClaimUrl("https://eat-sheet.com/", "the-oak", "tok_1")).toBe(
       "https://eat-sheet.com/book/the-oak?waitlistClaim=tok_1"
+    );
+  });
+});
+
+describe("buildFeedbackUrl", () => {
+  it("builds /hospitality/feedback/:token on mattbutlerengineering.com origins", () => {
+    expect(buildFeedbackUrl("https://mattbutlerengineering.com/", "res_1.exp.sig")).toBe(
+      "https://mattbutlerengineering.com/hospitality/feedback/res_1.exp.sig"
+    );
+  });
+
+  it("builds /feedback/:token on eat-sheet.com origins", () => {
+    expect(buildFeedbackUrl("https://eat-sheet.com", "res_1.exp.sig")).toBe(
+      "https://eat-sheet.com/feedback/res_1.exp.sig"
     );
   });
 });

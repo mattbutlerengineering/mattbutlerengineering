@@ -140,6 +140,8 @@ export function createDispatcherMessaging(deps: DispatcherMessagingDeps): Messag
       guestEmail: reservation.guestEmail ?? null,
       guestFirstName: reservation.guestName?.split(" ")[0] ?? null,
       unsubscribed: Boolean(reservation.guest?.unsubscribed),
+      communicationPreference:
+        (reservation.guest?.communicationPreference as CommunicationPreference | null) ?? null,
       venueName: venue?.name ?? "",
       venueSlug: venue?.slug ?? null,
       originHost: reservation.originHost ?? null,
