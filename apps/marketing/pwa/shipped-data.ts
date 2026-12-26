@@ -28,6 +28,13 @@ export interface ShippedModules {
   readonly stories: ReadonlyMap<string, string>;
 }
 
+/** JSON.stringify leaves these as-is, and they are unsafe in generated code. */
+const toCodeString = (value: string): string =>
+  JSON.stringify(value).replace(
+    /[<>\u2028\u2029]/g,
+    (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`
+  );
+
 const asModule = (value: unknown): string => `export default ${JSON.stringify(value)};`;
 
 export function buildShippedModules(raw: unknown): ShippedModules {
@@ -37,7 +44,7 @@ export function buildShippedModules(raw: unknown): ShippedModules {
   }
   const features = selectShippedFeatures(raw);
   const loaders = features.map(
-    ({ slug }) => `${JSON.stringify(slug)}: () => import(${JSON.stringify(STORY_PREFIX + slug)})`
+    ({ slug }) => `${toCodeString(slug)}: () => import(${toCodeString(STORY_PREFIX + slug)})`
   );
   return {
     summary: asModule({

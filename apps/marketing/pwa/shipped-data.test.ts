@@ -49,6 +49,16 @@ describe("buildShippedModules", () => {
     }
   });
 
+  it("escapes markup and line separators in the generated code", () => {
+    const snapshot = committed as { features: Array<Record<string, unknown>> };
+    const hostile = { ...snapshot.features[0], slug: "</script>\u2028" };
+
+    const { loaders } = buildShippedModules({ ...snapshot, features: [hostile] });
+
+    expect(loaders).not.toContain("</script>");
+    expect(loaders).not.toContain("\u2028");
+  });
+
   it("fails the build on a malformed snapshot instead of dropping every story", () => {
     expect(() => buildShippedModules({ features: "nope" })).toThrow(/shipped-features/);
   });
