@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createMemoryUndoTokenStore, type UndoTokenStore } from "./gen-undo-store.js";
 
 const NOW = Date.parse("2026-12-26T12:00:00.000Z");
@@ -23,7 +23,16 @@ describe("createMemoryUndoTokenStore", () => {
   let store: UndoTokenStore;
 
   beforeEach(() => {
+    // prune() reads the real clock on every put(), so the suite freezes time:
+    // otherwise `expiresAt: NOW + 60_000` has already passed by the time the
+    // test runs, and the expiry path (not maxEntries/LRU) evicts first.
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
     store = createMemoryUndoTokenStore();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("round-trips a put token through get", () => {
@@ -75,6 +84,9 @@ describe("createMemoryUndoTokenStore", () => {
     const small = createMemoryUndoTokenStore(2);
     const first = put(small);
     put(small);
+    put(small);
+    // prune() runs at the START of put(), before inserting, so going one
+    // over maxEntries doesn't evict until the NEXT put() call.
     put(small);
 
     expect(small.get(first.token)).toBeUndefined();
