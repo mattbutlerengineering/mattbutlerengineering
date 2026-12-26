@@ -1,6 +1,426 @@
 {
-  "generatedAt": "2026-12-25T11:24:49.000Z",
+  "generatedAt": "2026-12-26T02:15:15.000Z",
   "features": [
+    {
+      "slug": "ideation-batch-2026-12-25-13795",
+      "title": "[Ideation] Batch 2026-12-25",
+      "trackingIssue": 13795,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-25T20:52:05.000Z",
+      "lastMergedAt": "2026-12-26T02:15:15.000Z",
+      "wallClockHours": 21,
+      "liveUrl": "/hospitality/booking-widget",
+      "children": [
+        {
+          "issue": 13791,
+          "title": "[Proposal] hospitality: the confirmation and reminder email switches do nothing",
+          "prs": [
+            {
+              "number": 13921,
+              "title": "feat: honor the venue's confirmation and reminder email switches",
+              "mergedAt": "2026-12-25T21:38:12.000Z",
+              "mergeCommit": "7064c03836d34de01cce3c6a3ccdec86ef012815",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13792,
+          "title": "[Proposal] hospitality: enforce the venue's required contact details at booking",
+          "prs": [
+            {
+              "number": 13918,
+              "title": "feat(hospitality,reservations): enforce venue required contact details at booking",
+              "mergedAt": "2026-12-25T21:11:28.000Z",
+              "mergeCommit": "8674001694af99b99a113d3e0a667eb0c4596892",
+              "reviewVerdict": "flag",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13793,
+          "title": "[Proposal] hospitality: tell waitlisted guests their table is ready without SMS",
+          "prs": [
+            {
+              "number": 13950,
+              "title": "feat(reservations,hospitality): email fallback and live ready status for waitlist (#13793)",
+              "mergedAt": "2026-12-26T02:15:15.000Z",
+              "mergeCommit": "c14a7094bde4d3f79437fe41c11544b5f06e8cb9",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13794,
+          "title": "[Proposal] gen: show the loyalty and payment cards in the Template Gallery",
+          "prs": [
+            {
+              "number": 13917,
+              "title": "feat(gen): show the loyalty and payment cards in the Template Gallery",
+              "mergedAt": "2026-12-25T20:52:05.000Z",
+              "mergeCommit": "1fc51f0884ba2d8005399545be86336c8c98401b",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "link-once-guest-mcp-13697",
+      "title": "Link Once Guest MCP",
+      "trackingIssue": 13697,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-25T02:57:34.000Z",
+      "lastMergedAt": "2026-12-25T21:35:54.000Z",
+      "wallClockHours": 25.7,
+      "liveUrl": "/hospitality/dashboard",
+      "children": [
+        {
+          "issue": 13689,
+          "title": "[Feature] Link Once Guest MCP [1/8]: GuestAgentToken & GuestAgentAudit schema, FORCE RLS migration, and token service",
+          "prs": [
+            {
+              "number": 13732,
+              "title": "feat(types,reservations): add GuestAgentToken & GuestAgentAudit schema, FORCE RLS, and token service (#13689)",
+              "mergedAt": "2026-12-25T02:57:34.000Z",
+              "mergeCommit": "85d5eb5fd61fdf8e8dea385083d4a0a22deaf00b",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13690,
+          "title": "[Feature] Link Once Guest MCP [2/8]: Public guest-token management API (mint, list, revoke from verified manage token)",
+          "prs": [
+            {
+              "number": 13747,
+              "title": "feat(types,api-client,reservations): public guest-token management API and internal verifier (#13690)",
+              "mergedAt": "2026-12-25T04:09:07.000Z",
+              "mergeCommit": "3f605e28b094750997b037998e3910265223c1b4",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13691,
+          "title": "[Feature] Link Once Guest MCP [3/8]: /api/gen/guest-mcp transport, mbe_gat_ auth guard, and Origin/rate-limit hardening",
+          "prs": [
+            {
+              "number": 13778,
+              "title": "feat(agent): add /api/gen/guest-mcp transport and mbe_gat_ auth guard (#13691)",
+              "mergedAt": "2026-12-25T05:05:24.000Z",
+              "mergeCommit": "0dd74f6c9e5b2264b33839e7bcd112779a2436c6",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13692,
+          "title": "[Feature] Link Once Guest MCP [4/8]: Guest MCP read tools (search_availability, get_venue_info, list_my_reservations)",
+          "prs": [
+            {
+              "number": 13790,
+              "title": "feat(agent): guest MCP read tools (search_availability, get_venue_info, list_my_reservations) (#13692)",
+              "mergedAt": "2026-12-25T05:57:58.000Z",
+              "mergeCommit": "6288ca43c76a2bdf2929f0375371a29e37d06652",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13693,
+          "title": "[Feature] Link Once Guest MCP [5/8]: Guest MCP write tools with signed confirm nonces and source = guest_agent",
+          "prs": [
+            {
+              "number": 13805,
+              "title": "feat(agent,reservations): Guest MCP write tools with signed confirm nonces and source=guest_agent (#13693)",
+              "mergedAt": "2026-12-25T09:30:54.000Z",
+              "mergeCommit": "8bb72d5a55dfc629558c84658dade6e654cac8f6",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13694,
+          "title": "[Feature] Link Once Guest MCP [6/8]: Deposit mandate enforcement (saved Stripe PaymentMethod vs hosted checkout handoff)",
+          "prs": [
+            {
+              "number": 13825,
+              "title": "feat: deposit mandate enforcement for guest-agent bookings (mbe-feature-drain #13694)",
+              "mergedAt": "2026-12-25T18:22:35.000Z",
+              "mergeCommit": "720d68c315470c6fed9d33015a0c83c656926c9f",
+              "reviewVerdict": "flag",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13695,
+          "title": "[Feature] Link Once Guest MCP [7/8]: Guest UI on ManageReservationPage to connect, scope, and revoke AI assistants",
+          "prs": [
+            {
+              "number": 13784,
+              "title": "feat(hospitality): add GuestAssistantCard on ManageReservationPage (#13695)",
+              "mergedAt": "2026-12-25T05:42:33.000Z",
+              "mergeCommit": "6a0e76cd6870e01e29460668280d13d291c7b573",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13696,
+          "title": "[Feature] Link Once Guest MCP [8/8]: Operator Channel Attribution dashboard card & Guest MCP conformance/E2E tests",
+          "prs": [
+            {
+              "number": 13914,
+              "title": "feat(hospitality): booking channel attribution card and guest MCP conformance tests",
+              "mergedAt": "2026-12-25T21:35:54.000Z",
+              "mergeCommit": "bc98d770b21cd493a2fc8e22fe8a9549c91f0fe4",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "turborepo-caching-parallelism-docker-prune-adr-077-080-13727",
+      "title": "Turborepo Caching, Parallelism & Docker Prune (ADR-077..080)",
+      "trackingIssue": 13727,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-25T06:41:04.000Z",
+      "lastMergedAt": "2026-12-25T21:21:51.000Z",
+      "wallClockHours": 20.2,
+      "liveUrl": null,
+      "children": [
+        {
+          "issue": 13721,
+          "title": "[Feature] Turborepo Optimization (ADR-077..080) [1/6]: Purify turbo.json globalEnv/globalDependencies, invert markdown/Playwright exclusions, and fix Prisma/JUnit task graph",
+          "prs": [
+            {
+              "number": 13753,
+              "title": "chore(turbo): purify globalEnv/globalDependencies, invert test exclusions, and fix Prisma/JUnit task graph (#13721)",
+              "mergedAt": "2026-12-25T06:41:04.000Z",
+              "mergeCommit": "489f02c509ab6d26e68f9807721a444a2fb28b6e",
+              "reviewVerdict": "flag",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13722,
+          "title": "[Feature] Turborepo Optimization (ADR-077..080) [2/6]: Complete build/lint/typecheck inputs, remove nested builds, and decouple Sentry sourcemap upload",
+          "prs": [
+            {
+              "number": 13835,
+              "title": "chore(turbo): complete build/lint/typecheck inputs, drop nested builds, and decouple Sentry upload (#13722)",
+              "mergedAt": "2026-12-25T12:24:00.000Z",
+              "mergeCommit": "8b8848370e39e3354a2f21dff0076b9ed0912aca",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13723,
+          "title": "[Feature] Turborepo Optimization (ADR-077..080) [3/6]: Add Transit Node for lint/typecheck, adopt dependencyOutputs deferred hashing, and order dev startup",
+          "prs": [
+            {
+              "number": 13830,
+              "title": "perf(turbo): transit node and deferred hashing for static checks (#13723)",
+              "mergedAt": "2026-12-25T11:27:56.000Z",
+              "mergeCommit": "270675e869ed6878e7081a2f4c7831b8e4f246fd",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13724,
+          "title": "[Feature] Turborepo Optimization (ADR-077..080) [4/6]: Fix CI cache roles, bound local cache, enable Turbo 2.11 futureFlags, and update Turbo docs",
+          "prs": [
+            {
+              "number": 13839,
+              "title": "ci(turbo): single-writer CI cache, bounded local cache, and 2.11 futureFlags",
+              "mergedAt": "2026-12-25T12:49:36.000Z",
+              "mergeCommit": "cc2c1ed525fae29e46a2648fbc4f76a391b99bf4",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13726,
+          "title": "[Feature] Turborepo Optimization (ADR-077..080) [5/6]: Migrate agent, reservations, and users Dockerfiles to turbo prune --docker",
+          "prs": [
+            {
+              "number": 13852,
+              "title": "chore(docker): build service images with turbo prune (ADR-080)",
+              "mergedAt": "2026-12-25T14:20:06.000Z",
+              "mergeCommit": "5794318a1bc621b6185618f77bc47936350a1f9c",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13725,
+          "title": "[Feature] Turborepo Optimization (ADR-077..080) [6/6]: Add eslint-plugin-turbo, turbo boundaries, and live lint/typecheck hash probes",
+          "prs": [
+            {
+              "number": 13923,
+              "title": "feat(turbo): enforce turbo/no-undeclared-env-vars at error in root eslint config (#13725)",
+              "mergedAt": "2026-12-25T21:21:51.000Z",
+              "mergeCommit": "5f862a7d2d9f7661d141da70a57392f1d4130c9a",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "durable-lifecycle-recovery-desk-13688",
+      "title": "Durable Lifecycle & Recovery Desk",
+      "trackingIssue": 13688,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-25T02:54:43.000Z",
+      "lastMergedAt": "2026-12-25T18:22:42.000Z",
+      "wallClockHours": 22.5,
+      "liveUrl": "/hospitality/settings",
+      "children": [
+        {
+          "issue": 13680,
+          "title": "[Feature] Durable Lifecycle & Recovery Desk [1/8]: Postgres durable job queue (ScheduledJob + SKIP LOCKED worker)",
+          "prs": [
+            {
+              "number": 13731,
+              "title": "feat(reservations): add Postgres durable job queue (ScheduledJob + SKIP LOCKED worker) (#13680)",
+              "mergedAt": "2026-12-25T02:54:43.000Z",
+              "mergeCommit": "d8ba04409852e656fa18bbac7a0b12b11c835d38",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13681,
+          "title": "[Feature] Durable Lifecycle & Recovery Desk [2/8]: Wire Postgres job runtime as production fallback when REDIS_URL is unset",
+          "prs": [
+            {
+              "number": 13745,
+              "title": "feat(reservations): wire Postgres job runtime fallback when REDIS_URL is unset (#13681)",
+              "mergedAt": "2026-12-25T03:43:32.000Z",
+              "mergeCommit": "322862060dc9c071547fc73639c195c8882a944b",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13682,
+          "title": "[Feature] Durable Lifecycle & Recovery Desk [3/8]: Schedule automated post-visit feedback job on reservation COMPLETED",
+          "prs": [
+            {
+              "number": 13766,
+              "title": "feat(types,reservations): schedule post-visit feedback job on COMPLETED (#13682)",
+              "mergedAt": "2026-12-25T04:17:59.000Z",
+              "mergeCommit": "d3d0241ad818b42a3573c338c3da3c8bbc5a81e2",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13683,
+          "title": "[Feature] Durable Lifecycle & Recovery Desk [4/8]: GuestFeedback schema, signed token service, and public feedback API",
+          "prs": [
+            {
+              "number": 13749,
+              "title": "feat(reservations): guest feedback schema, token and public routes (mbe-feature-drain #13683)",
+              "mergedAt": "2026-12-25T04:35:43.000Z",
+              "mergeCommit": "b8d29a1cce119d0436a191943e101b2d8336e0a7",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13684,
+          "title": "[Feature] Durable Lifecycle & Recovery Desk [5/8]: Public /feedback/:token mobile page (rebook/Regulars Club & private note)",
+          "prs": [
+            {
+              "number": 13787,
+              "title": "feat(api-client,hospitality): add public /feedback/:token mobile page (#13684)",
+              "mergedAt": "2026-12-25T08:10:42.000Z",
+              "mergeCommit": "1f78e22c3f58095b5a1179b096b63a388c0931e2",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13685,
+          "title": "[Feature] Durable Lifecycle & Recovery Desk [6/8]: RecoveryCase schema and night-of evidence assembler",
+          "prs": [
+            {
+              "number": 13786,
+              "title": "feat(types,reservations): add RecoveryCase schema, evidence assembler, and routes (#13685)",
+              "mergedAt": "2026-12-25T06:41:09.000Z",
+              "mergeCommit": "14d2b178ec259b5df9ed65976aceb7a16a0ba7bf",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13686,
+          "title": "[Feature] Durable Lifecycle & Recovery Desk [7/8]: Remedy policy settings and agent-assisted draft reply (preview-then-confirm)",
+          "prs": [
+            {
+              "number": 13872,
+              "title": "feat(agent): add Recovery Desk reply drafting and resolution tool (mbe-daily-issue #13686)",
+              "mergedAt": "2026-12-25T17:00:47.000Z",
+              "mergeCommit": "ff089b0417f3dd8b0afe41275c8d36afdd4e6137",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 13687,
+          "title": "[Feature] Durable Lifecycle & Recovery Desk [8/8]: Operator Recovery Desk UI, night-summary satisfaction KPI & Playwright E2E",
+          "prs": [
+            {
+              "number": 13890,
+              "title": "feat(hospitality): Recovery Desk inbox, case drawer and night satisfaction KPIs (mbe-feature-drain #13687)",
+              "mergedAt": "2026-12-25T18:22:42.000Z",
+              "mergeCommit": "b941383d8df7806607f482bcbaf7eb396a4f58a0",
+              "reviewVerdict": "flag",
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
     {
       "slug": "tracking-restore-pr-ci-under-15m-p90-and-eliminate-cross-pr-merge-breakage-13171",
       "title": "[Tracking] Restore PR CI under 15m p90 and eliminate cross-PR merge breakage",
