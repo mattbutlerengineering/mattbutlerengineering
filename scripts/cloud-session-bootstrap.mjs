@@ -202,9 +202,13 @@ export function repairPnpmNativeBinary({
   homedir: getHomedir = homedir,
   log = (msg) => process.stderr.write(`${msg}\n`),
 } = {}) {
-  const pinned = /^pnpm@(\S+)/.exec(
-    JSON.parse(readText(join(repoRoot, "package.json"))).packageManager ?? ""
-  );
+  let packageManager;
+  try {
+    packageManager = JSON.parse(readText(join(repoRoot, "package.json"))).packageManager;
+  } catch {
+    return { ran: false, ok: true }; // unreadable/malformed package.json — nothing to repair
+  }
+  const pinned = /^pnpm@(\S+)/.exec(packageManager ?? "");
   if (!pinned) return { ran: false, ok: true };
   const version = pinned[1];
 

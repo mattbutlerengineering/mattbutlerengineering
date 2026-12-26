@@ -327,6 +327,23 @@ describe("repairPnpmNativeBinary", () => {
     expect(exec).not.toHaveBeenCalled();
   });
 
+  test("an unreadable or malformed package.json does not throw (never-throws contract)", () => {
+    const exec = vi.fn();
+    const exists = vi.fn(() => true);
+    const result = repairPnpmNativeBinary({
+      ...basePaths,
+      readText: () => {
+        throw new Error("ENOENT: package.json");
+      },
+      exists,
+      readBytes: () => PLACEHOLDER_BYTES,
+      exec,
+    });
+    expect(result).toEqual({ ran: false, ok: true });
+    expect(exists).not.toHaveBeenCalled();
+    expect(exec).not.toHaveBeenCalled();
+  });
+
   test("does nothing when the self-managed binary path does not exist", () => {
     const exec = vi.fn();
     const result = repairPnpmNativeBinary({
