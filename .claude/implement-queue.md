@@ -31,7 +31,7 @@ Any entry = main is red: fixing it IS the iteration.
 
 Move state labels (`ready`, `in-progress`, `has-pr`, `agent-failed`, `agent-skip`) with `mbe issue transition <N> --to <state>` (or build `@mbe/cli` and run `node tools/cli/dist/index.js issue transition`). In CCR (GraphQL 403), set/remove labels via `gh api` REST.
 
-**Outside authors (#14076):** before labelling without `mbe` (cloud too), run `node scripts/issue-author-trust.mjs check <N>`. Exit 1 is final.
+**Outside authors (#14076):** no `mbe`? First `node scripts/issue-author-trust.mjs check <N>`; 1 = stop.
 
 ## compose
 

@@ -14,7 +14,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 export const TRUSTED_ASSOCIATIONS = ["OWNER", "MEMBER", "COLLABORATOR"];
@@ -144,7 +144,14 @@ function runGate(eventPath) {
 }
 
 // realpath: Node resolves symlinks in import.meta.url, and a miss here would exit 0 unchecked.
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+// argv[1] is "-" when a stdin script imports this module, so it need not be a file.
+function isEntryPoint(path) {
+  return (
+    Boolean(path) && existsSync(path) && import.meta.url === pathToFileURL(realpathSync(path)).href
+  );
+}
+
+if (isEntryPoint(process.argv[1])) {
   const [command, arg] = process.argv.slice(2);
   if (command === "gate" && arg) runGate(arg);
   else if (command === "check" && /^[1-9]\d*$/.test(arg ?? "")) {
