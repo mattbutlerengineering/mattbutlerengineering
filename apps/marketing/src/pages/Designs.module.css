@@ -1,0 +1,66 @@
+.container {
+  max-width: 68ch;
+  margin: 0 auto;
+  padding: var(--rialto-space-2xl) var(--rialto-space-lg);
+  overflow-wrap: anywhere;
+}
+
+.heading {
+  margin-bottom: var(--rialto-space-sm);
+}
+
+@media (max-width: 480px) {
+  /* Heading size1 overflows a 360px viewport once the display font loads. */
+  h1.heading {
+    font-size: var(--rialto-text-3xl);
+  }
+}
+
+.summary {
+  color: var(--rialto-text-secondary);
+  margin-bottom: var(--rialto-space-2xl);
+}
+
+.entries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-lg);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entryLink,
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--rialto-text-primary);
+}
+
+.entryLink {
+  font-family: var(--rialto-font-display);
+  font-size: var(--rialto-text-lg);
+}
+
+.entrySummary {
+  color: var(--rialto-text-secondary);
+}
+
+.section {
+  margin-bottom: var(--rialto-space-2xl);
+}
+
+.sectionHeading {
+  margin-bottom: var(--rialto-space-md);
+  font-size: var(--rialto-text-xl);
+}
+
+.note {
+  color: var(--rialto-text-tertiary);
+  font-size: var(--rialto-text-sm);
+}
+
+.sourceLink {
+  color: var(--rialto-text-primary);
+}

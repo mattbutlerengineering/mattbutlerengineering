@@ -25,6 +25,8 @@ vi.mock("./pages/ObservabilityPage", () => ({ ObservabilityPage: () => null }));
 vi.mock("./pages/ShippedIndexPage", () => ({ ShippedIndexPage: () => null }));
 vi.mock("./pages/ShippedStoryPage", () => ({ ShippedStoryPage: () => null }));
 vi.mock("./pages/WorkChatFillsFormsPage", () => ({ WorkChatFillsFormsPage: () => null }));
+vi.mock("./pages/DesignsIndexPage", () => ({ DesignsIndexPage: () => null }));
+vi.mock("./pages/DesignPage", () => ({ DesignPage: () => null }));
 
 const DEFAULT_TITLE = "Matt Butler Engineering";
 const ORIGIN = "https://mattbutlerengineering.com";

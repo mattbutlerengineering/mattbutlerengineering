@@ -309,6 +309,7 @@ describe("git usage of the scripts a blobless job runs", () => {
     "scripts/check-prisma-migrate-diff.mjs",
     "scripts/check-skill-references.mjs",
     "scripts/check-skill-sources.mjs",
+    "scripts/design-docs.mjs",
     "scripts/detect-instruction-rot.mjs",
     "scripts/discover-prisma-services.mjs",
     "scripts/discover-rls-integration-suites.mjs",

@@ -13,6 +13,8 @@ Page inventory, key components and the E2E spec inventory, moved out of [CLAUDE.
 | ShippedIndexPage       | `/shipped`               | Index of every feature the factory shipped, newest first                   |
 | ShippedStoryPage       | `/shipped/:slug`         | One shipped feature: proposal → children → PR verdicts                     |
 | WorkChatFillsFormsPage | `/work/chat-fills-forms` | Hand-written case study of the Fill with chat feature                      |
+| DesignsIndexPage       | `/designs`               | Published readable designs (`src/content/designs/`)                        |
+| DesignPage             | `/designs/:slug`         | One design: problem, approach, decisions, acceptance criteria              |
 | NotFoundPage           | `*`                      | 404 with suggested links                                                   |
 
 ## Key Components
