@@ -7,6 +7,7 @@ import { sentryVitePlugin } from "@sentry/vite-plugin";
 import { VitePWA } from "vite-plugin-pwa";
 import { resolve } from "path";
 import { workboxPrecacheGlobPatterns, workboxRuntimeCaching } from "./pwa/workbox-options.js";
+import { readDesignRoutes } from "./pwa/design-routes.js";
 import { routeHtmlPlugin } from "./pwa/route-html.js";
 import { ROUTE_META } from "./src/utils/route-meta-data.js";
 
@@ -52,7 +53,10 @@ export default defineConfig({
     ...(process.env.VISUAL_FROZEN_DATA === "1" ? [frozenShippedData()] : []),
     react(),
     sriPlugin(),
-    routeHtmlPlugin(ROUTE_META),
+    routeHtmlPlugin([
+      ...ROUTE_META,
+      ...readDesignRoutes(resolve(import.meta.dirname, "src/content/designs")),
+    ]),
     VitePWA({
       // Registered in src/main.tsx via registerServiceWorker, which handles a failed
       // fetch of sw.js; the injected registerSW.js did not.

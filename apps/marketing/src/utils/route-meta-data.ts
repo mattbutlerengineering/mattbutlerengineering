@@ -78,5 +78,16 @@ export const ROUTE_META: readonly RouteMeta[] = [
     description:
       "How one feature went from proposal to decomposition to merged pull requests in the software factory.",
   },
+  {
+    pattern: "/designs",
+    title: `Designs — ${SITE_NAME}`,
+    description:
+      "Technical designs in plain language: the problem, the approach, the decisions and what was rejected.",
+  },
+  {
+    pattern: "/designs/:slug",
+    title: `Design — ${SITE_NAME}`,
+    description: "One technical design in plain language.",
+  },
   NOT_FOUND_ROUTE,
 ];

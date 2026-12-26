@@ -11,6 +11,9 @@
     "pwa/workbox-options.test.ts",
     "pwa/route-html.ts",
     "pwa/route-html.test.ts",
+    "pwa/design-routes.ts",
+    "pwa/design-routes.test.ts",
+    "src/data/design-doc.ts",
     "src/utils/route-meta-data.ts"
   ]
 }

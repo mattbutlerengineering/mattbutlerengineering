@@ -555,6 +555,11 @@ jobs:
       - name: Check skill sources
         run: node scripts/check-skill-sources.mjs
 
+      # #13964: an architecture.md edit is markdown-only, and it is what makes
+      # the published readable design stale.
+      - name: Check readable designs
+        run: node scripts/design-docs.mjs check
+
   # #10010: the sub-minute static checks each took a full runner slot, its own
   # queue wait and 30-60 s of boot. They now share three jobs, each check its
   # own named step so a failure stays attributable by step. Later steps run
@@ -773,6 +778,10 @@ jobs:
       - name: Check skill sources
         if: ${{ !cancelled() }}
         run: node scripts/check-skill-sources.mjs
+
+      - name: Check readable designs
+        if: ${{ !cancelled() }}
+        run: node scripts/design-docs.mjs check
 
   # Container scans, Dockerfile lint, and real docker build + smoke-boot checks
   # run whenever a Dockerfile, .dockerignore, the lockfile/workspace manifests,

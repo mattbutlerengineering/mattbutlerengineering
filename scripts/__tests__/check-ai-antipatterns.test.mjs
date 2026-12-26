@@ -748,6 +748,79 @@ describe("check-ai-antipatterns", () => {
     });
   });
 
+  // ── coldBuildAppPerTest ─────────────────────────────────────────────────────
+  // Fixture bodies below spell the real-world call as `BUILD_APP + "(...)"`,
+  // not the literal identifier, so this file's own committed source never
+  // contains the contiguous substring the scanner looks for — only the file
+  // it writes to tmpDir (and scans at runtime) does. Without this, every
+  // fixture here would itself count as a hit against the real repo scan
+  // (and the staged pre-commit ratchet, which diffs this file's own content).
+  const BUILD_APP = ["build", "App"].join("");
+
+  describe("coldBuildAppPerTest", () => {
+    test("flags a bare call to the helper inside it() in a file that also has beforeAll", async () => {
+      fs.writeFileSync(
+        path.join(tmpDir, "src", "routes.test.ts"),
+        [
+          'describe("Routes", () => {',
+          `  beforeAll(async () => { app = await ${BUILD_APP}({ logger: false }); });`,
+          '  it("returns 403 for an outsider", async () => {',
+          `    const scopedApp = await ${BUILD_APP}({ logger: false, venueMembershipLookup: lookup });`,
+          "  });",
+          "});",
+        ].join("\n")
+      );
+      const { scanForPattern } = await import("../check-ai-antipatterns.mjs");
+      expect(scanForPattern(tmpDir, "coldBuildAppPerTest")).toBe(1);
+    });
+
+    test("does not flag the beforeAll hook that builds the shared app", async () => {
+      fs.writeFileSync(
+        path.join(tmpDir, "src", "routes.test.ts"),
+        [
+          'describe("Routes", () => {',
+          `  beforeAll(async () => { app = await ${BUILD_APP}({ logger: false }); });`,
+          '  it("returns 200", async () => { await app.inject({ method: "GET", url: "/" }); });',
+          "});",
+        ].join("\n")
+      );
+      const { scanForPattern } = await import("../check-ai-antipatterns.mjs");
+      expect(scanForPattern(tmpDir, "coldBuildAppPerTest")).toBe(0);
+    });
+
+    test("does not flag a differently-named wrapper such as a membership-scoped helper", async () => {
+      fs.writeFileSync(
+        path.join(tmpDir, "src", "routes.test.ts"),
+        [
+          'describe("Routes", () => {',
+          `  beforeAll(async () => { app = await ${BUILD_APP}({ logger: false }); });`,
+          `  function ${BUILD_APP}WithMembership(lookup) { currentLookup = lookup; return app; }`,
+          '  it("returns 403", async () => {',
+          `    const scopedApp = ${BUILD_APP}WithMembership(lookup);`,
+          "  });",
+          "});",
+        ].join("\n")
+      );
+      const { scanForPattern } = await import("../check-ai-antipatterns.mjs");
+      expect(scanForPattern(tmpDir, "coldBuildAppPerTest")).toBe(0);
+    });
+
+    test("does not flag the helper inside it() in a file with no beforeAll (a standalone per-test build)", async () => {
+      fs.writeFileSync(
+        path.join(tmpDir, "src", "routes.test.ts"),
+        [
+          'describe("Routes", () => {',
+          '  it("returns 200", async () => {',
+          `    const app = await ${BUILD_APP}({ logger: false });`,
+          "  });",
+          "});",
+        ].join("\n")
+      );
+      const { scanForPattern } = await import("../check-ai-antipatterns.mjs");
+      expect(scanForPattern(tmpDir, "coldBuildAppPerTest")).toBe(0);
+    });
+  });
+
   // ── compareWithBaseline ──────────────────────────────────────────────────────
   // Adapter-specific assertions only — compareWithBaseline delegates to the
   // shared `lib/ratchet.mjs` compare() core, whose comparator edge cases

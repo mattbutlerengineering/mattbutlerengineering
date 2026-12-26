@@ -16,6 +16,7 @@
   },
   "marketing": {
     "*": "/ui-quality-not-found",
+    "designs/:slug": "/designs/ui-quality-no-design-published",
     "shipped/:slug": "/shipped/ideation-batch-2026-10-15-6717"
   },
   "rialto-web": {

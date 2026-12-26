@@ -55,6 +55,22 @@ ruleTester.run("require-required-prop-with-visible-marker", rule, {
     {
       code: 'const x = () => (<><label htmlFor="n">Name <Text>*</Text></label><Input id="n" aria-required={true} /></>);\n',
     },
+    // Explicit `required={true}` satisfies the rule.
+    {
+      code: 'const x = () => (<><label htmlFor="n">Name <Text>*</Text></label><Input id="n" required={true} /></>);\n',
+    },
+    // Dynamic `required` paired with a conditional marker satisfies the rule.
+    {
+      code: 'const x = () => (<><label htmlFor="n">Name {showMarker && <Text>*</Text>}</label><Input id="n" required={showMarker} /></>);\n',
+    },
+    // Conditional non-asterisk element in label needs no `required` prop.
+    {
+      code: 'const x = () => (<><label htmlFor="n">Name {showHint && <Text>(optional)</Text>}</label><Input id="n" /></>);\n',
+    },
+    // `required={false}` with `aria-required="true"` is still announced as required.
+    {
+      code: 'const x = () => (<><label htmlFor="n">Name <Text>*</Text></label><Input id="n" required={false} aria-required="true" /></>);\n',
+    },
   ],
   invalid: [
     // The exact AddTableDialog.tsx / NewFloorPlanDialog.tsx shape, label before control.
@@ -86,6 +102,31 @@ ruleTester.run("require-required-prop-with-visible-marker", rule, {
     // aria-required="false" does not satisfy the requirement.
     {
       code: 'const x = () => (<><label htmlFor="n">Name <Text>*</Text></label><Input id="n" aria-required="false" /></>);\n',
+      errors: [{ message: message("Input", "n") }],
+    },
+    // Explicit `required={false}` does not wire up the native attribute.
+    {
+      code: 'const x = () => (<><label htmlFor="n">Name <Text>*</Text></label><Input id="n" required={false} /></>);\n',
+      errors: [{ message: message("Input", "n") }],
+    },
+    // Conditional `&&` JSX marker without `required`.
+    {
+      code: 'const x = () => (<><label htmlFor="n">Name {showMarker && <Text>*</Text>}</label><Input id="n" /></>);\n',
+      errors: [{ message: message("Input", "n") }],
+    },
+    // Conditional ternary JSX marker without `required`.
+    {
+      code: 'const x = () => (<><label htmlFor="n">Name {showMarker ? <Text>*</Text> : null}</label><Input id="n" /></>);\n',
+      errors: [{ message: message("Input", "n") }],
+    },
+    // Conditional `&&` string-literal marker without `required`.
+    {
+      code: 'const x = () => (<><label htmlFor="n">Name {showMarker && "*"}</label><Input id="n" /></>);\n',
+      errors: [{ message: message("Input", "n") }],
+    },
+    // Explicit `required={undefined}` does not wire up the native attribute.
+    {
+      code: 'const x = () => (<><label htmlFor="n">Name <Text>*</Text></label><Input id="n" required={undefined} /></>);\n',
       errors: [{ message: message("Input", "n") }],
     },
   ],

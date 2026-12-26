@@ -44,6 +44,8 @@ const PATTERN_DESCRIPTIONS = {
     "Test mocks using .mockResolvedValue({}) or .mockReturnValue({}) with empty objects (likely missing required fields)",
   handRegisteredRoutes:
     "Hand-registered Fastify routes (fastify/app/instance/server .get/.post/.put/.patch/.delete/.route) outside registerEndpoint; excludes documented raw/transport exceptions (webhooks, MCP, SSE)",
+  coldBuildAppPerTest:
+    "A bare buildApp() call inside an it()/test() block in a file that also calls beforeAll() — the shared app is already paid for once; reassign a membership/lookup indirection instead",
 };
 
 /**
@@ -67,6 +69,16 @@ const RAW_TRANSPORT_ROUTE_FILES = new Set([
 
 const HAND_REGISTERED_ROUTE_RE =
   /\b(?:fastify|app|instance|server)\.(?:get|post|put|patch|delete|route)\s*(?:<|\()/g;
+
+/**
+ * Matches the bare `buildApp(` call identifier, word-bounded on both ends so
+ * it does not match a differently-named wrapper that merely contains the
+ * substring, such as `buildAppWithMembership(` (no boundary between "p" and
+ * "W", both word characters) or `scopedBuildApp(` (no boundary between "d"
+ * and "B"). Not global: used with RegExp#exec against one test-block slice
+ * at a time, inside coldBuildAppPerTest's own loop.
+ */
+const COLD_BUILD_APP_RE = /\bbuildApp\s*\(/;
 
 const JS_COMMENT_OR_STRING_RE =
   /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
@@ -512,6 +524,31 @@ const SCANNERS = {
       for (const m of stripped.matchAll(HAND_REGISTERED_ROUTE_RE)) {
         found.push(occurrenceAt(f, content, m.index));
       }
+    }
+    return found;
+  },
+
+  coldBuildAppPerTest(files, cache) {
+    // A file that already pays for buildApp() once in a beforeAll() hook,
+    // but still calls the bare `buildApp(` identifier again inside an
+    // it()/test() block, pays a second cold Fastify boot for that one test
+    // instead of reassigning a shared indirection (measured: ~200ms vs ~2ms
+    // per test on this repo's route suites). A differently-named local
+    // wrapper (e.g. `buildAppWithMembership(`) is not `buildApp(` itself, so
+    // it is not flagged — see splitTestBlocks() for what counts as a test
+    // block, and COLD_BUILD_APP_RE's \b for why `buildAppWithMembership(`
+    // and `scopedBuildApp(` do not match the bare identifier.
+    const found = [];
+    for (const f of files.filter(isTestFile)) {
+      const content = readCached(f, cache);
+      if (!/\bbeforeAll\s*\(/.test(content)) continue;
+      const decls = [...content.matchAll(TEST_BLOCK_SPLIT_RE)];
+      decls.forEach((decl, i) => {
+        const blockStart = decl.index + decl[0].length;
+        const block = content.slice(blockStart, decls[i + 1]?.index ?? content.length);
+        const m = COLD_BUILD_APP_RE.exec(block);
+        if (m) found.push(occurrenceAt(f, content, blockStart + m.index));
+      });
     }
     return found;
   },
