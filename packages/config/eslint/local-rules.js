@@ -1156,5 +1156,67 @@ export default {
         };
       },
     },
+    "require-exit-code-in-main-catch": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Require a top-level main().catch(handler) to call process.exit() or set " +
+            "process.exitCode somewhere in the handler, so a thrown error still exits " +
+            "non-zero instead of defaulting to 0 (#14020)",
+        },
+        schema: [],
+      },
+      create(context) {
+        const sourceCode = context.sourceCode ?? context.getSourceCode();
+
+        // A named reference (`main().catch(onFail)`) is resolved to its
+        // declaration and that function's body is checked instead of the bare
+        // identifier text. An unresolvable reference is skipped rather than
+        // false-positived.
+        const handlesExitCode = (node) => {
+          if (node.type === "Identifier") {
+            for (let scope = sourceCode.getScope(node); scope; scope = scope.upper) {
+              const variable = scope.set.get(node.name);
+              if (!variable) continue;
+              const def = variable.defs[0];
+              return def ? /process\.exit(Code)?\b/.test(sourceCode.getText(def.node)) : true;
+            }
+            return true;
+          }
+          return /process\.exit(Code)?\b/.test(sourceCode.getText(node));
+        };
+
+        return {
+          CallExpression(node) {
+            const callee = node.callee;
+            if (
+              callee.type !== "MemberExpression" ||
+              callee.computed ||
+              callee.property.type !== "Identifier" ||
+              callee.property.name !== "catch"
+            ) {
+              return;
+            }
+            const target = callee.object;
+            if (
+              target.type !== "CallExpression" ||
+              target.callee.type !== "Identifier" ||
+              target.callee.name !== "main"
+            ) {
+              return;
+            }
+            const handler = node.arguments[0];
+            if (!handler || handlesExitCode(handler)) return;
+            context.report({
+              node,
+              message:
+                "main().catch(handler) must call process.exit() or set process.exitCode " +
+                "in the handler — a thrown error otherwise still exits 0 (#14020).",
+            });
+          },
+        };
+      },
+    },
   },
 };
