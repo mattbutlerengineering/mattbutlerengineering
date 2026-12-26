@@ -174,17 +174,44 @@ export default {
         const isAsteriskMarkerText = (value) =>
           typeof value === "string" && ASTERISK_TAIL.test(value);
 
+        // An expression inside `{...}` that can render a visible asterisk:
+        // a string literal (`{"*"}`), a JSX element or fragment (`{<Text>*</Text>}`),
+        // or a conditional/logical branch producing one (`{show && <Text>*</Text>}`,
+        // `{isReq ? "*" : null}`, `{override || <Text>*</Text>}`).
+        const hasAsteriskInExpression = (node) => {
+          if (!node) return false;
+          if (node.type === "Literal") return isAsteriskMarkerText(node.value);
+          if (node.type === "JSXElement" || node.type === "JSXFragment") {
+            return hasVisibleAsteriskMarker(node.children);
+          }
+          if (node.type === "ConditionalExpression") {
+            return (
+              hasAsteriskInExpression(node.consequent) || hasAsteriskInExpression(node.alternate)
+            );
+          }
+          if (node.type === "LogicalExpression") {
+            // For `cond && <Text>*</Text>`, `left` is the guard; for `||`/`??`,
+            // either side may render.
+            return (
+              hasAsteriskInExpression(node.right) ||
+              (node.operator !== "&&" && hasAsteriskInExpression(node.left))
+            );
+          }
+          return false;
+        };
+
         // A descendant carrying that marker text, at any depth: a JSXText
-        // node, a string-literal JSXExpressionContainer (`{"*"}`), or nested
-        // inside a wrapper element (`<Text>*</Text>`).
+        // node, a JSXExpressionContainer (`{"*"}`, `{show && <Text>*</Text>}`,
+        // `{req ? <Text>*</Text> : null}`), or nested inside a wrapper element
+        // or fragment (`<Text>*</Text>`).
         const hasVisibleAsteriskMarker = (children) =>
           children.some((child) => {
             if (child.type === "JSXText") return isAsteriskMarkerText(child.value);
-            if (child.type === "JSXElement") return hasVisibleAsteriskMarker(child.children);
+            if (child.type === "JSXElement" || child.type === "JSXFragment") {
+              return hasVisibleAsteriskMarker(child.children);
+            }
             if (child.type === "JSXExpressionContainer") {
-              return (
-                child.expression.type === "Literal" && isAsteriskMarkerText(child.expression.value)
-              );
+              return hasAsteriskInExpression(child.expression);
             }
             return false;
           });
@@ -217,9 +244,20 @@ export default {
               if (!control) continue;
               const isSatisfied = control.attributes.some((attribute) => {
                 if (attribute.type !== "JSXAttribute") return false;
-                // A literal `required` (boolean shorthand, `required={true}`,
-                // or `required` with no value) wires up the native attribute.
-                if (attribute.name.name === "required") return true;
+                // Boolean shorthand (`required`), `required={true}`, or a
+                // dynamic expression (`required={isRequired}`) wires up the
+                // native attribute; statically falsy values (`required={false}`,
+                // `required={null}`, `required={undefined}`) do not.
+                if (attribute.name.name === "required") {
+                  if (!attribute.value) return true;
+                  if (attribute.value.type === "JSXExpressionContainer") {
+                    const expr = attribute.value.expression;
+                    if (expr.type === "Literal") return Boolean(expr.value);
+                    if (expr.type === "Identifier" && expr.name === "undefined") return false;
+                    return true;
+                  }
+                  return true;
+                }
                 // `aria-required="true"` / `aria-required={true}` already
                 // tells assistive tech the field is required, whatever the
                 // native `required` attribute says — nothing left to flag.
