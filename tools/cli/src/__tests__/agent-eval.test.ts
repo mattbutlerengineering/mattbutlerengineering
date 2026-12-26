@@ -164,6 +164,41 @@ describe("agent eval command", () => {
     expect(mockAppendFileSync).toHaveBeenCalledOnce();
   });
 
+  // The command mbe-weekly-improve step 4 runs (#13869): the floor must trip on
+  // the second failure of 6 tasks and tolerate the first.
+  describe("the weekly checkpoint's floor (--adapter claude-cli --threshold 70)", () => {
+    const suite = [1, 2, 3, 4, 5, 6].map((n) => ({ ...task, id: `t${n}`, prompt: `fix ${n}` }));
+
+    async function runWithFailures(failures: number): Promise<void> {
+      mockLoadSuite.mockResolvedValue(suite);
+      mockRunAgentSession.mockImplementation((config: { taskDescription: string }) => {
+        const n = Number(config.taskDescription.replace("fix ", ""));
+        // Over the turn budget → the task fails.
+        return Promise.resolve(fakeSession(n <= failures ? { numTurns: 51 } : {}));
+      });
+
+      await agentEvalCommand.parseAsync(["--adapter", "claude-cli", "--threshold", "70"], {
+        from: "user",
+      });
+    }
+
+    it("exits 1 and records the row when 4 of 6 pass (66.7%)", async () => {
+      await runWithFailures(2);
+
+      expect(process.exitCode).toBe(1);
+      expect(errSpy.mock.calls.flat().join("\n")).toContain(
+        "Pass rate 66.7% is below threshold 70%"
+      );
+      expect(mockAppendFileSync).toHaveBeenCalledOnce();
+    });
+
+    it("exits 0 when 5 of 6 pass (83.3%)", async () => {
+      await runWithFailures(1);
+
+      expect(process.exitCode).toBe(0);
+    });
+  });
+
   describe("mixed suite (some but not all tasks did not run)", () => {
     const taskA = { ...task, id: "a", prompt: "fix a" };
     const taskB = { ...task, id: "b", prompt: "fix b" };

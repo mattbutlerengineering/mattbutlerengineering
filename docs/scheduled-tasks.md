@@ -398,7 +398,8 @@ queue-efficiency optimization in one persist PR. Keep the local
      `sessionErrors` list on its row, or `testsPass`/`typecheckPass` false) is a
      scored failure row under exit **0**, not a non-run, and is committed like
      any other row. Files a `ready` issue only when the command exits
-     **1** (a genuine run whose pass rate regressed past `--threshold`). This
+     **1** (a genuine run whose pass rate fell below `--threshold 70`; its row is
+     committed too). This
      is the only _scheduled_ eval — the daily optimizer fires eval only on a
      flagged regression, never on every run; on the subscription it consumes
      plan quota, not API dollars.
