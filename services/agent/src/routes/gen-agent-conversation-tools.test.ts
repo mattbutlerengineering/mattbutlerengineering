@@ -213,6 +213,24 @@ describe("offer_navigation", () => {
   });
 });
 
+describe("missing-detail guidance (#13962)", () => {
+  const offerForm = tools.offer_form?.description ?? "";
+  const askChoice = tools.ask_choice?.description ?? "";
+
+  it("limits offer_form's ask-first rule to newReservation", () => {
+    expect(offerForm).toContain(
+      "For newReservation, call ask_choice first if party size, date, or time is missing"
+    );
+    expect(offerForm).toContain("walkIn needs no date or time");
+    expect(offerForm).toContain("guest needs none of the three");
+  });
+
+  it("limits ask_choice's form rule to new bookings", () => {
+    expect(askChoice).toContain("availability check, or new-booking form;");
+    expect(askChoice).not.toContain("offer_form");
+  });
+});
+
 describe("offer_form", () => {
   it("yields a navigation event that carries the form and its patch", async () => {
     const out = await run("offer_form", {

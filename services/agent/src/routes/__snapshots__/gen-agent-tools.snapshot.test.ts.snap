@@ -169,7 +169,7 @@ exports[`gen-agent tool definitions (#12070) > serializes every tool's name, des
     ],
   },
   {
-    "description": "Ask one clarifying question with 2 to 6 options when a detail is missing.",
+    "description": "Ask one clarifying question with 2 to 6 options when a required detail is missing or ambiguous (e.g. missing party size, missing service/time when booking, or a bare day like "the 3rd" with no month). Call this first before any lookup, availability check, or new-booking form; never guess defaults.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false,
@@ -221,7 +221,7 @@ exports[`gen-agent tool definitions (#12070) > serializes every tool's name, des
     ],
   },
   {
-    "description": "Cancel a reservation, with the reason and a note when the user gives them. Requires confirmation.",
+    "description": "Cancel a reservation, with an optional reason and note when the user gives them (never ask for a reason first). Requires confirmation.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false,
@@ -325,13 +325,13 @@ exports[`gen-agent tool definitions (#12070) > serializes every tool's name, des
     ],
   },
   {
-    "description": "List the time slots open to ONLINE guests on a date. This is the online booking widget's view only: a service that takes phone bookings only shows no slots here. Before telling staff a time can or cannot be booked, confirm it with check_booking_time, the same check create_reservation is judged by. To say why the list is short or empty, call explain_availability.",
+    "description": "List the time slots open to ONLINE guests on a date. This is the online booking widget's view only: a service that takes phone bookings only shows no slots here. Never invent slots that this tool did not return. Before telling staff a time can or cannot be booked, confirm it with check_booking_time, the same check create_reservation is judged by. To say why the list is short or empty, call explain_availability.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false,
       "properties": {
         "date": {
-          "description": "Date in YYYY-MM-DD format",
+          "description": "One single date in YYYY-MM-DD format (never a list)",
           "type": "string",
         },
         "partySize": {
@@ -351,7 +351,7 @@ exports[`gen-agent tool definitions (#12070) > serializes every tool's name, des
     ],
   },
   {
-    "description": "Check whether staff can book a specific start time, judged on the phone channel exactly as create_reservation will judge it (closures, service hours, party-size and pacing limits, table conflicts).",
+    "description": "Check whether staff can book a specific start time or if tables are free then, judged on the phone channel exactly as create_reservation will judge it (closures, service hours, party-size and pacing limits, table conflicts). Use this for questions about a specific time tonight or later (get_table_status is live right-now status only).",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false,
@@ -1219,7 +1219,7 @@ recovery: Draft and record a Recovery Desk reply to a guest complaint, with an o
     ],
   },
   {
-    "description": "Offer a button opening a prefilled staff form (newReservation, walkIn, editReservation, guest). Pass recordId when editing a booking or guest. Staff review and save there.",
+    "description": "Offer a button opening a prefilled staff form (newReservation, walkIn, editReservation, guest). Pass recordId when editing a booking or guest. Staff review and save there. For newReservation, call ask_choice first if party size, date, or time is missing or ambiguous. walkIn needs no date or time; guest needs none of the three.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false,

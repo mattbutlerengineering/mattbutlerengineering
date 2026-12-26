@@ -28,7 +28,8 @@ import {
   chatComponentReference,
   type ChatPage,
 } from "../../src/routes/gen-agent-prompt.js";
-import { createAgentTools } from "../../src/routes/gen-agent-tools.js";
+import { CONFIRMATION_PENDING, createAgentTools } from "../../src/routes/gen-agent-tools.js";
+import { GEN_WRITE_TOOLS } from "../../src/routes/gen-runner.js";
 import {
   CODE_MODE_TOOL_NAME,
   createCodeModeTool,
@@ -93,6 +94,38 @@ function resolveCaseCodeMode(c: ChatEvalCase, override: CodeModeOverride): boole
   return c.context.codeMode ?? isCodeModeEnabled();
 }
 
+function stubbedResult(name: string, input: Record<string, unknown>): string {
+  if (GEN_WRITE_TOOLS.has(name)) {
+    return JSON.stringify(CONFIRMATION_PENDING);
+  }
+  if (name === "lookup_reservation") {
+    const guestName = typeof input.guestName === "string" ? input.guestName : "Guest";
+    const date = typeof input.date === "string" ? input.date : "today";
+    return JSON.stringify({
+      reservations: [
+        {
+          id: "res-eval-stub",
+          guestName,
+          partySize: 2,
+          status: "CONFIRMED",
+          localDateTime: `${date} 7:00 PM`,
+        },
+      ],
+      note: "eval stub: no real data",
+    });
+  }
+  if (name === "check_availability") {
+    return JSON.stringify({
+      slots: [
+        { localTime: "18:00", available: true },
+        { localTime: "19:30", available: true },
+      ],
+      note: "eval stub: no real data",
+    });
+  }
+  return CANNED_RESULT;
+}
+
 function stubbedTools(c: ChatEvalCase, codeModeEnabled: boolean): ToolSet {
   const real = createAgentTools(silentLog, {} as Parameters<typeof createAgentTools>[1], {
     venueId: c.context.venueId,
@@ -112,7 +145,11 @@ function stubbedTools(c: ChatEvalCase, codeModeEnabled: boolean): ToolSet {
   const stubbed = Object.fromEntries(
     Object.entries({ ...real, ...codeMode }).map(([name, def]) => [
       name,
-      { ...def, execute: async () => CANNED_RESULT },
+      {
+        ...def,
+        execute: async (input: unknown) =>
+          stubbedResult(name, (input ?? {}) as Record<string, unknown>),
+      },
     ])
   ) as ToolSet;
   return { ...stubbed, [LOAD_TOOLS]: createLoadToolsTool() };

@@ -26,13 +26,13 @@ exports[`MCP tool conformance (ADR-052) > read-only token > the tool definitions
       "openWorldHint": false,
       "readOnlyHint": true,
     },
-    "description": "List the time slots open to ONLINE guests on a date. This is the online booking widget's view only: a service that takes phone bookings only shows no slots here. Before telling staff a time can or cannot be booked, confirm it with check_booking_time, the same check create_reservation is judged by. To say why the list is short or empty, call explain_availability. check_booking_time is not available over MCP: say a specific time can't be confirmed here, and that staff can check it in the dashboard. Takes the venueId from list_venues.",
+    "description": "List the time slots open to ONLINE guests on a date. This is the online booking widget's view only: a service that takes phone bookings only shows no slots here. Never invent slots that this tool did not return. Before telling staff a time can or cannot be booked, confirm it with check_booking_time, the same check create_reservation is judged by. To say why the list is short or empty, call explain_availability. check_booking_time is not available over MCP: say a specific time can't be confirmed here, and that staff can check it in the dashboard. Takes the venueId from list_venues.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
         "date": {
-          "description": "Date in YYYY-MM-DD format",
+          "description": "One single date in YYYY-MM-DD format (never a list)",
           "type": "string",
         },
         "partySize": {
@@ -226,13 +226,13 @@ exports[`MCP tool conformance (ADR-052) > write-scoped token > the tool definiti
       "openWorldHint": false,
       "readOnlyHint": true,
     },
-    "description": "List the time slots open to ONLINE guests on a date. This is the online booking widget's view only: a service that takes phone bookings only shows no slots here. Before telling staff a time can or cannot be booked, confirm it with check_booking_time, the same check create_reservation is judged by. To say why the list is short or empty, call explain_availability. check_booking_time is not available over MCP: say a specific time can't be confirmed here, and that staff can check it in the dashboard. Takes the venueId from list_venues.",
+    "description": "List the time slots open to ONLINE guests on a date. This is the online booking widget's view only: a service that takes phone bookings only shows no slots here. Never invent slots that this tool did not return. Before telling staff a time can or cannot be booked, confirm it with check_booking_time, the same check create_reservation is judged by. To say why the list is short or empty, call explain_availability. check_booking_time is not available over MCP: say a specific time can't be confirmed here, and that staff can check it in the dashboard. Takes the venueId from list_venues.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
         "date": {
-          "description": "Date in YYYY-MM-DD format",
+          "description": "One single date in YYYY-MM-DD format (never a list)",
           "type": "string",
         },
         "partySize": {

@@ -32,6 +32,21 @@ describe("agent-autonomy-policy (#12056)", () => {
     ).toHaveLength(2);
   });
 
+  it.each(["observe", "propose"] as const)(
+    "%s blocks write tools and load_tools for the change but allows reads (#13962)",
+    (tier) => {
+      const [line] = autonomyPromptLines({ ...defaultAutonomySettings(), reservations: tier });
+      expect(line).toMatch(
+        tier === "observe"
+          ? /do not call a write tool or load_tools for that change/
+          : /NEVER call one, and NEVER call load_tools for a change in these categories/
+      );
+      expect(line).toContain(tier === "observe" ? "You may use read tools" : "use a read tool");
+      if (tier === "propose") expect(line).toContain("use a read tool");
+      expect(line).not.toMatch(/no read tools|no lookup_reservation/i);
+    }
+  );
+
   it("strips disallowed write tools from activeToolNames and blocks forged actionConfirm fail-closed", async () => {
     const settings = { ...defaultAutonomySettings(), reservations: "observe" as const };
     const active = activeToolNames({ page: "reservations", autonomy: settings }, []);
