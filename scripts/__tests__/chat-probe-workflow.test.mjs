@@ -26,6 +26,16 @@ describe("chat-probe workflow", () => {
     expect(workflow).toContain("::notice::Chat probe skipped");
   });
 
+  it("documents the venue fallback's AVAILABLE-table condition (#13957)", () => {
+    const comments = workflow.replace(/\n# ?/g, " ");
+    const secretRow = readFileSync(join(root, "docs/SECRETS.md"), "utf-8")
+      .split("\n")
+      .find((line) => line.startsWith("| `CHAT_PROBE_VENUE_ID`"));
+    const condition = "first visible venue that has an `AVAILABLE` table";
+    expect(comments).toContain(condition);
+    expect(secretRow).toContain(condition);
+  });
+
   it("files through the shared issue-filing CLI, not raw gh issue create", () => {
     expect(workflow).toContain("scripts/lib/file-issue-cli.mjs");
     expect(workflow).not.toMatch(/gh issue create/);
