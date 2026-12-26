@@ -82,7 +82,9 @@
   },
   "depcheck": {
     "ignores": [
-      "@gen/hooks"
+      "@gen/hooks",
+      "virtual:shipped-story-loaders",
+      "virtual:shipped-summary"
     ]
   },
   "license": "MIT"
