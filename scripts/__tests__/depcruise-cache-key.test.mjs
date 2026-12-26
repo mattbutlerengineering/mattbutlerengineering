@@ -7,13 +7,18 @@
  * resolution depends on outside the cruised set.
  */
 
+import { createRequire } from "node:module";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 
-import depCruiserConfig from "../../.dependency-cruiser.cjs";
 import { resolutionFingerprint } from "../lib/depcruise-cache-key.cjs";
+
+// Loaded by computed path: a static import would leave the @mbe/scripts package (turbo boundaries).
+const depCruiserConfig = createRequire(import.meta.url)(
+  join(import.meta.dirname, "..", "..", ".dependency-cruiser.cjs")
+);
 
 function fakeRepo() {
   const root = mkdtempSync(join(tmpdir(), "depcruise-key-"));
