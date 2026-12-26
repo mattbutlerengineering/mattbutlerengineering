@@ -31,7 +31,11 @@ import { sendBookingRefusal, PUBLIC_CONFIRM_VIEW, PUBLIC_HOLD_VIEW } from "./boo
 import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
 import { resolveOriginHost } from "../config/host-brand.js";
 import { createHoldDepositVoider } from "../services/hold-deposit.js";
-import { missingRequiredContact, requiredContactGaps } from "../services/booking-contact.js";
+import {
+  invalidGuestPhoneReason,
+  missingRequiredContact,
+  requiredContactGaps,
+} from "../services/booking-contact.js";
 import { checkoutDetails, readCheckoutGuest, sendInvalidGuestLink } from "./checkout-guest.js";
 import { notifyHoldsReleased } from "../services/hold-expiry.js";
 
@@ -460,6 +464,16 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
           return reply.status(400).send(
             createProblemDetails(400, "Bad Request", contactRefusal, undefined, undefined, {
               code: "CONTACT_REQUIRED",
+            })
+          );
+        }
+        // The schema only caps guestPhone's length (unlike guestEmail's z.email() format check),
+        // so a malformed one must be refused here rather than reaching storage and SMS delivery.
+        const phoneRefusal = invalidGuestPhoneReason(guestPhone);
+        if (phoneRefusal) {
+          return reply.status(400).send(
+            createProblemDetails(400, "Bad Request", phoneRefusal, undefined, undefined, {
+              code: "INVALID_GUEST_PHONE",
             })
           );
         }
