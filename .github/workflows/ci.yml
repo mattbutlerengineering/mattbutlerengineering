@@ -1649,19 +1649,24 @@ jobs:
         # non-PR events, which let a Node-20-only failure land on main before
         # anyone saw it (#3558) — see #3570 and .claude/rules/gotchas.md.
         node-version: [22]
-        # Shard `@mbe/hospitality` (the CI critical path at p90 545s) across
-        # two Turbo-cached Vitest shards (`test:coverage:shard1` / `shard2`).
-        # Total unconditional jobs stay at 7 (<= #10012's budget), unchanged
-        # PRs stay 2s Turbo cache hits, and `ci-gate` merges both shards'
-        # coverage and enforces `apps/hospitality/.coverage-thresholds.json`.
-        leg: [hospitality-1, hospitality-2, rest]
+        # #12970 split `@mbe/hospitality` into two matrix legs to cut the
+        # suite's wall time, holding #10012's budget of 7 unconditional jobs
+        # for a code PR. #13849 measured that the extra concurrent runner slot
+        # costs 6-9 min of queue under the 20-job account cap while the two
+        # shards' own steps sum to 4-5 min even on cold-cache runs: demand,
+        # not run time, is the binding constraint. Both Turbo-cached Vitest
+        # shards (`test:coverage:shard1` / `shard2`) now run SERIALLY in one
+        # `hospitality` leg on one runner, so a code PR starts 6 unconditional
+        # jobs instead of 7. Each shard still gets the full 4-vCPU runner and
+        # `--concurrency=2` (12 shared workers would risk hook timeouts),
+        # unchanged PRs stay 2s Turbo cache hits, and `ci-gate` still merges
+        # both shards' coverage and enforces
+        # `apps/hospitality/.coverage-thresholds.json`.
+        leg: [hospitality, rest]
         include:
-          - leg: hospitality-1
+          - leg: hospitality
             filter: "--filter=@mbe/hospitality"
-            task: "test:coverage:shard1"
-          - leg: hospitality-2
-            filter: "--filter=@mbe/hospitality"
-            task: "test:coverage:shard2"
+            task: "test:coverage:shard1 test:coverage:shard2"
           - leg: rest
             filter: "--filter=!@mbe/hospitality"
             task: "test:coverage"
@@ -1750,12 +1755,20 @@ jobs:
         # this line still declares a cap and fails if the nightly runs the
         # suite more parallel than this job — the mismatch behind ten red
         # nights (#5203 … #5517).
+        env:
+          TASKS: ${{ matrix.task }}
+          FILTER: ${{ matrix.filter }}
         run: |
-          if [ "${{ matrix.task }}" = "test:coverage" ]; then
-            pnpm turbo run test:coverage --concurrency=2 ${{ matrix.filter }}
-          else
-            pnpm turbo run ${{ matrix.task }} --concurrency=2 ${{ matrix.filter }}
-          fi
+          set -euo pipefail
+          # One task for `rest`, both hospitality shards serially in one job
+          # (#13849): a failed first shard still fails this step and skips the
+          # second, so no partial coverage can look green. Matrix values come
+          # through env so shellcheck does not read GHA expressions as a subshell.
+          read -r -a TASK_LIST <<< "$TASKS"
+          read -r -a FILTER_PARTS <<< "$FILTER"
+          for TASK in "${TASK_LIST[@]}"; do
+            pnpm turbo run "$TASK" --concurrency=2 "${FILTER_PARTS[@]}"
+          done
 
       - name: Run edge router bundle smoke test in workerd
         if: matrix.leg == 'rest' && needs.prepare.outputs.has_worker == 'true'
