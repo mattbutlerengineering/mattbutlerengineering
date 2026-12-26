@@ -8,6 +8,7 @@ Point-in-time evaluations of third-party tools, providers, and architectural cho
 
 | Date       | Evaluation                                                                             | Topic                                                                                                                   |
 | ---------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-25 | [Paired Ablation: `tobi/qmd` vs `rg` + `trace.py`](./2026-12-25-qmd-ablation.md)       | Ablation (#13282, n=3 × 10 tasks): SKIP — 100% pass both arms, qmd +5.4% median tokens, +35.7% cost, 2.45× slower       |
 | 2026-12-24 | [Code Mode and alternatives to MCP](./2026-12-24-code-mode-and-mcp-alternatives.md)    | Evaluation: hybrid read-only Code Mode alongside narrow MCP; empirical Playwright CLI vs MCP benchmark (NO-GO for now)  |
 | 2026-12-21 | [tRPC vs Fastify + `defineEndpoint` + OpenAPI](./trpc-vs-define-endpoint.md)           | Evaluation (#12959): stay on Fastify + `defineEndpoint` + OpenAPI; widen parity guard, ratchet routes, add query helper |
 | 2026-12-13 | [CI, Actions, docs and ADR practices](./2026-12-13-ci-actions-docs-adr-practices.md)   | Audit and research (#12082): no job timeouts or workflow linter; actionlint + zizmor, lychee, keep check-adr            |
