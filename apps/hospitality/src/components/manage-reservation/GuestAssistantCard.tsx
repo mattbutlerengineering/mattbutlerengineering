@@ -527,6 +527,9 @@ export function GuestAssistantCard({
     }
   };
 
+  // No linked guest profile: connections can never work, so show nothing (#14002).
+  if (loadError === "profileRequired") return null;
+
   let listContent;
   if (isLoading) {
     listContent = (
@@ -534,8 +537,6 @@ export function GuestAssistantCard({
         <Skeleton variant="text" width="100%" height={64} />
       </SkeletonGroup>
     );
-  } else if (loadError === "profileRequired") {
-    listContent = null;
   } else if (loadError === "failed") {
     listContent = (
       <Alert variant="error" title={t("manageReservation.assistant.errors.loadTitle")}>
@@ -584,120 +585,110 @@ export function GuestAssistantCard({
           {t("manageReservation.assistant.description")}
         </Text>
 
-        {loadError === "profileRequired" && (
-          <Alert variant="info" title={t("manageReservation.assistant.profileRequired.title")}>
-            {t("manageReservation.assistant.profileRequired.body")}
-          </Alert>
-        )}
-
         {actionError !== null && (
           <Alert variant="error" title={t("manageReservation.assistant.errors.actionTitle")}>
             {actionError}
           </Alert>
         )}
 
-        {loadError !== "profileRequired" && (
-          <>
-            {minted ? (
-              <MintedSecret minted={minted} onDone={() => setMintedEntry(null)} />
-            ) : (
-              <form
-                className={styles.form}
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void handleMint();
-                }}
+        {minted ? (
+          <MintedSecret minted={minted} onDone={() => setMintedEntry(null)} />
+        ) : (
+          <form
+            className={styles.form}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void handleMint();
+            }}
+          >
+            <Input
+              label={t("manageReservation.assistant.form.labelField")}
+              placeholder={t("manageReservation.assistant.form.labelPlaceholder")}
+              maxLength={GUEST_AGENT_TOKEN_LABEL_MAX_LENGTH}
+              value={label}
+              onChange={(event) => setLabel(event.target.value)}
+              disabled={isMinting}
+            />
+
+            <div className={styles.formRow}>
+              <Input
+                type="number"
+                min={1}
+                max={GUEST_AGENT_TOKEN_MAX_PARTY_SIZE}
+                step={1}
+                inputMode="numeric"
+                label={t("manageReservation.assistant.form.maxPartyLabel")}
+                value={maxPartySize}
+                onChange={(event) => setMaxPartySize(event.target.value)}
+                disabled={isMinting}
+              />
+              <Input
+                type="number"
+                min={0}
+                max={maxDepositMajor}
+                step={depositStep}
+                inputMode="decimal"
+                label={t("manageReservation.assistant.form.maxDepositLabel", { symbol })}
+                hint={t("manageReservation.assistant.form.maxDepositHint")}
+                value={maxDeposit}
+                onChange={(event) => setMaxDeposit(event.target.value)}
+                disabled={isMinting}
+              />
+            </div>
+
+            <Input
+              type="date"
+              min={minExpiryDate}
+              max={maxExpiryDate}
+              label={t("manageReservation.assistant.form.expiryLabel")}
+              hint={t("manageReservation.assistant.form.expiryHint")}
+              showOptional
+              value={expiryDate}
+              onChange={(event) => setExpiryDate(event.target.value)}
+              disabled={isMinting}
+            />
+
+            <div className={styles.toggleRow}>
+              <Toggle
+                className={styles.touchTarget}
+                label={t("manageReservation.assistant.form.shareDietaryLabel")}
+                hint={t("manageReservation.assistant.form.shareDietaryHint")}
+                checked={shareDietary}
+                onCheckedChange={setShareDietary}
+                disabled={isMinting}
+              />
+              <Toggle
+                className={styles.touchTarget}
+                label={t("manageReservation.assistant.form.allowCancelLabel")}
+                hint={t("manageReservation.assistant.form.allowCancelHint")}
+                checked={allowCancel}
+                onCheckedChange={setAllowCancel}
+                disabled={isMinting}
+              />
+            </div>
+
+            <div className={styles.actions}>
+              <Button
+                type="submit"
+                variant="primary"
+                className={styles.touchTarget}
+                disabled={isMinting}
               >
-                <Input
-                  label={t("manageReservation.assistant.form.labelField")}
-                  placeholder={t("manageReservation.assistant.form.labelPlaceholder")}
-                  maxLength={GUEST_AGENT_TOKEN_LABEL_MAX_LENGTH}
-                  value={label}
-                  onChange={(event) => setLabel(event.target.value)}
-                  disabled={isMinting}
-                />
-
-                <div className={styles.formRow}>
-                  <Input
-                    type="number"
-                    min={1}
-                    max={GUEST_AGENT_TOKEN_MAX_PARTY_SIZE}
-                    step={1}
-                    inputMode="numeric"
-                    label={t("manageReservation.assistant.form.maxPartyLabel")}
-                    value={maxPartySize}
-                    onChange={(event) => setMaxPartySize(event.target.value)}
-                    disabled={isMinting}
-                  />
-                  <Input
-                    type="number"
-                    min={0}
-                    max={maxDepositMajor}
-                    step={depositStep}
-                    inputMode="decimal"
-                    label={t("manageReservation.assistant.form.maxDepositLabel", { symbol })}
-                    hint={t("manageReservation.assistant.form.maxDepositHint")}
-                    value={maxDeposit}
-                    onChange={(event) => setMaxDeposit(event.target.value)}
-                    disabled={isMinting}
-                  />
-                </div>
-
-                <Input
-                  type="date"
-                  min={minExpiryDate}
-                  max={maxExpiryDate}
-                  label={t("manageReservation.assistant.form.expiryLabel")}
-                  hint={t("manageReservation.assistant.form.expiryHint")}
-                  showOptional
-                  value={expiryDate}
-                  onChange={(event) => setExpiryDate(event.target.value)}
-                  disabled={isMinting}
-                />
-
-                <div className={styles.toggleRow}>
-                  <Toggle
-                    className={styles.touchTarget}
-                    label={t("manageReservation.assistant.form.shareDietaryLabel")}
-                    hint={t("manageReservation.assistant.form.shareDietaryHint")}
-                    checked={shareDietary}
-                    onCheckedChange={setShareDietary}
-                    disabled={isMinting}
-                  />
-                  <Toggle
-                    className={styles.touchTarget}
-                    label={t("manageReservation.assistant.form.allowCancelLabel")}
-                    hint={t("manageReservation.assistant.form.allowCancelHint")}
-                    checked={allowCancel}
-                    onCheckedChange={setAllowCancel}
-                    disabled={isMinting}
-                  />
-                </div>
-
-                <div className={styles.actions}>
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    className={styles.touchTarget}
-                    disabled={isMinting}
-                  >
-                    {isMinting
-                      ? t("manageReservation.assistant.form.creating")
-                      : t("manageReservation.assistant.form.submit")}
-                  </Button>
-                </div>
-              </form>
-            )}
-
-            <Divider spacing="compact" />
-
-            <Text as="h3" variant="label" color="secondary">
-              {t("manageReservation.assistant.list.heading")}
-            </Text>
-
-            {listContent}
-          </>
+                {isMinting
+                  ? t("manageReservation.assistant.form.creating")
+                  : t("manageReservation.assistant.form.submit")}
+              </Button>
+            </div>
+          </form>
         )}
+
+        <Divider spacing="compact" />
+
+        <Text as="h3" variant="label" color="secondary">
+          {t("manageReservation.assistant.list.heading")}
+        </Text>
+
+        {listContent}
 
         <div role="status" className={styles.statusRegion}>
           {statusMessage}
