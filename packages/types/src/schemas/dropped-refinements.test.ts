@@ -47,6 +47,15 @@ describe("findDroppedRefinements", () => {
     ).toEqual(["node.at"]);
   });
 
+  it("reports one reused schema instance at every path that holds it", () => {
+    const minutes = z.number().refine((value) => value % 15 === 0, "must be a quarter hour");
+
+    expect(findDroppedRefinements(z.object({ from: minutes, until: minutes }))).toEqual([
+      "from",
+      "until",
+    ]);
+  });
+
   it("reports a z.custom(), whose predicate is the schema itself", () => {
     expect(findDroppedRefinements(z.object({ token: z.custom(() => true) }))).toEqual(["token"]);
   });
@@ -154,6 +163,8 @@ const RATCHET: Record<string, { paths: string[]; reason: string }> = {
     paths: [
       "changes.upsert.weeklyScheduleServices.rules.partyRange",
       "changes.upsert.weeklyScheduleServices.rules.durationRules",
+      "changes.upsert.dateExceptions.services.services.rules.partyRange",
+      "changes.upsert.dateExceptions.services.services.rules.durationRules",
     ],
     reason: "handler re-parses PutAvailabilityConfigV2BodySchema (availability-config.ts:221)",
   },
@@ -161,6 +172,8 @@ const RATCHET: Record<string, { paths: string[]; reason: string }> = {
     paths: [
       "draft.changes.upsert.weeklyScheduleServices.rules.partyRange",
       "draft.changes.upsert.weeklyScheduleServices.rules.durationRules",
+      "draft.changes.upsert.dateExceptions.services.services.rules.partyRange",
+      "draft.changes.upsert.dateExceptions.services.services.rules.durationRules",
     ],
     reason: "handler re-parses PreviewAvailabilityV2BodySchema (availability-config.ts:251)",
   },
@@ -168,6 +181,10 @@ const RATCHET: Record<string, { paths: string[]; reason: string }> = {
     paths: [
       "target.exception.services.services.rules.partyRange",
       "target.exception.services.services.rules.durationRules",
+      "alongside.upsertExceptions.services.services.rules.partyRange",
+      "alongside.upsertExceptions.services.services.rules.durationRules",
+      "alongside.replaces.exception.services.services.rules.partyRange",
+      "alongside.replaces.exception.services.services.rules.durationRules",
     ],
     reason: "handler re-parses ClosureImpactV2BodySchema (availability-config.ts:276)",
   },
@@ -175,6 +192,10 @@ const RATCHET: Record<string, { paths: string[]; reason: string }> = {
     paths: [
       "target.exception.services.services.rules.partyRange",
       "target.exception.services.services.rules.durationRules",
+      "alongside.upsertExceptions.services.services.rules.partyRange",
+      "alongside.upsertExceptions.services.services.rules.durationRules",
+      "alongside.replaces.exception.services.services.rules.partyRange",
+      "alongside.replaces.exception.services.services.rules.durationRules",
     ],
     reason: "handler re-parses CreateClosureV2BodySchema (closures.ts:156)",
   },

@@ -46,12 +46,16 @@ const asInternals = (value: unknown): ZodInternals | null =>
  */
 export function findDroppedRefinements(schema: unknown): string[] {
   const found: string[] = [];
-  const seen = new Set<unknown>();
+  // Only the current ancestors, not every schema already walked: one schema
+  // instance reused by two properties must be reported at both paths, so that
+  // a second use of an already-reported schema is still a new path. Cycles
+  // (`z.lazy`) are an ancestor revisiting itself, which this still breaks.
+  const ancestors = new Set<unknown>();
 
   const walk = (node: unknown, path: string): void => {
     const internals = asInternals(node);
-    if (!internals || seen.has(node)) return;
-    seen.add(node);
+    if (!internals || ancestors.has(node)) return;
+    ancestors.add(node);
     const def = internals._zod?.def ?? {};
 
     const here = path === "" ? "<root>" : path;
@@ -81,6 +85,8 @@ export function findDroppedRefinements(schema: unknown): string[] {
       if (Array.isArray(branch)) for (const option of branch) walk(option, path);
       else walk(branch, path);
     }
+
+    ancestors.delete(node);
   };
 
   walk(schema, "");
