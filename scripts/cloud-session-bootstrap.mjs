@@ -36,6 +36,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRunGit, dataDir, pullDataBranch, pushDataBranch } from "./metrics-data.mjs";
@@ -106,6 +107,7 @@ export function runCloudSessionBootstrap({
   exists = existsSync,
   readText = (path) => readFileSync(path, "utf8"),
   exec = execFileSync,
+  repairPnpm = () => ({ ran: false, ok: true }),
   log = (msg) => process.stderr.write(`${msg}\n`),
 } = {}) {
   if (env?.CLAUDE_CODE_REMOTE !== "true") {
@@ -138,6 +140,11 @@ export function runCloudSessionBootstrap({
       : "cloud-session-bootstrap: refreshing @mbe/cli... in case a pre-baked dist/ is stale"
   );
   try {
+    repairPnpm();
+  } catch (err) {
+    log(`cloud-session-bootstrap: pnpm native-binary repair step threw (${err.message}).`);
+  }
+  try {
     for (const { cmd, args } of commands) {
       exec(cmd, args, { cwd: repoRoot, stdio: ["ignore", 2, 2] });
     }
@@ -148,6 +155,81 @@ export function runCloudSessionBootstrap({
     return { ran: true, ok: false };
   }
   return { ran: true, ok: true };
+}
+
+/**
+ * Whether `path`'s first bytes are neither an ELF header nor a `#!` shebang —
+ * i.e. a shebang-less `sh` script that only a shell or glibc's `execvp`
+ * retries on `ENOEXEC`, not a direct `execve`. Unreadable fails closed
+ * (`false`): nothing to repair if the path can't be read anyway.
+ */
+export function isShebanglessPlaceholder(path, readBytes = (p) => readFileSync(p)) {
+  let buf;
+  try {
+    buf = readBytes(path);
+  } catch {
+    return false;
+  }
+  if (!buf || buf.length < 2) return false;
+  const isElf = buf[0] === 0x7f && buf[1] === 0x45 && buf[2] === 0x4c && buf[3] === 0x46;
+  const isShebang = buf[0] === 0x23 && buf[1] === 0x21; // "#!"
+  return !isElf && !isShebang;
+}
+
+/**
+ * pnpm 12 self-manages the exact version a repo's `packageManager` field
+ * pins under its own data dir (`$PNPM_HOME`, else `$XDG_DATA_HOME/pnpm`,
+ * else `~/.local/share/pnpm`) as `.tools/pnpm/<version>/bin/pnpm`, replacing
+ * that file's shebang-less placeholder with a native binary via a
+ * postinstall script — see that file's own header comment. An install that
+ * blocks lifecycle scripts (common in a sandboxed container) leaves the
+ * placeholder in place. A shell or glibc's `execvp` retries a shebang-less
+ * `ENOEXEC` under `/bin/sh`, which is how `pnpm run <script>` keeps working
+ * through it — but Turbo's Rust process spawner calls `execve` with no such
+ * retry, so every `turbo run build` task that shells out through this path
+ * (every workspace package's build, via `pnpm build --filter ...`) fails
+ * with `Exec format error (os error 8)` until the placeholder is replaced
+ * (#14035). This replays pnpm's own `install.js`, a no-op once the binary is
+ * already native. Never throws — a failed repair is logged.
+ */
+export function repairPnpmNativeBinary({
+  repoRoot = REPO_ROOT,
+  env = process.env,
+  readText = (path) => readFileSync(path, "utf8"),
+  readBytes = (path) => readFileSync(path),
+  exists = existsSync,
+  exec = execFileSync,
+  homedir: getHomedir = homedir,
+  log = (msg) => process.stderr.write(`${msg}\n`),
+} = {}) {
+  const pinned = /^pnpm@(\S+)/.exec(
+    JSON.parse(readText(join(repoRoot, "package.json"))).packageManager ?? ""
+  );
+  if (!pinned) return { ran: false, ok: true };
+  const version = pinned[1];
+
+  const home =
+    env.PNPM_HOME ||
+    (env.XDG_DATA_HOME
+      ? join(env.XDG_DATA_HOME, "pnpm")
+      : join(getHomedir(), ".local", "share", "pnpm"));
+  const toolDir = join(home, ".tools", "pnpm", version);
+  const binPath = join(toolDir, "bin", "pnpm");
+  if (!exists(binPath) || !isShebanglessPlaceholder(binPath, readBytes)) {
+    return { ran: false, ok: true };
+  }
+
+  const pnpmPkgDir = join(toolDir, "node_modules", "pnpm");
+  const installJs = join(pnpmPkgDir, "install.js");
+  if (!exists(installJs)) return { ran: false, ok: true };
+  try {
+    exec("node", [installJs], { cwd: pnpmPkgDir, stdio: "pipe" });
+    log(`cloud-session-bootstrap: repaired pnpm's self-managed ${version} binary (#14035).`);
+    return { ran: true, ok: true };
+  } catch (err) {
+    log(`cloud-session-bootstrap: pnpm native-binary repair failed (${err.message}).`);
+    return { ran: true, ok: false };
+  }
 }
 
 /**
@@ -202,7 +284,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (process.argv.includes("--push-metrics")) {
       runMetricsDataPush();
     } else {
-      runCloudSessionBootstrap();
+      runCloudSessionBootstrap({ repairPnpm: repairPnpmNativeBinary });
       runMetricsDataPull();
     }
   } catch (err) {

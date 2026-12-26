@@ -1,11 +1,18 @@
 import { describe, test, expect, vi } from "vitest";
 import {
   CLOUD_BOOTSTRAP_COMMANDS,
+  isShebanglessPlaceholder,
+  repairPnpmNativeBinary,
   runCloudSessionBootstrap,
   runMetricsDataPull,
   runMetricsDataPush,
   shouldBootstrapCloudSession,
 } from "../cloud-session-bootstrap.mjs";
+
+const PACKAGE_JSON_PINNED = JSON.stringify({ packageManager: "pnpm@12.31.0" });
+const PLACEHOLDER_BYTES = Buffer.from("# pnpm's native binary replaces this file\n");
+const ELF_BYTES = Buffer.from([0x7f, 0x45, 0x4c, 0x46, 0x02, 0x01, 0x01, 0x00]);
+const SHEBANG_BYTES = Buffer.from('#!/bin/sh\nexec node ./bin/pnpm.mjs "$@"\n');
 
 describe("shouldBootstrapCloudSession", () => {
   test("cloud session without node_modules → true", () => {
@@ -186,6 +193,181 @@ describe("runCloudSessionBootstrap", () => {
     expect(result).toEqual({ ran: true, ok: false });
     expect(exec).toHaveBeenCalledTimes(1);
     expect(log.mock.calls.at(-1)[0]).toContain("boom");
+  });
+
+  // #14035: turbo's Rust process spawner has no ENOEXEC-under-a-shell retry,
+  // so a left-over pnpm self-managed placeholder silently breaks every build
+  // step here. `repairPnpm` runs before the command sequence so a repair
+  // attempt happens on every cloud session, not just ones that also install.
+  test("runs the injected repairPnpm step before the command sequence", () => {
+    const exec = vi.fn();
+    const calls = [];
+    const repairPnpm = vi.fn(() => {
+      calls.push("repair");
+      return { ran: true, ok: true };
+    });
+    exec.mockImplementation(() => calls.push("exec"));
+    const result = runCloudSessionBootstrap({
+      ...base,
+      env: { CLAUDE_CODE_REMOTE: "true" },
+      exists: () => true,
+      readText: () => "lockfile-A",
+      exec,
+      repairPnpm,
+    });
+    expect(result).toEqual({ ran: true, ok: true });
+    expect(repairPnpm).toHaveBeenCalledOnce();
+    expect(calls).toEqual(["repair", "exec"]);
+  });
+
+  test("a throwing repairPnpm is logged but does not stop the command sequence", () => {
+    const exec = vi.fn();
+    const log = vi.fn();
+    const repairPnpm = () => {
+      throw new Error("no package.json");
+    };
+    const result = runCloudSessionBootstrap({
+      ...base,
+      log,
+      env: { CLAUDE_CODE_REMOTE: "true" },
+      exists: () => true,
+      readText: () => "lockfile-A",
+      exec,
+      repairPnpm,
+    });
+    expect(result).toEqual({ ran: true, ok: true });
+    expect(exec).toHaveBeenCalledTimes(1);
+    expect(log.mock.calls.flat().join("\n")).toContain("no package.json");
+  });
+
+  test("with no repairPnpm given, the default is a no-op (existing behavior unchanged)", () => {
+    const exec = vi.fn();
+    const result = runCloudSessionBootstrap({
+      ...base,
+      env: { CLAUDE_CODE_REMOTE: "true" },
+      exists: () => true,
+      readText: () => "lockfile-A",
+      exec,
+    });
+    expect(result).toEqual({ ran: true, ok: true });
+  });
+});
+
+describe("isShebanglessPlaceholder", () => {
+  test("an ELF native binary is not the placeholder", () => {
+    expect(isShebanglessPlaceholder("/bin", () => ELF_BYTES)).toBe(false);
+  });
+
+  test("a real shebang script is not the placeholder", () => {
+    expect(isShebanglessPlaceholder("/bin", () => SHEBANG_BYTES)).toBe(false);
+  });
+
+  test("pnpm's shebang-less self-install stub is the placeholder", () => {
+    expect(isShebanglessPlaceholder("/bin", () => PLACEHOLDER_BYTES)).toBe(true);
+  });
+
+  test("an unreadable path is not the placeholder (fail closed on repair)", () => {
+    expect(
+      isShebanglessPlaceholder("/bin", () => {
+        throw new Error("ENOENT");
+      })
+    ).toBe(false);
+  });
+});
+
+describe("repairPnpmNativeBinary", () => {
+  const basePaths = {
+    repoRoot: "/repo",
+    env: { PNPM_HOME: "/pnpm-home" },
+    readText: () => PACKAGE_JSON_PINNED,
+    log: () => {},
+  };
+  const installJsPath = "/pnpm-home/.tools/pnpm/12.31.0/node_modules/pnpm/install.js";
+
+  test("replays install.js when the self-managed binary is the shebang-less placeholder", () => {
+    const exec = vi.fn();
+    const result = repairPnpmNativeBinary({
+      ...basePaths,
+      exists: () => true,
+      readBytes: () => PLACEHOLDER_BYTES,
+      exec,
+    });
+    expect(result).toEqual({ ran: true, ok: true });
+    expect(exec).toHaveBeenCalledWith(
+      "node",
+      [installJsPath],
+      expect.objectContaining({ cwd: "/pnpm-home/.tools/pnpm/12.31.0/node_modules/pnpm" })
+    );
+  });
+
+  test("leaves an already-repaired native binary alone", () => {
+    const exec = vi.fn();
+    const result = repairPnpmNativeBinary({
+      ...basePaths,
+      exists: () => true,
+      readBytes: () => ELF_BYTES,
+      exec,
+    });
+    expect(result).toEqual({ ran: false, ok: true });
+    expect(exec).not.toHaveBeenCalled();
+  });
+
+  test("does nothing when package.json pins no packageManager", () => {
+    const exec = vi.fn();
+    const exists = vi.fn(() => true);
+    const result = repairPnpmNativeBinary({
+      ...basePaths,
+      readText: () => JSON.stringify({}),
+      exists,
+      readBytes: () => PLACEHOLDER_BYTES,
+      exec,
+    });
+    expect(result).toEqual({ ran: false, ok: true });
+    expect(exists).not.toHaveBeenCalled();
+    expect(exec).not.toHaveBeenCalled();
+  });
+
+  test("does nothing when the self-managed binary path does not exist", () => {
+    const exec = vi.fn();
+    const result = repairPnpmNativeBinary({
+      ...basePaths,
+      exists: () => false,
+      readBytes: () => PLACEHOLDER_BYTES,
+      exec,
+    });
+    expect(result).toEqual({ ran: false, ok: true });
+    expect(exec).not.toHaveBeenCalled();
+  });
+
+  test("logs and reports failure without throwing when install.js itself fails", () => {
+    const log = vi.fn();
+    const exec = vi.fn(() => {
+      throw new Error("ENOENT: node not found");
+    });
+    const result = repairPnpmNativeBinary({
+      ...basePaths,
+      log,
+      exists: () => true,
+      readBytes: () => PLACEHOLDER_BYTES,
+      exec,
+    });
+    expect(result).toEqual({ ran: true, ok: false });
+    expect(log.mock.calls.flat().join("\n")).toContain("ENOENT: node not found");
+  });
+
+  test("falls back to ~/.local/share/pnpm when PNPM_HOME and XDG_DATA_HOME are unset", () => {
+    const exists = vi.fn(() => true);
+    repairPnpmNativeBinary({
+      ...basePaths,
+      env: { HOME: "/home/user" },
+      homedir: () => "/home/user",
+      exists,
+      readBytes: () => ELF_BYTES,
+      exec: vi.fn(),
+    });
+    expect(exists).toHaveBeenCalledWith(
+      "/home/user/.local/share/pnpm/.tools/pnpm/12.31.0/bin/pnpm"
+    );
   });
 });
 
