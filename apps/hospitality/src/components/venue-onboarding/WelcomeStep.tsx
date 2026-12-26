@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
-import { Stack, Text } from "@mattbutlerengineering/rialto";
+import { Stack } from "@mattbutlerengineering/rialto";
 import { BasicInfoStep, type BasicInfoData, type SlugStatus } from "./BasicInfoStep.js";
+import { StepHeading } from "./StepHeading.js";
 
 interface WelcomeStepProps {
   data: BasicInfoData;
@@ -19,12 +20,7 @@ export function WelcomeStep({ data, errors, onChange, onValidate, slugStatus }: 
   const { t } = useTranslation();
   return (
     <Stack gap="md">
-      <Text variant="display" as="h2">
-        {t("onboarding.welcome.heading")}
-      </Text>
-      <Text variant="body" color="secondary">
-        {t("onboarding.welcome.intro")}
-      </Text>
+      <StepHeading title={t("onboarding.welcome.heading")} intro={t("onboarding.welcome.intro")} />
 
       <BasicInfoStep
         data={data}

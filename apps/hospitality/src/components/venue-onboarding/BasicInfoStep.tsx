@@ -1,7 +1,8 @@
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import { Stack, Input } from "@mattbutlerengineering/rialto";
+import { Stack, Input, Text } from "@mattbutlerengineering/rialto";
 import { localeRuntime } from "../../i18n/runtime.js";
+import { appUrl } from "../../lib/host-brand.js";
 import { generateSlug, suggestAlternativeSlug } from "./generate-slug.js";
 import styles from "./venue-onboarding.module.css";
 
@@ -107,6 +108,14 @@ export function BasicInfoStep({
           error={slugError}
           hint={slugError ? errors.slug : slugHint}
         />
+
+        {isValidSlug(data.slug) && (
+          <Text variant="caption" color="secondary" className={styles.pageUrl}>
+            {t("onboarding.basicInfo.pagePreview", {
+              url: appUrl(`/v/${encodeURIComponent(data.slug)}`),
+            })}
+          </Text>
+        )}
       </Stack>
     </div>
   );

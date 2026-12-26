@@ -13,6 +13,7 @@ import { INITIAL_LAUNCH_PROGRESS, type LaunchProgress } from "./launch-sequence.
 import { LaunchStagePanel } from "./LaunchStagePanel.js";
 import { SiteLiveReveal } from "./SiteLiveReveal.js";
 import { appUrl } from "../../lib/host-brand.js";
+import { StepHeading } from "./StepHeading.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { RegularWeekStrip } from "../availability/RegularWeekStrip.js";
 import type { QuickSetupDraft } from "../availability/quick-setup-draft.js";
@@ -191,9 +192,7 @@ export function LaunchStep({
 
   return (
     <div className={styles.stepContainer}>
-      <Text variant="caption" color="secondary">
-        {t("onboarding.launch.intro")}
-      </Text>
+      <StepHeading title={t("onboarding.launch.heading")} intro={t("onboarding.launch.intro")} />
 
       {launchStarted ? (
         <Text variant="caption" color="secondary">
@@ -208,7 +207,9 @@ export function LaunchStep({
             </div>
             <div className={styles.reviewSection}>
               <Text className={styles.reviewLabel}>{t("onboarding.launch.slug")}</Text>
-              <Text className={styles.reviewValue}>{basicInfo.slug}</Text>
+              <Text className={styles.reviewValue}>
+                {appUrl(`/v/${encodeURIComponent(basicInfo.slug)}`)}
+              </Text>
             </div>
           </Card>
 

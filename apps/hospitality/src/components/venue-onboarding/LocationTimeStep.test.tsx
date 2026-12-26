@@ -6,7 +6,7 @@ import { validateLocationTime, LocationTimeStep } from "./LocationTimeStep.js";
 describe("validateLocationTime", () => {
   it("requires a timezone", () => {
     const errors = validateLocationTime({ ianaTimezone: "", currencyCode: "USD" });
-    expect(errors.ianaTimezone).toBe("Timezone is required");
+    expect(errors.ianaTimezone).toBe("Time zone is required");
   });
 
   it("requires a currency", () => {
@@ -28,17 +28,17 @@ describe("LocationTimeStep", () => {
     render(
       <LocationTimeStep
         data={{ ianaTimezone: "", currencyCode: "" }}
-        errors={{ ianaTimezone: "Timezone is required", currencyCode: "Currency is required" }}
+        errors={{ ianaTimezone: "Time zone is required", currencyCode: "Currency is required" }}
         onChange={() => {}}
       />
     );
 
-    const timezoneInput = screen.getByLabelText(/timezone/i);
+    const timezoneInput = screen.getByLabelText(/time zone/i);
     expect(timezoneInput).toHaveAttribute("aria-invalid", "true");
     const timezoneAlerts = screen.getAllByRole("alert");
-    expect(timezoneAlerts.some((el) => el.textContent === "Timezone is required")).toBe(true);
+    expect(timezoneAlerts.some((el) => el.textContent === "Time zone is required")).toBe(true);
     expect(timezoneInput.getAttribute("aria-describedby")).toContain(
-      timezoneAlerts.find((el) => el.textContent === "Timezone is required")!.id
+      timezoneAlerts.find((el) => el.textContent === "Time zone is required")!.id
     );
 
     const currencyTrigger = screen.getByLabelText(/currency/i);
@@ -74,7 +74,7 @@ describe("LocationTimeStep", () => {
       />
     );
 
-    const timezoneInput = screen.getByLabelText(/timezone/i);
+    const timezoneInput = screen.getByLabelText(/time zone/i);
     expect(timezoneInput).toHaveValue("Eastern Time (America/New_York)");
 
     await user.clear(timezoneInput);

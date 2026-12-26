@@ -246,3 +246,8 @@ button.railTrigger:focus-visible {
 .railStepPending .railLabel {
   color: var(--rialto-text-secondary);
 }
+
+/* A long address wraps rather than widening a phone screen (#13968). */
+.pageUrl {
+  overflow-wrap: anywhere;
+}

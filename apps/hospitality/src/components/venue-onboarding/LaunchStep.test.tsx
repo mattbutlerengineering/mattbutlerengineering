@@ -120,7 +120,7 @@ describe("LaunchStep", () => {
     renderLaunchStep();
 
     expect(screen.getByText("The Grand Cafe")).toBeTruthy();
-    expect(screen.getByText("the-grand-cafe")).toBeTruthy();
+    expect(screen.getByText(/\/v\/the-grand-cafe$/)).toBeTruthy();
     expect(screen.getByText("America/New_York")).toBeTruthy();
     expect(screen.getByText("USD")).toBeTruthy();
     expect(screen.getByText("Launch Venue")).toBeTruthy();
