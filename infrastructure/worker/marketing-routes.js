@@ -9,6 +9,7 @@
  * `/shipped/<slug>` is a real page only when the slug is in the generated
  * story list. Any other slug is a 404, same as an unknown top-level path.
  */
+import { DESIGN_SLUGS } from "./design-slugs.generated.js";
 import { SHIPPED_SLUGS } from "./shipped-slugs.generated.js";
 
 // "/weekly" is a retired page App.tsx still redirects to "/" (#8949); keep it 200.
@@ -23,9 +24,12 @@ const KNOWN_PATHS = new Set([
   // but not here, so the edge router answered it 404 while the SPA rendered it.
   "/observability",
   "/shipped",
+  "/designs",
   "/weekly",
 ]);
 const SHIPPED_SLUG_SET = new Set(SHIPPED_SLUGS);
+const DESIGN_SLUG_SET = new Set(DESIGN_SLUGS);
+const DESIGN_PAGE = /^\/designs\/([^/]+)$/i;
 // The `/shipped` prefix is case-insensitive, like React Router. The slug is
 // not: the story page looks it up exactly, and a case mismatch renders
 // NotFoundPage.
@@ -38,6 +42,8 @@ export function isKnownMarketingPath(pathname) {
   // KNOWN_PATHS is lowercase.
   const stripped = pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
   if (KNOWN_PATHS.has(stripped.toLowerCase())) return true;
-  const match = SHIPPED_STORY.exec(stripped);
-  return match !== null && SHIPPED_SLUG_SET.has(match[1]);
+  const story = SHIPPED_STORY.exec(stripped);
+  if (story !== null) return SHIPPED_SLUG_SET.has(story[1]);
+  const design = DESIGN_PAGE.exec(stripped);
+  return design !== null && DESIGN_SLUG_SET.has(design[1]);
 }

@@ -27,6 +27,7 @@ test.describe("Accessibility", () => {
     "/shipped",
     "/status",
     "/work/chat-fills-forms",
+    "/designs",
   ]) {
     test(`${route} has no serious or critical axe violations`, async ({ page }) => {
       await page.goto(route);

@@ -62,6 +62,12 @@ describe("ci.yml docs-only formatting gate", () => {
     );
   });
 
+  it.each([JOB, "static-checks"])("checks readable designs in %s (#13964)", (job) => {
+    // An architecture.md edit is markdown-only, so it is exactly the change that
+    // skips the Test job, and it is what makes a readable design go stale.
+    expect(jobRunText(requireJob(job))).toMatch(/^node scripts\/design-docs\.mjs check\s*$/m);
+  });
+
   it("runs exactly when the Build chain does NOT, so it is not redundant work", () => {
     const block = requireJob(JOB);
     expect(block.needs).toEqual(["prepare"]);
