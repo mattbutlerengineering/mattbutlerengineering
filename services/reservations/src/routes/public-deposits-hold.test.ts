@@ -247,10 +247,11 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent for a hold", () =
     });
 
     expect(response.statusCode).toBe(201);
-    expect(rebookRequiresDeposit).toHaveBeenCalledWith("venue-1", {
-      guestEmail: "jane@example.com",
-      guestPhone: "+15550100",
-    });
+    expect(rebookRequiresDeposit).toHaveBeenCalledWith(
+      "venue-1",
+      { guestEmail: "jane@example.com", guestPhone: "+15550100" },
+      null
+    );
   });
 
   it("answers 422 when no deposit is required of this guest", async () => {

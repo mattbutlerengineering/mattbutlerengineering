@@ -1,6 +1,10 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, existsSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { CHAT_TOOL_NAMES } from "../lib/chat-tool-names.mjs";
 import {
@@ -11,6 +15,7 @@ import {
   F36_COST_CEILING_USD,
   F36_PROMPTS,
   ISSUE_TITLE_PREFIX,
+  NoAvailableTableError,
   PROBE_PROMPTS,
   PROMPT_DELAY_MS,
   buildIssue,
@@ -23,6 +28,8 @@ import {
   resolveVenueId,
   runProbe,
 } from "../lib/chat-probe.mjs";
+
+const execFileAsync = promisify(execFile);
 
 const text = (content) => ({ type: "text", content });
 const element = (type = "StatusLED") => ({
@@ -468,28 +475,107 @@ describe("failure diagnostics (#13915)", () => {
 });
 
 describe("resolveVenueId", () => {
-  it("returns the configured venue id without calling listVenues", async () => {
-    let calls = 0;
+  it("returns the configured venue id without calling listVenues or listTables", async () => {
+    let venueCalls = 0;
+    let tableCalls = 0;
     const listVenues = async () => {
-      calls += 1;
+      venueCalls += 1;
       return [{ id: "should-not-be-used" }];
     };
-    const id = await resolveVenueId({ configuredVenueId: "v1", listVenues });
+    const listTables = async () => {
+      tableCalls += 1;
+      return [{ status: "AVAILABLE" }];
+    };
+    const id = await resolveVenueId({ configuredVenueId: "v1", listVenues, listTables });
     expect(id).toBe("v1");
-    expect(calls).toBe(0);
+    expect(venueCalls).toBe(0);
+    expect(tableCalls).toBe(0);
   });
 
-  it("falls back to the E2E user's first venue when unset", async () => {
-    const listVenues = async () => [{ id: "v2" }, { id: "v3" }];
-    const id = await resolveVenueId({ configuredVenueId: "", listVenues });
+  it("picks the first visible venue with an AVAILABLE table when unset (#13915)", async () => {
+    const checkedVenues = [];
+    const listVenues = async () => [{ id: "v1" }, { id: "v2" }, { id: "v3" }];
+    const listTables = async (venueId) => {
+      checkedVenues.push(venueId);
+      if (venueId === "v1") return [{ status: "OCCUPIED" }, { status: "DIRTY" }];
+      if (venueId === "v2") return [{ status: "READY" }, { status: "AVAILABLE" }];
+      return [{ status: "AVAILABLE" }];
+    };
+    const id = await resolveVenueId({ configuredVenueId: "", listVenues, listTables });
     expect(id).toBe("v2");
+    expect(checkedVenues).toEqual(["v1", "v2"]);
+  });
+
+  it("throws NoAvailableTableError when visible venues exist but none has an AVAILABLE table (#13915)", async () => {
+    const listVenues = async () => [{ id: "v1" }, { id: "v2" }];
+    const listTables = async (venueId) =>
+      venueId === "v1" ? [{ status: "OCCUPIED" }] : [{ status: "READY" }, { status: "DIRTY" }];
+    await expect(
+      resolveVenueId({ configuredVenueId: "", listVenues, listTables })
+    ).rejects.toBeInstanceOf(NoAvailableTableError);
+    await expect(resolveVenueId({ configuredVenueId: "", listVenues, listTables })).rejects.toThrow(
+      /no available table/i
+    );
   });
 
   it("throws when the E2E user has no visible venue", async () => {
     const listVenues = async () => [];
-    await expect(resolveVenueId({ configuredVenueId: "", listVenues })).rejects.toThrow(
+    const listTables = async () => [{ status: "AVAILABLE" }];
+    await expect(resolveVenueId({ configuredVenueId: "", listVenues, listTables })).rejects.toThrow(
       /no venue/i
     );
+  });
+});
+
+describe("chat-probe runner venue lookup (#13915)", () => {
+  it("lists venues and tables with GET only, reports no available table distinctly, and writes no issue files", async () => {
+    const requests = [];
+    const server = createServer((req, res) => {
+      requests.push({ method: req.method, url: req.url });
+      res.setHeader("content-type", "application/json");
+      if (req.url?.startsWith("/api/v1/venues")) {
+        res.end(JSON.stringify({ data: [{ id: "v1" }, { id: "v2" }] }));
+        return;
+      }
+      if (req.url?.startsWith("/api/v1/tables")) {
+        res.end(JSON.stringify({ data: [{ id: "t1", status: "OCCUPIED" }] }));
+        return;
+      }
+      res.statusCode = 404;
+      res.end(JSON.stringify({ error: "unexpected request" }));
+    });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address();
+    const outDir = mkdtempSync(join(tmpdir(), "chat-probe-13915-"));
+    try {
+      const { stdout, stderr } = await execFileAsync(
+        process.execPath,
+        [join(root, "scripts/chat-probe.mjs"), outDir],
+        {
+          env: {
+            ...process.env,
+            CHAT_PROBE_TOKEN: "test-token",
+            CHAT_PROBE_VENUE_ID: "",
+            CHAT_PROBE_URL: `http://127.0.0.1:${port}/api/gen/agent`,
+          },
+        }
+      );
+      expect(stdout + stderr).toMatch(/no available table/i);
+      expect(requests).toEqual([
+        { method: "GET", url: "/api/v1/venues?limit=25" },
+        { method: "GET", url: "/api/v1/tables?venueId=v1&activeOnly=true&limit=100" },
+        { method: "GET", url: "/api/v1/tables?venueId=v2&activeOnly=true&limit=100" },
+      ]);
+      const report = JSON.parse(readFileSync(join(outDir, "report.json"), "utf8"));
+      expect(report.status).toBe("skipped");
+      expect(report.reason).toBe("no-available-table");
+      expect(report.results).toEqual([]);
+      expect(existsSync(join(outDir, "issue.json"))).toBe(false);
+      expect(existsSync(join(outDir, "issue-body.md"))).toBe(false);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+      rmSync(outDir, { recursive: true, force: true });
+    }
   });
 });
 

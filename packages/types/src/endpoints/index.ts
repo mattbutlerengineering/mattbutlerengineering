@@ -118,7 +118,12 @@ export { tableEndpoints, TABLES_PREFIX } from "./tables.js";
 export { waitlistEndpoints, WAITLIST_PREFIX, TIME_WAITLIST_PREFIX } from "./waitlist.js";
 export { slotAlertEndpoints, PUBLIC_SLOT_ALERTS_BASE_PATH } from "./slot-alert.js";
 export { availabilityEndpoints, AVAILABILITY_PREFIX } from "./availability.js";
-export { holdEndpoints, HOLDS_PREFIX, HOLD_SESSION_HEADER } from "./holds.js";
+export {
+  holdEndpoints,
+  HOLDS_PREFIX,
+  HOLD_SESSION_HEADER,
+  GUEST_CHECKOUT_TOKEN_HEADER,
+} from "./holds.js";
 export {
   manageReservationEndpoints,
   MANAGE_RESERVATION_PATH,

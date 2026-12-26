@@ -149,6 +149,45 @@ describe("waitlistService", () => {
       });
       expect(result.estimatedWaitMinutes).toBe(15);
     });
+
+    it("normalizes and persists optional guestEmail in lowercase", async () => {
+      vi.mocked(prisma.waitlistEntry.count).mockResolvedValueOnce(0 as never);
+      const created = makeEntry({ guestEmail: "sam@example.com" });
+      vi.mocked(prisma.waitlistEntry.create).mockResolvedValueOnce(created as never);
+
+      await waitlistService.create({
+        venueId: "venue-1",
+        partySize: 2,
+        guestName: "Sam Roe",
+        guestPhone: "+15550000000",
+        guestEmail: "  Sam@Example.COM  ",
+        avgTurnTimeMinutes: 15,
+      });
+
+      expect(prisma.waitlistEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ guestEmail: "sam@example.com" }),
+      });
+    });
+
+    it("omits blank guestEmail instead of storing an empty string", async () => {
+      vi.mocked(prisma.waitlistEntry.count).mockResolvedValueOnce(0 as never);
+      const created = makeEntry({ guestEmail: null });
+      vi.mocked(prisma.waitlistEntry.create).mockResolvedValueOnce(created as never);
+
+      await waitlistService.create({
+        venueId: "venue-1",
+        partySize: 2,
+        guestName: "Sam Roe",
+        guestPhone: "+15550000000",
+        guestEmail: "   ",
+        avgTurnTimeMinutes: 15,
+      });
+
+      const createArg = vi.mocked(prisma.waitlistEntry.create).mock.calls[0]![0] as {
+        data: Record<string, unknown>;
+      };
+      expect(createArg.data).not.toHaveProperty("guestEmail");
+    });
   });
 
   describe("withLiveEstimates", () => {
@@ -622,7 +661,7 @@ describe("waitlistService", () => {
 
       expect(prisma.waitlistEntry.update).toHaveBeenCalledWith({
         where: { id: "wl-1", status: "notified" },
-        data: { status: "waiting", notifiedAt: null, expiresAt: null },
+        data: { status: "waiting", notifiedAt: null, notifiedChannel: null, expiresAt: null },
       });
       expect(prisma.waitlistEntry.findMany).toHaveBeenCalled();
       expect(result).toEqual(waiting);
@@ -638,6 +677,26 @@ describe("waitlistService", () => {
 
       await expect(waitlistService.revertNotified("wl-1")).rejects.toThrow("db down");
       expect(prisma.waitlistEntry.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("setNotifiedChannel", () => {
+    it("updates notifiedChannel on a notified entry", async () => {
+      const updated = makeEntry({ status: "notified", notifiedChannel: "email" });
+      vi.mocked(prisma.waitlistEntry.update).mockResolvedValueOnce(updated as never);
+
+      const result = await waitlistService.setNotifiedChannel("wl-1", "email");
+
+      expect(prisma.waitlistEntry.update).toHaveBeenCalledWith({
+        where: { id: "wl-1", status: "notified" },
+        data: { notifiedChannel: "email" },
+      });
+      expect(result).toEqual(updated);
+    });
+
+    it("returns null on P2025", async () => {
+      vi.mocked(prisma.waitlistEntry.update).mockRejectedValueOnce({ code: "P2025" } as never);
+      expect(await waitlistService.setNotifiedChannel("wl-1", "sms")).toBeNull();
     });
   });
 

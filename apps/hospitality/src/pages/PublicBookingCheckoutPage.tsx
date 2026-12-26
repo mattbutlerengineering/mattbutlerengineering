@@ -25,55 +25,23 @@ import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { homeUrl, manageReservationUrl } from "../lib/host-brand.js";
+import {
+  clearStoredCheckout,
+  readCheckoutFragment,
+  readStoredCheckout,
+  storeCheckout,
+} from "../lib/checkout-link.js";
 import styles from "./PublicBookingPage.module.css";
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? "";
 const FALLBACK_HOME_URL = homeUrl();
-const STORAGE_PREFIX = "mbe:checkout-session:";
 const PAYMENT_CONFIRM_DELAYS_MS = [0, 500, 1000, 2000, 3000] as const;
-
-function readSessionFragment(hash: string): string | null {
-  const raw = hash.startsWith("#") ? hash.slice(1) : hash;
-  if (!raw) return null;
-  const value = new URLSearchParams(raw).get("session")?.trim();
-  return value ? value : null;
-}
-
-function getSessionStorage(): Storage | null {
-  try {
-    return window.sessionStorage;
-  } catch {
-    return null;
-  }
-}
-
-function readStoredSession(holdId: string): string | null {
-  return getSessionStorage()?.getItem(`${STORAGE_PREFIX}${holdId}`) ?? null;
-}
-
-function tryStorage(action: (storage: Storage) => void): boolean {
-  const storage = getSessionStorage();
-  if (!storage) return false;
-  try {
-    action(storage);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function writeStoredSession(holdId: string, sessionId: string): boolean {
-  return tryStorage((storage) => storage.setItem(`${STORAGE_PREFIX}${holdId}`, sessionId));
-}
-
-function clearStoredSession(holdId: string): boolean {
-  return tryStorage((storage) => storage.removeItem(`${STORAGE_PREFIX}${holdId}`));
-}
 
 /**
  * Hosted deposit-checkout route (`/book/:venueSlug/checkout?holdId=...#session=...`) for resuming
- * a held booking (#13694). The hold session capability token rides in the URL fragment, is copied
- * into sessionStorage, and is immediately stripped from the URL via `history.replaceState`.
+ * a held booking (#13694). The hold session capability token, and an agent link's signed guest token
+ * (#13902), ride in the URL fragment, are copied into sessionStorage, and are immediately stripped
+ * from the URL via `history.replaceState`.
  */
 export function PublicBookingCheckoutPage({
   stripePublishableKey,
@@ -121,8 +89,15 @@ function PublicBookingCheckoutContent({
   const confirmingRef = useRef<string | null>(null);
   const mountedRef = useRef(true);
 
-  const sessionFromHash = holdId ? readSessionFragment(location.hash) : null;
-  const sessionId = holdId ? (sessionFromHash ?? readStoredSession(holdId)) : null;
+  const fromHash = holdId ? readCheckoutFragment(location.hash) : null;
+  const sessionFromHash = fromHash?.sessionId ?? null;
+  const tokenFromHash = fromHash?.guestToken ?? null;
+  // A link's own fragment wins whole: a link with no guest token is an ordinary booking.
+  const { sessionId, guestToken } = !holdId
+    ? { sessionId: null, guestToken: null }
+    : sessionFromHash
+      ? { sessionId: sessionFromHash, guestToken: tokenFromHash }
+      : readStoredCheckout(holdId);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -131,25 +106,26 @@ function PublicBookingCheckoutContent({
     };
   }, []);
 
-  // Copy `#session=` to sessionStorage and strip the fragment so the capability token never
-  // lingers in browser history or outbound referrers.
+  // Copy the fragment to sessionStorage and strip it so the capability tokens never
+  // linger in browser history or outbound referrers.
   useEffect(() => {
     if (!holdId || !sessionFromHash) return;
-    writeStoredSession(holdId, sessionFromHash);
+    storeCheckout(holdId, sessionFromHash, tokenFromHash);
     window.history.replaceState(
       window.history.state,
       "",
       `${window.location.pathname}${window.location.search}`
     );
-  }, [holdId, sessionFromHash]);
+  }, [holdId, sessionFromHash, tokenFromHash]);
 
   const publicApiClient = usePublicApiClient({ baseUrl: BASE_URL, maxRetries: 0 });
   const api = useMemo(() => {
     if (sessionId) {
       publicApiClient.holds.setSessionId(sessionId);
     }
+    publicApiClient.holds.setGuestToken(guestToken);
     return publicApiClient;
-  }, [publicApiClient, sessionId]);
+  }, [publicApiClient, sessionId, guestToken]);
 
   const {
     data: venue,
@@ -270,14 +246,14 @@ function PublicBookingCheckoutContent({
               guestDetails ? confirmBody(guestDetails, i18n.language) : {}
             );
             if (!mountedRef.current) return;
-            clearStoredSession(hold.id);
+            clearStoredCheckout(hold.id);
             setConfirmed({ reservation, manageToken, paymentIntentId, hold });
             return;
           } catch (err) {
             if (!mountedRef.current) return;
             if (err instanceof ApiClientError && err.statusCode === 402) continue;
             if (err instanceof ApiClientError && err.statusCode === 410) {
-              clearStoredSession(hold.id);
+              clearStoredCheckout(hold.id);
               setExpired(true);
               return;
             }
@@ -303,14 +279,19 @@ function PublicBookingCheckoutContent({
   const handleCancel = useCallback(() => {
     if (venue && hold) {
       void api.holds.releaseForVenue(venue.slug, hold.id).catch(() => undefined);
-      clearStoredSession(hold.id);
+      clearStoredCheckout(hold.id);
     }
     navigate(venueSlug ? `/book/${encodeURIComponent(venueSlug)}` : FALLBACK_HOME_URL);
   }, [api, venue, hold, navigate, venueSlug]);
 
   const requireEmail = venueConfig?.settings.requireEmail === true;
   const requirePhone = venueConfig?.settings.requirePhone === true;
-  const contactRequired = requireEmail || requirePhone;
+  // With a guest token the server says which required details the guest's record lacks (#13902).
+  // If it lacks one, the ordinary form asks for all of them: the server then books what was typed.
+  const onRecord = hold?.guestContactMissing;
+  const contactRequired = onRecord
+    ? onRecord.email || onRecord.phone
+    : requireEmail || requirePhone;
 
   const backHref = venueSlug ? `/book/${encodeURIComponent(venueSlug)}` : FALLBACK_HOME_URL;
   const renderRecovery = (heading: string, description: string) => (
@@ -358,6 +339,17 @@ function PublicBookingCheckoutContent({
     return renderRecovery(
       t("publicBooking.notFoundHeading"),
       t("publicBooking.notFoundDescription")
+    );
+  }
+
+  if (
+    !confirmed &&
+    holdError instanceof ApiClientError &&
+    holdError.problemDetails.code === "GUEST_LINK_INVALID"
+  ) {
+    return renderRecovery(
+      t("publicBooking.checkout.invalidLinkHeading"),
+      t("publicBooking.checkout.invalidLinkDescription")
     );
   }
 
@@ -447,6 +439,7 @@ function PublicBookingCheckoutContent({
                   holdId={hold.id}
                   guest={guestDetails ?? { name: "", email: "", phone: "" }}
                   venueSlug={venue.slug}
+                  guestToken={guestToken ?? undefined}
                   stripePublishableKey={stripePublishableKey}
                   onSuccess={handleDepositSuccess}
                   onHoldExtended={handleHoldExtended}

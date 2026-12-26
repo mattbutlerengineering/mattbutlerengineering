@@ -124,6 +124,9 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     </div>
   ),
   PaperStamp: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
+  Heading: ({ children, id }: { children: React.ReactNode; id?: string }) => (
+    <h2 id={id}>{children}</h2>
+  ),
   PaperEnvelope: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   ContentReveal: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="content-reveal">{children}</div>
@@ -174,7 +177,10 @@ vi.mock("./PublicBookingPage.module.css", () => ({
     page: "page",
     errorCenter: "errorCenter",
     header: "header",
-    widgetWrapper: "widgetWrapper",
+    layout: "layout",
+    intro: "intro",
+    booking: "booking",
+    details: "details",
     footer: "footer",
     menuLink: "menuLink",
     notFoundLink: "notFoundLink",
@@ -636,7 +642,7 @@ describe("PublicBookingPage", () => {
       tuesday: { open: "17:00", close: "22:00" },
     };
 
-    it("shows the venue's profile and collapsed hours disclosure above the booking widget", async () => {
+    it("shows the venue's profile and collapsed hours disclosure beside the booking widget", async () => {
       mockGetBySlug.mockResolvedValue({ ...mockVenue, operatingHours: hours });
       mockGetPublicConfig.mockResolvedValue({
         ...mockVenueConfig,
@@ -887,6 +893,28 @@ describe("PublicBookingPage venue details layout (#12584)", () => {
     resolveConfig({ ...mockVenueConfig, profile: { description: "Handmade pasta." } });
     expect(await screen.findByTestId("booking-widget")).toBeInTheDocument();
     expect(screen.getByTestId("venue-hero")).toHaveTextContent("Handmade pasta.");
+  });
+
+  it("puts the booking widget straight after the venue name, before the venue details", async () => {
+    mockUseParams.mockReturnValue({ venueSlug: "the-grand-table" });
+    mockGetBySlug.mockResolvedValue(mockVenue);
+    mockListPublicMenus.mockResolvedValue([]);
+    mockGetPublicConfig.mockResolvedValue({
+      ...mockVenueConfig,
+      profile: { description: "Handmade pasta." },
+    });
+
+    renderPage();
+    const widget = await screen.findByTestId("booking-widget");
+    const heading = screen.getByRole("heading", { level: 1, name: "The Grand Table" });
+    const hero = screen.getByTestId("venue-hero");
+    const FOLLOWING = Node.DOCUMENT_POSITION_FOLLOWING;
+    // A guest on a phone, or tabbing through, reaches the calendar before the venue's story.
+    expect(heading.compareDocumentPosition(widget) & FOLLOWING).toBeTruthy();
+    expect(widget.compareDocumentPosition(hero) & FOLLOWING).toBeTruthy();
+    // The wide layout names its regions so the booking column sits beside the details.
+    expect(widget.closest("[data-region='booking']")).not.toBeNull();
+    expect(hero.closest("[data-region='details']")).not.toBeNull();
   });
 
   it("still shows the booking widget when the public config request fails", async () => {

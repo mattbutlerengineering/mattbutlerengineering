@@ -10,7 +10,7 @@ import {
   type EstimateReservation,
   type EstimateTable,
 } from "./waitlist-estimate.js";
-import type { VenueSettings } from "@mbe/types";
+import type { VenueSettings, WaitlistNotificationChannel } from "@mbe/types";
 
 /** How long a notified party has to claim their table before the entry expires. */
 const NOTIFY_CLAIM_WINDOW_MS = 5 * 60 * 1000;
@@ -34,10 +34,12 @@ export interface WaitlistEntryData {
   partySize: number;
   guestName: string;
   guestPhone: string;
+  guestEmail?: string | null;
   position: number;
   estimatedWaitMinutes: number | null;
   status: WaitlistStatus;
   notifiedAt: Date | null;
+  notifiedChannel?: string | null;
   expiresAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -48,6 +50,7 @@ export interface CreateWaitlistEntryInput {
   partySize: number;
   guestName: string;
   guestPhone: string;
+  guestEmail?: string;
   avgTurnTimeMinutes?: number;
 }
 
@@ -275,12 +278,14 @@ export const waitlistService = {
       }
 
       const position = calculatePosition(existingCount);
+      const normalizedEmail = input.guestEmail?.trim().toLowerCase() || null;
       return entryRepo.create({
         data: {
           venueId,
           partySize,
           guestName,
           guestPhone,
+          ...(normalizedEmail ? { guestEmail: normalizedEmail } : {}),
           position,
           estimatedWaitMinutes: estimatedWait,
         },
@@ -398,6 +403,24 @@ export const waitlistService = {
   },
 
   /**
+   * Records which channel delivered the table-ready notification (`"sms"` or `"email"`).
+   */
+  async setNotifiedChannel(
+    id: string,
+    channel: WaitlistNotificationChannel
+  ): Promise<WaitlistEntryData | null> {
+    try {
+      return await prisma.waitlistEntry.update({
+        where: { id, status: "notified" },
+        data: { notifiedChannel: channel },
+      });
+    } catch (err) {
+      if (isRecordNotFound(err)) return null;
+      throw err;
+    }
+  },
+
+  /**
    * Undoes markNotified when the expiry job could not be scheduled, so the host
    * can retry. Only a `notified` entry reverts; anything else -> null.
    */
@@ -406,7 +429,7 @@ export const waitlistService = {
     try {
       entry = await prisma.waitlistEntry.update({
         where: { id, status: "notified" },
-        data: { status: "waiting", notifiedAt: null, expiresAt: null },
+        data: { status: "waiting", notifiedAt: null, notifiedChannel: null, expiresAt: null },
       });
     } catch (err) {
       if (isRecordNotFound(err)) return null;

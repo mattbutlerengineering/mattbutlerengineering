@@ -79,8 +79,9 @@ describe("ci.yml cache roles", () => {
   });
 
   it("invokes coverage through `turbo run`", () => {
+    // #13849 loops over matrix tasks; `test:coverage` is the rest leg's task.
     const run = jobRunText(getJob(CI, "test"));
-    expect(run).toMatch(/pnpm turbo run test:coverage /);
+    expect(run).toMatch(/pnpm turbo run "\$TASK" --concurrency=2 /);
     expect(run).not.toMatch(/pnpm turbo (?!run )/);
   });
 });

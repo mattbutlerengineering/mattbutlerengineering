@@ -431,7 +431,12 @@ export function HostStandPage() {
     if (!liveEntry) return { kind: "gone" };
     const name = liveEntry.guestName;
     const outcome = await text(liveEntry);
-    if (outcome.kind === "sent") tell(t("hostStand.text.announce.sent", { name }));
+    if (outcome.kind === "sent")
+      tell(
+        outcome.channel === "email"
+          ? t("hostStand.text.announce.sentEmail", { name })
+          : t("hostStand.text.announce.sent", { name })
+      );
     else if (outcome.kind === "already-texted")
       tell(t("hostStand.text.announce.alreadyTexted", { name }));
     else if (outcome.kind === "gone") tell(t("hostStand.text.announce.gone", { name }));

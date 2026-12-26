@@ -1,6 +1,6 @@
-import { isValidGuestPhone } from "@mbe/types";
+import { isValidGuestPhone, type WaitlistNotificationChannel } from "@mbe/types";
 import { JOB_TYPES } from "../jobs/job-types.js";
-import type { SmsPort } from "../notifications/index.js";
+import type { NotificationPort, SmsPort } from "../notifications/index.js";
 import { buildTimeWaitlistClaimUrl } from "../notifications/manage-url.js";
 import { waitlistService } from "./waitlist.js";
 import { JobQueueUnavailableError } from "./notifier-runtime.js";
@@ -17,6 +17,7 @@ export interface WaitlistEntryRef {
   venueId?: string;
   guestPhone: string;
   guestName: string | null;
+  guestEmail?: string | null;
   position?: number;
   estimatedWaitMinutes?: number | null;
   status?: string;
@@ -24,6 +25,9 @@ export interface WaitlistEntryRef {
 
 export interface WaitlistNotifierDeps {
   smsAdapter: SmsPort | null;
+  emailAdapter?: Pick<NotificationPort, "emailEnabled" | "sendWaitlistTableReady"> | null;
+  getVenueName?: (venueId: string) => Promise<string | null>;
+  setNotifiedChannel?: (id: string, channel: WaitlistNotificationChannel) => Promise<unknown>;
   scheduler: Pick<NotifierScheduler, "schedule">;
   expireEntry(id: string): Promise<{ id: string; venueId: string; status: string } | null>;
   listWaiting(venueId: string): Promise<WaitlistEntryRef[]>;
@@ -66,6 +70,7 @@ export interface NotifyTableReadyInput {
   id: string;
   guestPhone: string;
   guestName: string | null;
+  guestEmail?: string | null;
   /**
    * Passed straight through to the WAITLIST_EXPIRY job payload at enqueue
    * time (ADR-026 §3.3 item 7), so the job worker can run the expiry handler
@@ -152,6 +157,9 @@ export function validatePhone(phone: string): boolean {
 export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNotifier {
   const {
     smsAdapter,
+    emailAdapter = null,
+    getVenueName,
+    setNotifiedChannel,
     scheduler,
     expireEntry,
     listWaiting,
@@ -192,25 +200,77 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
   }
 
   async function notifyTableReady(input: NotifyTableReadyInput): Promise<boolean> {
-    // Fail honestly before mutating the row when SMS is not configured (#12989).
-    if (!smsAdapter) {
+    const hasSms = Boolean(smsAdapter);
+    const guestEmail = input.guestEmail?.trim() || null;
+    const hasEmail = Boolean(
+      guestEmail && emailAdapter?.emailEnabled && emailAdapter.sendWaitlistTableReady
+    );
+
+    // Fail honestly before mutating the row when neither SMS nor email can deliver (#12989, #13793).
+    if (!hasSms && !hasEmail) {
       throw new SmsNotConfiguredError();
     }
 
     // Record notified state first: a party that was seated/cancelled in the
-    // meantime gets no SMS and no expiry job.
+    // meantime gets no notification and no expiry job.
     const marked = await markNotified(input.id);
     if (!marked) return false;
 
-    try {
-      await smsAdapter.sendWaitlistTableReady({
-        guestPhone: input.guestPhone,
-        guestName: input.guestName,
-      });
-    } catch (err) {
-      logger.error({ err }, "waitlist SMS failed: table-ready");
+    let channel: WaitlistNotificationChannel | null = null;
+    let lastError: unknown;
+
+    if (smsAdapter) {
+      try {
+        await smsAdapter.sendWaitlistTableReady({
+          guestPhone: input.guestPhone,
+          guestName: input.guestName,
+        });
+        channel = "sms";
+      } catch (err) {
+        logger.error({ err }, "waitlist SMS failed: table-ready");
+        lastError = err;
+      }
+    }
+
+    if (!channel && hasEmail && guestEmail && emailAdapter?.sendWaitlistTableReady) {
+      if (hasSms) {
+        logger.warn(
+          { waitlistEntryId: input.id, venueId: input.venueId },
+          "waitlist SMS failed; falling back to table-ready email"
+        );
+      }
+      let venueName = "the restaurant";
+      if (getVenueName) {
+        try {
+          venueName = (await getVenueName(input.venueId)) ?? "the restaurant";
+        } catch (err) {
+          logger.warn(
+            { err, waitlistEntryId: input.id, venueId: input.venueId },
+            "waitlist email fallback: failed to load venue name"
+          );
+        }
+      }
+      try {
+        await emailAdapter.sendWaitlistTableReady({
+          guestEmail,
+          guestName: input.guestName,
+          venueName,
+          waitlistEntryId: input.id,
+        });
+        channel = "email";
+      } catch (err) {
+        logger.error({ err }, "waitlist email failed: table-ready");
+        lastError = err;
+      }
+    }
+
+    if (!channel) {
       await revertNotified(input.id);
-      throw new SmsDeliveryFailedError(undefined, { cause: err });
+      throw new SmsDeliveryFailedError(undefined, { cause: lastError });
+    }
+
+    if (setNotifiedChannel) {
+      await setNotifiedChannel(input.id, channel);
     }
 
     // Schedule expiry only after the SMS was accepted by the provider. If
@@ -265,6 +325,7 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
       id: next.id,
       guestPhone: next.guestPhone,
       guestName: next.guestName,
+      ...(next.guestEmail !== undefined ? { guestEmail: next.guestEmail } : {}),
       venueId: expired.venueId,
     });
   }
@@ -313,12 +374,20 @@ const consoleLogger: WaitlistNotifierLogger = {
   info: (obj, msg) => process.stdout.write(JSON.stringify({ ...obj, msg }) + "\n"),
 };
 
+export interface DefaultWaitlistNotifierDeps {
+  emailAdapter?: Pick<NotificationPort, "emailEnabled" | "sendWaitlistTableReady"> | null;
+  getVenueName?: (venueId: string) => Promise<string | null>;
+}
+
 /**
  * Creates the production WaitlistNotifier from the shared NotifierRuntime. The
  * runtime owns the Twilio SMS adapter and the typed, lazily-connected scheduler
  * (its Redis connection opens on first use), so buildApp() stays side-effect-free.
  */
-export function createDefaultWaitlistNotifier(runtime: NotifierRuntime): WaitlistNotifier {
+export function createDefaultWaitlistNotifier(
+  runtime: NotifierRuntime,
+  extra: DefaultWaitlistNotifierDeps = {}
+): WaitlistNotifier {
   // notifyTableReady re-notifies the next waiting guest via the notifier's own
   // public method; a ref lets that self-referential callback capture the
   // instance after construction (const-safe).
@@ -326,6 +395,9 @@ export function createDefaultWaitlistNotifier(runtime: NotifierRuntime): Waitlis
 
   const notifier = createWaitlistNotifier({
     smsAdapter: runtime.smsAdapter,
+    emailAdapter: extra.emailAdapter ?? null,
+    getVenueName: extra.getVenueName,
+    setNotifiedChannel: (id, channel) => waitlistService.setNotifiedChannel(id, channel),
     scheduler: runtime.scheduler,
     expireEntry: (id) => waitlistService.expire(id),
     listWaiting: (venueId) => waitlistService.listWaiting(venueId),

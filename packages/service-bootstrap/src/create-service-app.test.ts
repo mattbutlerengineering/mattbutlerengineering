@@ -398,6 +398,13 @@ describe("createServiceApp", () => {
     );
   });
 
+  it("allows the checkout guest token request header (#13902)", async () => {
+    const cors = await import("@fastify/cors");
+    app = await createServiceApp(createTestConfig());
+    const opts = getPluginOpts(vi.mocked(cors.default)) as { allowedHeaders: string[] };
+    expect(opts.allowedHeaders).toContain("x-guest-token");
+  });
+
   it("includes dev origins in development mode", async () => {
     process.env.NODE_ENV = "development";
     const cors = await import("@fastify/cors");

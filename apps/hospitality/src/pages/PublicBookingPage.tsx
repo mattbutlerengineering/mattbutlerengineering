@@ -267,35 +267,30 @@ function PublicBookingPageContent() {
       <main
         className={`${styles.page} ${venueConfig?.settings?.guestBotEnabled === true ? styles.withConciergeClearance : ""}`}
       >
-        <header className={styles.header}>
-          <PageHeader
-            title={venue.name}
-            description={
-              <>
-                <Text variant="body" color="secondary">
-                  {t("publicBooking.tagline")}
-                </Text>
-                {menus && menus.length > 0 ? (
-                  <Text variant="body">
-                    <Link className={styles.menuLink} to={`/menu/${venueSlug}`} viewTransition>
-                      {t("publicMenu.viewMenu")}
-                    </Link>
+        {/* One grid, booking first in the DOM: a phone (and the tab order) reaches the calendar
+            straight after the venue name; from 1025px the details sit beside the booking column. */}
+        <ContentReveal className={styles.layout}>
+          <header className={styles.intro} data-region="intro">
+            <PageHeader
+              title={venue.name}
+              description={
+                <>
+                  <Text variant="body" color="secondary">
+                    {t("publicBooking.tagline")}
                   </Text>
-                ) : null}
-              </>
-            }
-          />
-        </header>
+                  {menus && menus.length > 0 ? (
+                    <Text variant="body">
+                      <Link className={styles.menuLink} to={`/menu/${venueSlug}`} viewTransition>
+                        {t("publicMenu.viewMenu")}
+                      </Link>
+                    </Text>
+                  ) : null}
+                </>
+              }
+            />
+          </header>
 
-        <ContentReveal>
-          <VenueHero
-            name={venue.name}
-            profile={venueConfig?.profile}
-            operatingHours={venue.operatingHours}
-            ianaTimezone={venue.ianaTimezone}
-          />
-
-          <div className={styles.widgetWrapper}>
+          <div className={styles.booking} data-region="booking">
             <BookingWidget
               venueId={venue.id}
               venueSlug={venue.slug}
@@ -318,11 +313,17 @@ function PublicBookingPageContent() {
             />
           </div>
 
-          {floorPlanPeek?.enabled && floorPlanPeek.tables.length > 0 ? (
-            <div className={styles.widgetWrapper}>
+          <div className={styles.details} data-region="details">
+            <VenueHero
+              name={venue.name}
+              profile={venueConfig?.profile}
+              operatingHours={venue.operatingHours}
+              ianaTimezone={venue.ianaTimezone}
+            />
+            {floorPlanPeek?.enabled && floorPlanPeek.tables.length > 0 ? (
               <FloorPlanPeek tables={floorPlanPeek.tables} />
-            </div>
-          ) : null}
+            ) : null}
+          </div>
         </ContentReveal>
 
         <footer className={styles.footer}>
