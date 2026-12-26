@@ -21,7 +21,7 @@ You'll need:
 ### Moving from pnpm 9 to pnpm 12
 
 1. `nvm use`, then `npm install -g pnpm@12.31.0`. A standalone or Homebrew pnpm earlier on `PATH` shadows this one; check with `which pnpm`.
-2. `pnpm --version` should print `12.31.0`.
+2. `pnpm --version` should print `12.31.0`. On Node 24 or older, a Corepack `pnpm` shim needs no install: it downloads the `packageManager` version itself.
 3. In each checkout and worktree: `rm -rf node_modules`, then `pnpm install --frozen-lockfile` (or `pnpm bootstrap:worktree`). The store moved to a new format, so the first install downloads again; `pnpm store prune` under the old version frees the old one.
 
 What behaves differently:
