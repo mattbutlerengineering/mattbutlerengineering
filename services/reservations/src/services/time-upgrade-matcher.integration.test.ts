@@ -149,9 +149,13 @@ describe.skipIf(!DATABASE_URL)("time-upgrade matching & atomic move (real Postgr
         status: string;
         start_time: Date;
         table_id: string;
-      }>(`SELECT status::text, start_time, table_id FROM reservations WHERE id = $1 FOR UPDATE`, [
-        params.reservationId,
-      ]);
+      }>(
+        // `reservations.start_time` is a zone-less UTC column; without AT TIME ZONE, `pg`
+        // reads it as process-local time and it never equals the authorization's timestamptz.
+        `SELECT status::text, start_time AT TIME ZONE 'UTC' AS start_time, table_id
+           FROM reservations WHERE id = $1 FOR UPDATE`,
+        [params.reservationId]
+      );
       const authLock = await c.query<{
         status: string;
         original_start_time: Date;
@@ -522,7 +526,8 @@ describe.skipIf(!DATABASE_URL)("time-upgrade matching & atomic move (real Postgr
 
     const state = await asVenue(client, venueA, async () => {
       const r = await client.query<{ start_time: Date; table_id: string }>(
-        `SELECT start_time, table_id FROM reservations WHERE id = $1`,
+        `SELECT start_time AT TIME ZONE 'UTC' AS start_time, table_id
+           FROM reservations WHERE id = $1`,
         [rb.resId]
       );
       const a = await client.query<{ status: string }>(
