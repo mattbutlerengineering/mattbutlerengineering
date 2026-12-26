@@ -65,12 +65,24 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * Link tokens carried in a URL: the path segment after a public token route,
+ * and a `token=` query value. A route pattern (`:token`) is left as is.
+ */
+const URL_TOKEN_PATTERN =
+  /(\/public\/(?:v1\/(?:feedback|invites|proposals)|manage)\/|[?&]token=)(?!:)[^/?#&\s"']+/g;
+
+/** Replaces only the link token in a URL, or in any text containing one. */
+export function redactUrlTokens(value: string): string {
+  return value.replace(URL_TOKEN_PATTERN, `$1${REDACTED}`);
+}
+
+/**
  * Returns a redacted copy of `value`. Never mutates its input — exporters may
  * be handed an object the application still holds a reference to.
  */
 export function redactSignal(value: unknown): unknown {
   if (typeof value === "string") {
-    return isSecretShaped(value) ? REDACTED : value;
+    return isSecretShaped(value) ? REDACTED : redactUrlTokens(value);
   }
 
   if (Array.isArray(value)) {
@@ -89,11 +101,12 @@ export function redactSignal(value: unknown): unknown {
 }
 
 /**
- * The request path with the query string and fragment removed. Guest
+ * The request path with the query string and fragment removed and any path
+ * token redacted. Guest
  * capability tokens (manage / waitlist-status / unsubscribe) travel in
  * `?token=` and are single base64url blobs that no redaction pattern can
  * recognise, so the query must never reach a Sentry tag, breadcrumb or context.
  */
 export function pathOnly(url: string): string {
-  return url.split(/[?#]/)[0] ?? "";
+  return redactUrlTokens(url.split(/[?#]/)[0] ?? "");
 }

@@ -204,9 +204,9 @@ describe("initTelemetry", () => {
     const { initTelemetry } = await import("./sdk.js");
     initTelemetry({ serviceName: "test-service" });
 
-    expect(FastifyOtelInstrumentation).toHaveBeenCalledWith({
-      registerOnInitialization: true,
-    });
+    expect(FastifyOtelInstrumentation).toHaveBeenCalledWith(
+      expect.objectContaining({ registerOnInitialization: true })
+    );
   });
 });
 

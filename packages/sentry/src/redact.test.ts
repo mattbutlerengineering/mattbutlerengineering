@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { redactSignal, REDACTED } from "./redact.js";
+import { pathOnly, redactSignal, REDACTED } from "./redact.js";
 
 describe("redactSignal", () => {
   it("removes an authorization header", () => {
@@ -95,6 +95,31 @@ describe("redactSignal", () => {
     expect(redactSignal(null)).toBeNull();
     expect(redactSignal(42)).toBe(42);
     expect(redactSignal("plain string")).toBe("plain string");
+  });
+
+  it.each([
+    ["/public/v1/feedback/abc.def", "/public/v1/feedback/[redacted]"],
+    ["/public/v1/invites/abc/rsvp", "/public/v1/invites/[redacted]/rsvp"],
+    ["/public/v1/proposals/abc/accept", "/public/v1/proposals/[redacted]/accept"],
+    ["/public/manage/abc/agent-tokens/7", "/public/manage/[redacted]/agent-tokens/7"],
+    ["https://x.test/public/v1/feedback/abc", "https://x.test/public/v1/feedback/[redacted]"],
+    [
+      "/public/v1/venues/demo/waitlist/status?a=1&token=abc",
+      "/public/v1/venues/demo/waitlist/status?a=1&token=[redacted]",
+    ],
+  ])("redacts the link token in %s", (input, expected) => {
+    expect(redactSignal({ request: { url: input } })).toEqual({ request: { url: expected } });
+  });
+
+  it.each(["/public/v1/feedback/:token", "/public/v1/reservations/manage/invite"])(
+    "leaves %s alone",
+    (input) => {
+      expect(redactSignal(input)).toBe(input);
+    }
+  );
+
+  it("strips both the query and the path token in pathOnly", () => {
+    expect(pathOnly("/public/v1/feedback/abc?x=1")).toBe("/public/v1/feedback/[redacted]");
   });
 
   it("does not mutate its input", () => {

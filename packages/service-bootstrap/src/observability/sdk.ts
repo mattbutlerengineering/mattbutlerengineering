@@ -17,7 +17,7 @@ import { LangfuseSpanProcessor } from "@langfuse/otel";
 import { shouldExportToLangfuse } from "./langfuse-span-filter.js";
 import { redactChatContent } from "./chat-content-redaction.js";
 import { resolveTelemetryPlan } from "./otel-config.js";
-import { resolveBuildInfo } from "@mbe/sentry";
+import { pathOnly, redactUrlTokens, resolveBuildInfo } from "@mbe/sentry";
 
 export interface OtelConfig {
   readonly serviceName: string;
@@ -37,6 +37,21 @@ const IGNORED_PATH_PREFIXES: readonly string[] = ["/health", "/docs", "/referenc
 export function shouldIgnoreRequest(req: IncomingMessage): boolean {
   const url = req.url ?? "";
   return IGNORED_PATH_PREFIXES.some((prefix) => url === prefix || url.startsWith(`${prefix}/`));
+}
+
+/**
+ * URL attributes that override the HTTP instrumentation's own, so link tokens
+ * never reach a span. `url.query` is only overridden when it holds one, which
+ * keeps the instrumentation's default query redaction otherwise.
+ */
+function redactedUrlAttributes(req: IncomingMessage): Record<string, string> {
+  const url = req.url ?? "";
+  const query = url.split("?")[1];
+  const redactedQuery = query === undefined ? undefined : redactUrlTokens(`?${query}`).slice(1);
+  return {
+    "url.path": pathOnly(url),
+    ...(redactedQuery !== query ? { "url.query": redactedQuery as string } : {}),
+  };
 }
 
 /**
@@ -175,8 +190,14 @@ export function initTelemetry(config: OtelConfig): NodeSDK {
       : [
           new HttpInstrumentation({
             ignoreIncomingRequestHook: shouldIgnoreRequest,
+            startIncomingSpanHook: redactedUrlAttributes,
           }),
-          new FastifyOtelInstrumentation({ registerOnInitialization: true }),
+          new FastifyOtelInstrumentation({
+            registerOnInitialization: true,
+            requestHook: (span, request) => {
+              span.setAttribute("url.path", redactUrlTokens(request.url));
+            },
+          }),
           new PinoInstrumentation(),
         ],
   });

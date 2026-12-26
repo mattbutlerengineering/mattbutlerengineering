@@ -20,6 +20,7 @@ import {
   type RateLimitMonitor,
 } from "./observability/index.js";
 import { createLatencyTracker, type LatencyTracker } from "./health.js";
+import { pathOnly } from "@mbe/sentry";
 import { sentryFastifyPlugin } from "@mbe/sentry/node";
 import { errorHandlerPlugin } from "./error-handler.js";
 import { validateStartupConfig } from "./validate-startup-config.js";
@@ -296,7 +297,7 @@ export async function createServiceApp(
     timeWindow: "1 minute",
     onExceeded: (req) => {
       const ip = req.ip;
-      const endpoint = req.url;
+      const endpoint = pathOnly(req.url);
       rateLimitMonitor.recordHit(ip, endpoint);
       req.log.warn({ ip, endpoint, timestamp: new Date().toISOString() }, "Rate limit exceeded");
     },
