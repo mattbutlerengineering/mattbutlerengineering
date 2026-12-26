@@ -152,7 +152,8 @@ describe("@mbe/config transit scope (#10009)", () => {
       [
         "grep",
         "-lE",
-        "(from|require\\(|import\\()\\s*[\"'][^\"']*config/eslint/",
+        // POSIX class, not \s: Apple git's -E does not support \s.
+        "(from|require\\(|import\\()[[:space:]]*[\"'][^\"']*config/eslint/",
         "--",
         ":!packages/config",
         `:!${SELF}`,
