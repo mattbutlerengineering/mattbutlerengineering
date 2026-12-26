@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
+import { render, screen, within } from "@testing-library/react";
 import { OnboardingChat, onboardingWelcomeKeys } from "./OnboardingChat.js";
 import type { OnboardingPatchTarget } from "./onboarding-chat-patch.js";
 
@@ -161,5 +162,42 @@ describe("OnboardingChat heading (#13967)", () => {
     );
     expect(screen.getAllByText("Tell us about your restaurant")).toHaveLength(1);
     expect(screen.queryByText("Chat", { exact: true })).toBeNull();
+  });
+});
+
+describe("OnboardingChat filled summary (#13968)", () => {
+  const FILLED = [
+    { field: "ianaTimezone", value: "Europe/Lisbon" },
+    { field: "currencyCode", value: "EUR" },
+  ] as const;
+
+  const panel = (filled: ComponentProps<typeof OnboardingChat>["filled"]) => (
+    <OnboardingChat
+      step="locationTime"
+      target={TARGET}
+      onApplied={vi.fn()}
+      onFallback={vi.fn()}
+      filled={filled}
+    />
+  );
+
+  it("lists the filled fields and points to Review or Next", () => {
+    render(panel(FILLED));
+    const list = screen.getByRole("list", { name: "Filled in" });
+    expect(
+      within(list)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent)
+    ).toEqual(["Time zone: Europe/Lisbon", "Currency: EUR"]);
+    expect(screen.getByText("Review them, or choose Next: Hours.")).toBeVisible();
+  });
+
+  it("brings a new fill into view, but not one that is already there on mount", () => {
+    const scroll = vi.fn();
+    window.HTMLElement.prototype.scrollIntoView = scroll;
+    const { rerender } = render(panel(FILLED));
+    expect(scroll).not.toHaveBeenCalled();
+    rerender(panel([FILLED[1]]));
+    expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
   });
 });

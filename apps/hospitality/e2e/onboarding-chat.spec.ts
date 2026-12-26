@@ -69,10 +69,13 @@ test.describe("Onboarding chat", () => {
     await startOnboarding(page);
 
     await tellTheChat(page, SENTENCE);
-    await expect(page.getByRole("combobox", { name: /Timezone/ })).toHaveValue(/Lisbon/);
+    await expect(page.getByRole("combobox", { name: /Time zone/ })).toHaveValue(/Lisbon/);
     // Exact: the live region's "Time zone and currency filled from chat" would match a substring.
     await expect(page.getByText("Filled from chat", { exact: true })).toHaveCount(2);
-    await expect(page.getByText("Time zone: Lisbon · Currency: EUR")).toBeVisible();
+    await expect(page.getByRole("list", { name: "Filled in" }).getByRole("listitem")).toHaveText([
+      "Time zone: Lisbon",
+      "Currency: EUR",
+    ]);
     // The chat panel keeps its own status region ("Reply ready"), so pick the page's sentence.
     await expect(
       page.getByRole("status").filter({ hasText: "Time zone and currency filled from chat" })
@@ -105,7 +108,7 @@ test.describe("Onboarding chat", () => {
     const requests = await mockOnboardingChat(page);
     await startOnboarding(page);
 
-    await page.getByLabel("Timezone").fill("America/New_York");
+    await page.getByRole("combobox", { name: /Time zone/ }).fill("America/New_York");
     await page.getByRole("option", { name: "Eastern Time (America/New_York)" }).click();
     await tellTheChat(page, "and we take cards");
 
@@ -129,10 +132,26 @@ test.describe("Onboarding chat", () => {
 
     await expect(page.getByText("Let's finish this step with the form.").first()).toBeVisible();
     await expect(page.getByRole("group", { name: "Chat" })).toHaveCount(0);
-    await page.getByLabel("Timezone").fill("Europe/Lisbon");
+    await page.getByRole("combobox", { name: /Time zone/ }).fill("Europe/Lisbon");
     await page.getByRole("option", { name: "Western European (Europe/Lisbon)" }).click();
     await page.getByRole("button", { name: "Next" }).click();
     await expect(page.getByRole("button", { name: "Dinner", exact: true })).toBeVisible();
+  });
+
+  test("on a phone, what the chat filled and the next action are in view (#13968)", async ({
+    mockedPage: page,
+  }) => {
+    await mockOnboardingChat(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await startOnboarding(page);
+
+    await tellTheChat(page, SENTENCE);
+
+    const list = page.getByRole("list", { name: "Filled in" });
+    await expect(list).toBeInViewport({ ratio: 0.95 });
+    await expect(
+      page.getByRole("button", { name: "Review the fields filled from chat" })
+    ).toBeInViewport({ ratio: 0.95 });
   });
 
   test("on a phone the chat leads, the form sits directly below, and nothing overflows", async ({
@@ -143,7 +162,7 @@ test.describe("Onboarding chat", () => {
     await startOnboarding(page);
 
     const chat = await page.getByRole("group", { name: "Chat" }).boundingBox();
-    const form = await page.getByLabel("Timezone").boundingBox();
+    const form = await page.getByRole("combobox", { name: /Time zone/ }).boundingBox();
     expect(chat).not.toBeNull();
     expect(form).not.toBeNull();
     expect(chat!.y).toBeLessThan(form!.y);
@@ -186,7 +205,10 @@ test.describe("Onboarding chat fits its content (#13967)", () => {
       );
       await page.goto("onboarding");
       const { onboarding, availability } = catalog;
-      const next = page.getByRole("button", { name: onboarding.actions.next, exact: true });
+      // "Next: {{step}}", in this locale.
+      const next = page.getByRole("button", {
+        name: new RegExp(`^${onboarding.actions.nextTo.replace("{{step}}", "")}`),
+      });
       await page.getByLabel(onboarding.basicInfo.nameLabel).fill("Bistro Lisboa");
       await next.click();
 

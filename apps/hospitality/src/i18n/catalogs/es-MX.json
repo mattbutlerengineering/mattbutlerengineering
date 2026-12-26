@@ -320,7 +320,10 @@
         "days": "días de apertura",
         "templateId": "distribución del salón",
         "roomSize": "tamaño del salón"
-      }
+      },
+      "sharedFields": "Descríbelo en el chat o llena el formulario. El chat llena el formulario por ti.",
+      "filledHeading": "Datos llenados",
+      "nextHint": "Revísalos o elige {{next}}."
     },
     "steps": {
       "welcome": {
@@ -356,7 +359,7 @@
     },
     "actions": {
       "back": "Atrás",
-      "next": "Siguiente"
+      "nextTo": "Siguiente: {{step}}"
     },
     "welcome": {
       "heading": "Démosle a tu local un hogar en la plataforma",
@@ -365,17 +368,18 @@
     "basicInfo": {
       "nameLabel": "Nombre del local",
       "namePlaceholder": "p. ej. El Gran Salón",
-      "slugLabel": "Identificador (slug)",
+      "slugLabel": "Dirección de la página de reservaciones",
       "slugPlaceholder": "p. ej. el-gran-salon",
       "slugChecking": "Comprobando disponibilidad...",
-      "slugAvailable": "El identificador está disponible",
-      "slugHint": "Identificador apto para URL (se genera automáticamente a partir del nombre)",
+      "slugAvailable": "Esta dirección está disponible",
+      "slugHint": "El final del enlace de tu página de reservaciones (se crea a partir del nombre)",
       "errors": {
         "nameTooShort": "El nombre debe tener al menos 2 caracteres",
-        "slugRequired": "El identificador es obligatorio",
-        "slugInvalid": "El identificador debe ser apto para URL (letras minúsculas, números y guiones)",
-        "slugTaken": "Ya existe un local con este identificador. Prueba con \"{{suggestion}}\" o cambia el identificador."
-      }
+        "slugRequired": "Ingresa la dirección de la página de reservaciones",
+        "slugInvalid": "Usa solo letras minúsculas, números y guiones en la dirección",
+        "slugTaken": "Esa dirección ya está en uso. Prueba con \"{{suggestion}}\" o elige otra."
+      },
+      "pagePreview": "Tu página de reservaciones: {{url}}"
     },
     "locationTime": {
       "heading": "Ubicación y hora",
@@ -383,7 +387,7 @@
       "timezoneLabel": "Zona horaria",
       "timezonePlaceholder": "Buscar zonas horarias...",
       "timezoneEmpty": "No hay zonas horarias que coincidan",
-      "timezoneHint": "Zona horaria IANA usada para la programación y la disponibilidad",
+      "timezoneHint": "Los horarios de reservación usan esta zona horaria",
       "currencyLabel": "Moneda",
       "currencyPlaceholder": "Selecciona una moneda...",
       "currencyOption": "{{code}} - {{name}}",
@@ -403,8 +407,7 @@
     },
     "settings": {
       "heading": "Ajustes del local",
-      "intro": "Personaliza cómo funcionan las reservas, o usa nuestros valores recomendados.",
-      "useRecommended": "Usar ajustes recomendados",
+      "intro": "Ya llenamos nuestros valores recomendados. Consérvalos o cámbialos.",
       "durationLabel": "Duración predeterminada de la reserva (minutos)",
       "defaultPlaceholder": "Predeterminado: {{value}}",
       "durationHint": "Si lo dejas en blanco, se usan {{value}} minutos",
@@ -413,7 +416,8 @@
       "advanceNoLimit": "Sin límite",
       "errors": {
         "durationInvalid": "La duración debe ser un número positivo"
-      }
+      },
+      "reset": "Restablecer los recomendados"
     },
     "floorPlan": {
       "heading": "Plano del salón",
@@ -456,7 +460,7 @@
       "launching": "Lanzando \"{{name}}\"",
       "basicInfoCard": "Información básica",
       "name": "Nombre",
-      "slug": "Identificador (slug)",
+      "slug": "Dirección de la página de reservaciones",
       "timezone": "Zona horaria",
       "currency": "Moneda",
       "settingsCard": "Ajustes",
@@ -500,7 +504,8 @@
         "activate": "Activación"
       },
       "noLimit": "Sin límite",
-      "todayOnly": "Solo el mismo día"
+      "todayOnly": "Solo el mismo día",
+      "heading": "Revisa y publica"
     },
     "stagePanel": {
       "label": "Progreso del lanzamiento",

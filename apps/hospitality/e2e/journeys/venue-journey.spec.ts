@@ -52,13 +52,13 @@ test("venue onboarding journey against the live site", async ({ page }) => {
     // The slug auto-derives from the name (generate-slug.ts); assert it landed
     // so a change to that derivation surfaces here rather than at launch.
     await page.getByLabel("Venue Name").fill(venueName);
-    await expect(page.getByLabel("Slug")).toHaveValue(venueName);
+    await expect(page.getByLabel("Booking page address")).toHaveValue(venueName);
     await page.getByRole("button", { name: "Next" }).click();
-    await expect(page.getByLabel("Timezone")).toBeVisible();
+    await expect(page.getByLabel("Time zone")).toBeVisible();
   });
 
   await journey.step("Step 2 — location and time", async () => {
-    await page.getByLabel("Timezone").fill("America/New_York");
+    await page.getByLabel("Time zone").fill("America/New_York");
     await page.getByRole("option", { name: "Eastern Time (America/New_York)" }).click();
     await expect(page.getByLabel("Currency")).toBeVisible();
     await page.getByRole("button", { name: "Next" }).click();
@@ -74,7 +74,7 @@ test("venue onboarding journey against the live site", async ({ page }) => {
 
   await journey.step("Step 4 — accept the recommended settings", async () => {
     // The one-click smart-default action (#3443) fills the defaults AND advances.
-    await page.getByRole("button", { name: "Use recommended settings" }).click();
+    await page.getByRole("button", { name: /^Next:/ }).click();
     // Scoped to the picker's radiogroup, not by "Floor Plan"/"Floor plan"
     // text — the desktop step rail (VerticalStepRail) renders every step's
     // label, including "Floor plan", for the whole wizard, and Playwright's

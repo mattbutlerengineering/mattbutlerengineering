@@ -424,16 +424,16 @@ function fillRegularWeek() {
 function advanceToFloorPlanStep(name = "My Venue") {
   const nameInput = screen.getByLabelText("Venue Name") as HTMLInputElement;
   fireEvent.change(nameInput, { target: { value: name } });
-  fireEvent.click(screen.getByText("Next"));
+  fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
-  const timezoneSelect = screen.getByLabelText("Timezone") as HTMLSelectElement;
+  const timezoneSelect = screen.getByLabelText("Time zone") as HTMLSelectElement;
   fireEvent.change(timezoneSelect, { target: { value: "America/New_York" } });
-  fireEvent.click(screen.getByText("Next"));
+  fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
   fillRegularWeek();
-  fireEvent.click(screen.getByText("Next"));
+  fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
-  fireEvent.click(screen.getByText("Next")); // skip settings
+  fireEvent.click(screen.getByRole("button", { name: /^Next:/ })); // skip settings
 }
 
 /**
@@ -450,7 +450,7 @@ function advanceToLaunchStep(
   advanceToFloorPlanStep(name);
   fireEvent.click(screen.getByText(templateButtonLabel));
   onFloorPlanStep?.();
-  fireEvent.click(screen.getByText("Next"));
+  fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 }
 
 function makeVenue(id: string): Venue {
@@ -561,14 +561,14 @@ describe("VenueOnboardingPage", () => {
     renderPage();
     expect(screen.getByText(/give your venue a home/i)).toBeTruthy();
     expect(screen.getByText("Venue Name")).toBeTruthy();
-    expect(screen.getByText("Slug")).toBeTruthy();
+    expect(screen.getByText("Booking page address")).toBeTruthy();
   });
 
   it("should show validation errors when Next is clicked on empty step 1", () => {
     renderPage();
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
     expect(screen.getByText("Name must be at least 2 characters")).toBeTruthy();
-    expect(screen.getByText("Slug is required")).toBeTruthy();
+    expect(screen.getByText("Enter a booking page address")).toBeTruthy();
   });
 
   // Regression: #3082 refactor dropped the onValidate prop on the step
@@ -587,9 +587,9 @@ describe("VenueOnboardingPage", () => {
     const nameInput = screen.getByLabelText("Venue Name") as HTMLInputElement;
     fireEvent.change(nameInput, { target: { value: "My Venue" } });
 
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
     expect(screen.getByText("Location & Time")).toBeTruthy();
-    expect(screen.getByLabelText("Timezone")).toBeTruthy();
+    expect(screen.getByLabelText("Time zone")).toBeTruthy();
   });
 
   it("should navigate back from step 2 to step 1", () => {
@@ -598,7 +598,7 @@ describe("VenueOnboardingPage", () => {
     // Go to step 2
     const nameInput = screen.getByLabelText("Venue Name") as HTMLInputElement;
     fireEvent.change(nameInput, { target: { value: "My Venue" } });
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     expect(screen.getByText("Location & Time")).toBeTruthy();
 
@@ -619,15 +619,15 @@ describe("VenueOnboardingPage", () => {
     // Fill step 1
     const nameInput = screen.getByLabelText("Venue Name") as HTMLInputElement;
     fireEvent.change(nameInput, { target: { value: "My Venue" } });
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     // Clear the timezone (mock Autocomplete renders as select)
-    const timezoneSelect = screen.getByLabelText("Timezone") as HTMLSelectElement;
+    const timezoneSelect = screen.getByLabelText("Time zone") as HTMLSelectElement;
     fireEvent.change(timezoneSelect, { target: { value: "" } });
 
     // Try to proceed without selecting timezone
-    fireEvent.click(screen.getByText("Next"));
-    expect(screen.getByText("Timezone is required")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
+    expect(screen.getByText("Time zone is required")).toBeTruthy();
   });
 
   it("should navigate through all 6 steps, reaching the floor plan step then the Launch review", () => {
@@ -636,12 +636,12 @@ describe("VenueOnboardingPage", () => {
     // Step 1 — fill name
     const nameInput = screen.getByLabelText("Venue Name") as HTMLInputElement;
     fireEvent.change(nameInput, { target: { value: "My Venue" } });
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     // Step 2 — select timezone
-    const timezoneSelect = screen.getByLabelText("Timezone") as HTMLSelectElement;
+    const timezoneSelect = screen.getByLabelText("Time zone") as HTMLSelectElement;
     fireEvent.change(timezoneSelect, { target: { value: "America/New_York" } });
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     // Step 3 — operating hours (must toggle at least one day)
     expect(screen.getByText("Regular hours")).toBeTruthy();
@@ -652,16 +652,16 @@ describe("VenueOnboardingPage", () => {
       )
     ).toBeTruthy();
     fillRegularWeek();
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     // Step 4 — settings (optional, just proceed)
     expect(screen.getByText("Venue Settings")).toBeTruthy();
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     // Step 5 — floor plan
     expect(screen.getByTestId("floor-plan-step")).toBeTruthy();
     fireEvent.click(screen.getByText("Choose Blank"));
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     // Step 6 — Launch review
     expect(screen.getByTestId("launch-step")).toBeTruthy();
@@ -671,9 +671,9 @@ describe("VenueOnboardingPage", () => {
 
   function goToHoursStep() {
     fireEvent.change(screen.getByLabelText("Venue Name"), { target: { value: "My Venue" } });
-    fireEvent.click(screen.getByText("Next"));
-    fireEvent.change(screen.getByLabelText("Timezone"), { target: { value: "America/New_York" } });
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
+    fireEvent.change(screen.getByLabelText("Time zone"), { target: { value: "America/New_York" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
   }
 
   it("keeps the service name when leaving Hours and coming back", () => {
@@ -685,7 +685,7 @@ describe("VenueOnboardingPage", () => {
     expect(screen.getByText(/Last seating 1:45 PM, 45 min before close/)).toBeTruthy();
 
     fireEvent.click(screen.getByText("Back"));
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     expect(screen.getByLabelText("Service name")).toHaveValue("Midday");
     expect(screen.getByText(/Last seating 1:45 PM, 45 min before close/)).toBeTruthy();
@@ -698,7 +698,7 @@ describe("VenueOnboardingPage", () => {
 
     fireEvent.change(screen.getByLabelText("Service name"), { target: { value: "Supper" } });
     fireEvent.click(screen.getByText("Back"));
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     expect(screen.getByLabelText("Service name")).toHaveValue("Supper");
   });
@@ -725,7 +725,7 @@ describe("VenueOnboardingPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Dinner" }));
     fireEvent.click(screen.getByRole("button", { name: "Weekdays" }));
     fireEvent.click(screen.getByRole("button", { name: "Add another service" }));
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     expect(screen.getAllByText("Choose a time.")).toHaveLength(3);
     expect(screen.getByText("Give this service a name.")).toBeTruthy();
@@ -736,15 +736,15 @@ describe("VenueOnboardingPage", () => {
     renderPage();
     const nameInput = screen.getByLabelText("Venue Name") as HTMLInputElement;
     fireEvent.change(nameInput, { target: { value: "My Venue" } });
-    fireEvent.click(screen.getByText("Next"));
-    const tz = screen.getByLabelText("Timezone") as HTMLSelectElement;
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
+    const tz = screen.getByLabelText("Time zone") as HTMLSelectElement;
     fireEvent.change(tz, { target: { value: "America/New_York" } });
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     // Times chosen but no days: the card flags the days and Next refuses.
     fireEvent.click(screen.getByRole("button", { name: "Dinner" }));
     expect(screen.getByText("Choose at least one day.")).toBeTruthy();
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
     expect(screen.getByText("At least one day must be open")).toBeTruthy();
   });
 
@@ -752,14 +752,14 @@ describe("VenueOnboardingPage", () => {
     renderPage();
     const nameInput = screen.getByLabelText("Venue Name") as HTMLInputElement;
     fireEvent.change(nameInput, { target: { value: "My Venue" } });
-    fireEvent.click(screen.getByText("Next"));
-    const tz = screen.getByLabelText("Timezone") as HTMLSelectElement;
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
+    const tz = screen.getByLabelText("Time zone") as HTMLSelectElement;
     fireEvent.change(tz, { target: { value: "America/New_York" } });
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     fireEvent.click(screen.getByRole("button", { name: "Late" }));
     fireEvent.click(screen.getByRole("button", { name: "Every day" }));
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     expect(screen.getByText("Venue Settings")).toBeTruthy();
   });
@@ -770,14 +770,14 @@ describe("VenueOnboardingPage", () => {
     // Navigate to step 3
     const nameInput = screen.getByLabelText("Venue Name") as HTMLInputElement;
     fireEvent.change(nameInput, { target: { value: "My Venue" } });
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
-    const tz = screen.getByLabelText("Timezone") as HTMLSelectElement;
+    const tz = screen.getByLabelText("Time zone") as HTMLSelectElement;
     fireEvent.change(tz, { target: { value: "America/New_York" } });
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     // Try to proceed with no days open
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
     expect(screen.getByText("At least one day must be open")).toBeTruthy();
   });
 
@@ -787,22 +787,22 @@ describe("VenueOnboardingPage", () => {
     // Navigate to step 4
     const nameInput = screen.getByLabelText("Venue Name") as HTMLInputElement;
     fireEvent.change(nameInput, { target: { value: "My Venue" } });
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
-    const tz = screen.getByLabelText("Timezone") as HTMLSelectElement;
+    const tz = screen.getByLabelText("Time zone") as HTMLSelectElement;
     fireEvent.change(tz, { target: { value: "America/New_York" } });
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     // Step 3 — toggle a day then proceed
     fillRegularWeek();
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     // Step 4 — enter invalid data
     const durationInput = screen.getByLabelText(
       "Default Reservation Duration (minutes)"
     ) as HTMLInputElement;
     fireEvent.change(durationInput, { target: { value: "-5" } });
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     expect(screen.getByText("Duration must be a positive number")).toBeTruthy();
   });
@@ -811,7 +811,7 @@ describe("VenueOnboardingPage", () => {
     renderPage();
     advanceToFloorPlanStep();
 
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Choose a layout to continue — pick Blank to start with an empty floor."
@@ -828,20 +828,20 @@ describe("VenueOnboardingPage", () => {
 
     const nameInput = screen.getByLabelText("Venue Name") as HTMLInputElement;
     fireEvent.change(nameInput, { target: { value: "My Venue" } });
-    fireEvent.click(screen.getByText("Next"));
-    const tz = screen.getByLabelText("Timezone") as HTMLSelectElement;
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
+    const tz = screen.getByLabelText("Time zone") as HTMLSelectElement;
     fireEvent.change(tz, { target: { value: "America/New_York" } });
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
     fillRegularWeek();
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     expect(wrapper.className).not.toContain("wizardContainerWide"); // step 4
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     expect(wrapper.className).toContain("wizardContainerWide"); // step 5
 
     fireEvent.click(screen.getByText("Choose Blank"));
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     expect(wrapper.className).not.toContain("wizardContainerWide"); // step 6
   });
@@ -1000,7 +1000,7 @@ describe("VenueOnboardingPage", () => {
     // Before the launch runs, step 5 is fully editable.
     fireEvent.click(screen.getByText("Back"));
     expect(screen.getByTestId("floor-plan-step")).toHaveAttribute("data-read-only", "false");
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     fireEvent.click(screen.getByText("Launch Venue"));
     await waitFor(() => {
@@ -1169,18 +1169,18 @@ describe("VenueOnboardingPage", () => {
     // Step 1
     const nameInput = screen.getByLabelText("Venue Name") as HTMLInputElement;
     fireEvent.change(nameInput, { target: { value: "Full Venue" } });
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     // Step 2
-    const tz = screen.getByLabelText("Timezone") as HTMLSelectElement;
+    const tz = screen.getByLabelText("Time zone") as HTMLSelectElement;
     fireEvent.change(tz, { target: { value: "Europe/London" } });
     const currency = screen.getByLabelText("Currency") as HTMLSelectElement;
     fireEvent.change(currency, { target: { value: "GBP" } });
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     // Step 3 — toggle monday on
     fillRegularWeek();
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     // Step 4 — add settings
     const durationInput = screen.getByLabelText(
@@ -1189,11 +1189,11 @@ describe("VenueOnboardingPage", () => {
     fireEvent.change(durationInput, { target: { value: "60" } });
     const partyInput = screen.getByLabelText("Largest party online") as HTMLInputElement;
     fireEvent.change(partyInput, { target: { value: "8" } });
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     // Step 5 — floor plan
     fireEvent.click(screen.getByText("Choose Blank"));
-    fireEvent.click(screen.getByText("Next"));
+    fireEvent.click(screen.getByRole("button", { name: /^Next:/ }));
 
     // Step 6 — launch
     fireEvent.click(screen.getByText("Launch Venue"));

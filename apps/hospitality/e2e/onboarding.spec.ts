@@ -18,8 +18,8 @@ async function advanceToLaunchReview(page: Page, templateName: string, venueName
   await page.getByLabel("Venue Name").fill(venueName);
   await page.getByRole("button", { name: "Next" }).click();
 
-  await expect(page.getByLabel("Timezone")).toBeVisible();
-  await page.getByLabel("Timezone").fill("America/New_York");
+  await expect(page.getByLabel("Time zone")).toBeVisible();
+  await page.getByLabel("Time zone").fill("America/New_York");
   await page.getByRole("option", { name: "Eastern Time (America/New_York)" }).click();
   await page.getByRole("button", { name: "Next" }).click();
 
@@ -109,7 +109,7 @@ test.describe("Venue onboarding wizard", () => {
     // the old dashboard "New Venue" PageHeader (removed in #3337).
     await expect(mockedPage.getByRole("heading", { name: "Hospitality" })).toBeVisible();
     await expect(mockedPage.getByLabel("Venue Name")).toBeVisible();
-    await expect(mockedPage.getByLabel("Slug")).toBeVisible();
+    await expect(mockedPage.getByLabel("Booking page address")).toBeVisible();
     await mockedPage.screenshot({ path: "e2e/screenshots/onboarding-step1.png", fullPage: true });
   });
 
@@ -128,7 +128,7 @@ test.describe("Venue onboarding wizard", () => {
 
     await mockedPage.getByRole("button", { name: "Next" }).click();
 
-    await expect(mockedPage.getByLabel("Timezone")).toBeVisible();
+    await expect(mockedPage.getByLabel("Time zone")).toBeVisible();
   });
 
   test("step 2 shows timezone and currency selectors", async ({ mockedPage }) => {
@@ -137,7 +137,7 @@ test.describe("Venue onboarding wizard", () => {
     await mockedPage.getByLabel("Venue Name").fill("E2E Test Venue");
     await mockedPage.getByRole("button", { name: "Next" }).click();
 
-    await expect(mockedPage.getByLabel("Timezone")).toBeVisible();
+    await expect(mockedPage.getByLabel("Time zone")).toBeVisible();
     await expect(mockedPage.getByLabel("Currency")).toBeVisible();
     await mockedPage.screenshot({ path: "e2e/screenshots/onboarding-step2.png", fullPage: true });
   });
@@ -147,7 +147,7 @@ test.describe("Venue onboarding wizard", () => {
 
     await mockedPage.getByLabel("Venue Name").fill("E2E Test Venue");
     await mockedPage.getByRole("button", { name: "Next" }).click();
-    await expect(mockedPage.getByLabel("Timezone")).toBeVisible();
+    await expect(mockedPage.getByLabel("Time zone")).toBeVisible();
 
     await mockedPage.getByRole("button", { name: "Back" }).click();
 
@@ -171,8 +171,8 @@ test.describe("Venue onboarding wizard", () => {
     // Step 2 (Location & Time) requires a timezone. It defaults from the browser's
     // detected IANA timezone, which is empty when the runner's TZ isn't in the
     // supported list (e.g. CI runners default to UTC) — select one explicitly.
-    await expect(mockedPage.getByLabel("Timezone")).toBeVisible();
-    await mockedPage.getByLabel("Timezone").fill("America/New_York");
+    await expect(mockedPage.getByLabel("Time zone")).toBeVisible();
+    await mockedPage.getByLabel("Time zone").fill("America/New_York");
     await mockedPage.getByRole("option", { name: "Eastern Time (America/New_York)" }).click();
     await mockedPage.getByRole("button", { name: "Next" }).click();
 
