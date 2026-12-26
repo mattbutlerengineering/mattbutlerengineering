@@ -68,7 +68,9 @@ async function main() {
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         }
       );
-      if (!response.ok) return false;
+      if (!response.ok) {
+        throw new Error(`failed to list tables for venue ${id}: HTTP ${response.status}`);
+      }
       const body = await response.json();
       return (body.data ?? []).some((t) => t.status === "AVAILABLE");
     },
