@@ -1,30 +1,3 @@
-## 2026-12-06
-
-**queueEfficiency:** composite 0.933 (baseline n/a) — healthy
-**Difficulty distribution:** size:m:19, size:l:11, size:s:46, size:xs:31, size:xl:3
-**Issues filed:** 0
-**review_coverage watch:** 0.591 (n=110), still above #10536's 0.583 recovery floor but sliding back down from Dec 5's 0.676 (trail: 0.758 → 0.723 → 0.591). The sensor's own `isRealRegression` check did not flag this run (`regressions: []`), so no new issue filed and #10536 left open rather than closed — its AC#1 ("stops declining") isn't yet true even though AC#2's floor is still cleared. Worth a look if the next run shows it below 0.583.
-
-**context:** median 139k tokens/worker, n=10 (prior 157k, -11%) · prompt 127 KB. Biggest prompt file: the skill's own `SKILL.md` (21.4 KB). Biggest worker row: PR #10990 at 369,963 tokens (`feat(agent): localized localDateTime for chat prose, drop post-tool restatements (F35)` — 14 files, 553 additions, a cross-cutting change touching many call sites, not an outlier worth investigating).
-
-**tooling:** nothing new. Checked `worktree.sparsePaths`/`PostCompact` (both old, v2.1.76, and apply to the CLI `--worktree` flag / `EnterWorktree` tool, not the Agent-tool `isolation: "worktree"` mechanism this queue's workers actually use) and the December 2026 third-party-reported 400K auto-compaction change (nothing specific to queue workers or worktrees). No qualifying finding this run.
-
-## 2026-12-06 — mbe-ui-quality
-
-- **State:** `state.mjs checkout` source `branch` (`ui-quality/ledger` existed; merged `origin/main` a603b1e, no conflicts).
-- **Routes:** 40 due / 39 captured / 39 audited (marketing 1, rialto-web 38, hospitality 0). Unreachable: 34 `unreachable:auth` (hospitality), 1 `unreachable:build` (`rialto-web *`, no fixture). All three app builds and capture runs exited 0.
-- **Judge:** 39 routes judged, 0 unjudged, 0 dropped tells, 0 judged findings.
-- **Mechanical:** 0 findings (marketing `shipped/:slug` links `/gen/`, which is out of inventory, so no finding).
-- **Calibration stamp:** `failed`. The key for claude-opus-5-5 at rubric v3 was already failed (agreement 0.4, 3 inversions; pass mark 0.8 / 0). Rating pairs and record were skipped. Calibration was not re-run.
-- **Rubric migration:** `migrate --from 1 --to 3` and `--from 2 --to 3`: nothing re-keyed, nothing retired.
-- **Filing: stopped (second fire running).** `findings.mjs plan` exited 2. #10814 still carries the `ui-quality` label, the findings ledger does not know it, and its title is not a finding title. Escalation #10911 is still open, so the plan wrote no new escalation. To unblock filing, a human removes the `ui-quality` label from #10814 and then closes #10911. Issues created 0 / reopened 0 / commented 0. Seeds 0.
-- **Fix PRs:** none (filing stopped).
-- **P1 SLA:** skipped (filing stopped before step 6h). No P1 findings this fire.
-- **Coverage before this fire:** 100% (146/146).
-- **GitHub path:** `mcp__github__*` is retired. Every GitHub read and write went through `gh api` REST, which worked.
-- **Seen but not rubric tells (not filed):** on mobile 375px, the `demos/auth-flow` cookie banner text overlaps the page content, the `components/handshake` "API" station label overflows its card, and the `components/split-flap` board is clipped at its card edge.
-- No blocker, no pipeline bug.
-
 ## 2026-12-06 — mbe-learning-loop
 
 **Sensors:** 19/19 available
@@ -1360,3 +1333,52 @@ No blockers. This session merged nothing itself.
 **Prior fires today:** two earlier persists already landed — `352c28e` (04:04 UTC, metrics-data branch) and `95d2a18`/[#13882](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13882) (17:04 UTC). This fire is the scheduled 11am PT cron run; its own log entry above is this one.
 
 No blockers. This session opened no PR and merged nothing itself.
+
+## 2026-12-26 — mbe-evening (progress-tracker)
+
+### Metrics (7d)
+
+| Metric                 | Value                                                                                                                                                                                                                                    | Status                                           |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Created                | 60 (audit+ci-fix combined)                                                                                                                                                                                                               | -                                                |
+| Closed                 | 64 (audit+ci-fix combined)                                                                                                                                                                                                               | -                                                |
+| Closure Rate           | 106.7%                                                                                                                                                                                                                                   | green (>80%)                                     |
+| Time-to-Close          | median 4.9h, mean 20.3h                                                                                                                                                                                                                  | green (<24h)                                     |
+| Agent Success          | 0/(0+0) — no open `has-pr` or `agent-failed` issues right now                                                                                                                                                                            | n/a, empty sample                                |
+| CI Pass                | 31/31 = 100.0% (last 50 `main` runs, skipped excluded, 0 failures)                                                                                                                                                                       | green (>95%)                                     |
+| Queue (ready)          | 8                                                                                                                                                                                                                                        | yellow (5-10)                                    |
+| Stale ready (>7d)      | 0                                                                                                                                                                                                                                        | green                                            |
+| Blocked (agent-failed) | 0                                                                                                                                                                                                                                        | green                                            |
+| Skipped (agent-skip)   | 0                                                                                                                                                                                                                                        | green                                            |
+| Daily/7d Spend         | $0 attributed via `agentCost` sensor (every `recordSpend` row in window is `status:"failed"`, 0 tokens) — queue-worker side is **unknown**, not $0: 19 sessions/7d, 136298 tokens, `cost_usd` null on every recent row (`no-ledger-row`) | reported per the skill's rule, not rounded to $0 |
+| Cost/Issue             | unknown (same reason)                                                                                                                                                                                                                    | -                                                |
+| Merged PRs (7d)        | 45 (first 50-row page of closed PRs sorted by `updated`, all `merged_at != null`)                                                                                                                                                        | -                                                |
+| Reverts (7d)           | 0                                                                                                                                                                                                                                        | well under >3/week                               |
+
+### Patterns
+
+- No recurring failure type: `agent-failed` and `agent-skip` are both empty, and the last 50 `main` CI runs have zero `failure` conclusions — a healthier CI reading than the 2026-12-24 entry's 93.1%.
+- Queue (`ready`, 8 open) is back in the yellow band, down from 39 on 2026-12-24 — consistent with `mbe-feature-drain` (#12865) actively draining it. Still not this routine's remit; flagging for visibility only.
+- Closure rate over 100% and a sub-5h median time-to-close show the backlog shrinking faster than it grows this week; no bottleneck evident.
+- The `queue-telemetry.jsonl` `cost_usd`/`model_tier` gap (`no-ledger-row`) is the same already-tracked gap as 2026-12-24 (#5885) — not re-filed.
+
+### Recommendations
+
+- None — all tracked metrics are green or yellow-but-out-of-remit (queue size belongs to `mbe-feature-drain`); no new systemic issue to raise this run.
+
+### Skipped Issues
+
+none this run (0 `agent-skip`).
+
+## 2026-12-26
+
+**queueEfficiency:** composite 0.929 (baseline n/a, carried over from an earlier fire today at `2026-12-25T20:44:15.179Z`) — healthy
+**Difficulty distribution:** size:xs:267, size:s:24, size:m:10, size:xl:7, size:l:2
+**Issues filed:** 0
+
+**context:** median 136k tokens/worker, n=1 (prior 217k, -37%) · prompt 15 KB. `SKILL_DIR` for the cloned `implement-queue` plugin skill is not present in this cloud session (`/tmp/skills-plugin` and `~/.claude/plugins/cache/skills/idea-to-prod/*` both absent) — the `idea-to-prod` plugin loads in local sessions only, not cloud routines (#6332). Measured only this repo's own `.claude/implement-queue.md` profile (14.9 KB); the plugin's `SKILL.md`/`references/*` sizes are not available from here, so `missing` is reported as "plugin skill dir unavailable in cloud session" rather than silently read as 0 bytes.
+**Biggest context cost (from data):** PR #13772 at 136,298 subagent tokens is the only rework row in the last 7 days, well under the prior 6-row median of 217k (-37%) — a cost improvement, not a regression, so `regressed: false`.
+**tooling:** nothing new that meets the bar (concrete + measurable + applicable to this queue's actual config). Checked: (1) Dec-2026 changelog — concurrent-subagent cap raised 20→64 (Dec 16) is real but moot here since `.claude/implement-queue.md` already caps `max_workers` well under the old limit (same conclusion as the 2026-12-24 entry); MCP tasks in forks/subagents (Dec 14) has no identified use in this queue's flow. (2) Tool-search/skill progressive-disclosure — a closed GitHub issue (#43816, "SkillSearch — lazy-load skill descriptions") proposed mirroring MCP tool search for skills, but the search gave no resolution detail to act on, and this queue's skill loading is unaffected either way. (3) `worktree.sparsePaths` — reduces worktree checkout size via git sparse-checkout, but the bug tying it to `EnterWorktree` (vs. the CLI's own `--worktree` flag) already closed in April 2026, and it is unclear this repo's worker isolation (the Agent tool's `isolation: "worktree"` param) goes through either of the documented code paths — not concrete enough to act on without that confirmation.
+**Step 3d (file-or-fix, max 1):** no action taken — no finding from 3b or 3c cleared the bar this run (context cost improved, not regressed; no tooling finding named a concrete applicable change).
+**Step 4 (regression triage):** not run — `sensorResult.regressions` is `[]` (no flagged regression), so there is nothing for `isRealRegression` to triage. 0 issues filed under this step.
+**Step 5 (async eval):** fired detached per the skill (never awaited synchronously): `nohup node tools/cli/dist/index.js agent eval --adapter agy >/tmp/queue-eval.log 2>&1 &`, disowned, pid 31593. First line already in /tmp/queue-eval.log: `eval-bugfix-party-size: verification skipped — task did not run (0 turns, $0 cost)`.
