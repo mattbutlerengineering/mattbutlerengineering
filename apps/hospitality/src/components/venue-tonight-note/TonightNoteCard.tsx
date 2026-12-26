@@ -19,7 +19,7 @@ export function TonightNoteCard() {
   const { selectedVenue, selectedVenueId } = useVenue();
   const updateVenueMutation = useUpdateVenue();
   const team = useVenueTeam({ venueId: selectedVenueId });
-  const isOwner = team.data?.members.some((m) => m.isViewer && m.isOwner) ?? false;
+  const isOwner = team.data?.viewerCanChangeOwners === true;
 
   const [note, setNote] = useState(selectedVenue?.settings?.tonightNote ?? "");
   const [phase, setPhase] = useState<SavePhase>("idle");

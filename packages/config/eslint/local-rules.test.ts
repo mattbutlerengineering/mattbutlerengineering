@@ -301,3 +301,45 @@ ruleTester.run("no-early-return-before-open-prop", noEarlyReturnBeforeOpenProp, 
     },
   ],
 });
+
+const noMemberListOwnerDerivation = localRules.rules["no-member-list-owner-derivation"];
+if (!noMemberListOwnerDerivation) {
+  throw new Error("no-member-list-owner-derivation rule not found");
+}
+
+// The TonightNoteCard bug: `team.data?.members.some((m) => m.isViewer && m.isOwner)`
+// reads false for a platform admin, who has no membership row at the venue, even
+// though the team API's `viewerCanChangeOwners` already covers owner-or-admin.
+ruleTester.run("no-member-list-owner-derivation", noMemberListOwnerDerivation, {
+  valid: [
+    // The fix shape: read the precomputed field directly.
+    { code: "const isOwner = team.data?.viewerCanChangeOwners === true;" },
+    // .some on an unrelated predicate.
+    { code: 'const hasManager = members.some((m) => m.role === "manager");' },
+    // Checks isOwner alone — not the buggy isViewer-gated combination.
+    { code: "const anyOwner = members.some((m) => m.isOwner);" },
+    // Two different params compared across two different member rows — not this shape.
+    { code: "const x = members.some((m) => m.isViewer) && other.some((n) => n.isOwner);" },
+  ],
+  invalid: [
+    {
+      code: "const isOwner = team.data?.members.some((m) => m.isViewer && m.isOwner) ?? false;",
+      errors: 1,
+    },
+    // Operand order swapped.
+    {
+      code: "const isOwner = members.some((m) => m.isOwner && m.isViewer);",
+      errors: 1,
+    },
+    // `.find` instead of `.some`.
+    {
+      code: "const viewerRow = members.find((m) => m.isViewer && m.isOwner);",
+      errors: 1,
+    },
+    // Block-bodied callback with an explicit `return`.
+    {
+      code: "const isOwner = members.some((m) => { return m.isViewer && m.isOwner; });",
+      errors: 1,
+    },
+  ],
+});
