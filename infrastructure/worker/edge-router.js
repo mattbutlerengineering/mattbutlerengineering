@@ -200,11 +200,15 @@ export default {
     }
 
     if (url.pathname === "/health/uptime") {
-      return withEdgeCache(url, HEALTH_HISTORY_TTL_SECONDS, () => handleHealthUptime(env));
+      return withEdgeCache(url, HEALTH_HISTORY_TTL_SECONDS, env.HEALTH_STATE, (HEALTH_STATE) =>
+        handleHealthUptime({ ...env, HEALTH_STATE })
+      );
     }
 
     if (url.pathname === "/health/performance") {
-      return withEdgeCache(url, HEALTH_HISTORY_TTL_SECONDS, () => handleHealthPerformance(env));
+      return withEdgeCache(url, HEALTH_HISTORY_TTL_SECONDS, env.HEALTH_STATE, (HEALTH_STATE) =>
+        handleHealthPerformance({ ...env, HEALTH_STATE })
+      );
     }
 
     if (url.pathname === "/health/deps") {

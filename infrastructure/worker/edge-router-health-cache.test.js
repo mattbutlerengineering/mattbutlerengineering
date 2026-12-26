@@ -43,6 +43,22 @@ describe.each(["/health/uptime", "/health/performance"])("%s caching", (path) =>
     expect(await second.json()).toEqual(await first.json());
   });
 
+  it("does not cache a response built from a failed read", async () => {
+    vi.stubGlobal("caches", { default: makeCache() });
+    const env = makeEnv();
+    env.HEALTH_STATE.get.mockImplementation(async () => {
+      throw new Error("429");
+    });
+
+    const failed = await get(env, path);
+    const reads = historyReads(env);
+    env.HEALTH_STATE.get.mockImplementation(async () => null);
+    await get(env, path);
+
+    expect(failed.headers.get("Cache-Control")).toBeNull();
+    expect(historyReads(env)).toBe(reads * 2);
+  });
+
   it("still answers when the cache throws", async () => {
     vi.stubGlobal("caches", {
       default: {
