@@ -328,17 +328,34 @@ export function formatDiagnostics({ id, diagnostics }) {
  * standing `CHAT_PROBE_VENUE_ID` secret — the daily run was skipping
  * entirely because that secret was never set.
  *
- * @param {{ configuredVenueId: string, listVenues: () => Promise<Array<{ id: string }>> }} options
+ * @param {{ configuredVenueId: string, listVenues: () => Promise<Array<{ id: string }>>, hasAvailableTable?: (venueId: string) => Promise<boolean> }} options
  * @returns {Promise<string>}
  */
-export async function resolveVenueId({ configuredVenueId, listVenues }) {
+export async function resolveVenueId({ configuredVenueId, listVenues, hasAvailableTable }) {
   if (configuredVenueId) return configuredVenueId;
   const venues = await listVenues();
-  const first = venues[0];
-  if (!first?.id) {
+  if (!venues[0]?.id) {
     throw new Error("no venue visible to the E2E user: nothing to probe");
   }
-  return first.id;
+  if (!hasAvailableTable) return venues[0].id;
+  // Read-only lookup (#13915): the confirm prompt needs a table it may move
+  // AVAILABLE -> OCCUPIED, so pick the first venue that has one.
+  for (const venue of venues) {
+    if (venue?.id && (await hasAvailableTable(venue.id))) return venue.id;
+  }
+  throw new NoAvailableTableError();
+}
+
+/**
+ * No visible venue has an AVAILABLE table (#13915): the confirm prompt cannot
+ * pass, which is a fixture gap, not a chat regression. The runner reports it
+ * and files no regression issue.
+ */
+export class NoAvailableTableError extends Error {
+  constructor() {
+    super("no available table in any venue visible to the E2E user");
+    this.name = "NoAvailableTableError";
+  }
 }
 
 /**

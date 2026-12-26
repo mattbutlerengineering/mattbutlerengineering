@@ -19,6 +19,7 @@ import {
   DEPLOY_PROMPTS,
   F36_COST_CEILING_USD,
   F36_PROMPTS,
+  NoAvailableTableError,
   buildIssue,
   createCostGuard,
   formatDiagnostics,
@@ -48,7 +49,7 @@ async function main() {
   const venueId = await resolveVenueId({
     configuredVenueId: process.env.CHAT_PROBE_VENUE_ID || "",
     listVenues: async () => {
-      const response = await fetch(`${apiOrigin}/api/v1/venues?limit=1`, {
+      const response = await fetch(`${apiOrigin}/api/v1/venues?limit=10`, {
         headers: { authorization: `Bearer ${token}` },
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
@@ -57,6 +58,19 @@ async function main() {
       }
       const body = await response.json();
       return body.data ?? [];
+    },
+    // Read-only GET (#13915); the probe still never confirms a write.
+    hasAvailableTable: async (id) => {
+      const response = await fetch(
+        `${apiOrigin}/api/v1/tables?venueId=${encodeURIComponent(id)}&activeOnly=true&limit=100`,
+        {
+          headers: { authorization: `Bearer ${token}` },
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        }
+      );
+      if (!response.ok) return false;
+      const body = await response.json();
+      return (body.data ?? []).some((t) => t.status === "AVAILABLE");
     },
   });
   const context = {
@@ -107,6 +121,11 @@ async function main() {
 }
 
 main().catch((err) => {
+  if (err instanceof NoAvailableTableError) {
+    // Not a chat regression: report it, file nothing, exit clean (#13915).
+    process.stdout.write(`::warning::chat probe skipped: ${err.message}\n`);
+    return;
+  }
   process.stderr.write(`chat-probe: ${err.message}\n`);
   process.exit(2);
 });

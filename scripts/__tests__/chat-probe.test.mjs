@@ -21,6 +21,7 @@ import {
   formatDiagnostics,
   parseNdjson,
   resolveVenueId,
+  NoAvailableTableError,
   runProbe,
 } from "../lib/chat-probe.mjs";
 
@@ -490,6 +491,39 @@ describe("resolveVenueId", () => {
     await expect(resolveVenueId({ configuredVenueId: "", listVenues })).rejects.toThrow(
       /no venue/i
     );
+  });
+});
+
+describe("resolveVenueId with an available-table check (#13915)", () => {
+  const listVenues = async () => [{ id: "v1" }, { id: "v2" }, { id: "v3" }];
+
+  it("skips venues without an AVAILABLE table", async () => {
+    const checked = [];
+    const hasAvailableTable = async (id) => {
+      checked.push(id);
+      return id === "v2";
+    };
+    const id = await resolveVenueId({ configuredVenueId: "", listVenues, hasAvailableTable });
+    expect(id).toBe("v2");
+    expect(checked).toEqual(["v1", "v2"]);
+  });
+
+  it("lets a configured venue win without any lookup", async () => {
+    let calls = 0;
+    const hasAvailableTable = async () => {
+      calls += 1;
+      return false;
+    };
+    const id = await resolveVenueId({ configuredVenueId: "cfg", listVenues, hasAvailableTable });
+    expect(id).toBe("cfg");
+    expect(calls).toBe(0);
+  });
+
+  it("throws NoAvailableTableError when no visible venue has an AVAILABLE table", async () => {
+    const hasAvailableTable = async () => false;
+    await expect(
+      resolveVenueId({ configuredVenueId: "", listVenues, hasAvailableTable })
+    ).rejects.toBeInstanceOf(NoAvailableTableError);
   });
 });
 
