@@ -33,6 +33,7 @@ import { venueSlugFrom, injectVenueMeta } from "./venue-meta.js";
 import { handleHealthSystem } from "./health/system.js";
 import { handleHealthUptime } from "./health/uptime.js";
 import { handleHealthPerformance } from "./health/performance.js";
+import { withEdgeCache } from "./health/kv-access.js";
 import { handleHealthDeps } from "./health/deps.js";
 import { ANALYTICS_BINDING, toDataPoint } from "./analytics-schema.js";
 
@@ -151,6 +152,9 @@ function writeAnalytics(env, request, route, statusCode, startTime) {
   }
 }
 
+// The history samples are written at most twice a day.
+const HEALTH_HISTORY_TTL_SECONDS = 3600;
+
 export default {
   async fetch(request, env) {
     const startTime = Date.now();
@@ -196,11 +200,15 @@ export default {
     }
 
     if (url.pathname === "/health/uptime") {
-      return handleHealthUptime(env);
+      return withEdgeCache(url, HEALTH_HISTORY_TTL_SECONDS, env.HEALTH_STATE, (HEALTH_STATE) =>
+        handleHealthUptime({ ...env, HEALTH_STATE })
+      );
     }
 
     if (url.pathname === "/health/performance") {
-      return handleHealthPerformance(env);
+      return withEdgeCache(url, HEALTH_HISTORY_TTL_SECONDS, env.HEALTH_STATE, (HEALTH_STATE) =>
+        handleHealthPerformance({ ...env, HEALTH_STATE })
+      );
     }
 
     if (url.pathname === "/health/deps") {
