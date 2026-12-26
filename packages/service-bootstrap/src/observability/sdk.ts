@@ -46,7 +46,8 @@ export function shouldIgnoreRequest(req: IncomingMessage): boolean {
  */
 function redactedUrlAttributes(req: IncomingMessage): Record<string, string> {
   const url = req.url ?? "";
-  const query = url.split("?")[1];
+  const queryStart = url.indexOf("?");
+  const query = queryStart === -1 ? undefined : url.slice(queryStart + 1);
   const redactedQuery = query === undefined ? undefined : redactUrlTokens(`?${query}`).slice(1);
   return {
     "url.path": pathOnly(url),

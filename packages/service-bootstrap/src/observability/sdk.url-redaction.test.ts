@@ -32,6 +32,15 @@ describe("initTelemetry — span URL attributes", () => {
     });
   });
 
+  it("redacts a token that follows a second question mark", () => {
+    const hook = httpConfig?.startIncomingSpanHook;
+
+    expect(hook?.({ url: "/api/v1/venues?next=/x?token=def" } as never)).toEqual({
+      "url.path": "/api/v1/venues",
+      "url.query": "next=/x?token=[redacted]",
+    });
+  });
+
   it("redacts link tokens on the Fastify request span", () => {
     const hook = fastifyConfig?.requestHook;
     const setAttribute = vi.fn();

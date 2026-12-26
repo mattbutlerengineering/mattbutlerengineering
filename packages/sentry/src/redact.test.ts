@@ -118,6 +118,26 @@ describe("redactSignal", () => {
     }
   );
 
+  it.each([
+    ["/i/abc", "/i/[redacted]"],
+    ["/p/abc?x=1", "/p/[redacted]?x=1"],
+    ["/feedback/abc", "/feedback/[redacted]"],
+    ["/hospitality/i/abc", "/hospitality/i/[redacted]"],
+    ["https://x.test/p/abc", "https://x.test/p/[redacted]"],
+    ["https://x.test/hospitality/feedback/abc", "https://x.test/hospitality/feedback/[redacted]"],
+  ])("redacts the link token in the page URL %s", (input, expected) => {
+    expect(redactSignal({ request: { url: input } })).toEqual({ request: { url: expected } });
+  });
+
+  it.each([
+    "/api/v1/feedback/abc",
+    "https://x.test/api/v1/venues/1/feedback/abc",
+    "/venues/p/abc",
+    "/feedback/:token",
+  ])("does not treat %s as a page token URL", (input) => {
+    expect(redactSignal(input)).toBe(input);
+  });
+
   it("strips both the query and the path token in pathOnly", () => {
     expect(pathOnly("/public/v1/feedback/abc?x=1")).toBe("/public/v1/feedback/[redacted]");
   });

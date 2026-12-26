@@ -71,9 +71,19 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 const URL_TOKEN_PATTERN =
   /(\/public\/(?:v1\/(?:feedback|invites|proposals)|manage)\/|[?&]token=)(?!:)[^/?#&\s"']+/g;
 
+/**
+ * The web app's token pages, with or without the `/hospitality` basename.
+ * Anchored to the start of the path or URL, because API paths also contain
+ * `/feedback/<id>`.
+ */
+const PAGE_TOKEN_PATTERN =
+  /^((?:https?:\/\/[^/?#]+|)\/(?:hospitality\/)?(?:i|p|feedback)\/)(?!:)[^/?#\s"']+/;
+
 /** Replaces only the link token in a URL, or in any text containing one. */
 export function redactUrlTokens(value: string): string {
-  return value.replace(URL_TOKEN_PATTERN, `$1${REDACTED}`);
+  return value
+    .replace(PAGE_TOKEN_PATTERN, `$1${REDACTED}`)
+    .replace(URL_TOKEN_PATTERN, `$1${REDACTED}`);
 }
 
 /**
