@@ -182,8 +182,10 @@ describe("Hold Routes", () => {
 
   // One app per file: the hold service is an injected mock cleared per test,
   // the public limiter's counters are reset below, and the global rate-limit
-  // bucket is rotated per test (perTestClientIp). The "venue membership" suite
-  // below needs its own apps because its membership lookup is baked in.
+  // bucket is rotated per test (perTestClientIp). The "venue membership" test
+  // reassigns activeLookup (below) instead of building its own app.
+  let activeLookup: VenueMembershipLookup = async () => true;
+
   beforeAll(async () => {
     // The auth plugin only registers (and only honours the x-auth-bypass
     // header) when both authority and audience resolve — without them
@@ -191,7 +193,11 @@ describe("Hold Routes", () => {
     process.env.AUTH_AUTHORITY = "https://test.auth0.com";
     process.env.AUTH_AUDIENCE = "https://api.example.com";
     process.env.AUTH_BYPASS_IN_TESTS = "true";
-    app = await buildApp({ logger: false, services: { holdService, depositService } });
+    app = await buildApp({
+      logger: false,
+      services: { holdService, depositService },
+      venueMembershipLookup: (sub, venueId) => activeLookup(sub, venueId),
+    });
     await app.ready();
     ({ nextTest } = perTestClientIp(app));
   });
@@ -209,6 +215,7 @@ describe("Hold Routes", () => {
     vi.mocked(holdService.peekSlot).mockResolvedValue(null);
     vi.mocked(depositService.getByHoldId).mockResolvedValue(null);
     vi.mocked(depositService.getById).mockResolvedValue(null);
+    activeLookup = async () => true;
   });
 
   afterAll(async () => {
@@ -1050,13 +1057,7 @@ describe("Hold Routes", () => {
     });
 
     it("a non-venue-member gets a 403 problem body on GET", async () => {
-      const lookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(false);
-      const scoped = await buildApp({
-        logger: false,
-        venueMembershipLookup: lookup,
-        services: { holdService },
-      });
-      await scoped.ready();
+      activeLookup = async () => false;
       vi.mocked(jwtVerify).mockResolvedValueOnce({
         payload: {
           sub: "auth0|staff-member",
@@ -1069,12 +1070,11 @@ describe("Hold Routes", () => {
         protectedHeader: { alg: "RS256" },
       } as never);
 
-      const response = await scoped.inject({
+      const response = await app.inject({
         method: "GET",
         url: HOLD_URL,
         headers: { authorization: "Bearer staff-token" },
       });
-      await scoped.close();
 
       expect(response.statusCode).toBe(403);
       expect(JSON.parse(response.body)).toMatchObject({ status: 403, title: "Forbidden" });
