@@ -453,7 +453,11 @@ function normalizeReviewBurden(sensors: Record<string, unknown>): ReviewBurdenMe
     totalClosedPrs: readNumber(reviewBurden.total_closed_prs),
     totalReviewers: readNumber(reviewBurden.total_reviewers),
     totalReviews: readNumber(reviewBurden.total_reviews),
-    rubberStampRatio: readNumber(reviewBurden.overall_rubber_stamp_ratio),
+    // No approvals means no ratio; the sensor's 0 is a filler (#14085).
+    rubberStampRatio:
+      (readNumber(reviewBurden.overall_approvals) ?? 0) > 0
+        ? readNumber(reviewBurden.overall_rubber_stamp_ratio)
+        : null,
     reviewCoverage: readString(reviewBurden.review_coverage),
     noFormalReviewStage: reviewBurden.no_formal_review_stage === true,
   };

@@ -12,6 +12,8 @@
  *   - Mean review turnaround time per reviewer
  *   - Rubber-stamp ratio (PRs approved < 5 min after creation)
  *
+ * Bot reviews are not counted (#14085).
+ *
  * Usage:
  *   node scripts/acmm/review-burden-metrics.js               # default: 7-day window
  *   node scripts/acmm/review-burden-metrics.js --days 14      # custom window
@@ -26,6 +28,7 @@ import { fileURLToPath } from "node:url";
 import { createGhClient } from "@mbe/gh-client";
 import { read, write, resolvePath } from "../metrics-store.mjs";
 import { fetchClosedPrsInRange, PR_FETCH_LIMIT } from "../pr-metrics.mjs";
+import { excludeBotReviews } from "./review-bots.js";
 
 const RUBBER_STAMP_DEFAULT_MINUTES = 5;
 const FETCH_TIMEOUT_MS = 5 * 60 * 1000;
@@ -363,16 +366,28 @@ function formatOverallLine(entry) {
   if (review_coverage === REVIEW_COVERAGE.NO_FORMAL_REVIEW_STAGE) {
     return (
       "  Overall rubber-stamp ratio: not measured — no formal review stage.\n" +
-      `  All ${entry.total_closed_prs} sampled PRs merged with zero GitHub review submissions.`
+      `  All ${entry.total_closed_prs} sampled PRs merged with zero non-bot review submissions.`
     );
   }
   if (review_coverage === REVIEW_COVERAGE.NO_PRS_SAMPLED) {
     return "  Overall rubber-stamp ratio: not measured — no PRs in window.";
   }
+  if (!overall_approvals) {
+    return "  Overall rubber-stamp ratio: not measured — no approvals.";
+  }
   return (
     `  Overall rubber-stamp ratio: ${(overall_rubber_stamp_ratio * 100).toFixed(1)}% ` +
     `(${overall_rubber_stamps}/${overall_approvals})`
   );
+}
+
+/** One reviewer's row. A reviewer with no approvals has no ratio (#14085). */
+function formatReviewerLine(r) {
+  const meanStr = r.mean_review_minutes !== null ? `${r.mean_review_minutes} min` : "n/a";
+  const stampStr = r.approvals
+    ? `${(r.rubber_stamp_ratio * 100).toFixed(1)}% (${r.rubber_stamps}/${r.approvals})`
+    : "n/a (no approvals)";
+  return `    ${r.login}: ${r.prs_reviewed} PRs, mean ${meanStr}, rubber-stamp ${stampStr}`;
 }
 
 /**
@@ -393,11 +408,7 @@ function printSummary(entry) {
   if (entry.reviewers.length > 0) {
     console.log("  Per-reviewer breakdown:");
     for (const r of entry.reviewers) {
-      const meanStr = r.mean_review_minutes !== null ? `${r.mean_review_minutes} min` : "n/a";
-      console.log(
-        `    ${r.login}: ${r.prs_reviewed} PRs, mean ${meanStr}, ` +
-          `rubber-stamp ${(r.rubber_stamp_ratio * 100).toFixed(1)}% (${r.rubber_stamps}/${r.approvals})`
-      );
+      console.log(formatReviewerLine(r));
     }
     console.log("");
   }
@@ -443,15 +454,15 @@ function main() {
   // A week is several hundred PRs with reviews: well past the 15 s default.
   const ghClient = createGhClient({ timeoutMs: FETCH_TIMEOUT_MS });
 
-  let allPrs;
+  let prs;
   try {
-    allPrs = fetchClosedPrsForWindow(ghClient, sinceMs, nowMs);
+    const allPrs = fetchClosedPrsForWindow(ghClient, sinceMs, nowMs);
+    prs = excludeBotReviews(filterByWindow(allPrs, sinceMs));
   } catch (err) {
     console.error(`Failed to fetch PRs: ${err.message}`);
     process.exit(1);
   }
 
-  const prs = filterByWindow(allPrs, sinceMs);
   const entry = buildEntry({ days, thresholdMinutes, prs });
 
   printSummary(entry);
@@ -477,6 +488,7 @@ export {
   buildEntry,
   classifyReviewCoverage,
   formatOverallLine,
+  formatReviewerLine,
   REVIEW_COVERAGE,
 };
 

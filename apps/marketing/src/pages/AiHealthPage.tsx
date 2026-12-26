@@ -184,7 +184,7 @@ function ReviewBurdenPanel({ reviewBurden }: { reviewBurden: ReviewBurdenMetrics
       {reviewBurden.noFormalReviewStage && (
         <Text className={styles.panelNote} data-testid="review-burden-no-formal-stage">
           No formal review stage: all {formatCount(reviewBurden.totalClosedPrs)} sampled PRs merged
-          on green CI with zero GitHub review submissions. There is no review burden to measure
+          on green CI with zero non-bot review submissions. There is no review burden to measure
           here, so the rubber-stamp ratio is not reported rather than shown as 0%.
         </Text>
       )}

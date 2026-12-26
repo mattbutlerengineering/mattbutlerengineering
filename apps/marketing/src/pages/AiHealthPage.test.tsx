@@ -856,6 +856,32 @@ describe("AiHealthPage", () => {
       expect(panel.getByTestId("review-burden-no-formal-stage")).toBeInTheDocument();
     });
 
+    it("does not render a 0% rubber-stamp ratio when nothing was approved (#14085)", async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          ...structuralZero,
+          sensors: {
+            ...structuralZero.sensors,
+            reviewBurden: {
+              ...structuralZero.sensors.reviewBurden,
+              total_reviewers: 1,
+              total_reviews: 4,
+              review_coverage: "measured",
+              no_formal_review_stage: false,
+            },
+          },
+        }),
+      });
+      renderPage();
+      await waitFor(() => {
+        expect(screen.getByText("Review Burden")).toBeInTheDocument();
+      });
+      const panel = within(screen.getByTestId("review-burden-panel"));
+      expect(panel.getByText("4")).toBeInTheDocument();
+      expect(panel.queryByText("0.0%")).not.toBeInTheDocument();
+    });
+
     it("states the structural zero instead of implying reviewers are keeping up", async () => {
       mockFetch.mockResolvedValue({ ok: true, json: async () => structuralZero });
       renderPage();

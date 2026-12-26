@@ -7,6 +7,7 @@ import {
   buildEntry,
   classifyReviewCoverage,
   formatOverallLine,
+  formatReviewerLine,
 } from "../acmm/review-burden-metrics.js";
 
 /**
@@ -186,6 +187,18 @@ describe("formatOverallLine", () => {
     expect(line).not.toMatch(/\d%/);
     expect(line).toContain("no formal review stage");
     expect(line).toContain("3 sampled PRs");
+  });
+
+  it("never prints a percentage when there are reviews but no approvals (#14085)", () => {
+    const commented = PRS.map((pr) => ({
+      ...pr,
+      reviews: pr.reviews.map((r) => ({ ...r, state: "COMMENTED" })),
+    }));
+    const entry = buildEntry({ days: 30, thresholdMinutes: 5, prs: commented });
+    const line = formatOverallLine(entry);
+    expect(line).not.toMatch(/\d%/);
+    expect(line).toContain("no approvals");
+    expect(formatReviewerLine(entry.reviewers[0])).not.toMatch(/\d%/);
   });
 
   it("never prints a percentage when nothing was sampled", () => {

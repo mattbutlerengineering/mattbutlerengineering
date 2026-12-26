@@ -201,6 +201,11 @@ describe("mapPrReview", () => {
     });
   });
 
+  it("keeps the reviewer's user type so consumers can tell bots apart", () => {
+    const mapped = mapPrReview({ id: 1, state: "COMMENTED", user: { login: "x", type: "Bot" } });
+    expect(mapped.author).toEqual({ login: "x", type: "Bot" });
+  });
+
   it("keeps author undefined (never a fabricated login) for a ghost reviewer", () => {
     const mapped = mapPrReview({ id: 1, state: "COMMENTED", user: null });
     expect(mapped.author).toBeUndefined();
