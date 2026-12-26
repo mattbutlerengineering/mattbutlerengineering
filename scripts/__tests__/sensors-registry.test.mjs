@@ -2087,12 +2087,28 @@ describe("reviewBurden sensor (#5530)", () => {
         total_reviewers: 3,
         total_reviews: 11,
         overall_rubber_stamp_ratio: 0.09,
+        overall_approvals: 11,
       },
       "reviewBurden"
     );
     expect(line).toContain("3 reviewer");
     expect(line).toContain("11 review");
     expect(line).toContain("9%");
+  });
+
+  it("formats no rubber-stamp percentage when there are no approvals (#14085)", () => {
+    const line = sensor().format(
+      {
+        available: true,
+        total_reviewers: 1,
+        total_reviews: 4,
+        overall_rubber_stamp_ratio: 0,
+        overall_approvals: 0,
+      },
+      "reviewBurden"
+    );
+    expect(line).toContain("4 review");
+    expect(line).not.toContain("%");
   });
 });
 

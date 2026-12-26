@@ -263,6 +263,22 @@ describe("normalizeSensorReport — reviewBurden", () => {
     expect(metrics.reviewBurden.rubberStampRatio).toBe(0.09);
   });
 
+  it.each([0, undefined])("reports no ratio when approvals are %s (#14085)", (approvals) => {
+    const metrics = normalizeSensorReport({
+      sensors: {
+        reviewBurden: {
+          available: true,
+          total_reviews: 4,
+          overall_rubber_stamp_ratio: 0,
+          overall_approvals: approvals,
+          review_coverage: "measured",
+        },
+      },
+    });
+
+    expect(metrics.reviewBurden.rubberStampRatio).toBeNull();
+  });
+
   it("degrades to unavailable without throwing when the sensor key is absent", () => {
     const metrics = normalizeSensorReport({ sensors: {} });
     expect(metrics.reviewBurden.available).toBe(false);

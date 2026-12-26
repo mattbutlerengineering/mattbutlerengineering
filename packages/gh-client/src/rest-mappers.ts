@@ -13,6 +13,7 @@ export interface RawLabel {
 
 export interface RawUser {
   login: string;
+  type?: string;
 }
 
 export interface RawIssue {
@@ -215,7 +216,9 @@ export function mapPrCommit(raw: RawPrCommit): Record<string, unknown> {
 export function mapPrReview(raw: RawPrReview): Record<string, unknown> {
   return {
     id: raw.node_id ?? raw.id,
-    author: raw.user ? { login: raw.user.login } : undefined,
+    author: raw.user
+      ? { login: raw.user.login, ...(raw.user.type ? { type: raw.user.type } : {}) }
+      : undefined,
     authorAssociation: raw.author_association,
     body: raw.body ?? "",
     state: raw.state,
