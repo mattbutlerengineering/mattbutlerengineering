@@ -43,6 +43,20 @@ describe("Table header band is tinted", () => {
   });
 });
 
+// `th` is centred by the UA stylesheet and ignores the table's inherited
+// text-align, so titles floated over left-aligned values (#14079).
+describe("Table header titles align with their column", () => {
+  it("starts-aligns header cells", () => {
+    expect(body(css("Table"), ".th")).toContain("text-align: start");
+  });
+
+  it("lets the column alignment helpers override it", () => {
+    const source = css("Table");
+    expect(source.indexOf(".alignRight {")).toBeGreaterThan(source.indexOf(".th {"));
+    expect(source.indexOf(".alignCenter {")).toBeGreaterThan(source.indexOf(".th {"));
+  });
+});
+
 describe("Calendar markers", () => {
   it("today marker is plum", () => {
     expect(body(css("Calendar"), ".dayToday")).toContain("var(--rialto-plum)");

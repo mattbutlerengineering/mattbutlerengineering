@@ -112,9 +112,17 @@ const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
  * @param {string} fromDay
  * @param {string} toDay
  * @param {number} [limit]
+ * @param {string} [fields] - `--json` fields; must include `number`, the
+ *   de-duplication key when a range is split.
  * @returns {PR[]}
  */
-export function fetchClosedPrsInRange(ghClient, fromDay, toDay, limit = PR_FETCH_LIMIT) {
+export function fetchClosedPrsInRange(
+  ghClient,
+  fromDay,
+  toDay,
+  limit = PR_FETCH_LIMIT,
+  fields = PR_JSON_FIELDS
+) {
   const prs = ghClient.pr.list([
     "--state",
     "all",
@@ -123,7 +131,7 @@ export function fetchClosedPrsInRange(ghClient, fromDay, toDay, limit = PR_FETCH
     "--limit",
     String(limit),
     "--json",
-    PR_JSON_FIELDS,
+    fields,
   ]);
   if (prs.length < limit) return prs;
 
@@ -136,8 +144,8 @@ export function fetchClosedPrsInRange(ghClient, fromDay, toDay, limit = PR_FETCH
   }
   const midMs = fromMs + Math.floor((toMs - fromMs) / DAY_MS / 2) * DAY_MS;
   const merged = [
-    ...fetchClosedPrsInRange(ghClient, fromDay, isoDay(midMs), limit),
-    ...fetchClosedPrsInRange(ghClient, isoDay(midMs + DAY_MS), toDay, limit),
+    ...fetchClosedPrsInRange(ghClient, fromDay, isoDay(midMs), limit, fields),
+    ...fetchClosedPrsInRange(ghClient, isoDay(midMs + DAY_MS), toDay, limit, fields),
   ];
   return [...new Map(merged.map((p) => [p.number, p])).values()];
 }
