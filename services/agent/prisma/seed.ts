@@ -1,9 +1,12 @@
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/index.js";
 
-const prisma = new PrismaClient();
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+});
 
 async function main() {
-  console.log("Seeding agent database...");
+  console.info("Seeding agent database...");
 
   const now = new Date();
   const fiveMinAgo = new Date(now.getTime() - 5 * 60_000);
@@ -162,7 +165,7 @@ async function main() {
     ],
   });
 
-  console.log("Seeded agent database:", {
+  console.info("Seeded agent database:", {
     sessions: [session1.id, session2.id, session3.id],
     events: "11 total",
   });

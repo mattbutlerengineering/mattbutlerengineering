@@ -1,11 +1,14 @@
 import type { Prisma } from "../src/generated/prisma/index.js";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/index.js";
 import { planVenueMigration } from "../src/services/availability-migration.js";
 import { writeInitialV2Config } from "../src/services/availability-config-rows-v2.js";
 import { SEED_VENUES, type SeedVenue } from "../src/data/seed-venues.js";
 import { SEED_TABLE_SHAPES_A, SEED_TABLE_SHAPES_B } from "../src/test/seed-table-shapes.js";
 
-const prisma = new PrismaClient();
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+});
 
 function todayAt(hours: number, minutes: number): Date {
   const d = new Date();

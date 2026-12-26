@@ -1,9 +1,12 @@
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/index.js";
 
-const prisma = new PrismaClient();
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+});
 
 async function main() {
-  console.log("Seeding users database...");
+  console.info("Seeding users database...");
 
   const admin = await prisma.user.upsert({
     where: { email: "admin@example.com" },
@@ -50,7 +53,7 @@ async function main() {
     },
   });
 
-  console.log("Seeded users:", { admin: admin.id, manager: manager.id, host: host.id });
+  console.info("Seeded users:", { admin: admin.id, manager: manager.id, host: host.id });
 }
 
 main()
