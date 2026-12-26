@@ -46,6 +46,9 @@ rows and bars only display those answers, and no new outside software is added.
 
 ## Acceptance criteria
 
+These apply to the grid view on tablet and desktop screens. The phone layout and the list view
+show every booking one by one and do not mark double-bookings.
+
 - See every reservation for a room, and click any of them, even when they overlap.
 - See three overlapping reservations as three separate bars, with only that room's row growing
   taller.
@@ -55,4 +58,4 @@ rows and bars only display those answers, and no new outside software is added.
   default without setting anything.
 - See rooms without overlaps at the same height as before, in both the roomy and compact layouts.
 - Visit the [tape chart page](/rialto/components/tape-chart) and compare a conflict with shared
-  occupancy side by side in its Overlaps section, and read how the optional rule is described.
+  occupancy in two charts, one above the other, in its Overlaps section, and read how the optional rule is described.
