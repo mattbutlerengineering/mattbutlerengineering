@@ -206,7 +206,11 @@ describe("Floor Plan Routes", () => {
 
   // One app per file: services are module mocks cleared per test, and the
   // rate-limit bucket is rotated per test (perTestClientIp). Tests that need a
-  // different membership lookup build their own scopedApp.
+  // non-default membership lookup reassign this indirection instead of paying
+  // a cold buildApp() per test (same technique as venues.test.ts/#13976;
+  // x-auth-bypass requests never reach this lookup, since requireVenueAccess
+  // short-circuits on "admin").
+  let currentMembershipLookup: VenueMembershipLookup = () => Promise.resolve(true);
   let nextTest: () => void;
 
   beforeAll(async () => {
@@ -216,7 +220,10 @@ describe("Floor Plan Routes", () => {
       AUTH_AUDIENCE: "https://api.example.com",
       AUTH_BYPASS_IN_TESTS: "true",
     };
-    app = await buildApp({ logger: false });
+    app = await buildApp({
+      logger: false,
+      venueMembershipLookup: (sub, venueId) => currentMembershipLookup(sub, venueId),
+    });
     await app.ready();
     ({ nextTest } = perTestClientIp(app));
   });
@@ -228,6 +235,7 @@ describe("Floor Plan Routes", () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+    currentMembershipLookup = () => Promise.resolve(true);
   });
 
   afterAll(async () => {
@@ -429,19 +437,15 @@ describe("Floor Plan Routes", () => {
       } as never);
       // Authorization is now resolved via `resolveVenueId` (module-mocked
       // above), not `floorPlanService.getById` — no queued value needed here.
-      const lookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(false);
-      const scopedApp = await buildApp({ logger: false, venueMembershipLookup: lookup });
-      await scopedApp.ready();
+      currentMembershipLookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(false);
 
-      const response = await scopedApp.inject({
+      const response = await app.inject({
         method: "GET",
         url: "/api/v1/floor-plans/floor-plan-123",
         headers: { authorization: "Bearer outsider-token" },
       });
 
       expect(response.statusCode).toBe(403);
-
-      await scopedApp.close();
     });
   });
 
@@ -487,11 +491,9 @@ describe("Floor Plan Routes", () => {
         payload: { ...mockJWTPayload, sub: "auth0|outsider", permissions: [] },
         protectedHeader: { alg: "RS256" },
       } as never);
-      const lookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(false);
-      const scopedApp = await buildApp({ logger: false, venueMembershipLookup: lookup });
-      await scopedApp.ready();
+      currentMembershipLookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(false);
 
-      const response = await scopedApp.inject({
+      const response = await app.inject({
         method: "GET",
         url: "/api/v1/floor-plans/venue/venue-123/active",
         headers: { authorization: "Bearer outsider-token" },
@@ -499,8 +501,6 @@ describe("Floor Plan Routes", () => {
 
       expect(response.statusCode).toBe(403);
       expect(floorPlanService.getActiveByVenueId).not.toHaveBeenCalled();
-
-      await scopedApp.close();
     });
   });
 
@@ -811,11 +811,9 @@ describe("Floor Plan Routes", () => {
         payload: mockJWTPayload,
         protectedHeader: { alg: "RS256" },
       } as never);
-      const lookup: VenueMembershipLookup = vi.fn().mockResolvedValue(null);
-      const scopedApp = await buildApp({ logger: false, venueMembershipLookup: lookup });
-      await scopedApp.ready();
+      currentMembershipLookup = vi.fn().mockResolvedValue(null);
 
-      const response = await scopedApp.inject({
+      const response = await app.inject({
         method: "POST",
         url: `${FLOOR_PLANS_URL}/floor-plan-123/proposal`,
         headers: { authorization: "Bearer outsider-token" },
@@ -824,8 +822,6 @@ describe("Floor Plan Routes", () => {
 
       expect(response.statusCode).toBe(403);
       expect(floorPlanProposalService.propose).not.toHaveBeenCalled();
-
-      await scopedApp.close();
     });
   });
 
@@ -1136,13 +1132,11 @@ describe("Floor Plan Routes", () => {
       vi.mocked(tableService.listVenueIdsByIds).mockResolvedValueOnce([
         { id: "table-other-venue", venueId: "venue-other" },
       ]);
-      const lookup = vi
+      currentMembershipLookup = vi
         .fn<VenueMembershipLookup>()
         .mockImplementation((_sub, venueId) => Promise.resolve(venueId === "venue-own"));
-      const scopedApp = await buildApp({ logger: false, venueMembershipLookup: lookup });
-      await scopedApp.ready();
 
-      const response = await scopedApp.inject({
+      const response = await app.inject({
         method: "POST",
         url: "/api/v1/floor-plans/tables/positions",
         headers: { authorization: "Bearer outsider-token" },
@@ -1165,8 +1159,6 @@ describe("Floor Plan Routes", () => {
 
       expect(response.statusCode).toBe(403);
       expect(floorPlanService.bulkUpdateTablePositions).not.toHaveBeenCalled();
-
-      await scopedApp.close();
     });
   });
 
@@ -1243,13 +1235,11 @@ describe("Floor Plan Routes", () => {
         id: "table-other-venue",
         venueId: "venue-other",
       });
-      const lookup = vi
+      currentMembershipLookup = vi
         .fn<VenueMembershipLookup>()
         .mockImplementation((_sub, venueId) => Promise.resolve(venueId === "venue-own"));
-      const scopedApp = await buildApp({ logger: false, venueMembershipLookup: lookup });
-      await scopedApp.ready();
 
-      const response = await scopedApp.inject({
+      const response = await app.inject({
         method: "POST",
         url: "/api/v1/floor-plans/tables/table-other-venue/assign",
         headers: { authorization: "Bearer outsider-token" },
@@ -1258,8 +1248,6 @@ describe("Floor Plan Routes", () => {
 
       expect(response.statusCode).toBe(403);
       expect(floorPlanService.assignTableToFloorPlan).not.toHaveBeenCalled();
-
-      await scopedApp.close();
     });
   });
 
