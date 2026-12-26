@@ -1218,5 +1218,83 @@ export default {
         };
       },
     },
+    "require-submit-pending-guard": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "A form whose onSubmit chains .then()/.finally() (an async mutation) must disable its submit Button while that mutation is pending, or a fast double-click/double-Enter fires it twice before the first response lands",
+        },
+        schema: [],
+      },
+      create(context) {
+        const sourceCode = context.sourceCode ?? context.getSourceCode();
+
+        function enclosingForm(node) {
+          let current = node.parent;
+          while (current) {
+            if (
+              current.type === "JSXElement" &&
+              current.openingElement.name.type === "JSXIdentifier" &&
+              current.openingElement.name.name === "form"
+            ) {
+              return current;
+            }
+            current = current.parent;
+          }
+          return null;
+        }
+
+        function literalTypeValue(attr) {
+          const value = attr.value;
+          if (value?.type === "Literal") return value.value;
+          if (value?.type === "JSXExpressionContainer" && value.expression.type === "Literal") {
+            return value.expression.value;
+          }
+          return null;
+        }
+
+        return {
+          JSXOpeningElement(node) {
+            if (node.name.type !== "JSXIdentifier") return;
+            if (node.name.name !== "Button" && node.name.name !== "button") return;
+
+            const attrs = node.attributes.filter((a) => a.type === "JSXAttribute");
+            // A spread could carry `type`/`disabled` dynamically — can't prove a
+            // violation statically, so skip rather than false-positive.
+            if (node.attributes.some((a) => a.type === "JSXSpreadAttribute")) return;
+
+            const typeAttr = attrs.find((a) => a.name.name === "type");
+            if (!typeAttr || literalTypeValue(typeAttr) !== "submit") return;
+            if (attrs.some((a) => a.name.name === "disabled")) return;
+
+            const form = enclosingForm(node);
+            if (!form) return;
+            const onSubmitAttr = form.openingElement.attributes.find(
+              (a) => a.type === "JSXAttribute" && a.name.name === "onSubmit"
+            );
+            if (!onSubmitAttr || onSubmitAttr.value?.type !== "JSXExpressionContainer") return;
+            const submitHandler = onSubmitAttr.value.expression;
+            if (
+              submitHandler.type !== "ArrowFunctionExpression" &&
+              submitHandler.type !== "FunctionExpression"
+            ) {
+              return;
+            }
+            // Simplified detection, matching the rest of this file: a handler that
+            // chains .then()/.finally() is driving an async mutation, which is the
+            // shape every reentrancy guard in this codebase (a `*Ref` + disabled
+            // submit button) exists to protect.
+            if (!/\.(then|finally)\(/.test(sourceCode.getText(submitHandler))) return;
+
+            context.report({
+              node,
+              message:
+                'A submit Button in a form whose onSubmit chains .then()/.finally() needs a "disabled" prop tied to the pending mutation, or a fast double-click/double-Enter fires the mutation twice.',
+            });
+          },
+        };
+      },
+    },
   },
 };
