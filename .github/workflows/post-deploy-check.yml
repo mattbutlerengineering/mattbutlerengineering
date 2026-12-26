@@ -104,7 +104,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version-file: ".nvmrc"
 
       # Was a blind `sleep 30`, which was 30s of this 42s job (median over 11
       # consecutive runs) while the probing below took ~1s. The deploy that
@@ -408,7 +408,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version-file: ".nvmrc"
           cache: pnpm
 
       - name: Install dependencies

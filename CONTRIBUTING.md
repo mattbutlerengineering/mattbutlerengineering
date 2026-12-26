@@ -13,7 +13,8 @@ pnpm dev:local        # spins up Postgres in Docker, runs schema sync, starts de
 
 You'll need:
 
-- **Node 22+** (the repo uses pnpm, packaged with Corepack — `corepack enable` if needed)
+- **Node 26+** (see `.nvmrc`; `nvm install` / `nvm use` will select it)
+- **pnpm 9** (`npm install -g pnpm@9.15.4` — Node 26 does not bundle Corepack)
 - **Docker** (for the local Postgres in `pnpm dev:local`)
 - **`gh` CLI** (for any of the issue-management or PR scripts)
 

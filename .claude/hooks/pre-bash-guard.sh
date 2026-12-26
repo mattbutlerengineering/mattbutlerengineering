@@ -8,10 +8,11 @@
 # is read via hook-input.mjs (measured contract: scripts/hook-input.mjs).
 #
 #   Check 1 — Node-version drift (WARN via JSON, exit 0; #8519):
-#     Repo pins Node 22 via .nvmrc. Worktree/agent shells that run on Node 20
-#     regenerate generated artifacts embedding a stale generated-schemas enum → CI
-#     Integrity job fails after push (#2 recurring failure). We warn — not
-#     block — before regen so the agent runs `nvm use 22` first.
+#     Repo pins Node 26 via .nvmrc. Worktree/agent shells that run on a
+#     different Node major regenerate generated artifacts embedding a stale
+#     generated-schemas enum → CI Integrity job fails after push (#2 recurring
+#     failure). We warn — not block — before regen so the agent runs `nvm use`
+#     (or `nvm use 26`) first.
 #
 #   Check 2 — worktree missing node_modules (BLOCK, exit 2):
 #     `isolation: worktree` creates a bare checkout without node_modules, so

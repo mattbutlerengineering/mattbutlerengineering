@@ -37,7 +37,7 @@ jobs:
           ref: main
 
       # Sources Node from .nvmrc — a Node-version mismatch is itself a drift
-      # cause (artifacts regenerated on Node 20 differ from Node 22).
+      # cause (artifacts regenerated on Node 26 differ from Node 26).
       - uses: ./.github/actions/setup-workspace
 
       - name: Build the CLI
@@ -106,7 +106,7 @@ jobs:
             Reproduce locally:
 
             ```bash
-            nvm use                                  # Node 22, per .nvmrc
+            nvm use                                  # Node 26, per .nvmrc
             pnpm build --filter @mbe/cli...          # else regen silently no-ops
             pnpm --filter @mattbutlerengineering/rialto exports
             pnpm regen

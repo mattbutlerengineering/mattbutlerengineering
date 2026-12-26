@@ -36,7 +36,7 @@ on:
       # 40.0 runner-min/day, ZERO widened. Same reasoning as #11475's
       # `e2e-screenshots.yml` trigger and #11446's `e2e-changed-suites.mjs`,
       # neither of which this workflow shares. `ci.yml`'s
-      # `Test (Node 22, hospitality)` still runs every one of these tests on
+      # `Test (Node 26, hospitality)` still runs every one of these tests on
       # every push, so the protection they are is untouched. Marketing is NOT
       # narrowed: the same replay read its selections 52 -> 52.
       - "!apps/hospitality/**.test.ts"
@@ -57,7 +57,7 @@ on:
       # the `pull_request` arm read 0 of 199 over its 2.72 d and carries the
       # patterns anyway so the two arms cannot drift. Same root cause and same
       # two patterns as #11527 (`rialto-web-e2e.yml`) and #11546
-      # (`preview-deploy.yml`). `ci.yml`'s `Test (Node 22, rest)` still runs
+      # (`preview-deploy.yml`). `ci.yml`'s `Test (Node 26, rest)` still runs
       # every one of these tests on every push and pull request, so the
       # protection they are is untouched. No re-include of
       # `packages/rialto/src/test/visual/**` here: that is rialto's OWN
@@ -174,7 +174,7 @@ jobs:
       - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
+          node-version-file: ".nvmrc"
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -269,7 +269,7 @@ jobs:
       - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
+          node-version-file: ".nvmrc"
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

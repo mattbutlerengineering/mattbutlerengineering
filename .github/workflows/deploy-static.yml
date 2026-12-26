@@ -226,7 +226,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version-file: ".nvmrc"
           cache: "pnpm"
 
       - run: pnpm install --frozen-lockfile
@@ -345,7 +345,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version-file: ".nvmrc"
           cache: "pnpm"
 
       - run: pnpm install --frozen-lockfile
@@ -432,7 +432,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version-file: ".nvmrc"
           cache: "pnpm"
 
       - run: pnpm install --frozen-lockfile
@@ -532,11 +532,11 @@ jobs:
     needs: [detect-changes, deploy-marketing, deploy-hospitality, deploy-rialto-web, verify]
     if: failure() && needs.verify.result == 'failure'
     steps:
-      # Wrangler 4 requires Node >= 22.12 (#11590); the runner's default Node
-      # is not a contract, and this job must not be the one that finds out.
+      # Wrangler 4 requires Node >= 22.12 (#11590); we run it on the repo's
+      # pinned Node (.nvmrc) so the runner default is not a contract.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version-file: ".nvmrc"
 
       - name: Rollback marketing
         if: needs.detect-changes.outputs.marketing == 'true'
