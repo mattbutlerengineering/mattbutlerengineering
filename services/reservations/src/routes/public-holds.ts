@@ -469,7 +469,10 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
         }
         // The schema only caps guestPhone's length (unlike guestEmail's z.email() format check),
         // so a malformed one must be refused here rather than reaching storage and SMS delivery.
-        const phoneRefusal = invalidGuestPhoneReason(guestPhone);
+        // Only when it's what this request typed, though: `details.fromRecord` means it's the
+        // checkout-link guest's already-stored phone (#13902), never validated on write, and
+        // refusing it here would 400 a booking the guest did nothing to cause this time.
+        const phoneRefusal = details.fromRecord ? null : invalidGuestPhoneReason(guestPhone);
         if (phoneRefusal) {
           return reply.status(400).send(
             createProblemDetails(400, "Bad Request", phoneRefusal, undefined, undefined, {
