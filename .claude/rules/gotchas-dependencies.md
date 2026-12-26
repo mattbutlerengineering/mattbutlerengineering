@@ -3,7 +3,6 @@ paths:
   - "**/package.json"
   - "pnpm-lock.yaml"
   - "pnpm-workspace.yaml"
-  - "pnpm-workspace.yaml"
   - "**/Dockerfile"
   - ".github/dependabot.yml"
 ---
