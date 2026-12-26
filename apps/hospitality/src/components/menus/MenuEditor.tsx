@@ -402,6 +402,8 @@ function SectionCard(props: SectionCardProps) {
   const { t } = useTranslation();
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(section.name);
+  const [savingRename, setSavingRename] = useState(false);
+  const savingRenameRef = useRef(false);
   const itemDrag = useDragReorder(
     section.items.map((item) => item.id),
     props.onReorderItems
@@ -424,19 +426,36 @@ function SectionCard(props: SectionCardProps) {
             className={styles.inline}
             onSubmit={(event) => {
               event.preventDefault();
-              if (name.trim() === "") return;
-              void props.onRename(name.trim()).then((ok) => ok && setRenaming(false));
+              if (name.trim() === "" || savingRenameRef.current) return;
+              savingRenameRef.current = true;
+              setSavingRename(true);
+              void props
+                .onRename(name.trim())
+                .then((ok) => {
+                  if (ok) setRenaming(false);
+                })
+                .finally(() => {
+                  savingRenameRef.current = false;
+                  setSavingRename(false);
+                });
             }}
           >
             <Input
               label={t("menus.editor.sectionName")}
               value={name}
               onChange={(event) => setName(event.target.value)}
+              disabled={savingRename}
             />
-            <Button type="submit" variant="primary" size="sm">
+            <Button type="submit" variant="primary" size="sm" disabled={savingRename}>
               {t("menus.form.save")}
             </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setRenaming(false)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={savingRename}
+              onClick={() => setRenaming(false)}
+            >
               {t("menus.form.cancel")}
             </Button>
           </form>
