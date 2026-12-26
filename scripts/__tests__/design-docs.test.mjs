@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+import { getFileInfo } from "prettier";
 import { describe, it, expect } from "vitest";
 import {
   DESIGNS_DIR,
@@ -94,5 +96,16 @@ describe("checkDesignDocs", () => {
   it("fails a sitemap that still lists a removed design", () => {
     const io = repo({}, { [SITEMAP_PATH]: sitemapFor(["removed"]) });
     expect(checkDesignDocs(io).join("\n")).toContain("removed");
+  });
+});
+
+describe("the generated slug list", () => {
+  // Prettier would collapse a short list onto one line, and `check` compares exact bytes.
+  it("is left alone by the pre-commit formatter", async () => {
+    const root = (path) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
+    const info = await getFileInfo(root(DESIGN_SLUGS_PATH), {
+      ignorePath: root(".prettierignore"),
+    });
+    expect(info.ignored).toBe(true);
   });
 });
