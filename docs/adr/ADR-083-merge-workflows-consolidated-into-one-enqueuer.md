@@ -21,8 +21,7 @@ Keep the user-repo auto-merge enqueue model. Do not adopt native GitHub Merge Qu
 
 Consolidate the four workflows into a single workflow, `.github/workflows/merge-queue.yml`, with separate jobs for each responsibility:
 
-- **enqueue-has-pr** — enables/disables GitHub auto-merge for `has-pr` PRs after `merge-guard.mjs` allows it.
-- **enqueue-auto-merge** — enables GitHub auto-merge for trusted `auto-merge`-labeled automation PRs after `merge-guard.mjs` allows it.
+- **enqueue-auto-merge** — both unreviewed enqueue paths, in one job: it enables/disables GitHub auto-merge for `has-pr` PRs, and enables it for trusted `auto-merge`-labeled automation PRs, each after `merge-guard.mjs` allows it. Each path keeps its former job `if:` on its own step. They were two sibling jobs (`enqueue-has-pr` and `enqueue-auto-merge`) until #11122: identical `permissions:` and token, ~10 s of API reads each, and therefore two billed runner-minutes on every `CI` success.
 - **reviewed-merge** — merges `reviewed` PRs that carry an owner verdict, using `AUTOMATION_PAT` so main push workflows fire; falls back to arming auto-merge when required checks are still pending.
 - **rescue** — runs `scripts/rescue-automation-prs.mjs` to update stale automation/conductor PRs, re-dispatch CI, and backfill tier labels.
 

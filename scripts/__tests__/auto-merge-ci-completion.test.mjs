@@ -18,7 +18,9 @@ const mergeQueue = workflow("merge-queue.yml");
 const ci = workflow("ci.yml");
 const evaluate = mergeQueue.jobs["enqueue-auto-merge"];
 const resolveStep = evaluate.steps.find((s) => s.id === "pr");
-const condition = evaluate.if.replace(/\s+/g, " ");
+// #11122: the has-pr path shares this job, so the auto-merge path's own gate
+// is the `pr` step's `if:`; the job `if:` is the union of both.
+const condition = String(resolveStep.if).replace(/\s+/g, " ");
 
 const GH_STUB = `#!/bin/bash
 echo "$*" >> "$GH_LOG"
