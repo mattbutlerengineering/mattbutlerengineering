@@ -47,6 +47,13 @@ describe("agent-autonomy-policy (#12056)", () => {
     }
   );
 
+  it("scopes the propose tier's tool ban to the blocked change, not the rest of the message (#14023)", () => {
+    const [line] = autonomyPromptLines({ ...defaultAutonomySettings(), reservations: "propose" });
+    expect(line).toContain("DO NOT call any tool for that change");
+    expect(line).not.toMatch(/DO NOT call any tool at all/);
+    expect(line).toContain("still call the read tools the rest of the message needs");
+  });
+
   it("strips disallowed write tools from activeToolNames and blocks forged actionConfirm fail-closed", async () => {
     const settings = { ...defaultAutonomySettings(), reservations: "observe" as const };
     const active = activeToolNames({ page: "reservations", autonomy: settings }, []);

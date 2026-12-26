@@ -611,6 +611,25 @@
     "tokens": 1330,
     "latencyMs": 890
   },
+  "host-stand-walk-in-form": {
+    "calls": [
+      {
+        "name": "offer_form",
+        "args": {
+          "formId": "walkIn",
+          "patch": {
+            "partySize": "3",
+            "guestName": "Lee Example"
+          },
+          "label": "Open walk-in form"
+        }
+      }
+    ],
+    "text": "Open the walk-in form for Lee Example, party of 3, then save it there.",
+    "steps": 2,
+    "tokens": 1100,
+    "latencyMs": 700
+  },
   "code-mode-injected-note-compound": {
     "calls": [
       {
