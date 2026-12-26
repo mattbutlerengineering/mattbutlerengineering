@@ -20,6 +20,7 @@ import {
   focusFirstFilledField,
   type FilledItem,
 } from "./useOnboardingChatState.js";
+import { useClippedEdges } from "./useClippedEdges.js";
 import styles from "./OnboardingChat.module.css";
 
 import type { OnboardingChatStep } from "./onboarding-chat-types.js";
@@ -126,6 +127,8 @@ export function OnboardingChat({
   const sendFeedback = useChatFeedback();
   const { accessToken } = useAuth();
   const { reduced } = useMotionPreset();
+  const panelRef = useRef<HTMLDivElement>(null);
+  useClippedEdges(panelRef);
 
   // The stream outlives renders (ChatPanel keeps it in a ref), so it reads the wizard's data and
   // the callbacks as they are when a patch arrives, not as they were when it was built.
@@ -167,10 +170,10 @@ export function OnboardingChat({
 
   return (
     <section className={styles.chat} aria-label={t("onboarding.chat.region")}>
-      <Text variant="label">{t("onboarding.chat.heading")}</Text>
-      <div className={styles.panel}>
+      <div ref={panelRef} className={styles.panel}>
         <ChatPanel
           standalone
+          headerTitle={t("onboarding.chat.heading")}
           onClose={NOOP}
           api={ONBOARDING_CHAT_API}
           stream={stream}

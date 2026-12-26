@@ -13,15 +13,50 @@
   gap: var(--rialto-space-sm);
 }
 
-/* A bounded box so the log scrolls inside it: on a phone the form stays directly below. */
+/* Grows with its content up to a share of the viewport, then the log scrolls inside it, so the
+   composer stays in the panel and, stacked on a phone, the form stays close below (#13967). */
 .panel {
   display: flex;
   flex-direction: column;
-  height: 22rem;
-  max-height: 60dvh;
-  min-height: 0;
+  min-height: min(22rem, 75dvh);
+  max-height: 75dvh;
   overflow: hidden;
   background: var(--rialto-surface-elevated);
   border-radius: var(--rialto-radius-soft);
   box-shadow: var(--rialto-shadow-md);
+}
+
+/* Side by side (the same width the page's grid splits at): the form no longer sits below, so the
+   chat may use the whole viewport height, less the room above it. */
+@container (min-width: 46rem) {
+  .panel {
+    max-height: calc(100dvh - var(--rialto-space-3xl) * 2);
+  }
+}
+
+.panel > * {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* A fade at whichever edge of the log hides content. The log follows a reply to its end, so the
+   top edge matters as much as the bottom one. */
+.panel[data-clipped-top] :has(> [role="group"][tabindex="0"])::before,
+.panel[data-clipped-bottom] :has(> [role="group"][tabindex="0"])::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  block-size: var(--rialto-space-2xl);
+  z-index: var(--rialto-z-local);
+  pointer-events: none;
+}
+
+.panel[data-clipped-top] :has(> [role="group"][tabindex="0"])::before {
+  inset-block-start: 0;
+  background: linear-gradient(to bottom, var(--rialto-surface-elevated), transparent);
+}
+
+.panel[data-clipped-bottom] :has(> [role="group"][tabindex="0"])::after {
+  inset-block-end: 0;
+  background: linear-gradient(to top, var(--rialto-surface-elevated), transparent);
 }

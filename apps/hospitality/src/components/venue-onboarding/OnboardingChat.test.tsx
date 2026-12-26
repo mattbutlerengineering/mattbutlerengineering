@@ -147,3 +147,19 @@ describe("OnboardingChat contextual welcome (#13674)", () => {
     });
   });
 });
+
+describe("OnboardingChat heading (#13967)", () => {
+  it("titles the chat once, in the panel header", () => {
+    render(
+      <OnboardingChat
+        step="locationTime"
+        target={TARGET}
+        onApplied={vi.fn()}
+        onFallback={vi.fn()}
+        filled={[]}
+      />
+    );
+    expect(screen.getAllByText("Tell us about your restaurant")).toHaveLength(1);
+    expect(screen.queryByText("Chat", { exact: true })).toBeNull();
+  });
+});
