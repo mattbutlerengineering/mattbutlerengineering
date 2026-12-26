@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import {
   DESIGNS_DIR,
@@ -94,5 +95,13 @@ describe("checkDesignDocs", () => {
   it("fails a sitemap that still lists a removed design", () => {
     const io = repo({}, { [SITEMAP_PATH]: sitemapFor(["removed"]) });
     expect(checkDesignDocs(io).join("\n")).toContain("removed");
+  });
+});
+
+describe("the generated slug list", () => {
+  // Prettier would collapse a short list onto one line, and `check` compares exact bytes.
+  it("is left alone by the pre-commit formatter", () => {
+    const ignored = readFileSync(new URL("../../.prettierignore", import.meta.url), "utf8");
+    expect(ignored.split("\n")).toContain(DESIGN_SLUGS_PATH);
   });
 });
