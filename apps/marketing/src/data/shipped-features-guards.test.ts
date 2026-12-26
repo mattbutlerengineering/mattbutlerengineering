@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { isShippedFeaturesSnapshot, SHIPPED_FEATURES } from "./shipped-features";
+import { SHIPPED_FEATURES as SUMMARIES } from "./shipped-features";
+import { isShippedFeaturesSnapshot, selectShippedFeatures } from "./shipped-features-model";
 
 const SRC = join(import.meta.dirname, "..");
 const read = (relative: string) => readFileSync(join(SRC, relative), "utf-8");
@@ -9,6 +10,7 @@ const read = (relative: string) => readFileSync(join(SRC, relative), "utf-8");
 const SNAPSHOT_PATH = "data/shipped-features.json";
 const snapshotText = read(SNAPSHOT_PATH);
 const snapshot: unknown = JSON.parse(snapshotText);
+const SHIPPED_FEATURES = selectShippedFeatures(snapshot);
 
 describe("shipped features snapshot", () => {
   it("passes the runtime schema guard", () => {
@@ -19,6 +21,10 @@ describe("shipped features snapshot", () => {
     expect(SHIPPED_FEATURES.length).toBeGreaterThan(0);
     const newest = Math.max(...SHIPPED_FEATURES.map((f) => Date.parse(f.lastMergedAt)));
     expect(Number.isNaN(newest)).toBe(false);
+  });
+
+  it("lists every snapshot feature, so none disappears from the site", () => {
+    expect(SUMMARIES.map((f) => f.slug)).toEqual(SHIPPED_FEATURES.map((f) => f.slug));
   });
 
   it("has unique slugs", () => {
@@ -36,6 +42,8 @@ describe("shipped pages stay static", () => {
     "pages/ShippedIndexPage.tsx",
     "pages/ShippedStoryPage.tsx",
     "data/shipped-features.ts",
+    "data/shipped-features-model.ts",
+    "data/shipped-story.ts",
     "components/factory/FactorySection.tsx",
   ];
   const FORBIDDEN = [/fetch\(/, /useQuery/, /api\.github\.com/, /import\.meta\.env/];

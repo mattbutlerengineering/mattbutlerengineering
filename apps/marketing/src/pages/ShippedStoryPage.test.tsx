@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { Component, useEffect, type ReactNode } from "react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -21,9 +21,15 @@ const mockData = vi.hoisted(() => ({
   feature: undefined as unknown,
   bySlug: {} as Record<string, unknown>,
 }));
+const lookup = (slug: string) => mockData.bySlug[slug] ?? mockData.feature;
 vi.mock("../data/shipped-features.js", () => ({
-  findShippedFeature: (slug: string) => mockData.bySlug[slug] ?? mockData.feature,
+  findShippedSummary: (slug: string) => lookup(slug),
 }));
+const loadStory = vi.hoisted(() => vi.fn<(slug: string) => Promise<unknown>>());
+vi.mock("../data/shipped-story.js", () => ({ loadShippedStory: loadStory }));
+beforeEach(() => {
+  loadStory.mockReset().mockImplementation(async (slug) => lookup(slug));
+});
 const videoData = vi.hoisted(() => ({ video: undefined as unknown }));
 vi.mock("../data/shipped-videos.js", () => ({
   findShippedVideo: () => videoData.video,
@@ -83,13 +89,22 @@ function feature(over: Partial<ShippedFeature> = {}): ShippedFeature {
 }
 
 const renderPage = () =>
-  render(
+  renderSettled(
     <MemoryRouter initialEntries={["/shipped/demo"]}>
       <Routes>
         <Route path="/shipped/:slug" element={<ShippedStoryPage />} />
       </Routes>
     </MemoryRouter>
   );
+
+async function renderSettled(ui: ReactNode) {
+  let result: ReturnType<typeof render> | undefined;
+  await act(async () => {
+    result = render(ui);
+  });
+  if (result === undefined) throw new Error("render did not run");
+  return result;
+}
 
 function MetaHost({ children }: { readonly children: ReactNode }) {
   useRouteMeta();
@@ -105,8 +120,8 @@ describe("ShippedStoryPage head metadata", () => {
     document.title = "Matt Butler Engineering";
   });
 
-  it("titles the document with the story's feature title, surviving useRouteMeta", () => {
-    render(
+  it("titles the document with the story's feature title, surviving useRouteMeta", async () => {
+    await renderSettled(
       <MemoryRouter initialEntries={["/shipped/demo"]}>
         <MetaHost>
           <Routes>
@@ -124,11 +139,11 @@ describe("ShippedStoryPage head metadata", () => {
     expect(content('meta[name="description"]')).toContain("Demo feature");
   });
 
-  it("keeps proposal markdown out of the document description", () => {
+  it("keeps proposal markdown out of the document description", async () => {
     mockData.feature = feature({
       proposalEvidence: "- **bold** `code` #6716",
     });
-    render(
+    await renderSettled(
       <MemoryRouter initialEntries={["/shipped/demo"]}>
         <MetaHost>
           <Routes>
@@ -146,7 +161,7 @@ describe("ShippedStoryPage head metadata", () => {
     expect(description).not.toContain("bold");
   });
 
-  it("follows client-side navigation story A -> story B -> /shipped index", () => {
+  it("follows client-side navigation story A -> story B -> /shipped index", async () => {
     mockData.bySlug = {
       a: feature({ slug: "a", title: "Story A" }),
       b: feature({ slug: "b", title: "Story B" }),
@@ -159,7 +174,7 @@ describe("ShippedStoryPage head metadata", () => {
       }, [navigate]);
       return null;
     }
-    render(
+    await renderSettled(
       <MemoryRouter initialEntries={["/shipped/a"]}>
         <Nav />
         <MetaHost>
@@ -171,17 +186,17 @@ describe("ShippedStoryPage head metadata", () => {
       </MemoryRouter>
     );
     expect(document.title).toBe("Story A — Shipped — Matt Butler Engineering");
-    act(() => nav.go("/shipped/b"));
+    await act(async () => nav.go("/shipped/b"));
     expect(document.title).toBe("Story B — Shipped — Matt Butler Engineering");
-    act(() => nav.go("/shipped"));
+    await act(async () => nav.go("/shipped"));
     expect(document.title).toBe("Shipped by the Factory — Matt Butler Engineering");
   });
 
-  it("gives an unknown slug the not-found title and noindex", () => {
+  it("gives an unknown slug the not-found title and noindex", async () => {
     mockData.feature = undefined;
     document.head.innerHTML =
       '<meta name="robots" content="index, follow" /><link rel="canonical" href="https://mattbutlerengineering.com/" />';
-    render(
+    await renderSettled(
       <MemoryRouter initialEntries={["/shipped/nope-123"]}>
         <MetaHost>
           <Routes>
@@ -198,7 +213,7 @@ describe("ShippedStoryPage head metadata", () => {
     expect(document.head.querySelector('link[rel="canonical"]')).toBeNull();
   });
 
-  it("restores an indexable story head after an unknown slug", () => {
+  it("restores an indexable story head after an unknown slug", async () => {
     mockData.feature = undefined;
     mockData.bySlug = { a: feature({ slug: "a", title: "Story A" }) };
     document.head.innerHTML = '<meta name="robots" content="index, follow" />';
@@ -210,7 +225,7 @@ describe("ShippedStoryPage head metadata", () => {
       }, [navigate]);
       return null;
     }
-    render(
+    await renderSettled(
       <MemoryRouter initialEntries={["/shipped/a"]}>
         <Nav />
         <MetaHost>
@@ -221,13 +236,13 @@ describe("ShippedStoryPage head metadata", () => {
       </MemoryRouter>
     );
     expect(document.title).toBe("Story A — Shipped — Matt Butler Engineering");
-    act(() => nav.go("/shipped/nope-123"));
+    await act(async () => nav.go("/shipped/nope-123"));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("404");
     expect(document.title).toBe("Page not found — Matt Butler Engineering");
     expect(document.head.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe(
       "noindex"
     );
-    act(() => nav.go("/shipped/a"));
+    await act(async () => nav.go("/shipped/a"));
     expect(document.title).toBe("Story A — Shipped — Matt Butler Engineering");
     expect(document.head.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe(
       "index, follow"
@@ -244,13 +259,13 @@ describe("ShippedStoryPage", () => {
     videoData.video = undefined;
   });
 
-  it("renders the NotFound page for an unknown slug", () => {
+  it("renders the NotFound page for an unknown slug", async () => {
     mockData.feature = undefined;
-    renderPage();
+    await renderPage();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("404");
   });
 
-  it("renders decoded ampersands in decomposition link names", () => {
+  it("renders decoded ampersands in decomposition link names", async () => {
     mockData.feature = feature({
       children: [
         {
@@ -271,7 +286,7 @@ describe("ShippedStoryPage", () => {
         },
       ],
     });
-    renderPage();
+    await renderPage();
     const link = screen.getByRole("link", {
       name: /#9516 .*form & composite input catalogs/,
     });
@@ -281,7 +296,7 @@ describe("ShippedStoryPage", () => {
     expect(link.textContent).not.toContain("&amp;");
   });
 
-  it("renders decoded markup in titles as text, not HTML", () => {
+  it("renders decoded markup in titles as text, not HTML", async () => {
     mockData.feature = feature({
       children: [
         {
@@ -300,15 +315,15 @@ describe("ShippedStoryPage", () => {
         },
       ],
     });
-    const { container } = renderPage();
+    const { container } = await renderPage();
     expect(container.querySelector("img")).toBeNull();
     expect(screen.getByRole("link", { name: /#11 <img src="x"/ })).toHaveTextContent(
       '#11 <img src="x" onerror="alert(1)"> & more'
     );
   });
 
-  it("renders title, proposal, children in order and PR badges", () => {
-    renderPage();
+  it("renders title, proposal, children in order and PR badges", async () => {
+    await renderPage();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Demo feature");
     expect(screen.getByText(/proposed → shipped in 2 days/i)).toBeInTheDocument();
@@ -324,8 +339,8 @@ describe("ShippedStoryPage", () => {
     expect(screen.getByText("CI Gate: not recorded")).toBeInTheDocument();
   });
 
-  it("links to GitHub safely and back to the index", () => {
-    renderPage();
+  it("links to GitHub safely and back to the index", async () => {
+    await renderPage();
     const pr = screen.getByRole("link", { name: /#21/ });
     expect(pr).toHaveAttribute(
       "href",
@@ -343,14 +358,14 @@ describe("ShippedStoryPage", () => {
     );
   });
 
-  it("renders proposal bullets, bold, and inline code", () => {
+  it("renders proposal bullets, bold, and inline code", async () => {
     mockData.feature = feature({
       proposalEvidence: [
         "- adoption is still just **6 endpoint-definition files** (`autopilot.ts`)",
         "- hardened by #6716",
       ].join("\n"),
     });
-    renderPage();
+    await renderPage();
     const proposal = proposalSection();
     const items = within(proposal).getAllByRole("listitem");
     expect(items).toHaveLength(2);
@@ -367,11 +382,11 @@ describe("ShippedStoryPage", () => {
     expect(issue).toHaveAttribute("rel", "noopener noreferrer");
   });
 
-  it("formats bold and code inside a proposal paragraph that is not a list", () => {
+  it("formats bold and code inside a proposal paragraph that is not a list", async () => {
     mockData.feature = feature({
       proposalEvidence: "Pilot scope is **services/users** via `stryker.config.mjs`.",
     });
-    renderPage();
+    await renderPage();
     const proposal = proposalSection();
     expect(proposal.querySelector("ul")).toBeNull();
     expect(proposal.querySelector("strong")).toHaveTextContent("services/users");
@@ -380,7 +395,7 @@ describe("ShippedStoryPage", () => {
     expect(proposal.textContent).not.toContain("`");
   });
 
-  it("does not inject HTML from proposal evidence", () => {
+  it("does not inject HTML from proposal evidence", async () => {
     mockData.feature = feature({
       proposalEvidence: [
         '- <img src="x" onerror="alert(1)">',
@@ -388,7 +403,7 @@ describe("ShippedStoryPage", () => {
         "- <script>alert(1)</script> [bad](javascript:alert(1))",
       ].join("\n"),
     });
-    const { container } = renderPage();
+    const { container } = await renderPage();
     expect(container.querySelector("img, script, iframe, object, embed")).toBeNull();
     expect(container.querySelector("[onerror], [onload], [onclick]")).toBeNull();
     const proposal = proposalSection();
@@ -400,31 +415,59 @@ describe("ShippedStoryPage", () => {
     expect(proposal.textContent).toContain("javascript:alert(1)");
   });
 
-  it("omits proposal and live sections when null", () => {
+  it("omits proposal and live sections when null", async () => {
     mockData.feature = feature({
       proposalIssue: null,
       proposalEvidence: null,
       proposedAt: null,
       liveUrl: null,
     });
-    renderPage();
+    await renderPage();
     const h2s = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(h2s).toEqual(["Decomposition", "Pull requests"]);
     expect(screen.queryByRole("link", { name: /see it live/i })).toBeNull();
   });
 
-  it("shows a Watch the demo section right after the subtitle when a video exists", () => {
+  it("shows a Watch the demo section right after the subtitle when a video exists", async () => {
     videoData.video = { slug: "demo" };
-    renderPage();
+    await renderPage();
     expect(screen.getByTestId("promo-video")).toBeInTheDocument();
     const h2s = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(h2s[0]).toBe("Watch the demo");
   });
 
-  it("omits the video section when there is no video", () => {
-    renderPage();
+  it("omits the video section when there is no video", async () => {
+    await renderPage();
     expect(screen.queryByTestId("promo-video")).toBeNull();
     expect(screen.queryByRole("heading", { name: "Watch the demo" })).toBeNull();
+  });
+
+  it("shows the title and a loading status until the story detail arrives", async () => {
+    let arrive: (story: unknown) => void = () => undefined;
+    loadStory.mockImplementation(() => new Promise((resolve) => (arrive = resolve)));
+    await renderPage();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Demo feature");
+    expect(screen.getByRole("status")).toHaveTextContent("Loading story");
+    expect(screen.queryByRole("heading", { name: "Decomposition" })).toBeNull();
+    await act(async () => arrive(feature()));
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Decomposition" })).toBeInTheDocument();
+  });
+
+  it("hands a failed detail load to the error boundary", async () => {
+    loadStory.mockRejectedValue(new Error("chunk gone"));
+    const silenced = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await renderSettled(
+      <Boundary>
+        <MemoryRouter initialEntries={["/shipped/demo"]}>
+          <Routes>
+            <Route path="/shipped/:slug" element={<ShippedStoryPage />} />
+          </Routes>
+        </MemoryRouter>
+      </Boundary>
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("chunk gone");
+    silenced.mockRestore();
   });
 
   it("steps section headings down below 375px so an unbreakable word fits", () => {
@@ -446,6 +489,17 @@ describe("ShippedStoryPage", () => {
     expect(aboveTheFold).not.toMatch(/\.section h2[\s\S]*font-size:\s*var\(--rialto-text-2xl\)/);
   });
 });
+
+class Boundary extends Component<{ children: ReactNode }, { message: string | null }> {
+  override state = { message: null as string | null };
+  static getDerivedStateFromError(error: Error) {
+    return { message: error.message };
+  }
+  override render() {
+    const { message } = this.state;
+    return message === null ? this.props.children : <p role="alert">{message}</p>;
+  }
+}
 
 function proposalSection(): HTMLElement {
   const section = screen.getByRole("heading", { name: "Proposal" }).closest("section");

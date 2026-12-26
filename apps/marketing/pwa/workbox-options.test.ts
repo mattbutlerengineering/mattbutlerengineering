@@ -7,6 +7,7 @@ import {
   routeListClaims,
   serviceWorkerClaimsUrl,
   workboxPrecacheGlobPatterns,
+  workboxPrecacheIgnorePatterns,
   workboxRuntimeCaching,
   type ServiceWorkerRuntimeRoute,
 } from "./workbox-options.js";
@@ -45,6 +46,10 @@ describe("marketing service worker routes", () => {
     expect(patterns).toContain("css");
     expect(patterns).toContain("woff2");
     expect(workboxPrecacheGlobPatterns.some((pattern) => pattern.includes("html"))).toBe(false);
+  });
+
+  it("leaves per-story chunks out of the precache, so they load on demand", () => {
+    expect(workboxPrecacheIgnorePatterns).toContain("assets/shipped-story/**");
   });
 
   it("is what vite.config.ts installs, with no inlined font hosts", () => {

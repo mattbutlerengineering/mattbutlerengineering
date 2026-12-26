@@ -26,6 +26,12 @@ export const workboxPrecacheGlobPatterns: readonly string[] = [
   "**/*.{js,css,ico,png,svg,woff,woff2}",
 ];
 
+/** One chunk per shipped story: precaching them would download every story on install. */
+export const workboxPrecacheIgnorePatterns: readonly string[] = [
+  "**/node_modules/**/*",
+  "assets/shipped-story/**",
+];
+
 const DOCUMENT_FONT_HOSTS: ReadonlySet<string> = new Set([
   "fonts.googleapis.com",
   "fonts.gstatic.com",

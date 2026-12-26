@@ -1,0 +1,10 @@
+import loaders from "virtual:shipped-story-loaders";
+import type { ShippedFeature } from "./shipped-features-model.js";
+
+/** One story in full, from its own chunk. Only the story page imports this. */
+export async function loadShippedStory(slug: string): Promise<ShippedFeature> {
+  const load = Object.hasOwn(loaders, slug) ? loaders[slug] : undefined;
+  if (load === undefined) throw new Error(`no shipped story for ${slug}`);
+  const story = await load();
+  return story.default;
+}

@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it, expect } from "vitest";
+import { SHIPPED_FEATURES, findShippedSummary } from "./shipped-features.js";
 import {
-  SHIPPED_FEATURES,
-  findShippedFeature,
   isShippedFeaturesSnapshot,
   selectShippedFeatures,
-} from "./shipped-features.js";
+  summarizeFeature,
+} from "./shipped-features-model.js";
+import { loadShippedStory } from "./shipped-story.js";
 
 const PR = {
   number: 10,
@@ -144,9 +145,11 @@ describe("selectShippedFeatures", () => {
   });
 });
 
-describe("findShippedFeature", () => {
-  it("returns undefined for a missing slug", () => {
-    expect(findShippedFeature("missing")).toBeUndefined();
+describe("a missing slug", () => {
+  it("has no summary and no story", async () => {
+    expect(findShippedSummary("missing")).toBeUndefined();
+    await expect(loadShippedStory("missing")).rejects.toThrow(/missing/);
+    await expect(loadShippedStory("toString")).rejects.toThrow(/toString/);
   });
 });
 
@@ -198,16 +201,15 @@ describe("committed snapshot", () => {
   });
 
   it("is what SHIPPED_FEATURES exposes", () => {
-    expect(SHIPPED_FEATURES).toEqual(selectShippedFeatures(raw));
+    expect(SHIPPED_FEATURES).toEqual(selectShippedFeatures(raw).map(summarizeFeature));
   });
 
-  it("exposes decoded child titles for the rialto catalog widening story", () => {
-    const feature = findShippedFeature("rialto-catalog-widening-9524");
-    expect(feature).toBeDefined();
-    const first = feature?.children.find((child) => child.issue === 9516);
+  it("exposes decoded child titles for the rialto catalog widening story", async () => {
+    const feature = await loadShippedStory("rialto-catalog-widening-9524");
+    const first = feature.children.find((child) => child.issue === 9516);
     expect(first?.title).toContain("form & composite");
     expect(first?.title).not.toContain("&amp;");
-    for (const child of feature?.children ?? []) {
+    for (const child of feature.children) {
       expect(child.title).not.toMatch(/&(?:amp|lt|gt|quot|#39|#x27);/);
     }
   });
@@ -233,7 +235,7 @@ describe("committed snapshot", () => {
 
 describe("module source", () => {
   it("never fetches at runtime", () => {
-    for (const file of ["shipped-features.ts", "shipped-features.json"]) {
+    for (const file of ["shipped-features.ts", "shipped-story.ts", "shipped-features.json"]) {
       const src = readFileSync(resolve(__dirname, file), "utf8");
       expect(src).not.toMatch(/fetch\(/);
       expect(src).not.toMatch(/api\.github\.com/);
