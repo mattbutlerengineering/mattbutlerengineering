@@ -133,6 +133,7 @@ export function AddTableDialog({
           <Input
             id="table-name"
             type="text"
+            required
             placeholder={t("floorPlan.addTableDialog.placeholder")}
             disabled={isSubmitting}
             error={!!errors.name}
