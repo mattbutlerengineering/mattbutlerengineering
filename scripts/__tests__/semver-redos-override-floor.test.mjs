@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { readWorkspaceConfig } from "./helpers/workspace-config.mjs";
+
+const workspace = readWorkspaceConfig();
 
 const root = new URL("../../", import.meta.url);
-const pkg = JSON.parse(readFileSync(new URL("package.json", root), "utf8"));
 const lock = readFileSync(new URL("pnpm-lock.yaml", root), "utf8");
 
 const lockedVersions = (name) =>
@@ -14,11 +16,11 @@ const lockedVersions = (name) =>
 
 describe("semver ReDoS override floors (GHSA-rfgr-cjwv-66j6)", () => {
   it("floors the semver 6.x line at 6.3.2", () => {
-    expect(pkg.pnpm.overrides["semver@>=6.0.0 <6.3.2"]).toBe("^6.3.2");
+    expect(workspace.overrides["semver@>=6.0.0 <6.3.2"]).toBe("^6.3.2");
   });
 
   it("floors the semver 7.x line at 7.8.6", () => {
-    expect(pkg.pnpm.overrides["semver@>=7.0.0 <7.8.6"]).toBe("^7.8.6");
+    expect(workspace.overrides["semver@>=7.0.0 <7.8.6"]).toBe("^7.8.6");
   });
 
   it("resolves no semver 6.x below 6.3.2 and no semver 7.x below 7.8.6 in the lockfile", () => {

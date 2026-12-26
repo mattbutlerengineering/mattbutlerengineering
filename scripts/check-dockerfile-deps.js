@@ -82,8 +82,14 @@ function checkContextCopies({ name, lines }) {
     .map((l) => `${name}: ${l} reads the build context; take it from turbo prune output`);
 }
 
-function checkPatches(root, rootPkg) {
-  if (Object.keys(rootPkg.pnpm?.patchedDependencies ?? {}).length === 0) return [];
+/** pnpm 11+ declares patches in pnpm-workspace.yaml; no yaml parser needed to see the key. */
+function hasPatches(root) {
+  const path = join(root, "pnpm-workspace.yaml");
+  return existsSync(path) && /^patchedDependencies:/m.test(readFileSync(path, "utf-8"));
+}
+
+function checkPatches(root) {
+  if (!hasPatches(root)) return [];
   const turbo = readJson(join(root, "turbo.json"));
   const errors = [];
   if (!turbo.futureFlags?.pruneIncludesGlobalFiles) {
@@ -119,7 +125,7 @@ export function checkService(serviceName, root = DEFAULT_ROOT) {
     ...(stages.some((s) => s.lines.some((l) => l.includes(buildCommand)))
       ? []
       : [`build: must run \`${buildCommand}\``]),
-    ...checkPatches(root, rootPkg),
+    ...checkPatches(root),
   ];
 
   return { serviceName, errors, skipped: false };

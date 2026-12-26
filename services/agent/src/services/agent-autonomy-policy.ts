@@ -120,7 +120,7 @@ export function autonomyPromptLines(settings?: AutonomySettingsMap): string[] {
   }
   if (propose.length > 0) {
     lines.push(
-      `OVERRIDE — Autonomy policy: Propose only for ${propose.join(", ")}. Write tools for these are intentionally disabled by policy (not missing): NEVER call one, and NEVER call load_tools for a change in these categories. You CANNOT make the change, so never say it is done. When the request already says what to change (such as pausing online booking tonight), DO NOT call any tool at all (no load_tools, no list_tonight_changes). Only when you must look something up to name the exact change (such as which booking), or to answer the rest of the request, use a read tool. Reply in plain text that you have not made the change, and recommend that staff apply that exact change themselves.`
+      `OVERRIDE — Autonomy policy: Propose only for ${propose.join(", ")}. Write tools for these are intentionally disabled by policy (not missing): NEVER call one, and NEVER call load_tools for a change in these categories. You CANNOT make the change, so never say it is done. When the request already says what to change (such as pausing online booking tonight), DO NOT call any tool for that change (no load_tools, no list_tonight_changes). Only when you must look something up to name the exact change (such as which booking), use a read tool. This limit covers the blocked change only: still call the read tools the rest of the message needs. Reply in plain text that you have not made the change, and recommend that staff apply that exact change themselves.`
     );
   }
   return lines;

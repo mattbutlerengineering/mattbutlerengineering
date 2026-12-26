@@ -187,7 +187,7 @@ if (isMain) {
     }
     console.log(
       "Align all packages to the same version range.\n" +
-        "Tip: use pnpm catalog or pnpm.overrides in root package.json for centralized version management."
+        "Tip: use pnpm catalog or overrides in pnpm-workspace.yaml for centralized version management."
     );
   }
 
