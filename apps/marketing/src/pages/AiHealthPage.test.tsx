@@ -418,6 +418,21 @@ describe("AiHealthPage", () => {
     });
   });
 
+  it("shows each regression's values next to its name (#14078)", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ...NEW_SCHEMA_REPORT,
+        regressions: [{ ...NEW_SCHEMA_REPORT.regressions[0], severity: "warning" }],
+      }),
+    });
+    renderPage();
+    expect(
+      await screen.findByText("Now 72, was 89, change −17, warning severity")
+    ).toBeInTheDocument();
+    expect(screen.getByText("CI health · Pass rate pct")).toBeInTheDocument();
+  });
+
   describe("Queue Efficiency panel", () => {
     it("renders composite score and sub-metrics when the sensor is available", async () => {
       mockFetch.mockResolvedValue({ ok: true, json: async () => MOCK_REPORT });

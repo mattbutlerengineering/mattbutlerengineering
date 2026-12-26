@@ -346,7 +346,7 @@ export interface HealthMetrics {
   readonly sensorsAvailable: number | null;
   readonly sensorsTotal: number | null;
   readonly sensorEntries: ReadonlyArray<readonly [string, Record<string, unknown>]>;
-  readonly regressionLabels: readonly string[];
+  readonly regressions: readonly Regression[];
   readonly queueEfficiency: QueueEfficiencyMetrics;
   readonly reviewBurden: ReviewBurdenMetrics;
   readonly productionHealth: ProductionHealthMetrics;
@@ -375,6 +375,37 @@ function formatRegressionLabel(regression: unknown): string {
   return sensor && metric
     ? `${sensorLabel(sensor)} · ${humanizeKey(metric)}`
     : JSON.stringify(regression);
+}
+
+const formatRegressionNumber = (value: number) =>
+  Math.abs(value).toLocaleString("en-US", { maximumFractionDigits: 3 });
+
+const signed = (value: number) =>
+  `${value < 0 ? "−" : value > 0 ? "+" : ""}${formatRegressionNumber(value)}`;
+
+/** The values behind a regression; a value the report lacks is left out, never zeroed. */
+function formatRegressionDetail(regression: unknown): string | null {
+  const r = asRecord(regression);
+  const current = readNumber(r.current);
+  const previous = readNumber(r.previous);
+  const delta = readNumber(r.delta);
+  const severity = readString(r.severity);
+  const plain = (value: number) => (value < 0 ? signed(value) : formatRegressionNumber(value));
+  const parts = [
+    current == null ? null : `now ${plain(current)}`,
+    previous == null ? null : `was ${plain(previous)}`,
+    delta == null ? null : `change ${signed(delta)}`,
+    severity == null ? null : `${severity} severity`,
+  ].filter((part) => part != null);
+  if (parts.length === 0) return null;
+  const text = parts.join(", ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** One active regression: its name and the numbers behind it. */
+export interface Regression {
+  readonly label: string;
+  readonly detail: string | null;
 }
 
 /** Extracts the safe view model for the queueEfficiency panel from the raw sensor entry. */
@@ -643,7 +674,10 @@ export function normalizeSensorReport(report: unknown): HealthMetrics {
     sensorsAvailable: producerAvailable == null ? null : producerAvailable - reconciledDown,
     sensorsTotal: readNumber(summary.sensors_total),
     sensorEntries,
-    regressionLabels: regressions.map(formatRegressionLabel),
+    regressions: regressions.map((regression) => ({
+      label: formatRegressionLabel(regression),
+      detail: formatRegressionDetail(regression),
+    })),
     queueEfficiency: normalizeQueueEfficiency(sensors),
     reviewBurden: normalizeReviewBurden(sensors),
     productionHealth: normalizeProductionHealth(sensors),

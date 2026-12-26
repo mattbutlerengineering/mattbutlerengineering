@@ -678,11 +678,12 @@ export function AiHealthPage() {
 
       <section className={styles.section}>
         <Heading level={2}>Active Regressions</Heading>
-        {metrics.regressionLabels.length > 0 ? (
+        {metrics.regressions.length > 0 ? (
           <div className={styles.sensorGrid}>
-            {metrics.regressionLabels.map((label) => (
+            {metrics.regressions.map(({ label, detail }) => (
               <div key={label} className={styles.sensorRow}>
                 <Text>{label}</Text>
+                {detail != null && <Text className={styles.statNote}>{detail}</Text>}
               </div>
             ))}
           </div>
