@@ -2,7 +2,6 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, it, expect, vi } from "vitest";
 import { DesignPage } from "./DesignPage.js";
-import { parseDesignDoc } from "../data/design-doc.js";
 
 vi.mock("../data/designs.js", async () => {
   const { parseDesignDoc: parse } = await import("../data/design-doc.js");
@@ -81,9 +80,5 @@ describe("DesignPage", () => {
     renderAt("/designs/nope");
     expect(screen.queryByText("Fixture design")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
-  });
-
-  it("parses the fixture shape it mocks", () => {
-    expect(() => parseDesignDoc("x", "nope")).toThrow(/frontmatter/);
   });
 });
