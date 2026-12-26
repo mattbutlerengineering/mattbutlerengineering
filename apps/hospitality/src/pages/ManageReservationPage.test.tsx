@@ -1139,6 +1139,20 @@ describe("ManageReservationPage night-of layout", () => {
     expect(screen.getByRole("button", { name: "We're here" })).toBeDefined();
   });
 
+  it("returns focus to Change booking when the change moves the booking onto tonight", async () => {
+    setNow("2026-06-15T01:00:00.000Z"); // 18:00 PDT on 06-14
+    await renderLoaded(
+      nightPayload({ date: "2026-06-20", startTime: "2026-06-21T02:00:00.000Z", timezone: LA })
+    );
+    mockFetch.mockResolvedValueOnce(makeOkResponse(nightPayload(NIGHT)));
+    fireEvent.click(screen.getByRole("button", { name: "Change booking" }));
+    fireEvent.click(screen.getByRole("button", { name: "mock-change-done" }));
+    await screen.findByRole("heading", { name: "Tonight at The Oak Table" });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Change booking" })).toHaveFocus()
+    );
+  });
+
   it("keeps the standard layout on any other day", async () => {
     setNow("2026-06-14T01:00:00.000Z"); // 18:00 PDT on 06-13
     await renderLoaded(nightPayload(NIGHT));

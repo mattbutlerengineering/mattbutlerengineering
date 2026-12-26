@@ -34,6 +34,14 @@
     color var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
+/* Rialto Button gets 44px on a coarse pointer; these links match it */
+@media (pointer: coarse) {
+  .calendarLink,
+  .callLink {
+    min-block-size: 44px;
+  }
+}
+
 .calendarLink:hover,
 .callLink:hover {
   border-color: var(--rialto-accent);
@@ -91,4 +99,10 @@
 
 .ticketActions > .fullRow {
   flex-basis: 100%;
+}
+
+/* "Call <venue>" can be long on a narrow ticket: wrap it rather than overflow */
+.callLink {
+  white-space: normal;
+  text-align: center;
 }

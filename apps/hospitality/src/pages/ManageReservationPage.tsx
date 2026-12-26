@@ -46,6 +46,8 @@ const STATUS_BADGE: Partial<Record<string, "success" | "warning" | "neutral">> =
   PENDING: "warning",
 };
 
+const CHANGE_TRIGGER_TEST_ID = "manage-change-booking";
+
 /** Reservation statuses a guest can still self-service cancel. */
 const CANCELLABLE_STATUSES = new Set(["PENDING", "CONFIRMED"]);
 
@@ -234,6 +236,9 @@ function ManageReservationPageContent() {
     returnFocusTo(changeTriggerRef.current);
     await refetch();
     setAnnouncement("changed");
+    // The change can move the booking onto (or off) tonight, which remounts the actions in the
+    // night-of layout; find the Change button again once the refetched booking has rendered.
+    focusAfter({ kind: "testId", testId: CHANGE_TRIGGER_TEST_ID });
   };
 
   // No token in URL
@@ -333,6 +338,7 @@ function ManageReservationPageContent() {
         <Button
           ref={changeTriggerRef}
           variant="secondary"
+          data-testid={CHANGE_TRIGGER_TEST_ID}
           onClick={() => setShowChangeDialog(true)}
         >
           {t("manageReservation.change.action")}

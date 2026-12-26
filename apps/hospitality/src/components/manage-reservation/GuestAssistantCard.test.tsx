@@ -108,12 +108,11 @@ describe("GuestAssistantCard", () => {
     const open = await screen.findByRole("button", {
       name: enUS.manageReservation.assistant.open,
     });
-    expect(open).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByLabelText("Connection name")).toBeNull();
 
     fireEvent.click(open);
 
-    expect(screen.getByLabelText("Connection name")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Connection name")).toHaveFocus());
     expect(
       screen.queryByRole("button", { name: enUS.manageReservation.assistant.open })
     ).toBeNull();

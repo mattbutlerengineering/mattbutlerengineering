@@ -603,12 +603,7 @@ export function GuestAssistantCard({
           <MintedSecret minted={minted} onDone={() => setMintedEntry(null)} />
         ) : !formOpen ? (
           <div className={styles.actions}>
-            <Button
-              variant="secondary"
-              className={styles.touchTarget}
-              aria-expanded={false}
-              onClick={openForm}
-            >
+            <Button variant="secondary" className={styles.touchTarget} onClick={openForm}>
               {t("manageReservation.assistant.open")}
             </Button>
           </div>
