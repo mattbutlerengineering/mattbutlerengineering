@@ -108,6 +108,7 @@ import { generateManageToken } from "./routes/public-reservations.js";
 import type { PrismaClient } from "./generated/prisma/index.js";
 import { runSeedDemoVenue } from "./scripts/seed-demo-venue.js";
 import { db, prisma } from "./services/database.js";
+import { logServerVersion } from "./services/log-server-version.js";
 import { venueScopeOf } from "./routes/venue-scope.js";
 import {
   createHasAnyVenueMembership,
@@ -869,6 +870,11 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
         (error: unknown) => fastify.log.error({ err: error }, "demo venue seed failed")
       );
     });
+  }
+
+  // Record the Postgres version production runs on (#13993). Fire-and-forget.
+  if (process.env.NODE_ENV === "production") {
+    fastify.addHook("onReady", async () => void logServerVersion(prisma, fastify.log));
   }
 
   // AppError serialization is handled centrally by errorHandlerPlugin →
