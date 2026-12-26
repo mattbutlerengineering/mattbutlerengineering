@@ -198,6 +198,16 @@ opens with a frontmatter block (`trigger_id`, `cron`, `model`,
 verbatim prompt in a fenced code block. Fetched and diffed against the live
 trigger via `RemoteTrigger get` on 2026-08-03 (#3582).
 
+Every active routine's `model:` frontmatter uses an unversioned tier alias
+(`sonnet`, `opus`, or `haiku`) rather than a pinned version string so routines
+automatically track the newest release of their tier (enforced by
+`scripts/__tests__/routine-governance.test.mjs`). Local runners
+(`scripts/routines/run.mjs`) pass the same unversioned aliases to
+`claude`/`omp` (and CLI defaults to `codex`/`gemini`); live `claude.ai`
+triggers should be set to the same alias via `update_trigger` (or to the
+latest concrete model ID if the trigger API rejects bare aliases, verified with
+`get_trigger`).
+
 **Why this exists — three incidents:**
 
 1. **`update` clobbers `job_config` wholesale, not a deep merge.** Sending
@@ -668,7 +678,7 @@ new weekday schedule slot** (see Plan budget below).
 > `scripts/routines/mbe-daily-guard.json` (heartbeat signature, `periodDays: 1`).
 
 - **When:** daily 10:30am PT (`CRON_TZ=America/Los_Angeles 30 10 * * *`). Trigger:
-  `trig_014DV4n8BqzFcQj4JaTAStJu`. Model: sonnet (`claude-sonnet-5-5`).
+  `trig_014DV4n8BqzFcQj4JaTAStJu`. Model: sonnet.
 - **What it does:** daily CI/guardrail watch — checks recent workflow/gate health
   and ships at most 1 reviewed fix PR per fire (plus heartbeat on #6211, #12480).
 

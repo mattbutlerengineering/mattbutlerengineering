@@ -2,7 +2,7 @@
 trigger_id: trig_01RT7JnCPWyxw4fcKKVmCTb8
 environment_id: env_012GDG167Tpz55u8MEpDkL2y
 cron: "3 * * * *"
-model: claude-sonnet-5-5
+model: sonnet
 cadence: Hourly (one trigger; the `:33` trigger retired 2026-11-18, #9071)
 ---
 

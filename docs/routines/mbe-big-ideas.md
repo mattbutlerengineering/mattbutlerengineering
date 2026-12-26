@@ -2,7 +2,7 @@
 trigger_id: trig_01RVGXH8ASk6fm26MvkpMMPS
 environment_id: env_012GDG167Tpz55u8MEpDkL2y
 cron: "CRON_TZ=America/Los_Angeles 13 7 * * 1"
-model: claude-opus-5-5
+model: opus
 cadence: Mon 7:13am PT
 ---
 

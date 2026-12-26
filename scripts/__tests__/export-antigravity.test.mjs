@@ -74,13 +74,13 @@ describe("modelLabelForTier", () => {
 });
 
 describe("buildAutomationSpec", () => {
-  it("maps claude-opus-5-5 to deep tier and builds matching stub and /automation prompt", () => {
+  it("maps opus to deep tier and builds matching stub and /automation prompt", () => {
     const spec = buildAutomationSpec(
       {
         name: "mbe-weekly-improve",
         cron: "CRON_TZ=America/Los_Angeles 0 7 * * 5",
         cadence: "Fri 7:00am PT",
-        model: "claude-opus-5-5",
+        model: "opus",
       },
       {}
     );
@@ -99,13 +99,13 @@ describe("buildAutomationSpec", () => {
     expect(spec.slashPrompt).toContain(expectedStub);
   });
 
-  it("maps claude-sonnet-5-5 to standard tier", () => {
+  it("maps sonnet to standard tier", () => {
     const spec = buildAutomationSpec(
       {
         name: "mbe-doc-rot",
         cron: "CRON_TZ=America/Los_Angeles 0 8 * * 5",
         cadence: "Fri 8:00am PT",
-        model: "claude-sonnet-5-5",
+        model: "sonnet",
       },
       {}
     );
