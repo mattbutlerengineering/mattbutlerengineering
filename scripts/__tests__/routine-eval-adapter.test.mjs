@@ -31,25 +31,27 @@ const ROOT = resolve(__dirname, "../..");
  * `agent eval` occurrence to be immediately followed by the flag (word-bounded
  * so "run the agent evaluation suite" stays prose).
  */
-const ADAPTER_FLAG = "--adapter agy";
 const INVOCATION = "agent eval";
-const EXACT_INVOCATION = `node tools/cli/dist/index.js ${INVOCATION} ${ADAPTER_FLAG}`;
-/** An `agent eval` occurrence not immediately followed by the flag. */
-const UNFLAGGED_INVOCATION = /\bagent eval\b(?! --adapter agy)/;
+const WEEKLY_IMPROVE = "docs/routines/mbe-weekly-improve.md";
 
+/** Each caller and the adapter it must name. */
 const GUARDED_FILES = [
-  "docs/routines/mbe-weekly-improve.md",
-  "docs/routines/mbe-evening.md",
-  ".claude/skills/optimize-implement-queue/SKILL.md",
-  "docs/agents/golden-task-authoring.md",
+  [WEEKLY_IMPROVE, "claude-cli"],
+  ["docs/routines/mbe-evening.md", "agy"],
+  [".claude/skills/optimize-implement-queue/SKILL.md", "agy"],
+  ["docs/agents/golden-task-authoring.md", "agy"],
 ];
 
-const WEEKLY_IMPROVE = "docs/routines/mbe-weekly-improve.md";
-const CLI_ADAPTER = "packages/agent-core/src/adapters/agy-adapter.ts";
+/** The weekly checkpoint's regression floor (#13869); without it exit 1 is unreachable. */
+const WEEKLY_INVOCATION = `node tools/cli/dist/index.js ${INVOCATION} --adapter claude-cli --threshold 70`;
+const CLI_ADAPTERS = [
+  ["agy", "packages/agent-core/src/adapters/agy-adapter.ts"],
+  ["claude-cli", "packages/agent-core/src/adapters/claude-cli-adapter.ts"],
+];
 const EVAL_COMMAND = "tools/cli/src/commands/agent-eval.ts";
 
-/** Deterministic title the routine files (and dedupes on) when exit 2 happens under agy. */
-const NO_RUN_ISSUE_TITLE = "ci-fix: weekly eval checkpoint did not run under agy";
+/** Deterministic title the routine files (and dedupes on) when exit 2 happens under claude-cli. */
+const NO_RUN_ISSUE_TITLE = "ci-fix: weekly eval checkpoint did not run under claude-cli";
 /** The pre-fix clause that made the weekly non-run read as fine. */
 const SILENT_NO_OP_CLAUSE = "treat it as a silent no-op";
 /** Step 4's exit-0 clause for a task that ran and then failed (amendment 2026-09-29). */
@@ -60,34 +62,38 @@ const UNKNOWABLE_CAUSE = "refused to start";
 const read = (rel) => readFileSync(resolve(ROOT, rel), "utf8");
 
 /** Every line (1-based number + text) with an `agent eval` not followed by the flag. */
-function unflaggedLines(text) {
+function unflaggedLines(text, flag) {
+  const unflagged = new RegExp(`\\b${INVOCATION}\\b(?! ${flag})`);
   return text
     .split("\n")
     .map((line, i) => ({ number: i + 1, line }))
-    .filter(({ line }) => UNFLAGGED_INVOCATION.test(line));
+    .filter(({ line }) => unflagged.test(line));
 }
 
 describe("eval callers name the runnable adapter", () => {
-  describe.each(GUARDED_FILES)("%s", (rel) => {
-    it(`contains the exact invocation \`${EXACT_INVOCATION}\` — a zero-match pass would pin nothing`, () => {
+  describe.each(GUARDED_FILES)("%s", (rel, adapter) => {
+    const flag = `--adapter ${adapter}`;
+    const exact = `node tools/cli/dist/index.js ${INVOCATION} ${flag}`;
+
+    it(`contains the exact invocation \`${exact}\` — a zero-match pass would pin nothing`, () => {
       // A guard that passes when the invocation vanishes is the class
       // gotchas.md forbids: the routine could silently stop running eval and
       // this file would stay green.
       expect(
-        read(rel).includes(EXACT_INVOCATION),
-        `${rel} no longer contains \`${EXACT_INVOCATION}\` — restore the invocation, ` +
+        read(rel).includes(exact),
+        `${rel} no longer contains \`${exact}\` — restore the invocation, ` +
           "or remove this file from GUARDED_FILES if the caller is obsolete."
       ).toBe(true);
     });
 
-    it(`follows every \`${INVOCATION}\` with \`${ADAPTER_FLAG}\``, () => {
-      const offending = unflaggedLines(read(rel)).map(
+    it(`follows every \`${INVOCATION}\` with \`${flag}\``, () => {
+      const offending = unflaggedLines(read(rel), flag).map(
         ({ number, line }) => `${rel}:${number}: ${line.trim()}`
       );
 
       expect(
         offending,
-        `\`${INVOCATION}\` not immediately followed by \`${ADAPTER_FLAG}\` in:\n  ${offending.join("\n  ")}\n` +
+        `\`${INVOCATION}\` not immediately followed by \`${flag}\` in:\n  ${offending.join("\n  ")}\n` +
           "The default adapter is the Claude SDK and needs ANTHROPIC_API_KEY, which the " +
           "routine sandbox does not have (#3571/#3585), so this caller can never score. " +
           'Add the flag, reword the prose mention (e.g. "an invocation without that flag"), ' +
@@ -95,24 +101,30 @@ describe("eval callers name the runnable adapter", () => {
       ).toEqual([]);
     });
   });
-});
 
-describe("the adapter the callers name still exists in the code", () => {
-  it(`${CLI_ADAPTER} declares the "agy" adapter name`, () => {
-    expect(read(CLI_ADAPTER)).toContain('readonly name = "agy"');
-  });
-
-  it(`${EVAL_COMMAND} accepts "agy" in VALID_ADAPTERS`, () => {
-    const source = read(EVAL_COMMAND);
-    const start = source.indexOf("const VALID_ADAPTERS");
-    expect(start, "VALID_ADAPTERS array literal not found").toBeGreaterThan(-1);
-    const end = source.indexOf("];", start);
-    expect(end, "VALID_ADAPTERS array literal is unterminated").toBeGreaterThan(start);
-    expect(source.slice(start, end)).toContain('"agy"');
+  it(`gives the weekly checkpoint a floor: \`${WEEKLY_INVOCATION}\``, () => {
+    expect(read(WEEKLY_IMPROVE)).toContain(WEEKLY_INVOCATION);
   });
 });
 
-describe("the weekly-improve prompt treats an agy non-run as a failure", () => {
+describe("the adapters the callers name still exist in the code", () => {
+  describe.each(CLI_ADAPTERS)("%s", (adapter, file) => {
+    it(`${file} declares the adapter name`, () => {
+      expect(read(file)).toContain(`readonly name = "${adapter}"`);
+    });
+
+    it(`${EVAL_COMMAND} accepts it in VALID_ADAPTERS`, () => {
+      const source = read(EVAL_COMMAND);
+      const start = source.indexOf("const VALID_ADAPTERS");
+      expect(start, "VALID_ADAPTERS array literal not found").toBeGreaterThan(-1);
+      const end = source.indexOf("];", start);
+      expect(end, "VALID_ADAPTERS array literal is unterminated").toBeGreaterThan(start);
+      expect(source.slice(start, end)).toContain(`"${adapter}"`);
+    });
+  });
+});
+
+describe("the weekly-improve prompt treats a claude-cli non-run as a failure", () => {
   it(`files the deterministic issue title \`${NO_RUN_ISSUE_TITLE}\``, () => {
     expect(read(WEEKLY_IMPROVE)).toContain(NO_RUN_ISSUE_TITLE);
   });
