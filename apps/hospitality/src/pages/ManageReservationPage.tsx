@@ -581,6 +581,7 @@ function ManageReservationPageContent() {
             <CancelReservationDialog
               reservationId={reservation.id}
               guestName={reservation.guestName}
+              variant="guest"
               onConfirm={handleCancelConfirm}
               onClose={() => {
                 setShowCancelDialog(false);

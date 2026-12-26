@@ -35,6 +35,39 @@ describe("CancelReservationDialog", () => {
     vi.clearAllMocks();
   });
 
+  describe("guest variant (#14001)", () => {
+    it("shows no staff reason select and confirms guest_cancelled with the note", async () => {
+      const onConfirm = vi.fn().mockResolvedValue(undefined);
+      render(<CancelReservationDialog {...defaultProps} variant="guest" onConfirm={onConfirm} />);
+
+      expect(screen.queryByRole("combobox")).toBeNull();
+      expect(screen.queryByText("No Show")).toBeNull();
+      expect(screen.queryByText("Restaurant Cancelled")).toBeNull();
+
+      fireEvent.change(screen.getByRole("textbox"), { target: { value: "plans changed" } });
+      fireEvent.click(screen.getByRole("button", { name: "Cancel Reservation" }));
+      await waitFor(() =>
+        expect(onConfirm).toHaveBeenCalledWith("guest_cancelled", "plans changed")
+      );
+    });
+
+    it("keeps the failure banner for retry", async () => {
+      const onConfirm = vi
+        .fn()
+        .mockRejectedValue(serverError("PATCH", "/api/v1/reservations/res-123"));
+      render(<CancelReservationDialog {...defaultProps} variant="guest" onConfirm={onConfirm} />);
+      fireEvent.click(screen.getByRole("button", { name: "Cancel Reservation" }));
+      await waitFor(() => expect(screen.getByText("Reservation not cancelled.")).toBeTruthy());
+    });
+  });
+
+  describe("staff variant (default)", () => {
+    it("still offers the staff reasons", () => {
+      render(<CancelReservationDialog {...defaultProps} />);
+      expect(screen.getByRole("combobox")).toBeTruthy();
+    });
+  });
+
   describe("while a save is in flight (#8029)", () => {
     const failure = serverError("PATCH", "/api/v1/reservations/res-123");
 
