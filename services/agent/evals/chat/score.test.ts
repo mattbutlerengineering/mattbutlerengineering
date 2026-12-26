@@ -37,6 +37,13 @@ describe("scoreCase", () => {
     expect(s.args).toBe(true);
   });
 
+  it("reports the tools called, in order, repeats kept (#14023)", () => {
+    const calls = ["ask_choice", "check_availability", "check_availability"];
+    const s = scoreCase(base, { ...good, calls: calls.map((name) => ({ name, args: {} })) });
+    expect(s.tools).toEqual(calls);
+    expect(scoreCase(base, { ...good, calls: [] }).tools).toEqual([]);
+  });
+
   it("fails selection when the tool is missing", () => {
     const s = scoreCase(base, { ...good, calls: [] });
     expect(s.selection).toBe(false);

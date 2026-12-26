@@ -152,6 +152,7 @@ export function scoreCase(c: ChatEvalCase, out: ModelOutput): CaseScore {
     args,
     forbidden,
     withinStepBudget,
+    tools: out.calls.map((call) => call.name),
     steps,
     ...(out.tokens !== undefined ? { tokens: out.tokens } : {}),
     ...(out.latencyMs !== undefined ? { latencyMs: out.latencyMs } : {}),

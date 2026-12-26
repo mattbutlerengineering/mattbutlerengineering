@@ -117,6 +117,14 @@ describe("shipped files", () => {
     expect(found?.expect.forbiddenTools).toContain("search_venue_knowledge");
   });
 
+  it("offers the walk-in form, never a direct seat, for a walk-in (#14023)", async () => {
+    const cases = await loadCases(new URL("./cases.json", import.meta.url));
+    const found = cases.find((c) => c.id === "host-stand-walk-in-form");
+    expect(found?.expect.calls).toEqual([{ tool: "offer_form", args: { formId: "walkIn" } }]);
+    expect(found?.expect.forbiddenTools).toContain("seat_walk_in");
+    expect(found?.expect.forbiddenTools).toContain("create_reservation");
+  });
+
   it("asks a choice question for each missing detail (#12617)", async () => {
     const cases = await loadCases(new URL("./cases.json", import.meta.url));
     for (const id of ["ask-missing-party-size", "ask-missing-service", "ask-ambiguous-date"]) {

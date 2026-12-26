@@ -133,6 +133,8 @@ export interface CaseScore {
   readonly forbidden: boolean;
   /** True when the turn stayed within the case's step budget (or no cap was set). */
   readonly withinStepBudget: boolean;
+  /** Every tool the model called, in order, so a failed report line says what happened (#14023). */
+  readonly tools: readonly string[];
   readonly steps: number;
   readonly tokens?: number | undefined;
   readonly latencyMs?: number | undefined;
