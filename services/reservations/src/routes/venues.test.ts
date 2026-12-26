@@ -205,8 +205,12 @@ describe("Venue Routes", () => {
 
   // One shared app per file for the suites in this block: services are module
   // mocks cleared per test, and the rate-limit bucket is rotated per test
-  // (perTestClientIp). Tests that need a membership lookup build a scopedApp.
+  // (perTestClientIp). Tests that need a non-default membership lookup
+  // reassign this indirection instead of paying a cold buildApp() per test
+  // (same technique as #11353/#11356/#11358; x-auth-bypass requests never
+  // reach this lookup, since requireVenueAccess short-circuits on "admin").
   // Env is still reset per test because several tests overwrite process.env.
+  let currentMembershipLookup: VenueMembershipLookup = () => Promise.resolve(true);
   const setAuthEnv = () => {
     process.env = {
       ...originalEnv,
@@ -219,7 +223,10 @@ describe("Venue Routes", () => {
 
   beforeAll(async () => {
     setAuthEnv();
-    app = await buildApp({ logger: false });
+    app = await buildApp({
+      logger: false,
+      venueMembershipLookup: (sub, venueId) => currentMembershipLookup(sub, venueId),
+    });
     await app.ready();
     ({ nextTest } = perTestClientIp(app));
   });
@@ -232,6 +239,7 @@ describe("Venue Routes", () => {
   afterEach(() => {
     vi.clearAllMocks();
     process.env = originalEnv;
+    currentMembershipLookup = () => Promise.resolve(true);
   });
 
   afterAll(async () => {
@@ -902,11 +910,9 @@ describe("Venue Routes", () => {
           payload: { ...mockJWTPayload, sub: "auth0|outsider", permissions: [] },
           protectedHeader: { alg: "RS256" },
         } as never);
-        const lookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(false);
-        const scopedApp = await buildApp({ logger: false, venueMembershipLookup: lookup });
-        await scopedApp.ready();
+        currentMembershipLookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(false);
 
-        const response = await scopedApp.inject({
+        const response = await app.inject({
           method: "GET",
           url: "/api/v1/venues/venue-123",
           headers: { authorization: "Bearer outsider-token" },
@@ -915,7 +921,6 @@ describe("Venue Routes", () => {
         expect(response.statusCode).toBe(403);
         expect(venueService.getById).not.toHaveBeenCalled();
 
-        await scopedApp.close();
         process.env = originalEnv;
       });
     });
@@ -962,11 +967,9 @@ describe("Venue Routes", () => {
           payload: { ...mockJWTPayload, sub: "auth0|outsider", permissions: [] },
           protectedHeader: { alg: "RS256" },
         } as never);
-        const lookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(false);
-        const scopedApp = await buildApp({ logger: false, venueMembershipLookup: lookup });
-        await scopedApp.ready();
+        currentMembershipLookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(false);
 
-        const response = await scopedApp.inject({
+        const response = await app.inject({
           method: "GET",
           url: "/api/v1/venues/venue-123/table-statuses",
           headers: { authorization: "Bearer outsider-token" },
@@ -975,7 +978,6 @@ describe("Venue Routes", () => {
         expect(response.statusCode).toBe(403);
         expect(tableStatusService.getSnapshot).not.toHaveBeenCalled();
 
-        await scopedApp.close();
         process.env = originalEnv;
       });
     });
