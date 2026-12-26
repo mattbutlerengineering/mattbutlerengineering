@@ -44,7 +44,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@mbe/config": "workspace:*",
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "catalog:",
     "@sentry/vite-plugin": "^11.23.0",
     "@testing-library/react": "catalog:",
     "@types/node": "catalog:",

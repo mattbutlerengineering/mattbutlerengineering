@@ -757,6 +757,25 @@ describe("POST /public/v1/venues/:slug/holds/:holdId/confirm", () => {
     expect(confirmHold).not.toHaveBeenCalled();
   });
 
+  // The schema only caps guestPhone's length; a malformed one must still be refused server-side,
+  // not just by the booking widget's own client-side check.
+  it("refuses a confirm with a malformed phone number", async () => {
+    vi.mocked(venueService.getById).mockResolvedValueOnce(mockVenue);
+    vi.mocked(confirmHold).mockClear();
+
+    const response = await app.inject({
+      method: "POST",
+      url: CONFIRM_URL,
+      headers: { "x-session-id": "sess_1" },
+      payload: { guestName: "Jane Doe", guestEmail: "jane@example.com", guestPhone: "123" },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json().code).toBe("INVALID_GUEST_PHONE");
+    expect(response.json().detail).toBe("Enter a valid phone number.");
+    expect(confirmHold).not.toHaveBeenCalled();
+  });
+
   it("confirms the hold, scoping it to the slug's venue, and returns 201", async () => {
     vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
     vi.mocked(confirmHold).mockResolvedValueOnce({

@@ -35,11 +35,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version-file: ".nvmrc"
           cache: pnpm
 
       # No app build: the journey drives production, so nothing is compiled or

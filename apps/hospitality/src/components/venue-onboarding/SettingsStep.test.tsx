@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { useState } from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { validateSettings, RECOMMENDED_SETTINGS, SettingsStep } from "./SettingsStep.js";
@@ -58,14 +59,7 @@ describe("validateSettings", () => {
 
 describe("SettingsStep", () => {
   it("renders with the recommended defaults pre-filled", () => {
-    render(
-      <SettingsStep
-        data={RECOMMENDED_SETTINGS}
-        errors={{}}
-        onChange={() => {}}
-        onAdvance={() => {}}
-      />
-    );
+    render(<SettingsStep data={RECOMMENDED_SETTINGS} errors={{}} onChange={() => {}} />);
 
     expect(screen.getByLabelText(/Default Reservation Duration/i)).toHaveValue(
       Number(RECOMMENDED_SETTINGS.defaultReservationDuration)
@@ -78,34 +72,43 @@ describe("SettingsStep", () => {
     );
   });
 
-  it("clicking 'Use recommended settings' applies the recommended values and advances", async () => {
+  it("offers no reset while the values are the recommended ones", () => {
+    render(<SettingsStep data={RECOMMENDED_SETTINGS} errors={{}} onChange={() => {}} />);
+
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("resets an edited value to the recommended ones without leaving the step", async () => {
     const onChange = vi.fn();
-    const onAdvance = vi.fn();
     render(
       <SettingsStep
-        data={{ defaultReservationDuration: "", maxPartySize: "", advanceBookingDays: "" }}
+        data={{ ...RECOMMENDED_SETTINGS, maxPartySize: "4" }}
         errors={{}}
         onChange={onChange}
-        onAdvance={onAdvance}
       />
     );
 
-    await userEvent.click(screen.getByRole("button", { name: /use recommended settings/i }));
+    await userEvent.click(screen.getByRole("button", { name: "Reset to recommended" }));
 
     expect(onChange).toHaveBeenCalledWith(RECOMMENDED_SETTINGS);
-    expect(onAdvance).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves focus to the first field when the reset removes its own button", async () => {
+    function Form() {
+      const [data, setData] = useState({ ...RECOMMENDED_SETTINGS, maxPartySize: "4" });
+      return <SettingsStep data={data} errors={{}} onChange={setData} />;
+    }
+    render(<Form />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Reset to recommended" }));
+
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByLabelText(/Default Reservation Duration/i)).toHaveFocus();
   });
 
   it("still allows manual editing of individual fields", async () => {
     const onChange = vi.fn();
-    render(
-      <SettingsStep
-        data={RECOMMENDED_SETTINGS}
-        errors={{}}
-        onChange={onChange}
-        onAdvance={() => {}}
-      />
-    );
+    render(<SettingsStep data={RECOMMENDED_SETTINGS} errors={{}} onChange={onChange} />);
 
     const maxPartyInput = screen.getByLabelText(/Largest party online/i);
     fireEvent.change(maxPartyInput, { target: { value: "4" } });

@@ -15,6 +15,8 @@ interface CancelReservationDialogProps {
   onClose: () => void;
   /** Fee quote (evaluated fee + display label). When provided, shows the fee before confirm. */
   quote?: CancellationQuote | null;
+  /** `guest` (manage-reservation page) hides the staff reason select and records `guest_cancelled`. */
+  variant?: "staff" | "guest";
 }
 
 const CANCELLATION_REASONS = [
@@ -36,6 +38,7 @@ export function CancelReservationDialog({
   onConfirm,
   onClose,
   quote,
+  variant = "staff",
 }: CancelReservationDialogProps) {
   const { t } = useTranslation();
   const [reason, setReason] = useState<string>("guest_cancelled");
@@ -115,13 +118,15 @@ export function CancelReservationDialog({
         )}
 
         <Stack gap="md">
-          <Select
-            label={t("timeline.cancel.reasonLabel")}
-            value={reason}
-            onChange={setReason}
-            options={reasonOptions}
-            disabled={isLoading}
-          />
+          {variant === "staff" && (
+            <Select
+              label={t("timeline.cancel.reasonLabel")}
+              value={reason}
+              onChange={setReason}
+              options={reasonOptions}
+              disabled={isLoading}
+            />
+          )}
 
           <TextArea
             label={t("timeline.cancel.noteLabel")}

@@ -115,7 +115,7 @@ describe("useOnboardingWizard", () => {
       act(() => result.current.actions.next());
       expect(result.current.step).toBe(1);
       expect(result.current.errors.basicInfo.name).toBe("Name must be at least 2 characters");
-      expect(result.current.errors.basicInfo.slug).toBe("Slug is required");
+      expect(result.current.errors.basicInfo.slug).toBe("Enter a booking page address");
     });
 
     it("advances to step 2 and raises highestStepReached when step 1 is valid", () => {

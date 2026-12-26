@@ -1,3 +1,4 @@
+import { isValidGuestPhone } from "@mbe/types";
 import { venueService } from "./venue.js";
 
 interface SubmittedContact {
@@ -34,4 +35,16 @@ export async function missingRequiredContact(
     ...(gaps.phone ? ["a phone number"] : []),
   ];
   return missing.length === 0 ? null : `This venue requires ${missing.join(" and ")} to book.`;
+}
+
+/**
+ * The refusal to show the guest when `guestPhone` is given but not a real phone number, or
+ * `null` when it's blank (no phone given) or valid. `guestEmail` already gets a format check from
+ * the request schema's `z.email()`; `guestPhone` schemas only cap length, so without this a public
+ * booking could store a phone number no venue could ever call or text.
+ */
+export function invalidGuestPhoneReason(guestPhone: string | undefined): string | null {
+  const trimmed = guestPhone?.trim();
+  if (!trimmed) return null;
+  return isValidGuestPhone(trimmed) ? null : "Enter a valid phone number.";
 }

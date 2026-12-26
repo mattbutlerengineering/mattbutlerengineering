@@ -83,7 +83,7 @@ jobs:
       has_dep_changes: ${{ steps.filter.outputs.has_dep_changes }}
       dep_sync_scope: ${{ steps.dep-sync-scope.outputs.scope }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -513,7 +513,7 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -555,6 +555,11 @@ jobs:
       - name: Check skill sources
         run: node scripts/check-skill-sources.mjs
 
+      # #13964: an architecture.md edit is markdown-only, and it is what makes
+      # the published readable design stale.
+      - name: Check readable designs
+        run: node scripts/design-docs.mjs check
+
   # #10010: the sub-minute static checks each took a full runner slot, its own
   # queue wait and 30-60 s of boot. They now share three jobs, each check its
   # own named step so a failure stays attributable by step. Later steps run
@@ -584,7 +589,7 @@ jobs:
     timeout-minutes: 25
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           # Full history, carried over from the old repo-checks job.
@@ -774,6 +779,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: node scripts/check-skill-sources.mjs
 
+      - name: Check readable designs
+        if: ${{ !cancelled() }}
+        run: node scripts/design-docs.mjs check
+
   # Container scans, Dockerfile lint, and real docker build + smoke-boot checks
   # run whenever a Dockerfile, .dockerignore, the lockfile/workspace manifests,
   # patches, or service/package non-test/non-doc sources changed
@@ -795,7 +804,7 @@ jobs:
       security-events: write
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -930,7 +939,7 @@ jobs:
       # client before failing fast with "Missing SENTRY_DSN in production".
       - name: Set up Docker Buildx
         if: ${{ !cancelled() }}
-        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           # The action's post step runs `docker buildx rm` on the
           # docker-container builder it created, and that is the last thing
@@ -1167,7 +1176,7 @@ jobs:
           - 5432:5432
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           # Full history: repo-audit's check-rialto-changeset diffs against
@@ -1553,7 +1562,7 @@ jobs:
     if: needs.prepare.outputs.has_code == 'true' && github.event_name == 'pull_request' && (startsWith(github.head_ref, 'agent-') || startsWith(github.head_ref, 'worktree-agent-'))
     needs: [prepare]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -1645,10 +1654,11 @@ jobs:
       fail-fast: false
       matrix:
         # Single Node major, identical on every trigger (pull_request, push,
-        # merge_group, schedule). Node 20 was previously tested only on
-        # non-PR events, which let a Node-20-only failure land on main before
-        # anyone saw it (#3558) — see #3570 and .claude/rules/gotchas.md.
-        node-version: [22]
+        # merge_group, schedule). The value must match `.nvmrc` (guarded by
+        # scripts/__tests__/node-version-pins.test.mjs / ci-node-matrix.test.mjs).
+        # #3558/#3570: a PR-vs-push matrix split once let a Node-20-only failure
+        # land on main undetected.
+        node-version: [26]
         # #12970 split `@mbe/hospitality` into two matrix legs to cut the
         # suite's wall time, holding #10012's budget of 7 unconditional jobs
         # for a code PR. #13849 measured that the extra concurrent runner slot
@@ -1672,7 +1682,7 @@ jobs:
             task: "test:coverage"
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -1904,13 +1914,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
+          node-version-file: ".nvmrc"
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -1977,7 +1987,7 @@ jobs:
       # Checkout is needed here (unlike a bare status-check job) because the
       # "Publish CI Gate commit status" step below invokes the pure mapping
       # in scripts/ci-gate-commit-status.mjs (#4025).
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Determine target SHA for commit status

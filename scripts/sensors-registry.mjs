@@ -460,7 +460,7 @@ export function buildFlakyTestRuns(ghRuns, deps = {}) {
     // A rerun (`gh run rerun --failed`) re-uploads the same-named artifact
     // under a fresh id; the API lists both as non-expired under the same
     // databaseId (confirmed live on run 51741576236: two non-expired
-    // "test-results-node22-hospitality-2" artifacts). Reading the stale
+    // "test-results-node26-hospitality-2" artifacts). Reading the stale
     // attempt too attaches its own transient failure — a worker crash or
     // network blip, not the test's own behavior — to the same headSha as
     // the clean rerun's pass, which computeFlakyTests then reports as that

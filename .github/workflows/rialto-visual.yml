@@ -17,7 +17,7 @@ on:
       # `pull_request` dispatches (10.38 d) removed, ZERO widened, 4 billed
       # runner-min each. Same root cause and same two patterns as #11527
       # (`rialto-web-e2e.yml`) and #11546 (`preview-deploy.yml`). `ci.yml`'s
-      # `Test (Node 22, rest)` still runs every one of these tests on every
+      # `Test (Node 26, rest)` still runs every one of these tests on every
       # push and pull request, so the protection they are is untouched.
       - "!packages/rialto/src/**/*.test.ts"
       - "!packages/rialto/src/**/*.test.tsx"
@@ -47,7 +47,7 @@ on:
       # `pull_request` dispatches (10.38 d) removed, ZERO widened, 4 billed
       # runner-min each. Same root cause and same two patterns as #11527
       # (`rialto-web-e2e.yml`) and #11546 (`preview-deploy.yml`). `ci.yml`'s
-      # `Test (Node 22, rest)` still runs every one of these tests on every
+      # `Test (Node 26, rest)` still runs every one of these tests on every
       # push and pull request, so the protection they are is untouched.
       - "!packages/rialto/src/**/*.test.ts"
       - "!packages/rialto/src/**/*.test.tsx"
@@ -79,13 +79,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
+          node-version-file: ".nvmrc"
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -148,7 +148,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Download the captured baseline
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -169,7 +169,7 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Decline on pull requests from forks
         id: fork-check
         env:

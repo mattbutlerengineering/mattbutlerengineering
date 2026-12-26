@@ -106,7 +106,7 @@ function hoursFromDraft(draft: QuickSetupDraft): OperatingHours {
 }
 
 // Pre-fill the settings step with recommended values so the wizard opens
-// ready to submit — the "Use recommended settings" one-click action in
+// ready to submit — the "Reset to recommended" action in
 // SettingsStep reuses this same constant as its single source of truth.
 const INITIAL_SETTINGS: SettingsData = RECOMMENDED_SETTINGS;
 

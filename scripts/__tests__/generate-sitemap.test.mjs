@@ -50,6 +50,22 @@ describe("collectEntries shipped stories", () => {
   });
 });
 
+describe("collectEntries published designs", () => {
+  it("adds one /designs/<name> url per published design", () => {
+    const entries = collectEntries([page("designs/:slug")], [], [], ["fixture-design"]);
+    const paths = entries.map((e) => e.path);
+    expect(paths).toContain("/designs/fixture-design");
+    expect(paths).not.toContain("/designs/:slug");
+  });
+
+  it("regenerates the sitemap and the edge list when a design is added", () => {
+    const added = "apps/marketing/src/content/designs/fixture-design.md";
+    for (const id of ["marketing-sitemap", "design-edge-slugs"]) {
+      expect(FAMILIES.find((f) => f.id === id)?.changedBy(added), id).not.toBeNull();
+    }
+  });
+});
+
 describe("renderSitemap", () => {
   it("is deterministic and carries no timestamps", () => {
     const xml = renderSitemap([{ path: "/", priority: "1.0" }]);

@@ -62,6 +62,6 @@ Shipped as hand-authored `.js` runtime + sibling `.d.ts` types (no build step), 
 
 ## Commands
 
-No per-package scripts (pure config files) other than `@mbe/config`'s own `test`/`typecheck`, which cover the vitest preset factory. Lint rules are consumed by `pnpm lint` in workspace packages that extend from `@mbe/config/eslint/*`.
+No per-package scripts (pure config files) other than `@mbe/config`'s own `lint`/`test`/`typecheck`: `lint` runs the base preset over the presets and custom rules themselves, `test`/`typecheck` cover the vitest preset factory and the rule tests. Lint rules are consumed by `pnpm lint` in workspace packages that extend from `@mbe/config/eslint/*`.
 
 Custom architectural rules live in `eslint/local-rules.js` — they enforce import boundaries, prevent cross-package coupling violations, and ensure monorepo structure compliance.

@@ -32,6 +32,20 @@ describe("SafeMarkdown", () => {
     expect(items[1]).toHaveTextContent("second");
   });
 
+  it("joins indented continuation lines into the current list item", () => {
+    const { container } = renderMarkdown(
+      "- **Chose SMS.** Rejected email\n  because it is **too\n    slow**.\n- second\n\tstill second\n\nAfter."
+    );
+    const items = screen.getAllByRole("listitem");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "Chose SMS. Rejected email because it is too slow.",
+      "second still second",
+    ]);
+    expect(items[0]?.querySelectorAll("strong")).toHaveLength(2);
+    expect(container.querySelectorAll("ul")).toHaveLength(1);
+    expect(screen.getByText("After.")).toBeInTheDocument();
+  });
+
   it("formats bold that wraps inline code", () => {
     renderMarkdown("**`cost_usd` is null on all 675.**");
     const strong = document.querySelector("strong");

@@ -320,7 +320,10 @@
         "days": "jours d'ouverture",
         "templateId": "disposition de la salle",
         "roomSize": "taille de la salle"
-      }
+      },
+      "sharedFields": "Décrivez-le dans le clavardage ou remplissez le formulaire. Le clavardage remplit le formulaire pour vous.",
+      "filledHeading": "Champs remplis",
+      "nextHint": "Vérifiez-les ou choisissez « {{next}} »."
     },
     "steps": {
       "welcome": {
@@ -356,7 +359,7 @@
     },
     "actions": {
       "back": "Retour",
-      "next": "Suivant"
+      "nextTo": "Suivant : {{step}}"
     },
     "welcome": {
       "heading": "Donnons à votre établissement une place sur la plateforme",
@@ -365,17 +368,18 @@
     "basicInfo": {
       "nameLabel": "Nom de l’établissement",
       "namePlaceholder": "p. ex. Le Grand Salon",
-      "slugLabel": "Identifiant (slug)",
+      "slugLabel": "Adresse de la page de réservation",
       "slugPlaceholder": "p. ex. le-grand-salon",
       "slugChecking": "Vérification de la disponibilité...",
-      "slugAvailable": "L’identifiant est disponible",
-      "slugHint": "Identifiant compatible avec les URL (généré automatiquement à partir du nom)",
+      "slugAvailable": "Cette adresse est disponible",
+      "slugHint": "La fin du lien de votre page de réservation (créée à partir du nom)",
       "errors": {
         "nameTooShort": "Le nom doit comporter au moins 2 caractères",
-        "slugRequired": "L’identifiant est obligatoire",
-        "slugInvalid": "L’identifiant doit être compatible avec les URL (lettres minuscules, chiffres, traits d’union)",
-        "slugTaken": "Un établissement avec cet identifiant existe déjà. Essayez « {{suggestion}} » ou modifiez l'identifiant."
-      }
+        "slugRequired": "Saisissez l'adresse de la page de réservation",
+        "slugInvalid": "Utilisez seulement des lettres minuscules, des chiffres et des traits d’union dans l’adresse",
+        "slugTaken": "Cette adresse est déjà prise. Essayez « {{suggestion}} » ou choisissez-en une autre."
+      },
+      "pagePreview": "Votre page de réservation : {{url}}"
     },
     "locationTime": {
       "heading": "Emplacement et heure",
@@ -383,7 +387,7 @@
       "timezoneLabel": "Fuseau horaire",
       "timezonePlaceholder": "Rechercher un fuseau horaire...",
       "timezoneEmpty": "Aucun fuseau horaire correspondant",
-      "timezoneHint": "Fuseau horaire IANA utilisé pour la planification et les disponibilités",
+      "timezoneHint": "Les heures de réservation suivent ce fuseau horaire",
       "currencyLabel": "Devise",
       "currencyPlaceholder": "Sélectionnez une devise...",
       "currencyOption": "{{code}} - {{name}}",
@@ -403,8 +407,7 @@
     },
     "settings": {
       "heading": "Paramètres de l’établissement",
-      "intro": "Personnalisez le fonctionnement des réservations, ou utilisez nos valeurs par défaut recommandées.",
-      "useRecommended": "Utiliser les paramètres recommandés",
+      "intro": "Nos valeurs recommandées sont déjà remplies. Gardez-les ou modifiez-les.",
       "durationLabel": "Durée de réservation par défaut (minutes)",
       "defaultPlaceholder": "Par défaut : {{value}}",
       "durationHint": "Si laissé vide, la valeur par défaut est de {{value}} minutes",
@@ -413,7 +416,8 @@
       "advanceNoLimit": "Aucune limite",
       "errors": {
         "durationInvalid": "La durée doit être un nombre positif"
-      }
+      },
+      "reset": "Rétablir les valeurs recommandées"
     },
     "floorPlan": {
       "heading": "Plan de salle",
@@ -456,7 +460,7 @@
       "launching": "Lancement de « {{name}} »",
       "basicInfoCard": "Renseignements de base",
       "name": "Nom",
-      "slug": "Identifiant (slug)",
+      "slug": "Adresse de la page de réservation",
       "timezone": "Fuseau horaire",
       "currency": "Devise",
       "settingsCard": "Paramètres",
@@ -500,7 +504,8 @@
         "activate": "Activation"
       },
       "noLimit": "Aucune limite",
-      "todayOnly": "Le jour même seulement"
+      "todayOnly": "Le jour même seulement",
+      "heading": "Vérification et lancement"
     },
     "stagePanel": {
       "label": "Progression du lancement",

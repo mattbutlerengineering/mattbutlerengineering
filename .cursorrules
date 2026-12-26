@@ -47,7 +47,7 @@ All PRs require **CI Gate**.
 - **No admin-merge through red checks.** Emergency revert is the only exception.
 - **If main breaks, fix it first.** Revert watchdog files CRITICAL issues on CI failure.
 - **Every CI fix names its root cause and adds a guard** in the same PR: `ci-root-cause:` and `ci-guard:` body lines ([ADR-082](docs/adr/ADR-082-every-ci-fix-names-its-root-cause-and-adds-a-guard.md)).
-- **Node 22 is pinned via `.nvmrc`.** Run `nvm use` before regenerating artifacts.
+- **Node 26 is pinned via `.nvmrc`.** Run `nvm use` before regenerating artifacts. Node 26 does not bundle Corepack; install pnpm with `npm install -g pnpm@9.15.4` (see CONTRIBUTING.md).
 - **PR CI must reach `CI Gate` in under 15 min at p90, push to result (ADR-036).**
 
 ## Zero-Touch Audit (Quality Mandate)

@@ -26,6 +26,29 @@ fi
 log_dir="${RUNNER_TEMP:-/tmp}/service-image-builds"
 mkdir -p "$log_dir"
 
+# PUBLISH the layer cache from `main` only; READ it everywhere.
+#
+# GitHub scopes an Actions cache to the ref that wrote it, and a
+# `pull_request` run writes `refs/pull/<n>/merge`. No other pull request and
+# not `main` can ever read that entry, so `--cache-to` on a PR run buys only
+# that one PR's later pushes -- and it is paid for twice: once in the
+# `exporting to GitHub Actions Cache` phase (40.2s, 50.1s, 142.5s and 148.6s
+# for the slowest of the three concurrent builds on the four cache-miss runs
+# measured in jobs 160483902113, 160455964918, 160471487871 and 160482237727),
+# and again out of the repository's shared 10 GB cache budget, whose eviction
+# is already visible: job 160482237727 imported a manifest and then failed to
+# pull what it pointed at -- `#14 [builder 5/8] RUN pnpm install ... ERROR:
+# blob sha256:fd446cf...: not found` -- and rebuilt from scratch for 491s.
+#
+# `--cache-from` is NOT conditional. The read is the half that makes a PR
+# build fast, and `main`'s entry serves every ref. Pinned by
+# scripts/__tests__/ci-container-parallel-build.test.mjs.
+if [ "${GITHUB_REF:-}" = "refs/heads/main" ]; then
+  publish_cache=1
+else
+  publish_cache=0
+fi
+
 names=()
 pids=()
 
@@ -37,12 +60,17 @@ for spec in "$@"; do
     exit 2
   fi
 
+  cache_to_args=()
+  if [ "$publish_cache" -eq 1 ]; then
+    cache_to_args=(--cache-to "type=gha,mode=max,scope=${name},ignore-error=true")
+  fi
+
   docker buildx build \
     --load \
     -f "$dockerfile" \
     -t "mbe-${name}-smoke:ci" \
     --cache-from "type=gha,scope=${name}" \
-    --cache-to "type=gha,mode=max,scope=${name},ignore-error=true" \
+    "${cache_to_args[@]+"${cache_to_args[@]}"}" \
     . >"${log_dir}/${name}.log" 2>&1 &
 
   pids+=("$!")

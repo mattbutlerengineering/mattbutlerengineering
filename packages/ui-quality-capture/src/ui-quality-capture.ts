@@ -392,7 +392,7 @@ export async function capturePage(
       timeout: opts.timeoutMs ?? NAVIGATION_TIMEOUT_MS,
     });
     await page.waitForLoadState("networkidle", { timeout: SETTLE_TIMEOUT_MS }).catch(() => {});
-    const probe = (await page.evaluate(PROBE_SCRIPT)) as Probe;
+    const probe = await page.evaluate<Probe>(PROBE_SCRIPT);
     row.links = sameOriginLinks(probe.hrefs, opts.baseUrl);
     row.blank = { text_chars: probe.text_chars, painted_ratio: probe.painted_ratio };
     // A failed reveal is not a failed route: the shots are still taken, as before.

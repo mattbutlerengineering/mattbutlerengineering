@@ -8,12 +8,11 @@ const ROOT = resolve(__dirname, "../..");
 
 /**
  * The service and migrate images share one Node base image, pinned by the
- * multi-arch index digest. `node:22-alpine3.19` was frozen at Node 22.12.0
- * (Alpine 3.19 is end-of-life), which blocks upgrades needing Node >= 22.15
- * (#7715). To bump: update BASE_IMAGE below and every Dockerfile together.
+ * multi-arch index digest. Node 26 is the active LTS line (#13984). To bump:
+ * update BASE_IMAGE below and every Dockerfile together.
  */
 const BASE_IMAGE =
-  "node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914";
+  "node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33";
 
 const DOCKERFILES = [
   "services/agent/Dockerfile",

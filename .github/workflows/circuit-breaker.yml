@@ -46,7 +46,7 @@ jobs:
       BREAKER_ISSUE_TITLE: "Circuit breaker tripped - deploys blocked"
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: |
             .github/circuit-breaker-state
@@ -96,7 +96,7 @@ jobs:
       # disk. Same pattern as the issue-filing module step further down.
       - name: Checkout deploy-failure classifier
         if: github.event.workflow_run.conclusion != ''
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: |
             scripts/circuit-breaker-deploy-failures.mjs
@@ -194,7 +194,7 @@ jobs:
       # its own path, from the ref that actually triggered this run.
       - name: Checkout issue-filing module
         if: steps.analyze.outputs.blocked == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: |
             scripts/lib/file-issue-cli.mjs

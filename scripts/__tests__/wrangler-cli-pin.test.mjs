@@ -54,7 +54,7 @@ describe.each(WORKFLOW_FILES)("%s wrangler CLI pin", (file) => {
     expect(bareOrFloating.map(([full]) => full)).toEqual([]);
   });
 
-  it("sets up Node 22 before wrangler in every job that runs it", () => {
+  it("sets up Node from .nvmrc before wrangler in every job that runs it", () => {
     const jobs = Object.entries(loadWorkflow(file).jobs).filter(([, job]) =>
       INVOCATION.test(jobRunText(job))
     );
@@ -65,7 +65,7 @@ describe.each(WORKFLOW_FILES)("%s wrangler CLI pin", (file) => {
       const first = job.steps.findIndex((s) => INVOCATION.test(s.run ?? ""));
       expect(setup, `${jobId} has no setup-node step`).toBeGreaterThan(-1);
       expect(setup, `${jobId} sets Node up after wrangler`).toBeLessThan(first);
-      expect(String(job.steps[setup].with["node-version"]), jobId).toBe("22");
+      expect(job.steps[setup].with["node-version-file"], jobId).toBe(".nvmrc");
     }
   });
 });

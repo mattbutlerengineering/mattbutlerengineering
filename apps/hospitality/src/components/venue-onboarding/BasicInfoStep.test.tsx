@@ -1,5 +1,13 @@
 import { describe, it, expect } from "vitest";
-import { validateBasicInfo, isValidSlug } from "./BasicInfoStep.js";
+import { useState } from "react";
+import { render, screen, fireEvent } from "@testing-library/react";
+import {
+  BasicInfoStep,
+  validateBasicInfo,
+  isValidSlug,
+  type BasicInfoData,
+} from "./BasicInfoStep.js";
+import { appUrl } from "../../lib/host-brand.js";
 
 describe("isValidSlug", () => {
   it("accepts lowercase alphanumeric with hyphens", () => {
@@ -27,7 +35,7 @@ describe("validateBasicInfo", () => {
 
   it("requires slug", () => {
     const errors = validateBasicInfo({ name: "Venue", slug: "", venueGroupId: "" }, "idle");
-    expect(errors.slug).toBe("Slug is required");
+    expect(errors.slug).toBe("Enter a booking page address");
   });
 
   it("rejects slug with invalid characters", () => {
@@ -35,7 +43,7 @@ describe("validateBasicInfo", () => {
       { name: "Venue", slug: "Not Valid!", venueGroupId: "" },
       "idle"
     );
-    expect(errors.slug).toBe("Slug must be URL-safe (lowercase letters, numbers, hyphens)");
+    expect(errors.slug).toBe("Use only lowercase letters, numbers and hyphens in the address");
   });
 
   it("surfaces a taken-slug error from slugStatus", () => {
@@ -44,7 +52,7 @@ describe("validateBasicInfo", () => {
       "taken"
     );
     expect(errors.slug).toBe(
-      'A venue with this slug already exists. Try "taken-slug-2" instead, or change the slug.'
+      'That booking page address is taken. Try "taken-slug-2" or choose another.'
     );
   });
 
@@ -70,5 +78,34 @@ describe("validateBasicInfo", () => {
       "idle"
     );
     expect(errors).toEqual({});
+  });
+});
+
+describe("BasicInfoStep booking page preview (#13968)", () => {
+  function Form() {
+    const [data, setData] = useState<BasicInfoData>({ name: "", slug: "", venueGroupId: "" });
+    return <BasicInfoStep data={data} errors={{}} onChange={setData} />;
+  }
+
+  it("previews the public page address as the name is typed", () => {
+    render(<Form />);
+    expect(screen.queryByText(/\/v\//)).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Venue Name"), { target: { value: "Bistro Lisboa" } });
+
+    expect(screen.getByLabelText("Booking page address")).toHaveValue("bistro-lisboa");
+    expect(
+      screen.getByText(`Your booking page: ${appUrl("/v/bistro-lisboa")}`)
+    ).toBeInTheDocument();
+  });
+
+  it("shows no preview for an address that could not be a page", () => {
+    render(<Form />);
+
+    fireEvent.change(screen.getByLabelText("Booking page address"), {
+      target: { value: "Not Valid!" },
+    });
+
+    expect(screen.queryByText(/\/v\//)).toBeNull();
   });
 });

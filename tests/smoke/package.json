@@ -9,7 +9,7 @@
   },
   "devDependencies": {
     "@mbe/config": "workspace:*",
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "catalog:",
     "@types/node": "catalog:",
     "typescript": "catalog:"
   }

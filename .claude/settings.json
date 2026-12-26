@@ -4,7 +4,11 @@
       "source": { "source": "github", "repo": "mattbutlerengineering/skills" }
     }
   },
-  "enabledPlugins": { "idea-to-prod@skills": true },
+  "enabledPlugins": {
+    "idea-to-prod@skills": true,
+    "context7@claude-plugins-official": true,
+    "typescript-lsp@claude-plugins-official": true
+  },
   "env": { "VITEST_MAX_WORKERS": "6" },
   "bashOutputMaxChars": 8000,
   "permissions": {
