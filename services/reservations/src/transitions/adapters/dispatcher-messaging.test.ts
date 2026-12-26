@@ -223,6 +223,7 @@ describe("dispatcher messaging adapter (send halves moved verbatim)", () => {
     const { messaging, postVisitNotifier } = setup();
     await messaging.send({ kind: "post-visit-thank-you", reservation: res() });
     expect(postVisitNotifier.sendPostVisitEmail).toHaveBeenCalledWith({
+      communicationPreference: "email_only",
       reservationId: "res-1",
       guestId: "guest-1",
       guestEmail: "john@example.com",

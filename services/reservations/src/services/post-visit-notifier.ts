@@ -8,6 +8,7 @@ import {
 import type { ThankYouEmailInput } from "../notifications/index.js";
 import { toVenueLocalTime } from "../notifications/venue-time.js";
 import { canContact } from "./contact-policy.js";
+import { generateFeedbackToken } from "./guest-feedback.js";
 import { isProfileEmail } from "./guest-profile-email.js";
 import { getUnsubscribeTokenConfig } from "../config/unsubscribe-token.js";
 
@@ -211,6 +212,7 @@ export function createPostVisitNotifier(deps: PostVisitNotifierDeps): PostVisitN
           ...(originHost !== undefined ? { originHost } : {}),
           visitDate,
           feedbackUrl,
+          feedbackToken: generateFeedbackToken(reservationId),
           unsubscribeToken,
         });
       } catch {
