@@ -9,8 +9,9 @@
  *        CHAT_PROBE_URL (the full chat endpoint), CHAT_PROBE_RUN_URL.
  *
  * Writes <out-dir>/report.json and, when something failed, issue.json plus
- * issue-body.md for `scripts/lib/file-issue-cli.mjs`. Exit 0 = clean,
- * 1 = failing replies found, 2 = the probe itself could not run.
+ * issue-body.md for `scripts/lib/file-issue-cli.mjs`. Exit 0 = clean or
+ * skipped (no available table), 1 = failing replies found, 2 = the probe
+ * itself could not run.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,6 +20,7 @@ import {
   DEPLOY_PROMPTS,
   F36_COST_CEILING_USD,
   F36_PROMPTS,
+  NoAvailableTableError,
   buildIssue,
   createCostGuard,
   formatDiagnostics,
@@ -45,20 +47,64 @@ async function main() {
   const chatUrl = requireEnv("CHAT_PROBE_URL");
   const apiOrigin = new URL(chatUrl).origin;
 
-  const venueId = await resolveVenueId({
-    configuredVenueId: process.env.CHAT_PROBE_VENUE_ID || "",
-    listVenues: async () => {
-      const response = await fetch(`${apiOrigin}/api/v1/venues?limit=1`, {
-        headers: { authorization: `Bearer ${token}` },
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      });
-      if (!response.ok) {
-        throw new Error(`failed to list venues for the E2E user: HTTP ${response.status}`);
-      }
-      const body = await response.json();
-      return body.data ?? [];
-    },
-  });
+  const listVenues = async () => {
+    const response = await fetch(`${apiOrigin}/api/v1/venues?limit=25`, {
+      method: "GET",
+      headers: { authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      throw new Error(`failed to list venues for the E2E user: HTTP ${response.status}`);
+    }
+    const body = await response.json();
+    return body.data ?? [];
+  };
+  const listTables = async (candidateVenueId) => {
+    // Matches the agent's own get_table_status/update_table_status query so we
+    // never pick a venue whose only AVAILABLE table is on an archived plan.
+    const params = new URLSearchParams({
+      venueId: candidateVenueId,
+      activeOnly: "true",
+      limit: "100",
+    });
+    const response = await fetch(`${apiOrigin}/api/v1/tables?${params}`, {
+      method: "GET",
+      headers: { authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      throw new Error(
+        `failed to list tables for venue ${candidateVenueId}: HTTP ${response.status}`
+      );
+    }
+    const body = await response.json();
+    return body.data ?? [];
+  };
+
+  let venueId;
+  try {
+    venueId = await resolveVenueId({
+      configuredVenueId: process.env.CHAT_PROBE_VENUE_ID || "",
+      listVenues,
+      listTables,
+    });
+  } catch (err) {
+    if (err instanceof NoAvailableTableError) {
+      const skippedReport = {
+        status: "skipped",
+        reason: "no-available-table",
+        message: err.message,
+        venuesChecked: err.venuesChecked,
+        results: [],
+        skipped: 0,
+        spentUsd: 0,
+      };
+      writeFileSync(join(outDir, "report.json"), JSON.stringify(skippedReport, null, 2));
+      process.stdout.write(`::notice::chat probe skipped: ${err.message}\n`);
+      return;
+    }
+    throw err;
+  }
   const context = {
     venueId,
     timeZone: process.env.CHAT_PROBE_TIME_ZONE || "America/Los_Angeles",

@@ -322,23 +322,42 @@ export function formatDiagnostics({ id, diagnostics }) {
   return `diagnostics ${id}: venue=${venueId} status=${status} events=${list(eventTypes)} tools=${list(toolNames)}`;
 }
 
+export class NoAvailableTableError extends Error {
+  /** @param {number} venuesChecked */
+  constructor(venuesChecked) {
+    super(`no available table across ${venuesChecked} visible venue(s): nothing to probe`);
+    this.name = "NoAvailableTableError";
+    this.code = "NO_AVAILABLE_TABLE";
+    this.venuesChecked = venuesChecked;
+  }
+}
+
 /**
  * The venue id to probe: the configured one when set, otherwise the E2E
- * user's first visible venue (#9470). Keeps the probe runnable without a
- * standing `CHAT_PROBE_VENUE_ID` secret — the daily run was skipping
- * entirely because that secret was never set.
+ * user's first visible venue that has an `AVAILABLE` table (#9470, #13915).
+ * Keeps the probe runnable without a standing `CHAT_PROBE_VENUE_ID` secret
+ * while avoiding venues that cannot satisfy the table-status confirm prompt.
  *
- * @param {{ configuredVenueId: string, listVenues: () => Promise<Array<{ id: string }>> }} options
+ * @param {{
+ *   configuredVenueId: string,
+ *   listVenues: () => Promise<Array<{ id: string }>>,
+ *   listTables: (venueId: string) => Promise<Array<{ status?: string }>>,
+ * }} options
  * @returns {Promise<string>}
  */
-export async function resolveVenueId({ configuredVenueId, listVenues }) {
+export async function resolveVenueId({ configuredVenueId, listVenues, listTables }) {
   if (configuredVenueId) return configuredVenueId;
-  const venues = await listVenues();
-  const first = venues[0];
-  if (!first?.id) {
+  const venues = (await listVenues()).filter((venue) => Boolean(venue?.id));
+  if (venues.length === 0) {
     throw new Error("no venue visible to the E2E user: nothing to probe");
   }
-  return first.id;
+  for (const venue of venues) {
+    const tables = await listTables(venue.id);
+    if (tables.some((table) => table?.status === "AVAILABLE")) {
+      return venue.id;
+    }
+  }
+  throw new NoAvailableTableError(venues.length);
 }
 
 /**
