@@ -2229,6 +2229,7 @@
     "floorPlanSummary_many": "{{count}} mesas en el salón",
     "floorPlanSummary_other": "{{count}} mesas en el salón",
     "venue": {
+      "beforeYouGo": "Antes de ir",
       "hours": "Horario",
       "todayHours": "Hoy · {{hours}}",
       "showAllHours": "Ver horario",
