@@ -63,7 +63,10 @@ const depositService = {
   apply: vi.fn(),
   refund: vi.fn(),
   forfeit: vi.fn(),
+  findGuestStripeCustomer: vi.fn(),
+  linkGuestStripeCustomer: vi.fn(),
 };
+const guestService = { getById: vi.fn() };
 const injectedDeposits = depositService as unknown as DepositService;
 
 const TEST_URL = "/public/v1/venues/test-venue/deposits/payment-intent";
@@ -148,7 +151,13 @@ let nextTest: () => void;
 
 beforeAll(async () => {
   app = await buildApp({
-    services: { depositService: injectedDeposits, venueService, reservationService, tableService },
+    services: {
+      depositService: injectedDeposits,
+      venueService,
+      reservationService,
+      tableService,
+      guestService: guestService as unknown as DomainServices["guestService"],
+    },
     logger: false,
     payments: delegatingPayments(() => payments),
   });
@@ -162,6 +171,66 @@ beforeEach(() => {
 
 afterAll(async () => {
   await app.close();
+});
+
+describe("the guest profile's saved customer is used only for its own email", () => {
+  const profile = { id: "guest-1", venueId: "venue-1", email: "jane@example.com" };
+  const linked = () => ({
+    ...mockReservation,
+    guestId: "guest-1",
+    startTime: new Date(Date.now() + 30 * 24 * 60 * 60_000).toISOString(),
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    payments = createInMemoryPayments();
+    vi.mocked(venueService.getPolicyBySlug).mockResolvedValue(mockVenuePolicy);
+    vi.mocked(reservationService.getById).mockResolvedValue(linked());
+    vi.mocked(reservationService.getOriginSessionId).mockResolvedValue(SESSION_ID);
+    depositService.getByReservationId.mockResolvedValue(null);
+    depositService.create.mockResolvedValue(mockDeposit);
+    depositService.findGuestStripeCustomer.mockResolvedValue({
+      guestId: "guest-1",
+      stripeCustomerId: "cus_saved",
+    });
+    depositService.linkGuestStripeCustomer.mockResolvedValue(undefined);
+    guestService.getById.mockResolvedValue(profile);
+  });
+
+  const pay = () =>
+    app.inject({
+      method: "POST",
+      url: TEST_URL,
+      headers,
+      payload: { reservationId: "res-1", guestEmail: "jane@example.com" },
+    });
+  const setupCustomer = () =>
+    (opCalls("createSetupIntent")[0]?.args[0] as { customerId?: string } | undefined)?.customerId;
+
+  it("reuses it when the booking email matches, whatever the case", async () => {
+    guestService.getById.mockResolvedValue({ ...profile, email: "Jane@Example.com" });
+
+    const response = await pay();
+
+    expect(response.statusCode).toBe(201);
+    expect(setupCustomer()).toBe("cus_saved");
+  });
+
+  it.each([
+    ["another email", { ...profile, email: "other@example.com" }],
+    ["no email", { ...profile, email: null }],
+    ["another venue", { ...profile, venueId: "venue-2" }],
+    ["no record", null],
+  ])("neither reuses nor links it when the profile has %s", async (_label, record) => {
+    guestService.getById.mockResolvedValue(record);
+
+    const response = await pay();
+
+    expect(response.statusCode).toBe(201);
+    expect(depositService.findGuestStripeCustomer).not.toHaveBeenCalled();
+    expect(depositService.linkGuestStripeCustomer).not.toHaveBeenCalled();
+    expect(setupCustomer()).not.toBe("cus_saved");
+  });
 });
 
 describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
