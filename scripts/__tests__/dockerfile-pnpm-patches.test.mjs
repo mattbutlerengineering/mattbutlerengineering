@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readWorkspaceConfig } from "./helpers/workspace-config.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
@@ -30,8 +31,7 @@ const ROOT = resolve(__dirname, "../..");
  * Keyed on the real files, so adding a second patch, or a new service whose
  * Dockerfile forgets the COPY, fails here instead of in production.
  */
-const PKG = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8"));
-const PATCHED = PKG.pnpm?.patchedDependencies ?? {};
+const PATCHED = readWorkspaceConfig().patchedDependencies ?? {};
 
 /** Recursively collect Dockerfiles, skipping dependency and artifact dirs. */
 function findDockerfiles(dir, found = []) {

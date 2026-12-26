@@ -14,9 +14,22 @@ pnpm dev:local        # spins up Postgres in Docker, runs schema sync, starts de
 You'll need:
 
 - **Node 26+** (see `.nvmrc`; `nvm install` / `nvm use` will select it)
-- **pnpm 9** (`npm install -g pnpm@9.15.4` — Node 26 does not bundle Corepack)
+- **pnpm 12** (`npm install -g pnpm@12.31.0` — Node 26 does not bundle Corepack)
 - **Docker** (for the local Postgres in `pnpm dev:local`)
 - **`gh` CLI** (for any of the issue-management or PR scripts)
+
+### Moving from pnpm 9 to pnpm 12
+
+1. `nvm use`, then `npm install -g pnpm@12.31.0`. A standalone or Homebrew pnpm earlier on `PATH` shadows this one; check with `which pnpm`.
+2. `pnpm --version` should print `12.31.0`.
+3. In each checkout and worktree: `rm -rf node_modules`, then `pnpm install --frozen-lockfile` (or `pnpm bootstrap:worktree`). The store moved to a new format, so the first install downloads again; `pnpm store prune` under the old version frees the old one.
+
+What behaves differently:
+
+- Settings live in `pnpm-workspace.yaml`. `.npmrc` is read for registry and auth only, and the `pnpm` field of `package.json` is ignored.
+- A new dependency with a build script fails the install until it is listed under `allowBuilds`.
+- A version published less than 24 hours ago is not installed. For an urgent security fix, add it to `minimumReleaseAgeExclude`.
+- pnpm does not switch to the pinned version for you (`pmOnFail: ignore`), so update it by hand when `packageManager` changes.
 
 ## Where to start contributing
 

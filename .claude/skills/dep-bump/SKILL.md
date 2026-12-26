@@ -45,7 +45,7 @@ For each vulnerability, construct the scoped override per gotchas:
 
 ### 3. Apply overrides
 
-Edit the `pnpm.overrides` block in the root `package.json`. Add new entries; update existing entries if the patched version is higher.
+Edit the `overrides` block in `pnpm-workspace.yaml` (pnpm 12 ignores `package.json#pnpm`). Add new entries; update existing entries if the patched version is higher.
 
 ### 4. Install and verify
 
@@ -76,7 +76,7 @@ pnpm regen
 
 ### 7. Commit and PR
 
-Stage `package.json`, `pnpm-lock.yaml`, any updated baselines, and regenerated artifacts. Commit with:
+Stage `pnpm-workspace.yaml`, `pnpm-lock.yaml`, any updated baselines, and regenerated artifacts. Commit with:
 
 ```
 fix(deps): patch <list of CVEs>
