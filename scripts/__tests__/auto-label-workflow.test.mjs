@@ -100,15 +100,17 @@ describe("auto-label.yml negated-closing-refs job (#9773)", () => {
 describe("auto-label.yml audit rule respects claimed issues (#9895)", () => {
   const script = /node - <<'NODE'\n([\s\S]*?)\n\s*NODE\n/.exec(WORKFLOW)?.[1] ?? "";
 
-  function computeLabels(title, existing, body = "") {
+  function computeLabels(title, existing, body = "", association = "OWNER") {
     const dir = mkdtempSync(join(tmpdir(), "auto-label-"));
     const out = join(dir, "out");
     writeFileSync(out, "");
     // The step fetches the issue to a file and the script reads the body from
     // there, so the harness hands it a file too rather than an env var.
     const issueJson = join(dir, "issue.json");
-    writeFileSync(issueJson, JSON.stringify({ body }));
+    writeFileSync(issueJson, JSON.stringify({ body, author_association: association }));
     execFileSync(process.execPath, ["-"], {
+      // The script imports the trust rule relative to the checkout.
+      cwd: ROOT,
       input: script,
       env: {
         ...process.env,
@@ -132,6 +134,12 @@ describe("auto-label.yml audit rule respects claimed issues (#9895)", () => {
 
   it("still marks an unclaimed audit issue ready", () => {
     expect(computeLabels("[Audit] UX: slow page", [])).toContain("ready");
+  });
+
+  it("does not queue an outsider's `[Audit]` issue (#14076)", () => {
+    const labels = computeLabels("[Audit] UX: slow page", [], "", "NONE");
+    expect(labels).toContain("audit");
+    expect(labels).not.toContain("ready");
   });
 
   it.each([

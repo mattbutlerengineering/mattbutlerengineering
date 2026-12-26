@@ -192,11 +192,16 @@ function gather() {
 
 function apply(numbers) {
   for (const n of numbers) {
-    execFileSync(
-      "node",
-      ["tools/cli/dist/index.js", "issue", "transition", String(n), "--to", "ready"],
-      { stdio: "inherit" }
-    );
+    try {
+      execFileSync(
+        "node",
+        ["tools/cli/dist/index.js", "issue", "transition", String(n), "--to", "ready"],
+        { stdio: "inherit" }
+      );
+    } catch {
+      // The CLI printed why (e.g. a held outside author, #14076); keep going.
+      process.exitCode = 1;
+    }
   }
 }
 

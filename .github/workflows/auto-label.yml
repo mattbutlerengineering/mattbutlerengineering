@@ -25,6 +25,7 @@ jobs:
   label:
     if: github.event_name == 'issues'
     permissions:
+      contents: read
       issues: write
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -49,13 +50,17 @@ jobs:
       # The labels the issue carries now, so the audit rule can skip a claimed one (#9895).
       ISSUE_LABELS: ${{ toJSON(github.event.issue.labels.*.name) }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      # This job has no `actions/checkout`, so there is no `.git` for `gh` to
-      # read the target repository from. Without this, every `gh` call below
-      # dies with "failed to run git: fatal: not a git repository" — which is
+      # Without this, `gh` in a job with no checkout has no `.git` to read the
+      # target repository from, and every `gh` call below dies with "failed to run git: fatal: not a git repository" — which is
       # exactly what happened on every run from 2026-04-25 (#628) until
       # 2026-09-21: 200+ green runs, zero labels ever applied.
       GH_REPO: ${{ github.repository }}
     steps:
+      # Base-repo checkout, for the author-trust rule (#14076).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Compute labels
         id: compute
         run: |
@@ -64,7 +69,8 @@ jobs:
           const fs = require('node:fs');
           const title = process.env.ISSUE_TITLE || '';
           // Read from the fetched file, never from env: see the ISSUE_JSON comment.
-          const body = JSON.parse(fs.readFileSync(process.env.ISSUE_JSON, 'utf8')).body || '';
+          const issue = JSON.parse(fs.readFileSync(process.env.ISSUE_JSON, 'utf8'));
+          const body = issue.body || '';
           const text = `${title}\n\n${body}`.toLowerCase();
           const labels = new Set();
 
@@ -109,12 +115,15 @@ jobs:
           const existing = new Set(JSON.parse(process.env.ISSUE_LABELS || '[]'));
           const held = ['in-progress', 'has-pr', 'blocked', 'tracking', 'ready-for-human', 'needs-human', 'needs-evidence'];
           const isAudit = labels.has('audit') || labels.has('acmm') || labels.has('ci-fix');
-          if (isAudit && !held.some((l) => existing.has(l))) {
-            labels.add('ready');
-          }
+          // Anyone can type `[Audit]`, so the title alone never queues (#14076).
+          import('./scripts/issue-author-trust.mjs').then(({ isTrustedAuthor }) => {
+            if (isAudit && isTrustedAuthor(issue) && !held.some((l) => existing.has(l))) {
+              labels.add('ready');
+            }
 
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, `labels=${[...labels].join(',')}\n`);
-          console.log(`Computed labels: ${[...labels].join(', ') || '(none)'}`);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `labels=${[...labels].join(',')}\n`);
+            console.log(`Computed labels: ${[...labels].join(', ') || '(none)'}`);
+          });
           NODE
 
       - name: Apply labels (additive only — never removes existing)

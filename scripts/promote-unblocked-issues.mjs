@@ -49,6 +49,8 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
+import { checkIssue } from "./issue-author-trust.mjs";
+
 /**
  * Labels that mean "this issue is already in, or past, the ready queue" —
  * promoting it again would be a no-op at best and a label race at worst.
@@ -161,6 +163,7 @@ export function findPromotable({ issues, closedNumbers }) {
  *   listOpenIssues: () => Promise<object[]>,
  *   getIssueState: (number: number) => Promise<string | null>,
  *   labelReady: (number: number) => Promise<void>,
+ *   isCleared?: (issue: object) => Promise<boolean>, author gate (#14076); holds all by default
  *   unlabelBlocked?: (number: number) => Promise<void>,
  *   dryRun?: boolean,
  *   log?: (msg: string) => void,
@@ -171,6 +174,7 @@ export async function runPromote({
   listOpenIssues,
   getIssueState,
   labelReady,
+  isCleared = async () => false,
   unlabelBlocked = async () => {},
   dryRun = false,
   log = () => {},
@@ -192,6 +196,10 @@ export async function runPromote({
   const promoted = [];
 
   for (const issue of promotable) {
+    if (!(await isCleared(issue))) {
+      log(`held #${issue.number}: outside author not approved by the owner`);
+      continue;
+    }
     const wasBlocked = hasLabel(issue, "blocked");
     if (dryRun) {
       log(
@@ -268,6 +276,7 @@ async function run() {
         return null;
       }
     },
+    isCleared: async (issue) => checkIssue(issue.number).cleared,
     labelReady: async (number) => {
       execFileSync(
         "gh",

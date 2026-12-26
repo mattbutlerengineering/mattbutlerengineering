@@ -1,6 +1,7 @@
 name: Agent Task
 description: Task for automated agent pickup (created by site-audit, decompose, ci-monitor)
-labels: ["ready"]
+# No `labels:` here: a template label is applied for any author, so it would let
+# an outsider queue agent work (#14076).
 body:
   - type: textarea
     id: goal

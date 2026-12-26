@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { Command } from "commander";
 import {
   createGhClient,
@@ -30,6 +32,39 @@ export const VALID_TRANSITION_STATES = Object.keys(TRANSITIONS) as TransitionSta
 
 export function isValidTransitionState(value: string): value is TransitionState {
   return (VALID_TRANSITION_STATES as string[]).includes(value);
+}
+
+/** The states that hand an issue to an agent. */
+const WORK_STATES: readonly TransitionState[] = ["ready", "in-progress"];
+
+const TRUST_SCRIPT = fileURLToPath(
+  new URL("../../../../scripts/issue-author-trust.mjs", import.meta.url)
+);
+
+type ExecScript = (file: string, args: string[], options: { encoding: "utf8" }) => unknown;
+
+/**
+ * Throws unless scripts/issue-author-trust.mjs clears the issue (#14076).
+ * Any failure to run it counts as a refusal.
+ */
+export function assertAuthorCleared(issueNumber: number, exec: ExecScript = execFileSync): void {
+  try {
+    exec(process.execPath, [TRUST_SCRIPT, "check", String(issueNumber)], { encoding: "utf8" });
+  } catch (err) {
+    const { stdout, message } = err as { stdout?: string; message: string };
+    throw new Error(stdout?.trim() || message, { cause: err });
+  }
+}
+
+/** {@link transitionIssue}, refusing to queue or claim an issue the gate holds. */
+export function transitionIfCleared(
+  issueNumber: number,
+  toState: TransitionState,
+  client: GhClient,
+  assertCleared: (issueNumber: number) => void = assertAuthorCleared
+): void {
+  if (WORK_STATES.includes(toState)) assertCleared(issueNumber);
+  transitionIssue(issueNumber, toState, client);
 }
 
 /** Applies the label-machine transition for `toState` on `issueNumber`. */
@@ -68,7 +103,7 @@ issueCommand
     }
 
     try {
-      transitionIssue(issueNumber, options.to, createGhClient());
+      transitionIfCleared(issueNumber, options.to, createGhClient());
       console.log(`issue transition: #${issueNumber} → ${options.to}`);
     } catch (err) {
       console.error(

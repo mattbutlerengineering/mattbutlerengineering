@@ -88,8 +88,13 @@ export async function runStaleInProgress({
     log(`  #${issue.number} ${d.action} (${d.reason})`);
     if (dryRun) continue;
     if (d.action === "ready") {
-      await toReady(issue.number);
-      result.ready++;
+      try {
+        await toReady(issue.number);
+        result.ready++;
+      } catch (error) {
+        // A held outside-author issue (#14076) must not stop the sweep.
+        log(`  #${issue.number} not requeued: ${error.message}`);
+      }
     } else if (d.action === "has-pr") {
       await toHasPr(issue.number);
       result.hasPr++;

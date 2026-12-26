@@ -4,9 +4,12 @@ import type { ExecRunner } from "@mbe/gh-client";
 import {
   issueCommand,
   transitionIssue,
+  transitionIfCleared,
+  assertAuthorCleared,
   isValidTransitionState,
   VALID_TRANSITION_STATES,
 } from "../commands/issue.js";
+import { existsSync } from "node:fs";
 
 // ── Test helpers ─────────────────────────────────────────────────────────
 
@@ -152,6 +155,58 @@ describe("isValidTransitionState", () => {
     expect(isValidTransitionState("bogus")).toBe(false);
     expect(isValidTransitionState("")).toBe(false);
     expect(isValidTransitionState("READY")).toBe(false);
+  });
+});
+
+// ── Author gate (#14076) ────────────────────────────────────────────────
+
+describe("transitionIfCleared", () => {
+  it.each(["ready", "in-progress"] as const)("does not move a held issue to %s", (state) => {
+    const { runner, calls } = makeRunner();
+    const client = createGhClient({ probe: () => true, runner });
+    const refuse = () => {
+      throw new Error("#9 held");
+    };
+
+    expect(() => transitionIfCleared(9, state, client, refuse)).toThrow("held");
+    expect(calls).toEqual([]);
+  });
+
+  it.each(["has-pr", "agent-failed", "agent-skip"] as const)(
+    "does not consult the gate for %s, which starts no work",
+    (state) => {
+      const { runner, calls } = makeRunner();
+      const client = createGhClient({ probe: () => true, runner });
+      const gate = vi.fn();
+
+      transitionIfCleared(9, state, client, gate);
+
+      expect(gate).not.toHaveBeenCalled();
+      expect(calls).toHaveLength(1);
+    }
+  );
+});
+
+describe("assertAuthorCleared", () => {
+  it("runs the repo's trust script for the issue", () => {
+    const exec = vi.fn();
+
+    assertAuthorCleared(9, exec);
+
+    expect(exec).toHaveBeenCalledWith(
+      process.execPath,
+      [expect.stringMatching(/scripts\/issue-author-trust\.mjs$/), "check", "9"],
+      expect.anything()
+    );
+    expect(existsSync(exec.mock.calls[0]![1][0])).toBe(true);
+  });
+
+  it("fails closed, naming the reason, when the script exits non-zero", () => {
+    const exec = () => {
+      throw Object.assign(new Error("exit 1"), { stdout: "#9 held: author is NONE\n" });
+    };
+
+    expect(() => assertAuthorCleared(9, exec)).toThrow("held: author is NONE");
   });
 });
 
