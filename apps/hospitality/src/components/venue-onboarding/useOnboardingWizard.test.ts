@@ -250,11 +250,17 @@ describe("useOnboardingWizard", () => {
 
     it("slug-taken: resolved check marks slugStatus taken and sets a slug error", async () => {
       const { result } = renderHook(() => useOnboardingWizard());
+      act(() =>
+        result.current.actions.setStepData("basicInfo", {
+          ...result.current.data.basicInfo,
+          slug: "bistro",
+        })
+      );
       await act(async () => {
         await result.current.actions.checkSlugAvailability(Promise.resolve(mockVenue));
       });
       expect(result.current.slugStatus).toBe("taken");
-      expect(result.current.errors.basicInfo.slug).toBe("A venue with this slug already exists");
+      expect(result.current.errors.basicInfo.slug).toMatch(/^That booking page address is taken\./);
     });
 
     it("ignores an out-of-order earlier slug check that resolves after a newer check", async () => {

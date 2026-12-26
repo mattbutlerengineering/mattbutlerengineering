@@ -271,6 +271,12 @@ async function runVenueStage(
           : localeRuntime.i18n.t("onboarding.stagePanel.venueNotPermitted")
       );
     }
+    if (
+      err instanceof ApiClientError &&
+      err.problemDetails.type === "urn:mbe:problem:venue-slug-taken"
+    ) {
+      throw new Error(localeRuntime.i18n.t("onboarding.stagePanel.venueSlugTaken"), { cause: err });
+    }
     throw withFallback(err, localeRuntime.i18n.t("onboarding.stagePanel.venueFailed"));
   }
   const next: LaunchProgress = { ...progress, venueId: venue.id, inFlightStage: null };

@@ -772,7 +772,12 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
           return reply
             .code(400)
             .send(
-              createProblemDetails(400, "Bad Request", "A venue with this slug already exists")
+              createProblemDetails(
+                400,
+                "Bad Request",
+                "A venue with this slug already exists",
+                "urn:mbe:problem:venue-slug-taken"
+              )
             );
         }
         throw error;
