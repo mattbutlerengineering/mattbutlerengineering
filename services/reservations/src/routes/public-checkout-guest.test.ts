@@ -269,6 +269,17 @@ describe("confirm with a checkout guest token", () => {
     expect(confirmHold).not.toHaveBeenCalled();
   });
 
+  // The record's own stored phone is not what this request typed, so a format check on it here
+  // would wrongly 400 a booking the guest did nothing to cause (it was never validated on write).
+  it("books the record's stored phone even if it would fail a format check", async () => {
+    vi.mocked(guestService.getById).mockResolvedValue({ ...guest, phone: "123" } as never);
+
+    const response = await confirm({}, token());
+
+    expect(response.statusCode).toBe(201);
+    expect(confirmedDetails()).toMatchObject({ guestPhone: "123" });
+  });
+
   it("books as before without a token", async () => {
     const response = await confirm({ guestName: "Walk Up" });
 

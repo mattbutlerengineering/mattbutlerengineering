@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("./venue.js", () => ({ venueService: { getById: vi.fn() } }));
 
 import { venueService } from "./venue.js";
-import { missingRequiredContact } from "./booking-contact.js";
+import { invalidGuestPhoneReason, missingRequiredContact } from "./booking-contact.js";
 
 function venueWith(settings: Record<string, unknown> | null): void {
   vi.mocked(venueService.getById).mockResolvedValueOnce({ settings } as never);
@@ -51,5 +51,23 @@ describe("missingRequiredContact", () => {
         guestPhone: "5551234567",
       })
     ).toBeNull();
+  });
+});
+
+describe("invalidGuestPhoneReason", () => {
+  it.each([undefined, "", "   "])("accepts a %j phone as not given", (phone) => {
+    expect(invalidGuestPhoneReason(phone)).toBeNull();
+  });
+
+  it("accepts a real-looking phone number", () => {
+    expect(invalidGuestPhoneReason("555-123-4567")).toBeNull();
+  });
+
+  it("rejects a phone with fewer than 7 digits", () => {
+    expect(invalidGuestPhoneReason("123")).toBe("Enter a valid phone number.");
+  });
+
+  it("ignores surrounding whitespace", () => {
+    expect(invalidGuestPhoneReason("  5551234567  ")).toBeNull();
   });
 });
