@@ -512,3 +512,29 @@ describe("formatConfirmSummary exhaustiveness", () => {
     }
   });
 });
+
+describe("formatConfirmSummary create_reservation guestName branch", () => {
+  it.each([
+    ["en-US", "Reservation created for Ada."],
+    ["es-MX", "Reservación creada para Ada."],
+    ["fr-CA", "Réservation créée pour Ada."],
+  ] as const)("names the guest in %s", (locale, expected) => {
+    const text = formatConfirmSummary({
+      toolName: "create_reservation",
+      toolInput: { guestName: "Ada" },
+      result: { outcome: "saved" },
+      locale,
+    });
+    expect(text).toBe(expected);
+  });
+
+  it("falls back to the generic saved message when toolInput has no guestName", () => {
+    const text = formatConfirmSummary({
+      toolName: "create_reservation",
+      toolInput: {},
+      result: { outcome: "saved" },
+      locale: "en-US",
+    });
+    expect(text).toBe("Reservation created.");
+  });
+});
