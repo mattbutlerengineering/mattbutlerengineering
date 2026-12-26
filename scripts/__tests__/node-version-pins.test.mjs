@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { load } from "js-yaml";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
@@ -10,6 +11,34 @@ const MAJOR = Number(NVMRC);
 
 function read(rel) {
   return readFileSync(resolve(ROOT, rel), "utf8");
+}
+
+/** Every workflow and composite-action YAML file, as repo-relative paths. */
+function githubYamlFiles() {
+  return [".github/workflows", ".github/actions"].flatMap((dir) =>
+    readdirSync(resolve(ROOT, dir), { recursive: true })
+      .filter((f) => /\.ya?ml$/.test(f))
+      .map((f) => `${dir}/${f}`)
+  );
+}
+
+/**
+ * Literal `node-version` values anywhere in a parsed YAML document (step inputs,
+ * matrices, action input defaults) whose major differs from .nvmrc.
+ * Expressions and the empty string are not literals.
+ */
+function offMajorPins(node) {
+  if (node === null || typeof node !== "object") return [];
+  return Object.entries(node).flatMap(([key, value]) => {
+    if (key !== "node-version") return offMajorPins(value);
+    // An action input is declared as a mapping; its literal is `default`.
+    const declared = value?.constructor === Object ? value.default : value;
+    return [declared ?? []]
+      .flat()
+      .map(String)
+      .filter((v) => v !== "" && !v.includes("${{"))
+      .filter((v) => Number(v.split(".")[0]) !== MAJOR);
+  });
 }
 
 describe("Node version pins track .nvmrc (#13984)", () => {
@@ -43,19 +72,41 @@ describe("Node version pins track .nvmrc (#13984)", () => {
     }
   });
 
-  it("GitHub workflows do not pin Node 20 or 22", () => {
-    const dir = resolve(ROOT, ".github/workflows");
-    const files = readdirSync(dir).filter((f) => f.endsWith(".yml") || f.endsWith(".yaml"));
-    const offenders = [];
-    for (const file of files) {
-      const content = read(`.github/workflows/${file}`);
-      // Hard-coded numeric node-version pins to 20 or 22 (not node-version-file, not matrix expressions).
-      const matches = content.match(/^\s*node-version:\s*["']?(20|22)["']?\s*$/gm);
-      if (matches) offenders.push({ file, matches: matches.map((m) => m.trim()) });
-      // Matrix literal [20] / [22]
-      const matrix = content.match(/node-version:\s*\[\s*(20|22)\s*\]/g);
-      if (matrix) offenders.push({ file, matches: matrix });
-    }
+  it("finds literal node-version pins with another major", () => {
+    const doc = load(`
+      inputs:
+        node-version: { default: "20" }
+      matrix:
+        node-version: [24, ${MAJOR}]
+      steps:
+        - with: { node-version: "22.12" }
+        - with: { node-version: "lts/*" }
+        - with: { node-version: "${MAJOR}.1" }
+        - with: { node-version: "\${{ matrix.node-version }}" }
+    `);
+    expect(offMajorPins(doc)).toEqual(["20", "24", "22.12", "lts/*"]);
+  });
+
+  it("workflows and composite actions pin no other Node major", () => {
+    const files = githubYamlFiles();
+    expect(files).toContain(".github/actions/setup-workspace/action.yml");
+    const offenders = files.flatMap((file) =>
+      offMajorPins(load(read(file))).map((pin) => `${file}: ${pin}`)
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it("jobs check out the repo before any step reads node-version-file", () => {
+    const offenders = githubYamlFiles()
+      .filter((file) => file.startsWith(".github/workflows/"))
+      .flatMap((file) =>
+        Object.entries(load(read(file)).jobs ?? {}).flatMap(([job, { steps = [] }]) => {
+          const checkout = steps.findIndex((s) => s.uses?.startsWith("actions/checkout@"));
+          return steps
+            .filter((s, i) => s.with?.["node-version-file"] && (checkout < 0 || checkout > i))
+            .map(() => `${file}: ${job}`);
+        })
+      );
     expect(offenders).toEqual([]);
   });
 
