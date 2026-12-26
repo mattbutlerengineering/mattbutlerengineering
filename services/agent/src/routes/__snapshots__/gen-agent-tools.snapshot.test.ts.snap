@@ -169,7 +169,7 @@ exports[`gen-agent tool definitions (#12070) > serializes every tool's name, des
     ],
   },
   {
-    "description": "Ask one clarifying question with 2 to 6 options when a required detail is missing or ambiguous (e.g. missing party size, missing service/time when booking, or a bare day like "the 3rd" with no month). Call this first before any lookup, availability check, or offer_form; never guess defaults.",
+    "description": "Ask one clarifying question with 2 to 6 options when a required detail is missing or ambiguous (e.g. missing party size, missing service/time when booking, or a bare day like "the 3rd" with no month). Call this first before any lookup, availability check, or new-booking form; never guess defaults.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false,
@@ -1219,7 +1219,7 @@ recovery: Draft and record a Recovery Desk reply to a guest complaint, with an o
     ],
   },
   {
-    "description": "Offer a button opening a prefilled staff form (newReservation, walkIn, editReservation, guest). Pass recordId when editing a booking or guest. Staff review and save there. Do not call offer_form when party size, date, or time is missing or ambiguous: call ask_choice first instead of guessing.",
+    "description": "Offer a button opening a prefilled staff form (newReservation, walkIn, editReservation, guest). Pass recordId when editing a booking or guest. Staff review and save there. For newReservation, call ask_choice first if party size, date, or time is missing or ambiguous. walkIn needs no date or time; guest needs none of the three.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false,

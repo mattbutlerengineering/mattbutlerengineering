@@ -329,7 +329,7 @@ export function createConversationTools(options?: ConversationToolsOptions): Too
     }),
     ask_choice: tool({
       description:
-        'Ask one clarifying question with 2 to 6 options when a required detail is missing or ambiguous (e.g. missing party size, missing service/time when booking, or a bare day like "the 3rd" with no month). Call this first before any lookup, availability check, or offer_form; never guess defaults.',
+        'Ask one clarifying question with 2 to 6 options when a required detail is missing or ambiguous (e.g. missing party size, missing service/time when booking, or a bare day like "the 3rd" with no month). Call this first before any lookup, availability check, or new-booking form; never guess defaults.',
       inputSchema: z.object({
         prompt: z.string(),
         options: z.array(z.object({ id: z.string(), label: z.string() })),
@@ -392,7 +392,7 @@ export function createConversationTools(options?: ConversationToolsOptions): Too
     }),
     offer_form: tool({
       description:
-        "Offer a button opening a prefilled staff form (newReservation, walkIn, editReservation, guest). Pass recordId when editing a booking or guest. Staff review and save there. Do not call offer_form when party size, date, or time is missing or ambiguous: call ask_choice first instead of guessing.",
+        "Offer a button opening a prefilled staff form (newReservation, walkIn, editReservation, guest). Pass recordId when editing a booking or guest. Staff review and save there. For newReservation, call ask_choice first if party size, date, or time is missing or ambiguous. walkIn needs no date or time; guest needs none of the three.",
       inputSchema: z.object({
         formId: z.string(),
         patch: z.record(z.string(), z.string()),
