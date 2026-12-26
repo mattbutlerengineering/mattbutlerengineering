@@ -46,7 +46,7 @@
     {
       "name": "Shipped Features (lazy chunk)",
       "path": "dist/assets/shipped-features-*.js",
-      "limit": "68 kB"
+      "limit": "30 kB"
     }
   ],
   "dependencies": {
@@ -82,7 +82,9 @@
   },
   "depcheck": {
     "ignores": [
-      "@gen/hooks"
+      "@gen/hooks",
+      "virtual:shipped-story-loaders",
+      "virtual:shipped-summary"
     ]
   },
   "license": "MIT"
