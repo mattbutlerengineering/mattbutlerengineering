@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
-import { readFileSync, readdirSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -273,5 +275,25 @@ describe("repository wiring (#14076)", () => {
     ]) {
       expect(read(path), path).toContain("issue-author-trust.mjs check");
     }
+  });
+});
+
+describe("issue-author-trust entry point", () => {
+  it("still checks, and holds, when run through a symlink", () => {
+    const dir = mkdtempSync(join(tmpdir(), "author-trust-"));
+    const link = join(dir, "check.mjs");
+    symlinkSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), "../issue-author-trust.mjs"),
+      link
+    );
+    // An empty PATH means no `gh`, so the lookup fails and the issue is held.
+    const run = spawnSync(process.execPath, [link, "check", "1"], {
+      encoding: "utf8",
+      env: { PATH: dir },
+    });
+    rmSync(dir, { recursive: true, force: true });
+
+    expect(run.stdout).toContain("#1 held");
+    expect(run.status).toBe(1);
   });
 });

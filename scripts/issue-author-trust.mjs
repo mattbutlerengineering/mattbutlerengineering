@@ -14,7 +14,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 export const TRUSTED_ASSOCIATIONS = ["OWNER", "MEMBER", "COLLABORATOR"];
@@ -143,7 +143,8 @@ function runGate(eventPath) {
   process.stdout.write(`#${number}: removed [${remove.join(", ")}], added [${add.join(", ")}]\n`);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// realpath: Node resolves symlinks in import.meta.url, and a miss here would exit 0 unchecked.
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const [command, arg] = process.argv.slice(2);
   if (command === "gate" && arg) runGate(arg);
   else if (command === "check" && /^[1-9]\d*$/.test(arg ?? "")) {
