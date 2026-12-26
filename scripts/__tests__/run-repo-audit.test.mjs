@@ -376,6 +376,7 @@ describe("REPO_AUDIT_CHECKS is the audit's source of truth", () => {
       "check-boundaries-coverage",
       "check-route-tools-test-coverage",
       "check-date-validation-coverage",
+      "check-duplicate-400-contract",
       "check-coverage-ratchet",
       "check-chat-eval-paths",
       "check-test-hygiene",
