@@ -162,13 +162,68 @@ describe("computeWaitlistEligibleTimes", () => {
     expect(result).toEqual([]);
   });
 
-  it("skips a past-midnight slot (minute >= 1440) as not addressable by same-day HH:mm (ADR-029)", () => {
+  it("skips a slot refused for a reason other than no_table/pacing without consulting the pipeline", () => {
     const result = computeWaitlistEligibleTimes({
       snapshot: fullByReservation(),
       venueSettings: makeVenueSettings(),
       serviceDate: SERVICE_DATE,
       partySize: 2,
-      offered: [noTableSlot({ minute: 1440 })],
+      offered: [noTableSlot({ reason: undefined })],
+      serviceNames: new Map([["svc-dinner", "Dinner"]]),
+      now: NOW,
+    });
+
+    expect(result).toEqual([]);
+  });
+
+  it("skips a past-midnight slot (minute >= 1440) even though its wrapped HH:mm is independently no_table too (ADR-029)", () => {
+    // A past-midnight service: open from service-day midnight through 25:00 (minute 1500),
+    // on a 30-minute grid. Minute 1470 (00:30 the next calendar day) is a real seating of
+    // this service day; its wrapped "00:30" would mis-resolve to the SAME-DAY 00:30
+    // instant instead. Both instants are booked out on the venue's only table, so both
+    // independently read `eligible: true, code: "no_table"` from
+    // evaluateTimeWaitlistEligibility. Without the minute >= 1440 guard this slot would
+    // still end up in the result (via the wrapped, wrong instant) -- the only thing
+    // keeping it out is the guard itself.
+    const pastMidnightConfig = baseConfig({
+      weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+        id: `wss-${weekday}`,
+        weeklyScheduleId: "sched-1",
+        venueServiceId: "svc-dinner",
+        weekday,
+        opensAt: 0,
+        lastSeatingAt: 1470,
+        closesAt: 1500,
+        seating: { version: 1, interval: 30 },
+        bookingTypes: ["online", "phone"],
+      })),
+    });
+    const snapshot = makeSnapshot({
+      config: pastMidnightConfig,
+      reservations: [
+        {
+          id: "res-wrapped-instant",
+          tableId: TABLE_4.id,
+          startTime: new Date("2026-06-15T00:30:00.000Z"),
+          endTime: new Date("2026-06-15T02:00:00.000Z"),
+          partySize: 2,
+        },
+        {
+          id: "res-real-past-midnight-instant",
+          tableId: TABLE_4.id,
+          startTime: new Date("2026-06-16T00:30:00.000Z"),
+          endTime: new Date("2026-06-16T02:00:00.000Z"),
+          partySize: 2,
+        },
+      ],
+    });
+
+    const result = computeWaitlistEligibleTimes({
+      snapshot,
+      venueSettings: makeVenueSettings(),
+      serviceDate: SERVICE_DATE,
+      partySize: 2,
+      offered: [noTableSlot({ minute: 1470, start: new Date("2026-06-16T00:30:00.000Z") })],
       serviceNames: new Map([["svc-dinner", "Dinner"]]),
       now: NOW,
     });
