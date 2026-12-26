@@ -33,6 +33,7 @@ source-sha256: <output of the hash command below>
 ```
 
 - All four `##` sections are required, in that order, with no other `##` headings.
+- Indent the continuation lines of a wrapped list item.
 - Supported Markdown: paragraphs, `-` lists, `**bold**`, `*italic*`, `` `code` ``, `http(s)` and
   same-site links, `#123` issue references. Headings below `##`, numbered lists, tables, code
   fences, images and diagrams are not rendered. Raw HTML is shown as text.
