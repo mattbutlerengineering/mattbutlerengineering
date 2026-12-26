@@ -17,7 +17,7 @@ vi.mock("./database.js", async () => {
   });
 });
 
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { availabilityService } from "./availability.js";
 import { prisma } from "./database.js";
 import type { PrismaClient } from "../generated/prisma/index.js";
@@ -107,7 +107,7 @@ describe("accepted event vs the availability engine (property)", () => {
     const window = eventWindow(eventDate);
 
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.uniqueArray(fc.nat(tableRows.length - 1), { minLength: 1, maxLength: tableRows.length }),
         fc.array(bookingArb, { maxLength: 6 }),
         fc.integer({ min: 1, max: 4 }),
