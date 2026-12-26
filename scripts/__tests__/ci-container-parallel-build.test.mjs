@@ -88,7 +88,7 @@ describe("build-service-images.sh", () => {
    * started. Serial builds never reach the barrier, so they exit 9 and the
    * script must report a failure.
    */
-  function stubDocker(dir, { count = 3, failService = "" } = {}) {
+  function stubDocker(dir, { count = 3, failService = "", ref = "refs/heads/main" } = {}) {
     const bin = join(dir, "bin");
     run("mkdir", ["-p", bin]);
     const stub = join(bin, "docker");
@@ -124,6 +124,10 @@ describe("build-service-images.sh", () => {
         BARRIER_COUNT: String(count),
         FAIL_SERVICE: failService,
         RUNNER_TEMP: join(dir, "runner-temp"),
+        // Explicit, never inherited: a real runner exports GITHUB_REF, so a
+        // test that let it through would assert one thing locally
+        // (`refs/heads/main` absent) and another in CI (`refs/pull/N/merge`).
+        GITHUB_REF: ref,
       },
     };
   }
@@ -168,9 +172,51 @@ describe("build-service-images.sh", () => {
       expect(calls).toContain(`-t mbe-${service}-smoke:ci`);
       expect(calls).toContain(`-f services/${service}/Dockerfile`);
       expect(calls).toContain(`--cache-from type=gha,scope=${service}`);
+    }
+  });
+
+  /**
+   * `--cache-to type=gha` on a `pull_request` run writes a cache NO OTHER ref
+   * can read: GitHub scopes an Actions cache to the ref that wrote it, and a
+   * PR writes `refs/pull/N/merge`. Measured cost of that write, from the
+   * `exporting to GitHub Actions Cache` phase of the three concurrent builds
+   * on four cache-miss PR runs: 40.2s, 50.1s, 142.5s and 148.6s for the
+   * slowest of the three (jobs 160483902113, 160455964918, 160471487871,
+   * 160482237727). It is also written from the repo's shared 10 GB cache
+   * budget, and job 160482237727 shows that budget's blobs already going
+   * missing under the imported manifest -- `#14 [builder 5/8] RUN pnpm
+   * install ... ERROR: blob sha256:fd446cf...: not found` -- which is what
+   * turns a cache hit into a 491s rebuild.
+   *
+   * So the cache is PUBLISHED from `refs/heads/main` only, and READ
+   * everywhere. The read is the half that makes PR builds fast, so it must
+   * never be dropped; a PR that pushes twice loses only its own first push's
+   * layers and still reads main's.
+   */
+  it("publishes the build cache from main, so a PR run does not pay for a write no ref can read", () => {
+    const dir = sandbox();
+    const { env, argsDir } = stubDocker(dir, { count: SERVICES.length, ref: "refs/heads/main" });
+    expect(invoke(env, specs, dir).code).toBe(0);
+    const calls = run("bash", ["-c", `cat ${argsDir}/args-*.txt`], { encoding: "utf8" });
+    for (const service of SERVICES) {
       expect(calls).toContain(`--cache-to type=gha,mode=max,scope=${service},ignore-error=true`);
     }
   });
+
+  it.each(["refs/pull/4242/merge", "refs/heads/fix/some-branch", ""])(
+    "writes no build cache on %s, but still reads main's",
+    (ref) => {
+      const dir = sandbox();
+      const { env, argsDir } = stubDocker(dir, { count: SERVICES.length, ref });
+      expect(invoke(env, specs, dir).code).toBe(0);
+      const calls = run("bash", ["-c", `cat ${argsDir}/args-*.txt`], { encoding: "utf8" });
+      expect(calls).not.toContain("--cache-to");
+      // Dropping the read instead of the write would make every PR build cold.
+      for (const service of SERVICES) {
+        expect(calls).toContain(`--cache-from type=gha,scope=${service}`);
+      }
+    }
+  );
 
   // Every position, not just the last. A mutant that keeps only the LAST
   // `wait` status still fails when `agent` fails, so a single failing case
