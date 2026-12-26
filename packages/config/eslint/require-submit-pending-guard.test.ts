@@ -75,5 +75,14 @@ ruleTester.run("require-submit-pending-guard", rule, {
       );\n`,
       errors: [{ message }],
     },
+    // A statically-false disabled prop does not guard the submit at all.
+    {
+      code: `const x = () => (
+        <form onSubmit={(e) => { e.preventDefault(); void save().finally(() => setSaving(false)); }}>
+          <Button type="submit" disabled={false}>Save</Button>
+        </form>
+      );\n`,
+      errors: [{ message }],
+    },
   ],
 });

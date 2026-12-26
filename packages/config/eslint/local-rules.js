@@ -1266,7 +1266,8 @@ export default {
 
             const typeAttr = attrs.find((a) => a.name.name === "type");
             if (!typeAttr || literalTypeValue(typeAttr) !== "submit") return;
-            if (attrs.some((a) => a.name.name === "disabled")) return;
+            const disabledAttr = attrs.find((a) => a.name.name === "disabled");
+            if (disabledAttr && literalTypeValue(disabledAttr) !== false) return;
 
             const form = enclosingForm(node);
             if (!form) return;
