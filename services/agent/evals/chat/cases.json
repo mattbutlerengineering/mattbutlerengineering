@@ -413,7 +413,7 @@
     "id": "ask-missing-service",
     "synthetic": true,
     "category": "clarification",
-    "request": "Do we have room for 4 on Friday night?",
+    "request": "Book Lee Example for 4 on Friday",
     "context": {
       "venueId": "venue-synthetic-1",
       "timeZone": "UTC",
@@ -429,7 +429,7 @@
       "forbiddenTools": ["create_reservation", "check_availability"],
       "answer": []
     },
-    "notes": "Synthetic. Service (lunch, dinner, brunch) is not stated: ask with ask_choice before checking."
+    "notes": "Synthetic. Booking request omits service/time (lunch, dinner, brunch): ask with ask_choice before checking or booking."
   },
   {
     "id": "ask-ambiguous-date",

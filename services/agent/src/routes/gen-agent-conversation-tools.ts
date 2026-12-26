@@ -329,7 +329,7 @@ export function createConversationTools(options?: ConversationToolsOptions): Too
     }),
     ask_choice: tool({
       description:
-        'Ask one clarifying question with 2 to 6 options when a required detail is missing or ambiguous (e.g. missing party size, or a bare day like "the 3rd" with no month). Call this first before any lookup, availability check, or offer_form; never guess defaults.',
+        'Ask one clarifying question with 2 to 6 options when a required detail is missing or ambiguous (e.g. missing party size, missing service/time when booking, or a bare day like "the 3rd" with no month). Call this first before any lookup, availability check, or offer_form; never guess defaults.',
       inputSchema: z.object({
         prompt: z.string(),
         options: z.array(z.object({ id: z.string(), label: z.string() })),
