@@ -54,6 +54,8 @@ describe("Hero", () => {
   });
 
   describe("LCP entrance (#4847)", () => {
+    // Assert exactly 1: framer-motion 15 renders a mount opacity of 0 as 0.001,
+    // so a "not 0" check can no longer fail.
     // The title is Hero's largest-contentful-paint candidate on marketing
     // pages. Fading it in from opacity:0 means it doesn't paint until the
     // entrance animation settles, which directly delays LCP. The title must
@@ -61,7 +63,7 @@ describe("Hero", () => {
     it("renders the title at full opacity on mount, not faded from 0", () => {
       const { container } = render(<Hero title="Ships itself" />);
       const heading = container.querySelector("h1") as HTMLElement;
-      expect(heading).not.toHaveStyle({ opacity: "0" });
+      expect(heading.style.opacity).toBe("1");
     });
 
     it("still animates the title's entrance via transform", () => {
@@ -74,7 +76,7 @@ describe("Hero", () => {
     it("renders the subtitle at full opacity on mount, not faded from 0", () => {
       const { container } = render(<Hero title="Ships itself" subtitle="Runs the queue" />);
       const subtitle = container.querySelector("p") as HTMLElement;
-      expect(subtitle).not.toHaveStyle({ opacity: "0" });
+      expect(subtitle.style.opacity).toBe("1");
     });
 
     it("still animates the subtitle's entrance via transform", () => {
@@ -91,7 +93,7 @@ describe("Hero", () => {
       );
       const button = container.querySelector("button") as HTMLElement;
       const actions = button.parentElement as HTMLElement;
-      expect(actions).not.toHaveStyle({ opacity: "0" });
+      expect(actions.style.opacity).toBe("1");
       expect(actions.style.transform).toContain("translateY");
     });
 
@@ -100,7 +102,7 @@ describe("Hero", () => {
     it("renders the eyebrow at full opacity on mount, not faded from 0", () => {
       const { container } = render(<Hero title="Ships itself" eyebrow="Design System" />);
       const eyebrow = container.querySelector("p") as HTMLElement;
-      expect(eyebrow).not.toHaveStyle({ opacity: "0" });
+      expect(eyebrow.style.opacity).toBe("1");
       expect(eyebrow.style.transform).toContain("translateY");
     });
   });
