@@ -7,7 +7,7 @@ const SERVICE_DIR = fileURLToPath(new URL("..", import.meta.url));
 const UNREACHABLE_DATABASE_URL = "postgresql://seed:seed@127.0.0.1:1/seed";
 
 describe("prisma/seed.ts (#14004)", () => {
-  it("constructs its client and gets as far as connecting", () => {
+  it("gets as far as connecting and exits non-zero when that fails (#14020)", () => {
     const run = spawnSync(process.execPath, ["--import", "tsx", "prisma/seed.ts"], {
       cwd: SERVICE_DIR,
       env: { ...process.env, DATABASE_URL: UNREACHABLE_DATABASE_URL },
@@ -16,5 +16,6 @@ describe("prisma/seed.ts (#14004)", () => {
     });
 
     expect(run.stderr).toContain("Can't reach database server");
+    expect(run.status).toBe(1);
   }, 60_000);
 });
