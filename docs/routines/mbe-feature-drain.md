@@ -3,22 +3,22 @@ trigger_id: trig_01RT7JnCPWyxw4fcKKVmCTb8
 environment_id: env_012GDG167Tpz55u8MEpDkL2y
 cron: "3 * * * *"
 model: sonnet
-cadence: Hourly (one trigger; the `:33` trigger retired 2026-11-18, #9071)
+cadence: Every 30 minutes (two hourly triggers, `:03` and `:33`)
 ---
 
 # mbe-feature-drain
 
-Authoritative prompt for the `mbe-feature-drain-a` RemoteTrigger (the `-b` trigger was retired 2026-11-18, #9071; see the cadence note below), captured byte-for-byte from `job_config.ccr.events[0]` at
+Authoritative prompt for the `mbe-feature-drain-a` (`trig_01RT7JnCPWyxw4fcKKVmCTb8`, `3 * * * *`) and `mbe-feature-drain-b` (`trig_013Yd7dJ2X98nAwME7fi7iqx`, `33 * * * *`) RemoteTriggers (see the cadence note below), captured byte-for-byte from `job_config.ccr.events[0]` at
 creation on 2026-10-16 and revised the same day after PR #6747's review
 (per-workflow CI query, git-based orphan check, `check_name` filter, no
-`has-pr` label on PRs); both live triggers were updated to match, and re-synced again on 2026-10-16 (#6831) after #6794's `GATE_PATHS` rule had reached only this file, and re-synced 2026-11-07 for the plain-command merge form (#6125); a fire the same day showed the `.claude/settings.json` allow rule does not bypass the cloud auto-mode classifier. The routine originally ran two identical triggers offset by 30 minutes (`:03` / `:33`), because the RemoteTrigger API rejects any cron that
+`has-pr` label on PRs); both live triggers were updated to match, and re-synced again on 2026-10-16 (#6831) after #6794's `GATE_PATHS` rule had reached only this file, and re-synced 2026-11-07 for the plain-command merge form (#6125); a fire the same day showed the `.claude/settings.json` allow rule does not bypass the cloud auto-mode classifier. The routine runs two identical triggers offset by 30 minutes (`:03` / `:33`), because the RemoteTrigger API rejects any cron that
 fires more often than hourly (`cron interval too short; the minimum interval is
 1 hour`, measured 2026-10-16 on `*/30 * * * *`). If this file and the live trigger ever disagree, this file
 wins — see [`docs/scheduled-tasks.md`](../scheduled-tasks.md#editing-a-routine).
 
 **What makes it different from the other drains.** `mbe-daily-issue` takes one
 `ready` issue per day to CLOSED; `mbe-evening` runs one implement-queue batch and
-leaves the merge to someone else. This routine fires hourly with one
+leaves the merge to someone else. This routine fires every 30 minutes with one
 question — what is the closest-to-shipped user-facing work, and how do I finish
 it? Its priority ladder is strict: red `main`, then open PRs, then orphaned
 in-flight issues, then `ready` issues, and only when all of those are empty does
@@ -30,8 +30,9 @@ sees it as already done. It never ideates and never invents issues.
 11-17 showed 171 of 325 fires `throttled` and 201 reporting "merge denied by
 runtime [Merge Without Review]": the cloud auto-mode classifier denies the plain
 merge call every time, and the drain re-attempted the same PRs on every fire.
-Three changes follow. The cadence drops to hourly (the `:03` trigger only; the
-`:33` trigger is deleted or disabled). After a runtime merge denial the drain
+Three changes followed. The first, dropping the `:33` trigger, is not in
+effect: it stayed enabled, and the Owner decided to keep it (#14007, 2026-12-26).
+The other two stand. After a runtime merge denial the drain
 does NOT re-attempt that PR: it parks it once (verdict comment plus the
 `reviewed` hand-off label, with the exact merge command in the comment) and
 counts it in the heartbeat as "N PRs parked on merge denial". And a fire exits
