@@ -713,6 +713,10 @@
     <priority>0.5</priority>
   </url>
   <url>
+    <loc>https://mattbutlerengineering.com/shipped/durable-lifecycle-recovery-desk-13688</loc>
+    <priority>0.5</priority>
+  </url>
+  <url>
     <loc>https://mattbutlerengineering.com/shipped/eat-sheet-migration-tracking-issue-the-live-rewrite-s-delta-teardown-7257</loc>
     <priority>0.5</priority>
   </url>
@@ -841,7 +845,15 @@
     <priority>0.5</priority>
   </url>
   <url>
+    <loc>https://mattbutlerengineering.com/shipped/ideation-batch-2026-12-25-13795</loc>
+    <priority>0.5</priority>
+  </url>
+  <url>
     <loc>https://mattbutlerengineering.com/shipped/langfuse-chat-quality-loop-11653</loc>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://mattbutlerengineering.com/shipped/link-once-guest-mcp-13697</loc>
     <priority>0.5</priority>
   </url>
   <url>
@@ -1022,6 +1034,10 @@
   </url>
   <url>
     <loc>https://mattbutlerengineering.com/shipped/tracking-venue-onboarding-floor-plan-a-floor-plan-the-manager-lays-out-inside-the-new-venue-wizard-4751</loc>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://mattbutlerengineering.com/shipped/turborepo-caching-parallelism-docker-prune-adr-077-080-13727</loc>
     <priority>0.5</priority>
   </url>
   <url>
