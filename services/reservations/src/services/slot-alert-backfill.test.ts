@@ -329,6 +329,7 @@ describe("createSlotAlertService", () => {
     options: {
       nowRef?: { value: Date };
       ianaTimezone?: string;
+      smsConfigured?: boolean;
       voidHoldDeposit?: (holdId: string, venueId: string) => Promise<boolean>;
       revalidateAvailability?: (input: {
         venueId: string;
@@ -377,7 +378,7 @@ describe("createSlotAlertService", () => {
         : {}),
       scheduleExpiry,
       sendEmail,
-      sendSms,
+      ...(options.smsConfigured === false ? {} : { sendSms }),
       claimBaseUrl: "https://eat-sheet.com",
       now: () => nowRef.value,
     });
@@ -538,6 +539,111 @@ describe("createSlotAlertService", () => {
         body: expect.stringContaining("7:00 PM"),
       })
     );
+  });
+
+  const freedSlot = {
+    venueId: "venue-1",
+    date: "2026-07-18",
+    startTime: "2026-07-18T19:00:00.000Z",
+    tableId: "table-7",
+    partySize: 4,
+  };
+
+  it("takes no hold for a phone-only alert when SMS is unconfigured (#14087)", async () => {
+    const store = makeInMemoryStore([makeAlert({ guestEmail: null })]);
+    const service = buildService(store, { smsConfigured: false });
+
+    const res = await service.backfillCancelledReservation(freedSlot);
+
+    expect(res).toEqual({ matched: false });
+    expect(createHold).not.toHaveBeenCalled();
+    expect(store.rows.get("alert-1")?.status).toBe("WAITING");
+  });
+
+  it("offers the table to the next reachable candidate when SMS is unconfigured (#14087)", async () => {
+    const phoneOnly = makeAlert({
+      id: "alert-1",
+      guestEmail: null,
+      createdAt: new Date("2026-07-10T09:00:00Z"),
+    });
+    const reachable = makeAlert({
+      id: "alert-2",
+      guestEmail: "second@example.com",
+      createdAt: new Date("2026-07-10T10:00:00Z"),
+    });
+    const store = makeInMemoryStore([phoneOnly, reachable]);
+    const service = buildService(store, { smsConfigured: false });
+
+    const res = await service.backfillCancelledReservation(freedSlot);
+
+    expect(res).toMatchObject({ matched: true, alert: { id: "alert-2" } });
+    expect(createHold).toHaveBeenCalledTimes(1);
+    expect(store.rows.get("alert-1")?.status).toBe("WAITING");
+  });
+
+  it("matches nobody and takes no hold when every candidate is unreachable (#14087)", async () => {
+    const store = makeInMemoryStore([
+      makeAlert({ id: "alert-1", guestEmail: null }),
+      makeAlert({ id: "alert-2", guestEmail: null, guestPhone: null }),
+    ]);
+    const service = buildService(store, { smsConfigured: false });
+
+    const res = await service.backfillCancelledReservation(freedSlot);
+
+    expect(res).toEqual({ matched: false });
+    expect(createHold).not.toHaveBeenCalled();
+  });
+
+  it.each(["", "   "])("treats the email %j as absent (#14087)", async (guestEmail) => {
+    const store = makeInMemoryStore([makeAlert({ guestEmail })]);
+    const service = buildService(store, { smsConfigured: false });
+
+    const res = await service.backfillCancelledReservation(freedSlot);
+
+    expect(res).toEqual({ matched: false });
+    expect(createHold).not.toHaveBeenCalled();
+  });
+
+  it("skips an alert with no contact at all even when SMS is configured (#14087)", async () => {
+    const store = makeInMemoryStore([makeAlert({ guestEmail: null, guestPhone: null })]);
+    const service = buildService(store);
+
+    const res = await service.backfillCancelledReservation(freedSlot);
+
+    expect(res).toEqual({ matched: false });
+    expect(createHold).not.toHaveBeenCalled();
+  });
+
+  it("still offers a phone-only alert when SMS is configured (#14087)", async () => {
+    const store = makeInMemoryStore([makeAlert({ guestEmail: null })]);
+    const service = buildService(store);
+
+    const res = await service.backfillCancelledReservation(freedSlot);
+
+    expect(res.matched).toBe(true);
+    expect(sendSms).toHaveBeenCalledWith(expect.objectContaining({ to: "+15551234567" }));
+  });
+
+  it("skips unreachable candidates in the expiry cascade (#14087)", async () => {
+    const first = makeAlert({ id: "alert-1", createdAt: new Date("2026-07-10T09:00:00Z") });
+    const phoneOnly = makeAlert({
+      id: "alert-2",
+      guestEmail: null,
+      createdAt: new Date("2026-07-10T10:00:00Z"),
+    });
+    const store = makeInMemoryStore([first, phoneOnly]);
+    const nowRef = { value: fixedNow };
+    const service = buildService(store, { nowRef, smsConfigured: false });
+    const initial = await service.backfillCancelledReservation(freedSlot);
+    expect(initial.matched).toBe(true);
+    createHold.mockClear();
+
+    nowRef.value = new Date(fixedNow.getTime() + 16 * 60 * 1000);
+    const outcome = await service.handleAlertExpiry("venue-1", "alert-1");
+
+    expect(outcome).toEqual({ expired: true, cascaded: false });
+    expect(createHold).not.toHaveBeenCalled();
+    expect(store.rows.get("alert-2")?.status).toBe("WAITING");
   });
 
   it("releases the hold and avoids double-notification when concurrent cancellations race on CAS", async () => {

@@ -574,6 +574,12 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     };
   }
 
+  /** An offer the guest cannot receive would only lock the table for the claim window. */
+  function hasDeliverableChannel(alert: SlotAlertRecord): boolean {
+    if (normalizeEmail(alert.guestEmail)) return true;
+    return Boolean(sendSms && normalizePhone(alert.guestPhone));
+  }
+
   async function tryHoldForCandidate(
     input: { venueId: string; date: string; startTime: string; tableId?: string },
     partySize: number,
@@ -648,7 +654,7 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
       date: input.date,
       slotMin: local.minute,
       capacity: input.capacity,
-    });
+    }).filter(hasDeliverableChannel);
     if (candidates.length === 0) return { matched: false };
 
     const slotTimeLabel = formatMinutesLabel(local.minute);
