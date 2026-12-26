@@ -15,7 +15,7 @@ import { sendPublicBookingRefusal } from "./booking-refusal.js";
 import { resolveOriginHost } from "../config/host-brand.js";
 import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
 import { createHoldDepositVoider } from "../services/hold-deposit.js";
-import { invalidGuestPhoneReason, missingRequiredContact } from "../services/booking-contact.js";
+import { missingRequiredContact } from "../services/booking-contact.js";
 
 const TOKEN_SECRET = getManageTokenConfig({
   nodeEnv: process.env.NODE_ENV,
@@ -141,12 +141,6 @@ export const publicReservationRoutes: FastifyPluginAsync = async (fastify) => {
 
         const contactRefusal = await missingRequiredContact(venueId, { guestEmail, guestPhone });
         if (contactRefusal) throw new AppError("CONTACT_REQUIRED", 400, contactRefusal);
-
-        // The schema only caps guestPhone's length (unlike guestEmail's z.email() format
-        // check), so a malformed one must be refused here rather than reaching storage and
-        // SMS delivery — mirrors public-holds.ts's hold-confirm check (#14000).
-        const phoneRefusal = invalidGuestPhoneReason(guestPhone);
-        if (phoneRefusal) throw new AppError("INVALID_GUEST_PHONE", 400, phoneRefusal);
 
         // Read-only recognition by the contact the guest typed — never by an id in the body,
         // which the schema does not declare and this handler never reads (SC12). Both lookups
