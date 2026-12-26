@@ -12,8 +12,8 @@ describe("listRunArtifacts", () => {
       body: JSON.stringify({
         total_count: 2,
         artifacts: [
-          { id: 1, name: "test-results-node22", size_in_bytes: 1024, expired: false },
-          { id: 2, name: "test-results-node22", size_in_bytes: 512, expired: true },
+          { id: 1, name: "test-results-node26", size_in_bytes: 1024, expired: false },
+          { id: 2, name: "test-results-node26", size_in_bytes: 512, expired: true },
         ],
       }),
     });
@@ -21,8 +21,8 @@ describe("listRunArtifacts", () => {
     const result = listRunArtifacts(999, { ...BASE_OPTS, http });
 
     expect(result).toEqual([
-      { id: 1, name: "test-results-node22", sizeInBytes: 1024, expired: false },
-      { id: 2, name: "test-results-node22", sizeInBytes: 512, expired: true },
+      { id: 1, name: "test-results-node26", sizeInBytes: 1024, expired: false },
+      { id: 2, name: "test-results-node26", sizeInBytes: 512, expired: true },
     ]);
     const [req] = (http as ReturnType<typeof vi.fn>).mock.calls[0]!;
     expect(req.url).toBe(

@@ -18,7 +18,7 @@ const DIGEST = "a".repeat(64);
 describe("checkDockerfile", () => {
   it("passes a digest-pinned, non-root, single-stage Dockerfile", () => {
     const content = [
-      `FROM node:22-alpine@sha256:${DIGEST} AS runner`,
+      `FROM node:26-alpine@sha256:${DIGEST} AS runner`,
       "USER app",
       'CMD ["node", "index.js"]',
     ].join("\n");
@@ -26,7 +26,7 @@ describe("checkDockerfile", () => {
   });
 
   it("flags a tag-only FROM with its line and rule", () => {
-    const content = ["FROM node:22-alpine AS runner", "USER app", 'CMD ["node", "index.js"]'].join(
+    const content = ["FROM node:26-alpine AS runner", "USER app", 'CMD ["node", "index.js"]'].join(
       "\n"
     );
     const { errors } = checkDockerfile("fixture/Dockerfile", content);
@@ -34,15 +34,15 @@ describe("checkDockerfile", () => {
       {
         rule: "from-digest",
         line: 1,
-        identifier: "node:22-alpine",
-        message: "`FROM node:22-alpine` is missing an @sha256: digest",
+        identifier: "node:26-alpine",
+        message: "`FROM node:26-alpine` is missing an @sha256: digest",
       },
     ]);
   });
 
   it("flags a final stage that runs its CMD as root", () => {
     const content = [
-      `FROM node:22-alpine@sha256:${DIGEST} AS runner`,
+      `FROM node:26-alpine@sha256:${DIGEST} AS runner`,
       'CMD ["node", "index.js"]',
     ].join("\n");
     const { errors } = checkDockerfile("fixture/Dockerfile", content);
@@ -59,7 +59,7 @@ describe("checkDockerfile", () => {
 
   it("flags an explicit USER root before CMD", () => {
     const content = [
-      `FROM node:22-alpine@sha256:${DIGEST} AS runner`,
+      `FROM node:26-alpine@sha256:${DIGEST} AS runner`,
       "USER root",
       'CMD ["node", "index.js"]',
     ].join("\n");
@@ -80,7 +80,7 @@ describe("checkDockerfile", () => {
 
   it("flags ADD of a remote URL, naming the url and line", () => {
     const content = [
-      `FROM node:22-alpine@sha256:${DIGEST} AS runner`,
+      `FROM node:26-alpine@sha256:${DIGEST} AS runner`,
       "ADD https://example.com/archive.tar.gz /tmp/archive.tar.gz",
       "USER app",
       'CMD ["node", "index.js"]',
@@ -98,7 +98,7 @@ describe("checkDockerfile", () => {
 
   it("does not flag a plain local ADD", () => {
     const content = [
-      `FROM node:22-alpine@sha256:${DIGEST} AS runner`,
+      `FROM node:26-alpine@sha256:${DIGEST} AS runner`,
       "ADD ./local-file.txt /app/local-file.txt",
       "USER app",
       'CMD ["node", "index.js"]',
@@ -107,12 +107,12 @@ describe("checkDockerfile", () => {
   });
 
   it("passes a stage with no CMD/ENTRYPOINT at all when USER is non-root", () => {
-    const content = [`FROM node:22-alpine@sha256:${DIGEST} AS runner`, "USER app"].join("\n");
+    const content = [`FROM node:26-alpine@sha256:${DIGEST} AS runner`, "USER app"].join("\n");
     expect(checkDockerfile("fixture/Dockerfile", content).errors).toEqual([]);
   });
 
   it("flags a stage with no CMD/ENTRYPOINT and no USER at all", () => {
-    const content = [`FROM node:22-alpine@sha256:${DIGEST} AS runner`, "RUN echo hi"].join("\n");
+    const content = [`FROM node:26-alpine@sha256:${DIGEST} AS runner`, "RUN echo hi"].join("\n");
     const { errors } = checkDockerfile("fixture/Dockerfile", content);
     expect(errors).toEqual([
       {
@@ -128,18 +128,18 @@ describe("checkDockerfile", () => {
 describe("applyAllowlist", () => {
   it("tolerates a finding that matches an allowlist entry", () => {
     const findings = [
-      { file: "a/Dockerfile", rule: "from-digest", identifier: "node:22-alpine", line: 1 },
+      { file: "a/Dockerfile", rule: "from-digest", identifier: "node:26-alpine", line: 1 },
     ];
-    const allowlist = { "from-digest": { "a/Dockerfile": ["node:22-alpine"] } };
+    const allowlist = { "from-digest": { "a/Dockerfile": ["node:26-alpine"] } };
     expect(applyAllowlist(findings, allowlist)).toEqual({ newViolations: [], staleEntries: [] });
   });
 
   it("fails a new gap in a file that already has an allowlist entry for that rule", () => {
     const findings = [
-      { file: "a/Dockerfile", rule: "from-digest", identifier: "node:22-alpine", line: 1 },
+      { file: "a/Dockerfile", rule: "from-digest", identifier: "node:26-alpine", line: 1 },
       { file: "a/Dockerfile", rule: "from-digest", identifier: "golang:1.21", line: 10 },
     ];
-    const allowlist = { "from-digest": { "a/Dockerfile": ["node:22-alpine"] } };
+    const allowlist = { "from-digest": { "a/Dockerfile": ["node:26-alpine"] } };
     const { newViolations } = applyAllowlist(findings, allowlist);
     expect(newViolations).toEqual([
       { file: "a/Dockerfile", rule: "from-digest", identifier: "golang:1.21", line: 10 },
@@ -148,10 +148,10 @@ describe("applyAllowlist", () => {
 
   it("fails a stale allowlist entry that no longer matches any real finding", () => {
     const findings = [];
-    const allowlist = { "from-digest": { "a/Dockerfile": ["node:22-alpine"] } };
+    const allowlist = { "from-digest": { "a/Dockerfile": ["node:26-alpine"] } };
     const { staleEntries } = applyAllowlist(findings, allowlist);
     expect(staleEntries).toEqual([
-      { rule: "from-digest", file: "a/Dockerfile", identifier: "node:22-alpine" },
+      { rule: "from-digest", file: "a/Dockerfile", identifier: "node:26-alpine" },
     ]);
   });
 });

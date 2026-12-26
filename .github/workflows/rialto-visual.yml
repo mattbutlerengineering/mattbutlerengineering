@@ -17,7 +17,7 @@ on:
       # `pull_request` dispatches (10.38 d) removed, ZERO widened, 4 billed
       # runner-min each. Same root cause and same two patterns as #11527
       # (`rialto-web-e2e.yml`) and #11546 (`preview-deploy.yml`). `ci.yml`'s
-      # `Test (Node 22, rest)` still runs every one of these tests on every
+      # `Test (Node 26, rest)` still runs every one of these tests on every
       # push and pull request, so the protection they are is untouched.
       - "!packages/rialto/src/**/*.test.ts"
       - "!packages/rialto/src/**/*.test.tsx"
@@ -47,7 +47,7 @@ on:
       # `pull_request` dispatches (10.38 d) removed, ZERO widened, 4 billed
       # runner-min each. Same root cause and same two patterns as #11527
       # (`rialto-web-e2e.yml`) and #11546 (`preview-deploy.yml`). `ci.yml`'s
-      # `Test (Node 22, rest)` still runs every one of these tests on every
+      # `Test (Node 26, rest)` still runs every one of these tests on every
       # push and pull request, so the protection they are is untouched.
       - "!packages/rialto/src/**/*.test.ts"
       - "!packages/rialto/src/**/*.test.tsx"
@@ -85,7 +85,7 @@ jobs:
       - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
+          node-version-file: ".nvmrc"
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

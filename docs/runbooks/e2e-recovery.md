@@ -173,7 +173,7 @@ The E2E workflow starts with a fresh Postgres container (`services.postgres` in 
 
 ### Prerequisites
 
-- Node 22 (run `nvm use` — the repo pins Node 22 in `.nvmrc`)
+- Node 26 (run `nvm use` — the repo pins Node 26 in `.nvmrc`)
 - Postgres running (via `pnpm dev:local`, which starts Docker + schema sync)
 - Auth0 test user exists and credentials are in `.env.local` (see CONTRIBUTING.md)
 
