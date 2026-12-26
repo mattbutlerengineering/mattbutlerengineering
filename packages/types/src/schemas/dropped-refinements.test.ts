@@ -30,6 +30,27 @@ describe("findDroppedRefinements", () => {
     expect(findDroppedRefinements(schema)).toEqual(["<root>"]);
   });
 
+  it("reports a check nested inside a tuple, catchall or lazy wrapper", () => {
+    const refined = z.string().refine(() => true);
+
+    expect(findDroppedRefinements(z.object({ pair: z.tuple([z.number(), refined]) }))).toEqual([
+      "pair",
+    ]);
+    expect(findDroppedRefinements(z.object({ rest: z.tuple([z.number()], refined) }))).toEqual([
+      "rest",
+    ]);
+    expect(findDroppedRefinements(z.object({ extras: z.string() }).catchall(refined))).toEqual([
+      "<root>",
+    ]);
+    expect(
+      findDroppedRefinements(z.object({ node: z.lazy(() => z.object({ at: refined })) }))
+    ).toEqual(["node.at"]);
+  });
+
+  it("reports a z.custom(), whose predicate is the schema itself", () => {
+    expect(findDroppedRefinements(z.object({ token: z.custom(() => true) }))).toEqual(["token"]);
+  });
+
   it("reports a check nested inside an array, optional or union wrapper", () => {
     expect(
       findDroppedRefinements(z.object({ slots: z.array(z.string().refine(() => true)) }))
@@ -61,13 +82,16 @@ describe("findDroppedRefinements", () => {
     expect(findDroppedRefinements(schema)).toEqual([]);
   });
 
-  it("terminates on a self-referential schema", () => {
+  it("terminates on a self-referential schema, and still sees its check", () => {
     interface Node {
+      label: string;
       child?: Node;
     }
-    const node: z.ZodType<Node> = z.lazy(() => z.object({ child: node.optional() }));
+    const node: z.ZodType<Node> = z.lazy(() =>
+      z.object({ label: z.string().refine(() => true), child: node.optional() })
+    );
 
-    expect(findDroppedRefinements(node)).toEqual([]);
+    expect(findDroppedRefinements(node)).toEqual(["label"]);
   });
 
   it("reports nothing for a non-schema value", () => {
@@ -113,22 +137,73 @@ function endpointRequestSchemas(): { key: string; schema: unknown }[] {
 
 /**
  * Endpoint request schemas whose custom checks the derived JSON Schema already
- * drops, recorded so only a NEW one fails. Each reason says what enforces the
- * check today: `handler re-parses` means the route calls `<Schema>.safeParse`
- * itself, so the rule still runs; `unenforced` means nothing does.
+ * drops, recorded per property path so only a NEW one fails — a fresh check on
+ * a schema already listed here changes its paths and still fails.
+ *
+ * Each reason says what enforces the check today. `handler re-parses` means the
+ * route calls `<Schema>.parse(request.body)` or `.safeParse` itself, so the
+ * rule still runs; `handler re-checks` means the route calls the same predicate
+ * by hand; `unenforced` means nothing does and the rule is dead (#14000).
  */
-const RATCHET: Record<string, string> = {
-  "availabilityConfigEndpoints.walkRequest.query": "unenforced (AvailabilityWalkQuerySchema.time)",
-  "availabilityConfigEndpoints.putConfigV2.body": "unenforced (v2 partyRange / durationRules)",
-  "availabilityConfigEndpoints.previewAvailabilityV2.body":
-    "unenforced (v2 partyRange / durationRules)",
-  "availabilityConfigEndpoints.closureImpactV2.body": "unenforced (v2 partyRange / durationRules)",
-  "availabilityConfigEndpoints.createClosureV2.body": "unenforced (v2 partyRange / durationRules)",
-  "availabilityConfigEndpoints.createClosuresV2.body": "unenforced (v2 partyRange / durationRules)",
-  "availabilityConfigEndpoints.reopenClosureV2.body": "unenforced (v2 partyRange / durationRules)",
-  "holidayDecisionEndpoints.list.query": "unenforced (HolidayDecisionsQuerySchema)",
-  "tableCombinationEndpoints.create.body": "handler re-parses CreateTableCombinationRequestSchema",
-  "tableCombinationEndpoints.update.body": "handler re-parses UpdateTableCombinationRequestSchema",
+const RATCHET: Record<string, { paths: string[]; reason: string }> = {
+  "availabilityConfigEndpoints.walkRequest.query": {
+    paths: ["time"],
+    reason: "unenforced — WalkQuerySchema.time, no handler-side check",
+  },
+  "availabilityConfigEndpoints.putConfigV2.body": {
+    paths: [
+      "changes.upsert.weeklyScheduleServices.rules.partyRange",
+      "changes.upsert.weeklyScheduleServices.rules.durationRules",
+    ],
+    reason: "handler re-parses PutAvailabilityConfigV2BodySchema (availability-config.ts:221)",
+  },
+  "availabilityConfigEndpoints.previewAvailabilityV2.body": {
+    paths: [
+      "draft.changes.upsert.weeklyScheduleServices.rules.partyRange",
+      "draft.changes.upsert.weeklyScheduleServices.rules.durationRules",
+    ],
+    reason: "handler re-parses PreviewAvailabilityV2BodySchema (availability-config.ts:251)",
+  },
+  "availabilityConfigEndpoints.closureImpactV2.body": {
+    paths: [
+      "target.exception.services.services.rules.partyRange",
+      "target.exception.services.services.rules.durationRules",
+    ],
+    reason: "handler re-parses ClosureImpactV2BodySchema (availability-config.ts:276)",
+  },
+  "availabilityConfigEndpoints.createClosureV2.body": {
+    paths: [
+      "target.exception.services.services.rules.partyRange",
+      "target.exception.services.services.rules.durationRules",
+    ],
+    reason: "handler re-parses CreateClosureV2BodySchema (closures.ts:156)",
+  },
+  "availabilityConfigEndpoints.createClosuresV2.body": {
+    paths: [
+      "items.target.exception.services.services.rules.partyRange",
+      "items.target.exception.services.services.rules.durationRules",
+    ],
+    reason: "handler re-parses CreateClosuresV2BodySchema (closures.ts:190)",
+  },
+  "availabilityConfigEndpoints.reopenClosureV2.body": {
+    paths: [
+      "seen.exception.services.services.rules.partyRange",
+      "seen.exception.services.services.rules.durationRules",
+    ],
+    reason: "handler re-parses ReopenClosureV2BodySchema (closures.ts:224)",
+  },
+  "holidayDecisionEndpoints.list.query": {
+    paths: ["<root>"],
+    reason: "handler re-checks isHolidayDecisionsRange(request.query) (holiday-decisions.ts:38)",
+  },
+  "tableCombinationEndpoints.create.body": {
+    paths: ["<root>"],
+    reason: "handler re-parses CreateTableCombinationRequestSchema (table-combinations.ts:69)",
+  },
+  "tableCombinationEndpoints.update.body": {
+    paths: ["<root>"],
+    reason: "handler re-parses UpdateTableCombinationRequestSchema (table-combinations.ts:83)",
+  },
 };
 
 describe("endpoint request schemas carry no silently dropped refinement", () => {
@@ -138,19 +213,24 @@ describe("endpoint request schemas carry no silently dropped refinement", () => 
     expect(schemas.length).toBeGreaterThan(100);
   });
 
-  it("has no unratcheted dropped refinement", () => {
+  it("has no dropped refinement beyond the ratcheted paths", () => {
     const offenders = schemas
       .map(({ key, schema }) => ({ key, paths: findDroppedRefinements(schema) }))
-      .filter(({ key, paths }) => paths.length > 0 && !(key in RATCHET))
+      .filter(({ key, paths }) => {
+        const ratcheted = RATCHET[key]?.paths ?? [];
+        return paths.some((path) => !ratcheted.includes(path));
+      })
       .map(({ key, paths }) => `${key}: ${paths.join(", ")}`);
 
     expect(offenders).toEqual([]);
   });
 
-  it("ratchets no schema that is already clean", () => {
-    const stale = Object.keys(RATCHET).filter((key) => {
+  it("ratchets no path that is already clean", () => {
+    const stale = Object.entries(RATCHET).flatMap(([key, { paths }]) => {
       const entry = schemas.find((candidate) => candidate.key === key);
-      return !entry || findDroppedRefinements(entry.schema).length === 0;
+      if (!entry) return [`${key}: no such endpoint request schema`];
+      const found = findDroppedRefinements(entry.schema);
+      return paths.filter((path) => !found.includes(path)).map((path) => `${key}: ${path}`);
     });
 
     expect(stale).toEqual([]);

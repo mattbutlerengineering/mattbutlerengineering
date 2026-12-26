@@ -14,9 +14,18 @@
  * request schema grows one outside the recorded ratchet.
  */
 /** Keys on a Zod def that hold a single nested schema. */
-const NESTED_KEYS = ["element", "innerType", "in", "out", "valueType", "keyType"] as const;
-/** Keys on a Zod def that hold one or more sibling schemas (unions, intersections). */
-const BRANCH_KEYS = ["options", "left", "right"] as const;
+const NESTED_KEYS = [
+  "element",
+  "innerType",
+  "in",
+  "out",
+  "valueType",
+  "keyType",
+  "catchall",
+  "rest",
+] as const;
+/** Keys on a Zod def that hold one or more sibling schemas (unions, intersections, tuples). */
+const BRANCH_KEYS = ["options", "left", "right", "items"] as const;
 
 /**
  * Zod 4 keeps a schema's definition on `_zod.def` and each check's kind on the
@@ -45,12 +54,15 @@ export function findDroppedRefinements(schema: unknown): string[] {
     seen.add(node);
     const def = internals._zod?.def ?? {};
 
+    const here = path === "" ? "<root>" : path;
+    // `.refine()` / `.superRefine()` / `.check()` append a check to the
+    // schema; `z.custom()` IS the check, so its kind sits on the schema's own
+    // def (a plain schema def carries no `check` key at all).
+    if (def.check === "custom") found.push(here);
     const checks = def.checks;
     if (Array.isArray(checks)) {
       for (const check of checks) {
-        if (asInternals(check)?._zod?.def?.check === "custom") {
-          found.push(path === "" ? "<root>" : path);
-        }
+        if (asInternals(check)?._zod?.def?.check === "custom") found.push(here);
       }
     }
 
@@ -60,6 +72,9 @@ export function findDroppedRefinements(schema: unknown): string[] {
         walk(child, path === "" ? key : `${path}.${key}`);
       }
     }
+    // `z.lazy()` holds its schema behind a getter, so a recursive schema is
+    // only reachable by calling it; `seen` stops the recursion.
+    if (typeof def.getter === "function") walk((def.getter as () => unknown)(), path);
     for (const key of NESTED_KEYS) walk(def[key], path);
     for (const key of BRANCH_KEYS) {
       const branch = def[key];
