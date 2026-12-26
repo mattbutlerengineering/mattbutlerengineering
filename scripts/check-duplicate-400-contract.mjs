@@ -19,16 +19,45 @@ import { listSourceFiles } from "./check-date-validation-coverage.mjs";
 import { runCheck } from "./lib/fitness-check.mjs";
 
 const DUPLICATE_400_DESCRIPTION = /description:\s*"Invalid request body or [^"]*already exists"/;
+const ENDPOINT_DUPLICATE_400 = /problem\(\s*"Invalid request body or [^"]*already exists"/;
 const UNIQUE_CONSTRAINT_CATCH = "Unique constraint";
 
 /**
- * Route files whose schema documents a 400-on-duplicate contract but never
- * catch the unique-constraint error that would produce it.
- * @param {{ file: string; source: string }[]} routeFiles
+ * Names of exported endpoint objects (`packages/types/src/endpoints/*.ts`)
+ * that document a 400-on-duplicate through the centralized `registerEndpoint`
+ * pattern, where the description lives outside the route file.
+ * @param {{ file: string; source: string }[]} endpointFiles
  */
-export function findRoutesMissingUniqueConstraintCatch(routeFiles) {
+export function findEndpointObjectsDocumentingDuplicate400(endpointFiles) {
+  const names = new Set();
+  for (const { source } of endpointFiles) {
+    let currentExport = null;
+    for (const line of source.split("\n")) {
+      const decl = line.match(/^export const (\w+)\s*=/);
+      if (decl) currentExport = decl[1];
+      if (currentExport && ENDPOINT_DUPLICATE_400.test(line)) names.add(currentExport);
+    }
+  }
+  return names;
+}
+
+/**
+ * Route files whose schema documents a 400-on-duplicate contract (inline, or
+ * via a referenced endpoint object) but never catch the unique-constraint
+ * error that would produce it.
+ * @param {{ file: string; source: string }[]} routeFiles
+ * @param {Set<string>} [duplicateEndpointNames]
+ */
+export function findRoutesMissingUniqueConstraintCatch(
+  routeFiles,
+  duplicateEndpointNames = new Set()
+) {
+  const referencesDuplicateEndpoint = (source) =>
+    [...duplicateEndpointNames].some((name) => new RegExp(`\\b${name}\\.`).test(source));
   return routeFiles
-    .filter(({ source }) => DUPLICATE_400_DESCRIPTION.test(source))
+    .filter(
+      ({ source }) => DUPLICATE_400_DESCRIPTION.test(source) || referencesDuplicateEndpoint(source)
+    )
     .filter(({ source }) => !source.includes(UNIQUE_CONSTRAINT_CATCH))
     .map(({ file }) => file);
 }
@@ -60,7 +89,14 @@ if (isMain) {
     })
     .map((file) => ({ file, source: readFileSync(file, "utf-8") }));
 
-  const findings = findRoutesMissingUniqueConstraintCatch(routeFiles);
+  const endpointFiles = listSourceFiles(join(root, "packages/types/src/endpoints")).map((file) => ({
+    file,
+    source: readFileSync(file, "utf-8"),
+  }));
+  const findings = findRoutesMissingUniqueConstraintCatch(
+    routeFiles,
+    findEndpointObjectsDocumentingDuplicate400(endpointFiles)
+  );
 
   process.exit(
     runCheck({

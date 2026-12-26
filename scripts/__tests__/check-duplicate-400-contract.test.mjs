@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 
 import {
+  findEndpointObjectsDocumentingDuplicate400,
   findRoutesMissingUniqueConstraintCatch,
   formatFinding,
 } from "../check-duplicate-400-contract.mjs";
@@ -51,6 +52,61 @@ describe("findRoutesMissingUniqueConstraintCatch", () => {
   });
 });
 
+describe("centralized endpoint pattern", () => {
+  const endpointFiles = [
+    {
+      file: "packages/types/src/endpoints/widgets.ts",
+      source: [
+        "export const widgetEndpoints = {",
+        "  create: defineEndpoint({",
+        '    responses: { 400: problem("Invalid request body or slug already exists") },',
+        "  }),",
+        "};",
+        "export const otherEndpoints = {",
+        '  list: defineEndpoint({ responses: { 400: problem("Invalid query") } }),',
+        "};",
+      ].join("\n"),
+    },
+  ];
+
+  it("names endpoint objects that document a 400-on-duplicate", () => {
+    expect(findEndpointObjectsDocumentingDuplicate400(endpointFiles)).toEqual(
+      new Set(["widgetEndpoints"])
+    );
+  });
+
+  it("flags a route using such an endpoint object without the catch", () => {
+    const routeFiles = [
+      {
+        file: "services/x/src/routes/widgets.ts",
+        source: "registerEndpoint(fastify, widgetEndpoints.create, {});",
+      },
+    ];
+    expect(
+      findRoutesMissingUniqueConstraintCatch(
+        routeFiles,
+        findEndpointObjectsDocumentingDuplicate400(endpointFiles)
+      )
+    ).toEqual(["services/x/src/routes/widgets.ts"]);
+  });
+
+  it("passes a route using such an endpoint object that has the catch", () => {
+    const routeFiles = [
+      {
+        file: "services/x/src/routes/widgets.ts",
+        source:
+          'registerEndpoint(fastify, widgetEndpoints.create, {}); error.message.includes("Unique constraint");',
+      },
+    ];
+    expect(
+      findRoutesMissingUniqueConstraintCatch(
+        routeFiles,
+        findEndpointObjectsDocumentingDuplicate400(endpointFiles)
+      )
+    ).toEqual([]);
+  });
+});
+
 describe("formatFinding", () => {
   it("names the unguarded file", () => {
     expect(formatFinding("services/x/src/routes/widgets.ts")).toContain(
@@ -78,6 +134,15 @@ describe("this repository", () => {
       })
       .map((file) => ({ file, source: readFileSync(file, "utf-8") }));
 
-    expect(findRoutesMissingUniqueConstraintCatch(routeFiles)).toEqual([]);
+    const endpointFiles = listSourceFiles(join(root, "packages/types/src/endpoints")).map(
+      (file) => ({ file, source: readFileSync(file, "utf-8") })
+    );
+
+    expect(
+      findRoutesMissingUniqueConstraintCatch(
+        routeFiles,
+        findEndpointObjectsDocumentingDuplicate400(endpointFiles)
+      )
+    ).toEqual([]);
   });
 });
