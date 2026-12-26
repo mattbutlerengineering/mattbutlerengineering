@@ -1,5 +1,4 @@
-import { fileURLToPath } from "node:url";
-import { getFileInfo } from "prettier";
+import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import {
   DESIGNS_DIR,
@@ -101,11 +100,8 @@ describe("checkDesignDocs", () => {
 
 describe("the generated slug list", () => {
   // Prettier would collapse a short list onto one line, and `check` compares exact bytes.
-  it("is left alone by the pre-commit formatter", async () => {
-    const root = (path) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
-    const info = await getFileInfo(root(DESIGN_SLUGS_PATH), {
-      ignorePath: root(".prettierignore"),
-    });
-    expect(info.ignored).toBe(true);
+  it("is left alone by the pre-commit formatter", () => {
+    const ignored = readFileSync(new URL("../../.prettierignore", import.meta.url), "utf8");
+    expect(ignored.split("\n")).toContain(DESIGN_SLUGS_PATH);
   });
 });
