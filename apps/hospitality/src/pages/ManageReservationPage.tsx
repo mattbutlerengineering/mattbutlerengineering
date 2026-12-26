@@ -238,7 +238,12 @@ function ManageReservationPageContent() {
     setAnnouncement("changed");
     // The change can move the booking onto (or off) tonight, which remounts the actions in the
     // night-of layout; find the Change button again once the refetched booking has rendered.
-    focusAfter({ kind: "testId", testId: CHANGE_TRIGGER_TEST_ID });
+    // Only when the guest has not moved on during the reload: then the old button still holds focus,
+    // or focus fell to <body> when the layout remounted it.
+    const active = document.activeElement;
+    if (!active || active === document.body || active === changeTriggerRef.current) {
+      focusAfter({ kind: "testId", testId: CHANGE_TRIGGER_TEST_ID });
+    }
   };
 
   // No token in URL

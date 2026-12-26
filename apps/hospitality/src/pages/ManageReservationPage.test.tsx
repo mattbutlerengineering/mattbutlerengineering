@@ -1153,6 +1153,26 @@ describe("ManageReservationPage night-of layout", () => {
     );
   });
 
+  it("leaves focus where the guest moved it while the changed booking reloads", async () => {
+    setNow("2026-06-15T01:00:00.000Z");
+    await renderLoaded(
+      nightPayload({ date: "2026-06-20", startTime: "2026-06-21T02:00:00.000Z", timezone: LA })
+    );
+    let release: (r: Response) => void = () => {};
+    mockFetch.mockReturnValueOnce(new Promise<Response>((r) => (release = r)));
+    fireEvent.click(screen.getByRole("button", { name: "Change booking" }));
+    fireEvent.click(screen.getByRole("button", { name: "mock-change-done" }));
+    const calendar = await screen.findByRole("button", { name: /download \.ics/i });
+    act(() => calendar.focus());
+    release(makeOkResponse(nightPayload(NIGHT)));
+    await screen.findByRole("heading", { name: "Tonight at The Oak Table" });
+    // useFocusAfter focuses on an animation frame; let two pass so a stray request would have landed.
+    for (let frame = 0; frame < 2; frame++) {
+      await act(() => new Promise<void>((r) => requestAnimationFrame(() => r())));
+    }
+    expect(document.activeElement).not.toBe(screen.getByRole("button", { name: "Change booking" }));
+  });
+
   it("keeps the standard layout on any other day", async () => {
     setNow("2026-06-14T01:00:00.000Z"); // 18:00 PDT on 06-13
     await renderLoaded(nightPayload(NIGHT));
