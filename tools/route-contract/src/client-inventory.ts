@@ -43,6 +43,7 @@ import type { ClientPair, HttpMethod } from "./types.js";
 export const EXEMPT_METHODS: Readonly<Record<string, string>> = {
   "holds.setSessionId": "pure setter — stores the session id for later hold calls",
   "holds.getSessionId": "pure getter — returns the stored session id",
+  "holds.setGuestToken": "pure setter — stores the checkout guest token for later hold calls",
   "holds.sessionHeaders": "private header builder; throws when ownership is unprovable",
 };
 

@@ -2212,6 +2212,8 @@
       "venueDocumentTitle": "Compléter le dépôt — {{venue}}",
       "heading": "Complétez votre dépôt pour confirmer cette table",
       "summaryTitle": "Réservation retenue",
+      "invalidLinkHeading": "Lien de paiement non valide",
+      "invalidLinkDescription": "Ce lien est expiré ou ne correspond pas à cette réservation. Demandez un nouveau lien.",
       "missingLinkHeading": "Lien de paiement incomplet",
       "missingLinkDescription": "Il manque les détails de votre réservation retenue ou de votre session dans ce lien. Retournez à la page de réservation pour recommencer.",
       "expiredHeading": "La réservation retenue a expiré",

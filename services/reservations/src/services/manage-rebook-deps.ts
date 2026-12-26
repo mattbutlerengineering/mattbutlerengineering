@@ -1,4 +1,4 @@
-import type { Reservation } from "@mbe/types";
+import type { Guest, Reservation } from "@mbe/types";
 import { loadAvailabilitySnapshot } from "./availability-snapshot.js";
 import { outcomeGuestMessage } from "./closure-outcome-link.js";
 import { confirmHold } from "./confirm-hold.js";
@@ -18,7 +18,9 @@ import { venueService } from "./venue.js";
  */
 export async function rebookRequiresDeposit(
   venueId: string,
-  reservation: Pick<Reservation, "guestEmail" | "guestPhone">
+  reservation: Pick<Reservation, "guestEmail" | "guestPhone">,
+  /** The guest the caller already knows this booking is for; contact is not looked up then. */
+  record?: Guest | null
 ): Promise<boolean> {
   const policy = await venueService.getPolicyById(venueId);
   if (!policy || policy.depositAmountCents == null) return false;
@@ -26,11 +28,13 @@ export async function rebookRequiresDeposit(
 
   const venue = await venueService.getById(venueId);
   const settings = venue?.settings ?? null;
-  const guest = reservation.guestEmail
-    ? await guestService.findByEmail(venueId, reservation.guestEmail)
-    : reservation.guestPhone
-      ? await guestService.findByPhone(venueId, reservation.guestPhone)
-      : null;
+  const guest =
+    record ??
+    (reservation.guestEmail
+      ? await guestService.findByEmail(venueId, reservation.guestEmail)
+      : reservation.guestPhone
+        ? await guestService.findByPhone(venueId, reservation.guestPhone)
+        : null);
   return guest !== null && assessGuestReliability(guest, settings) === "risky";
 }
 

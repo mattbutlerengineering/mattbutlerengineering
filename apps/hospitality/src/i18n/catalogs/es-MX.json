@@ -2212,6 +2212,8 @@
       "venueDocumentTitle": "Completar depósito — {{venue}}",
       "heading": "Completa tu depósito para confirmar esta mesa",
       "summaryTitle": "Reserva temporal",
+      "invalidLinkHeading": "El enlace de pago no es válido",
+      "invalidLinkDescription": "Este enlace venció o no corresponde a esta reservación. Pide un enlace nuevo.",
       "missingLinkHeading": "Enlace de pago incompleto",
       "missingLinkDescription": "A este enlace de pago le faltan los datos de tu reserva temporal o sesión. Regresa a la página de reservas para comenzar una nueva.",
       "expiredHeading": "La reserva temporal venció",

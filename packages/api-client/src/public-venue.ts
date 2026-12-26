@@ -26,6 +26,7 @@ import {
   TimeWaitlistStatusViewSchema,
   DepositPaymentIntentSchema,
   PublicMemberStatusSchema,
+  GUEST_CHECKOUT_TOKEN_HEADER,
   EventRequestResultSchema,
   SlotAlertResponseSchema,
   ClaimSlotAlertResponseSchema,
@@ -210,14 +211,19 @@ export class PublicVenueClient {
   async depositIntent(
     slug: string,
     data: CreateDepositPaymentIntentRequest,
-    sessionId: string
+    sessionId: string,
+    /** From an agent's checkout link: names the guest the deposit is for (#13902). */
+    guestToken?: string
   ): Promise<DepositPaymentIntent> {
     const response = await this.client.request(
       `/public/v1/venues/${slug}/deposits/payment-intent`,
       {
         method: "POST",
         body: JSON.stringify(data),
-        headers: { "x-session-id": sessionId },
+        headers: {
+          "x-session-id": sessionId,
+          ...(guestToken === undefined ? {} : { [GUEST_CHECKOUT_TOKEN_HEADER]: guestToken }),
+        },
       },
       z.object({ data: DepositPaymentIntentSchema })
     );

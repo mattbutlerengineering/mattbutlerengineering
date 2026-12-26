@@ -15,6 +15,9 @@ export const HOLDS_PREFIX = "/api/v1/holds";
 /** Header carrying the session that owns a hold. Lower-case: Node lower-cases incoming names. */
 export const HOLD_SESSION_HEADER = "x-session-id";
 
+/** Header carrying the signed token that names the guest a hold is for (#13902). */
+export const GUEST_CHECKOUT_TOKEN_HEADER = "x-guest-token";
+
 const HOLD_PATH = `${HOLDS_PREFIX}/:id` as const;
 
 const holdParams = z.object({ id: z.string().describe("Hold ID") });

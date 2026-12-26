@@ -51,6 +51,7 @@ import {
   holdEndpoints,
   holidayDecisionEndpoints,
   publicAvailabilityEndpoints,
+  GUEST_CHECKOUT_TOKEN_HEADER,
 } from "@mbe/types";
 import type { ApiClient, PerRequestOptions, QueryParams } from "./client.js";
 
@@ -561,6 +562,7 @@ export class AvailabilityClient {
 
 export class HoldsClient {
   private sessionId: string | null = null;
+  private guestToken: string | null = null;
 
   constructor(private client: ApiClient) {}
 
@@ -569,6 +571,14 @@ export class HoldsClient {
    */
   setSessionId(sessionId: string): void {
     this.sessionId = sessionId;
+  }
+
+  /**
+   * Set the signed guest token of a checkout link (#13902), sent with the public hold calls.
+   * `null` clears it.
+   */
+  setGuestToken(guestToken: string | null): void {
+    this.guestToken = guestToken;
   }
 
   /**
@@ -674,12 +684,17 @@ export class HoldsClient {
     return { hold: response.data, sessionId: response.data.sessionId };
   }
 
-  /** Get a hold by ID, scoped to the venue slug that created it. */
-  async getForVenue(slug: string, holdId: string): Promise<ReservationHold> {
-    const response = await this.client.request<{ data: ReservationHold }>(
-      `${publicHoldsPath(slug)}/${holdId}`,
-      { headers: this.sessionHeaders("read") }
-    );
+  /**
+   * Get a hold by ID, scoped to the venue slug that created it. With a guest token set,
+   * `guestContactMissing` says which required details that guest's record lacks.
+   */
+  async getForVenue(
+    slug: string,
+    holdId: string
+  ): Promise<ReservationHold & { guestContactMissing?: { email: boolean; phone: boolean } }> {
+    const response = await this.client.request<{
+      data: ReservationHold & { guestContactMissing?: { email: boolean; phone: boolean } };
+    }>(`${publicHoldsPath(slug)}/${holdId}`, { headers: this.sessionHeaders("read") });
 
     return response.data;
   }
@@ -732,12 +747,15 @@ export class HoldsClient {
     };
   }
 
-  /** Session-id header for the public path; throws when ownership is unprovable. */
+  /** Session-id (and guest token) headers for the public path; throws when ownership is unprovable. */
   private sessionHeaders(action: string): Record<string, string> {
     if (!this.sessionId) {
       throw new Error(`Session ID required to ${action} hold`);
     }
-    return { "x-session-id": this.sessionId };
+    return {
+      "x-session-id": this.sessionId,
+      ...(this.guestToken === null ? {} : { [GUEST_CHECKOUT_TOKEN_HEADER]: this.guestToken }),
+    };
   }
 }
 

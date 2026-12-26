@@ -984,10 +984,11 @@ describe("POST /public/v1/venues/:slug/holds/:holdId/confirm", () => {
       expect(response.statusCode).toBe(201);
       // Payment came first (ADR-040): a confirmed booking has nothing left to pay.
       expect(response.json().depositRequired).toBe(false);
-      expect(rebookRequiresDeposit).toHaveBeenCalledWith("venue_1", {
-        guestEmail: "ada@example.com",
-        guestPhone: "+15550001",
-      });
+      expect(rebookRequiresDeposit).toHaveBeenCalledWith(
+        "venue_1",
+        { guestEmail: "ada@example.com", guestPhone: "+15550001" },
+        null
+      );
       expect(confirmHold).toHaveBeenCalledWith(
         expect.objectContaining({ depositRequired: verdict, voidDeposit: expect.any(Function) })
       );

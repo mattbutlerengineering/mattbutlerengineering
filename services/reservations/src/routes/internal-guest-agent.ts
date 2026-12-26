@@ -42,6 +42,7 @@ import { guestActor } from "../services/reservation-events.js";
 import { resolveVenueId } from "../services/resolve-venue.js";
 import { runWithVenueContext } from "../services/venue-context-store.js";
 import type { VenuePolicy } from "../services/venue.js";
+import { generateGuestCheckoutToken } from "../services/guest-checkout-token.js";
 import { generateManageToken } from "./public-reservations.js";
 import { VENUE_SCOPE } from "./venue-scope.js";
 
@@ -66,18 +67,21 @@ interface InternalGuestAgentContext {
 }
 
 /**
- * Hosted PaymentElement checkout for a guest-agent hold (#13694). The hold's session id rides in
- * the URL fragment, so it reaches the guest's browser but never a server log. Null (fail closed)
- * when no checkout origin is configured or the venue is unknown.
+ * Hosted PaymentElement checkout for a guest-agent hold (#13694). The hold's session id and the
+ * signed guest token (#13902) ride in the URL fragment, so they reach the guest's browser but
+ * never a server log. Null (fail closed) when no checkout origin is configured or the venue is
+ * unknown.
  */
 function guestCheckoutUrl(
   slug: string | undefined,
   holdId: string,
-  sessionId: string
+  sessionId: string,
+  guestToken: string
 ): string | null {
   const base = process.env.GUEST_AGENT_CHECKOUT_BASE_URL?.trim().replace(/\/+$/, "");
   if (!base || !slug) return null;
-  return `${base}/book/${encodeURIComponent(slug)}/checkout?holdId=${encodeURIComponent(holdId)}#session=${encodeURIComponent(sessionId)}`;
+  const fragment = new URLSearchParams({ session: sessionId, guest: guestToken });
+  return `${base}/book/${encodeURIComponent(slug)}/checkout?holdId=${encodeURIComponent(holdId)}#${fragment}`;
 }
 
 const TERMINAL_STATUSES = new Set(["CANCELLED", "COMPLETED", "NO_SHOW"]);
@@ -712,10 +716,11 @@ export function registerInternalGuestAgentRoutes(
         );
       }
 
-      const depositRequired = await rebookRequiresDeposit(venueId, {
-        guestEmail: guest.email ?? null,
-        guestPhone: guest.phone ?? null,
-      });
+      const depositRequired = await rebookRequiresDeposit(
+        venueId,
+        { guestEmail: guest.email ?? null, guestPhone: guest.phone ?? null },
+        guest
+      );
       const baseDepositCents = computeBaseDepositCents(policy, hold.partySize, depositRequired);
       const totalDepositCents = baseDepositCents + (hold.upgradeFeeCents ?? 0);
 
@@ -818,7 +823,12 @@ export function registerInternalGuestAgentRoutes(
               }
             },
             checkoutUrl: (_venueId, holdId, sessionId) =>
-              guestCheckoutUrl(policy?.slug, holdId, sessionId),
+              guestCheckoutUrl(
+                policy?.slug,
+                holdId,
+                sessionId,
+                generateGuestCheckoutToken({ venueId, holdId, guestId }, hold.expiresAt)
+              ),
           },
           {
             venueId,
