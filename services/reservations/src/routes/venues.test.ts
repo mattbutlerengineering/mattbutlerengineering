@@ -1131,6 +1131,7 @@ describe("Venue Routes", () => {
         expect(response.statusCode).toBe(400);
         const body = JSON.parse(response.body);
         expect(body.title).toBe("Bad Request");
+        expect(body.type).toBe("urn:mbe:problem:venue-slug-taken");
       });
 
       it("re-throws non-unique-constraint errors from venue create", async () => {

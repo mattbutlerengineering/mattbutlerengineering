@@ -507,6 +507,7 @@
       "venueFailed": "Couldn't create the venue",
       "venueNotPermitted": "Your account can't add another venue: only an owner or manager of an existing venue can. Ask an owner or manager to create this venue.",
       "venueCapReached": "Your account has reached the limit of 10 venues, so this one can't be created. To raise the limit, email {{email}}.",
+      "venueSlugTaken": "That booking page address is taken. Go back to the first step and choose another.",
       "savingHours": "Saving your hours",
       "hoursSaved": "Hours saved",
       "hoursFailed": "Couldn't save your hours",
