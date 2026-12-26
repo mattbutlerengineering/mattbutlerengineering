@@ -232,6 +232,7 @@ export function buildPublicVenueConfigFixture(): PublicVenueConfig {
     experiences: [],
     timeUpgradesEnabled: false,
     confirmationEmailEnabled: true,
+    smsEnabled: false,
     deposit: {
       enabled: false,
       depositType: null,
@@ -262,6 +263,7 @@ export function buildDepositEnabledPublicVenueConfigFixture(): PublicVenueConfig
     experiences: [],
     timeUpgradesEnabled: false,
     confirmationEmailEnabled: true,
+    smsEnabled: false,
     deposit: {
       enabled: true,
       depositType: "flat",
