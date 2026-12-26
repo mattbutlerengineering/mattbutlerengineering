@@ -91,11 +91,6 @@ export interface GuestDetailsFormProps {
   /** The venue's required contact details (#13792). With neither, either one will do. */
   requireEmail?: boolean;
   requirePhone?: boolean;
-  /**
-   * The venue already has this guest on record (#13902): ask only for the required details it
-   * lacks, and never for a name.
-   */
-  onlyMissing?: boolean;
 }
 
 /** "m:ss" left on the hold, or null once it has expired. */
@@ -140,7 +135,6 @@ export function GuestDetailsForm({
   venueTimezone,
   requireEmail = false,
   requirePhone = false,
-  onlyMissing = false,
 }: GuestDetailsFormProps) {
   const [nameInput, setNameInput] = useState(initialDetails?.name ?? "");
   const [email, setEmail] = useState(initialDetails?.email ?? "");
@@ -258,7 +252,7 @@ export function GuestDetailsForm({
     (e: React.FormEvent) => {
       e.preventDefault();
       setSubmitAttempted(true);
-      if (!onlyMissing && (name.trim().length === 0 || name.length > GUEST_NAME_MAX_LENGTH)) {
+      if (name.trim().length === 0 || name.length > GUEST_NAME_MAX_LENGTH) {
         nameRef.current?.focus();
         return;
       }
@@ -295,7 +289,6 @@ export function GuestDetailsForm({
       emailMalformed,
       phoneMalformed,
       onSubmit,
-      onlyMissing,
     ]
   );
 
@@ -366,88 +359,82 @@ export function GuestDetailsForm({
       )}
 
       <form noValidate onSubmit={handleSubmit} className={styles.form}>
-        {!onlyMissing && (
-          <Input
-            ref={nameRef}
-            label={t("bookingWidget.details.name")}
-            required
-            error={nameError}
-            hint={
-              !nameError
-                ? undefined
-                : nameMissing
-                  ? t("bookingWidget.details.nameRequired")
-                  : t("bookingWidget.details.nameTooLong", { max: GUEST_NAME_MAX_LENGTH })
-            }
-            maxLength={GUEST_NAME_MAX_LENGTH}
-            value={name}
-            onChange={(e) => {
-              setNameInput(e.target.value);
-              setNameEdited(true);
-              notifyDetailsChange({ name: e.target.value });
-            }}
-            placeholder={t("bookingWidget.details.namePlaceholder")}
-            autoComplete="name"
-          />
-        )}
+        <Input
+          ref={nameRef}
+          label={t("bookingWidget.details.name")}
+          required
+          error={nameError}
+          hint={
+            !nameError
+              ? undefined
+              : nameMissing
+                ? t("bookingWidget.details.nameRequired")
+                : t("bookingWidget.details.nameTooLong", { max: GUEST_NAME_MAX_LENGTH })
+          }
+          maxLength={GUEST_NAME_MAX_LENGTH}
+          value={name}
+          onChange={(e) => {
+            setNameInput(e.target.value);
+            setNameEdited(true);
+            notifyDetailsChange({ name: e.target.value });
+          }}
+          placeholder={t("bookingWidget.details.namePlaceholder")}
+          autoComplete="name"
+        />
 
         {/* The either-email-or-phone guidance is stated once: on Email while it
             is the error (Phone's invalid state then points at that text),
             otherwise on Phone. */}
-        {(!onlyMissing || requireEmail) && (
-          <Input
-            ref={emailRef}
-            id={emailId}
-            label={t("bookingWidget.details.email")}
-            required={requireEmail}
-            error={contactError || emailRequiredError || emailFormatError}
-            hint={emailHint}
-            type="email"
-            autoComplete="email"
-            maxLength={GUEST_EMAIL_MAX_LENGTH}
-            value={email}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              notifyDetailsChange({ email: e.target.value });
-            }}
-            onBlur={handleEmailBlur}
-            placeholder={t("bookingWidget.details.emailPlaceholder")}
-          />
-        )}
+        <Input
+          ref={emailRef}
+          id={emailId}
+          label={t("bookingWidget.details.email")}
+          required={requireEmail}
+          error={contactError || emailRequiredError || emailFormatError}
+          hint={emailHint}
+          type="email"
+          autoComplete="email"
+          maxLength={GUEST_EMAIL_MAX_LENGTH}
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            notifyDetailsChange({ email: e.target.value });
+          }}
+          onBlur={handleEmailBlur}
+          placeholder={t("bookingWidget.details.emailPlaceholder")}
+        />
 
-        {(!onlyMissing || requirePhone) && (
-          <Input
-            ref={phoneRef}
-            label={t("bookingWidget.details.phone")}
-            required={requirePhone}
-            error={contactError || phoneRequiredError || phoneFormatError}
-            hint={
-              contactError
-                ? undefined
-                : phoneRequiredError
-                  ? t("bookingWidget.details.phoneRequired")
-                  : phoneFormatError
-                    ? t("bookingWidget.details.phoneInvalid")
-                    : eitherContact
-                      ? t("bookingWidget.details.contactHint")
-                      : undefined
-            }
-            // fieldHintId is the id rialto's useField gives the hint region. Spread only
-            // in the error state: rialto applies rest props after its own
-            // wiring, so even an undefined value would drop Phone's own hint.
-            {...(contactError ? { "aria-describedby": fieldHintId(emailId) } : {})}
-            type="tel"
-            autoComplete="tel"
-            maxLength={GUEST_PHONE_MAX_LENGTH}
-            value={phone}
-            onChange={(e) => {
-              setPhoneInput(e.target.value);
-              notifyDetailsChange({ phone: e.target.value });
-            }}
-            onBlur={() => setPhoneBlurred(true)}
-            placeholder={t("bookingWidget.details.phonePlaceholder")}
-          />
-        )}
+        <Input
+          ref={phoneRef}
+          label={t("bookingWidget.details.phone")}
+          required={requirePhone}
+          error={contactError || phoneRequiredError || phoneFormatError}
+          hint={
+            contactError
+              ? undefined
+              : phoneRequiredError
+                ? t("bookingWidget.details.phoneRequired")
+                : phoneFormatError
+                  ? t("bookingWidget.details.phoneInvalid")
+                  : eitherContact
+                    ? t("bookingWidget.details.contactHint")
+                    : undefined
+          }
+          // fieldHintId is the id rialto's useField gives the hint region. Spread only
+          // in the error state: rialto applies rest props after its own
+          // wiring, so even an undefined value would drop Phone's own hint.
+          {...(contactError ? { "aria-describedby": fieldHintId(emailId) } : {})}
+          type="tel"
+          autoComplete="tel"
+          maxLength={GUEST_PHONE_MAX_LENGTH}
+          value={phone}
+          onChange={(e) => {
+            setPhoneInput(e.target.value);
+            notifyDetailsChange({ phone: e.target.value });
+          }}
+          onBlur={() => setPhoneBlurred(true)}
+          placeholder={t("bookingWidget.details.phonePlaceholder")}
+        />
 
         <Select
           label={t("reservations.occasion.label")}

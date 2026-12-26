@@ -508,22 +508,22 @@ describe("PublicBookingCheckoutPage (#13694)", () => {
       expect(mockSetGuestToken).toHaveBeenCalledWith("gc1.stored.s");
     });
 
-    it("asks only for the required detail the record lacks", async () => {
+    // What the guest types replaces the record on the booking, so the form asks for all of it.
+    it("asks with the ordinary details form when the record lacks a required detail", async () => {
       missing(true, false);
       renderPage(url);
 
       const email = await screen.findByLabelText(/^Email/);
-      expect(screen.queryByLabelText(/^Name/)).toBeNull();
-      expect(screen.queryByLabelText(/^Phone/)).toBeNull();
-
+      fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Jane Doe" } });
       fireEvent.change(email, { target: { value: "jane@example.com" } });
       fireEvent.click(screen.getByRole("button", { name: "Complete Reservation" }));
       fireEvent.click(await screen.findByRole("button", { name: "Complete payment" }));
       await screen.findByTestId("confirmation-view");
 
-      const body = mockConfirmForVenue.mock.calls[0]![2];
-      expect(body).toMatchObject({ guestEmail: "jane@example.com" });
-      expect(body.guestName).toBeUndefined();
+      expect(mockConfirmForVenue.mock.calls[0]![2]).toMatchObject({
+        guestName: "Jane Doe",
+        guestEmail: "jane@example.com",
+      });
     });
 
     it("says the link is not valid when the server refuses the token", async () => {

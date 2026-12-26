@@ -12,7 +12,7 @@ import { createHoldDepositVoider } from "../services/hold-deposit.js";
 import { PAYMENT_HOLD_MINUTES } from "../services/hold-expiry.js";
 import type { Deposit } from "../generated/prisma/index.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
-import { readCheckoutGuest, sendInvalidGuestLink } from "./checkout-guest.js";
+import { checkoutDetails, readCheckoutGuest, sendInvalidGuestLink } from "./checkout-guest.js";
 
 interface CreatePublicPaymentIntentBody {
   reservationId?: string;
@@ -500,16 +500,11 @@ async function createHoldDeposit(
       );
   }
 
-  // The same identity hold-confirm books (#13902): the checkout token's guest record first, the
-  // typed details only where it has none.
+  // The same identity and details hold-confirm books (#13902), see `checkoutDetails`.
   const checkout = await readCheckoutGuest(request, { venueId: policy.id, holdId });
   if (checkout.invalid) return sendInvalidGuestLink(reply);
   const record = checkout.guest;
-  const guest = {
-    email: record?.email || typed.email,
-    name: record?.name || typed.name,
-    phone: record?.phone || typed.phone,
-  };
+  const guest = checkoutDetails(record, typed);
 
   // The same verdict hold-confirm acts on: a deposits-off
   // venue still takes a deposit from a risky guest (#11764, #10479) or when the hold carries a
@@ -563,7 +558,8 @@ async function createHoldDeposit(
     amountCents,
     currency,
     holdId,
-    guestId: record?.id,
+    // The guest's saved Stripe customer is reused or linked only for their own contact.
+    guestId: guest.fromRecord ? record?.id : undefined,
     guestEmail: guest.email,
     guestName: guest.name,
     guestPhone: guest.phone,

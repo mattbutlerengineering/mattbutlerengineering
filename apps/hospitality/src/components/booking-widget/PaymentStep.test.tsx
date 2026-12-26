@@ -122,6 +122,13 @@ describe("PaymentStep", () => {
     });
   });
 
+  it("passes a checkout guest token to the deposit intent (#13902)", async () => {
+    render(<PaymentStep {...defaultProps} guestToken="gc1.p.s" />);
+
+    await waitFor(() => expect(mockApi.publicVenue.depositIntent).toHaveBeenCalled());
+    expect(mockApi.publicVenue.depositIntent.mock.calls[0]![3]).toBe("gc1.p.s");
+  });
+
   it("renders deposit amount for flat fee", async () => {
     render(<PaymentStep {...defaultProps} />);
     await waitFor(() => expect(screen.getByTestId("payment-element")).toBeDefined());

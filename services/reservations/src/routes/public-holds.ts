@@ -1,7 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import type {
   ApiResponse,
-  Guest,
   Occasion,
   PublicReservationSource,
   Reservation,
@@ -33,7 +32,7 @@ import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
 import { resolveOriginHost } from "../config/host-brand.js";
 import { createHoldDepositVoider } from "../services/hold-deposit.js";
 import { missingRequiredContact, requiredContactGaps } from "../services/booking-contact.js";
-import { readCheckoutGuest, sendInvalidGuestLink } from "./checkout-guest.js";
+import { checkoutDetails, readCheckoutGuest, sendInvalidGuestLink } from "./checkout-guest.js";
 import { notifyHoldsReleased } from "../services/hold-expiry.js";
 
 const SESSION_ID_HEADER = "x-session-id";
@@ -76,25 +75,17 @@ function sessionIdOf(request: FastifyRequest): string {
 }
 
 /**
- * A checkout token's holder is shown nothing from the guest record (#13902). The manage token
- * carries the email in readable form, so it goes back only when the guest typed that email here;
- * otherwise it reaches them in the confirmation email.
+ * A checkout token's holder is shown no name or contact taken from the guest record (#13902), and
+ * gets no manage token for one: the token carries the email in readable form, so it reaches the
+ * guest in the confirmation email instead.
  */
-function withoutRecordContact(
+function publicConfirmation(
   reservation: Reservation,
   manageToken: string | undefined,
-  record: Guest | null
+  fromRecord: boolean
 ) {
-  if (!record) return { data: reservation, manageToken };
-  return {
-    data: {
-      ...reservation,
-      guestName: record.name ? null : reservation.guestName,
-      guestEmail: record.email ? null : reservation.guestEmail,
-      guestPhone: record.phone ? null : reservation.guestPhone,
-    },
-    manageToken: record.email ? undefined : manageToken,
-  };
+  if (!fromRecord) return { data: reservation, manageToken };
+  return { data: { ...reservation, guestName: null, guestEmail: null, guestPhone: null } };
 }
 
 export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
@@ -453,14 +444,17 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
           locale,
           source,
         } = request.body;
-        // A checkout link's signed token names the guest (#13902). Their record wins over
-        // anything typed, which only fills the gaps.
+        // A checkout link's signed token names the guest (#13902). `checkoutDetails` decides
+        // whether this booking carries their record's name and contact or only what was typed.
         const checkout = await readCheckoutGuest(request, { venueId, holdId });
         if (checkout.invalid) return sendInvalidGuestLink(reply);
         const record = checkout.guest;
-        const guestName = record?.name || typedName;
-        const guestEmail = record?.email || typedEmail;
-        const guestPhone = record?.phone || typedPhone;
+        const details = checkoutDetails(record, {
+          name: typedName,
+          email: typedEmail,
+          phone: typedPhone,
+        });
+        const { name: guestName, email: guestEmail, phone: guestPhone } = details;
         const contactRefusal = await missingRequiredContact(venueId, { guestEmail, guestPhone });
         if (contactRefusal) {
           return reply.status(400).send(
@@ -534,7 +528,11 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
             .status(201)
             // The deposit, if one was owed, is already authorised: nothing is left to pay.
             .send({
-              ...withoutRecordContact(withoutGuestLink(result.reservation), manageToken, record),
+              ...publicConfirmation(
+                withoutGuestLink(result.reservation),
+                manageToken,
+                details.fromRecord
+              ),
               depositRequired: false,
             })
         );

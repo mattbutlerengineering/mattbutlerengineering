@@ -185,23 +185,55 @@ describe("confirm with a checkout guest token", () => {
     });
   });
 
-  it("fills only what the record lacks from what the guest typed", async () => {
-    settings({ requireEmail: true });
+  // A typed contact can read the booking (manage link, emails, texts), so a booking that uses
+  // one holds nothing from the record but the guest link.
+  describe.each([
+    {
+      lacks: "email",
+      typed: { guestEmail: "typed@example.com" },
+      stored: { guestEmail: "typed@example.com", guestPhone: undefined },
+    },
+    {
+      lacks: "phone",
+      typed: { guestPhone: "+15559999" },
+      stored: { guestEmail: undefined, guestPhone: "+15559999" },
+    },
+  ])("when the record lacks a $lacks and the caller types one", ({ lacks, typed, stored }) => {
+    beforeEach(() => {
+      vi.mocked(guestService.getById).mockResolvedValue({ ...guest, [lacks]: null } as never);
+      // The booking as stored, which the response, manage view and emails all read.
+      vi.mocked(confirmHold).mockImplementation(
+        async ({ guestDetails }) =>
+          ({ success: true, reservation: { ...reservation, ...guestDetails } }) as never
+      );
+    });
+
+    it("stores the typed name and contact, never the record's", async () => {
+      const response = await confirm({ ...typed, guestName: "Typed Name" }, token());
+
+      expect(response.statusCode).toBe(201);
+      expect(confirmedDetails()).toMatchObject({
+        guestId: "guest_1",
+        guestName: "Typed Name",
+        ...stored,
+      });
+      expect(response.body).not.toMatch(/Ada|ada@|5550100/);
+    });
+
+    it("leaves the name empty rather than use the record's", async () => {
+      const response = await confirm(typed, token());
+
+      expect(confirmedDetails().guestName).toBeUndefined();
+      expect(response.body).not.toMatch(/Ada|ada@|5550100/);
+    });
+  });
+
+  it("returns a manage token for an email the caller typed", async () => {
     vi.mocked(guestService.getById).mockResolvedValue({ ...guest, email: null } as never);
-    vi.mocked(confirmHold).mockResolvedValue({
-      success: true,
-      reservation: { ...reservation, guestEmail: "typed@example.com" },
-    } as never);
+    vi.mocked(confirmHold).mockResolvedValue({ success: true, reservation } as never);
 
     const response = await confirm({ guestEmail: "typed@example.com" }, token());
 
-    expect(response.statusCode).toBe(201);
-    expect(confirmedDetails()).toMatchObject({
-      guestId: "guest_1",
-      guestEmail: "typed@example.com",
-      guestPhone: "+15550100",
-    });
-    expect(response.json().data.guestEmail).toBe("typed@example.com");
     expect(response.json().manageToken).toEqual(expect.any(String));
   });
 
@@ -318,7 +350,7 @@ describe("hold deposit with a checkout guest token", () => {
     );
   });
 
-  const pay = (guestToken?: string) =>
+  const pay = (guestToken?: string, typed: object = {}) =>
     app.inject({
       method: "POST",
       url: `${BASE}/deposits/payment-intent`,
@@ -326,7 +358,7 @@ describe("hold deposit with a checkout guest token", () => {
         "x-session-id": "sess_1",
         ...(guestToken === undefined ? {} : { "x-guest-token": guestToken }),
       },
-      payload: { holdId: "hold_1" },
+      payload: { holdId: "hold_1", ...typed },
     });
 
   it("charges the risky guest the token names, though the page sent no contact", async () => {
@@ -337,6 +369,16 @@ describe("hold deposit with a checkout guest token", () => {
       expect.objectContaining({ email: "ada@example.com", name: "Ada Lovelace" })
     );
     expect(response.body).not.toContain("ada@example.com");
+  });
+
+  it("puts no record detail on a Stripe customer reached by a typed email", async () => {
+    vi.mocked(guestService.getById).mockResolvedValue({ ...guest, email: null } as never);
+
+    await pay(token(), { guestEmail: "typed@example.com" });
+
+    expect(createCustomer).toHaveBeenCalledWith(
+      expect.objectContaining({ email: "typed@example.com", name: undefined })
+    );
   });
 
   it("fails closed on a bad token before any Stripe call", async () => {

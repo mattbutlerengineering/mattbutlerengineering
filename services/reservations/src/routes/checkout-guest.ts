@@ -28,6 +28,27 @@ export async function readCheckoutGuest(
   return { invalid: false, guest };
 }
 
+/**
+ * The name and contact a checkout books with: the guest record's, or only what the caller typed.
+ * Never a mix. A typed email or phone that fills a gap in the record receives manage links and
+ * messages that show the booking's details, so such a booking must hold nothing from the record
+ * (the guest link is kept). A typed value for a field the record already has is ignored.
+ */
+export function checkoutDetails(
+  record: Guest | null,
+  typed: { name?: string; email?: string; phone?: string }
+): { fromRecord: boolean; name?: string; email?: string; phone?: string } {
+  const typedFillsGap =
+    Boolean(typed.email && !record?.email) || Boolean(typed.phone && !record?.phone);
+  if (!record || typedFillsGap) return { fromRecord: false, ...typed };
+  return {
+    fromRecord: true,
+    name: record.name || typed.name,
+    email: record.email || undefined,
+    phone: record.phone || undefined,
+  };
+}
+
 export function sendInvalidGuestLink(reply: FastifyReply) {
   return reply
     .status(403)

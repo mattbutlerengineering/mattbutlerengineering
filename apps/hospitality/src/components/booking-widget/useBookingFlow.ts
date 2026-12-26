@@ -372,8 +372,7 @@ const PAYMENT_CONFIRM_DELAYS_MS = [0, 500, 1000, 2000, 3000] as const;
 export function confirmBody(details: GuestDetails, locale: string, source?: ReservationSource) {
   const publicSource = source ? PublicReservationSourceSchema.safeParse(source) : null;
   return {
-    // Empty when the venue already has this guest on record and asked for no name (#13902).
-    guestName: details.name || undefined,
+    guestName: details.name,
     guestEmail: details.email || undefined,
     guestPhone: details.phone || undefined,
     notes: details.notes || undefined,

@@ -287,10 +287,11 @@ function PublicBookingCheckoutContent({
   const requireEmail = venueConfig?.settings.requireEmail === true;
   const requirePhone = venueConfig?.settings.requirePhone === true;
   // With a guest token the server says which required details the guest's record lacks (#13902).
+  // If it lacks one, the ordinary form asks for all of them: the server then books what was typed.
   const onRecord = hold?.guestContactMissing;
-  const askEmail = onRecord ? onRecord.email : requireEmail;
-  const askPhone = onRecord ? onRecord.phone : requirePhone;
-  const contactRequired = askEmail || askPhone;
+  const contactRequired = onRecord
+    ? onRecord.email || onRecord.phone
+    : requireEmail || requirePhone;
 
   const backHref = venueSlug ? `/book/${encodeURIComponent(venueSlug)}` : FALLBACK_HOME_URL;
   const renderRecovery = (heading: string, description: string) => (
@@ -404,9 +405,8 @@ function PublicBookingCheckoutContent({
                 venueTimezone={venue.ianaTimezone}
                 isLoading={false}
                 error={null}
-                requireEmail={askEmail}
-                requirePhone={askPhone}
-                onlyMissing={Boolean(onRecord)}
+                requireEmail={requireEmail}
+                requirePhone={requirePhone}
                 initialDetails={guestDetails}
                 onSubmit={(details) => {
                   setGuestDetails(details);
