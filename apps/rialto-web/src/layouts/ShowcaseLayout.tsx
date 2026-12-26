@@ -94,10 +94,12 @@ export function ShowcaseLayout() {
               strokeLinejoin="round"
               aria-hidden="true"
             >
-              <line x1="3" y1="6" x2="21" y2="6" />
-              <line x1="3" y1="12" x2="21" y2="12" />
-              <line x1="3" y1="18" x2="21" y2="18" />
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <line x1="9" y1="4" x2="9" y2="20" />
             </svg>
+            {/* Visible so it does not read as GlobalNav's menu. Keep the word
+                inside the aria-label (WCAG 2.5.3). */}
+            <span>Sidebar</span>
           </button>
           {/* eslint-enable mbe-local/prefer-rialto-components */}
         </div>

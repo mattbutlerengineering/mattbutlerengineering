@@ -19,9 +19,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
+  gap: var(--rialto-space-xs);
+  min-block-size: 44px;
+  padding: 0 var(--rialto-space-sm);
+  font-family: var(--rialto-font-sans);
+  font-size: var(--rialto-text-sm);
   border: none;
   border-radius: var(--rialto-radius-default);
   background: var(--rialto-surface-elevated);
