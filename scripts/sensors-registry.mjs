@@ -668,7 +668,7 @@ export const SENSORS = [
     },
     format: (data, name) =>
       data.no_formal_review_stage
-        ? `${name}: no formal review stage — ${data.total_closed_prs} PRs, 0 review submissions`
+        ? `${name}: no formal review stage — ${data.total_closed_prs} PRs, 0 non-bot review submissions`
         : `${name}: ${data.total_reviewers} reviewers, ${data.total_reviews} reviews, ` +
           (data.overall_approvals
             ? `${Math.round((data.overall_rubber_stamp_ratio ?? 0) * 100)}% rubber-stamped`
