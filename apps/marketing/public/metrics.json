@@ -1,20 +1,20 @@
 {
   "schema": "acmm-metrics/v1",
-  "generatedAt": "2026-12-25T20:44:15.117Z",
+  "generatedAt": "2026-12-26T10:55:40.037Z",
   "level": 6,
   "levelName": "Fully Autonomous",
   "role": "Strategist",
   "summary": {
-    "detected": 82,
+    "detected": 83,
     "total": 83,
-    "coverage": 0.9879518072289156
+    "coverage": 1
   },
   "prerequisites": {
     "met": 8,
     "total": 8
   },
   "behavioral": {
-    "ciFlakeRate": 0.05811623246492986,
+    "ciFlakeRate": 0.05911823647294589,
     "agentPrAcceptanceRate": 0.9421965317919075,
     "agentPrRevertRate": 0.0015337423312883436,
     "evalPassRate": 0.5517,
@@ -910,128 +910,134 @@
       "level": 6,
       "detected": 82,
       "total": 83
+    },
+    {
+      "date": "2026-12-26",
+      "level": 6,
+      "detected": 83,
+      "total": 83
     }
   ],
   "recentAgentChanges": [
     {
-      "number": 13895,
-      "title": "chore(turbo): clean turbo boundaries with tracked allowlist and guard test (mbe-feature-drain #13725)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13895",
-      "mergedAt": "2026-12-25T20:31:11Z"
+      "number": 14033,
+      "title": "test(agent): share one buildApp() across three app.test.ts cases (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14033",
+      "mergedAt": "2026-12-26T10:49:22Z"
     },
     {
-      "number": 13913,
-      "title": "test(hospitality): wait for the send button before retrying a proposal",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13913",
-      "mergedAt": "2026-12-25T20:30:39Z"
+      "number": 14026,
+      "title": "fix(agent): report eval tool calls, add walk-in case, scope propose ban",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14026",
+      "mergedAt": "2026-12-26T10:36:02Z"
     },
     {
-      "number": 13909,
-      "title": "test(hospitality): widen the 0fr-panel drift guard to the inline axis (mbe-hourly-fix)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13909",
-      "mergedAt": "2026-12-25T19:51:34Z"
+      "number": 14032,
+      "title": "docs: finish pnpm.overrides to pnpm-workspace.yaml wording (mbe-feature-drain #14031)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14032",
+      "mergedAt": "2026-12-26T10:10:23Z"
     },
     {
-      "number": 13905,
-      "title": "feat(routines): add mbe-ui-studio, a four-times-a-week screen redesign routine",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13905",
-      "mergedAt": "2026-12-25T19:46:08Z"
+      "number": 14028,
+      "title": "chore(deps): upgrade pnpm 9 to 12",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14028",
+      "mergedAt": "2026-12-26T10:00:50Z"
     },
     {
-      "number": 13903,
-      "title": "fix(hospitality): Recovery Case Drawer keeps its close animation (mbe-hourly-fix)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13903",
-      "mergedAt": "2026-12-25T19:16:31Z"
+      "number": 14027,
+      "title": "perf(reservations): stop 5 more cold buildApp() calls in floor-plans.test.ts (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14027",
+      "mergedAt": "2026-12-26T09:46:59Z"
     },
     {
-      "number": 13890,
-      "title": "feat(hospitality): Recovery Desk inbox, case drawer and night satisfaction KPIs (mbe-feature-drain #13687)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13890",
-      "mergedAt": "2026-12-25T18:22:42Z"
+      "number": 14024,
+      "title": "fix(agent): pass more live chat eval cases (#13962)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14024",
+      "mergedAt": "2026-12-26T09:08:13Z"
     },
     {
-      "number": 13825,
-      "title": "feat: deposit mandate enforcement for guest-agent bookings (mbe-feature-drain #13694)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13825",
-      "mergedAt": "2026-12-25T18:22:35Z"
+      "number": 14025,
+      "title": "fix(database): a failed seed exits non-zero",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14025",
+      "mergedAt": "2026-12-26T08:58:34Z"
     },
     {
-      "number": 13896,
-      "title": "fix(agent): say recovery replies are recorded, not sent, and report released deposits",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13896",
-      "mergedAt": "2026-12-25T18:22:24Z"
+      "number": 14022,
+      "title": "fix(rialto-web): retitle ConfirmDialog guidance section (mbe-feature-drain #14018)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14022",
+      "mergedAt": "2026-12-26T08:46:48Z"
     },
     {
-      "number": 13888,
-      "title": "docs(ci): correct the E2BIG boundary and drop a moving denominator (mbe-weekly-improve held)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13888",
-      "mergedAt": "2026-12-25T18:02:14Z"
+      "number": 14019,
+      "title": "fix(database): give seed scripts the Prisma 7 driver adapter",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14019",
+      "mergedAt": "2026-12-26T08:42:29Z"
     },
     {
-      "number": 13892,
-      "title": "fix(hospitality): keep the Profile edit card within narrow screens",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13892",
-      "mergedAt": "2026-12-25T17:59:52Z"
+      "number": 14017,
+      "title": "fix: readable party invite on phones, localized duplicate venue address error",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14017",
+      "mergedAt": "2026-12-26T08:41:44Z"
     },
     {
-      "number": 13893,
-      "title": "test(reservations): cover the staff time-waitlist route (mbe-hourly-fix)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13893",
-      "mergedAt": "2026-12-25T17:52:28Z"
+      "number": 14021,
+      "title": "chore(ui-quality): ledger 2026-12-26",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14021",
+      "mergedAt": "2026-12-26T08:38:03Z"
     },
     {
-      "number": 13889,
-      "title": "test(agent): use a letters-only marker in the venue-knowledge log check",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13889",
-      "mergedAt": "2026-12-25T17:49:09Z"
+      "number": 14016,
+      "title": "chore(deps): bump axios and hono",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14016",
+      "mergedAt": "2026-12-26T08:02:51Z"
     },
     {
-      "number": 13767,
-      "title": "fix: harden hospitality, rialto and service edge cases from audit",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13767",
-      "mergedAt": "2026-12-25T17:39:44Z"
+      "number": 14009,
+      "title": "chore(deps): upgrade fast-check 5 and framer-motion 15",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14009",
+      "mergedAt": "2026-12-26T07:57:45Z"
     },
     {
-      "number": 13879,
-      "title": "fix(architecture): resolve rialto to source in depcruise via mbe-source condition",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13879",
-      "mergedAt": "2026-12-25T17:28:24Z"
+      "number": 14015,
+      "title": "test: fix the eslint transit-scope guard on macOS",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14015",
+      "mergedAt": "2026-12-26T07:51:21Z"
     },
     {
-      "number": 13884,
-      "title": "fix(ci): weekly improve 2026-12-25 — read auto-label's issue body from a file, not env",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13884",
-      "mergedAt": "2026-12-25T17:28:16Z"
+      "number": 14013,
+      "title": "fix(hospitality): hide the AI assistant card when a booking has no guest profile (mbe-feature-drain #14002)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14013",
+      "mergedAt": "2026-12-26T07:46:39Z"
     },
     {
-      "number": 13872,
-      "title": "feat(agent): add Recovery Desk reply drafting and resolution tool (mbe-daily-issue #13686)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13872",
-      "mergedAt": "2026-12-25T17:00:47Z"
+      "number": 14012,
+      "title": "ci(deps): put each upgraded GitHub Action on one current major",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14012",
+      "mergedAt": "2026-12-26T07:44:10Z"
     },
     {
-      "number": 13877,
-      "title": "ci(scripts): guard boundary-unsafe pathname.startsWith in edge worker (mbe-hourly-fix)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13877",
-      "mergedAt": "2026-12-25T16:58:44Z"
+      "number": 14008,
+      "title": "fix(hospitality): make venue setup steps readable and say what each needs",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14008",
+      "mergedAt": "2026-12-26T07:35:01Z"
     },
     {
-      "number": 13875,
-      "title": "fix(hospitality): clip Profile edit panel without making it a scroll container (#13861)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13875",
-      "mergedAt": "2026-12-25T16:45:00Z"
+      "number": 14011,
+      "title": "perf(ci): publish the Container Checks layer cache from main only (mbe-dev-speed)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14011",
+      "mergedAt": "2026-12-26T07:25:49Z"
     },
     {
-      "number": 13848,
-      "title": "perf(ci): give Container Checks a credential for the GHA layer cache (mbe-dev-speed)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13848",
-      "mergedAt": "2026-12-25T16:39:50Z"
+      "number": 14005,
+      "title": "fix(hospitality): guest cancel dialog hides staff cancellation reasons (mbe-feature-drain #14001)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14005",
+      "mergedAt": "2026-12-26T07:16:22Z"
     },
     {
-      "number": 13827,
-      "title": "fix(ci): read the newest CI Gate run in the merge guard",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13827",
-      "mergedAt": "2026-12-25T16:28:45Z"
+      "number": 14000,
+      "title": "fix(reservations): reject a malformed guestPhone on hold confirm (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14000",
+      "mergedAt": "2026-12-26T07:04:37Z"
     }
   ],
   "detectedByLevel": {
@@ -1046,7 +1052,7 @@
       "level": 3,
       "name": "ci-flake-rate",
       "passed": true,
-      "value": 0.05811623246492986,
+      "value": 0.05911823647294589,
       "threshold": 0.2
     },
     {
@@ -1074,7 +1080,7 @@
       "level": 6,
       "name": "human-touch-ratio",
       "passed": true,
-      "value": 0.42024539877300615,
+      "value": 0.4371165644171779,
       "threshold": 0.5
     }
   ]
