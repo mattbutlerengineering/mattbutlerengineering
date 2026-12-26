@@ -119,6 +119,15 @@ describe("ShowcaseLayout", () => {
     // but clicking it shouldn't crash.
   });
 
+  it("labels the sidebar toggle so it does not read as the site menu", () => {
+    renderLayout();
+
+    const toggle = screen.getByRole("button", { name: "Open sidebar" });
+
+    // The visible word is part of the accessible name (WCAG 2.5.3).
+    expect(toggle).toHaveTextContent("Sidebar");
+  });
+
   it("uses toggleTheme from context for GlobalNav", () => {
     const toggleTheme = vi.fn();
     renderLayout({ ...DEFAULT_THEME_CTX, toggleTheme });

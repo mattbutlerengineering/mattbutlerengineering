@@ -192,6 +192,17 @@ test("the sidebar toggle does not cover the Enabled button", async ({ page }) =>
   expect(overlaps).toBe(false);
 });
 
+test("the sidebar toggle shows its label on a 44px touch target", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto("components/button");
+
+  const toggle = page.getByRole("button", { name: "Open sidebar" });
+  await expect(toggle.getByText("Sidebar", { exact: true })).toBeVisible();
+  const box = await toggle.boundingBox();
+  expect(box?.height).toBeGreaterThanOrEqual(44);
+  expect(box?.width).toBeGreaterThanOrEqual(44);
+});
+
 test("Escape closes the mobile sidebar and returns focus to its toggle", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto("components/button");
