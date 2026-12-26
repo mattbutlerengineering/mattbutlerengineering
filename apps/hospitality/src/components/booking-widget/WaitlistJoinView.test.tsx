@@ -353,6 +353,46 @@ describe("WaitlistJoinView", () => {
     });
   });
 
+  describe("slot alert contact rule by SMS availability (#14089)", () => {
+    const FUTURE_PROPS = { ...DEFAULT_PROPS, requestedDate: "2099-07-18", venueTimezone: "UTC" };
+
+    function fillPhoneOnly() {
+      fireEvent.change(screen.getByTestId("input-name"), { target: { value: "Alex Rivera" } });
+      fireEvent.change(screen.getByTestId("input-phone-(optional)"), {
+        target: { value: "+15551234567" },
+      });
+      fireEvent.click(screen.getByRole("checkbox"));
+      fireEvent.click(screen.getByRole("button", { name: "Notify me if a table opens" }));
+    }
+
+    it("blocks a phone-only submit and asks for an email when SMS is off", async () => {
+      render(<WaitlistJoinView {...FUTURE_PROPS} />);
+      expect(screen.getByText(/we can.t text yet/i)).toBeDefined();
+      fillPhoneOnly();
+      await waitFor(() => {
+        expect(screen.getByText("Enter an email address so we can notify you.")).toBeDefined();
+      });
+      expect(mockApi.publicVenue.createSlotAlert).not.toHaveBeenCalled();
+    });
+
+    it("treats smsEnabled=true as phone-only allowed", async () => {
+      mockApi.publicVenue.createSlotAlert.mockResolvedValueOnce({
+        id: "a",
+        date: "2099-07-18",
+        windowStartMin: 1140,
+        windowEndMin: 1260,
+        partySize: 2,
+        status: "WAITING",
+        createdAt: "2026-12-20T00:00:00.000Z",
+      });
+      render(<WaitlistJoinView {...FUTURE_PROPS} smsEnabled />);
+      fillPhoneOnly();
+      await waitFor(() => {
+        expect(mockApi.publicVenue.createSlotAlert).toHaveBeenCalled();
+      });
+    });
+  });
+
   describe("future-date Notify Me slot alert flow (#12877)", () => {
     const FUTURE_PROPS = {
       ...DEFAULT_PROPS,
@@ -458,7 +498,7 @@ describe("WaitlistJoinView", () => {
         createdAt: "2026-12-20T00:00:00.000Z",
       });
 
-      render(<WaitlistJoinView {...FUTURE_PROPS} />);
+      render(<WaitlistJoinView {...FUTURE_PROPS} smsEnabled />);
       fireEvent.change(screen.getByTestId("input-name"), { target: { value: "Alex Rivera" } });
       fireEvent.change(screen.getByTestId("input-phone-(optional)"), {
         target: { value: "+15551234567" },

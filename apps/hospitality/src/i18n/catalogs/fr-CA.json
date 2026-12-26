@@ -2101,6 +2101,8 @@
       "phoneOptional": "Téléphone (facultatif)",
       "contactHint": "Indiquez un courriel ou un téléphone pour recevoir votre lien valide 15 minutes.",
       "contactRequired": "Entrez un courriel ou un numéro de téléphone pour recevoir l’alerte.",
+      "emailRequired": "Entrez un courriel pour recevoir l’alerte.",
+      "emailRequiredHint": "Courriel obligatoire : nous ne pouvons pas encore envoyer de texto, alors votre lien valide 15 minutes vous sera envoyé par courriel.",
       "invalidEmail": "Veuillez entrer une adresse courriel valide.",
       "submitting": "Enregistrement...",
       "submit": "M’avertir si une table se libère",

@@ -37,6 +37,8 @@ export interface WaitlistJoinViewProps {
   onJoined: (result: WaitlistJoinedResult) => void;
   /** Called when a future-date SlotAlert subscription succeeds (#12877). */
   onSlotAlertCreated?: (result: SlotAlertResponse) => void;
+  /** False or missing means the deployment cannot text, so a slot alert needs an email (#14089). */
+  smsEnabled?: boolean;
   onBack: () => void;
 }
 
@@ -93,6 +95,7 @@ export function WaitlistJoinView({
   api,
   onJoined,
   onSlotAlertCreated,
+  smsEnabled = false,
   onBack,
 }: WaitlistJoinViewProps) {
   const { t } = useTranslation();
@@ -138,11 +141,17 @@ export function WaitlistJoinView({
   // Future-date SlotAlert validation (email or phone required)
   const trimmedEmail = email.trim();
   const trimmedPhone = phone.trim();
-  const hasAnyContact = trimmedEmail.length > 0 || trimmedPhone.length > 0;
+  const hasAnyContact = smsEnabled
+    ? trimmedEmail.length > 0 || trimmedPhone.length > 0
+    : trimmedEmail.length > 0;
   const alertEmailError = !submitAttempted
     ? null
     : !hasAnyContact
-      ? t("bookingWidget.slotAlert.contactRequired")
+      ? t(
+          smsEnabled
+            ? "bookingWidget.slotAlert.contactRequired"
+            : "bookingWidget.slotAlert.emailRequired"
+        )
       : trimmedEmail.length > 0 && !isValidGuestEmail(trimmedEmail)
         ? t("bookingWidget.slotAlert.invalidEmail")
         : null;
@@ -208,7 +217,7 @@ export function WaitlistJoinView({
       }
       const cleanEmail = email.trim();
       const cleanPhone = phone.trim();
-      if (!cleanEmail && !cleanPhone) {
+      if (!cleanEmail && (!smsEnabled || !cleanPhone)) {
         emailRef.current?.focus();
         return;
       }
@@ -257,6 +266,7 @@ export function WaitlistJoinView({
       name,
       email,
       phone,
+      smsEnabled,
       windowId,
       notificationConsent,
       requestedDate,
@@ -380,7 +390,14 @@ export function WaitlistJoinView({
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
             placeholder={t("bookingWidget.slotAlert.emailPlaceholder")}
             error={Boolean(alertEmailError)}
-            hint={alertEmailError ?? t("bookingWidget.slotAlert.contactHint")}
+            hint={
+              alertEmailError ??
+              t(
+                smsEnabled
+                  ? "bookingWidget.slotAlert.contactHint"
+                  : "bookingWidget.slotAlert.emailRequiredHint"
+              )
+            }
           />
 
           <Input

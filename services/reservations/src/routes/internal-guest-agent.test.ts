@@ -517,6 +517,33 @@ describe("internal guest-agent routes (#13692, #13693)", () => {
     expect(audit.statusCode).toBe(204);
   });
 
+  it("refuses a slot alert for a phone-only guest while SMS is off (#14089)", async () => {
+    vi.mocked(guestService.getById).mockResolvedValueOnce({
+      id: "guest_1",
+      venueId: "venue_1",
+      name: "Pat",
+      email: null,
+      phone: "+15551234567",
+    } as never);
+    slotAlertService.createAlert.mockClear();
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/internal/guest-agent/slot-alerts",
+      headers: authHeaders,
+      payload: {
+        date: "2026-12-30",
+        windowStartMin: 1140,
+        windowEndMin: 1260,
+        partySize: 2,
+        confirmNonce: "nonce_alert_2",
+      },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().code).toBe("CONTACT_REQUIRED");
+    expect(slotAlertService.createAlert).not.toHaveBeenCalled();
+  });
+
   const post = (url: string, payload: Record<string, unknown>, headers = authHeaders) =>
     app.inject({
       method: "POST",

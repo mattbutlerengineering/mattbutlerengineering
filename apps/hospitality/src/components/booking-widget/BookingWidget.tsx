@@ -700,6 +700,7 @@ export function BookingWidget({
           api={api}
           onJoined={actions.handleWaitlistJoined}
           onSlotAlertCreated={actions.handleSlotAlertCreated}
+          smsEnabled={data.venueConfig?.smsEnabled === true}
           onBack={() => retreatBookingHistory("time-slot", actions.goToTimeSlot)}
         />
       )}
@@ -714,6 +715,7 @@ export function BookingWidget({
           api={api}
           onJoined={actions.handleWaitlistJoined}
           onSlotAlertCreated={actions.handleSlotAlertCreated}
+          smsEnabled={data.venueConfig?.smsEnabled === true}
           onBack={() => retreatBookingHistory("time-slot", actions.goToTimeSlot)}
         />
       )}

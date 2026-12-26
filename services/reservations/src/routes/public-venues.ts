@@ -48,7 +48,9 @@ export const publicVenueRoutes: FastifyPluginAsync = async (fastify) => {
           .send(createProblemDetails(404, "Not Found", `No venue found with slug '${slug}'.`));
       }
 
-      return reply.send({ data: publicVenue });
+      return reply.send({
+        data: { ...publicVenue, smsEnabled: fastify.notificationPort.smsEnabled },
+      });
     })
   );
 };
