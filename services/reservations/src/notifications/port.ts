@@ -71,12 +71,20 @@ export interface TimeUpgradeEmailInput {
   originHost?: string | null;
 }
 
+export interface WaitlistTableReadyEmailInput {
+  guestEmail: string;
+  guestName: string | null;
+  venueName: string;
+  waitlistEntryId?: string;
+}
+
 export interface NotificationPort {
   /** True when the underlying email provider is actually configured to send. */
   readonly emailEnabled?: boolean;
   /** A closure notice, already rendered (see closure-content.ts). */
   sendClosureNotice(input: ClosureEmailInput): Promise<void>;
   sendTimeUpgradeNotice?(input: TimeUpgradeEmailInput): Promise<ProviderDeliveryReceipt>;
+  sendWaitlistTableReady?(input: WaitlistTableReadyEmailInput): Promise<void>;
   sendBookingConfirmation(input: BookingNotificationInput): Promise<void>;
   sendBookingReminder(input: BookingNotificationInput): Promise<void>;
   sendBookingModified(input: BookingNotificationInput): Promise<void>;

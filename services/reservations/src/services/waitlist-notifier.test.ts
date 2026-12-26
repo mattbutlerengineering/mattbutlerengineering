@@ -306,6 +306,145 @@ describe("WaitlistNotifier.notifyTableReady", () => {
     expect(mockSchedule).not.toHaveBeenCalled();
     expect(mockRevertNotified).not.toHaveBeenCalled();
   });
+
+  it("delivers via email and records channel 'email' when SMS is not configured (#13793)", async () => {
+    const sendEmail = vi.fn().mockResolvedValue(undefined);
+    const setNotifiedChannel = vi.fn().mockResolvedValue(undefined);
+    const notifier = createWaitlistNotifier(
+      buildDeps({
+        smsAdapter: null,
+        emailAdapter: { emailEnabled: true, sendWaitlistTableReady: sendEmail },
+        getVenueName: vi.fn().mockResolvedValue("The Oak Table"),
+        setNotifiedChannel,
+      })
+    );
+
+    const ok = await notifier.notifyTableReady({
+      id: "entry-1",
+      guestPhone: "+15551234567",
+      guestName: "Alice",
+      guestEmail: "alice@example.com",
+      venueId: "venue-1",
+    });
+
+    expect(ok).toBe(true);
+    expect(sendEmail).toHaveBeenCalledWith({
+      guestEmail: "alice@example.com",
+      guestName: "Alice",
+      venueName: "The Oak Table",
+      waitlistEntryId: "entry-1",
+    });
+    expect(setNotifiedChannel).toHaveBeenCalledWith("entry-1", "email");
+    expect(mockSchedule).toHaveBeenCalledOnce();
+  });
+
+  it("falls back to email with a warning when SMS throws (#13793)", async () => {
+    const sendEmail = vi.fn().mockResolvedValue(undefined);
+    const setNotifiedChannel = vi.fn().mockResolvedValue(undefined);
+    const logger = { error: vi.fn(), info: vi.fn(), warn: vi.fn() };
+    mockSendWaitlistTableReady.mockRejectedValueOnce(new Error("twilio 500"));
+    const notifier = createWaitlistNotifier(
+      buildDeps({
+        emailAdapter: { emailEnabled: true, sendWaitlistTableReady: sendEmail },
+        getVenueName: vi.fn().mockResolvedValue(null),
+        setNotifiedChannel,
+        logger,
+      })
+    );
+
+    const ok = await notifier.notifyTableReady({
+      id: "entry-1",
+      guestPhone: "+15551234567",
+      guestName: "Alice",
+      guestEmail: "alice@example.com",
+      venueId: "venue-1",
+    });
+
+    expect(ok).toBe(true);
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ waitlistEntryId: "entry-1", venueId: "venue-1" }),
+      expect.stringContaining("falling back to table-ready email")
+    );
+    expect(sendEmail).toHaveBeenCalledWith({
+      guestEmail: "alice@example.com",
+      guestName: "Alice",
+      venueName: "the restaurant",
+      waitlistEntryId: "entry-1",
+    });
+    expect(setNotifiedChannel).toHaveBeenCalledWith("entry-1", "email");
+  });
+
+  it("reverts and throws SmsDeliveryFailedError when both SMS and email fail (#13793)", async () => {
+    const sendEmail = vi.fn().mockRejectedValue(new Error("resend down"));
+    const setNotifiedChannel = vi.fn();
+    mockSendWaitlistTableReady.mockRejectedValueOnce(new Error("twilio down"));
+    const notifier = createWaitlistNotifier(
+      buildDeps({
+        emailAdapter: { emailEnabled: true, sendWaitlistTableReady: sendEmail },
+        getVenueName: vi.fn().mockResolvedValue("The Oak Table"),
+        setNotifiedChannel,
+      })
+    );
+
+    await expect(
+      notifier.notifyTableReady({
+        id: "entry-1",
+        guestPhone: "+15551234567",
+        guestName: "Alice",
+        guestEmail: "alice@example.com",
+        venueId: "venue-1",
+      })
+    ).rejects.toBeInstanceOf(SmsDeliveryFailedError);
+
+    expect(mockRevertNotified).toHaveBeenCalledWith("entry-1");
+    expect(setNotifiedChannel).not.toHaveBeenCalled();
+    expect(mockSchedule).not.toHaveBeenCalled();
+  });
+
+  it("records channel 'sms' when SMS succeeds (#13793)", async () => {
+    const setNotifiedChannel = vi.fn().mockResolvedValue(undefined);
+    const sendEmail = vi.fn();
+    const notifier = createWaitlistNotifier(
+      buildDeps({
+        emailAdapter: { emailEnabled: true, sendWaitlistTableReady: sendEmail },
+        setNotifiedChannel,
+      })
+    );
+
+    await notifier.notifyTableReady({
+      id: "entry-1",
+      guestPhone: "+15551234567",
+      guestName: "Alice",
+      guestEmail: "alice@example.com",
+      venueId: "venue-1",
+    });
+
+    expect(setNotifiedChannel).toHaveBeenCalledWith("entry-1", "sms");
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("throws SmsNotConfiguredError when SMS is null and emailAdapter is disabled (#13793)", async () => {
+    const sendEmail = vi.fn();
+    const notifier = createWaitlistNotifier(
+      buildDeps({
+        smsAdapter: null,
+        emailAdapter: { emailEnabled: false, sendWaitlistTableReady: sendEmail },
+      })
+    );
+
+    await expect(
+      notifier.notifyTableReady({
+        id: "entry-1",
+        guestPhone: "+15551234567",
+        guestName: "Alice",
+        guestEmail: "alice@example.com",
+        venueId: "venue-1",
+      })
+    ).rejects.toBeInstanceOf(SmsNotConfiguredError);
+
+    expect(mockMarkNotified).not.toHaveBeenCalled();
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
 });
 
 // ─── handleExpiry ──────────────────────────────────────────────────────────
@@ -323,6 +462,7 @@ describe("WaitlistNotifier.handleExpiry", () => {
         venueId: "venue-1",
         guestPhone: "+15559998888",
         guestName: "Bob",
+        guestEmail: "bob@example.com",
         position: 1,
         estimatedWaitMinutes: 0,
         status: "waiting",
@@ -343,6 +483,7 @@ describe("WaitlistNotifier.handleExpiry", () => {
       id: "entry-2",
       guestPhone: "+15559998888",
       guestName: "Bob",
+      guestEmail: "bob@example.com",
       venueId: "venue-1",
     });
   });

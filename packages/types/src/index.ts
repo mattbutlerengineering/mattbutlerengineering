@@ -142,6 +142,7 @@ export type {
   WaitlistJoinResult,
   WaitlistEstimate,
   WaitlistStatus,
+  WaitlistNotificationChannel,
   WaitlistEntry,
   CreateWaitlistEntryRequest,
   TimeWaitlistStatus,

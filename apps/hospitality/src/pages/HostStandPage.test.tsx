@@ -523,7 +523,7 @@ describe("HostStandPage", () => {
         expect(h.toast).toHaveBeenCalledWith(
           expect.objectContaining({
             title:
-              "Maya was not texted. Text messaging is not set up right now. Let them know in person.",
+              "Maya was not texted. Not delivered — call the guest. Messaging is not set up right now.",
           })
         )
       );
@@ -533,7 +533,7 @@ describe("HostStandPage", () => {
       const dialog = screen.getByRole("dialog");
       expect(
         within(dialog).getByText(
-          "Maya was not texted. Text messaging is not set up right now. Let them know in person."
+          "Maya was not texted. Not delivered — call the guest. Messaging is not set up right now."
         )
       ).toBeVisible();
       expect(h.seat).not.toHaveBeenCalled();
@@ -561,7 +561,8 @@ describe("HostStandPage", () => {
       await waitFor(() =>
         expect(h.toast).toHaveBeenCalledWith(
           expect.objectContaining({
-            title: "Maya was not texted. The text message could not be sent.",
+            title:
+              "Maya was not texted. Not delivered — call the guest. The message could not be sent.",
           })
         )
       );
@@ -570,7 +571,9 @@ describe("HostStandPage", () => {
       );
       const dialog = screen.getByRole("dialog");
       expect(
-        within(dialog).getByText("Maya was not texted. The text message could not be sent.")
+        within(dialog).getByText(
+          "Maya was not texted. Not delivered — call the guest. The message could not be sent."
+        )
       ).toBeVisible();
       expect(h.seat).not.toHaveBeenCalled();
     });

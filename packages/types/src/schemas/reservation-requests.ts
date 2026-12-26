@@ -38,6 +38,7 @@ import {
   VenueThemeSchema,
 } from "./venue.js";
 import { ServiceDateSchema } from "./availability-config.js";
+import { SLOT_ALERT_GUEST_EMAIL_MAX_LENGTH } from "./slot-alert.js";
 
 /** Arbitrary JSON object payload (derives to a bare `{ type: "object" }`). */
 const JsonObjectSchema = z.record(z.string(), z.unknown());
@@ -633,6 +634,7 @@ export const CreateWaitlistBodySchema = z.object({
   partySize: z.number().int().min(1),
   guestName: z.string().regex(/\S/),
   guestPhone: z.string(),
+  guestEmail: z.email().max(SLOT_ALERT_GUEST_EMAIL_MAX_LENGTH).optional(),
   avgTurnTimeMinutes: z.number().int().min(1).optional(),
 });
 
@@ -820,4 +822,5 @@ export const PublicWaitlistBodySchema = z.object({
   partySize: z.number().int().min(1),
   guestName: z.string().regex(/\S/).max(GUEST_NAME_MAX_LENGTH),
   guestPhone: z.string().max(GUEST_PHONE_MAX_LENGTH),
+  guestEmail: z.email().max(SLOT_ALERT_GUEST_EMAIL_MAX_LENGTH).optional(),
 });

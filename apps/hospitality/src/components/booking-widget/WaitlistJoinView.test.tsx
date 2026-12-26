@@ -271,6 +271,43 @@ describe("WaitlistJoinView", () => {
     });
   });
 
+  it("submits optional walk-in guestEmail when valid and rejects invalid non-empty email", async () => {
+    const onJoined = vi.fn();
+    mockApi.publicVenue.joinWaitlist.mockResolvedValue({
+      statusToken: "tok-email",
+      position: 1,
+      estimatedWaitMinutes: 10,
+    });
+
+    render(<WaitlistJoinView {...DEFAULT_PROPS} onJoined={onJoined} />);
+    fireEvent.change(screen.getByTestId("input-name"), { target: { value: "Jane Doe" } });
+    fireEvent.change(screen.getByTestId("input-phone"), { target: { value: "+15551234567" } });
+    fireEvent.change(screen.getByTestId("input-email-(optional)"), {
+      target: { value: "bad-email" },
+    });
+    fireEvent.click(screen.getByText(/Join Waitlist/i));
+
+    expect(screen.getByTestId("input-error")).toBeDefined();
+    expect(document.activeElement).toBe(screen.getByTestId("input-email-(optional)"));
+    expect(mockApi.publicVenue.joinWaitlist).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByTestId("input-email-(optional)"), {
+      target: { value: "jane@example.com" },
+    });
+    fireEvent.click(screen.getByText(/Join Waitlist/i));
+
+    await waitFor(() => {
+      expect(onJoined).toHaveBeenCalled();
+    });
+    expect(mockApi.publicVenue.joinWaitlist).toHaveBeenCalledWith("test-venue", {
+      venueId: "venue-1",
+      partySize: 2,
+      guestName: "Jane Doe",
+      guestPhone: "+15551234567",
+      guestEmail: "jane@example.com",
+    });
+  });
+
   it("shows error alert on API failure", async () => {
     mockApi.publicVenue.joinWaitlist.mockRejectedValue(
       new ApiClientError(

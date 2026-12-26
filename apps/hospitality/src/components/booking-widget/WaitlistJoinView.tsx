@@ -130,6 +130,10 @@ export function WaitlistJoinView({
       : !isValidGuestPhone(phone)
         ? t("bookingWidget.waitlist.invalidPhone")
         : null;
+  const walkInEmailError =
+    submitAttempted && email.trim().length > 0 && !isValidGuestEmail(email.trim())
+      ? t("bookingWidget.waitlist.invalidEmail")
+      : null;
 
   // Future-date SlotAlert validation (email or phone required)
   const trimmedEmail = email.trim();
@@ -164,6 +168,11 @@ export function WaitlistJoinView({
         phoneRef.current?.focus();
         return;
       }
+      const cleanEmail = email.trim();
+      if (cleanEmail && !isValidGuestEmail(cleanEmail)) {
+        emailRef.current?.focus();
+        return;
+      }
 
       submittingRef.current = true;
       setIsLoading(true);
@@ -173,6 +182,7 @@ export function WaitlistJoinView({
           partySize,
           guestName: name.trim(),
           guestPhone: phone.trim(),
+          ...(cleanEmail ? { guestEmail: cleanEmail } : {}),
         });
         onJoined(result);
       } catch (err) {
@@ -182,7 +192,7 @@ export function WaitlistJoinView({
         setIsLoading(false);
       }
     },
-    [name, phone, venueId, venueSlug, partySize, api, onJoined, t]
+    [name, phone, email, venueId, venueSlug, partySize, api, onJoined, t]
   );
 
   const handleSlotAlertSubmit = useCallback(
@@ -463,6 +473,19 @@ export function WaitlistJoinView({
           placeholder={t("bookingWidget.waitlist.phonePlaceholder")}
           error={Boolean(walkInPhoneError)}
           hint={walkInPhoneError ?? t("bookingWidget.waitlist.phoneHint")}
+        />
+
+        <Input
+          ref={emailRef}
+          label={t("bookingWidget.waitlist.emailOptional")}
+          type="email"
+          autoComplete="email"
+          maxLength={SLOT_ALERT_GUEST_EMAIL_MAX_LENGTH}
+          value={email}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
+          placeholder={t("bookingWidget.waitlist.emailPlaceholder")}
+          error={Boolean(walkInEmailError)}
+          hint={walkInEmailError ?? t("bookingWidget.waitlist.emailHint")}
         />
 
         <Button variant="primary" type="submit" disabled={isLoading}>

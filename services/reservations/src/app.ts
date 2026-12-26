@@ -332,7 +332,14 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
 
   // Wire waitlist notifier — injectable for testing, default env-backed for production
   const waitlistNotifier =
-    options.waitlistNotifier ?? createDefaultWaitlistNotifier(notifierRuntime);
+    options.waitlistNotifier ??
+    createDefaultWaitlistNotifier(notifierRuntime, {
+      emailAdapter: notificationPort,
+      getVenueName: async (venueId) => {
+        const venue = await fastify.services.venueService.getById(venueId);
+        return venue?.name ?? null;
+      },
+    });
   fastify.decorate("waitlistNotifier", waitlistNotifier);
 
   // Wire the live reservation events emitter — the single instance SSE clients
