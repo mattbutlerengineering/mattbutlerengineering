@@ -1,18 +1,18 @@
 {
   "schema": "acmm-report/v2",
-  "generatedAt": "2026-12-25T20:44:15.075Z",
+  "generatedAt": "2026-12-26T10:55:40.004Z",
   "repo": {
     "currentLevel": 6,
     "levelName": "Fully Autonomous",
     "role": "Strategist",
-    "lastRun": "2026-12-25T20:44:12.330Z",
+    "lastRun": "2026-12-26T10:55:39.108Z",
     "summary": {
-      "detected": 82,
+      "detected": 83,
       "total": 83,
-      "coverage": 0.9879518072289156
+      "coverage": 1
     },
     "behavioral": {
-      "ciFlakeRate": 0.05811623246492986,
+      "ciFlakeRate": 0.05911823647294589,
       "agentPrAcceptanceRate": 0.9421965317919075,
       "agentPrRevertRate": 0.0015337423312883436,
       "evalPassRate": 0.5517,
@@ -192,7 +192,7 @@
         "passed": true
       },
       "fullsend:auto-merge-policy": {
-        "passed": false
+        "passed": true
       },
       "fullsend:branch-protection-doc": {
         "passed": true
@@ -275,7 +275,7 @@
         "level": 3,
         "name": "ci-flake-rate",
         "passed": true,
-        "value": 0.05811623246492986,
+        "value": 0.05911823647294589,
         "threshold": 0.2,
         "unverifiable": false
       },
@@ -307,7 +307,7 @@
         "level": 6,
         "name": "human-touch-ratio",
         "passed": true,
-        "value": 0.42024539877300615,
+        "value": 0.4371165644171779,
         "threshold": 0.5,
         "unverifiable": false
       }
