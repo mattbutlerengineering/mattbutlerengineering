@@ -49,3 +49,46 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* The ticket: status, then date and time as the headline, then party and guest */
+.statusBadge {
+  align-self: flex-start;
+  margin-block-end: var(--rialto-space-xs);
+}
+
+.ticketTime {
+  font-size: var(--rialto-text-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+.ticketFacts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--rialto-space-md);
+  margin: 0;
+  padding-block-start: var(--rialto-space-md);
+  border-block-start: 1px solid var(--rialto-border);
+}
+
+.ticketFacts dd {
+  margin: 0;
+}
+
+.guestName {
+  overflow-wrap: anywhere;
+}
+
+/* Change and Call share a row when there is room and fill it; Cancel and notes sit under it */
+.ticketActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-sm);
+}
+
+.ticketActions > * {
+  flex: 1 1 12rem;
+}
+
+.ticketActions > .fullRow {
+  flex-basis: 100%;
+}

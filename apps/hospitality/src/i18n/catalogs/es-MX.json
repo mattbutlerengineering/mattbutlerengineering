@@ -2300,10 +2300,15 @@
     "errorDescription": "No pudimos cargar tu reservación. Revisa tu conexión e inténtalo de nuevo.",
     "fallbackTitle": "Tu reserva",
     "detailsTitle": "Detalles de la reserva",
+    "status": {
+      "PENDING": "Pendiente de confirmación",
+      "CONFIRMED": "Confirmada",
+      "CANCELLED": "Cancelada",
+      "COMPLETED": "Completada",
+      "NO_SHOW": "Sin asistencia"
+    },
     "guest": "Cliente",
     "partySize": "Personas",
-    "date": "Fecha",
-    "time": "Hora",
     "timeRange": "{{start}} – {{end}}",
     "deposit": {
       "title": "Depósito",
@@ -2465,7 +2470,8 @@
         "limitReached": "Alcanzaste el límite de conexiones activas. Revoca una para crear otra.",
         "mintFailed": "No pudimos crear esta conexión. Inténtalo de nuevo.",
         "revokeFailed": "No pudimos revocar {{label}}. Inténtalo de nuevo."
-      }
+      },
+      "open": "Configurar una conexión"
     }
   },
   "partyInvite": {

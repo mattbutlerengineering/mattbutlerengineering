@@ -2252,10 +2252,15 @@
     "errorDescription": "We couldn't load your reservation. Check your connection and try again.",
     "fallbackTitle": "Your reservation",
     "detailsTitle": "Reservation Details",
+    "status": {
+      "PENDING": "Awaiting confirmation",
+      "CONFIRMED": "Confirmed",
+      "CANCELLED": "Cancelled",
+      "COMPLETED": "Completed",
+      "NO_SHOW": "Missed"
+    },
     "guest": "Guest",
     "partySize": "Party Size",
-    "date": "Date",
-    "time": "Time",
     "timeRange": "{{start}} – {{end}}",
     "deposit": {
       "title": "Deposit",
@@ -2415,7 +2420,8 @@
         "limitReached": "You have reached the maximum number of active assistant connections. Revoke one to create another.",
         "mintFailed": "We could not create this connection. Please try again.",
         "revokeFailed": "We could not revoke {{label}}. Please try again."
-      }
+      },
+      "open": "Set up a connection"
     }
   },
   "partyInvite": {

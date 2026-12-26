@@ -313,6 +313,14 @@ export function GuestAssistantCard({
   const [expiryDate, setExpiryDate] = useState("");
 
   const [isMinting, setIsMinting] = useState(false);
+  // The form is a deliberate, rare step: folded behind one button so it never outweighs the booking.
+  const [formOpen, setFormOpen] = useState(false);
+  const labelInputRef = useRef<HTMLInputElement>(null);
+  const openForm = () => {
+    setFormOpen(true);
+    // The button that had focus is gone once the form opens; the first field takes it.
+    requestAnimationFrame(() => labelInputRef.current?.focus());
+  };
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [mintedEntry, setMintedEntry] = useState<{
     manageToken: string;
@@ -593,6 +601,17 @@ export function GuestAssistantCard({
 
         {minted ? (
           <MintedSecret minted={minted} onDone={() => setMintedEntry(null)} />
+        ) : !formOpen ? (
+          <div className={styles.actions}>
+            <Button
+              variant="secondary"
+              className={styles.touchTarget}
+              aria-expanded={false}
+              onClick={openForm}
+            >
+              {t("manageReservation.assistant.open")}
+            </Button>
+          </div>
         ) : (
           <form
             className={styles.form}
@@ -602,6 +621,7 @@ export function GuestAssistantCard({
             }}
           >
             <Input
+              ref={labelInputRef}
               label={t("manageReservation.assistant.form.labelField")}
               placeholder={t("manageReservation.assistant.form.labelPlaceholder")}
               maxLength={GUEST_AGENT_TOKEN_LABEL_MAX_LENGTH}

@@ -65,6 +65,7 @@ import {
   mockWalk,
 } from "./api-mocks.js";
 import { test as base, expect } from "./fixtures.js";
+import { HIDDEN_GROUP_RECOGNITION } from "./fixtures/group-recognition-mock.js";
 
 const APP = "hospitality";
 
@@ -277,6 +278,13 @@ const VISUAL_ROUTES: ReadonlyArray<readonly [RegExp, unknown]> = [
     /\/public\/v1\/reservations\/manage\/invite$/,
     { invited: true, confirmed: 2, declined: 1, partySize: 4 },
   ],
+  // The group recognition card reads consent state on mount (#13816).
+  [/\/public\/v1\/reservations\/manage\/group-recognition$/, HIDDEN_GROUP_RECOGNITION],
+  // `/feedback/:token` (#13816): an unsubmitted feedback form.
+  [
+    /\/public\/v1\/feedback\/[^/?]+$/,
+    { venueName: VENUE.name, venueSlug: VENUE.slug, visitDate: DAY, submitted: false },
+  ],
   // ManageReservationPage's AI assistant card reads active guest agent tokens (#13695).
   [/\/public\/manage\/[^/]+\/agent-tokens$/, []],
   // `/i/:token`. Not api-mocks' mockPublicInvite: that dates the invite on the runner's real day.
@@ -289,6 +297,30 @@ const VISUAL_ROUTES: ReadonlyArray<readonly [RegExp, unknown]> = [
       partySize: 4,
       rsvps: [{ firstName: "Sam", status: "IN" }],
       status: "CONFIRMED",
+    },
+  ],
+  // `/p/:token` (#11813): a sent Big Table proposal for one table, no floor plan canvas.
+  [
+    /\/public\/v1\/proposals\/[^/?]+$/,
+    {
+      venue: { name: VENUE.name, slug: VENUE.slug, currencyCode: "USD" },
+      date: DAY,
+      status: "SENT",
+      seatCount: 8,
+      pricePerHeadCents: 9500,
+      minimumSpendCents: null,
+      depositCents: 20000,
+      arrangement: { tableIds: ["tbl_vr_proposal"] },
+      floorPlan: null,
+      tables: [
+        {
+          id: "tbl_vr_proposal",
+          name: "Table 12",
+          capacity: 8,
+          floorPlanId: null,
+          shapeMetadata: null,
+        },
+      ],
     },
   ],
 ];

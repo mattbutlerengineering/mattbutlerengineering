@@ -1508,3 +1508,48 @@ describe("ManageReservationPage brand match & deposit status (#12872)", () => {
     expect(screen.queryByTestId("manage-time-upgrade-notice")).toBeNull();
   });
 });
+
+describe("ManageReservationPage ticket (mbe-ui-studio)", () => {
+  async function renderWith(status: string) {
+    mockSearchParams.set("token", "valid-token-abc");
+    mockFetch.mockResolvedValueOnce(
+      makeOkResponse(makeManagedPayload({ reservation: { status } as never }))
+    );
+    renderPage();
+    await screen.findByText("Jane Doe");
+    return screen.getByRole("region", { name: "Reservation Details" });
+  }
+
+  it.each([
+    ["PENDING", enUS.manageReservation.status.PENDING],
+    ["CONFIRMED", enUS.manageReservation.status.CONFIRMED],
+    ["CANCELLED", enUS.manageReservation.status.CANCELLED],
+  ])("says the %s status on the ticket", async (status, label) => {
+    const ticket = await renderWith(status);
+    expect(within(ticket).getByText(label)).toBeDefined();
+  });
+
+  it("puts the date and time first, as the ticket's headline", async () => {
+    const ticket = await renderWith("CONFIRMED");
+    const date = within(ticket).getByTestId("manage-ticket-date");
+    expect(date.textContent).toBe(formatLongDateWithYear(validReservation.date));
+  });
+
+  it("keeps Change booking and Cancel on the ticket, before the extras", async () => {
+    const ticket = await renderWith("CONFIRMED");
+    within(ticket).getByRole("button", { name: "Change booking" });
+    within(ticket).getByRole("button", { name: "Cancel Reservation" });
+    const invite = screen.getByTestId("party-invite");
+    expect(ticket.compareDocumentPosition(invite) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("puts Add to Calendar before the invite, group and assistant extras", async () => {
+    await renderWith("CONFIRMED");
+    const calendar = screen.getByRole("heading", { name: "Add to Calendar" });
+    for (const id of ["party-invite", "group-recognition", "guest-assistant"]) {
+      expect(
+        calendar.compareDocumentPosition(screen.getByTestId(id)) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    }
+  });
+});
