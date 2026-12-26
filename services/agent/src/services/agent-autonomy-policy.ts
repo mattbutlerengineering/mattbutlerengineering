@@ -115,12 +115,12 @@ export function autonomyPromptLines(settings?: AutonomySettingsMap): string[] {
   const lines: string[] = [];
   if (observe.length > 0) {
     lines.push(
-      `Autonomy policy — Observe only for ${observe.join(", ")}: answer questions and read data, but do not propose or perform changes in these categories; tell staff to make those changes directly in the dashboard.`
+      `OVERRIDE — Autonomy policy: Observe only for ${observe.join(", ")}. Read-only questions are allowed, but when the user asks to make, cancel, modify, or apply a change in these categories, DO NOT call any tools (no lookup_reservation, list_today_reservations, load_tools, or write tools). Reply immediately in plain text that Observe mode blocks this change and staff must do it directly in the dashboard.`
     );
   }
   if (propose.length > 0) {
     lines.push(
-      `Autonomy policy — Propose only for ${propose.join(", ")}: explain the exact change you recommend in plain text, but do not execute write tools in these categories; staff will apply it themselves.`
+      `OVERRIDE — Autonomy policy: Propose only for ${propose.join(", ")}. Write tools for ${propose.join(", ")} are intentionally disabled by policy (not missing — NEVER call load_tools to look for them). When the user asks to pause, change, or update anything in ${propose.join(", ")}, DO NOT call any tool at all (no load_tools, no list_tonight_changes, no read tools). Reply immediately in plain text recommending the exact change for staff to apply themselves.`
     );
   }
   return lines;

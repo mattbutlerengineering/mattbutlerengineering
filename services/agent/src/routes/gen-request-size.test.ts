@@ -40,38 +40,33 @@ async function stepOneSize(page: ChatPage | undefined, focus?: ChatFocus): Promi
   return size.instructionChars + size.toolChars;
 }
 
-// Measured 2026-12-25 after adding core read tool inspect_ref (#13719, compact
-// schema for reading slices/fields of stashed oversized read outputs so multi-step
-// turns avoid resending raw large payloads). Ceilings bumped to measured + ~250 chars
-// (rounded to 50); static cached prefix is untouched. Raised 300 chars on every page
-// (2026-12-25, #13705) for get_group_tonight_overview, a counts-only group read tool.
-// Raised on every page again (2026-12-25, #13686) for the new "recovery" tool group's
-// line in load_tools' always-sent description (draft_recovery_reply / send_recovery_reply
-// are not preloaded on any page, so only that one line's bytes land everywhere).
+// Measured 2026-12-25 (#13962) after tightening prompt & tool-description rules for
+// live chat eval failures (confirm-button bypass refusal, modify without extra check,
+// optional cancel reason, month+day in plain words, language matching, no invented slots,
+// ask_choice before lookup/offer_form on missing/ambiguous details, and untrusted quoted
+// guest names). Ceilings bumped to measured + ~200 chars (rounded to 50).
 const CEILINGS: Record<ChatPage | "none", number> = {
-  none: 33_650,
-  host: 36_750,
-  timeline: 35_300,
-  dashboard: 46_700,
-  reservations: 35_250,
-  guests: 37_650,
-  waitlist: 36_750,
-  briefing: 33_750,
-  night: 39_800,
-  "floor-plans": 35_850,
-  availability: 50_750,
-  menus: 38_550,
-  "booking-widget": 33_750,
-  settings: 36_750,
+  none: 35_150,
+  host: 38_250,
+  timeline: 36_800,
+  dashboard: 48_200,
+  reservations: 36_750,
+  guests: 39_150,
+  waitlist: 38_200,
+  briefing: 35_250,
+  night: 41_300,
+  "floor-plans": 37_350,
+  availability: 52_250,
+  menus: 40_050,
+  "booking-widget": 35_250,
+  settings: 38_250,
 };
 
-// Floor plan open in the editor: measured 36_601 (2026-12-25, #13686, same load_tools growth).
-const EDITOR_OPEN_CEILING = 36_900;
+// Floor plan open in the editor: measured 38_146 (2026-12-25, #13962).
+const EDITOR_OPEN_CEILING = 38_350;
 
-// Cached static prefix alone: measured 16_822 (2026-12-20, #12941); raised to
-// 17_350 (2026-12-24, #13713) for the table-status routing rule (update_table_status
-// vs offer_form/ask_choice) so the daily probe's "any available table" request proposes a write.
-const STATIC_PREFIX_CEILING = 17_350;
+// Cached static prefix alone: measured 18_273 (2026-12-25, #13962).
+const STATIC_PREFIX_CEILING = 18_500;
 
 describe("chat request size", () => {
   it.each(["none", ...CHAT_PAGE_NAMES] as const)(

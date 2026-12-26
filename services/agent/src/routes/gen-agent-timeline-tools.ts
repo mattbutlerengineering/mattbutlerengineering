@@ -177,7 +177,7 @@ export function createTimelineTools(
 
     cancel_reservation: tool({
       description:
-        "Cancel a reservation, with the reason and a note when the user gives them. Requires confirmation.",
+        "Cancel a reservation, with an optional reason and note when the user gives them (never ask for a reason first). Requires confirmation.",
       inputSchema: z.object({
         reservationId: z.string().optional().describe("Reservation ID to cancel"),
         guestName: z.string().optional().describe("Guest name to look up and cancel"),
