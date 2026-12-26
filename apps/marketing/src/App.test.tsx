@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import type { ReactNode } from "react";
+import { lazy, type ReactNode } from "react";
 import { App } from "./App.js";
 
 vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
@@ -47,6 +47,13 @@ vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
   Skeleton: ({ variant, height }: { variant?: string; height?: string }) => (
     <div data-testid="home-fallback" data-variant={variant} data-height={height} />
   ),
+}));
+
+// These tests read the shell before any page arrives. A real chunk that resolves
+// after a synchronous test has moved on warns "A suspended resource finished
+// loading inside a test" and fails it under load (#14058).
+vi.mock("./utils/lazy-page", () => ({
+  lazyPage: () => lazy(() => new Promise<never>(() => undefined)),
 }));
 
 describe("App", () => {
