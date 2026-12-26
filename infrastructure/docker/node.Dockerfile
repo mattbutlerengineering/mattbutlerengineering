@@ -1,8 +1,8 @@
 # Base Node.js Dockerfile for services
 # Usage: COPY this as a template for each service
 
-FROM node:22-alpine AS base
-RUN corepack enable && corepack prepare pnpm@9.15.4 --activate
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS base
+RUN npm install -g pnpm@9.15.4
 WORKDIR /app
 
 # Install dependencies

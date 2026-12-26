@@ -35,6 +35,10 @@
     "handRegisteredRoutes": {
       "count": 103,
       "description": "Hand-registered Fastify routes (fastify/app/instance/server .get/.post/.put/.patch/.delete/.route) outside registerEndpoint; excludes documented raw/transport exceptions (webhooks, MCP, SSE)"
+    },
+    "coldBuildAppPerTest": {
+      "count": 85,
+      "description": "A bare buildApp() call inside an it()/test() block in a file that also calls beforeAll() — the shared app is already paid for once; reassign a membership/lookup indirection instead"
     }
   }
 }

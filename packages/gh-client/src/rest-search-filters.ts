@@ -21,7 +21,12 @@ export interface SearchFilters {
   mergedSince?: string;
 }
 
+// Both linear: each repeated class excludes the separator that follows it
+// (`T`/`Z` for the date, `,` for the labels), so there is no ambiguous split
+// to backtrack over. safe-regex flags the nested quantifier by shape alone.
+// eslint-disable-next-line security/detect-unsafe-regex
 const DATE_QUALIFIER = /^(created|closed|merged):>=(\d{4}-\d{2}-\d{2}(?:T[\d:.]+Z?)?)$/;
+// eslint-disable-next-line security/detect-unsafe-regex
 const LABEL_QUALIFIER = /^label:([^\s",]+(?:,[^\s",]+)*)$/;
 
 /**
@@ -162,7 +167,7 @@ export function listIssuesByFilters(
 ): RawIssue[] {
   const state = flag(parsed, "state") ?? "all";
   const path = `/repos/${ctx.owner}/${ctx.repo}/issues`;
-  return listFiltered(ctx, path, state, filters, limit, (i) => "pull_request" in i) as RawIssue[];
+  return listFiltered(ctx, path, state, filters, limit, (i) => "pull_request" in i);
 }
 
 export function listPrsByFilters(
@@ -176,5 +181,5 @@ export function listPrsByFilters(
   const state = filters.mergedSince !== undefined || requested === "merged" ? "closed" : requested;
   const path = `/repos/${ctx.owner}/${ctx.repo}/pulls`;
   // /pulls has no `labels` param: one unlabelled request set, labels filtered client-side.
-  return listFiltered(ctx, path, state, filters, limit, () => false, false) as RawPr[];
+  return listFiltered(ctx, path, state, filters, limit, () => false, false);
 }

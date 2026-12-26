@@ -5,18 +5,18 @@ import os from "node:os";
 import { checkService, findDockerfileDepsFindings } from "../check-dockerfile-deps.js";
 
 const GOOD = [
-  "FROM node:22 AS prepare",
+  "FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS prepare",
   "ARG TURBO_VERSION=2.11.13",
   "RUN sha256sum -c /tmp/turbo.sha256",
   "COPY . .",
   "RUN turbo prune @mbe/users-service --docker",
-  "FROM node:22 AS builder",
+  "FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS builder",
   "COPY --from=prepare /app/out/json/ ./",
   "RUN pnpm install --frozen-lockfile --ignore-scripts && \\",
   '    rm -rf "$(pnpm store path)"',
   "COPY --from=prepare /app/out/full/ ./",
   "RUN pnpm turbo run build --filter=@mbe/users-service...",
-  "FROM node:22 AS runner",
+  "FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS runner",
   "COPY --from=prepare /app/out/json/ ./",
   "RUN pnpm install --frozen-lockfile --prod --ignore-scripts && \\",
   '    rm -rf "$(pnpm store path)"',
@@ -125,7 +125,10 @@ describe("check-dockerfile-deps (turbo prune layout)", () => {
   });
 
   test("aggregates findings across services", () => {
-    write("services/users/Dockerfile", "FROM node:22\n");
+    write(
+      "services/users/Dockerfile",
+      "FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33\n"
+    );
     const { results, findings } = findDockerfileDepsFindings(root, ["users", "agent"]);
     expect(results[1].skipped).toBe(true);
     expect(findings.every((f) => f.service === "users")).toBe(true);

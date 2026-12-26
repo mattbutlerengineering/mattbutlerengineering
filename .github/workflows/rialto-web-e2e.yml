@@ -65,7 +65,7 @@ on:
       # reaches `dist/` -- verified against the built output, not argued. A diff
       # of these alone un-skipped `Functional` (mean 412s), `Visual Regression`
       # (mean 217s) and a publisher: 12 of 300 replayed dispatches, 12.4 billed
-      # min/day. `ci.yml`'s `Test (Node 22, rest)` still runs every one of them
+      # min/day. `ci.yml`'s `Test (Node 26, rest)` still runs every one of them
       # on every push, so the protection they are is untouched. Negated LAST of
       # the rialto patterns (GitHub lets the last match decide) and with both
       # extensions spelled out (`**.test.ts` does not match `.test.tsx`). Pinned
@@ -136,7 +136,7 @@ jobs:
       - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
+          node-version-file: ".nvmrc"
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -333,7 +333,7 @@ jobs:
       - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
+          node-version-file: ".nvmrc"
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

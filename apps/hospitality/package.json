@@ -388,7 +388,7 @@
     "@axe-core/playwright": "^4.14.1",
     "@mbe/config": "workspace:*",
     "@mbe/ui-quality-capture": "workspace:*",
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "catalog:",
     "@sentry/vite-plugin": "^11.23.0",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
@@ -408,7 +408,7 @@
     "vite": "catalog:",
     "vitest": "catalog:",
     "vitest-axe": "^0.1.0",
-    "zod": "^4.6.6"
+    "zod": "catalog:"
   },
   "license": "MIT"
 }

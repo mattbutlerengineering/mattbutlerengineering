@@ -119,6 +119,41 @@ export function findVersionMismatches(
   return mismatches;
 }
 
+/** Names under the top-level `catalog:` key of a pnpm-workspace.yaml. */
+export function parseCatalogNames(yaml) {
+  const names = [];
+  let inCatalog = false;
+  for (const line of yaml.split("\n")) {
+    if (/^\S/.test(line)) {
+      inCatalog = line.startsWith("catalog:");
+      continue;
+    }
+    const entry = inCatalog && /^\s+"?([^":\s]+)"?:/.exec(line);
+    if (entry) names.push(entry[1]);
+  }
+  return names;
+}
+
+export function readCatalogNames(root = DEFAULT_ROOT) {
+  return parseCatalogNames(readFileSync(join(root, "pnpm-workspace.yaml"), "utf-8"));
+}
+
+/**
+ * Pure — a dependency the catalog defines must be referenced as `catalog:`.
+ * A package that pins its own range drifts from the catalog on the next bump.
+ */
+export function findCatalogBypasses(packages, catalogNames) {
+  const bypasses = [];
+  for (const pkg of packages) {
+    for (const dep of catalogNames) {
+      const version = pkg.deps[dep];
+      if (!version || version.startsWith("catalog:") || version.startsWith("workspace:")) continue;
+      bypasses.push({ path: pkg.path, dep, version });
+    }
+  }
+  return bypasses;
+}
+
 /** Pure end-to-end aggregation — discovers packages then diffs versions. */
 export function findDepVersionFindings(root = DEFAULT_ROOT, syncedDeps = SYNCED_DEPS) {
   const packages = discoverPackageJsons(root);
@@ -156,5 +191,14 @@ if (isMain) {
     );
   }
 
-  process.exit(exitCode);
+  const bypasses = findCatalogBypasses(packages, readCatalogNames());
+  const catalogExitCode = runCheck({
+    name: "catalog usage",
+    findings: bypasses,
+    formatFinding: ({ path, dep, version }) =>
+      `${path}: ${dep} is "${version}" — use "catalog:" (defined in pnpm-workspace.yaml)`,
+    passMessage: "PASS: Every catalogued dependency is referenced as catalog:.",
+  });
+
+  process.exit(exitCode || catalogExitCode);
 }
