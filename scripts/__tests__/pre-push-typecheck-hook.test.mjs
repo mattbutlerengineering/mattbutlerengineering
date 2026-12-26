@@ -157,7 +157,7 @@ describe("pre-push-typecheck.sh target tree (#12008)", () => {
 
   beforeAll(() => {
     shared = makeFixture();
-  });
+  }, 120_000);
 
   afterAll(() => {
     if (shared) rmSync(shared.root, { recursive: true, force: true });
