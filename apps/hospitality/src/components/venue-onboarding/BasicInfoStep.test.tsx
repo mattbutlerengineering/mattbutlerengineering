@@ -98,4 +98,14 @@ describe("BasicInfoStep booking page preview (#13968)", () => {
       screen.getByText(`Your booking page: ${appUrl("/v/bistro-lisboa")}`)
     ).toBeInTheDocument();
   });
+
+  it("shows no preview for an address that could not be a page", () => {
+    render(<Form />);
+
+    fireEvent.change(screen.getByLabelText("Booking page address"), {
+      target: { value: "Not Valid!" },
+    });
+
+    expect(screen.queryByText(/\/v\//)).toBeNull();
+  });
 });

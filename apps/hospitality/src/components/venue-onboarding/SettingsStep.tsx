@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Stack, Input, Button } from "@mattbutlerengineering/rialto";
@@ -79,8 +80,15 @@ export function SettingsStep({
     (field) => data[field] !== RECOMMENDED_SETTINGS[field]
   );
 
+  const containerRef = useRef<HTMLDivElement>(null);
+  const reset = () => {
+    onChange(RECOMMENDED_SETTINGS);
+    // The reset button unmounts with the edit it undoes; keep focus in the form.
+    containerRef.current?.querySelector("input")?.focus();
+  };
+
   return (
-    <div className={styles.stepContainer}>
+    <div ref={containerRef} className={styles.stepContainer}>
       <Stack gap="md">
         <FilledField
           filled={filled.includes("defaultReservationDuration")}
@@ -145,7 +153,7 @@ export function SettingsStep({
         </FilledField>
       </Stack>
       {edited && (
-        <Button variant="secondary" onClick={() => onChange(RECOMMENDED_SETTINGS)}>
+        <Button variant="secondary" onClick={reset}>
           {t("onboarding.settings.reset")}
         </Button>
       )}

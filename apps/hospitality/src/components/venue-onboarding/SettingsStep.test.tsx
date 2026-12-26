@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { useState } from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { validateSettings, RECOMMENDED_SETTINGS, SettingsStep } from "./SettingsStep.js";
@@ -90,6 +91,19 @@ describe("SettingsStep", () => {
     await userEvent.click(screen.getByRole("button", { name: "Reset to recommended" }));
 
     expect(onChange).toHaveBeenCalledWith(RECOMMENDED_SETTINGS);
+  });
+
+  it("moves focus to the first field when the reset removes its own button", async () => {
+    function Form() {
+      const [data, setData] = useState({ ...RECOMMENDED_SETTINGS, maxPartySize: "4" });
+      return <SettingsStep data={data} errors={{}} onChange={setData} />;
+    }
+    render(<Form />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Reset to recommended" }));
+
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByLabelText(/Default Reservation Duration/i)).toHaveFocus();
   });
 
   it("still allows manual editing of individual fields", async () => {

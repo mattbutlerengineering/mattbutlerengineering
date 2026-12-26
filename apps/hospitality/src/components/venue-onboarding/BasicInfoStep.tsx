@@ -109,7 +109,7 @@ export function BasicInfoStep({
           hint={slugError ? errors.slug : slugHint}
         />
 
-        {data.slug !== "" && (
+        {isValidSlug(data.slug) && (
           <Text variant="caption" color="secondary" className={styles.pageUrl}>
             {t("onboarding.basicInfo.pagePreview", {
               url: appUrl(`/v/${encodeURIComponent(data.slug)}`),
