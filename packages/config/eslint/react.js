@@ -86,6 +86,7 @@ export default [
       ],
       "mbe-local/prefer-rialto-components": "warn",
       "mbe-local/require-accessible-field-label": "error",
+      "mbe-local/require-required-prop-with-visible-marker": "error",
       "mbe-local/scroll-to-anchor-moves-focus": "error",
       "mbe-local/no-static-aria-selected": "error",
       "mbe-local/no-early-return-before-open-prop": "error",

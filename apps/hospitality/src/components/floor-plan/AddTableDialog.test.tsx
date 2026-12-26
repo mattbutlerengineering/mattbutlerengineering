@@ -147,6 +147,11 @@ describe("AddTableDialog", () => {
     });
   });
 
+  it("marks the table name field required, matching its visible asterisk", () => {
+    render(<AddTableDialog {...defaultProps} />);
+    expect(screen.getByLabelText(/Table Name/)).toBeRequired();
+  });
+
   it("marks the invalid field aria-invalid and describes it by the error message", async () => {
     const { container } = render(<AddTableDialog {...defaultProps} />);
     const input = screen.getByLabelText(/Table Name/);
