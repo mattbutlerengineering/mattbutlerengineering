@@ -33,15 +33,23 @@ export interface SlotAlertExpiryRequest {
   venueId: string;
   claimToken: string;
   delayMs: number;
+  /** Set when a still-live hold is rescheduled. */
+  rescheduledAt?: Date;
 }
 
 /**
- * One job id per offer, so a job left by an undone offer cannot swallow the next one. The claim
- * token is digested because the worker logs job ids.
+ * One job id per offer, so a job left by an undone offer cannot swallow the next one, and one per
+ * reschedule, because both schedulers ignore the running job's own id. The claim token is
+ * digested because the worker logs job ids.
  */
-export function slotAlertExpiryJobId(alertId: string, claimToken: string): string {
+export function slotAlertExpiryJobId(
+  alertId: string,
+  claimToken: string,
+  rescheduledAt?: Date
+): string {
   const offer = createHash("sha256").update(claimToken).digest("hex").slice(0, 16);
-  return `${JOB_TYPES.SLOT_ALERT_EXPIRY}_${alertId}_${offer}`;
+  const offerId = `${JOB_TYPES.SLOT_ALERT_EXPIRY}_${alertId}_${offer}`;
+  return rescheduledAt ? `${offerId}_${rescheduledAt.getTime()}` : offerId;
 }
 
 export interface SlotAlertRecord {
@@ -880,7 +888,13 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
         try {
           // A NOTIFIED alert always has a claim token; the fallback only satisfies the type.
           const claimToken = existing.claimToken ?? "";
-          await scheduleExpiry({ alertId: existing.id, venueId, claimToken, delayMs });
+          await scheduleExpiry({
+            alertId: existing.id,
+            venueId,
+            claimToken,
+            delayMs,
+            rescheduledAt: currentNow,
+          });
         } catch (err) {
           serviceLog().warn(
             { err, alertId: existing.id, venueId },
