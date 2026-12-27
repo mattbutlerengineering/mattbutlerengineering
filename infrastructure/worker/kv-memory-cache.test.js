@@ -6,6 +6,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import edgeRouter from "./edge-router.js";
+import { createKvMemoryCache } from "./kv-memory-cache.js";
 
 const CSP_KEY = "security/csp";
 const BREAKER_KEY = "circuit-breaker:reservations";
@@ -77,6 +78,31 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe("createKvMemoryCache with a read in flight", () => {
+  function deferred() {
+    let resolve;
+    const promise = new Promise((done) => {
+      resolve = done;
+    });
+    return { promise, resolve };
+  }
+
+  it.each([
+    ["a newer set()", (cache, kv) => cache.set(kv, "key", "newer"), "newer"],
+    ["a delete()", (cache, kv) => cache.delete(kv, "key"), "reloaded"],
+  ])("does not overwrite %s", async (_change, apply, expected) => {
+    const cache = createKvMemoryCache(1000);
+    const kv = {};
+    const load = deferred();
+    const inFlight = cache.read(kv, "key", () => load.promise);
+    apply(cache, kv);
+    load.resolve("older");
+    await inFlight;
+
+    expect(await cache.read(kv, "key", async () => "reloaded")).toBe(expected);
+  });
+});
+
 describe("security/csp memory cache", () => {
   it("reads KV once for repeated requests, including when the key is absent", async () => {
     for (let i = 0; i < 5; i++) await get("/");
@@ -136,6 +162,57 @@ describe("circuit breaker memory cache", () => {
       JSON.stringify({ state: "closed", failures: 2, lastFailure: START, openedAt: null })
     );
     globalThis.fetch.mockImplementation(async () => new Response("", { status: 500 }));
+    await get(API_PATH);
+
+    expect(JSON.parse(env.HEALTH_STATE.store.get(BREAKER_KEY))).toMatchObject({
+      state: "open",
+      failures: 3,
+    });
+  });
+
+  it("does not erase a trip written elsewhere when resetting after a success", async () => {
+    globalThis.fetch.mockImplementationOnce(async () => new Response("", { status: 500 }));
+    await get(API_PATH);
+    const trip = openState();
+    env.HEALTH_STATE.store.set(BREAKER_KEY, trip);
+
+    expect((await get(API_PATH)).status).toBe(200);
+    expect(env.HEALTH_STATE.store.get(BREAKER_KEY)).toBe(trip);
+  });
+
+  it("does not reset after a success when the state cannot be re-read", async () => {
+    globalThis.fetch.mockImplementationOnce(async () => new Response("", { status: 500 }));
+    await get(API_PATH);
+    env.HEALTH_STATE.get.mockImplementation(async () => {
+      throw new Error("KV GET limit exceeded");
+    });
+    env.HEALTH_STATE.put.mockClear();
+
+    expect((await get(API_PATH)).status).toBe(200);
+    expect(env.HEALTH_STATE.put).not.toHaveBeenCalled();
+  });
+
+  it("does not half-open a cached trip that has been renewed elsewhere", async () => {
+    env.HEALTH_STATE.store.set(
+      BREAKER_KEY,
+      JSON.stringify({ state: "open", failures: 3, lastFailure: START, openedAt: START - 25_000 })
+    );
+    await get(API_PATH);
+    at(6);
+    const renewed = openState();
+    env.HEALTH_STATE.store.set(BREAKER_KEY, renewed);
+
+    expect((await get(API_PATH)).status).toBe(503);
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+    expect(env.HEALTH_STATE.store.get(BREAKER_KEY)).toBe(renewed);
+  });
+
+  it("counts a failure on the state in hand when the re-read fails", async () => {
+    globalThis.fetch.mockImplementation(async () => new Response("", { status: 500 }));
+    for (let i = 0; i < 2; i++) await get(API_PATH);
+    env.HEALTH_STATE.get.mockImplementation(async () => {
+      throw new Error("KV GET limit exceeded");
+    });
     await get(API_PATH);
 
     expect(JSON.parse(env.HEALTH_STATE.store.get(BREAKER_KEY))).toMatchObject({

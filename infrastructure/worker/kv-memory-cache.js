@@ -22,14 +22,16 @@ function createKvMemoryCache(ttlMs) {
   return {
     set,
     delete(kv, key) {
-      entriesFor(kv).delete(key);
+      // A marker, not a removal, so a read already in flight sees the change.
+      entriesFor(kv).set(key, { expiresAt: 0 });
     },
     /** A `load` that throws is not cached: the next call reads again. */
     async read(kv, key, load) {
       const entry = entriesFor(kv).get(key);
       if (entry && Date.now() < entry.expiresAt) return entry.value;
       const value = await load();
-      set(kv, key, value);
+      // Keep whatever a set() or delete() did while this read was in flight.
+      if (entriesFor(kv).get(key) === entry) set(kv, key, value);
       return value;
     },
   };

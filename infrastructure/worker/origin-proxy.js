@@ -80,6 +80,36 @@ function buildForwardRequest(request, url, env, requestId) {
   });
 }
 
+// The breaker state is cached in memory, so every write below first re-reads
+// KV: a cached state must not overwrite what another isolate recorded. The
+// re-read is best effort, since KV's own edge cache means it is not guaranteed
+// current across locations.
+
+/** Decide whether to let the request through, half-opening an expired trip. */
+async function admitRequest(kv, key) {
+  const cached = await getCircuitState(kv, key);
+  const first = shouldAllowRequest(cached, Date.now());
+  if (!first.updatedState) return { allowed: first.allowed, current: cached };
+
+  const latest = await getCircuitState(kv, key, { fresh: true, fallback: cached });
+  const { allowed, updatedState } = shouldAllowRequest(latest, Date.now());
+  if (updatedState) await saveCircuitState(kv, key, updatedState);
+  return { allowed, current: updatedState ?? latest };
+}
+
+async function persistFailure(kv, key, inHand) {
+  const latest = await getCircuitState(kv, key, { fresh: true, fallback: inHand });
+  await saveCircuitState(kv, key, recordFailure(latest, Date.now()));
+}
+
+/** Reset after a success, unless a trip is stored or the state is unreadable. */
+async function persistSuccess(kv, key) {
+  const latest = await getCircuitState(kv, key, { fresh: true, fallback: null });
+  if (!latest || latest.state === "open") return;
+  const reset = recordSuccess(latest);
+  if (reset !== latest) await saveCircuitState(kv, key, reset);
+}
+
 /**
  * Proxy an origin-route request through the service's circuit breaker.
  *
@@ -96,33 +126,22 @@ async function proxyToOrigin(request, url, env, ctx) {
     return addHeaders(response, url.pathname, nonce, kvPolicy);
   };
 
-  const stored = await getCircuitState(env.HEALTH_STATE, key);
-  const { allowed, updatedState } = shouldAllowRequest(stored, Date.now());
-  const current = updatedState ?? stored;
-  if (updatedState) await saveCircuitState(env.HEALTH_STATE, key, updatedState);
-
+  const { allowed, current } = await admitRequest(env.HEALTH_STATE, key);
   if (!allowed) {
     return finish(problemResponse(503, "Service temporarily unavailable", requestId));
   }
-
-  // Count a failure on what KV holds now, so a cached state never overwrites
-  // failures (or a trip) recorded by another isolate.
-  const persistFailure = async () => {
-    const latest = await getCircuitState(env.HEALTH_STATE, key, { fresh: true });
-    await saveCircuitState(env.HEALTH_STATE, key, recordFailure(latest, Date.now()));
-  };
 
   let response;
   try {
     response = await fetch(buildForwardRequest(request, url, env, requestId));
   } catch (error) {
     console.error("API proxy error:", error.message);
-    await persistFailure();
+    await persistFailure(env.HEALTH_STATE, key, current);
     return finish(problemResponse(503, "Service unreachable", requestId));
   }
 
   if (response.status >= 500) {
-    await persistFailure();
+    await persistFailure(env.HEALTH_STATE, key, current);
     const isProblem = (response.headers.get("Content-Type") ?? "").includes(PROBLEM_JSON);
     return finish(
       isProblem ? response : problemResponse(response.status, "Service error", requestId)
@@ -130,7 +149,7 @@ async function proxyToOrigin(request, url, env, ctx) {
   }
 
   if (current.state !== "closed" || current.failures > 0) {
-    await saveCircuitState(env.HEALTH_STATE, key, recordSuccess(current));
+    await persistSuccess(env.HEALTH_STATE, key);
   }
 
   // 4xx passes through so the app can render its own error pages.

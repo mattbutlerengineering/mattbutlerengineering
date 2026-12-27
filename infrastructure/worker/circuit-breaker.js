@@ -34,16 +34,17 @@ function defaultState() {
 
 /**
  * Read circuit breaker state, cached in memory for STATE_CACHE_TTL_MS.
- * Returns default closed state if nothing stored or the read fails (failures
- * are not cached). Pass `fresh` to read KV regardless of the cache.
+ * Returns default closed state if nothing stored, and `fallback` if the read
+ * fails (failures are not cached). Pass `fresh` to skip this isolate's cache;
+ * KV's own edge cache can still answer with an older value.
  */
-async function getCircuitState(kv, key, { fresh = false } = {}) {
+async function getCircuitState(kv, key, { fresh = false, fallback = defaultState() } = {}) {
   try {
     if (fresh) stateCache.delete(kv, key);
     const stored = await stateCache.read(kv, key, () => kv.get(key, "json"));
     return stored ? Object.freeze(stored) : defaultState();
   } catch {
-    return defaultState();
+    return fallback;
   }
 }
 
