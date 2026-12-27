@@ -76,6 +76,11 @@ export interface DeterministicChecks {
   readonly typecheckPass: boolean;
   readonly lintPass: boolean;
   readonly withinBudget: boolean;
+  /**
+   * Readable cause of each failed script: the error lines from its output
+   * (e.g. compiler errors), keyed by script name. Omitted when nothing failed.
+   */
+  readonly failures?: Readonly<Record<string, string>>;
 }
 
 /** Raw outcome of running one task through the agent + deterministic checks. */
