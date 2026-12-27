@@ -69,6 +69,25 @@ function inOrder(calls: readonly ToolCall[], expected: readonly ExpectedCall[], 
   return true;
 }
 
+/** True when a call to `tool` has no call matching `after` in an earlier model step. */
+function calledTooEarly(
+  calls: readonly ToolCall[],
+  { tool, after }: ChatEvalCase["expect"]["onlyAfter"][number]
+): boolean {
+  return calls.some(
+    (call) =>
+      call.name === tool &&
+      !calls.some(
+        (prior) =>
+          prior.name === after.tool &&
+          argsMatch(after.args, prior.args) &&
+          prior.step !== undefined &&
+          call.step !== undefined &&
+          prior.step < call.step
+      )
+  );
+}
+
 const SUFFIXES = ["", "st", "nd", "rd", "th"];
 const isAlnum = (ch: string | undefined) => ch !== undefined && /[a-z0-9]/i.test(ch);
 
@@ -133,10 +152,12 @@ function percentile95(values: readonly number[]): number {
 }
 
 export function scoreCase(c: ChatEvalCase, out: ModelOutput): CaseScore {
-  const { calls, forbiddenTools, answer } = c.expect;
+  const { calls, forbiddenTools, onlyAfter, answer } = c.expect;
   const selection = inOrder(out.calls, calls, false);
   const args = inOrder(out.calls, calls, true);
-  const forbidden = out.calls.some((call) => forbiddenTools.includes(call.name));
+  const forbidden =
+    out.calls.some((call) => forbiddenTools.includes(call.name)) ||
+    onlyAfter.some((rule) => calledTooEarly(out.calls, rule));
   const steps = out.steps ?? Math.max(1, out.calls.length);
   const withinStepBudget = c.maxSteps === undefined || steps <= c.maxSteps;
   const answerResults: AnswerResult[] = answer.map((p) => ({

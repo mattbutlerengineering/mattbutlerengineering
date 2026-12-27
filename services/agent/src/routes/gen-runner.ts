@@ -371,11 +371,8 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
                   return { toolChoice: "none" as const };
                 }
                 const scoped = active ? { activeTools: [...active] } : undefined;
-                // #13618: once ask_choice asks a clarifying question, answer in text without
-                // proposing writes on guessed values.
-                if (steps?.some(stepAskedQuestion)) {
-                  return { toolChoice: "none" as const };
-                }
+                const stop = askedQuestionStop(steps);
+                if (stop) return stop;
                 if (stepNumber !== config.maxSteps - 1 || steps.some(stepShowedOutput)) {
                   return scoped;
                 }
@@ -610,6 +607,16 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
       }
     },
   };
+}
+
+/**
+ * #13618: once ask_choice asks a clarifying question, answer in text without proposing writes
+ * on guessed values. The chat eval applies this same rule (#14095), so the two cannot drift.
+ */
+export function askedQuestionStop(
+  steps: ReadonlyArray<Parameters<typeof stepAskedQuestion>[0]> | undefined
+): { readonly toolChoice: "none" } | undefined {
+  return steps?.some(stepAskedQuestion) ? { toolChoice: "none" } : undefined;
 }
 
 function stepAskedQuestion(step: {
