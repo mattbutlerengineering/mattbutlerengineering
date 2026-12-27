@@ -50,6 +50,12 @@ type DrawerAction =
 const INITIAL_EXTRAS: DrawerExtras = { tags: [], dietaryRestrictions: [], tagInput: "" };
 const INITIAL_DRAWER_STATE: DrawerState = { isEditing: false, extras: INITIAL_EXTRAS };
 
+/** The tags plus the one still being typed, if it is new. */
+function tagsWithTyped({ tags, tagInput }: DrawerExtras): string[] {
+  const typed = tagInput.trim();
+  return !typed || tags.includes(typed) ? tags : [...tags, typed];
+}
+
 function drawerReducer(state: DrawerState, action: DrawerAction): DrawerState {
   switch (action.type) {
     case "reset":
@@ -74,16 +80,11 @@ function drawerReducer(state: DrawerState, action: DrawerAction): DrawerState {
         : [...current, action.restriction];
       return { ...state, extras: { ...state.extras, dietaryRestrictions: next } };
     }
-    case "add_tag": {
-      const trimmed = state.extras.tagInput.trim();
-      if (!trimmed || state.extras.tags.includes(trimmed)) {
-        return { ...state, extras: { ...state.extras, tagInput: "" } };
-      }
+    case "add_tag":
       return {
         ...state,
-        extras: { ...state.extras, tags: [...state.extras.tags, trimmed], tagInput: "" },
+        extras: { ...state.extras, tags: tagsWithTyped(state.extras), tagInput: "" },
       };
-    }
     case "remove_tag":
       return {
         ...state,
@@ -152,9 +153,10 @@ export function GuestDrawer({
         email: patchValue(data.email, guest.email),
         phone: patchValue(data.phone, guest.phone),
         notes: patchValue(data.notes, guest.notes),
-        tags: extras.tags,
+        tags: tagsWithTyped(extras),
         dietaryRestrictions: extras.dietaryRestrictions,
       });
+      dispatch({ type: "add_tag" });
       dispatch({ type: "set_editing", isEditing: false });
       toast({ title: t("crm.drawer.updated"), variant: "success" });
     },
