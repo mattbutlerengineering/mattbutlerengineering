@@ -27,8 +27,10 @@ function fakeLayout(log: HTMLElement) {
     clientHeight: { get: () => box.clientHeight },
     scrollTo: {
       value: ({ top }: { top: number }) => {
-        box.scrollTop = Math.min(top, box.scrollHeight - box.clientHeight);
-        // A browser reports its own scrolls too.
+        const next = Math.min(top, box.scrollHeight - box.clientHeight);
+        if (next === box.scrollTop) return;
+        box.scrollTop = next;
+        // A browser reports its own scrolls too, but only the ones that move.
         log.dispatchEvent(new Event("scroll"));
       },
     },
@@ -53,7 +55,7 @@ async function sendText(
 async function startReply() {
   const user = userEvent.setup();
   const { stream, text } = manualStream();
-  render(
+  const panel = (title?: string) => (
     <ChatPanel
       standalone
       onClose={() => {}}
@@ -61,13 +63,17 @@ async function startReply() {
       stream={stream}
       domainContext={{ schemas: [] }}
       getAccessToken={() => "token"}
+      headerTitle={title}
     />
   );
+  const { rerender } = render(panel());
+  // A render that brings nothing new to the log, so nothing scrolls it.
+  const renderAgain = () => rerender(panel("Tonight"));
   const layout = fakeLayout(screen.getByRole("group", { name: "Chat" }));
   const input = screen.getByRole("textbox", { name: /chat input/i });
   await sendText(user, input, "Who is in tonight?");
   await text("Tonight: ");
-  return { user, input, text, ...layout };
+  return { user, input, text, renderAgain, ...layout };
 }
 
 describe("ChatPanel log scrolling (#11440)", () => {
@@ -144,6 +150,29 @@ describe("ChatPanel log scrolling follow-ups (#11468)", () => {
     box.scrollHeight = 1400;
     await text("Ines at 7. ");
     expect(box.scrollTop).toBe(1200);
+  });
+
+  // A browser reports that move a frame later, by which time the reply may have grown the log
+  // again, so the late event no longer finds it at the end (#14128).
+  it("keeps following when the shrink is reported after the log has grown again", async () => {
+    const { box, text } = await startReply();
+    box.scrollHeight = 900;
+    box.scrollTop = 700;
+    await text("Ines at 7. ");
+    box.scrollHeight = 1400;
+    fireEvent.scroll(screen.getByRole("group", { name: "Chat" }));
+    await text("Marco at 8. ");
+    expect(box.scrollTop).toBe(1200);
+  });
+
+  it("stops following a scroll up that is reported after a render with nothing new", async () => {
+    const { box, text, renderAgain } = await startReply();
+    box.scrollTop = 790;
+    renderAgain();
+    fireEvent.scroll(screen.getByRole("group", { name: "Chat" }));
+    box.scrollHeight = 1400;
+    await text("Ines at 7. ");
+    expect(box.scrollTop).toBe(790);
   });
 
   it("stays at the end when the composer grows and the log gets shorter", async () => {

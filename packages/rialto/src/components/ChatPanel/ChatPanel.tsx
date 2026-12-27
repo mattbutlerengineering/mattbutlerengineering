@@ -4,6 +4,7 @@ import {
   useState,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useId,
   useMemo,
@@ -537,6 +538,14 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   // The log follows the reply only while staff are at its end: scrolling up to read stops that.
   const followingRef = useRef(true);
   const lastScrollTopRef = useRef(0);
+  // Shrinking content also moves the log up, and leaves it at the very end. The browser reports
+  // that a frame later, when a reply may have grown the log again: note the move at the commit.
+  useLayoutEffect(() => {
+    const log = messagesRef.current;
+    if (log && log.scrollHeight - log.scrollTop - log.clientHeight < 1) {
+      lastScrollTopRef.current = log.scrollTop;
+    }
+  });
   const [unseenAnchorSig, setUnseenAnchorSig] = useState<string | null>(null);
   const [prevOpen, setPrevOpen] = useState(open);
   if (prevOpen !== open) {
@@ -548,8 +557,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     if (!log) return;
     const toEnd = log.scrollHeight - log.scrollTop - log.clientHeight;
     // Only an upward move stops following (a smooth scroll to the end passes through the middle),
-    // even one that ends close to the end. Shrinking content also moves the log up, but leaves it
-    // at the very end.
+    // even one that ends close to the end.
     if (log.scrollTop < lastScrollTopRef.current) {
       const nextFollow = toEnd < 1;
       followingRef.current = nextFollow;
