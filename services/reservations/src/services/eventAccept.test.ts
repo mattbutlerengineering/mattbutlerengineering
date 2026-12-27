@@ -324,6 +324,19 @@ describe("acceptProposal", () => {
     expect((await acceptProposal(TOKEN_A, m.deps, at("23:15:00"))).kind).toBe("expired");
   });
 
+  it("never makes a new hold after the start, though part of the earlier one is live", async () => {
+    seed([proposal("p1", TOKEN_A, ["t1", "t2"], { startTime: "18:00", endTime: "22:00" })]);
+    state.proposals[0]!.expiresAt = new Date("2027-01-20T00:00:00Z");
+    const m = makeDeps();
+    const at = (time: string) => new Date(`2027-01-15T${time}Z`);
+    await acceptProposal(TOKEN_A, m.deps, at("22:59:00"));
+    state.reservations.forEach((r) => (r.createdAt = at("22:59:00")));
+    state.reservations[0]!.status = "CANCELLED";
+
+    expect((await acceptProposal(TOKEN_A, m.deps, at("23:01:00"))).kind).toBe("expired");
+    expect(state.reservations).toHaveLength(2);
+  });
+
   it("a zero deposit accepts straight away", async () => {
     seed([proposal("p1", TOKEN_A, ["t1"], { depositCents: 0 })]);
     const m = makeDeps();

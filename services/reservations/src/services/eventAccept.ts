@@ -8,6 +8,7 @@ import {
   answerClosed,
   EVENT_HOLD_MINUTES,
   eventWindow,
+  proposalLapsed,
   resolveEventTimePair,
 } from "./event-window.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
@@ -222,6 +223,8 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
           false
         );
       }
+      // Only a complete hold may outlast the event's start; a broken one is not made again.
+      if (proposalLapsed(proposal, now)) return { kind: "expired" };
       await cancelPendingEvents(tx, venueId, { eventId: proposal.eventId }, "event_hold_expired");
     }
 
