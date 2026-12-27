@@ -106,6 +106,25 @@ describe("selectCurrentReservation", () => {
     const upcoming = makeReservation({ id: "upcoming", startTime: "2026-05-05T19:00:00Z" });
     expect(selectCurrentReservation([upcoming, underway], NOW)).toBe(underway);
   });
+
+  it("yields an ended reservation to the next upcoming one", () => {
+    const ended = makeReservation({ id: "ended", endTime: "2026-05-05T18:00:00Z" });
+    const upcoming = makeReservation({ id: "upcoming", startTime: "2026-05-05T18:10:00Z" });
+    expect(selectCurrentReservation([ended, upcoming], NOW)).toBe(upcoming);
+  });
+
+  it("keeps the last ended reservation when nothing is upcoming", () => {
+    const earlier = makeReservation({ startTime: "2026-05-05T12:00:00Z" });
+    const later = makeReservation({ startTime: "2026-05-05T15:00:00Z" });
+    const ended = [earlier, later].map((r) => ({ ...r, endTime: "2026-05-05T17:00:00Z" }));
+    expect(selectCurrentReservation(ended, NOW)).toBe(ended[1]);
+  });
+
+  it("prefers an earlier reservation still underway over a later one that has ended", () => {
+    const underway = makeReservation({ id: "underway", startTime: "2026-05-05T16:00:00Z" });
+    const ended = makeReservation({ id: "ended", endTime: "2026-05-05T17:45:00Z" });
+    expect(selectCurrentReservation([underway, ended], NOW)).toBe(underway);
+  });
 });
 
 describe("tableStatusService.getSnapshot", () => {

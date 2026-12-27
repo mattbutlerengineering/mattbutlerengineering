@@ -12,28 +12,32 @@ import { NOT_BOOKED_STATUSES } from "./slot-rules.js";
  * either the reservation currently underway, or (once it ends, before the
  * next begins) the soonest upcoming one. This picks the same reservation
  * directly from a point-in-time read, so a resync snapshot agrees with
- * whatever the live delta stream would have produced.
+ * whatever the live delta stream would have produced. With nothing underway
+ * or upcoming, the last one to start stands (the table still needs bussing).
  */
 export function selectCurrentReservation(
   reservations: readonly Reservation[],
   now: Date
 ): Reservation | null {
   const nowMs = now.getTime();
-  let current: Reservation | null = null;
+  let underway: Reservation | null = null;
+  let ended: Reservation | null = null;
   let next: Reservation | null = null;
 
+  const startsAfter = (a: Reservation, b: Reservation | null) =>
+    !b || new Date(a.startTime).getTime() > new Date(b.startTime).getTime();
+
   for (const reservation of reservations) {
-    const startMs = new Date(reservation.startTime).getTime();
-    if (startMs <= nowMs) {
-      if (!current || startMs > new Date(current.startTime).getTime()) {
-        current = reservation;
-      }
-    } else if (!next || startMs < new Date(next.startTime).getTime()) {
-      next = reservation;
+    if (new Date(reservation.startTime).getTime() > nowMs) {
+      if (!next || startsAfter(next, reservation)) next = reservation;
+    } else if (new Date(reservation.endTime).getTime() > nowMs) {
+      if (startsAfter(reservation, underway)) underway = reservation;
+    } else if (startsAfter(reservation, ended)) {
+      ended = reservation;
     }
   }
 
-  return current ?? next;
+  return underway ?? next ?? ended;
 }
 
 /**
