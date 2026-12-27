@@ -57,5 +57,5 @@ show every booking one by one and do not mark double-bookings.
 - As a developer, mark overlaps as shared so they stack without a warning, and get the warning by
   default without setting anything.
 - See rooms without overlaps at the same height as before, in both the roomy and compact layouts.
-- Visit the [tape chart page](/rialto/components/tape-chart) and compare a conflict with shared
+- Visit the [tape chart page](https://mattbutlerengineering.com/rialto/components/tape-chart) and compare a conflict with shared
   occupancy in two charts, one above the other, in its Overlaps section, and read how the optional rule is described.
