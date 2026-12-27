@@ -233,17 +233,19 @@ node scripts/merge-train-lock.mjs release --zone "$ZONE" --owner "$OWNER"
 - After Phase 3: `DRY_RUN=false node scripts/reap-worktrees.mjs`. Sweep unmerged ones by hand.
 - `ready` issues and budget left → Phase 0.
 - **Circuit breaker:** 3 consecutive failures (agents or merge-train CI) → release locks, stop, report.
-- **Persist telemetry** (`metrics-data` branch at `.metrics-data/`): `node scripts/metrics-data.mjs pull` before the first append if missing; `node scripts/metrics-data.mjs push -m "chore(metrics): queue telemetry <YYYY-MM-DD>"` before stopping (direct push, no PR).
+- **Persist telemetry** (`metrics-data` branch at `.metrics-data/`): per worker, [telemetry](#telemetry) (direct push, no PR).
 - Report issues claimed, PRs created and merged, failures.
 
 Recurring: `/loop 30m /idea-to-prod:implement-queue`.
 
 ## telemetry
 
-After each worker, run **once** (a batch lists every issue in `--issue`, #10188) to append to `.metrics-data/queue-telemetry.jsonl` (`scripts/queue-telemetry-store.mjs`). Pull `metrics-data` first.
+After **each** worker, run all three: pull, record, push (a pull refuses unpushed writes). Record once; a batch lists every issue in `--issue` (#10188). Sink: `.metrics-data/queue-telemetry.jsonl` (`scripts/queue-telemetry-store.mjs`).
 
 ```bash
+node scripts/metrics-data.mjs pull
 node scripts/record-queue-telemetry.mjs --issue <N[,N]> --pr <PR|none> --tier <tier> --verdict <verdict> --labels '<a,b>' --claimed-at '<claimed ISO 8601>' --usage '<usage block, verbatim>'
+node scripts/metrics-data.mjs push -m "chore(metrics): queue telemetry <YYYY-MM-DD>"
 ```
 
 - **Never write the row or type token counts by hand** (#14145). Exit 1 writes nothing: paste the whole `<usage>` block; `--usage none` only when the worker returned none.

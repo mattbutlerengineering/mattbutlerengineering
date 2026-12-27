@@ -354,4 +354,21 @@ describe("a session row replaces a backfill placeholder (#14145)", () => {
     }
     expect(onDisk(root)).toEqual([placeholder()]);
   });
+
+  it.each(["placeholder first", "session first"])(
+    "collapses a union-merged pair into the session row (%s)",
+    (order) => {
+      const pair = [placeholder(), session()];
+      const { rows } = dedupeTelemetryRows(order === "session first" ? pair.reverse() : pair);
+      expect(rows).toEqual([
+        session({
+          merged: true,
+          ci_first_pass: true,
+          rework_cycles: 0,
+          reviewer_verdict: "pass",
+          merged_at: "2026-10-01T02:00:00Z",
+        }),
+      ]);
+    }
+  );
 });

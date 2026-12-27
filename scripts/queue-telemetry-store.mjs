@@ -204,13 +204,18 @@ export function dedupeTelemetryRows(rows) {
       continue;
     }
     const at = indexByKey.get(key);
+    removed += 1;
+    const folded = foldPlaceholder(out[at], row);
+    if (folded) {
+      out[at] = folded;
+      continue;
+    }
     const kept = { ...out[at] };
     for (const [field, value] of Object.entries(row)) {
       const missing = !(field in kept) || (kept[field] === null && value !== null);
       if (missing) kept[field] = value;
     }
     out[at] = kept;
-    removed += 1;
   }
 
   return { rows: out, removed };
@@ -246,6 +251,20 @@ function replacePlaceholder(placeholder, row) {
   );
   const { unknown_reasons: _stale, ...rest } = merged;
   return reasons.length > 0 ? { ...rest, unknown_reasons: Object.fromEntries(reasons) } : rest;
+}
+
+/**
+ * The collapse of a placeholder and a session row with usage, in either order,
+ * or null when the two are not such a pair. The metrics-data union merge can
+ * bring a replaced placeholder back beside its session row (#14145).
+ */
+export function foldPlaceholder(a, b) {
+  const pairs = [
+    [a, b],
+    [b, a],
+  ];
+  const match = pairs.find(([p, s]) => isPlaceholder(p) && !isPlaceholder(s) && hasUsage(s));
+  return match ? replacePlaceholder(...match) : null;
 }
 
 // ---------------------------------------------------------------------------

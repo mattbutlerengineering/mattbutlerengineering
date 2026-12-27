@@ -36,6 +36,13 @@ function extractTelemetryCommand() {
   return match[1];
 }
 
+/** The one line of the hook's block that records the row. */
+function extractRecordCommand() {
+  return extractTelemetryCommand()
+    .split("\n")
+    .find((line) => line.includes("record-queue-telemetry.mjs"));
+}
+
 // The values the orchestrator has after a worker completes: the Agent tool's
 // completion <usage> block carries total tokens, tool uses and duration, never
 // a dollar cost.
@@ -84,7 +91,7 @@ describe("queue worker spend attribution (#5885)", () => {
   });
 
   it("a row written by the profile command is attributed by the agentCost sensor", () => {
-    execFileSync(process.execPath, commandArgs(extractTelemetryCommand()), {
+    execFileSync(process.execPath, commandArgs(extractRecordCommand()), {
       cwd: root,
       stdio: "pipe",
     });
@@ -103,5 +110,16 @@ describe("queue worker spend attribution (#5885)", () => {
     // Queue rows never land in the agent-core sink, so no double count.
     expect(data.sessions_7d).toBe(0);
     expect(sensor.format(data, "agentCost")).toContain("1 queue worker");
+  });
+
+  it("pulls before and pushes after each recorded row", () => {
+    const scripts = extractTelemetryCommand()
+      .split("\n")
+      .map((line) => line.match(/^node scripts\/(\S+\.mjs)(?: (pull|push))?/)?.slice(1));
+    expect(scripts).toEqual([
+      ["metrics-data.mjs", "pull"],
+      ["record-queue-telemetry.mjs", undefined],
+      ["metrics-data.mjs", "push"],
+    ]);
   });
 });
