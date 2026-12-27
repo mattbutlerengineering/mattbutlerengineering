@@ -60,10 +60,12 @@ const ownerAddress = (venue: VenueRow): string | null => {
   return typeof address === "string" && address ? address : null;
 };
 
-const money = (cents: number, currency: string): string | null =>
-  cents > 0
-    ? new Intl.NumberFormat("en-US", { style: "currency", currency }).format(cents / 100)
-    : null;
+/** `cents` are the currency's minor units, so yen are whole yen. */
+const money = (cents: number, currency: string): string | null => {
+  if (cents <= 0) return null;
+  const format = new Intl.NumberFormat("en-US", { style: "currency", currency });
+  return format.format(cents / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
+};
 
 /** The event a table belongs to, or null for any other booking. */
 async function eventOfTable(

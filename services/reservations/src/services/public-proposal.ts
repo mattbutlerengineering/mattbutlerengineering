@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { toPublicVenueTheme, type VenueTheme } from "@mbe/types";
 import { prisma } from "./database.js";
 import { assumeAppRole } from "./assume-app-role.js";
+import { answerClosed, resolveEventTimePair } from "./event-window.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 
 /** A link token is 32 random bytes, base64url-encoded: 43 characters. */
@@ -79,12 +80,20 @@ export async function getProposalPublicView(
       where: { tokenHash, venueId },
       include: {
         request: { select: { requestedDate: true, startTime: true, endTime: true } },
-        venue: { select: { name: true, slug: true, currencyCode: true, settings: true } },
+        venue: {
+          select: {
+            name: true,
+            slug: true,
+            currencyCode: true,
+            ianaTimezone: true,
+            settings: true,
+          },
+        },
       },
     });
     if (!row || !sameHash(row.tokenHash, tokenHash)) return { kind: "missing" };
 
-    const lapsed = row.status === "SENT" && row.expiresAt !== null && row.expiresAt <= now;
+    const lapsed = row.status === "SENT" && (await answerClosed(tx, venueId, row, now));
     const status: PublicProposalStatus =
       lapsed || row.status === "EXPIRED"
         ? "EXPIRED"
@@ -108,10 +117,7 @@ export async function getProposalPublicView(
         })
       : null;
 
-    const timePair =
-      row.startTime != null
-        ? { startTime: row.startTime, endTime: row.endTime ?? null }
-        : { startTime: row.request.startTime ?? null, endTime: row.request.endTime ?? null };
+    const timePair = resolveEventTimePair(row, row.request);
     const theme = toPublicVenueTheme((row.venue.settings as { theme?: unknown } | null)?.theme);
 
     return {

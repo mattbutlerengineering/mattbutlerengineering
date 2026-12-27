@@ -41,7 +41,7 @@ export interface ProposalAcceptProps {
   onDecline?: (note?: string) => Promise<ProposalDeclineResult>;
   /** The proposal may have changed via acceptance/payment: reload and poll for webhook settlement. */
   onSettled: () => void;
-  /** The proposal was declined or already settled externally: reload without deposit polling. */
+  /** The proposal was declined, expired or already settled externally: reload without deposit polling. */
   onDeclined?: () => void;
 }
 
@@ -62,6 +62,8 @@ export function ProposalAccept({
   const acceptingRef = useRef(false);
   const decliningRef = useRef(false);
 
+  const reloadOnly = onDeclined ?? onSettled;
+
   const accept = useCallback(async () => {
     if (acceptingRef.current) return;
     acceptingRef.current = true;
@@ -73,7 +75,7 @@ export function ProposalAccept({
       else onSettled();
     } catch (err) {
       const status = err instanceof ApiClientError ? err.statusCode : 0;
-      if (status === 410) onSettled();
+      if (status === 410) reloadOnly();
       else if (status === 409) {
         setError({ detail: t("proposalPage.acceptConflict"), retryable: false, action: "accept" });
       } else setError(failureOf(err, t, "accept"));
@@ -81,9 +83,7 @@ export function ProposalAccept({
       acceptingRef.current = false;
       setBusy(false);
     }
-  }, [onAccept, onSettled, t]);
-
-  const reloadDeclined = onDeclined ?? onSettled;
+  }, [onAccept, onSettled, reloadOnly, t]);
 
   const submitDecline = useCallback(async () => {
     if (!onDecline || decliningRef.current) return;
@@ -92,16 +92,16 @@ export function ProposalAccept({
     setError(null);
     try {
       await onDecline(declineNote.trim() || undefined);
-      reloadDeclined();
+      reloadOnly();
     } catch (err) {
       const status = err instanceof ApiClientError ? err.statusCode : 0;
-      if (status === 410 || status === 409) reloadDeclined();
+      if (status === 410 || status === 409) reloadOnly();
       else setError(failureOf(err, t, "decline"));
     } finally {
       decliningRef.current = false;
       setDeclineBusy(false);
     }
-  }, [onDecline, declineNote, reloadDeclined, t]);
+  }, [onDecline, declineNote, reloadOnly, t]);
 
   if (due) return <DepositForm due={due} onPaid={onSettled} />;
 

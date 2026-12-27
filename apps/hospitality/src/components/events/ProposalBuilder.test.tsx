@@ -95,6 +95,66 @@ describe("ProposalBuilder", () => {
     );
   });
 
+  it("sends a deposit typed with a thousands separator at its full value", async () => {
+    const user = userEvent.setup();
+    renderBuilder();
+    await user.click(screen.getByRole("button", { name: /Table 1/ }));
+    await user.type(screen.getByLabelText("Minimum spend"), "5,000");
+    await user.clear(screen.getByLabelText("Deposit"));
+    await user.type(screen.getByLabelText("Deposit"), "1,500");
+    await user.click(screen.getByRole("button", { name: "Send proposal" }));
+    await waitFor(() =>
+      expect(saveProposal).toHaveBeenCalledWith(
+        expect.objectContaining({
+          body: expect.objectContaining({ minimumSpendCents: 500_000, depositCents: 150_000 }),
+        })
+      )
+    );
+  });
+
+  it("marks an amount it cannot read and saves nothing", async () => {
+    const user = userEvent.setup();
+    renderBuilder();
+    await user.click(screen.getByRole("button", { name: /Table 1/ }));
+    await user.clear(screen.getByLabelText("Deposit"));
+    await user.type(screen.getByLabelText("Deposit"), "$500");
+    await user.click(screen.getByRole("button", { name: "Send proposal" }));
+
+    expect(screen.getByLabelText("Deposit")).toBeInvalid();
+    expect(screen.getByLabelText("Price per guest")).toBeValid();
+    expect(
+      screen.getAllByRole("alert").some((a) => a.textContent.includes("Enter a valid amount."))
+    ).toBe(true);
+    expect(saveProposal).not.toHaveBeenCalled();
+    expect(sendProposal).not.toHaveBeenCalled();
+  });
+
+  it("drops the sent link once a revision has revoked it", async () => {
+    const user = userEvent.setup();
+    renderBuilder();
+    await user.click(screen.getByRole("button", { name: /Table 1/ }));
+    await user.click(screen.getByRole("button", { name: "Send proposal" }));
+    expect(await screen.findByDisplayValue("https://x.test/p/secret-token")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Price per guest"), "90");
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+
+    expect(await screen.findByText("Draft saved.")).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("https://x.test/p/secret-token")).not.toBeInTheDocument();
+  });
+
+  it("reports the save, which revokes any earlier link, even when sending then fails", async () => {
+    const user = userEvent.setup();
+    const onProposalSaved = vi.fn();
+    sendProposal.mockRejectedValueOnce(new Error("offline"));
+    render(<ProposalBuilder request={request} venueId="v1" onProposalSaved={onProposalSaved} />);
+    await user.click(screen.getByRole("button", { name: /Table 1/ }));
+    await user.click(screen.getByRole("button", { name: "Send proposal" }));
+
+    expect((await screen.findAllByRole("alert")).length).toBeGreaterThan(0);
+    expect(onProposalSaved).toHaveBeenCalledWith("evp-1");
+  });
+
   it("will not save an empty arrangement", () => {
     renderBuilder();
     expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();

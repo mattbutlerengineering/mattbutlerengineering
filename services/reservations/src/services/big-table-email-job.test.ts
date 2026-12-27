@@ -80,6 +80,12 @@ describe("Big Table email job", () => {
     expect(mail.html).toContain("$500.00");
   });
 
+  it("states a deposit in a currency without minor units at its full value", async () => {
+    tx.venue.findFirst.mockResolvedValue({ ...venue, currencyCode: "JPY" });
+    await run("confirmation");
+    expect(send.mock.calls[0]![0].html).toContain("¥50,000");
+  });
+
   it("confirms the date the table is booked for after a move", async () => {
     tx.reservation.findFirst.mockResolvedValue({ startTime: new Date("2027-03-21T22:00:00Z") });
     await run("confirmation");

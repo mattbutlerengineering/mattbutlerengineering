@@ -111,16 +111,15 @@ vi.mock("./public-proposal.js", () => ({
 }));
 
 import {
-  EVENT_HOLD_MINUTES,
   acceptProposal,
   declineProposal,
-  eventWindow,
   finalizeEventAccept,
   onEventDepositHeld,
   releaseEventHold,
   setEventAcceptLogger,
   type AcceptDeps,
 } from "./eventAccept.js";
+import { EVENT_HOLD_MINUTES, eventWindow } from "./event-window.js";
 import { StripeOperationError } from "./stripe.js";
 import { setBigTableJobs } from "./big-table-jobs.js";
 
@@ -283,6 +282,17 @@ describe("acceptProposal", () => {
     expect(m.createPaymentIntent).not.toHaveBeenCalled();
   });
 
+  it("a link still inside its 14 days is expired once the event has started", async () => {
+    seed([proposal("p1", TOKEN_A, ["t1"], { startTime: "18:00", endTime: "22:00" })]);
+    state.requests[0]!.requestedDate = new Date("2026-12-31");
+    const m = makeDeps();
+
+    expect((await acceptProposal(TOKEN_A, m.deps, NOW)).kind).toBe("expired");
+    expect((await declineProposal(TOKEN_A, undefined, NOW)).kind).toBe("expired");
+    expect(state.reservations).toHaveLength(0);
+    expect(m.createPaymentIntent).not.toHaveBeenCalled();
+  });
+
   it("an unknown or malformed token is missing", async () => {
     const m = makeDeps();
     expect((await acceptProposal("short", m.deps, NOW)).kind).toBe("missing");
@@ -298,6 +308,33 @@ describe("acceptProposal", () => {
     expect(state.proposals[0]).toMatchObject({ status: "SENT", eventId: null });
     // And the guest can try again.
     expect((await acceptProposal(TOKEN_A, m.deps, NOW)).kind).toBe("payment_required");
+  });
+
+  it("lets a guest finish an acceptance begun just before the event started", async () => {
+    // 18:00 in New York on the requested date is 23:00Z.
+    seed([proposal("p1", TOKEN_A, ["t1"], { startTime: "18:00", endTime: "22:00" })]);
+    state.proposals[0]!.expiresAt = new Date("2027-01-20T00:00:00Z");
+    const m = makeDeps();
+    const at = (time: string) => new Date(`2027-01-15T${time}Z`);
+    expect((await acceptProposal(TOKEN_A, m.deps, at("22:59:00"))).kind).toBe("payment_required");
+    state.reservations.forEach((r) => (r.createdAt = at("22:59:00")));
+
+    expect((await acceptProposal(TOKEN_A, m.deps, at("23:01:00"))).kind).toBe("payment_required");
+    // Once the hold runs out, the start time closes the link for good.
+    expect((await acceptProposal(TOKEN_A, m.deps, at("23:15:00"))).kind).toBe("expired");
+  });
+
+  it("never makes a new hold after the start, though part of the earlier one is live", async () => {
+    seed([proposal("p1", TOKEN_A, ["t1", "t2"], { startTime: "18:00", endTime: "22:00" })]);
+    state.proposals[0]!.expiresAt = new Date("2027-01-20T00:00:00Z");
+    const m = makeDeps();
+    const at = (time: string) => new Date(`2027-01-15T${time}Z`);
+    await acceptProposal(TOKEN_A, m.deps, at("22:59:00"));
+    state.reservations.forEach((r) => (r.createdAt = at("22:59:00")));
+    state.reservations[0]!.status = "CANCELLED";
+
+    expect((await acceptProposal(TOKEN_A, m.deps, at("23:01:00"))).kind).toBe("expired");
+    expect(state.reservations).toHaveLength(2);
   });
 
   it("a zero deposit accepts straight away", async () => {
