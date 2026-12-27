@@ -4,7 +4,7 @@
  * published. The edit-time hooks stay as early mistake guards.
  */
 
-import { changedSinceMerge, splitPaths } from "./merged-tree.js";
+import { compareWithMerge, splitPaths } from "./merged-tree.js";
 import { runGit } from "./run-git.js";
 import { fetchTrustedTip, type TrustedUpstream } from "./trusted-upstream.js";
 
@@ -163,19 +163,24 @@ async function readChanges(
   // `--no-renames` so a renamed migration still shows its old path.
   const flags = ["--name-only", "--no-renames", "-z"];
   const startedFrom = await startingPoints(worktreePath, baseSha, trustedTip, tip);
-  // A diverged base and a newer main are one starting point: their merge. If
-  // that conflicts, each is compared separately, never as one pooled list, so a
-  // `package.json` changed on one side cannot excuse the other's lockfile.
+  // A diverged base and a newer main are one starting point: their merge. Only
+  // paths it could not settle are compared with each side, and the sides are
+  // never pooled, so one side's `package.json` cannot excuse a lockfile.
   const [first, second, ...rest] = startedFrom;
-  const merged =
+  const merge =
     first !== undefined && second !== undefined && rest.length === 0
-      ? await changedSinceMerge(worktreePath, first, second, tip, GIT_MAX_BUFFER)
+      ? await compareWithMerge(worktreePath, first, second, tip, GIT_MAX_BUFFER)
       : undefined;
-  const nets = merged
-    ? [merged]
-    : await Promise.all(
-        startedFrom.map((start) => listPaths(worktreePath, ["diff", ...flags, start, tip, "--"]))
-      );
+  const sides = await Promise.all(
+    startedFrom.map((start) => listPaths(worktreePath, ["diff", ...flags, start, tip, "--"]))
+  );
+  const nets =
+    merge === undefined
+      ? sides
+      : sides.map((paths) => [
+          ...merge.changed.filter((path) => !merge.conflicted.has(path)),
+          ...paths.filter((path) => merge.conflicted.has(path)),
+        ]);
   // A plain `log` lists nothing for a merge commit; `c` lists what the merge
   // itself changed, i.e. paths differing from every parent. `--root` overrides
   // `log.showRoot=false`, which would hide an orphan branch's first commit.
@@ -213,7 +218,7 @@ export async function assertNoProtectedChanges(
     throw new Error(`Invalid baseSha: "${baseSha}" — must be a full commit id`);
   }
 
-  const trustedTip = upstream && (await fetchTrustedTip(worktreePath, upstream));
+  const trustedTip = upstream && (await fetchTrustedTip(worktreePath, upstream, baseSha));
   const perTip = [
     await readChanges(worktreePath, baseSha, trustedTip, `refs/heads/${branchName}`),
     await readChanges(worktreePath, baseSha, trustedTip, "HEAD"),

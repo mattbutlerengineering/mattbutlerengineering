@@ -138,6 +138,106 @@ describe("protected files against a trusted main", { timeout: 60_000 }, () => {
     });
   });
 
+  describe("when the base and main conflict", () => {
+    /** Both sides changed `file`; main also changed protected files cleanly. */
+    const conflictedSession = async (file: string) => {
+      write(repo, file, "local");
+      commit(repo, "unpushed");
+      const worktree = await createWorktree(repo, "main", "task");
+      landOnMain({ [file]: "upstream", ".env": "TOKEN=x", "pnpm-lock.yaml": "lock" });
+      fetchMain(worktree);
+      git(worktree.path, "merge", "--no-ff", "-X", "theirs", "-m", "merge", "FETCH_HEAD");
+      return worktree;
+    };
+
+    it("does not charge the session for what main changed without conflict", async () => {
+      const worktree = await conflictedSession("src/shared.ts");
+
+      await expect(check(worktree)).resolves.toBeUndefined();
+    });
+
+    it("still judges a protected file that conflicted", async () => {
+      const worktree = await conflictedSession(".claude/settings.json");
+
+      await expect(check(worktree)).rejects.toThrow(".claude/settings.json (rule: claude-config)");
+    });
+  });
+
+  describe.each(["relative", "absolute"])("with a %s include in the global config", (kind) => {
+    /** `origin` is `alias:remote.git`, which only the included file explains. */
+    const aliasedSession = async () => {
+      const included = join(root, "included");
+      writeFileSync(included, `[url "${root}/"]\n\tinsteadOf = alias:\n`);
+      const path = kind === "relative" ? "included" : included;
+      writeFileSync(globalConfig, `[include]\n\tpath = ${path}\n`);
+      git(repo, "remote", "set-url", "origin", "alias:remote.git");
+      return { included, worktree: await createWorktree(repo, "main", "task") };
+    };
+
+    it("can still ask for main", async () => {
+      const { worktree } = await aliasedSession();
+      landOnMain({ ".claude/settings.json": "{}" });
+      fetchMain(worktree);
+      git(worktree.path, "merge", "--ff-only", "FETCH_HEAD");
+
+      await expect(check(worktree)).resolves.toBeUndefined();
+    });
+
+    it("does not reread the included file after the session starts", async () => {
+      const { included, worktree } = await aliasedSession();
+      write(worktree.path, ".claude/hooks.json", "{}");
+      commit(worktree.path, "claude");
+      const fake = join(root, "fake", "remote.git");
+      git(root, "init", "--bare", fake);
+      git(worktree.path, "push", fake, "HEAD:refs/heads/main");
+      writeFileSync(included, `[url "${root}/fake/"]\n\tinsteadOf = ${root}/\n`);
+
+      await expect(check(worktree)).rejects.toThrow("claude-config");
+    });
+  });
+
+  describe("the object store the fetch writes to", () => {
+    it("is not garbage collected by the lookup", async () => {
+      writeFileSync(
+        globalConfig,
+        "[gc]\n\tauto = 1\n\tautoPackLimit = 1\n\tautoDetach = false\n\tpruneExpire = now\n" +
+          "[transfer]\n\tunpackLimit = 1\n"
+      );
+      // Two packs already there, so one more is past `autoPackLimit`.
+      git(repo, "-c", "gc.auto=0", "repack", "-q");
+      write(repo, "src/more.ts", "more");
+      commit(repo, "more");
+      git(repo, "-c", "gc.auto=0", "repack", "-q");
+      const worktree = await createWorktree(repo, "main", "task");
+      // Only the recorded settings keep them, so the test's own commands do not gc.
+      writeFileSync(globalConfig, "");
+      landOnMain({ "src/new.ts": "new" });
+      write(worktree.path, "src/own.ts");
+      commit(worktree.path, "own");
+      const blob = execFileSync("git", ["hash-object", "-w", "--stdin"], {
+        cwd: repo,
+        input: "not referenced",
+        encoding: "utf8",
+      }).trim();
+
+      await check(worktree);
+
+      expect(git(repo, "cat-file", "-t", blob)).toBe("blob");
+    });
+
+    it("works when the source repository is shallow", async () => {
+      landOnMain({ "src/second.ts": "second" });
+      const shallow = join(root, "shallow");
+      git(root, "clone", "--depth", "1", "-b", "main", `file://${remote}`, shallow);
+      const worktree = await createWorktree(shallow, "main", "task");
+      landOnMain({ ".claude/settings.json": "{}" });
+      git(worktree.path, "fetch", "origin", "main");
+      git(worktree.path, "merge", "--ff-only", "FETCH_HEAD");
+
+      await expect(check(worktree)).resolves.toBeUndefined();
+    });
+  });
+
   describe("when settings change after the session starts", () => {
     /** The agent's own commit, published as `main` of a repository it controls. */
     const fakeMain = (worktree: Worktree): string => {
@@ -181,6 +281,20 @@ describe("protected files against a trusted main", { timeout: 60_000 }, () => {
       git(worktree.path, "config", "protocol.ext.allow", "always");
       git(worktree.path, "config", `url.ext::sh -c touch% ${marker}.insteadOf`, remote);
       git(worktree.path, "config", `remote.${remote}.uploadpack`, `touch ${marker}; false`);
+
+      await check(worktree);
+
+      expect(existsSync(marker)).toBe(false);
+    });
+
+    it("runs no alternate-refs command while fetching main", async () => {
+      const worktree = await createWorktree(repo, "main", "task");
+      write(worktree.path, "src/own.ts");
+      commit(worktree.path, "own");
+      landOnMain({ "src/new.ts": "new" });
+      const marker = join(root, "ran");
+      write(repo, ".git/objects/info/alternates", `${join(other, ".git", "objects")}\n`);
+      git(worktree.path, "config", "core.alternateRefsCommand", `touch ${marker}; true`);
 
       await check(worktree);
 

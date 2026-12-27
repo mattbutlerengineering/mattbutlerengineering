@@ -29,6 +29,12 @@ export function neutralEnv(settings: GitSettings): Readonly<Record<string, strin
   };
 }
 
+/** The object store shared by a worktree and the repository it belongs to. */
+export async function commonObjectsDir(worktreePath: string): Promise<string> {
+  const args = ["rev-parse", "--path-format=absolute", "--git-common-dir"];
+  return join(await runGit(args, { cwd: worktreePath }), "objects");
+}
+
 /** Runs `use` with the path of a fresh empty bare repository. */
 export async function withNeutralRepo<T>(
   env: Readonly<Record<string, string>>,
