@@ -9,7 +9,7 @@ import type { EventRequest } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { cancelPendingEvents } from "./eventAccept.js";
-import { queueBigTableEmail } from "./big-table-jobs.js";
+import { stageBigTableEmail, type AfterCommit } from "./big-table-jobs.js";
 
 /** A repeat of the same submission inside this window is a double-click, not a second request. */
 const DEDUPE_WINDOW_MS = 60_000;
@@ -208,7 +208,7 @@ export const eventRequestService = {
 
   /** Declines an event request and any open proposals attached to it (releasing live holds). */
   async decline(venueId: string, id: string): Promise<DeclineRequestResult> {
-    let declinedNow = false;
+    let afterCommit: AfterCommit | undefined;
     const result = await inVenueTransaction(
       prisma,
       venueId,
@@ -246,11 +246,11 @@ export const eventRequestService = {
           where: { id },
           data: { status: "DECLINED" },
         });
-        declinedNow = true;
+        afterCommit = await stageBigTableEmail(tx, "request-declined", venueId, id);
         return { ok: true, request: toWire(updated) };
       }
     );
-    if (declinedNow) await queueBigTableEmail("request-declined", venueId, id);
+    await afterCommit?.();
     return result;
   },
 };

@@ -1,5 +1,5 @@
 import { UnrecoverableError } from "bullmq";
-import type { BigTableEmailPayload } from "../jobs/job-types.js";
+import type { BigTableEmailPayload, JOB_TYPES } from "../jobs/job-types.js";
 import {
   confirmationEmail,
   eventReminderEmail,
@@ -25,10 +25,11 @@ export interface ReminderTarget {
 
 export interface BigTableEmailJobs {
   handle(payload: BigTableEmailPayload): Promise<void>;
-  /** True when the reservation belongs to an event, whether or not an email went out. */
+  /** True when the reservation belongs to an event, whether or not this job sent its email. */
   sendEventReminder(
     reservation: ReminderTarget,
-    venue: { settings?: { reminderEmailEnabled?: boolean } | null }
+    venue: { settings?: { reminderEmailEnabled?: boolean } | null },
+    kind: typeof JOB_TYPES.BOOKING_REMINDER | typeof JOB_TYPES.DAY_OF_REMINDER
   ): Promise<boolean>;
 }
 
@@ -102,15 +103,14 @@ async function compose({
           orderBy: { id: "asc" },
         })
       : null;
+    // The booking's own date and time: a table may have moved since the request.
+    const start = anchor
+      ? toVenueLocalTime(anchor.startTime.toISOString(), venue.ianaTimezone, details.requestedDate)
+      : null;
     return confirmationEmail(proposal.request.guestEmail, {
       ...details,
-      startTime: anchor
-        ? toVenueLocalTime(
-            anchor.startTime.toISOString(),
-            venue.ianaTimezone,
-            details.requestedDate
-          ).display
-        : null,
+      requestedDate: start?.date ?? details.requestedDate,
+      startTime: start?.display ?? null,
       deposit: money(proposal.depositCents, venue.currencyCode),
     });
   });
@@ -136,7 +136,7 @@ export function createBigTableEmailJobs(mailer: BigTableMailer): BigTableEmailJo
       await deliver({ ...mail, idempotencyKey: bigTableJobId(payload.emailKind, payload.id) });
     },
 
-    async sendEventReminder(reservation, venueSettings) {
+    async sendEventReminder(reservation, venueSettings, kind) {
       const { id, venueId, guestEmail } = reservation;
       if (!venueId) return false;
       const found = await inVenueTransaction(prisma, venueId, async (tx) => {
@@ -150,9 +150,17 @@ export function createBigTableEmailJobs(mailer: BigTableMailer): BigTableEmailJo
           include: { request: true },
         });
         const venue = await tx.venue.findFirst({ where: { id: venueId } });
-        return proposal && venue ? { request: proposal.request, venue } : null;
+        if (!proposal || !venue) return null;
+        // Every table has a reminder job; the lowest-id live one sends for the event.
+        const speaker = await tx.reservation.findFirst({
+          where: { venueId, eventId: row.eventId, status: { in: ["PENDING", "CONFIRMED"] } },
+          orderBy: { id: "asc" },
+          select: { id: true },
+        });
+        return { request: proposal.request, venue, speaks: speaker?.id === id };
       });
       if (!found) return false;
+      if (!found.speaks) return true;
       const emailOff = venueSettings.settings?.reminderEmailEnabled === false;
       if (emailOff || !guestEmail || !mailer.emailEnabled) return true;
       const details = detailsOf(found.request, found.venue);
@@ -161,7 +169,14 @@ export function createBigTableEmailJobs(mailer: BigTableMailer): BigTableEmailJo
         found.venue.ianaTimezone,
         details.requestedDate
       );
-      await deliver(eventReminderEmail(guestEmail, { ...details, startTime: start.display }));
+      await deliver({
+        ...eventReminderEmail(guestEmail, {
+          ...details,
+          requestedDate: start.date,
+          startTime: start.display,
+        }),
+        idempotencyKey: `big-table_reminder_${kind}_${id}_${reservation.startTime}`,
+      });
       return true;
     },
   };

@@ -49,6 +49,7 @@ const tx = vi.hoisted(() => ({
   reservation: {} as Row,
   reservationHold: { findFirst: vi.fn().mockResolvedValue(null) },
   reservationEvent: { create: vi.fn() },
+  scheduledJob: { createMany: vi.fn() },
   table: {} as Row,
 }));
 
@@ -743,27 +744,78 @@ describe("Big Table emails and reminders on an answer (#14200, #14201, #14202)",
     return state.proposals[0]!.eventId as string;
   };
 
-  it("queues one confirmation, one venue notice and one set of anchor reminders across replays", async () => {
+  const expectedIds = () =>
+    [
+      "big-table_accepted_p1",
+      "big-table_confirmation_p1",
+      ...state.reservations.flatMap((r) => [`booking-reminder_${r.id}`, `day-of-reminder_${r.id}`]),
+    ].sort();
+
+  it("queues one confirmation, one venue notice and reminders for every table across replays", async () => {
     const eventId = await held();
 
     await finalizeEventAccept("venue-1", eventId);
     await finalizeEventAccept("venue-1", eventId);
-    const anchor = state.reservations[0]!.id;
+    const first = state.reservations[0]!.id;
 
-    expect([...jobs.keys()].sort()).toEqual([
-      "big-table_accepted_p1",
-      "big-table_confirmation_p1",
-      `booking-reminder_${anchor}`,
-      `day-of-reminder_${anchor}`,
-    ]);
-    expect(jobs.get(`booking-reminder_${anchor}`)!.payload).toEqual({
-      reservationId: anchor,
+    expect(state.reservations).toHaveLength(2);
+    expect([...jobs.keys()].sort()).toEqual(expectedIds());
+    expect(jobs.get(`booking-reminder_${first}`)!.payload).toEqual({
+      reservationId: first,
       venueId: "venue-1",
     });
     expect(jobs.get("big-table_confirmation_p1")!.payload).toEqual({
       emailKind: "confirmation",
       venueId: "venue-1",
       id: "p1",
+    });
+  });
+
+  it("still queues the rest when the first schedule fails", async () => {
+    const eventId = await held();
+    schedule.mockRejectedValueOnce(new Error("queue down"));
+
+    expect(await finalizeEventAccept("venue-1", eventId)).toBe("accepted");
+    expect(jobs.size).toBe(expectedIds().length - 1);
+    expect(logError).toHaveBeenCalledOnce();
+  });
+
+  describe("on the Postgres queue, jobs commit with the answer", () => {
+    const rows = () => tx.scheduledJob.createMany.mock.calls.flatMap((c) => c[0].data);
+
+    beforeEach(() => {
+      tx.scheduledJob.createMany.mockReset().mockResolvedValue({ count: 1 });
+      setBigTableJobs({ schedule } as never, { error: logError }, { outbox: true });
+    });
+
+    it("writes every job inside the accept transaction and schedules nothing afterwards", async () => {
+      const eventId = await held();
+      await finalizeEventAccept("venue-1", eventId);
+
+      expect(
+        rows()
+          .map((r) => r.jobKey)
+          .sort()
+      ).toEqual(expectedIds());
+      expect(rows()[0]).toMatchObject({ venueId: "venue-1", status: "PENDING", attempts: 0 });
+      expect(tx.scheduledJob.createMany.mock.calls[0]![0].skipDuplicates).toBe(true);
+      expect(schedule).not.toHaveBeenCalled();
+    });
+
+    it("fails the accept when the jobs cannot be written, so the webhook is redelivered", async () => {
+      const eventId = await held();
+      tx.scheduledJob.createMany.mockRejectedValueOnce(new Error("insert failed"));
+
+      await expect(finalizeEventAccept("venue-1", eventId)).rejects.toThrow("insert failed");
+    });
+
+    it("writes a guest decline's notice inside its transaction, and fails with it", async () => {
+      await declineProposal(TOKEN_A, undefined, NOW);
+      expect(rows().map((r) => r.jobKey)).toEqual(["big-table_declined_p1"]);
+
+      seed([proposal("p2", TOKEN_B, ["t1"])]);
+      tx.scheduledJob.createMany.mockRejectedValueOnce(new Error("insert failed"));
+      await expect(declineProposal(TOKEN_B, undefined, NOW)).rejects.toThrow("insert failed");
     });
   });
 
@@ -779,14 +831,6 @@ describe("Big Table emails and reminders on an answer (#14200, #14201, #14202)",
 
     expect(await finalizeEventAccept("venue-1", eventId)).toBe("lost");
     expect(schedule).not.toHaveBeenCalled();
-  });
-
-  it("never fails an accept because the queue is down", async () => {
-    const eventId = await held();
-    schedule.mockRejectedValueOnce(new Error("queue down"));
-
-    expect(await finalizeEventAccept("venue-1", eventId)).toBe("accepted");
-    expect(logError).toHaveBeenCalled();
   });
 
   it("tells the venue about a guest decline once", async () => {

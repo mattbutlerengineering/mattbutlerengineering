@@ -28,8 +28,9 @@ vi.mock("./database.js", () => ({
   prisma: { $transaction: vi.fn(async (work: (t: typeof tx) => unknown) => work(tx)) },
 }));
 vi.mock("../middleware/venue-context.js", () => ({ setVenueContext: vi.fn() }));
-const queueBigTableEmail = vi.hoisted(() => vi.fn());
-vi.mock("./big-table-jobs.js", () => ({ queueBigTableEmail }));
+const dispatch = vi.hoisted(() => vi.fn());
+const stageBigTableEmail = vi.hoisted(() => vi.fn(async () => dispatch));
+vi.mock("./big-table-jobs.js", () => ({ stageBigTableEmail }));
 
 import { eventRequestService } from "./event-request.js";
 
@@ -255,11 +256,13 @@ describe("eventRequestService.decline", () => {
 
     await eventRequestService.decline("venue-1", "evr-1");
 
-    expect(queueBigTableEmail).toHaveBeenCalledExactlyOnceWith(
+    expect(stageBigTableEmail).toHaveBeenCalledExactlyOnceWith(
+      tx,
       "request-declined",
       "venue-1",
       "evr-1"
     );
+    expect(dispatch).toHaveBeenCalledOnce();
   });
 
   it("emails nothing when the request was already declined", async () => {
@@ -268,7 +271,7 @@ describe("eventRequestService.decline", () => {
 
     await eventRequestService.decline("venue-1", "evr-1");
 
-    expect(queueBigTableEmail).not.toHaveBeenCalled();
+    expect(stageBigTableEmail).not.toHaveBeenCalled();
   });
 
   it("refuses to decline an already accepted request", async () => {

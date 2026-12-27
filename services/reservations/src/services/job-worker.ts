@@ -114,7 +114,11 @@ export interface ReservationJobHandlerDeps {
  * legacy-payload fallback.
  */
 export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): JobHandlerMap {
-  async function deliverReminder(payload: ReminderPayload, ctx: JobContext): Promise<void> {
+  async function deliverReminder(
+    payload: ReminderPayload,
+    ctx: JobContext,
+    kind: typeof JOB_TYPES.BOOKING_REMINDER | typeof JOB_TYPES.DAY_OF_REMINDER
+  ): Promise<void> {
     return runWithVenueContext(payload.venueId, async () => {
       const reservation = await deps.getReservation(payload.reservationId);
       // Only a live booking (PENDING or CONFIRMED) is reminded: a venue-cancelled
@@ -125,7 +129,7 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
       // No email or missing venue → nothing deliverable; return (no retry).
       if (!reservation.guestEmail || !venue) return;
       // An event's reminder names the whole party and carries no one-table manage link.
-      if (await deps.sendEventReminder?.(reservation, venue)) return;
+      if (await deps.sendEventReminder?.(reservation, venue, kind)) return;
 
       const preference = resolveChannel(
         reservation.guest?.communicationPreference as CommunicationPreference | null
@@ -309,9 +313,11 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
   }
 
   return {
-    [JOB_TYPES.BOOKING_REMINDER]: deliverReminder,
+    [JOB_TYPES.BOOKING_REMINDER]: (payload, ctx) =>
+      deliverReminder(payload, ctx, JOB_TYPES.BOOKING_REMINDER),
     ...(deps.handleBigTableEmail ? { [JOB_TYPES.BIG_TABLE_EMAIL]: deps.handleBigTableEmail } : {}),
-    [JOB_TYPES.DAY_OF_REMINDER]: deliverReminder,
+    [JOB_TYPES.DAY_OF_REMINDER]: (payload, ctx) =>
+      deliverReminder(payload, ctx, JOB_TYPES.DAY_OF_REMINDER),
     [JOB_TYPES.WAITLIST_EXPIRY]: handleWaitlistExpiryJob,
     ...(postVisitNotifier ? { [JOB_TYPES.POST_VISIT_FEEDBACK]: handlePostVisitFeedbackJob } : {}),
     ...(handleTimeWaitlistExpiry

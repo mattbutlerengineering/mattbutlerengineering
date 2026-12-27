@@ -335,7 +335,10 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   // lazily-connected scheduler. Construction opens no Redis connection, so
   // buildApp() stays side-effect-free.
   const notifierRuntime = createNotifierRuntime();
-  setBigTableJobs(options.jobs ?? notifierRuntime.scheduler, fastify.log);
+  setBigTableJobs(options.jobs ?? notifierRuntime.scheduler, fastify.log, {
+    // Without Redis the queue is a Postgres table, so jobs can commit with the answer.
+    outbox: !options.jobs && !notifierRuntime.redisUrl,
+  });
 
   // Wire waitlist notifier — injectable for testing, default env-backed for production
   const waitlistNotifier =

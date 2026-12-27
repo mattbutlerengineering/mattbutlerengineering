@@ -56,6 +56,7 @@ beforeEach(() => {
   tx.eventProposal.findFirst.mockResolvedValue(proposal);
   tx.eventRequest.findFirst.mockResolvedValue({ ...request, status: "DECLINED" });
   tx.reservation.findFirst.mockResolvedValue({
+    id: "r1",
     eventId: "evt_1",
     startTime: new Date("2027-03-14T22:00:00Z"),
   });
@@ -77,6 +78,12 @@ describe("Big Table email job", () => {
     expect(mail.html).toContain("6:00 PM");
     expect(mail.html).toContain("24");
     expect(mail.html).toContain("$500.00");
+  });
+
+  it("confirms the date the table is booked for after a move", async () => {
+    tx.reservation.findFirst.mockResolvedValue({ startTime: new Date("2027-03-21T22:00:00Z") });
+    await run("confirmation");
+    expect(send.mock.calls[0]![0].html).toContain("Sunday, March 21, 2027");
   });
 
   it("tells the venue about an accept", async () => {
@@ -153,23 +160,61 @@ describe("Big Table event reminder", () => {
     startTime: "2027-03-14T22:00:00.000Z",
   };
 
+  const remind = (
+    over: Partial<typeof reservation> = {},
+    kind: "booking-reminder" | "day-of-reminder" = "booking-reminder",
+    settings: { reminderEmailEnabled?: boolean } | null = null
+  ) => jobs.sendEventReminder({ ...reservation, ...over }, { settings }, kind);
+
   it("names the whole party", async () => {
-    expect(await jobs.sendEventReminder(reservation, { settings: null })).toBe(true);
+    expect(await remind()).toBe(true);
     const mail = send.mock.calls[0]![0];
     expect(mail.to).toBe("ada@example.com");
     expect(mail.html).toContain("party of 24");
   });
 
+  it("states the reservation's venue-local date, not the date first asked for", async () => {
+    // 02:00 UTC on the 21st is still the evening of the 20th in New York.
+    await remind({ startTime: "2027-03-21T02:00:00.000Z" });
+    const { html } = send.mock.calls[0]![0];
+    expect(html).toContain("Saturday, March 20, 2027");
+    expect(html).not.toContain("March 14");
+  });
+
+  it("keys the provider send on the reservation, its start and the reminder kind", async () => {
+    await remind();
+    await remind({}, "day-of-reminder");
+    expect(send.mock.calls.map((c) => c[0].idempotencyKey)).toEqual([
+      "big-table_reminder_booking-reminder_r1_2027-03-14T22:00:00.000Z",
+      "big-table_reminder_day-of-reminder_r1_2027-03-14T22:00:00.000Z",
+    ]);
+  });
+
+  it("sends once per event: only the lowest-id live table speaks for it", async () => {
+    expect(await remind({ id: "r2" })).toBe(true);
+    expect(send).not.toHaveBeenCalled();
+    expect(tx.reservation.findFirst).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ status: { in: ["PENDING", "CONFIRMED"] } }),
+        orderBy: { id: "asc" },
+      })
+    );
+  });
+
+  it("is still sent after the first table is cancelled", async () => {
+    tx.reservation.findFirst.mockResolvedValue({ id: "r2", eventId: "evt_1" });
+    await remind({ id: "r2" });
+    expect(send).toHaveBeenCalledOnce();
+  });
+
   it("leaves an ordinary reservation to the ordinary reminder", async () => {
     tx.reservation.findFirst.mockResolvedValue(null);
-    expect(await jobs.sendEventReminder(reservation, { settings: null })).toBe(false);
+    expect(await remind()).toBe(false);
     expect(send).not.toHaveBeenCalled();
   });
 
   it("honors the venue's reminder switch", async () => {
-    expect(
-      await jobs.sendEventReminder(reservation, { settings: { reminderEmailEnabled: false } })
-    ).toBe(true);
+    expect(await remind({}, "booking-reminder", { reminderEmailEnabled: false })).toBe(true);
     expect(send).not.toHaveBeenCalled();
   });
 });

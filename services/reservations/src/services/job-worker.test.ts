@@ -210,7 +210,11 @@ describe("reservations JobWorker wiring — schedule → dequeue → deliver", (
       isFinalAttempt: false,
     });
 
-    expect(sendEventReminder).toHaveBeenCalledOnce();
+    expect(sendEventReminder).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.anything(),
+      JOB_TYPES.BOOKING_REMINDER
+    );
     expect(deps.dispatcher.sendBookingReminder).not.toHaveBeenCalled();
   });
 
