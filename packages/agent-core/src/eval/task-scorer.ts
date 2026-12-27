@@ -51,6 +51,7 @@ export async function scoreTask(run: TaskRunResult, judge?: JudgeFunction): Prom
     costUsd: session.costUsd,
     turns: session.numTurns,
     ...(session.errors?.length ? { sessionErrors: session.errors } : {}),
+    ...(run.compilerErrors?.length ? { compilerErrors: run.compilerErrors } : {}),
     ...(passed ? {} : blockedRun(run)),
   };
 }

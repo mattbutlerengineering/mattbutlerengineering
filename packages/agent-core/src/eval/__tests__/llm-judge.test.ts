@@ -52,6 +52,25 @@ describe("createEvalJudge", () => {
     expect(evaluate.mock.calls[0]![2]).toEqual({ forceEvaluate: true });
   });
 
+  it("tells the judge the results of the checks the rubric ran, and no others", async () => {
+    const evaluate = vi.fn().mockResolvedValue({ passed: true });
+    const checked = {
+      diff: "d",
+      task: {
+        rubric: { testsMustPass: true, typecheckMustPass: true, lintMustPass: false },
+      },
+      checks: { testsPass: true, typecheckPass: false, lintPass: true, withinBudget: true },
+    } as unknown as TaskRunResult;
+
+    await createEvalJudge(checked, evaluate)("p", "c");
+
+    const prompt = String(evaluate.mock.calls[0]![0]);
+    expect(prompt).toContain("## Check Results");
+    expect(prompt).toContain("- tests: passed");
+    expect(prompt).toContain("- typecheck: failed");
+    expect(prompt).not.toContain("- lint:");
+  });
+
   it("is inconclusive (evaluationFailed) without calling the evaluator when the diff was not captured", async () => {
     const evaluate = vi.fn();
     const result = await createEvalJudge({} as TaskRunResult, evaluate)("p", "c");

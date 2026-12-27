@@ -1,7 +1,7 @@
 import { Command } from "commander";
 import { resolve, join } from "node:path";
 import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { promisify, stripVTControlCharacters } from "node:util";
 import { existsSync, appendFileSync, readFileSync } from "node:fs";
 import {
   runAgentSession,
@@ -398,9 +398,10 @@ function makeAgentTaskRunner(
 
     const session = await runAgentSession(config, { adapter, onEvent: () => {} });
 
+    const { compilerErrors, ...verified } = await verifyInWorktree(task, session);
     const checks: DeterministicChecks = {
       withinBudget: isWithinBudget(session, task.budget, costBasis),
-      ...(await verifyInWorktree(task, session)),
+      ...verified,
     };
 
     // Captured before the worktree is released: the LLM judge scores this diff.
@@ -412,7 +413,7 @@ function makeAgentTaskRunner(
 
     await releaseWorktree(repoPath, task.id, session);
 
-    return { task, session, checks, diff };
+    return { task, session, checks, diff, compilerErrors };
   };
 }
 
@@ -427,6 +428,10 @@ const INSTALL_TIMEOUT_MS = 300_000;
  */
 const SCRIPT_TIMEOUT_MS = 600_000;
 const OUTPUT_TAIL_LINES = 20;
+/** Bounds on what the persisted report keeps from a failed step. */
+const MAX_COMPILER_ERRORS = 20;
+const MAX_COMPILER_ERROR_CHARS = 300;
+const COMPILER_ERROR = /\berror TS\d+:/;
 
 /**
  * Eval fixture verifier: runs the rubric's fixture scripts inside the
@@ -444,7 +449,7 @@ const OUTPUT_TAIL_LINES = 20;
 async function verifyInWorktree(
   task: Task,
   session: SessionResult
-): Promise<Omit<DeterministicChecks, "withinBudget">> {
+): Promise<Omit<DeterministicChecks, "withinBudget"> & { readonly compilerErrors: string[] }> {
   const { rubric, fixtureRef } = task;
   const required: Readonly<Record<FixtureScript, boolean>> = {
     test: rubric.testsMustPass,
@@ -458,7 +463,7 @@ async function verifyInWorktree(
   // turbo run on an untouched worktree would only buy a misleading row.
   if (taskDidNotRun({ turns: session.numTurns, costUsd: session.costUsd })) {
     console.error(`${task.id}: verification skipped — task did not run (0 turns, $0 cost)`);
-    return { testsPass: false, typecheckPass: false, lintPass: false };
+    return { testsPass: false, typecheckPass: false, lintPass: false, compilerErrors: [] };
   }
 
   if (anyRequired && worktreePath === undefined) {
@@ -470,58 +475,84 @@ async function verifyInWorktree(
 
   const installed =
     anyRequired && worktreePath !== undefined
-      ? await runStep(
+      ? (await runStep(
           task.id,
           "install",
           worktreePath,
           ["install", "--frozen-lockfile"],
           INSTALL_TIMEOUT_MS
-        )
+        )) === undefined
       : false;
 
+  const compilerErrors = new Set<string>();
   const check = async (script: FixtureScript): Promise<boolean> => {
     if (!required[script]) return true;
     if (!installed || worktreePath === undefined) return false;
-    return runStep(
+    const output = await runStep(
       task.id,
       script,
       worktreePath,
       ["turbo", "run", script, `--filter=./${fixtureRef}`, "--output-logs=errors-only"],
       SCRIPT_TIMEOUT_MS
     );
+    if (output === undefined) return true;
+    const lines = compilerErrorLines(output, worktreePath);
+    for (const line of lines) compilerErrors.add(line);
+    if (script === "typecheck" && lines.length === 0) {
+      compilerErrors.add("typecheck failed with no compiler error line");
+    }
+    return false;
   };
 
   return {
     testsPass: await check("test"),
     typecheckPass: await check("typecheck"),
     lintPass: await check("lint"),
+    compilerErrors: [...compilerErrors].slice(0, MAX_COMPILER_ERRORS),
   };
 }
 
-/** Runs one `pnpm` step in the worktree; `false` (plus a stderr line) on any failure. */
+/**
+ * Runs one `pnpm` step in the worktree. `undefined` on success; on any failure,
+ * the step's output (after printing its tail to stderr).
+ */
 async function runStep(
   taskId: string,
   step: string,
   worktreePath: string,
   args: readonly string[],
   timeout: number
-): Promise<boolean> {
+): Promise<string | undefined> {
   try {
     await execFileAsync("pnpm", [...args], { cwd: worktreePath, timeout });
-    return true;
+    return undefined;
   } catch (err) {
-    console.error(`${taskId}: ${step} failed in ${worktreePath} — ${outputTail(err)}`);
-    return false;
+    const output = failureOutput(err);
+    const tail = output.trimEnd().split("\n").slice(-OUTPUT_TAIL_LINES).join("\n");
+    console.error(`${taskId}: ${step} failed in ${worktreePath} — ${tail}`);
+    return output;
   }
 }
 
-function outputTail(err: unknown): string {
+function failureOutput(err: unknown): string {
   const e = err as { stdout?: unknown; stderr?: unknown; message?: unknown };
   const output = [e.stdout, e.stderr]
     .filter((part): part is string => typeof part === "string" && part.trim() !== "")
     .join("\n");
-  const text = output !== "" ? output : String(e.message ?? err);
-  return text.trimEnd().split("\n").slice(-OUTPUT_TAIL_LINES).join("\n");
+  return output !== "" ? output : String(e.message ?? err);
+}
+
+/**
+ * Only compiler error lines are persisted, never other output, and without the
+ * local worktree path or terminal color.
+ */
+function compilerErrorLines(output: string, worktreePath: string): string[] {
+  return stripVTControlCharacters(output)
+    .split("\n")
+    .filter((line) => COMPILER_ERROR.test(line))
+    .map((line) =>
+      line.replaceAll(`${worktreePath}/`, "").trim().slice(0, MAX_COMPILER_ERROR_CHARS)
+    );
 }
 
 /**
@@ -603,6 +634,7 @@ function printReport(report: EvalReport, costBasis: CostBasis): void {
       ...(t.sessionErrors && t.sessionErrors.length > 0
         ? [`session errors: ${t.sessionErrors.join("; ")}`]
         : []),
+      ...(t.compilerErrors ?? []),
     ];
     for (const note of notes) {
       console.log(`    ${note}`);

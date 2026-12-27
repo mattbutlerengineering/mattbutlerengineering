@@ -89,6 +89,8 @@ export interface TaskRunResult {
    * be captured (judge is inconclusive).
    */
   readonly diff?: string;
+  /** Compiler error lines from the checks that failed. */
+  readonly compilerErrors?: readonly string[];
 }
 
 /** A task's score after applying its rubric to the run result. */
@@ -124,6 +126,8 @@ export interface TaskScore {
    * `taskDidNotRun`, `suiteDidNotRun` or `stuckCount`.
    */
   readonly sessionErrors?: readonly string[];
+  /** Compiler error lines, so a typecheck failure has a readable cause; omitted when none. */
+  readonly compilerErrors?: readonly string[];
   /**
    * Set when the run could not work (stale task, blocked tool call). Such a
    * score is excluded from the pass rate and counted in `nonRunCount`.

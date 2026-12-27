@@ -262,6 +262,13 @@ describe("scoreTask — sessionErrors", () => {
     expect(score.error).toBeUndefined();
   });
 
+  it("copies the run's compiler error lines onto the score", async () => {
+    const compilerErrors = ["a.ts(1,1): error TS2322: bad"];
+    const score = await scoreTask({ ...makeRun(ALL_PASS), compilerErrors });
+
+    expect(score.compilerErrors).toEqual(compilerErrors);
+  });
+
   it("omits the key when session.errors is absent", async () => {
     const session = { ...makeSession(), errors: undefined } as unknown as SessionResult;
     const score = await scoreTask(makeRun(ALL_PASS, makeTask(), session));

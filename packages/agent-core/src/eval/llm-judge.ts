@@ -41,11 +41,33 @@ export function createEvalJudge(
     }
     const summary = run.session?.resultText?.trim();
     const prompt = [taskPrompt, formatAcceptanceCriteria(criteria)];
+    // The diff cannot show whether tests or typecheck passed (#14148).
+    const results = formatCheckResults(run);
+    if (results) prompt.push(results);
     // The agent's own summary is the evidence a declared no-op relies on: an
     // empty diff alone cannot show the version was checked (#9926).
     if (summary) prompt.push(`## Agent Summary\n${summary}`);
     return evaluate(prompt.join("\n\n"), run.diff, { forceEvaluate: true });
   };
+}
+
+/**
+ * The outcome of each check the rubric asked for. A check it did not ask for
+ * never ran (the runner reports it as true), so it is left out.
+ */
+function formatCheckResults({ task, checks }: TaskRunResult): string | undefined {
+  const rubric = task?.rubric;
+  if (rubric === undefined) return undefined;
+  const ran: readonly (readonly [string, boolean, boolean])[] = [
+    ["tests", rubric.testsMustPass, checks.testsPass],
+    ["typecheck", rubric.typecheckMustPass, checks.typecheckPass],
+    ["lint", rubric.lintMustPass, checks.lintPass],
+  ];
+  const lines = ran
+    .filter(([, required]) => required)
+    .map(([name, , passed]) => `- ${name}: ${passed ? "passed" : "failed"}`);
+  if (lines.length === 0) return undefined;
+  return ["## Check Results (run by the harness after the agent finished)", ...lines].join("\n");
 }
 
 /**

@@ -699,6 +699,41 @@ describe("agent eval command", () => {
       expect(errOut).not.toMatch(/line 5\b/);
     });
 
+    it("(c) a typecheck failure stores its compiler error lines in the report, without paths or color", async () => {
+      mockLoadSuite.mockResolvedValue([task]);
+      mockRunAgentSession.mockResolvedValue(fakeSession());
+      failWith(
+        (args) => args[2] === "typecheck",
+        `noise\n${WT}/src/a.ts(3,1): \u001b[31merror\u001b[0m TS2322: bad type\nTOKEN=abc`
+      );
+
+      const row = (await runJson()) as { compilerErrors?: string[] };
+
+      expect(row.compilerErrors).toEqual(["src/a.ts(3,1): error TS2322: bad type"]);
+    });
+
+    it("(c) a typecheck failure with no compiler error line says so instead of storing output", async () => {
+      mockLoadSuite.mockResolvedValue([task]);
+      mockRunAgentSession.mockResolvedValue(fakeSession());
+      failWith((args) => args[2] === "typecheck", "TOKEN=abc");
+
+      const row = (await runJson()) as { compilerErrors?: string[] };
+
+      expect(row.compilerErrors).toEqual(["typecheck failed with no compiler error line"]);
+    });
+
+    it("(c) the readable report prints the compiler error lines", async () => {
+      mockLoadSuite.mockResolvedValue([task]);
+      mockRunAgentSession.mockResolvedValue(fakeSession());
+      failWith((args) => args[2] === "typecheck", "src/a.ts(3,1): error TS2322: bad type");
+
+      await agentEvalCommand.parseAsync([], { from: "user" });
+
+      expect(logSpy.mock.calls.flat().join("\n")).toContain(
+        "    src/a.ts(3,1): error TS2322: bad type"
+      );
+    });
+
     it("(d) no worktreePath scores every rubric check false without running pnpm, in one stderr line", async () => {
       mockLoadSuite.mockResolvedValue([task]);
       mockRunAgentSession.mockResolvedValue(
