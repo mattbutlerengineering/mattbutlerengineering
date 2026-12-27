@@ -4,6 +4,7 @@
  * published. The edit-time hooks stay as early mistake guards.
  */
 
+import { changedSinceMerge, splitPaths } from "./merged-tree.js";
 import { runGit } from "./run-git.js";
 import { fetchTrustedTip, type TrustedUpstream } from "./trusted-upstream.js";
 
@@ -115,11 +116,7 @@ async function listPaths(
   worktreePath: string,
   args: readonly string[]
 ): Promise<readonly string[]> {
-  const output = await readGit(worktreePath, args);
-  return output
-    .split("\0")
-    .map((path) => path.replace(/^\n+/, ""))
-    .filter((path) => path !== "");
+  return splitPaths(await readGit(worktreePath, args));
 }
 
 /**
@@ -150,7 +147,8 @@ async function startingPoints(
 
 interface TipChanges {
   readonly touched: readonly string[];
-  readonly net: readonly string[];
+  /** One list per thing the tip is compared with; rules run on each. */
+  readonly nets: readonly (readonly string[])[];
   /** Paths that count as existing even though no compared tree has them. */
   readonly editedUnverified: readonly string[];
   readonly startedFrom: readonly string[];
@@ -165,10 +163,19 @@ async function readChanges(
   // `--no-renames` so a renamed migration still shows its old path.
   const flags = ["--name-only", "--no-renames", "-z"];
   const startedFrom = await startingPoints(worktreePath, baseSha, trustedTip, tip);
-  const diffs = await Promise.all(
-    startedFrom.map((start) => listPaths(worktreePath, ["diff", ...flags, start, tip, "--"]))
-  );
-  const net = diffs.flat();
+  // A diverged base and a newer main are one starting point: their merge. If
+  // that conflicts, each is compared separately, never as one pooled list, so a
+  // `package.json` changed on one side cannot excuse the other's lockfile.
+  const [first, second, ...rest] = startedFrom;
+  const merged =
+    first !== undefined && second !== undefined && rest.length === 0
+      ? await changedSinceMerge(worktreePath, first, second, tip, GIT_MAX_BUFFER)
+      : undefined;
+  const nets = merged
+    ? [merged]
+    : await Promise.all(
+        startedFrom.map((start) => listPaths(worktreePath, ["diff", ...flags, start, tip, "--"]))
+      );
   // A plain `log` lists nothing for a merge commit; `c` lists what the merge
   // itself changed, i.e. paths differing from every parent. `--root` overrides
   // `log.showRoot=false`, which would hide an orphan branch's first commit.
@@ -183,7 +190,7 @@ async function readChanges(
     trustedTip === undefined
       ? await listPaths(worktreePath, [...log, "--diff-filter=MD", ...range])
       : [];
-  return { net, touched: [...history, ...net], editedUnverified, startedFrom };
+  return { nets, touched: [...history, ...nets.flat()], editedUnverified, startedFrom };
 }
 
 /**
@@ -228,8 +235,8 @@ export async function assertNoProtectedChanges(
     ...listed.flat(),
     ...perTip.flatMap((changes) => changes.editedUnverified),
   ]);
-  const found = perTip.flatMap((changes) =>
-    findProtectedViolations({ ...changes, existingAtBase })
+  const found = perTip.flatMap(({ touched: paths, nets }) =>
+    nets.flatMap((net) => findProtectedViolations({ touched: paths, net, existingAtBase }))
   );
   const unique = [...new Map(found.map((v) => [`${v.rule}:${v.file}`, v])).values()];
   if (unique.length === 0) return;
