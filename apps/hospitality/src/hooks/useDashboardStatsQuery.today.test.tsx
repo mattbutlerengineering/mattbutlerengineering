@@ -19,6 +19,9 @@ vi.mock("./useApiClient.js", () => ({
   }),
 }));
 
+const tonight = vi.hoisted(() => ({ serviceDate: null as string | null }));
+vi.mock("./useStaffTonight.js", () => ({ useStaffTonight: () => tonight }));
+
 import { useDashboardStatsQuery } from "./useDashboardStatsQuery.js";
 import { withTimeZone } from "../test/with-time-zone.js";
 
@@ -53,6 +56,19 @@ describe("useDashboardStatsQuery today", () => {
       await waitFor(() => expect(listByVenueAndDate).toHaveBeenCalledWith("venue-1", "2026-10-12"));
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it("stays on the service still open after midnight", async () => {
+    tonight.serviceDate = "2026-10-12";
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 9, 13, 0, 30) });
+    try {
+      const { result } = renderHook(() => useDashboardStatsQuery(), { wrapper });
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect(list).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-10-12" }));
+      expect(listByVenueAndDate).toHaveBeenCalledWith("venue-1", "2026-10-12");
+    } finally {
+      tonight.serviceDate = null;
     }
   });
 
