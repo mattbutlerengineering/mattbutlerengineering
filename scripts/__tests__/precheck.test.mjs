@@ -77,7 +77,9 @@ describe("precheck lanes", () => {
 
   it("--affected scopes lint and typecheck to packages changed since origin/main", () => {
     const lane = buildLanes(parseArgs(["--affected"])).find((l) => l.name === "lint+typecheck");
-    expect(lane.cmd).toBe("pnpm turbo run lint typecheck --continue --filter='...[origin/main]'");
+    expect(lane.cmd).toBe(
+      "pnpm turbo run lint typecheck --continue --concurrency=3 --filter='...[origin/main]'"
+    );
 
     expect(buildLanes(parseArgs(["--affected", "--typecheck-only"]))).toEqual([
       { name: "typecheck", cmd: "pnpm turbo run typecheck --continue --filter='...[origin/main]'" },
@@ -199,7 +201,7 @@ describe("envForLane", () => {
 });
 
 describe("runLanes", () => {
-  it("waits for lint+typecheck to settle before starting size while running other lanes in parallel", async () => {
+  it("waits for lint+typecheck to settle before starting knip and size while running other lanes in parallel", async () => {
     const started = [];
     let releaseLint;
     const lintDone = new Promise((resolve) => {
@@ -223,12 +225,13 @@ describe("runLanes", () => {
 
     await Promise.resolve();
     expect(started).toContain("lint+typecheck");
-    expect(started).toContain("knip");
+    expect(started).not.toContain("knip");
     expect(started).toContain("repo-audit");
     expect(started).not.toContain("size");
 
     releaseLint();
     const results = await promise;
+    expect(started).toContain("knip");
     expect(started).toContain("size");
     expect(results.map((r) => [r.name, r.ok])).toEqual([
       ["lint+typecheck", false],

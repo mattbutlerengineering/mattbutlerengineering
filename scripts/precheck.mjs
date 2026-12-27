@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import { acquirePrecheckLock, LOCK_HELD_ENV } from "./precheck-lock.mjs";
 
 const FLAGS = new Set([
   "--skip-install",
@@ -47,6 +48,9 @@ const DRIFT =
 const RUN_REPO_AUDIT_MANIFEST_TEST =
   "pnpm exec vitest run --config scripts/vitest.config.mjs scripts/__tests__/run-repo-audit.test.mjs";
 
+// Turbo's default of 10 tasks at once is too many for a 16 GB laptop (#14184).
+const LINT_TYPECHECK_CONCURRENCY = 3;
+
 export function buildLanes(flags) {
   const affectedFilter = flags.has("--affected") ? " --filter='...[origin/main]'" : "";
 
@@ -57,7 +61,10 @@ export function buildLanes(flags) {
   if (flags.has("--drift-only")) return [{ name: "drift", cmd: DRIFT }];
 
   const lanes = [
-    { name: "lint+typecheck", cmd: `pnpm turbo run lint typecheck --continue${affectedFilter}` },
+    {
+      name: "lint+typecheck",
+      cmd: `pnpm turbo run lint typecheck --continue --concurrency=${LINT_TYPECHECK_CONCURRENCY}${affectedFilter}`,
+    },
   ];
   if (!flags.has("--skip-knip")) lanes.push({ name: "knip", cmd: "pnpm check:knip" });
   lanes.push(
@@ -118,29 +125,30 @@ export function envForLane(lane, baseEnv = process.env) {
   return { ...baseEnv, NODE_OPTIONS: nodeOptions };
 }
 
+// `size` would race `lint+typecheck` on workspace `dist/*.d.ts` files, and
+// `knip` is too memory-heavy to run beside it (#14184).
+const AFTER_LINT_TYPECHECK = new Set(["knip", "size"]);
+
 /**
- * Runs lanes in parallel, except when both `lint+typecheck` and `size` are
- * present: `size` waits until `lint+typecheck` settles so concurrent Turbo
- * tasks do not race on workspace `dist/*.d.ts` files. Results preserve the
- * input `lanes` order.
+ * Runs lanes in parallel, except that `knip` and `size` wait until
+ * `lint+typecheck` settles. Results preserve the input `lanes` order.
  */
 export async function runLanes(lanes, runner = runLane) {
   const lintIdx = lanes.findIndex((l) => l.name === "lint+typecheck");
-  const sizeIdx = lanes.findIndex((l) => l.name === "size");
-  if (lintIdx === -1 || sizeIdx === -1) {
-    return Promise.all(lanes.map(runner));
-  }
+  if (lintIdx === -1) return Promise.all(lanes.map(runner));
 
-  const promises = new Array(lanes.length);
-  for (let i = 0; i < lanes.length; i += 1) {
-    if (i === sizeIdx) continue;
-    promises[i] = runner(lanes[i]);
-  }
-  promises[sizeIdx] = promises[lintIdx].then(
-    () => runner(lanes[sizeIdx]),
-    () => runner(lanes[sizeIdx])
+  const lint = runner(lanes[lintIdx]);
+  const afterLint = (lane) =>
+    lint.then(
+      () => runner(lane),
+      () => runner(lane)
+    );
+  return Promise.all(
+    lanes.map((lane, i) => {
+      if (i === lintIdx) return lint;
+      return AFTER_LINT_TYPECHECK.has(lane.name) ? afterLint(lane) : runner(lane);
+    })
   );
-  return Promise.all(promises);
 }
 
 function runLane(lane) {
@@ -226,6 +234,7 @@ export function recordPrecheckPassStamp(lanes, cwd = ROOT) {
 
 async function main() {
   const flags = parseArgs(process.argv.slice(2));
+  if ((await acquirePrecheckLock()).held) process.env[LOCK_HELD_ENV] = "1";
   const only = ["--typecheck-only", "--lint-only", "--drift-only"].some((f) => flags.has(f));
   if (!only && !flags.has("--skip-install")) {
     const r = spawnSync("pnpm", ["install", "--frozen-lockfile"], {

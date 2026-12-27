@@ -90,6 +90,8 @@ Your job is to:
    node scripts/precheck.mjs --skip-install --affected --targeted-tests
    ```
 
+   Run it with the Bash tool's `run_in_background: true`: only one precheck runs per machine (#14184), so a queued run can outlast the 10-minute foreground limit. Wait for the completion notification. Do not poll with `pgrep -f`: the waiting shells match each other and never exit.
+
    **Batches:** for each issue before the last, run only the targeted tests (step 3) and `pnpm --dir <abs-package> typecheck` for the package you touched, then commit. Run the `precheck.mjs` command above **once at the batch head**, after the last issue's edits. If it is red, fix it in one follow-up commit, or drop the issue that caused it (see the drop rule above). Reserve the full `pnpm --dir <abs-worktree>/scripts test` suite only for shared script infrastructure changes.
 
    **Cross-package pins that failed after push in past runs** (grep for the changed name before you push, so you know which to update): `packages/service-bootstrap` route response golden (run `UPDATE_REGISTER_ENDPOINT_GOLDEN=1` then format and read the diff: it must be only the route you changed), `packages/rialto-catalog` registry adapter for any new catalog entry, `apps/gen` template-coverage pins and audit doc, `apps/marketing/src/data/rialto-component-count.fallback.json` (component count equal to the rialto manifest), `scripts/__tests__/ui-quality-routes.test.mjs`, and the es-MX and fr-CA `size-limit` budgets in `packages/rialto/package.json` (raise by the measured minimum only, with a changelog clause).

@@ -36,7 +36,7 @@ In parallel, from the repo root:
 | 7    | `pnpm repo-audit` + `scripts/__tests__/run-repo-audit.test.mjs` (~24 s)                                                | `build` (Run Full Repository Audit) + audit manifest pin |
 | 8    | Opt-in `--include-tests`: `pnpm --dir scripts test` plus affected packages' tests (see Test lane)                      | `test` (all legs)                                        |
 
-Steps 2–8 run in parallel after step 1 completes. `scripts/__tests__/local-ci-precheck-mirror.test.mjs` fails when a `pnpm` command in CI's `static-checks` job is missing from this file. Total time on a warm cache: ~30s (vs ~5 min for a CI round-trip); the size lane measured 18.5 s for a branch touching `apps/hospitality`, build included.
+Steps 2–8 run in parallel after step 1 completes. `precheck.mjs` differs in three ways, to fit a laptop (#14184): knip and size wait for lint+typecheck, turbo runs 3 lint/typecheck tasks at a time, and only one precheck runs per machine (later runs wait up to 15 minutes, then run anyway). `scripts/__tests__/local-ci-precheck-mirror.test.mjs` fails when a `pnpm` command in CI's `static-checks` job is missing from this file. Total time on a warm cache: ~30s (vs ~5 min for a CI round-trip); the size lane measured 18.5 s for a branch touching `apps/hospitality`, build included.
 
 ## Invocation
 
