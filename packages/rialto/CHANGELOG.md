@@ -1,5 +1,11 @@
 # @mattbutlerengineering/rialto
 
+## 4.2.1
+
+### Patch Changes
+
+- [#14084](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14084) [`4255826`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/42558265b27e55a7f7b095f48966dc9bbe5a4d23) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `Table` column titles now align with their values instead of centring over them.
+
 ## 4.2.0
 
 ### Minor Changes
