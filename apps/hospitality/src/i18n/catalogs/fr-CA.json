@@ -1726,7 +1726,18 @@
       "statusRevoked": "Révoqué",
       "invitedOn": "Invité le {{date}}",
       "revoke": "Révoquer",
-      "revokeAria": "Révoquer {{name}}"
+      "revokeAria": "Révoquer {{name}}",
+      "daysEarly": "Jours d’avance",
+      "daysEarlyHint": "Jours avant tout le monde.",
+      "daysEarlyError": "Entrez un nombre entier de 0 à {{max}}",
+      "weeklyCap": "Réservations anticipées par membre par semaine",
+      "weeklyCapHint": "Seules les réservations anticipées comptent.",
+      "weeklyCapError": "Entrez un nombre entier de 1 à {{max}}",
+      "saveWindow": "Enregistrer la réservation anticipée",
+      "windowSaved": "Réservation anticipée enregistrée",
+      "noEarlyTitle": "Pas encore de réservation anticipée",
+      "noEarlyLead": "Les membres voient les mêmes dates que tout le monde. Indiquez plus de 0 jour d’avance avant d’inviter.",
+      "noEarlyLimit": "Cet établissement ne limite pas la réservation à l’avance, les membres n’ont donc aucune priorité. Réglez les jours à l’avance dans Disponibilité, sous les règles de réservation."
     },
     "search": {
       "label": "Rechercher des clients",

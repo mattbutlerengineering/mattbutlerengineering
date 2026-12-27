@@ -17,8 +17,18 @@ vi.mock("../../hooks/useRegularsClub.js", () => ({
 }));
 let selectedVenueId = "venue-1";
 
+let settings: Record<string, unknown> = {};
+let viewerRole = "manager";
+const mockUpdateVenue = vi.fn();
+
 vi.mock("../../contexts/VenueContext.js", () => ({
-  useVenue: () => ({ selectedVenueId }),
+  useVenue: () => ({ selectedVenueId, selectedVenue: { id: selectedVenueId, settings } }),
+}));
+vi.mock("../../hooks/useVenues.js", () => ({
+  useUpdateVenue: () => ({ mutateAsync: mockUpdateVenue, isPending: false }),
+}));
+vi.mock("../../hooks/useVenueTeam.js", () => ({
+  useVenueTeam: () => ({ data: { viewerRole } }),
 }));
 vi.mock("../../hooks/useVenueFormat.js", () => ({
   useVenueFormat: () => ({ formatInstant: () => "Nov 1, 2026" }),
@@ -42,6 +52,8 @@ describe("RegularsClubPanel", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     selectedVenueId = "venue-1";
+    viewerRole = "manager";
+    settings = { maxAdvanceBooking: 30, memberLeadDays: 7 };
     mockUseMembers.mockReturnValue({ data: [member()], isLoading: false, error: null });
   });
 
@@ -225,5 +237,85 @@ describe("RegularsClubPanel", () => {
 
     expect(screen.getByLabelText("Name")).toHaveValue("");
     expect(screen.getByLabelText("Email")).toHaveValue("");
+  });
+
+  describe("early booking window", () => {
+    const days = () => screen.getByLabelText("Days early");
+    const cap = () => screen.getByLabelText("Early bookings per member per week");
+    const save = () => screen.getByRole("button", { name: "Save early booking" });
+
+    it("saves the days and the weekly cap as a settings patch", async () => {
+      mockUpdateVenue.mockResolvedValue({ id: "venue-1" });
+      const user = userEvent.setup();
+      render(<RegularsClubPanel />, { wrapper: ToastProvider });
+
+      expect(days()).toHaveValue(7);
+      expect(cap()).toHaveValue(2);
+      await user.clear(days());
+      await user.type(days(), "14");
+      await user.clear(cap());
+      await user.type(cap(), "3");
+      await user.click(save());
+
+      expect(mockUpdateVenue).toHaveBeenCalledWith({
+        venueId: "venue-1",
+        data: { settingsPatch: { memberLeadDays: 14, memberWeeklyBookingCap: 3 } },
+      });
+      expect(await screen.findByText("Early booking saved")).toBeInTheDocument();
+    });
+
+    it.each(["", "-1", "1.5"])("does not save days early of %j", async (value) => {
+      const user = userEvent.setup();
+      render(<RegularsClubPanel />, { wrapper: ToastProvider });
+
+      await user.clear(days());
+      if (value) await user.type(days(), value);
+      await user.click(save());
+
+      expect(mockUpdateVenue).not.toHaveBeenCalled();
+      expect(screen.getByText("Enter a whole number from 0 to 365")).toBeInTheDocument();
+    });
+
+    it("shows why a save failed", async () => {
+      mockUpdateVenue.mockRejectedValue(new Error("boom"));
+      const user = userEvent.setup();
+      render(<RegularsClubPanel />, { wrapper: ToastProvider });
+
+      await user.click(save());
+
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+    });
+
+    it("is read-only for a host: no form", () => {
+      viewerRole = "host";
+      render(<RegularsClubPanel />, { wrapper: ToastProvider });
+
+      expect(screen.queryByLabelText("Days early")).not.toBeInTheDocument();
+    });
+
+    it("does not warn when members get early days", () => {
+      render(<RegularsClubPanel />, { wrapper: ToastProvider });
+
+      expect(screen.queryByText("No early booking yet")).not.toBeInTheDocument();
+    });
+
+    it.each([
+      [{ maxAdvanceBooking: 30 }, /Set days early above 0/],
+      [{ maxAdvanceBooking: 30, memberLeadDays: 0 }, /Set days early above 0/],
+      [{ memberLeadDays: 7 }, /no limit on how far ahead/],
+    ])("warns on invite for %o, and still lets the invite go", async (stored, reason) => {
+      settings = stored;
+      mockInvite.mockResolvedValue(member());
+      const user = userEvent.setup();
+      render(<RegularsClubPanel />, { wrapper: ToastProvider });
+
+      expect(screen.getByText("No early booking yet")).toBeInTheDocument();
+      expect(screen.getByText(reason)).toBeInTheDocument();
+      await user.type(screen.getByLabelText("Name"), "Cara");
+      await user.type(screen.getByLabelText("Email"), "cara@example.com");
+      await user.click(screen.getByRole("button", { name: "Send invitation" }));
+
+      expect(mockInvite).toHaveBeenCalled();
+    });
   });
 });

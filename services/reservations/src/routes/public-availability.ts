@@ -10,6 +10,7 @@ import {
   PUBLIC_AVAILABILITY_MAX_WINDOW_MINUTES,
   PublicOverflowAvailabilityQuerySchema,
   createProblemDetails,
+  effectiveMemberLeadDays,
   publicAvailabilityDatesQueryJsonSchema,
   publicAvailabilityDatesResponseJsonSchema,
   publicAvailabilityEndpoints,
@@ -141,7 +142,7 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
           return reply.send({ data: { member: false, leadDays: 0 } });
         }
         return reply.send({
-          data: { member: true, leadDays: venue.settings?.memberLeadDays ?? 0 },
+          data: { member: true, leadDays: effectiveMemberLeadDays(venue.settings) },
         });
       }
     )

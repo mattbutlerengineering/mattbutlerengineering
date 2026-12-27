@@ -14,11 +14,14 @@ import {
   Text,
   useToast,
 } from "@mattbutlerengineering/rialto";
+import { effectiveMemberLeadDays } from "@mbe/types";
 import { useVenue } from "../../contexts/VenueContext.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { useDelayedLoading } from "../../hooks/useDelayedLoading.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { useInviteMember, useMembers, useRevokeMember } from "../../hooks/useRegularsClub.js";
+import { useVenueTeam } from "../../hooks/useVenueTeam.js";
+import { MemberWindowForm } from "./MemberWindowForm.js";
 import styles from "./RegularsClubPanel.module.css";
 
 /** Statuses where the server's own `detail` says what happened (the invitation email was not sent). */
@@ -54,7 +57,8 @@ function failureMessage(error: unknown): string {
 export function RegularsClubPanel() {
   const { t } = useTranslation();
   const { toast } = useToast();
-  const { selectedVenueId } = useVenue();
+  const { selectedVenueId, selectedVenue } = useVenue();
+  const team = useVenueTeam({ venueId: selectedVenueId });
   const fmt = useVenueFormat();
   const { data: members = [], isLoading, error } = useMembers({ venueId: selectedVenueId });
   const showLoading = useDelayedLoading(isLoading);
@@ -117,6 +121,12 @@ export function RegularsClubPanel() {
     }
   };
 
+  // Venue updates need manager access, so Hosts see the warning but no form.
+  const canEditWindow = team.data?.viewerRole === "manager";
+  const settings = selectedVenue?.settings;
+  const noEarlyDays = !!selectedVenue && effectiveMemberLeadDays(settings) === 0;
+  const noBookingLimit = settings?.maxAdvanceBooking === undefined;
+
   const canInvite = name.trim().length > 0 && trimmedEmail.length > 0 && !invite.isPending;
 
   return (
@@ -130,6 +140,16 @@ export function RegularsClubPanel() {
             {t("guests.regulars.description")}
           </Text>
         </div>
+
+        {selectedVenueId && canEditWindow && (
+          <MemberWindowForm key={selectedVenueId} venueId={selectedVenueId} settings={settings} />
+        )}
+
+        {noEarlyDays && (
+          <Alert variant="warning" title={t("guests.regulars.noEarlyTitle")}>
+            {noBookingLimit ? t("guests.regulars.noEarlyLimit") : t("guests.regulars.noEarlyLead")}
+          </Alert>
+        )}
 
         <form noValidate onSubmit={handleInvite} className={styles.form}>
           <Input

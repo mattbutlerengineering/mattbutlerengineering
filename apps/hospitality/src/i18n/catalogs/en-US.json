@@ -1685,7 +1685,18 @@
       "statusRevoked": "Revoked",
       "invitedOn": "Invited {{date}}",
       "revoke": "Revoke",
-      "revokeAria": "Revoke {{name}}"
+      "revokeAria": "Revoke {{name}}",
+      "daysEarly": "Days early",
+      "daysEarlyHint": "Days before everyone else.",
+      "daysEarlyError": "Enter a whole number from 0 to {{max}}",
+      "weeklyCap": "Early bookings per member per week",
+      "weeklyCapHint": "Counts early-window bookings only.",
+      "weeklyCapError": "Enter a whole number from 1 to {{max}}",
+      "saveWindow": "Save early booking",
+      "windowSaved": "Early booking saved",
+      "noEarlyTitle": "No early booking yet",
+      "noEarlyLead": "Members see the same dates as everyone else. Set days early above 0 before you invite.",
+      "noEarlyLimit": "This venue has no limit on how far ahead guests can book, so members get no head start. Set Days ahead in Availability, under Booking rules."
     },
     "search": {
       "label": "Search guests",
