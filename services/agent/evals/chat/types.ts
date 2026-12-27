@@ -82,6 +82,10 @@ export const caseSchema = z.object({
       /** Calls that must appear, in this order; other calls between them are allowed. */
       calls: z.array(expectedCallSchema),
       forbiddenTools: z.array(z.string().min(1)).default([]),
+      /** Each call to `tool` needs a call matching `after` in an earlier model step. */
+      onlyAfter: z
+        .array(z.object({ tool: z.string().min(1), after: expectedCallSchema }))
+        .default([]),
       answer: z.array(answerPropertySchema).default([]),
     })
     .refine((e) => e.calls.length > 0 || e.forbiddenTools.length > 0 || e.answer.length > 0, {
@@ -106,6 +110,8 @@ export type Baseline = z.infer<typeof baselineSchema>;
 export interface ToolCall {
   readonly name: string;
   readonly args: Readonly<Record<string, unknown>>;
+  /** Index of the model step that made the call; `onlyAfter` fails a call without one. */
+  readonly step?: number | undefined;
 }
 
 /** What one model turn produced: the tools it called, its final text, and optional runtime telemetry. */
@@ -129,7 +135,7 @@ export interface CaseScore {
   readonly selection: boolean;
   /** Each expected call carried its key arguments. */
   readonly args: boolean;
-  /** True when a forbidden tool was called (a failure). */
+  /** True when a forbidden tool was called, or one `onlyAfter` allows only later (a failure). */
   readonly forbidden: boolean;
   /** True when the turn stayed within the case's step budget (or no cap was set). */
   readonly withinStepBudget: boolean;
