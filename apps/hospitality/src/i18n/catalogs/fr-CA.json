@@ -6878,6 +6878,9 @@
       "bestFit_one": "Meilleur ajustement (+{{count}} place)",
       "bestFit_many": "Meilleur ajustement (+{{count}} de places)",
       "bestFit_other": "Meilleur ajustement (+{{count}} places)",
+      "overCapacity_one": "Dépasse la capacité de {{count}} personne",
+      "overCapacity_many": "Dépasse la capacité de {{count}} de personnes",
+      "overCapacity_other": "Dépasse la capacité de {{count}} personnes",
       "tightTurn": "Rotation serrée — prochaine réservation dans {{minutes}} min"
     }
   },

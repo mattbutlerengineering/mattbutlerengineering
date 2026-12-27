@@ -59,6 +59,8 @@ export function formatSuggestionReason(t: TFunction, suggestion: TableSuggestion
       return t("suggestedTable.reason.bestFitBeforeNext", { count, minutes });
     case "best_fit":
       return t("suggestedTable.reason.bestFit", { count });
+    case "over_capacity":
+      return t("suggestedTable.reason.overCapacity", { count: -count });
     case "tight_turn":
       return t("suggestedTable.reason.tightTurn", { minutes });
   }
