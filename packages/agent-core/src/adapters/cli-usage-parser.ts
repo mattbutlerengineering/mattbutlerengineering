@@ -178,6 +178,47 @@ export function extractClaudeCliResultText(stdout: string): string | undefined {
   return parsed.data.result;
 }
 
+const ClaudeCliDenialsSchema = z.object({
+  permission_denials: z.array(
+    z.object({
+      tool_name: z.string(),
+      tool_input: z.object({ command: z.string().optional() }).optional(),
+    })
+  ),
+});
+
+const SHELL_ASSIGNMENT = /^[A-Za-z_]\w*\+?=/;
+/** A value that may run past its word: quoted, escaped or substituted. */
+const OPEN_ENDED_VALUE = /["'\\$`(]/;
+/** A program or subcommand name. Values with capitals or `_` never match. */
+const COMMAND_WORD = /^[a-z][a-z0-9:-]{0,23}$/;
+
+/**
+ * Names a Bash command by up to two leading words, for a report that is
+ * published. Leading assignments are skipped, `export` keeps no argument, and
+ * a value that may span words means no name at all.
+ */
+function commandName(command: string): string {
+  const all = command.trim().split(/\s+/);
+  const start = all.findIndex((word) => !SHELL_ASSIGNMENT.test(word));
+  if (start === -1 || all.slice(0, start).some((word) => OPEN_ENDED_VALUE.test(word))) return "";
+  const words = all.slice(start);
+  if (words[0] === "export") return "export";
+  const end = words.findIndex((word) => !COMMAND_WORD.test(word));
+  return words.slice(0, end === -1 ? 2 : Math.min(end, 2)).join(" ");
+}
+
+/** The tool calls Claude CLI denied, one entry per distinct call. */
+export function extractClaudeCliDenials(stdout: string): readonly string[] {
+  const parsed = ClaudeCliDenialsSchema.safeParse(safeJsonParse(stdout.trim()));
+  if (!parsed.success) return [];
+  const names = parsed.data.permission_denials.map(({ tool_name, tool_input }) => {
+    const command = commandName(tool_input?.command ?? "");
+    return command ? `${tool_name}: ${command}` : tool_name;
+  });
+  return [...new Set(names)];
+}
+
 // ── Grok CLI (`grok -p --output-format json`) ────────────────────────
 //
 // Emits one JSON object. `usage.input_tokens` is uncached input only;

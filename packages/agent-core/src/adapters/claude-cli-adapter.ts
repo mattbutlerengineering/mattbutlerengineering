@@ -17,6 +17,7 @@ import {
   parseClaudeCliUsage,
   extractClaudeCliError,
   extractClaudeCliResultText,
+  extractClaudeCliDenials,
   type CliUsage,
 } from "./cli-usage-parser.js";
 import { CLAUDE_AUTH_ENV, type EnvAllowlist } from "./cli-env.js";
@@ -100,5 +101,9 @@ export class ClaudeCliAdapter extends CliAdapterBase {
   /** The `result` field of a successful run: the agent's final summary (#10137). */
   protected override parseResultText(stdout: string): string | undefined {
     return extractClaudeCliResultText(stdout);
+  }
+
+  protected override parsePermissionDenials(stdout: string): readonly string[] {
+    return extractClaudeCliDenials(stdout);
   }
 }
