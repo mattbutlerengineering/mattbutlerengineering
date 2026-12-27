@@ -3,7 +3,13 @@ import { scoreCase } from "./score.js";
 import type { CaseScore, ChatEvalCase, ModelOutput } from "./types.js";
 
 const outputSchema = z.object({
-  calls: z.array(z.object({ name: z.string(), args: z.record(z.string(), z.unknown()) })),
+  calls: z.array(
+    z.object({
+      name: z.string(),
+      args: z.record(z.string(), z.unknown()),
+      step: z.number().int().nonnegative().optional(),
+    })
+  ),
   text: z.string(),
   steps: z.number().int().nonnegative().optional(),
   tokens: z.number().nonnegative().optional(),

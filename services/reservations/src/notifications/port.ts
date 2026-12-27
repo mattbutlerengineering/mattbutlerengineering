@@ -45,7 +45,10 @@ export interface ThankYouEmailInput {
   /** The host the guest booked on (#7892) — null/absent keeps the default web origin. */
   originHost?: string | null;
   visitDate: string;
+  /** The venue's public review page (`settings.feedbackUrl`). */
   feedbackUrl: string | null;
+  /** Capability for the private `/feedback/:token` page (#14091). Never log it. */
+  feedbackToken: string;
   unsubscribeToken: string;
 }
 

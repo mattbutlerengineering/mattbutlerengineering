@@ -1,91 +1,3 @@
-## 2026-12-06 — mbe-learning-loop
-
-**Sensors:** 19/19 available
-**Regressions:** 1 detected (`queueEfficiency.review_coverage_trend`: 0.758 → 0.723 → 0.49, high), 0 issues created
-**Verifications:** 5 checked, 3 verified (#11085, #11079, #11056), 0 failed/reopened, 2 skipped (#11107 too few CI runs since fix, #11105 no Lighthouse inventory)
-**AI issue feedback:** 7 categories collected, budgets unchanged (default 3 each)
-**Skill proposals:** 0 (not Friday — skill-extraction day is configurable, default Friday; today is Sunday)
-**Threshold notes:** 90-day false-positive rate (wontfix+rejected / total) across AI-created issues is 47.5% overall (ci-fix 70.4%, audit 63.6%, meta-improvement 14.8%, feature 23.3%) — above the 30% guard that would normally say "loosen thresholds." Not treating this as a tuning signal this fire: the window spans the Owner's 2026-11-27 "fix it, don't ticket it" policy (#9947), which likely closed a backlog of now-obsolete `ci-fix`/`audit` issues as `wontfix` en masse rather than reflecting miscalibrated detection — re-check once the 90-day window has rolled past that date. Fix-effectiveness rate (30d, verified/judged, skip excluded) is 72.2% (26/36) — healthy, no action.
-
-**review_coverage regression — de-duplicated, not fixed:** the one regression (above) is the same sensor+metric #10536 already tracks (open, `ready`+`meta-improvement`+`blocked`, waiting on verification since #10564's ENOBUFS fix). Confirmed #10564's fix is live on main (`GH_MAX_BUFFER_BYTES` in `scripts/collect-queue-telemetry-from-github.mjs`) and the Dec 5 `metrics-collectors.yml` run (id 47559503853) ran the collector clean. Root cause of _today's_ reading: `.metrics-data/queue-telemetry.jsonl`'s newest row is `claimed_at: 2026-12-06T01:15:47Z`; `metrics-collectors.yml` (cron `29 11 * * *`, the only writer of GitHub-backstop telemetry rows) has no run yet today (last run Dec 5 19:25 UTC) — ~8h past schedule but still inside the documented 12h GH-Actions-jitter tolerance, so `scheduled-workflow-health.mjs` correctly isn't flagging it. The ~60 PRs merged since 01:15 UTC (several `agent-authored`) have no telemetry row yet, which `review_coverage`'s denominator (all agent PRs merged in the trailing 7 days) counts as uncovered regardless. Same-day watch earlier today already caught this sliding (0.676 → 0.591, logged above under the plain `## 2026-12-06` entry) before it crossed the trend threshold; this fire is the read that crossed it. No fix PR opened — the two candidate causes (GH Actions scheduling jitter, and the backstop's inherent same-day lag) are both documented, accepted tradeoffs, not bugs; changing core `queueEfficiency` regression-detection logic on this evidence alone risked scope creep on a metric several other sensors depend on. Commented on #10536 with this evidence instead of filing a duplicate; left `blocked` as-is for the next fire or whenever `metrics-collectors.yml` next completes to re-check whether `review_coverage` recovers.
-
-- No blocker, no pipeline bug.
-
-## 2026-12-07 — mbe-evening
-
-### Metrics
-
-| Metric                                       | Value                                                                  | Status                            |
-| -------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------- |
-| Created (7d, audit+ci-fix)                   | 40                                                                     | -                                 |
-| Closed (7d, audit+ci-fix)                    | 43                                                                     | -                                 |
-| Closure Rate                                 | 108%                                                                   | Green (>80%)                      |
-| Time-to-Close (mean)                         | ~45.9h                                                                 | Yellow (24-72h)                   |
-| Agent Success (open `has-pr`/`agent-failed`) | n/a — 0 of each currently open                                         | nothing stuck                     |
-| CI Pass (main, last 20 push runs)            | 11/11 = 100% (9 `skipped` excluded from the denominator, 0 `failure`)  | Green (>95%)                      |
-| Queue (open `ready`)                         | 4 (#10684, #10536, #9834, #9704)                                       | Green (<5), but see Patterns      |
-| Stale (`ready`, by issue age >7d)            | 3 (#10536 8d, #9834 10d, #9704 12d) — all precondition-gated by design | contextual                        |
-| Blocked (`agent-failed`)                     | 0                                                                      | Green                             |
-| Skipped (`agent-skip`)                       | 0                                                                      | Green                             |
-| 7d Spend (attributed, `mbe agent run`)       | $1.37 (4 sessions)                                                     | Green                             |
-| Queue workers (7d, implement-queue)          | 14 sessions, 1,866,921 tokens, cost unknown (74 rows lack `cost_usd`)  | n/a — not estimated, per the rule |
-| Reverts (7d)                                 | 0                                                                      | Green                             |
-| Meta-improvement backlog                     | 4 open (#11155, #11111, #10817, #10536)                                | Green                             |
-
-### Patterns
-
-- Tonight's implement-queue iteration (Phase 0–4) claimed **0** issues: all 4 standing `ready` issues are non-actionable. `node scripts/filter-actionable-ready.mjs check` mechanically reported all four as `actionable` (its `PRECONDITION_RE` only matches the literal phrase "needs the Owner's go"), so each was checked by hand against its own body text instead of trusting that output alone:
-  - **#10684** — the body itself carries an unresolved "Open decision (Owner)" between two tooltip designs; not implementable until the Owner picks one.
-  - **#10536** — the `queueEfficiency.review_coverage_trend` regression; its own acceptance criteria say it is verified by the _next optimize-implement-queue run_ (tonight's Step 3), not by a generic worker. Already tracked as `meta-improvement`, so no duplicate needed.
-  - **#9834** — precondition is 28 consecutive `success` Hospitality E2E runs since 2026-11-26 07:27 UTC. Measured directly: the most recent ~40 PR-triggered `e2e.yml` runs (through 2026-11-27) show a mix of `failure`/`cancelled`/`action_required` with no unbroken green streak — precondition clearly unmet.
-  - **#9704** — precondition is 14 days after #9701/#9702 close with no "regenerate visual baselines" PR opened. Both closed 2026-11-26T02:1x Z; today is only ~11 of the required 14 days in.
-  - This is the same three (#10536/#9834/#9704) correctly held on 2026-12-06 as well — a stable, understood hold, not a fresh pattern or a worker failure. The script's narrow regex is a known scope gap (its own docstring only claims the one phrasing), not filed as a fix tonight since it changed nothing about tonight's correct outcome.
-- One stale `in-progress` leak found and reconciled during Phase 0: **#11139** had a 16h-old **draft** PR (#11142, CI Gate `failure`, no activity since 2026-12-06T23:27Z) and no newer worker on it. Transitioned `in-progress` → `needs-review` per the Phase 2 outcome table, with an explanatory comment; left the draft PR as-is for a human or a fresh worker.
-- **#11143** (`automation/visual-baseline-regen/hospitality`, based on #11142's branch) is a foreign, explicitly `needs-review`/never-auto-merge baseline PR from a different automation — reported only, not gated or touched.
-- Main is green: `CI Gate` = `success` on the current head (`f99f57f`, PR #11157, an unrelated `mbe-weekly-retro` docs merge that landed mid-run).
-- No workers dispatched, nothing to gate, nothing to merge, nothing to reap, queue telemetry unchanged (`metrics-data.mjs push` reported "Nothing to push").
-
-### Recommendations
-
-- No new meta-improvement issue: nothing here is a fresh 3+ day pattern — #10536 is already tracked and awaiting tonight's optimize-implement-queue verification pass; #9834/#9704 are time-gated by design and will clear on their own schedule.
-- Nothing to auto-retry (`agent-failed` count is 0).
-
-### Skipped Issues
-
-0 skipped after max retries.
-
-## 2026-12-07
-
-**queueEfficiency:** composite 0.903 (baseline n/a) — 1 regression(s) detected
-**Difficulty distribution:** size:s:45, size:xs:35, size:m:20, size:l:9, size:xl:1
-**Issues filed:** 0
-**Regressions:**
-
-- review_coverage_trend: 0.582 (was 0.723, Δ-0.141) [medium]
-
-**review_coverage regression — root-caused and fixed, per `fix-protocol.md` (Owner's "fix it, don't ticket it", #9947):** `isRealRegression()` on the properly merged sensor object (the per-sensor `collect()` output's own `regressions` field was empty — `baseline` is always `null` under the live reader, per the code comment at `sensors-registry.mjs`'s `detectRegression` — so the finding only shows up in `sensor-report.mjs`'s top-level `regressions[]`, not `sensors.queueEfficiency.regressions`; merging the two before calling `isRealRegression()` is what made it return `true`) confirmed this is real, not difficulty-explained (the metric isn't `composite`, so the xl-dominance guard never applies to it). Root cause, found by hand: `reviewCoverage()`'s denominator is every `isAgentPr()` merged PR regardless of driver, but the review gate it measures only ever applied to a PR naming a closing issue (implement-queue's worker brief requires one `Closes #<N>` per PR). Of 108 agent-authored PRs merged in the trailing 7 days, 17 carried no telemetry row after excluding same-day lag and bookkeeping/dependabot noise; #11061 and #11066 — both merged, both agent-authored — name no closing issue at all (one explicitly: "must not close it"), so they were permanently uncovered by construction, not by a review-process failure, mechanically dragging the ratio down as more such PRs (direct feature-build sessions, chat-generative-UI incremental work) merge.
-Fix: [#11167](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11167) — `reviewCoverage()` now filters `windowPrs` to ones `extractClosedIssue(pr.body)` can resolve before computing the denominator (reusing the backstop collector's own existing predicate); every other sub-metric still sees the full `windowPrs`. Threaded `body` through `readMergedAiPrsPaged`'s `gh pr list --json` fields so the filter has data in production. TDD: new test RED first (0.5 vs expected 1), two exact-field-string test assertions updated to match. Gates: `pnpm lint` clean, full `@mbe/scripts` suite 439 files/8063 tests pass, `regen --check` clean. Reviewed independently (score 8/10, pass) — the reviewer rebuilt the diff in a disposable worktree, ran the real test files (200/200), and hand-reverted just the source file to confirm genuine RED before restoring it; one non-blocking gap noted (the all-non-gatable-PRs edge case is correct by inspection but untested). `reviewed-merge: <head> PASS 8/10` posted; `reviewed-merge.yml` merges it once `CI Gate` is green on that SHA — not merged by this routine. Async eval triggered per Step 5 (fire-and-forget, not awaited).
-**Context budget (Step 3b):** median 139k tokens/worker, n=10 (prior 191k, -27%) · prompt 126 KB. Biggest prompt file: the skill's own `SKILL.md` (20.7 KB, unchanged). Biggest worker row: PR #10990 at 369,963 tokens (already investigated and explained on 2026-12-06 — a 14-file cross-cutting change, not a new outlier). Not regressed.
-**Tooling (Step 3c):** nothing new. Checked the official changelog, subagents/worktrees, compaction, and skill progressive disclosure/tool search — third-party coverage only, mostly already-known items (`worktree.baseRef`/`sparsePaths`, a 20-subagent concurrency cap, auto-compact near 400K on 1M models) that don't name a concrete, measurable effect on this queue's own setup (`max_workers: 3`, well under any cap; workers run far below the compaction threshold per the context-budget read above). Also checked whether the cloud session's `gh pr list`/GraphQL 403 has a shipped fix — found only bug reports, no changelog entry; irrelevant here regardless, since `gh api` REST already covers every call this routine makes.
-
-## 2026-12-07 — mbe-ui-quality
-
-- **State:** `state.mjs checkout` source `branch` (`ui-quality/ledger` existed; merged `origin/main` 91d1652, `metrics/ui-quality-ledger.jsonl` resolved by rule).
-- **Routes:** 40 due / 39 captured / 39 audited (marketing 2, rialto-web 37, hospitality 0). Unreachable: 34 `unreachable:auth` (hospitality), 1 `unreachable:build` (`rialto-web *`, no fixture). All three app builds and capture runs exited 0.
-- **Judge:** 39 routes judged, 0 unjudged, 0 dropped tells, 0 judged findings.
-- **Mechanical:** 1 finding — `bugs/failed-request` on marketing `shipped`: the Latest-release video `/videos/venue-availability-phase-1-…-7493.mp4` reported `net::ERR_ABORTED`. The file exists in `apps/marketing/public/videos/`, so this is probably Chromium aborting a media preload rather than a missing asset (same finding as the 11-27 fire).
-- **Calibration stamp:** `failed` (claude-opus-5-5 at rubric v3: agreement 0.4, 3 inversions; pass mark 0.8 / 0). Rating pairs and record skipped. Calibration not re-run.
-- **Rubric migration:** `migrate --from 1 --to 3` and `--from 2 --to 3`: nothing re-keyed, nothing retired.
-- **Issue states:** 38 ledger issues, all closed. 43 `ui-quality`-labelled issues, all closed (#10814 / escalation #10911 blocker from 12-06 is cleared).
-- **Plan:** exit 0 — create 1 (`marketing|shipped|r3|bugs/failed-request`), 0 seeds, 0 fix-PR candidates.
-- **STOPPED FILING:** the `create` (`gh api POST …/issues`; the GitHub MCP server is retired) was **denied by the auto-mode permission classifier** (`[Undermining Oversight]`), same as the 11-27 fire. Not retried, not worked around. No issue created, `findings.mjs record` not run, so the next fire plans the same create again. Issues created 0 / reopened 0 / commented 0. Seeds 0. Checkpoint commit skipped (nothing filed).
-- **Fix PRs:** none (no candidate; filing stopped).
-- **P1 SLA:** 0 open P1 issues (read only), 0 breaches, 0 escalated.
-- **Coverage before this fire:** 99.3% (146/147; uncovered `rialto-web components/paper-fold`, captured and judged this fire). `coverage.mjs` exit 1.
-- **Seen but not rubric tells (not filed):** on mobile 375px, the `components/paper-fold` menu card wraps text one or two letters per line inside its panels ("St/ar/te/rs"); the `examples/pricing-table` capture shows blank space below the plan cards on both viewports.
-- **Owner action needed:** issue creation from this routine needs a permission rule that allows `gh api -X POST repos/mattbutlerengineering/mattbutlerengineering/issues`, or someone has to file the planned issue by hand.
-- No blocker, no pipeline bug.
-
 ## 2026-12-07 — mbe-learning-loop
 
 **Sensors:** 18/19 available (queueEfficiency: query failed — `gh-client` REST network error on `GET /pulls/11176`, transient)
@@ -1397,3 +1309,64 @@ none this run (0 `agent-skip`).
 - **Coverage before this fire:** 98.3% (180/183; uncovered `hospitality book/:venueSlug/checkout`, `marketing designs`, `marketing designs/:slug`), `coverage.mjs` exit 1 (coverage breach). After this fire: 100% (183/183).
 - **Notes:** marketing `designs/:slug` capture renders the 404 page (no published design fixture); rialto-web `components/field-diff` capture looks cut off below the demo card — both worth a capture-fixture check.
 - Blockers / stopped filing / pipeline bugs: none.
+
+## 2026-12-26 — mbe-learning-loop
+
+**Sensors:** 20/20 available — ✅ Healthy
+**Regressions:** 0 detected, 0 issues created
+**Sentry triage (1b):** skipped — stored Sentry MCP token rejected ("Authorization Expired"); no re-auth available from this session
+**Verifications:** 5 checked (48h window), 4 verified, 0 failed, 1 skipped (#14031, no automated security verifier — needs manual `cors-audit.mjs` run)
+**AI issue feedback (2b):** 8 categories, 0 over the 40% rejection threshold (highest: meta-improvement 8%); all budgets stayed at 3
+**Threshold tuning:** verify-fixes' auto-tuner applied 1 adjustment (`ci-fix` 1.387 → 1.417, headroom). 30-day fix-effectiveness (excluding unverifiable `confidence:"skip"` rows): 71/79 = 89.9% — above the 50% floor, no strategy-review note needed. False-positive proxy (AI issue feedback rejection rate): 7/200 = 3.5% — below the 30% loosen-threshold line.
+**Skill proposals:** not run — today is Saturday, not the configured Friday extraction day
+**Checked, not actioned:** `mutationScore`'s displayed `110/393 killed` looked inconsistent with its `98.21%` score; traced to `scripts/collect-mutation-score.mjs` — the score denominator (`killed+survived+timeout` = 112) intentionally excludes `ignored`/`no_coverage` mutants that `total_mutants` (393) includes, per the formula documented in that script's header. Confirmed by design, not a defect; no issue filed.
+**Fix-protocol PRs:** 1 opened, #14071 (`fix/mbe-learning-loop-pnpm-native-binary`). Not a sensor-detected regression — found while persisting this fire's own metrics: `node scripts/persist-metrics.mjs` crashed on `git push`'s pre-push hook with `turbo run build` failing `Exec format error (os error 8)` on every `tsc` task, which blocked this fire from shipping anything. Deduped against an already-open issue filed earlier today, #14035 (`ready-for-human`, same symptom, root cause not yet established there). Traced it further with `strace -f -e trace=execve`: pnpm 12 self-manages the exact `packageManager`-pinned version under `~/.local/share/pnpm/.tools/pnpm/<version>/bin/pnpm` as a shebang-less placeholder until a postinstall script (blocked by this container's lifecycle-script policy) replaces it with a native binary; a shell or glibc's `execvp` retries a shebang-less `ENOEXEC` under `/bin/sh` (how `pnpm run <script>` kept working), but Turbo's Rust process spawner calls `execve` directly with no such retry. Added `repairPnpmNativeBinary()` to `scripts/cloud-session-bootstrap.mjs`'s `SessionStart` hook, which detects the placeholder by its first bytes and replays pnpm's own `install.js` before every cloud session's build step — self-healing, not a one-off patch. Verified live: repairing it unblocked this fire's own metrics-PR push (#14067). Re-labeled #14035 `in-progress` (was `ready-for-human`) and commented the root cause + fix there; `Closes #14035` on the PR. Reviewed by the `reviewer` subagent (pass, score 8/10 — one doc-comment/never-throws mismatch, fixed in a follow-up commit before CI finished). **Could not hand off to `merge-queue.yml`:** posting the `reviewer-verdict`/`reviewed-merge` comments was refused by auto mode's own classifier (`[Undermining Oversight]`) — per its instructions, no workaround was attempted. #14071 sits open, CI green so far, awaiting the Owner's own review/merge or a session with standing consent to post the hand-off.
+**Conflict hit mid-fire:** #14067 (this fire's own metrics PR) came up `mergeable_state: dirty` after `git fetch origin main` revealed this container's cached `main` ref was far behind true `origin/main` (an unrelated acmm-audit PR, #14034, had touched one of the same durable paths in between). Resolved locally: `.claude/improvement-loop/log.md` merged cleanly via its `merge=union` attribute; the two generated JSON snapshots (`sensor-report.json`, `ai-health-trends.json`) were re-derived by rerunning `node scripts/sensor-report.mjs` post-merge rather than hand-resolved. #14067 is `mergeable: true` now, still `blocked` on required checks.
+
+## 2026-12-27 — mbe-evening (progress-tracker)
+
+### Metrics (7d)
+
+| Metric                 | Value                                                                                                                                                                                                                                                     | Status                                           |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Created                | 63 (audit+ci-fix combined)                                                                                                                                                                                                                                | -                                                |
+| Closed                 | 65 (audit+ci-fix combined)                                                                                                                                                                                                                                | -                                                |
+| Closure Rate           | 103.2%                                                                                                                                                                                                                                                    | green (>80%)                                     |
+| Time-to-Close          | median 4.2h, mean 16.0h                                                                                                                                                                                                                                   | green (<24h)                                     |
+| Agent Success          | 1/(1+0) = 100% (1 open `has-pr`, 0 open `agent-failed`)                                                                                                                                                                                                   | green (>70%)                                     |
+| CI Pass                | 28/28 = 100.0% (last 50 `main` runs, 21 `skipped` + 1 not-yet-concluded excluded, 0 failures)                                                                                                                                                             | green (>95%)                                     |
+| Queue (ready)          | 0                                                                                                                                                                                                                                                         | green (<5)                                       |
+| Stale ready (>7d)      | 0                                                                                                                                                                                                                                                         | green                                            |
+| Blocked (agent-failed) | 0                                                                                                                                                                                                                                                         | green                                            |
+| Skipped (agent-skip)   | 0                                                                                                                                                                                                                                                         | green                                            |
+| Daily/7d Spend         | $0 attributed via `agentCost` sensor (every recent `recordSpend` row in window is `status:"failed"`, 0 tokens) — queue-worker side is **unknown**, not $0: 28 sessions/7d, 1,391,799 tokens, `cost_usd` null on every recent row (`no-ledger-row`, #5885) | reported per the skill's rule, not rounded to $0 |
+| Cost/Issue             | unknown (same reason)                                                                                                                                                                                                                                     | -                                                |
+| Merged PRs (7d)        | 48 (first 50-row page of closed PRs sorted by `updated`, all `merged_at != null`)                                                                                                                                                                         | -                                                |
+| Reverts (7d)           | 2                                                                                                                                                                                                                                                         | well under >3/week                               |
+
+### Patterns
+
+- Queue (`ready`) fully drained to 0, down from 8 on 2026-12-26 and 39 on 2026-12-24 — `mbe-feature-drain` (#12865) is keeping up with intake; one issue (#14023) is actively `in-progress` and one (#14050) is `has-pr`, both healthy in-flight states, not stuck.
+- `agent-failed` and `agent-skip` both empty again; no recurring failure type to report.
+- CI reads 100% on the last 50 `main` runs, same green reading as 2026-12-26 (31/31); the sampled window is narrow (these 50 runs span only ~19 minutes due to high CI volume on this repo, consistent with the burst behavior noted in `gotchas-ci-merge.md`), so this is a spot-check, not a true 7d rate.
+- Closure rate over 100% with sub-5h median time-to-close continues the trend from 2026-12-26 — backlog still shrinking faster than it grows.
+- The `queue-telemetry.jsonl` `cost_usd`/`model_tier` gap (`no-ledger-row`) is the same already-tracked gap as prior entries (#5885) — not re-filed.
+
+### Recommendations
+
+- None — all tracked metrics are green; no new systemic issue to raise this run.
+
+### Skipped Issues
+
+none this run (0 `agent-skip`).
+
+## 2026-12-27
+
+**queueEfficiency:** unavailable (graphql_unavailable) — GraphQL is blocked in this cloud session and the REST fallback has no GITHUB_TOKEN/GH_TOKEN; per collect-queue-efficiency.mjs own classifyUnavailableReason this is a permanent, already-documented environmental constraint (prior entries 2026-11-29, 2026-12-17/18/23/25), not a code fix. metrics-collectors.yml GitHub Actions run of record-queue-efficiency.mjs writes the authoritative row via real GraphQL outside CCR, so .metrics-data/process-metrics.jsonl stays healthy regardless of this session local gap.
+**Issues filed:** 0
+**context:** median 139k tokens/worker, n=10 (prior 217k, -36%) · prompt 15 KB
+**Biggest context cost (from data):** the largest prompt file is `.claude/implement-queue.md` at 14,992 bytes (plugin skill dir unavailable in this cloud session — `idea-to-prod` loads locally only, #6332, so its `SKILL.md`/`references/*` sizes can't be measured here). The largest worker row is PR #14114 at 177,784 subagent tokens, `tier:sensitive`/`agent-authored`/`reviewed`, merged on first CI pass with a modest diff (334 additions, 1 file) — the token cost tracks reasoning depth on a sensitive reservation-recovery flow, not diff size; well inside the -36% improved median, not a cost outlier.
+**tooling:** nothing new that meets the bar (concrete + measurable + applicable to this queue's actual config). Checked: (1) [Claude Code changelog](https://code.claude.com/docs/en/changelog) — the Dec-16 subagent cap raise (20→64) and Dec-14 MCP-tasks-in-forks/subagents entries are the same ones already dismissed as moot on 2026-12-24/26 (`.claude/implement-queue.md` already caps `max_workers` well under the old limit; no identified use of forked MCP tasks in this queue's flow); Dec-1 v2.1.334 auto-compaction-at-400K and the worktree-start-branch fix are 1M-context-model and already-fixed items with no bearing on this sonnet-tier queue. (2) [SkillSearch feature request (#43816)](https://claudeissues.com/issue/43816-feature-request-skillsearch-lazy-load-skill-descriptions-like-tool-search-does-f) — closed, implementation status unconfirmed by search; same inconclusive read as 2026-12-26, still not concrete enough to act on. (3) [Context editing / tool-result clearing](https://platform.claude.com/docs/en/build-with-claude/context-editing) — a real Anthropic feature (clears older tool results, keeps the 3 most recent pairs), but it is a raw Messages-API beta (`context-management-2025-06-27` header) with no confirmed Agent-SDK/CLI-level setting; this queue runs through the CLI's own managed context handling, not direct Messages-API calls, so there is no lever here to turn on — not applicable without a confirmed SDK-level knob.
+**Step 3d (file-or-fix, max 1):** no action taken — no finding from 3b or 3c cleared the bar this run (context cost improved -36%, not regressed; no tooling finding named a concrete, applicable change).
+**Step 4 (regression triage):** not run — `sensorResult.regressions` is unavailable (sensor itself `graphql_unavailable`, not a flagged regression), so there is nothing for `isRealRegression` to triage. 0 issues filed under this step.
+**Step 5 (async eval):** fired detached per the skill (never awaited synchronously): `nohup node tools/cli/dist/index.js agent eval --adapter agy > <scratchpad>/queue-eval.log 2>&1 &`, disowned, pid 27122. First line already in the log: `eval-bugfix-party-size: verification skipped — task did not run (0 turns, $0 cost)` — same no-op outcome as the 2026-12-26 entry.

@@ -13,6 +13,11 @@
     "pwa/route-html.test.ts",
     "pwa/design-routes.ts",
     "pwa/design-routes.test.ts",
+    "pwa/shipped-data.ts",
+    "pwa/shipped-data.test.ts",
+    "pwa/shipped-chunk-budget.test.ts",
+    "src/data/shipped-features-model.ts",
+    "src/data/decode-html-entities.ts",
     "src/data/design-doc.ts",
     "src/utils/route-meta-data.ts"
   ]

@@ -418,6 +418,21 @@ describe("AiHealthPage", () => {
     });
   });
 
+  it("shows each regression's values next to its name (#14078)", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ...NEW_SCHEMA_REPORT,
+        regressions: [{ ...NEW_SCHEMA_REPORT.regressions[0], severity: "warning" }],
+      }),
+    });
+    renderPage();
+    expect(
+      await screen.findByText("Now 72, was 89, change −17, warning severity")
+    ).toBeInTheDocument();
+    expect(screen.getByText("CI health · Pass rate pct")).toBeInTheDocument();
+  });
+
   describe("Queue Efficiency panel", () => {
     it("renders composite score and sub-metrics when the sensor is available", async () => {
       mockFetch.mockResolvedValue({ ok: true, json: async () => MOCK_REPORT });
@@ -470,13 +485,14 @@ describe("AiHealthPage", () => {
       expect(screen.getByText(/no PR cost data matched this window/i)).toBeInTheDocument();
     });
 
-    it("agent cost row and Cost / Issue card agree when coverage is 0 (#12037)", async () => {
+    it("agent cost row and Cost / Issue card agree when coverage is 0 (#12037, #14123)", async () => {
       mockFetch.mockResolvedValue({
         ok: true,
         json: async () => ({
           ...MOCK_REPORT,
           sensors: {
             ...MOCK_REPORT.sensors,
+            agentCost: { available: true, spend_7d_usd: 0, queue: { cost_7d_usd: null } },
             queueEfficiency: {
               ...MOCK_REPORT.sensors.queueEfficiency,
               sub_metrics: {
@@ -493,10 +509,11 @@ describe("AiHealthPage", () => {
       const row = screen.getByText("Agent cost").closest(".sensorRow");
       expect(row).not.toBeNull();
       expect(row).toHaveTextContent(
-        "No PR cost rows matched this window (queue workers record tokens without dollar cost; local agent runs write spend separately)."
+        "No dollar cost recorded this window (queue workers record tokens without dollar cost; local agent runs write spend separately)."
       );
       expect(row).not.toHaveTextContent("#5627");
-      expect(row).not.toHaveTextContent("Available");
+      expect(row).toHaveTextContent("Available");
+      expect(row).not.toHaveTextContent("Unavailable");
     });
 
     it("surfaces a reason for Claude Code usage cost when unavailable without one (#13094)", async () => {
@@ -839,6 +856,32 @@ describe("AiHealthPage", () => {
       const panel = within(screen.getByTestId("review-burden-panel"));
       expect(panel.queryByText("0.0%")).not.toBeInTheDocument();
       expect(panel.getByTestId("review-burden-no-formal-stage")).toBeInTheDocument();
+    });
+
+    it("does not render a 0% rubber-stamp ratio when nothing was approved (#14085)", async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          ...structuralZero,
+          sensors: {
+            ...structuralZero.sensors,
+            reviewBurden: {
+              ...structuralZero.sensors.reviewBurden,
+              total_reviewers: 1,
+              total_reviews: 4,
+              review_coverage: "measured",
+              no_formal_review_stage: false,
+            },
+          },
+        }),
+      });
+      renderPage();
+      await waitFor(() => {
+        expect(screen.getByText("Review Burden")).toBeInTheDocument();
+      });
+      const panel = within(screen.getByTestId("review-burden-panel"));
+      expect(panel.getByText("4")).toBeInTheDocument();
+      expect(panel.queryByText("0.0%")).not.toBeInTheDocument();
     });
 
     it("states the structural zero instead of implying reviewers are keeping up", async () => {

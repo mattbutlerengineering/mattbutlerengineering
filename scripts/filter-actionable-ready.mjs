@@ -20,6 +20,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { READY_ISSUES_GH_ARGS, readyIssuesFromRestPages } from "./check-ready-label-exclusive.mjs";
+import { splitByAuthorTrust } from "./issue-author-trust.mjs";
 
 const NON_ACTIONABLE_LABELS = ["tracking", "deferred"];
 
@@ -112,13 +113,36 @@ function listReadyIssues() {
   return readyIssuesFromRestPages(JSON.parse(raw));
 }
 
-function runCheck() {
-  const { actionable, skipped } = filterActionableReady(listReadyIssues());
+/**
+ * {@link filterActionableReady} behind the author gate (#14076).
+ *
+ * @param {object[]} issues REST issues
+ * @param {(number: number) => object[]} [listEvents]
+ */
+export function claimableReady(issues, listEvents) {
+  const { cleared, held } = splitByAuthorTrust(issues, listEvents);
+  const { actionable, skipped } = filterActionableReady(cleared);
+  return {
+    actionable,
+    skipped: [...skipped, ...held.map((h) => ({ ...h, untrusted: true }))],
+  };
+}
+
+/** An outsider's title is not printed: this report is read by the draining agent. */
+export function formatReport({ actionable, skipped }) {
   const lines = [
     `actionable: ${actionable.map((issue) => `#${issue.number}`).join(", ") || "none"}`,
-    ...skipped.map(({ issue, reason }) => `skip #${issue.number} (${reason}): ${issue.title}`),
+    ...skipped.map(({ issue, reason, untrusted }) =>
+      untrusted
+        ? `skip #${issue.number} (${reason})`
+        : `skip #${issue.number} (${reason}): ${issue.title}`
+    ),
   ];
-  process.stdout.write(`${lines.join("\n")}\n`);
+  return `${lines.join("\n")}\n`;
+}
+
+function runCheck() {
+  process.stdout.write(formatReport(claimableReady(listReadyIssues())));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

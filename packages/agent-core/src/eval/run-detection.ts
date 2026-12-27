@@ -1,5 +1,10 @@
 import type { EvalReport, TaskScore } from "./types.js";
 
+/** Thrown by a task runner when a task could not work, whatever the agent did (#14137). */
+export class EvalInfrastructureError extends Error {
+  override readonly name = "EvalInfrastructureError";
+}
+
 /**
  * A task that reports 0 turns and $0 cost never produced an accounted run —
  * most commonly because the adapter had no credentials (e.g. missing
@@ -10,9 +15,14 @@ import type { EvalReport, TaskScore } from "./types.js";
  * A session that ran and then failed a post-dispatch step (e.g. `{ turns: 15,
  * costUsd: 0.6 }` beside `sessionErrors: ["git commit … failed"]`) is a
  * scored task, never a non-run: its usage survives, so this stays false.
+ *
+ * A score marked `infrastructureFailure` did not run either, whatever its usage
+ * (#14137).
  */
-export function taskDidNotRun(score: Pick<TaskScore, "turns" | "costUsd">): boolean {
-  return score.turns === 0 && score.costUsd === 0;
+export function taskDidNotRun(
+  score: Pick<TaskScore, "turns" | "costUsd" | "infrastructureFailure">
+): boolean {
+  return score.infrastructureFailure !== undefined || (score.turns === 0 && score.costUsd === 0);
 }
 
 /**

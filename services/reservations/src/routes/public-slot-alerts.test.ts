@@ -7,6 +7,7 @@ import {
 } from "@mbe/types";
 import { buildApp } from "../app.js";
 import type { DomainServices } from "../services/domain-services.js";
+import { NotificationDispatcher } from "../notifications/notification-dispatcher.js";
 import { generateSlotAlertManageToken } from "../services/waitlist-status-token.js";
 
 const slotAlertService = {
@@ -66,6 +67,18 @@ const mockHold = {
   expiresAt: "2026-07-10T12:15:00.000Z",
   createdAt: "2026-07-10T12:00:00.000Z",
 };
+
+async function appWith(smsEnabled: boolean): Promise<FastifyInstance> {
+  const email = { emailEnabled: true } as never;
+  const sms = smsEnabled ? ({} as never) : null;
+  const built = await buildApp({
+    logger: false,
+    services: { slotAlertService },
+    notificationPort: new NotificationDispatcher({ emailAdapter: email, smsAdapter: sms }),
+  });
+  await built.ready();
+  return built;
+}
 
 describe("Public slot-alert routes (#12877)", () => {
   let app: FastifyInstance;
@@ -430,5 +443,64 @@ describe("Public slot-alert routes (#12877)", () => {
 
       expect(res.statusCode).toBe(404);
     });
+  });
+});
+
+// #14089: production cannot text, so a phone-only alert would take a hold and never reach the guest.
+describe("Public slot-alert contact rule by SMS availability (#14089)", () => {
+  const CONSENT_AT = "2026-07-10T12:00:00.000Z";
+  const phoneOnly = {
+    date: "2026-07-18",
+    windowStartMin: 1080,
+    windowEndMin: 1200,
+    partySize: 4,
+    guestName: "Alex Rivera",
+    guestPhone: "+15551234567",
+    notificationConsentAt: CONSENT_AT,
+  };
+
+  let smsOffApp: FastifyInstance;
+  let smsOnApp: FastifyInstance;
+
+  beforeAll(async () => {
+    process.env.AUTH_BYPASS_IN_TESTS = "true";
+    smsOffApp = await appWith(false);
+    smsOnApp = await appWith(true);
+  });
+
+  afterAll(async () => {
+    await smsOffApp.close();
+    await smsOnApp.close();
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(resolveVenueId).mockResolvedValue("venue-1");
+  });
+
+  it("rejects a phone-only alert with 400 when SMS is off", async () => {
+    const res = await smsOffApp.inject({
+      method: "POST",
+      url: "/public/v1/venues/the-oak-table/slot-alerts",
+      payload: phoneOnly,
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().detail).toMatch(/email/i);
+    expect(slotAlertService.createAlert).not.toHaveBeenCalled();
+  });
+
+  it("still accepts a phone-only alert when SMS is on", async () => {
+    vi.mocked(slotAlertService.createAlert).mockResolvedValueOnce({
+      ok: true,
+      alert: mockAlert,
+      deduplicated: false,
+      manageToken: "tok",
+    });
+    const res = await smsOnApp.inject({
+      method: "POST",
+      url: "/public/v1/venues/the-oak-table/slot-alerts",
+      payload: phoneOnly,
+    });
+    expect(res.statusCode).toBe(201);
   });
 });

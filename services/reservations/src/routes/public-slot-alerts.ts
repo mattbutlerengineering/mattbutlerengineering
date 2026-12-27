@@ -98,6 +98,18 @@ export const publicSlotAlertRoutes: FastifyPluginAsync = async (fastify) => {
           return reply.code(400).send(createProblemDetails(400, "Bad Request", message));
         }
 
+        if (!fastify.notificationPort.smsEnabled && !parsed.data.guestEmail?.trim()) {
+          return reply
+            .code(400)
+            .send(
+              createProblemDetails(
+                400,
+                "Bad Request",
+                "An email address is required: we cannot text you yet."
+              )
+            );
+        }
+
         const dateResult = validateDateString(parsed.data.date);
         if (!dateResult.valid) {
           return reply.code(400).send(createProblemDetails(400, "Bad Request", dateResult.error));

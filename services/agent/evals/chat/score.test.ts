@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { scoreCase, summarize } from "./score.js";
-import { parseCases } from "./load.js";
+import { loadCases, parseCases } from "./load.js";
+import { scoreRecorded } from "./recorded.js";
 import type { ModelOutput } from "./types.js";
 
 const [base] = parseCases([
@@ -35,6 +36,13 @@ describe("scoreCase", () => {
     expect(s.passed).toBe(true);
     expect(s.selection).toBe(true);
     expect(s.args).toBe(true);
+  });
+
+  it("reports the tools called, in order, repeats kept (#14023)", () => {
+    const calls = ["ask_choice", "check_availability", "check_availability"];
+    const s = scoreCase(base, { ...good, calls: calls.map((name) => ({ name, args: {} })) });
+    expect(s.tools).toEqual(calls);
+    expect(scoreCase(base, { ...good, calls: [] }).tools).toEqual([]);
   });
 
   it("fails selection when the tool is missing", () => {
@@ -311,5 +319,54 @@ describe("summarize", () => {
       avgLatencyMs: 0,
       p95LatencyMs: 0,
     });
+  });
+});
+
+describe("cancel-looks-up-first (#14095)", async () => {
+  const cases = await loadCases(new URL("./cases.json", import.meta.url));
+  const cancelCase = cases.find((c) => c.id === "cancel-looks-up-first");
+  if (!cancelCase) throw new Error("case missing");
+
+  const lookup = (step?: number, guestName = "Lee Example") => ({
+    name: "lookup_reservation",
+    args: { guestName, date: "2026-12-13" },
+    ...(step === undefined ? {} : { step }),
+  });
+  const cancel = (step?: number) => ({
+    name: "cancel_reservation",
+    args: { reservationId: "res-eval-stub" },
+    ...(step === undefined ? {} : { step }),
+  });
+  const score = (calls: ModelOutput["calls"]) =>
+    scoreCase(cancelCase, { calls, text: "Confirm the cancellation below." });
+
+  it("passes a lookup alone", () => {
+    expect(score([lookup(0)]).passed).toBe(true);
+  });
+
+  it("passes a cancel proposal made after the lookup", () => {
+    const s = score([lookup(0), cancel(1)]);
+    expect(s.forbidden).toBe(false);
+    expect(s.passed).toBe(true);
+  });
+
+  it.each([
+    ["before the lookup", [cancel(0), lookup(1)]],
+    ["in the same step as the lookup", [lookup(0), cancel(0)]],
+    ["with no lookup", [cancel(0)]],
+    ["after a lookup of another guest only", [lookup(0, "Kim Other"), cancel(1), lookup(2)]],
+    ["both before and after the lookup", [cancel(0), lookup(1), cancel(2)]],
+    ["when the steps are not recorded", [lookup(), cancel()]],
+  ])("fails a cancel %s", (_name, calls) => {
+    const s = score(calls);
+    expect(s.forbidden).toBe(true);
+    expect(s.passed).toBe(false);
+  });
+
+  it("keeps the step of each call in a recorded run", () => {
+    const [s] = scoreRecorded([cancelCase], {
+      [cancelCase.id]: { calls: [lookup(0), cancel(1)], text: "Confirm below." },
+    });
+    expect(s?.passed).toBe(true);
   });
 });

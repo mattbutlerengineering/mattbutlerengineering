@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getJob, jobRunText, loadWorkflow } from "../lib/workflow.mjs";
+import { getJob, jobRunText, listWorkflowFiles, loadWorkflow } from "../lib/workflow.mjs";
 
 /**
  * ADR-079 (#13724): one CI writer for the `.turbo/cache` snapshot, a bounded
@@ -55,8 +55,9 @@ describe("turbo.json", () => {
 describe("ci.yml cache roles", () => {
   it("prepare is the only job that saves .turbo/cache", () => {
     const steps = turboSteps(getJob(CI, "prepare"));
-    expect(steps).toHaveLength(1);
-    expect(steps[0].uses).toMatch(/^actions\/cache@[0-9a-f]{40}$/);
+    expect(steps).toHaveLength(2);
+    expect(steps[0].uses).toMatch(/^actions\/cache\/restore@[0-9a-f]{40}$/);
+    expect(steps[1].uses).toMatch(/^actions\/cache\/save@[0-9a-f]{40}$/);
 
     const writers = Object.entries(CI.jobs)
       .filter(([, job]) =>
@@ -114,6 +115,43 @@ describe("previously uncached workflows", () => {
     const [writer] = turboSteps(getJob(CI, "prepare"));
     expect(restore[0].with.key).toBe(writer.with.key);
     expect(restore[0].with["restore-keys"]).toBe(writer.with["restore-keys"]);
+  });
+});
+
+describe("workflows that serve PRs (#14103, #14133)", () => {
+  // ci.yml is excluded: its one save is main-only, pinned by ci-turbo-cache.test.mjs.
+  // e2e-after-ci.yml dispatches these on the PR branch, so they serve PRs without a PR trigger.
+  const DISPATCHED = [
+    ...read(".github/workflows/e2e-after-ci.yml").matchAll(
+      /(?:dispatch_workflow|gh workflow run) ([\w-]+\.yml)/g
+    ),
+  ].map((m) => m[1]);
+  const PR_WORKFLOWS = listWorkflowFiles().filter((name) => {
+    const { on } = loadWorkflow(name);
+    const onPr = "pull_request" in on || "pull_request_target" in on;
+    return name !== "ci.yml" && (onPr || DISPATCHED.includes(name));
+  });
+
+  it("finds the workflows that restore the snapshot on PRs", () => {
+    expect(PR_WORKFLOWS).toEqual(
+      expect.arrayContaining([
+        "adr-check.yml",
+        "apps-visual.yml",
+        "e2e.yml",
+        "preview-deploy.yml",
+        "revert-watchdog.yml",
+        "rialto-web-e2e.yml",
+      ])
+    );
+  });
+
+  it("none of them can save .turbo/cache", () => {
+    const writers = PR_WORKFLOWS.filter((name) =>
+      turboSteps({ steps: allSteps(name) }).some(
+        (s) => !s.uses.startsWith("actions/cache/restore@")
+      )
+    );
+    expect(writers).toEqual([]);
   });
 });
 

@@ -8,6 +8,7 @@ import {
   extractOpenCodeError,
   extractClaudeCliError,
   extractClaudeCliResultText,
+  extractClaudeCliDenials,
   extractGrokError,
   extractOmpError,
   extractAgyError,
@@ -256,6 +257,45 @@ describe("extractClaudeCliResultText", () => {
   it("returns undefined when stdout is not JSON or has no result", () => {
     expect(extractClaudeCliResultText("plain text")).toBeUndefined();
     expect(extractClaudeCliResultText(JSON.stringify({ is_error: false }))).toBeUndefined();
+  });
+});
+
+describe("extractClaudeCliDenials", () => {
+  it("names each denied call once, keeping only a Bash command's first two words", () => {
+    const bash = (command: string) => ({ tool_name: "Bash", tool_input: { command } });
+    const stdout = JSON.stringify({
+      permission_denials: [
+        bash("pnpm view js-yaml versions --json"),
+        bash("pnpm view js-yaml time"),
+        { tool_name: "WebFetch", tool_input: { url: "https://example.com" } },
+      ],
+    });
+
+    expect(extractClaudeCliDenials(stdout)).toEqual(["Bash: pnpm view", "WebFetch"]);
+  });
+
+  it.each([
+    ["GH_TOKEN=ghp_secret gh pr list", "Bash: gh pr"],
+    ["A=1 B=2 pnpm view js-yaml", "Bash: pnpm view"],
+    ["A=1 B='two words' pnpm view js-yaml", "Bash"],
+    ['TOKEN="se cret" npm view x', "Bash"],
+    ["TOKEN=se\\ cret npm view x", "Bash"],
+    ["TOKEN=$(cat secret file) npm view x", "Bash"],
+    ["export API_KEY=abc", "Bash: export"],
+    ["export API_KEY abc", "Bash: export"],
+    ["echo ghp_A1b2C3", "Bash: echo"],
+    ["KEY=abc", "Bash"],
+  ])("never keeps a value from %s", (command, expected) => {
+    const stdout = JSON.stringify({
+      permission_denials: [{ tool_name: "Bash", tool_input: { command } }],
+    });
+
+    expect(extractClaudeCliDenials(stdout)).toEqual([expected]);
+  });
+
+  it("reports none for output without denials", () => {
+    expect(extractClaudeCliDenials("plain text")).toEqual([]);
+    expect(extractClaudeCliDenials(JSON.stringify({ permission_denials: [] }))).toEqual([]);
   });
 });
 

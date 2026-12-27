@@ -347,7 +347,7 @@ function reducer(
             ...state.errors,
             basicInfo: {
               ...state.errors.basicInfo,
-              slug: "A venue with this slug already exists",
+              slug: validateBasicInfo(state.data.basicInfo, "taken").slug,
             },
           },
         };

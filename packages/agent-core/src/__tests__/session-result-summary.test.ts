@@ -33,6 +33,7 @@ describe("SessionResultSummary", () => {
       path: "/repo/.agent-worktrees/agent-test-abc123",
       branchName: "agent/test-abc123",
       mode: "full",
+      baseSha: "base-sha",
     });
     vi.mocked(runPostCommitGateway).mockResolvedValue({
       outcome: "create-pr",

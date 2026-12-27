@@ -13,8 +13,7 @@ import { Link } from "react-router";
 import { FactoryCanvas } from "./FactoryCanvas.js";
 import { FactoryStill } from "./FactoryStill.js";
 import { PIPELINE_STAGES } from "./pipeline-stages.js";
-import { SHIPPED_FEATURES } from "../../data/shipped-features.js";
-import shippedSnapshot from "../../data/shipped-features.json";
+import { SHIPPED_FEATURES, SHIPPED_GENERATED_AT } from "../../data/shipped-features.js";
 import { formatDate, formatWallClock } from "../../utils/formatters.js";
 import homeStyles from "../../pages/HomePage.module.css";
 import styles from "./FactorySection.module.css";
@@ -107,9 +106,7 @@ export function FactorySection() {
               </Heading>
               <Text variant="detail" color="tertiary" as="p">
                 Newest story from{" "}
-                <time dateTime={shippedSnapshot.generatedAt}>
-                  {formatDate(shippedSnapshot.generatedAt)}
-                </time>
+                <time dateTime={SHIPPED_GENERATED_AT}>{formatDate(SHIPPED_GENERATED_AT)}</time>
               </Text>
               <ul className={styles.shippedList}>
                 {SHIPPED_FEATURES.slice(0, 3).map((feature) => (

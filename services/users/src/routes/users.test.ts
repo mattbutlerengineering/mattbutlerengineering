@@ -252,6 +252,23 @@ describe("User Routes", () => {
       expect(userService.create).not.toHaveBeenCalled();
     });
 
+    it("returns 400 for a duplicate email instead of the generic 409", async () => {
+      vi.mocked(userService.create).mockRejectedValueOnce(new Error("Unique constraint failed"));
+
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/v1/users",
+        headers: { authorization: "Bearer valid-token" },
+        payload: {
+          email: "test@example.com",
+        },
+      });
+
+      expect(response.statusCode).toBe(400);
+      const body = JSON.parse(response.body);
+      expect(body.detail).toContain("already exists");
+    });
+
     it("returns 401 without auth token even when body is empty", async () => {
       const response = await app.inject({
         method: "POST",

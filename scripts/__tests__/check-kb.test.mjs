@@ -129,6 +129,31 @@ describe("lintKb", () => {
     }
   });
 
+  it("rejects a verified commit that exists outside HEAD history", () => {
+    const dir = makeTempDir();
+    try {
+      const summary = "Fact verified on an unmerged branch.";
+      const block = syncedBlock([{ path: "docs/kb/branch-only.md", summary }]);
+      writeFiles(dir, {
+        "src/foo.ts": "export const foo = 1;\n",
+        "docs/kb/branch-only.md": pageContent({
+          summary,
+          sources: "src/foo.ts",
+          verified: SHA,
+        }),
+        "CLAUDE.md": `# Claude\n\n${block}\n`,
+      });
+
+      const { problems } = lintKb(dir, { git: stubGit({ ancestor: false }) });
+
+      expect(problems).toContain(
+        "kb: docs/kb/branch-only.md verified 0123456 is not in HEAD's history — re-verify against a commit on it"
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("reports missing frontmatter, missing required fields, and YAML block scalars", () => {
     const dir = makeTempDir();
     try {

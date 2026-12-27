@@ -42,18 +42,17 @@ pulumi stack output
 
 ## What Gets Created
 
-| Resource           | Description                         |
-| ------------------ | ----------------------------------- |
-| `DatabaseCluster`  | Managed PostgreSQL 16 (1 vCPU, 1GB) |
-| `DatabaseUser`     | Application database user           |
-| `DatabaseDb`       | Application database                |
-| `App`              | DigitalOcean App Platform app       |
-| └─ `users-api`     | Fastify API service                 |
-| └─ `marketing`     | Landing page static site            |
-| └─ `rialto-web`    | Rialto design system showcase       |
-| └─ `hospitality`   | Hospitality static site             |
-| `DnsRecord` (root) | CNAME pointing to DO App            |
-| `DnsRecord` (www)  | CNAME redirecting to apex           |
+| Resource           | Description                   |
+| ------------------ | ----------------------------- |
+| `App`              | DigitalOcean App Platform app |
+| └─ `users-api`     | Fastify API service           |
+| └─ `marketing`     | Landing page static site      |
+| └─ `rialto-web`    | Rialto design system showcase |
+| └─ `hospitality`   | Hospitality static site       |
+| `DnsRecord` (root) | CNAME pointing to DO App      |
+| `DnsRecord` (www)  | CNAME redirecting to apex     |
+
+Pulumi does not create the database. Production is Postgres 17.6 on Supabase, reached through the `databaseUrl` secret (#13993).
 
 ## Configuration
 

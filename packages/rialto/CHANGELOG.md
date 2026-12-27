@@ -1,5 +1,17 @@
 # @mattbutlerengineering/rialto
 
+## 4.2.1
+
+### Patch Changes
+
+- [#14084](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14084) [`4255826`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/42558265b27e55a7f7b095f48966dc9bbe5a4d23) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `Table` column titles now align with their values instead of centring over them.
+
+## 4.2.0
+
+### Minor Changes
+
+- [#14009](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14009) [`2a38519`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/2a38519783ce90d34758af5494e30163e7f7944d) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Rialto now accepts `framer-motion` 15 as a peer (`^12 || ^13 || ^14 || ^15`). On 15 the `motion` component is about 4 kB brotli larger, exiting `AnimatePresence` children are `inert`, and a mount `opacity: 0` renders as `0.001`, so do not test for an exact `"0"`.
+
 ## 4.1.3
 
 ### Patch Changes

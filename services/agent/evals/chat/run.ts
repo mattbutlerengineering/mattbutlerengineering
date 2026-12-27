@@ -13,40 +13,21 @@
  * replaced with a canned reply so the run measures the model's choices, not the API behind them.
  */
 import { readFile, writeFile } from "node:fs/promises";
-import { generateText, stepCountIs, type ToolSet } from "ai";
-import { catalog } from "@mbe/rialto-catalog/catalog";
 import { loadBaseline, loadCases } from "./load.js";
 import { scoreRecorded } from "./recorded.js";
 import { evaluateGate, parseThreshold } from "./gate.js";
 import { scoreCase, summarize } from "./score.js";
-import type { Baseline, CaseScore, ChatEvalCase, ToolCall } from "./types.js";
+import type { Baseline, CaseScore, ChatEvalCase } from "./types.js";
+import { callsOf, runCaseTurn } from "./live-case.js";
 import { GEN_MODEL_ID } from "../../src/routes/gen-stream.js";
 import { genLanguageModel, resolveGenProvider } from "../../src/routes/gen-provider.js";
 import { createPacer } from "../../src/routes/gen-onboarding-kill-test.js";
-import {
-  buildAgentSystemPrompt,
-  chatComponentReference,
-  type ChatPage,
-} from "../../src/routes/gen-agent-prompt.js";
-import { createAgentTools } from "../../src/routes/gen-agent-tools.js";
-import {
-  CODE_MODE_TOOL_NAME,
-  createCodeModeTool,
-  isCodeModeEnabled,
-} from "../../src/routes/gen-agent-code-mode.js";
-import {
-  activeToolNames,
-  createLoadToolsTool,
-  LOAD_TOOLS,
-} from "../../src/routes/gen-agent-tool-groups.js";
+import { isCodeModeEnabled } from "../../src/routes/gen-agent-code-mode.js";
 
-const MAX_STEPS = 4;
 /** Free Gemini tier is 15 RPM; 4.5 s between LLM steps keeps multi-step cases under the cap. */
 const GOOGLE_STEP_INTERVAL_MS = 4500;
 const RATE_LIMIT_WAIT_MS = 35_000;
 const RATE_LIMIT_RETRIES = 3;
-const CANNED_RESULT = JSON.stringify({ ok: true, note: "eval stub: no real data" });
-const silentLog = { info() {}, warn() {}, error() {}, debug() {} } as never;
 
 function argValue(flag: string): string | undefined {
   const index = process.argv.indexOf(flag);
@@ -93,31 +74,6 @@ function resolveCaseCodeMode(c: ChatEvalCase, override: CodeModeOverride): boole
   return c.context.codeMode ?? isCodeModeEnabled();
 }
 
-function stubbedTools(c: ChatEvalCase, codeModeEnabled: boolean): ToolSet {
-  const real = createAgentTools(silentLog, {} as Parameters<typeof createAgentTools>[1], {
-    venueId: c.context.venueId,
-    timeZone: c.context.timeZone,
-    floorPlanId: c.context.focus?.kind === "floorPlan" ? c.context.focus.id : undefined,
-    incognito: c.context.incognito,
-    autonomy: c.context.autonomy,
-  });
-  const codeMode = codeModeEnabled
-    ? createCodeModeTool({
-        api: {} as Parameters<typeof createCodeModeTool>[0]["api"],
-        venueId: c.context.venueId,
-        timeZone: c.context.timeZone,
-        log: silentLog,
-      })
-    : {};
-  const stubbed = Object.fromEntries(
-    Object.entries({ ...real, ...codeMode }).map(([name, def]) => [
-      name,
-      { ...def, execute: async () => CANNED_RESULT },
-    ])
-  ) as ToolSet;
-  return { ...stubbed, [LOAD_TOOLS]: createLoadToolsTool() };
-}
-
 async function runLive(
   cases: readonly ChatEvalCase[],
   modelId: string,
@@ -129,67 +85,27 @@ async function runLive(
   const scores: CaseScore[] = [];
   for (const c of cases) {
     const codeModeEnabled = resolveCaseCodeMode(c, codeModeOverride);
-    const page = c.context.page as ChatPage | undefined;
-    const system = buildAgentSystemPrompt({
-      venueId: c.context.venueId,
-      timeZone: c.context.timeZone,
-      page,
-      focus: c.context.focus,
-      focusDate: c.context.focusDate,
-      incognito: c.context.incognito,
-      autonomy: c.context.autonomy,
-      recentEntities: c.context.recentEntities,
-      now: new Date(c.context.now),
-      catalogPrompt: chatComponentReference(catalog.prompt()),
-    });
-    const tools = stubbedTools(c, codeModeEnabled);
-    const stepCap = c.maxSteps ?? MAX_STEPS;
     let latencyMs = 0;
     const result = await withRateLimitRetry(async () => {
       // Measure inside retry so 429 backoff waits are excluded, and subtract step pacer sleeps.
       let paceWaitMs = 0;
       const attemptStartedAt = Date.now();
-      const res = await generateText({
+      const res = await runCaseTurn(c, {
         model,
-        system,
-        ...(c.history && c.history.length > 0
-          ? { messages: [...c.history, { role: "user" as const, content: c.request }] }
-          : { prompt: c.request }),
-        tools,
-        stopWhen: stepCountIs(stepCap),
-        prepareStep: async ({ steps }) => {
-          if (pace) {
-            const paceStartedAt = Date.now();
-            await pace();
-            paceWaitMs += Math.max(0, Date.now() - paceStartedAt);
-          }
-          const active = activeToolNames(
-            {
-              page,
-              incognito: c.context.incognito,
-              autonomy: c.context.autonomy,
-              hasVenue: Boolean(c.context.venueId),
-              codeModeEnabled: codeModeEnabled && Boolean(tools[CODE_MODE_TOOL_NAME]),
-            },
-            steps
-          );
-          return active.length === 0
-            ? { toolChoice: "none" as const }
-            : { activeTools: active as never };
+        codeModeEnabled,
+        beforeStep: async () => {
+          if (!pace) return;
+          const paceStartedAt = Date.now();
+          await pace();
+          paceWaitMs += Math.max(0, Date.now() - paceStartedAt);
         },
       });
       latencyMs = Math.max(0, Date.now() - attemptStartedAt - paceWaitMs);
       return res;
     });
-    const calls: ToolCall[] = result.steps.flatMap((s) =>
-      s.toolCalls.map((t) => ({
-        name: t.toolName,
-        args: (t.input ?? {}) as Record<string, unknown>,
-      }))
-    );
     scores.push(
       scoreCase(c, {
-        calls,
+        calls: callsOf(result),
         text: result.text,
         steps: result.steps.length,
         tokens: result.totalUsage.totalTokens ?? 0,

@@ -1,0 +1,44 @@
+name: issue-author-gate
+
+# Keeps an outsider's issue out of the agent queue until the Owner adds
+# `maintainer-approved` (#14076). Label hygiene only: events made with
+# GITHUB_TOKEN never reach this workflow, so the claim-time check in
+# `mbe issue transition` and `filter-actionable-ready.mjs` is the backstop.
+# No concurrency group on purpose: a queued run that a later event replaced
+# could drop an approval revocation.
+
+on:
+  issues:
+    types: [opened, reopened, edited, labeled]
+
+permissions: {}
+
+jobs:
+  gate:
+    if: >-
+      !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) &&
+      github.event.issue.user.login != 'github-actions[bot]'
+    permissions:
+      contents: read
+      issues: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # The script reads the event file; no issue text is interpolated into a
+      # shell body.
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: ".nvmrc"
+
+      - name: Ensure the approval label exists
+        run: gh label create maintainer-approved --color "0e8a16" --description "Owner lets agents work an outside issue" || true
+
+      - name: Gate the issue
+        run: node scripts/issue-author-trust.mjs gate "$GITHUB_EVENT_PATH"

@@ -3,6 +3,7 @@ import { createFeedbackPoller } from "./pr-feedback-poller.js";
 import { buildReviewFixPrompt } from "./feedback-prompt-builder.js";
 import { runHardenedQuery } from "./run-hardened-query.js";
 import { commitAndPush, resolveRepoIdentity } from "./worktree-manager.js";
+import { assertWorktreeUntouched } from "./worktree-guard.js";
 import type {
   FeedbackLoopParams,
   FeedbackLoopResult,
@@ -115,6 +116,9 @@ export async function runFeedbackLoop(
 
     const fixPrompt = buildReviewFixPrompt(feedback.context);
 
+    // The session loads project settings and hooks from the worktree.
+    await assertWorktreeUntouched(config.repoPath);
+
     // runHardenedQuery provides stuck detection, circuit breaker, and heartbeat/
     // inactivity timeout — the fix-session is now as well-guarded as the primary run.
     await runHardenedQuery(
@@ -141,7 +145,8 @@ export async function runFeedbackLoop(
     await deps.worktreeManager.commitAndPush(
       config.repoPath,
       config.branchName,
-      `fix: address PR feedback (attempt ${attempt + 1})`
+      `fix: address PR feedback (attempt ${attempt + 1})`,
+      config.baseSha
     );
 
     emitEvent(onEvent, "session:message", {

@@ -10,6 +10,7 @@ const mockExistsSync = vi.fn();
 const mockReadFileSync = vi.fn();
 const mockRemoveWorktree = vi.fn();
 const mockGetSessionDiff = vi.fn();
+const mockAssertTaskPrecondition = vi.fn();
 // Every execFile call the verifier makes: (cmd, args, opts) → an Error to
 // reject with, or null to resolve. Reset to "always resolve" in beforeEach.
 const mockExecFile = vi.fn<(cmd: string, args: string[], opts: unknown) => Error | null>();
@@ -38,6 +39,7 @@ vi.mock("@mbe/agent-core", async (orig) => {
     runAgentSession: (...a: unknown[]) => mockRunAgentSession(...a),
     removeWorktree: (...a: unknown[]) => mockRemoveWorktree(...a),
     getSessionDiff: (...a: unknown[]) => mockGetSessionDiff(...a),
+    assertTaskPrecondition: (...a: unknown[]) => mockAssertTaskPrecondition(...a),
   };
 });
 
@@ -107,6 +109,7 @@ describe("agent eval command", () => {
     mockExecFile.mockImplementation(() => null);
     mockRemoveWorktree.mockResolvedValue(undefined);
     mockGetSessionDiff.mockResolvedValue("");
+    mockAssertTaskPrecondition.mockResolvedValue(undefined);
   });
 
   it("runs the suite and prints a report", async () => {
@@ -228,6 +231,55 @@ describe("agent eval command", () => {
 
       const out = logSpy.mock.calls.flat().join("\n");
       expect(out).toContain("Excluded (did not run): 1");
+    });
+  });
+
+  describe("infrastructure failures (#14137)", () => {
+    it("records a failed precondition without spending a session on the task", async () => {
+      const { EvalInfrastructureError } = await import("@mbe/agent-core");
+      mockLoadSuite.mockResolvedValue([task]);
+      mockAssertTaskPrecondition.mockRejectedValue(new EvalInfrastructureError("stale task: t1"));
+
+      await agentEvalCommand.parseAsync(["--adapter", "claude-cli"], { from: "user" });
+
+      expect(mockAssertTaskPrecondition).toHaveBeenCalledWith(task, expect.any(String), "main");
+      expect(mockRunAgentSession).not.toHaveBeenCalled();
+      expect(mockAppendFileSync).not.toHaveBeenCalled();
+      expect(process.exitCode).toBe(2);
+      const err = errSpy.mock.calls.flat().join("\n");
+      expect(err).toContain("t1: stale task: t1");
+      expect(err).not.toContain("0 turns");
+      expect(logSpy.mock.calls.flat().join("\n")).toContain("infrastructure failure: stale task");
+    });
+
+    it("lists infrastructure reasons apart from tasks that reported no usage", async () => {
+      mockLoadSuite.mockResolvedValue([task, { ...task, id: "t2" }]);
+      mockRunAgentSession.mockResolvedValue(
+        fakeSession({ numTurns: 0, costUsd: 0, errors: ["spawn claude ENOENT"] })
+      );
+      const { EvalInfrastructureError } = await import("@mbe/agent-core");
+      mockAssertTaskPrecondition.mockRejectedValueOnce(new EvalInfrastructureError("stale task"));
+
+      await agentEvalCommand.parseAsync(["--adapter", "claude-cli"], { from: "user" });
+
+      expect(process.exitCode).toBe(2);
+      const err = errSpy.mock.calls.flat().join("\n");
+      expect(err).toContain("Infrastructure failures — t1: stale task.");
+      expect(err).toContain("Reported 0 turns and $0.00 — t2: spawn claude ENOENT.");
+      expect(err).not.toContain("No task produced any usage");
+    });
+
+    it("names the denied call when a task changed nothing because of it", async () => {
+      mockLoadSuite.mockResolvedValue([{ ...task, requiredCommands: ["pnpm view"] }]);
+      mockRunAgentSession.mockResolvedValue(
+        fakeSession({ permissionDenials: ["Bash: pnpm view"] })
+      );
+      mockExecFile.mockImplementation(() => new Error("tests failed"));
+
+      await agentEvalCommand.parseAsync(["--adapter", "claude-cli"], { from: "user" });
+
+      expect(process.exitCode).toBe(2);
+      expect(errSpy.mock.calls.flat().join("\n")).toContain("denied: Bash: pnpm view");
     });
   });
 

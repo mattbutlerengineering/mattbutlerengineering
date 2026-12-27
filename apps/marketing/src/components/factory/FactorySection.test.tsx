@@ -11,6 +11,7 @@ vi.mock("../../data/shipped-features.js", () => ({
   get SHIPPED_FEATURES() {
     return shipped.features;
   },
+  SHIPPED_GENERATED_AT: "2026-10-16T00:00:00Z",
 }));
 
 const story = (n: number) => ({

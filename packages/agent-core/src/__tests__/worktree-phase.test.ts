@@ -83,6 +83,7 @@ describe("WorktreePhase", () => {
       path: "/repo/.agent-worktrees/agent-fix-bug-abc123",
       branchName: "agent/fix-bug-abc123",
       mode: "full",
+      baseSha: "base-sha",
     });
     vi.mocked(deps.promptBuilder.buildSystemPrompt).mockResolvedValue("system prompt");
     vi.mocked(loadMemory).mockResolvedValue({ records: [] });
@@ -103,6 +104,7 @@ describe("WorktreePhase", () => {
       path: "/repo/.agent-worktrees/agent-fix-bug-abc123",
       branchName: "agent/fix-bug-abc123",
       mode: "full",
+      baseSha: "base-sha",
     });
     expect(output?.systemPrompt).toBe("system prompt");
     expect(deps.worktreeManager.createWorktree).toHaveBeenCalledWith(

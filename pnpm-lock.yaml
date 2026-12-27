@@ -160,9 +160,7 @@ overrides:
   launch-editor@<2.14.2: ^2.14.2
 
 patchedDependencies:
-  '@stryker-mutator/vitest-runner@10.1.1':
-    hash: 4e3mc47k7aunnsroeisdzcpn6y
-    path: patches/@stryker-mutator__vitest-runner@10.1.1.patch
+  '@stryker-mutator/vitest-runner@10.1.1': 3f13cc3d93d1de3e697e383ca3e25ea9dac524b8f149a70f552b4249ab092959
 
 importers:
 
@@ -1692,7 +1690,7 @@ importers:
         version: 10.1.1(@types/node@26.6.11)
       '@stryker-mutator/vitest-runner':
         specifier: ^10.1.1
-        version: 10.1.1(patch_hash=4e3mc47k7aunnsroeisdzcpn6y)(@stryker-mutator/core@10.1.1(@types/node@26.6.11))(vitest@5.1.2)
+        version: 10.1.1(patch_hash=3f13cc3d93d1de3e697e383ca3e25ea9dac524b8f149a70f552b4249ab092959)(@stryker-mutator/core@10.1.1(@types/node@26.6.11))(vitest@5.1.2)
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(jsdom@31.0.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
@@ -13553,7 +13551,7 @@ snapshots:
 
   '@stryker-mutator/util@10.1.1': {}
 
-  '@stryker-mutator/vitest-runner@10.1.1(patch_hash=4e3mc47k7aunnsroeisdzcpn6y)(@stryker-mutator/core@10.1.1(@types/node@26.6.11))(vitest@5.1.2)':
+  '@stryker-mutator/vitest-runner@10.1.1(patch_hash=3f13cc3d93d1de3e697e383ca3e25ea9dac524b8f149a70f552b4249ab092959)(@stryker-mutator/core@10.1.1(@types/node@26.6.11))(vitest@5.1.2)':
     dependencies:
       '@stryker-mutator/api': 10.1.1
       '@stryker-mutator/core': 10.1.1(@types/node@26.6.11)

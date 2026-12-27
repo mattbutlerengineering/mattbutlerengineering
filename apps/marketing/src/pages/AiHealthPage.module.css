@@ -121,6 +121,11 @@
   color: var(--rialto-text-secondary);
 }
 
+/* Rialto's header band carries a plum tint that reads as pink on this page (#14079). */
+.sentryTable thead {
+  background: var(--rialto-surface-recessed);
+}
+
 /* Sensor status list */
 .sensorGrid {
   border: 1px solid var(--rialto-border);

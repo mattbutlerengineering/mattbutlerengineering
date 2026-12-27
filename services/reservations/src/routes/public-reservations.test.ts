@@ -214,6 +214,32 @@ describe("POST /public/v1/venues/:slug/reservations", () => {
     expect(confirmHold).not.toHaveBeenCalled();
   });
 
+  // The schema only caps guestPhone's length (unlike guestEmail's z.email() format check); a
+  // malformed one must still be refused server-side, not just by the booking widget's own
+  // client-side check — mirrors public-holds.ts's "refuses a confirm with a malformed phone
+  // number" (#14000), which this sibling public booking route never got.
+  it("refuses a booking with a malformed phone number", async () => {
+    vi.mocked(venueService.getById).mockResolvedValueOnce(mockVenue);
+    vi.mocked(confirmHold).mockClear();
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/public/v1/venues/the-oak-table/reservations",
+      headers: SESSION_HEADERS,
+      payload: {
+        holdId: "hold_1",
+        guestName: "Jane Doe",
+        guestEmail: "jane@example.com",
+        guestPhone: "123",
+      },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json().code).toBe("INVALID_GUEST_PHONE");
+    expect(response.json().detail).toBe("Enter a valid phone number.");
+    expect(confirmHold).not.toHaveBeenCalled();
+  });
+
   // #7892: the booking's origin host is captured from the request so later
   // guest emails can brand by it.
   it("resolves the allowlisted Origin header into confirmHold's originHost", async () => {

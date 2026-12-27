@@ -21,6 +21,7 @@ import { runCliAdapterSession } from "./run-cli-adapter-session.js";
 import type { CliAdapterContract } from "./cli-adapter-contract.js";
 import type { CliUsage } from "./cli-usage-parser.js";
 import { buildCliEnv, type EnvAllowlist } from "./cli-env.js";
+import { assertWorktreeUntouched, buildGitEnv } from "../worktree-guard.js";
 
 const execFileAsync = promisify(execFileCb);
 
@@ -91,6 +92,11 @@ export abstract class CliAdapterBase implements AgentAdapter, CliAdapterContract
     return undefined;
   }
 
+  /** Tool calls the CLI reports it denied. Base implementation reports none. */
+  protected parsePermissionDenials(_stdout: string): readonly string[] {
+    return [];
+  }
+
   // ── Public AgentAdapter implementation ──────────────────────────
 
   /**
@@ -137,6 +143,7 @@ export abstract class CliAdapterBase implements AgentAdapter, CliAdapterContract
     const durationMs = Date.now() - startTime;
     const usage = this.parseUsage(stdout);
     const resultText = this.parseResultText(stdout);
+    const permissionDenials = this.parsePermissionDenials(stdout);
 
     return {
       success: exitedSuccessfully,
@@ -145,6 +152,7 @@ export abstract class CliAdapterBase implements AgentAdapter, CliAdapterContract
       rateLimited,
       ...usage,
       ...(resultText ? { resultText } : {}),
+      ...(permissionDenials.length > 0 ? { permissionDenials } : {}),
       ...(exitedSuccessfully
         ? {}
         : {
@@ -224,8 +232,10 @@ export abstract class CliAdapterBase implements AgentAdapter, CliAdapterContract
    * Check if the worktree has uncommitted changes via `git status --porcelain`.
    */
   private async checkForChanges(worktreePath: string): Promise<boolean> {
+    await assertWorktreeUntouched(worktreePath);
     try {
       const { stdout } = await execFileAsync("git", ["-C", worktreePath, "status", "--porcelain"], {
+        env: buildGitEnv(),
         timeout: GIT_TIMEOUT_MS,
       });
       return stdout.trim().length > 0;

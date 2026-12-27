@@ -6,6 +6,17 @@ import { join, resolve } from "node:path";
 import { randomBytes } from "node:crypto";
 import type { WorktreeInfo, WorktreeMode } from "./types.js";
 import { runGit, DEFAULT_GIT_TIMEOUT_MS } from "./run-git.js";
+import { assertNoProtectedChanges } from "./protected-files.js";
+import {
+  PUSH_AUTH_NAMES,
+  assertWorktreeUntouched,
+  buildStepEnv,
+  forgetWorktree,
+  ghStepOptions,
+  holdsRefusedWorktree,
+  trackWorktree,
+  worktreeRefusal,
+} from "./worktree-guard.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -137,8 +148,12 @@ export async function createWorktree(
     mode === "lightweight"
       ? await createLightweightWorktree(repoPath, baseBranch, branchName)
       : await createFullWorktree(repoPath, baseBranch, branchName);
+  await trackWorktree(worktreePath);
 
-  return { path: worktreePath, branchName, mode };
+  // Recorded before the agent runs: the protected-file check diffs against it.
+  const baseSha = await git(["rev-parse", "HEAD"], worktreePath);
+
+  return { path: worktreePath, branchName, mode, baseSha };
 }
 
 export async function removeWorktree(
@@ -155,6 +170,11 @@ export async function removeWorktree(
     throw new Error(`Refusing to remove "${worktreePath}": that is the repo's main working tree`);
   }
 
+  if (worktreeRefusal(worktreePath)) {
+    return;
+  }
+
+  forgetWorktree(worktreePath);
   if (!existsSync(worktreePath)) {
     return;
   }
@@ -179,7 +199,7 @@ export async function cleanupWorktrees(repoPath: string): Promise<void> {
   validatePath(repoPath, "repoPath");
 
   const worktreesDir = join(repoPath, WORKTREE_DIR);
-  if (!existsSync(worktreesDir)) {
+  if (!existsSync(worktreesDir) || holdsRefusedWorktree(worktreesDir)) {
     return;
   }
   await rm(worktreesDir, { recursive: true, force: true });
@@ -216,11 +236,24 @@ export async function commitChanges(
   return sha;
 }
 
-export async function pushBranch(worktreePath: string, branchName: string): Promise<void> {
+/**
+ * The only push in agent-core, so every publish path passes the protected-file
+ * check here, whichever adapter made the change.
+ */
+export async function pushBranch(
+  worktreePath: string,
+  branchName: string,
+  baseSha: string
+): Promise<void> {
   validatePath(worktreePath, "worktreePath");
   validateGitRef(branchName, "branchName");
 
-  await git(["push", "-u", "origin", "--", branchName], worktreePath);
+  await assertNoProtectedChanges(worktreePath, branchName, baseSha);
+  await runGit(["push", "-u", "origin", "--", branchName], {
+    cwd: worktreePath,
+    timeoutMs: GIT_TIMEOUT_MS,
+    credentials: PUSH_AUTH_NAMES,
+  });
 }
 
 /** Whether HEAD holds commits that `origin/<branchName>` does not. */
@@ -244,7 +277,8 @@ async function isAheadOfRemote(worktreePath: string, branchName: string): Promis
 export async function commitAndPush(
   worktreePath: string,
   branchName: string,
-  message: string
+  message: string,
+  baseSha: string
 ): Promise<void> {
   validatePath(worktreePath, "worktreePath");
   validateGitRef(branchName, "branchName");
@@ -259,7 +293,7 @@ export async function commitAndPush(
   if (!(await isAheadOfRemote(worktreePath, branchName))) {
     return;
   }
-  await pushBranch(worktreePath, branchName);
+  await pushBranch(worktreePath, branchName, baseSha);
 }
 
 export async function hasChanges(worktreePath: string): Promise<boolean> {
@@ -286,7 +320,7 @@ export async function resolveRepoIdentity(worktreePath: string): Promise<RepoIde
   validatePath(worktreePath, "worktreePath");
 
   const { stdout } = await execFileAsync("gh", ["repo", "view", "--json", "owner,name"], {
-    cwd: worktreePath,
+    ...(await ghStepOptions(worktreePath)),
     timeout: GH_TIMEOUT_MS,
   });
   const parsed = JSON.parse(stdout) as { owner: { login: string }; name: string };
@@ -310,18 +344,21 @@ export interface VerificationResult {
  * If out of sync, runs `pnpm install` and amends the commit to include the lockfile.
  */
 export async function syncLockfileIfNeeded(worktreePath: string): Promise<void> {
+  await assertWorktreeUntouched(worktreePath);
   if (existsSync(join(worktreePath, INSTALL_SENTINEL_FILENAME))) {
     return;
   }
   try {
     await execFileAsync("pnpm", ["install", "--frozen-lockfile"], {
       cwd: worktreePath,
+      env: buildStepEnv(),
       timeout: 60_000,
     });
   } catch {
     // Lockfile out of sync — regenerate and amend the commit
     await execFileAsync("pnpm", ["install"], {
       cwd: worktreePath,
+      env: buildStepEnv(),
       timeout: 60_000,
     });
     await git(["add", "pnpm-lock.yaml"], worktreePath);
@@ -348,7 +385,7 @@ export async function runVerification(worktreePath: string): Promise<Verificatio
     const { stdout, stderr } = await execFileAsync(
       "pnpm",
       ["turbo", "lint", "--filter=...[HEAD~1]"],
-      { cwd: worktreePath, timeout: 120_000 }
+      { cwd: worktreePath, env: buildStepEnv(), timeout: 120_000 }
     );
     lintOk = true;
     lintOutput = (stdout + stderr).slice(-500);
@@ -361,7 +398,7 @@ export async function runVerification(worktreePath: string): Promise<Verificatio
     const { stdout, stderr } = await execFileAsync(
       "pnpm",
       ["turbo", "typecheck", "--filter=...[HEAD~1]"],
-      { cwd: worktreePath, timeout: 120_000 }
+      { cwd: worktreePath, env: buildStepEnv(), timeout: 120_000 }
     );
     typecheckOk = true;
     typecheckOutput = (stdout + stderr).slice(-500);
@@ -374,7 +411,7 @@ export async function runVerification(worktreePath: string): Promise<Verificatio
     const { stdout, stderr } = await execFileAsync(
       "pnpm",
       ["turbo", "test", "--filter=...[HEAD~1]"],
-      { cwd: worktreePath, timeout: 180_000 }
+      { cwd: worktreePath, env: buildStepEnv(), timeout: 180_000 }
     );
     testsOk = true;
     testOutput = (stdout + stderr).slice(-500);

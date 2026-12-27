@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readWorkspaceConfig } from "./helpers/workspace-config.mjs";
+
+const workspace = readWorkspaceConfig();
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -11,12 +14,11 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
  * stays scoped to `<=4.2.0` so a later major is not pulled in.
  */
 describe("http-cache-semantics override (#5995)", () => {
-  const pkg = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8"));
   const lockfile = readFileSync(resolve(ROOT, "pnpm-lock.yaml"), "utf8");
 
   it("pins <=4.2.0 to ^4.3.0", () => {
-    expect(pkg.pnpm.overrides["http-cache-semantics@<=4.2.0"]).toBe("^4.3.0");
-    expect(String(pkg.pnpm.overrides["http-cache-semantics@<=4.2.0"])).not.toMatch(/^>=/);
+    expect(workspace.overrides["http-cache-semantics@<=4.2.0"]).toBe("^4.3.0");
+    expect(String(workspace.overrides["http-cache-semantics@<=4.2.0"])).not.toMatch(/^>=/);
   });
 
   it("does not resolve a vulnerable http-cache-semantics (<=4.2.0)", () => {

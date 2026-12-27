@@ -403,7 +403,7 @@ function availabilityResult(
   };
 }
 
-const CONFIRMATION_PENDING = {
+export const CONFIRMATION_PENDING = {
   pendingConfirmation: true,
   message:
     "This action requires the user's confirmation before it runs. Tell the user what you prepared and ask them to confirm or cancel.",
@@ -545,9 +545,9 @@ export function createAgentTools(
     // venueId never comes from the model: it is the app's selected venue.
     check_availability: tool({
       description:
-        "List the time slots open to ONLINE guests on a date. This is the online booking widget's view only: a service that takes phone bookings only shows no slots here. Before telling staff a time can or cannot be booked, confirm it with check_booking_time, the same check create_reservation is judged by. To say why the list is short or empty, call explain_availability.",
+        "List the time slots open to ONLINE guests on a date. This is the online booking widget's view only: a service that takes phone bookings only shows no slots here. Never invent slots that this tool did not return. Before telling staff a time can or cannot be booked, confirm it with check_booking_time, the same check create_reservation is judged by. To say why the list is short or empty, call explain_availability.",
       inputSchema: z.object({
-        date: z.string().describe("Date in YYYY-MM-DD format"),
+        date: z.string().describe("One single date in YYYY-MM-DD format (never a list)"),
         partySize: z.number().describe("Number of guests"),
       }),
       execute: async ({ date, partySize }) => {
@@ -573,7 +573,7 @@ export function createAgentTools(
 
     check_booking_time: tool({
       description:
-        "Check whether staff can book a specific start time, judged on the phone channel exactly as create_reservation will judge it (closures, service hours, party-size and pacing limits, table conflicts).",
+        "Check whether staff can book a specific start time or if tables are free then, judged on the phone channel exactly as create_reservation will judge it (closures, service hours, party-size and pacing limits, table conflicts). Use this for questions about a specific time tonight or later (get_table_status is live right-now status only).",
       inputSchema: z.object({
         date: z.string().describe("Date in YYYY-MM-DD format"),
         startTime: z.string().describe("Start time in HH:MM format, venue-local"),

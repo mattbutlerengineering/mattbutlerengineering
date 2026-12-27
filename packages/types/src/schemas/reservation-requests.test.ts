@@ -338,4 +338,22 @@ describe("UpdateVenueBodySchema.settingsPatch", () => {
       }).success
     ).toBe(false);
   });
+
+  it("validates postVisitEmailEnabled as a boolean in settings and settingsPatch (#14092)", () => {
+    for (const body of [
+      { settings: { postVisitEmailEnabled: true } },
+      { settingsPatch: { postVisitEmailEnabled: false } },
+      { settingsPatch: { postVisitEmailEnabled: null } },
+    ]) {
+      expect(UpdateVenueBodySchema.safeParse(body).success).toBe(true);
+    }
+    for (const body of [
+      { settings: { postVisitEmailEnabled: "true" } },
+      { settings: { postVisitEmailEnabled: null } },
+      { settingsPatch: { postVisitEmailEnabled: "false" } },
+      { settingsPatch: { postVisitEmailEnabled: 1 } },
+    ]) {
+      expect(UpdateVenueBodySchema.safeParse(body).success).toBe(false);
+    }
+  });
 });

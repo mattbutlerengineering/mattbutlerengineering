@@ -73,6 +73,16 @@ export function buildSlotAlertClaimUrl(
 }
 
 /**
+ * Private post-visit feedback page (#14091): `/feedback/:token`.
+ * Mirrors {@link buildMemberUrl}'s `/hospitality` vs root split.
+ */
+export function buildFeedbackUrl(baseUrl: string, token: string): string {
+  const origin = baseUrl.replace(/\/+$/, "");
+  const prefix = managePathFor(origin) === EAT_SHEET_MANAGE_PATH ? "" : "/hospitality";
+  return `${origin}${prefix}/feedback/${encodeURIComponent(token)}`;
+}
+
+/**
  * The only place a guest manage link is built. `baseUrl` is the web origin
  * (MANAGE_BASE_URL, or eat-sheet.com's own origin for a booking made there);
  * `rebook` is an optional slot id for one-tap rebooking.

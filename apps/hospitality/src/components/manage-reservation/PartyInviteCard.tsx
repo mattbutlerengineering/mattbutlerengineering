@@ -100,11 +100,11 @@ export function PartyInviteCard({ token }: PartyInviteCardProps) {
 
   return (
     <Card>
-      <Stack gap="md" style={{ padding: "1.5rem" }}>
+      <Stack gap="md" className={styles.body}>
         <Text as="h2" variant="label">
           {t("partyInvite.heading")}
         </Text>
-        <PaperEnvelope>
+        <PaperEnvelope className={styles.envelope}>
           <Text variant="body" color="secondary">
             {t("partyInvite.hint")}
           </Text>

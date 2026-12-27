@@ -480,3 +480,10 @@ describe("classifyPaths: sensitive-change owner-approval gate (#12685)", () => {
     expect(classifyPaths([".github/ISSUE_TEMPLATE/bug_report.yml"]).tier).toBe(3);
   });
 });
+
+// #13985: pnpm 12 moved overrides and allowBuilds out of package.json.
+describe("classifyPaths: pnpm-workspace.yaml (#13985)", () => {
+  it("classifies an override or build-approval edit as T3", () => {
+    expect(classifyPaths(["pnpm-workspace.yaml"]).tier).toBe(3);
+  });
+});

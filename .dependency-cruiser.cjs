@@ -227,7 +227,8 @@ module.exports = {
       severity: "error",
       comment: "Import that cannot be resolved — a typo, missing install or deleted file.",
       from: {},
-      to: { couldNotResolve: true },
+      // virtual:shipped-* exist only inside vite (apps/marketing/pwa/shipped-data.ts).
+      to: { couldNotResolve: true, pathNot: "^virtual:shipped-" },
     },
     {
       name: "not-to-dev-dep",

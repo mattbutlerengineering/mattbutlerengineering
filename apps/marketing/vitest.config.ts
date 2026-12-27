@@ -1,6 +1,7 @@
 import { defaultExclude } from "vitest/config";
 import { resolve } from "path";
 import { defineVitestConfig } from "@mbe/config/vitest/react";
+import { shippedDataPlugin } from "./pwa/shipped-data.js";
 
 export default defineVitestConfig({
   // e2e/workflow-coverage.test.ts is a vitest guard over the CI wiring that
@@ -33,6 +34,7 @@ export default defineVitestConfig({
     },
   },
   extend: {
+    plugins: [shippedDataPlugin(resolve(import.meta.dirname, "src/data/shipped-features.json"))],
     resolve: {
       alias: {
         "@": resolve(import.meta.dirname, "./src"),

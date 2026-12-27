@@ -8,6 +8,9 @@ import type {
   FloorPlanSection,
   Table,
 } from "@mbe/types";
+import { localeRuntime } from "../../i18n/runtime.js";
+import esMX from "../../i18n/catalogs/es-MX.json";
+import frCA from "../../i18n/catalogs/fr-CA.json";
 import type { DraftTable, FloorPlanDraft } from "./floor-plan-draft.js";
 import { CANVAS_WIDTH, CANVAS_HEIGHT } from "../floor-plan/floor-plan-geometry.js";
 import { draftService } from "../availability/quick-setup-demo.fixture.js";
@@ -608,6 +611,48 @@ describe("launch-sequence", () => {
       expect(result.failedStage).toBe("venue");
       expect(result.errorMessage).toContain("10 venues");
       expect(result.errorMessage).toContain("mattbutlerengineering+webapp@gmail.com");
+    });
+
+    it.each([
+      [
+        "en-US",
+        "That booking page address is taken. Go back to the first step and choose another.",
+      ],
+      ["es-MX", "Esa dirección ya está en uso. Regresa al primer paso y elige otra."],
+      [
+        "fr-CA",
+        "Cette adresse est déjà prise. Retournez à la première étape et choisissez-en une autre.",
+      ],
+    ])("localizes a duplicate venue address in %s (#14010)", async (locale, expected) => {
+      const api = makeFakeApi();
+      api.venues.create = vi.fn().mockRejectedValue(
+        new ApiClientError(
+          {
+            type: "urn:mbe:problem:venue-slug-taken",
+            title: "Bad Request",
+            status: 400,
+            detail: "A venue with this slug already exists",
+          },
+          "POST",
+          "/api/v1/venues"
+        )
+      );
+      localeRuntime.i18n.addResourceBundle("es-MX", "translation", esMX, true, true);
+      localeRuntime.i18n.addResourceBundle("fr-CA", "translation", frCA, true, true);
+      await localeRuntime.i18n.changeLanguage(locale);
+
+      const result = await runLaunchSequence(
+        api,
+        makeDraft(),
+        VENUE_PAYLOAD,
+        INITIAL_LAUNCH_PROGRESS,
+        vi.fn(),
+        HOURS
+      );
+      await localeRuntime.i18n.changeLanguage("en-US");
+
+      expect(result.failedStage).toBe("venue");
+      expect(result.errorMessage).toBe(expected);
     });
 
     it("leaves errorKind unset for other venue failures", async () => {

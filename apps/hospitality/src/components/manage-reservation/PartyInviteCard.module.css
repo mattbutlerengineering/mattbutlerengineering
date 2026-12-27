@@ -1,3 +1,20 @@
 .summary {
   margin: 0;
 }
+
+.body {
+  padding: var(--rialto-space-lg);
+}
+
+/* A phone has no width to spare for the card's inner padding plus the letter's inset. */
+@media (max-width: 639px) {
+  .body {
+    padding: 0;
+  }
+
+  /* The envelope's first child is its letter. */
+  .envelope > :first-child {
+    margin-inline: 0;
+    padding-inline: var(--rialto-space-sm);
+  }
+}

@@ -507,6 +507,7 @@
       "venueFailed": "Couldn't create the venue",
       "venueNotPermitted": "Your account can't add another venue: only an owner or manager of an existing venue can. Ask an owner or manager to create this venue.",
       "venueCapReached": "Your account has reached the limit of 10 venues, so this one can't be created. To raise the limit, email {{email}}.",
+      "venueSlugTaken": "That booking page address is taken. Go back to the first step and choose another.",
       "savingHours": "Saving your hours",
       "hoursSaved": "Hours saved",
       "hoursFailed": "Couldn't save your hours",
@@ -2029,6 +2030,7 @@
       "detail_one": "{{date}} at {{time}} for {{count}} guest",
       "detail_other": "{{date}} at {{time}} for {{count}} guests",
       "smsNotice": "If a table opens for this exact time, we’ll text you a link valid for 30 minutes.",
+      "notificationsUnavailable": "We can’t text you right now, so we can’t notify you for this exact time. Try the regular waitlist or another time instead.",
       "addedHeading": "You’re on the waitlist",
       "offeredHeading": "A table opened for your time",
       "expiredHeading": "This waitlist entry has expired",
@@ -2054,6 +2056,8 @@
       "phoneOptional": "Phone (optional)",
       "contactHint": "Provide an email or phone number so we can send your 15-minute claim link.",
       "contactRequired": "Enter an email address or phone number so we can notify you.",
+      "emailRequired": "Enter an email address so we can notify you.",
+      "emailRequiredHint": "Email required: we can’t text yet, so we’ll send your 15-minute claim link by email.",
       "invalidEmail": "Please enter a valid email address.",
       "submitting": "Saving alert...",
       "submit": "Notify me if a table opens",
@@ -2251,10 +2255,15 @@
     "errorDescription": "We couldn't load your reservation. Check your connection and try again.",
     "fallbackTitle": "Your reservation",
     "detailsTitle": "Reservation Details",
+    "status": {
+      "PENDING": "Awaiting confirmation",
+      "CONFIRMED": "Confirmed",
+      "CANCELLED": "Cancelled",
+      "COMPLETED": "Completed",
+      "NO_SHOW": "Missed"
+    },
     "guest": "Guest",
     "partySize": "Party Size",
-    "date": "Date",
-    "time": "Time",
     "timeRange": "{{start}} – {{end}}",
     "deposit": {
       "title": "Deposit",
@@ -2414,7 +2423,8 @@
         "limitReached": "You have reached the maximum number of active assistant connections. Revoke one to create another.",
         "mintFailed": "We could not create this connection. Please try again.",
         "revokeFailed": "We could not revoke {{label}}. Please try again."
-      }
+      },
+      "open": "Set up a connection"
     }
   },
   "partyInvite": {
@@ -5512,12 +5522,18 @@
     },
     "guestEmails": {
       "title": "Guest emails",
-      "description": "Choose which automatic emails guests receive for their reservations. Both are on by default. Cancellations, modifications, closures, and SMS reminders are not affected.",
+      "description": "Choose which automatic emails guests receive for their reservations. Confirmations and reminders are on by default; post-visit feedback is off until you turn it on. Cancellations, modifications, closures, and SMS reminders are not affected.",
       "confirmationLabel": "Send confirmation emails",
       "confirmationHint": "Emails a confirmation with a calendar invite when a guest books online, rebooks, or changes their reservation time.",
       "reminderLabel": "Send reminder emails",
       "reminderHint": "Bookings made in your booking widget or by staff don't get reminders yet. A guest who changes their booking time can get them 24 hours and 2 hours before. Reminders need an email address, so phone-only guests get none. This switch affects email only, not text reminders.",
-      "saved": "Guest email settings saved."
+      "saved": "Guest email settings saved.",
+      "postVisitLabel": "Send post-visit feedback emails",
+      "postVisitHint": "Thanks guests and asks for private feedback after you mark their reservation completed. Guests need an email address, and those who opted out of marketing email get none.",
+      "postVisitDelayLabel": "Hours after the visit",
+      "postVisitDelayHint": "From {{min}} to {{max}} hours after the reservation is marked completed.",
+      "postVisitDelayError": "Enter a whole number of hours from {{min}} to {{max}}.",
+      "postVisitDelaySave": "Save delay"
     },
     "venueGroup": {
       "title": "Venue group",

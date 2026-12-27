@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { addDays, localDateTimeOf, runPipeline, runPipelineV2 } from "@mbe/availability";
 import {
   toDateString,
@@ -7,6 +7,7 @@ import {
   type ReservationHold,
   type SlotAlertStatus,
 } from "@mbe/types";
+import { JOB_TYPES } from "../jobs/job-types.js";
 import { prisma } from "./database.js";
 import { loadAvailabilitySnapshot } from "./availability-snapshot.js";
 import { holdService, type CreateHoldResult } from "./hold.js";
@@ -23,6 +24,33 @@ import type { SmsPort } from "../notifications/sms-port.js";
 
 /** Pre-held claim window granted to a notified cancellation-backfill subscriber (15 minutes). */
 export const SLOT_ALERT_HOLD_DURATION_MINUTES = 15;
+
+/** Longest the sends wait for the job queue, which queues commands while Redis is down. */
+const SCHEDULE_EXPIRY_WAIT_MS = 2_000;
+
+export interface SlotAlertExpiryRequest {
+  alertId: string;
+  venueId: string;
+  claimToken: string;
+  delayMs: number;
+  /** Set when a still-live hold is rescheduled. */
+  rescheduledAt?: Date;
+}
+
+/**
+ * One job id per offer, so a job left by an undone offer cannot swallow the next one, and one per
+ * reschedule, because both schedulers ignore the running job's own id. The claim token is
+ * digested because the worker logs job ids.
+ */
+export function slotAlertExpiryJobId(
+  alertId: string,
+  claimToken: string,
+  rescheduledAt?: Date
+): string {
+  const offer = createHash("sha256").update(claimToken).digest("hex").slice(0, 16);
+  const offerId = `${JOB_TYPES.SLOT_ALERT_EXPIRY}_${alertId}_${offer}`;
+  return rescheduledAt ? `${offerId}_${rescheduledAt.getTime()}` : offerId;
+}
 
 export interface SlotAlertRecord {
   id: string;
@@ -128,6 +156,8 @@ export interface SlotAlertStore {
       expiresAt: Date;
     }
   ): Promise<SlotAlertRecord | null>;
+  /** CAS back to `WAITING`; false when this offer is no longer the current one. */
+  revertNotified(id: string, claimToken: string): Promise<boolean>;
   markClaimed?(id: string): Promise<SlotAlertRecord | null>;
   markClaimedByHoldId(venueId: string, holdId: string): Promise<number>;
   markCancelled?(
@@ -201,7 +231,7 @@ export interface SlotAlertServiceDeps {
     holdId: string;
     now: Date;
   }) => Promise<boolean>;
-  scheduleExpiry?: (input: { alertId: string; venueId: string; delayMs: number }) => Promise<void>;
+  scheduleExpiry?: (input: SlotAlertExpiryRequest) => Promise<void>;
   sendEmail?: (input: { to: string; subject: string; html: string }) => Promise<void>;
   sendSms?: (input: { to: string; body: string }) => Promise<void>;
   claimBaseUrl?: string;
@@ -340,6 +370,22 @@ function createPrismaSlotAlertStore(): SlotAlertStore {
         if (isRecordNotFound(err)) return null;
         throw err;
       }
+    },
+
+    async revertNotified(id, claimToken) {
+      const result = await prisma.slotAlert.updateMany({
+        where: { id, status: "NOTIFIED", claimToken },
+        data: {
+          status: "WAITING",
+          claimToken: null,
+          holdId: null,
+          offeredStartTime: null,
+          offeredTableId: null,
+          notifiedAt: null,
+          expiresAt: null,
+        },
+      });
+      return result.count === 1;
     },
 
     async markClaimed(id) {
@@ -497,7 +543,9 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     now = () => new Date(),
   } = deps;
 
-  async function dispatchNotification(payload: SlotAlertNotificationPayload): Promise<void> {
+  /** Resolves true when at least one channel accepted the offer. */
+  async function dispatchNotification(payload: SlotAlertNotificationPayload): Promise<boolean> {
+    let delivered = false;
     if (payload.alert.guestEmail && sendEmail) {
       try {
         await sendEmail({
@@ -505,6 +553,7 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
           subject: `A table just opened at ${payload.venue.name}`,
           html: buildEmailHtml(payload),
         });
+        delivered = true;
       } catch (err) {
         serviceLog().warn(
           { err, alertId: payload.alert.id, venueId: payload.venue.id },
@@ -519,12 +568,88 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
           to: payload.alert.guestPhone,
           body: buildSmsBody(payload),
         });
+        delivered = true;
       } catch (err) {
         serviceLog().warn(
           { err, alertId: payload.alert.id, venueId: payload.venue.id },
           "slot-alert backfill SMS dispatch failed"
         );
       }
+    }
+    return delivered;
+  }
+
+  /** Voids any deposit, then deletes the hold. */
+  async function releaseHeldSlot(
+    venueId: string,
+    alertId: string,
+    holdSlot: PeekedHoldSlot,
+    voidFailureMessage: string
+  ): Promise<void> {
+    let depositReleased = false;
+    try {
+      depositReleased = await voidHoldDeposit(holdSlot.id, venueId);
+    } catch (err) {
+      serviceLog().warn({ err, alertId, holdId: holdSlot.id, venueId }, voidFailureMessage);
+    }
+    // Only delete the hold row once its deposit (if any) is voided: a deposit is visible
+    // to its venue under RLS only through its hold row, so keeping an expired hold lets
+    // cleanupExpired() retry instead of stranding an authorised Stripe intent (ADR-040).
+    if (depositReleased) {
+      await releaseHold(holdSlot.id, holdSlot.sessionId).catch(() => false);
+    }
+  }
+
+  /**
+   * Takes back an offer nobody heard about. False leaves the offer to whoever owns it
+   * now (or to its expiry job, when the revert write itself fails).
+   */
+  async function undoUndeliveredOffer(
+    venueId: string,
+    alertId: string,
+    claimToken: string,
+    holdId: string
+  ): Promise<boolean> {
+    try {
+      if (!(await store.revertNotified(alertId, claimToken))) return false;
+    } catch (err) {
+      serviceLog().warn({ err, alertId, venueId }, "could not undo undelivered slot-alert offer");
+      return false;
+    }
+    try {
+      const holdSlot = await peekHold(holdId);
+      if (holdSlot) {
+        await releaseHeldSlot(
+          venueId,
+          alertId,
+          holdSlot,
+          "could not release deposit of undelivered slot-alert hold"
+        );
+      }
+    } catch (err) {
+      // The hold lapses on its own; the next candidate must still be tried.
+      serviceLog().warn({ err, alertId, holdId, venueId }, "could not release undelivered hold");
+    }
+    return true;
+  }
+
+  /** Never rejects or stalls: an offer still goes out when the job queue is unreachable. */
+  async function scheduleOfferExpiry(input: SlotAlertExpiryRequest): Promise<void> {
+    if (!scheduleExpiry) return;
+    const context = { alertId: input.alertId, venueId: input.venueId };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error("job queue did not answer")),
+        SCHEDULE_EXPIRY_WAIT_MS
+      );
+    });
+    try {
+      await Promise.race([scheduleExpiry(input), timeout]);
+    } catch (err) {
+      serviceLog().warn({ err, ...context }, "slot-alert expiry job not scheduled");
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -572,6 +697,12 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
       deduplicated: false,
       manageToken,
     };
+  }
+
+  /** An offer the guest cannot receive would only lock the table for the claim window. */
+  function hasDeliverableChannel(alert: SlotAlertRecord): boolean {
+    if (sendEmail && normalizeEmail(alert.guestEmail)) return true;
+    return Boolean(sendSms && normalizePhone(alert.guestPhone));
   }
 
   async function tryHoldForCandidate(
@@ -648,7 +779,7 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
       date: input.date,
       slotMin: local.minute,
       capacity: input.capacity,
-    });
+    }).filter(hasDeliverableChannel);
     if (candidates.length === 0) return { matched: false };
 
     const slotTimeLabel = formatMinutesLabel(local.minute);
@@ -680,24 +811,16 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
         continue;
       }
 
-      if (scheduleExpiry) {
-        const delayMs = Math.max(0, expiresAt.getTime() - currentNow.getTime());
-        try {
-          await scheduleExpiry({
-            alertId: notified.id,
-            venueId: input.venueId,
-            delayMs,
-          });
-        } catch (err) {
-          serviceLog().warn(
-            { err, alertId: notified.id, venueId: input.venueId },
-            "slot-alert expiry job not scheduled"
-          );
-        }
-      }
+      // Before the sends, so a process killed mid-send still leaves an expiry job behind.
+      await scheduleOfferExpiry({
+        alertId: notified.id,
+        venueId: input.venueId,
+        claimToken,
+        delayMs: Math.max(0, expiresAt.getTime() - now().getTime()),
+      });
 
       const claimUrl = buildSlotAlertClaimUrl(claimBaseUrl, venue.slug, claimToken);
-      await dispatchNotification({
+      const delivered = await dispatchNotification({
         alert: notified,
         venue,
         slotDate: input.date,
@@ -705,6 +828,12 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
         claimUrl,
         expiresAt,
       });
+      if (
+        !delivered &&
+        (await undoUndeliveredOffer(input.venueId, notified.id, claimToken, hold.id))
+      ) {
+        continue;
+      }
 
       return { matched: true, alert: notified, hold, claimUrl };
     }
@@ -757,7 +886,15 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
       if (scheduleExpiry) {
         const delayMs = Math.max(0, holdSlot.expiresAt.getTime() - currentNow.getTime());
         try {
-          await scheduleExpiry({ alertId: existing.id, venueId, delayMs });
+          // A NOTIFIED alert always has a claim token; the fallback only satisfies the type.
+          const claimToken = existing.claimToken ?? "";
+          await scheduleExpiry({
+            alertId: existing.id,
+            venueId,
+            claimToken,
+            delayMs,
+            rescheduledAt: currentNow,
+          });
         } catch (err) {
           serviceLog().warn(
             { err, alertId: existing.id, venueId },
@@ -774,21 +911,12 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     }
 
     if (holdSlot) {
-      let depositReleased = false;
-      try {
-        depositReleased = await voidHoldDeposit(holdSlot.id, venueId);
-      } catch (err) {
-        serviceLog().warn(
-          { err, alertId: existing.id, holdId: holdSlot.id, venueId },
-          "could not release deposit of expired slot-alert hold"
-        );
-      }
-      // Only delete the hold row once its deposit (if any) is voided: a deposit is visible
-      // to its venue under RLS only through its hold row, so keeping an expired hold lets
-      // cleanupExpired() retry instead of stranding an authorised Stripe intent (ADR-040).
-      if (depositReleased) {
-        await releaseHold(holdSlot.id, holdSlot.sessionId).catch(() => false);
-      }
+      await releaseHeldSlot(
+        venueId,
+        existing.id,
+        holdSlot,
+        "could not release deposit of expired slot-alert hold"
+      );
     }
 
     const startTime = existing.offeredStartTime?.toISOString() ?? holdSlot?.startTime;
@@ -835,18 +963,12 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
   ): Promise<boolean> {
     const holdSlot = alert.holdId ? await peekHold(alert.holdId) : null;
     if (holdSlot) {
-      let depositReleased = false;
-      try {
-        depositReleased = await voidHoldDeposit(holdSlot.id, venueId);
-      } catch (err) {
-        serviceLog().warn(
-          { err, alertId: alert.id, holdId: holdSlot.id, venueId },
-          "could not release deposit of released slot-alert hold"
-        );
-      }
-      if (depositReleased) {
-        await releaseHold(holdSlot.id, holdSlot.sessionId).catch(() => false);
-      }
+      await releaseHeldSlot(
+        venueId,
+        alert.id,
+        holdSlot,
+        "could not release deposit of released slot-alert hold"
+      );
     }
 
     const startTime = alert.offeredStartTime?.toISOString() ?? holdSlot?.startTime;
@@ -1057,9 +1179,12 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
 export type SlotAlertService = ReturnType<typeof createSlotAlertService>;
 
 export interface DefaultSlotAlertServiceOptions {
-  dispatcher?: Pick<NotificationDispatcher, "sendClosureEmail" | "sendClosureSms" | "smsEnabled">;
+  dispatcher?: Pick<
+    NotificationDispatcher,
+    "sendClosureEmail" | "sendClosureSms" | "emailEnabled" | "smsEnabled"
+  >;
   smsAdapter?: Pick<SmsPort, "sendClosureNotice"> | null;
-  scheduleExpiry?: (input: { alertId: string; venueId: string; delayMs: number }) => Promise<void>;
+  scheduleExpiry?: (input: SlotAlertExpiryRequest) => Promise<void>;
   claimBaseUrl?: string;
 }
 
@@ -1159,7 +1284,8 @@ export function createDefaultSlotAlertService(
       );
     },
     scheduleExpiry,
-    sendEmail: dispatcher ? (input) => dispatcher.sendClosureEmail(input) : undefined,
+    // With no provider configured the adapter's send is a silent no-op, not a delivery.
+    sendEmail: dispatcher?.emailEnabled ? (input) => dispatcher.sendClosureEmail(input) : undefined,
     sendSms: smsAdapter
       ? (input) => smsAdapter.sendClosureNotice(input)
       : dispatcher?.smsEnabled

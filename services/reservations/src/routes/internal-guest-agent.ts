@@ -1418,13 +1418,16 @@ export function registerInternalGuestAgentRoutes(
         await stamp(404);
         return auth.sendProblem(reply, 404, "Not Found", "Guest not found.");
       }
-      if (!guest.email && !guest.phone) {
+      const smsOn = fastify.notificationPort.smsEnabled;
+      if (!guest.email?.trim() && !(smsOn && guest.phone)) {
         await stamp(400);
         return auth.sendProblem(
           reply,
           400,
           "Contact Required",
-          "Your guest profile needs an email or phone number to receive slot alerts.",
+          smsOn
+            ? "Your guest profile needs an email or phone number to receive slot alerts."
+            : "Your guest profile needs an email address to receive slot alerts.",
           "about:blank",
           "CONTACT_REQUIRED"
         );

@@ -181,6 +181,21 @@ async function mockInvite(context: BrowserContext, store: InviteStore): Promise<
   });
 }
 
+/** #14003: on a phone the invite explanation gets the card's content width, not a sliver of it. */
+async function expectInviteHintToFillCard(page: Page): Promise<void> {
+  const desktop = page.viewportSize() ?? { width: 1280, height: 720 };
+  await page.setViewportSize({ width: 375, height: 812 });
+  const share = await page.getByText(/^Send a link so your guests/).evaluate((hint) => {
+    const card = hint.closest("[data-open]")?.parentElement?.parentElement;
+    if (!card) return 0;
+    const { paddingLeft, paddingRight } = getComputedStyle(card);
+    const content = card.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+    return hint.getBoundingClientRect().width / content;
+  });
+  expect(share).toBeGreaterThan(0.85);
+  await page.setViewportSize(desktop);
+}
+
 test.describe("The Invitation: book, invite, RSVP, cancel", () => {
   test("a booked party's invite collects an RSVP and ends when the booking is cancelled", async ({
     mockedPage,
@@ -222,6 +237,8 @@ test.describe("The Invitation: book, invite, RSVP, cancel", () => {
     await mockedPage.getByRole("button", { name: "Complete Reservation" }).click();
     await expect(mockedPage.getByText("Reservation Confirmed!")).toBeVisible();
 
+    await expectInviteHintToFillCard(mockedPage);
+
     // 2. Share the invite.
     await mockedPage.getByRole("button", { name: "Invite your party" }).click();
     await expect(mockedPage.getByRole("status").filter({ hasText: "Link copied" })).toBeVisible();
@@ -253,6 +270,7 @@ test.describe("The Invitation: book, invite, RSVP, cancel", () => {
       // 4. The booker's manage page shows the count.
       await mockedPage.goto(`reservations/manage?token=${MANAGE_TOKEN}`);
       await expect(mockedPage.getByText("1 of 2 confirmed")).toBeVisible();
+      await expectInviteHintToFillCard(mockedPage);
 
       // 5. The booker cancels.
       await mockedPage.getByRole("button", { name: "Cancel Reservation" }).click();

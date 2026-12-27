@@ -515,6 +515,7 @@
       "venueFailed": "Impossible de créer l’établissement",
       "venueNotPermitted": "Votre compte ne peut pas ajouter un autre établissement : seul un propriétaire ou un gérant d'un établissement existant le peut. Demandez à un propriétaire ou à un gérant de créer cet établissement.",
       "venueCapReached": "Votre compte a atteint la limite de 10 établissements; celui-ci ne peut pas être créé. Pour relever la limite, écrivez à {{email}}.",
+      "venueSlugTaken": "Cette adresse est déjà prise. Retournez à la première étape et choisissez-en une autre.",
       "savingHours": "Enregistrement de vos heures",
       "hoursSaved": "Heures enregistrées",
       "hoursFailed": "Impossible d’enregistrer vos heures",
@@ -2075,6 +2076,7 @@
       "detail_many": "{{date}} à {{time}} pour {{count}} de convives",
       "detail_other": "{{date}} à {{time}} pour {{count}} convives",
       "smsNotice": "Si une table se libère pour cette heure exacte, nous vous enverrons un lien valide pendant 30 minutes.",
+      "notificationsUnavailable": "Nous ne pouvons pas vous envoyer de texto pour le moment, donc nous ne pouvons pas vous aviser pour cette heure exacte. Essayez la liste d’attente générale ou une autre heure.",
       "addedHeading": "Vous êtes sur la liste d’attente",
       "offeredHeading": "Une table s’est libérée pour votre heure",
       "expiredHeading": "Cette inscription sur la liste d’attente a expiré",
@@ -2100,6 +2102,8 @@
       "phoneOptional": "Téléphone (facultatif)",
       "contactHint": "Indiquez un courriel ou un téléphone pour recevoir votre lien valide 15 minutes.",
       "contactRequired": "Entrez un courriel ou un numéro de téléphone pour recevoir l’alerte.",
+      "emailRequired": "Entrez un courriel pour recevoir l’alerte.",
+      "emailRequiredHint": "Courriel obligatoire : nous ne pouvons pas encore envoyer de texto, alors votre lien valide 15 minutes vous sera envoyé par courriel.",
       "invalidEmail": "Veuillez entrer une adresse courriel valide.",
       "submitting": "Enregistrement...",
       "submit": "M’avertir si une table se libère",
@@ -2299,10 +2303,15 @@
     "errorDescription": "Nous n'avons pas pu charger votre réservation. Vérifiez votre connexion et réessayez.",
     "fallbackTitle": "Votre réservation",
     "detailsTitle": "Détails de la réservation",
+    "status": {
+      "PENDING": "En attente de confirmation",
+      "CONFIRMED": "Confirmée",
+      "CANCELLED": "Annulée",
+      "COMPLETED": "Terminée",
+      "NO_SHOW": "Absence"
+    },
     "guest": "Client",
     "partySize": "Personnes",
-    "date": "Date",
-    "time": "Heure",
     "timeRange": "{{start}} – {{end}}",
     "deposit": {
       "title": "Dépôt",
@@ -2464,7 +2473,8 @@
         "limitReached": "Vous avez atteint le nombre maximal de connexions actives. Révoquez-en une pour en créer une autre.",
         "mintFailed": "Nous n’avons pas pu créer cette connexion. Veuillez réessayer.",
         "revokeFailed": "Nous n’avons pas pu révoquer {{label}}. Veuillez réessayer."
-      }
+      },
+      "open": "Configurer une connexion"
     }
   },
   "partyInvite": {
@@ -5644,12 +5654,18 @@
     },
     "guestEmails": {
       "title": "Courriels aux clients",
-      "description": "Choisissez quels courriels automatiques les clients reçoivent pour leurs réservations. Les deux sont activés par défaut. Les annulations, modifications, fermetures et rappels par SMS ne sont pas touchés.",
+      "description": "Choisissez quels courriels automatiques les clients reçoivent pour leurs réservations. Les confirmations et les rappels sont activés par défaut; l’avis après la visite est désactivé jusqu’à ce que vous l’activiez. Les annulations, modifications, fermetures et rappels par SMS ne sont pas touchés.",
       "confirmationLabel": "Envoyer les courriels de confirmation",
       "confirmationHint": "Envoie une confirmation avec une invitation de calendrier lorsqu'un client réserve en ligne, réserve de nouveau ou change l'heure de sa réservation.",
       "reminderLabel": "Envoyer les courriels de rappel",
       "reminderHint": "Les réservations faites dans votre module de réservation ou par le personnel ne reçoivent pas encore de rappels. Un client qui change l’heure de sa réservation peut en recevoir 24 heures et 2 heures avant. Les rappels exigent une adresse courriel : les clients avec seulement un téléphone n’en reçoivent aucun. Cet interrupteur ne touche que les courriels, pas les rappels par SMS.",
-      "saved": "Paramètres de courriels enregistrés."
+      "saved": "Paramètres de courriels enregistrés.",
+      "postVisitLabel": "Envoyer les courriels d’avis après la visite",
+      "postVisitHint": "Remercie les clients et leur demande un avis privé après que vous avez marqué leur réservation comme terminée. Une adresse courriel est requise, et les clients qui ont refusé les courriels promotionnels n’en reçoivent aucun.",
+      "postVisitDelayLabel": "Heures après la visite",
+      "postVisitDelayHint": "De {{min}} à {{max}} heures après que la réservation est marquée terminée.",
+      "postVisitDelayError": "Saisissez un nombre entier d’heures de {{min}} à {{max}}.",
+      "postVisitDelaySave": "Enregistrer le délai"
     },
     "venueGroup": {
       "title": "Groupe d'établissements",

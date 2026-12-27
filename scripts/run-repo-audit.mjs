@@ -268,6 +268,11 @@ export const REPO_AUDIT_CHECKS = [
     args: ["scripts/check-date-validation-coverage.mjs"],
   },
   {
+    name: "check-duplicate-400-contract",
+    command: "node",
+    args: ["scripts/check-duplicate-400-contract.mjs"],
+  },
+  {
     name: "check-coverage-ratchet",
     command: "node",
     args: ["scripts/check-coverage-ratchet.mjs"],
@@ -292,6 +297,11 @@ export const REPO_AUDIT_CHECKS = [
     name: "check-ts-escape-hatches",
     command: "node",
     args: ["scripts/check-ts-escape-hatches.mjs"],
+  },
+  {
+    name: "check-no-chaos-markers",
+    command: "node",
+    args: ["scripts/check-no-chaos-markers.mjs"],
   },
   {
     name: "check-prisma-index-coverage",

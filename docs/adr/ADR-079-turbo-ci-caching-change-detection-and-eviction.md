@@ -20,7 +20,8 @@ Our audit of `.github/workflows/*.yml`, local `.turbo/cache` usage, `turbo.json`
 ## Decision
 
 1. **Separate read vs. write cache roles in CI and DRY remote-cache setup:**
-   - Keep `prepare` as the single writer saving the pruned `.turbo/cache` snapshot in `ci.yml`; switch downstream jobs (`static-checks`, `build`, and `test` legs) to read-only `actions/cache/restore` while relying on `rharkor/caching-for-turbo` to persist per-task remote artifacts.
+   - Keep `prepare` as the single writer of the pruned `.turbo/cache` snapshot in `ci.yml`, and have it save only on `refs/heads/main` (every run restores); switch downstream jobs (`static-checks`, `build`, and `test` legs) to read-only `actions/cache/restore` while relying on `rharkor/caching-for-turbo` to persist per-task remote artifacts.
+     - _Amended 2026-12-26 (Owner decision, [#14050](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/14050)):_ saving on every run minted a new entry per push and filled the 10 GB quota, evicting the per-task entries that `lint` and `typecheck` depend on. Trade-off: outside main, downstream jobs no longer get a same-run snapshot; they restore main's through `restore-keys` and use the per-task remote cache. Revert if PR job times get worse.
    - Extract the repeated `rharkor/caching-for-turbo` + `.turbo/cache` restore snippet into a shared composite GitHub action (planned follow-up) and wire it into high-frequency uncached workflows (`pulumi-preview.yml`, `lighthouse.yml`, `storybook.yml`, `mutation-testing.yml`, `visual-noise-floor.yml`, and the `@mbe/cli`/`@mbe/gh-client` scheduled workflows).
    - Remove the redundant `db:generate` bash loop in `ci.yml`'s `prepare` job (let `turbo run build` invoke `db:generate` once through the graph) and remove the duplicate `@mattbutlerengineering/rialto` build ahead of `@mbe/gen^...` in `e2e.yml`.
 

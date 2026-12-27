@@ -51,3 +51,6 @@ docs/assembly-line/index.html
 # would need a wrapper around `check:prettier`, whose script string is pinned by
 # check-prettier-claude-coverage.test.mjs and shared by repo-audit and the
 # docs-format job.
+
+# One-line array for a short list, which `design-docs.mjs check` rejects as stale.
+infrastructure/worker/design-slugs.generated.js

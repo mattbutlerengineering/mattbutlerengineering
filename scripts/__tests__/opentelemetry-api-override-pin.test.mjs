@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { readWorkspaceConfig } from "./helpers/workspace-config.mjs";
+
+const workspace = readWorkspaceConfig();
 
 const root = new URL("../../", import.meta.url);
-const pkg = JSON.parse(readFileSync(new URL("package.json", root), "utf8"));
 const lock = readFileSync(new URL("pnpm-lock.yaml", root), "utf8");
 
 describe("@opentelemetry/api 1.9.x pin (#7715)", () => {
@@ -13,7 +15,7 @@ describe("@opentelemetry/api 1.9.x pin (#7715)", () => {
   // Sentry then sees a NoopTracerProvider and a null active span. core 2.12 and
   // sdk-trace-base 2.x declare <1.10.0. Remove this override with the OTel 3.0 upgrade (#7715).
   it("forces every @opentelemetry/api >=1.10.0 request back to 1.9.1", () => {
-    expect(pkg.pnpm.overrides["@opentelemetry/api@>=1.10.0"]).toBe("1.9.1");
+    expect(workspace.overrides["@opentelemetry/api@>=1.10.0"]).toBe("1.9.1");
   });
 
   it("resolves exactly one @opentelemetry/api version in the lockfile", () => {

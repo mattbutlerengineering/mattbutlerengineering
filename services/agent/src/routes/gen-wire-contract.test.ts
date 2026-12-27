@@ -97,35 +97,6 @@ async function* mockStream<T>(items: T[]): AsyncGenerator<T> {
   for (const item of items) yield item;
 }
 
-// ── gen-chat was removed (#7422) ─────────────────────────────────────────────
-
-describe("removed gen-chat route", () => {
-  let app: FastifyInstance;
-
-  beforeAll(async () => {
-    app = await buildApp({ logger: false });
-    await app.ready();
-  });
-
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  afterAll(async () => {
-    await app.close();
-  });
-
-  it("POST /api/gen/chat is not registered", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/gen/chat",
-      payload: { messages: [{ role: "user", content: "hello" }] },
-    });
-
-    expect(res.statusCode).toBe(404);
-  });
-});
-
 // ── gen-agent wire contract (application/x-ndjson) ──────────────────────────
 
 describe("gen-agent wire contract (application/x-ndjson)", () => {
@@ -142,6 +113,19 @@ describe("gen-agent wire contract (application/x-ndjson)", () => {
 
   afterAll(async () => {
     await app.close();
+  });
+
+  // gen-chat was removed (#7422); this route's app config is identical to
+  // the wire-contract tests below, so it shares the same app instead of
+  // paying a second cold buildApp().
+  it("POST /api/gen/chat is not registered", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/gen/chat",
+      payload: { messages: [{ role: "user", content: "hello" }] },
+    });
+
+    expect(res.statusCode).toBe(404);
   });
 
   it("Content-Type is exactly application/x-ndjson; charset=utf-8", async () => {

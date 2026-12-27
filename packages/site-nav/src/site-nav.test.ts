@@ -66,7 +66,7 @@ describe("engineeringMenu", () => {
 });
 
 describe("siteFooterColumns", () => {
-  it("has Projects (apps, then engineering pages) and Connect", () => {
+  it("has Projects (apps, engineering pages, then Designs) and Connect", () => {
     const [projects, connect] = siteFooterColumns();
     expect(projects?.title).toBe("Projects");
     expect(projects?.links.map((l) => l.href)).toEqual([
@@ -74,6 +74,7 @@ describe("siteFooterColumns", () => {
       "/hospitality/",
       "/gen/",
       ...ENGINEERING_PAGES.map((p) => p.href),
+      "/designs",
     ]);
     expect(connect?.title).toBe("Connect");
     expect(connect?.links.map((l) => l.label)).toEqual(["GitHub", "LinkedIn", "Email"]);
@@ -82,7 +83,7 @@ describe("siteFooterColumns", () => {
   it("returns fresh arrays so a caller cannot mutate the shared defaults", () => {
     const first = siteFooterColumns();
     first[0]?.links.pop();
-    expect(siteFooterColumns()[0]?.links.length).toBe(3 + ENGINEERING_PAGES.length);
+    expect(siteFooterColumns()[0]?.links.length).toBe(4 + ENGINEERING_PAGES.length);
   });
 });
 

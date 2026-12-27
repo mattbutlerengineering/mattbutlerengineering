@@ -1,6 +1,6 @@
 ---
 name: dep-bump
-description: Batch-apply pnpm.overrides for CVE fixes in a single PR. Use when multiple Dependabot/security alerts need dependency overrides — collapses N identical workflows into one operation.
+description: Batch-apply pnpm `overrides` (pnpm-workspace.yaml) for CVE fixes in a single PR. Use when multiple Dependabot/security alerts need dependency overrides — collapses N identical workflows into one operation.
 user-invocable: true
 disable-model-invocation: true
 argument-hint: "[override specs or empty to scan pnpm audit]"
@@ -8,7 +8,7 @@ argument-hint: "[override specs or empty to scan pnpm audit]"
 
 # Dependency Bump (CVE Override Batch)
 
-Apply one or more pnpm.overrides entries to fix CVEs in transitive dependencies, verify the audit passes, and open a single PR.
+Apply one or more `overrides` entries in pnpm-workspace.yaml to fix CVEs in transitive dependencies, verify the audit passes, and open a single PR.
 
 ## When to use
 
@@ -45,7 +45,9 @@ For each vulnerability, construct the scoped override per gotchas:
 
 ### 3. Apply overrides
 
-Edit the `pnpm.overrides` block in the root `package.json`. Add new entries; update existing entries if the patched version is higher.
+Edit the `overrides` block in `pnpm-workspace.yaml` (pnpm 12 ignores `package.json#pnpm`). Add new entries; update existing entries if the patched version is higher.
+
+A same-day security fix can be blocked by pnpm's `minimumReleaseAge`; add the patched package to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` for that fix instead of lowering the age.
 
 ### 4. Install and verify
 
@@ -76,7 +78,7 @@ pnpm regen
 
 ### 7. Commit and PR
 
-Stage `package.json`, `pnpm-lock.yaml`, any updated baselines, and regenerated artifacts. Commit with:
+Stage `pnpm-workspace.yaml`, `pnpm-lock.yaml`, any updated baselines, and regenerated artifacts. Commit with:
 
 ```
 fix(deps): patch <list of CVEs>

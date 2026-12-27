@@ -10,13 +10,15 @@ import { commitAndPush } from "../worktree-manager.js";
 
 const BRANCH = "agent/fix";
 
-describe("commitAndPush with real git", () => {
+// Each case spawns many git processes; a loaded machine needs the headroom.
+describe("commitAndPush with real git", { timeout: 60_000 }, () => {
   let templateRoot: string;
   let templateRemote: string;
   let templateWork: string;
   let root: string;
   let remote: string;
   let work: string;
+  let base: string;
 
   const gitEnv = (): NodeJS.ProcessEnv => {
     const env = { ...process.env };
@@ -55,7 +57,7 @@ describe("commitAndPush with real git", () => {
     git(templateWork, "add", "-A");
     git(templateWork, "commit", "-m", "first");
     git(templateWork, "push", "-u", "origin", BRANCH);
-  });
+  }, 60_000);
 
   afterAll(() => {
     rmSync(templateRoot, { recursive: true, force: true });
@@ -80,7 +82,8 @@ describe("commitAndPush with real git", () => {
     cpSync(templateWork, work, { recursive: true });
     const cfgPath = join(work, ".git", "config");
     writeFileSync(cfgPath, readFileSync(cfgPath, "utf8").replaceAll(templateRemote, remote));
-  });
+    base = git(work, "rev-parse", "HEAD");
+  }, 60_000);
 
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -92,7 +95,7 @@ describe("commitAndPush with real git", () => {
     git(work, "add", "-A");
     git(work, "commit", "-m", "agent commit");
 
-    await commitAndPush(work, BRANCH, "fix: address PR feedback");
+    await commitAndPush(work, BRANCH, "fix: address PR feedback", base);
 
     expect(remoteHead()).toBe(git(work, "rev-parse", "HEAD"));
     expect(git(remote, "log", "-1", "--format=%s", BRANCH)).toBe("agent commit");
@@ -101,7 +104,7 @@ describe("commitAndPush with real git", () => {
   it("commits and pushes changes the agent left uncommitted", async () => {
     edit("uncommitted");
 
-    await commitAndPush(work, BRANCH, "fix: address PR feedback");
+    await commitAndPush(work, BRANCH, "fix: address PR feedback", base);
 
     expect(git(remote, "log", "-1", "--format=%s", BRANCH)).toBe("fix: address PR feedback");
   });
@@ -116,7 +119,7 @@ describe("commitAndPush with real git", () => {
     git(work, "fetch");
     const before = remoteHead();
 
-    await expect(commitAndPush(work, BRANCH, "fix: nothing")).resolves.toBeUndefined();
+    await expect(commitAndPush(work, BRANCH, "fix: nothing", base)).resolves.toBeUndefined();
 
     expect(remoteHead()).toBe(before);
   });
@@ -124,9 +127,22 @@ describe("commitAndPush with real git", () => {
   it("pushes a branch that has never been pushed", async () => {
     git(work, "push", "origin", "--delete", BRANCH);
 
-    await commitAndPush(work, BRANCH, "fix: nothing");
+    await commitAndPush(work, BRANCH, "fix: nothing", base);
 
     expect(remoteHead()).toBe(git(work, "rev-parse", "HEAD"));
+  });
+
+  it("refuses to push a protected file the agent committed", async () => {
+    edit(".env");
+    git(work, "add", "-A", "-f");
+    git(work, "commit", "-m", "agent commit");
+    const before = remoteHead();
+
+    await expect(commitAndPush(work, BRANCH, "fix: address PR feedback", base)).rejects.toThrow(
+      ".env (rule: env-file)"
+    );
+
+    expect(remoteHead()).toBe(before);
   });
 
   it.each([
@@ -141,7 +157,7 @@ describe("commitAndPush with real git", () => {
     const head = git(work, "rev-parse", "HEAD");
     const refsBefore = git(remote, "for-each-ref");
 
-    await expect(commitAndPush(work, BRANCH, "fix: address PR feedback")).rejects.toThrow(
+    await expect(commitAndPush(work, BRANCH, "fix: address PR feedback", base)).rejects.toThrow(
       `expected branch "${BRANCH}"`
     );
 

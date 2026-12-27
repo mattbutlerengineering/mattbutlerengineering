@@ -47,8 +47,8 @@ describe("check-dockerfile-deps (turbo prune layout)", () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), "dockerfile-deps-"));
     write("package.json", {
       devDependencies: { turbo: "^2.11.13" },
-      pnpm: { patchedDependencies: { "a@1.0.0": "patches/a.patch" } },
     });
+    write("pnpm-workspace.yaml", 'patchedDependencies:\n  "a@1.0.0": "patches/a.patch"\n');
     write("turbo.json", TURBO_JSON);
     write("services/users/package.json", { name: "@mbe/users-service" });
   });

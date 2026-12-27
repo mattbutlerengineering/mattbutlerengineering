@@ -467,4 +467,39 @@ describe("MenuEditor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save dish" }));
     await waitFor(() => expect(api.updateItem).toHaveBeenCalledTimes(2));
   });
+
+  it("ignores synchronous double-submit in SectionCard while renaming a section", async () => {
+    const resolvers: Array<(value: unknown) => void> = [];
+    api.updateSection.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvers.push(resolve);
+        })
+    );
+    renderEditor();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Rename Starters" }));
+    const saveButtons = screen.getAllByRole("button", { name: "Save changes" });
+    const saveBtn = saveButtons[saveButtons.length - 1]!;
+    act(() => {
+      saveBtn.click();
+      saveBtn.click();
+    });
+
+    await waitFor(() => expect(api.updateSection.mock.calls.length).toBeGreaterThanOrEqual(1));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(api.updateSection).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolvers[0]!(undefined);
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Starters" })).toBeInTheDocument()
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Rename Starters" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Save changes" }).at(-1)!);
+    await waitFor(() => expect(api.updateSection).toHaveBeenCalledTimes(2));
+  });
 });

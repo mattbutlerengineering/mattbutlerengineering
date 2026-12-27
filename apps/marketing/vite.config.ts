@@ -6,51 +6,61 @@ import { sriPlugin } from "../../scripts/vite-plugin-sri.mjs";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import { VitePWA } from "vite-plugin-pwa";
 import { resolve } from "path";
-import { workboxPrecacheGlobPatterns, workboxRuntimeCaching } from "./pwa/workbox-options.js";
+import {
+  workboxPrecacheGlobPatterns,
+  workboxPrecacheIgnorePatterns,
+  workboxRuntimeCaching,
+} from "./pwa/workbox-options.js";
 import { readDesignRoutes } from "./pwa/design-routes.js";
 import { routeHtmlPlugin } from "./pwa/route-html.js";
+import { isShippedStoryModule, shippedDataPlugin } from "./pwa/shipped-data.js";
 import { ROUTE_META } from "./src/utils/route-meta-data.js";
 
 /**
  * Visual-regression builds only (playwright.visual.config.ts sets the flag):
  * the committed shipped-features/videos JSON is bundled, so no route mock can
- * freeze it, and it changes with merges. Resolve both to the frozen copies in
+ * freeze it, and it changes with merges. Read both from the frozen copies in
  * e2e/fixtures/visual/ instead. Never set for the production build.
- *
- * The build fails if either file was never swapped (a renamed file or a new
- * import form the regex misses), so a frozen build can't silently bundle live
- * data and restart the baseline drift of #10529.
  */
-const FROZEN_FILES = ["shipped-features.json", "shipped-videos.json"] as const;
+const FROZEN = process.env.VISUAL_FROZEN_DATA === "1";
 
-const frozenShippedData = (): Plugin => {
-  const swapped = new Set<string>();
+const SHIPPED_SNAPSHOT = resolve(
+  import.meta.dirname,
+  FROZEN ? "e2e/fixtures/visual" : "src/data",
+  "shipped-features.json"
+);
+
+/**
+ * The videos JSON is imported directly, so it is swapped at resolve time. The
+ * build fails if it never was (a renamed file or a new import form the regex
+ * misses), so a frozen build can't silently bundle live data and restart the
+ * baseline drift of #10529.
+ */
+const frozenShippedVideos = (): Plugin => {
+  let swapped = false;
   return {
-    name: "visual-frozen-shipped-data",
+    name: "visual-frozen-shipped-videos",
     enforce: "pre",
     apply: "build",
     resolveId(source) {
-      const match = /(?:^|\/)(shipped-(?:features|videos)\.json)$/.exec(source);
-      if (match?.[1] === undefined) return null;
-      swapped.add(match[1]);
-      return resolve(import.meta.dirname, "e2e/fixtures/visual", match[1]);
+      if (!/(?:^|\/)shipped-videos\.json$/.test(source)) return null;
+      swapped = true;
+      return resolve(import.meta.dirname, "e2e/fixtures/visual/shipped-videos.json");
     },
     buildEnd(error) {
-      if (error) return;
-      const missed = FROZEN_FILES.filter((file) => !swapped.has(file));
-      if (missed.length > 0) {
-        throw new Error(
-          `VISUAL_FROZEN_DATA=1 but no import resolved to ${missed.join(", ")}; ` +
-            "update the regex in visual-frozen-shipped-data so the visual build uses the frozen fixtures."
-        );
-      }
+      if (error || swapped) return;
+      throw new Error(
+        "VISUAL_FROZEN_DATA=1 but no import resolved to shipped-videos.json; " +
+          "update the regex in visual-frozen-shipped-videos so the visual build uses the frozen fixture."
+      );
     },
   };
 };
 
 export default defineConfig({
   plugins: [
-    ...(process.env.VISUAL_FROZEN_DATA === "1" ? [frozenShippedData()] : []),
+    ...(FROZEN ? [frozenShippedVideos()] : []),
+    shippedDataPlugin(SHIPPED_SNAPSHOT),
     react(),
     sriPlugin(),
     routeHtmlPlugin([
@@ -97,6 +107,7 @@ export default defineConfig({
         // stale cache is harmless; HTML must always come from the network
         // to avoid serving old bundles after a deploy.
         globPatterns: [...workboxPrecacheGlobPatterns],
+        globIgnores: [...workboxPrecacheIgnorePatterns],
         navigateFallback: null,
         // workbox writes sw.js after sentryVitePlugin has uploaded and deleted
         // the bundle's maps, so its map would ship and fail
@@ -128,6 +139,12 @@ export default defineConfig({
     sourcemap: "hidden",
     rollupOptions: {
       output: {
+        // One chunk per shipped story, in its own directory so the service
+        // worker can leave them out of the precache.
+        chunkFileNames: (chunk) =>
+          isShippedStoryModule(chunk.facadeModuleId)
+            ? "assets/shipped-story/[name]-[hash].js"
+            : "assets/[name]-[hash].js",
         manualChunks(id) {
           if (!id.includes("node_modules")) return undefined;
           if (

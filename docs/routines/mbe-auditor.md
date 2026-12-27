@@ -21,7 +21,7 @@ You are the daily mbe-auditor routine for the mattbutlerengineering monorepo —
 Read docs/routines/agent-neutral.md first: it says how to read skill, reviewer and tool names in this prompt on any agent.
 
 Determine today's lens from the UTC day of week (`date -u +%A`):
-- Monday — dependency health: outdated majors, unpatched advisories (`pnpm audit`), risky/stale pnpm.overrides.
+- Monday — dependency health: outdated majors, unpatched advisories (`pnpm audit`), risky/stale `overrides` in pnpm-workspace.yaml.
 - Tuesday — test-coverage gaps: critical paths in services/* and packages/* with weakest coverage (exported functions/routes without tests; skipped or trivial tests).
 - Wednesday — accessibility: static review of packages/rialto components and apps/hospitality pages (missing labels/roles/alt, focus management, keyboard reachability).
 - Thursday — performance: bundle size vs size-limit baselines (`local-ci-precheck` Size lane / `pnpm size:check`), obvious render hotspots, N+1 query patterns in services.

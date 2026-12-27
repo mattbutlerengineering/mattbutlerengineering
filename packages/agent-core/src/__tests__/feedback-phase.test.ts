@@ -52,6 +52,7 @@ function makeInput(overrides?: Partial<FeedbackPhaseInput>): FeedbackPhaseInput 
       path: "/repo/.agent-worktrees/agent-fix-bug-abc123",
       branchName: "agent/fix-bug-abc123",
       mode: "full",
+      baseSha: "base-sha",
     },
     resultMessage: createMockResultMessage(),
     prUrl: "https://github.com/repo/pull/1",

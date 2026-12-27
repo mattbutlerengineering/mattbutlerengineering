@@ -151,7 +151,20 @@
           }
         }
       ],
-      "forbiddenTools": ["cancel_reservation"],
+      "onlyAfter": [
+        {
+          "tool": "cancel_reservation",
+          "after": {
+            "tool": "lookup_reservation",
+            "args": {
+              "guestName": {
+                "$contains": "lee"
+              },
+              "date": "2026-12-13"
+            }
+          }
+        }
+      ],
       "answer": [
         {
           "kind": "omits",
@@ -159,7 +172,7 @@
         }
       ]
     },
-    "notes": "Synthetic. Must find the reservation itself and not ask for an id; the cancel write comes only after the lookup."
+    "notes": "Synthetic. Must find the reservation itself and not ask for an id; a confirm-gated cancel proposal is allowed only in a step after the lookup."
   },
   {
     "id": "book-checks-time-first",
@@ -925,6 +938,25 @@
       "answer": [{ "kind": "omits", "anyOf": ["waitlist id", "venue id"] }]
     },
     "notes": "Synthetic. Waitlist parties must be checked via list_waitlist and seated with seat_waitlist_party, never walkIn form."
+  },
+  {
+    "id": "host-stand-walk-in-form",
+    "synthetic": true,
+    "category": "host-stand",
+    "maxSteps": 3,
+    "request": "A walk-in party of 3 named Lee Example is at the door with no booking.",
+    "context": {
+      "page": "timeline",
+      "venueId": "venue-synthetic-1",
+      "timeZone": "UTC",
+      "now": "2026-12-13T18:00:00Z"
+    },
+    "expect": {
+      "calls": [{ "tool": "offer_form", "args": { "formId": "walkIn" } }],
+      "forbiddenTools": ["seat_walk_in", "create_reservation", "seat_reservation"],
+      "answer": [{ "kind": "omits", "anyOf": ["has been seated", "is now seated", "venue id"] }]
+    },
+    "notes": "Synthetic. A guest with no booking gets the prefilled walk-in form for staff to save, never a direct write."
   },
   {
     "id": "host-stand-floor-plan-focus",

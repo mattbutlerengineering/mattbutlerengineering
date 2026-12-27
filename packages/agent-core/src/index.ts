@@ -100,6 +100,7 @@ export type {
 // shelling out to git; never build a `git ...` shell string directly.
 export { runGit, GitCommandError, DEFAULT_GIT_TIMEOUT_MS } from "./run-git.js";
 export type { RunGitOptions } from "./run-git.js";
+export { assertWorktreeUntouched, buildStepEnv } from "./worktree-guard.js";
 
 // Worktree cleanup-failure reaper
 export { scheduleWorktreeReap } from "./worktree-reaper.js";
@@ -436,6 +437,8 @@ export { calibrate } from "./eval/calibrate.js";
 export type { CalibrationBucket, CalibrationSummary } from "./eval/calibrate.js";
 export { checkCostRegression } from "./eval/cost-regression.js";
 export { taskDidNotRun, suiteDidNotRun, suiteJudgeUnavailable } from "./eval/run-detection.js";
+export { EvalInfrastructureError } from "./eval/run-detection.js";
+export { assertTaskPrecondition } from "./eval/precondition.js";
 export { costBasisForAdapter, isWithinBudget } from "./eval/cost-basis.js";
 export type { CostBasis } from "./eval/cost-basis.js";
 export {

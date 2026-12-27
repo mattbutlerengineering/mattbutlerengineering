@@ -87,9 +87,16 @@ It fetches closed PRs from the GitHub API (via `gh pr list`, so it reuses your
 `gh auth` / `GITHUB_TOKEN` — no token is ever read or logged by the script) and
 computes, per reviewer:
 
-- **PRs reviewed** in the window (self-reviews excluded)
+- **PRs reviewed** in the window (self-reviews and bot reviews excluded)
 - **Mean review turnaround** — minutes from PR open to that reviewer's first review
 - **Rubber-stamp ratio** — share of approvals submitted within the threshold (default < 5 min)
+
+A bot reviewer is one whose GitHub user type is `Bot` or whose login ends in
+`[bot]` (#14085). `gh pr list` reports neither for some bots, so the collector
+reads the type once per reviewer from `GET /repos/.../pulls/{n}/reviews`, and
+fails the run if it cannot tell. With no approvals there is no rubber-stamp
+ratio: the JSON keeps `0` for schema compatibility, and every display omits it.
+Entries written before this change still count bot reviews.
 
 ### Running it
 

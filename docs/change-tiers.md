@@ -40,7 +40,7 @@ Rules are evaluated against the PR diff. Each rule maps a path glob (or a struct
 - New routes or middleware in `services/*` (Fastify) — auth, validation, error handling matter.
 - Changes to `packages/rialto/src/components/*` that modify exported component contracts (props, behavior, events).
 - Changes that modify `package.json` `dependencies` (production deps, including transitive via overrides).
-- Changes to `pnpm.overrides` in the root `package.json` (CVE pins or version locks).
+- Changes to `overrides` in `pnpm-workspace.yaml` (CVE pins or version locks).
 - Changes to `eslint.config.js`, `tsconfig*.json`, `turbo.json`, or other root-level build/lint config.
 - Changes to `scripts/check-*.js` (the gate-enforcement scripts).
 - Changes to `.husky/*` (pre-commit hook).
@@ -58,7 +58,7 @@ Rules are evaluated against the PR diff. Each rule maps a path glob (or a struct
 - Bug fixes in business logic with accompanying tests.
 - Changes to `apps/*/src/` that don't touch the wrangler config or auth.
 - New ADRs in `docs/adr/` (status: proposed).
-- Changes to `pnpm.overrides` for `devDependencies` only.
+- Changes to `overrides` (`pnpm-workspace.yaml`) for `devDependencies` only.
 
 ### T1 — trivial
 

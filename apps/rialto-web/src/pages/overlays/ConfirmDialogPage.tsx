@@ -91,8 +91,8 @@ export function ConfirmDialogPage() {
         />
       </Section>
 
-      {/* ── Usage Example ─────────────────────────────────────────── */}
-      <Section title="Usage Example">
+      {/* ── When to Use ───────────────────────────────────────────── */}
+      <Section title="When to Use">
         <Stack gap="sm">
           <Text
             style={{

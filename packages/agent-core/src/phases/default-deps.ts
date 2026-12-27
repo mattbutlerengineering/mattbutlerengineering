@@ -12,6 +12,7 @@ import { runHardenedQuery } from "../run-hardened-query.js";
 import { createPullRequest, buildPrTitle, buildPrBody, buildFailurePrBody } from "../pr-creator.js";
 import { mergeDirectly } from "../dep-bump-merger.js";
 import { runFeedbackLoop } from "../feedback-loop.js";
+import { assertNoProtectedChanges } from "../protected-files.js";
 import { ghPrFeedbackPort } from "../pr-feedback-port.js";
 import type { PhaseDeps } from "./pipeline-types.js";
 
@@ -28,6 +29,7 @@ export function createDefaultPhaseDeps(): PhaseDeps {
       commitChanges,
       pushBranch,
       commitAndPush,
+      assertNoProtectedChanges,
       resolveRepoIdentity,
       removeWorktree,
     },

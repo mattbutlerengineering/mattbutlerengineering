@@ -76,8 +76,8 @@ done
 
 # Run the related test (suppress output on success)
 rel_test="${test_file#"$pkg_root"/}"
-# `exec` is required: `pnpm --dir <dir> vitest …` makes pnpm 9 spawn <dir>
-# itself and fail with EACCES on every run (#8518).
+# Keep `exec`: without it pnpm 9 spawned <dir> itself and failed with EACCES
+# on every run (#8518), and `exec` also never resolves to a package script.
 output=$(pnpm --dir "$pkg_root" exec vitest run "$rel_test" --reporter=dot 2>&1)
 run_result=$?
 

@@ -3,22 +3,22 @@ trigger_id: trig_01RT7JnCPWyxw4fcKKVmCTb8
 environment_id: env_012GDG167Tpz55u8MEpDkL2y
 cron: "3 * * * *"
 model: sonnet
-cadence: Hourly (one trigger; the `:33` trigger retired 2026-11-18, #9071)
+cadence: Every 30 minutes (two hourly triggers, `:03` and `:33`)
 ---
 
 # mbe-feature-drain
 
-Authoritative prompt for the `mbe-feature-drain-a` RemoteTrigger (the `-b` trigger was retired 2026-11-18, #9071; see the cadence note below), captured byte-for-byte from `job_config.ccr.events[0]` at
+Authoritative prompt for the `mbe-feature-drain-a` (`trig_01RT7JnCPWyxw4fcKKVmCTb8`, `3 * * * *`) and `mbe-feature-drain-b` (`trig_013Yd7dJ2X98nAwME7fi7iqx`, `33 * * * *`) RemoteTriggers (see the cadence note below), captured byte-for-byte from `job_config.ccr.events[0]` at
 creation on 2026-10-16 and revised the same day after PR #6747's review
 (per-workflow CI query, git-based orphan check, `check_name` filter, no
-`has-pr` label on PRs); both live triggers were updated to match, and re-synced again on 2026-10-16 (#6831) after #6794's `GATE_PATHS` rule had reached only this file, and re-synced 2026-11-07 for the plain-command merge form (#6125); a fire the same day showed the `.claude/settings.json` allow rule does not bypass the cloud auto-mode classifier. The routine originally ran two identical triggers offset by 30 minutes (`:03` / `:33`), because the RemoteTrigger API rejects any cron that
+`has-pr` label on PRs); both live triggers were updated to match, and re-synced again on 2026-10-16 (#6831) after #6794's `GATE_PATHS` rule had reached only this file, and re-synced 2026-11-07 for the plain-command merge form (#6125); a fire the same day showed the `.claude/settings.json` allow rule does not bypass the cloud auto-mode classifier. The routine runs two identical triggers offset by 30 minutes (`:03` / `:33`), because the RemoteTrigger API rejects any cron that
 fires more often than hourly (`cron interval too short; the minimum interval is
 1 hour`, measured 2026-10-16 on `*/30 * * * *`). If this file and the live trigger ever disagree, this file
 wins — see [`docs/scheduled-tasks.md`](../scheduled-tasks.md#editing-a-routine).
 
 **What makes it different from the other drains.** `mbe-daily-issue` takes one
 `ready` issue per day to CLOSED; `mbe-evening` runs one implement-queue batch and
-leaves the merge to someone else. This routine fires hourly with one
+leaves the merge to someone else. This routine fires every 30 minutes with one
 question — what is the closest-to-shipped user-facing work, and how do I finish
 it? Its priority ladder is strict: red `main`, then open PRs, then orphaned
 in-flight issues, then `ready` issues, and only when all of those are empty does
@@ -30,8 +30,9 @@ sees it as already done. It never ideates and never invents issues.
 11-17 showed 171 of 325 fires `throttled` and 201 reporting "merge denied by
 runtime [Merge Without Review]": the cloud auto-mode classifier denies the plain
 merge call every time, and the drain re-attempted the same PRs on every fire.
-Three changes follow. The cadence drops to hourly (the `:03` trigger only; the
-`:33` trigger is deleted or disabled). After a runtime merge denial the drain
+Three changes followed. The first, dropping the `:33` trigger, is not in
+effect: it stayed enabled, and the Owner decided to keep it (#14007, 2026-12-26).
+The other two stand. After a runtime merge denial the drain
 does NOT re-attempt that PR: it parks it once (verdict comment plus the
 `reviewed` hand-off label, with the exact merge command in the comment) and
 counts it in the heartbeat as "N PRs parked on merge denial". And a fire exits
@@ -79,6 +80,8 @@ EARLY EXIT: before SETUP, list the `ready` issues (dropping `pull_request` entri
 SETUP, once per fire: `git fetch origin && git checkout main && git reset --hard origin/main`, then `pnpm install --frozen-lockfile`. USER-FACING means work a venue operator or a guest feels: label `area:hospitality`, `ux` or `accessibility`, or changed files under `apps/hospitality/**`, or route/handler code in `services/**` that a guest or staff member reaches (PRODUCT.md, "The decision filter"). OTHER PRODUCT SURFACES means labels `feature`, `ui-quality`, `bug`, `area:rialto`, `area:rialto-web`, `area:marketing` or `area:gen`, or changed files under other `apps/**` or `packages/rialto/**`; they sort after user-facing work and before infra. Infra, CI, metrics, docs and process items are neither; they still count as existing work, but they sort last within every rung.
 
 PRIORITY LADDER — take the first non-empty rung, finish its items, then re-check from rung 0. Never start a lower rung while a higher rung still has an item you could act on.
+
+OUTSIDE AUTHORS (#14076). Before claiming an issue on any rung, run `node scripts/issue-author-trust.mjs check <N>`. Exit 1 (outside author, not approved by the Owner) is final: the item is not actionable, you set no label on it, and you never add `maintainer-approved`.
 
 FEATURE-CAPACITY RESERVATION (#12305). When main is green (rung 0 empty) and a USER-FACING item exists (an open user-facing feature PR you could act on at rung 1, or a user-facing `ready` issue at rung 3), the first item you claim this fire MUST be the highest-priority user-facing one, ahead of other product surfaces, Dependabot, `chore: version packages`, `ci-fix` chores and audit work, including `ready` issues from other rungs. Only two things go ahead of it: rung 0 (red main) and a security fix: a `fix(security):` title or Dependabot-sourced `ci-fix` as defined in `.claude/implement-queue.md`, plus the `security` label as rung 3 already treats it, which also outranks Rung 1's Dependabot ordering. Rung 2 adoption of a dead worker's user-facing issue counts as the reservation; a non-user-facing orphan waits behind it. The reservation does not skip any gate: CI Gate, merge guard and REVIEW GATE still apply, and a user-facing item that is blocked (claimed, parked, `needs-review`, open dependency) is not actionable, so the next item takes the slot. Lead time ready(feature) to merged(feature) is tracked from existing data only: the `ready` label event (`.../issues/<N>/events`) to the PR `merged_at`, and `claimed_at`/`merged_at` in `.metrics-data/queue-telemetry.jsonl`; compare the median 14 days before this rule with 14 days after.
 

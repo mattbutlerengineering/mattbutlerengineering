@@ -112,6 +112,8 @@ export interface VenueSettings {
   confirmationEmailEnabled?: boolean;
   /** Send booking reminder emails (email only; SMS unaffected). Unset means on (#13791). */
   reminderEmailEnabled?: boolean;
+  /** Email a private feedback link after a completed visit. Unset means off (#14092). */
+  postVisitEmailEnabled?: boolean;
   /** Hours to wait after a reservation is marked COMPLETED before sending the post-visit feedback email (default 3, bounded 1..48; #13682). */
   postVisitDelayHours?: number;
   // Availability settings
@@ -263,6 +265,8 @@ export interface PublicVenueConfig {
   timeUpgradesEnabled?: boolean;
   /** False only when the venue switched confirmation emails off (#13926). */
   confirmationEmailEnabled?: boolean;
+  /** False when the deployment cannot send SMS (#14089). Missing means false. */
+  smsEnabled?: boolean;
 }
 
 /** Request body for `POST /public/v1/venues/:slug/deposits/payment-intent`. */

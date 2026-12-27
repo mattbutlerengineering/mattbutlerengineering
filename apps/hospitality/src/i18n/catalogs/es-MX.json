@@ -515,6 +515,7 @@
       "venueFailed": "No se pudo crear el local",
       "venueNotPermitted": "Tu cuenta no puede agregar otro local: solo un propietario o gerente de un local existente puede hacerlo. Pide a un propietario o gerente que cree este local.",
       "venueCapReached": "Tu cuenta alcanzó el límite de 10 locales, así que no se puede crear este. Para ampliar el límite, escribe a {{email}}.",
+      "venueSlugTaken": "Esa dirección ya está en uso. Regresa al primer paso y elige otra.",
       "savingHours": "Guardando tu horario",
       "hoursSaved": "Horario guardado",
       "hoursFailed": "No se pudo guardar tu horario",
@@ -2075,6 +2076,7 @@
       "detail_many": "{{date}} a las {{time}} para {{count}} de personas",
       "detail_other": "{{date}} a las {{time}} para {{count}} personas",
       "smsNotice": "Si se libera una mesa para este horario exacto, te enviaremos un enlace válido por 30 minutos.",
+      "notificationsUnavailable": "Por ahora no podemos enviarte mensajes de texto, así que no podemos avisarte para este horario exacto. Intenta con la lista de espera general u otro horario.",
       "addedHeading": "Estás en la lista de espera",
       "offeredHeading": "Se liberó una mesa para tu horario",
       "expiredHeading": "Esta entrada en la lista de espera venció",
@@ -2100,6 +2102,8 @@
       "phoneOptional": "Teléfono (opcional)",
       "contactHint": "Proporciona un correo electrónico o teléfono para enviarte tu enlace de 15 minutos.",
       "contactRequired": "Ingresa un correo electrónico o un número de teléfono para avisarte.",
+      "emailRequired": "Ingresa un correo electrónico para avisarte.",
+      "emailRequiredHint": "Correo obligatorio: aún no enviamos mensajes de texto, así que te mandaremos por correo tu enlace de 15 minutos.",
       "invalidEmail": "Ingresa un correo electrónico válido.",
       "submitting": "Guardando aviso...",
       "submit": "Avísame si se libera una mesa",
@@ -2299,10 +2303,15 @@
     "errorDescription": "No pudimos cargar tu reservación. Revisa tu conexión e inténtalo de nuevo.",
     "fallbackTitle": "Tu reserva",
     "detailsTitle": "Detalles de la reserva",
+    "status": {
+      "PENDING": "Pendiente de confirmación",
+      "CONFIRMED": "Confirmada",
+      "CANCELLED": "Cancelada",
+      "COMPLETED": "Completada",
+      "NO_SHOW": "Sin asistencia"
+    },
     "guest": "Cliente",
     "partySize": "Personas",
-    "date": "Fecha",
-    "time": "Hora",
     "timeRange": "{{start}} – {{end}}",
     "deposit": {
       "title": "Depósito",
@@ -2464,7 +2473,8 @@
         "limitReached": "Alcanzaste el límite de conexiones activas. Revoca una para crear otra.",
         "mintFailed": "No pudimos crear esta conexión. Inténtalo de nuevo.",
         "revokeFailed": "No pudimos revocar {{label}}. Inténtalo de nuevo."
-      }
+      },
+      "open": "Configurar una conexión"
     }
   },
   "partyInvite": {
@@ -5644,12 +5654,18 @@
     },
     "guestEmails": {
       "title": "Correos a invitados",
-      "description": "Elige qué correos automáticos reciben los invitados por sus reservas. Ambos están activados por defecto. Las cancelaciones, modificaciones, cierres y recordatorios por SMS no se ven afectados.",
+      "description": "Elige qué correos automáticos reciben los invitados por sus reservas. Las confirmaciones y los recordatorios están activados por defecto; la opinión después de la visita está desactivada hasta que la actives. Las cancelaciones, modificaciones, cierres y recordatorios por SMS no se ven afectados.",
       "confirmationLabel": "Enviar correos de confirmación",
       "confirmationHint": "Envía por correo una confirmación con invitación de calendario cuando un invitado reserva en línea, vuelve a reservar o cambia la hora de su reserva.",
       "reminderLabel": "Enviar correos de recordatorio",
       "reminderHint": "Las reservas hechas en tu widget de reservas o por el personal todavía no reciben recordatorios. Un invitado que cambia la hora de su reserva puede recibirlos 24 horas y 2 horas antes. Los recordatorios requieren un correo, así que los invitados con solo teléfono no reciben ninguno. Este interruptor solo afecta el correo, no los recordatorios por SMS.",
-      "saved": "Configuración de correos guardada."
+      "saved": "Configuración de correos guardada.",
+      "postVisitLabel": "Enviar correos de opinión después de la visita",
+      "postVisitHint": "Agradece a los invitados y les pide una opinión privada después de que marques su reserva como completada. Se requiere un correo, y quienes rechazaron los correos promocionales no reciben ninguno.",
+      "postVisitDelayLabel": "Horas después de la visita",
+      "postVisitDelayHint": "De {{min}} a {{max}} horas después de marcar la reserva como completada.",
+      "postVisitDelayError": "Ingresa un número entero de horas de {{min}} a {{max}}.",
+      "postVisitDelaySave": "Guardar espera"
     },
     "venueGroup": {
       "title": "Grupo de locales",

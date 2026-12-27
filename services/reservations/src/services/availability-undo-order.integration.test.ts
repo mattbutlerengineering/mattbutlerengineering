@@ -27,7 +27,60 @@ const RLS_SUITE_LOCK_KEY = 5369;
 const NOW = new Date("2026-11-01T12:00:00Z");
 const at = (seconds: number) => new Date(NOW.getTime() + seconds * 1000);
 const manager = { actorId: "auth0|mgr", actorName: "Mgr", isManager: true };
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const LOCK_WAIT_TIMEOUT_MS = 5000;
+const LOCK_WAIT_POLL_MS = 5;
+
+/**
+ * Resolves once at least `minWaiters` other backends are queued specifically
+ * behind `holderPid`'s held venue row lock, instead of a fixed sleep that
+ * either wastes time when the waiter queues instantly or could flake under
+ * load if it queues slower than the guess (#14121).
+ *
+ * A plain `pg_stat_activity.wait_event_type = 'Lock'` count is too broad:
+ * this suite shares `pg_advisory_lock($RLS_SUITE_LOCK_KEY)` with 20+ sibling
+ * RLS integration suites, and CI's "RLS integration suites" step runs them
+ * concurrently — a sibling blocked in its own `beforeAll` on that same
+ * advisory lock reports `wait_event_type = 'Lock'` too, so an unscoped count
+ * can satisfy `minWaiters` before `rename()`/`reopenClosureV2()`/
+ * `endTonight()` ever reach the venue row, releasing `held` too early and
+ * breaking the ordering the suite's assertions depend on (#14130).
+ *
+ * `pg_blocking_pids(pid)` names only a waiter's *direct* blockers, which
+ * also isn't enough once a second waiter queues: Postgres chains them — the
+ * second waiter blocks on the first waiter's own in-progress re-lock
+ * attempt (`wait_event = 'tuple'`), not on `holderPid` directly (confirmed
+ * by reading `pg_stat_activity` live: the first waiter shows
+ * `wait_event = 'transactionid'` against the holder, the second shows
+ * `wait_event = 'tuple'` against the first) — so a direct-only check never
+ * reaches `minWaiters: 2`. The recursive CTE below walks that blocking
+ * chain transitively from `holderPid`, which still excludes any sibling
+ * blocked by something else entirely.
+ */
+async function untilVenueLockWaiters(
+  waitPool: pg.Pool,
+  holderPid: number,
+  minWaiters: number
+): Promise<void> {
+  const deadline = Date.now() + LOCK_WAIT_TIMEOUT_MS;
+  for (;;) {
+    const { rows } = await waitPool.query<{ n: number }>(
+      `WITH RECURSIVE blocked_by_holder AS (
+         SELECT pid FROM pg_stat_activity
+         WHERE wait_event_type = 'Lock' AND $1 = ANY (pg_blocking_pids(pid))
+         UNION
+         SELECT a.pid FROM pg_stat_activity a, blocked_by_holder b
+         WHERE a.wait_event_type = 'Lock' AND b.pid = ANY (pg_blocking_pids(a.pid))
+       )
+       SELECT count(*)::int AS n FROM blocked_by_holder`,
+      [holderPid]
+    );
+    if ((rows[0]?.n ?? 0) >= minWaiters) return;
+    if (Date.now() > deadline) {
+      throw new Error(`timed out waiting for ${minWaiters} waiter(s) blocked by pid ${holderPid}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, LOCK_WAIT_POLL_MS));
+  }
+}
 
 describe.skipIf(!DATABASE_URL)(
   "undo order and Tonight end under a lock wait (real Postgres)",
@@ -100,11 +153,14 @@ describe.skipIf(!DATABASE_URL)(
     async function holdVenueLock(venueId: string) {
       const blocker = new pg.Client({ connectionString: DATABASE_URL! });
       await blocker.connect();
+      const pid = (await blocker.query<{ pid: number }>("SELECT pg_backend_pid() AS pid")).rows[0]!
+        .pid;
       await blocker.query("BEGIN");
       await blocker.query("SELECT set_config('app.venue_id', $1, true)", [venueId]);
       await blocker.query("SELECT id FROM venues WHERE id = $1 FOR UPDATE", [venueId]);
       return {
         blocker,
+        pid,
         release: async () => {
           await blocker.query("COMMIT");
           await blocker.end();
@@ -171,12 +227,12 @@ describe.skipIf(!DATABASE_URL)(
 
       const held = await holdVenueLock(venueId);
       const savePromise = rename(venueId, "LaterSave", 5, at(120));
-      await sleep(400);
+      await untilVenueLockWaiters(pool, held.pid, 1);
       const reopenPromise = reopenClosureV2(
         { venueId, ruleId, caller: manager, tellCancelledGuests: false, now: at(60) },
         client
       );
-      await sleep(400);
+      await untilVenueLockWaiters(pool, held.pid, 2);
       await held.release();
       const [save, reopen] = await Promise.all([savePromise, reopenPromise]);
       expect(save).toMatchObject({ kind: "saved", version: 6 });
@@ -258,7 +314,7 @@ describe.skipIf(!DATABASE_URL)(
         { venueId, ruleId: tonight.result.ruleId, caller: manager, now: at(30) },
         client
       );
-      await sleep(400);
+      await untilVenueLockWaiters(pool, held.pid, 1);
       await held.blocker.query(
         "UPDATE weekly_schedule_services SET closes_at = 1380 WHERE venue_id = $1",
         [venueId]

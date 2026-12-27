@@ -318,7 +318,7 @@ during builds or tests.
 - `pnpm-lock.yaml` pins exact package versions and content hashes, preventing silent
   version upgrades during installs. `pnpm install --frozen-lockfile` is the standard
   install command in CI and agent worker prompts.
-- `pnpm.overrides` in `package.json` applies scoped CVE patches using the
+- `overrides` in `pnpm-workspace.yaml` applies scoped CVE patches using the
   `"pkg@<vulnerable": "^patched"` pattern to avoid broad range over-resolution.
 - Semgrep rules catch `eval`, unsafe dynamic `require`, and function-constructor patterns
   in generated code (`semgrep.yml`), limiting what a compromised dependency could

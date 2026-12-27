@@ -5,6 +5,7 @@ import {
   formatPercent,
   formatTimestamp,
   describeSensorGap,
+  describeSensorNote,
   normalizeSensorReport,
   type SensorReport,
 } from "./ai-health.js";
@@ -261,6 +262,22 @@ describe("normalizeSensorReport — reviewBurden", () => {
     expect(metrics.reviewBurden.totalReviewers).toBe(3);
     expect(metrics.reviewBurden.totalReviews).toBe(11);
     expect(metrics.reviewBurden.rubberStampRatio).toBe(0.09);
+  });
+
+  it.each([0, undefined])("reports no ratio when approvals are %s (#14085)", (approvals) => {
+    const metrics = normalizeSensorReport({
+      sensors: {
+        reviewBurden: {
+          available: true,
+          total_reviews: 4,
+          overall_rubber_stamp_ratio: 0,
+          overall_approvals: approvals,
+          review_coverage: "measured",
+        },
+      },
+    });
+
+    expect(metrics.reviewBurden.rubberStampRatio).toBeNull();
   });
 
   it("degrades to unavailable without throwing when the sensor key is absent", () => {
@@ -708,39 +725,95 @@ describe("normalizeSensorReport — sentryErrors (#11515)", () => {
   });
 });
 
-describe("agentCost sensor agrees with Cost / Issue card (#12037)", () => {
-  const report = (coverage: number, cost: number | null) => ({
+describe("agentCost sensor tells a missing dollar cost from an empty window (#14123)", () => {
+  const activity = {
+    available: true,
+    spend_7d_usd: 0,
+    sessions_7d: 0,
+    queue: { sessions_7d: 28, tokens_7d: 1391799, cost_7d_usd: null },
+  };
+  const report = (agentCost: Record<string, unknown>, coverage: number | null = 0) => ({
     sensors: {
-      agentCost: { available: true, sessions: 5 },
-      queueEfficiency: {
-        available: true,
-        sub_metrics: { cost_coverage_n: coverage, cost_per_issue_usd: cost },
-      },
+      agentCost,
+      queueEfficiency:
+        coverage === null
+          ? { available: false }
+          : { available: true, sub_metrics: { cost_coverage_n: coverage } },
     },
+    summary: { sensors_available: 2, sensors_total: 2 },
   });
-  const agentCost = (metrics: ReturnType<typeof normalizeSensorReport>) =>
-    metrics.sensorEntries.find(([key]) => key === "agentCost")?.[1] ?? {};
+  const NOTE =
+    "No dollar cost recorded this window (queue workers record tokens without dollar cost; local agent runs write spend separately).";
 
-  it("is not plain Available and carries a current gap note without stale #5627 when coverage is 0", () => {
-    const sensor = agentCost(normalizeSensorReport(report(0, null)));
-    expect(sensor.available).toBe(false);
-    const gap = describeSensorGap(sensor);
-    expect(gap).toBe(
-      "No PR cost rows matched this window (queue workers record tokens without dollar cost; local agent runs write spend separately)."
-    );
-    expect(gap).not.toContain("#5627");
+  it.each([0, null, 4])(
+    "stays Available with a note whatever Queue efficiency reports (coverage %s)",
+    (coverage) => {
+      const metrics = normalizeSensorReport(report(activity, coverage));
+      const [, sensor] = metrics.sensorEntries.find(([key]) => key === "agentCost")!;
+      expect(sensor.available).toBe(true);
+      expect(describeSensorNote("agentCost", sensor)).toBe(NOTE);
+      expect(metrics.sensorsAvailable).toBe(2);
+    }
+  );
+
+  const UNREADABLE =
+    "Broken instrumentation: queue telemetry could not be read, so queue usage is unknown.";
+  const MISSING = "319 of 347 queue telemetry rows from the last 7 days carry no tokens or cost.";
+  const partial = { sessions_7d: 28, sessions_without_usage_7d: 319 };
+
+  it.each([
+    [
+      "rows lack usage and there is no cost",
+      { ...activity, queue: { ...partial, cost_7d_usd: null } },
+      `${NOTE} ${MISSING}`,
+    ],
+    [
+      "rows lack usage beside a cost",
+      { ...activity, queue: { ...partial, cost_7d_usd: 1.5 } },
+      MISSING,
+    ],
+    [
+      "no queue row has usage",
+      { available: true, spend_7d_usd: 2, queue_rows_without_usage_7d: 3 },
+      "3 of 3 queue telemetry rows from the last 7 days carry no tokens or cost.",
+    ],
+    [
+      "most queue rows lack usage beside local spend",
+      { available: true, spend_7d_usd: 2, queue_rows_without_usage_7d: 2, queue_rows_7d: 3 },
+      "2 of 3 queue telemetry rows from the last 7 days carry no tokens or cost.",
+    ],
+    [
+      "the queue store is unreadable",
+      { available: true, spend_7d_usd: 0, queue_telemetry_unreadable: true },
+      UNREADABLE,
+    ],
+  ])("stays Available and says so when %s", (_label, sensor, note) => {
+    expect(describeSensorNote("agentCost", sensor)).toBe(note);
   });
 
-  it("stays Available with no gap note when coverage is above 0", () => {
-    const sensor = agentCost(normalizeSensorReport(report(4, 1.2)));
-    expect(sensor.available).toBe(true);
-    expect(describeSensorGap(sensor)).toBeNull();
+  it.each([
+    ["queue rows carry a cost", { ...activity, queue: { cost_7d_usd: 1.5 } }],
+    ["agent-core runs carry a cost", { ...activity, spend_7d_usd: 2 }],
+  ])("has no note when %s", (_label, sensor) => {
+    expect(describeSensorNote("agentCost", sensor)).toBeNull();
   });
 
-  it("drops the header count by one when the row is reconciled to unavailable (#12677)", () => {
-    const summary = { sensors_available: 2, sensors_total: 2 };
-    expect(normalizeSensorReport({ ...report(0, null), summary }).sensorsAvailable).toBe(1);
-    expect(normalizeSensorReport({ ...report(4, 1.2), summary }).sensorsAvailable).toBe(2);
+  it.each([
+    [
+      "no_activity_in_window",
+      "No data this window: no agent runs were recorded in the last 7 days.",
+    ],
+    [
+      "usage_not_recorded",
+      "Usage not recorded: queue telemetry has rows from the last 7 days, but none carries tokens or cost.",
+    ],
+    ["queue_telemetry_unreadable", UNREADABLE],
+    [
+      "usage_mostly_missing",
+      "Usage mostly missing: more than half of the queue runs recorded in the last 7 days carry no tokens or cost.",
+    ],
+  ])("explains %s", (reason, text) => {
+    expect(describeSensorNote("agentCost", { available: false, reason })).toBe(text);
   });
 });
 

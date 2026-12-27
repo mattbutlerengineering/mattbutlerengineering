@@ -54,6 +54,7 @@ function makeInput(overrides?: Partial<PublishPhaseInput>): PublishPhaseInput {
       path: "/repo/.agent-worktrees/agent-fix-bug-abc123",
       branchName: "agent/fix-bug-abc123",
       mode: "full",
+      baseSha: "base-sha",
     },
     resultMessage: createMockResultMessage(),
     hasChanges: true,

@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { z } from "zod";
 import type { PrOptions, PrResult } from "./types.js";
+import { ghStepOptions } from "./worktree-guard.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -35,7 +36,10 @@ export async function createPullRequest(options: PrOptions): Promise<PrResult> {
     args.push("--draft");
   }
 
-  const { stdout } = await execFileAsync("gh", args, { cwd: repoPath, timeout: GH_TIMEOUT_MS });
+  const { stdout } = await execFileAsync("gh", args, {
+    ...(await ghStepOptions(repoPath)),
+    timeout: GH_TIMEOUT_MS,
+  });
 
   const parsed = GhPrResultSchema.parse(JSON.parse(stdout.trim()));
   return { url: parsed.url, number: parsed.number };

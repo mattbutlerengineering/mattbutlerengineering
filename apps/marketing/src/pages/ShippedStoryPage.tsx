@@ -1,10 +1,12 @@
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { Card, Badge, Heading, Text } from "@mattbutlerengineering/rialto";
-import { findShippedFeature } from "../data/shipped-features.js";
+import { findShippedSummary } from "../data/shipped-features.js";
+import { loadShippedStory } from "../data/shipped-story.js";
 import { findShippedVideo } from "../data/shipped-videos.js";
 import { SafeMarkdown } from "../components/safe-markdown.js";
 import { ShippedVideo } from "../components/ShippedVideo.js";
-import type { ShippedPr } from "../data/shipped-features.js";
+import type { ShippedFeature, ShippedPr } from "../data/shipped-features.js";
 import { formatDate, formatWallClock } from "../utils/formatters.js";
 import { useRouteMetaOverride } from "../utils/route-meta.js";
 import { NOT_FOUND_ROUTE, SITE_NAME } from "../utils/route-meta-data.js";
@@ -32,34 +34,42 @@ function ciVariant(ci: ShippedPr["ciGate"]): "success" | "error" | "neutral" {
   return ci === "failure" ? "error" : "neutral";
 }
 
-export function ShippedStoryPage() {
-  const { slug = "" } = useParams();
-  const feature = findShippedFeature(slug);
-  useRouteMetaOverride(
-    feature
-      ? {
-          title: `${feature.title} — Shipped — ${SITE_NAME}`,
-          description: `How "${feature.title}" went from proposal to decomposition to merged pull requests in the software factory.`,
-        }
-      : {
-          title: notFoundCopy().documentTitle,
-          description: NOT_FOUND_ROUTE.description,
-          indexable: false,
-        }
-  );
-  if (feature === undefined) return <NotFoundPage />;
+type StoryResult =
+  | { readonly story: ShippedFeature; readonly error?: undefined }
+  | { readonly story?: undefined; readonly error: unknown };
+
+/** Loads one story's detail. A failed load is thrown to the app's error boundary. */
+function useShippedStory(slug: string): ShippedFeature | undefined {
+  const [result, setResult] = useState<StoryResult>();
+  useEffect(() => {
+    let current = true;
+    loadShippedStory(slug).then(
+      (story) => current && setResult({ story }),
+      (error: unknown) => current && setResult({ error })
+    );
+    return () => {
+      current = false;
+    };
+  }, [slug]);
+  if (result?.error !== undefined) throw result.error;
+  return result?.story;
+}
+
+function StoryDetail({ slug }: { readonly slug: string }) {
+  const feature = useShippedStory(slug);
+  if (feature === undefined) {
+    return (
+      <div role="status">
+        <Text>Loading story…</Text>
+      </div>
+    );
+  }
 
   const video = findShippedVideo(feature.slug);
   const prs = feature.children.flatMap((child) => child.prs);
 
   return (
-    <article className={styles.container}>
-      <Link to="/shipped" className={styles.back}>
-        Back to all shipped features
-      </Link>
-      <Heading level={1} className={styles.heading}>
-        {feature.title}
-      </Heading>
+    <>
       <Text className={styles.subtitle}>
         {feature.proposedAt !== null && (
           <>
@@ -136,6 +146,36 @@ export function ShippedStoryPage() {
           </a>
         </section>
       )}
+    </>
+  );
+}
+
+export function ShippedStoryPage() {
+  const { slug = "" } = useParams();
+  const summary = findShippedSummary(slug);
+  useRouteMetaOverride(
+    summary
+      ? {
+          title: `${summary.title} — Shipped — ${SITE_NAME}`,
+          description: `How "${summary.title}" went from proposal to decomposition to merged pull requests in the software factory.`,
+        }
+      : {
+          title: notFoundCopy().documentTitle,
+          description: NOT_FOUND_ROUTE.description,
+          indexable: false,
+        }
+  );
+  if (summary === undefined) return <NotFoundPage />;
+
+  return (
+    <article className={styles.container}>
+      <Link to="/shipped" className={styles.back}>
+        Back to all shipped features
+      </Link>
+      <Heading level={1} className={styles.heading}>
+        {summary.title}
+      </Heading>
+      <StoryDetail key={slug} slug={slug} />
     </article>
   );
 }

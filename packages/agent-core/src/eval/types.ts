@@ -56,6 +56,16 @@ export const taskSchema = z.object({
     judgeCriteria: [],
   }),
   budget: taskBudgetSchema.default({ maxTurns: 50, maxCostUsd: 1 }),
+  /**
+   * Text that must NOT yet be in `file` on the base branch. Present means the
+   * requested change already landed and the task cannot be run (#14137).
+   */
+  precondition: z.object({ file: z.string().min(1), absent: z.string().min(1) }).optional(),
+  /**
+   * Commands (first two words) the task cannot be done without. Only a denial
+   * of one of these can mark a run as blocked rather than failed (#14137).
+   */
+  requiredCommands: z.array(z.string().min(1)).optional(),
 });
 
 export type Task = z.infer<typeof taskSchema>;
@@ -114,6 +124,11 @@ export interface TaskScore {
    * `taskDidNotRun`, `suiteDidNotRun` or `stuckCount`.
    */
   readonly sessionErrors?: readonly string[];
+  /**
+   * Set when the run could not work (stale task, blocked tool call). Such a
+   * score is excluded from the pass rate and counted in `nonRunCount`.
+   */
+  readonly infrastructureFailure?: string;
 }
 
 export interface EvalAggregate {

@@ -1156,5 +1156,181 @@ export default {
         };
       },
     },
+    "require-exit-code-in-main-catch": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Require a top-level main().catch(handler) to call process.exit() or set " +
+            "process.exitCode somewhere in the handler, so a thrown error still exits " +
+            "non-zero instead of defaulting to 0 (#14020)",
+        },
+        schema: [],
+      },
+      create(context) {
+        const sourceCode = context.sourceCode ?? context.getSourceCode();
+
+        // A named reference (`main().catch(onFail)`) is resolved to its
+        // declaration and that function's body is checked instead of the bare
+        // identifier text. An unresolvable reference is skipped rather than
+        // false-positived.
+        const handlesExitCode = (node) => {
+          if (node.type === "Identifier") {
+            for (let scope = sourceCode.getScope(node); scope; scope = scope.upper) {
+              const variable = scope.set.get(node.name);
+              if (!variable) continue;
+              const def = variable.defs[0];
+              return def ? /process\.exit(Code)?\b/.test(sourceCode.getText(def.node)) : true;
+            }
+            return true;
+          }
+          return /process\.exit(Code)?\b/.test(sourceCode.getText(node));
+        };
+
+        return {
+          CallExpression(node) {
+            const callee = node.callee;
+            if (
+              callee.type !== "MemberExpression" ||
+              callee.computed ||
+              callee.property.type !== "Identifier" ||
+              callee.property.name !== "catch"
+            ) {
+              return;
+            }
+            const target = callee.object;
+            if (
+              target.type !== "CallExpression" ||
+              target.callee.type !== "Identifier" ||
+              target.callee.name !== "main"
+            ) {
+              return;
+            }
+            const handler = node.arguments[0];
+            if (!handler || handlesExitCode(handler)) return;
+            context.report({
+              node,
+              message:
+                "main().catch(handler) must call process.exit() or set process.exitCode " +
+                "in the handler — a thrown error otherwise still exits 0 (#14020).",
+            });
+          },
+        };
+      },
+    },
+    "require-submit-pending-guard": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "A form whose onSubmit chains .then()/.finally() (an async mutation) must disable its submit Button while that mutation is pending, or a fast double-click/double-Enter fires it twice before the first response lands",
+        },
+        schema: [],
+      },
+      create(context) {
+        const sourceCode = context.sourceCode ?? context.getSourceCode();
+
+        function enclosingForm(node) {
+          let current = node.parent;
+          while (current) {
+            if (
+              current.type === "JSXElement" &&
+              current.openingElement.name.type === "JSXIdentifier" &&
+              current.openingElement.name.name === "form"
+            ) {
+              return current;
+            }
+            current = current.parent;
+          }
+          return null;
+        }
+
+        function literalTypeValue(attr) {
+          const value = attr.value;
+          if (value?.type === "Literal") return value.value;
+          if (value?.type === "JSXExpressionContainer" && value.expression.type === "Literal") {
+            return value.expression.value;
+          }
+          return null;
+        }
+
+        return {
+          JSXOpeningElement(node) {
+            if (node.name.type !== "JSXIdentifier") return;
+            if (node.name.name !== "Button" && node.name.name !== "button") return;
+
+            const attrs = node.attributes.filter((a) => a.type === "JSXAttribute");
+            // A spread could carry `type`/`disabled` dynamically — can't prove a
+            // violation statically, so skip rather than false-positive.
+            if (node.attributes.some((a) => a.type === "JSXSpreadAttribute")) return;
+
+            const typeAttr = attrs.find((a) => a.name.name === "type");
+            if (!typeAttr || literalTypeValue(typeAttr) !== "submit") return;
+            const disabledAttr = attrs.find((a) => a.name.name === "disabled");
+            if (disabledAttr && literalTypeValue(disabledAttr) !== false) return;
+
+            const form = enclosingForm(node);
+            if (!form) return;
+            const onSubmitAttr = form.openingElement.attributes.find(
+              (a) => a.type === "JSXAttribute" && a.name.name === "onSubmit"
+            );
+            if (!onSubmitAttr || onSubmitAttr.value?.type !== "JSXExpressionContainer") return;
+            const submitHandler = onSubmitAttr.value.expression;
+            if (
+              submitHandler.type !== "ArrowFunctionExpression" &&
+              submitHandler.type !== "FunctionExpression"
+            ) {
+              return;
+            }
+            // Simplified detection, matching the rest of this file: a handler that
+            // chains .then()/.finally() is driving an async mutation, which is the
+            // shape every reentrancy guard in this codebase (a `*Ref` + disabled
+            // submit button) exists to protect.
+            if (!/\.(then|finally)\(/.test(sourceCode.getText(submitHandler))) return;
+
+            context.report({
+              node,
+              message:
+                'A submit Button in a form whose onSubmit chains .then()/.finally() needs a "disabled" prop tied to the pending mutation, or a fast double-click/double-Enter fires the mutation twice.',
+            });
+          },
+        };
+      },
+    },
+    "no-fixed-sleep-in-integration-test": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Disallow a setTimeout()/sleep()/delay()/wait() call with a literal delay of 100ms or more in an *.integration.test.ts file",
+        },
+        schema: [],
+        messages: {
+          fixedSleep:
+            "Blind {{ms}}ms sleep in an integration test. These tests wait on a real async operation of unknown duration (a lock queue, a worker, a webhook), so a fixed sleep either wastes the gap or flakes under load. Poll for the condition instead, e.g. untilBlocked() in venue-share-lock.integration.test.ts (#14121).",
+        },
+      },
+      create(context) {
+        if (!context.filename.endsWith(".integration.test.ts")) return {};
+        // `setTimeout(callback, ms)` carries the delay second; a local
+        // `sleep(ms)`/`delay(ms)`/`wait(ms)` test helper — the shape the
+        // original #14121 defect used, wrapping `setTimeout` to hide the
+        // literal one call away — carries it first and only.
+        const DELAY_ARG_INDEX = { setTimeout: 1, sleep: 0, delay: 0, wait: 0 };
+        return {
+          CallExpression(node) {
+            if (node.callee.type !== "Identifier") return;
+            const argIndex = DELAY_ARG_INDEX[node.callee.name];
+            if (argIndex === undefined) return;
+            const delayArg = node.arguments[argIndex];
+            if (!delayArg || delayArg.type !== "Literal" || typeof delayArg.value !== "number") {
+              return;
+            }
+            if (delayArg.value < 100) return;
+            context.report({ node, messageId: "fixedSleep", data: { ms: String(delayArg.value) } });
+          },
+        };
+      },
+    },
   },
 };

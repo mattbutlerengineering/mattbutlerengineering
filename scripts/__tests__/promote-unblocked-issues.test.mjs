@@ -252,6 +252,7 @@ describe("runPromote", () => {
     const labeled = [];
     const promoted = await runPromote({
       listOpenIssues: async () => issues,
+      isCleared: async () => true,
       getIssueState: async (number) => (number === 10 ? "closed" : "open"),
       labelReady: async (number) => {
         labeled.push(number);
@@ -267,6 +268,7 @@ describe("runPromote", () => {
     const labeled = [];
     const promoted = await runPromote({
       listOpenIssues: async () => issues,
+      isCleared: async () => true,
       getIssueState: async () => "closed",
       labelReady: async (number) => {
         labeled.push(number);
@@ -283,6 +285,7 @@ describe("runPromote", () => {
     const queried = [];
     await runPromote({
       listOpenIssues: async () => issues,
+      isCleared: async () => true,
       getIssueState: async (number) => {
         queried.push(number);
         return "closed";
@@ -301,6 +304,7 @@ describe("runPromote", () => {
     const labeled = [];
     const promoted = await runPromote({
       listOpenIssues: async () => issues,
+      isCleared: async () => true,
       getIssueState: async () => "closed",
       labelReady: async (number) => {
         if (number === 1) throw new Error("boom");
@@ -320,6 +324,7 @@ describe("runPromote", () => {
     const calls = [];
     const promoted = await runPromote({
       listOpenIssues: async () => issues,
+      isCleared: async () => true,
       getIssueState: async () => "closed",
       labelReady: async (number) => {
         calls.push(`labelReady:${number}`);
@@ -342,6 +347,7 @@ describe("runPromote", () => {
     const unblocked = [];
     const promoted = await runPromote({
       listOpenIssues: async () => issues,
+      isCleared: async () => true,
       getIssueState: async () => "closed",
       unlabelBlocked: async (number) => {
         if (number === 1) throw new Error("API 500");
@@ -365,6 +371,7 @@ describe("runPromote", () => {
     const unblocked = [];
     const promoted = await runPromote({
       listOpenIssues: async () => issues,
+      isCleared: async () => true,
       getIssueState: async () => "closed",
       labelReady: async (number) => {
         labeled.push(number);
@@ -384,6 +391,7 @@ describe("runPromote", () => {
     const issues = [makeIssue({ number: 1, body: "Depends on: #10" })];
     const promoted = await runPromote({
       listOpenIssues: async () => issues,
+      isCleared: async () => true,
       getIssueState: async () => "open",
       labelReady: async () => {
         throw new Error("should not be called");

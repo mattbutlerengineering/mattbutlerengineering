@@ -18,11 +18,15 @@ vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
 }));
 
 const mockData = vi.hoisted(() => ({ features: [] as unknown[] }));
-vi.mock("../data/shipped-features.js", () => ({
-  get SHIPPED_FEATURES() {
-    return mockData.features;
-  },
-}));
+vi.mock("../data/shipped-features.js", async () => {
+  const { summarizeFeature } = await import("../data/shipped-features-model.js");
+  return {
+    get SHIPPED_FEATURES() {
+      return (mockData.features as ShippedFeature[]).map(summarizeFeature);
+    },
+    SHIPPED_GENERATED_AT: "2026-10-16T00:00:00Z",
+  };
+});
 
 const videoData = vi.hoisted(() => ({ video: undefined as unknown }));
 vi.mock("../data/shipped-videos.js", () => ({

@@ -46,6 +46,11 @@ describe("Table combination routes", () => {
   let app: FastifyInstance;
   const originalEnv = process.env;
   let nextTest: () => void;
+  // Reassignable so the "not a member" test below can flip it without
+  // paying a second cold buildApp() boot (~200ms vs ~1-2ms) for one
+  // assertion; every other test here goes through x-auth-bypass, which
+  // short-circuits before this lookup is reached (requireVenueAccess).
+  let activeLookup: VenueMembershipLookup = async () => true;
 
   beforeAll(async () => {
     process.env = {
@@ -56,6 +61,7 @@ describe("Table combination routes", () => {
     };
     app = await buildApp({
       logger: false,
+      venueMembershipLookup: (sub, venueId) => activeLookup(sub, venueId),
       services: { tableCombinationService: svc as never },
     });
     await app.ready();
@@ -64,6 +70,7 @@ describe("Table combination routes", () => {
 
   beforeEach(() => {
     nextTest();
+    activeLookup = async () => true;
   });
 
   afterEach(() => {
@@ -102,20 +109,13 @@ describe("Table combination routes", () => {
       },
       protectedHeader: { alg: "RS256" },
     } as never);
-    const lookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(false);
-    const scoped = await buildApp({
-      logger: false,
-      venueMembershipLookup: lookup,
-      services: { tableCombinationService: svc as never },
-    });
-    await scoped.ready();
-    const res = await scoped.inject({
+    activeLookup = async () => false;
+    const res = await app.inject({
       method: "GET",
       url: `${URL_}${Q}`,
       headers: { authorization: "Bearer outsider-token" },
     });
     expect(res.statusCode).toBe(403);
-    await scoped.close();
   });
 
   it("lists combinations", async () => {

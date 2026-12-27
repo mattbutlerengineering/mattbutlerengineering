@@ -88,7 +88,9 @@ describe("push-proportional CLI-closure builds restore the turbo cache (#10009)"
   it.each(CASES)("%s %s restores turbo's local cache on ci.yml's key", (file, jobId) => {
     const step = getStep(getJob(loadWorkflow(file), jobId), "Restore turbo local cache");
     expect(step, `${file} ${jobId} has no "Restore turbo local cache" step`).not.toBeNull();
-    expect(step.uses).toBe(ciLocalCache.uses);
+    // Restore-only, on ci.yml's pin: these run on PRs (#14103).
+    expect(step.uses).toMatch(/^actions\/cache\/restore@/);
+    expect(step.uses.split("@")[1]).toBe(ciLocalCache.uses.split("@")[1]);
     expect(step.with.path).toBe(ciLocalCache.with.path);
     expect(step.with.key).toBe(ciLocalCache.with.key);
     // The prefix fallback is what lets this workflow read the entry `ci.yml`

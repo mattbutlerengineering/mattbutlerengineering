@@ -1,18 +1,16 @@
 import { Link } from "react-router";
 import { Card, Badge, Heading, Text } from "@mattbutlerengineering/rialto";
-import { SHIPPED_FEATURES } from "../data/shipped-features.js";
-import type { ShippedFeature } from "../data/shipped-features.js";
+import { SHIPPED_FEATURES, SHIPPED_GENERATED_AT } from "../data/shipped-features.js";
+import type { ShippedSummary } from "../data/shipped-features.js";
 import { latestShippedVideo } from "../data/shipped-videos.js";
 import { ShippedVideo } from "../components/ShippedVideo.js";
 import { FactoryFloor } from "../components/factory/FactoryFloor.js";
-import snapshot from "../data/shipped-features.json";
 import { formatDate, formatWallClock } from "../utils/formatters.js";
 import styles from "./ShippedIndexPage.module.css";
 
 const plural = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? "" : "s"}`;
 
-function FeatureCard({ feature }: { readonly feature: ShippedFeature }) {
-  const prCount = feature.children.reduce((total, child) => total + child.prs.length, 0);
+function FeatureCard({ feature }: { readonly feature: ShippedSummary }) {
   return (
     <Card className={styles.card}>
       <div className={styles.cardHeader}>
@@ -21,15 +19,15 @@ function FeatureCard({ feature }: { readonly feature: ShippedFeature }) {
             {feature.title}
           </Heading>
         </Link>
-        {feature.liveUrl !== null && (
+        {feature.live && (
           <Badge variant="success" size="sm">
             Live
           </Badge>
         )}
       </div>
       <Text className={styles.stats}>
-        {plural(feature.children.length, "child issue")} · {plural(prCount, "merged PR")} · built in{" "}
-        {formatWallClock(feature.wallClockHours)}
+        {plural(feature.childCount, "child issue")} · {plural(feature.prCount, "merged PR")} · built
+        in {formatWallClock(feature.wallClockHours)}
       </Text>
       <div className={styles.meta}>
         Last merged <time dateTime={feature.lastMergedAt}>{formatDate(feature.lastMergedAt)}</time>
@@ -50,7 +48,7 @@ export function ShippedIndexPage() {
       </Text>
       <Text className={styles.asOf}>
         Newest story from{" "}
-        <time dateTime={snapshot.generatedAt}>{formatDate(snapshot.generatedAt)}</time>; not a live
+        <time dateTime={SHIPPED_GENERATED_AT}>{formatDate(SHIPPED_GENERATED_AT)}</time>; not a live
         feed.
       </Text>
       <Text className={styles.asOf}>

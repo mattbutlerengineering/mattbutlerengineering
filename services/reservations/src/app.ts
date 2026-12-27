@@ -78,7 +78,10 @@ import {
   type WaitlistNotifier,
 } from "./services/waitlist-notifier.js";
 import { createDefaultTimeWaitlistService } from "./services/time-waitlist.js";
-import { createDefaultSlotAlertService } from "./services/slot-alert-backfill.js";
+import {
+  createDefaultSlotAlertService,
+  slotAlertExpiryJobId,
+} from "./services/slot-alert-backfill.js";
 import { runWithVenueContext } from "./services/venue-context-store.js";
 import { JOB_TYPES } from "./jobs/job-types.js";
 import { JobQueueUnavailableError } from "./services/notifier-runtime.js";
@@ -108,6 +111,7 @@ import { generateManageToken } from "./routes/public-reservations.js";
 import type { PrismaClient } from "./generated/prisma/index.js";
 import { runSeedDemoVenue } from "./scripts/seed-demo-venue.js";
 import { db, prisma } from "./services/database.js";
+import { logServerVersion } from "./services/log-server-version.js";
 import { venueScopeOf } from "./routes/venue-scope.js";
 import {
   createHasAnyVenueMembership,
@@ -434,14 +438,14 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
       dispatcher: notificationPort,
       smsAdapter: notifierRuntime.smsAdapter,
       claimBaseUrl: resolveManageBaseUrl(process.env),
-      scheduleExpiry: async ({ alertId, venueId, delayMs }) => {
+      scheduleExpiry: async ({ alertId, venueId, claimToken, delayMs, rescheduledAt }) => {
         const scheduler = options.jobs ?? notifierRuntime.scheduler;
         try {
           await scheduler.schedule(
             JOB_TYPES.SLOT_ALERT_EXPIRY,
             { alertId, venueId },
             delayMs,
-            `${JOB_TYPES.SLOT_ALERT_EXPIRY}_${alertId}`
+            slotAlertExpiryJobId(alertId, claimToken, rescheduledAt)
           );
         } catch (err) {
           if (err instanceof JobQueueUnavailableError) {
@@ -869,6 +873,11 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
         (error: unknown) => fastify.log.error({ err: error }, "demo venue seed failed")
       );
     });
+  }
+
+  // Record the Postgres version production runs on (#13993). Fire-and-forget.
+  if (process.env.NODE_ENV === "production") {
+    fastify.addHook("onReady", async () => void logServerVersion(prisma, fastify.log));
   }
 
   // AppError serialization is handled centrally by errorHandlerPlugin →

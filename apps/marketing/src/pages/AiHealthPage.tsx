@@ -14,7 +14,7 @@ import {
 } from "../utils/formatters.js";
 import {
   normalizeSensorReport,
-  describeSensorGap,
+  describeSensorNote,
   type SensorReport,
   type QueueEfficiencyMetrics,
   type ReviewBurdenMetrics,
@@ -184,7 +184,7 @@ function ReviewBurdenPanel({ reviewBurden }: { reviewBurden: ReviewBurdenMetrics
       {reviewBurden.noFormalReviewStage && (
         <Text className={styles.panelNote} data-testid="review-burden-no-formal-stage">
           No formal review stage: all {formatCount(reviewBurden.totalClosedPrs)} sampled PRs merged
-          on green CI with zero GitHub review submissions. There is no review burden to measure
+          on green CI with zero non-bot review submissions. There is no review burden to measure
           here, so the rubber-stamp ratio is not reported rather than shown as 0%.
         </Text>
       )}
@@ -303,7 +303,7 @@ function SentryErrorsPanel({ sentryErrors }: { sentryErrors: SentryErrorsMetrics
 
   return (
     <div data-testid="sentry-errors-panel">
-      <div role="group" aria-labelledby={captionId}>
+      <div className={styles.sentryTable} role="group" aria-labelledby={captionId}>
         <Text id={captionId} className={styles.tableCaption}>
           Sentry error events by project{windowText}
           {sentryErrors.collectedAt == null
@@ -662,8 +662,8 @@ export function AiHealthPage() {
                 {describeSensor(key) != null && (
                   <Text className={styles.statNote}>{describeSensor(key)}</Text>
                 )}
-                {describeSensorGap(sensor) != null && (
-                  <Text className={styles.statNote}>{describeSensorGap(sensor)}</Text>
+                {describeSensorNote(key, sensor) != null && (
+                  <Text className={styles.statNote}>{describeSensorNote(key, sensor)}</Text>
                 )}
               </div>
               <div className={styles.sensorBadge}>
@@ -678,11 +678,12 @@ export function AiHealthPage() {
 
       <section className={styles.section}>
         <Heading level={2}>Active Regressions</Heading>
-        {metrics.regressionLabels.length > 0 ? (
+        {metrics.regressions.length > 0 ? (
           <div className={styles.sensorGrid}>
-            {metrics.regressionLabels.map((label) => (
+            {metrics.regressions.map(({ label, detail }) => (
               <div key={label} className={styles.sensorRow}>
                 <Text>{label}</Text>
+                {detail != null && <Text className={styles.statNote}>{detail}</Text>}
               </div>
             ))}
           </div>

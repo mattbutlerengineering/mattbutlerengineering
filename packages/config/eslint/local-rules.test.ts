@@ -343,3 +343,50 @@ ruleTester.run("no-member-list-owner-derivation", noMemberListOwnerDerivation, {
     },
   ],
 });
+
+const requireExitCodeInMainCatch = localRules.rules["require-exit-code-in-main-catch"];
+if (!requireExitCodeInMainCatch) {
+  throw new Error("require-exit-code-in-main-catch rule not found");
+}
+
+// #14020/#14025: `main().catch(console.error)` logs the error but exits 0, so a
+// failed script script (seed, migration) reads as a success to its caller.
+ruleTester.run("require-exit-code-in-main-catch", requireExitCodeInMainCatch, {
+  valid: [
+    // The fix shape: the handler sets process.exitCode.
+    {
+      code: "main().catch((error) => { console.error(error); process.exitCode = 1; });",
+    },
+    // process.exit() also counts.
+    { code: "main().catch((error) => { console.error(error); process.exit(1); });" },
+    // .finally() chained after a compliant .catch() — still covered.
+    {
+      code: "main().catch((e) => { process.exitCode = 1; }).finally(() => db.close());",
+    },
+    // A named handler whose own body sets process.exitCode.
+    {
+      code: "function onFail(e) { console.error(e); process.exitCode = 1; }\nmain().catch(onFail);",
+    },
+    // Not a call to the literal `main` function — out of scope.
+    { code: "run().catch(console.error);" },
+    // .catch() on something other than a call expression.
+    { code: "promise.catch(console.error);" },
+  ],
+  invalid: [
+    // The exact bug: logs but never sets an exit signal.
+    {
+      code: "main().catch(console.error);",
+      errors: 1,
+    },
+    // Same bug, chained with .finally().
+    {
+      code: "main().catch(console.error).finally(() => db.close());",
+      errors: 1,
+    },
+    // Inline handler that logs but never exits non-zero.
+    {
+      code: "main().catch((error) => { console.error(error); });",
+      errors: 1,
+    },
+  ],
+});

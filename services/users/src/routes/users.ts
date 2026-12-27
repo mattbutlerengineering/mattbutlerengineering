@@ -179,7 +179,7 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
   // Create user
   fastify.post<{
     Body: CreateUserRequest;
-    Reply: ApiResponse<User>;
+    Reply: ApiResponse<User> | ProblemDetails;
   }>(
     "/",
     {
@@ -237,8 +237,19 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (request, reply) => {
-      const user = await userService.create(request.body);
-      return reply.code(201).send({ data: user });
+      try {
+        const user = await userService.create(request.body);
+        return reply.code(201).send({ data: user });
+      } catch (error) {
+        if (error instanceof Error && error.message.includes("Unique constraint")) {
+          return reply
+            .code(400)
+            .send(
+              createProblemDetails(400, "Bad Request", "A user with this email already exists")
+            );
+        }
+        throw error;
+      }
     }
   );
 

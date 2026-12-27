@@ -29,7 +29,9 @@ section 4.
 1. Before you start, search open pull requests for one that already touches
    the same files or the same issue. If one exists, leave the finding to it.
    This search cannot see a competitor that merges while you work, so step 7
-   checks again.
+   checks again. Before working an issue you did not file in this fire, run
+   `node scripts/issue-author-trust.mjs check <N>`; exit 1 (outside author, not
+   approved by the Owner) is final, and you never add `maintainer-approved`.
 2. Branch off a fresh `origin/main` as `fix/<routine>-<slug>`. Run
    `pnpm install --frozen-lockfile` once per fire, in its own Bash call.
 3. Use TDD. Write one failing test that encodes the fix and confirm it fails.

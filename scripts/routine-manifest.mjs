@@ -242,9 +242,9 @@ const BUILTIN_ROUTINES = [
   },
   {
     name: "mbe-feature-drain",
-    // One live RemoteTrigger, trig_01RT7JnCPWyxw4fcKKVmCTb8 (`3 * * * *`,
-    // mbe-feature-drain-a). A second, trig_013Yd7dJ2X98nAwME7fi7iqx
-    // (`33 * * * *`, mbe-feature-drain-b), was retired 2026-11-18 (#9071).
+    // Two live RemoteTriggers: trig_01RT7JnCPWyxw4fcKKVmCTb8 (`3 * * * *`,
+    // mbe-feature-drain-a) and trig_013Yd7dJ2X98nAwME7fi7iqx (`33 * * * *`,
+    // mbe-feature-drain-b, kept by Owner decision, #14007). `triggerId` names -a.
     // One manifest entry, one liveness question: did the drain fire today?
     // The prompt posts `noop` at most once per UTC day to keep #6211 readable;
     // `ok`/`error`/`throttled` post on every fire.

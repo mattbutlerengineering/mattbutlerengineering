@@ -183,7 +183,7 @@ export const RULES = [
   },
   {
     tier: T3,
-    when: (f) => f === "package.json" || /^pnpm-lock\.yaml$/.test(f),
+    when: (f) => f === "package.json" || /^pnpm-(lock|workspace)\.yaml$/.test(f),
     why: "root deps or lockfile",
   },
   {

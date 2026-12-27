@@ -81,6 +81,7 @@ describe("runCliAdapterSession", () => {
       path: "/repo/.agent-worktrees/agent-fix-bug-abc123",
       branchName: "agent/fix-bug-abc123",
       mode: "full",
+      baseSha: "base-sha",
     });
     vi.mocked(getGitDiff).mockReset().mockResolvedValue("diff --git a/file.ts\n+change");
     vi.mocked(runPostCommitGateway).mockReset().mockResolvedValue({
@@ -170,6 +171,15 @@ describe("runCliAdapterSession", () => {
       confidence: 0.8,
       reasoning: "addresses the task",
     });
+  });
+
+  it("carries the adapter's denied tool calls onto the SessionResult", async () => {
+    const adapter = makeCliAdapter("claude-cli", { permissionDenials: ["Bash: pnpm view"] });
+    vi.mocked(deps.worktreeManager.hasChanges).mockResolvedValue(false);
+
+    const result = await runCliAdapterSession(adapter, makeSessionConfig(), undefined, deps);
+
+    expect(result.permissionDenials).toEqual(["Bash: pnpm view"]);
   });
 
   it("omits SessionResult.evaluation when the gateway produced none", async () => {

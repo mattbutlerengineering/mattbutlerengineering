@@ -53,6 +53,26 @@ const VIEWPORTS = [
   { width: 1280, height: 720 },
 ] as const;
 
+async function prepareChatVisualCapture(
+  page: Page,
+  viewport: { readonly width: number; readonly height: number }
+): Promise<void> {
+  const chatLog = page.getByRole("group", { name: "Chat" });
+  const bottom = await chatLog.evaluate((log) => {
+    log.scrollTo({ top: log.scrollHeight, left: 0, behavior: "instant" });
+    return Math.max(0, log.scrollHeight - log.clientHeight);
+  });
+  await expect.poll(() => chatLog.evaluate((log) => log.scrollTop)).toBe(bottom);
+  await prepareVisualCapture(page, { route: "chat", viewport });
+}
+
+async function settleFormFillResult(page: Page): Promise<void> {
+  await expect(
+    page.getByRole("region", { name: "Tonight's changes" }).getByText("Ines Alvarez")
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "1 step done" })).toBeVisible();
+}
+
 // Pin browser and Node-side mockApi clocks, fail closed on unmocked APIs/missing fonts,
 // and hold SSE open before mockedPage's initial navigation, including the resized chat drawer.
 const test = base.extend<{ unmockedApi: string[]; mockedPage: Page }>({
@@ -107,10 +127,7 @@ const TURNS: ReadonlyArray<{
   },
   {
     recording: "form-fill-result",
-    settled: (page) =>
-      expect(
-        page.getByRole("region", { name: "Tonight's changes" }).getByText("Ines Alvarez")
-      ).toBeVisible(),
+    settled: settleFormFillResult,
   },
   {
     recording: "approval-request",
@@ -144,7 +161,7 @@ test.describe("Chat scripted turns, visual", () => {
         await input.press("Enter");
         await settled(page);
         await page.evaluate(() => document.fonts.ready);
-        await prepareVisualCapture(page, { route: "chat", viewport: { width, height } });
+        await prepareChatVisualCapture(page, { width, height });
         expect(unmockedApi, `${recording} reached API requests no mock answered`).toEqual([]);
         await expect(page).toHaveScreenshot(`chat-${recording}@${width}x${height}.png`, {
           fullPage: true,
@@ -153,6 +170,28 @@ test.describe("Chat scripted turns, visual", () => {
       });
     }
   }
+});
+
+test("chat capture pins a completed form result to the latest position", async ({
+  mockedPage: page,
+}) => {
+  const viewport = VIEWPORTS[0];
+  await routeChatStream(page, [loadRecording("form-fill-result")]);
+  await page.setViewportSize(viewport);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("chat");
+  const input = page.getByRole("textbox", { name: "Chat input" });
+  await input.fill("How is tonight?");
+  await input.press("Enter");
+  await settleFormFillResult(page);
+  const chatLog = page.getByRole("group", { name: "Chat" });
+  await chatLog.evaluate((log) => log.scrollTo({ top: 0, behavior: "instant" }));
+
+  await prepareChatVisualCapture(page, viewport);
+
+  const distanceFromLatest = () =>
+    chatLog.evaluate((log) => log.scrollHeight - log.scrollTop - log.clientHeight);
+  await expect.poll(distanceFromLatest).toBe(0);
 });
 
 test("resized staff chat drawer and resize handle", async ({ mockedPage: page, unmockedApi }) => {
