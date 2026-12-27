@@ -25,8 +25,10 @@ Source of truth: `.github/workflows/ci.yml` (see the "Cache for Turbo" step) and
 
 CI also carries `.turbo/cache` between jobs with `actions/cache` ([ADR-079](adr/ADR-079-turbo-ci-caching-change-detection-and-eviction.md)):
 
-- `ci.yml`'s `prepare` job is the only writer, and it saves only on `main`. It prunes the directory with `scripts/prune-turbo-cache.mjs` before saving.
+- In `ci.yml`, `prepare` is the only writer, and it saves only on `main`. It prunes the directory with `scripts/prune-turbo-cache.mjs` before saving.
 - `static-checks`, `build` and the `test` legs use `actions/cache/restore` and never save.
+- Every other workflow that serves PRs restores only, on `main` too: `adr-check`, `preview-deploy`, `revert-watchdog`, `rialto-web-e2e`, `pulumi-preview`, `apps-visual`, `e2e` and `storybook`. Pinned by `scripts/__tests__/turbo-cache-roles.test.mjs`.
+- `deploy-static`, `e2e-screenshots`, `nightly-compliance` and `pulumi-up` run for no PR and still use `actions/cache`, so they can save.
 - `pulumi-preview`, `lighthouse`, `storybook`, `mutation-testing` and `visual-noise-floor` start the remote cache proxy and restore the snapshot read-only, with the same two steps inline. They are not a local composite action because zizmor requires the `$/` form for one and actionlint 1.7.12 rejects that form.
 
 App builds are replayed by turbo because their inputs are complete ([ADR-077](adr/ADR-077-turbo-cache-purity-and-task-input-correctness.md)). `build-storybook` inputs are not, so `storybook.yml` builds the deployed site off turbo.

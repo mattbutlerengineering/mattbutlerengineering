@@ -104,8 +104,8 @@ describe("preview-deploy.yml caches the closure it builds (#10009)", () => {
   it("restores turbo's local cache on ci.yml's key", () => {
     const step = getStep(job, "Restore turbo local cache");
     expect(step).not.toBeNull();
-    // Same pin as ci.yml; its restore-only sub-action may differ (#14050).
-    expect(step.uses).toMatch(/^actions\/cache(\/restore)?@/);
+    // Restore-only, on ci.yml's pin: this runs on PR branches (#14103).
+    expect(step.uses).toMatch(/^actions\/cache\/restore@/);
     expect(step.uses.split("@")[1]).toBe(ciLocalCache.uses.split("@")[1]);
     expect(step.with.path).toBe(ciLocalCache.with.path);
     expect(step.with.key).toBe(ciLocalCache.with.key);
