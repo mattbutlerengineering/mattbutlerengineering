@@ -19,6 +19,7 @@ export interface TimeWaitlistStatusViewProps {
   venueSlug: string;
   joined: TimeWaitlistJoinResult;
   venueTimezone?: string;
+  smsEnabled?: boolean;
   onClaim?: (claimToken: string) => void | Promise<void>;
   claiming?: boolean;
   claimError?: string | null;
@@ -38,6 +39,7 @@ export function TimeWaitlistStatusView({
   venueSlug,
   joined,
   venueTimezone,
+  smsEnabled = true,
   onClaim,
   claiming = false,
   claimError = null,
@@ -98,8 +100,14 @@ export function TimeWaitlistStatusView({
         })}
       </Text>
 
-      {status === "WAITING" && (
+      {status === "WAITING" && smsEnabled && (
         <Text className={styles.smsNote}>{t("bookingWidget.timeWaitlist.smsNotice")}</Text>
+      )}
+
+      {status === "WAITING" && !smsEnabled && (
+        <Text variant="caption" color="secondary" className={styles.smsNote}>
+          {t("bookingWidget.timeWaitlist.notificationsUnavailable")}
+        </Text>
       )}
 
       {claimError && (
