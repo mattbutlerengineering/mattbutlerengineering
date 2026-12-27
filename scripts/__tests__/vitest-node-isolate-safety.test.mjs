@@ -21,6 +21,7 @@ const SAFE_ISOLATE_OFF_PACKAGES = [
   "packages/types",
   "packages/availability",
   "tools/route-contract",
+  "packages/gh-client",
 ];
 
 function listTestFiles(dir) {
