@@ -12,4 +12,5 @@ export default defineVitestConfig({
       lines: 80,
     },
   },
+  extend: { test: { isolate: false } },
 });
