@@ -27,6 +27,7 @@ interface ExecFileFailure {
   readonly message?: string;
   readonly code?: number;
   readonly stderr?: string;
+  readonly stdout?: string;
   readonly killed?: boolean;
 }
 
@@ -35,6 +36,7 @@ export class GitCommandError extends Error {
   readonly args: readonly string[];
   readonly exitCode?: number;
   readonly stderr?: string;
+  readonly stdout?: string;
 
   constructor(args: readonly string[], cause: unknown) {
     const failure = cause as ExecFileFailure;
@@ -44,6 +46,7 @@ export class GitCommandError extends Error {
     this.args = args;
     this.exitCode = typeof failure?.code === "number" ? failure.code : undefined;
     this.stderr = failure?.stderr;
+    this.stdout = failure?.stdout;
   }
 }
 

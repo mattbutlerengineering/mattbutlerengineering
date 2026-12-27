@@ -1,12 +1,12 @@
 /**
  * Where main lives, recorded by the parent before the agent runs, and what it
- * points at now. No local ref is consulted. The tip's id is asked from an empty
- * repository using the global and system settings as they were before the agent
- * ran. The objects are then fetched in the worktree, where repository settings
- * still apply apart from the ones overridden below; the id pins their content.
+ * points at now. Every call to the remote runs in an empty repository with the
+ * global and system settings as they were before the agent ran, so no local ref
+ * or repository setting is consulted. Only the objects land in the worktree's
+ * store.
  */
 
-import { neutralEnv, withNeutralRepo, type GitSettings } from "./neutral-git.js";
+import { commonObjectsDir, neutralEnv, withNeutralRepo, type GitSettings } from "./neutral-git.js";
 import { runGit } from "./run-git.js";
 
 export interface TrustedUpstream {
@@ -17,11 +17,16 @@ export interface TrustedUpstream {
 }
 
 const LOOKUP_ATTEMPTS = 2;
-/** `credential.helper` or `credential.<url>.helper`. */
-function isCredentialHelper(key: string): boolean {
-  const name = key.toLowerCase();
-  return name.startsWith("credential.") && name.endsWith(".helper");
-}
+
+/**
+ * gc run from the empty repository would see none of the real refs and delete
+ * what they reach. A commit-graph would be written into the real store.
+ */
+const LEAVE_THE_STORE_ALONE: GitSettings = [
+  ["gc.auto", "0"],
+  ["maintenance.auto", "false"],
+  ["fetch.writeCommitGraph", "false"],
+];
 
 // Kept off the object so credentials in them are never serialized with it. An
 // upstream without an entry gets no settings at all, which fails closed.
@@ -36,6 +41,9 @@ async function readSettings(repoPath: string): Promise<GitSettings> {
     const entry = fields[index + 1];
     if (index % 2 !== 0 || entry === undefined) return [];
     if (scope !== "system" && scope !== "global" && scope !== "command") return [];
+    // Included values are already listed. Replaying the directive would read the
+    // file again, as the agent left it.
+    if (entry.startsWith("include.") || entry.startsWith("includeif.")) return [];
     const newline = entry.indexOf("\n");
     if (newline < 0) return [[entry, "true"] as const];
     return [[entry.slice(0, newline), entry.slice(newline + 1)] as const];
@@ -57,71 +65,40 @@ export async function recordUpstream(
   }
 }
 
-/**
- * Settings for the fetch, which runs where the agent wrote the repository
- * config: each one here replaces a command that config could name.
- */
-function fetchSettings(before: GitSettings): GitSettings {
-  // The last value wins in git. Keys compare lowercased.
-  const values = new Map(before.map(([key, value]) => [key.toLowerCase(), value]));
-  const last = (name: string) => values.get(name);
-  const sshCommand: GitSettings =
-    process.env["GIT_SSH"] === undefined
-      ? [["core.sshCommand", last("core.sshcommand") ?? "ssh"]]
-      : [];
-  return [
-    ...before,
-    ...sshCommand,
-    ["core.hooksPath", "/dev/null"],
-    ["core.askPass", last("core.askpass") ?? ""],
-    ["protocol.ext.allow", "never"],
-    ["gc.auto", "0"],
-    ["maintenance.auto", "false"],
-    // An empty helper clears the list, then the earlier ones are put back.
-    ["credential.helper", ""],
-    ...before.filter(([key]) => isCredentialHelper(key)),
-  ];
-}
-
-async function lsRemoteTip(
-  upstream: TrustedUpstream,
-  settings: GitSettings
-): Promise<string | undefined> {
-  const env = neutralEnv(settings);
-  return withNeutralRepo(env, async (gitDir) => {
-    const ref = `refs/heads/${upstream.branch}`;
-    const args = ["--git-dir", gitDir, "ls-remote", "--", upstream.url, ref];
-    const output = await runGit(args, { env });
-    const line = output.split("\n").find((entry) => entry.endsWith(`\t${ref}`));
-    return line?.split("\t")[0];
-  });
-}
-
+/** `haveSha` is a commit already in the store, so only newer ones are sent. */
 async function lookUpAndFetch(
   worktreePath: string,
-  upstream: TrustedUpstream
+  upstream: TrustedUpstream,
+  haveSha: string
 ): Promise<string | undefined> {
-  const before = settingsBefore.get(upstream) ?? [];
-  const tip = await lsRemoteTip(upstream, before);
-  if (tip === undefined) return undefined;
-  await runGit(
-    [
+  const env = {
+    ...neutralEnv([...(settingsBefore.get(upstream) ?? []), ...LEAVE_THE_STORE_ALONE]),
+    GIT_OBJECT_DIRECTORY: await commonObjectsDir(worktreePath),
+  };
+  return withNeutralRepo(env, async (gitDir) => {
+    const run = (args: readonly string[]) => runGit(["--git-dir", gitDir, ...args], { env });
+    const ref = `refs/heads/${upstream.branch}`;
+    const listed = await run(["ls-remote", "--", upstream.url, ref]);
+    const tip = listed
+      .split("\n")
+      .find((entry) => entry.endsWith(`\t${ref}`))
+      ?.split("\t")[0];
+    if (tip === undefined) return undefined;
+    await run(["update-ref", "refs/have/base", haveSha]);
+    await run([
       "fetch",
       "--quiet",
       "--no-tags",
       "--no-write-fetch-head",
       "--no-recurse-submodules",
-      "--upload-pack=git-upload-pack",
+      "--no-auto-maintenance",
       "--",
       upstream.url,
-      `refs/heads/${upstream.branch}`,
-    ],
-    { cwd: worktreePath, env: neutralEnv(fetchSettings(before)) }
-  );
-  await runGit(["--no-replace-objects", "cat-file", "-e", `${tip}^{commit}`], {
-    cwd: worktreePath,
+      ref,
+    ]);
+    await run(["cat-file", "-e", `${tip}^{commit}`]);
+    return tip;
   });
-  return tip;
 }
 
 /**
@@ -132,14 +109,15 @@ async function lookUpAndFetch(
 export async function fetchTrustedTip(
   worktreePath: string,
   upstream: TrustedUpstream,
+  haveSha: string,
   attemptsLeft = LOOKUP_ATTEMPTS
 ): Promise<string | undefined> {
   try {
-    return await lookUpAndFetch(worktreePath, upstream);
+    return await lookUpAndFetch(worktreePath, upstream, haveSha);
   } catch {
     // Deliberately unlogged: the URL may carry a token. The caller's error
     // says that main could not be verified.
     if (attemptsLeft <= 1) return undefined;
-    return fetchTrustedTip(worktreePath, upstream, attemptsLeft - 1);
+    return fetchTrustedTip(worktreePath, upstream, haveSha, attemptsLeft - 1);
   }
 }
