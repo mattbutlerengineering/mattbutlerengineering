@@ -408,6 +408,7 @@ describe("CliAdapterBase", () => {
         path: "/repo/.agent-worktrees/agent-fix-abc123",
         branchName: "agent/fix-abc123",
         mode: "full",
+        baseSha: "base-sha",
       });
       vi.mocked(deps.worktreeManager.hasChanges).mockResolvedValue(false);
 
@@ -433,6 +434,7 @@ describe("CliAdapterBase", () => {
         path: "/repo/.agent-worktrees/agent-fix-abc123",
         branchName: "agent/fix-abc123",
         mode: "full",
+        baseSha: "base-sha",
       });
       const dispatchSpy = vi.spyOn(adapter, "dispatch");
       const controller = new AbortController();

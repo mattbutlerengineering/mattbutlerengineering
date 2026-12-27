@@ -57,8 +57,18 @@ export interface WorktreeManagerDeps {
     message: string,
     options?: { readonly noVerify?: boolean }
   ): Promise<string>;
-  pushBranch(worktreePath: string, branchName: string): Promise<void>;
-  commitAndPush(worktreePath: string, branchName: string, message: string): Promise<void>;
+  pushBranch(worktreePath: string, branchName: string, baseSha: string): Promise<void>;
+  commitAndPush(
+    worktreePath: string,
+    branchName: string,
+    message: string,
+    baseSha: string
+  ): Promise<void>;
+  assertNoProtectedChanges(
+    worktreePath: string,
+    branchName: string,
+    baseSha: string
+  ): Promise<void>;
   resolveRepoIdentity(worktreePath: string): Promise<RepoIdentity>;
   removeWorktree(repoPath: string, worktreePath: string): Promise<void>;
 }
@@ -102,6 +112,8 @@ export interface PrCreatorDeps {
 export interface FeedbackLoopParams {
   readonly prNumber: number;
   readonly branchName: string;
+  /** The worktree's base commit, for the protected-file check before each push. */
+  readonly baseSha: string;
   readonly repoPath: string;
   readonly model: string;
   readonly maxRetries: number;

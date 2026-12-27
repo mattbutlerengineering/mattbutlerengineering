@@ -13,6 +13,11 @@ vi.mock("node:fs/promises", () => ({
   rm: vi.fn(),
 }));
 
+// Covered against real git in protected-files.integration.test.ts.
+vi.mock("../protected-files.js", () => ({
+  assertNoProtectedChanges: vi.fn(),
+}));
+
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
@@ -431,6 +436,8 @@ describe("commitChanges", () => {
 // validated `commitChanges` + `pushBranch` helpers (defence-in-depth against
 // git argument injection). Must not push when there is nothing to commit.
 
+const BASE_SHA = "a".repeat(40);
+
 describe("commitAndPush", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -442,7 +449,7 @@ describe("commitAndPush", () => {
     // the commits ahead of the remote branch (rev-list), and pushes.
     setupExecFileMock(["agent/fix-bug-abc123", "", "M src/index.ts", "", "abc123", "1", ""]);
 
-    await commitAndPush("/worktree", "agent/fix-bug-abc123", "fix: address feedback");
+    await commitAndPush("/worktree", "agent/fix-bug-abc123", "fix: address feedback", BASE_SHA);
 
     const gitCalls = vi.mocked(execFile).mock.calls.filter((call) => call[0] === "git");
     const pushCall = gitCalls.find((call) => (call[1] as string[]).includes("push"));
@@ -453,7 +460,7 @@ describe("commitAndPush", () => {
   it("commits with the hooked form (no --no-verify)", async () => {
     setupExecFileMock(["agent/fix-bug-abc123", "", "M src/index.ts", "", "abc123", "1", ""]);
 
-    await commitAndPush("/worktree", "agent/fix-bug-abc123", "fix: address feedback");
+    await commitAndPush("/worktree", "agent/fix-bug-abc123", "fix: address feedback", BASE_SHA);
 
     const commitCall = vi
       .mocked(execFile)
@@ -465,7 +472,7 @@ describe("commitAndPush", () => {
     // add -A, status --porcelain (clean), rev-parse --abbrev-ref, rev-list → 0.
     setupExecFileMock(["agent/fix-bug-abc123", "", "", "0"]);
 
-    await commitAndPush("/worktree", "agent/fix-bug-abc123", "fix: nothing");
+    await commitAndPush("/worktree", "agent/fix-bug-abc123", "fix: nothing", BASE_SHA);
 
     const gitCalls = vi.mocked(execFile).mock.calls.filter((call) => call[0] === "git");
     const pushCall = gitCalls.find((call) => (call[1] as string[]).includes("push"));
@@ -473,7 +480,7 @@ describe("commitAndPush", () => {
   });
 
   it("rejects a malformed branch name before any subprocess (defence-in-depth)", async () => {
-    await expect(commitAndPush("/worktree", "--upload-pack=evil", "msg")).rejects.toThrow(
+    await expect(commitAndPush("/worktree", "--upload-pack=evil", "msg", BASE_SHA)).rejects.toThrow(
       "Invalid branchName"
     );
     expect(execFile).not.toHaveBeenCalled();
@@ -481,7 +488,7 @@ describe("commitAndPush", () => {
 
   it("rejects a worktree path with shell metacharacters before any subprocess", async () => {
     await expect(
-      commitAndPush("/worktree$(whoami)", "agent/fix-bug-abc123", "msg")
+      commitAndPush("/worktree$(whoami)", "agent/fix-bug-abc123", "msg", BASE_SHA)
     ).rejects.toThrow("Invalid worktreePath");
     expect(execFile).not.toHaveBeenCalled();
   });

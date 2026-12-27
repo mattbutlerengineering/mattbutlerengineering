@@ -42,6 +42,7 @@ import type { StuckPattern } from "../stuck-detector.js";
 const BASE_PARAMS: FeedbackLoopParams = {
   prNumber: 42,
   branchName: "agent/fix-bug-abc123",
+  baseSha: "base-sha",
   repoPath: "/repo",
   model: "claude-sonnet-4-6",
   maxRetries: 1,

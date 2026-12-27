@@ -29,6 +29,7 @@ export class FeedbackPhase implements Phase<FeedbackPhaseInput, void> {
         {
           prNumber,
           branchName: worktree.branchName,
+          baseSha: worktree.baseSha,
           repoPath: worktree.path,
           model: getFeedbackLoopModel(config.model),
           maxRetries: config.feedbackLoop.maxRetries ?? 2,
