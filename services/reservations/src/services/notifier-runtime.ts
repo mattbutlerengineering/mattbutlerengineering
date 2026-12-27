@@ -1,6 +1,6 @@
 import { serviceLog } from "./service-log.js";
 
-import type { JobScheduler, JobType, JobPayloadMap } from "../jobs/index.js";
+import type { JobScheduler, JobType, JobPayloadMap, ScheduleOptions } from "../jobs/index.js";
 import { TwilioSmsAdapter } from "../notifications/index.js";
 import type { SmsPort } from "../notifications/index.js";
 
@@ -123,9 +123,10 @@ export function createNotifierRuntime(): NotifierRuntime {
       jobType: T,
       payload: JobPayloadMap[T],
       delayMs: number,
-      jobId?: string
+      jobId?: string,
+      ...options: [ScheduleOptions?]
     ): Promise<string> {
-      return (await connect()).schedule(jobType, payload, delayMs, jobId);
+      return (await connect()).schedule(jobType, payload, delayMs, jobId, ...options);
     },
     async cancel(jobId: string): Promise<boolean> {
       return (await connect()).cancel(jobId);

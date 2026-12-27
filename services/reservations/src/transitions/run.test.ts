@@ -211,6 +211,25 @@ describe("runEffects — executor", () => {
     expect(jobs.jobs.size).toBe(1);
   });
 
+  it("passes a reminder's rerun on to the scheduler", async () => {
+    const { ports, logger, jobs } = setup();
+    const schedule = vi.spyOn(jobs, "schedule");
+    const op = {
+      op: "schedule",
+      jobType: "booking-reminder",
+      jobId: "booking-reminder_res-1",
+      delayMs: 9,
+      payload,
+      rerun: true,
+    } as const;
+    await runEffects(
+      [{ effect: { port: "jobs", op }, timing: "await", onFailure: "propagate" }],
+      ports,
+      logger
+    );
+    expect(schedule.mock.calls[0]?.[4]).toEqual({ rerun: true });
+  });
+
   it("replace-if-present schedules only when cancel removed an existing job", async () => {
     const { ports, logger, jobs } = setup();
     await runEffects([replace], ports, logger);

@@ -137,6 +137,19 @@ describe("JobScheduler", () => {
     expect(opts).toMatchObject({ jobId: knownId });
   });
 
+  it("schedule() with rerun clears the finished job that would block the id", async () => {
+    const scheduler = new JobScheduler({ redisUrl: "redis://localhost:6379" });
+
+    await scheduler.schedule(JOB_TYPES.BOOKING_REMINDER, bookingPayload, 5000, "r_1", {
+      rerun: true,
+    });
+
+    expect(mocks.remove).toHaveBeenCalledWith("r_1");
+    expect(mocks.remove.mock.invocationCallOrder[0]!).toBeLessThan(
+      mocks.add.mock.invocationCallOrder[0]!
+    );
+  });
+
   it("schedule() returns the provided jobId when one is given", async () => {
     const knownId = "booking-reminder:res_abc";
     mocks.add.mockResolvedValueOnce({ id: knownId });
