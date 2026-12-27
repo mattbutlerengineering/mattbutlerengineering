@@ -215,37 +215,44 @@ Revert the Pulumi config PR afterwards to keep config in sync.
 out a second login role. It is the Owner's choice of fallback (2026-12-27, #14075). It needs no new role
 or grants. Expect database errors from the reset until the new deployment is live. Schedule it, and do
 not merge or deploy anything else meanwhile.
+Disable the `deploy-services` workflow for the window (`gh workflow disable deploy-services.yml`; enable
+it afterwards), because it also updates the app spec. Repeated failed logins with the old password may
+be temporarily blocked (not verified).
 
 Prepare everything before the reset, to keep the outage short:
 
 1. Take the user, host, port and database name from the current `databaseUrl` (step 1). Reset **that**
-   user, which may not be the one the SQL editor runs as. Keep the current password at hand for
-   rollback, and check whether anything outside the app spec also logs in as this user.
-2. Open a `psql` session as that user and keep it open until the end: it is your way back if the new
-   password does not work.
+   user's role, which may not be the one the SQL editor runs as. A Supabase pooler URL likely writes the
+   user as `postgres.<ref>` for the role `postgres` (pooler format not verified). Keep the current
+   password at hand for rollback, and check whether anything outside the app spec also logs in as this
+   role.
+2. Open a `psql` session with the current URL and keep it open until the end: it is your way back if the
+   new password does not work. `SELECT current_user;` shows the role you are about to reset.
 3. Generate the new password with only letters and digits, so the URL needs no percent-encoding. Build
-   the new URL by changing only the password.
+   the new URL by changing only the password; keep the user exactly as written, suffix included.
 4. Prepare the new spec as in step 4 above (save the old spec, confirm all six `DATABASE_URL` entries,
    replace the value on every one). Do not apply it yet.
 
 Then, without pausing between them:
 
-5. Reset the password: in the open `psql` session run `\password "<user>"`. For `postgres`, Supabase may
-   require the dashboard's database password reset instead (not verified).
+5. Reset the password: in the open `psql` session run `\password` with no argument, which changes
+   `current_user`. For `postgres`, Supabase may require the dashboard's database password reset instead
+   (not verified).
 6. Apply the spec and deploy: `doctl apps update "$DO_APP_ID" --spec spec.yaml`, then
    `doctl apps create-deployment "$DO_APP_ID" --wait`. If the deployment fails, the running services
    still hold the old password, so fix and redeploy, or roll back.
 
 Then verify and clean up:
 
-7. Check the three health endpoints and a real venue's reservation read (step 6 above). The user name
-   does not change, so `pg_stat_activity` cannot tell old from new: check that the service connections
-   have a `backend_start` after the deployment.
+7. The proof is the three health endpoints and a real venue's reservation read (step 6 above). Do not
+   judge by `pg_stat_activity`: the user name does not change, and behind a pooler an old `backend_start`
+   can be a false alarm.
 8. Sync Pulumi config (step 5 above) and delete the spec files.
 
 **Rollback:** restoring the old spec alone does not work, because the old password is gone. Set the
 password back to the old value (`\password` again, or the dashboard), then apply the saved old spec and
-run `doctl apps create-deployment "$DO_APP_ID" --wait`.
+run `doctl apps create-deployment "$DO_APP_ID" --wait`. If step 8 ran, also revert the Pulumi config
+change. Then delete the spec files (old and new), which hold secret values.
 
 ### R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY
 
