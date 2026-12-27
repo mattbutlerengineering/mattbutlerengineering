@@ -105,17 +105,24 @@ async function proxyToOrigin(request, url, env, ctx) {
     return finish(problemResponse(503, "Service temporarily unavailable", requestId));
   }
 
+  // Count a failure on what KV holds now, so a cached state never overwrites
+  // failures (or a trip) recorded by another isolate.
+  const persistFailure = async () => {
+    const latest = await getCircuitState(env.HEALTH_STATE, key, { fresh: true });
+    await saveCircuitState(env.HEALTH_STATE, key, recordFailure(latest, Date.now()));
+  };
+
   let response;
   try {
     response = await fetch(buildForwardRequest(request, url, env, requestId));
   } catch (error) {
     console.error("API proxy error:", error.message);
-    await saveCircuitState(env.HEALTH_STATE, key, recordFailure(current, Date.now()));
+    await persistFailure();
     return finish(problemResponse(503, "Service unreachable", requestId));
   }
 
   if (response.status >= 500) {
-    await saveCircuitState(env.HEALTH_STATE, key, recordFailure(current, Date.now()));
+    await persistFailure();
     const isProblem = (response.headers.get("Content-Type") ?? "").includes(PROBLEM_JSON);
     return finish(
       isProblem ? response : problemResponse(response.status, "Service error", requestId)

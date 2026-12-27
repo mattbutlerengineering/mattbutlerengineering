@@ -16,8 +16,9 @@
  *
  *     wrangler kv key delete --binding HEALTH_STATE "security/csp"
  *
- *   The next request will use the hardcoded fallback immediately — no
- *   worker redeploy required.
+ *   No worker redeploy required. Each isolate caches the policy in memory
+ *   (CSP_CACHE_TTL_MS in response-formatter.js, 60s), so the hardcoded
+ *   fallback applies once that expires, on top of KV's own propagation delay.
  */
 
 // Single source of truth for the Auth0 tenant origin used in the CSP
