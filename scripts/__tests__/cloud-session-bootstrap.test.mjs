@@ -344,7 +344,29 @@ describe("repairPnpmNativeBinary", () => {
     expect(exec).not.toHaveBeenCalled();
   });
 
-  test("does nothing when the self-managed binary path does not exist", () => {
+  // #14097: a fresh container has not downloaded the pinned version yet, so
+  // there is nothing to repair until some `pnpm` call fetches it. That first
+  // call has to happen here, or the placeholder arrives after the repair ran.
+  test("downloads the pinned version first, then repairs the placeholder it leaves", () => {
+    let downloaded = false;
+    const exec = vi.fn((cmd) => {
+      if (cmd === "pnpm") downloaded = true;
+    });
+    const result = repairPnpmNativeBinary({
+      ...basePaths,
+      exists: () => downloaded,
+      readBytes: () => PLACEHOLDER_BYTES,
+      exec,
+    });
+    expect(result).toEqual({ ran: true, ok: true });
+    expect(exec.mock.calls.map(([cmd, args]) => [cmd, ...args])).toEqual([
+      ["pnpm", "--version"],
+      ["node", installJsPath],
+    ]);
+    expect(exec.mock.calls[0][2]).toEqual(expect.objectContaining({ cwd: "/repo" }));
+  });
+
+  test("does nothing more when the download leaves no self-managed binary", () => {
     const exec = vi.fn();
     const result = repairPnpmNativeBinary({
       ...basePaths,
@@ -353,7 +375,21 @@ describe("repairPnpmNativeBinary", () => {
       exec,
     });
     expect(result).toEqual({ ran: false, ok: true });
-    expect(exec).not.toHaveBeenCalled();
+    expect(exec).toHaveBeenCalledTimes(1);
+  });
+
+  test("a failing download is logged and does not throw", () => {
+    const log = vi.fn();
+    const result = repairPnpmNativeBinary({
+      ...basePaths,
+      log,
+      exists: () => false,
+      exec: () => {
+        throw new Error("offline");
+      },
+    });
+    expect(result).toEqual({ ran: false, ok: true });
+    expect(log.mock.calls.flat().join("\n")).toContain("offline");
   });
 
   test("logs and reports failure without throwing when install.js itself fails", () => {

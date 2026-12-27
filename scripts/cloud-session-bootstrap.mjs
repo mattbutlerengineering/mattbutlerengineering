@@ -219,6 +219,16 @@ export function repairPnpmNativeBinary({
       : join(getHomedir(), ".local", "share", "pnpm"));
   const toolDir = join(home, ".tools", "pnpm", version);
   const binPath = join(toolDir, "bin", "pnpm");
+  // A fresh container has not fetched the pinned version yet. Any `pnpm` call
+  // in the repo fetches it, so make that call now: otherwise the placeholder
+  // arrives with the install that follows, after this repair has run (#14097).
+  if (!exists(binPath)) {
+    try {
+      exec("pnpm", ["--version"], { cwd: repoRoot, stdio: "pipe" });
+    } catch (err) {
+      log(`cloud-session-bootstrap: could not fetch pnpm ${version} (${err.message}).`);
+    }
+  }
   if (!exists(binPath) || !isShebanglessPlaceholder(binPath, readBytes)) {
     return { ran: false, ok: true };
   }
