@@ -1370,3 +1370,18 @@ none this run (0 `agent-skip`).
 **Step 3d (file-or-fix, max 1):** no action taken — no finding from 3b or 3c cleared the bar this run (context cost improved -36%, not regressed; no tooling finding named a concrete, applicable change).
 **Step 4 (regression triage):** not run — `sensorResult.regressions` is unavailable (sensor itself `graphql_unavailable`, not a flagged regression), so there is nothing for `isRealRegression` to triage. 0 issues filed under this step.
 **Step 5 (async eval):** fired detached per the skill (never awaited synchronously): `nohup node tools/cli/dist/index.js agent eval --adapter agy > <scratchpad>/queue-eval.log 2>&1 &`, disowned, pid 27122. First line already in the log: `eval-bugfix-party-size: verification skipped — task did not run (0 turns, $0 cost)` — same no-op outcome as the 2026-12-26 entry.
+
+## 2026-12-27 — mbe-ui-quality
+
+- **State:** `state.mjs checkout` source `branch` (`ui-quality/ledger`, merged `origin/main` ab1ec1754, resolved nothing).
+- **Builds:** cli, rialto, marketing, rialto-web, hospitality all built (exit 0). Browser resolved (`chrome-headless-shell` 1243).
+- **Routes:** 40 due (+35 `unreachable:auth` hospitality, 1 `unreachable:build` rialto-web `*` no-fixture) / 39 captured / 39 audited (marketing 1, rialto-web 35, hospitality 3).
+- **Unjudged:** 0. **Dropped tells:** 0. Mechanical findings: 0. Judged findings: 1 (marketing `ai-health` — `agent-built/gray-card-border`), dropped by the plan under the `failed` calibration stamp, so not filed.
+- **Calibration stamp:** `failed` (claude-opus-5-5, rubric v3: agreement 0.4, 3 inversions vs pass mark 0.8/0). Rating pairs/record skipped; calibration not re-run.
+- **Rubric migration:** `migrate --from 1|2 --to 3` rekeyed 0, retired 0.
+- **Issues:** created 0, reopened 0, commented 0; plan `close` for the rialto-web `components/confirm-dialog` `accessibility/heading-content-mismatch` key (#14018 already closed, route not re-captured with that tell). Seeds: 0. Checkpoint pushed (5a1eba7ea).
+- **Fix PRs:** none — plan had no `fix_pr_candidate`.
+- **P1 breaches escalated:** 0 (0 open P1).
+- **Coverage before this fire:** 100% (183/183), `coverage.mjs` exit 0.
+- **Notes (no rubric tell, not filed):** rialto-web `components/proposal-card`, `components/split-flap` and `examples/reservations` full-page captures paint only the first ~720px, with blank canvas below (same symptom as `components/field-diff` on 2026-12-26) — looks like a capture/scroll-container issue worth a fixture check. `components/handshake` at 375px clips the "API" station label at the card edge; `components/copy-button` labelled buttons have no gap between icon and text.
+- Blockers / stopped filing / pipeline bugs: none.
