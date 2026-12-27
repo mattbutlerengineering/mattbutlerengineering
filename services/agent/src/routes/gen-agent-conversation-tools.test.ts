@@ -493,15 +493,40 @@ describe("needsServiceQuestion (#14023)", () => {
   it.each([
     "Do we have room for 4 tomorrow?",
     "Anything open for 2 this Friday?",
-    "Do we have room for 4 on Friday night for dinner?",
-    "Do we have room for 4 on Friday night at 8pm?",
-    "Do we have room for 4 on Friday night at 20:00?",
-    "Do we have room for 4 on Friday night around 8?",
     "Do we have room on Friday night?",
-    "Was there room for 4 last Friday night?",
-    "Who was in the party of 4 on Friday night?",
     "Can we fit a party of 6 at 7:30pm tonight?",
-  ])("leaves a request alone otherwise: %s", (request) => {
+  ])("leaves a request without the ambiguity alone: %s", (request) => {
+    expect(needsServiceQuestion(request)).toBe(false);
+  });
+
+  it.each([
+    "for dinner",
+    "at 8pm",
+    "at 20:00",
+    "after 8",
+    "around eight",
+    "at 8 o'clock",
+    "7ish",
+    "from 7.30",
+    "at half past seven",
+    "half past",
+  ])("does not ask when a time was given: %s", (time) => {
+    expect(needsServiceQuestion(`Do we have room for 4 on Friday night ${time}?`)).toBe(false);
+    expect(needsServiceQuestion(`Book Lee Example for 4 on Friday night ${time}`)).toBe(false);
+  });
+
+  it.each([
+    "Cancel the booking for 4 on Friday night",
+    "Move the table for 4 on Friday night to Saturday",
+    "Change our booking for 4 on Friday night",
+    "We booked a table for 4 on Friday night",
+    "Was there room for 4 on Friday night?",
+    "Were we open for 4 on Friday night?",
+    "Who was in the party of 4 on Friday night?",
+    "Do we have room for 4 on Friday night? Also cancel the Lee booking.",
+    "Do we have room for 4 on Friday night and who is VIP?",
+    "Cancel table 5 and book Lee for 4 on Friday night",
+  ])("does not ask outside an availability or new-booking request: %s", (request) => {
     expect(needsServiceQuestion(request)).toBe(false);
   });
 

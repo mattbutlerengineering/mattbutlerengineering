@@ -22,6 +22,7 @@ import { describeFields, type ProposalContext } from "./gen-field-descriptors.js
 import type { DescribeProposal } from "./gen-proposal-context.js";
 import { describeReadResult } from "./gen-read-cards.js";
 import {
+  askChoiceStep,
   CONVERSATION_TOOL_NAMES,
   conversationEventOfResult,
   type ConversationEvent,
@@ -33,7 +34,6 @@ import {
 } from "./gen-agent-memory-tools.js";
 import { KNOWLEDGE_TOOL_NAMES } from "./gen-agent-knowledge-tools.js";
 import { genTelemetryOptions } from "./gen-telemetry.js";
-import { chatStepSettings } from "./gen-step-settings.js";
 import type { SavedSteps } from "./gen-tool-support.js";
 import { outcomeOfResult } from "./gen-write-outcome.js";
 import {
@@ -360,20 +360,35 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
         toolChoice: jsonRender ? undefined : config.toolChoice,
         output: jsonRender ? Output.json() : undefined,
         stopWhen: stepCountIs(config.maxSteps),
-        // Ask first, stop after a question, answer in text on the last step (gen-step-settings).
+        // #11132/#11183: unless a step proposed a write/patch, the last step must answer
+        // in text (stepCountIs would otherwise end the run on panels or reads with no
+        // closing sentence); after a proposal, leave it alone so a final call is not dropped.
         prepareStep:
           config.maxSteps > 1 && !config.toolChoice
-            ? ({ stepNumber, steps }) =>
-                chatStepSettings({
+            ? ({ stepNumber, steps }) => {
+                // #11378: only the tools this run needs are sent, when the route scopes them.
+                const active = config.getActiveTools?.(steps);
+                if (active && active.length === 0) {
+                  return { toolChoice: "none" as const };
+                }
+                const scoped = active ? { activeTools: [...active] } : undefined;
+                const ask = askChoiceStep({
                   stepNumber,
                   steps,
-                  maxSteps: config.maxSteps,
-                  // #11378: only the tools this run needs are sent, when the route scopes them.
-                  active: config.getActiveTools?.(steps),
-                  toolNames: Object.keys(tools),
+                  offered: active ?? Object.keys(tools),
                   request: [...messages].reverse().find((m) => m.role === "user")?.content ?? "",
-                  isProposalTool,
-                })
+                });
+                if (ask) return ask;
+                if (stepNumber !== config.maxSteps - 1 || steps.some(stepShowedOutput)) {
+                  return scoped;
+                }
+                // Only proposals stay on offer: the model may still propose a write on
+                // this step or answer in text, but cannot spend it on reads or panels.
+                const proposalTools = (active ?? Object.keys(tools)).filter(isProposalTool);
+                return proposalTools.length > 0
+                  ? { activeTools: [...proposalTools] }
+                  : { toolChoice: "none" as const };
+              }
             : undefined,
         maxOutputTokens: config.maxOutputTokens,
         providerOptions: genProviderOptions(config.provider ?? "anthropic"),
@@ -600,8 +615,27 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
   };
 }
 
+/**
+ * True when a finished step proposed a write or patch: its confirm bar is the turn's
+ * answer, so the last step must stay free to finish it. Panels (render calls) and an
+ * opening sentence are not an answer (#11183), so they do not count.
+ */
+function stepShowedOutput(step: {
+  readonly toolCalls: ReadonlyArray<{ readonly toolName: string; readonly toolCallId?: string }>;
+  readonly toolResults?: ReadonlyArray<{ readonly toolCallId: string; readonly output?: unknown }>;
+}): boolean {
+  const rejected = new Set(
+    step.toolResults
+      ?.filter((r) => (r.output as { proposalRejected?: unknown } | null)?.proposalRejected)
+      .map((r) => r.toolCallId)
+  );
+  return step.toolCalls.some(
+    (call) => isProposalTool(call.toolName) && !rejected.has(call.toolCallId ?? "")
+  );
+}
+
 /** The calls whose result is a confirm bar, a patch or a floor plan proposal. */
-export function isProposalTool(toolName: string): boolean {
+function isProposalTool(toolName: string): boolean {
   return (
     GEN_WRITE_TOOLS.has(toolName) ||
     toolName in PATCH_TOOL_EVENTS ||
