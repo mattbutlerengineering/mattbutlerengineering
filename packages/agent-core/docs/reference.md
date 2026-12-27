@@ -57,6 +57,8 @@ Entry point: `runSession(config, onEvent?)` in `session-runner.ts`.
 
 Checked in the parent on the commits since the worktree's `baseSha`, after every session and again inside `pushBranch`. A violation fails the session, pushes nothing, and names each file and rule.
 
+Content already on the remote base branch is not the session's, so a session may merge a newer `main`. The `origin` URL and the global and system git settings are recorded before the agent runs, and the tip is asked of the remote and fetched from an empty repository using only those, so local refs, remote-tracking refs and repository settings are never consulted. The objects are written to the shared store, with gc off. A base with commits `main` lacks is compared through its merge with `main`. If the tip cannot be established (no `origin`, offline, credentials held only in the repository config), everything since `baseSha` is checked, and any migration a commit edited or deleted counts as existing.
+
 | Rule                        | Blocks                                                               |
 | --------------------------- | -------------------------------------------------------------------- |
 | `existing-migration`        | Editing, renaming or deleting a migration that existed               |
@@ -65,7 +67,9 @@ Checked in the parent on the commits since the worktree's `baseSha`, after every
 | `claude-config`             | Anything under `.claude/`                                            |
 | `lockfile-without-manifest` | `pnpm-lock.yaml` changed with no `package.json` change               |
 
-Not covered: a push or PR the agent makes itself from inside its session.
+The worktree guard runs first and is stricter about hook files: a session that merges a `main` which changed `.claude/settings*.json` or `.claude/hooks/**` is still refused.
+
+Not covered: a push or PR the agent makes itself from inside its session. Anything the agent can push to the remote base branch is exempt, so that branch needs protection. An unsandboxed agent can still redirect the lookup through `~/.ssh/config`, a credential or SSH program on disk, or git settings left by an earlier session in the same checkout.
 
 ## SessionConfig
 

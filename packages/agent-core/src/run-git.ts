@@ -19,12 +19,15 @@ export interface RunGitOptions {
   readonly maxBuffer?: number;
   /** Env var names of the only credentials this call may see. Default: none. */
   readonly credentials?: readonly string[];
+  /** Variables set on top of the parent's environment. */
+  readonly env?: Readonly<Record<string, string>>;
 }
 
 interface ExecFileFailure {
   readonly message?: string;
   readonly code?: number;
   readonly stderr?: string;
+  readonly stdout?: string;
   readonly killed?: boolean;
 }
 
@@ -33,6 +36,7 @@ export class GitCommandError extends Error {
   readonly args: readonly string[];
   readonly exitCode?: number;
   readonly stderr?: string;
+  readonly stdout?: string;
 
   constructor(args: readonly string[], cause: unknown) {
     const failure = cause as ExecFileFailure;
@@ -42,6 +46,7 @@ export class GitCommandError extends Error {
     this.args = args;
     this.exitCode = typeof failure?.code === "number" ? failure.code : undefined;
     this.stderr = failure?.stderr;
+    this.stdout = failure?.stdout;
   }
 }
 
@@ -61,7 +66,7 @@ export async function runGit(
   try {
     const { stdout } = await execFileAsync("git", [...args], {
       cwd: options.cwd,
-      env: buildGitEnv(options.credentials),
+      env: { ...buildGitEnv(options.credentials), ...options.env },
       timeout: options.timeoutMs ?? DEFAULT_GIT_TIMEOUT_MS,
       ...(options.maxBuffer === undefined ? {} : { maxBuffer: options.maxBuffer }),
     });
