@@ -1,5 +1,10 @@
 import { addDays, intervalStrictlyContains } from "@mbe/availability";
-import type { ClosureAlongsideV2, DateException } from "@mbe/types";
+import type {
+  AvailabilityConfigV2,
+  ClosureAlongsideV2,
+  DateException,
+  DateExceptionServiceV2,
+} from "@mbe/types";
 
 function intervalsOverlap(
   a: Pick<DateException, "startsOn" | "endsOn">,
@@ -100,6 +105,51 @@ export function splitClosedRangeAroundDate(
 }
 
 /** True when a `different_hours` exception inherits baseline hours (`services == null`). */
+/**
+ * The services special hours on `date` start from: what the week in force runs that weekday. On a
+ * weekday it runs nothing, each service's hours on another day stand in, so a venue can open.
+ */
+export function regularServicesOn(
+  config: AvailabilityConfigV2,
+  date: string
+): DateExceptionServiceV2[] {
+  // Exceptions nest, so of those covering the date the one that starts last is the innermost.
+  const inForce = config.dateExceptions
+    .filter(
+      (e) =>
+        e.kind === "use_schedule" &&
+        !e.deletedAt &&
+        e.startsOn <= date &&
+        (e.endsOn == null || e.endsOn >= date)
+    )
+    .sort((a, b) => b.startsOn.localeCompare(a.startsOn))[0];
+  const scheduleId =
+    inForce?.kind === "use_schedule"
+      ? inForce.scheduleId
+      : config.weeklySchedules.find((s) => s.isDefault)?.id;
+  const live = new Set(config.venueServices.filter((s) => !s.archivedAt).map((s) => s.id));
+  const week = config.weeklyScheduleServices.filter(
+    (row) => row.weeklyScheduleId === scheduleId && live.has(row.venueServiceId)
+  );
+  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+  const today = week.filter((row) => row.weekday === weekday);
+  const rows =
+    today.length > 0
+      ? today
+      : week.filter(
+          (row, i) => week.findIndex((r) => r.venueServiceId === row.venueServiceId) === i
+        );
+  return rows.map((row) => ({
+    venueServiceId: row.venueServiceId,
+    opensAt: row.opensAt,
+    lastSeatingAt: row.lastSeatingAt,
+    closesAt: row.closesAt,
+    seating: row.seating,
+    bookingTypes: [...row.bookingTypes],
+    ...(row.rules ? { rules: row.rules } : {}),
+  }));
+}
+
 export function isMetadataOnlyException(ex: DateException): boolean {
   return ex.kind === "different_hours" && (ex.services === null || ex.services === undefined);
 }

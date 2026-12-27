@@ -3,10 +3,12 @@ import { projectLegacyOperatingHoursV2 } from "@mbe/availability";
 import { localeRuntime } from "../../i18n/runtime.js";
 import {
   autoLastSeating,
+  minutesOf,
   setServiceTime,
   toClock,
   toMinutes,
   type LinkedTimes,
+  type ServiceMinutes,
 } from "./service-fields/service-times.js";
 import type {
   AvailabilityConfigV2,
@@ -105,7 +107,6 @@ export interface QuickSetupDraft {
 
 /** `VenueServiceSchema.name` max; the server refuses a longer name. */
 export const SERVICE_NAME_MAX_LENGTH = 40;
-const MINUTES_PER_DAY = 1440;
 const SEATING_INTERVAL_MINUTES = 15;
 
 /** Monday-first display order of the stored weekday indexes. */
@@ -143,7 +144,8 @@ export function emptyDraft(firstServiceId: string): QuickSetupDraft {
 // ── Time helpers ──────────────────────────────────────────────────────────
 
 // The clock helpers live with the shared service fields, which both forms' rows render.
-export { autoLastSeating, setServiceTime, toClock, toMinutes };
+export { minutesOf, autoLastSeating, setServiceTime, toClock, toMinutes };
+export type { ServiceMinutes };
 
 /** A name chip: fills the name and its typical times; last seating re-links to the close. */
 export function applyPreset(service: ServiceDraft, preset: ServicePresetId, name: string) {
@@ -281,36 +283,6 @@ export function setBlockDays(
 }
 
 // ── Times as minutes ──────────────────────────────────────────────────────
-
-export interface ServiceMinutes {
-  readonly opensAt: number;
-  readonly lastSeatingAt: number;
-  readonly closesAt: number;
-}
-
-/** Minutes past the service day's midnight; a time earlier than the opening is after midnight. */
-export function minutesOf(
-  service: Pick<DraftTimes, "opens" | "lastSeating" | "closes">
-): ServiceMinutes | null {
-  if (service.opens === null || service.lastSeating === null || service.closes === null)
-    return null;
-  const opensAt = toMinutes(service.opens);
-  const afterOpen = (hhmm: string, strict: boolean) => {
-    const m = toMinutes(hhmm);
-    return strict
-      ? m <= opensAt
-        ? m + MINUTES_PER_DAY
-        : m
-      : m < opensAt
-        ? m + MINUTES_PER_DAY
-        : m;
-  };
-  return {
-    opensAt,
-    closesAt: afterOpen(service.closes, true),
-    lastSeatingAt: afterOpen(service.lastSeating, false),
-  };
-}
 
 // ── To the stored model ───────────────────────────────────────────────────
 

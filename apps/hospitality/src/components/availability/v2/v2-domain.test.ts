@@ -22,6 +22,7 @@ import {
   buildTrimExceptionAlongside,
   findConflictingException,
   isMetadataOnlyException,
+  regularServicesOn,
   splitClosedRangeAroundDate,
 } from "./exceptions-v2.js";
 import {
@@ -435,5 +436,61 @@ describe("blocks-v2", () => {
       source: "manual",
     };
     expect(hasBroaderClosure([closedDay], [], tableBlock)).toBe(true);
+  });
+});
+
+describe("regularServicesOn", () => {
+  const row = (weeklyScheduleId: string, weekday: number, opensAt: number) => ({
+    id: `${weeklyScheduleId}-${weekday}`,
+    weeklyScheduleId,
+    venueServiceId: "svc-dinner",
+    weekday,
+    opensAt,
+    lastSeatingAt: 1260,
+    closesAt: 1380,
+    seating: { version: 1 as const, interval: 15 },
+    bookingTypes: ["online" as const],
+  });
+  const config = {
+    venueServices: [{ id: "svc-dinner", name: "Dinner", position: 0 }],
+    weeklySchedules: [
+      { id: "regular", name: "Regular", isDefault: true },
+      { id: "summer", name: "Summer", isDefault: false },
+    ],
+    weeklyScheduleServices: [
+      row("regular", 1, 1020),
+      row("regular", 2, 1080),
+      row("summer", 1, 960),
+    ],
+    dateExceptions: [
+      {
+        id: "use-summer",
+        kind: "use_schedule" as const,
+        startsOn: "2027-07-01",
+        endsOn: null,
+        scheduleId: "summer",
+        source: "manual" as const,
+      },
+    ],
+    availabilityBlocks: [],
+    availabilityBlockTables: [],
+  };
+  const opens = (date: string, c = config) => regularServicesOn(c, date).map((s) => s.opensAt);
+
+  it("reads the week in force on that date", () => {
+    expect(opens("2027-06-28")).toEqual([1020]);
+    expect(opens("2027-07-05")).toEqual([960]);
+  });
+
+  it("borrows another day's hours when that weekday runs nothing", () => {
+    expect(opens("2027-07-06")).toEqual([960]);
+  });
+
+  it("leaves out an archived service", () => {
+    const archived = {
+      ...config,
+      venueServices: [{ ...config.venueServices[0]!, archivedAt: "2027-01-01T00:00:00Z" }],
+    };
+    expect(opens("2027-07-05", archived)).toEqual([]);
   });
 });
