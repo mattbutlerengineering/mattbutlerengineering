@@ -24,6 +24,7 @@
  */
 
 import { readFileSync, existsSync } from "node:fs";
+import { isBackfillRow } from "./collect-queue-telemetry-from-github.mjs";
 
 /**
  * Parse a JSONL file, silently skipping malformed lines.
@@ -53,15 +54,40 @@ function queueRowsInWindow(rows, now) {
   return (rows ?? []).filter((r) => Date.parse(r?.claimed_at ?? r?.merged_at ?? "") >= since);
 }
 
+/** A real reading: a dollar cost, or more than zero tokens. */
+function hasUsage(row) {
+  return typeof row.cost_usd === "number" || row.subagent_tokens > 0;
+}
+
+/**
+ * Split in-window rows by usage (#14136). A batch worker's usage sits on the
+ * first row of its PR and the others record 0 (.claude/implement-queue.md), so
+ * those followers are neither a session nor a gap. Any other 0 is a gap.
+ *
+ * `mostlyMissing` judges only rows a session wrote: a GitHub backfill row never
+ * had usage to record. More than half without it means the totals describe a
+ * minority of the runs.
+ */
+function splitByUsage(rows, now) {
+  const inWindow = queueRowsInWindow(rows, now);
+  const withUsage = inWindow.filter(hasUsage);
+  const measuredPrs = new Set(withUsage.map((r) => r.pr_number).filter(Number.isInteger));
+  const withoutUsage = inWindow.filter(
+    (r) => !hasUsage(r) && !(r.subagent_tokens === 0 && measuredPrs.has(r.pr_number))
+  );
+  const lost = withoutUsage.filter((r) => !isBackfillRow(r)).length;
+  return { inWindow, withUsage, withoutUsage, mostlyMissing: lost > withUsage.length };
+}
+
 /**
  * Why there is nothing to report: an unreadable store, rows without usage, or an
  * empty window (#14123). `queueRows` is null when the store could not be read.
  */
 function unavailableReason(queueRows, now) {
   if (queueRows === null) return "queue_telemetry_unreadable";
-  return queueRowsInWindow(queueRows, now).length > 0
-    ? "usage_not_recorded"
-    : "no_activity_in_window";
+  const { inWindow, withUsage, mostlyMissing } = splitByUsage(queueRows, now);
+  if (inWindow.length === 0) return "no_activity_in_window";
+  return mostlyMissing && withUsage.length > 0 ? "usage_mostly_missing" : "usage_not_recorded";
 }
 
 /**
@@ -81,20 +107,18 @@ function unavailableReason(queueRows, now) {
  *
  * @param {Array<object>|null|undefined} rows - queue-telemetry rows.
  * @param {Date} [now]
- * @returns {object|null} null when no in-window row carries usage.
+ * @returns {object|null} null when no in-window row carries usage, or most
+ *   session-written rows lack it (see `splitByUsage`).
  */
 export function summarizeQueueSpend(rows, now = new Date()) {
-  const inWindow = queueRowsInWindow(rows, now);
-  const withUsage = inWindow.filter(
-    (r) => typeof r.subagent_tokens === "number" || typeof r.cost_usd === "number"
-  );
-  if (withUsage.length === 0) return null;
+  const { withUsage, withoutUsage, mostlyMissing } = splitByUsage(rows, now);
+  if (withUsage.length === 0 || mostlyMissing) return null;
 
   const costs = withUsage.filter((r) => typeof r.cost_usd === "number").map((r) => r.cost_usd);
   const costSum = costs.reduce((sum, c) => sum + c, 0);
   return {
     sessions_7d: withUsage.length,
-    sessions_without_usage_7d: inWindow.length - withUsage.length,
+    sessions_without_usage_7d: withoutUsage.length,
     tokens_7d: withUsage.reduce((sum, r) => sum + (r.subagent_tokens ?? 0), 0),
     cost_7d_usd: costs.length > 0 ? Math.round(costSum * 100) / 100 : null,
     cost_known_sessions_7d: costs.length,
@@ -139,14 +163,20 @@ export function collectAgentCost(spendPath, now = new Date(), queueRows = []) {
   const totalOutputTokens7d = sevenDayEntries.reduce((sum, e) => sum + (e.outputTokens ?? 0), 0);
   const totalTurns7d = sevenDayEntries.reduce((sum, e) => sum + (e.numTurns ?? 0), 0);
 
-  const usagelessRows = queue === null ? queueRowsInWindow(queueRows, now).length : 0;
+  const split = splitByUsage(queueRows, now);
+  const usagelessRows = queue === null ? split.withoutUsage.length : 0;
 
   return {
     available: true,
     // Local entries keep the sensor Available, so queue gaps are flagged here
-    // (`queue` carries its own count when any row has usage).
+    // (`queue` carries its own count when it is reported).
     ...(queueRows === null ? { queue_telemetry_unreadable: true } : {}),
-    ...(usagelessRows > 0 ? { queue_rows_without_usage_7d: usagelessRows } : {}),
+    ...(usagelessRows > 0
+      ? {
+          queue_rows_without_usage_7d: usagelessRows,
+          queue_rows_7d: usagelessRows + split.withUsage.length,
+        }
+      : {}),
     // attribution_only signals that spend values cover only mbe-agent-run sessions.
     // For ground-truth total Claude spend, use the ccusage sensor.
     attribution_only: true,

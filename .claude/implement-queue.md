@@ -240,7 +240,7 @@ Recurring: `/loop 30m /idea-to-prod:implement-queue`.
 
 ## telemetry
 
-After each worker, append one row **per batch issue** (#10188) to `.metrics-data/queue-telemetry.jsonl` (`scripts/queue-telemetry-store.mjs`). `subagent_tokens`, `cost_usd`, `tool_uses` go on the first row only (`0`/`null` after).
+After each worker, append one row **per batch issue** (#10188) to `.metrics-data/queue-telemetry.jsonl` (`scripts/queue-telemetry-store.mjs`). `subagent_tokens`, `cost_usd`, `tool_uses` go on first row only (`0`/`null` after or unread).
 
 ```js
 import { appendTelemetryRow } from "./scripts/queue-telemetry-store.mjs";
