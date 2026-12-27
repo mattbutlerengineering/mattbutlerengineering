@@ -30,6 +30,7 @@
  */
 
 import { emitEvent } from "../utils.js";
+import { worktreeRefusal } from "../worktree-guard.js";
 import { recordSpend } from "../spend-recorder.js";
 import { categorizeFailure } from "../observability.js";
 import { shouldHaltForBudget } from "../budget-gate.js";
@@ -206,7 +207,9 @@ export async function runCliAdapterSession(
   // A throw keeps the worktree even when publishing (Review M1): the failure
   // may predate any commit, so `git worktree remove --force` would destroy
   // the agent's only copy of its edits.
-  const keepsWorktree = !config.createPr || threw;
+  const refusal = worktree && worktreeRefusal(worktree.path);
+  if (refusal && !errors.includes(refusal)) errors.push(refusal);
+  const keepsWorktree = !config.createPr || threw || refusal !== undefined;
   if (worktree && !keepsWorktree) {
     await deps.worktreeManager.removeWorktree(config.repoPath, worktree.path);
   }

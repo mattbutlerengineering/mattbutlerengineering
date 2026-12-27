@@ -21,6 +21,7 @@ import { runCliAdapterSession } from "./run-cli-adapter-session.js";
 import type { CliAdapterContract } from "./cli-adapter-contract.js";
 import type { CliUsage } from "./cli-usage-parser.js";
 import { buildCliEnv, type EnvAllowlist } from "./cli-env.js";
+import { assertWorktreeUntouched, buildGitEnv } from "../worktree-guard.js";
 
 const execFileAsync = promisify(execFileCb);
 
@@ -224,8 +225,10 @@ export abstract class CliAdapterBase implements AgentAdapter, CliAdapterContract
    * Check if the worktree has uncommitted changes via `git status --porcelain`.
    */
   private async checkForChanges(worktreePath: string): Promise<boolean> {
+    await assertWorktreeUntouched(worktreePath);
     try {
       const { stdout } = await execFileAsync("git", ["-C", worktreePath, "status", "--porcelain"], {
+        env: buildGitEnv(),
         timeout: GIT_TIMEOUT_MS,
       });
       return stdout.trim().length > 0;

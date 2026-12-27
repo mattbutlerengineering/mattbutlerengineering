@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { ghStepOptions } from "./worktree-guard.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -158,7 +159,7 @@ export async function mergeDirectly(options: {
   ];
 
   const { stdout: createOut } = await execFileAsync("gh", createArgs, {
-    cwd: repoPath,
+    ...(await ghStepOptions(repoPath)),
     timeout: GH_TIMEOUT_MS,
   });
   const { url } = JSON.parse(createOut.trim()) as { url: string };
@@ -166,7 +167,10 @@ export async function mergeDirectly(options: {
   // Step 2: Squash-merge and delete the branch immediately
   const mergeArgs = ["pr", "merge", "--squash", "--delete-branch", "--auto", url];
 
-  await execFileAsync("gh", mergeArgs, { cwd: repoPath, timeout: GH_TIMEOUT_MS });
+  await execFileAsync("gh", mergeArgs, {
+    ...(await ghStepOptions(repoPath)),
+    timeout: GH_TIMEOUT_MS,
+  });
 
   return url;
 }

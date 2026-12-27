@@ -100,6 +100,7 @@ export type {
 // shelling out to git; never build a `git ...` shell string directly.
 export { runGit, GitCommandError, DEFAULT_GIT_TIMEOUT_MS } from "./run-git.js";
 export type { RunGitOptions } from "./run-git.js";
+export { assertWorktreeUntouched, buildStepEnv } from "./worktree-guard.js";
 
 // Worktree cleanup-failure reaper
 export { scheduleWorktreeReap } from "./worktree-reaper.js";

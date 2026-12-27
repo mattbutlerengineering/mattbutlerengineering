@@ -5,6 +5,8 @@ import { promisify } from "node:util";
 import { existsSync, appendFileSync, readFileSync } from "node:fs";
 import {
   runAgentSession,
+  assertWorktreeUntouched,
+  buildStepEnv,
   resolveSessionAdapter,
   runEvalSuite,
   createEvalJudge,
@@ -478,7 +480,8 @@ async function runStep(
   timeout: number
 ): Promise<boolean> {
   try {
-    await execFileAsync("pnpm", [...args], { cwd: worktreePath, timeout });
+    await assertWorktreeUntouched(worktreePath);
+    await execFileAsync("pnpm", [...args], { cwd: worktreePath, env: buildStepEnv(), timeout });
     return true;
   } catch (err) {
     console.error(`${taskId}: ${step} failed in ${worktreePath} — ${outputTail(err)}`);

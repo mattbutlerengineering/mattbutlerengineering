@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { ghStepOptions } from "./worktree-guard.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -104,7 +105,7 @@ export const ghPrFeedbackPort: PrFeedbackPort = {
         "-F",
         `number=${prNumber}`,
       ],
-      { cwd: repoPath, timeout: GH_TIMEOUT_MS }
+      { ...(await ghStepOptions(repoPath)), timeout: GH_TIMEOUT_MS }
     );
 
     const response = JSON.parse(stdout) as GraphQLResponse;
@@ -116,7 +117,7 @@ export const ghPrFeedbackPort: PrFeedbackPort = {
     const { stdout } = await execFileAsync(
       "gh",
       ["pr", "checks", String(prNumber), "--json", "name,state,conclusion"],
-      { cwd: repoPath, timeout: GH_TIMEOUT_MS }
+      { ...(await ghStepOptions(repoPath)), timeout: GH_TIMEOUT_MS }
     );
     return JSON.parse(stdout) as readonly CheckResult[];
   },
@@ -125,7 +126,7 @@ export const ghPrFeedbackPort: PrFeedbackPort = {
     const { stdout } = await execFileAsync(
       "gh",
       ["run", "list", "--status", "failure", "--limit", "1", "--json", "databaseId"],
-      { cwd: repoPath, timeout: GH_TIMEOUT_MS }
+      { ...(await ghStepOptions(repoPath)), timeout: GH_TIMEOUT_MS }
     );
     const runs = JSON.parse(stdout) as readonly { databaseId: number }[];
     return runs[0]?.databaseId ?? null;
@@ -133,7 +134,7 @@ export const ghPrFeedbackPort: PrFeedbackPort = {
 
   async fetchRunLogs(runId, repoPath) {
     const { stdout } = await execFileAsync("gh", ["run", "view", String(runId), "--log-failed"], {
-      cwd: repoPath,
+      ...(await ghStepOptions(repoPath)),
       maxBuffer: 5 * 1024 * 1024,
       timeout: GH_TIMEOUT_MS,
     });
@@ -142,7 +143,7 @@ export const ghPrFeedbackPort: PrFeedbackPort = {
 
   async getRepoOwner(repoPath) {
     const { stdout } = await execFileAsync("gh", ["repo", "view", "--json", "owner,name"], {
-      cwd: repoPath,
+      ...(await ghStepOptions(repoPath)),
       timeout: GH_TIMEOUT_MS,
     });
     const parsed = JSON.parse(stdout) as { owner: { login: string }; name: string };
