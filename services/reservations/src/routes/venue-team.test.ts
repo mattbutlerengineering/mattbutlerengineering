@@ -35,7 +35,8 @@ const team = {
 
 const svc = { get: vi.fn(), setRole: vi.fn(), setHostEmergencyClose: vi.fn() };
 
-const isMember: VenueMembershipLookup = async () => true;
+const alwaysMember: VenueMembershipLookup = async () => true;
+let activeMembership: VenueMembershipLookup = alwaysMember;
 /** Fails loudly if a request reaches the role lookup before a test signed in. */
 const noRole: VenueRoleLookup = async () => {
   throw new Error("signInAs(role) was not called for this test");
@@ -76,7 +77,7 @@ describe("Venue team routes", () => {
     };
     app = await buildApp({
       logger: false,
-      venueMembershipLookup: isMember,
+      venueMembershipLookup: delegatingLookup(() => activeMembership),
       venueRoleLookup: delegatingLookup(() => roleLookup),
       services: { venueTeamService: svc as never },
     });
@@ -92,6 +93,7 @@ describe("Venue team routes", () => {
   beforeEach(() => {
     nextTest();
     roleLookup = noRole;
+    activeMembership = alwaysMember;
   });
 
   afterEach(() => {
@@ -309,15 +311,9 @@ describe("Venue team routes", () => {
 
     it("answers the 403 problem body to a non-member", async () => {
       signInAs("staff");
-      const scoped = await buildApp({
-        logger: false,
-        venueMembershipLookup: async () => false,
-        services: { venueTeamService: svc as never },
-      });
-      await scoped.ready();
+      activeMembership = async () => false;
 
-      const res = await scoped.inject({ method: "GET", url: TEAM_URL, headers: BEARER });
-      await scoped.close();
+      const res = await app.inject({ method: "GET", url: TEAM_URL, headers: BEARER });
 
       expect(res.statusCode).toBe(403);
       expect(res.json()).toMatchInlineSnapshot(`
