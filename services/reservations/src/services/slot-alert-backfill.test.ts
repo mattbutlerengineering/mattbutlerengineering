@@ -1,7 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { ReservationHold } from "@mbe/types";
 import { getCurrentVenueId } from "./venue-context-store.js";
 import {
+  createDefaultSlotAlertService,
   createSlotAlertService,
   expireAndCascadeSlotAlerts,
   findMatchingSlotAlerts,
@@ -12,6 +13,22 @@ import {
   type SlotAlertRecord,
   type SlotAlertStore,
 } from "./slot-alert-backfill.js";
+import { prisma } from "./database.js";
+import { holdService } from "./hold.js";
+
+const slotAlertTable = vi.hoisted(() => ({
+  findMany: vi.fn(),
+  update: vi.fn(),
+  updateMany: vi.fn(),
+}));
+
+vi.mock("./database.js", () => ({
+  prisma: {
+    slotAlert: slotAlertTable,
+    venue: { findUnique: vi.fn() },
+    reservationHold: { findUnique: vi.fn() },
+  },
+}));
 
 function makeInMemoryStore(initial: SlotAlertRecord[] = []): SlotAlertStore & {
   rows: Map<string, SlotAlertRecord>;
@@ -107,6 +124,21 @@ function makeInMemoryStore(initial: SlotAlertRecord[] = []): SlotAlertStore & {
       };
       rows.set(id, updated);
       return { ...updated };
+    },
+    async revertNotified(id, claimToken) {
+      const row = rows.get(id);
+      if (!row || row.status !== "NOTIFIED" || row.claimToken !== claimToken) return false;
+      rows.set(id, {
+        ...row,
+        status: "WAITING",
+        claimToken: null,
+        holdId: null,
+        offeredStartTime: null,
+        offeredTableId: null,
+        notifiedAt: null,
+        expiresAt: null,
+      });
+      return true;
     },
     async markClaimed(id) {
       const row = rows.get(id);
@@ -1246,5 +1278,244 @@ describe("createSlotAlertService", () => {
     expect(cancelled.cascaded).toBe(true);
     expect(cancelled.alert.status).toBe("CANCELLED");
     expect(store.rows.get(second.alert.id)?.status).toBe("NOTIFIED");
+  });
+
+  describe("undoing an offer no channel delivered (#14088)", () => {
+    const first = makeAlert({
+      id: "alert-1",
+      guestEmail: "first@example.com",
+      guestPhone: "+15550001111",
+      createdAt: new Date("2026-07-10T09:00:00Z"),
+    });
+    const second = makeAlert({
+      id: "alert-2",
+      guestEmail: "second@example.com",
+      guestPhone: "+15550002222",
+      createdAt: new Date("2026-07-10T10:00:00Z"),
+    });
+    const cancelledReservation = {
+      venueId: "venue-1",
+      date: "2026-07-18",
+      startTime: "2026-07-18T19:00:00.000Z",
+      tableId: "table-7",
+      partySize: 4,
+    };
+
+    function failSendsTo(...contacts: string[]) {
+      const send = async ({ to }: { to: string }) => {
+        if (contacts.includes(to)) throw new Error("provider outage");
+      };
+      sendEmail.mockImplementation(send);
+      sendSms.mockImplementation(send);
+    }
+
+    const failFirst = () => failSendsTo("first@example.com", "+15550001111");
+
+    beforeEach(() => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      sendEmail.mockReset().mockResolvedValue(undefined);
+      sendSms.mockReset().mockResolvedValue(undefined);
+      vi.restoreAllMocks();
+    });
+
+    it("releases the hold and returns the alert to WAITING when every send fails", async () => {
+      failFirst();
+      const store = makeInMemoryStore([first]);
+      const service = buildService(store);
+
+      const res = await service.backfillCancelledReservation(cancelledReservation);
+
+      expect(res).toEqual({ matched: false });
+      expect(holds.size).toBe(0);
+      expect(store.rows.get("alert-1")).toMatchObject({
+        status: "WAITING",
+        claimToken: null,
+        holdId: null,
+        offeredStartTime: null,
+        offeredTableId: null,
+        notifiedAt: null,
+        expiresAt: null,
+      });
+      expect(scheduleExpiry).not.toHaveBeenCalled();
+    });
+
+    it("tries the next candidate after undoing the offer", async () => {
+      failFirst();
+      const store = makeInMemoryStore([first, second]);
+      const service = buildService(store);
+
+      const res = await service.backfillCancelledReservation(cancelledReservation);
+
+      expect(res.matched && res.alert.id).toBe("alert-2");
+      expect(store.rows.get("alert-1")?.status).toBe("WAITING");
+      expect([...holds.keys()]).toEqual(["hold-2"]);
+      expect(scheduleExpiry).toHaveBeenCalledTimes(1);
+      expect(scheduleExpiry).toHaveBeenCalledWith(expect.objectContaining({ alertId: "alert-2" }));
+    });
+
+    it("keeps the offer when email fails and SMS succeeds", async () => {
+      failSendsTo("first@example.com");
+      const store = makeInMemoryStore([first, second]);
+      const service = buildService(store);
+
+      const res = await service.backfillCancelledReservation(cancelledReservation);
+
+      expect(res.matched && res.alert.id).toBe("alert-1");
+      expect(store.rows.get("alert-1")?.status).toBe("NOTIFIED");
+      expect([...holds.keys()]).toEqual(["hold-1"]);
+      expect(releaseHold).not.toHaveBeenCalled();
+    });
+
+    it("undoes the offer when email fails and SMS is unconfigured", async () => {
+      failSendsTo("first@example.com");
+      const store = makeInMemoryStore([first]);
+      const service = buildService(store, { smsConfigured: false });
+
+      const res = await service.backfillCancelledReservation(cancelledReservation);
+
+      expect(res).toEqual({ matched: false });
+      expect(store.rows.get("alert-1")?.status).toBe("WAITING");
+      expect(holds.size).toBe(0);
+    });
+
+    it("ends the loop with no hold left when every candidate's send fails", async () => {
+      failSendsTo("first@example.com", "+15550001111", "second@example.com", "+15550002222");
+      const store = makeInMemoryStore([first, second]);
+      const service = buildService(store);
+
+      const res = await service.backfillCancelledReservation(cancelledReservation);
+
+      expect(res).toEqual({ matched: false });
+      expect(sendEmail).toHaveBeenCalledTimes(2);
+      expect(holds.size).toBe(0);
+      expect([...store.rows.values()].map((r) => r.status)).toEqual(["WAITING", "WAITING"]);
+    });
+
+    it("ignores an expiry job that fires for a reverted alert", async () => {
+      failFirst();
+      const store = makeInMemoryStore([first]);
+      const service = buildService(store);
+      await service.backfillCancelledReservation(cancelledReservation);
+      releaseHold.mockClear();
+
+      const outcome = await service.handleAlertExpiry(
+        "venue-1",
+        "alert-1",
+        new Date(fixedNow.getTime() + 16 * 60 * 1000)
+      );
+
+      expect(outcome).toEqual({ expired: false, cascaded: false });
+      expect(store.rows.get("alert-1")?.status).toBe("WAITING");
+      expect(releaseHold).not.toHaveBeenCalled();
+    });
+
+    it("voids the hold deposit before deleting the hold", async () => {
+      failFirst();
+      const voidHoldDeposit = vi.fn().mockResolvedValue(true);
+      const service = buildService(makeInMemoryStore([first]), { voidHoldDeposit });
+
+      await service.backfillCancelledReservation(cancelledReservation);
+
+      expect(voidHoldDeposit).toHaveBeenCalledWith("hold-1", "venue-1");
+      expect(releaseHold).toHaveBeenCalledWith("hold-1", expect.any(String));
+      expect(voidHoldDeposit.mock.invocationCallOrder[0]).toBeLessThan(
+        releaseHold.mock.invocationCallOrder[0]!
+      );
+    });
+
+    it("keeps the hold row if its deposit cannot be voided, and still moves on", async () => {
+      failFirst();
+      const voidHoldDeposit = vi.fn().mockRejectedValue(new Error("Stripe unavailable"));
+      const store = makeInMemoryStore([first, second]);
+      const service = buildService(store, { voidHoldDeposit });
+
+      const res = await service.backfillCancelledReservation(cancelledReservation);
+
+      expect(res.matched && res.alert.id).toBe("alert-2");
+      expect(store.rows.get("alert-1")?.status).toBe("WAITING");
+      expect(holds.has("hold-1")).toBe(true);
+      expect(releaseHold).not.toHaveBeenCalled();
+    });
+
+    it("leaves the hold alone when the alert changed while the sends were failing", async () => {
+      const store = makeInMemoryStore([first, second]);
+      const service = buildService(store);
+      // The guest cancels mid-send; that path owns the hold and the cascade.
+      sendEmail.mockImplementation(async () => {
+        await store.markCancelled!("alert-1", { expectedStatuses: ["NOTIFIED"] });
+        throw new Error("provider outage");
+      });
+      sendSms.mockRejectedValue(new Error("provider outage"));
+
+      await service.backfillCancelledReservation(cancelledReservation);
+
+      expect(store.rows.get("alert-1")?.status).toBe("CANCELLED");
+      expect(store.rows.get("alert-2")?.status).toBe("WAITING");
+      expect(releaseHold).not.toHaveBeenCalled();
+    });
+
+    it("keeps the offer and schedules its expiry when the revert write fails", async () => {
+      failFirst();
+      const store = makeInMemoryStore([first, second]);
+      store.revertNotified = vi.fn().mockRejectedValue(new Error("db write failed"));
+      const service = buildService(store);
+
+      const res = await service.backfillCancelledReservation(cancelledReservation);
+
+      expect(res.matched && res.alert.id).toBe("alert-1");
+      expect(releaseHold).not.toHaveBeenCalled();
+      expect(scheduleExpiry).toHaveBeenCalledWith(expect.objectContaining({ alertId: "alert-1" }));
+    });
+  });
+});
+
+describe("createDefaultSlotAlertService undelivered offer (#14088)", () => {
+  it("reverts only its own NOTIFIED offer, clearing every offer column", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const alert = makeAlert();
+    vi.mocked(prisma.venue.findUnique).mockResolvedValue({
+      id: "venue-1",
+      name: "The Oak Table",
+      slug: "the-oak-table",
+      ianaTimezone: "UTC",
+    } as never);
+    vi.mocked(prisma.reservationHold.findUnique).mockResolvedValue(null);
+    slotAlertTable.findMany.mockResolvedValue([alert]);
+    slotAlertTable.update.mockImplementation(async ({ data }) => ({ ...alert, ...data }));
+    slotAlertTable.updateMany.mockResolvedValue({ count: 1 });
+    vi.spyOn(holdService, "create").mockResolvedValue({
+      success: true,
+      hold: { id: "hold-1", tableId: "table-7", expiresAt: "2026-07-15T15:15:00.000Z" },
+    } as never);
+
+    const res = await createDefaultSlotAlertService().backfillSlot(
+      {
+        venueId: "venue-1",
+        date: "2026-07-18",
+        startTime: "2026-07-18T19:00:00.000Z",
+        capacity: 4,
+      },
+      new Date("2026-07-15T15:00:00.000Z")
+    );
+
+    expect(res).toEqual({ matched: false });
+    const claimToken = slotAlertTable.update.mock.calls[0]?.[0].data.claimToken;
+    expect(claimToken).toEqual(expect.any(String));
+    expect(slotAlertTable.updateMany).toHaveBeenCalledWith({
+      where: { id: "alert-1", status: "NOTIFIED", claimToken },
+      data: {
+        status: "WAITING",
+        claimToken: null,
+        holdId: null,
+        offeredStartTime: null,
+        offeredTableId: null,
+        notifiedAt: null,
+        expiresAt: null,
+      },
+    });
+    vi.restoreAllMocks();
   });
 });
