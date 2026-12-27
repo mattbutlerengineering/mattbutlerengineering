@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { useTranslation } from "react-i18next";
@@ -6,7 +6,7 @@ import { useUrlParams } from "../hooks/use-url-params.js";
 import { useNow } from "../hooks/useNow.js";
 import { venueDate } from "../utils/service-day.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
-import { Stack, Text, Card, Button, EmptyState } from "@mattbutlerengineering/rialto";
+import { Stack, Text, Card, Button, EmptyState, Badge } from "@mattbutlerengineering/rialto";
 import { ApiClientError, type ManageReservationData } from "@mbe/api-client";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
@@ -39,6 +39,14 @@ import styles from "./ManageReservationPage.module.css";
 const NIGHT_OF_TICK_MS = 15_000;
 
 const API_BASE = import.meta.env.VITE_API_URL ?? "";
+
+/** The ticket's status badge tone, by reservation status. */
+const STATUS_BADGE: Partial<Record<string, "success" | "warning" | "neutral">> = {
+  CONFIRMED: "success",
+  PENDING: "warning",
+};
+
+const CHANGE_TRIGGER_TEST_ID = "manage-change-booking";
 
 /** Reservation statuses a guest can still self-service cancel. */
 const CANCELLABLE_STATUSES = new Set(["PENDING", "CONFIRMED"]);
@@ -116,6 +124,7 @@ function ManageReservationPageContent() {
   const [showChangeDialog, setShowChangeDialog] = useState(false);
   const [announcement, setAnnouncement] = useState<"changed" | "cancelled" | null>(null);
   const specialRequestsId = useId();
+  const detailsHeadingId = useId();
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["manageReservation", token],
@@ -210,6 +219,29 @@ function ManageReservationPageContent() {
     if (trigger) focusAfter({ kind: "element", element: trigger });
   };
 
+  // The night-of layout flip remounts Change/Cancel at a different tree position (#14099), which
+  // drops focus to <body>. A callback ref's detach call (node === null) fires while the outgoing
+  // node is still attached, so it is the one place we can learn the old node had focus before
+  // React removes it; the effect below then carries that focus to wherever the ref re-attaches.
+  const lastFocusedActionRef = useRef<"change" | "cancel" | null>(null);
+  const setChangeTriggerRef = useCallback((node: HTMLButtonElement | null) => {
+    if (node === null && changeTriggerRef.current === document.activeElement) {
+      lastFocusedActionRef.current = "change";
+    }
+    changeTriggerRef.current = node;
+  }, []);
+  const setCancelTriggerRef = useCallback((node: HTMLButtonElement | null) => {
+    if (node === null && cancelTriggerRef.current === document.activeElement) {
+      lastFocusedActionRef.current = "cancel";
+    }
+    cancelTriggerRef.current = node;
+  }, []);
+  useEffect(() => {
+    if (lastFocusedActionRef.current === "change") changeTriggerRef.current?.focus();
+    else if (lastFocusedActionRef.current === "cancel") cancelTriggerRef.current?.focus();
+    lastFocusedActionRef.current = null;
+  });
+
   const handleCancelConfirm = async (reason: string, note: string): Promise<void> => {
     await publicApiClient.reservations.cancelManaged(token!, {
       cancellationReason: reason,
@@ -227,6 +259,14 @@ function ManageReservationPageContent() {
     returnFocusTo(changeTriggerRef.current);
     await refetch();
     setAnnouncement("changed");
+    // The change can move the booking onto (or off) tonight, which remounts the actions in the
+    // night-of layout; find the Change button again once the refetched booking has rendered.
+    // Only when the guest has not moved on during the reload: then the old button still holds focus,
+    // or focus fell to <body> when the layout remounted it.
+    const active = document.activeElement;
+    if (!active || active === document.body || active === changeTriggerRef.current) {
+      focusAfter({ kind: "testId", testId: CHANGE_TRIGGER_TEST_ID });
+    }
   };
 
   // No token in URL
@@ -320,6 +360,53 @@ function ManageReservationPageContent() {
     (venueToday === reservation.date ||
       venueToday === venueDate(new Date(reservation.startTime), venue.ianaTimezone));
 
+  const actions = (
+    <div className={styles.ticketActions}>
+      {canChange && (
+        <Button
+          ref={setChangeTriggerRef}
+          variant="secondary"
+          data-testid={CHANGE_TRIGGER_TEST_ID}
+          onClick={() => setShowChangeDialog(true)}
+        >
+          {t("manageReservation.change.action")}
+        </Button>
+      )}
+      {venue?.phone && (
+        <a className={styles.callLink} href={`tel:${venue.phone}`}>
+          {t("manageReservation.call", { venue: venue.name })}
+        </a>
+      )}
+      {canCancel && venue !== null && pastCutoff && (
+        <Text variant="caption" color="secondary" align="center" className={styles.fullRow}>
+          {t("manageReservation.change.cutoff", {
+            hours: cutoffHours,
+            venue: venue.name,
+          })}
+        </Text>
+      )}
+      {canCancel ? (
+        <Button
+          ref={setCancelTriggerRef}
+          variant="ghost"
+          className={styles.fullRow}
+          disabled={isPolicyLoading}
+          isLoading={isPolicyLoading}
+          onClick={() => setShowCancelDialog(true)}
+        >
+          {t("manageReservation.cancel")}
+        </Button>
+      ) : (
+        reservation.status === "CANCELLED" &&
+        !data.venueCancellation && (
+          <Text variant="caption" color="secondary" align="center" className={styles.fullRow}>
+            {t("manageReservation.cancelled")}
+          </Text>
+        )
+      )}
+    </div>
+  );
+
   return (
     <VenueThemeScope theme={venueTheme}>
       <main>
@@ -369,51 +456,53 @@ function ManageReservationPageContent() {
             )}
 
             {!isNightOf && (
-              <Card>
-                <Stack gap="md" style={{ padding: "1.5rem" }}>
-                  <Text as="h2" variant="label">
+              <Card role="region" aria-labelledby={detailsHeadingId} data-testid="manage-ticket">
+                <Stack gap="lg" className={styles.cardInset}>
+                  <Text as="h2" id={detailsHeadingId} variant="label" color="secondary">
                     {t("manageReservation.detailsTitle")}
                   </Text>
-
-                  <Stack gap="sm">
-                    <Stack direction="row" justify="between">
-                      <Text variant="body" color="secondary">
-                        {t("manageReservation.guest")}
-                      </Text>
-                      <Text variant="body">{reservation.guestName}</Text>
-                    </Stack>
-
-                    <Stack direction="row" justify="between">
-                      <Text variant="body" color="secondary">
+                  <Stack gap="xs">
+                    <Badge
+                      className={styles.statusBadge}
+                      variant={STATUS_BADGE[reservation.status] ?? "neutral"}
+                      dot
+                    >
+                      {t(`manageReservation.status.${reservation.status}`)}
+                    </Badge>
+                    <Text variant="display" data-testid="manage-ticket-date">
+                      {formattedDate}
+                    </Text>
+                    <Text variant="body" className={styles.ticketTime}>
+                      {t("manageReservation.timeRange", {
+                        start: formattedStart,
+                        end: formattedEnd,
+                      })}
+                    </Text>
+                  </Stack>
+                  <dl className={styles.ticketFacts}>
+                    <div>
+                      <Text as="dt" variant="caption" color="secondary">
                         {t("manageReservation.partySize")}
                       </Text>
-                      <Text variant="body">
+                      <Text as="dd" variant="body">
                         {t("bookingWidget.guests", { count: reservation.partySize })}
                       </Text>
-                    </Stack>
-
-                    <Stack direction="row" justify="between">
-                      <Text variant="body" color="secondary">
-                        {t("manageReservation.date")}
+                    </div>
+                    <div>
+                      <Text as="dt" variant="caption" color="secondary">
+                        {t("manageReservation.guest")}
                       </Text>
-                      <Text variant="body">{formattedDate}</Text>
-                    </Stack>
-
-                    <Stack direction="row" justify="between">
-                      <Text variant="body" color="secondary">
-                        {t("manageReservation.time")}
+                      <Text as="dd" variant="body" className={styles.guestName}>
+                        {reservation.guestName}
                       </Text>
-                      <Text variant="body">
-                        {t("manageReservation.timeRange", {
-                          start: formattedStart,
-                          end: formattedEnd,
-                        })}
-                      </Text>
-                    </Stack>
-                  </Stack>
+                    </div>
+                  </dl>
+                  {actions}
                 </Stack>
               </Card>
             )}
+
+            {isNightOf && actions}
 
             {deposit && depositAmountLabel && depositStatusLabel && (
               <Card data-testid="manage-deposit-status">
@@ -460,19 +549,6 @@ function ManageReservationPageContent() {
               </Card>
             )}
 
-            {canCancel && <PartyInviteCard key={`party-invite-${token}`} token={token} />}
-
-            <GroupRecognitionCard key={`group-recognition-${token}`} token={token} />
-
-            {canCancel && (
-              <GuestAssistantCard
-                key={`guest-assistant-${token}`}
-                token={token}
-                ianaTimezone={venue?.ianaTimezone ?? ""}
-                currencyCode={(deposit?.currency ?? currencyCode ?? "USD").toUpperCase()}
-              />
-            )}
-
             {venue && !isNightOf && reservation.status !== "CANCELLED" && (
               <Card>
                 <Stack gap="md" style={{ padding: "1.5rem" }}>
@@ -512,48 +588,18 @@ function ManageReservationPageContent() {
               </Card>
             )}
 
-            <Stack gap="sm">
-              {venue?.phone && (
-                <a className={styles.callLink} href={`tel:${venue.phone}`}>
-                  {t("manageReservation.call", { venue: venue.name })}
-                </a>
-              )}
-              {canChange && (
-                <Button
-                  ref={changeTriggerRef}
-                  variant="secondary"
-                  onClick={() => setShowChangeDialog(true)}
-                >
-                  {t("manageReservation.change.action")}
-                </Button>
-              )}
-              {canCancel && venue !== null && pastCutoff && (
-                <Text variant="caption" color="secondary" align="center">
-                  {t("manageReservation.change.cutoff", {
-                    hours: cutoffHours,
-                    venue: venue.name,
-                  })}
-                </Text>
-              )}
-              {canCancel ? (
-                <Button
-                  ref={cancelTriggerRef}
-                  variant="ghost"
-                  disabled={isPolicyLoading}
-                  isLoading={isPolicyLoading}
-                  onClick={() => setShowCancelDialog(true)}
-                >
-                  {t("manageReservation.cancel")}
-                </Button>
-              ) : (
-                reservation.status === "CANCELLED" &&
-                !data.venueCancellation && (
-                  <Text variant="caption" color="secondary" align="center">
-                    {t("manageReservation.cancelled")}
-                  </Text>
-                )
-              )}
-            </Stack>
+            {canCancel && <PartyInviteCard key={`party-invite-${token}`} token={token} />}
+
+            <GroupRecognitionCard key={`group-recognition-${token}`} token={token} />
+
+            {canCancel && (
+              <GuestAssistantCard
+                key={`guest-assistant-${token}`}
+                token={token}
+                ianaTimezone={venue?.ianaTimezone ?? ""}
+                currencyCode={(deposit?.currency ?? currencyCode ?? "USD").toUpperCase()}
+              />
+            )}
           </Stack>
 
           <div role="status">

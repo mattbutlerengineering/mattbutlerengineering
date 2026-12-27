@@ -79,6 +79,7 @@ export function siteFooterColumns(): FooterColumn[] {
         { label: "Hospitality Platform", href: "/hospitality/" },
         { label: "Gen Playground", href: "/gen/" },
         ...ENGINEERING_PAGES.map((page) => ({ ...page })),
+        { label: "Designs", href: "/designs" },
       ],
     },
     {

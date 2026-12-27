@@ -2303,10 +2303,15 @@
     "errorDescription": "Nous n'avons pas pu charger votre réservation. Vérifiez votre connexion et réessayez.",
     "fallbackTitle": "Votre réservation",
     "detailsTitle": "Détails de la réservation",
+    "status": {
+      "PENDING": "En attente de confirmation",
+      "CONFIRMED": "Confirmée",
+      "CANCELLED": "Annulée",
+      "COMPLETED": "Terminée",
+      "NO_SHOW": "Absence"
+    },
     "guest": "Client",
     "partySize": "Personnes",
-    "date": "Date",
-    "time": "Heure",
     "timeRange": "{{start}} – {{end}}",
     "deposit": {
       "title": "Dépôt",
@@ -2468,7 +2473,8 @@
         "limitReached": "Vous avez atteint le nombre maximal de connexions actives. Révoquez-en une pour en créer une autre.",
         "mintFailed": "Nous n’avons pas pu créer cette connexion. Veuillez réessayer.",
         "revokeFailed": "Nous n’avons pas pu révoquer {{label}}. Veuillez réessayer."
-      }
+      },
+      "open": "Configurer une connexion"
     }
   },
   "partyInvite": {
