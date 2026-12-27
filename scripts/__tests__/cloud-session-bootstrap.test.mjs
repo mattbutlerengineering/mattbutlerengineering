@@ -366,6 +366,25 @@ describe("repairPnpmNativeBinary", () => {
     expect(exec.mock.calls[0][2]).toEqual(expect.objectContaining({ cwd: "/repo" }));
   });
 
+  // pnpm 10 on macOS downloads the placeholder, then fails to spawn it: the
+  // call throws although the download succeeded, so the repair must still run.
+  test("repairs the placeholder even when the downloading call throws", () => {
+    let downloaded = false;
+    const exec = vi.fn((cmd) => {
+      if (cmd !== "pnpm") return;
+      downloaded = true;
+      throw new Error("spawnSync pnpm ENOEXEC");
+    });
+    const result = repairPnpmNativeBinary({
+      ...basePaths,
+      exists: () => downloaded,
+      readBytes: () => PLACEHOLDER_BYTES,
+      exec,
+    });
+    expect(result).toEqual({ ran: true, ok: true });
+    expect(exec).toHaveBeenCalledTimes(2);
+  });
+
   test("does nothing more when the download leaves no self-managed binary", () => {
     const exec = vi.fn();
     const result = repairPnpmNativeBinary({

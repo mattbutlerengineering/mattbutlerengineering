@@ -226,7 +226,7 @@ export function repairPnpmNativeBinary({
     try {
       exec("pnpm", ["--version"], { cwd: repoRoot, stdio: "pipe" });
     } catch (err) {
-      log(`cloud-session-bootstrap: could not fetch pnpm ${version} (${err.message}).`);
+      log(`cloud-session-bootstrap: \`pnpm --version\` failed for ${version} (${err.message}).`);
     }
   }
   if (!exists(binPath) || !isShebanglessPlaceholder(binPath, readBytes)) {
