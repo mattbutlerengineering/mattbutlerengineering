@@ -189,6 +189,26 @@ export const PostVisitDelayHoursSchema = z
   .min(POST_VISIT_DELAY_HOURS_MIN)
   .max(POST_VISIT_DELAY_HOURS_MAX);
 
+export const MEMBER_LEAD_DAYS_MAX = 365;
+export const MEMBER_WEEKLY_CAP_MAX = 50;
+/** Early-window bookings per member per rolling week when the venue sets no cap (#9628). */
+export const DEFAULT_MEMBER_WEEKLY_CAP = 2;
+
+/** `Venue.settings.memberLeadDays`: days past `maxAdvanceBooking` a Regular may book. */
+export const MemberLeadDaysSchema = z.number().int().min(0).max(MEMBER_LEAD_DAYS_MAX);
+/** `Venue.settings.memberWeeklyBookingCap`. */
+export const MemberWeeklyBookingCapSchema = z.number().int().min(1).max(MEMBER_WEEKLY_CAP_MAX);
+
+/**
+ * The head start a Regular actually gets. With no `maxAdvanceBooking` the public window is
+ * unlimited, so a configured lead changes nothing and must not be promised.
+ */
+export function effectiveMemberLeadDays(
+  settings: { maxAdvanceBooking?: number; memberLeadDays?: number } | null | undefined
+): number {
+  return settings?.maxAdvanceBooking === undefined ? 0 : (settings.memberLeadDays ?? 0);
+}
+
 /** Where Big Table requests and answers are emailed (`Venue.settings.ownerNotificationEmail`). */
 export const OwnerNotificationEmailSchema = z.email().max(254);
 

@@ -22,6 +22,7 @@ import type { CommunicationPreference, Reservation, Venue } from "@mbe/types";
 import type { PrismaClient } from "../generated/prisma/index.js";
 import { ClosureRefundPermanentError } from "./closure-refund.js";
 import { canContact, resolveChannel } from "./contact-policy.js";
+import type { BigTableEmailJobs } from "./big-table-email-job.js";
 import { createClosureNoticeHandler, type ClosureNoticeDeps } from "./closure-notice.js";
 import { formatVisitDateInTimezone, type PostVisitNotifier } from "./post-visit-notifier.js";
 import { PostgresJobWorker } from "./postgres-job-worker.js";
@@ -60,6 +61,10 @@ export interface ReservationJobHandlerDeps {
   getVenue(id: string): Promise<Venue | null>;
   /** Dispatcher: sends the booking reminder over the guest's channel(s). */
   dispatcher: ReminderDispatcher;
+  /** Big Table (#14201): sends the event's reminder and returns true for an anchor reservation. */
+  sendEventReminder?: BigTableEmailJobs["sendEventReminder"];
+  /** Big Table emails (#14200, #14202). */
+  handleBigTableEmail?: BigTableEmailJobs["handle"];
   /** Signs a fresh manage-token so the reminder carries a working manage link. */
   generateManageToken(reservationId: string, guestEmail: string): string;
   /** Waitlist re-notify path — expires the entry and notifies the next guest. */
@@ -109,7 +114,11 @@ export interface ReservationJobHandlerDeps {
  * legacy-payload fallback.
  */
 export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): JobHandlerMap {
-  async function deliverReminder(payload: ReminderPayload, ctx: JobContext): Promise<void> {
+  async function deliverReminder(
+    payload: ReminderPayload,
+    ctx: JobContext,
+    kind: typeof JOB_TYPES.BOOKING_REMINDER | typeof JOB_TYPES.DAY_OF_REMINDER
+  ): Promise<void> {
     return runWithVenueContext(payload.venueId, async () => {
       const reservation = await deps.getReservation(payload.reservationId);
       // Only a live booking (PENDING or CONFIRMED) is reminded: a venue-cancelled
@@ -119,6 +128,8 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
       const venue = await deps.getVenue(payload.venueId);
       // No email or missing venue → nothing deliverable; return (no retry).
       if (!reservation.guestEmail || !venue) return;
+      // An event's reminder names the whole party and carries no one-table manage link.
+      if (await deps.sendEventReminder?.(reservation, venue, kind)) return;
 
       const preference = resolveChannel(
         reservation.guest?.communicationPreference as CommunicationPreference | null
@@ -302,8 +313,11 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
   }
 
   return {
-    [JOB_TYPES.BOOKING_REMINDER]: deliverReminder,
-    [JOB_TYPES.DAY_OF_REMINDER]: deliverReminder,
+    [JOB_TYPES.BOOKING_REMINDER]: (payload, ctx) =>
+      deliverReminder(payload, ctx, JOB_TYPES.BOOKING_REMINDER),
+    ...(deps.handleBigTableEmail ? { [JOB_TYPES.BIG_TABLE_EMAIL]: deps.handleBigTableEmail } : {}),
+    [JOB_TYPES.DAY_OF_REMINDER]: (payload, ctx) =>
+      deliverReminder(payload, ctx, JOB_TYPES.DAY_OF_REMINDER),
     [JOB_TYPES.WAITLIST_EXPIRY]: handleWaitlistExpiryJob,
     ...(postVisitNotifier ? { [JOB_TYPES.POST_VISIT_FEEDBACK]: handlePostVisitFeedbackJob } : {}),
     ...(handleTimeWaitlistExpiry

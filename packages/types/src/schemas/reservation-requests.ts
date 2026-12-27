@@ -31,6 +31,8 @@ import { FloorMaterialSchema } from "./floor-plan-section.js";
 import {
   BookingExperiencesSchema,
   DepositTypeSchema,
+  MemberLeadDaysSchema,
+  MemberWeeklyBookingCapSchema,
   PostVisitDelayHoursSchema,
   OwnerNotificationEmailSchema,
   RemedyPolicySchema,
@@ -68,6 +70,8 @@ const VenueSettingsBodySchema = z.looseObject({
   reminderEmailEnabled: z.boolean().optional(),
   postVisitEmailEnabled: z.boolean().optional(),
   postVisitDelayHours: PostVisitDelayHoursSchema.optional(),
+  memberLeadDays: MemberLeadDaysSchema.optional(),
+  memberWeeklyBookingCap: MemberWeeklyBookingCapSchema.optional(),
   ownerNotificationEmail: OwnerNotificationEmailSchema.optional(),
   experiences: BookingExperiencesSchema.optional(),
   tonightNote: z
@@ -90,6 +94,8 @@ const VenueSettingsPatchBodySchema = z.looseObject({
   reminderEmailEnabled: z.boolean().nullable().optional(),
   postVisitEmailEnabled: z.boolean().nullable().optional(),
   postVisitDelayHours: PostVisitDelayHoursSchema.nullable().optional(),
+  memberLeadDays: MemberLeadDaysSchema.nullable().optional(),
+  memberWeeklyBookingCap: MemberWeeklyBookingCapSchema.nullable().optional(),
   ownerNotificationEmail: OwnerNotificationEmailSchema.nullable().optional(),
   experiences: BookingExperiencesSchema.nullable().optional(),
   tonightNote: z
