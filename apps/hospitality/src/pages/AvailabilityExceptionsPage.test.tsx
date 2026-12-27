@@ -418,6 +418,46 @@ describe("AvailabilityExceptionsPage", () => {
     await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
   });
 
+  it("closes every holiday it was asked to, one save at a time", async () => {
+    useAvailabilityScopeMock.mockReturnValue({
+      ...useAvailabilityScopeMock(),
+      state: { version: 1, source: "rows", config: {} },
+    });
+    const onSettled = vi.fn();
+    upcomingHolidaysMock.mockImplementation((props) => (
+      <button
+        onClick={() =>
+          props.onClose(
+            [
+              { date: "2027-08-01", name: "One" },
+              { date: "2027-09-06", name: "Two" },
+            ],
+            "Close 2 dates",
+            { onSettled }
+          )
+        }
+      >
+        Trigger close
+      </button>
+    ));
+    createClosure.mockResolvedValue({ ruleId: "ex-new", outcomes: [] });
+    renderPage();
+    const closedOn = (call: number) =>
+      createClosure.mock.calls[call]![0].body.target.exception.startsOn;
+
+    fireEvent.click(screen.getByRole("button", { name: "Trigger close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save exception" }));
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
+    expect(closedOn(0)).toBe("2027-08-01");
+
+    await waitFor(() => expect(screen.getByLabelText("Starts on")).toHaveValue("2027-09-06"));
+    expect(onSettled).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Save exception" }));
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(2));
+    expect(closedOn(1)).toBe("2027-09-06");
+    await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+  });
+
   it("reuses the same idempotencyKey when retrying the same exception save", async () => {
     createClosure
       .mockRejectedValueOnce({ problemDetails: { detail: "Network blip" } })
