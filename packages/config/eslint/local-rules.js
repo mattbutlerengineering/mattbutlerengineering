@@ -1297,5 +1297,40 @@ export default {
         };
       },
     },
+    "no-fixed-sleep-in-integration-test": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Disallow a setTimeout()/sleep()/delay()/wait() call with a literal delay of 100ms or more in an *.integration.test.ts file",
+        },
+        schema: [],
+        messages: {
+          fixedSleep:
+            "Blind {{ms}}ms sleep in an integration test. These tests wait on a real async operation of unknown duration (a lock queue, a worker, a webhook), so a fixed sleep either wastes the gap or flakes under load. Poll for the condition instead, e.g. untilBlocked() in venue-share-lock.integration.test.ts (#14121).",
+        },
+      },
+      create(context) {
+        if (!context.filename.endsWith(".integration.test.ts")) return {};
+        // `setTimeout(callback, ms)` carries the delay second; a local
+        // `sleep(ms)`/`delay(ms)`/`wait(ms)` test helper — the shape the
+        // original #14121 defect used, wrapping `setTimeout` to hide the
+        // literal one call away — carries it first and only.
+        const DELAY_ARG_INDEX = { setTimeout: 1, sleep: 0, delay: 0, wait: 0 };
+        return {
+          CallExpression(node) {
+            if (node.callee.type !== "Identifier") return;
+            const argIndex = DELAY_ARG_INDEX[node.callee.name];
+            if (argIndex === undefined) return;
+            const delayArg = node.arguments[argIndex];
+            if (!delayArg || delayArg.type !== "Literal" || typeof delayArg.value !== "number") {
+              return;
+            }
+            if (delayArg.value < 100) return;
+            context.report({ node, messageId: "fixedSleep", data: { ms: String(delayArg.value) } });
+          },
+        };
+      },
+    },
   },
 };
