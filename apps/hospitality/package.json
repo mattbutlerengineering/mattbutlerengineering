@@ -312,13 +312,13 @@
       "limit": "7.5 kB"
     },
     {
-      "name": "Blocks page (ADR-041 Concept 3, #12840; 4.10 kB brotlied measured)",
+      "name": "Blocks page (ADR-041 Concept 3, #12840; 4.10 kB brotlied measured; 4.86 kB at #14259 and #14260 for edits that replace their row, the given-back question and the Reopen dialog)",
       "path": "dist/assets/AvailabilityBlocksPage-*.js",
-      "limit": "4.8 kB"
+      "limit": "5 kB"
     },
     {
-      "name": "CloseStepTwo shared closure outcomes chunk (#12840; 1.88 kB brotlied measured)",
-      "path": "dist/assets/CloseStepTwo-*.js",
+      "name": "Shared closure outcomes chunk (CloseStepTwo and the given-back choice; rollup names it for GivenBackChoice since the Blocks page imports that too, #14259)",
+      "path": "dist/assets/GivenBackChoice-*.js",
       "limit": "2.4 kB"
     },
     {
