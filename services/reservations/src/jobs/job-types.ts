@@ -82,6 +82,8 @@ export interface JobContext {
 export interface PostVisitFeedbackPayload {
   reservationId: string;
   venueId: string;
+  /** Set on a Big Table event's one send, queued by whichever table's job ran first (#14214). */
+  eventSend?: true;
 }
 
 export interface PostVisitFollowupPayload {
