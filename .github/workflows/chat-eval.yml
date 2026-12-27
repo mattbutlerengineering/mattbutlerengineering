@@ -60,7 +60,7 @@ jobs:
       # The eval tests import the chat's source, which resolves workspace packages from dist/.
       - name: Build the agent's workspace dependencies
         if: github.event.action != 'edited'
-        run: pnpm turbo build --filter='@mbe/agent-service^...'
+        run: pnpm turbo run build --filter='@mbe/agent-service^...'
 
       - name: Validate cases, scorer, gate and recorded outputs
         if: github.event.action != 'edited'

@@ -86,7 +86,7 @@ describe("chat-eval.yml wiring", () => {
   it("builds the agent's workspace dependencies before the eval check (#14095)", () => {
     const { name } = JSON.parse(readFileSync(resolve(ROOT, "services/agent/package.json"), "utf8"));
     const steps = WORKFLOW.split(/\n\s+- (?=name:|uses:)/);
-    const build = steps.findIndex((s) => s.includes(`turbo build --filter='${name}^...'`));
+    const build = steps.findIndex((s) => s.includes(`turbo run build --filter='${name}^...'`));
     const check = steps.findIndex((s) => s.includes("eval:chat:check"));
     expect(build).toBeGreaterThan(-1);
     expect(build).toBeLessThan(check);
