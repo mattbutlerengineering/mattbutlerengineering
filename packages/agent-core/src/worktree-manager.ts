@@ -7,6 +7,7 @@ import { randomBytes } from "node:crypto";
 import type { WorktreeInfo, WorktreeMode } from "./types.js";
 import { runGit, DEFAULT_GIT_TIMEOUT_MS } from "./run-git.js";
 import { assertNoProtectedChanges } from "./protected-files.js";
+import { recordUpstream, type TrustedUpstream } from "./trusted-upstream.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -142,7 +143,10 @@ export async function createWorktree(
   // Recorded before the agent runs: the protected-file check diffs against it.
   const baseSha = await git(["rev-parse", "HEAD"], worktreePath);
 
-  return { path: worktreePath, branchName, mode, baseSha };
+  // The source repository's origin: a lightweight clone's own origin is local.
+  const upstream = await recordUpstream(repoPath, baseBranch);
+
+  return { path: worktreePath, branchName, mode, baseSha, upstream };
 }
 
 export async function removeWorktree(
@@ -227,12 +231,13 @@ export async function commitChanges(
 export async function pushBranch(
   worktreePath: string,
   branchName: string,
-  baseSha: string
+  baseSha: string,
+  upstream?: TrustedUpstream
 ): Promise<void> {
   validatePath(worktreePath, "worktreePath");
   validateGitRef(branchName, "branchName");
 
-  await assertNoProtectedChanges(worktreePath, branchName, baseSha);
+  await assertNoProtectedChanges(worktreePath, branchName, baseSha, upstream);
   await git(["push", "-u", "origin", "--", branchName], worktreePath);
 }
 
@@ -258,7 +263,8 @@ export async function commitAndPush(
   worktreePath: string,
   branchName: string,
   message: string,
-  baseSha: string
+  baseSha: string,
+  upstream?: TrustedUpstream
 ): Promise<void> {
   validatePath(worktreePath, "worktreePath");
   validateGitRef(branchName, "branchName");
@@ -273,7 +279,7 @@ export async function commitAndPush(
   if (!(await isAheadOfRemote(worktreePath, branchName))) {
     return;
   }
-  await pushBranch(worktreePath, branchName, baseSha);
+  await pushBranch(worktreePath, branchName, baseSha, upstream);
 }
 
 export async function hasChanges(worktreePath: string): Promise<boolean> {

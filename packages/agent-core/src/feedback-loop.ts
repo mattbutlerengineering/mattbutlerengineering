@@ -142,7 +142,8 @@ export async function runFeedbackLoop(
       config.repoPath,
       config.branchName,
       `fix: address PR feedback (attempt ${attempt + 1})`,
-      config.baseSha
+      config.baseSha,
+      config.upstream
     );
 
     emitEvent(onEvent, "session:message", {

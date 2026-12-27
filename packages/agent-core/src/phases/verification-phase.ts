@@ -41,7 +41,8 @@ export class VerificationPhase implements Phase<VerificationPhaseInput, Verifica
     await worktreeManager.assertNoProtectedChanges(
       worktree.path,
       worktree.branchName,
-      worktree.baseSha
+      worktree.baseSha,
+      worktree.upstream
     );
 
     if (!changed) {
@@ -57,7 +58,13 @@ export class VerificationPhase implements Phase<VerificationPhaseInput, Verifica
     // Push with retry for transient network failures
     if (config.createPr) {
       await withRetry(
-        () => worktreeManager.pushBranch(worktree.path, worktree.branchName, worktree.baseSha),
+        () =>
+          worktreeManager.pushBranch(
+            worktree.path,
+            worktree.branchName,
+            worktree.baseSha,
+            worktree.upstream
+          ),
         { maxRetries: 3 }
       );
     }

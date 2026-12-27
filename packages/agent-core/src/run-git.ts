@@ -16,6 +16,8 @@ export interface RunGitOptions {
   readonly timeoutMs?: number;
   /** Max stdout bytes. Omit to keep Node's 1 MiB default (unchanged for existing callers). */
   readonly maxBuffer?: number;
+  /** Variables set on top of the parent's environment. */
+  readonly env?: Readonly<Record<string, string>>;
 }
 
 interface ExecFileFailure {
@@ -59,6 +61,7 @@ export async function runGit(
       cwd: options.cwd,
       timeout: options.timeoutMs ?? DEFAULT_GIT_TIMEOUT_MS,
       ...(options.maxBuffer === undefined ? {} : { maxBuffer: options.maxBuffer }),
+      ...(options.env === undefined ? {} : { env: { ...process.env, ...options.env } }),
     });
     return stdout.trim();
   } catch (cause) {
