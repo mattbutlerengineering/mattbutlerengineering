@@ -1,5 +1,13 @@
 # @mattbutlerengineering/rialto
 
+## 4.2.2
+
+### Patch Changes
+
+- [#14151](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14151) [`88dab2f`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/88dab2f3347fc8486494a80cdfb8c3f5c6769fc9) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `ChatPanel` no longer pulls a reader back to the newest message when they scroll up by touch, keyboard or scrollbar and the next reply chunk renders before the browser reports the scroll.
+
+- [#14135](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14135) [`5b47fd5`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/5b47fd5d3e7129c5941cac966315c1e51900f2c9) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - ChatPanel keeps following the newest reply when its log shrinks and grows again before the browser reports the scroll.
+
 ## 4.2.1
 
 ### Patch Changes
