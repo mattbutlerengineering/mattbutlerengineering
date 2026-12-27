@@ -74,6 +74,12 @@
   margin-block-start: 1.5rem;
 }
 
+/* ACMM Maturity renders its trend chart directly under the cards, so the
+   rule above never matches there. Same 1.5rem step (#14212). */
+.acmmTrend {
+  margin-block-start: 1.5rem;
+}
+
 .statCard {
   padding: 1.25rem;
   text-align: center;

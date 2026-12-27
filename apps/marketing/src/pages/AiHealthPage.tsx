@@ -640,16 +640,18 @@ export function AiHealthPage() {
       <section className={styles.section}>
         <Heading level={2}>ACMM Maturity</Heading>
         <AcmmPanel acmm={metrics.acmm} />
-        <TrendSlot phase={trendPhase}>
-          <TrendChart
-            series={trends.acmmLevel}
-            min={ACMM_MIN_LEVEL}
-            max={ACMM_MAX_LEVEL}
-            formatValue={formatLevel}
-            valueHeader="Level"
-            testId="acmm-level-trend"
-          />
-        </TrendSlot>
+        <div className={styles.acmmTrend}>
+          <TrendSlot phase={trendPhase}>
+            <TrendChart
+              series={trends.acmmLevel}
+              min={ACMM_MIN_LEVEL}
+              max={ACMM_MAX_LEVEL}
+              formatValue={formatLevel}
+              valueHeader="Level"
+              testId="acmm-level-trend"
+            />
+          </TrendSlot>
+        </div>
       </section>
 
       <section className={styles.section}>
