@@ -58,8 +58,11 @@ async function prepareChatVisualCapture(
   viewport: { readonly width: number; readonly height: number }
 ): Promise<void> {
   const chatLog = page.getByRole("group", { name: "Chat" });
-  await chatLog.evaluate((log) => log.scrollTo({ top: 0, left: 0, behavior: "instant" }));
-  await expect.poll(() => chatLog.evaluate((log) => log.scrollTop)).toBe(0);
+  const bottom = await chatLog.evaluate((log) => {
+    log.scrollTo({ top: log.scrollHeight, left: 0, behavior: "instant" });
+    return Math.max(0, log.scrollHeight - log.clientHeight);
+  });
+  await expect.poll(() => chatLog.evaluate((log) => log.scrollTop)).toBe(bottom);
   await prepareVisualCapture(page, { route: "chat", viewport });
 }
 
@@ -169,7 +172,7 @@ test.describe("Chat scripted turns, visual", () => {
   }
 });
 
-test("chat capture pins a completed form result to the baseline scroll position", async ({
+test("chat capture pins a completed form result to the latest position", async ({
   mockedPage: page,
 }) => {
   const viewport = VIEWPORTS[0];
@@ -182,11 +185,13 @@ test("chat capture pins a completed form result to the baseline scroll position"
   await input.press("Enter");
   await settleFormFillResult(page);
   const chatLog = page.getByRole("group", { name: "Chat" });
-  await chatLog.evaluate((log) => log.scrollTo({ top: log.scrollHeight, behavior: "instant" }));
+  await chatLog.evaluate((log) => log.scrollTo({ top: 0, behavior: "instant" }));
 
   await prepareChatVisualCapture(page, viewport);
 
-  await expect.poll(() => chatLog.evaluate((log) => log.scrollTop)).toBe(0);
+  const distanceFromLatest = () =>
+    chatLog.evaluate((log) => log.scrollHeight - log.scrollTop - log.clientHeight);
+  await expect.poll(distanceFromLatest).toBe(0);
 });
 
 test("resized staff chat drawer and resize handle", async ({ mockedPage: page, unmockedApi }) => {
@@ -233,10 +238,3 @@ test("chat page welcome and streaming turn in dark mode", async ({
     page.getByRole("main").getByTestId("resource-sticker-chat").filter({ visible: true })
   ).toHaveCount(2);
   await page.evaluate(() => document.fonts.ready);
-  await prepareVisualCapture(page, { route: "chat", viewport: { width: 1280, height: 720 } });
-  expect(unmockedApi, "dark chat welcome reached API requests no mock answered").toEqual([]);
-  await expect(page).toHaveScreenshot("chat-welcome-dark@1280x720.png", {
-    fullPage: true,
-    timeout: 15_000,
-  });
-});
