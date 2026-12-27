@@ -330,6 +330,23 @@ describe("loadInfraDriftContract", () => {
     expect(contract.doApp.services[0].optionalEnvs.map((e) => e.key)).toEqual(
       expect.arrayContaining(["OTEL_EXPORTER_OTLP_ENDPOINT", "OTEL_EXPORTER_OTLP_HEADERS"])
     );
+    // Dashboard-set provider keys that runtime code reads (#14179).
+    const optionalOf = (name) =>
+      new Map(
+        contract.doApp.services
+          .find((s) => s.name === name)
+          .optionalEnvs.map((e) => [e.key, e.type])
+      );
+    expect(optionalOf("reservations-api").get("RESEND_API_KEY")).toBe("SECRET");
+    expect(optionalOf("agent-api").get("ANTHROPIC_API_KEY")).toBe("SECRET");
+    expect(optionalOf("agent-api").get("GEMINI_API_KEY")).toBe("SECRET");
+    expect(optionalOf("agent-api").get("GEN_PROVIDER")).toBe("GENERAL");
+    // Nothing reads these; they stay "unexpected" until the Owner removes them.
+    for (const dead of ["CORS_ORIGIN", "AVAILABILITY_CONFIG_V2_SHADOW", "DEFAULT_MODEL"]) {
+      for (const s of contract.doApp.services) {
+        expect(s.optionalEnvs.map((e) => e.key)).not.toContain(dead);
+      }
+    }
     expect(contract.doApp.jobs.map((j) => j.name)).toEqual([
       "db-migrate-users",
       "db-migrate-reservations",
