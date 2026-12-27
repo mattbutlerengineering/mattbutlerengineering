@@ -5655,6 +5655,14 @@
       "hint": "Horarios, menú e info pública de solo lectura.",
       "saved": "Guardado."
     },
+    "ownerNotification": {
+      "title": "Correos de eventos para tu equipo",
+      "description": "Escribimos a esta dirección cuando un comensal pide un evento o responde una propuesta. Déjala vacía para no recibir correos.",
+      "label": "Correo de avisos",
+      "save": "Guardar correo",
+      "error": "Escribe una sola dirección de correo.",
+      "saved": "Correo de avisos guardado."
+    },
     "guestEmails": {
       "title": "Correos a invitados",
       "description": "Elige qué correos automáticos reciben los invitados por sus reservas. Las confirmaciones y los recordatorios están activados por defecto; la opinión después de la visita está desactivada hasta que la actives. Las cancelaciones, modificaciones, cierres y recordatorios por SMS no se ven afectados.",
