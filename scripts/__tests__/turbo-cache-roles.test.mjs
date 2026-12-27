@@ -118,17 +118,26 @@ describe("previously uncached workflows", () => {
   });
 });
 
-describe("pull_request workflows (#14103)", () => {
+describe("workflows that serve PRs (#14103, #14133)", () => {
   // ci.yml is excluded: its one save is main-only, pinned by ci-turbo-cache.test.mjs.
+  // e2e-after-ci.yml dispatches these on the PR branch, so they serve PRs without a PR trigger.
+  const DISPATCHED = [
+    ...read(".github/workflows/e2e-after-ci.yml").matchAll(
+      /(?:dispatch_workflow|gh workflow run) ([\w-]+\.yml)/g
+    ),
+  ].map((m) => m[1]);
   const PR_WORKFLOWS = listWorkflowFiles().filter((name) => {
     const { on } = loadWorkflow(name);
-    return name !== "ci.yml" && ("pull_request" in on || "pull_request_target" in on);
+    const onPr = "pull_request" in on || "pull_request_target" in on;
+    return name !== "ci.yml" && (onPr || DISPATCHED.includes(name));
   });
 
   it("finds the workflows that restore the snapshot on PRs", () => {
     expect(PR_WORKFLOWS).toEqual(
       expect.arrayContaining([
         "adr-check.yml",
+        "apps-visual.yml",
+        "e2e.yml",
         "preview-deploy.yml",
         "revert-watchdog.yml",
         "rialto-web-e2e.yml",
