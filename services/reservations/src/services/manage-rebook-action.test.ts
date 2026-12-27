@@ -86,6 +86,14 @@ async function firstOffer(deps: RebookDeps): Promise<{ id: string; date: string 
 }
 
 describe("rebookVenueCancelled", () => {
+  it("carries the guest's notes, occasion and seating preference to the new booking (#14275)", async () => {
+    const deps = makeDeps();
+    const offer = await firstOffer(deps);
+    const asked = { notes: "Nut allergy", occasion: "BIRTHDAY", seatingPreference: "BOOTH" };
+    await rebookVenueCancelled({ ...original, ...asked } as Reservation, "v1", offer.id, NOW, deps);
+    expect(vi.mocked(deps.confirmHold).mock.calls[0]![0].guestDetails).toMatchObject(asked);
+  });
+
   it("books the offered slot with the original guest's name, email and phone, and links the outcome", async () => {
     const deps = makeDeps();
     const offer = await firstOffer(deps);
