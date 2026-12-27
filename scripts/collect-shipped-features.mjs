@@ -147,9 +147,11 @@ function cleanTitle(title) {
     .trim();
 }
 
-/** Title shown to visitors. Slugs keep a "[tracking]" prefix: those URLs are published (#14220). */
+/** Title shown to visitors, without tracker wording. Slugs keep it: those URLs are published (#14220). */
 function displayTitle(title) {
-  return cleanTitle(title).replace(/^\[Tracking\]\s*/i, "");
+  return cleanTitle(title)
+    .replace(/^(?:\[[^\]]+\]|tracking:)\s*/i, "")
+    .replace(/\s*\(tracking\)$/i, "");
 }
 
 /**

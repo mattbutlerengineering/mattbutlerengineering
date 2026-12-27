@@ -188,6 +188,24 @@ describe("lintKb", () => {
     }
   });
 
+  it("says how to clear a stale page whose stamp is already the merge base (#14231)", () => {
+    const dir = makeTempDir();
+    try {
+      const summary = "Fact whose source changed again.";
+      const block = syncedBlock([{ path: "docs/kb/again.md", summary }]);
+      writeFiles(dir, {
+        "src/foo.ts": "export const foo = 1;\n",
+        "docs/kb/again.md": pageContent({ summary, sources: "src/foo.ts", verified: SHA }),
+        "CLAUDE.md": `# Claude\n\n${block}\n`,
+      });
+      const { problems } = lintKb(dir, { git: stubGit({ changed: ["src/foo.ts"] }) });
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toContain("re-verify it (if the stamp does not change, edit the page)");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("reports missing frontmatter, missing required fields, and YAML block scalars", () => {
     const dir = makeTempDir();
     try {

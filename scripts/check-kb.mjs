@@ -902,7 +902,7 @@ function checkStaleProblems(root, page, git, dirCache) {
   if (stale.length === 0) return { problems: [], warnings: [] };
   return {
     problems: [
-      `${label} is stale: ${stale.join(", ")} changed since verified ${diffBase.slice(0, 7)} — re-verify it`,
+      `${label} is stale: ${stale.join(", ")} changed since verified ${diffBase.slice(0, 7)} — re-verify it (if the stamp does not change, edit the page)`,
     ],
     warnings: [],
   };
