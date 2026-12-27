@@ -10,6 +10,8 @@
 
 No live single-venue production pilot has been executed yet. Never populate pilot outcome fields with fabricated or rehearsal figures.
 
+**Owner decision (2026-12-26, `#13966`):** there is no venue for the time-upgrade pilot for now. No single-party pilot decision or chain-research decision is recorded. `#13126` and `#13127` stay deferred until a pilot decision is recorded.
+
 | Verification Layer                                                                     | Status   | Evidence / Owner                                                                                                            |
 | -------------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------- |
 | Automated unit & end-to-end rehearsal (all 6 scenarios + failure/concurrency paths)    | Verified | `services/reservations/src/services/time-upgrade-pilot-rehearsal.test.ts` + `time-upgrade-*.test.ts`                        |
