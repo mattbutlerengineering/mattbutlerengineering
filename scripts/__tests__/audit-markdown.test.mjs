@@ -124,6 +124,16 @@ describe("isKnownException", () => {
     expect(isKnownException("SECURITY.md", "docs/something-else.md")).toBe(false);
   });
 
+  it("suppresses the gitignored Prisma generated/ entry in service reference docs", () => {
+    // services/agent and services/users document a `generated/` dir in their
+    // tree (the Prisma client), but it's gitignored and only exists after
+    // `pnpm db:generate`. docs-audit.yml's mechanical job runs
+    // `pnpm install --frozen-lockfile` only, so `exists()` never finds it and
+    // these two would otherwise be reported as stale on every weekly run.
+    expect(isKnownException("services/agent/docs/reference.md", "generated")).toBe(true);
+    expect(isKnownException("services/users/docs/reference.md", "generated")).toBe(true);
+  });
+
   it("gives every exception a reason", () => {
     for (const entry of KNOWN_EXCEPTIONS) {
       expect(entry.reason.length).toBeGreaterThan(20);

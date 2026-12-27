@@ -43,6 +43,18 @@ export const KNOWN_EXCEPTIONS = [
     reason:
       "Forward reference. The surrounding prose states the file is created on the first acknowledged report; the link is the promise, not a claim it exists.",
   },
+  {
+    file: "services/agent/docs/reference.md",
+    target: "generated",
+    reason:
+      "Prisma's generated client is gitignored and only exists after `pnpm db:generate`. docs-audit.yml's mechanical job runs `pnpm install --frozen-lockfile` only, so exists() never finds it even though the tree's claim is accurate once the service is built.",
+  },
+  {
+    file: "services/users/docs/reference.md",
+    target: "generated",
+    reason:
+      "Prisma's generated client is gitignored and only exists after `pnpm db:generate`. docs-audit.yml's mechanical job runs `pnpm install --frozen-lockfile` only, so exists() never finds it even though the tree's claim is accurate once the service is built.",
+  },
 ];
 
 const DATE_PREFIXED = /^\d{4}-\d{2}-\d{2}-/;
