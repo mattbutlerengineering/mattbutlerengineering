@@ -1,56 +1,3 @@
-## 2026-12-07 — mbe-learning-loop
-
-**Sensors:** 18/19 available (queueEfficiency: query failed — `gh-client` REST network error on `GET /pulls/11176`, transient)
-**Regressions:** 0 detected (empty `regressions[]`, exit 0), 0 issues created
-**Verifications:** 5 checked, 4 verified, 1 false-reopen caught and fixed instead of left reopened
-**Skill proposals:** 0 (not Friday)
-**Threshold notes:** false-positive rate ≈9.9% (38/383 closed sensor-labelled issues in the trailing 30d with `state_reason=not_planned`) — well under the 30% loosen-threshold. Fix-effectiveness ≈73.2% excluding abstentions (30 verified / 41 judged; 98 of 139 verifications in the window abstained as `skip`) — above the 50% floor. The built-in auto-tuner (`verify-fixes.mjs`) independently reported "No threshold adjustments needed." No tuning changes made.
-
-**ACMM false-reopen — root-caused and fixed, per `fix-protocol.md` (Owner's "fix it, don't ticket it", #9947):** `verify-fixes.mjs` reopened #11261 even though its fix (PR #11265) had already merged. `verifyAcmm()` trusted a cached `.claude/acmm/state.json` snapshot (`lastRun` 14:49:30Z) that predates the fix's merge (15:31:08Z), so it still read the criterion as `passed: false` even though live `detect()` against the current `.claude/rules/gotchas.md` confirms it now passes. Same shape as #10738, already fixed in `verifyCiFix` — evidence collected before a fix landed is not evidence the fix regressed. Fix: threaded `issue.closedAt` into `verifyAcmm` as `opts.fixedAt` (mirroring the existing `verifyCiFix(deps, { fixedAt: issue.closedAt })` call site), abstain (`confidence: "skip"`) when `state.lastRun` predates the fix instead of reporting "still failing". TDD: RED on a test reproducing the exact #11261 timestamps, then GREEN; added a counter-test (a stale-looking snapshot that actually postdates the fix still verifies normally) so the guard can't just always skip when `fixedAt` is present. Gates: `pnpm lint` clean, full `scripts` suite 443/443 files, 8136/8136 tests. Reviewed independently (score 9/10, pass; confirmed the guard only gates the stale-data case and a genuine post-fix failure still surfaces as actionable, not swallowed). `reviewed-merge: 33c9964fb19c3a7311dc6bcff98718a190550509 PASS 9/10` posted, `reviewed` label added; [PR #11301](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11301) handed to `reviewed-merge.yml` — not merged by this routine. `Closes #11261`.
-
-**Also fixed this fire (data, no PR):** found a recurrence of the queue-telemetry duplicate-row issue (#5630/#6381 shape) while running the full `scripts` suite — 10 new duplicate `(issue, PR)` rows on the `metrics-data` branch sink, caused by the already-documented `reconcile-queue-telemetry.mjs` rewrite-vs-append race. Fixed with the existing `node scripts/check-queue-telemetry-dupes.mjs --fix` tool and pushed straight to `metrics-data` (`chore(metrics): dedupe queue telemetry`) per that tool's own instructions — no PR, since it's a data-only write on the orphan telemetry branch, not application code.
-
-**Sentry triage (Step 1b):** skipped — Sentry MCP server unavailable this fire (`CONNECT_TIMEOUT`).
-
-No other blocker, no pipeline bug.
-
-## 2026-12-08 — mbe-evening (progress-tracker)
-
-### Metrics
-
-| Metric        | Value                                                                                                                          | Target | Status |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------ | ------ |
-| Created (7d)  | 42 (audit 9 + ci-fix 33)                                                                                                       | -      | -      |
-| Closed (7d)   | 42 (audit 11 + ci-fix 31)                                                                                                      | -      | -      |
-| Closure Rate  | 100%                                                                                                                           | >80%   | Green  |
-| Time-to-Close | 103.4h mean (n=42)                                                                                                             | <24h   | Red    |
-| Agent Success | 100% (has-pr 2 / (has-pr 2 + failed 0))                                                                                        | >70%   | Green  |
-| CI Pass       | 90% (18/20 push runs on main, 7d window)                                                                                       | >95%   | Yellow |
-| Queue         | 3 ready                                                                                                                        | <5     | Green  |
-| Stale (>7d)   | 0                                                                                                                              | 0      | Green  |
-| Blocked       | 0 (agent-failed)                                                                                                               | 0      | Green  |
-| Skipped       | 0 (agent-skip)                                                                                                                 | 0      | Green  |
-| Daily Spend   | $0 attributed; queue-worker cost unknown (tokens known)                                                                        | <$10   | -      |
-| 7d Spend      | $2.54 attributed (7 `mbe agent` sessions); + 27 queue-worker sessions, 3,698,527 tokens, cost unknown (103 rows without usage) | <$50   | -      |
-| Cost/Issue    | ≈$0.06 (attributed only, $2.54/42) — incomplete, queue-worker cost unknown                                                     | <$2    | -      |
-
-Reverts (7d): 0.
-
-### Patterns
-
-- Main briefly went red twice in a row tonight (`Test (Node 22, rest)` job, runs 47948814911 @23:54 and 47950182893 @00:03, both real job failures, not zero-job noise) and was green again by 00:35 — self-healed before this fire started; no `ci-fix` issue needed unless it recurs.
-- Mean time-to-close (103h) is far over the 24h target but is a mean over issues _closed_ this week, several opened well before the window — likely a few old backlog issues closing this week skew it upward rather than new latency; worth a median check if this stays red next time.
-- Queue-worker cost remains structurally invisible to this tracker (known gap, #5885) — 3.7M tokens over 27 sessions in 7d with no `cost_usd`. Not a new finding.
-
-### Recommendations
-
-- This session (cloud, no `actions: write`) could not re-run CI on `/idea-to-prod:implement-queue`'s PR #11352 (closes #11338) after an apparently-unrelated hospitality flake (`TimelinePage.test.tsx` focus-restore race) failed `CI Gate` on an unrelated 2-file workflow/test diff — held with a comment on the PR; needs a session or human with `actions: write` to re-run the job, or to confirm the flake and re-run.
-- Watch the `Test (Node 22, rest)` pair above; file `ci-fix` only if it repeats.
-
-### Skipped Issues
-
-0 `agent-skip` issues open — nothing to review.
-
 ## 2026-12-08
 
 **queueEfficiency:** composite 0.902 (baseline n/a) — healthy
@@ -1385,3 +1332,15 @@ none this run (0 `agent-skip`).
 - **Coverage before this fire:** 100% (183/183), `coverage.mjs` exit 0.
 - **Notes (no rubric tell, not filed):** rialto-web `components/proposal-card`, `components/split-flap` and `examples/reservations` full-page captures paint only the first ~720px, with blank canvas below (same symptom as `components/field-diff` on 2026-12-26) — looks like a capture/scroll-container issue worth a fixture check. `components/handshake` at 375px clips the "API" station label at the card edge; `components/copy-button` labelled buttons have no gap between icon and text.
 - Blockers / stopped filing / pipeline bugs: none.
+
+## 2026-12-27 — mbe-learning-loop
+
+**Sensors:** 19/20 available — ✅ Healthy (`agentCost` not available, same gap as prior fires)
+**Regressions:** 0 detected, 0 issues created
+**Sentry triage (1b):** skipped — stored Sentry MCP token rejected ("Authorization Expired"); no re-auth available from this session
+**Verifications:** 5 checked (48h window), 5 verified, 0 failed, 0 skipped
+**AI issue feedback (2b):** 8 categories, 0 over the 40% rejection threshold (highest: meta-improvement 8%); all budgets stayed at 3
+**Threshold tuning:** verify-fixes' auto-tuner applied 1 adjustment (`ci-fix` 1.417 → 1.447, headroom). 30-day fix-effectiveness (excluding unverifiable `confidence:"skip"` rows): 75/83 = 90.4% — above the 50% floor, no strategy-review note needed. False-positive proxy (AI issue feedback rejection rate): 5/200 = 2.5% — below the 30% loosen-threshold line.
+**Skill proposals:** not run — today is Sunday, not the configured Friday extraction day
+**Fix-protocol PRs:** none opened — no regression surfaced this fire to root-cause or fix; no finding reached section 4 either.
+**Issues filed:** 0

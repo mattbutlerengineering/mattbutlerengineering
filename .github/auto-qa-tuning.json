@@ -580,10 +580,16 @@
         "Acceptance rate 96% meets or exceeds the 85% floor (1142 merged, 52 rejected). No adjustments needed."
       ],
       "note": "Reviewed PR acceptance data from 2026-12-21. All metrics within acceptable ranges."
+    },
+    {
+      "date": "2026-12-27",
+      "trigger": "threshold-auto-tuner",
+      "adjustments": ["ci-fix: 1.417 → 1.447 (headroom)"],
+      "note": "Auto-tuned 1 sensor threshold(s) from verification results: ci-fix."
     }
   ],
   "sensorSensitivity": {
-    "ci-fix": 1.417,
+    "ci-fix": 1.447,
     "acmm": 2,
     "bug": 0.943
   }
