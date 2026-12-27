@@ -188,6 +188,30 @@ describe("ChatPanel log scrolling follow-ups (#11468)", () => {
     expect(box.scrollTop).toBe(500);
   });
 
+  // A resize, a rotation or a closing keyboard makes the log taller, and the browser moves it up
+  // by itself without the panel rendering.
+  it("keeps following when a taller log is reported after the next chunk", async () => {
+    const { box, text } = await startReply();
+    box.clientHeight = 300;
+    box.scrollTop = 700;
+    box.scrollHeight = 1400;
+    await text("Ines at 7. ");
+    fireEvent.scroll(screen.getByRole("group", { name: "Chat" }));
+    box.scrollHeight = 1600;
+    await text("Marco at 8. ");
+    expect(box.scrollTop).toBe(1300);
+  });
+
+  it("keeps following when a taller log is reported before the next chunk renders", async () => {
+    const { box, text } = await startReply();
+    box.clientHeight = 300;
+    box.scrollTop = 700;
+    box.scrollHeight = 1400;
+    fireEvent.scroll(screen.getByRole("group", { name: "Chat" }));
+    await text("Ines at 7. ");
+    expect(box.scrollTop).toBe(1100);
+  });
+
   it("sees that move when the follow's own scroll has not been reported either", async () => {
     const { box, text } = await startReply();
     box.late = true;
