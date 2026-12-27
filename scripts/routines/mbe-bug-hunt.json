@@ -1,0 +1,6 @@
+{
+  "name": "mbe-bug-hunt",
+  "periodDays": 3,
+  "activatedAt": "2026-12-27",
+  "signature": { "type": "pr-title", "pattern": "\\(mbe-bug-hunt\\)$" }
+}
