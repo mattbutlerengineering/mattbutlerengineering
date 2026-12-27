@@ -588,6 +588,29 @@ describe("dispatchAutoWinBacksForVenue (#12879)", () => {
     expect(port.sendWinBack).not.toHaveBeenCalled();
   });
 
+  it("leaves out guests who already have an upcoming booking", async () => {
+    const now = new Date("2026-12-20T12:00:00Z");
+    const { client, guestFindMany } = makeAutoPrisma(
+      { name: "Oak", slug: "oak", settings: { autoWinBackEnabled: true } },
+      []
+    );
+    const port = { smsEnabled: true, sendWinBack: vi.fn() } as unknown as NotificationDispatcher;
+
+    await dispatchAutoWinBacksForVenue(client, "v1", [makeLapsing("g1")], port, makeLogger(), {
+      winBackDeps: { now: () => now },
+    });
+
+    expect(guestFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          reservations: {
+            none: { status: { in: ["PENDING", "CONFIRMED"] }, startTime: { gt: now } },
+          },
+        }),
+      })
+    );
+  });
+
   it("dispatches email + SMS fallback when opted in, respecting unsubscribed, cooldown, and send-attempt cap", async () => {
     const now = new Date("2026-12-20T12:00:00Z");
     const guests = [

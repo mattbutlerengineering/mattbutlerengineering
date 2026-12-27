@@ -224,18 +224,41 @@ function eventActorWhere(actorType: ActivityQueryActorType | undefined): {
 
 function buildDateRangeFilter(
   fromDate: Date | undefined,
-  toDate: Date | undefined,
-  cursor: ActivityCursor | undefined
+  toDate: Date | undefined
 ): Prisma.DateTimeFilter | undefined {
-  let upper: Date | undefined = toDate;
-  if (cursor) {
-    upper = upper && upper.getTime() < cursor.occurredAt.getTime() ? upper : cursor.occurredAt;
-  }
-  if (!fromDate && !upper) return undefined;
+  if (!fromDate && !toDate) return undefined;
   return {
     ...(fromDate ? { gte: fromDate } : {}),
-    ...(upper ? { lte: upper } : {}),
+    ...(toDate ? { lte: toDate } : {}),
   };
+}
+
+type KeysetWhere<Column extends string> = {
+  OR?: Array<Partial<Record<Column, Prisma.DateTimeFilter | Date>> & { id?: { lt: string } }>;
+};
+
+/**
+ * Rows of one category that sort after the cursor in the merged (occurredAt, id) order. The
+ * database must skip what earlier pages showed: dropping those rows after `take` leaves a full
+ * page looking like the last one (#14226). Merged ids are `category:id`, so at the cursor's own
+ * instant a category sorting below the cursor's is wholly unseen and one sorting above it is done.
+ */
+function afterCursor<Column extends string>(
+  column: Column,
+  category: ActivityCategory,
+  cursor: ActivityCursor | undefined
+): KeysetWhere<Column> {
+  if (!cursor) return {};
+  const prefix = `${category}:`;
+  const at = (range: Prisma.DateTimeFilter | Date) =>
+    ({ [column]: range }) as Partial<Record<Column, Prisma.DateTimeFilter | Date>>;
+  const { occurredAt, id } = cursor;
+  if (id.startsWith(prefix)) {
+    return {
+      OR: [at({ lt: occurredAt }), { ...at(occurredAt), id: { lt: id.slice(prefix.length) } }],
+    };
+  }
+  return { OR: [at(prefix < id ? { lte: occurredAt } : { lt: occurredAt })] };
 }
 
 interface AuthorizedVenue {
@@ -372,10 +395,11 @@ async function fetchVenueEvents(
     categories: ReadonlySet<ActivityCategory>;
     actorType: ActivityQueryActorType | undefined;
     dateFilter: Prisma.DateTimeFilter | undefined;
+    cursor: ActivityCursor | undefined;
     take: number;
   }
 ): Promise<ActivityItem[]> {
-  const { categories, actorType, dateFilter, take } = options;
+  const { categories, actorType, dateFilter, cursor, take } = options;
   const actorWhere = eventActorWhere(actorType);
 
   return runWithVenueContext(venue.id, async () => {
@@ -385,6 +409,7 @@ async function fetchVenueEvents(
             where: {
               venueId: venue.id,
               ...(dateFilter ? { createdAt: dateFilter } : {}),
+              ...afterCursor("createdAt", "reservation", cursor),
               ...actorWhere,
             },
             orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -422,6 +447,7 @@ async function fetchVenueEvents(
             where: {
               venueId: venue.id,
               ...(dateFilter ? { createdAt: dateFilter } : {}),
+              ...afterCursor("createdAt", "table", cursor),
               ...actorWhere,
             },
             orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -451,6 +477,7 @@ async function fetchVenueEvents(
             where: {
               venueId: venue.id,
               ...(dateFilter ? { at: dateFilter } : {}),
+              ...afterCursor("at", "availability", cursor),
               ...(actorType === "agent" ? { actedVia: "agent" } : {}),
             },
             orderBy: [{ at: "desc" }, { id: "desc" }],
@@ -641,7 +668,7 @@ export async function listActivity(params: ListActivityParams): Promise<Activity
     };
   }
 
-  const dateFilter = buildDateRangeFilter(fromDate, toDate, cursor);
+  const dateFilter = buildDateRangeFilter(fromDate, toDate);
   const take = search ? Math.min((limit + 1) * 4, MAX_SEARCH_SCAN) : limit + 1;
 
   const perVenue = await Promise.all(
@@ -650,6 +677,7 @@ export async function listActivity(params: ListActivityParams): Promise<Activity
         categories,
         actorType: params.actorType,
         dateFilter,
+        cursor,
         take,
       })
     )

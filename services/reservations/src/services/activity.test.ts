@@ -321,6 +321,55 @@ describe("listActivity", () => {
     expect(page2.data.nextCursor).toBeNull();
   });
 
+  it("reaches every event of one category, whatever the page size or shared timestamps", async () => {
+    // 11 events over 4 instants: more share an instant than fit on a page.
+    const rows = Array.from({ length: 11 }, (_, i) => ({
+      id: `e${String(i).padStart(2, "0")}`,
+      tableId: "t1",
+      fromStatus: "AVAILABLE",
+      toStatus: "OCCUPIED",
+      actorType: "staff",
+      actorId: "s1",
+      reservationId: null,
+      actedVia: null,
+      createdAt: new Date(Date.UTC(2026, 11, 25, 21, Math.floor(i / 3))),
+      table: { name: "T1", tableNumber: "1", floorPlanId: null },
+    })).reverse();
+    type Range = { lt?: Date; lte?: Date } | Date;
+    const inRange = (at: Date, range: Range | undefined) => {
+      if (!range) return true;
+      if (range instanceof Date) return at.getTime() === range.getTime();
+      return (!range.lt || at < range.lt) && (!range.lte || at <= range.lte);
+    };
+    type Where = { createdAt?: Range; id?: { lt: string }; OR?: Where[] };
+    const matches = (row: (typeof rows)[number], where: Where): boolean =>
+      inRange(row.createdAt, where.createdAt) &&
+      (!where.id || row.id < where.id.lt) &&
+      (!where.OR || where.OR.some((w) => matches(row, w)));
+    mockPrisma.tableEvent.findMany.mockImplementation(
+      async ({ where, take }: { where: Where; take: number }) =>
+        rows.filter((row) => matches(row, where)).slice(0, take)
+    );
+
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await listActivity({
+        venueId: "venue-a",
+        categories: "table",
+        limit: 2,
+        cursor,
+        userSub: "user-1",
+        isAdmin: false,
+      });
+      if (page.kind !== "ok") throw new Error(page.kind);
+      seen.push(...page.data.items.map((item) => item.id));
+      cursor = page.data.nextCursor ?? undefined;
+    } while (cursor);
+
+    expect(seen).toEqual(rows.map((row) => `table:${row.id}`));
+  });
+
   it("skips availabilityChange when actorType is guest/system and filters actedVia for agent", async () => {
     await listActivity({
       venueId: "venue-a",

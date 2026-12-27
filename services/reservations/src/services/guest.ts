@@ -520,7 +520,8 @@ export const guestService = {
       prisma.guest.findMany({
         where,
         ...paginate({ page: 1, limit: SEARCH_LIMIT }),
-        orderBy: { lastVisit: "desc" },
+        // Postgres puts nulls first on DESC, which would fill the page with never-visited guests.
+        orderBy: [{ lastVisit: { sort: "desc", nulls: "last" } }, { name: "asc" }],
       }),
       prisma.guest.count({ where }),
     ]);

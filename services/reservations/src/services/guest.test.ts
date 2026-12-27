@@ -694,6 +694,19 @@ describe("guestService", () => {
   });
 
   describe("search", () => {
+    it("lists guests who have visited first, so the result cap never drops them", async () => {
+      vi.mocked(prisma.guest.findMany).mockResolvedValueOnce([]);
+      vi.mocked(prisma.guest.count).mockResolvedValueOnce(0);
+
+      await guestService.search({ venueId: "venue-1", query: "mar" });
+
+      expect(prisma.guest.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderBy: [{ lastVisit: { sort: "desc", nulls: "last" } }, { name: "asc" }],
+        })
+      );
+    });
+
     it("searches by query across name, email, phone", async () => {
       vi.mocked(prisma.guest.findMany).mockResolvedValueOnce([makePrismaGuest()] as never);
       vi.mocked(prisma.guest.count).mockResolvedValueOnce(1 as never);

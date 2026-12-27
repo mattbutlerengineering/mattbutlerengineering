@@ -158,6 +158,7 @@ export async function dispatchAutoWinBacksForVenue(
   // list do not starve eligible guests later in the same scan (#12879).
   const candidateIds = lapsing.slice(0, maxPerRun * 4).map((g) => g.guestId);
 
+  const now = options.winBackDeps?.now ?? (() => new Date());
   const loaded = await inVenueTransaction(prisma, venueId, async (tx) => {
     const venue = await tx.venue.findUnique({
       where: { id: venueId },
@@ -168,7 +169,14 @@ export async function dispatchAutoWinBacksForVenue(
       return null;
     }
     const guests = await tx.guest.findMany({
-      where: { venueId, id: { in: candidateIds } },
+      where: {
+        venueId,
+        id: { in: candidateIds },
+        // "It's been a while" is wrong for a guest who is already booked to come back.
+        reservations: {
+          none: { status: { in: ["PENDING", "CONFIRMED"] }, startTime: { gt: now() } },
+        },
+      },
       select: {
         id: true,
         venueId: true,
@@ -196,7 +204,7 @@ export async function dispatchAutoWinBacksForVenue(
       inVenueTransaction(prisma, vid, (tx) =>
         releaseWinBackClaim(vid, gid, claimedAt, previousClaimedAt, tx)
       ),
-    now: () => new Date(),
+    now,
     ...options.winBackDeps,
     venueSlug: loaded.venue.slug,
     log,
