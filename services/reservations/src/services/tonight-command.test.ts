@@ -233,12 +233,18 @@ function fakeClient(w: World) {
     },
     availabilityChange: {
       findFirst: vi.fn(
-        async ({ where }: { where: { inverse?: { path?: string[]; equals?: unknown } } }) => {
+        async ({
+          where,
+        }: {
+          where: { inverse?: { path?: string[]; equals?: unknown }; revertedById?: null };
+        }) => {
           const path = where.inverse?.path;
           const wanted = where.inverse?.equals;
           if (!path) return w.changes.at(-1) ?? null;
           return (
             [...w.changes].reverse().find((c) => {
+              const undone = (c as { revertedById?: string | null }).revertedById != null;
+              if (where.revertedById === null && undone) return false;
               let cur: unknown = c.inverse;
               for (const key of path) {
                 cur = (cur as Record<string, unknown> | undefined)?.[key];
@@ -821,6 +827,20 @@ describe("Tonight pacing overlays", () => {
       expect((await pace(w, 10, "t-2")).kind).toBe("saved");
       expect((await end(w)).kind).toBe("ended");
       expect(w.dateExceptions[0]).toMatchObject({ kind: "use_schedule", scheduleId: "ws-hol" });
+    });
+
+    it("looks past an undone change to the one still in force", async () => {
+      const w = world();
+      w.dateExceptions = [exception({ kind: "different_hours", pacingCap: 40 })];
+      await pace(w, 20, "t-1");
+      await pace(w, 10, "t-2");
+      // Undo puts the first change's cap back and marks the second reverted.
+      Object.assign(w.changes.at(-1)!, { revertedById: "chg-undo" });
+      w.dateExceptions[0]!.pacingCap = 20;
+
+      expect((await pace(w, 15, "t-3")).kind).toBe("saved");
+      expect((await end(w)).kind).toBe("ended");
+      expect(w.dateExceptions[0]).toMatchObject({ pacingCap: 40 });
     });
 
     it("restores a cap set by hand after an earlier change ended", async () => {

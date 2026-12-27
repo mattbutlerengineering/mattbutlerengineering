@@ -67,7 +67,7 @@ interface TonightPacingOverlayMeta {
   appliedPacingCap?: number;
 }
 
-/** The newest Tonight pacing change laid over a date exception. */
+/** The newest Tonight pacing change laid over a date exception, leaving out undone ones. */
 async function latestPacingOverlay(
   tx: StoreDbV2,
   venueId: string,
@@ -78,6 +78,7 @@ async function latestPacingOverlay(
       venueId,
       kind: "tonight",
       inverse: { path: ["tonightPacingOverlay", "exceptionId"], equals: exceptionId },
+      revertedById: null,
     },
     orderBy: { at: "desc" },
     select: { inverse: true },
