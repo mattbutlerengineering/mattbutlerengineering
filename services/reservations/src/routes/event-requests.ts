@@ -9,6 +9,7 @@ import type { EventRequestStatus } from "@mbe/types/schemas";
 import type { ListEventRequestsOptions } from "../services/event-request.js";
 import { requireAuth } from "@mbe/auth/fastify";
 import { venueScoped } from "./venue-scope.js";
+import { proposalEmail, trySendEmail } from "../notifications/big-table-emails.js";
 
 const DEFAULT_PAGE_SIZE = 25;
 const MAX_PAGE_SIZE = 100;
@@ -296,7 +297,7 @@ export const eventRequestRoutes: FastifyPluginAsync = async (fastify) => {
       preValidation: requireAuth,
       schema: {
         summary:
-          "Send a proposal: mint its public link (returned once) and mark the request PROPOSED",
+          "Send a proposal: mint its public link (returned once), email it to the guest and mark the request PROPOSED",
         tags: ["Event requests"],
       },
     },
@@ -306,7 +307,22 @@ export const eventRequestRoutes: FastifyPluginAsync = async (fastify) => {
         request.params.id,
         request.params.proposalId
       );
-      if (result.ok) return { data: { proposal: result.proposal, link: result.link } };
+      if (result.ok) {
+        const emailSent = await trySendEmail(
+          fastify.notificationPort,
+          proposalEmail(result.notice, result.link),
+          (error) =>
+            // Never the message: a provider error can echo the recipient or the link.
+            request.log.error(
+              {
+                errorName: error instanceof Error ? error.name : typeof error,
+                proposalId: result.proposal.id,
+              },
+              "event proposal email failed"
+            )
+        );
+        return { data: { proposal: result.proposal, link: result.link, emailSent } };
+      }
       const failure = SEND_FAILURES[result.reason];
       return reply
         .code(failure.code)

@@ -136,6 +136,24 @@ describe("ProposalBuilder", () => {
     expect(await screen.findByDisplayValue("https://x.test/p/secret-token")).toBeInTheDocument();
   });
 
+  it.each([
+    [true, /emailed the guest this link/i],
+    [false, /the email did not go out/i],
+  ])("says what happened to the guest email when emailSent is %s", async (emailSent, message) => {
+    sendProposal.mockResolvedValueOnce({
+      proposal: { ...proposal, status: "SENT" },
+      link: "https://x.test/p/secret-token",
+      emailSent,
+    });
+    const user = userEvent.setup();
+    renderBuilder();
+    await user.click(screen.getByRole("button", { name: /Table 1/ }));
+    await user.click(screen.getByRole("button", { name: "Send proposal" }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.getByDisplayValue("https://x.test/p/secret-token")).toBeInTheDocument();
+  });
+
   it("shows an error and sends nothing when the save fails", async () => {
     const user = userEvent.setup();
     saveProposal.mockRejectedValueOnce(new Error("422"));
