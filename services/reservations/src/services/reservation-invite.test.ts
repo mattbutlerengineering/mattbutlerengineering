@@ -17,7 +17,8 @@ vi.mock("./database.js", async () => {
         ),
         count: vi.fn(
           async ({ where }: { where: Record<string, unknown> }) =>
-            rsvpRows.filter((r) => r.inviteId === where.inviteId).length
+            rsvpRows.filter((r) => r.inviteId === where.inviteId && r.status === where.status)
+              .length
         ),
         create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
           const row = { id: `rsvp-${rsvpRows.length + 1}`, createdAt: new Date(), ...data };
@@ -187,6 +188,18 @@ describe("reservation invite", () => {
         kind: "full",
       });
       expect(rsvpRows).toHaveLength(6);
+    });
+
+    it("keeps places for people who are coming when others can't make it (#14266)", async () => {
+      const { token } = await createInvite({ venueId: "v1", reservationId: "r1" });
+      for (let i = 0; i < 8; i += 1) {
+        expect(await addInviteRsvp(token, { firstName: `G${i}`, status: "OUT" }, now)).toEqual({
+          kind: "ok",
+        });
+      }
+      expect(await addInviteRsvp(token, { firstName: "Sam", status: "IN" }, now)).toEqual({
+        kind: "ok",
+      });
     });
 
     it("is missing for unknown tokens and gone when revoked, cancelled or past", async () => {
