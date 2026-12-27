@@ -2076,6 +2076,7 @@
       "detail_many": "{{date}} à {{time}} pour {{count}} de convives",
       "detail_other": "{{date}} à {{time}} pour {{count}} convives",
       "smsNotice": "Si une table se libère pour cette heure exacte, nous vous enverrons un lien valide pendant 30 minutes.",
+      "notificationsUnavailable": "Nous ne pouvons pas vous envoyer de texto pour le moment, donc nous ne pouvons pas vous aviser pour cette heure exacte. Essayez la liste d’attente générale ou une autre heure.",
       "addedHeading": "Vous êtes sur la liste d’attente",
       "offeredHeading": "Une table s’est libérée pour votre heure",
       "expiredHeading": "Cette inscription sur la liste d’attente a expiré",

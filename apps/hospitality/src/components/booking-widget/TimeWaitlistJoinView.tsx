@@ -21,6 +21,8 @@ export interface TimeWaitlistJoinViewProps {
   venueTimezone?: string;
   api: BookingWidgetApiClient;
   onJoined: (result: TimeWaitlistJoinResult) => void;
+  /** False means the deployment cannot text, so this phone-only waitlist cannot notify anyone. */
+  smsEnabled?: boolean;
   onBack: () => void;
 }
 
@@ -32,6 +34,7 @@ export function TimeWaitlistJoinView({
   venueTimezone,
   api,
   onJoined,
+  smsEnabled = true,
   onBack,
 }: TimeWaitlistJoinViewProps) {
   const { t } = useTranslation();
@@ -94,6 +97,34 @@ export function TimeWaitlistJoinView({
 
   const formattedDate = format.formatLongDate(requestedDate);
   const formattedTime = format.formatTime(slot.start);
+
+  if (!smsEnabled) {
+    return (
+      <div className={styles.container}>
+        <div className={styles.topBar}>
+          <Button variant="ghost" size="sm" onClick={onBack} type="button">
+            {t("bookingWidget.back")}
+          </Button>
+        </div>
+
+        <div className={styles.noAvailability}>
+          <Heading level={3} size={5} className={styles.noAvailabilityHeading}>
+            {t("bookingWidget.timeWaitlist.heading")}
+          </Heading>
+          <Text className={styles.noAvailabilityDetail}>
+            {t("bookingWidget.timeWaitlist.detail", {
+              date: formattedDate,
+              time: formattedTime,
+              count: partySize,
+            })}
+          </Text>
+          <Text variant="caption" color="secondary">
+            {t("bookingWidget.timeWaitlist.notificationsUnavailable")}
+          </Text>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.container}>

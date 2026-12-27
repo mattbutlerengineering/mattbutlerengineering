@@ -145,4 +145,11 @@ describe("TimeWaitlistJoinView", () => {
       expect(onJoined).toHaveBeenCalledTimes(1);
     });
   });
+
+  it("shows a fallback message instead of the phone form when the venue cannot send texts", () => {
+    render(<TimeWaitlistJoinView {...DEFAULT_PROPS} smsEnabled={false} />);
+    expect(screen.queryByTestId("input-phone")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Join Waitlist/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/can.t text you/i)).toBeInTheDocument();
+  });
 });

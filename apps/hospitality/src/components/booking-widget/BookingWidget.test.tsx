@@ -1412,6 +1412,23 @@ describe("BookingWidget", () => {
     });
 
     it("completes the time-based waitlist join and status flow on a future date (ADR-042)", async () => {
+      mockApi.venues.getPublicConfig.mockResolvedValue({
+        name: "The Oak Table",
+        slug: "the-oak-table",
+        ianaTimezone: "America/New_York",
+        currencyCode: "USD",
+        operatingHours: null,
+        settings: {},
+        smsEnabled: true,
+        deposit: {
+          enabled: false,
+          depositType: null,
+          amountCents: null,
+          freeCancellationHours: null,
+          lateCancellationFeePercent: null,
+          noShowFeePercent: null,
+        },
+      });
       mockApi.availability.getPublicAvailability.mockResolvedValue({
         data: [],
         waitlistTimes: [
@@ -1548,6 +1565,23 @@ describe("BookingWidget", () => {
     });
 
     it("offers a Claim button when status is OFFERED and surfaces an error if leaving fails", async () => {
+      mockApi.venues.getPublicConfig.mockResolvedValue({
+        name: "The Oak Table",
+        slug: "the-oak-table",
+        ianaTimezone: "America/New_York",
+        currencyCode: "USD",
+        operatingHours: null,
+        settings: {},
+        smsEnabled: true,
+        deposit: {
+          enabled: false,
+          depositType: null,
+          amountCents: null,
+          freeCancellationHours: null,
+          lateCancellationFeePercent: null,
+          noShowFeePercent: null,
+        },
+      });
       mockApi.availability.getPublicAvailability.mockResolvedValue({
         data: [],
         waitlistTimes: [

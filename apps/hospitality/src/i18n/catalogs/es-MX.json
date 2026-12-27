@@ -2076,6 +2076,7 @@
       "detail_many": "{{date}} a las {{time}} para {{count}} de personas",
       "detail_other": "{{date}} a las {{time}} para {{count}} personas",
       "smsNotice": "Si se libera una mesa para este horario exacto, te enviaremos un enlace válido por 30 minutos.",
+      "notificationsUnavailable": "Por ahora no podemos enviarte mensajes de texto, así que no podemos avisarte para este horario exacto. Intenta con la lista de espera general u otro horario.",
       "addedHeading": "Estás en la lista de espera",
       "offeredHeading": "Se liberó una mesa para tu horario",
       "expiredHeading": "Esta entrada en la lista de espera venció",
