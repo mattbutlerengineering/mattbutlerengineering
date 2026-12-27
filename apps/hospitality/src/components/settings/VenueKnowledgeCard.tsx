@@ -73,6 +73,7 @@ export function VenueKnowledgeCard() {
   const [editDraft, setEditDraft] = useState<EntryDraft>(EMPTY_DRAFT);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [rowError, setRowError] = useState<string | null>(null);
 
   if (!selectedVenueId) return null;
 
@@ -114,7 +115,7 @@ export function VenueKnowledgeCard() {
     const title = editDraft.title.trim();
     const content = editDraft.content.trim();
     if (!editingId || !title || !content) return;
-    setError(null);
+    setRowError(null);
     try {
       await updateEntry.mutateAsync({
         venueId: selectedVenueId,
@@ -130,12 +131,12 @@ export function VenueKnowledgeCard() {
       setEditingId(null);
       setEditDraft(EMPTY_DRAFT);
     } catch (err) {
-      setError(describeApiError(err, t).detail);
+      setRowError(describeApiError(err, t).detail);
     }
   };
 
   const handleTogglePin = async (entry: VenueKnowledgeEntry) => {
-    setError(null);
+    setRowError(null);
     try {
       await updateEntry.mutateAsync({
         venueId: selectedVenueId,
@@ -143,7 +144,7 @@ export function VenueKnowledgeCard() {
         data: { pinned: !entry.pinned },
       });
     } catch (err) {
-      setError(describeApiError(err, t).detail);
+      setRowError(describeApiError(err, t).detail);
     }
   };
 
@@ -151,11 +152,11 @@ export function VenueKnowledgeCard() {
     if (!pendingDeleteId) return;
     const id = pendingDeleteId;
     setPendingDeleteId(null);
-    setError(null);
+    setRowError(null);
     try {
       await deleteEntry.mutateAsync({ venueId: selectedVenueId, id });
     } catch (err) {
-      setError(describeApiError(err, t).detail);
+      setRowError(describeApiError(err, t).detail);
     }
   };
 
@@ -301,6 +302,12 @@ export function VenueKnowledgeCard() {
                 </li>
               ))}
             </ul>
+          )}
+
+          {rowError && (
+            <Text role="alert" className={styles.error}>
+              {rowError}
+            </Text>
           )}
 
           <Stack gap="sm">
