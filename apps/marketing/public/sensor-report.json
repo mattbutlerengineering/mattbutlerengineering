@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-26T19:32:44.111Z",
+  "generated_at": "2026-12-27T01:14:59.769Z",
   "period": {
-    "start": "2026-12-19",
-    "end": "2026-12-26"
+    "start": "2026-12-20",
+    "end": "2026-12-27"
   },
   "sensors": {
     "acmm": {
@@ -42,84 +42,84 @@
         {
           "metric": "review-burden",
           "state": "fresh",
-          "age_days": 0.11,
+          "age_days": 0.35,
           "latest": "2026-12-26T16:55:24.250Z",
           "max_age_days": 3
         },
         {
           "metric": "queue-telemetry",
           "state": "fresh",
-          "age_days": 0.14,
-          "latest": "2026-12-26T16:06:18.000Z",
+          "age_days": 0.02,
+          "latest": "2026-12-27T00:44:00.862Z",
           "max_age_days": 3
         },
         {
           "metric": "queueEfficiency",
           "state": "fresh",
-          "age_days": 0.81,
+          "age_days": 1.05,
           "latest": "2026-12-26T00:00:00.000Z",
           "max_age_days": 5
         },
         {
           "metric": "sdlcSpeed",
           "state": "fresh",
-          "age_days": 5.81,
+          "age_days": 6.05,
           "latest": "2026-12-21T00:00:00.000Z",
           "max_age_days": 14
         },
         {
           "metric": "lighthouse",
           "state": "fresh",
-          "age_days": 5.81,
+          "age_days": 6.05,
           "latest": "2026-12-21T00:00:00.000Z",
           "max_age_days": 21
         },
         {
           "metric": "sentry-errors",
           "state": "fresh",
-          "age_days": 0.81,
+          "age_days": 1.05,
           "latest": "2026-12-26T00:00:00.000Z",
           "max_age_days": 5
         },
         {
           "metric": "audit-coverage",
           "state": "fresh",
-          "age_days": 5.81,
+          "age_days": 6.05,
           "latest": "2026-12-21T00:00:00.000Z",
           "max_age_days": 21
         },
         {
           "metric": "mutation-score",
           "state": "fresh",
-          "age_days": 5.81,
+          "age_days": 6.05,
           "latest": "2026-12-21T00:00:00.000Z",
           "max_age_days": 21
         },
         {
           "metric": "ai-issue-feedback",
           "state": "fresh",
-          "age_days": 0.01,
+          "age_days": 0.25,
           "latest": "2026-12-26T19:13:18.256Z",
           "max_age_days": 5
         },
         {
           "metric": "shipped-features",
           "state": "fresh",
-          "age_days": 0.72,
+          "age_days": 0.96,
           "latest": "2026-12-26T02:15:15.000Z",
           "max_age_days": 14
         },
         {
           "metric": "marketing-metrics",
           "state": "fresh",
-          "age_days": 0.36,
+          "age_days": 0.6,
           "latest": "2026-12-26T10:55:40.037Z",
           "max_age_days": 3
         },
         {
           "metric": "search-console",
           "state": "fresh",
-          "age_days": 0.11,
+          "age_days": 0.35,
           "latest": "2026-12-26T16:57:22.817Z",
           "max_age_days": 5
         }
@@ -140,62 +140,62 @@
     },
     "productionHealth": {
       "available": true,
-      "collected_at": "2026-12-26T12:27:00Z",
+      "collected_at": "2026-12-26T21:23:49Z",
       "endpoints": [
         {
           "name": "users-health",
           "status": "healthy",
           "http_code": 200,
-          "latency_ms": 284
+          "latency_ms": 263
         },
         {
           "name": "marketing-site",
           "status": "healthy",
           "http_code": 200,
-          "latency_ms": 229
+          "latency_ms": 208
         },
         {
           "name": "hospitality-site",
           "status": "healthy",
           "http_code": 200,
-          "latency_ms": 102
+          "latency_ms": 95
         },
         {
           "name": "rialto-storybook",
           "status": "healthy",
           "http_code": 200,
-          "latency_ms": 198
+          "latency_ms": 136
         }
       ]
     },
     "prCategoryMetrics": {
       "available": true,
-      "total_prs": 96,
-      "total_merged": 91,
-      "total_closed_without_merge": 5,
+      "total_prs": 97,
+      "total_merged": 94,
+      "total_closed_without_merge": 3,
       "by_category": {
-        "tier:critical": {
-          "merged": 14,
-          "closed_without_merge": 1,
-          "acceptance_rate": 0.93
-        },
         "tier:standard": {
-          "merged": 45,
+          "merged": 50,
           "closed_without_merge": 1,
           "acceptance_rate": 0.98
         },
         "tier:sensitive": {
-          "merged": 27,
+          "merged": 28,
+          "closed_without_merge": 0,
+          "acceptance_rate": 1
+        },
+        "tier:critical": {
+          "merged": 13,
           "closed_without_merge": 0,
           "acceptance_rate": 1
         },
         "priority:critical": {
-          "merged": 1,
-          "closed_without_merge": 3,
-          "acceptance_rate": 0.25
+          "merged": 0,
+          "closed_without_merge": 2,
+          "acceptance_rate": 0
         },
         "tier:trivial": {
-          "merged": 4,
+          "merged": 3,
           "closed_without_merge": 0,
           "acceptance_rate": 1
         }
@@ -212,9 +212,9 @@
       "total_output_tokens_7d": 0,
       "avg_turns_per_session": 0,
       "queue": {
-        "sessions_7d": 19,
-        "sessions_without_usage_7d": 316,
-        "tokens_7d": 136298,
+        "sessions_7d": 28,
+        "sessions_without_usage_7d": 318,
+        "tokens_7d": 1391799,
         "cost_7d_usd": null,
         "cost_known_sessions_7d": 0
       }
@@ -224,17 +224,17 @@
       "spend_today_usd": 0,
       "spend_7d_usd": 0,
       "spend_30d_usd": 0,
-      "cache_read_tokens": 25829393,
-      "output_tokens": 83129,
-      "cache_creation_tokens": 259216,
-      "cache_hit_rate": 0.9901,
+      "cache_read_tokens": 2582463,
+      "output_tokens": 10072,
+      "cache_creation_tokens": 72254,
+      "cache_hit_rate": 0.9728,
       "by_model": {
         "claude-sonnet-5": {
           "cost": 0,
-          "input_tokens": 284,
-          "output_tokens": 83129,
-          "cache_read_tokens": 25829393,
-          "cache_creation_tokens": 259216
+          "input_tokens": 44,
+          "output_tokens": 10072,
+          "cache_read_tokens": 2582463,
+          "cache_creation_tokens": 72254
         }
       }
     },
@@ -242,18 +242,18 @@
       "available": true,
       "total_runs": 30,
       "completed": 29,
-      "passed": 12,
+      "passed": 20,
       "failed": 0,
       "phantom": 0,
       "pass_rate_pct": 100,
       "most_recent": {
-        "databaseId": 51997604697,
-        "status": "in_progress",
-        "conclusion": null,
-        "createdAt": "2026-12-26T19:32:17Z",
-        "name": "Post-Deploy Check",
+        "databaseId": 52035664113,
+        "status": "completed",
+        "conclusion": "skipped",
+        "createdAt": "2026-12-27T01:05:40Z",
+        "name": "Merge Queue",
         "headBranch": "main",
-        "headSha": "ae0f46e6a6d6c8f8e9ff6893db75ea589bbfb1f8",
+        "headSha": "b488733d67dba55d1b87e0094239f4523e008c51",
         "event": "workflow_run"
       }
     },
@@ -544,17 +544,17 @@
     },
     "sessionLogs": {
       "available": true,
-      "total_logs": 1,
-      "logs_7d": 1,
-      "total_commits_7d": 20,
+      "total_logs": 0,
+      "logs_7d": 0,
+      "total_commits_7d": 0,
       "unique_branches_7d": 0,
       "branches_7d": []
     },
     "codeChurn": {
       "available": true,
       "churn_rate": 0.001,
-      "total_lines_added_7d": 1550630,
-      "lines_churned_7d": 1798,
+      "total_lines_added_7d": 1554637,
+      "lines_churned_7d": 1339,
       "window_days": 7,
       "churn_threshold": 0.3
     },
@@ -667,15 +667,15 @@
       "available": true,
       "flaky_count": 0,
       "flaky_tests": [],
-      "total_runs": 3455851,
-      "window_shas": 87
+      "total_runs": 3634479,
+      "window_shas": 94
     },
     "e2eStability": {
       "available": true,
       "consecutive_failures": 0,
       "total_runs": 30,
-      "total_non_frontend_runs": 19,
-      "summary": "E2E stable: no consecutive failures on non-frontend runs (19 runs checked)"
+      "total_non_frontend_runs": 16,
+      "summary": "E2E stable: no consecutive failures on non-frontend runs (16 runs checked)"
     },
     "queueEfficiency": {
       "available": false,
