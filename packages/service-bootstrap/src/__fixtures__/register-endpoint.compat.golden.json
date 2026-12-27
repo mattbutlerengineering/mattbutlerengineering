@@ -1208,7 +1208,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "d1100dfaf7452138f726c7932cea4c2c9728798b2f54727d35adab521c2bc10b",
-    "responseSha256": "1fd4d74248432d0255cb357d9b7db52c2aeedb729632dc00382d5c6e937906b7"
+    "responseSha256": "58c3107511ff0c10438be133183b6b7c938f5f032fcb44765aa6543206e29c12"
   },
   "reservationEventEndpoints.list": {
     "method": "GET",
