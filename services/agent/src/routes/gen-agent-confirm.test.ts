@@ -655,4 +655,15 @@ describe("formatConfirmSummary failed branch without a deposit release", () => {
       "Couldn't confirm the change was saved. Check the current state before trying again."
     );
   });
+
+  it("falls back to the generic failed message instead of throwing when result is null", () => {
+    const text = formatConfirmSummary({
+      toolName: "update_venue_settings",
+      toolInput: {},
+      result: null,
+      locale: "en-US",
+      failed: true,
+    });
+    expect(text).toBe("Couldn't complete that change. Nothing was saved.");
+  });
 });
