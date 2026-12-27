@@ -70,6 +70,30 @@ describe("suggestTables", () => {
       expect(result[1]!.reason.code).toBe("best_fit_clear");
     });
 
+    it("ranks an exact fit above a table squeezed past its capacity", () => {
+      const tables = [
+        makeTable({ id: "t4", capacity: 4, maxCovers: 6 }),
+        makeTable({ id: "t6", capacity: 6 }),
+      ];
+
+      const result = suggestTables({ tables, partySize: 6, at: AT });
+
+      expect(result.map((r) => r.tableId)).toEqual(["t6", "t4"]);
+      expect(result[1]!.wastedSeats).toBe(-2);
+      expect(result[1]!.reason.code).toBe("over_capacity");
+    });
+
+    it("prefers a spare seat over a squeeze of the same size", () => {
+      const tables = [
+        makeTable({ id: "a3", capacity: 3, maxCovers: 4 }),
+        makeTable({ id: "b5", capacity: 5 }),
+      ];
+
+      const result = suggestTables({ tables, partySize: 4, at: AT });
+
+      expect(result.map((r) => r.tableId)).toEqual(["b5", "a3"]);
+    });
+
     it("never suggests tables that are too small, violate min/maxCovers, inactive, blocked, or non-available", () => {
       const tables = [
         makeTable({ id: "too-small", capacity: 2 }),

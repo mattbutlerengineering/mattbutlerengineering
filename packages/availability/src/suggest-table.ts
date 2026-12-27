@@ -98,6 +98,7 @@ export type SuggestionReasonCode =
   | "best_fit_clear"
   | "best_fit_before_next"
   | "best_fit"
+  | "over_capacity"
   | "tight_turn";
 
 export interface SuggestionReason {
@@ -240,6 +241,10 @@ function pickReason(candidate: ScoredCandidate): SuggestionReason {
     return { ...base, code: "preferred_section" };
   }
 
+  if (candidate.wastedSeats < 0) {
+    return { ...base, code: "over_capacity" };
+  }
+
   const exact = candidate.wastedSeats === 0;
   if (candidate.isQuieterSection) {
     return { ...base, code: exact ? "exact_fit_quiet_section" : "best_fit_quiet_section" };
@@ -355,7 +360,8 @@ export function suggestTables(input: SuggestTablesInput): TableSuggestion[] {
 
   const scored: ScoredCandidate[] = eligible.map(({ table, nextBookingStartMs }) => {
     const wastedSeats = table.capacity - partySize;
-    const waste = 100 - wastedSeats * 25;
+    // Negative when `maxCovers` lets the party exceed `capacity`: a penalty, not a bonus.
+    const waste = 100 - Math.abs(wastedSeats) * 25;
 
     let nextBookingBufferMinutes: number | null = null;
     let freeUntilNextMinutes: number | null = null;
@@ -429,7 +435,8 @@ export function suggestTables(input: SuggestTablesInput): TableSuggestion[] {
   scored.sort(
     (a, b) =>
       b.score - a.score ||
-      a.wastedSeats - b.wastedSeats ||
+      Math.abs(a.wastedSeats) - Math.abs(b.wastedSeats) ||
+      b.wastedSeats - a.wastedSeats ||
       (b.table.priority ?? 0) - (a.table.priority ?? 0) ||
       compareStrings(tableSortKey(a.table), tableSortKey(b.table)) ||
       compareStrings(a.table.id, b.table.id)

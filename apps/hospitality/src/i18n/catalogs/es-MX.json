@@ -6878,6 +6878,9 @@
       "bestFit_one": "Menor exceso (+{{count}} lugar)",
       "bestFit_many": "Menor exceso (+{{count}} de lugares)",
       "bestFit_other": "Menor exceso (+{{count}} lugares)",
+      "overCapacity_one": "Excede la capacidad por {{count}} persona",
+      "overCapacity_many": "Excede la capacidad por {{count}} de personas",
+      "overCapacity_other": "Excede la capacidad por {{count}} personas",
       "tightTurn": "Rotación justa — siguiente reserva en {{minutes}} min"
     }
   },
