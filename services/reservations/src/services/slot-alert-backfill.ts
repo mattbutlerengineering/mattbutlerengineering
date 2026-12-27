@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { addDays, localDateTimeOf, runPipeline, runPipelineV2 } from "@mbe/availability";
 import {
   toDateString,
@@ -7,6 +7,7 @@ import {
   type ReservationHold,
   type SlotAlertStatus,
 } from "@mbe/types";
+import { JOB_TYPES } from "../jobs/job-types.js";
 import { prisma } from "./database.js";
 import { loadAvailabilitySnapshot } from "./availability-snapshot.js";
 import { holdService, type CreateHoldResult } from "./hold.js";
@@ -23,6 +24,25 @@ import type { SmsPort } from "../notifications/sms-port.js";
 
 /** Pre-held claim window granted to a notified cancellation-backfill subscriber (15 minutes). */
 export const SLOT_ALERT_HOLD_DURATION_MINUTES = 15;
+
+/** Longest the sends wait for the job queue, which queues commands while Redis is down. */
+const SCHEDULE_EXPIRY_WAIT_MS = 2_000;
+
+export interface SlotAlertExpiryRequest {
+  alertId: string;
+  venueId: string;
+  claimToken: string;
+  delayMs: number;
+}
+
+/**
+ * One job id per offer, so a job left by an undone offer cannot swallow the next one. The claim
+ * token is digested because the worker logs job ids.
+ */
+export function slotAlertExpiryJobId(alertId: string, claimToken: string): string {
+  const offer = createHash("sha256").update(claimToken).digest("hex").slice(0, 16);
+  return `${JOB_TYPES.SLOT_ALERT_EXPIRY}_${alertId}_${offer}`;
+}
 
 export interface SlotAlertRecord {
   id: string;
@@ -203,7 +223,7 @@ export interface SlotAlertServiceDeps {
     holdId: string;
     now: Date;
   }) => Promise<boolean>;
-  scheduleExpiry?: (input: { alertId: string; venueId: string; delayMs: number }) => Promise<void>;
+  scheduleExpiry?: (input: SlotAlertExpiryRequest) => Promise<void>;
   sendEmail?: (input: { to: string; subject: string; html: string }) => Promise<void>;
   sendSms?: (input: { to: string; body: string }) => Promise<void>;
   claimBaseUrl?: string;
@@ -605,6 +625,26 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     return true;
   }
 
+  /** Never rejects or stalls: an offer still goes out when the job queue is unreachable. */
+  async function scheduleOfferExpiry(input: SlotAlertExpiryRequest): Promise<void> {
+    if (!scheduleExpiry) return;
+    const context = { alertId: input.alertId, venueId: input.venueId };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error("job queue did not answer")),
+        SCHEDULE_EXPIRY_WAIT_MS
+      );
+    });
+    try {
+      await Promise.race([scheduleExpiry(input), timeout]);
+    } catch (err) {
+      serviceLog().warn({ err, ...context }, "slot-alert expiry job not scheduled");
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function createAlert(
     venueId: string,
     input: CreateSlotAlertBody,
@@ -653,7 +693,7 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
 
   /** An offer the guest cannot receive would only lock the table for the claim window. */
   function hasDeliverableChannel(alert: SlotAlertRecord): boolean {
-    if (normalizeEmail(alert.guestEmail)) return true;
+    if (sendEmail && normalizeEmail(alert.guestEmail)) return true;
     return Boolean(sendSms && normalizePhone(alert.guestPhone));
   }
 
@@ -763,6 +803,14 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
         continue;
       }
 
+      // Before the sends, so a process killed mid-send still leaves an expiry job behind.
+      await scheduleOfferExpiry({
+        alertId: notified.id,
+        venueId: input.venueId,
+        claimToken,
+        delayMs: Math.max(0, expiresAt.getTime() - now().getTime()),
+      });
+
       const claimUrl = buildSlotAlertClaimUrl(claimBaseUrl, venue.slug, claimToken);
       const delivered = await dispatchNotification({
         alert: notified,
@@ -777,24 +825,6 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
         (await undoUndeliveredOffer(input.venueId, notified.id, claimToken, hold.id))
       ) {
         continue;
-      }
-
-      // Scheduled only for a standing offer: the job id is per alert, so a job left by an
-      // undone offer would swallow the schedule of that alert's next one.
-      if (scheduleExpiry) {
-        const delayMs = Math.max(0, expiresAt.getTime() - currentNow.getTime());
-        try {
-          await scheduleExpiry({
-            alertId: notified.id,
-            venueId: input.venueId,
-            delayMs,
-          });
-        } catch (err) {
-          serviceLog().warn(
-            { err, alertId: notified.id, venueId: input.venueId },
-            "slot-alert expiry job not scheduled"
-          );
-        }
       }
 
       return { matched: true, alert: notified, hold, claimUrl };
@@ -848,7 +878,9 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
       if (scheduleExpiry) {
         const delayMs = Math.max(0, holdSlot.expiresAt.getTime() - currentNow.getTime());
         try {
-          await scheduleExpiry({ alertId: existing.id, venueId, delayMs });
+          // A NOTIFIED alert always has a claim token; the fallback only satisfies the type.
+          const claimToken = existing.claimToken ?? "";
+          await scheduleExpiry({ alertId: existing.id, venueId, claimToken, delayMs });
         } catch (err) {
           serviceLog().warn(
             { err, alertId: existing.id, venueId },
@@ -1133,9 +1165,12 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
 export type SlotAlertService = ReturnType<typeof createSlotAlertService>;
 
 export interface DefaultSlotAlertServiceOptions {
-  dispatcher?: Pick<NotificationDispatcher, "sendClosureEmail" | "sendClosureSms" | "smsEnabled">;
+  dispatcher?: Pick<
+    NotificationDispatcher,
+    "sendClosureEmail" | "sendClosureSms" | "emailEnabled" | "smsEnabled"
+  >;
   smsAdapter?: Pick<SmsPort, "sendClosureNotice"> | null;
-  scheduleExpiry?: (input: { alertId: string; venueId: string; delayMs: number }) => Promise<void>;
+  scheduleExpiry?: (input: SlotAlertExpiryRequest) => Promise<void>;
   claimBaseUrl?: string;
 }
 
@@ -1235,7 +1270,8 @@ export function createDefaultSlotAlertService(
       );
     },
     scheduleExpiry,
-    sendEmail: dispatcher ? (input) => dispatcher.sendClosureEmail(input) : undefined,
+    // With no provider configured the adapter's send is a silent no-op, not a delivery.
+    sendEmail: dispatcher?.emailEnabled ? (input) => dispatcher.sendClosureEmail(input) : undefined,
     sendSms: smsAdapter
       ? (input) => smsAdapter.sendClosureNotice(input)
       : dispatcher?.smsEnabled

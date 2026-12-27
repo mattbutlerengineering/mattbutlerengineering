@@ -3,6 +3,7 @@ import type { ReservationHold } from "@mbe/types";
 import { getCurrentVenueId } from "./venue-context-store.js";
 import {
   createDefaultSlotAlertService,
+  slotAlertExpiryJobId,
   createSlotAlertService,
   expireAndCascadeSlotAlerts,
   findMatchingSlotAlerts,
@@ -526,6 +527,7 @@ describe("createSlotAlertService", () => {
     expect(scheduleExpiry).toHaveBeenCalledWith({
       alertId: "alert-first",
       venueId: "venue-1",
+      claimToken: expect.any(String),
       delayMs: SLOT_ALERT_HOLD_DURATION_MINUTES * 60 * 1000,
     });
     expect(res.claimUrl).toBe(
@@ -907,6 +909,7 @@ describe("createSlotAlertService", () => {
     expect(scheduleExpiry).toHaveBeenCalledWith({
       alertId: "alert-1",
       venueId: "venue-1",
+      claimToken: expect.any(String),
       delayMs: 6 * 60 * 1000,
     });
   });
@@ -1339,7 +1342,6 @@ describe("createSlotAlertService", () => {
         notifiedAt: null,
         expiresAt: null,
       });
-      expect(scheduleExpiry).not.toHaveBeenCalled();
     });
 
     it("tries the next candidate after undoing the offer", async () => {
@@ -1352,8 +1354,9 @@ describe("createSlotAlertService", () => {
       expect(res.matched && res.alert.id).toBe("alert-2");
       expect(store.rows.get("alert-1")?.status).toBe("WAITING");
       expect([...holds.keys()]).toEqual(["hold-2"]);
-      expect(scheduleExpiry).toHaveBeenCalledTimes(1);
-      expect(scheduleExpiry).toHaveBeenCalledWith(expect.objectContaining({ alertId: "alert-2" }));
+      expect(scheduleExpiry).toHaveBeenLastCalledWith(
+        expect.objectContaining({ alertId: "alert-2" })
+      );
     });
 
     it("keeps the offer when email fails and SMS succeeds", async () => {
@@ -1470,6 +1473,157 @@ describe("createSlotAlertService", () => {
       expect(scheduleExpiry).toHaveBeenCalledWith(expect.objectContaining({ alertId: "alert-1" }));
     });
   });
+
+  describe("expiry scheduling and slow sends (#14108)", () => {
+    const freed = {
+      venueId: "venue-1",
+      date: "2026-07-18",
+      startTime: "2026-07-18T19:00:00.000Z",
+      capacity: 4,
+    };
+    const guest = (id: string, createdAt: string) =>
+      makeAlert({
+        id,
+        guestEmail: `${id}@example.com`,
+        guestPhone: null,
+        createdAt: new Date(createdAt),
+      });
+
+    afterEach(() => {
+      sendEmail.mockReset().mockResolvedValue(undefined);
+      scheduleExpiry.mockReset().mockResolvedValue(undefined);
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    it("schedules the expiry job, keyed by the offer's claimToken, before any send", async () => {
+      const store = makeInMemoryStore([guest("alert-1", "2026-07-10T09:00:00Z")]);
+
+      const res = await buildService(store).backfillSlot(freed);
+
+      expect(scheduleExpiry).toHaveBeenCalledWith(
+        expect.objectContaining({ claimToken: res.matched && res.alert.claimToken })
+      );
+      expect(scheduleExpiry.mock.invocationCallOrder[0]).toBeLessThan(
+        sendEmail.mock.invocationCallOrder[0]!
+      );
+    });
+
+    it("measures the delay from the time of scheduling, not from before earlier sends", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const nowRef = { value: fixedNow };
+      sendEmail.mockImplementationOnce(async () => {
+        nowRef.value = new Date(fixedNow.getTime() + 5 * 60 * 1000);
+        throw new Error("provider timeout");
+      });
+      const store = makeInMemoryStore([
+        guest("alert-1", "2026-07-10T09:00:00Z"),
+        guest("alert-2", "2026-07-10T10:00:00Z"),
+      ]);
+
+      await buildService(store, { nowRef }).backfillSlot(freed);
+
+      expect(scheduleExpiry).toHaveBeenLastCalledWith(
+        expect.objectContaining({ alertId: "alert-2", delayMs: 10 * 60 * 1000 })
+      );
+    });
+
+    it("still sends the offer when the job queue never answers", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      vi.useFakeTimers();
+      scheduleExpiry.mockImplementation(() => new Promise<void>(() => {}));
+      const store = makeInMemoryStore([guest("alert-1", "2026-07-10T09:00:00Z")]);
+
+      const pending = buildService(store).backfillSlot(freed);
+      await vi.advanceTimersByTimeAsync(5_000);
+
+      expect(sendEmail).toHaveBeenCalledTimes(1);
+      expect((await pending).matched).toBe(true);
+    });
+  });
+});
+
+describe("slotAlertExpiryJobId (#14108)", () => {
+  it("is distinct per offer of the same alert", () => {
+    expect(slotAlertExpiryJobId("alert-1", "token-a")).not.toBe(
+      slotAlertExpiryJobId("alert-1", "token-b")
+    );
+  });
+
+  it("is stable per offer, has no colon, and never contains the raw claim token", () => {
+    const jobId = slotAlertExpiryJobId("alert-1", "secret-claim-token");
+
+    expect(jobId).toBe(slotAlertExpiryJobId("alert-1", "secret-claim-token"));
+    expect(jobId).toMatch(/^slot-alert-expiry_alert-1_[0-9a-f]{16}$/);
+  });
+});
+
+describe("createDefaultSlotAlertService without a configured email provider (#14108)", () => {
+  const freed = {
+    venueId: "venue-1",
+    date: "2026-07-18",
+    startTime: "2026-07-18T19:00:00.000Z",
+    capacity: 4,
+  };
+  const at = new Date("2026-07-15T15:00:00.000Z");
+
+  function arrange() {
+    const alert = makeAlert({ guestPhone: null });
+    vi.mocked(prisma.venue.findUnique).mockResolvedValue({
+      id: "venue-1",
+      name: "The Oak Table",
+      slug: "the-oak-table",
+      ianaTimezone: "UTC",
+    } as never);
+    slotAlertTable.findMany.mockResolvedValue([alert]);
+    slotAlertTable.update.mockImplementation(async ({ data }) => ({ ...alert, ...data }));
+    slotAlertTable.updateMany.mockResolvedValue({ count: 0 });
+    return vi.spyOn(holdService, "create").mockResolvedValue({
+      success: true,
+      hold: { id: "hold-1", tableId: "table-7", expiresAt: "2026-07-15T15:15:00.000Z" },
+    } as never);
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("takes no hold for an email-only alert, and never calls the no-op sender", async () => {
+    const createHold = arrange();
+    const sendClosureEmail = vi.fn().mockResolvedValue(undefined);
+    const service = createDefaultSlotAlertService({
+      dispatcher: {
+        emailEnabled: false,
+        smsEnabled: false,
+        sendClosureEmail,
+        sendClosureSms: vi.fn(),
+      },
+    });
+
+    const res = await service.backfillSlot(freed, at);
+
+    expect(res).toEqual({ matched: false });
+    expect(createHold).not.toHaveBeenCalled();
+    expect(sendClosureEmail).not.toHaveBeenCalled();
+  });
+
+  it("offers by email when the provider is configured", async () => {
+    arrange();
+    const sendClosureEmail = vi.fn().mockResolvedValue(undefined);
+    const service = createDefaultSlotAlertService({
+      dispatcher: {
+        emailEnabled: true,
+        smsEnabled: false,
+        sendClosureEmail,
+        sendClosureSms: vi.fn(),
+      },
+    });
+
+    const res = await service.backfillSlot(freed, at);
+
+    expect(res.matched).toBe(true);
+    expect(sendClosureEmail).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("createDefaultSlotAlertService undelivered offer (#14088)", () => {
@@ -1491,7 +1645,14 @@ describe("createDefaultSlotAlertService undelivered offer (#14088)", () => {
       hold: { id: "hold-1", tableId: "table-7", expiresAt: "2026-07-15T15:15:00.000Z" },
     } as never);
 
-    const res = await createDefaultSlotAlertService().backfillSlot(
+    const res = await createDefaultSlotAlertService({
+      dispatcher: {
+        emailEnabled: true,
+        smsEnabled: false,
+        sendClosureEmail: vi.fn().mockRejectedValue(new Error("provider outage")),
+        sendClosureSms: vi.fn(),
+      },
+    }).backfillSlot(
       {
         venueId: "venue-1",
         date: "2026-07-18",
