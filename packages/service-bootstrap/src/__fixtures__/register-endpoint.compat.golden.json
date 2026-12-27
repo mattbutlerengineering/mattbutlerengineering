@@ -1826,11 +1826,20 @@
     "method": "GET",
     "url": "/api/v1/reservations",
     "request": {
-      "querystring": ["date", "guestId", "limit", "page", "status", "tableId", "venueId"]
+      "querystring": [
+        "date",
+        "guestId",
+        "guestName",
+        "limit",
+        "page",
+        "status",
+        "tableId",
+        "venueId"
+      ]
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "13e5ea8b670a5fee6e621cf0a551274b54d9dcd9ab041b919f45d56c48521342",
+    "requestSha256": "89a9feb9871aa3915f095fb197a733835534a1deb55e8e53633e3771741637d5",
     "responseSha256": "3c15b956424dd8285f1876ce66075724e4c080e07ac2984b7826bcb56a021d40"
   },
   "reservationsEndpoints.getMine": {

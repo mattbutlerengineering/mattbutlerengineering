@@ -296,6 +296,22 @@ describe("reservationService", () => {
       ]);
     });
 
+    it("finds bookings by part of the guest's name, newest first (#14249)", async () => {
+      vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([] as never);
+
+      await reservationService.list({ page: 1, limit: 5, venueId: "venue-1", guestName: "park" });
+
+      expect(prisma.reservation.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            venueId: "venue-1",
+            guestName: { contains: "park", mode: "insensitive" },
+          },
+          orderBy: [{ date: "desc" }, { startTime: "desc" }, { id: "asc" }],
+        })
+      );
+    });
+
     it("filters by guestId (#4865)", async () => {
       vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([] as never);
 

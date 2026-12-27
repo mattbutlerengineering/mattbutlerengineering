@@ -517,6 +517,7 @@ describe("createAgentTools", () => {
       expect(api.reservations.list).toHaveBeenCalledWith({
         date: "2026-05-18",
         venueId: "v1",
+        guestName: "Smith",
         limit: 100,
       });
       expect(result).toEqual({ reservations: mockRes.data });
@@ -744,7 +745,8 @@ describe("createAgentTools", () => {
       expect(api.reservations.list).toHaveBeenCalledWith({
         venueId: "v1",
         date: "2026-05-18",
-        limit: 50,
+        page: 1,
+        limit: 100,
       });
       expect(result).toEqual({ reservations: mockRes.data });
     });
@@ -764,7 +766,8 @@ describe("createAgentTools", () => {
       expect(api.reservations.list).toHaveBeenCalledWith({
         venueId: "v1",
         date: expect.any(String),
-        limit: 50,
+        page: 1,
+        limit: 100,
         status: "CONFIRMED",
       });
     });
@@ -1530,9 +1533,30 @@ describe("createAgentTools", () => {
       expect(api.reservations.list).toHaveBeenCalledWith({
         venueId: "venue-1",
         date: "2026-10-24",
+        guestName: "garcia",
         limit: 100,
       });
       expect(result).toEqual({ reservations: [{ id: "r1", guestName: "Ana Garcia" }] });
+    });
+
+    it("lookup_reservation asks the server for the name, so an upcoming booking is found", async () => {
+      api.guests.search.mockResolvedValue({ data: [] });
+      api.reservations.list.mockImplementation(async (params: { guestName?: string }) => ({
+        data: params.guestName ? [{ id: "r-new", guestName: "John Park" }] : [],
+      }));
+      const tools = createAgentTools(log, api as never, { venueId: "venue-1" });
+
+      const result = await tools.lookup_reservation!.execute!(
+        { guestName: " John Park " },
+        toolCtx
+      );
+
+      expect(api.reservations.list).toHaveBeenCalledWith({
+        venueId: "venue-1",
+        guestName: "John Park",
+        limit: 100,
+      });
+      expect(result).toEqual({ reservations: [{ id: "r-new", guestName: "John Park" }] });
     });
 
     it("list_today_reservations defaults to today in the venue's time zone, not UTC", async () => {

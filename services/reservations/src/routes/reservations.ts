@@ -126,14 +126,14 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
       summary: "List reservations",
       operationId: "listReservations",
       description:
-        "Retrieve a paginated list of reservations. Can filter by date, status, table, or venue.",
+        "Retrieve a paginated list of reservations. Can filter by date, status, table, venue, or guest name.",
       tags: ["Reservations"],
     },
     preValidation: requireAuth,
     preHandler: requireVenueAccess(fastify.venueMembershipLookup, reservationsListVenueId),
     handler: async (request, _reply) => {
       const { page, limit } = parsePaginationQuery(request.query);
-      const { guestId } = request.query;
+      const { guestId, guestName } = request.query;
       // A guest-filtered list always runs in a venue's context (the named one,
       // else the guest's). Only an admin's unfiltered list may name none.
       const venueId =
@@ -152,6 +152,7 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
           tableId: request.query.tableId,
           venueId,
           guestId,
+          guestName,
         })
       );
     },

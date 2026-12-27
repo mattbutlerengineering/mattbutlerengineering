@@ -1,9 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import type { Reservation, WaitlistEntry, Deposit } from "@mbe/types";
+import type { ListReservationsParams } from "@mbe/api-client";
 import { deviceDate } from "../utils/service-day.js";
 import { useVenue } from "../contexts/VenueContext.js";
 import { RESERVATIONS_QUERY_KEY } from "./useReservations.js";
 import { useApiClient } from "./useApiClient.js";
+import { fetchRows } from "./fetch-all-pages.js";
+import { useStaffTonight } from "./useStaffTonight.js";
 
 /* ── Types ───────────────────────────────────────────── */
 
@@ -61,10 +64,6 @@ const FALLBACK_DEPOSIT_STATS: DepositStats = {
   depositAtRiskCount: 0,
   noShowExposureCents: 0,
 };
-
-function getTodayString(): string {
-  return deviceDate(new Date());
-}
 
 function computeUpcoming(reservations: readonly Reservation[]): number {
   const now = new Date();
@@ -125,18 +124,18 @@ export function computeDepositStats(deposits: readonly Deposit[]): DepositStats 
 export function useDashboardStatsQuery(): UseDashboardStatsQueryResult {
   const { selectedVenueId } = useVenue();
   const api = useApiClient();
-  const today = getTodayString();
+  // The service day, which after midnight is still the one that opened; the device's date stands in
+  // until the venue's hours load.
+  const { serviceDate } = useStaffTonight(selectedVenueId);
+  const today = serviceDate ?? deviceDate(new Date());
 
   const reservationsQuery = useQuery({
-    queryKey: [RESERVATIONS_QUERY_KEY, { date: today, venueId: selectedVenueId, limit: 100 }],
-    queryFn: async () => {
-      const response = await api.reservations.list({
-        date: today,
-        limit: 100,
-        ...(selectedVenueId ? { venueId: selectedVenueId } : {}),
-      });
-      return response.data;
-    },
+    queryKey: [RESERVATIONS_QUERY_KEY, { date: today, venueId: selectedVenueId }],
+    queryFn: () =>
+      fetchRows<Reservation, ListReservationsParams>(
+        { date: today, ...(selectedVenueId ? { venueId: selectedVenueId } : {}) },
+        (params) => api.reservations.list(params)
+      ),
     enabled: Boolean(selectedVenueId),
   });
 

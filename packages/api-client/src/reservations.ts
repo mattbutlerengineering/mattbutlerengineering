@@ -47,6 +47,8 @@ export interface ListReservationsParams {
   tableId?: string;
   venueId?: string;
   guestId?: string;
+  /** Part of the name on the booking, in any case. */
+  guestName?: string;
 }
 
 const reservationListSchema: z.ZodSchema<PaginatedResponse<Reservation>> =

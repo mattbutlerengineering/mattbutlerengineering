@@ -117,6 +117,7 @@ export const ListReservationsQuerySchema = z.object({
   tableId: z.string().describe("Filter by table ID").optional(),
   venueId: z.string().describe("Filter by venue ID").optional(),
   guestId: z.string().describe("Filter by guest ID").optional(),
+  guestName: z.string().min(1).describe("Filter by part of the guest name").optional(),
 });
 
 export const ListMyReservationsQuerySchema = z.object({
