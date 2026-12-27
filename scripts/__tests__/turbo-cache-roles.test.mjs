@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getJob, jobRunText, loadWorkflow } from "../lib/workflow.mjs";
+import { getJob, jobRunText, listWorkflowFiles, loadWorkflow } from "../lib/workflow.mjs";
 
 /**
  * ADR-079 (#13724): one CI writer for the `.turbo/cache` snapshot, a bounded
@@ -115,6 +115,34 @@ describe("previously uncached workflows", () => {
     const [writer] = turboSteps(getJob(CI, "prepare"));
     expect(restore[0].with.key).toBe(writer.with.key);
     expect(restore[0].with["restore-keys"]).toBe(writer.with["restore-keys"]);
+  });
+});
+
+describe("pull_request workflows (#14103)", () => {
+  // ci.yml is excluded: its one save is main-only, pinned by ci-turbo-cache.test.mjs.
+  const PR_WORKFLOWS = listWorkflowFiles().filter((name) => {
+    const { on } = loadWorkflow(name);
+    return name !== "ci.yml" && ("pull_request" in on || "pull_request_target" in on);
+  });
+
+  it("finds the workflows that restore the snapshot on PRs", () => {
+    expect(PR_WORKFLOWS).toEqual(
+      expect.arrayContaining([
+        "adr-check.yml",
+        "preview-deploy.yml",
+        "revert-watchdog.yml",
+        "rialto-web-e2e.yml",
+      ])
+    );
+  });
+
+  it("none of them can save .turbo/cache", () => {
+    const writers = PR_WORKFLOWS.filter((name) =>
+      turboSteps({ steps: allSteps(name) }).some(
+        (s) => !s.uses.startsWith("actions/cache/restore@")
+      )
+    );
+    expect(writers).toEqual([]);
   });
 });
 
