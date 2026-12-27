@@ -233,40 +233,25 @@ node scripts/merge-train-lock.mjs release --zone "$ZONE" --owner "$OWNER"
 - After Phase 3: `DRY_RUN=false node scripts/reap-worktrees.mjs`. Sweep unmerged ones by hand.
 - `ready` issues and budget left → Phase 0.
 - **Circuit breaker:** 3 consecutive failures (agents or merge-train CI) → release locks, stop, report.
-- **Persist telemetry** (`metrics-data` branch at `.metrics-data/`): `node scripts/metrics-data.mjs pull` before the first append if missing; `node scripts/metrics-data.mjs push -m "chore(metrics): queue telemetry <YYYY-MM-DD>"` before stopping (direct push, no PR).
+- **Persist telemetry** (`metrics-data` branch at `.metrics-data/`): per worker, [telemetry](#telemetry) (direct push, no PR).
 - Report issues claimed, PRs created and merged, failures.
 
 Recurring: `/loop 30m /idea-to-prod:implement-queue`.
 
 ## telemetry
 
-After each worker, append one row **per batch issue** (#10188) to `.metrics-data/queue-telemetry.jsonl` (`scripts/queue-telemetry-store.mjs`). `subagent_tokens`, `cost_usd`, `tool_uses` on first row only (followers `0`, cost `null`; unread `null`, never `0`).
+After **each** worker, run all three: pull, record, push (a pull refuses unpushed writes). Record once; a batch lists every issue in `--issue` (#10188). Sink: `.metrics-data/queue-telemetry.jsonl` (`scripts/queue-telemetry-store.mjs`).
 
-```js
-import { appendTelemetryRow } from "./scripts/queue-telemetry-store.mjs";
-
-appendTelemetryRow({
-  issue_number: 2747, // required
-  labels: ["feature", "ready"],
-  model_tier: "sonnet", // haiku | sonnet | opus
-  subagent_tokens: usage.totalTokens ?? null,
-  tool_uses: usage.toolUses ?? null,
-  duration_ms: Date.now() - claimedAt,
-  pr_number: prNumber ?? null,
-  merged: null,
-  ci_first_pass: null,
-  rework_cycles: null,
-  reviewer_verdict: verdict, // "pass" | "flag" | "skipped" | "error"
-  claimed_at: claimedAtIso,
-  merged_at: null,
-  cost_usd: usage.costUsd ?? null,
-});
+```bash
+node scripts/metrics-data.mjs pull
+node scripts/record-queue-telemetry.mjs --issue <N[,N]> --pr <PR|none> --tier <tier> --verdict <verdict> --labels '<a,b>' --claimed-at '<claimed ISO 8601>' --usage '<usage block, verbatim>'
+node scripts/metrics-data.mjs push -m "chore(metrics): queue telemetry <YYYY-MM-DD>"
 ```
 
-- Schema fields only (unknown keys throw). Idempotent per `(issue_number, pr_number)`.
-- `reviewer_verdict`: `skipped` = fast path, `error` = could not run. **Never record a fail-open as `pass`** (`scripts/collect-queue-efficiency.mjs`).
+- **Never write the row or type token counts by hand** (#14145). Exit 1 writes nothing: paste the whole `<usage>` block; `--usage none` only when the worker returned none.
+- `--verdict`: `skipped` = fast path, `error` = could not run. **Never record a fail-open as `pass`** (`scripts/collect-queue-efficiency.mjs`).
 - Null fields are filled by `scripts/reconcile-queue-telemetry.mjs` (`/optimize-implement-queue` Step 0).
-- **This row is the spend record (#5885):** pass `<usage>` tokens, never call `recordSpend`, never estimate `cost_usd` (`null`).
+- **This row is the spend record (#5885):** never call `recordSpend`, never estimate `cost_usd`.
 
 ## Labels
 

@@ -36,7 +36,12 @@ import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { runCheck } from "./lib/fitness-check.mjs";
-import { telemetryRowKey, telemetryPath } from "./queue-telemetry-store.mjs";
+import {
+  dedupeTelemetryRows,
+  foldPlaceholder,
+  telemetryRowKey,
+  telemetryPath,
+} from "./queue-telemetry-store.mjs";
 
 /**
  * The gate, as a pure decision.
@@ -74,7 +79,9 @@ const completeness = (row) => OUTCOME_FIELDS.filter((f) => row[f] != null).lengt
  *
  * For each duplicated (issue, PR) key keep ONE row: the most complete (most
  * non-null among merged, merged_at, ci_first_pass, rework_cycles; ties keep the
- * earliest line), emitted at the position of the key's first occurrence. Every
+ * earliest line), emitted at the position of the key's first occurrence. A
+ * backfill placeholder beside a session row with usage is instead merged into
+ * it (`foldPlaceholder`), so no tokens are dropped (#14145). Every
  * other line — including rows with a null PR, which have no identity to
  * collide on — passes through byte for byte, in order. Idempotent.
  *
@@ -100,6 +107,17 @@ export function collapseTelemetryDuplicates(source) {
   const removed = [];
   for (const [key, indexes] of groups) {
     if (indexes.length < 2) continue;
+    const [issue, pr] = key.split("::");
+    const rows = indexes.map((i) => JSON.parse(lines[i]));
+    if (rows.some((a) => rows.some((b) => foldPlaceholder(a, b)))) {
+      const [first, ...rest] = indexes;
+      replace.set(first, JSON.stringify(dedupeTelemetryRows(rows).rows[0]));
+      rest.forEach((i) => drop.add(i));
+      removed.push(
+        `issue #${issue} / PR #${pr} — merged lines ${indexes.map((i) => i + 1).join(", ")}`
+      );
+      continue;
+    }
     let winner = indexes[0];
     for (const i of indexes) {
       if (completeness(JSON.parse(lines[i])) > completeness(JSON.parse(lines[winner]))) winner = i;
@@ -108,7 +126,6 @@ export function collapseTelemetryDuplicates(source) {
     replace.set(first, lines[winner]);
     const dropped = indexes.filter((i) => i !== winner);
     for (const i of indexes) if (i !== first) drop.add(i);
-    const [issue, pr] = key.split("::");
     removed.push(
       `issue #${issue} / PR #${pr} — kept line ${winner + 1} (at line ${first + 1}), dropped line${
         dropped.length > 1 ? "s" : ""

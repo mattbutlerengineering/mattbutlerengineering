@@ -25,6 +25,7 @@
 
 import { readFileSync, existsSync } from "node:fs";
 import { isBackfillRow } from "./collect-queue-telemetry-from-github.mjs";
+import { hasUsage } from "./queue-telemetry-store.mjs";
 
 /**
  * Parse a JSONL file, silently skipping malformed lines.
@@ -52,11 +53,6 @@ const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
 function queueRowsInWindow(rows, now) {
   const since = now.getTime() - MS_PER_WEEK;
   return (rows ?? []).filter((r) => Date.parse(r?.claimed_at ?? r?.merged_at ?? "") >= since);
-}
-
-/** A real reading: a dollar cost, or more than zero tokens. */
-function hasUsage(row) {
-  return typeof row.cost_usd === "number" || row.subagent_tokens > 0;
 }
 
 /**
