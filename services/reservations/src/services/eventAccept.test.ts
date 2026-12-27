@@ -114,13 +114,13 @@ import {
   EVENT_HOLD_MINUTES,
   acceptProposal,
   declineProposal,
-  eventWindow,
   finalizeEventAccept,
   onEventDepositHeld,
   releaseEventHold,
   setEventAcceptLogger,
   type AcceptDeps,
 } from "./eventAccept.js";
+import { eventWindow } from "./event-window.js";
 import { StripeOperationError } from "./stripe.js";
 import { setBigTableJobs } from "./big-table-jobs.js";
 
@@ -279,6 +279,17 @@ describe("acceptProposal", () => {
     const m = makeDeps();
 
     expect((await acceptProposal(TOKEN_A, m.deps, NOW)).kind).toBe("expired");
+    expect(state.reservations).toHaveLength(0);
+    expect(m.createPaymentIntent).not.toHaveBeenCalled();
+  });
+
+  it("a link still inside its 14 days is expired once the event has started", async () => {
+    seed([proposal("p1", TOKEN_A, ["t1"], { startTime: "18:00", endTime: "22:00" })]);
+    state.requests[0]!.requestedDate = new Date("2026-12-31");
+    const m = makeDeps();
+
+    expect((await acceptProposal(TOKEN_A, m.deps, NOW)).kind).toBe("expired");
+    expect((await declineProposal(TOKEN_A, undefined, NOW)).kind).toBe("expired");
     expect(state.reservations).toHaveLength(0);
     expect(m.createPaymentIntent).not.toHaveBeenCalled();
   });
