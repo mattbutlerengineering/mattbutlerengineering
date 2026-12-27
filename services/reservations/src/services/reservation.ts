@@ -157,6 +157,10 @@ export const reservationService = {
       where.guestId = guestId;
     }
 
+    // One guest's history reads newest first; a day's bookings read in the order they arrive. The
+    // id keeps bookings that start together from moving between pages.
+    const order = guestId && !date ? "desc" : "asc";
+
     const { reservations, total } = await inVenueTransaction(
       prisma,
       getCurrentVenueId(),
@@ -164,7 +168,7 @@ export const reservationService = {
         const rows = await tx.reservation.findMany({
           where,
           ...paginate({ page, limit }),
-          orderBy: [{ date: "asc" }, { startTime: "asc" }],
+          orderBy: [{ date: order }, { startTime: order }, { id: "asc" }],
           include: {
             table: true,
             combination: COMBINATION_SELECT,

@@ -280,6 +280,21 @@ describe("reservationService", () => {
       );
     });
 
+    it("lists one guest's bookings newest first, and a day's in time order", async () => {
+      vi.mocked(prisma.reservation.findMany).mockResolvedValue([] as never);
+
+      await reservationService.list({ page: 1, limit: 5, guestId: "guest-1" });
+      await reservationService.list({ page: 1, limit: 5, date: "2026-05-05" });
+
+      const orders = vi
+        .mocked(prisma.reservation.findMany)
+        .mock.calls.map(([args]) => args?.orderBy);
+      expect(orders).toEqual([
+        [{ date: "desc" }, { startTime: "desc" }, { id: "asc" }],
+        [{ date: "asc" }, { startTime: "asc" }, { id: "asc" }],
+      ]);
+    });
+
     it("filters by guestId (#4865)", async () => {
       vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([] as never);
 
