@@ -781,6 +781,7 @@ export function BookingWidget({
           venueSlug={venueSlug}
           joined={data.timeWaitlistResult}
           venueTimezone={venueTimezone}
+          smsEnabled={data.venueConfig?.smsEnabled === true}
           onClaim={actions.claimTimeWaitlist}
           claiming={data.waitlistClaimLoading}
           claimError={data.waitlistClaimError}
