@@ -83,6 +83,16 @@ describe("chat-eval.yml wiring", () => {
     expect(TRIGGERS).toContain("services/agent/src/routes/gen-agent-*-tools.ts");
   });
 
+  it("builds the agent's workspace dependencies before the eval check (#14095)", () => {
+    const { name } = JSON.parse(readFileSync(resolve(ROOT, "services/agent/package.json"), "utf8"));
+    const steps = WORKFLOW.split(/\n\s+- (?=name:|uses:)/);
+    const build = steps.findIndex((s) => s.includes(`turbo build --filter='${name}^...'`));
+    const check = steps.findIndex((s) => s.includes("eval:chat:check"));
+    expect(build).toBeGreaterThan(-1);
+    expect(build).toBeLessThan(check);
+    expect(steps[build]).toContain("if: github.event.action != 'edited'");
+  });
+
   it("runs the offline eval check and requires the live run in the PR body", () => {
     expect(WORKFLOW).toMatch(/run: pnpm --dir services\/agent eval:chat:check/);
     expect(WORKFLOW).toMatch(/chat-eval: \(pass\|n\/a/);
