@@ -5655,6 +5655,14 @@
       "hint": "Créneaux, menu et infos publiques en lecture seule.",
       "saved": "Enregistré."
     },
+    "ownerNotification": {
+      "title": "Courriels d’événements à votre équipe",
+      "description": "Nous écrivons à cette adresse quand un client demande un événement ou répond à une proposition. Laissez-la vide pour ne rien recevoir.",
+      "label": "Courriel d’avis",
+      "save": "Enregistrer le courriel",
+      "error": "Entrez une seule adresse courriel.",
+      "saved": "Courriel d’avis enregistré."
+    },
     "guestEmails": {
       "title": "Courriels aux clients",
       "description": "Choisissez quels courriels automatiques les clients reçoivent pour leurs réservations. Les confirmations et les rappels sont activés par défaut; l’avis après la visite est désactivé jusqu’à ce que vous l’activiez. Les annulations, modifications, fermetures et rappels par SMS ne sont pas touchés.",
