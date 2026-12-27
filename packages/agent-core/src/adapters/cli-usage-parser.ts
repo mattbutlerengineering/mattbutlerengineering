@@ -178,6 +178,29 @@ export function extractClaudeCliResultText(stdout: string): string | undefined {
   return parsed.data.result;
 }
 
+const ClaudeCliDenialsSchema = z.object({
+  permission_denials: z.array(
+    z.object({
+      tool_name: z.string(),
+      tool_input: z.object({ command: z.string().optional() }).optional(),
+    })
+  ),
+});
+
+/**
+ * The tool calls Claude CLI denied, one entry per distinct call. A Bash command
+ * is cut to its first two words: enough to name it, without storing arguments.
+ */
+export function extractClaudeCliDenials(stdout: string): readonly string[] {
+  const parsed = ClaudeCliDenialsSchema.safeParse(safeJsonParse(stdout.trim()));
+  if (!parsed.success) return [];
+  const names = parsed.data.permission_denials.map(({ tool_name, tool_input }) => {
+    const command = tool_input?.command?.trim().split(/\s+/).slice(0, 2).join(" ");
+    return command ? `${tool_name}: ${command}` : tool_name;
+  });
+  return [...new Set(names)];
+}
+
 // ── Grok CLI (`grok -p --output-format json`) ────────────────────────
 //
 // Emits one JSON object. `usage.input_tokens` is uncached input only;

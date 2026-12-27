@@ -436,6 +436,8 @@ export { calibrate } from "./eval/calibrate.js";
 export type { CalibrationBucket, CalibrationSummary } from "./eval/calibrate.js";
 export { checkCostRegression } from "./eval/cost-regression.js";
 export { taskDidNotRun, suiteDidNotRun, suiteJudgeUnavailable } from "./eval/run-detection.js";
+export { EvalInfrastructureError } from "./eval/run-detection.js";
+export { assertTaskPrecondition } from "./eval/precondition.js";
 export { costBasisForAdapter, isWithinBudget } from "./eval/cost-basis.js";
 export type { CostBasis } from "./eval/cost-basis.js";
 export {

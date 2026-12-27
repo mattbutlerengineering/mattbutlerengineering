@@ -9,7 +9,7 @@ import type {
   TaskScore,
 } from "./types.js";
 import { scoreTask } from "./task-scorer.js";
-import { taskDidNotRun } from "./run-detection.js";
+import { EvalInfrastructureError, taskDidNotRun } from "./run-detection.js";
 
 export interface RunEvalSuiteOptions {
   /** Agent-invocation seam. Real impl runs `runSession`; tests stub it. */
@@ -75,6 +75,7 @@ function failedScore(task: Task, err: unknown): TaskScore {
     costUsd: 0,
     turns: 0,
     error: err instanceof Error ? err.message : String(err),
+    ...(err instanceof EvalInfrastructureError ? { infrastructureFailure: err.message } : {}),
   };
 }
 

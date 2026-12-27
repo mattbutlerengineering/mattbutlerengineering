@@ -9,6 +9,7 @@ import {
   runEvalSuite,
   createEvalJudge,
   getSessionDiff,
+  assertTaskPrecondition,
   loadSuite,
   calibrate,
   removeWorktree,
@@ -215,6 +216,10 @@ function noRunMessage(adapterType: AdapterType, report: EvalReport): string {
   if ((adapterType === "claude" || adapterType === "auto") && !process.env["ANTHROPIC_API_KEY"]) {
     return `No task executed: ANTHROPIC_API_KEY is not set, so the agent adapter has no credentials to run. ${NEVER_RAN}`;
   }
+  if (report.tasks.every((t) => t.infrastructureFailure !== undefined)) {
+    const reasons = report.tasks.map((t) => `${t.taskId}: ${t.infrastructureFailure}`);
+    return `No task could run — ${reasons.join("; ")}. ${NEVER_RAN}`;
+  }
   const reported = report.tasks
     .filter((t) => t.sessionErrors !== undefined && t.sessionErrors.length > 0)
     .map((t) => `${t.taskId}: ${t.sessionErrors!.join("; ")}`);
@@ -366,6 +371,9 @@ function makeAgentTaskRunner(
       createPr: false,
       feedbackLoop: DEFAULT_FEEDBACK_LOOP_CONFIG,
     };
+
+    // Before the session: a task that cannot run must not cost a model call.
+    await assertTaskPrecondition(task, repoPath, config.baseBranch);
 
     const session = await runAgentSession(config, { adapter, onEvent: () => {} });
 
@@ -560,7 +568,10 @@ function printReport(report: EvalReport, costBasis: CostBasis): void {
   console.log("───────────");
   for (const t of report.tasks) {
     const mark = t.passed ? "✓" : "✗";
-    const detail = t.error ? `error: ${t.error}` : `score ${(t.score * 100).toFixed(0)}%`;
+    const outcome = t.error ? `error: ${t.error}` : `score ${(t.score * 100).toFixed(0)}%`;
+    const detail = t.infrastructureFailure
+      ? `infrastructure failure: ${t.infrastructureFailure}`
+      : outcome;
     console.log(
       `${mark} ${t.taskId} [${t.category}] — ${detail} (${t.turns} turns, $${t.costUsd.toFixed(2)})`
     );

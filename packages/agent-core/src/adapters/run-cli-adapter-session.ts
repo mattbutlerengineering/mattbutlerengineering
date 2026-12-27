@@ -264,6 +264,9 @@ export async function runCliAdapterSession(
     // The adapter's final summary, so the eval judge can see the evidence a
     // declared no-op relies on (#10137); "" when the backend reports none.
     resultText: adapterResult?.resultText ?? "",
+    ...(adapterResult?.permissionDenials
+      ? { permissionDenials: adapterResult.permissionDenials }
+      : {}),
     errors,
     // Same projection as result-builder.ts's evalSummary on the SDK path.
     ...(gatewayEvaluation

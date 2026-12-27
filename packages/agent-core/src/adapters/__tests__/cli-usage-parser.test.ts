@@ -8,6 +8,7 @@ import {
   extractOpenCodeError,
   extractClaudeCliError,
   extractClaudeCliResultText,
+  extractClaudeCliDenials,
   extractGrokError,
   extractOmpError,
   extractAgyError,
@@ -256,6 +257,26 @@ describe("extractClaudeCliResultText", () => {
   it("returns undefined when stdout is not JSON or has no result", () => {
     expect(extractClaudeCliResultText("plain text")).toBeUndefined();
     expect(extractClaudeCliResultText(JSON.stringify({ is_error: false }))).toBeUndefined();
+  });
+});
+
+describe("extractClaudeCliDenials", () => {
+  it("names each denied call once, keeping only a Bash command's first two words", () => {
+    const bash = (command: string) => ({ tool_name: "Bash", tool_input: { command } });
+    const stdout = JSON.stringify({
+      permission_denials: [
+        bash("pnpm view js-yaml versions --json"),
+        bash("pnpm view js-yaml time"),
+        { tool_name: "WebFetch", tool_input: { url: "https://example.com" } },
+      ],
+    });
+
+    expect(extractClaudeCliDenials(stdout)).toEqual(["Bash: pnpm view", "WebFetch"]);
+  });
+
+  it("reports none for output without denials", () => {
+    expect(extractClaudeCliDenials("plain text")).toEqual([]);
+    expect(extractClaudeCliDenials(JSON.stringify({ permission_denials: [] }))).toEqual([]);
   });
 });
 

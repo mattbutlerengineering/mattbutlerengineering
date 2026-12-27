@@ -91,6 +91,11 @@ export abstract class CliAdapterBase implements AgentAdapter, CliAdapterContract
     return undefined;
   }
 
+  /** Tool calls the CLI reports it denied. Base implementation reports none. */
+  protected parsePermissionDenials(_stdout: string): readonly string[] {
+    return [];
+  }
+
   // ── Public AgentAdapter implementation ──────────────────────────
 
   /**
@@ -137,6 +142,7 @@ export abstract class CliAdapterBase implements AgentAdapter, CliAdapterContract
     const durationMs = Date.now() - startTime;
     const usage = this.parseUsage(stdout);
     const resultText = this.parseResultText(stdout);
+    const permissionDenials = this.parsePermissionDenials(stdout);
 
     return {
       success: exitedSuccessfully,
@@ -145,6 +151,7 @@ export abstract class CliAdapterBase implements AgentAdapter, CliAdapterContract
       rateLimited,
       ...usage,
       ...(resultText ? { resultText } : {}),
+      ...(permissionDenials.length > 0 ? { permissionDenials } : {}),
       ...(exitedSuccessfully
         ? {}
         : {
