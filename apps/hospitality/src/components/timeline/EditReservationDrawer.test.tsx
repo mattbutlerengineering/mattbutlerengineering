@@ -514,7 +514,7 @@ describe("EditReservationDrawer", () => {
     });
   });
 
-  it("should strip whitespace-only notes to undefined", async () => {
+  it("clears a saved note when the field is emptied", async () => {
     render(<EditReservationDrawer {...defaultProps} />);
     const textarea = screen.getByLabelText("Notes") as HTMLTextAreaElement;
     fireEvent.change(textarea, { target: { value: "   " } });
@@ -526,7 +526,15 @@ describe("EditReservationDrawer", () => {
     });
 
     const [, data] = defaultProps.onSave.mock.calls[0]!;
-    expect(data.notes).toBeUndefined();
+    expect(data.notes).toBe("");
+  });
+
+  it("leaves notes out of the update when there was none to clear", async () => {
+    const reservation = { ...defaultProps.reservation, notes: null };
+    render(<EditReservationDrawer {...defaultProps} reservation={reservation} />);
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(defaultProps.onSave).toHaveBeenCalledOnce());
+    expect(defaultProps.onSave.mock.calls[0]![1].notes).toBeUndefined();
   });
 
   it("should call onClose when drawer close button is clicked", () => {
