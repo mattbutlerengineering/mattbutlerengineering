@@ -538,14 +538,30 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   // The log follows the reply only while staff are at its end: scrolling up to read stops that.
   const followingRef = useRef(true);
   const lastScrollTopRef = useRef(0);
+  const seenLogRef = useRef<HTMLDivElement | null>(null);
   // Shrinking content also moves the log up, and leaves it at the very end. The browser reports
   // that a frame later, when a reply may have grown the log again: note the move at the commit.
   useLayoutEffect(() => {
     const log = messagesRef.current;
-    if (log && log.scrollHeight - log.scrollTop - log.clientHeight < 1) {
+    if (!log) return;
+    // A log that comes back (after the history view, or a reopened drawer) starts at the top.
+    if (log !== seenLogRef.current) {
+      seenLogRef.current = log;
+      lastScrollTopRef.current = 0;
+    }
+    if (log.scrollHeight - log.scrollTop - log.clientHeight < 1) {
       lastScrollTopRef.current = log.scrollTop;
     }
   });
+  // A reader's move can render before its scroll event does (#14141): a log that is higher
+  // than it was left stays put, and that event then stops the follow.
+  const followToEnd = useCallback((behavior: ScrollBehavior) => {
+    const log = messagesRef.current;
+    if (!log || !followingRef.current || log.scrollTop < lastScrollTopRef.current) return;
+    log.scrollTo?.({ top: log.scrollHeight, behavior });
+    // Noted now: the next chunk can render before this scroll is reported.
+    lastScrollTopRef.current = log.scrollTop;
+  }, []);
   const [unseenAnchorSig, setUnseenAnchorSig] = useState<string | null>(null);
   const [prevOpen, setPrevOpen] = useState(open);
   if (prevOpen !== open) {
@@ -596,12 +612,10 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
 
   // Keep the newest message in view as replies stream in.
   useEffect(() => {
-    if (!followingRef.current) return;
-    const log = messagesRef.current;
     // A smooth scroll per chunk would keep overriding the reader's own scrolling.
-    const behavior = reduced || isStreaming ? "auto" : "smooth";
-    log?.scrollTo?.({ top: log.scrollHeight, behavior });
+    followToEnd(reduced || isStreaming ? "auto" : "smooth");
   }, [
+    followToEnd,
     messages,
     activeTool,
     activity,
@@ -618,9 +632,8 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
 
   // A growing composer shortens the log. Instant, because this runs on every keystroke.
   useEffect(() => {
-    const log = messagesRef.current;
-    if (followingRef.current) log?.scrollTo?.({ top: log.scrollHeight, behavior: "auto" });
-  }, [inputValue]);
+    followToEnd("auto");
+  }, [inputValue, followToEnd]);
 
   // The drawer has its own h2 title; a standalone panel sits straight under the page's h1.
   const cardHeadingLevel = standalone ? 2 : 3;
