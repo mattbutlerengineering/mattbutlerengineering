@@ -61,6 +61,7 @@ export interface ListReservationsOptions {
   tableId?: string;
   venueId?: string;
   guestId?: string;
+  guestName?: string;
 }
 
 export type CreateReservationResult =
@@ -138,7 +139,7 @@ const CHANGED_MEANWHILE = "Reservation changed meanwhile; reload and retry";
 
 export const reservationService = {
   async list(options: ListReservationsOptions): Promise<PaginatedResponse<Reservation>> {
-    const { page, limit, date, status, tableId, venueId, guestId } = options;
+    const { page, limit, date, status, tableId, venueId, guestId, guestName } = options;
 
     const where: Record<string, unknown> = {};
     if (date) {
@@ -156,10 +157,13 @@ export const reservationService = {
     if (guestId) {
       where.guestId = guestId;
     }
+    if (guestName) {
+      where.guestName = { contains: guestName, mode: "insensitive" };
+    }
 
     // One guest's history reads newest first; a day's bookings read in the order they arrive. The
     // id keeps bookings that start together from moving between pages.
-    const order = guestId && !date ? "desc" : "asc";
+    const order = (guestId || guestName) && !date ? "desc" : "asc";
 
     const { reservations, total } = await inVenueTransaction(
       prisma,
