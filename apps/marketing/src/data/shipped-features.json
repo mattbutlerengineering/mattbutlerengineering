@@ -1,6 +1,118 @@
 {
-  "generatedAt": "2026-12-26T02:15:15.000Z",
+  "generatedAt": "2026-12-27T00:44:16.000Z",
   "features": [
+    {
+      "slug": "post-visit-feedback-link-14094",
+      "title": "post-visit feedback link",
+      "trackingIssue": 14094,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-26T22:51:36.000Z",
+      "lastMergedAt": "2026-12-27T00:44:16.000Z",
+      "wallClockHours": 3.1,
+      "liveUrl": null,
+      "children": [
+        {
+          "issue": 14091,
+          "title": "[Feature] post-visit feedback link [1/3]: put a private feedback link in the post-visit email",
+          "prs": [
+            {
+              "number": 14102,
+              "title": "feat(reservations): put a private feedback link in the post-visit email",
+              "mergedAt": "2026-12-26T22:51:36.000Z",
+              "mergeCommit": "808fb405863762e506979c22e62c854561028417",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 14092,
+          "title": "[Feature] post-visit feedback link [2/3]: add the Settings switch",
+          "prs": [
+            {
+              "number": 14110,
+              "title": "feat(hospitality): add the post-visit feedback email switch and delay to Settings",
+              "mergedAt": "2026-12-27T00:31:10.000Z",
+              "mergeCommit": "66b4fc6da96ecd3223ea3ac460dd553a6165a0aa",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 14093,
+          "title": "[Feature] post-visit feedback link [3/3]: test completed visit to recovery case",
+          "prs": [
+            {
+              "number": 14114,
+              "title": "test(reservations): cover completed visit to recovery case end to end",
+              "mergedAt": "2026-12-27T00:44:16.000Z",
+              "mergeCommit": "10cd2278608a419b1dc903ad37899be445b3d377",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "reachable-slot-alerts-14090",
+      "title": "reachable slot alerts",
+      "trackingIssue": 14090,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-26T22:31:51.000Z",
+      "lastMergedAt": "2026-12-27T00:16:55.000Z",
+      "wallClockHours": 2.6,
+      "liveUrl": "/hospitality/booking-widget",
+      "children": [
+        {
+          "issue": 14087,
+          "title": "[Feature] reachable slot alerts [1/3]: skip unreachable guests before taking a hold",
+          "prs": [
+            {
+              "number": 14100,
+              "title": "fix(reservations): skip unreachable guests before holding a slot-alert table",
+              "mergedAt": "2026-12-26T23:07:35.000Z",
+              "mergeCommit": "3b0213a909141526073f2718756e5e0acee56ae0",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 14088,
+          "title": "[Feature] reachable slot alerts [2/3]: undo the offer when every send fails",
+          "prs": [
+            {
+              "number": 14107,
+              "title": "fix(reservations): undo a slot-alert offer when every send fails",
+              "mergedAt": "2026-12-27T00:16:55.000Z",
+              "mergeCommit": "a6f6ebbf540d7cd87fb1216ba632244515a023f6",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 14089,
+          "title": "[Feature] reachable slot alerts [3/3]: ask for an email when SMS is off",
+          "prs": [
+            {
+              "number": 14098,
+              "title": "feat(reservations): require an email for slot alerts when SMS is off (mbe-feature-drain #14089)",
+              "mergedAt": "2026-12-26T22:31:51.000Z",
+              "mergeCommit": "da4a3337e0e1c0a6a708cc75b9798cfeaee26462",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
     {
       "slug": "ideation-batch-2026-12-25-13795",
       "title": "[Ideation] Batch 2026-12-25",
