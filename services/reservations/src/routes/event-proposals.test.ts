@@ -22,6 +22,15 @@ const URL_BASE = "/api/v1/event-requests/evr-1/proposals";
 
 const svc = { save: vi.fn(), send: vi.fn(), listByRequest: vi.fn(), reissueLink: vi.fn() };
 
+const sendClosureEmail = vi.fn();
+const email = { enabled: true };
+const notificationPort = {
+  sendClosureEmail,
+  get emailEnabled() {
+    return email.enabled;
+  },
+};
+
 const isMember: VenueMembershipLookup = async () => true;
 const noRole: VenueRoleLookup = async () => {
   throw new Error("signInAs(role) was not called for this test");
@@ -60,6 +69,7 @@ describe("Owner event proposal routes", () => {
       venueMembershipLookup: isMember,
       venueRoleLookup: delegatingLookup(() => roleLookup),
       services: { eventProposalService: svc as never },
+      notificationPort: notificationPort as never,
     });
     await app.ready();
     ({ nextTest } = perTestClientIp(app));
@@ -73,6 +83,7 @@ describe("Owner event proposal routes", () => {
   beforeEach(() => {
     nextTest();
     roleLookup = noRole;
+    email.enabled = true;
   });
 
   afterEach(() => {
@@ -129,14 +140,61 @@ describe("Owner event proposal routes", () => {
     expect(res.statusCode).toBe(code);
   });
 
-  it("sends a proposal and returns the link", async () => {
+  const notice = {
+    guestEmail: "ada@example.com",
+    guestName: "Ada <b>",
+    venueName: "Demo Bistro",
+    requestedDate: "2027-03-14",
+    partySize: 24,
+  };
+  const sent = {
+    ok: true,
+    proposal: { ...proposal, status: "SENT" },
+    link: "https://x/p/tok",
+    notice,
+  };
+  const send = () => post(`${URL_BASE}/evp-1/send?venueId=${VENUE}`);
+
+  it("sends a proposal, emails the guest the link and returns it", async () => {
     signInAs("owner");
-    const sent = { ok: true, proposal: { ...proposal, status: "SENT" }, link: "https://x/p/tok" };
     svc.send.mockResolvedValueOnce(sent);
-    const res = await post(`${URL_BASE}/evp-1/send?venueId=${VENUE}`);
+    const res = await send();
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ data: { proposal: sent.proposal, link: sent.link } });
+    expect(res.json()).toEqual({
+      data: { proposal: sent.proposal, link: sent.link, emailSent: true },
+    });
     expect(svc.send).toHaveBeenCalledWith(VENUE, "evr-1", "evp-1");
+    expect(sendClosureEmail).toHaveBeenCalledOnce();
+    const mail = sendClosureEmail.mock.calls[0]?.[0];
+    expect(mail.to).toBe("ada@example.com");
+    expect(mail.subject).toBe("Your event proposal from Demo Bistro");
+    expect(mail.html).toContain('href="https://x/p/tok"');
+    expect(mail.html).toContain("Ada &lt;b&gt;");
+  });
+
+  it("reports a failed email and still returns the link", async () => {
+    signInAs("owner");
+    svc.send.mockResolvedValueOnce(sent);
+    sendClosureEmail.mockRejectedValueOnce(new Error("provider down"));
+    const res = await send();
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data).toMatchObject({ link: sent.link, emailSent: false });
+  });
+
+  it("reports the email as not sent when email is not configured", async () => {
+    signInAs("owner");
+    email.enabled = false;
+    svc.send.mockResolvedValueOnce(sent);
+    const res = await send();
+    expect(res.json().data).toMatchObject({ emailSent: false });
+    expect(sendClosureEmail).not.toHaveBeenCalled();
+  });
+
+  it("emails nothing for a replayed send", async () => {
+    signInAs("owner");
+    svc.send.mockResolvedValueOnce({ ok: false, reason: "already_sent" });
+    expect((await send()).statusCode).toBe(409);
+    expect(sendClosureEmail).not.toHaveBeenCalled();
   });
 
   it.each([
