@@ -169,6 +169,7 @@ export default {
 
     // ── CSP policy from KV (security/csp) — null = use hardcoded fallback ─
     // Rollback: `wrangler kv key delete --binding HEALTH_STATE "security/csp"`
+    // (cached in memory; see CSP_CACHE_TTL_MS in response-formatter.js)
     const kvPolicy = await readCspPolicy(env.HEALTH_STATE);
 
     // A host-routed site (e.g. eat-sheet.com, #7709) serves an app whose
