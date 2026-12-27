@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const tx = {
   $executeRaw: vi.fn(),
@@ -33,8 +33,12 @@ const request = {
   guestName: "Ada",
   guestEmail: "ada@example.com",
   requestedDate: new Date("2027-03-14T00:00:00Z"),
-  venue: { name: "Demo Bistro" },
+  startTime: null,
+  endTime: null,
+  venue: { name: "Demo Bistro", ianaTimezone: "America/New_York" },
 };
+/** 6 PM in New York on the requested date: the assumed evening window is still open. */
+const EVENING_OF = new Date("2027-03-14T22:00:00Z");
 const body = { tableIds: ["t1", "t2", "t3"], pricePerHeadCents: 9000, depositCents: 50_000 };
 const tables = [
   { id: "t1", capacity: 8 },
@@ -62,6 +66,11 @@ function row(over: Record<string, unknown> = {}) {
     ...over,
   };
 }
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-12T12:00:00Z") });
+});
+afterEach(() => vi.useRealTimers());
 
 describe("eventProposalService.save", () => {
   beforeEach(() => {
@@ -247,6 +256,30 @@ describe("eventProposalService.send", () => {
     });
   });
 
+  it("refuses a link for an event that has already started, on the venue's clock", async () => {
+    vi.setSystemTime(EVENING_OF);
+    tx.eventRequest.findFirst.mockResolvedValue({
+      ...request,
+      startTime: "17:30",
+      endTime: "22:00",
+    });
+    expect(await eventProposalService.send("v1", "evr-1", "evp-1")).toEqual({
+      ok: false,
+      reason: "event_passed",
+    });
+    expect(tx.eventProposal.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("still links an event later the same day", async () => {
+    vi.setSystemTime(EVENING_OF);
+    tx.eventRequest.findFirst.mockResolvedValue({
+      ...request,
+      startTime: "19:00",
+      endTime: "22:00",
+    });
+    expect((await eventProposalService.send("v1", "evr-1", "evp-1")).ok).toBe(true);
+  });
+
   it("returns the link once and persists only its hash", async () => {
     const result = await eventProposalService.send("v1", "evr-1", "evp-1");
 
@@ -389,6 +422,30 @@ describe("eventProposalService.reissueLink", () => {
       reason: "acceptance_in_progress",
     });
     expect(tx.eventProposal.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("refuses a link for an event that has already started, on the venue's clock", async () => {
+    vi.setSystemTime(EVENING_OF);
+    tx.eventRequest.findFirst.mockResolvedValue({
+      ...request,
+      startTime: "17:30",
+      endTime: "22:00",
+    });
+    expect(await eventProposalService.reissueLink("v1", "evr-1", "evp-1")).toEqual({
+      ok: false,
+      reason: "event_passed",
+    });
+    expect(tx.eventProposal.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("still links an event later the same day", async () => {
+    vi.setSystemTime(EVENING_OF);
+    tx.eventRequest.findFirst.mockResolvedValue({
+      ...request,
+      startTime: "19:00",
+      endTime: "22:00",
+    });
+    expect((await eventProposalService.reissueLink("v1", "evr-1", "evp-1")).ok).toBe(true);
   });
 
   it("refuses non-SENT proposals", async () => {

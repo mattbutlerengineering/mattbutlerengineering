@@ -204,6 +204,15 @@ describe("ActivityPage", () => {
     ]);
   });
 
+  it("does not say nothing matched while older activity is still unsearched", () => {
+    mockActivityResult = { ...mockActivityResult, pages: [], hasNextPage: true };
+    renderPage();
+
+    expect(screen.getByText("Nothing found yet")).toBeInTheDocument();
+    expect(screen.queryByText(/No matching activity|No activity tonight/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Load older activity" })).toBeInTheDocument();
+  });
+
   it("offers 1-click preset switches from Tonight empty state", async () => {
     mockActivityResult = { ...mockActivityResult, pages: [], hasNextPage: false };
 

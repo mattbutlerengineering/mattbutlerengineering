@@ -7144,7 +7144,9 @@
       "tonightHeading": "No activity tonight yet",
       "tonightDescription": "New reservations, table updates, and availability changes will appear here as they happen.",
       "filteredHeading": "No matching activity",
-      "filteredDescription": "Try expanding the date range or clearing your filters."
+      "filteredDescription": "Try expanding the date range or clearing your filters.",
+      "moreHeading": "Nothing found yet",
+      "moreDescription": "Older activity has not been searched. Load older activity to keep looking."
     }
   }
 }

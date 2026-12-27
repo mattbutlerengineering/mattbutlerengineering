@@ -549,7 +549,8 @@ describe("dispatchAutoWinBacksForVenue (#12879)", () => {
     ...over,
   });
 
-  function makeAutoPrisma(venue: unknown, guests: unknown[]) {
+  function makeAutoPrisma(venue: unknown, guests: unknown[], upcoming: unknown[] = []) {
+    const reservationFindMany = vi.fn().mockResolvedValue(upcoming);
     const venueFindUnique = vi.fn().mockResolvedValue(venue);
     const guestFindMany = vi.fn().mockResolvedValue(guests);
     const $transaction = vi.fn(async (fn: (tx: unknown) => unknown) =>
@@ -558,9 +559,15 @@ describe("dispatchAutoWinBacksForVenue (#12879)", () => {
         $executeRawUnsafe: vi.fn().mockResolvedValue(0),
         venue: { findUnique: venueFindUnique },
         guest: { findMany: guestFindMany },
+        reservation: { findMany: reservationFindMany },
       })
     );
-    return { client: { $transaction } as never, venueFindUnique, guestFindMany };
+    return {
+      client: { $transaction } as never,
+      venueFindUnique,
+      guestFindMany,
+      reservationFindMany,
+    };
   }
 
   it("does nothing when venue.settings.autoWinBackEnabled is absent or false", async () => {
@@ -586,6 +593,65 @@ describe("dispatchAutoWinBacksForVenue (#12879)", () => {
     });
     expect(guestFindMany).not.toHaveBeenCalled();
     expect(port.sendWinBack).not.toHaveBeenCalled();
+  });
+
+  it("leaves out guests already booked to come back, by guest record, email or phone", async () => {
+    const now = new Date("2026-12-20T12:00:00Z");
+    const guest = (id: string, email: string | null, phone: string | null) => ({
+      id,
+      venueId: "v1",
+      name: id,
+      email,
+      phone,
+      communicationPreference: "both",
+      unsubscribed: false,
+      visitCount: 4,
+      noShowCount: 0,
+    });
+    const { client, reservationFindMany } = makeAutoPrisma(
+      { name: "Oak", slug: "oak", settings: { autoWinBackEnabled: true } },
+      [
+        guest("linked", "linked@example.com", null),
+        guest("widget", "widget@example.com", null),
+        guest("phone", "phone@example.com", "+15550001111"),
+        guest("away", "away@example.com", null),
+      ],
+      // The public widget stores contact details without linking the guest record.
+      [
+        { guestId: "linked", guestEmail: null, guestPhone: null },
+        { guestId: null, guestEmail: "Widget@Example.com", guestPhone: null },
+        { guestId: null, guestEmail: "other@example.com", guestPhone: "+15550001111" },
+      ]
+    );
+    const sendWinBack = vi.fn().mockResolvedValue(undefined);
+    const port = { smsEnabled: true, sendWinBack } as unknown as NotificationDispatcher;
+
+    await dispatchAutoWinBacksForVenue(
+      client,
+      "v1",
+      ["linked", "widget", "phone", "away"].map((id) => makeLapsing(id)),
+      port,
+      makeLogger(),
+      {
+        winBackDeps: {
+          now: () => now,
+          claim: vi.fn().mockResolvedValue({ claimed: true, previousClaimedAt: null }),
+          markSent: vi.fn().mockResolvedValue(undefined),
+          release: vi.fn(),
+        },
+      }
+    );
+
+    expect(sendWinBack.mock.calls.map(([input]) => input.guestEmail)).toEqual(["away@example.com"]);
+    expect(reservationFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          venueId: "v1",
+          status: { in: ["PENDING", "CONFIRMED"] },
+          startTime: { gt: now },
+        }),
+      })
+    );
   });
 
   it("dispatches email + SMS fallback when opted in, respecting unsubscribed, cooldown, and send-attempt cap", async () => {

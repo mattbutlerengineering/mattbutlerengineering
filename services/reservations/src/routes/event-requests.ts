@@ -63,6 +63,12 @@ const SEND_FAILURES = {
     title: "Conflict",
     detail: "This request was declined or has expired",
   },
+  event_passed: {
+    code: 409,
+    title: "Conflict",
+    detail:
+      "This event has already started, so its link would not work. Decline the request, or ask the guest to send a new one with a future date",
+  },
   invalid_tables: SAVE_FAILURES.invalid_tables,
 } as const;
 
@@ -80,6 +86,7 @@ const REISSUE_FAILURES = {
       "A guest is currently completing payment on the existing link; try again in a few minutes",
   },
   request_closed: SEND_FAILURES.request_closed,
+  event_passed: SEND_FAILURES.event_passed,
   invalid_tables: SAVE_FAILURES.invalid_tables,
 } as const;
 

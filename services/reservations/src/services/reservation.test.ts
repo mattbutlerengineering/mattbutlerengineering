@@ -31,6 +31,8 @@ vi.mock("./database.js", async () => {
   });
 });
 
+vi.mock("./availability-config-v2.js", () => ({ loadConfigStateV2: vi.fn(async () => null) }));
+vi.mock("./current-service-day.js", { spy: true });
 vi.mock("./availability.js", () => ({
   availabilityService: {
     fetchConflictData: vi.fn(),
@@ -50,6 +52,7 @@ vi.mock("./assert-bookable.js", () => ({
 }));
 
 import { reservationService } from "./reservation.js";
+import { currentServiceDay } from "./current-service-day.js";
 import { prisma } from "./database.js";
 import { availabilityService } from "./availability.js";
 import { checkTableConflict, checkPacingForSlot } from "./slot-rules.js";
@@ -2710,6 +2713,36 @@ describe("reservationService", () => {
       }
 
       expect(availabilityService.fetchConflictData).toHaveBeenCalledWith("venue-1", "2026-05-04");
+    });
+
+    it("files a walk-in seated after midnight under tonight's service day", async () => {
+      vi.mocked(currentServiceDay).mockResolvedValueOnce("2026-05-08");
+      vi.mocked(checkTableConflict).mockReturnValueOnce(false);
+      const create = vi.fn().mockResolvedValue(makePrismaReservation());
+      vi.mocked(prisma.$transaction).mockImplementationOnce((async (
+        fn: (client: unknown) => Promise<unknown>
+      ) =>
+        fn({
+          $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+          $executeRaw: vi.fn().mockResolvedValue(0),
+          $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
+          reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
+          reservation: { findFirst: vi.fn().mockResolvedValue(null), create },
+          reservationHold: { findFirst: vi.fn().mockResolvedValue(null) },
+          tableEvent: { create: vi.fn().mockResolvedValue(undefined) },
+          table: {
+            findUniqueOrThrow: vi.fn().mockResolvedValue(makePrismaTable()),
+            update: vi.fn().mockResolvedValue(makePrismaTable()),
+          },
+        })) as never);
+
+      await reservationService.createWalkIn({
+        partySize: 2,
+        tableId: "table-1",
+        venueId: "venue-1",
+      });
+
+      expect(create.mock.calls[0]?.[0].data.date).toEqual(new Date("2026-05-08"));
     });
 
     it("refuses a walk-in when an active hold conflicts under the table advisory lock", async () => {

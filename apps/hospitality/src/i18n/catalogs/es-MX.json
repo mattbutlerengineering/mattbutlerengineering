@@ -7288,7 +7288,9 @@
       "tonightHeading": "Aún no hay actividad esta noche",
       "tonightDescription": "Las nuevas reservaciones, cambios de mesa y ajustes de disponibilidad aparecerán aquí.",
       "filteredHeading": "No hay actividad que coincida",
-      "filteredDescription": "Intenta ampliar el rango de fechas o limpiar los filtros."
+      "filteredDescription": "Intenta ampliar el rango de fechas o limpiar los filtros.",
+      "moreHeading": "Aún no se encontró nada",
+      "moreDescription": "Falta buscar en la actividad anterior. Carga actividad anterior para seguir buscando."
     }
   }
 }

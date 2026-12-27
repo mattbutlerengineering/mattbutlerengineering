@@ -603,10 +603,12 @@ function RehearsalFloorPlanPage() {
 }
 
 export function FloorPlanEditorPage() {
+  const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   return searchParams.get(REHEARSAL_PARAM) === "true" ? (
     <RehearsalFloorPlanPage />
   ) : (
-    <LiveFloorPlanEditorPage />
+    // Keyed: one plan's unsaved or saved wall draft must never carry over to another.
+    <LiveFloorPlanEditorPage key={id} />
   );
 }

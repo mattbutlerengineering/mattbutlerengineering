@@ -162,7 +162,9 @@ async function recalculateVenuePositions(
     const entryRepo = tx.waitlistEntry ?? prisma.waitlistEntry;
     const waitingEntries = await entryRepo.findMany({
       where: { venueId, status: "waiting" },
-      orderBy: { position: "asc" },
+      // Join order, not the stored position: a party back from "notified" still carries its old
+      // number, which the next party may have moved into.
+      orderBy: [{ createdAt: "asc" }, { position: "asc" }],
       select: {
         id: true,
         venueId: true,

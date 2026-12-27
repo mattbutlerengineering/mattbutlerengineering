@@ -177,6 +177,18 @@ describe("createNotifierRuntime", () => {
       );
     });
 
+    it("forwards schedule() options", async () => {
+      const runtime = createNotifierRuntime();
+      await runtime.scheduler.schedule(
+        "booking-reminder",
+        { reservationId: "r1", venueId: "v1" },
+        60_000,
+        "booking-reminder_r1",
+        { rerun: true }
+      );
+      expect(bullScheduleSpy.mock.calls.at(-1)?.[4]).toEqual({ rerun: true });
+    });
+
     it("forwards cancel() to the underlying BullMQ scheduler", async () => {
       const runtime = createNotifierRuntime();
 

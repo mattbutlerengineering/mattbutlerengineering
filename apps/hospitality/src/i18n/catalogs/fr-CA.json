@@ -7288,7 +7288,9 @@
       "tonightHeading": "Aucune activité ce soir pour le moment",
       "tonightDescription": "Les nouvelles réservations, mises à jour de table et modifications de disponibilité s’afficheront ici.",
       "filteredHeading": "Aucune activité correspondante",
-      "filteredDescription": "Essayez d’élargir la période ou de réinitialiser vos filtres."
+      "filteredDescription": "Essayez d’élargir la période ou de réinitialiser vos filtres.",
+      "moreHeading": "Rien trouvé pour le moment",
+      "moreDescription": "L’activité plus ancienne n’a pas encore été parcourue. Chargez-la pour poursuivre la recherche."
     }
   }
 }

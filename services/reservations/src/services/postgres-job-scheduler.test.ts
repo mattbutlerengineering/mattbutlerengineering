@@ -441,6 +441,24 @@ describe("PostgresJobScheduler", () => {
       }
     );
 
+    it.each(["COMPLETED", "FAILED", "CANCELLED"] as const)(
+      "runs a %s job again at the new time when asked to",
+      async (status) => {
+        const fake = createFakePrisma([makeJob({ jobKey: key, status, attempts: 1 })]);
+        const scheduler = new PostgresJobScheduler({ prisma: fake.prisma, now: () => fixedNow });
+
+        await scheduler.schedule(JOB_TYPES.BOOKING_REMINDER, movedPayload, 60_000, key, {
+          rerun: true,
+        });
+
+        expect(fake.rows.get(key)).toMatchObject({
+          status: "PENDING",
+          attempts: 0,
+          runAt: new Date(fixedNow.getTime() + 60_000),
+        });
+      }
+    );
+
     it("does not revive another venue's cancelled job", async () => {
       const existing = cancelledRow();
       const fake = createFakePrisma([existing]);

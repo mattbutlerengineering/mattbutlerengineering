@@ -332,7 +332,7 @@ describe("waitlistService", () => {
       });
       expect(prisma.waitlistEntry.findMany).toHaveBeenCalledWith({
         where: { venueId: "venue-1", status: "waiting" },
-        orderBy: { position: "asc" },
+        orderBy: [{ createdAt: "asc" }, { position: "asc" }],
         select: {
           id: true,
           venueId: true,
@@ -665,6 +665,19 @@ describe("waitlistService", () => {
       });
       expect(prisma.waitlistEntry.findMany).toHaveBeenCalled();
       expect(result).toEqual(waiting);
+    });
+
+    it("renumbers in join order, so a position shared with the next party cannot demote it", async () => {
+      vi.mocked(prisma.waitlistEntry.update).mockResolvedValueOnce(
+        makeEntry({ status: "waiting" }) as never
+      );
+      vi.mocked(prisma.waitlistEntry.findMany).mockResolvedValueOnce([] as never);
+
+      await waitlistService.revertNotified("wl-1");
+
+      expect(prisma.waitlistEntry.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ orderBy: [{ createdAt: "asc" }, { position: "asc" }] })
+      );
     });
 
     it("returns null when the entry is no longer notified", async () => {

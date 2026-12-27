@@ -8,6 +8,14 @@ export interface JobSchedulerConfig {
   queueName?: string;
 }
 
+export interface ScheduleOptions {
+  /**
+   * Run again even when a job under this id has already finished. Without it, a finished job
+   * keeps its id and the call does nothing.
+   */
+  rerun?: boolean;
+}
+
 export class JobScheduler {
   private readonly queue: Queue;
   private readonly redis: Redis;
@@ -33,14 +41,18 @@ export class JobScheduler {
    * @param jobType  The type of job to run.
    * @param payload  Typed payload for the job.
    * @param delayMs  Milliseconds to delay before processing (0 = immediate).
+   * @param jobId    Optional id; a second job under a live id is ignored.
+   * @param options  See {@link ScheduleOptions}.
    * @returns The created job ID.
    */
   async schedule<T extends JobType>(
     jobType: T,
     payload: JobPayloadMap[T],
     delayMs: number,
-    jobId?: string
+    jobId?: string,
+    options?: ScheduleOptions
   ): Promise<string> {
+    if (options?.rerun && jobId !== undefined) await this.cancel(jobId);
     const job = await this.queue.add(jobType, payload, {
       delay: delayMs,
       ...jobOptionsFor(jobType),

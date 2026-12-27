@@ -20,7 +20,8 @@ import { assumeAppRole } from "./assume-app-role.js";
 import { getCurrentVenueId, runWithVenueContext } from "./venue-context-store.js";
 import { availabilityService } from "./availability.js";
 import { assertBookable } from "./assert-bookable.js";
-import { NOT_BOOKED_STATUSES, venueLocalDateString } from "./slot-rules.js";
+import { currentServiceDay } from "./current-service-day.js";
+import { NOT_BOOKED_STATUSES } from "./slot-rules.js";
 import { bookSlot, type SlotConflict } from "./book-slot.js";
 import { toReservation, toTable } from "./serializers.js";
 import { transitionReservation, ReservationTransitionError } from "./reservation-state-machine.js";
@@ -958,11 +959,9 @@ export const reservationService = {
     // canonical assertBookable predicate (conflict + pacing in one call).
     const venue = await prisma.venue.findUnique({ where: { id: data.venueId } });
 
-    // Date only (no time component). Derived from the venue-local calendar
-    // date, not `now`'s UTC calendar date — near local midnight for a venue
-    // west of UTC those disagree (#5096, same class as #5000's
-    // getAvailableDates bucketing bug).
-    const dateStr = venueLocalDateString(now, venue?.ianaTimezone ?? "UTC");
+    // Date only (no time component): the venue's service day, not the UTC date (#5096), and
+    // after midnight still the day that opened (#14239).
+    const dateStr = await currentServiceDay(data.venueId, now);
     const dateOnly = new Date(dateStr);
 
     const settings = (venue?.settings ?? null) as VenueSettings | null;

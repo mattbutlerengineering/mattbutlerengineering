@@ -27,6 +27,7 @@ import { useSeatReservation } from "../hooks/useSeatReservation.js";
 import { SETTLE_AFTER_RESTORE, useFocusAfter } from "../hooks/useFocusAfter.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { describeApiError } from "../lib/describe-api-error.js";
+import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { venueDate } from "../utils/service-day.js";
 import { PageHeader } from "../components/PageHeader";
 import { PageBody } from "../components/PageBody.js";
@@ -108,7 +109,10 @@ export function HostStandPage() {
   const { selectedVenueId, selectedVenue } = useVenue();
   const fmt = useVenueFormat();
   const now = useMinuteClock();
-  const today = venueDate(now, fmt.timeZone);
+  // The service day trails the calendar date after midnight; the calendar date stands in until
+  // the venue's hours have loaded.
+  const { serviceDate } = useStaffTonight(selectedVenueId);
+  const today = serviceDate ?? venueDate(now, fmt.timeZone);
   const enabled = !!selectedVenueId;
   const venueId = selectedVenueId ?? "";
 

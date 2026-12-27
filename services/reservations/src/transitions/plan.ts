@@ -161,7 +161,8 @@ export function buildReminderOps(
 function reminderOps(
   reservation: ReminderSubject,
   now: Date,
-  mode: "schedule" | "replace-if-present"
+  mode: "schedule" | "replace-if-present",
+  rerun = false
 ): JobOp[] {
   const { id, venueId, startTime } = reservation;
   if (!venueId) return [];
@@ -170,7 +171,10 @@ function reminderOps(
   return REMINDERS.flatMap(({ jobType, leadMs }): JobOp[] => {
     const jobId = reminderJobId(jobType, id);
     const delayMs = untilStart - leadMs;
-    if (delayMs > 0) return [{ op: mode, jobType, jobId, delayMs, payload }];
+    if (delayMs > 0) {
+      const op = { op: mode, jobType, jobId, delayMs, payload };
+      return [rerun && mode === "schedule" ? { ...op, op: mode, rerun: true } : op];
+    }
     return mode === "replace-if-present" ? [{ op: "cancel", jobId }] : [];
   });
 }
@@ -179,11 +183,14 @@ function reminderOps(
 function confirmationChain(
   reservation: Reservation,
   manageToken: string,
-  now: Date
+  now: Date,
+  moved = false
 ): PlannedEffect[] {
   return [
     background(message({ kind: "booking-confirmation", reservation, manageToken }), "propagate"),
-    ...reminderOps(reservation, now, "schedule").map((op) => background(job(op), "propagate")),
+    ...reminderOps(reservation, now, "schedule", moved).map((op) =>
+      background(job(op), "propagate")
+    ),
   ];
 }
 
@@ -277,7 +284,7 @@ function planForFact(fact: TransitionFact, now: Date): PlannedEffect[] {
         ...(fact.timeChanged
           ? [
               ...cancelReminders(fact.after.id).map((op) => background(job(op), "log")),
-              ...confirmationChain(fact.after, fact.manageToken, now),
+              ...confirmationChain(fact.after, fact.manageToken, now, true),
             ]
           : []),
         awaited(

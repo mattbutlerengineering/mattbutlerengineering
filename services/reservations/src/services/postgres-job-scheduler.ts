@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Prisma, PrismaClient, ScheduledJobStatus } from "../generated/prisma/index.js";
 import { jobOptionsFor } from "../jobs/job-types.js";
 import type { JobPayloadMap, JobType } from "../jobs/job-types.js";
-import type { JobScheduler } from "../jobs/scheduler.js";
+import type { JobScheduler, ScheduleOptions } from "../jobs/scheduler.js";
 import { assumeAppRole } from "./assume-app-role.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
@@ -35,7 +35,7 @@ function resolvePayloadVenueId(payload: unknown): string {
  *   which compiles to `INSERT ... ON CONFLICT DO NOTHING` — duplicate keys leave
  *   a live, `COMPLETED` or `FAILED` row untouched and keep a single row persisted.
  *   A `CANCELLED` row is revived as `PENDING` with the new payload and `runAt`, so
- *   cancel-then-schedule on one id works (#13932).
+ *   cancel-then-schedule on one id works (#13932). With `rerun`, so is a finished row.
  * - `cancel()` only transitions `PENDING` rows to `CANCELLED`, leaving
  *   `PROCESSING`, `COMPLETED`, `FAILED`, and already-`CANCELLED` rows untouched
  *   and returning `false` (matching BullMQ `queue.remove()` semantics).
@@ -62,12 +62,16 @@ export class PostgresJobScheduler implements NotifierScheduler {
     jobType: T,
     payload: JobPayloadMap[T],
     delayMs: number,
-    jobId?: string
+    jobId?: string,
+    options?: ScheduleOptions
   ): Promise<string> {
     const jobKey = jobId !== undefined ? jobId : `${jobType}_${randomUUID()}`;
     const runAt = new Date(this.now().getTime() + Math.max(0, delayMs));
 
-    await this.insertOrRevive(jobType, payload, jobKey, runAt, ["CANCELLED"]);
+    await this.insertOrRevive(jobType, payload, jobKey, runAt, [
+      "CANCELLED",
+      ...(options?.rerun ? (["COMPLETED", "FAILED"] as const) : []),
+    ]);
 
     return jobKey;
   }

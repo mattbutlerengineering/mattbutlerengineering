@@ -244,7 +244,8 @@ export function EditReservationDrawer({
       endTime: venueWallTimeToInstant(endDate, data.endTime, timeZone).toISOString(),
       partySize: parsedPartySize,
       tableId: selectedTableId,
-      notes: data.notes.trim() || undefined,
+      // Empty text clears a saved note; leaving the field out would keep it.
+      notes: data.notes.trim() || (reservation.notes ? "" : undefined),
       occasion,
       seatingPreference,
     };

@@ -63,6 +63,28 @@ interface TonightPacingOverlayMeta {
   previousPacingCap: number | null;
   previousKind: "different_hours" | "use_schedule";
   previousScheduleId?: string;
+  /** The cap this change set. Absent on rows written before it was recorded. */
+  appliedPacingCap?: number;
+}
+
+/** The newest Tonight pacing change laid over a date exception, leaving out undone ones. */
+async function latestPacingOverlay(
+  tx: StoreDbV2,
+  venueId: string,
+  exceptionId: string
+): Promise<TonightPacingOverlayMeta | undefined> {
+  const change = await tx.availabilityChange.findFirst({
+    where: {
+      venueId,
+      kind: "tonight",
+      inverse: { path: ["tonightPacingOverlay", "exceptionId"], equals: exceptionId },
+      revertedById: null,
+    },
+    orderBy: { at: "desc" },
+    select: { inverse: true },
+  });
+  return (change?.inverse as { tonightPacingOverlay?: TonightPacingOverlayMeta } | null | undefined)
+    ?.tonightPacingOverlay;
 }
 
 const sortKeys = (value: unknown): unknown =>
@@ -346,11 +368,19 @@ async function setTonightPacingV2(
         });
       } else if (sameDayExc.kind === "different_hours") {
         effectiveRuleId = sameDayExc.id;
-        overlayMeta = {
-          exceptionId: sameDayExc.id,
-          previousPacingCap: sameDayExc.pacingCap ?? null,
-          previousKind: "different_hours",
-        };
+        // A second change the same night keeps what the first one replaced. The cap still
+        // being the one Tonight set means that change was neither ended nor edited over.
+        const earlier = await latestPacingOverlay(tx, venueId, sameDayExc.id);
+        const stillInForce =
+          earlier?.appliedPacingCap != null && earlier.appliedPacingCap === sameDayExc.pacingCap;
+        overlayMeta = stillInForce
+          ? { ...earlier, appliedPacingCap: covers }
+          : {
+              exceptionId: sameDayExc.id,
+              previousPacingCap: sameDayExc.pacingCap ?? null,
+              previousKind: "different_hours",
+              appliedPacingCap: covers,
+            };
         nextException = {
           ...sameDayExc,
           pacingCap: covers,
@@ -374,6 +404,7 @@ async function setTonightPacingV2(
           previousPacingCap: null,
           previousKind: "use_schedule",
           previousScheduleId: sameDayExc.scheduleId,
+          appliedPacingCap: covers,
         };
         nextException = {
           id: sameDayExc.id,
@@ -658,19 +689,7 @@ export async function endTonight(
 
           if (exc.pacingCap == null) return refuse({ kind: "not_found" });
 
-          const overlayChange = await dbV2.availabilityChange.findFirst({
-            where: {
-              venueId,
-              kind: "tonight",
-              inverse: { path: ["tonightPacingOverlay", "exceptionId"], equals: ruleId },
-            },
-            orderBy: { at: "desc" },
-            select: { inverse: true },
-          });
-          const overlay = (
-            overlayChange?.inverse as
-              { tonightPacingOverlay?: TonightPacingOverlayMeta } | null | undefined
-          )?.tonightPacingOverlay;
+          const overlay = await latestPacingOverlay(dbV2, venueId, ruleId);
           if (!overlay && exc.source !== "tonight") return refuse({ kind: "not_found" });
 
           const restored: DateException =

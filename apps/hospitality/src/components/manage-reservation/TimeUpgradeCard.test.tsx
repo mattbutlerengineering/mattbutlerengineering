@@ -93,11 +93,9 @@ function renderWithLocale(props: TimeUpgradeCardProps, locale = "en-US") {
     },
     interpolation: { escapeValue: false },
   });
-  return render(
-    <I18nextProvider i18n={instance}>
-      <TimeUpgradeCard {...props} />
-    </I18nextProvider>
-  );
+  return render(<TimeUpgradeCard {...props} />, {
+    wrapper: ({ children }) => <I18nextProvider i18n={instance}>{children}</I18nextProvider>,
+  });
 }
 
 function problemError(status: number, detail: string, code: string) {
@@ -342,6 +340,62 @@ describe("TimeUpgradeCard (#13120)", () => {
     expect(screen.getByTestId("time-upgrade-status-badge")).toHaveTextContent("Expired");
     expect(screen.queryByRole("button", { name: /withdraw/i })).toBeNull();
     expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  describe("after the guest changes the booking's time", () => {
+    const moved = {
+      ...BASE_RESERVATION,
+      startTime: "2026-07-10T22:00:00.000Z", // 6:00 PM EDT
+      endTime: "2026-07-10T23:30:00.000Z",
+    };
+    const ended: ManagedTimeUpgradeSummary = { ...ACTIVE_SUMMARY, status: "expired" };
+
+    it("says nothing about the time the booking used to have", () => {
+      renderWithLocale({
+        token: "tok-1",
+        reservation: moved,
+        ianaTimezone: "America/New_York",
+        summary: ended,
+        eligibility: ELIGIBLE,
+        now: BASE_NOW,
+      });
+
+      expect(screen.queryByText(/7:30/)).toBeNull();
+      expect(screen.queryByTestId("time-upgrade-status-badge")).toBeNull();
+    });
+
+    it("does not credit the time upgrade for a change the guest made after it", () => {
+      renderWithLocale({
+        token: "tok-1",
+        reservation: moved,
+        ianaTimezone: "America/New_York",
+        summary: { ...ACTIVE_SUMMARY, status: "moved" },
+        eligibility: null,
+        now: BASE_NOW,
+      });
+
+      expect(screen.queryByTestId("manage-time-upgrade-notice")).toBeNull();
+    });
+
+    it("drops an opt-in made earlier in the same visit", async () => {
+      mockApi.createManagedTimeUpgrade.mockResolvedValueOnce(ACTIVE_AUTH);
+      const props = {
+        token: "tok-1",
+        ianaTimezone: "America/New_York",
+        eligibility: ELIGIBLE,
+        preferredTime: "18:30",
+        now: BASE_NOW,
+      };
+      const { rerender } = renderWithLocale({ ...props, reservation: BASE_RESERVATION });
+      fireEvent.click(screen.getByRole("checkbox"));
+      fireEvent.click(screen.getByRole("button", { name: "Save time-upgrade request" }));
+      expect(await screen.findByRole("button", { name: /withdraw/i })).toBeInTheDocument();
+
+      rerender(<TimeUpgradeCard {...props} reservation={moved} summary={ended} />);
+
+      expect(screen.queryByRole("button", { name: /withdraw/i })).toBeNull();
+      expect(screen.queryByText(/7:30/)).toBeNull();
+    });
   });
 
   it("treats an active summary past cutoffAt as expired with NO withdraw button", () => {

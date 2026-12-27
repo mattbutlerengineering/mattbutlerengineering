@@ -63,7 +63,13 @@ function describe(effect: Effect): Record<string, unknown> {
 async function runJob(op: JobOp, ports: EffectPorts): Promise<void> {
   switch (op.op) {
     case "schedule":
-      await ports.jobs.schedule(op.jobType, op.payload, op.delayMs, op.jobId);
+      await ports.jobs.schedule(
+        op.jobType,
+        op.payload,
+        op.delayMs,
+        op.jobId,
+        ...("rerun" in op ? [{ rerun: op.rerun }] : [])
+      );
       return;
     case "cancel":
       await ports.jobs.cancel(op.jobId);
