@@ -153,6 +153,7 @@ describe("App", () => {
       "/ai-health",
       "/acmm",
       "/observability",
+      "/designs",
     ]);
   });
 
