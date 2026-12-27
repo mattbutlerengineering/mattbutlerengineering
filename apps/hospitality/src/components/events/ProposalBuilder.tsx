@@ -65,6 +65,7 @@ export function ProposalBuilder({
     initialProposal ? fromCents(initialProposal.depositCents) : "0"
   );
   const [link, setLink] = useState<string | null>(null);
+  const [emailSent, setEmailSent] = useState<boolean | undefined>(undefined);
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -124,6 +125,7 @@ export function ProposalBuilder({
           proposalId: proposal.id,
         });
         setLink(sent.link);
+        setEmailSent(sent.emailSent);
         onProposalSent?.(sent);
       }
     } catch (failure) {
@@ -245,6 +247,16 @@ export function ProposalBuilder({
         ) : null}
         {link ? (
           <div className={styles.link}>
+            {emailSent === true ? (
+              <Text variant="caption" role="status">
+                {t("events.proposal.emailed")}
+              </Text>
+            ) : null}
+            {emailSent === false ? (
+              <Alert variant="warning" title={t("alertTitle.proposalNotEmailed")}>
+                {t("events.proposal.emailFailed")}
+              </Alert>
+            ) : null}
             <Text variant="caption" color="secondary">
               {t("events.proposal.linkNote")}
             </Text>

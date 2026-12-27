@@ -25,7 +25,16 @@ vi.mock("../middleware/venue-context.js", () => ({ setVenueContext: vi.fn() }));
 
 import { eventProposalService } from "./eventProposal.js";
 
-const request = { id: "evr-1", venueId: "v1", partySize: 24, status: "NEW" };
+const request = {
+  id: "evr-1",
+  venueId: "v1",
+  partySize: 24,
+  status: "NEW",
+  guestName: "Ada",
+  guestEmail: "ada@example.com",
+  requestedDate: new Date("2027-03-14T00:00:00Z"),
+  venue: { name: "Demo Bistro" },
+};
 const body = { tableIds: ["t1", "t2", "t3"], pricePerHeadCents: 9000, depositCents: 50_000 };
 const tables = [
   { id: "t1", capacity: 8 },
@@ -250,6 +259,20 @@ describe("eventProposalService.send", () => {
     expect(JSON.stringify(data)).not.toContain(token);
     expect(data.status).toBe("SENT");
     expect(data.expiresAt).toBeInstanceOf(Date);
+  });
+
+  it("returns what the guest email needs to the caller that claimed the draft", async () => {
+    const result = await eventProposalService.send("v1", "evr-1", "evp-1");
+
+    expect(result).toMatchObject({
+      notice: {
+        guestEmail: "ada@example.com",
+        guestName: "Ada",
+        venueName: "Demo Bistro",
+        requestedDate: "2027-03-14",
+        partySize: 24,
+      },
+    });
   });
 
   it("only claims a draft, so a replay cannot mint a second link", async () => {

@@ -6,6 +6,7 @@ import type {
 } from "@mbe/types/schemas";
 import type { EventProposal } from "../generated/prisma/index.js";
 import { resolveManageBaseUrl } from "../config/manage-base-url.js";
+import type { ProposalNotice } from "../notifications/big-table-emails.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { cancelPendingEvents, EVENT_HOLD_MINUTES } from "./eventAccept.js";
@@ -24,7 +25,7 @@ export type SaveProposalResult =
     };
 
 export type SendProposalResult =
-  | ({ ok: true } & EventProposalSent)
+  | ({ ok: true; notice: ProposalNotice } & Omit<EventProposalSent, "emailSent">)
   | {
       ok: false;
       reason:
@@ -180,7 +181,10 @@ export const eventProposalService = {
       if (!found) return { ok: false, reason: "proposal_not_found" };
       if (found.status === "ACCEPTED") return { ok: false, reason: "already_accepted" };
 
-      const eventRequest = await tx.eventRequest.findFirst({ where: { id: requestId, venueId } });
+      const eventRequest = await tx.eventRequest.findFirst({
+        where: { id: requestId, venueId },
+        include: { venue: { select: { name: true } } },
+      });
       if (!eventRequest) return { ok: false, reason: "proposal_not_found" };
       if (!SENDABLE_REQUEST_STATUSES.has(eventRequest.status)) {
         return { ok: false, reason: "request_closed" };
@@ -209,7 +213,14 @@ export const eventProposalService = {
       const row = await tx.eventProposal.findUniqueOrThrow({ where: { id: found.id } });
       await tx.eventRequest.update({ where: { id: requestId }, data: { status: "PROPOSED" } });
       const link = `${resolveManageBaseUrl(process.env)}/p/${token}`;
-      return { ok: true, proposal: toWire(row), link };
+      const notice = {
+        guestEmail: eventRequest.guestEmail,
+        guestName: eventRequest.guestName,
+        venueName: eventRequest.venue.name,
+        requestedDate: eventRequest.requestedDate.toISOString().slice(0, 10),
+        partySize: eventRequest.partySize,
+      };
+      return { ok: true, proposal: toWire(row), link, notice };
     });
   },
 
