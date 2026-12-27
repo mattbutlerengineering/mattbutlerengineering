@@ -239,6 +239,16 @@ describe("deriveShippedFeatures", () => {
     expect(f.wallClockHours).toBe(84);
   });
 
+  it("leaves out ideation batch trackers, whose title names no feature (#14210)", () => {
+    const { snapshot, skipped } = deriveShippedFeatures(
+      input({
+        trackingIssues: [tracking({ number: 7, title: "[Ideation] Batch 2026-12-25" }), tracking()],
+      })
+    );
+    expect(snapshot.features.map((f) => f.title)).toEqual(["Alpha"]);
+    expect(skipped).toEqual({ noTaskList: 0, noMergedPrs: 0 });
+  });
+
   it("skips a tracking issue with no task list", () => {
     const { snapshot, skipped } = deriveShippedFeatures(
       input({ trackingIssues: [tracking({ body: "no list" })] })
