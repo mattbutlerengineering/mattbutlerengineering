@@ -754,6 +754,7 @@ export function BookingWidget({
           api={api}
           venueSlug={venueSlug}
           joined={data.waitlistResult}
+          smsEnabled={data.venueConfig?.smsEnabled === true}
           onNewBooking={actions.resetFlow}
         />
       )}

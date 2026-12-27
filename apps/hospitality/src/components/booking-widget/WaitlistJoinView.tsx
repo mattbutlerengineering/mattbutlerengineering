@@ -129,7 +129,11 @@ export function WaitlistJoinView({
   const walkInPhoneError = !submitAttempted
     ? null
     : phone.trim().length === 0
-      ? t("bookingWidget.waitlist.phoneRequired")
+      ? t(
+          smsEnabled
+            ? "bookingWidget.waitlist.phoneRequired"
+            : "bookingWidget.waitlist.phoneRequiredNoSms"
+        )
       : !isValidGuestPhone(phone)
         ? t("bookingWidget.waitlist.invalidPhone")
         : null;
@@ -489,7 +493,14 @@ export function WaitlistJoinView({
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPhone(e.target.value)}
           placeholder={t("bookingWidget.waitlist.phonePlaceholder")}
           error={Boolean(walkInPhoneError)}
-          hint={walkInPhoneError ?? t("bookingWidget.waitlist.phoneHint")}
+          hint={
+            walkInPhoneError ??
+            t(
+              smsEnabled
+                ? "bookingWidget.waitlist.phoneHint"
+                : "bookingWidget.waitlist.phoneHintNoSms"
+            )
+          }
         />
 
         <Input

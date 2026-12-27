@@ -2170,6 +2170,7 @@
       "phone": "Téléphone",
       "phonePlaceholder": "514 123-4567",
       "phoneHint": "Requis pour vous aviser par texto quand votre table est prête.",
+      "phoneHintNoSms": "Nous ne pouvons pas vous texter, mais l'établissement pourrait avoir besoin de ce numéro pour vous joindre.",
       "emailOptional": "Courriel (facultatif)",
       "emailPlaceholder": "vous@exemple.com",
       "emailHint": "Utilisé uniquement pour vous aviser quand votre table est prête.",
@@ -2177,6 +2178,7 @@
       "invalidPhone": "Veuillez entrer un numéro de téléphone valide.",
       "nameRequired": "Entrez votre nom pour que le restaurant sache qui attendre.",
       "phoneRequired": "Entrez un numéro de téléphone pour que nous vous texto quand votre table sera prête.",
+      "phoneRequiredNoSms": "Entrez un numéro de téléphone pour que l'établissement puisse vous joindre au besoin.",
       "joining": "Inscription...",
       "join": "Rejoindre la liste d’attente",
       "added": "Ajouté à la liste d’attente",
@@ -2185,6 +2187,7 @@
       "estimateUnavailable": "Estimation non disponible",
       "waitMinutes": "{{minutes}} min",
       "smsNote": "Gardez cette page ouverte pour suivre votre place en direct. Nous vous aviserons aussi par texto ou courriel si vous en fournissez un.",
+      "smsNoteEmailOnly": "Gardez cette page ouverte pour suivre votre place en direct. Nous vous aviserons aussi par courriel si vous en fournissez un.",
       "reserveInstead": "Plutôt faire une réservation",
       "outcomes": {
         "notifiedHeading": "Votre table est prête",

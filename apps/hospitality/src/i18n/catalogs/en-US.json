@@ -2123,6 +2123,7 @@
       "phone": "Phone",
       "phonePlaceholder": "+1 (555) 123-4567",
       "phoneHint": "Required for SMS notifications when your table is ready.",
+      "phoneHintNoSms": "We can't text you, but the venue may still need this number to reach you.",
       "emailOptional": "Email (optional)",
       "emailPlaceholder": "you@example.com",
       "emailHint": "Only used to let you know when your table is ready.",
@@ -2130,6 +2131,7 @@
       "invalidPhone": "Please enter a valid phone number.",
       "nameRequired": "Enter your name so the venue knows who to expect.",
       "phoneRequired": "Enter a phone number so we can text you when your table is ready.",
+      "phoneRequiredNoSms": "Enter a phone number so the venue can reach you if needed.",
       "joining": "Joining...",
       "join": "Join Waitlist",
       "added": "Added to Waitlist",
@@ -2138,6 +2140,7 @@
       "estimateUnavailable": "Estimate unavailable",
       "waitMinutes": "{{minutes}} min",
       "smsNote": "Keep this page open for live updates. We'll also notify you by text or email when provided.",
+      "smsNoteEmailOnly": "Keep this page open for live updates. We'll also notify you by email when provided.",
       "reserveInstead": "Make a Reservation Instead",
       "outcomes": {
         "notifiedHeading": "Your table is ready",
