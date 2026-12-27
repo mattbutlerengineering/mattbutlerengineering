@@ -1311,6 +1311,20 @@ describe("ManageReservationPage night-of layout", () => {
     expect(screen.getByRole("heading", { name: "Reservation Details" })).toBeDefined();
   });
 
+  it("keeps focus on Change booking when the venue's clock passes midnight mid-page (#14099)", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    vi.setSystemTime(new Date("2026-06-15T06:59:50.000Z")); // 23:59:50 PDT on the day
+    await renderLoaded(nightPayload(NIGHT));
+    const changeButton = screen.getByRole("button", { name: "Change booking" });
+    act(() => changeButton.focus());
+    expect(changeButton).toHaveFocus();
+    await act(async () => {
+      vi.advanceTimersByTime(20_000);
+    });
+    expect(screen.getByRole("heading", { name: "Reservation Details" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Change booking" })).toHaveFocus();
+  });
+
   it("shows tonight's note and a directions link built from the venue address", async () => {
     setNow("2026-06-15T01:00:00.000Z");
     await renderLoaded(

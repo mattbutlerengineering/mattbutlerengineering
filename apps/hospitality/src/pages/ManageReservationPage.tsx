@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { useTranslation } from "react-i18next";
@@ -219,6 +219,29 @@ function ManageReservationPageContent() {
     if (trigger) focusAfter({ kind: "element", element: trigger });
   };
 
+  // The night-of layout flip remounts Change/Cancel at a different tree position (#14099), which
+  // drops focus to <body>. A callback ref's detach call (node === null) fires while the outgoing
+  // node is still attached, so it is the one place we can learn the old node had focus before
+  // React removes it; the effect below then carries that focus to wherever the ref re-attaches.
+  const lastFocusedActionRef = useRef<"change" | "cancel" | null>(null);
+  const setChangeTriggerRef = useCallback((node: HTMLButtonElement | null) => {
+    if (node === null && changeTriggerRef.current === document.activeElement) {
+      lastFocusedActionRef.current = "change";
+    }
+    changeTriggerRef.current = node;
+  }, []);
+  const setCancelTriggerRef = useCallback((node: HTMLButtonElement | null) => {
+    if (node === null && cancelTriggerRef.current === document.activeElement) {
+      lastFocusedActionRef.current = "cancel";
+    }
+    cancelTriggerRef.current = node;
+  }, []);
+  useEffect(() => {
+    if (lastFocusedActionRef.current === "change") changeTriggerRef.current?.focus();
+    else if (lastFocusedActionRef.current === "cancel") cancelTriggerRef.current?.focus();
+    lastFocusedActionRef.current = null;
+  });
+
   const handleCancelConfirm = async (reason: string, note: string): Promise<void> => {
     await publicApiClient.reservations.cancelManaged(token!, {
       cancellationReason: reason,
@@ -341,7 +364,7 @@ function ManageReservationPageContent() {
     <div className={styles.ticketActions}>
       {canChange && (
         <Button
-          ref={changeTriggerRef}
+          ref={setChangeTriggerRef}
           variant="secondary"
           data-testid={CHANGE_TRIGGER_TEST_ID}
           onClick={() => setShowChangeDialog(true)}
@@ -364,7 +387,7 @@ function ManageReservationPageContent() {
       )}
       {canCancel ? (
         <Button
-          ref={cancelTriggerRef}
+          ref={setCancelTriggerRef}
           variant="ghost"
           className={styles.fullRow}
           disabled={isPolicyLoading}
