@@ -112,6 +112,8 @@ export interface VenueSettings {
   confirmationEmailEnabled?: boolean;
   /** Send booking reminder emails (email only; SMS unaffected). Unset means on (#13791). */
   reminderEmailEnabled?: boolean;
+  /** Email a private feedback link after a completed visit. Unset means off (#14092). */
+  postVisitEmailEnabled?: boolean;
   /** Hours to wait after a reservation is marked COMPLETED before sending the post-visit feedback email (default 3, bounded 1..48; #13682). */
   postVisitDelayHours?: number;
   // Availability settings

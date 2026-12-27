@@ -65,6 +65,7 @@ const VenueSettingsBodySchema = z.looseObject({
   guestBotEnabled: z.boolean().optional(),
   confirmationEmailEnabled: z.boolean().optional(),
   reminderEmailEnabled: z.boolean().optional(),
+  postVisitEmailEnabled: z.boolean().optional(),
   postVisitDelayHours: PostVisitDelayHoursSchema.optional(),
   experiences: BookingExperiencesSchema.optional(),
   tonightNote: z
@@ -85,6 +86,7 @@ const VenueSettingsPatchBodySchema = z.looseObject({
   guestBotEnabled: z.boolean().nullable().optional(),
   confirmationEmailEnabled: z.boolean().nullable().optional(),
   reminderEmailEnabled: z.boolean().nullable().optional(),
+  postVisitEmailEnabled: z.boolean().nullable().optional(),
   postVisitDelayHours: PostVisitDelayHoursSchema.nullable().optional(),
   experiences: BookingExperiencesSchema.nullable().optional(),
   tonightNote: z
