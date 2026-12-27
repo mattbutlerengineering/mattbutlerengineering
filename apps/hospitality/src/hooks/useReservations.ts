@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { CreateReservationRequest, Reservation } from "@mbe/types";
 import type { ListReservationsParams } from "@mbe/api-client";
 import { createQueryHook } from "./create-query-hook.js";
+import { fetchRows } from "./fetch-all-pages.js";
 import { createMutationHook } from "./create-mutation-hook.js";
 import { getCachedReservations, setCachedReservations } from "../lib/offline-cache.js";
 
@@ -31,10 +32,7 @@ export interface UseReservationsResult {
 
 const useReservationsQuery = createQueryHook<Reservation[], UseReservationsParams>({
   key: RESERVATIONS_QUERY_KEY,
-  fetcher: async (params, api) => {
-    const response = await api.reservations.list(params ?? {});
-    return response.data;
-  },
+  fetcher: (params, api) => fetchRows(params, (page) => api.reservations.list(page)),
 });
 
 /** The `(venueId, date)` a cache entry was fetched/written for — see
