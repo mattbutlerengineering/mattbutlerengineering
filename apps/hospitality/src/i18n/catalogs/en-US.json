@@ -2030,6 +2030,7 @@
       "detail_one": "{{date}} at {{time}} for {{count}} guest",
       "detail_other": "{{date}} at {{time}} for {{count}} guests",
       "smsNotice": "If a table opens for this exact time, we’ll text you a link valid for 30 minutes.",
+      "notificationsUnavailable": "We can’t text you right now, so we can’t notify you for this exact time. Try the regular waitlist or another time instead.",
       "addedHeading": "You’re on the waitlist",
       "offeredHeading": "A table opened for your time",
       "expiredHeading": "This waitlist entry has expired",

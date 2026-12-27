@@ -770,6 +770,7 @@ export function BookingWidget({
             venueTimezone={venueTimezone}
             api={api}
             onJoined={actions.handleTimeWaitlistJoined}
+            smsEnabled={data.venueConfig?.smsEnabled === true}
             onBack={() => retreatBookingHistory("time-slot", actions.goToTimeSlot)}
           />
         )}
