@@ -875,6 +875,22 @@ jobs:
           category: trivy-users
           wait-for-processing: false
 
+      # Each trivy-action step re-ran the same two setup steps before scanning:
+      # `setup-trivy` (restore the pinned binary) and `actions/cache` (restore
+      # the day's CVE database into the shared cache-dir). Measured on job
+      # 160928411483 (run 52046754252), step start to `Running Trivy with
+      # options`: 7.86s / 8.00s / 8.47s / 9.32s, of which the binary restore was
+      # 2.19s and the database restore 4.75s — so scans 2-4 each paid ~6.9s to
+      # restore what the users scan had already put on disk, 20.8s of a 213s
+      # job. The binary goes on `$GITHUB_PATH`, which persists for the rest of
+      # the job, and all four scans share one cache-dir (none overrides the
+      # default), so the first scan leaves both in place: `skip-setup-trivy`
+      # and `cache: false` below drop the repeat, not a scan input —
+      # `TRIVY_CACHE_DIR` reaches trivy from the `cache-dir` input, not from
+      # `cache`. The database is still restored once per job on the same
+      # `cache-trivy-<date>` key, so its freshness is unchanged, and all four
+      # Dockerfiles are still scanned with the same scanners, severities and
+      # `exit-code: 1`. Pinned by scripts/__tests__/ci-trivy-setup-once.test.mjs.
       - name: Trivy scan (reservations)
         if: ${{ !cancelled() }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
@@ -887,6 +903,8 @@ jobs:
           format: "sarif"
           limit-severities-for-sarif: "true"
           output: reservations-trivy-results.sarif
+          skip-setup-trivy: true
+          cache: false
 
       - name: Upload Trivy SARIF (reservations)
         if: always()
@@ -909,6 +927,8 @@ jobs:
           format: "sarif"
           limit-severities-for-sarif: "true"
           output: agent-trivy-results.sarif
+          skip-setup-trivy: true
+          cache: false
 
       - name: Upload Trivy SARIF (agent)
         if: always()
@@ -931,6 +951,8 @@ jobs:
           format: "sarif"
           limit-severities-for-sarif: "true"
           output: migrate-trivy-results.sarif
+          skip-setup-trivy: true
+          cache: false
 
       - name: Upload Trivy SARIF (migrate)
         if: always()
