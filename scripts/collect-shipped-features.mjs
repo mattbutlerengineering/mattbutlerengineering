@@ -147,6 +147,14 @@ function cleanTitle(title) {
     .trim();
 }
 
+/**
+ * An "[Ideation] Batch <date>" tracker groups unrelated proposals, so its title
+ * names no feature a visitor could recognise (#14210). Left out of the snapshot.
+ */
+function isIdeationBatch(tracking) {
+  return /^\s*\[Ideation\]/i.test(decodeTitle(tracking.title));
+}
+
 function decodeTitle(title) {
   return decodeHtmlEntities(String(title ?? ""));
 }
@@ -300,6 +308,7 @@ export function deriveShippedFeatures(input) {
   const features = [];
   for (const tracking of trackingIssues) {
     if (!isObj(tracking) || !isIssueNumber(tracking.number)) continue;
+    if (isIdeationBatch(tracking)) continue;
     const result = deriveFeature(tracking, childIssuesByNumber, prsByIssue, proposalsByNumber);
     if (result.skip) skipped[result.skip] += 1;
     else features.push(result.feature);
@@ -399,7 +408,8 @@ export function gatherShippedFeatureInput(gh, { limit, skipTracking = new Set() 
     gh,
     "repos/{owner}/{repo}/issues?labels=tracking&state=closed&per_page=100"
   )
-    .filter((i) => i && !i.pull_request)
+    // Ideation batches are dropped by deriveShippedFeatures; skip their walk too.
+    .filter((i) => i && !i.pull_request && !isIdeationBatch(i))
     .sort((a, b) => b.number - a.number);
   // Closed trackers already in the snapshot are final; refetching their
   // children/PRs is what outgrew the 20 min job timeout.
