@@ -307,7 +307,7 @@ export function useChatSuggestions(): readonly Starter[] {
   const { data: nudgesData } = usePreServiceNudges({ venueId, enabled });
   const { data: waitlist } = useWaitlist({ venueId, enabled });
   const { data: reservations } = useReservations({ venueId, date: today, enabled });
-  const { data: tables } = useTables({ venueId, limit: 100, enabled });
+  const { data: tables } = useTables({ venueId, enabled });
 
   const { page } = chatPageContext(pathname, "");
 
@@ -627,7 +627,6 @@ export function useDescribeChatAction(): (action: PendingAction) => ActionDescri
   const { selectedVenue } = useVenue();
   const { data: tables } = useTables({
     venueId: selectedVenue?.id ?? "",
-    limit: 100,
     enabled: Boolean(selectedVenue),
   });
   return useCallback(

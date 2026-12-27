@@ -177,7 +177,6 @@ export function ReservationsPage() {
 
   const { data: tables, isLoading: tablesLoading } = useTables({
     venueId: selectedVenueId ?? undefined,
-    limit: 100,
     enabled: !!selectedVenueId,
   });
   const tablesById = useMemo(
