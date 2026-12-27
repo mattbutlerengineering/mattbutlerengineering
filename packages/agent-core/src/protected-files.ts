@@ -177,10 +177,16 @@ async function readChanges(
   const nets =
     merge === undefined
       ? sides
-      : sides.map((paths) => [
-          ...merge.changed.filter((path) => !merge.conflicted.has(path)),
-          ...paths.filter((path) => merge.conflicted.has(path)),
-        ]);
+      : sides.map((paths) => {
+          const unsettled = paths.filter((path) => merge.conflicted.has(path));
+          // The merged tree cannot say whether a manifest change goes with a
+          // conflicted lockfile, so that side's own full list answers it.
+          const manifests = unsettled.some((path) => LOCKFILE.test(path))
+            ? paths.filter((path) => MANIFEST.test(path))
+            : [];
+          const settled = merge.changed.filter((path) => !merge.conflicted.has(path));
+          return [...settled, ...unsettled, ...manifests];
+        });
   // A plain `log` lists nothing for a merge commit; `c` lists what the merge
   // itself changed, i.e. paths differing from every parent. `--root` overrides
   // `log.showRoot=false`, which would hide an orphan branch's first commit.
