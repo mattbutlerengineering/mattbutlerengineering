@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAmountToCents } from "./parse-amount.js";
+import { centsToAmount, parseAmountToCents } from "./parse-amount.js";
 
 describe("parseAmountToCents", () => {
   it.each([
@@ -28,5 +28,22 @@ describe("parseAmountToCents", () => {
   it("counts whole units for a currency without minor units", () => {
     expect(parseAmountToCents("5,000", "JPY")).toBe(5000);
     expect(parseAmountToCents("50.5", "JPY")).toBeNull();
+  });
+});
+
+describe("centsToAmount", () => {
+  it.each([
+    [150_000, "USD", "1500"],
+    [9550, "USD", "95.50"],
+    [0, "USD", "0"],
+    [5000, "JPY", "5000"],
+  ])("prefills %i %s as %j, which reads back as the same amount", (cents, currency, text) => {
+    expect(centsToAmount(cents, currency)).toBe(text);
+    expect(parseAmountToCents(text, currency)).toBe(cents);
+  });
+
+  it("leaves an unset amount blank", () => {
+    expect(centsToAmount(null, "USD")).toBe("");
+    expect(centsToAmount(undefined, "USD")).toBe("");
   });
 });
