@@ -179,18 +179,31 @@ export function TimeUpgradeCard({
     };
   }, [fetchOnMount, token]);
 
-  const summary = fetched?.token === token ? fetched.summary : summaryProp;
+  // An opt-in is tied to the start time it was made for. Once the booking has another one, that
+  // opt-in is over and what it said no longer describes the booking.
+  const bookedFor = Date.parse(reservation.startTime);
+  const isForThisTime = (start: string | undefined) =>
+    start === undefined || Date.parse(start) === bookedFor;
+  const currentOverride = isForThisTime(localOverride?.originalStartTime) ? localOverride : null;
+  const latestSummary = fetched?.token === token ? fetched.summary : summaryProp;
+  const summary =
+    latestSummary?.status === "moved" || isForThisTime(latestSummary?.originalStartTime)
+      ? latestSummary
+      : null;
   const eligibility = fetched?.token === token ? fetched.eligibility : eligibilityProp;
-  const activeAuth = loadedAuth?.token === token ? loadedAuth.auth : null;
+  const activeAuth =
+    loadedAuth?.token === token && isForThisTime(loadedAuth.auth?.originalStartTime)
+      ? loadedAuth.auth
+      : null;
 
   const effectiveStatus = useMemo<ManagedTimeUpgradeSummary["status"] | null>(() => {
-    if (localOverride?.token === token) return localOverride.status;
+    if (currentOverride?.token === token) return currentOverride.status;
     return summary?.status ?? null;
-  }, [localOverride, summary?.status, token]);
+  }, [currentOverride, summary?.status, token]);
 
   const cutoffIsoForReview =
-    localOverride?.token === token && localOverride.expiresAt
-      ? localOverride.expiresAt
+    currentOverride?.token === token && currentOverride.expiresAt
+      ? currentOverride.expiresAt
       : (activeAuth?.expiresAt ??
         eligibility?.cutoffAt ??
         (summary?.targetStartTime
@@ -325,14 +338,14 @@ export function TimeUpgradeCard({
 
   const channelText = t(resolveNotificationChannelKey(eligibility?.notificationChannels ?? []));
   const originalTimeLabel = format.formatTime(
-    localOverride?.token === token && localOverride.originalStartTime
-      ? localOverride.originalStartTime
+    currentOverride?.token === token && currentOverride.originalStartTime
+      ? currentOverride.originalStartTime
       : (summary?.originalStartTime ?? reservation.startTime)
   );
   const targetTimeLabel = summary?.targetStartTime
     ? format.formatTime(summary.targetStartTime)
-    : localOverride?.token === token && localOverride.targetStartTime
-      ? format.formatTime(localOverride.targetStartTime)
+    : currentOverride?.token === token && currentOverride.targetStartTime
+      ? format.formatTime(currentOverride.targetStartTime)
       : selectedCandidate
         ? format.formatTime(selectedCandidate.iso)
         : null;
