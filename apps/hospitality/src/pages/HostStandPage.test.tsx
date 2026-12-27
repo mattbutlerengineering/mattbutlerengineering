@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   updateTableStatus: vi.fn(),
   waitlist: vi.fn(),
   reservations: vi.fn(),
+  serviceDate: { current: null as string | null },
   statuses: vi.fn(),
   sse: vi.fn(),
   presence: vi.fn(),
@@ -61,6 +62,9 @@ vi.mock("../hooks/useReservations.js", () => ({ useReservations: h.reservations 
 vi.mock("../hooks/useTimeUpgrades.js", () => ({
   useVenueTimeUpgradeChanges: () => ({ data: [] }),
   useAcknowledgeTimeUpgradeFollowUp: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+vi.mock("../hooks/useStaffTonight.js", () => ({
+  useStaffTonight: () => ({ serviceDate: h.serviceDate.current }),
 }));
 vi.mock("../hooks/useSSESync.js", () => ({
   useTableStatuses: h.statuses,
@@ -395,6 +399,18 @@ describe("HostStandPage", () => {
       act(() => h.onSeating.current?.(maya, "gone"));
       expect(h.toast).not.toHaveBeenCalled();
     });
+  });
+
+  it("stays on tonight's service after midnight", () => {
+    h.serviceDate.current = "2026-05-08";
+    try {
+      renderPage();
+      expect(h.reservations).toHaveBeenLastCalledWith(
+        expect.objectContaining({ date: "2026-05-08" })
+      );
+    } finally {
+      h.serviceDate.current = null;
+    }
   });
 
   describe("seat by drag", () => {

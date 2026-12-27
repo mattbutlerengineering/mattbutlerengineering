@@ -39,6 +39,9 @@ vi.mock("../services/table-venue.js", async (importOriginal) => ({
   isTableInVenue: vi.fn(),
   loadTableFit: vi.fn(),
 }));
+vi.mock("../services/current-service-day.js", () => ({
+  currentServiceDay: vi.fn().mockResolvedValue("2026-05-05"),
+}));
 vi.mock("../services/availability.js", () => ({
   availabilityService: { fetchConflictData: vi.fn(), findBestTable: vi.fn() },
 }));
