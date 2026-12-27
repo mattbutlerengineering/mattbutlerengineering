@@ -22,7 +22,6 @@ export function RehearsalTimelinePage() {
   const now = useNow();
   const { data: tables, isLoading } = useTables({
     venueId: selectedVenueId ?? undefined,
-    limit: 100,
     enabled: !!selectedVenueId,
   });
 

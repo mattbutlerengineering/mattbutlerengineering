@@ -67,7 +67,7 @@ const SEND_FAILURES = {
     code: 409,
     title: "Conflict",
     detail:
-      "This event has already started, so its link would not work. Decline the request, or ask the guest to send a new one with a future date",
+      "This event has already started, so its link would not work. If the start time is wrong, correct it and send again; otherwise decline the request or ask the guest for a new date",
   },
   invalid_tables: SAVE_FAILURES.invalid_tables,
 } as const;

@@ -27,10 +27,9 @@ export function useTableGuestSignalBadges(
   const { data } = useReservations({
     venueId,
     date: tonight.serviceDate ?? deviceDate(now),
-    limit: 200,
     enabled: !!venueId,
   });
-  const { data: tables } = useTables({ venueId, limit: 100, enabled: !!venueId });
+  const { data: tables } = useTables({ venueId, enabled: !!venueId });
   const reservations = useMemo(() => data ?? [], [data]);
   const seatedIds = useMemo(
     () => seatedReservationIds(reservations, tables ?? [], now),

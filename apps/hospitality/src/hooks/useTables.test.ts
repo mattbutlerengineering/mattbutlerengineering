@@ -71,6 +71,37 @@ describe("useTables", () => {
     vi.clearAllMocks();
   });
 
+  it("loads every page when the caller sets no limit", async () => {
+    const paged = (id: string, hasNext: boolean) => {
+      const page = makePaginatedResponse([makeTable({ id })]);
+      return { ...page, pagination: { ...page.pagination, hasNext } };
+    };
+    mockList.mockImplementation(async ({ page = 1 }: { page?: number }) =>
+      page === 1 ? paged("first", true) : paged("second", false)
+    );
+
+    const { result } = renderHook(() => useTables({ venueId: "venue-1" }), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.data).toHaveLength(2));
+    expect(result.current.data?.map((row) => row.id)).toEqual(["first", "second"]);
+    expect(mockList).toHaveBeenCalledTimes(2);
+    expect(mockList).toHaveBeenCalledWith(expect.objectContaining({ limit: 100 }));
+  });
+
+  it("loads only the asked page when the caller sets a limit", async () => {
+    const page = makePaginatedResponse([makeTable()]);
+    mockList.mockResolvedValue({ ...page, pagination: { ...page.pagination, hasNext: true } });
+
+    const { result } = renderHook(() => useTables({ venueId: "venue-1", limit: 5 }), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.data).toHaveLength(1));
+    expect(mockList).toHaveBeenCalledTimes(1);
+  });
+
   it("returns loading state initially", () => {
     mockList.mockReturnValue(new Promise(() => {})); // never resolves
     const { result } = renderHook(() => useTables({ venueId: "v1" }), {
@@ -125,6 +156,8 @@ describe("useTables", () => {
       expect(mockList).toHaveBeenCalledWith({
         venueId: "v1",
         activeOnly: true,
+        page: 1,
+        limit: 100,
       });
     });
   });
@@ -183,6 +216,6 @@ describe("useTables", () => {
     await waitFor(() => {
       expect(mockList).toHaveBeenCalledTimes(1);
     });
-    expect(mockList).toHaveBeenCalledWith({ venueId: "v1" });
+    expect(mockList).toHaveBeenCalledWith({ venueId: "v1", page: 1, limit: 100 });
   });
 });

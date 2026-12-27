@@ -71,7 +71,7 @@ interface EditReservationFormData {
  * Save Changes — pressing again is the retry. Form validation keeps its own line.
  */
 export function EditReservationDrawer({
-  reservation,
+  reservation: latestReservation,
   tables,
   config,
   onSave,
@@ -79,8 +79,12 @@ export function EditReservationDrawer({
 }: EditReservationDrawerProps) {
   const { timeZone, formatLocalTime, formatLongDate } = useVenueFormat();
   const { t } = useTranslation();
+  // The booking as it was when the drawer opened. A refresh meanwhile must not make a field nobody
+  // touched here look edited, and send the old value back.
+  const [reservation] = useState(latestReservation);
   const originalDate = reservation.date.split("T")[0]!;
   const originalStart = wallTimeInputValue(reservation.startTime, timeZone);
+  const originalEnd = wallTimeInputValue(reservation.endTime, timeZone);
   const [tableId, setTableId] = useState(reservation.tableId);
   const [occasion, setOccasion] = useState<Occasion>(reservation.occasion ?? "none");
   const [seatingPreference, setSeatingPreference] = useState<SeatingPreference>(
@@ -104,7 +108,7 @@ export function EditReservationDrawer({
     defaultValues: {
       date: originalDate,
       startTime: originalStart,
-      endTime: wallTimeInputValue(reservation.endTime, timeZone),
+      endTime: originalEnd,
       partySize: String(reservation.partySize),
       notes: reservation.notes ?? "",
     },
@@ -239,15 +243,35 @@ export function EditReservationDrawer({
     const endDate = serviceDayCalendarDate(config, timeZone, serviceDate, data.endTime, {
       inclusiveClose: true,
     });
+    // Only what changed is sent. The server reads a date, time or table as a move, which runs the
+    // booking checks again, ends the guest's earlier-time request and, for a table, undoes a join.
+    const notes = data.notes.trim();
+    const dateChanged = serviceDate !== originalDate;
+    const startChanged = selectedStartTime !== originalStart;
+    const endChanged = data.endTime !== originalEnd;
     const payload: UpdateReservationRequest = {
-      startTime: venueWallTimeToInstant(startDate, selectedStartTime, timeZone).toISOString(),
-      endTime: venueWallTimeToInstant(endDate, data.endTime, timeZone).toISOString(),
-      partySize: parsedPartySize,
-      tableId: selectedTableId,
-      // Empty text clears a saved note; leaving the field out would keep it.
-      notes: data.notes.trim() || (reservation.notes ? "" : undefined),
-      occasion,
-      seatingPreference,
+      ...(dateChanged ? { date: serviceDate } : {}),
+      // Both ends together, so the saved stay is always the one shown here.
+      ...(dateChanged || startChanged || endChanged
+        ? {
+            startTime:
+              dateChanged || startChanged
+                ? venueWallTimeToInstant(startDate, selectedStartTime, timeZone).toISOString()
+                : reservation.startTime,
+            endTime:
+              dateChanged || endChanged
+                ? venueWallTimeToInstant(endDate, data.endTime, timeZone).toISOString()
+                : reservation.endTime,
+          }
+        : {}),
+      ...(parsedPartySize !== reservation.partySize ? { partySize: parsedPartySize } : {}),
+      ...(selectedTableId !== reservation.tableId ? { tableId: selectedTableId } : {}),
+      // Empty text clears a saved note.
+      ...(notes !== (reservation.notes ?? "") ? { notes } : {}),
+      ...(occasion !== (reservation.occasion ?? "none") ? { occasion } : {}),
+      ...(seatingPreference !== (reservation.seatingPreference ?? "no_preference")
+        ? { seatingPreference }
+        : {}),
     };
 
     submittingRef.current = true;

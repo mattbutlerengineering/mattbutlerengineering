@@ -167,7 +167,7 @@ export function CloseDialog(props: CloseDialogProps) {
   const now = useNow();
 
   const sectionsRead = useVenueFloorPlanSections({ venueId });
-  const tablesRead = useTables({ venueId, activeOnly: true, limit: 100 });
+  const tablesRead = useTables({ venueId, activeOnly: true });
   const sections = useMemo(() => sectionsRead.data ?? [], [sectionsRead.data]);
   const membership = useMemo(() => sectionMembership(tablesRead.data ?? []), [tablesRead.data]);
   const sectionsStatus = sectionsRead.error

@@ -157,6 +157,10 @@ export const reservationService = {
       where.guestId = guestId;
     }
 
+    // One guest's history reads newest first; a day's bookings read in the order they arrive. The
+    // id keeps bookings that start together from moving between pages.
+    const order = guestId && !date ? "desc" : "asc";
+
     const { reservations, total } = await inVenueTransaction(
       prisma,
       getCurrentVenueId(),
@@ -164,7 +168,7 @@ export const reservationService = {
         const rows = await tx.reservation.findMany({
           where,
           ...paginate({ page, limit }),
-          orderBy: [{ date: "asc" }, { startTime: "asc" }],
+          orderBy: [{ date: order }, { startTime: order }, { id: "asc" }],
           include: {
             table: true,
             combination: COMBINATION_SELECT,
@@ -728,9 +732,13 @@ export const reservationService = {
           ? null
           : (existing.combinationId ?? null);
 
+    // A joined booking that stays put with the same party or a smaller one keeps the tables it
+    // already holds, even if the combination's own limits or status changed since.
+    const keepsJoin = !isSlotMove(data) && nextPartySize <= existing.partySize;
+
     let resolvedComboTableId: string | undefined;
     let resolvedComboTableIds: string[] | undefined;
-    if (nextCombinationId) {
+    if (nextCombinationId && !keepsJoin) {
       const comboVenueId = existing.venueId;
       if (!comboVenueId) return TABLE_NOT_IN_VENUE;
       const resolvedCombo = await tableCombinationService.resolveActiveCombination(
@@ -792,6 +800,10 @@ export const reservationService = {
     const date = data.date ?? toDateString(existing.date);
     const startTime = data.startTime ? new Date(data.startTime) : existing.startTime;
     const endTime = data.endTime ? new Date(data.endTime) : existing.endTime;
+    // One time sent alone meets the stored other one, which may have moved since it was read.
+    if ((data.startTime || data.endTime) && endTime <= startTime) {
+      return refused({ kind: "invalid_request", detail: "End time must be after start time" });
+    }
     const tableId = resolvedComboTableId ?? data.tableId ?? existing.tableId;
 
     // Resolve venueId — prefer the reservation's own venueId, fall back to

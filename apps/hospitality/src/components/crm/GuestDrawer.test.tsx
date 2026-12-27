@@ -410,6 +410,28 @@ describe("GuestDrawer", () => {
     expect(tagInput).toHaveValue("");
   });
 
+  it("saves a tag that was typed but not entered", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(
+      <GuestDrawer
+        guest={makeGuest({ tags: ["vip"] })}
+        open={true}
+        onClose={vi.fn()}
+        onSave={onSave}
+        guestReservations={[]}
+        isLoadingHistory={false}
+      />
+    );
+    fireEvent.click(screen.getByText("Edit Guest"));
+    fireEvent.change(await screen.findByPlaceholderText(/add tag/i), {
+      target: { value: "nut allergy" },
+    });
+    fireEvent.click(screen.getByText("Save"));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(onSave.mock.calls[0]![1].tags).toEqual(["vip", "nut allergy"]);
+  });
+
   it("shows dietary restriction checkboxes in edit mode", async () => {
     render(
       <GuestDrawer

@@ -58,6 +58,7 @@ import { availabilityService } from "./availability.js";
 import { checkTableConflict, checkPacingForSlot } from "./slot-rules.js";
 import { assertBookable, judgeBooking, type GateRejection } from "./assert-bookable.js";
 import { ReservationTransitionError } from "./reservation-state-machine.js";
+import { tableCombinationService } from "./table-combination.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
 import { ROOMY_TABLE_ROW } from "./table-fit-row.test-support.js";
 
@@ -278,6 +279,21 @@ describe("reservationService", () => {
           }),
         })
       );
+    });
+
+    it("lists one guest's bookings newest first, and a day's in time order", async () => {
+      vi.mocked(prisma.reservation.findMany).mockResolvedValue([] as never);
+
+      await reservationService.list({ page: 1, limit: 5, guestId: "guest-1" });
+      await reservationService.list({ page: 1, limit: 5, date: "2026-05-05" });
+
+      const orders = vi
+        .mocked(prisma.reservation.findMany)
+        .mock.calls.map(([args]) => args?.orderBy);
+      expect(orders).toEqual([
+        [{ date: "desc" }, { startTime: "desc" }, { id: "asc" }],
+        [{ date: "asc" }, { startTime: "asc" }, { id: "asc" }],
+      ]);
     });
 
     it("filters by guestId (#4865)", async () => {
@@ -1537,6 +1553,43 @@ describe("reservationService", () => {
       expect(assertBookable).not.toHaveBeenCalled();
     });
 
+    it.each([
+      ["end", { endTime: "2026-05-05T17:30:00Z" }],
+      ["start", { startTime: "2026-05-05T22:30:00Z" }],
+    ])("refuses a lone %s time that would end the stay before it starts", async (_, patch) => {
+      vi.mocked(prisma.reservation.findUnique).mockResolvedValueOnce(
+        makePrismaReservation({
+          startTime: new Date("2026-05-05T18:00:00Z"),
+          endTime: new Date("2026-05-05T20:00:00Z"),
+        }) as never
+      );
+
+      const result = await reservationService.updateWithConflictCheck("res-1", patch);
+
+      expect(result).toMatchObject({ success: false, refusal: { kind: "invalid_request" } });
+      expect(availabilityService.fetchConflictData).not.toHaveBeenCalled();
+    });
+
+    it("keeps a joined booking joined when its party shrinks or only its notes change", async () => {
+      const joined = makePrismaReservation({ partySize: 8, combinationId: "combo-1" });
+      vi.mocked(prisma.reservation.findUnique).mockResolvedValue(joined as never);
+      vi.mocked(prisma.reservation.update).mockResolvedValue(joined as never);
+      // The join no longer takes this party, or was retired since.
+      const resolve = vi
+        .spyOn(tableCombinationService, "resolveActiveCombination")
+        .mockResolvedValue(null);
+
+      const smaller = await reservationService.updateWithConflictCheck("res-1", { partySize: 4 });
+      const notes = await reservationService.updateWithConflictCheck("res-1", { notes: "Quiet" });
+      const larger = await reservationService.updateWithConflictCheck("res-1", { partySize: 9 });
+
+      expect([smaller.success, notes.success]).toEqual([true, true]);
+      expect(larger).toMatchObject({ success: false, refusal: { kind: "party_does_not_fit" } });
+      resolve.mockRestore();
+      vi.mocked(prisma.reservation.findUnique).mockReset();
+      vi.mocked(prisma.reservation.update).mockReset();
+    });
+
     it("judges a move on the phone channel, excluding itself, and returns the gate's rejection", async () => {
       vi.mocked(prisma.reservation.findUnique).mockResolvedValueOnce(
         makePrismaReservation() as never
@@ -1714,7 +1767,11 @@ describe("reservationService", () => {
 
       const result = await reservationService.updateWithConflictCheck(
         "res-1",
-        { startTime: "2026-05-05T22:00:00Z", override: { reason: "VIP" } },
+        {
+          startTime: "2026-05-05T22:00:00Z",
+          endTime: "2026-05-05T23:30:00Z",
+          override: { reason: "VIP" },
+        },
         { type: "staff", id: "u1" }
       );
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { RialtoProvider, ToastProvider } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigV2State, ClosureImpact } from "@mbe/types";
@@ -416,6 +416,80 @@ describe("AvailabilityExceptionsPage", () => {
     await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(afterSaved).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+  });
+
+  it("closes every holiday it was asked to, one save at a time", async () => {
+    useAvailabilityScopeMock.mockReturnValue({
+      ...useAvailabilityScopeMock(),
+      state: { version: 1, source: "rows", config: {} },
+    });
+    const onSettled = vi.fn();
+    upcomingHolidaysMock.mockImplementation((props) => (
+      <button
+        onClick={() =>
+          props.onClose(
+            [
+              { date: "2027-08-01", name: "One" },
+              { date: "2027-09-06", name: "Two" },
+            ],
+            "Close 2 dates",
+            { onSettled }
+          )
+        }
+      >
+        Trigger close
+      </button>
+    ));
+    createClosure.mockResolvedValue({ ruleId: "ex-new", outcomes: [] });
+    renderPage();
+    const closedOn = (call: number) =>
+      createClosure.mock.calls[call]![0].body.target.exception.startsOn;
+
+    fireEvent.click(screen.getByRole("button", { name: "Trigger close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save exception" }));
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
+    expect(closedOn(0)).toBe("2027-08-01");
+
+    await waitFor(() => expect(screen.getByLabelText("Starts on")).toHaveValue("2027-09-06"));
+    expect(onSettled).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Save exception" }));
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(2));
+    expect(closedOn(1)).toBe("2027-09-06");
+    await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+  });
+
+  it("stops at the date being saved when the rest are cancelled, on its own version", async () => {
+    useAvailabilityScopeMock.mockReturnValue({
+      ...useAvailabilityScopeMock(),
+      state: { version: 1, source: "rows", config: {} },
+    });
+    const onSettled = vi.fn();
+    const rows = ["2027-08-01", "2027-09-06", "2027-11-25"].map((date) => ({ date, name: date }));
+    upcomingHolidaysMock.mockImplementation((props) => (
+      <button onClick={() => props.onClose(rows, "Close 3 dates", { onSettled })}>
+        Trigger close
+      </button>
+    ));
+    renderPage();
+    const save = () => fireEvent.click(screen.getByRole("button", { name: "Save exception" }));
+
+    createClosure.mockResolvedValueOnce({ ruleId: "ex-1", version: 41, outcomes: [] });
+    fireEvent.click(screen.getByRole("button", { name: "Trigger close" }));
+    save();
+    await waitFor(() => expect(screen.getByLabelText("Starts on")).toHaveValue("2027-09-06"));
+
+    let finish!: (result: unknown) => void;
+    createClosure.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    save();
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(2));
+    // The first save's version, even though the config has not reloaded yet.
+    expect(createClosure.mock.calls[1]![0].body.expectedVersion).toBe(41);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await act(async () => finish({ ruleId: "ex-2", version: 42, outcomes: [] }));
+
+    expect(onSettled).toHaveBeenCalled();
+    expect(screen.queryByLabelText("Starts on")).toBeNull();
+    expect(createClosure).toHaveBeenCalledTimes(2);
   });
 
   it("reuses the same idempotencyKey when retrying the same exception save", async () => {

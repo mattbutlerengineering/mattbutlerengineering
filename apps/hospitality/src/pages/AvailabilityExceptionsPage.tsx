@@ -72,6 +72,11 @@ import { describeV2Refusal, parseV2Conflict } from "../components/availability/v
 import { getAlternateSchedules } from "../components/availability/v2/schedule-v2.js";
 import styles from "./AvailabilityV2Pages.module.css";
 
+interface ExceptionRequest extends HolidaySheetRequest {
+  /** Opens the next date of a set once this one is saved; the request settles after the last. */
+  readonly openNext?: () => void;
+}
+
 interface ExceptionServiceDraft {
   readonly base: DateExceptionServiceV2;
   readonly partyRange: PartyRangeDraft;
@@ -223,9 +228,14 @@ export function AvailabilityExceptionsPage() {
     tellCancelled: boolean;
     onDone?: () => void;
   } | null>(null);
-  const [holidayRequest, setHolidayRequest] = useState<HolidaySheetRequest | null>(null);
+  const [holidayRequest, setHolidayRequest] = useState<ExceptionRequest | null>(null);
   const [callListRuleId, setCallListRuleId] = useState<string | null>(null);
   const submitKeyRef = useRef<{ signature: string; key: string } | null>(null);
+  // The request the open drawer serves: cleared on cancel, so a save still in flight then does not
+  // open the next date.
+  const requestRef = useRef<ExceptionRequest | null>(null);
+  // The version our last save left, which the reloaded config can lag behind.
+  const savedVersionRef = useRef<{ venueId: string; version: number } | null>(null);
 
   const v2 = configQuery.data ?? null;
   const alternates = useMemo(() => (v2 ? getAlternateSchedules(v2.config) : []), [v2]);
@@ -242,7 +252,7 @@ export function AvailabilityExceptionsPage() {
     setErrorKind(null);
   };
 
-  const openNew = (preset?: Partial<ExceptionDraft>, request?: HolidaySheetRequest) => {
+  const openNew = (preset?: Partial<ExceptionDraft>, request?: ExceptionRequest) => {
     submitKeyRef.current = null;
     clearError();
     setConflictWith(null);
@@ -251,6 +261,7 @@ export function AvailabilityExceptionsPage() {
     setChoices({});
     setTellGivenBack(false);
     setHolidayRequest(request ?? null);
+    requestRef.current = request ?? null;
     setDraft({
       id: crypto.randomUUID(),
       kind: "closed",
@@ -264,6 +275,16 @@ export function AvailabilityExceptionsPage() {
       staffNote: "",
       ...preset,
     });
+  };
+
+  /** Holidays are not adjacent, so each gets its own exception: saving one opens the next. */
+  const closeDates = (rows: readonly { date: string }[], request: HolidaySheetRequest) => {
+    const [first, ...rest] = rows;
+    if (!first) return;
+    openNew(
+      { kind: "closed", startsOn: first.date, endsOn: first.date },
+      rest.length > 0 ? { ...request, openNext: () => closeDates(rest, request) } : request
+    );
   };
 
   const openEdit = (ex: DateException) => {
@@ -301,6 +322,7 @@ export function AvailabilityExceptionsPage() {
     clearError();
     const pending = holidayRequest;
     setHolidayRequest(null);
+    requestRef.current = null;
     pending?.onSettled();
   };
 
@@ -311,8 +333,11 @@ export function AvailabilityExceptionsPage() {
   ) => {
     if (!scope.venueId || !v2) return;
     clearError();
+    const saved = savedVersionRef.current;
+    const expectedVersion =
+      saved?.venueId === scope.venueId ? Math.max(v2.version, saved.version) : v2.version;
     const signature = JSON.stringify({
-      expectedVersion: v2.version,
+      expectedVersion,
       exception,
       alongside: nextAlongside,
       decisions,
@@ -324,17 +349,18 @@ export function AvailabilityExceptionsPage() {
         : crypto.randomUUID();
     submitKeyRef.current = { signature, key: idempotencyKey };
     try {
-      await createClosure.mutateAsync({
+      const result = await createClosure.mutateAsync({
         venueId: scope.venueId,
         idempotencyKey,
         body: {
-          expectedVersion: v2.version,
+          expectedVersion,
           target: { kind: "exception", exception },
           ...(nextAlongside ? { alongside: nextAlongside } : {}),
           decisions,
           ...(tellGivenBack ? { tellGivenBackGuests: true } : {}),
         },
       });
+      savedVersionRef.current = { venueId: scope.venueId, version: result.version };
       submitKeyRef.current = null;
       const pending = holidayRequest;
       setHolidayRequest(null);
@@ -345,7 +371,9 @@ export function AvailabilityExceptionsPage() {
       setChoices({});
       setTellGivenBack(false);
       toast({ title: t("availabilityV2.exceptions.saved"), variant: "success" });
-      if (pending) {
+      if (pending?.openNext && requestRef.current === pending) {
+        pending.openNext();
+      } else if (pending) {
         void Promise.resolve(pending.afterSaved?.())
           .catch(() => {})
           .finally(() => pending.onSettled());
@@ -625,10 +653,7 @@ export function AvailabilityExceptionsPage() {
           today={scope.today}
           isManager={scope.isManager}
           onOpenDay={(date) => void navigate(availabilityPath({ view: "calendar", date }))}
-          onClose={(rows, _title, request) => {
-            const first = rows[0]?.date ?? scope.today;
-            openNew({ kind: "closed", startsOn: first, endsOn: first }, request);
-          }}
+          onClose={(rows, _title, request) => closeDates(rows, request)}
           onSpecialHours={(row, request) => {
             openNew({ kind: "different_hours", startsOn: row.date, endsOn: row.date }, request);
           }}

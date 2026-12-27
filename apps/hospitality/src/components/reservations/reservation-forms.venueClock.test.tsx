@@ -101,7 +101,7 @@ function reservation(): Reservation {
 }
 
 describe("EditReservationDrawer on the venue clock", () => {
-  it("shows a 02:00Z reservation as 19:00 and saves it back unchanged as UTC instants", async () => {
+  it("shows a 02:00Z reservation as 19:00 and leaves its times alone on an unchanged save", async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(
       <EditReservationDrawer
@@ -116,9 +116,7 @@ describe("EditReservationDrawer on the venue clock", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
     await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
-    const payload = onSave.mock.calls[0]![1];
-    expect(payload.startTime).toBe("2026-05-11T02:00:00.000Z");
-    expect(payload.endTime).toBe("2026-05-11T04:00:00.000Z");
+    expect(onSave.mock.calls[0]![1]).toEqual({});
   });
 
   it("converts an edited time on the venue clock", async () => {
