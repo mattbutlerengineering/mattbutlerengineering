@@ -778,6 +778,11 @@ describe("agentCost sensor tells a missing dollar cost from an empty window (#14
       "3 of 3 queue telemetry rows from the last 7 days carry no tokens or cost.",
     ],
     [
+      "most queue rows lack usage beside local spend",
+      { available: true, spend_7d_usd: 2, queue_rows_without_usage_7d: 2, queue_rows_7d: 3 },
+      "2 of 3 queue telemetry rows from the last 7 days carry no tokens or cost.",
+    ],
+    [
       "the queue store is unreadable",
       { available: true, spend_7d_usd: 0, queue_telemetry_unreadable: true },
       UNREADABLE,
@@ -803,6 +808,10 @@ describe("agentCost sensor tells a missing dollar cost from an empty window (#14
       "Usage not recorded: queue telemetry has rows from the last 7 days, but none carries tokens or cost.",
     ],
     ["queue_telemetry_unreadable", UNREADABLE],
+    [
+      "usage_mostly_missing",
+      "Usage mostly missing: more than half of the queue runs recorded in the last 7 days carry no tokens or cost.",
+    ],
   ])("explains %s", (reason, text) => {
     expect(describeSensorNote("agentCost", { available: false, reason })).toBe(text);
   });
