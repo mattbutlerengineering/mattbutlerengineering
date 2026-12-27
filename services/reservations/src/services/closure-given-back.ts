@@ -47,6 +47,13 @@ export function givenBackPieces<T extends { startsOn: string; endsOn?: string | 
   return pieces;
 }
 
+/** A closed day edited into special hours or another schedule: guests can come on every date of it. */
+const opensAgain = (replaced: ClosureTargetV2, next: ClosureTargetV2): boolean =>
+  replaced.kind === "exception" &&
+  replaced.exception.kind === "closed" &&
+  next.kind === "exception" &&
+  next.exception.kind !== "closed";
+
 /**
  * The cancelled guests on the dates `next` gives back whose booking has not started: exactly whom a
  * reopen notice reaches. A stretch another closure still closes in full is left out (#8006).
@@ -66,7 +73,8 @@ export async function givenBackGuestsV2(
   const repRow = replaced.kind === "exception" ? replaced.exception : replaced.block;
   const nextRow = next.kind === "exception" ? next.exception : next.block;
   const found: { id: string; date: Date }[] = [];
-  for (const piece of givenBackPieces(repRow, nextRow)) {
+  const pieces = opensAgain(replaced, next) ? [repRow] : givenBackPieces(repRow, nextRow);
+  for (const piece of pieces) {
     const pieceTarget: ClosureTargetV2 =
       replaced.kind === "exception"
         ? { kind: "exception", exception: piece as typeof replaced.exception }

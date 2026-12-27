@@ -1101,6 +1101,120 @@ describe("createClosureV2", () => {
       expect(w.changes[0]!.notifiedGuests).toBe(true);
     });
 
+    it("tells the guests of a closed day that becomes special hours, on the closure they knew (#14263)", async () => {
+      const w = edited([onDec("told", "2026-12-25")]);
+      w.outcomes = [
+        {
+          id: "o-told",
+          dateExceptionId: "c1",
+          availabilityBlockId: null,
+          reservationId: "told",
+          action: "cancel",
+        },
+      ];
+      const { outcome } = await run(
+        w,
+        grow({
+          target: {
+            kind: "exception",
+            exception: {
+              id: "c2",
+              kind: "different_hours",
+              startsOn: "2026-12-24",
+              endsOn: "2026-12-26",
+              source: "manual",
+              services: {
+                version: 1,
+                services: [
+                  {
+                    venueServiceId: "vs-dinner",
+                    opensAt: 1020,
+                    lastSeatingAt: 1260,
+                    closesAt: 1380,
+                    seating: { version: 1, interval: 15 },
+                    bookingTypes: ["online", "phone"],
+                  },
+                ],
+              },
+            },
+          },
+          tellGivenBackGuests: true,
+        })
+      );
+      expect(outcome).toMatchObject({
+        kind: "saved",
+        result: { givenBackNotified: 1 },
+        postCommit: { givenBack: { ruleId: "c1", outcomeIds: ["o-told"], from: "2026-12-25" } },
+      });
+      // The notice reads its guests off the removed closure, so the outcome must still sit there.
+      expect(w.outcomes[0]).toMatchObject({ dateExceptionId: "c1" });
+    });
+
+    describe("an exception whose late hours hold a booking (#14259)", () => {
+      const late = (id: string, startsOn: string, endsOn: string, guestMessage?: string) => ({
+        id,
+        kind: "different_hours" as const,
+        startsOn,
+        endsOn,
+        source: "manual" as const,
+        ...(guestMessage ? { guestMessage } : {}),
+        services: {
+          version: 1 as const,
+          services: [
+            {
+              venueServiceId: "vs-dinner",
+              opensAt: 1020,
+              lastSeatingAt: 1500,
+              closesAt: 1560,
+              seating: { version: 1 as const, interval: 15 },
+              bookingTypes: ["online" as const, "phone" as const],
+            },
+          ],
+        },
+      });
+      const withLateBooking = () => {
+        const w = world();
+        w.dateExceptions = [
+          storedExc("e1", "2026-12-24", "2026-12-25", {
+            kind: "different_hours",
+            services: late("e1", "2026-12-24", "2026-12-25").services,
+          }),
+        ];
+        w.reservations = [
+          res("res-late", "2026-12-24", "2026-12-25T08:30:00.000Z", "2026-12-25T10:00:00.000Z"),
+        ];
+        return w;
+      };
+      const edit = (exception: ReturnType<typeof late>) =>
+        body({
+          target: { kind: "exception", exception },
+          alongside: emptyAlongside({
+            removeExceptions: ["e1"],
+            replaces: { kind: "exception", exception: late("e1", "2026-12-24", "2026-12-25") },
+          }),
+          decisions: [],
+        });
+
+      it("saves an edit that keeps those hours", async () => {
+        const { outcome } = await run(
+          withLateBooking(),
+          edit(late("e2", "2026-12-24", "2026-12-25", "Late night!"))
+        );
+        expect(outcome).toMatchObject({ kind: "saved", result: { ruleId: "e2" } });
+      });
+
+      it("still refuses an edit that drops the booking's date", async () => {
+        const { outcome } = await run(
+          withLateBooking(),
+          edit(late("e2", "2026-12-25", "2026-12-25"))
+        );
+        expect(outcome).toMatchObject({
+          kind: "invalid",
+          issues: [expect.objectContaining({ code: "strands_booking" })],
+        });
+      });
+    });
+
     it("refuses with version_conflict when a teammate changed the replaced exception", async () => {
       const w = world({
         dateExceptions: [storedExc("c1", "2026-12-24", "2026-12-30")],
