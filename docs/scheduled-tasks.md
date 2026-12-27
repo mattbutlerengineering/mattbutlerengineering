@@ -660,6 +660,17 @@ new weekday schedule slot** (see Plan budget below).
   needs a guardrail path, a security fix or a product decision become issues.
 - **Guardrails:** at most one of its PRs open at once; never weakens a gate.
 
+## `mbe-bug-hunt`
+
+> **Prompt:** [`routines/mbe-bug-hunt.md`](./routines/mbe-bug-hunt.md).
+> This section describes intent; the file is the prompt. Manifest:
+> `scripts/routines/mbe-bug-hunt.json` (pr-title signature, `periodDays: 3`).
+
+- **When:** every 15 minutes, as four hourly triggers. Model: sonnet.
+- **What it does:** finds one bug, root causes it and fixes it with TDD.
+- **Merges:** through `merge-queue.yml` (`reviewed-merge` job).
+- **Guardrails:** one open PR (two only if fires open them within seconds); security and guardrail changes wait for the Owner.
+
 ## `mbe-big-ideas`
 
 > **Prompt:** [`routines/mbe-big-ideas.md`](./routines/mbe-big-ideas.md).
