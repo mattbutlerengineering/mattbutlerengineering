@@ -40,6 +40,8 @@ const ROOT_ALLOWED_TOOLS = [
   "Bash(pnpm typecheck:*)",
   "Bash(pnpm build:*)",
   "Bash(pnpm --dir *)",
+  "Bash(pnpm view *)",
+  "Bash(npm view *)",
   "Bash(git log *)",
   "Bash(git diff *)",
   "Bash(git status *)",

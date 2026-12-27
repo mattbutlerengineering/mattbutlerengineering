@@ -154,6 +154,18 @@ describe("ClaudeCliAdapter", () => {
       expect(tools).toContain("Edit");
     });
 
+    it("as root: allows pnpm view and npm view with any arguments (#14149)", async () => {
+      vi.spyOn(process, "getuid").mockReturnValue(0);
+      setupExecFileMock({ claude: [{ stdout: "" }], "git-status": [{ stdout: "" }] });
+
+      await adapter.dispatch(makeConfig());
+
+      const args = claudeArgs();
+      const tools = args[args.indexOf("--allowedTools") + 1]!.split(",");
+      expect(tools).toContain("Bash(pnpm view *)");
+      expect(tools).toContain("Bash(npm view *)");
+    });
+
     it("as non-root: keeps bypassPermissions and passes no --allowedTools", async () => {
       setupExecFileMock({ claude: [{ stdout: "" }], "git-status": [{ stdout: "" }] });
 
