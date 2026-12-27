@@ -4,12 +4,12 @@ import type {
   EventProposalSent,
   EventProposalSummary,
 } from "@mbe/types/schemas";
-import type { EventProposal } from "../generated/prisma/index.js";
+import type { EventProposal, EventRequest } from "../generated/prisma/index.js";
 import { resolveManageBaseUrl } from "../config/manage-base-url.js";
 import type { ProposalNotice } from "../notifications/big-table-emails.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
-import { EVENT_HOLD_MINUTES } from "./event-window.js";
+import { EVENT_HOLD_MINUTES, proposalLapsed } from "./event-window.js";
 import { cancelPendingEvents } from "./eventAccept.js";
 
 /** A sent proposal's link stops working this long after it goes out. */
@@ -34,6 +34,7 @@ export type SendProposalResult =
         | "already_accepted"
         | "already_sent"
         | "request_closed"
+        | "event_passed"
         | "invalid_tables";
     };
 
@@ -46,6 +47,7 @@ export type ReissueProposalLinkResult =
         | "not_sent"
         | "acceptance_in_progress"
         | "request_closed"
+        | "event_passed"
         | "invalid_tables";
     };
 
@@ -56,6 +58,17 @@ function tableIdsOf(arrangement: unknown): string[] {
   const ids = (arrangement as { tableIds?: unknown } | null)?.tableIds;
   return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
 }
+
+/** A link to an event already under way opens as expired, so none is minted. */
+const eventPassed = (
+  proposal: EventProposal,
+  request: EventRequest & { venue: { ianaTimezone: string } }
+): boolean =>
+  proposalLapsed(
+    // The old link's own expiry is no bar: a new link gets a new one.
+    { ...proposal, expiresAt: null, request, venue: request.venue },
+    new Date()
+  );
 
 function toWire(row: EventProposal): EventProposalSummary {
   return {
@@ -184,12 +197,13 @@ export const eventProposalService = {
 
       const eventRequest = await tx.eventRequest.findFirst({
         where: { id: requestId, venueId },
-        include: { venue: { select: { name: true } } },
+        include: { venue: { select: { name: true, ianaTimezone: true } } },
       });
       if (!eventRequest) return { ok: false, reason: "proposal_not_found" };
       if (!SENDABLE_REQUEST_STATUSES.has(eventRequest.status)) {
         return { ok: false, reason: "request_closed" };
       }
+      if (eventPassed(found, eventRequest)) return { ok: false, reason: "event_passed" };
 
       // A table may have been deactivated since the save: never mint a link to one.
       const tableIds = tableIdsOf(found.arrangement);
@@ -259,11 +273,15 @@ export const eventProposalService = {
         if (activeHold) return { ok: false, reason: "acceptance_in_progress" };
       }
 
-      const eventRequest = await tx.eventRequest.findFirst({ where: { id: requestId, venueId } });
+      const eventRequest = await tx.eventRequest.findFirst({
+        where: { id: requestId, venueId },
+        include: { venue: { select: { ianaTimezone: true } } },
+      });
       if (!eventRequest) return { ok: false, reason: "proposal_not_found" };
       if (!SENDABLE_REQUEST_STATUSES.has(eventRequest.status)) {
         return { ok: false, reason: "request_closed" };
       }
+      if (eventPassed(current, eventRequest)) return { ok: false, reason: "event_passed" };
 
       const tableIds = tableIdsOf(current.arrangement);
       const activeTables = await tx.table.findMany({
