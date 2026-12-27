@@ -191,6 +191,7 @@
         "record-queue-telemetry.mjs",
         "revert-rca.mjs",
         "routine-manifest.mjs",
+        "routines/install-launchd.mjs",
         "routines/run.mjs",
         "secret-scan.mjs",
         "select-targeted-pin-tests.mjs",
