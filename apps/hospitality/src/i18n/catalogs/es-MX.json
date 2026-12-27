@@ -1726,7 +1726,18 @@
       "statusRevoked": "Revocado",
       "invitedOn": "Invitado el {{date}}",
       "revoke": "Revocar",
-      "revokeAria": "Revocar a {{name}}"
+      "revokeAria": "Revocar a {{name}}",
+      "daysEarly": "Días de anticipación",
+      "daysEarlyHint": "Días antes que los demás.",
+      "daysEarlyError": "Escribe un número entero de 0 a {{max}}",
+      "weeklyCap": "Reservas anticipadas por miembro a la semana",
+      "weeklyCapHint": "Solo cuentan las reservas anticipadas.",
+      "weeklyCapError": "Escribe un número entero de 1 a {{max}}",
+      "saveWindow": "Guardar reserva anticipada",
+      "windowSaved": "Reserva anticipada guardada",
+      "noEarlyTitle": "Aún no hay reserva anticipada",
+      "noEarlyLead": "Los miembros ven las mismas fechas que los demás. Indica más de 0 días de anticipación antes de invitar.",
+      "noEarlyLimit": "Este restaurante no limita con cuánta anticipación se puede reservar, así que los miembros no tienen ventaja. Configura “Con cuánta anticipación pueden reservar (días)” en Disponibilidad, en las reglas de reserva."
     },
     "search": {
       "label": "Buscar clientes",

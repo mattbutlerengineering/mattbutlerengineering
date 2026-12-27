@@ -18,12 +18,28 @@ describe("buildMemberInviteEmail", () => {
       guestName: "<b>Al</b>",
       venueName: venue.name,
       url: "https://x.test/hospitality/book/oak?member=a&b",
+      leadDays: 0,
     });
     expect(subject).toContain("Oak & Ember");
     expect(html).not.toContain("<b>Al</b>");
     expect(html).toContain("&lt;b&gt;Al&lt;/b&gt;");
     expect(html).toContain("Oak &amp; Ember");
     expect(html).toContain('href="https://x.test/hospitality/book/oak?member=a&amp;b"');
+  });
+});
+
+describe("buildMemberInviteEmail early booking", () => {
+  const email = (leadDays: number) =>
+    buildMemberInviteEmail({ guestName: "A", venueName: venue.name, url: "https://x", leadDays })
+      .html;
+
+  it("states the number of days", () => {
+    expect(email(14)).toContain("book 14 days before everyone else");
+    expect(email(1)).toContain("book 1 day before everyone else");
+  });
+
+  it("promises no early access when there is none", () => {
+    expect(email(0)).not.toMatch(/before everyone else|member access|early/i);
   });
 });
 
@@ -70,6 +86,13 @@ describe("inviteRegular", () => {
       status: "ACTIVE",
       invitedAt: "2026-11-01T10:00:00.000Z",
     });
+  });
+
+  it("states the venue's effective lead in the email", async () => {
+    const settings = { maxAdvanceBooking: 30, memberLeadDays: 7 };
+    await inviteRegular({ venue: { ...venue, settings }, email: "a@b.co", name: "A" }, deps());
+    const mail = sendClosureEmail.mock.calls[0]![0] as { html: string };
+    expect(mail.html).toContain("book 7 days before everyone else");
   });
 
   it("reports failed when the provider rejects, so the caller never claims success", async () => {

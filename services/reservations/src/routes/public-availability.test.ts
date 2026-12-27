@@ -220,9 +220,29 @@ describe("GET /public/v1/venues/:slug/availability", () => {
     beforeEach(() => {
       vi.mocked(venueService.getBySlug).mockResolvedValue({
         ...mockVenue,
-        settings: { ...mockVenue.settings, memberLeadDays: 14 },
+        settings: { ...mockVenue.settings, maxAdvanceBooking: 30, memberLeadDays: 14 },
       });
       vi.mocked(verifyMemberToken).mockReset();
+    });
+
+    it("reports 0 days when the venue has no booking limit for the lead to extend", async () => {
+      vi.mocked(venueService.getBySlug).mockResolvedValueOnce({
+        ...mockVenue,
+        settings: { memberLeadDays: 14 },
+      });
+      vi.mocked(verifyMemberToken).mockResolvedValueOnce({
+        valid: true,
+        venueId: "venue_1",
+        email: "ada@example.com",
+      });
+
+      const response = await app.inject({
+        method: "GET",
+        url: URL,
+        headers: { "x-member-token": "t" },
+      });
+
+      expect(response.json().data).toEqual({ member: true, leadDays: 0 });
     });
 
     it("reports the lead days for a token that verifies at this venue", async () => {

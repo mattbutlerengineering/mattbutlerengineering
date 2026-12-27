@@ -500,6 +500,16 @@ describe("BookingWidget", () => {
       );
     });
 
+    it("claims no head start when the member gets none", async () => {
+      mockApi.venues.getPublicConfig.mockResolvedValue(venueConfig);
+      mockApi.publicVenue.memberStatus.mockResolvedValue({ member: true, leadDays: 0 });
+      renderMember();
+
+      await waitFor(() => expect(mockApi.publicVenue.memberStatus).toHaveBeenCalled());
+      await screen.findByLabelText("Date");
+      expect(screen.queryByText(/days? early/)).toBeNull();
+    });
+
     it("shows a public guest nothing new, and never asks the member route", async () => {
       mockApi.venues.getPublicConfig.mockResolvedValue(venueConfig);
       renderWidget();
