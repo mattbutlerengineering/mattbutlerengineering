@@ -364,6 +364,13 @@ function EventRequestDetailContent({
     setSentLinks((prev) => ({ ...prev, [sent.proposal.id]: sent.link }));
   };
 
+  /** Saving a revision revokes the link sent earlier. */
+  const handleProposalSaved = (proposalId: string) => {
+    setSentLinks((prev) =>
+      Object.fromEntries(Object.entries(prev).filter(([id]) => id !== proposalId))
+    );
+  };
+
   return (
     <div className={styles.page}>
       <PageHeader
@@ -403,6 +410,7 @@ function EventRequestDetailContent({
           request={data}
           venueId={selectedVenueId}
           initialProposal={latestProposal}
+          onProposalSaved={handleProposalSaved}
           onProposalSent={handleProposalSent}
         />
       ) : null}

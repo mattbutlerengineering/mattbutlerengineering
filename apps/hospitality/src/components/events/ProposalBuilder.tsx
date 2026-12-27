@@ -21,6 +21,8 @@ export interface ProposalBuilderProps {
   venueId: string;
   /** Latest existing proposal to prefill the builder when revising. */
   initialProposal?: EventProposalSummary | null;
+  /** Fired after each save, which revokes any link sent earlier for that proposal. */
+  onProposalSaved?: (proposalId: string) => void;
   /** Fired with the one-time link when a proposal is sent. */
   onProposalSent?: (sent: EventProposalSent) => void;
 }
@@ -34,6 +36,7 @@ export function ProposalBuilder({
   request,
   venueId,
   initialProposal,
+  onProposalSaved,
   onProposalSent,
 }: ProposalBuilderProps) {
   const { t } = useTranslation();
@@ -126,6 +129,7 @@ export function ProposalBuilder({
       // The save revoked any link sent earlier, so it must not be offered again.
       setLink(null);
       setEmailSent(undefined);
+      onProposalSaved?.(proposal.id);
       if (andSend) {
         const sent = await send.mutateAsync({
           venueId,
