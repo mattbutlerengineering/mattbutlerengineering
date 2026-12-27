@@ -1,4 +1,4 @@
-import type { ReservationStatus } from "@mbe/types";
+import type { BriefingStatus } from "@mbe/types";
 import { briefingEndpoints } from "@mbe/types";
 import type { ApiClient } from "./client.js";
 
@@ -25,8 +25,7 @@ export interface BriefingEntry {
   startTime: string;
   endTime: string;
   partySize: number;
-  /** The route lists PENDING and CONFIRMED only; the service types it as any status. */
-  status: ReservationStatus;
+  status: BriefingStatus;
   notes: string | null;
   cancellationReason: string | null;
   cancellationNote: string | null;

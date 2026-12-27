@@ -1,7 +1,8 @@
-import type { Reservation, Guest } from "@mbe/types";
+import type { BriefingStatus, Reservation, Guest } from "@mbe/types";
 import { prisma } from "./database.js";
 
-export interface BriefingEntry extends Omit<Reservation, "guestEmail" | "guestPhone"> {
+export interface BriefingEntry extends Omit<Reservation, "guestEmail" | "guestPhone" | "status"> {
+  status: BriefingStatus;
   guest: BriefingGuest | null;
 }
 
@@ -65,7 +66,8 @@ async function getBriefing(params: GetBriefingParams): Promise<BriefingEntry[]> 
       startTime: r.startTime.toISOString(),
       endTime: r.endTime.toISOString(),
       partySize: r.partySize,
-      status: r.status,
+      // Guaranteed by the `status: { in: [...] }` filter above.
+      status: r.status as BriefingStatus,
       notes: r.notes,
       cancellationReason: r.cancellationReason,
       cancellationNote: r.cancellationNote,
