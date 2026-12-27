@@ -16,6 +16,7 @@ import {
 } from "./slot-rules.js";
 import { tableAdvisoryLockSql } from "./book-slot.js";
 import { runWithVenueContext } from "./venue-context-store.js";
+import { stageBigTableEmail, stageEventAccepted, type AfterCommit } from "./big-table-jobs.js";
 
 /** An unpaid acceptance holds its tables this long before another guest may take them. */
 export const EVENT_HOLD_MINUTES = 15;
@@ -409,37 +410,49 @@ export async function finalizeEventAccept(
   venueId: string,
   eventId: string
 ): Promise<FinalizeOutcome> {
-  return inVenueTransaction(prisma, venueId, async (tx): Promise<FinalizeOutcome> => {
-    const proposal = await tx.eventProposal.findFirst({ where: { venueId, eventId } });
-    if (!proposal) return "lost";
-    await tx.$queryRaw`SELECT id FROM event_proposals WHERE id = ${proposal.id} FOR UPDATE`;
-    const current = await tx.eventProposal.findUniqueOrThrow({ where: { id: proposal.id } });
-    if (current.status === "ACCEPTED") return "accepted";
-    if (current.status !== "SENT" || current.eventId !== eventId) return "lost";
+  let afterCommit: AfterCommit | undefined;
+  const outcome = await inVenueTransaction(
+    prisma,
+    venueId,
+    async (tx): Promise<FinalizeOutcome> => {
+      const proposal = await tx.eventProposal.findFirst({ where: { venueId, eventId } });
+      if (!proposal) return "lost";
+      await tx.$queryRaw`SELECT id FROM event_proposals WHERE id = ${proposal.id} FOR UPDATE`;
+      const current = await tx.eventProposal.findUniqueOrThrow({ where: { id: proposal.id } });
+      // A repeat stages the same job ids, which is a no-op for any already queued.
+      if (current.status === "ACCEPTED") {
+        afterCommit = await stageEventAccepted(tx, venueId, eventId, current.id);
+        return "accepted";
+      }
+      if (current.status !== "SENT" || current.eventId !== eventId) return "lost";
 
-    const rows = await tx.reservation.findMany({ where: { venueId, eventId } });
-    if (rows.length === 0 || rows.some((r) => r.status !== "PENDING")) return "lost";
-    for (const row of rows) {
-      await tx.reservation.update({ where: { id: row.id }, data: { status: "CONFIRMED" } });
-      await recordReservationEvent(tx, {
-        reservationId: row.id,
-        venueId,
-        kind: "status_changed",
-        actor: SYSTEM_ACTOR,
-        from: toEventState(row),
-        to: toEventState({ ...row, status: "CONFIRMED" }),
+      const rows = await tx.reservation.findMany({ where: { venueId, eventId } });
+      if (rows.length === 0 || rows.some((r) => r.status !== "PENDING")) return "lost";
+      for (const row of rows) {
+        await tx.reservation.update({ where: { id: row.id }, data: { status: "CONFIRMED" } });
+        await recordReservationEvent(tx, {
+          reservationId: row.id,
+          venueId,
+          kind: "status_changed",
+          actor: SYSTEM_ACTOR,
+          from: toEventState(row),
+          to: toEventState({ ...row, status: "CONFIRMED" }),
+        });
+      }
+      await tx.eventProposal.update({
+        where: { id: proposal.id },
+        data: { status: "ACCEPTED", acceptedAt: new Date() },
       });
+      await tx.eventRequest.update({
+        where: { id: proposal.requestId },
+        data: { status: "ACCEPTED" },
+      });
+      afterCommit = await stageEventAccepted(tx, venueId, eventId, proposal.id);
+      return "accepted";
     }
-    await tx.eventProposal.update({
-      where: { id: proposal.id },
-      data: { status: "ACCEPTED", acceptedAt: new Date() },
-    });
-    await tx.eventRequest.update({
-      where: { id: proposal.requestId },
-      data: { status: "ACCEPTED" },
-    });
-    return "accepted";
-  });
+  );
+  await afterCommit?.();
+  return outcome;
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -593,7 +606,8 @@ export async function declineProposal(
   const venueId = await resolveProposalVenueId(tokenHash);
   if (!venueId) return { kind: "missing" };
 
-  return inVenueTransaction(prisma, venueId, async (tx): Promise<DeclineOutcome> => {
+  let afterCommit: AfterCommit | undefined;
+  const outcome = await inVenueTransaction(prisma, venueId, async (tx): Promise<DeclineOutcome> => {
     const found = await tx.eventProposal.findFirst({ where: { tokenHash, venueId } });
     if (!found) return { kind: "missing" };
     await tx.$queryRaw`SELECT id FROM event_proposals WHERE id = ${found.id} FOR UPDATE`;
@@ -621,8 +635,11 @@ export async function declineProposal(
       where: { id: proposal.requestId },
       data: { status: "DECLINED" },
     });
+    afterCommit = await stageBigTableEmail(tx, "declined", venueId, proposal.id);
     return { kind: "declined" };
   });
+  await afterCommit?.();
+  return outcome;
 }
 
 async function eventOf(

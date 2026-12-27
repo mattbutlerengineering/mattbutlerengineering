@@ -58,3 +58,78 @@ export async function trySendEmail(
     return false;
   }
 }
+
+export interface EventDetails {
+  venueName: string;
+  guestName: string;
+  /** Venue-local calendar date, `YYYY-MM-DD`. */
+  requestedDate: string;
+  partySize: number;
+}
+
+export interface ConfirmedEvent extends EventDetails {
+  /** Venue-local start, e.g. "6:00 PM"; absent when the booking is gone. */
+  startTime: string | null;
+  /** Formatted money, or null for a free proposal. */
+  deposit: string | null;
+}
+
+const when = (event: EventDetails, startTime: string | null): string =>
+  `${longDate(event.requestedDate)}${startTime ? ` at ${escapeHtml(startTime)}` : ""}`;
+
+const toGuest = (to: string, subject: string, name: string, body: string): ClosureEmailInput => ({
+  to,
+  subject,
+  html: `<p>Hi ${escapeHtml(name)},</p>${body}`,
+});
+
+export function confirmationEmail(to: string, event: ConfirmedEvent): ClosureEmailInput {
+  const venue = escapeHtml(event.venueName);
+  const deposit = event.deposit ? ` We received your ${escapeHtml(event.deposit)} deposit.` : "";
+  return toGuest(
+    to,
+    `Your event at ${event.venueName} is confirmed`,
+    event.guestName,
+    `<p>Your event at ${venue} is confirmed for a party of ${event.partySize} on ${when(event, event.startTime)}.${deposit}</p>` +
+      `<p>To change anything, contact ${venue}.</p>`
+  );
+}
+
+export function eventReminderEmail(
+  to: string,
+  event: EventDetails & { startTime: string | null }
+): ClosureEmailInput {
+  const venue = escapeHtml(event.venueName);
+  return toGuest(
+    to,
+    `Reminder: your event at ${event.venueName}`,
+    event.guestName,
+    `<p>${venue} is expecting your party of ${event.partySize} on ${when(event, event.startTime)}.</p>` +
+      `<p>To change anything, contact ${venue}.</p>`
+  );
+}
+
+export function requestDeclinedEmail(to: string, event: EventDetails): ClosureEmailInput {
+  return toGuest(
+    to,
+    `Your event request at ${event.venueName}`,
+    event.guestName,
+    `<p>${escapeHtml(event.venueName)} can't host your party of ${event.partySize} on ${longDate(event.requestedDate)}.</p>`
+  );
+}
+
+export function venueAnswerEmail(
+  to: string,
+  event: EventDetails,
+  answer: "accepted" | "declined",
+  note: string | null
+): ClosureEmailInput {
+  const guest = escapeHtml(event.guestName);
+  return {
+    to,
+    subject: `${event.guestName} ${answer} the event proposal`,
+    html:
+      `<p>${guest} ${answer} the proposal for a party of ${event.partySize} on ${longDate(event.requestedDate)}.</p>` +
+      (note ? `<p>Their note: ${escapeHtml(note)}</p>` : ""),
+  };
+}

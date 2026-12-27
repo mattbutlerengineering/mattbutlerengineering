@@ -56,6 +56,8 @@ export interface ClosureEmailInput {
   to: string;
   subject: string;
   html: string;
+  /** Sent to the provider so a retried job delivers once; the payload must not change. */
+  idempotencyKey?: string;
   /** The host the guest booked on (#7892) — `null`/absent keeps the mattbutlerengineering.com brand. */
   originHost?: string | null;
 }
