@@ -249,6 +249,38 @@ describe("deriveShippedFeatures", () => {
     expect(skipped).toEqual({ noTaskList: 0, noMergedPrs: 0 });
   });
 
+  it.each([
+    ["[Tracking] neon sign: tracking issue", "neon sign", "tracking-neon-sign-100"],
+    ["[Epic] neon sign", "neon sign", "epic-neon-sign-100"],
+    ["Tracking: neon sign", "neon sign", "tracking-neon-sign-100"],
+    ["neon sign (tracking)", "neon sign", "neon-sign-tracking-100"],
+    ["Order tracking: neon sign", "Order tracking: neon sign", "order-tracking-neon-sign-100"],
+  ])("shows %j as %j and keeps the published slug (#14220)", (raw, title, slug) => {
+    const { snapshot } = deriveShippedFeatures(
+      input({ trackingIssues: [tracking({ title: raw })] })
+    );
+    expect(snapshot.features[0]).toMatchObject({ title, slug });
+  });
+
+  it("leaves out green-main incident trackers, which name no feature (#14220)", () => {
+    const { snapshot } = deriveShippedFeatures(
+      input({ trackingIssues: [tracking({ title: "[Green Main] green-main" })] })
+    );
+    expect(snapshot.features).toEqual([]);
+  });
+
+  it("has no tracker wording in any committed title (#14220)", () => {
+    const { features } = JSON.parse(
+      readFileSync(
+        new URL("../../apps/marketing/src/data/shipped-features.json", import.meta.url),
+        "utf8"
+      )
+    );
+    expect(
+      features.map((f) => f.title).filter((title) => /^\[|^tracking:|\(tracking\)$/i.test(title))
+    ).toEqual([]);
+  });
+
   it("skips a tracking issue with no task list", () => {
     const { snapshot, skipped } = deriveShippedFeatures(
       input({ trackingIssues: [tracking({ body: "no list" })] })

@@ -465,7 +465,7 @@
     },
     {
       "slug": "tracking-restore-pr-ci-under-15m-p90-and-eliminate-cross-pr-merge-breakage-13171",
-      "title": "[Tracking] Restore PR CI under 15m p90 and eliminate cross-PR merge breakage",
+      "title": "Restore PR CI under 15m p90 and eliminate cross-PR merge breakage",
       "trackingIssue": 13171,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -717,7 +717,7 @@
     },
     {
       "slug": "tracking-hospitality-bot-agent-to-bot-architecture-retrieval-and-ux-improvement-plan-12950",
-      "title": "tracking: Hospitality Bot — agent-to-bot architecture, retrieval, and UX improvement plan",
+      "title": "Hospitality Bot — agent-to-bot architecture, retrieval, and UX improvement plan",
       "trackingIssue": 12950,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -857,7 +857,7 @@
     },
     {
       "slug": "tracking-availability-pipeline-adrs-and-the-passage-walkthrough-10486",
-      "title": "tracking: availability pipeline, ADRs and the Passage walkthrough",
+      "title": "availability pipeline, ADRs and the Passage walkthrough",
       "trackingIssue": 10486,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -1025,7 +1025,7 @@
     },
     {
       "slug": "high-margin-revenue-suite-paid-table-upgrades-cancellation-backfill-big-table-v2-experiences-tracking-12875",
-      "title": "High-Margin Revenue Suite: Paid Table Upgrades, Cancellation Backfill, Big Table v2 & Experiences (Tracking)",
+      "title": "High-Margin Revenue Suite: Paid Table Upgrades, Cancellation Backfill, Big Table v2 & Experiences",
       "trackingIssue": 12875,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -1095,7 +1095,7 @@
     },
     {
       "slug": "self-serve-deposits-no-show-protection-frictionless-checkout-tracking-12866",
-      "title": "Self-Serve Deposits, No-Show Protection & Frictionless Checkout (Tracking)",
+      "title": "Self-Serve Deposits, No-Show Protection & Frictionless Checkout",
       "trackingIssue": 12866,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -1137,7 +1137,7 @@
     },
     {
       "slug": "direct-booking-growth-kit-public-venue-polish-host-stand-usability-tracking-12871",
-      "title": "Direct-Booking Growth Kit, Public Venue Polish & Host Stand Usability (Tracking)",
+      "title": "Direct-Booking Growth Kit, Public Venue Polish & Host Stand Usability",
       "trackingIssue": 12871,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -1165,7 +1165,7 @@
     },
     {
       "slug": "factory-flow-human-unblock-bottlenecks-tracking-12861",
-      "title": "Factory Flow & Human-Unblock Bottlenecks (Tracking)",
+      "title": "Factory Flow & Human-Unblock Bottlenecks",
       "trackingIssue": 12861,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -1991,7 +1991,7 @@
     },
     {
       "slug": "tracking-hospitality-roadmap-every-hospitality-concept-live-chat-first-9497",
-      "title": "Tracking: hospitality roadmap, every /hospitality concept live, chat first",
+      "title": "hospitality roadmap, every /hospitality concept live, chat first",
       "trackingIssue": 9497,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -2635,7 +2635,7 @@
     },
     {
       "slug": "availability-root-cause-for-any-day-guide-slot-trace-explain-this-day-tracking-10045",
-      "title": "Availability root cause for any day: guide, slot trace, Explain this day (tracking)",
+      "title": "Availability root cause for any day: guide, slot trace, Explain this day",
       "trackingIssue": 10045,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -2691,7 +2691,7 @@
     },
     {
       "slug": "tracking-cut-ci-wall-time-from-45-min-to-under-15-min-10009",
-      "title": "Tracking: cut CI wall time from ~45 min to under 15 min",
+      "title": "cut CI wall time from ~45 min to under 15 min",
       "trackingIssue": 10009,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -3069,7 +3069,7 @@
     },
     {
       "slug": "availability-configuration-ux-audit-2026-11-11-tracking-8696",
-      "title": "availability: configuration UX audit 2026-11-11 (tracking)",
+      "title": "availability: configuration UX audit 2026-11-11",
       "trackingIssue": 8696,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -3469,7 +3469,7 @@
     },
     {
       "slug": "tracking-failing-fetches-in-production-maintenance-run-failing-fetches-8262",
-      "title": "tracking: failing fetches in production (maintenance run failing-fetches)",
+      "title": "failing fetches in production (maintenance run failing-fetches)",
       "trackingIssue": 8262,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -3749,7 +3749,7 @@
     },
     {
       "slug": "venue-availability-phase-1-time-structure-closures-enforcement-tracking-7493",
-      "title": "venue-availability Phase 1: time structure, closures, enforcement (tracking)",
+      "title": "venue-availability Phase 1: time structure, closures, enforcement",
       "trackingIssue": 7493,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -7279,7 +7279,7 @@
     },
     {
       "slug": "tracking-venue-onboarding-floor-plan-a-floor-plan-the-manager-lays-out-inside-the-new-venue-wizard-4751",
-      "title": "[tracking] venue-onboarding-floor-plan: a floor plan the manager lays out inside the new-venue wizard",
+      "title": "venue-onboarding-floor-plan: a floor plan the manager lays out inside the new-venue wizard",
       "trackingIssue": 4751,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -7517,7 +7517,7 @@
     },
     {
       "slug": "tracking-hospitality-animations-neon-open-sign-in-the-hospitality-dashboard-header-4746",
-      "title": "[tracking] hospitality-animations: Neon OPEN sign in the hospitality dashboard header",
+      "title": "hospitality-animations: Neon OPEN sign in the hospitality dashboard header",
       "trackingIssue": 4746,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -7545,7 +7545,7 @@
     },
     {
       "slug": "tracking-auth-handshake-flows-handshake-on-every-remaining-auth-transition-4731",
-      "title": "[tracking] auth-handshake-flows: Handshake on every remaining auth transition",
+      "title": "auth-handshake-flows: Handshake on every remaining auth transition",
       "trackingIssue": 4731,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -9000,36 +9000,8 @@
       ]
     },
     {
-      "slug": "green-main-green-main-1594",
-      "title": "[Green Main] green-main",
-      "trackingIssue": 1594,
-      "proposalIssue": null,
-      "proposalEvidence": null,
-      "proposedAt": null,
-      "firstMergedAt": "2026-05-20T03:42:06.000Z",
-      "lastMergedAt": "2026-05-20T03:42:06.000Z",
-      "wallClockHours": 0.7,
-      "liveUrl": null,
-      "children": [
-        {
-          "issue": 1590,
-          "title": "[Green Main] green-main [2/5]: Add baseline filter to revert-watchdog",
-          "prs": [
-            {
-              "number": 1596,
-              "title": "fix(ci): add CI badge and revert-watchdog baseline filter",
-              "mergedAt": "2026-05-20T03:42:06.000Z",
-              "mergeCommit": "c1defd18c35b9cb94f79ed5dcc8b54cadaa9784e",
-              "reviewVerdict": null,
-              "ciGate": "success"
-            }
-          ]
-        }
-      ]
-    },
-    {
       "slug": "tracking-test-coverage-gaps-target-80-across-all-packages-1123",
-      "title": "tracking: test coverage gaps — target 80% across all packages",
+      "title": "test coverage gaps — target 80% across all packages",
       "trackingIssue": 1123,
       "proposalIssue": null,
       "proposalEvidence": null,

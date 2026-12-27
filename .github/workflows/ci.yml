@@ -535,6 +535,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # check-kb below needs origin/main; it only warns on a shallow clone.
+          fetch-depth: 0
 
       - uses: ./.github/actions/setup-workspace
 
@@ -578,6 +580,11 @@ jobs:
       # the published readable design stale.
       - name: Check readable designs
         run: node scripts/design-docs.mjs check
+
+      # #14231: a docs/kb page stamped with a commit that the squash-merge drops
+      # passes on its PR and fails repo-audit on main.
+      - name: Check knowledge base
+        run: node scripts/check-kb.mjs
 
   # #10010: the sub-minute static checks each took a full runner slot, its own
   # queue wait and 30-60 s of boot. They now share three jobs, each check its

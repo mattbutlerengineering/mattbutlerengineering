@@ -147,12 +147,20 @@ function cleanTitle(title) {
     .trim();
 }
 
+/** Title shown to visitors, without tracker wording. Slugs keep it: those URLs are published (#14220). */
+function displayTitle(title) {
+  return cleanTitle(title)
+    .replace(/^(?:\[[^\]]+\]|tracking:)\s*/i, "")
+    .replace(/\s*\(tracking\)$/i, "");
+}
+
 /**
- * An "[Ideation] Batch <date>" tracker groups unrelated proposals, so its title
- * names no feature a visitor could recognise (#14210). Left out of the snapshot.
+ * An "[Ideation] Batch <date>" tracker groups unrelated proposals and a
+ * "[Green Main]" tracker records an incident, so neither title names a feature a
+ * visitor could recognise (#14210, #14220). Left out of the snapshot.
  */
-function isIdeationBatch(tracking) {
-  return /^\s*\[Ideation\]/i.test(decodeTitle(tracking.title));
+function isInternalTracker(tracking) {
+  return /^\s*\[(?:Ideation|Green Main)\]/i.test(decodeTitle(tracking.title));
 }
 
 function decodeTitle(title) {
@@ -270,7 +278,7 @@ function deriveFeature(tracking, childIssuesByNumber, prsByIssue, proposalsByNum
   return {
     feature: {
       slug: slugFor(tracking),
-      title: cleanTitle(tracking.title),
+      title: displayTitle(tracking.title),
       trackingIssue: tracking.number,
       proposalIssue,
       proposalEvidence: isObj(proposal) ? firstParagraph(proposal.body) : null,
@@ -308,7 +316,7 @@ export function deriveShippedFeatures(input) {
   const features = [];
   for (const tracking of trackingIssues) {
     if (!isObj(tracking) || !isIssueNumber(tracking.number)) continue;
-    if (isIdeationBatch(tracking)) continue;
+    if (isInternalTracker(tracking)) continue;
     const result = deriveFeature(tracking, childIssuesByNumber, prsByIssue, proposalsByNumber);
     if (result.skip) skipped[result.skip] += 1;
     else features.push(result.feature);
@@ -408,8 +416,8 @@ export function gatherShippedFeatureInput(gh, { limit, skipTracking = new Set() 
     gh,
     "repos/{owner}/{repo}/issues?labels=tracking&state=closed&per_page=100"
   )
-    // Ideation batches are dropped by deriveShippedFeatures; skip their walk too.
-    .filter((i) => i && !i.pull_request && !isIdeationBatch(i))
+    // Internal trackers are dropped by deriveShippedFeatures; skip their walk too.
+    .filter((i) => i && !i.pull_request && !isInternalTracker(i))
     .sort((a, b) => b.number - a.number);
   // Closed trackers already in the snapshot are final; refetching their
   // children/PRs is what outgrew the 20 min job timeout.

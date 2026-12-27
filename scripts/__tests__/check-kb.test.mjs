@@ -71,7 +71,13 @@ function syncedBlock(entries) {
   return renderIndex(entries);
 }
 
-function stubGit({ shallow = false, missing = false, ancestor = true, changed = [] } = {}) {
+function stubGit({
+  shallow = false,
+  missing = false,
+  ancestor = true,
+  onMain = true,
+  changed = [],
+} = {}) {
   return (args) => {
     const cmd = args.slice(2); // strip -C <root>
     if (cmd[0] === "rev-parse" && cmd[1] === "--is-shallow-repository") {
@@ -82,6 +88,7 @@ function stubGit({ shallow = false, missing = false, ancestor = true, changed = 
       return `${SHA}\n`;
     }
     if (cmd[0] === "merge-base" && cmd[1] === "--is-ancestor") {
+      if (cmd[3] === "origin/main" && !onMain) throw new Error("not on main");
       if (!ancestor) throw new Error("not ancestor");
       return "";
     }
@@ -149,6 +156,51 @@ describe("lintKb", () => {
       expect(problems).toContain(
         "kb: docs/kb/branch-only.md verified 0123456 is not in HEAD's history — re-verify against a commit on it"
       );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects a verified commit that only this branch has, because a squash-merge drops it (#14231)", () => {
+    const dir = makeTempDir();
+    try {
+      const summary = "Fact verified against a commit on this branch.";
+      const block = syncedBlock([{ path: "docs/kb/branch-commit.md", summary }]);
+      writeFiles(dir, {
+        "src/foo.ts": "export const foo = 1;\n",
+        "docs/kb/branch-commit.md": pageContent({
+          summary,
+          sources: "src/foo.ts",
+          verified: SHA,
+        }),
+        "CLAUDE.md": `# Claude\n\n${block}\n`,
+      });
+
+      const { problems } = lintKb(dir, { git: stubGit({ onMain: false }) });
+      expect(problems).toEqual([
+        "kb: docs/kb/branch-commit.md verified 0123456 is only on this branch and a squash-merge drops it — use `git merge-base origin/main HEAD`",
+      ]);
+
+      const shallow = lintKb(dir, { git: stubGit({ onMain: false, shallow: true }) });
+      expect(shallow.problems).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("says how to clear a stale page whose stamp is already the merge base (#14231)", () => {
+    const dir = makeTempDir();
+    try {
+      const summary = "Fact whose source changed again.";
+      const block = syncedBlock([{ path: "docs/kb/again.md", summary }]);
+      writeFiles(dir, {
+        "src/foo.ts": "export const foo = 1;\n",
+        "docs/kb/again.md": pageContent({ summary, sources: "src/foo.ts", verified: SHA }),
+        "CLAUDE.md": `# Claude\n\n${block}\n`,
+      });
+      const { problems } = lintKb(dir, { git: stubGit({ changed: ["src/foo.ts"] }) });
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toContain("re-verify it (if the stamp does not change, edit the page)");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
