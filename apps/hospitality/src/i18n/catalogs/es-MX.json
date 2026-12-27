@@ -2170,6 +2170,7 @@
       "phone": "Teléfono",
       "phonePlaceholder": "55 1234 5678",
       "phoneHint": "Necesario para avisarte por SMS cuando tu mesa esté lista.",
+      "phoneHintNoSms": "No podemos enviarte SMS, pero es posible que el restaurante necesite este número para contactarte.",
       "emailOptional": "Correo electrónico (opcional)",
       "emailPlaceholder": "tu@ejemplo.com",
       "emailHint": "Solo se usa para avisarte cuando tu mesa esté lista.",
@@ -2177,6 +2178,7 @@
       "invalidPhone": "Ingresa un número de teléfono válido.",
       "nameRequired": "Escribe tu nombre para que el restaurante sepa a quién esperar.",
       "phoneRequired": "Escribe un número de teléfono para avisarte por mensaje cuando tu mesa esté lista.",
+      "phoneRequiredNoSms": "Escribe un número de teléfono para que el restaurante pueda contactarte si es necesario.",
       "joining": "Uniéndote...",
       "join": "Unirse a la lista de espera",
       "added": "Agregado a la lista de espera",
@@ -2185,6 +2187,7 @@
       "estimateUnavailable": "Estimación no disponible",
       "waitMinutes": "{{minutes}} min",
       "smsNote": "Mantén esta página abierta para ver actualizaciones en vivo. También te avisaremos por mensaje o correo si nos lo proporcionas.",
+      "smsNoteEmailOnly": "Mantén esta página abierta para ver actualizaciones en vivo. También te avisaremos por correo si nos lo proporcionas.",
       "reserveInstead": "Mejor hacer una reserva",
       "outcomes": {
         "notifiedHeading": "Tu mesa está lista",
