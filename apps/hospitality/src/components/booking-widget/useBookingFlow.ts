@@ -20,6 +20,7 @@ import {
 } from "@mbe/types";
 import { ApiClientError, type ManagedReservation, type PublicTableMapTable } from "@mbe/api-client";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
+import { clearClaimedHold, loadClaimedHold, saveClaimedHold } from "./claimed-hold-storage.js";
 import type { GuestDetails } from "./GuestDetailsForm.js";
 import { effectiveDepositPolicy, provisionalDepositRequired } from "./effectiveDepositPolicy.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
@@ -1978,8 +1979,18 @@ export function useBookingFlow({
     if (!waitlistClaimToken || !venueSlug) return;
     if (claimedTokenRef.current === waitlistClaimToken) return;
     claimedTokenRef.current = waitlistClaimToken;
+    const held = loadClaimedHold(waitlistClaimToken);
+    if (held) {
+      api.holds.setSessionId?.(held.sessionId);
+      dispatch({
+        type: "TIME_WAITLIST_CLAIM_SUCCESS",
+        hold: held,
+        slot: { time: held.startTime, available: true },
+      });
+      return;
+    }
     void claimTimeWaitlist(waitlistClaimToken);
-  }, [waitlistClaimToken, venueSlug, claimTimeWaitlist]);
+  }, [waitlistClaimToken, venueSlug, claimTimeWaitlist, api]);
 
   const goToSlotAlertJoin = useCallback(() => {
     dispatch({ type: "GO_TO_SLOT_ALERT_JOIN" });
@@ -2011,6 +2022,17 @@ export function useBookingFlow({
     if (claimedSlotAlert || !slotAlertClaimToken || !venueSlug) return;
     if (hydratedClaimTokenRef.current === slotAlertClaimToken) return;
     hydratedClaimTokenRef.current = slotAlertClaimToken;
+    const held = loadClaimedHold(slotAlertClaimToken);
+    if (held) {
+      api.holds.setSessionId?.(held.sessionId);
+      dispatch({
+        type: "SLOT_ALERT_CLAIM_SUCCESS",
+        hold: held,
+        slot: { time: held.startTime, available: true },
+        expiresAt: held.expiresAt,
+      });
+      return;
+    }
     void api.publicVenue
       .claimSlotAlert(venueSlug, slotAlertClaimToken)
       .then((claim) => {
@@ -2034,6 +2056,20 @@ export function useBookingFlow({
         });
       });
   }, [claimedSlotAlert, slotAlertClaimToken, venueSlug, api, i18n]);
+
+  // Keep the claimed hold for a refresh of the link, and forget it once it is booked or given up.
+  const claimLinkToken = slotAlertClaimToken ?? waitlistClaimToken;
+  const claimedHold = flowState.data.isClaimedBackfillHold ? flowState.data.hold : null;
+  const savedClaimRef = useRef(false);
+  useEffect(() => {
+    if (claimLinkToken && claimedHold) {
+      savedClaimRef.current = true;
+      saveClaimedHold(claimLinkToken, claimedHold);
+    } else if (savedClaimRef.current) {
+      savedClaimRef.current = false;
+      clearClaimedHold();
+    }
+  }, [claimLinkToken, claimedHold]);
 
   const setGuestDetails = useCallback((details: GuestDetails) => {
     dispatch({ type: "SET_GUEST_DETAILS", details });
