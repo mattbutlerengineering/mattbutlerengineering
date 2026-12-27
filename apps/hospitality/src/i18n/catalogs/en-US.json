@@ -5515,12 +5515,18 @@
     },
     "guestEmails": {
       "title": "Guest emails",
-      "description": "Choose which automatic emails guests receive for their reservations. Both are on by default. Cancellations, modifications, closures, and SMS reminders are not affected.",
+      "description": "Choose which automatic emails guests receive for their reservations. Confirmations and reminders are on by default; post-visit feedback is off until you turn it on. Cancellations, modifications, closures, and SMS reminders are not affected.",
       "confirmationLabel": "Send confirmation emails",
       "confirmationHint": "Emails a confirmation with a calendar invite when a guest books online, rebooks, or changes their reservation time.",
       "reminderLabel": "Send reminder emails",
       "reminderHint": "Bookings made in your booking widget or by staff don't get reminders yet. A guest who changes their booking time can get them 24 hours and 2 hours before. Reminders need an email address, so phone-only guests get none. This switch affects email only, not text reminders.",
-      "saved": "Guest email settings saved."
+      "saved": "Guest email settings saved.",
+      "postVisitLabel": "Send post-visit feedback emails",
+      "postVisitHint": "Thanks guests and asks for private feedback after you mark their reservation completed. Guests need an email address, and those who opted out of marketing email get none.",
+      "postVisitDelayLabel": "Hours after the visit",
+      "postVisitDelayHint": "From {{min}} to {{max}} hours after the reservation is marked completed.",
+      "postVisitDelayError": "Enter a whole number of hours from {{min}} to {{max}}.",
+      "postVisitDelaySave": "Save delay"
     },
     "venueGroup": {
       "title": "Venue group",

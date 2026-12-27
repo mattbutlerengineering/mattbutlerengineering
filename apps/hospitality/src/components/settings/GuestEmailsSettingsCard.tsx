@@ -1,17 +1,18 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Card, Divider, Stack, Text, Toggle, useToast } from "@mattbutlerengineering/rialto";
+import type { VenueSettingsPatch } from "@mbe/types";
 import { useVenue } from "../../contexts/VenueContext.js";
 import { useUpdateVenue } from "../../hooks/useVenues.js";
 import { useVenueTeam } from "../../hooks/useVenueTeam.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
-
-type EmailSwitchKey = "confirmationEmailEnabled" | "reminderEmailEnabled";
+import { PostVisitDelayForm } from "./PostVisitDelayForm.js";
 
 /**
- * Manager switches for `Venue.settings.confirmationEmailEnabled` and
- * `Venue.settings.reminderEmailEnabled` (#13791). Both default to on when unset
- * and govern email only. Hidden for Hosts because venue updates require manager access.
+ * Manager settings for guest emails: the confirmation and reminder switches
+ * (#13791, on when unset) and the post-visit feedback switch and delay (#14092,
+ * off when unset). Email only. Hidden for Hosts because venue updates require
+ * manager access.
  */
 export function GuestEmailsSettingsCard() {
   const { t } = useTranslation();
@@ -30,15 +31,13 @@ export function GuestEmailsSettingsCard() {
   const saveError = saveErrorState?.venueId === selectedVenueId ? saveErrorState.message : null;
   const confirmationEnabled = selectedVenue?.settings?.confirmationEmailEnabled !== false;
   const reminderEnabled = selectedVenue?.settings?.reminderEmailEnabled !== false;
+  const postVisitEnabled = selectedVenue?.settings?.postVisitEmailEnabled === true;
 
-  const handleChange = async (key: EmailSwitchKey, next: boolean) => {
+  const save = async (settingsPatch: VenueSettingsPatch) => {
     setIsSaving(true);
     setSaveErrorState(null);
     try {
-      await updateVenueMutation.mutateAsync({
-        venueId: selectedVenueId,
-        data: { settingsPatch: { [key]: next } },
-      });
+      await updateVenueMutation.mutateAsync({ venueId: selectedVenueId, data: { settingsPatch } });
       toast({ title: t("settings.guestEmails.saved"), variant: "success" });
     } catch (err) {
       setSaveErrorState({ venueId: selectedVenueId, message: describeApiError(err).detail });
@@ -64,7 +63,7 @@ export function GuestEmailsSettingsCard() {
           <Toggle
             label={t("settings.guestEmails.confirmationLabel")}
             checked={confirmationEnabled}
-            onCheckedChange={(next) => void handleChange("confirmationEmailEnabled", next)}
+            onCheckedChange={(next) => void save({ confirmationEmailEnabled: next })}
             disabled={isSaving}
           />
           <Text variant="caption" color="secondary">
@@ -78,13 +77,34 @@ export function GuestEmailsSettingsCard() {
           <Toggle
             label={t("settings.guestEmails.reminderLabel")}
             checked={reminderEnabled}
-            onCheckedChange={(next) => void handleChange("reminderEmailEnabled", next)}
+            onCheckedChange={(next) => void save({ reminderEmailEnabled: next })}
             disabled={isSaving}
           />
           <Text variant="caption" color="secondary">
             {t("settings.guestEmails.reminderHint")}
           </Text>
         </Stack>
+
+        <Divider spacing="compact" />
+
+        <Stack gap="xs">
+          <Toggle
+            label={t("settings.guestEmails.postVisitLabel")}
+            checked={postVisitEnabled}
+            onCheckedChange={(next) => void save({ postVisitEmailEnabled: next })}
+            disabled={isSaving}
+          />
+          <Text variant="caption" color="secondary">
+            {t("settings.guestEmails.postVisitHint")}
+          </Text>
+        </Stack>
+
+        <PostVisitDelayForm
+          key={selectedVenueId}
+          storedHours={selectedVenue?.settings?.postVisitDelayHours}
+          disabled={isSaving}
+          onSave={(hours) => void save({ postVisitDelayHours: hours })}
+        />
       </Stack>
     </Card>
   );
