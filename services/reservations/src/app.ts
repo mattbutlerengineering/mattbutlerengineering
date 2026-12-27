@@ -438,14 +438,14 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
       dispatcher: notificationPort,
       smsAdapter: notifierRuntime.smsAdapter,
       claimBaseUrl: resolveManageBaseUrl(process.env),
-      scheduleExpiry: async ({ alertId, venueId, claimToken, delayMs }) => {
+      scheduleExpiry: async ({ alertId, venueId, claimToken, delayMs, rescheduledAt }) => {
         const scheduler = options.jobs ?? notifierRuntime.scheduler;
         try {
           await scheduler.schedule(
             JOB_TYPES.SLOT_ALERT_EXPIRY,
             { alertId, venueId },
             delayMs,
-            slotAlertExpiryJobId(alertId, claimToken)
+            slotAlertExpiryJobId(alertId, claimToken, rescheduledAt)
           );
         } catch (err) {
           if (err instanceof JobQueueUnavailableError) {

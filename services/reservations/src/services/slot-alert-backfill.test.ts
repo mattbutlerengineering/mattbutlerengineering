@@ -4,6 +4,7 @@ import { getCurrentVenueId } from "./venue-context-store.js";
 import {
   createDefaultSlotAlertService,
   slotAlertExpiryJobId,
+  type SlotAlertExpiryRequest,
   createSlotAlertService,
   expireAndCascadeSlotAlerts,
   findMatchingSlotAlerts,
@@ -911,7 +912,75 @@ describe("createSlotAlertService", () => {
       venueId: "venue-1",
       claimToken: expect.any(String),
       delayMs: 6 * 60 * 1000,
+      rescheduledAt: nowRef.value,
     });
+  });
+
+  it("reschedules a still-live hold under a job id the queue has not seen (#14113)", async () => {
+    const store = makeInMemoryStore([makeAlert({ id: "alert-1" })]);
+    const nowRef = { value: fixedNow };
+    const service = buildService(store, { nowRef });
+    // Both schedulers ignore an id that is already held, including the running job's.
+    const heldIds = new Set<string>();
+    let accepted = 0;
+    scheduleExpiry.mockImplementation(async (request: SlotAlertExpiryRequest) => {
+      const jobId = slotAlertExpiryJobId(
+        request.alertId,
+        request.claimToken,
+        request.rescheduledAt
+      );
+      if (!heldIds.has(jobId)) accepted += 1;
+      heldIds.add(jobId);
+    });
+
+    const initial = await service.backfillCancelledReservation({
+      venueId: "venue-1",
+      date: "2026-07-18",
+      startTime: "2026-07-18T19:00:00.000Z",
+      tableId: "table-7",
+      partySize: 4,
+    });
+    expect(initial.matched).toBe(true);
+    if (!initial.matched) return;
+
+    const extendedExpiresAt = new Date(fixedNow.getTime() + 22 * 60 * 1000).toISOString();
+    holds.set(initial.hold.id, { ...initial.hold, expiresAt: extendedExpiresAt });
+
+    // Two runs against one hold expiry: the second models a rescheduled job that fired early.
+    for (const minutes of [16, 21]) {
+      nowRef.value = new Date(fixedNow.getTime() + minutes * 60 * 1000);
+      await service.handleAlertExpiry("venue-1", initial.alert.id);
+    }
+
+    expect(accepted).toBe(3);
+  });
+
+  it("returns early for a NOTIFIED alert with a future expiresAt and releases no hold", async () => {
+    const store = makeInMemoryStore([makeAlert({ id: "alert-1" })]);
+    const nowRef = { value: fixedNow };
+    const service = buildService(store, { nowRef });
+
+    const initial = await service.backfillCancelledReservation({
+      venueId: "venue-1",
+      date: "2026-07-18",
+      startTime: "2026-07-18T19:00:00.000Z",
+      tableId: "table-7",
+      partySize: 4,
+    });
+    expect(initial.matched).toBe(true);
+    if (!initial.matched) return;
+
+    // A lapsed hold leaves the alert's own expiresAt as the only thing protecting the offer.
+    holds.set(initial.hold.id, { ...initial.hold, expiresAt: fixedNow.toISOString() });
+    nowRef.value = new Date(fixedNow.getTime() + 60 * 1000);
+    releaseHold.mockClear();
+
+    const outcome = await service.handleAlertExpiry("venue-1", initial.alert.id);
+
+    expect(outcome).toEqual({ expired: false, cascaded: false });
+    expect(store.rows.get("alert-1")?.status).toBe("NOTIFIED");
+    expect(holds.has(initial.hold.id)).toBe(true);
+    expect(releaseHold).not.toHaveBeenCalled();
   });
 
   it("allows claimByToken to succeed while a payment-extended hold is still live", async () => {
@@ -1555,6 +1624,12 @@ describe("slotAlertExpiryJobId (#14108)", () => {
 
     expect(jobId).toBe(slotAlertExpiryJobId("alert-1", "secret-claim-token"));
     expect(jobId).toMatch(/^slot-alert-expiry_alert-1_[0-9a-f]{16}$/);
+  });
+
+  it("appends the reschedule instant and still hides the raw claim token (#14113)", () => {
+    const jobId = slotAlertExpiryJobId("alert-1", "secret-claim-token", new Date(1_000));
+
+    expect(jobId).toMatch(/^slot-alert-expiry_alert-1_[0-9a-f]{16}_1000$/);
   });
 });
 
