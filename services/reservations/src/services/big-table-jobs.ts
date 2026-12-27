@@ -5,6 +5,7 @@ import {
   jobOptionsFor,
   type BigTableEmailKind,
   type BigTableEmailPayload,
+  type PostVisitFeedbackPayload,
   type ReminderPayload,
 } from "../jobs/job-types.js";
 import { buildReminderOps } from "../transitions/plan.js";
@@ -77,6 +78,25 @@ async function scheduleOne(jobs: Queue, spec: JobSpec): Promise<void> {
       "Big Table email could not be queued"
     );
   }
+}
+
+/**
+ * One post-visit send per event (#14214): every table asks under the same job id,
+ * and the Postgres queue keeps that row once it has run, so later asks do nothing.
+ * The Redis queue forgets an id after 100 completed jobs. A failure throws, so
+ * the asking job is retried.
+ */
+export async function queueEventThankYou(
+  eventId: string,
+  payload: PostVisitFeedbackPayload
+): Promise<void> {
+  if (!queue) throw new Error("Big Table job queue is not configured");
+  await queue.schedule(
+    JOB_TYPES.POST_VISIT_FEEDBACK,
+    { ...payload, eventSend: true },
+    0,
+    `post-visit_event_${eventId}`
+  );
 }
 
 async function stage(

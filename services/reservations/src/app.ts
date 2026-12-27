@@ -804,6 +804,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     const jobHandlers = createReservationJobHandlers({
       handleBigTableEmail: bigTableEmails.handle,
       sendEventReminder: bigTableEmails.sendEventReminder,
+      deferEventThankYou: bigTableEmails.deferEventThankYou,
       getReservation: (id) => services.reservationService.getById(id),
       getVenue: (id) => services.venueService.getById(id),
       dispatcher: notificationPort,
