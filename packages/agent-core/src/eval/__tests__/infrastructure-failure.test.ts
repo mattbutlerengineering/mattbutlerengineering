@@ -189,3 +189,14 @@ describe("eval-bugfix-party-size", () => {
     });
   });
 });
+
+describe("eval-new-route-user-preferences", () => {
+  it("names preValidation, the hook the users routes use for auth", async () => {
+    const suite = resolve(dirname(fileURLToPath(import.meta.url)), "../../../eval-suite");
+    const task = (await loadSuite(suite)).find((t) => t.id === "eval-new-route-user-preferences");
+    const text = JSON.stringify(task);
+
+    expect(text).toContain("preValidation: requireAuth");
+    expect(text).not.toContain("preHandler: requireAuth");
+  });
+});

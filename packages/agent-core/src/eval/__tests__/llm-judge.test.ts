@@ -45,6 +45,26 @@ describe("createEvalJudge", () => {
     expect(config).toEqual({ forceEvaluate: true });
   });
 
+  it("shows the judge the run's deterministic check results, including failure lines", async () => {
+    const evaluate = vi.fn().mockResolvedValue({ passed: true });
+    const checked = {
+      diff: "d",
+      checks: {
+        testsPass: true,
+        typecheckPass: false,
+        lintPass: true,
+        withinBudget: true,
+        failures: { typecheck: "src/a.ts(3,1): error TS2322: bad" },
+      },
+    } as unknown as TaskRunResult;
+    await createEvalJudge(checked, evaluate)("p", "c");
+    const prompt = String(evaluate.mock.calls[0]![0]);
+    expect(prompt).toContain("## Check Results");
+    expect(prompt).toContain("typecheck: FAIL");
+    expect(prompt).toContain("tests: PASS");
+    expect(prompt).toContain("error TS2322");
+  });
+
   it("passes a captured-but-empty diff through with forceEvaluate so the judge rules on the criteria", async () => {
     const evaluate = vi.fn().mockResolvedValue({ passed: true });
     await createEvalJudge({ diff: "" } as TaskRunResult, evaluate)("p", "c");

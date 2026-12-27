@@ -1,6 +1,6 @@
 import { evaluateSuccess } from "../success-evaluator.js";
 import type { EvaluationResult } from "../success-evaluator.js";
-import type { JudgeFunction, TaskRunResult } from "./types.js";
+import type { DeterministicChecks, JudgeFunction, TaskRunResult } from "./types.js";
 
 type Evaluate = (
   task: string,
@@ -44,6 +44,7 @@ export function createEvalJudge(
     // The agent's own summary is the evidence a declared no-op relies on: an
     // empty diff alone cannot show the version was checked (#9926).
     if (summary) prompt.push(`## Agent Summary\n${summary}`);
+    if (run.checks) prompt.push(formatCheckResults(run.checks));
     return evaluate(prompt.join("\n\n"), run.diff, { forceEvaluate: true });
   };
 }
@@ -60,4 +61,19 @@ function formatAcceptanceCriteria(criteria: string): string {
     .filter(Boolean)
     .map((line) => `- [ ] ${line}`);
   return ["## Acceptance Criteria", ...items].join("\n");
+}
+
+/** The runner's deterministic results, so the judge can rule on facts it cannot see in a diff. */
+function formatCheckResults(checks: DeterministicChecks): string {
+  const mark = (ok: boolean): string => (ok ? "PASS" : "FAIL");
+  const lines = [
+    "## Check Results",
+    `tests: ${mark(checks.testsPass)}`,
+    `typecheck: ${mark(checks.typecheckPass)}`,
+    `lint: ${mark(checks.lintPass)}`,
+  ];
+  for (const [script, output] of Object.entries(checks.failures ?? {})) {
+    lines.push(`${script} output:`, output);
+  }
+  return lines.join("\n");
 }

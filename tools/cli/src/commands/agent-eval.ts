@@ -470,52 +470,77 @@ async function verifyInWorktree(
     );
   }
 
-  const installed =
-    anyRequired && worktreePath !== undefined
-      ? await runStep(
-          task.id,
-          "install",
-          worktreePath,
-          ["install", "--frozen-lockfile"],
-          INSTALL_TIMEOUT_MS
-        )
-      : false;
+  const failures: Record<string, string> = {};
+  let installed = false;
+  if (anyRequired && worktreePath !== undefined) {
+    const install = await runStep(
+      task.id,
+      "install",
+      worktreePath,
+      ["install", "--frozen-lockfile"],
+      INSTALL_TIMEOUT_MS
+    );
+    installed = install.ok;
+    if (install.errors !== undefined) failures.install = install.errors;
+  }
 
   const check = async (script: FixtureScript): Promise<boolean> => {
     if (!required[script]) return true;
     if (!installed || worktreePath === undefined) return false;
-    return runStep(
+    const result = await runStep(
       task.id,
       script,
       worktreePath,
       ["turbo", "run", script, `--filter=./${fixtureRef}`, "--output-logs=errors-only"],
       SCRIPT_TIMEOUT_MS
     );
+    if (result.errors !== undefined) failures[script] = result.errors;
+    return result.ok;
   };
 
+  const testsPass = await check("test");
+  const typecheckPass = await check("typecheck");
+  const lintPass = await check("lint");
   return {
-    testsPass: await check("test"),
-    typecheckPass: await check("typecheck"),
-    lintPass: await check("lint"),
+    testsPass,
+    typecheckPass,
+    lintPass,
+    ...(Object.keys(failures).length > 0 ? { failures } : {}),
   };
 }
 
-/** Runs one `pnpm` step in the worktree; `false` (plus a stderr line) on any failure. */
+/**
+ * Runs one `pnpm` step in the worktree. `ok: false` (plus a stderr line) on any
+ * failure, with the output's error lines (e.g. compiler errors) as `errors`.
+ */
 async function runStep(
   taskId: string,
   step: string,
   worktreePath: string,
   args: readonly string[],
   timeout: number
-): Promise<boolean> {
+): Promise<{ readonly ok: boolean; readonly errors?: string }> {
   try {
     await assertWorktreeUntouched(worktreePath);
     await execFileAsync("pnpm", [...args], { cwd: worktreePath, env: buildStepEnv(), timeout });
-    return true;
+    return { ok: true };
   } catch (err) {
-    console.error(`${taskId}: ${step} failed in ${worktreePath} — ${outputTail(err)}`);
-    return false;
+    const tail = outputTail(err);
+    console.error(`${taskId}: ${step} failed in ${worktreePath} — ${tail}`);
+    return { ok: false, errors: errorLines(tail) };
   }
+}
+
+const MAX_ERROR_LINES = 10;
+
+/** The lines of a failed step's output that name an error; the whole tail when none do. */
+function errorLines(tail: string): string {
+  const lines = tail.split("\n").map((l) => l.trim());
+  const errors = lines.filter((l) => /\berror\b|\bFAIL\b|✗|×/i.test(l));
+  return (errors.length > 0 ? errors : lines)
+    .slice(0, MAX_ERROR_LINES)
+    .map((l) => l.slice(0, 300))
+    .join("\n");
 }
 
 function outputTail(err: unknown): string {
