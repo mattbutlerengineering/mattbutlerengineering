@@ -8,7 +8,7 @@ const rule = (css: string, selector: string) =>
 
 // --rialto-accent is 3.3:1 on a light card, under WCAG AA's 4.5:1 for small
 // text (#14211). Mixed 70/30 with the primary text colour it reaches 4.6:1 or
-// more on the light surfaces and stays above 8:1 in dark mode.
+// more on the light surfaces and stays above 7:1 in dark mode.
 const READABLE_GOLD =
   "color: color-mix(in srgb, var(--rialto-accent) 70%, var(--rialto-text-primary))";
 
