@@ -149,4 +149,18 @@ export default [
       "@typescript-eslint/no-unnecessary-type-assertion": "error",
     },
   },
+  // #14121: a setTimeout() blind sleep >=100ms in an integration test almost
+  // always means "wait for some real async condition of unknown duration" (a
+  // lock queue, a worker, a webhook) rather than "wait exactly this long" —
+  // poll for the condition instead, as venue-share-lock.integration.test.ts's
+  // untilBlocked() does. Scoped to *.integration.test.ts: unit tests
+  // legitimately use fake timers, and a short real polling tick (the same
+  // idiom this rule wants) uses a named constant, not a literal, so it is
+  // never flagged.
+  {
+    files: ["**/*.integration.test.ts"],
+    rules: {
+      "mbe-local/no-fixed-sleep-in-integration-test": "error",
+    },
+  },
 ];
