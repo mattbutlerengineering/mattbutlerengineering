@@ -130,6 +130,8 @@ import { ReservationEventEmitter } from "./services/events.js";
 import { setRlsTripwireLogger } from "./services/rls-context-mode.js";
 import { setDepositServiceLogger } from "./services/deposit.js";
 import { setEventAcceptLogger } from "./services/eventAccept.js";
+import { setBigTableJobs } from "./services/big-table-jobs.js";
+import { createBigTableEmailJobs } from "./services/big-table-email-job.js";
 import { setServiceLogger } from "./services/service-log.js";
 import {
   createPrismaShadowRollupPersister,
@@ -333,6 +335,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   // lazily-connected scheduler. Construction opens no Redis connection, so
   // buildApp() stays side-effect-free.
   const notifierRuntime = createNotifierRuntime();
+  setBigTableJobs(options.jobs ?? notifierRuntime.scheduler, fastify.log);
 
   // Wire waitlist notifier — injectable for testing, default env-backed for production
   const waitlistNotifier =
@@ -794,7 +797,10 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     // is deferred to onReady so buildApp() stays side-effect-free.
     const { createReservationJobHandlers, createReservationJobWorker } =
       await import("./services/job-worker.js");
+    const bigTableEmails = createBigTableEmailJobs(notificationPort);
     const jobHandlers = createReservationJobHandlers({
+      handleBigTableEmail: bigTableEmails.handle,
+      sendEventReminder: bigTableEmails.sendEventReminder,
       getReservation: (id) => services.reservationService.getById(id),
       getVenue: (id) => services.venueService.getById(id),
       dispatcher: notificationPort,

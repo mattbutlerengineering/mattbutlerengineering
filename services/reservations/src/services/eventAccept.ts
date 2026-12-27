@@ -16,6 +16,7 @@ import {
 } from "./slot-rules.js";
 import { tableAdvisoryLockSql } from "./book-slot.js";
 import { runWithVenueContext } from "./venue-context-store.js";
+import { announceEventAccepted, queueBigTableEmail } from "./big-table-jobs.js";
 
 /** An unpaid acceptance holds its tables this long before another guest may take them. */
 export const EVENT_HOLD_MINUTES = 15;
@@ -409,6 +410,13 @@ export async function finalizeEventAccept(
   venueId: string,
   eventId: string
 ): Promise<FinalizeOutcome> {
+  const outcome = await settleEvent(venueId, eventId);
+  // Also on a repeat: a webhook redelivered after a crash queues what the first run missed.
+  if (outcome === "accepted") await announceEventAccepted(venueId, eventId);
+  return outcome;
+}
+
+async function settleEvent(venueId: string, eventId: string): Promise<FinalizeOutcome> {
   return inVenueTransaction(prisma, venueId, async (tx): Promise<FinalizeOutcome> => {
     const proposal = await tx.eventProposal.findFirst({ where: { venueId, eventId } });
     if (!proposal) return "lost";
@@ -593,7 +601,8 @@ export async function declineProposal(
   const venueId = await resolveProposalVenueId(tokenHash);
   if (!venueId) return { kind: "missing" };
 
-  return inVenueTransaction(prisma, venueId, async (tx): Promise<DeclineOutcome> => {
+  let declinedProposalId: string | null = null;
+  const outcome = await inVenueTransaction(prisma, venueId, async (tx): Promise<DeclineOutcome> => {
     const found = await tx.eventProposal.findFirst({ where: { tokenHash, venueId } });
     if (!found) return { kind: "missing" };
     await tx.$queryRaw`SELECT id FROM event_proposals WHERE id = ${found.id} FOR UPDATE`;
@@ -621,8 +630,11 @@ export async function declineProposal(
       where: { id: proposal.requestId },
       data: { status: "DECLINED" },
     });
+    declinedProposalId = proposal.id;
     return { kind: "declined" };
   });
+  if (declinedProposalId) await queueBigTableEmail("declined", venueId, declinedProposalId);
+  return outcome;
 }
 
 async function eventOf(

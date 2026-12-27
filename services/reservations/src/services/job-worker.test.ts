@@ -200,6 +200,20 @@ describe("reservations JobWorker wiring — schedule → dequeue → deliver", (
     expect(input.originHost).toBe("eat-sheet.com");
   });
 
+  it("BOOKING_REMINDER: an event's anchor is reminded as the event, not as one table (#14201)", async () => {
+    const deps = makeDeps();
+    const sendEventReminder = vi.fn().mockResolvedValue(true);
+    const handlers = createReservationJobHandlers({ ...deps, sendEventReminder });
+
+    await handlers[JOB_TYPES.BOOKING_REMINDER]!(reminderPayload, {
+      updateData: vi.fn(),
+      isFinalAttempt: false,
+    });
+
+    expect(sendEventReminder).toHaveBeenCalledOnce();
+    expect(deps.dispatcher.sendBookingReminder).not.toHaveBeenCalled();
+  });
+
   it("BOOKING_REMINDER: originHost is null for a booking with no origin", async () => {
     const deps = makeDeps();
     const handlers = createReservationJobHandlers(deps);

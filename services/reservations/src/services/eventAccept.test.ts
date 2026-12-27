@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- loose in-memory fake rows
 
@@ -121,6 +121,7 @@ import {
   type AcceptDeps,
 } from "./eventAccept.js";
 import { StripeOperationError } from "./stripe.js";
+import { setBigTableJobs } from "./big-table-jobs.js";
 
 const TOKEN_A = "A".repeat(43);
 const TOKEN_B = "B".repeat(43);
@@ -711,5 +712,94 @@ describe("declineProposal (#12878)", () => {
 
     expect(await declineProposal(TOKEN_A, undefined, NOW)).toEqual({ kind: "expired" });
     expect(await declineProposal("short", undefined, NOW)).toEqual({ kind: "missing" });
+  });
+});
+
+describe("Big Table emails and reminders on an answer (#14200, #14201, #14202)", () => {
+  /** Mirrors the real queue: one job per id, a repeat is a no-op. */
+  const jobs = new Map<string, Row>();
+  const schedule = vi.fn(async (jobType: string, payload: Row, delayMs: number, jobId: string) => {
+    if (!jobs.has(jobId)) jobs.set(jobId, { jobType, payload, delayMs });
+    return jobId;
+  });
+  const logError = vi.fn();
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    jobs.clear();
+    schedule.mockClear();
+    logError.mockClear();
+    setBigTableJobs({ schedule } as never, { error: logError });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    setBigTableJobs(null, { error: logError });
+  });
+
+  const held = async (): Promise<string> => {
+    await acceptProposal(TOKEN_A, makeDeps().deps, NOW);
+    return state.proposals[0]!.eventId as string;
+  };
+
+  it("queues one confirmation, one venue notice and one set of anchor reminders across replays", async () => {
+    const eventId = await held();
+
+    await finalizeEventAccept("venue-1", eventId);
+    await finalizeEventAccept("venue-1", eventId);
+    const anchor = state.reservations[0]!.id;
+
+    expect([...jobs.keys()].sort()).toEqual([
+      "big-table_accepted_p1",
+      "big-table_confirmation_p1",
+      `booking-reminder_${anchor}`,
+      `day-of-reminder_${anchor}`,
+    ]);
+    expect(jobs.get(`booking-reminder_${anchor}`)!.payload).toEqual({
+      reservationId: anchor,
+      venueId: "venue-1",
+    });
+    expect(jobs.get("big-table_confirmation_p1")!.payload).toEqual({
+      emailKind: "confirmation",
+      venueId: "venue-1",
+      id: "p1",
+    });
+  });
+
+  it("queues for a free proposal, which settles without a webhook", async () => {
+    seed([proposal("p1", TOKEN_A, ["t1", "t2"], { depositCents: 0 })]);
+    await acceptProposal(TOKEN_A, makeDeps().deps, NOW);
+    expect(jobs.has("big-table_confirmation_p1")).toBe(true);
+  });
+
+  it("queues nothing when the hold was lost", async () => {
+    const eventId = await held();
+    await releaseEventHold("venue-1", eventId);
+
+    expect(await finalizeEventAccept("venue-1", eventId)).toBe("lost");
+    expect(schedule).not.toHaveBeenCalled();
+  });
+
+  it("never fails an accept because the queue is down", async () => {
+    const eventId = await held();
+    schedule.mockRejectedValueOnce(new Error("queue down"));
+
+    expect(await finalizeEventAccept("venue-1", eventId)).toBe("accepted");
+    expect(logError).toHaveBeenCalled();
+  });
+
+  it("tells the venue about a guest decline once", async () => {
+    await declineProposal(TOKEN_A, "too pricey", NOW);
+    await declineProposal(TOKEN_A, undefined, NOW);
+
+    expect(schedule).toHaveBeenCalledTimes(1);
+    expect(jobs.has("big-table_declined_p1")).toBe(true);
+  });
+
+  it("does not report a guest decline for a proposal staff already declined", async () => {
+    seed([proposal("p1", TOKEN_A, ["t1"], { status: "DECLINED" })]);
+    await declineProposal(TOKEN_A, undefined, NOW);
+    expect(schedule).not.toHaveBeenCalled();
   });
 });

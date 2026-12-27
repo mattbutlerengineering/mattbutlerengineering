@@ -9,6 +9,7 @@ import type { EventRequest } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { cancelPendingEvents } from "./eventAccept.js";
+import { queueBigTableEmail } from "./big-table-jobs.js";
 
 /** A repeat of the same submission inside this window is a double-click, not a second request. */
 const DEDUPE_WINDOW_MS = 60_000;
@@ -207,41 +208,49 @@ export const eventRequestService = {
 
   /** Declines an event request and any open proposals attached to it (releasing live holds). */
   async decline(venueId: string, id: string): Promise<DeclineRequestResult> {
-    return inVenueTransaction(prisma, venueId, async (tx): Promise<DeclineRequestResult> => {
-      const existing = await tx.eventRequest.findFirst({ where: { id, venueId } });
-      if (!existing) return { ok: false, reason: "not_found" };
-      // Lock proposals in id order BEFORE the request row to match declineProposal/finalizeEventAccept
-      // lock ordering and avoid opposite-order deadlocks.
-      await tx.$queryRaw`SELECT id FROM event_proposals WHERE request_id = ${id} AND venue_id = ${venueId} ORDER BY id FOR UPDATE`;
-      await tx.$queryRaw`SELECT id FROM event_requests WHERE id = ${id} FOR UPDATE`;
-      const current = await tx.eventRequest.findUniqueOrThrow({ where: { id } });
+    let declinedNow = false;
+    const result = await inVenueTransaction(
+      prisma,
+      venueId,
+      async (tx): Promise<DeclineRequestResult> => {
+        const existing = await tx.eventRequest.findFirst({ where: { id, venueId } });
+        if (!existing) return { ok: false, reason: "not_found" };
+        // Lock proposals in id order BEFORE the request row to match declineProposal/finalizeEventAccept
+        // lock ordering and avoid opposite-order deadlocks.
+        await tx.$queryRaw`SELECT id FROM event_proposals WHERE request_id = ${id} AND venue_id = ${venueId} ORDER BY id FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM event_requests WHERE id = ${id} FOR UPDATE`;
+        const current = await tx.eventRequest.findUniqueOrThrow({ where: { id } });
 
-      if (current.status === "ACCEPTED") return { ok: false, reason: "already_accepted" };
-      if (current.status === "DECLINED") return { ok: true, request: toWire(current) };
+        if (current.status === "ACCEPTED") return { ok: false, reason: "already_accepted" };
+        if (current.status === "DECLINED") return { ok: true, request: toWire(current) };
 
-      const openProposals = await tx.eventProposal.findMany({
-        where: { venueId, requestId: id, status: { in: ["DRAFT", "SENT"] } },
-        select: { id: true, eventId: true },
-      });
-      const eventIds = openProposals
-        .map((p) => p.eventId)
-        .filter((eid): eid is string => Boolean(eid));
-      if (eventIds.length > 0) {
-        await cancelPendingEvents(tx, venueId, { eventId: { in: eventIds } }, "event_declined");
-      }
-
-      if (openProposals.length > 0) {
-        await tx.eventProposal.updateMany({
+        const openProposals = await tx.eventProposal.findMany({
           where: { venueId, requestId: id, status: { in: ["DRAFT", "SENT"] } },
-          data: { status: "DECLINED", eventId: null },
+          select: { id: true, eventId: true },
         });
-      }
+        const eventIds = openProposals
+          .map((p) => p.eventId)
+          .filter((eid): eid is string => Boolean(eid));
+        if (eventIds.length > 0) {
+          await cancelPendingEvents(tx, venueId, { eventId: { in: eventIds } }, "event_declined");
+        }
 
-      const updated = await tx.eventRequest.update({
-        where: { id },
-        data: { status: "DECLINED" },
-      });
-      return { ok: true, request: toWire(updated) };
-    });
+        if (openProposals.length > 0) {
+          await tx.eventProposal.updateMany({
+            where: { venueId, requestId: id, status: { in: ["DRAFT", "SENT"] } },
+            data: { status: "DECLINED", eventId: null },
+          });
+        }
+
+        const updated = await tx.eventRequest.update({
+          where: { id },
+          data: { status: "DECLINED" },
+        });
+        declinedNow = true;
+        return { ok: true, request: toWire(updated) };
+      }
+    );
+    if (declinedNow) await queueBigTableEmail("request-declined", venueId, id);
+    return result;
   },
 };
