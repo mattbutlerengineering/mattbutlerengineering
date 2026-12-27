@@ -33,6 +33,8 @@ const VALID_CATEGORIES: ReadonlySet<string> = new Set(ACTIVITY_CATEGORIES);
 const CURSOR_ID_RE = /^(reservation|table|availability):.+$/;
 const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MAX_SEARCH_SCAN = 200;
+/** How many scans one search request makes before handing back a cursor to carry on from. */
+const MAX_SEARCH_PASSES = 10;
 
 export class InvalidActivityCursorError extends Error {
   constructor() {
@@ -669,44 +671,56 @@ export async function listActivity(params: ListActivityParams): Promise<Activity
   }
 
   const dateFilter = buildDateRangeFilter(fromDate, toDate);
-  const take = search ? Math.min((limit + 1) * 4, MAX_SEARCH_SCAN) : limit + 1;
-
-  const perVenue = await Promise.all(
-    auth.venues.map((venue) =>
-      fetchVenueEvents(venue, {
-        categories,
-        actorType: params.actorType,
-        dateFilter,
-        cursor,
-        take,
+  /** The next `take` events across every venue and category, newest first. */
+  const scan = async (after: ActivityCursor | undefined, take: number) => {
+    const perVenue = await Promise.all(
+      auth.venues.map((venue) =>
+        fetchVenueEvents(venue, {
+          categories,
+          actorType: params.actorType,
+          dateFilter,
+          cursor: after,
+          take,
+        })
+      )
+    );
+    const cursorMs = after?.occurredAt.getTime() ?? 0;
+    return perVenue
+      .flat()
+      .filter((item) => {
+        if (!after) return true;
+        const itemMs = Date.parse(item.occurredAt);
+        return itemMs < cursorMs || (itemMs === cursorMs && item.id < after.id);
       })
-    )
-  );
+      .sort((a, b) => {
+        const diff = Date.parse(b.occurredAt) - Date.parse(a.occurredAt);
+        if (diff !== 0) return diff;
+        return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
+      })
+      .slice(0, take);
+  };
 
-  let merged = perVenue.flat();
-
-  if (cursor) {
-    const cursorMs = cursor.occurredAt.getTime();
-    merged = merged.filter((item) => {
-      const itemMs = Date.parse(item.occurredAt);
-      return itemMs < cursorMs || (itemMs === cursorMs && item.id < cursor.id);
-    });
-  }
-
+  let found: ActivityItem[] = [];
+  let resumeAt: ActivityItem | undefined;
   if (search) {
-    merged = merged.filter((item) => matchesSearch(item, search));
+    // Matches can be older than one scan reaches, so keep scanning back until the page is full.
+    let after = cursor;
+    let take = Math.min((limit + 1) * 4, MAX_SEARCH_SCAN);
+    for (let pass = 0; pass < MAX_SEARCH_PASSES && found.length <= limit; pass++) {
+      const scanned = await scan(after, take);
+      found.push(...scanned.filter((item) => matchesSearch(item, search)));
+      resumeAt = scanned.length === take ? scanned[take - 1] : undefined;
+      if (!resumeAt) break;
+      after = { occurredAt: new Date(resumeAt.occurredAt), id: resumeAt.id };
+      take = MAX_SEARCH_SCAN;
+    }
+  } else {
+    found = await scan(cursor, limit + 1);
   }
 
-  merged.sort((a, b) => {
-    const diff = Date.parse(b.occurredAt) - Date.parse(a.occurredAt);
-    if (diff !== 0) return diff;
-    return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
-  });
-
-  const hasMore = merged.length > limit;
-  const items = merged.slice(0, limit);
-  const last = items[items.length - 1];
-  const nextCursor = hasMore && last ? encodeActivityCursor(last) : null;
+  const items = found.slice(0, limit);
+  const last = found.length > limit ? items[items.length - 1] : resumeAt;
+  const nextCursor = last ? encodeActivityCursor(last) : null;
 
   return {
     kind: "ok",
