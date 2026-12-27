@@ -217,6 +217,8 @@ export interface WorktreeInfo {
   readonly path: string;
   readonly branchName: string;
   readonly mode: WorktreeMode;
+  /** Commit the branch started from, recorded before the agent ran. */
+  readonly baseSha: string;
 }
 
 // ── PR creation ──────────────────────────────────────────────────────

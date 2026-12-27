@@ -106,7 +106,12 @@ describe("buildFinalResult", () => {
 
   it("builds a succeeded result for a clean session", () => {
     const state = baseState({
-      worktree: { path: "/repo/.worktree", branchName: "agent/fix-login", mode: "full" },
+      worktree: {
+        path: "/repo/.worktree",
+        branchName: "agent/fix-login",
+        mode: "full",
+        baseSha: "base-sha",
+      },
       resultMessage: successResultMessage(),
       turnMetrics: [
         {
@@ -166,7 +171,12 @@ describe("buildFinalResult", () => {
 
   it("keeps status succeeded for a partial-work draft-PR session (existing quirk: state.errors do not surface unless budget-enforced)", () => {
     const state = baseState({
-      worktree: { path: "/repo/.worktree", branchName: "agent/fix-login", mode: "full" },
+      worktree: {
+        path: "/repo/.worktree",
+        branchName: "agent/fix-login",
+        mode: "full",
+        baseSha: "base-sha",
+      },
       resultMessage: successResultMessage(),
       prUrl: "https://github.com/repo/pull/2",
       errors: ["Verification failed: typecheck errors"],
@@ -183,7 +193,12 @@ describe("buildFinalResult", () => {
 
   it("halts with a failed status when the budget was enforced", () => {
     const state = baseState({
-      worktree: { path: "/repo/.worktree", branchName: "agent/fix-login", mode: "full" },
+      worktree: {
+        path: "/repo/.worktree",
+        branchName: "agent/fix-login",
+        mode: "full",
+        baseSha: "base-sha",
+      },
       resultMessage: successResultMessage(),
       errors: ["Budget breached: accumulated $1.5000 exceeds limit $1.0"],
       budgetEnforced: true,
@@ -206,7 +221,12 @@ describe("buildFinalResult", () => {
 
   it("builds a failed result when the gateway rejects a failed agent result", () => {
     const state = baseState({
-      worktree: { path: "/repo/.worktree", branchName: "agent/fix-login", mode: "full" },
+      worktree: {
+        path: "/repo/.worktree",
+        branchName: "agent/fix-login",
+        mode: "full",
+        baseSha: "base-sha",
+      },
       resultMessage: errorResultMessage(),
       prUrl: "https://github.com/repo/pull/3",
       errors: ["Verification failed: typecheck errors"],
@@ -226,7 +246,12 @@ describe("buildFinalResult", () => {
 
   it("builds a failed result with no result message and never calls recordFailure/onEvent/updateActiveObservation", () => {
     const state = baseState({
-      worktree: { path: "/repo/.worktree", branchName: "agent/fix-login", mode: "full" },
+      worktree: {
+        path: "/repo/.worktree",
+        branchName: "agent/fix-login",
+        mode: "full",
+        baseSha: "base-sha",
+      },
       errors: ["git worktree add failed"],
     });
     const span = fakeSpan();
@@ -251,7 +276,12 @@ describe("buildFinalResult", () => {
 
   it("deduplicates the stuck message and marks the session failed", () => {
     const state = baseState({
-      worktree: { path: "/repo/.worktree", branchName: "agent/fix-login", mode: "full" },
+      worktree: {
+        path: "/repo/.worktree",
+        branchName: "agent/fix-login",
+        mode: "full",
+        baseSha: "base-sha",
+      },
       resultMessage: successResultMessage(),
       stuckReason: {
         type: "context_window_loop",
@@ -277,6 +307,7 @@ describe("buildFinalResult", () => {
       path: "/repo/.agent-worktrees/agent-fix-login",
       branchName: "agent/fix-login",
       mode: "full" as const,
+      baseSha: "base-sha",
     };
     const noPr = { ...BASE_CONFIG, createPr: false };
 

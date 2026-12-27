@@ -81,6 +81,7 @@ describe("runCliAdapterSession", () => {
       path: "/repo/.agent-worktrees/agent-fix-bug-abc123",
       branchName: "agent/fix-bug-abc123",
       mode: "full",
+      baseSha: "base-sha",
     });
     vi.mocked(getGitDiff).mockReset().mockResolvedValue("diff --git a/file.ts\n+change");
     vi.mocked(runPostCommitGateway).mockReset().mockResolvedValue({

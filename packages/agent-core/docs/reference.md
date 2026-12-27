@@ -10,6 +10,7 @@ taskDescription
   → buildSystemPrompt (task + source files + PR examples + CLAUDE.md + failure memory)
   → query() via Claude Agent SDK (streamed with stuck detection)
   → commitChanges
+  → assertNoProtectedChanges (fails the session; see Protected Files)
   → runVerification (lint + typecheck + tests via Turborepo --filter=...[HEAD~1])
   → evaluateSuccess (LLM judge — skipped for trivial diffs)
   → analyzeDiff (fast static analysis — no AI)
@@ -50,6 +51,21 @@ Entry point: `runSession(config, onEvent?)` in `session-runner.ts`.
 | `retry.ts`                | Generic retry with backoff; detects `ContextWindowExhaustedError`           |
 | `pr-creator.ts`           | Builds PR title/body, calls `gh pr create`                                  |
 | `dep-bump-merger.ts`      | Fast-path: direct-merges trivial dependency bumps that pass all gates       |
+| `protected-files.ts`      | Blocks sessions whose commits change a protected file (all adapters)        |
+
+## Protected Files
+
+Checked in the parent on the commits since the worktree's `baseSha`, after every session and again inside `pushBranch`. A violation fails the session, pushes nothing, and names each file and rule.
+
+| Rule                        | Blocks                                                               |
+| --------------------------- | -------------------------------------------------------------------- |
+| `existing-migration`        | Editing, renaming or deleting a migration that existed               |
+| `pulumi-prod-config`        | `Pulumi.prod.yaml`                                                   |
+| `env-file`                  | `.env`, `.env.*`, `*.env`; not `*.env.example`/`.sample`/`.template` |
+| `claude-config`             | Anything under `.claude/`                                            |
+| `lockfile-without-manifest` | `pnpm-lock.yaml` changed with no `package.json` change               |
+
+Not covered: a push or PR the agent makes itself from inside its session.
 
 ## SessionConfig
 

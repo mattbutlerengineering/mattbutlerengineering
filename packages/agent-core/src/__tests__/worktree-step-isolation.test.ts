@@ -121,11 +121,11 @@ describe.each(["full", "lightweight"] as const)("parent steps in a %s worktree",
   });
 
   it("runs no git hooks on commit or push", async () => {
-    const { path, branchName } = await start();
+    const { path, branchName, baseSha } = await start();
     write(join(path, "a.txt"), "a");
 
     await commitChanges(path, "change");
-    await pushBranch(path, branchName);
+    await pushBranch(path, branchName, baseSha);
 
     expect(seen()).toBe("");
   });
@@ -378,13 +378,14 @@ it("refuses a config value repeated to change which one wins", async () => {
 
 it("checks the worktree directly before a feedback fix session", async () => {
   stubIdentity();
-  const { path, branchName } = await createWorktree(repo, "main", "task");
+  const { path, branchName, baseSha } = await createWorktree(repo, "main", "task");
   write(join(path, ".husky", "pre-push"), "changed\n");
 
   const loop = runFeedbackLoop(
     {
       prNumber: 1,
       branchName,
+      baseSha,
       repoPath: path,
       model: "m",
       maxRetries: 1,

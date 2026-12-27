@@ -145,7 +145,8 @@ export async function runFeedbackLoop(
     await deps.worktreeManager.commitAndPush(
       config.repoPath,
       config.branchName,
-      `fix: address PR feedback (attempt ${attempt + 1})`
+      `fix: address PR feedback (attempt ${attempt + 1})`,
+      config.baseSha
     );
 
     emitEvent(onEvent, "session:message", {

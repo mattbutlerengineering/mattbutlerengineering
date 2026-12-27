@@ -153,6 +153,7 @@ describe("runSession", () => {
       path: "/repo/.agent-worktrees/agent-fix-bug-abc123",
       branchName: "agent/fix-bug-abc123",
       mode: "full",
+      baseSha: "base-sha",
     });
     vi.mocked(getGitDiff).mockResolvedValue("diff --git a/file.ts\n+change");
     vi.mocked(runPostCommitGateway).mockResolvedValue({
@@ -886,6 +887,7 @@ describe("Langfuse tracing", () => {
       path: "/worktree",
       branchName: "agent/fix-login",
       mode: "full",
+      baseSha: "base-sha",
     });
     vi.mocked(deps.worktreeManager.hasChanges).mockResolvedValue(false);
     vi.mocked(getGitDiff).mockResolvedValue("diff --git a/file.ts\n+change");

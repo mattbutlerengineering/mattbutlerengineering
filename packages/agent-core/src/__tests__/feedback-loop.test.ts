@@ -30,6 +30,7 @@ import type { PrFeedbackPort, GraphQLThreadNode, CheckResult } from "../pr-feedb
 const BASE_PARAMS: FeedbackLoopParams = {
   prNumber: 42,
   branchName: "agent/fix-bug-abc123",
+  baseSha: "base-sha",
   repoPath: "/repo",
   model: "claude-sonnet-4-6",
   maxRetries: 2,
@@ -144,7 +145,8 @@ describe("runFeedbackLoop", () => {
     expect(vi.mocked(deps.worktreeManager.commitAndPush)).toHaveBeenCalledWith(
       BASE_PARAMS.repoPath,
       BASE_PARAMS.branchName,
-      expect.stringContaining("address PR feedback")
+      expect.stringContaining("address PR feedback"),
+      "base-sha"
     );
   });
 
@@ -181,7 +183,8 @@ describe("runFeedbackLoop", () => {
     expect(vi.mocked(deps.worktreeManager.commitAndPush)).toHaveBeenCalledWith(
       BASE_PARAMS.repoPath,
       BASE_PARAMS.branchName,
-      expect.stringContaining("address PR feedback")
+      expect.stringContaining("address PR feedback"),
+      "base-sha"
     );
     // The port's getRepoOwner is no longer the loop's identity source.
     expect(vi.mocked(port.getRepoOwner)).not.toHaveBeenCalled();

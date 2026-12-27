@@ -42,6 +42,7 @@ function makeInput(overrides?: Partial<QueryPhaseInput>): QueryPhaseInput {
       path: "/repo/.agent-worktrees/agent-fix-bug-abc123",
       branchName: "agent/fix-bug-abc123",
       mode: "full",
+      baseSha: "base-sha",
     },
     systemPrompt: "system prompt",
     ...overrides,

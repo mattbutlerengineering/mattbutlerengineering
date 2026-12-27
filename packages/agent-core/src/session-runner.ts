@@ -1,6 +1,7 @@
 import { trace, SpanStatusCode } from "@opentelemetry/api";
 import type { SessionConfig, SessionResult, SessionEventCallback, WorktreeInfo } from "./types.js";
 import { shouldHaltForBudget } from "./budget-gate.js";
+import { ProtectedFilesError } from "./protected-files.js";
 import { scheduleWorktreeReap } from "./worktree-reaper.js";
 import { worktreeRefusal } from "./worktree-guard.js";
 import { withRetry } from "./retry.js";
@@ -106,15 +107,19 @@ export async function runSession(
             rootSpan.recordException(error as Error);
             rootSpan.setStatus({ code: SpanStatusCode.ERROR, message: errorMessage });
 
-            // Attempt to push partial work from failed sessions
-            const prUrl = await pushPartialWork(
-              effectiveConfig,
-              pipelineWorktree(run),
-              pipelineStuckReason(run),
-              deps,
-              errorMessage,
-              onEvent
-            );
+            // Attempt to push partial work from failed sessions, unless the
+            // failure is that the work must not be published.
+            const partial =
+              error instanceof ProtectedFilesError
+                ? { prUrl: null }
+                : await pushPartialWork(
+                    effectiveConfig,
+                    pipelineWorktree(run),
+                    pipelineStuckReason(run),
+                    deps,
+                    errorMessage,
+                    onEvent
+                  );
 
             rootSpan.setAttribute("session.status", "failed");
             const keptWorktree = pipelineWorktree(run);
@@ -126,9 +131,9 @@ export async function runSession(
               ...spend,
               status: "failed",
               branchName: pipelineWorktree(run)?.branchName ?? "",
-              prUrl,
+              prUrl: partial.prUrl,
               resultText: "",
-              errors: [errorMessage],
+              errors: partial.blocked ? [errorMessage, partial.blocked] : [errorMessage],
               stuckPattern: pipelineStuckReason(run)?.type,
               // Present iff the worktree is kept — see SessionResult.worktreePath.
               ...(!effectiveConfig.createPr && keptWorktree
@@ -480,12 +485,16 @@ async function abortOnFailure(
   if (result.status !== "failed") return null;
 
   const errorMsg = result.errors[0] ?? "Phase failed";
-  const prUrl =
-    worktree && config.createPr
-      ? await pushPartialWork(config, worktree, stuckReason, deps, errorMsg, onEvent)
-      : null;
+  const { prUrl, blocked } = await pushPartialWork(
+    config,
+    worktree,
+    stuckReason,
+    deps,
+    errorMsg,
+    onEvent
+  );
 
-  return { errors: result.errors, prUrl };
+  return { errors: blocked ? [...result.errors, blocked] : result.errors, prUrl };
 }
 
 // ── Config helpers ──────────────────────────────────────────────────
@@ -529,6 +538,12 @@ function reportRefusal(result: SessionResult, worktree: WorktreeInfo | undefined
 
 // ── Error recovery ──────────────────────────────────────────────────
 
+interface PartialPush {
+  readonly prUrl: string | null;
+  /** Set when the protected-file check refused the push: file and rule. */
+  readonly blocked?: string;
+}
+
 async function pushPartialWork(
   config: SessionConfig,
   worktree: WorktreeInfo | undefined,
@@ -536,20 +551,21 @@ async function pushPartialWork(
   deps: PhaseDeps,
   errorMessage: string,
   onEvent: SessionEventCallback | undefined
-): Promise<string | null> {
+): Promise<PartialPush> {
   const { worktreeManager, prCreator } = deps;
 
-  if (!worktree || !config.createPr) return null;
+  if (!worktree || !config.createPr) return { prUrl: null };
 
   try {
     const changed = await worktreeManager.hasChanges(worktree.path);
-    if (!changed) return null;
+    if (!changed) return { prUrl: null };
 
     const commitMsg = `wip: ${sanitizeForCommitMessage(config.taskDescription)}`;
     await worktreeManager.commitChanges(worktree.path, commitMsg);
-    await withRetry(() => worktreeManager.pushBranch(worktree.path, worktree.branchName), {
-      maxRetries: 2,
-    });
+    await withRetry(
+      () => worktreeManager.pushBranch(worktree.path, worktree.branchName, worktree.baseSha),
+      { maxRetries: 2 }
+    );
 
     const { value: pr } = await withRetry(
       () =>
@@ -571,9 +587,13 @@ async function pushPartialWork(
     emitEvent(onEvent, "session:result", {
       message: `Draft PR created from failed session: ${pr.url}`,
     });
-    return pr.url;
-  } catch {
+    return { prUrl: pr.url };
+  } catch (error) {
+    if (error instanceof ProtectedFilesError) {
+      emitEvent(onEvent, "session:error", { message: error.message });
+      return { prUrl: null, blocked: error.message };
+    }
     // Best-effort — don't mask the original error
-    return null;
+    return { prUrl: null };
   }
 }

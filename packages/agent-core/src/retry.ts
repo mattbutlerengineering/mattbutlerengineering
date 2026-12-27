@@ -5,6 +5,8 @@
  * with configurable backoff and jitter.
  */
 
+import { ProtectedFilesError } from "./protected-files.js";
+
 // ── Types ───────────────────────────────────────────────────────────
 
 export interface RetryConfig {
@@ -57,6 +59,8 @@ const TRANSIENT_PATTERNS: readonly RegExp[] = [
  * Matches network errors, rate limits, and temporary server errors.
  */
 export function isTransientError(error: unknown): boolean {
+  // Its message lists file paths, which can match a pattern ("429").
+  if (error instanceof ProtectedFilesError) return false;
   const message = error instanceof Error ? error.message : String(error);
   return TRANSIENT_PATTERNS.some((pattern) => pattern.test(message));
 }
