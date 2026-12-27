@@ -99,7 +99,8 @@ Production infrastructure secrets are injected by Pulumi at deploy time (see `in
 - **No dual-credential overlap exists.** A Postgres role has exactly one password, and resetting it
   invalidates the old one immediately. Do **not** reset the existing user's password (or run
   `ALTER USER ... PASSWORD`) first: every service would fail to connect until a deploy landed. Use a
-  second login role instead.
+  second login role (steps 1-7). Only if step 1 rules that out, use the
+  [fallback](#fallback-reset-the-existing-password-planned-outage-untested), which accepts that outage.
 
 **`pulumi-up` will NOT update the live `DATABASE_URL`.** `infrastructure/pulumi/index.ts:299` sets
 `ignoreChanges: ["spec.features", "spec.jobs", "spec.services"]` on the DO App, and its own comment says env
@@ -116,7 +117,7 @@ new one is in use.
    user, host, port and database name (do not paste the URL anywhere). Connect with `psql` and run:
 
    ```sql
-   SELECT current_user, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user;
+   SELECT current_user, rolsuper, rolcreaterole, rolbypassrls FROM pg_roles WHERE rolname = current_user;
    SELECT relowner::regrole FROM pg_class WHERE oid = 'public.venues'::regclass;
    SELECT roleid::regrole, member::regrole FROM pg_auth_members
     WHERE roleid = 'app_reservations'::regrole;
@@ -132,10 +133,18 @@ new one is in use.
           pg_has_role(current_user, 'app_reservations', 'MEMBER WITH ADMIN OPTION') AS admin_on_app;
    ```
 
-   **Both must be true, or STOP: create nothing and escalate.** No role holds ADMIN on itself, so a
+   **All of these must be true, or STOP and create nothing:** `rolsuper` or `rolcreaterole` (step 2
+   runs `CREATE ROLE`), `admin_on_owner` and `admin_on_app`. No role holds ADMIN on itself, so a
    non-superuser connected as the owner gets `false` for `admin_on_owner`; you then need a session as a
    superuser or as a role that was granted the owner `WITH ADMIN OPTION`. `admin_on_app` is true for the
    role whose migration created `app_reservations` (`20261009000000_create_app_reservations_role`).
+   With no such session, use the
+   [fallback](#fallback-reset-the-existing-password-planned-outage-untested).
+
+   Last known production result (2026-12-27, Supabase SQL editor, read-only, #14075):
+   `current_user=postgres`, `rolsuper=false`, `rolcreaterole=true`, `venues` owner `postgres`,
+   `admin_on_owner=false`, `admin_on_app=true`. A `postgres` session therefore stops here. Not
+   confirmed: that the user in `databaseUrl` is also `postgres`.
 
 2. **Create a second login role** named `mbe-svc-YYYYMM`, from the session that passed the check in
    step 1. Do not touch the existing user. Set the password with `\password` so it never appears in
@@ -147,7 +156,8 @@ new one is in use.
    GRANT app_reservations TO "mbe-svc-YYYYMM";
    ```
    If either `GRANT` fails with `42501`, the second-role path is blocked: **STOP and do nothing further**
-   (`DROP ROLE` the unused new role) and escalate.
+   (`DROP ROLE` the unused new role) and use the
+   [fallback](#fallback-reset-the-existing-password-planned-outage-untested).
    Prefer `ALTER ROLE "mbe-svc-YYYYMM" IN DATABASE "<db>" SET role = '<owner>';` so objects created by
    migrations stay owned by the original owner. Verify as the new role, without touching production data:
    ```sql
@@ -198,6 +208,44 @@ new one is in use.
 OLD `DATABASE_URL` in the live spec by the same route (`doctl apps spec get` -> `yq` -> `doctl apps update
 --spec`, or use the saved old spec), then `doctl apps create-deployment "$DO_APP_ID" --wait`.
 Revert the Pulumi config PR afterwards to keep config in sync.
+
+#### Fallback: reset the existing password (planned outage, UNTESTED)
+
+**UNTESTED: this has never been run against production or a copy of it.** Use it only when step 1 rules
+out a second login role. It is the Owner's choice of fallback (2026-12-27, #14075). It needs no new role
+or grants. Expect database errors from the reset until the new deployment is live. Schedule it, and do
+not merge or deploy anything else meanwhile.
+
+Prepare everything before the reset, to keep the outage short:
+
+1. Take the user, host, port and database name from the current `databaseUrl` (step 1). Reset **that**
+   user, which may not be the one the SQL editor runs as. Keep the current password at hand for
+   rollback, and check whether anything outside the app spec also logs in as this user.
+2. Open a `psql` session as that user and keep it open until the end: it is your way back if the new
+   password does not work.
+3. Generate the new password with only letters and digits, so the URL needs no percent-encoding. Build
+   the new URL by changing only the password.
+4. Prepare the new spec as in step 4 above (save the old spec, confirm all six `DATABASE_URL` entries,
+   replace the value on every one). Do not apply it yet.
+
+Then, without pausing between them:
+
+5. Reset the password: in the open `psql` session run `\password "<user>"`. For `postgres`, Supabase may
+   require the dashboard's database password reset instead (not verified).
+6. Apply the spec and deploy: `doctl apps update "$DO_APP_ID" --spec spec.yaml`, then
+   `doctl apps create-deployment "$DO_APP_ID" --wait`. If the deployment fails, the running services
+   still hold the old password, so fix and redeploy, or roll back.
+
+Then verify and clean up:
+
+7. Check the three health endpoints and a real venue's reservation read (step 6 above). The user name
+   does not change, so `pg_stat_activity` cannot tell old from new: check that the service connections
+   have a `backend_start` after the deployment.
+8. Sync Pulumi config (step 5 above) and delete the spec files.
+
+**Rollback:** restoring the old spec alone does not work, because the old password is gone. Set the
+password back to the old value (`\password` again, or the dashboard), then apply the saved old spec and
+run `doctl apps create-deployment "$DO_APP_ID" --wait`.
 
 ### R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY
 
