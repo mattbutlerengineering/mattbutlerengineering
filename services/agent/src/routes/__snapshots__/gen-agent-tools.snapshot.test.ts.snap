@@ -1786,7 +1786,7 @@ recovery: Draft and record a Recovery Desk reply to a guest complaint, with an o
     ],
   },
   {
-    "description": "Seat a booked party that has arrived: at its booked table, or at the table staff name. Marks the table occupied. It checks the table: don't read statuses first. For a walk-in with no booking, use offer_form with walkIn. Requires confirmation.",
+    "description": "Seat a booked party that has arrived: at its booked table, or at the table staff name. Marks the table occupied. For a walk-in with no booking, use offer_form with walkIn. Requires confirmation.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false,

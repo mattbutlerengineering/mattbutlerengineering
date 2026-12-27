@@ -486,6 +486,13 @@ describe("needsServiceQuestion (#14023)", () => {
     "Anything open for 2 tomorrow evening?",
     "Can we fit a party of 6 on Saturday afternoon?",
     "Book Lee Example for 4 on Friday night",
+    "Do we have room for four on Friday night?",
+    "Anything open for Two tomorrow evening?",
+    "Can we fit a party of twelve on Saturday afternoon?",
+    "Book Lee Example for one on Friday night",
+    "Book Trish for 4 on Friday night",
+    "Book Lee Parish for four on Friday night",
+    "Book Anne-Marie Stone for 4 on Friday night",
   ])("asks before checking when only a part of day is named: %s", (request) => {
     expect(needsServiceQuestion(request)).toBe(true);
   });
@@ -520,6 +527,10 @@ describe("needsServiceQuestion (#14023)", () => {
     "Book Lee half seven for 4 on Friday night",
     "Book Lee at noon for 4 on Friday night",
     "Book seven thirty for 4 on Friday night",
+    "Book Lee seven-thirty for 4 on Friday night",
+    "Book Lee eightish for 4 on Friday night",
+    "Book Lee eight-ish for 4 on Friday night",
+    "Book Lee Noonish for four on Friday night",
   ])("does not ask when a time sits where the name goes: %s", (request) => {
     expect(needsServiceQuestion(request)).toBe(false);
   });

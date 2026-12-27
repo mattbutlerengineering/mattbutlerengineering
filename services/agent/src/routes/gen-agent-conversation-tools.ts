@@ -38,6 +38,9 @@ const ASKS: readonly RegExp[] = [
 ];
 const BOOKING_VERB = /^(?:please )?(?:(?:can|could) (?:we|you) )?(?:fit|seat|book) /i;
 const BOOKING_PARTY = / for \d+(?: (?:people|guests))?$/i;
+/** A closing party size in words; the shapes above then read it as digits. */
+const SIZE_IN_WORDS =
+  / (for|of) (?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?=(?: (?:people|guests))?$)/i;
 const GUEST_NAME_WORD = /^[a-z][a-z'-]*$/i;
 /** A service or a time in the name slot means staff already said when (#14023). */
 const NOT_NAME_WORDS: ReadonlySet<string> = new Set(
@@ -47,6 +50,12 @@ const NOT_NAME_WORDS: ReadonlySet<string> = new Set(
   ).split(" ")
 );
 
+/** True for "seven-thirty" or "eightish", not for "Trish" or "Stone": whole parts only. */
+function isTimeWord(word: string): boolean {
+  const parts = word.toLowerCase().split("-");
+  return parts.some((part) => NOT_NAME_WORDS.has(part.replace(/ish$/, "")));
+}
+
 /** "Book Lee Example for 4": a verb, a guest name of up to three words, then the party size. */
 function isNewBooking(asked: string): boolean {
   const verb = BOOKING_VERB.exec(asked);
@@ -55,10 +64,7 @@ function isNewBooking(asked: string): boolean {
   const party = BOOKING_PARTY.exec(rest);
   if (!party) return false;
   const name = rest.slice(0, party.index).split(" ").filter(Boolean);
-  return (
-    name.length <= 3 &&
-    name.every((w) => GUEST_NAME_WORD.test(w) && !NOT_NAME_WORDS.has(w.toLowerCase()))
-  );
+  return name.length <= 3 && name.every((w) => GUEST_NAME_WORD.test(w) && !isTimeWord(w));
 }
 
 /**
@@ -78,7 +84,8 @@ export function needsServiceQuestion(request: string): boolean {
   const asked = text
     .slice(0, when.index)
     .replace(/ (?:this|next)$/i, "")
-    .replace(/ on$/i, "");
+    .replace(/ on$/i, "")
+    .replace(SIZE_IN_WORDS, " $1 1");
   return ASKS.some((shape) => shape.test(asked)) || isNewBooking(asked);
 }
 

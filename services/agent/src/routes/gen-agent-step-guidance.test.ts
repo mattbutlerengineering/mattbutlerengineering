@@ -18,9 +18,10 @@ describe("chat step guidance", () => {
     expect(prompt).toMatch(/may capture or refund the deposit/);
   });
 
-  it("says seat_reservation checks the table itself", () => {
+  // The table check runs only after staff Confirm, so reading statuses first is still useful.
+  it("does not tell the model to skip reading table statuses before seating", () => {
     const tools = createAgentTools(log, {} as never, venue);
-    expect(tools.seat_reservation?.description).toMatch(/don't read statuses first/i);
+    expect(tools.seat_reservation?.description).not.toMatch(/read statuses|checks the table/i);
   });
 
   it("points a question spanning several reads at run_venue_query", () => {
