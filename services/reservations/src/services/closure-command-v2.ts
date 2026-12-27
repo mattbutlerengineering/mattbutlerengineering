@@ -504,7 +504,7 @@ async function refuseBadAlongsideV2(
       kind: "invalid",
       issues: strandedIssues(
         stranded,
-        "The rows replaced beside the closure would leave this booking without service."
+        "This change would leave a booking without service. Keep its date, or move or cancel the booking, then save again."
       ),
     });
   }
@@ -632,10 +632,18 @@ async function commitV2(tx: DbV2, input: CommitInputV2): Promise<SavedV2> {
                     { fromKind, toKind },
                     givenBack?.outcomeIds
                   )
-                : await carryOutcomes(tx, venueId, replacedId, targetId, deciding, {
-                    fromKind,
-                    toKind,
-                  })
+                : await carryOutcomes(
+                    tx,
+                    venueId,
+                    replacedId,
+                    targetId,
+                    deciding,
+                    {
+                      fromKind,
+                      toKind,
+                    },
+                    givenBack?.outcomeIds
+                  )
               : null;
 
           const meta: ClosureMetaV2 = {

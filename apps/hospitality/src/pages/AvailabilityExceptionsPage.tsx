@@ -63,7 +63,6 @@ import {
   type ChoiceMap,
 } from "../components/availability/close-draft.js";
 import {
-  buildEditExceptionAlongside,
   buildReplaceExceptionAlongside,
   buildTrimExceptionAlongside,
   findConflictingException,
@@ -130,6 +129,17 @@ function serializeExceptionService(item: ExceptionServiceDraft): DateExceptionSe
   };
 }
 
+/** What the form does not show of the exception being edited. */
+function keptOf(original: DateException | undefined) {
+  return original?.holidayKey ? { holidayKey: original.holidayKey } : {};
+}
+
+function keptReleaseOf(original: DateException | undefined) {
+  return original && original.kind !== "closed" && original.bookingOpensAt
+    ? { bookingOpensAt: original.bookingOpensAt }
+    : {};
+}
+
 function toException(draft: ExceptionDraft): DateException {
   if (draft.kind === "closed") {
     return {
@@ -138,6 +148,7 @@ function toException(draft: ExceptionDraft): DateException {
       startsOn: draft.startsOn,
       endsOn: draft.endsOn || draft.startsOn,
       source: draft.original?.source ?? "manual",
+      ...keptOf(draft.original),
       ...(draft.guestMessage.trim() ? { guestMessage: draft.guestMessage.trim() } : {}),
       ...(draft.staffNote.trim() ? { staffNote: draft.staffNote.trim() } : {}),
     };
@@ -150,6 +161,8 @@ function toException(draft: ExceptionDraft): DateException {
       endsOn: draft.openEnded ? null : draft.endsOn || draft.startsOn,
       scheduleId: draft.scheduleId,
       source: draft.original?.source ?? "manual",
+      ...keptOf(draft.original),
+      ...keptReleaseOf(draft.original),
       ...(draft.guestMessage.trim() ? { guestMessage: draft.guestMessage.trim() } : {}),
       ...(draft.staffNote.trim() ? { staffNote: draft.staffNote.trim() } : {}),
     };
@@ -169,17 +182,19 @@ function toException(draft: ExceptionDraft): DateException {
       ? { pacingCap: pacingNum }
       : {}),
     source: draft.original?.source ?? "manual",
+    ...keptOf(draft.original),
+    ...keptReleaseOf(draft.original),
     ...(draft.guestMessage.trim() ? { guestMessage: draft.guestMessage.trim() } : {}),
     ...(draft.staffNote.trim() ? { staffNote: draft.staffNote.trim() } : {}),
   };
 }
 
-/** The rows a save changes beside its own: `chosen` for a conflict, plus the one an edit replaces. */
+/** The rows a save changes beside its own: the one an edit replaces, or `chosen` for a conflict. */
 const alongsideOf = (
   draft: ExceptionDraft,
   chosen: ClosureAlongsideV2 | undefined
 ): ClosureAlongsideV2 | undefined =>
-  draft.original ? buildEditExceptionAlongside(draft.original, chosen) : chosen;
+  draft.original ? buildReplaceExceptionAlongside(draft.original) : chosen;
 
 /**
  * ADR-041 Concept 2 (Date exceptions): DateException CRUD (`closed`,
@@ -543,7 +558,9 @@ export function AvailabilityExceptionsPage() {
   const summaryByRule = new Map((summaries.data ?? []).map((s) => [s.ruleId, s] as const));
   const candidate = draft ? toException(draft) : null;
   const trimAlongside =
-    conflictWith && candidate ? buildTrimExceptionAlongside(conflictWith, candidate) : null;
+    conflictWith && candidate && !draft?.original
+      ? buildTrimExceptionAlongside(conflictWith, candidate)
+      : null;
   const canConfirmStepTwo = impact ? decisionsReady(impact.groups, choices) : false;
 
   return (
@@ -787,16 +804,19 @@ export function AvailabilityExceptionsPage() {
                   )}
                   {conflictWith && (
                     <div className={styles.rowActions}>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        disabled={previewImpact.isPending || createClosure.isPending}
-                        onClick={() =>
-                          void handleReviewOrSave(buildReplaceExceptionAlongside(conflictWith))
-                        }
-                      >
-                        {t("availabilityV2.exceptions.replaceExisting")}
-                      </Button>
+                      {/* An edit already replaces one row; reopening a second is its own question. */}
+                      {!draft.original && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={previewImpact.isPending || createClosure.isPending}
+                          onClick={() =>
+                            void handleReviewOrSave(buildReplaceExceptionAlongside(conflictWith))
+                          }
+                        >
+                          {t("availabilityV2.exceptions.replaceExisting")}
+                        </Button>
+                      )}
                       {trimAlongside && (
                         <Button
                           variant="secondary"

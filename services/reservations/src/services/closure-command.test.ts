@@ -1210,7 +1210,12 @@ describe("createClosureV2", () => {
         );
         expect(outcome).toMatchObject({
           kind: "invalid",
-          issues: [expect.objectContaining({ code: "strands_booking" })],
+          issues: [
+            expect.objectContaining({
+              code: "strands_booking",
+              message: expect.stringContaining("move or cancel the booking"),
+            }),
+          ],
         });
       });
     });

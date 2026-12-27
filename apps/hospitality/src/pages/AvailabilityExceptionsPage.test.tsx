@@ -267,6 +267,65 @@ describe("AvailabilityExceptionsPage", () => {
     expect(body.target.exception.id).not.toBe("ex-jul4");
   });
 
+  it("does not offer to replace another exception while editing one (#14259)", async () => {
+    // Replacing it here would reopen its dates without asking about the guests it cancelled.
+    const second = {
+      ...BASE_V2.config.dateExceptions[0]!,
+      id: "ex-aug",
+      startsOn: "2027-08-01",
+      endsOn: "2027-08-03",
+      guestMessage: "August",
+    };
+    useConfigV2.mockReturnValue({
+      data: {
+        ...BASE_V2,
+        config: { ...BASE_V2.config, dateExceptions: [...BASE_V2.config.dateExceptions, second] },
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderPage();
+    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
+    fireEvent.change(screen.getByLabelText("Ends on"), { target: { value: "2027-08-02" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save exception" }));
+
+    expect(await screen.findByRole("button", { name: "Adjust dates" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Replace existing" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /trim/i })).toBeNull();
+  });
+
+  it("keeps the booking release time and holiday of an edited exception (#14259)", async () => {
+    const kept = { bookingOpensAt: "2027-06-01T14:00:00.000Z", holidayKey: "us:july-4" };
+    useConfigV2.mockReturnValue({
+      data: {
+        ...BASE_V2,
+        config: {
+          ...BASE_V2.config,
+          dateExceptions: [
+            {
+              id: "ex-summer",
+              kind: "use_schedule",
+              startsOn: "2027-07-10",
+              endsOn: "2027-07-12",
+              scheduleId: "ws-summer",
+              source: "manual",
+              ...kept,
+            },
+          ],
+        },
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save exception" }));
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
+    expect(createClosure.mock.calls[0]![0].body.target.exception).toMatchObject(kept);
+  });
+
   it("offers to tell cancelled guests on Reopen, on by default (#14260)", async () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Reopen" }));

@@ -342,7 +342,8 @@ export function AvailabilityBlocksPage() {
     }
     setConflictBlock(null);
     clearError();
-    if (!blocksAffectingReservations(candidate)) {
+    // An edit is always previewed: it can reopen dates whose guests may want to know.
+    if (!alongside && !blocksAffectingReservations(candidate)) {
       await commitBlock(candidate, alongside, []);
       return;
     }

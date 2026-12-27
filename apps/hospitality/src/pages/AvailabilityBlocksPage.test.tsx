@@ -303,6 +303,25 @@ describe("AvailabilityBlocksPage", () => {
     expect(createClosure.mock.calls[0]![0].body.tellGivenBackGuests).toBe(true);
   });
 
+  it("previews an edit that turns a block into a channel pause (#14263)", async () => {
+    const block = {
+      ...BASE_V2.config.availabilityBlocks[0]!,
+      targetKind: "channel",
+      channels: ["online"],
+    };
+    useConfigV2.mockReturnValue({
+      data: { ...BASE_V2, config: { ...BASE_V2.config, availabilityBlocks: [block] } },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save block" }));
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
+    expect(previewImpact).toHaveBeenCalledTimes(1);
+  });
+
   it("asks before reopening a block, and tells its cancelled guests by default (#14260)", async () => {
     useClosureSummariesMock.mockReturnValue({
       data: [
