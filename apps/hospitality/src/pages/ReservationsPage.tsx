@@ -403,7 +403,7 @@ export function ReservationsPage() {
                           {t(`reservations.status.${reservation.status}`)}
                         </Badge>
                       </td>
-                      <td className={styles.tdMuted}>{reservation.notes ?? "-"}</td>
+                      <td className={styles.tdMuted}>{reservation.notes || "-"}</td>
                       <td className={styles.td}>
                         <Button
                           variant="ghost"

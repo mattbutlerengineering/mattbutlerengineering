@@ -653,6 +653,19 @@ describe("ReservationsPage", () => {
       expect(screen.getByText("-")).toBeDefined();
     });
 
+    it("displays a dash once notes are cleared to empty", () => {
+      const cleared = { ...defaultReservations[0]!, notes: "" };
+      mockDisplayHook({
+        data: [cleared],
+        stats: { total: 1, confirmed: 1, pending: 0, cancelled: 0 },
+        filteredData: [cleared],
+      });
+
+      renderPage();
+
+      expect(screen.getByText("-")).toBeDefined();
+    });
+
     it("shows guest email when present", () => {
       const withEmail = { ...defaultReservations[0]!, guestEmail: "alice@example.com" };
       mockDisplayHook({

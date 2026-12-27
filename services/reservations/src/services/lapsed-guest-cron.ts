@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from "fastify";
 import type { Guest, LapsingGuest, VenueSettings } from "@mbe/types";
-import type { PrismaClient } from "../generated/prisma/index.js";
+import type { Prisma, PrismaClient } from "../generated/prisma/index.js";
 import type { NotificationDispatcher } from "../notifications/index.js";
 import type { LapsedGuestScanDeps } from "./lapsed-guest-scan.js";
 import { runLapsedGuestScan } from "./lapsed-guest-scan.js";
@@ -124,6 +124,38 @@ export function findGuestsForVenue(
 }
 
 /**
+ * Drops guests already booked to come back: "it's been a while" would be wrong for them. Matched
+ * on contact details as well as the guest link, which a public widget booking does not carry.
+ */
+async function withoutUpcomingBooking<
+  G extends { id: string; email: string | null; phone: string | null },
+>(tx: Prisma.TransactionClient, venueId: string, guests: G[], now: Date): Promise<G[]> {
+  const present = (values: (string | null)[]) => values.filter((v): v is string => Boolean(v));
+  const upcoming = await tx.reservation.findMany({
+    where: {
+      venueId,
+      status: { in: ["PENDING", "CONFIRMED"] },
+      startTime: { gt: now },
+      OR: [
+        { guestId: { in: guests.map((g) => g.id) } },
+        { guestEmail: { in: present(guests.map((g) => g.email)), mode: "insensitive" } },
+        { guestPhone: { in: present(guests.map((g) => g.phone)) } },
+      ],
+    },
+    select: { guestId: true, guestEmail: true, guestPhone: true },
+  });
+  const ids = new Set(present(upcoming.map((r) => r.guestId)));
+  const emails = new Set(present(upcoming.map((r) => r.guestEmail)).map((e) => e.toLowerCase()));
+  const phones = new Set(present(upcoming.map((r) => r.guestPhone)));
+  return guests.filter(
+    (g) =>
+      !ids.has(g.id) &&
+      !(g.email && emails.has(g.email.toLowerCase())) &&
+      !(g.phone && phones.has(g.phone))
+  );
+}
+
+/**
  * Automatically dispatches win-back notifications for a venue's lapsing guests
  * ONLY when `venue.settings.autoWinBackEnabled === true` (#12879).
  *
@@ -169,14 +201,7 @@ export async function dispatchAutoWinBacksForVenue(
       return null;
     }
     const guests = await tx.guest.findMany({
-      where: {
-        venueId,
-        id: { in: candidateIds },
-        // "It's been a while" is wrong for a guest who is already booked to come back.
-        reservations: {
-          none: { status: { in: ["PENDING", "CONFIRMED"] }, startTime: { gt: now() } },
-        },
-      },
+      where: { venueId, id: { in: candidateIds } },
       select: {
         id: true,
         venueId: true,
@@ -189,7 +214,7 @@ export async function dispatchAutoWinBacksForVenue(
         noShowCount: true,
       },
     });
-    return { venue, guests };
+    return { venue, guests: await withoutUpcomingBooking(tx, venueId, guests, now()) };
   });
 
   if (!loaded) return summary;
