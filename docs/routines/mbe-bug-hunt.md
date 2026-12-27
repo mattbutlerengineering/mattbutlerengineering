@@ -34,9 +34,9 @@ STEP 0 - WIP cap. List open PRs whose title ends with ` (mbe-bug-hunt)` (`gh api
 
 STEP 1 - Find one bug: behavior that is wrong today, that a venue operator, a guest or a developer would hit. Look in `apps/*`, `services/*` and `packages/*`. Refactors, style, missing tests and doc wording are not bugs. Skip anything an open PR or an open `in-progress` or `has-pr` issue already covers.
 
-STEP 2 - Root cause it per `fix-protocol.md` section 1 (what, where, why, with evidence you gathered this fire). Reproduce it. If you cannot reach the cause, stop. Zero PRs is a valid outcome; never invent a bug. Fires overlap, so claim the bug before you fix it: search open issues again, then file one labeled `in-progress` (or add that label to the existing issue). Put `Closes #<N>` in the commit body. Leave exploit detail out, and file no issue for a security bug.
+STEP 2 - Root cause it per `fix-protocol.md` section 1 (what, where, why, with evidence you gathered this fire). Reproduce it. If you cannot reach the cause, stop. Zero PRs is a valid outcome; never invent a bug. Fires overlap, so claim the bug before you fix it: search open issues again, then file one labeled `in-progress` (or add that label to the existing issue and remove `ready`). Put `Closes #<N>` in the commit body. Leave exploit detail out, and file no issue for a security bug.
 
-STEP 3 - Fix it per `fix-protocol.md` section 2, including section 4b. Write the failing test first and confirm it fails. Branch `fix/mbe-bug-hunt-<slug>`. End the PR title with ` (mbe-bug-hunt)`.
+STEP 3 - Fix it per `fix-protocol.md` section 2, including section 4b. Write the failing test first and confirm it fails. Branch `fix/mbe-bug-hunt-<slug>`. End the PR title with ` (mbe-bug-hunt)`. Fires overlap, so run STEP 0 again right before you open the PR. If another bug-hunt PR is open by then, open none, remove `in-progress` and label your issue `ready`. Two fires that open PRs within seconds of each other can still both succeed.
 
 STEP 4 - Review and hand off per `fix-protocol.md` section 3. Never call the merge endpoint and never enable auto-merge. The "Hold these for the Owner" list applies: label those PRs `needs-review`.
 

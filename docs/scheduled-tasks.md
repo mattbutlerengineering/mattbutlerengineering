@@ -669,7 +669,7 @@ new weekday schedule slot** (see Plan budget below).
 - **When:** every 15 minutes, as four hourly triggers. Model: sonnet.
 - **What it does:** finds one bug, root causes it and fixes it with TDD.
 - **Merges:** through `merge-queue.yml` (`reviewed-merge` job).
-- **Guardrails:** at most one open PR; security and guardrail changes wait for the Owner.
+- **Guardrails:** one open PR (two only if fires open them within seconds); security and guardrail changes wait for the Owner.
 
 ## `mbe-big-ideas`
 
