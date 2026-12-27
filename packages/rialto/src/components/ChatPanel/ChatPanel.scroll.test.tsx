@@ -20,7 +20,8 @@ function manualStream() {
 
 /** jsdom has no layout: give the log a height and record where it is scrolled to. */
 function fakeLayout(log: HTMLElement) {
-  const box = { scrollTop: 0, scrollHeight: 1000, clientHeight: 200 };
+  // `late`: a browser reports a scroll a frame after the move, so a test can hold the report back.
+  const box = { scrollTop: 0, scrollHeight: 1000, clientHeight: 200, late: false };
   Object.defineProperties(log, {
     scrollTop: { get: () => box.scrollTop },
     scrollHeight: { get: () => box.scrollHeight },
@@ -31,7 +32,7 @@ function fakeLayout(log: HTMLElement) {
         if (next === box.scrollTop) return;
         box.scrollTop = next;
         // A browser reports its own scrolls too, but only the ones that move.
-        log.dispatchEvent(new Event("scroll"));
+        if (!box.late) log.dispatchEvent(new Event("scroll"));
       },
     },
   });
@@ -173,6 +174,89 @@ describe("ChatPanel log scrolling follow-ups (#11468)", () => {
     box.scrollHeight = 1400;
     await text("Ines at 7. ");
     expect(box.scrollTop).toBe(790);
+  });
+
+  // Touch, keys and the scrollbar move the log before the browser says so (#14141).
+  it("stops following a scroll up whose event arrives after the next chunk", async () => {
+    const { box, text } = await startReply();
+    box.scrollTop = 500;
+    box.scrollHeight = 1400;
+    await text("Ines at 7. ");
+    expect(box.scrollTop).toBe(500);
+    fireEvent.scroll(screen.getByRole("group", { name: "Chat" }));
+    await text("Marco at 8. ");
+    expect(box.scrollTop).toBe(500);
+  });
+
+  // A resize, a rotation or a closing keyboard makes the log taller, and the browser moves it up
+  // by itself without the panel rendering.
+  it("keeps following when a taller log is reported after the next chunk", async () => {
+    const { box, text } = await startReply();
+    box.clientHeight = 300;
+    box.scrollTop = 700;
+    box.scrollHeight = 1400;
+    await text("Ines at 7. ");
+    fireEvent.scroll(screen.getByRole("group", { name: "Chat" }));
+    box.scrollHeight = 1600;
+    await text("Marco at 8. ");
+    expect(box.scrollTop).toBe(1300);
+  });
+
+  it("keeps following when a taller log is reported before the next chunk renders", async () => {
+    const { box, text } = await startReply();
+    box.clientHeight = 300;
+    box.scrollTop = 700;
+    box.scrollHeight = 1400;
+    fireEvent.scroll(screen.getByRole("group", { name: "Chat" }));
+    await text("Ines at 7. ");
+    expect(box.scrollTop).toBe(1100);
+  });
+
+  it("sees that move when the follow's own scroll has not been reported either", async () => {
+    const { box, text } = await startReply();
+    box.late = true;
+    box.scrollHeight = 1400;
+    await text("Ines at 7. ");
+    box.scrollTop = 1100;
+    box.scrollHeight = 1600;
+    await text("Marco at 8. ");
+    expect(box.scrollTop).toBe(1100);
+  });
+
+  it("does not pull a reader down when they type before their scroll is reported", async () => {
+    const { user, input, box } = await startReply();
+    box.scrollTop = 500;
+    await user.type(input, "a");
+    expect(box.scrollTop).toBe(500);
+  });
+
+  // The history view replaces the log, and the new one starts at the top.
+  it("follows in the log that comes back after the history view", async () => {
+    const user = userEvent.setup();
+    const { stream, text } = manualStream();
+    render(
+      <ChatPanel
+        standalone
+        onClose={() => {}}
+        api="/api/gen/agent"
+        stream={stream}
+        domainContext={{ schemas: [] }}
+        getAccessToken={() => "token"}
+        history={{ conversations: [], onOpen() {}, onNew() {}, onDelete() {} }}
+      />
+    );
+    const log = () => screen.getByRole("group", { name: "Chat" });
+    fakeLayout(log());
+    await sendText(user, screen.getByRole("textbox", { name: /chat input/i }), "Who is in?");
+    await text("Tonight: ");
+    await user.click(screen.getByRole("button", { name: "History" }));
+    // A browser has laid the new log out, taller than its box, by the time anything measures it.
+    const height = vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(1000);
+    await user.click(screen.getByRole("button", { name: /back to chat/i }));
+    height.mockRestore();
+    const { box } = fakeLayout(log());
+    await text("Ines at 7. ");
+    expect(box.scrollTop).toBe(800);
   });
 
   it("stays at the end when the composer grows and the log gets shorter", async () => {
