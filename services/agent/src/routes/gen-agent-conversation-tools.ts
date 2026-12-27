@@ -39,13 +39,13 @@ const ASKS: readonly RegExp[] = [
 const BOOKING_VERB = /^(?:please )?(?:(?:can|could) (?:we|you) )?(?:fit|seat|book) /i;
 const BOOKING_PARTY = / for \d+(?: (?:people|guests))?$/i;
 const GUEST_NAME_WORD = /^[a-z][a-z'-]*$/i;
-const SERVICE_WORDS: ReadonlySet<string> = new Set([
-  "breakfast",
-  "brunch",
-  "lunch",
-  "dinner",
-  "supper",
-]);
+/** A service or a time in the name slot means staff already said when (#14023). */
+const NOT_NAME_WORDS: ReadonlySet<string> = new Set(
+  (
+    "breakfast brunch lunch dinner supper at after around by from about half quarter past " +
+    "noon midday midnight one two three four five six seven eight nine ten eleven twelve"
+  ).split(" ")
+);
 
 /** "Book Lee Example for 4": a verb, a guest name of up to three words, then the party size. */
 function isNewBooking(asked: string): boolean {
@@ -57,7 +57,7 @@ function isNewBooking(asked: string): boolean {
   const name = rest.slice(0, party.index).split(" ").filter(Boolean);
   return (
     name.length <= 3 &&
-    name.every((w) => GUEST_NAME_WORD.test(w) && !SERVICE_WORDS.has(w.toLowerCase()))
+    name.every((w) => GUEST_NAME_WORD.test(w) && !NOT_NAME_WORDS.has(w.toLowerCase()))
   );
 }
 

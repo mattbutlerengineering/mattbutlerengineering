@@ -516,6 +516,15 @@ describe("needsServiceQuestion (#14023)", () => {
   });
 
   it.each([
+    "Can you book Lee at eight for 4 on Friday night",
+    "Book Lee half seven for 4 on Friday night",
+    "Book Lee at noon for 4 on Friday night",
+    "Book seven thirty for 4 on Friday night",
+  ])("does not ask when a time sits where the name goes: %s", (request) => {
+    expect(needsServiceQuestion(request)).toBe(false);
+  });
+
+  it.each([
     "Cancel the booking for 4 on Friday night",
     "Move the table for 4 on Friday night to Saturday",
     "Change our booking for 4 on Friday night",
