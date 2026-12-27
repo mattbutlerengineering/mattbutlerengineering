@@ -299,6 +299,11 @@ export const REPO_AUDIT_CHECKS = [
     args: ["scripts/check-ts-escape-hatches.mjs"],
   },
   {
+    name: "check-no-chaos-markers",
+    command: "node",
+    args: ["scripts/check-no-chaos-markers.mjs"],
+  },
+  {
     name: "check-prisma-index-coverage",
     command: "node",
     args: ["scripts/check-prisma-index-coverage.mjs"],

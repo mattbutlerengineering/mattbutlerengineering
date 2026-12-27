@@ -383,6 +383,7 @@ describe("REPO_AUDIT_CHECKS is the audit's source of truth", () => {
       "check-security-headers",
       "check-workflow-permissions",
       "check-ts-escape-hatches",
+      "check-no-chaos-markers",
       "check-prisma-index-coverage",
       "check-observability-coverage",
       "check-adr-index",
