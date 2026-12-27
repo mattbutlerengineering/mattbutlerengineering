@@ -21,7 +21,8 @@
  *   - Staleness: `verified` commit SHA validated and diffed against `HEAD`
  *     using blob-free git commands (`--no-renames`, pathspec-bounded, no
  *     `git show`); shallow clones warn gracefully only when the verified
- *     commit is absent or past the truncated shallow boundary.
+ *     commit is absent or past the truncated shallow boundary. A commit that
+ *     is not on `origin/main` fails: a squash-merge would drop it (#14231).
  *   - Drift: dangling paths/links/interpreter script args (respecting
  *     `.gitignore` and `<!-- drift-ignore: ... -->`), skill/agent table
  *     drift, slash commands (reusing `check-skill-references.mjs`'s single
@@ -758,6 +759,25 @@ function checkIndexProblems(targetPath, pages, block) {
   return problems;
 }
 
+/**
+ * True when `sha` is not in `origin/main`. It passes on the PR, then the
+ * squash-merge discards it and the same check fails on main (#14231). Unknown
+ * (no `origin/main`, or a shallow clone) reads as false.
+ */
+function isBranchOnlyCommit(base, sha, git) {
+  try {
+    git([...base, "rev-parse", "--verify", "--quiet", "origin/main^{commit}"]);
+  } catch {
+    return false;
+  }
+  try {
+    git([...base, "merge-base", "--is-ancestor", sha, "origin/main"]);
+    return false;
+  } catch {
+    return !isShallowRepo(base, git);
+  }
+}
+
 function checkStaleProblems(root, page, git, dirCache) {
   const label = `kb: ${page.path}`;
   const sha = page.fields.verified || "";
@@ -765,7 +785,9 @@ function checkStaleProblems(root, page, git, dirCache) {
   if (!sha || sources.length === 0) return { problems: [], warnings: [] };
   if (typeof sha !== "string" || !SHA_RE.test(sha)) {
     return {
-      problems: [`${label} verified '${sha}' is not a commit sha — use \`git rev-parse HEAD\``],
+      problems: [
+        `${label} verified '${sha}' is not a commit sha — use \`git merge-base origin/main HEAD\``,
+      ],
       warnings: [],
     };
   }
@@ -800,6 +822,14 @@ function checkStaleProblems(root, page, git, dirCache) {
     return {
       problems: [
         `${label} verified ${sha.slice(0, 7)} is not in HEAD's history — re-verify against a commit on it`,
+      ],
+      warnings: [],
+    };
+  }
+  if (isBranchOnlyCommit(base, sha, git)) {
+    return {
+      problems: [
+        `${label} verified ${sha.slice(0, 7)} is only on this branch and a squash-merge drops it — use \`git merge-base origin/main HEAD\``,
       ],
       warnings: [],
     };
