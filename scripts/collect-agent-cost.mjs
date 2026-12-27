@@ -47,8 +47,27 @@ function readJsonl(filePath) {
 
 const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
 
+/** Queue-telemetry rows claimed (or merged) in the last 7 days. */
+function queueRowsInWindow(rows, now) {
+  const since = now.getTime() - MS_PER_WEEK;
+  return (rows ?? []).filter((r) => Date.parse(r?.claimed_at ?? r?.merged_at ?? "") >= since);
+}
+
+/**
+ * Why there is nothing to report: an unreadable store, rows without usage, or an
+ * empty window (#14123). `queueRows` is null when the store could not be read.
+ */
+function unavailableReason(queueRows, now) {
+  if (queueRows === null) return "queue_telemetry_unreadable";
+  return queueRowsInWindow(queueRows, now).length > 0
+    ? "usage_not_recorded"
+    : "no_activity_in_window";
+}
+
 /**
  * Aggregate `/implement-queue` worker usage from queue-telemetry rows (#5885).
+ * A row is not proof of a queue run: the GitHub backfill writes one, without
+ * usage, for any merged agent PR (collect-queue-telemetry-from-github.mjs).
  *
  * Queue workers are Claude Code Agent-tool subagents: they never enter
  * agent-core, so `recordSpend` cannot see them and they never appear in the
@@ -65,10 +84,7 @@ const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
  * @returns {object|null} null when no in-window row carries usage.
  */
 export function summarizeQueueSpend(rows, now = new Date()) {
-  const since = now.getTime() - MS_PER_WEEK;
-  const inWindow = (rows ?? []).filter(
-    (r) => Date.parse(r?.claimed_at ?? r?.merged_at ?? "") >= since
-  );
+  const inWindow = queueRowsInWindow(rows, now);
   const withUsage = inWindow.filter(
     (r) => typeof r.subagent_tokens === "number" || typeof r.cost_usd === "number"
   );
@@ -108,7 +124,9 @@ export function collectAgentCost(spendPath, now = new Date(), queueRows = []) {
     return entryDate >= sevenDaysAgo;
   });
 
-  if (sevenDayEntries.length === 0 && queue === null) return { available: false };
+  if (sevenDayEntries.length === 0 && queue === null) {
+    return { available: false, reason: unavailableReason(queueRows, now) };
+  }
 
   const todayStr = now.toISOString().slice(0, 10);
   const todayEntries = entries.filter((e) => (e.date || e.timestamp || "").startsWith(todayStr));
@@ -121,8 +139,14 @@ export function collectAgentCost(spendPath, now = new Date(), queueRows = []) {
   const totalOutputTokens7d = sevenDayEntries.reduce((sum, e) => sum + (e.outputTokens ?? 0), 0);
   const totalTurns7d = sevenDayEntries.reduce((sum, e) => sum + (e.numTurns ?? 0), 0);
 
+  const usagelessRows = queue === null ? queueRowsInWindow(queueRows, now).length : 0;
+
   return {
     available: true,
+    // Local entries keep the sensor Available, so queue gaps are flagged here
+    // (`queue` carries its own count when any row has usage).
+    ...(queueRows === null ? { queue_telemetry_unreadable: true } : {}),
+    ...(usagelessRows > 0 ? { queue_rows_without_usage_7d: usagelessRows } : {}),
     // attribution_only signals that spend values cover only mbe-agent-run sessions.
     // For ground-truth total Claude spend, use the ccusage sensor.
     attribution_only: true,

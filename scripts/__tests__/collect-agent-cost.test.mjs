@@ -218,6 +218,37 @@ describe("collectAgentCost with queue telemetry", () => {
 
   it("omits the queue block when there are no queue rows", () => {
     const result = collectAgentCost(join(dir, "missing.jsonl"), new Date(), []);
-    expect(result).toEqual({ available: false });
+    expect(result).toEqual({ available: false, reason: "no_activity_in_window" });
+  });
+
+  it("reports queue rows without usage as broken instrumentation (#14123)", () => {
+    const now = new Date();
+    const rows = [{ issue_number: 1, claimed_at: now.toISOString() }];
+    const result = collectAgentCost(join(dir, "missing.jsonl"), now, rows);
+    expect(result).toEqual({ available: false, reason: "usage_not_recorded" });
+  });
+
+  const writeSpend = () => {
+    const spendPath = join(dir, "sessions.jsonl");
+    writeFileSync(spendPath, JSON.stringify({ timestamp: new Date().toISOString(), costUsd: 1 }));
+    return spendPath;
+  };
+
+  it("reports an unreadable queue store when local spend entries exist (#14123)", () => {
+    const result = collectAgentCost(writeSpend(), new Date(), null);
+    expect(result.available).toBe(true);
+    expect(result.queue_telemetry_unreadable).toBe(true);
+  });
+
+  it("counts usage-less queue rows when no row has usage but local spend does (#14123)", () => {
+    const now = new Date();
+    const rows = [{ issue_number: 1, claimed_at: now.toISOString() }];
+    const result = collectAgentCost(writeSpend(), now, rows);
+    expect(result.queue_rows_without_usage_7d).toBe(1);
+  });
+
+  it("reports unreadable queue telemetry rather than an empty window (#14123)", () => {
+    const result = collectAgentCost(join(dir, "missing.jsonl"), new Date(), null);
+    expect(result).toEqual({ available: false, reason: "queue_telemetry_unreadable" });
   });
 });

@@ -485,13 +485,14 @@ describe("AiHealthPage", () => {
       expect(screen.getByText(/no PR cost data matched this window/i)).toBeInTheDocument();
     });
 
-    it("agent cost row and Cost / Issue card agree when coverage is 0 (#12037)", async () => {
+    it("agent cost row and Cost / Issue card agree when coverage is 0 (#12037, #14123)", async () => {
       mockFetch.mockResolvedValue({
         ok: true,
         json: async () => ({
           ...MOCK_REPORT,
           sensors: {
             ...MOCK_REPORT.sensors,
+            agentCost: { available: true, spend_7d_usd: 0, queue: { cost_7d_usd: null } },
             queueEfficiency: {
               ...MOCK_REPORT.sensors.queueEfficiency,
               sub_metrics: {
@@ -508,10 +509,11 @@ describe("AiHealthPage", () => {
       const row = screen.getByText("Agent cost").closest(".sensorRow");
       expect(row).not.toBeNull();
       expect(row).toHaveTextContent(
-        "No PR cost rows matched this window (queue workers record tokens without dollar cost; local agent runs write spend separately)."
+        "No dollar cost recorded this window (queue workers record tokens without dollar cost; local agent runs write spend separately)."
       );
       expect(row).not.toHaveTextContent("#5627");
-      expect(row).not.toHaveTextContent("Available");
+      expect(row).toHaveTextContent("Available");
+      expect(row).not.toHaveTextContent("Unavailable");
     });
 
     it("surfaces a reason for Claude Code usage cost when unavailable without one (#13094)", async () => {
