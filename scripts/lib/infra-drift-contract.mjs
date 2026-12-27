@@ -134,6 +134,25 @@ function parseDeployServicesEnvs(workflowText) {
   return byService;
 }
 
+/**
+ * Env vars set in the DigitalOcean dashboard (not in Pulumi or deploy-services.yml)
+ * that runtime code still reads (#14179). Declared optional: the audit must not
+ * call them unexpected, and must not fail when a venue-less deploy lacks them.
+ * Do NOT add a key here unless code reads it; dead live vars stay "unexpected"
+ * until the Owner removes them from the app.
+ */
+const DASHBOARD_ENVS = new Map([
+  ["reservations-api", [{ key: "RESEND_API_KEY", type: "SECRET" }]],
+  [
+    "agent-api",
+    [
+      { key: "ANTHROPIC_API_KEY", type: "SECRET" },
+      { key: "GEMINI_API_KEY", type: "SECRET" },
+      { key: "GEN_PROVIDER", type: "GENERAL" },
+    ],
+  ],
+]);
+
 /** Parses DO App contract (app metadata, ingress rules, jobs, services) from pulumi/index.ts. */
 function parseDoAppContract(indexText, { domain, deployServicesEnvs }) {
   const appBlock =
@@ -212,7 +231,10 @@ function parseDoAppContract(indexText, { domain, deployServicesEnvs }) {
     for (const e of [...otelOptional, ...extra.optional]) {
       if (!requiredMap.has(e.key)) optionalMap.set(e.key, e.type);
     }
-    for (const e of deployServicesEnvs.get(svcName) ?? []) {
+    for (const e of [
+      ...(deployServicesEnvs.get(svcName) ?? []),
+      ...(DASHBOARD_ENVS.get(svcName) ?? []),
+    ]) {
       if (!requiredMap.has(e.key) && !optionalMap.has(e.key)) {
         optionalMap.set(e.key, e.type);
       }

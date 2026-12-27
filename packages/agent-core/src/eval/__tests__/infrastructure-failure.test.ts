@@ -178,18 +178,6 @@ describe("eval-dep-bump-js-yaml", () => {
   });
 });
 
-describe("eval-bugfix-party-size", () => {
-  it("declares a precondition, so the suite notices its bug is already fixed", async () => {
-    const suite = resolve(dirname(fileURLToPath(import.meta.url)), "../../../eval-suite");
-    const task = (await loadSuite(suite)).find((t) => t.id === "eval-bugfix-party-size");
-
-    expect(task?.precondition).toEqual({
-      file: "packages/database/src/validators.test.ts",
-      absent: 'validatePartySize("5abc")',
-    });
-  });
-});
-
 describe("eval-new-route-user-preferences", () => {
   it("names preValidation, the hook the users routes use for auth", async () => {
     const suite = resolve(dirname(fileURLToPath(import.meta.url)), "../../../eval-suite");

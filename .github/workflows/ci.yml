@@ -182,6 +182,15 @@ jobs:
             ':!packages/**/*.md'
             ':!services/**/*.test.*'
             ':!packages/**/*.test.*'
+            # Packages outside every service's @mbe/* closure: `turbo prune`
+            # never copies them into an image. Pinned against the services'
+            # manifests by ci-push-container-scope.test.mjs.
+            ':!packages/gh-client/'
+            ':!packages/hospitality-sidenav/'
+            ':!packages/rialto/'
+            ':!packages/rialto-plugin/'
+            ':!packages/site-nav/'
+            ':!packages/ui-quality-capture/'
             .hadolint.yaml
             .github/workflows/ci.yml
             scripts/ci/build-service-images.sh
