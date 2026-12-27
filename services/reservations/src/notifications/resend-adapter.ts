@@ -159,15 +159,12 @@ export class ResendNotificationAdapter implements NotificationPort {
 
   async sendClosureNotice(input: ClosureEmailInput): Promise<void> {
     const brand = this.brandFor(input.originHost ?? null);
-    await this.send(
-      {
-        from: brand.fromAddress,
-        to: input.to,
-        subject: input.subject,
-        html: input.html,
-      },
-      input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : undefined
-    );
+    await this.send({
+      from: brand.fromAddress,
+      to: input.to,
+      subject: input.subject,
+      html: input.html,
+    });
   }
 
   async sendWaitlistTableReady(input: WaitlistTableReadyEmailInput): Promise<void> {

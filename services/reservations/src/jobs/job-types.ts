@@ -16,7 +16,6 @@ export const JOB_TYPES = {
   SLOT_ALERT_EXPIRY: "slot-alert-expiry",
   CLOSURE_REFUND: "closure-refund",
   TIME_UPGRADE_NOTICE: "time-upgrade-notice",
-  BIG_TABLE_EMAIL: "big-table-email",
 } as const;
 
 export type JobType = (typeof JOB_TYPES)[keyof typeof JOB_TYPES];
@@ -45,15 +44,6 @@ export function jobOptionsFor(
 // UnknownJobTypeError for a known JobType with no registered handler, so a
 // mis-enqueued job still fails loudly (retried, then failed) instead of
 // silently vanishing.
-
-export type BigTableEmailKind = "confirmation" | "accepted" | "declined" | "request-declined";
-
-/** One Big Table email (#13980). `id` is the proposal, or the request for `request-declined`. */
-export interface BigTableEmailPayload {
-  emailKind: BigTableEmailKind;
-  venueId: string;
-  id: string;
-}
 
 export interface ReminderPayload {
   reservationId: string;
@@ -154,7 +144,6 @@ export interface TimeUpgradeNoticePayload {
 export type JobPayloadMap = {
   [JOB_TYPES.CLOSURE_NOTICE]: ClosureNoticePayload;
   [JOB_TYPES.BOOKING_REMINDER]: ReminderPayload;
-  [JOB_TYPES.BIG_TABLE_EMAIL]: BigTableEmailPayload;
   [JOB_TYPES.DAY_OF_REMINDER]: ReminderPayload;
   [JOB_TYPES.POST_VISIT_FEEDBACK]: PostVisitFeedbackPayload;
   [JOB_TYPES.POST_VISIT_FOLLOWUP]: PostVisitFollowupPayload;

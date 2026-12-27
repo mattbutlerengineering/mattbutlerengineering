@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- loose in-memory fake rows
 
@@ -49,7 +49,6 @@ const tx = vi.hoisted(() => ({
   reservation: {} as Row,
   reservationHold: { findFirst: vi.fn().mockResolvedValue(null) },
   reservationEvent: { create: vi.fn() },
-  scheduledJob: { createMany: vi.fn() },
   table: {} as Row,
 }));
 
@@ -122,7 +121,6 @@ import {
   type AcceptDeps,
 } from "./eventAccept.js";
 import { StripeOperationError } from "./stripe.js";
-import { setBigTableJobs } from "./big-table-jobs.js";
 
 const TOKEN_A = "A".repeat(43);
 const TOKEN_B = "B".repeat(43);
@@ -713,137 +711,5 @@ describe("declineProposal (#12878)", () => {
 
     expect(await declineProposal(TOKEN_A, undefined, NOW)).toEqual({ kind: "expired" });
     expect(await declineProposal("short", undefined, NOW)).toEqual({ kind: "missing" });
-  });
-});
-
-describe("Big Table emails and reminders on an answer (#14200, #14201, #14202)", () => {
-  /** Mirrors the real queue: one job per id, a repeat is a no-op. */
-  const jobs = new Map<string, Row>();
-  const schedule = vi.fn(async (jobType: string, payload: Row, delayMs: number, jobId: string) => {
-    if (!jobs.has(jobId)) jobs.set(jobId, { jobType, payload, delayMs });
-    return jobId;
-  });
-  const logError = vi.fn();
-
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(NOW);
-    jobs.clear();
-    schedule.mockClear();
-    logError.mockClear();
-    setBigTableJobs({ schedule } as never, { error: logError });
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-    setBigTableJobs(null, { error: logError });
-  });
-
-  const held = async (): Promise<string> => {
-    await acceptProposal(TOKEN_A, makeDeps().deps, NOW);
-    return state.proposals[0]!.eventId as string;
-  };
-
-  const expectedIds = () =>
-    [
-      "big-table_accepted_p1",
-      "big-table_confirmation_p1",
-      ...state.reservations.flatMap((r) => [`booking-reminder_${r.id}`, `day-of-reminder_${r.id}`]),
-    ].sort();
-
-  it("queues one confirmation, one venue notice and reminders for every table across replays", async () => {
-    const eventId = await held();
-
-    await finalizeEventAccept("venue-1", eventId);
-    await finalizeEventAccept("venue-1", eventId);
-    const first = state.reservations[0]!.id;
-
-    expect(state.reservations).toHaveLength(2);
-    expect([...jobs.keys()].sort()).toEqual(expectedIds());
-    expect(jobs.get(`booking-reminder_${first}`)!.payload).toEqual({
-      reservationId: first,
-      venueId: "venue-1",
-    });
-    expect(jobs.get("big-table_confirmation_p1")!.payload).toEqual({
-      emailKind: "confirmation",
-      venueId: "venue-1",
-      id: "p1",
-    });
-  });
-
-  it("still queues the rest when the first schedule fails", async () => {
-    const eventId = await held();
-    schedule.mockRejectedValueOnce(new Error("queue down"));
-
-    expect(await finalizeEventAccept("venue-1", eventId)).toBe("accepted");
-    expect(jobs.size).toBe(expectedIds().length - 1);
-    expect(logError).toHaveBeenCalledOnce();
-  });
-
-  describe("on the Postgres queue, jobs commit with the answer", () => {
-    const rows = () => tx.scheduledJob.createMany.mock.calls.flatMap((c) => c[0].data);
-
-    beforeEach(() => {
-      tx.scheduledJob.createMany.mockReset().mockResolvedValue({ count: 1 });
-      setBigTableJobs({ schedule } as never, { error: logError }, { outbox: true });
-    });
-
-    it("writes every job inside the accept transaction and schedules nothing afterwards", async () => {
-      const eventId = await held();
-      await finalizeEventAccept("venue-1", eventId);
-
-      expect(
-        rows()
-          .map((r) => r.jobKey)
-          .sort()
-      ).toEqual(expectedIds());
-      expect(rows()[0]).toMatchObject({ venueId: "venue-1", status: "PENDING", attempts: 0 });
-      expect(tx.scheduledJob.createMany.mock.calls[0]![0].skipDuplicates).toBe(true);
-      expect(schedule).not.toHaveBeenCalled();
-    });
-
-    it("fails the accept when the jobs cannot be written, so the webhook is redelivered", async () => {
-      const eventId = await held();
-      tx.scheduledJob.createMany.mockRejectedValueOnce(new Error("insert failed"));
-
-      await expect(finalizeEventAccept("venue-1", eventId)).rejects.toThrow("insert failed");
-    });
-
-    it("writes a guest decline's notice inside its transaction, and fails with it", async () => {
-      await declineProposal(TOKEN_A, undefined, NOW);
-      expect(rows().map((r) => r.jobKey)).toEqual(["big-table_declined_p1"]);
-
-      seed([proposal("p2", TOKEN_B, ["t1"])]);
-      tx.scheduledJob.createMany.mockRejectedValueOnce(new Error("insert failed"));
-      await expect(declineProposal(TOKEN_B, undefined, NOW)).rejects.toThrow("insert failed");
-    });
-  });
-
-  it("queues for a free proposal, which settles without a webhook", async () => {
-    seed([proposal("p1", TOKEN_A, ["t1", "t2"], { depositCents: 0 })]);
-    await acceptProposal(TOKEN_A, makeDeps().deps, NOW);
-    expect(jobs.has("big-table_confirmation_p1")).toBe(true);
-  });
-
-  it("queues nothing when the hold was lost", async () => {
-    const eventId = await held();
-    await releaseEventHold("venue-1", eventId);
-
-    expect(await finalizeEventAccept("venue-1", eventId)).toBe("lost");
-    expect(schedule).not.toHaveBeenCalled();
-  });
-
-  it("tells the venue about a guest decline once", async () => {
-    await declineProposal(TOKEN_A, "too pricey", NOW);
-    await declineProposal(TOKEN_A, undefined, NOW);
-
-    expect(schedule).toHaveBeenCalledTimes(1);
-    expect(jobs.has("big-table_declined_p1")).toBe(true);
-  });
-
-  it("does not report a guest decline for a proposal staff already declined", async () => {
-    seed([proposal("p1", TOKEN_A, ["t1"], { status: "DECLINED" })]);
-    await declineProposal(TOKEN_A, undefined, NOW);
-    expect(schedule).not.toHaveBeenCalled();
   });
 });

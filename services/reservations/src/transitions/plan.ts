@@ -131,9 +131,6 @@ function reservationEvent(
   return { type, venueId: reservation.venueId ?? "", data: reservation };
 }
 
-/** All a reminder needs to know about a reservation. */
-type ReminderSubject = Pick<Reservation, "id" | "venueId" | "startTime">;
-
 function cancelReminders(reservationId: string): JobOp[] {
   return REMINDERS.map(({ jobType }) => ({
     op: "cancel" as const,
@@ -151,7 +148,7 @@ function cancelReminders(reservationId: string): JobOp[] {
  * cancels — never creates — one whose moment has already passed.
  */
 export function buildReminderOps(
-  reservation: ReminderSubject,
+  reservation: Reservation,
   now: Date,
   mode: "schedule" | "replace-if-present"
 ): JobOp[] {
@@ -159,7 +156,7 @@ export function buildReminderOps(
 }
 
 function reminderOps(
-  reservation: ReminderSubject,
+  reservation: Reservation,
   now: Date,
   mode: "schedule" | "replace-if-present"
 ): JobOp[] {
