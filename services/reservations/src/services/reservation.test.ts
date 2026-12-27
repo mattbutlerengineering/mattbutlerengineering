@@ -58,6 +58,7 @@ import { availabilityService } from "./availability.js";
 import { checkTableConflict, checkPacingForSlot } from "./slot-rules.js";
 import { assertBookable, judgeBooking, type GateRejection } from "./assert-bookable.js";
 import { ReservationTransitionError } from "./reservation-state-machine.js";
+import { tableCombinationService } from "./table-combination.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
 import { ROOMY_TABLE_ROW } from "./table-fit-row.test-support.js";
 
@@ -1550,6 +1551,26 @@ describe("reservationService", () => {
       expect(result.success).toBe(true);
       expect(availabilityService.fetchConflictData).not.toHaveBeenCalled();
       expect(assertBookable).not.toHaveBeenCalled();
+    });
+
+    it("keeps a joined booking joined when its party shrinks or only its notes change", async () => {
+      const joined = makePrismaReservation({ partySize: 8, combinationId: "combo-1" });
+      vi.mocked(prisma.reservation.findUnique).mockResolvedValue(joined as never);
+      vi.mocked(prisma.reservation.update).mockResolvedValue(joined as never);
+      // The join no longer takes this party, or was retired since.
+      const resolve = vi
+        .spyOn(tableCombinationService, "resolveActiveCombination")
+        .mockResolvedValue(null);
+
+      const smaller = await reservationService.updateWithConflictCheck("res-1", { partySize: 4 });
+      const notes = await reservationService.updateWithConflictCheck("res-1", { notes: "Quiet" });
+      const larger = await reservationService.updateWithConflictCheck("res-1", { partySize: 9 });
+
+      expect([smaller.success, notes.success]).toEqual([true, true]);
+      expect(larger).toMatchObject({ success: false, refusal: { kind: "party_does_not_fit" } });
+      resolve.mockRestore();
+      vi.mocked(prisma.reservation.findUnique).mockReset();
+      vi.mocked(prisma.reservation.update).mockReset();
     });
 
     it("judges a move on the phone channel, excluding itself, and returns the gate's rejection", async () => {

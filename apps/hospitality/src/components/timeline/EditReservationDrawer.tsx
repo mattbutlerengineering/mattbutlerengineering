@@ -81,6 +81,7 @@ export function EditReservationDrawer({
   const { t } = useTranslation();
   const originalDate = reservation.date.split("T")[0]!;
   const originalStart = wallTimeInputValue(reservation.startTime, timeZone);
+  const originalEnd = wallTimeInputValue(reservation.endTime, timeZone);
   const [tableId, setTableId] = useState(reservation.tableId);
   const [occasion, setOccasion] = useState<Occasion>(reservation.occasion ?? "none");
   const [seatingPreference, setSeatingPreference] = useState<SeatingPreference>(
@@ -104,7 +105,7 @@ export function EditReservationDrawer({
     defaultValues: {
       date: originalDate,
       startTime: originalStart,
-      endTime: wallTimeInputValue(reservation.endTime, timeZone),
+      endTime: originalEnd,
       partySize: String(reservation.partySize),
       notes: reservation.notes ?? "",
     },
@@ -239,17 +240,27 @@ export function EditReservationDrawer({
     const endDate = serviceDayCalendarDate(config, timeZone, serviceDate, data.endTime, {
       inclusiveClose: true,
     });
+    // Only what changed is sent. The server reads a date, time or table as a move, which runs the
+    // booking checks again, ends the guest's earlier-time request and, for a table, undoes a join.
+    const notes = data.notes.trim();
     const payload: UpdateReservationRequest = {
-      date: serviceDate,
-      startTime: venueWallTimeToInstant(startDate, selectedStartTime, timeZone).toISOString(),
-      endTime: venueWallTimeToInstant(endDate, data.endTime, timeZone).toISOString(),
-      partySize: parsedPartySize,
-      // Naming a table moves the booking to that one table, which would undo a joined booking.
+      ...(serviceDate !== originalDate ? { date: serviceDate } : {}),
+      ...(serviceDate !== originalDate || selectedStartTime !== originalStart
+        ? {
+            startTime: venueWallTimeToInstant(startDate, selectedStartTime, timeZone).toISOString(),
+          }
+        : {}),
+      ...(serviceDate !== originalDate || data.endTime !== originalEnd
+        ? { endTime: venueWallTimeToInstant(endDate, data.endTime, timeZone).toISOString() }
+        : {}),
+      ...(parsedPartySize !== reservation.partySize ? { partySize: parsedPartySize } : {}),
       ...(selectedTableId !== reservation.tableId ? { tableId: selectedTableId } : {}),
-      // Empty text clears a saved note; leaving the field out would keep it.
-      notes: data.notes.trim() || (reservation.notes ? "" : undefined),
-      occasion,
-      seatingPreference,
+      // Empty text clears a saved note.
+      ...(notes !== (reservation.notes ?? "") ? { notes } : {}),
+      ...(occasion !== (reservation.occasion ?? "none") ? { occasion } : {}),
+      ...(seatingPreference !== (reservation.seatingPreference ?? "no_preference")
+        ? { seatingPreference }
+        : {}),
     };
 
     submittingRef.current = true;

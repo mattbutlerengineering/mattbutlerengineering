@@ -246,6 +246,19 @@ describe("EditReservationDrawer", () => {
     expect(data).not.toHaveProperty("tableId");
   });
 
+  it("sends only what changed, so a notes edit is not read as a move", async () => {
+    render(<EditReservationDrawer {...defaultProps} />);
+    fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "Booth preferred" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() => expect(defaultProps.onSave).toHaveBeenCalledOnce());
+    const [, data] = defaultProps.onSave.mock.calls[0]!;
+    const sent = Object.entries(data)
+      .filter(([, value]) => value !== undefined)
+      .map(([key]) => key);
+    expect(sent).toEqual(["notes"]);
+  });
+
   it("ignores duplicate submissions while saving changes is in flight and allows retry after failure", async () => {
     let rejectFirst!: (reason?: unknown) => void;
     const firstAttempt = new Promise<void>((_, reject) => {

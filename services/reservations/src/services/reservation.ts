@@ -732,9 +732,13 @@ export const reservationService = {
           ? null
           : (existing.combinationId ?? null);
 
+    // A joined booking that stays put with the same party or a smaller one keeps the tables it
+    // already holds, even if the combination's own limits or status changed since.
+    const keepsJoin = !isSlotMove(data) && nextPartySize <= existing.partySize;
+
     let resolvedComboTableId: string | undefined;
     let resolvedComboTableIds: string[] | undefined;
-    if (nextCombinationId) {
+    if (nextCombinationId && !keepsJoin) {
       const comboVenueId = existing.venueId;
       if (!comboVenueId) return TABLE_NOT_IN_VENUE;
       const resolvedCombo = await tableCombinationService.resolveActiveCombination(
