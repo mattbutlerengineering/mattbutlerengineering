@@ -240,10 +240,12 @@ export function EditReservationDrawer({
       inclusiveClose: true,
     });
     const payload: UpdateReservationRequest = {
+      date: serviceDate,
       startTime: venueWallTimeToInstant(startDate, selectedStartTime, timeZone).toISOString(),
       endTime: venueWallTimeToInstant(endDate, data.endTime, timeZone).toISOString(),
       partySize: parsedPartySize,
-      tableId: selectedTableId,
+      // Naming a table moves the booking to that one table, which would undo a joined booking.
+      ...(selectedTableId !== reservation.tableId ? { tableId: selectedTableId } : {}),
       // Empty text clears a saved note; leaving the field out would keep it.
       notes: data.notes.trim() || (reservation.notes ? "" : undefined),
       occasion,

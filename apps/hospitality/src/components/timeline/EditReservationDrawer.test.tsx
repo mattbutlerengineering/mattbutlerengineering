@@ -242,7 +242,8 @@ describe("EditReservationDrawer", () => {
     expect(id).toBe("res-1");
     expect(data.partySize).toBe(6);
     expect(data.notes).toBe("Booth preferred");
-    expect(data.tableId).toBe("table-1");
+    // The server reads a table as a move to that one table, which would undo a joined booking.
+    expect(data).not.toHaveProperty("tableId");
   });
 
   it("ignores duplicate submissions while saving changes is in flight and allows retry after failure", async () => {

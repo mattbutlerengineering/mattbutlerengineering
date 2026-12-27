@@ -174,6 +174,7 @@ describe("EditReservationDrawer date field", () => {
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0]?.[1]).toMatchObject({
+      date: "2026-05-15",
       startTime: "2026-05-15T19:00:00.000Z",
       endTime: "2026-05-15T21:00:00.000Z",
       tableId: "table-2",
