@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { toPublicVenueTheme, type VenueTheme } from "@mbe/types";
 import { prisma } from "./database.js";
 import { assumeAppRole } from "./assume-app-role.js";
-import { proposalLapsed, resolveEventTimePair } from "./event-window.js";
+import { answerClosed, resolveEventTimePair } from "./event-window.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 
 /** A link token is 32 random bytes, base64url-encoded: 43 characters. */
@@ -93,7 +93,7 @@ export async function getProposalPublicView(
     });
     if (!row || !sameHash(row.tokenHash, tokenHash)) return { kind: "missing" };
 
-    const lapsed = row.status === "SENT" && proposalLapsed(row, now);
+    const lapsed = row.status === "SENT" && (await answerClosed(tx, venueId, row, now));
     const status: PublicProposalStatus =
       lapsed || row.status === "EXPIRED"
         ? "EXPIRED"

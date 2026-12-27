@@ -29,11 +29,25 @@ vi.mock("../contexts/venue-context-object.js", () => ({
 }));
 
 vi.mock("../components/events/ProposalBuilder.js", () => ({
-  ProposalBuilder: ({ onProposalSaved }: { onProposalSaved?: (id: string) => void }) => (
+  ProposalBuilder: ({
+    onProposalSaved,
+    onProposalSent,
+  }: {
+    onProposalSaved?: (id: string) => void;
+    onProposalSent?: (sent: { proposal: { id: string }; link: string }) => void;
+  }) => (
     <>
       <p>proposal-builder</p>
       <button type="button" onClick={() => onProposalSaved?.("evp-1")}>
         stub-save
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          onProposalSent?.({ proposal: { id: "evp-1" }, link: "https://x.test/p/new" })
+        }
+      >
+        stub-send
       </button>
     </>
   ),
@@ -179,6 +193,10 @@ describe("EventRequestDetailPage", () => {
     expect(
       screen.getByText("Generating a new link replaces the previous one.")
     ).toBeInTheDocument();
+
+    // The clipboard still holds the old link, so the new one must not read as copied.
+    await userEvent.click(screen.getByRole("button", { name: "stub-send" }));
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeInTheDocument();
   });
 
   it("lets staff decline an open request via confirmation dialog", async () => {

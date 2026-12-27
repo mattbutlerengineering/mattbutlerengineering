@@ -1,7 +1,11 @@
 import { serviceDayInstant } from "@mbe/availability";
+import type { Prisma } from "../generated/prisma/index.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
+
+/** An unpaid acceptance holds its tables this long before another guest may take them. */
+export const EVENT_HOLD_MINUTES = 15;
 
 /** Default evening service window (venue-local) for legacy rows without explicit event times. */
 const DEFAULT_EVENT_START_MINUTES = 17 * 60;
@@ -115,4 +119,29 @@ export function proposalLapsed(
     ianaTimezone: proposal.venue.ianaTimezone,
   });
   return (times.startTime ? window.startTime : window.endTime) <= now;
+}
+
+/**
+ * Whether a guest can no longer answer a sent proposal. An acceptance begun in time may still
+ * finish while its tables are held, so a guest paying as the event starts is never told the link
+ * expired.
+ */
+export async function answerClosed(
+  tx: Prisma.TransactionClient,
+  venueId: string,
+  proposal: Parameters<typeof proposalLapsed>[0] & { eventId: string | null },
+  now: Date
+): Promise<boolean> {
+  if (!proposalLapsed(proposal, now)) return false;
+  if (!proposal.eventId) return true;
+  const held = await tx.reservation.findFirst({
+    where: {
+      venueId,
+      eventId: proposal.eventId,
+      status: "PENDING",
+      createdAt: { gt: new Date(now.getTime() - EVENT_HOLD_MINUTES * MINUTE_MS) },
+    },
+    select: { id: true },
+  });
+  return held === null;
 }

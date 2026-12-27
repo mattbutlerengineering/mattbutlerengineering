@@ -111,7 +111,6 @@ vi.mock("./public-proposal.js", () => ({
 }));
 
 import {
-  EVENT_HOLD_MINUTES,
   acceptProposal,
   declineProposal,
   finalizeEventAccept,
@@ -120,7 +119,7 @@ import {
   setEventAcceptLogger,
   type AcceptDeps,
 } from "./eventAccept.js";
-import { eventWindow } from "./event-window.js";
+import { EVENT_HOLD_MINUTES, eventWindow } from "./event-window.js";
 import { StripeOperationError } from "./stripe.js";
 import { setBigTableJobs } from "./big-table-jobs.js";
 
@@ -309,6 +308,20 @@ describe("acceptProposal", () => {
     expect(state.proposals[0]).toMatchObject({ status: "SENT", eventId: null });
     // And the guest can try again.
     expect((await acceptProposal(TOKEN_A, m.deps, NOW)).kind).toBe("payment_required");
+  });
+
+  it("lets a guest finish an acceptance begun just before the event started", async () => {
+    // 18:00 in New York on the requested date is 23:00Z.
+    seed([proposal("p1", TOKEN_A, ["t1"], { startTime: "18:00", endTime: "22:00" })]);
+    state.proposals[0]!.expiresAt = new Date("2027-01-20T00:00:00Z");
+    const m = makeDeps();
+    const at = (time: string) => new Date(`2027-01-15T${time}Z`);
+    expect((await acceptProposal(TOKEN_A, m.deps, at("22:59:00"))).kind).toBe("payment_required");
+    state.reservations.forEach((r) => (r.createdAt = at("22:59:00")));
+
+    expect((await acceptProposal(TOKEN_A, m.deps, at("23:01:00"))).kind).toBe("payment_required");
+    // Once the hold runs out, the start time closes the link for good.
+    expect((await acceptProposal(TOKEN_A, m.deps, at("23:15:00"))).kind).toBe("expired");
   });
 
   it("a zero deposit accepts straight away", async () => {

@@ -9,7 +9,8 @@ import { resolveManageBaseUrl } from "../config/manage-base-url.js";
 import type { ProposalNotice } from "../notifications/big-table-emails.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
-import { cancelPendingEvents, EVENT_HOLD_MINUTES } from "./eventAccept.js";
+import { EVENT_HOLD_MINUTES } from "./event-window.js";
+import { cancelPendingEvents } from "./eventAccept.js";
 
 /** A sent proposal's link stops working this long after it goes out. */
 const LINK_TTL_MS = 14 * 24 * 60 * 60 * 1000;

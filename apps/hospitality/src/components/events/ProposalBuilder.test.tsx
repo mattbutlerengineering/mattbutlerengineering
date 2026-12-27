@@ -143,6 +143,18 @@ describe("ProposalBuilder", () => {
     expect(screen.queryByDisplayValue("https://x.test/p/secret-token")).not.toBeInTheDocument();
   });
 
+  it("reports the save, which revokes any earlier link, even when sending then fails", async () => {
+    const user = userEvent.setup();
+    const onProposalSaved = vi.fn();
+    sendProposal.mockRejectedValueOnce(new Error("offline"));
+    render(<ProposalBuilder request={request} venueId="v1" onProposalSaved={onProposalSaved} />);
+    await user.click(screen.getByRole("button", { name: /Table 1/ }));
+    await user.click(screen.getByRole("button", { name: "Send proposal" }));
+
+    expect((await screen.findAllByRole("alert")).length).toBeGreaterThan(0);
+    expect(onProposalSaved).toHaveBeenCalledWith("evp-1");
+  });
+
   it("will not save an empty arrangement", () => {
     renderBuilder();
     expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();

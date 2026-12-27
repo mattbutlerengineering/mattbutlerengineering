@@ -4,7 +4,12 @@ import type { PaymentsPort } from "../transitions/ports.js";
 import type { DepositService } from "./deposit.js";
 import { StripeOperationError } from "./stripe.js";
 import { prisma } from "./database.js";
-import { eventWindow, proposalLapsed, resolveEventTimePair } from "./event-window.js";
+import {
+  answerClosed,
+  EVENT_HOLD_MINUTES,
+  eventWindow,
+  resolveEventTimePair,
+} from "./event-window.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { resolveProposalVenueId, hashProposalToken, TOKEN_PATTERN } from "./public-proposal.js";
 import { recordReservationEvent, toEventState, SYSTEM_ACTOR } from "./reservation-events.js";
@@ -18,8 +23,6 @@ import { tableAdvisoryLockSql } from "./book-slot.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 import { stageBigTableEmail, stageEventAccepted, type AfterCommit } from "./big-table-jobs.js";
 
-/** An unpaid acceptance holds its tables this long before another guest may take them. */
-export const EVENT_HOLD_MINUTES = 15;
 const HOLD_MS = EVENT_HOLD_MINUTES * 60 * 1000;
 
 export type AcceptOutcome =
@@ -194,7 +197,9 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
     });
 
     if (proposal.status === "ACCEPTED") return { kind: "accepted" };
-    if (proposal.status !== "SENT" || proposalLapsed(proposal, now)) return { kind: "expired" };
+    if (proposal.status !== "SENT" || (await answerClosed(tx, venueId, proposal, now))) {
+      return { kind: "expired" };
+    }
 
     const tableIds = tableIdsOf(proposal.arrangement);
     if (tableIds.length === 0) return { kind: "conflict" };
@@ -526,7 +531,9 @@ export async function declineProposal(
 
     if (proposal.status === "DECLINED") return { kind: "declined" };
     if (proposal.status === "ACCEPTED") return { kind: "conflict" };
-    if (proposal.status !== "SENT" || proposalLapsed(proposal, now)) return { kind: "expired" };
+    if (proposal.status !== "SENT" || (await answerClosed(tx, venueId, proposal, now))) {
+      return { kind: "expired" };
+    }
 
     if (proposal.eventId) {
       await cancelPendingEvents(tx, venueId, { eventId: proposal.eventId }, "event_declined");
