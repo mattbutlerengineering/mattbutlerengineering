@@ -1139,6 +1139,40 @@ describe("ManageReservationPage night-of layout", () => {
     expect(screen.getByRole("button", { name: "We're here" })).toBeDefined();
   });
 
+  it("returns focus to Change booking when the change moves the booking onto tonight", async () => {
+    setNow("2026-06-15T01:00:00.000Z"); // 18:00 PDT on 06-14
+    await renderLoaded(
+      nightPayload({ date: "2026-06-20", startTime: "2026-06-21T02:00:00.000Z", timezone: LA })
+    );
+    mockFetch.mockResolvedValueOnce(makeOkResponse(nightPayload(NIGHT)));
+    fireEvent.click(screen.getByRole("button", { name: "Change booking" }));
+    fireEvent.click(screen.getByRole("button", { name: "mock-change-done" }));
+    await screen.findByRole("heading", { name: "Tonight at The Oak Table" });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Change booking" })).toHaveFocus()
+    );
+  });
+
+  it("leaves focus where the guest moved it while the changed booking reloads", async () => {
+    setNow("2026-06-15T01:00:00.000Z");
+    await renderLoaded(
+      nightPayload({ date: "2026-06-20", startTime: "2026-06-21T02:00:00.000Z", timezone: LA })
+    );
+    let release: (r: Response) => void = () => {};
+    mockFetch.mockReturnValueOnce(new Promise<Response>((r) => (release = r)));
+    fireEvent.click(screen.getByRole("button", { name: "Change booking" }));
+    fireEvent.click(screen.getByRole("button", { name: "mock-change-done" }));
+    const calendar = await screen.findByRole("button", { name: /download \.ics/i });
+    act(() => calendar.focus());
+    release(makeOkResponse(nightPayload(NIGHT)));
+    await screen.findByRole("heading", { name: "Tonight at The Oak Table" });
+    // useFocusAfter focuses on an animation frame; let two pass so a stray request would have landed.
+    for (let frame = 0; frame < 2; frame++) {
+      await act(() => new Promise<void>((r) => requestAnimationFrame(() => r())));
+    }
+    expect(document.activeElement).not.toBe(screen.getByRole("button", { name: "Change booking" }));
+  });
+
   it("keeps the standard layout on any other day", async () => {
     setNow("2026-06-14T01:00:00.000Z"); // 18:00 PDT on 06-13
     await renderLoaded(nightPayload(NIGHT));
@@ -1506,5 +1540,50 @@ describe("ManageReservationPage brand match & deposit status (#12872)", () => {
     renderPage();
     await screen.findByText("Jane Doe");
     expect(screen.queryByTestId("manage-time-upgrade-notice")).toBeNull();
+  });
+});
+
+describe("ManageReservationPage ticket (mbe-ui-studio)", () => {
+  async function renderWith(status: string) {
+    mockSearchParams.set("token", "valid-token-abc");
+    mockFetch.mockResolvedValueOnce(
+      makeOkResponse(makeManagedPayload({ reservation: { status } as never }))
+    );
+    renderPage();
+    await screen.findByText("Jane Doe");
+    return screen.getByRole("region", { name: "Reservation Details" });
+  }
+
+  it.each([
+    ["PENDING", enUS.manageReservation.status.PENDING],
+    ["CONFIRMED", enUS.manageReservation.status.CONFIRMED],
+    ["CANCELLED", enUS.manageReservation.status.CANCELLED],
+  ])("says the %s status on the ticket", async (status, label) => {
+    const ticket = await renderWith(status);
+    expect(within(ticket).getByText(label)).toBeDefined();
+  });
+
+  it("puts the date and time first, as the ticket's headline", async () => {
+    const ticket = await renderWith("CONFIRMED");
+    const date = within(ticket).getByTestId("manage-ticket-date");
+    expect(date.textContent).toBe(formatLongDateWithYear(validReservation.date));
+  });
+
+  it("keeps Change booking and Cancel on the ticket, before the extras", async () => {
+    const ticket = await renderWith("CONFIRMED");
+    within(ticket).getByRole("button", { name: "Change booking" });
+    within(ticket).getByRole("button", { name: "Cancel Reservation" });
+    const invite = screen.getByTestId("party-invite");
+    expect(ticket.compareDocumentPosition(invite) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("puts Add to Calendar before the invite, group and assistant extras", async () => {
+    await renderWith("CONFIRMED");
+    const calendar = screen.getByRole("heading", { name: "Add to Calendar" });
+    for (const id of ["party-invite", "group-recognition", "guest-assistant"]) {
+      expect(
+        calendar.compareDocumentPosition(screen.getByTestId(id)) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    }
   });
 });

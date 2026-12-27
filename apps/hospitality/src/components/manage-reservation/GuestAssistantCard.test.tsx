@@ -81,6 +81,11 @@ function futureDateString(daysFromNow: number): string {
   return `${year}-${month}-${day}`;
 }
 
+/** The form sits behind "Set up a connection" (mbe-ui-studio); open it before filling it in. */
+function openForm() {
+  fireEvent.click(screen.getByRole("button", { name: enUS.manageReservation.assistant.open }));
+}
+
 describe("GuestAssistantCard", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -93,6 +98,24 @@ describe("GuestAssistantCard", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("folds the connection form behind one button until the guest asks for it", async () => {
+    render(
+      <GuestAssistantCard token="manage-tok" ianaTimezone="America/New_York" currencyCode="USD" />
+    );
+
+    const open = await screen.findByRole("button", {
+      name: enUS.manageReservation.assistant.open,
+    });
+    expect(screen.queryByLabelText("Connection name")).toBeNull();
+
+    fireEvent.click(open);
+
+    await waitFor(() => expect(screen.getByLabelText("Connection name")).toHaveFocus());
+    expect(
+      screen.queryByRole("button", { name: enUS.manageReservation.assistant.open })
+    ).toBeNull();
   });
 
   it("lists active and revoked connections with prefix, scopes, last-used, and 1-tap revoke only on active", async () => {
@@ -130,6 +153,8 @@ describe("GuestAssistantCard", () => {
     );
 
     await screen.findByText(enUS.manageReservation.assistant.list.empty);
+
+    openForm();
 
     fireEvent.change(screen.getByLabelText("Connection name"), {
       target: { value: "My ChatGPT" },
@@ -191,6 +216,7 @@ describe("GuestAssistantCard", () => {
     );
 
     await screen.findByText(enUS.manageReservation.assistant.list.empty);
+    openForm();
     fireEvent.change(screen.getByLabelText("Connection name"), {
       target: { value: "My ChatGPT" },
     });
@@ -210,6 +236,7 @@ describe("GuestAssistantCard", () => {
     );
 
     await screen.findByText(enUS.manageReservation.assistant.list.empty);
+    openForm();
     fireEvent.change(screen.getByLabelText("Connection name"), {
       target: { value: "My ChatGPT" },
     });
@@ -309,6 +336,7 @@ describe("GuestAssistantCard", () => {
     );
 
     await screen.findByText(enUS.manageReservation.assistant.list.empty);
+    openForm();
     fireEvent.change(screen.getByLabelText("Connection name"), {
       target: { value: "Sixth assistant" },
     });
@@ -324,6 +352,7 @@ describe("GuestAssistantCard", () => {
     );
 
     await screen.findByText(enUS.manageReservation.assistant.list.empty);
+    openForm();
     fireEvent.click(screen.getByRole("button", { name: "Create connection" }));
 
     const alert = await screen.findByRole("alert");
@@ -351,6 +380,7 @@ describe("GuestAssistantCard", () => {
     expect(
       await screen.findByRole("heading", { name: "Conecta tu asistente de IA" })
     ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Configurar una conexión" }));
     expect(screen.getByRole("button", { name: "Crear conexión" })).toBeInTheDocument();
     unmount();
 
@@ -361,6 +391,7 @@ describe("GuestAssistantCard", () => {
     expect(
       await screen.findByRole("heading", { name: "Connectez votre assistant IA" })
     ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Configurer une connexion" }));
     expect(screen.getByRole("button", { name: "Créer la connexion" })).toBeInTheDocument();
   });
 });

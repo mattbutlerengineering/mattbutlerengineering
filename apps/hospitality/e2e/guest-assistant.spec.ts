@@ -62,6 +62,7 @@ test("guest connects, copies and revokes an AI assistant link", async ({ browser
 
   const card = page.getByTestId("guest-assistant-card");
   await expect(card.getByText("No AI assistants are connected yet.")).toBeVisible();
+  await card.getByRole("button", { name: "Set up a connection" }).click();
   await card.getByLabel("Connection name").fill("Claude Desktop");
   await card.getByRole("button", { name: "Create connection" }).click();
 
