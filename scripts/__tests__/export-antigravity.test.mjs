@@ -140,18 +140,18 @@ describe("formatAutomationsMarkdown", () => {
 });
 
 describe("loadExportableRoutines (repo integration)", () => {
-  it("selects 14 daily/weekly/monthly routines and 17 active routines overall", () => {
+  it("selects 16 daily/weekly/monthly routines and 19 active routines overall", () => {
     const all = loadExportableRoutines();
     const dailyNames = selectRoutines(all, { profile: "daily" }).map((r) => r.name);
     const allNames = selectRoutines(all, { profile: "all" }).map((r) => r.name);
 
-    expect(dailyNames).toHaveLength(14);
+    expect(dailyNames).toHaveLength(16);
     expect(dailyNames).not.toContain("mbe-prune");
     expect(dailyNames).not.toContain("mbe-feature-drain");
     expect(dailyNames).not.toContain("mbe-hourly-fix");
     expect(dailyNames).not.toContain("mbe-dev-speed");
 
-    expect(allNames).toHaveLength(17);
+    expect(allNames).toHaveLength(19);
     expect(allNames).not.toContain("mbe-prune");
     expect(allNames).toContain("mbe-feature-drain");
     expect(allNames).toContain("mbe-hourly-fix");
