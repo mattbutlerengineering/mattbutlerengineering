@@ -1696,7 +1696,7 @@
       "windowSaved": "Early booking saved",
       "noEarlyTitle": "No early booking yet",
       "noEarlyLead": "Members see the same dates as everyone else. Set days early above 0 before you invite.",
-      "noEarlyLimit": "This venue has no limit on how far ahead guests can book, so members get no head start. Set Days ahead in Availability, under Booking rules."
+      "noEarlyLimit": "This venue has no limit on how far ahead guests can book, so members get no head start. Set “How far ahead guests can book (days)” in Availability, under Booking rules."
     },
     "search": {
       "label": "Search guests",

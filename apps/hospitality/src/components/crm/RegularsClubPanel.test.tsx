@@ -276,6 +276,18 @@ describe("RegularsClubPanel", () => {
       expect(screen.getByText("Enter a whole number from 0 to 365")).toBeInTheDocument();
     });
 
+    it.each(["", "0", "51"])("does not save a weekly cap of %j", async (value) => {
+      const user = userEvent.setup();
+      render(<RegularsClubPanel />, { wrapper: ToastProvider });
+
+      await user.clear(cap());
+      if (value) await user.type(cap(), value);
+      await user.click(save());
+
+      expect(mockUpdateVenue).not.toHaveBeenCalled();
+      expect(screen.getByText("Enter a whole number from 1 to 50")).toBeInTheDocument();
+    });
+
     it("shows why a save failed", async () => {
       mockUpdateVenue.mockRejectedValue(new Error("boom"));
       const user = userEvent.setup();
@@ -302,7 +314,7 @@ describe("RegularsClubPanel", () => {
     it.each([
       [{ maxAdvanceBooking: 30 }, /Set days early above 0/],
       [{ maxAdvanceBooking: 30, memberLeadDays: 0 }, /Set days early above 0/],
-      [{ memberLeadDays: 7 }, /no limit on how far ahead/],
+      [{ memberLeadDays: 7 }, /no limit on how far ahead.*How far ahead guests can book \(days\)/],
     ])("warns on invite for %o, and still lets the invite go", async (stored, reason) => {
       settings = stored;
       mockInvite.mockResolvedValue(member());
