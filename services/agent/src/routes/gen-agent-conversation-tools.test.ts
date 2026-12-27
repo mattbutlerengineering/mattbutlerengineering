@@ -1,9 +1,11 @@
 /** Chat UI tools whose results the runner turns into suggestions, question and plan events (#12048). */
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import type { ApiClient } from "./gen-tool-support.js";
 import {
   conversationEventOfResult,
   createConversationTools,
+  needsServiceQuestion,
 } from "./gen-agent-conversation-tools.js";
 
 type Exec = (input: unknown) => Promise<unknown>;
@@ -475,5 +477,43 @@ describe("offer_form", () => {
       expect(out.error).toMatch(/Could not check open time slots/i);
       expect(conversationEventOfResult("offer_form", out)).toBeUndefined();
     });
+  });
+});
+
+describe("needsServiceQuestion (#14023)", () => {
+  it.each([
+    "Do we have room for 4 on Friday night?",
+    "Anything open for 2 tomorrow evening?",
+    "Can we fit a party of 6 on Saturday afternoon?",
+    "Book Lee Example for 4 on Friday night",
+  ])("asks before checking when only a part of day is named: %s", (request) => {
+    expect(needsServiceQuestion(request)).toBe(true);
+  });
+
+  it.each([
+    "Do we have room for 4 tomorrow?",
+    "Anything open for 2 this Friday?",
+    "Do we have room for 4 on Friday night for dinner?",
+    "Do we have room for 4 on Friday night at 8pm?",
+    "Do we have room for 4 on Friday night at 20:00?",
+    "Do we have room for 4 on Friday night around 8?",
+    "Do we have room on Friday night?",
+    "Was there room for 4 last Friday night?",
+    "Who was in the party of 4 on Friday night?",
+    "Can we fit a party of 6 at 7:30pm tonight?",
+  ])("leaves a request alone otherwise: %s", (request) => {
+    expect(needsServiceQuestion(request)).toBe(false);
+  });
+
+  it("matches only ask-missing-service among the chat eval requests", () => {
+    const file = new URL("../../evals/chat/cases.json", import.meta.url);
+    const parsed = JSON.parse(readFileSync(file, "utf8")) as unknown;
+    const cases = (Array.isArray(parsed) ? parsed : (parsed as { cases: unknown[] }).cases) as {
+      id: string;
+      request: string;
+    }[];
+    expect(cases.filter((c) => needsServiceQuestion(c.request)).map((c) => c.id)).toEqual([
+      "ask-missing-service",
+    ]);
   });
 });

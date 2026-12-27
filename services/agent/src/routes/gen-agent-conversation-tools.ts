@@ -27,6 +27,27 @@ export const CONVERSATION_TOOL_NAMES = [
   "offer_form",
 ] as const;
 
+const DAY_PART =
+  /(?<!last )\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow)\s+(?:morning|afternoon|evening|night)\b/i;
+const PARTY_SIZE = /\b(?:for|party of)\s+\d+\b/i;
+const WANTS_A_TABLE = /\b(?:room|space|open|openings?|availab\w+|fit|book|a table)\b/i;
+const NAMED_TIME =
+  /\b(?:breakfast|brunch|lunch|dinner|supper|noon|midnight)\b|\d\s*[ap]\.?m\b|\d:\d\d|\b(?:at|around|by)\s+\d/i;
+
+/**
+ * #14023: "room for 4 on Friday night?" names a part of a day but no service or time, so the
+ * chat asks before it checks (Owner decision 2026-12-27). A day alone is checked as it is.
+ * Deliberately narrow and English only: anything else is left to the model and the prompt.
+ */
+export function needsServiceQuestion(request: string): boolean {
+  return (
+    DAY_PART.test(request) &&
+    PARTY_SIZE.test(request) &&
+    WANTS_A_TABLE.test(request) &&
+    !NAMED_TIME.test(request)
+  );
+}
+
 export type ConversationEvent =
   | { readonly type: "suggestions"; readonly items: readonly string[] }
   | {

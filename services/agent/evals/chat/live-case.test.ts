@@ -78,4 +78,21 @@ describe("runCaseTurn", () => {
     const result = await runCaseTurn(base, { model, codeModeEnabled: false });
     expect(callsOf(result).map((c) => c.step)).toEqual([0]);
   });
+
+  it("forces ask_choice first when only a part of day is named, as production does", async () => {
+    const model = askingModel({ prompt: "Which service?", options });
+    await runCaseTurn(base, { model, codeModeEnabled: false });
+    expect(model.doGenerateCalls[0]?.toolChoice).toEqual({ type: "tool", toolName: "ask_choice" });
+    expect(model.doGenerateCalls[0]?.tools?.map((t) => t.name)).toEqual(["ask_choice"]);
+  });
+
+  it("answers in text on the last step after only reads, as production does", async () => {
+    const model = askingModel({ prompt: "Which service?", options: [] });
+    const readCase = { ...base, request: "What about Sunday instead?", maxSteps: 2 };
+    await runCaseTurn(readCase, { model, codeModeEnabled: false });
+    const offered = model.doGenerateCalls[1]?.tools?.map((t) => t.name) ?? [];
+    expect(offered).toContain("modify_reservation");
+    expect(offered).not.toContain("render_component");
+    expect(offered).not.toContain("load_tools");
+  });
 });
