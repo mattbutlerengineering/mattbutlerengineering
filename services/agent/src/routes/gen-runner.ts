@@ -360,35 +360,18 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
         toolChoice: jsonRender ? undefined : config.toolChoice,
         output: jsonRender ? Output.json() : undefined,
         stopWhen: stepCountIs(config.maxSteps),
-        // #11132/#11183: unless a step proposed a write/patch, the last step must answer
-        // in text (stepCountIs would otherwise end the run on panels or reads with no
-        // closing sentence); after a proposal, leave it alone so a final call is not dropped.
         prepareStep:
           config.maxSteps > 1 && !config.toolChoice
-            ? ({ stepNumber, steps }) => {
+            ? ({ stepNumber, steps }) =>
                 // #11378: only the tools this run needs are sent, when the route scopes them.
-                const active = config.getActiveTools?.(steps);
-                if (active && active.length === 0) {
-                  return { toolChoice: "none" as const };
-                }
-                const scoped = active ? { activeTools: [...active] } : undefined;
-                const ask = askChoiceStep({
+                chatStepSettings({
                   stepNumber,
+                  maxSteps: config.maxSteps,
                   steps,
-                  offered: active ?? Object.keys(tools),
+                  active: config.getActiveTools?.(steps),
+                  toolNames: Object.keys(tools),
                   request: [...messages].reverse().find((m) => m.role === "user")?.content ?? "",
-                });
-                if (ask) return ask;
-                if (stepNumber !== config.maxSteps - 1 || steps.some(stepShowedOutput)) {
-                  return scoped;
-                }
-                // Only proposals stay on offer: the model may still propose a write on
-                // this step or answer in text, but cannot spend it on reads or panels.
-                const proposalTools = (active ?? Object.keys(tools)).filter(isProposalTool);
-                return proposalTools.length > 0
-                  ? { activeTools: [...proposalTools] }
-                  : { toolChoice: "none" as const };
-              }
+                })
             : undefined,
         maxOutputTokens: config.maxOutputTokens,
         providerOptions: genProviderOptions(config.provider ?? "anthropic"),
@@ -613,6 +596,37 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
       }
     },
   };
+}
+
+/**
+ * The tools and tool choice for one model step of a multi-step run. The chat eval uses it too,
+ * so a case's turn ends the way a live one does.
+ */
+export function chatStepSettings(input: {
+  readonly stepNumber: number;
+  readonly maxSteps: number;
+  readonly steps: Parameters<typeof askChoiceStep>[0]["steps"];
+  /** Tool names offered on this step when the caller scopes them; every tool when unset. */
+  readonly active: readonly string[] | undefined;
+  readonly toolNames: readonly string[];
+  /** The newest user message. */
+  readonly request: string;
+}) {
+  const { stepNumber, maxSteps, steps = [], active, toolNames, request } = input;
+  if (active && active.length === 0) return { toolChoice: "none" as const };
+  const scoped = active ? { activeTools: [...active] } : undefined;
+  const ask = askChoiceStep({ stepNumber, steps, offered: active ?? toolNames, request });
+  if (ask) return ask;
+  // #11132/#11183: unless a step proposed a write/patch, the last step must answer in text
+  // (stepCountIs would otherwise end the run on panels or reads with no closing sentence);
+  // after a proposal, leave it alone so a final call is not dropped.
+  if (stepNumber !== maxSteps - 1 || steps.some(stepShowedOutput)) return scoped;
+  // Only proposals stay on offer: the model may still propose a write on this step or
+  // answer in text, but cannot spend it on reads or panels.
+  const proposalTools = (active ?? toolNames).filter(isProposalTool);
+  return proposalTools.length > 0
+    ? { activeTools: proposalTools }
+    : { toolChoice: "none" as const };
 }
 
 /**

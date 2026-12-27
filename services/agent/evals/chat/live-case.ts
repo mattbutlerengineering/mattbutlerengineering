@@ -12,8 +12,7 @@ import {
   type ChatPage,
 } from "../../src/routes/gen-agent-prompt.js";
 import { CONFIRMATION_PENDING, createAgentTools } from "../../src/routes/gen-agent-tools.js";
-import { GEN_WRITE_TOOLS } from "../../src/routes/gen-runner.js";
-import { askChoiceStep } from "../../src/routes/gen-agent-conversation-tools.js";
+import { chatStepSettings, GEN_WRITE_TOOLS } from "../../src/routes/gen-runner.js";
 import { CODE_MODE_TOOL_NAME, createCodeModeTool } from "../../src/routes/gen-agent-code-mode.js";
 import {
   activeToolNames,
@@ -113,6 +112,7 @@ export function runCaseTurn(c: ChatEvalCase, options: CaseTurnOptions) {
     catalogPrompt: chatComponentReference(catalog.prompt()),
   });
   const tools = stubbedTools(c, codeModeEnabled);
+  const maxSteps = c.maxSteps ?? MAX_STEPS;
   return generateText({
     model,
     system,
@@ -120,7 +120,7 @@ export function runCaseTurn(c: ChatEvalCase, options: CaseTurnOptions) {
       ? { messages: [...c.history, { role: "user" as const, content: c.request }] }
       : { prompt: c.request }),
     tools,
-    stopWhen: stepCountIs(c.maxSteps ?? MAX_STEPS),
+    stopWhen: stepCountIs(maxSteps),
     prepareStep: async ({ stepNumber, steps }) => {
       await beforeStep?.();
       const active = activeToolNames(
@@ -133,9 +133,14 @@ export function runCaseTurn(c: ChatEvalCase, options: CaseTurnOptions) {
         },
         steps
       );
-      if (active.length === 0) return { toolChoice: "none" as const };
-      const ask = askChoiceStep({ stepNumber, steps, offered: active, request: c.request });
-      return (ask as never) ?? { activeTools: active as never };
+      return chatStepSettings({
+        stepNumber,
+        maxSteps,
+        steps,
+        active,
+        toolNames: Object.keys(tools),
+        request: c.request,
+      }) as never;
     },
   });
 }

@@ -79,6 +79,18 @@ describe("runCaseTurn", () => {
     expect(callsOf(result).map((c) => c.step)).toEqual([0]);
   });
 
+  it("offers only proposal tools on the case's last step, as production does", async () => {
+    const model = askingModel({ prompt: "Which service?", options: [] });
+    await runCaseTurn(
+      { ...base, request: "Which tables are free?", maxSteps: 2 },
+      { model, codeModeEnabled: false }
+    );
+    const offered = model.doGenerateCalls[1]?.tools?.map((t) => t.name) ?? [];
+    expect(offered).toContain("seat_reservation");
+    expect(offered).not.toContain("get_table_status");
+    expect(offered).not.toContain("load_tools");
+  });
+
   it("forces ask_choice first when only a part of day is named, as production does", async () => {
     const model = askingModel({ prompt: "Which service?", options });
     await runCaseTurn(base, { model, codeModeEnabled: false });
