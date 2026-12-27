@@ -13,7 +13,7 @@ const MIGRATION = "prisma/migrations/1_init/migration.sql";
 type Worktree = Awaited<ReturnType<typeof createWorktree>>;
 
 // Each case spawns many git processes; a loaded machine needs the headroom.
-describe("protected files against a trusted main", { timeout: 60_000 }, () => {
+describe("protected files against a trusted main", { timeout: 180_000 }, () => {
   let root: string;
   let repo: string;
   let remote: string;
@@ -160,6 +160,49 @@ describe("protected files against a trusted main", { timeout: 60_000 }, () => {
       const worktree = await conflictedSession(".claude/settings.json");
 
       await expect(check(worktree)).rejects.toThrow(".claude/settings.json (rule: claude-config)");
+    });
+  });
+
+  describe("when a lockfile conflicts between the base and main", () => {
+    const manifest = (first: string, last: string): string =>
+      ["{", `"first": "${first}",`, '"a": 1,', '"b": 2,', '"c": 3,', `"last": "${last}"`, "}"].join(
+        "\n"
+      );
+
+    /** Merges main into a diverged base and writes a new lockfile. */
+    const regeneratedSession = async (
+      local: Readonly<Record<string, string>>,
+      upstream: Readonly<Record<string, string>>
+    ) => {
+      landOnMain({ "package.json": manifest("0", "0"), "pnpm-lock.yaml": "start" });
+      git(repo, "pull", "-q", "origin", "main");
+      Object.entries(local).forEach(([file, content]) => write(repo, file, content));
+      commit(repo, "unpushed");
+      const worktree = await createWorktree(repo, "main", "task");
+      landOnMain(upstream);
+      fetchMain(worktree);
+      git(worktree.path, "merge", "--no-ff", "--no-commit", "-X", "ours", "FETCH_HEAD");
+      write(worktree.path, "pnpm-lock.yaml", "regenerated");
+      commit(worktree.path, "merge main");
+      return worktree;
+    };
+
+    it("accepts a regenerated lockfile when both sides changed a manifest", async () => {
+      const worktree = await regeneratedSession(
+        { "package.json": manifest("local", "0"), "pnpm-lock.yaml": "local" },
+        { "package.json": manifest("0", "upstream"), "pnpm-lock.yaml": "upstream" }
+      );
+
+      await expect(check(worktree)).resolves.toBeUndefined();
+    });
+
+    it("still blocks it when one side changed no manifest", async () => {
+      const worktree = await regeneratedSession(
+        { "pnpm-lock.yaml": "local" },
+        { "package.json": manifest("0", "upstream"), "pnpm-lock.yaml": "upstream" }
+      );
+
+      await expect(check(worktree)).rejects.toThrow("lockfile-without-manifest");
     });
   });
 

@@ -11,7 +11,7 @@ import { createWorktree, pushBranch } from "../worktree-manager.js";
 const MIGRATION = "prisma/migrations/1_init/migration.sql";
 
 // Each case spawns many git processes; a loaded machine needs the headroom.
-describe("protected files with real git", { timeout: 60_000 }, () => {
+describe("protected files with real git", { timeout: 180_000 }, () => {
   let root: string;
   let repo: string;
   let remote: string;
