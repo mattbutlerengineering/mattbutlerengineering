@@ -782,6 +782,59 @@ describe("Tonight pacing overlays", () => {
     });
   });
 
+  describe("changed more than once in a night", () => {
+    const exception = (over: Record<string, unknown>) =>
+      ({
+        id: "exc",
+        venueId: "v",
+        startsOn: new Date(`${TODAY}T00:00:00.000Z`),
+        endsOn: new Date(`${TODAY}T00:00:00.000Z`),
+        services: null,
+        pacingCap: null,
+        bookingOpensAt: null,
+        source: "manual",
+        holidayKey: null,
+        guestMessage: null,
+        staffNote: null,
+        expiresAt: null,
+        deletedAt: null,
+        ...over,
+      }) as World["dateExceptions"][number];
+    const pace = (w: World, covers: number, ruleId: string) =>
+      run(w, body({ type: "pacing", covers }, { expectedVersion: w.version, ruleId }));
+    const end = (w: World) =>
+      endTonight({ venueId: "v", ruleId: "exc", caller: HOST, now: NOW }, fakeClient(w).client);
+
+    it("restores the special day's own cap, not the first change's", async () => {
+      const w = world();
+      w.dateExceptions = [exception({ kind: "different_hours", pacingCap: 40 })];
+      expect((await pace(w, 20, "t-1")).kind).toBe("saved");
+      expect((await pace(w, 10, "t-2")).kind).toBe("saved");
+      expect((await end(w)).kind).toBe("ended");
+      expect(w.dateExceptions[0]).toMatchObject({ kind: "different_hours", pacingCap: 40 });
+    });
+
+    it("restores the special day's named schedule", async () => {
+      const w = world();
+      w.dateExceptions = [exception({ kind: "use_schedule", scheduleId: "ws-hol" })];
+      expect((await pace(w, 20, "t-1")).kind).toBe("saved");
+      expect((await pace(w, 10, "t-2")).kind).toBe("saved");
+      expect((await end(w)).kind).toBe("ended");
+      expect(w.dateExceptions[0]).toMatchObject({ kind: "use_schedule", scheduleId: "ws-hol" });
+    });
+
+    it("restores a cap set by hand after an earlier change ended", async () => {
+      const w = world();
+      w.dateExceptions = [exception({ kind: "different_hours", pacingCap: 40 })];
+      await pace(w, 20, "t-1");
+      await end(w);
+      w.dateExceptions[0]!.pacingCap = 30;
+      expect((await pace(w, 10, "t-2")).kind).toBe("saved");
+      expect((await end(w)).kind).toBe("ended");
+      expect(w.dateExceptions[0]).toMatchObject({ pacingCap: 30 });
+    });
+  });
+
   it("refuses Tonight pacing on a closed DateException with invalid day_closed", async () => {
     const w = world();
     w.dateExceptions = [
