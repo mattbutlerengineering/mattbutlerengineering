@@ -1,4 +1,5 @@
 import { UnrecoverableError } from "bullmq";
+import type { Prisma } from "../generated/prisma/index.js";
 import type { BigTableEmailPayload, JOB_TYPES } from "../jobs/job-types.js";
 import {
   confirmationEmail,
@@ -14,6 +15,7 @@ import { toVenueLocalTime } from "../notifications/venue-time.js";
 import { bigTableJobId } from "./big-table-jobs.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
+import { NOT_BOOKED_STATUSES } from "./slot-rules.js";
 
 /** The anchor reservation a reminder job targets, as the job worker holds it. */
 export interface ReminderTarget {
@@ -31,6 +33,8 @@ export interface BigTableEmailJobs {
     venue: { settings?: { reminderEmailEnabled?: boolean } | null },
     kind: typeof JOB_TYPES.BOOKING_REMINDER | typeof JOB_TYPES.DAY_OF_REMINDER
   ): Promise<boolean>;
+  /** True when another table of the same event sends the post-visit email. */
+  sharesEventThankYou(reservation: { id: string; venueId: string | null }): Promise<boolean>;
 }
 
 type RequestRow = {
@@ -61,6 +65,33 @@ const money = (cents: number, currency: string): string | null =>
   cents > 0
     ? new Intl.NumberFormat("en-US", { style: "currency", currency }).format(cents / 100)
     : null;
+
+/** The event a table belongs to, or null for any other booking. */
+async function eventOfTable(
+  tx: Prisma.TransactionClient,
+  venueId: string,
+  id: string
+): Promise<string | null> {
+  const row = await tx.reservation.findFirst({
+    where: { id, venueId, source: "event_proposal", eventId: { not: null } },
+    select: { eventId: true },
+  });
+  return row?.eventId ?? null;
+}
+
+/** Every table of an event has its own jobs; the lowest-id one in `status` sends for all. */
+async function isSpeaker(
+  tx: Prisma.TransactionClient,
+  table: { id: string; venueId: string; eventId: string },
+  status: Prisma.EnumReservationStatusFilter<"Reservation">
+): Promise<boolean> {
+  const speaker = await tx.reservation.findFirst({
+    where: { venueId: table.venueId, eventId: table.eventId, status },
+    orderBy: { id: "asc" },
+    select: { id: true },
+  });
+  return speaker?.id === table.id;
+}
 
 /** Reads the current rows and renders the email, or null when there is nothing to say. */
 async function compose({
@@ -140,24 +171,21 @@ export function createBigTableEmailJobs(mailer: BigTableMailer): BigTableEmailJo
       const { id, venueId, guestEmail } = reservation;
       if (!venueId) return false;
       const found = await inVenueTransaction(prisma, venueId, async (tx) => {
-        const row = await tx.reservation.findFirst({
-          where: { id, venueId, source: "event_proposal", eventId: { not: null } },
-          select: { eventId: true },
-        });
-        if (!row?.eventId) return null;
+        const eventId = await eventOfTable(tx, venueId, id);
+        if (!eventId) return null;
         const proposal = await tx.eventProposal.findFirst({
-          where: { venueId, eventId: row.eventId },
+          where: { venueId, eventId },
           include: { request: true },
         });
         const venue = await tx.venue.findFirst({ where: { id: venueId } });
         if (!proposal || !venue) return null;
-        // Every table has a reminder job; the lowest-id live one sends for the event.
-        const speaker = await tx.reservation.findFirst({
-          where: { venueId, eventId: row.eventId, status: { in: ["PENDING", "CONFIRMED"] } },
-          orderBy: { id: "asc" },
-          select: { id: true },
-        });
-        return { request: proposal.request, venue, speaks: speaker?.id === id };
+        // Only a live table speaks, so cancelling one leaves the event reminded.
+        const speaks = await isSpeaker(
+          tx,
+          { id, venueId, eventId },
+          { in: ["PENDING", "CONFIRMED"] }
+        );
+        return { request: proposal.request, venue, speaks };
       });
       if (!found) return false;
       if (!found.speaks) return true;
@@ -178,6 +206,17 @@ export function createBigTableEmailJobs(mailer: BigTableMailer): BigTableEmailJo
         idempotencyKey: `big-table_reminder_${kind}_${id}_${reservation.startTime}`,
       });
       return true;
+    },
+
+    async sharesEventThankYou({ id, venueId }) {
+      if (!venueId) return false;
+      return inVenueTransaction(prisma, venueId, async (tx) => {
+        const eventId = await eventOfTable(tx, venueId, id);
+        if (!eventId) return false;
+        // A table still to be completed keeps the turn, so completion order cannot send twice.
+        const status = { notIn: [...NOT_BOOKED_STATUSES] };
+        return !(await isSpeaker(tx, { id, venueId, eventId }, status));
+      });
     },
   };
 }

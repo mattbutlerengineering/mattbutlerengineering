@@ -63,6 +63,8 @@ export interface ReservationJobHandlerDeps {
   dispatcher: ReminderDispatcher;
   /** Big Table (#14201): sends the event's reminder and returns true for an anchor reservation. */
   sendEventReminder?: BigTableEmailJobs["sendEventReminder"];
+  /** Big Table (#14214): true when another table of the event sends its post-visit email. */
+  sharesEventThankYou?: BigTableEmailJobs["sharesEventThankYou"];
   /** Big Table emails (#14200, #14202). */
   handleBigTableEmail?: BigTableEmailJobs["handle"];
   /** Signs a fresh manage-token so the reminder carries a working manage link. */
@@ -260,6 +262,7 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
       const settings = (venue.settings ?? {}) as Record<string, unknown>;
       const venuePostVisitEmailEnabled = Boolean(settings.postVisitEmailEnabled);
       if (!venuePostVisitEmailEnabled) return;
+      if (await deps.sharesEventThankYou?.(reservation)) return;
 
       const communicationPreference =
         (reservation.guest?.communicationPreference as CommunicationPreference | null) ?? null;
