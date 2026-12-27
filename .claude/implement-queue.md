@@ -240,7 +240,7 @@ Recurring: `/loop 30m /idea-to-prod:implement-queue`.
 
 ## telemetry
 
-After each worker, append one row **per batch issue** (#10188) to `.metrics-data/queue-telemetry.jsonl` (`scripts/queue-telemetry-store.mjs`). `subagent_tokens`, `cost_usd`, `tool_uses` go on first row only (`0`/`null` after or unread).
+After each worker, append one row **per batch issue** (#10188) to `.metrics-data/queue-telemetry.jsonl`. `subagent_tokens`, `cost_usd`, `tool_uses` go on first row only (followers `0`, `cost_usd` `null`; unread `null`, never `0`).
 
 ```js
 import { appendTelemetryRow } from "./scripts/queue-telemetry-store.mjs";
@@ -249,8 +249,8 @@ appendTelemetryRow({
   issue_number: 2747, // required
   labels: ["feature", "ready"],
   model_tier: "sonnet", // haiku | sonnet | opus
-  subagent_tokens: usage.totalTokens, // from worker completion <usage>
-  tool_uses: usage.toolUses ?? 0,
+  subagent_tokens: usage.totalTokens ?? null, // from <usage>
+  tool_uses: usage.toolUses ?? null,
   duration_ms: Date.now() - claimedAt,
   pr_number: prNumber ?? null,
   merged: null,

@@ -62,7 +62,8 @@ function hasUsage(row) {
 /**
  * Split in-window rows by usage (#14136). A batch worker's usage sits on the
  * first row of its PR and the others record 0 (.claude/implement-queue.md), so
- * those followers are neither a session nor a gap. Any other 0 is a gap.
+ * a 0 or null row on a measured PR is neither a session nor a gap. Followers of
+ * a batch that opened no PR share no key with their first row and count as gaps.
  *
  * `mostlyMissing` judges only rows a session wrote: a GitHub backfill row never
  * had usage to record. More than half without it means the totals describe a
@@ -72,9 +73,7 @@ function splitByUsage(rows, now) {
   const inWindow = queueRowsInWindow(rows, now);
   const withUsage = inWindow.filter(hasUsage);
   const measuredPrs = new Set(withUsage.map((r) => r.pr_number).filter(Number.isInteger));
-  const withoutUsage = inWindow.filter(
-    (r) => !hasUsage(r) && !(r.subagent_tokens === 0 && measuredPrs.has(r.pr_number))
-  );
+  const withoutUsage = inWindow.filter((r) => !hasUsage(r) && !measuredPrs.has(r.pr_number));
   const lost = withoutUsage.filter((r) => !isBackfillRow(r)).length;
   return { inWindow, withUsage, withoutUsage, mostlyMissing: lost > withUsage.length };
 }

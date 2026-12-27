@@ -240,6 +240,19 @@ describe("collectAgentCost with queue telemetry", () => {
     expect(result.queue.sessions_without_usage_7d).toBe(0);
   });
 
+  it("treats a null batch follower on a measured PR like a 0 one (#14136)", () => {
+    const follower = written({ pr_number: 2, subagent_tokens: null, tool_uses: null });
+    const result = collect([written({ pr_number: 2 }), follower, follower]);
+    expect(result.queue.sessions_7d).toBe(1);
+    expect(result.queue.sessions_without_usage_7d).toBe(0);
+  });
+
+  it("counts followers of a batch with no PR as lost, having no batch identity (#14136)", () => {
+    const follower = written({ pr_number: null, subagent_tokens: 0 });
+    const result = collect([written({ pr_number: null }), follower, follower]);
+    expect(result).toEqual({ available: false, reason: "usage_mostly_missing" });
+  });
+
   it("is Unavailable when most session-written rows lack usage (#14136)", () => {
     const zero = written({ subagent_tokens: 0 });
     expect(collect([written(), zero, zero])).toEqual({
