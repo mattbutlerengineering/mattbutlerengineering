@@ -216,6 +216,38 @@ export function dedupeTelemetryRows(rows) {
   return { rows: out, removed };
 }
 
+/** A real reading: a dollar cost, or more than zero tokens. */
+export function hasUsage(row) {
+  return typeof row.cost_usd === "number" || row.subagent_tokens > 0;
+}
+
+/**
+ * A GitHub backfill placeholder: nothing only a session knows. `model_tier` and
+ * `cost_usd` are not looked at, because the reconciler may have filled them.
+ */
+function isPlaceholder(row) {
+  return (
+    (row.labels?.length ?? 0) === 0 &&
+    row.subagent_tokens == null &&
+    row.tool_uses == null &&
+    row.duration_ms == null
+  );
+}
+
+/**
+ * The session row, keeping every value the placeholder holds that the session
+ * does not. `unknown_reasons` is dropped for fields that now have a value.
+ */
+function replacePlaceholder(placeholder, row) {
+  const known = Object.entries(row).filter(([, value]) => value !== null && value !== undefined);
+  const merged = { ...row, ...placeholder, ...Object.fromEntries(known) };
+  const reasons = Object.entries(merged.unknown_reasons ?? {}).filter(
+    ([field]) => merged[field] == null
+  );
+  const { unknown_reasons: _stale, ...rest } = merged;
+  return reasons.length > 0 ? { ...rest, unknown_reasons: Object.fromEntries(reasons) } : rest;
+}
+
 // ---------------------------------------------------------------------------
 // Writers
 // ---------------------------------------------------------------------------
@@ -283,6 +315,7 @@ function validateRow(row) {
 /**
  * Append a telemetry row. Idempotent per (issue_number, pr_number): returns
  * `{ written: false, reason: "duplicate" }` when the identity already exists.
+ * A row with usage replaces a backfill placeholder of the same identity (#14145).
  *
  * With `ifPrAbsent` the row is a placeholder (the GitHub backstop's) and is
  * refused when ANY row covers its PR, even under another issue.
@@ -305,12 +338,18 @@ export function appendTelemetryRow(row, { ifPrAbsent = false, ...io } = {}) {
   const existing = readTelemetryRows(io);
   const key = telemetryRowKey(row);
 
-  const duplicate =
-    key !== null &&
-    (ifPrAbsent
-      ? coveredPrNumbers(existing).has(row.pr_number)
-      : existing.some((r) => telemetryRowKey(r) === key));
-  if (duplicate) return { written: false, reason: "duplicate" };
+  if (ifPrAbsent && key !== null && coveredPrNumbers(existing).has(row.pr_number)) {
+    return { written: false, reason: "duplicate" };
+  }
+  const at = key === null ? -1 : existing.findIndex((r) => telemetryRowKey(r) === key);
+  if (at !== -1) {
+    const replaceable =
+      hasUsage(row) && existing.every((r) => telemetryRowKey(r) !== key || isPlaceholder(r));
+    if (!replaceable) return { written: false, reason: "duplicate" };
+    const next = existing.map((r, i) => (i === at ? replacePlaceholder(r, row) : r));
+    write("queue-telemetry", next, io);
+    return { written: true, reason: "replaced-placeholder" };
+  }
 
   write("queue-telemetry", [...existing, row], io);
   return { written: true };
