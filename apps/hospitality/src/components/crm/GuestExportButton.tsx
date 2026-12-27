@@ -11,7 +11,10 @@ function downloadCsv(csv: string, filename: string): void {
   link.href = url;
   link.download = filename;
   link.click();
-  URL.revokeObjectURL(url);
+  // The browser's download manager reads the blob's bytes a moment after
+  // `click()` returns, not before — revoking synchronously can lose the
+  // only reference to the data and produce an empty/broken file.
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 /**

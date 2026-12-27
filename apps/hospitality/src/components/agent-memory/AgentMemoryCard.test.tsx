@@ -157,6 +157,14 @@ describe("AgentMemoryCard (#12055)", () => {
     await waitFor(() => expect(mockDelete).toHaveBeenCalledTimes(2));
   });
 
+  it("does not show the empty-notes message while notes are still loading", async () => {
+    mockList.mockReturnValue(new Promise<AgentMemoryNote[]>(() => undefined));
+
+    renderCard();
+
+    expect(screen.queryByText("No saved memory notes yet.")).toBeNull();
+  });
+
   it("resets draft and edit state when the selected venue changes", async () => {
     mockList.mockResolvedValue([NOTE]);
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });

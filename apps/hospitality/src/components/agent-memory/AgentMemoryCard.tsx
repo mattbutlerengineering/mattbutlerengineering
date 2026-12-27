@@ -14,7 +14,7 @@ import styles from "./AgentMemoryCard.module.css";
 export function AgentMemoryCard() {
   const { t } = useTranslation();
   const { selectedVenueId } = useVenue();
-  const { data: notes = [] } = useAgentMemoryNotes({ venueId: selectedVenueId });
+  const { data: notes = [], isLoading } = useAgentMemoryNotes({ venueId: selectedVenueId });
   const createNote = useCreateAgentMemoryNote();
   const updateNote = useUpdateAgentMemoryNote();
   const deleteNote = useDeleteAgentMemoryNote();
@@ -96,7 +96,7 @@ export function AgentMemoryCard() {
             {t("settings.memory.description")}
           </Text>
 
-          {notes.length === 0 ? (
+          {isLoading ? null : notes.length === 0 ? (
             <Text variant="caption" color="secondary">
               {t("settings.memory.empty")}
             </Text>

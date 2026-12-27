@@ -29,7 +29,7 @@ export function ChatScopePopover({ onOpenSettings }: ChatScopePopoverProps) {
   const { t } = useTranslation();
   const { selectedVenueId } = useVenue();
   const { data: settings } = useAgentAutonomy({ venueId: selectedVenueId });
-  const { data: notes = [] } = useAgentMemoryNotes({ venueId: selectedVenueId });
+  const { data: notes = [], isLoading } = useAgentMemoryNotes({ venueId: selectedVenueId });
   const deleteNote = useDeleteAgentMemoryNote();
 
   return (
@@ -67,7 +67,7 @@ export function ChatScopePopover({ onOpenSettings }: ChatScopePopoverProps) {
             {t("chat.scope.manage")}
           </Button>
         </div>
-        {notes.length === 0 ? (
+        {isLoading ? null : notes.length === 0 ? (
           <Text variant="caption" color="secondary">
             {t("settings.memory.empty")}
           </Text>
