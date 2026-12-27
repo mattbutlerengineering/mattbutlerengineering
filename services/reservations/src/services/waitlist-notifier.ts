@@ -314,20 +314,28 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
     if (!expired) return;
 
     const waiting = await listWaiting(expired.venueId);
-    const next = waiting[0];
-    if (!next) return;
-
-    // expired.venueId (not next.venueId — WaitlistEntryRef declares it
-    // optional for looser test doubles) is the venue this whole call is
-    // already scoped to; listWaiting(expired.venueId) guarantees `next`
-    // belongs to it.
-    await notifyNextTableReady({
-      id: next.id,
-      guestPhone: next.guestPhone,
-      guestName: next.guestName,
-      ...(next.guestEmail !== undefined ? { guestEmail: next.guestEmail } : {}),
-      venueId: expired.venueId,
-    });
+    // A party that cannot be reached, or left meanwhile, must not hold up the ones behind it.
+    let undelivered: SmsDeliveryFailedError | null = null;
+    for (const next of waiting) {
+      try {
+        // expired.venueId (not next.venueId — WaitlistEntryRef declares it
+        // optional for looser test doubles) is the venue this whole call is
+        // already scoped to; listWaiting(expired.venueId) guarantees `next`
+        // belongs to it.
+        const notified = await notifyNextTableReady({
+          id: next.id,
+          guestPhone: next.guestPhone,
+          guestName: next.guestName,
+          ...(next.guestEmail !== undefined ? { guestEmail: next.guestEmail } : {}),
+          venueId: expired.venueId,
+        });
+        if (notified) return;
+      } catch (err) {
+        if (!(err instanceof SmsDeliveryFailedError)) throw err;
+        undelivered = err;
+      }
+    }
+    if (undelivered) throw undelivered;
   }
 
   async function notifyTimeWaitlistOffer(input: NotifyTimeWaitlistOfferInput): Promise<void> {

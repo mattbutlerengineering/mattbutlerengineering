@@ -488,6 +488,56 @@ describe("WaitlistNotifier.handleExpiry", () => {
     });
   });
 
+  describe("when the next party cannot be reached (#14276)", () => {
+    const party = (id: string, guestPhone: string) => ({
+      id,
+      venueId: "venue-1",
+      guestPhone,
+      guestName: id,
+      position: 1,
+      estimatedWaitMinutes: 0,
+      status: "waiting",
+    });
+
+    beforeEach(() => {
+      mockExpire.mockResolvedValue({ id: "entry-1", venueId: "venue-1", status: "expired" });
+      mockNotifyTableReady.mockResolvedValue(true);
+      mockListWaiting.mockResolvedValue([
+        party("entry-2", "+15550000002"),
+        party("entry-3", "+15550000003"),
+      ]);
+    });
+
+    it("tells the party behind them", async () => {
+      mockNotifyTableReady.mockRejectedValueOnce(new SmsDeliveryFailedError());
+      await createWaitlistNotifier(buildDeps()).handleExpiry({ waitlistEntryId: "entry-1" });
+      expect(mockNotifyTableReady.mock.calls.map(([call]) => call.id)).toEqual([
+        "entry-2",
+        "entry-3",
+      ]);
+    });
+
+    it("passes over a party that left the queue meanwhile", async () => {
+      mockNotifyTableReady.mockResolvedValueOnce(false);
+      await createWaitlistNotifier(buildDeps()).handleExpiry({ waitlistEntryId: "entry-1" });
+      expect(mockNotifyTableReady).toHaveBeenCalledTimes(2);
+    });
+
+    it("stops at the first party it reaches", async () => {
+      await createWaitlistNotifier(buildDeps()).handleExpiry({ waitlistEntryId: "entry-1" });
+      expect(mockNotifyTableReady).toHaveBeenCalledTimes(1);
+    });
+
+    it("still fails the job when nobody could be reached", async () => {
+      mockNotifyTableReady
+        .mockRejectedValueOnce(new SmsDeliveryFailedError())
+        .mockRejectedValueOnce(new SmsDeliveryFailedError());
+      await expect(
+        createWaitlistNotifier(buildDeps()).handleExpiry({ waitlistEntryId: "entry-1" })
+      ).rejects.toBeInstanceOf(SmsDeliveryFailedError);
+    });
+  });
+
   it("does NOT notify next party if no waiting entries remain", async () => {
     mockExpire.mockResolvedValue({
       id: "entry-1",
