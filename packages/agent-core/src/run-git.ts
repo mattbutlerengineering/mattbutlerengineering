@@ -19,6 +19,8 @@ export interface RunGitOptions {
   readonly maxBuffer?: number;
   /** Env var names of the only credentials this call may see. Default: none. */
   readonly credentials?: readonly string[];
+  /** Variables set on top of the parent's environment. */
+  readonly env?: Readonly<Record<string, string>>;
 }
 
 interface ExecFileFailure {
@@ -61,7 +63,7 @@ export async function runGit(
   try {
     const { stdout } = await execFileAsync("git", [...args], {
       cwd: options.cwd,
-      env: buildGitEnv(options.credentials),
+      env: { ...buildGitEnv(options.credentials), ...options.env },
       timeout: options.timeoutMs ?? DEFAULT_GIT_TIMEOUT_MS,
       ...(options.maxBuffer === undefined ? {} : { maxBuffer: options.maxBuffer }),
     });

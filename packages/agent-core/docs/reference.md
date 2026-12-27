@@ -57,6 +57,8 @@ Entry point: `runSession(config, onEvent?)` in `session-runner.ts`.
 
 Checked in the parent on the commits since the worktree's `baseSha`, after every session and again inside `pushBranch`. A violation fails the session, pushes nothing, and names each file and rule.
 
+Content already on the remote base branch is not the session's, so a session may merge a newer `main`. The `origin` URL is recorded before the agent runs and its tip is asked of the remote from an empty repository; local and remote-tracking refs are never consulted. If the tip cannot be established (no `origin`, offline, credentials held only in the repository config), everything since `baseSha` is checked, and any migration a commit edited or deleted counts as existing.
+
 | Rule                        | Blocks                                                               |
 | --------------------------- | -------------------------------------------------------------------- |
 | `existing-migration`        | Editing, renaming or deleting a migration that existed               |
@@ -65,7 +67,7 @@ Checked in the parent on the commits since the worktree's `baseSha`, after every
 | `claude-config`             | Anything under `.claude/`                                            |
 | `lockfile-without-manifest` | `pnpm-lock.yaml` changed with no `package.json` change               |
 
-Not covered: a push or PR the agent makes itself from inside its session.
+Not covered: a push or PR the agent makes itself from inside its session. Anything the agent can push to the remote base branch is exempt, so that branch needs protection.
 
 ## SessionConfig
 

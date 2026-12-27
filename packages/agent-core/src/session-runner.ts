@@ -563,7 +563,13 @@ async function pushPartialWork(
     const commitMsg = `wip: ${sanitizeForCommitMessage(config.taskDescription)}`;
     await worktreeManager.commitChanges(worktree.path, commitMsg);
     await withRetry(
-      () => worktreeManager.pushBranch(worktree.path, worktree.branchName, worktree.baseSha),
+      () =>
+        worktreeManager.pushBranch(
+          worktree.path,
+          worktree.branchName,
+          worktree.baseSha,
+          worktree.upstream
+        ),
       { maxRetries: 2 }
     );
 
