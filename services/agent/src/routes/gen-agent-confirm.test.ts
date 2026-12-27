@@ -538,3 +538,121 @@ describe("formatConfirmSummary create_reservation guestName branch", () => {
     expect(text).toBe("Reservation created.");
   });
 });
+
+describe("formatConfirmSummary update_table_status branch", () => {
+  it.each([
+    ["en-US", "Updated table 12 to ready."],
+    ["es-MX", "Mesa 12 actualizada a lista."],
+    ["fr-CA", "Table 12 mise à jour (prête)."],
+  ] as const)("names the table and status in %s", (locale, expected) => {
+    const text = formatConfirmSummary({
+      toolName: "update_table_status",
+      toolInput: { table: "12", status: "READY" },
+      result: { outcome: "saved" },
+      locale,
+    });
+    expect(text).toBe(expected);
+  });
+
+  it("lowercases a status with no localized label instead of dropping the table reference", () => {
+    const text = formatConfirmSummary({
+      toolName: "update_table_status",
+      toolInput: { table: "7", status: "RESERVED" },
+      result: { outcome: "saved" },
+      locale: "en-US",
+    });
+    expect(text).toBe("Updated table 7 to reserved.");
+  });
+
+  it("falls back to the generic saved message when toolInput has no table reference", () => {
+    const text = formatConfirmSummary({
+      toolName: "update_table_status",
+      toolInput: { status: "READY" },
+      result: { outcome: "saved" },
+      locale: "en-US",
+    });
+    expect(text).toBe("Table status updated.");
+  });
+
+  it("falls back to the generic saved message when toolInput has no status", () => {
+    const text = formatConfirmSummary({
+      toolName: "update_table_status",
+      toolInput: { table: "12" },
+      result: { outcome: "saved" },
+      locale: "en-US",
+    });
+    expect(text).toBe("Table status updated.");
+  });
+});
+
+describe("formatConfirmSummary unchanged branch", () => {
+  it.each([
+    ["en-US", "No changes were needed."],
+    ["es-MX", "No fue necesario hacer cambios."],
+    ["fr-CA", "Aucune modification n’était nécessaire."],
+  ] as const)("reports no changes needed in %s", (locale, expected) => {
+    const text = formatConfirmSummary({
+      toolName: "update_venue_settings",
+      toolInput: {},
+      result: { outcome: "saved", unchanged: true },
+      locale,
+      unchanged: true,
+    });
+    expect(text).toBe(expected);
+  });
+});
+
+describe("formatConfirmSummary failed branch without a deposit release", () => {
+  it("passes through the result's own error detail in en-US", () => {
+    const text = formatConfirmSummary({
+      toolName: "update_venue_settings",
+      toolInput: {},
+      result: { error: "The venue's hours could not be parsed." },
+      locale: "en-US",
+      failed: true,
+    });
+    expect(text).toBe("The venue's hours could not be parsed.");
+  });
+
+  it.each([
+    ["es-MX", "No se pudo completar ese cambio. No se guardó nada."],
+    ["fr-CA", "Impossible d’effectuer cette modification. Rien n’a été enregistré."],
+  ] as const)(
+    "uses the generic failed message in %s even when the result carries an error detail",
+    (locale, expected) => {
+      const text = formatConfirmSummary({
+        toolName: "update_venue_settings",
+        toolInput: {},
+        result: { error: "The venue's hours could not be parsed." },
+        locale,
+        failed: true,
+      });
+      expect(text).toBe(expected);
+    }
+  );
+
+  it("uses the generic failed message in en-US when the result carries no error detail", () => {
+    const text = formatConfirmSummary({
+      toolName: "update_venue_settings",
+      toolInput: {},
+      result: {},
+      locale: "en-US",
+      failed: true,
+    });
+    expect(text).toBe("Couldn't complete that change. Nothing was saved.");
+  });
+
+  it("prefers the unsure message over the raw error detail when the save is unsure", () => {
+    const text = formatConfirmSummary({
+      toolName: "update_venue_settings",
+      toolInput: {},
+      result: { error: "timed out" },
+      locale: "en-US",
+      failed: true,
+      unsure: true,
+    });
+    expect(text).toBe(
+      "Couldn't confirm the change was saved. Check the current state before trying again."
+    );
+  });
+});
