@@ -2057,19 +2057,16 @@ export function useBookingFlow({
       });
   }, [claimedSlotAlert, slotAlertClaimToken, venueSlug, api, i18n]);
 
-  // Keep the claimed hold for a refresh of the link, and forget it once it is booked or given up.
+  // Keep the claimed hold for a refresh of the link. Stepping back keeps it too: the server still
+  // holds the table. It goes once booked or refused; one past its expiry is never read back.
   const claimLinkToken = slotAlertClaimToken ?? waitlistClaimToken;
   const claimedHold = flowState.data.isClaimedBackfillHold ? flowState.data.hold : null;
-  const savedClaimRef = useRef(false);
+  const claimEnded = Boolean(flowState.data.reservation ?? flowState.data.closedMidBooking);
   useEffect(() => {
-    if (claimLinkToken && claimedHold) {
-      savedClaimRef.current = true;
-      saveClaimedHold(claimLinkToken, claimedHold);
-    } else if (savedClaimRef.current) {
-      savedClaimRef.current = false;
-      clearClaimedHold();
-    }
-  }, [claimLinkToken, claimedHold]);
+    if (!claimLinkToken) return;
+    if (claimedHold) saveClaimedHold(claimLinkToken, claimedHold);
+    else if (claimEnded) clearClaimedHold(claimLinkToken);
+  }, [claimLinkToken, claimedHold, claimEnded]);
 
   const setGuestDetails = useCallback((details: GuestDetails) => {
     dispatch({ type: "SET_GUEST_DETAILS", details });

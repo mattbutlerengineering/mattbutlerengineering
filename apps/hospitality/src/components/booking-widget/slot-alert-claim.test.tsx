@@ -359,13 +359,44 @@ describe("BookingWidget reopened claim links (#14250)", () => {
   it("does not bring back a hold that has ended", async () => {
     window.localStorage.setItem(
       "mbe-claimed-hold",
-      JSON.stringify({ token: "tok-1", hold: hold(inMinutes(-1)) })
+      JSON.stringify({ "tok-1": hold(inMinutes(-1)) })
     );
     const api = onceOnlyApi(inMinutes(10));
 
     open({ slotAlertClaimToken: "tok-1" });
 
     await waitFor(() => expect(api.publicVenue.claimSlotAlert).toHaveBeenCalledTimes(1));
+  });
+
+  it("shows the held table again after the guest went back to the date step", async () => {
+    const api = onceOnlyApi(inMinutes(10));
+    const first = open({ slotAlertClaimToken: "tok-1" });
+    await screen.findByRole("heading", { name: "Enter your details to confirm" });
+    fireEvent.click(screen.getByText(/Back/i));
+    await waitFor(() => expect(screen.queryByText("Table held for you")).toBeNull());
+    window.history.back();
+    await screen.findByTestId("calendar");
+    first.unmount();
+
+    open({ slotAlertClaimToken: "tok-1" });
+
+    await screen.findByRole("heading", { name: "Enter your details to confirm" });
+    expect(api.publicVenue.claimSlotAlert).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps each link's hold when two are open", async () => {
+    const api = onceOnlyApi(inMinutes(10));
+    const first = open({ slotAlertClaimToken: "tok-1" });
+    await screen.findByRole("heading", { name: "Enter your details to confirm" });
+    first.unmount();
+    const second = open({ waitlistClaimToken: "tok-2" });
+    await screen.findByRole("heading", { name: "Enter your details to confirm" });
+    second.unmount();
+
+    open({ slotAlertClaimToken: "tok-1" });
+
+    await screen.findByRole("heading", { name: "Enter your details to confirm" });
+    expect(api.publicVenue.claimSlotAlert).toHaveBeenCalledTimes(1);
   });
 
   it("forgets the hold once it is booked", async () => {
@@ -384,11 +415,13 @@ describe("BookingWidget reopened claim links (#14250)", () => {
     open({ slotAlertClaimToken: "tok-1" });
     fireEvent.change(await screen.findByLabelText(/name/i), { target: { value: "Ada Lovelace" } });
     fireEvent.change(screen.getByLabelText(/email/i), { target: { value: "ada@example.com" } });
-    expect(window.localStorage.getItem("mbe-claimed-hold")).not.toBeNull();
+    expect(window.localStorage.getItem("mbe-claimed-hold")).toContain("tok-1");
 
     fireEvent.click(screen.getByRole("button", { name: /complete/i }));
 
     await waitFor(() => expect(api.holds.confirmForVenue).toHaveBeenCalled());
-    await waitFor(() => expect(window.localStorage.getItem("mbe-claimed-hold")).toBeNull());
+    await waitFor(() =>
+      expect(window.localStorage.getItem("mbe-claimed-hold")).not.toContain("tok-1")
+    );
   });
 });
