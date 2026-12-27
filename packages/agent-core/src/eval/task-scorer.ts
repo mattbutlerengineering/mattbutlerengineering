@@ -51,6 +51,26 @@ export async function scoreTask(run: TaskRunResult, judge?: JudgeFunction): Prom
     costUsd: session.costUsd,
     turns: session.numTurns,
     ...(session.errors?.length ? { sessionErrors: session.errors } : {}),
+    ...(passed ? {} : blockedRun(run)),
+  };
+}
+
+/**
+ * A failed task that changed nothing after the adapter denied it a command the
+ * task declares it needs was blocked, not judged (#14137). Any other denial
+ * leaves a scored failure. A captured empty diff is required: `undefined` means
+ * unknown, and a run that changed files did work.
+ */
+function blockedRun({
+  task,
+  session,
+  diff,
+}: TaskRunResult): Pick<TaskScore, "infrastructureFailure"> {
+  const required = new Set((task.requiredCommands ?? []).map((command) => `Bash: ${command}`));
+  const denied = (session.permissionDenials ?? []).filter((call) => required.has(call));
+  if (diff !== "" || denied.length === 0) return {};
+  return {
+    infrastructureFailure: `no change made and the adapter denied: ${denied.join(", ")}`,
   };
 }
 

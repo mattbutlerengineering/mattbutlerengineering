@@ -173,6 +173,15 @@ describe("runCliAdapterSession", () => {
     });
   });
 
+  it("carries the adapter's denied tool calls onto the SessionResult", async () => {
+    const adapter = makeCliAdapter("claude-cli", { permissionDenials: ["Bash: pnpm view"] });
+    vi.mocked(deps.worktreeManager.hasChanges).mockResolvedValue(false);
+
+    const result = await runCliAdapterSession(adapter, makeSessionConfig(), undefined, deps);
+
+    expect(result.permissionDenials).toEqual(["Bash: pnpm view"]);
+  });
+
   it("omits SessionResult.evaluation when the gateway produced none", async () => {
     const adapter = makeCliAdapter("gemini", { success: true });
     vi.mocked(deps.worktreeManager.hasChanges).mockResolvedValue(false);

@@ -260,3 +260,115 @@ describe("unknown_reasons validation", () => {
     expect(append({ unknown_reasons: "no-pr" })).toThrow(/unknown_reasons/);
   });
 });
+
+describe("a session row replaces a backfill placeholder (#14145)", () => {
+  const placeholder = (extra = {}) => ({
+    issue_number: 200,
+    labels: [],
+    model_tier: null,
+    subagent_tokens: null,
+    tool_uses: null,
+    duration_ms: null,
+    pr_number: 77,
+    merged: true,
+    ci_first_pass: true,
+    rework_cycles: 0,
+    reviewer_verdict: "pass",
+    claimed_at: "2026-10-01T01:00:00Z",
+    merged_at: "2026-10-01T02:00:00Z",
+    cost_usd: null,
+    ...extra,
+  });
+  const session = (extra = {}) => ({
+    ...placeholder(),
+    labels: ["feature"],
+    model_tier: "sonnet",
+    subagent_tokens: 1000,
+    tool_uses: 12,
+    duration_ms: 5000,
+    merged: null,
+    ci_first_pass: null,
+    rework_cycles: null,
+    reviewer_verdict: null,
+    claimed_at: "2026-10-01T00:00:00Z",
+    merged_at: null,
+    ...extra,
+  });
+  const seeded = (...rows) => {
+    const root = tempRoot();
+    updateTelemetry(() => ({ rows }), { root });
+    return root;
+  };
+
+  it("replaces it in place and keeps the reconciled outcome fields", () => {
+    const root = seeded(row(1, 2), placeholder(), row(3, 4));
+    const result = appendTelemetryRow(session(), { root });
+    expect(result).toEqual({ written: true, reason: "replaced-placeholder" });
+    expect(onDisk(root)).toEqual([
+      row(1, 2),
+      session({
+        merged: true,
+        ci_first_pass: true,
+        rework_cycles: 0,
+        reviewer_verdict: "pass",
+        merged_at: "2026-10-01T02:00:00Z",
+      }),
+      row(3, 4),
+    ]);
+  });
+
+  it("replaces a placeholder the reconciler completed, dropping stale unknown_reasons", () => {
+    const root = seeded(
+      placeholder({
+        model_tier: "opus",
+        cost_usd: 0.5,
+        merged: null,
+        unknown_reasons: { merged: "pr-open", reviewer_verdict: "no-verdict-comment" },
+      })
+    );
+    appendTelemetryRow(session({ reviewer_verdict: "flag" }), { root });
+    const [written] = onDisk(root);
+    expect(written).toMatchObject({
+      subagent_tokens: 1000,
+      model_tier: "sonnet",
+      cost_usd: 0.5,
+      reviewer_verdict: "flag",
+      unknown_reasons: { merged: "pr-open" },
+    });
+    expect(onDisk(root)).toHaveLength(1);
+  });
+
+  it("refuses a second session row once usage is recorded", () => {
+    const root = seeded(placeholder());
+    appendTelemetryRow(session(), { root });
+    const again = appendTelemetryRow(session({ subagent_tokens: 9 }), { root });
+    expect(again).toEqual({ written: false, reason: "duplicate" });
+    expect(onDisk(root)[0].subagent_tokens).toBe(1000);
+  });
+
+  it("leaves the placeholder when the session row carries no usage", () => {
+    const root = seeded(placeholder());
+    for (const subagent_tokens of [null, 0]) {
+      const result = appendTelemetryRow(session({ subagent_tokens }), { root });
+      expect(result).toEqual({ written: false, reason: "duplicate" });
+    }
+    expect(onDisk(root)).toEqual([placeholder()]);
+  });
+
+  it.each(["placeholder first", "session first"])(
+    "collapses a union-merged pair into the session row (%s)",
+    (order) => {
+      const pair = [placeholder(), session()];
+      const { rows } = dedupeTelemetryRows(order === "session first" ? pair.reverse() : pair);
+      expect(rows).toEqual([
+        session({
+          merged: true,
+          ci_first_pass: true,
+          rework_cycles: 0,
+          reviewer_verdict: "pass",
+          merged_at: "2026-10-01T02:00:00Z",
+        }),
+      ]);
+    }
+  );
+});

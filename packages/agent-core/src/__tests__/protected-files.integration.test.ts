@@ -156,7 +156,8 @@ describe("protected files with real git", { timeout: 60_000 }, () => {
     git(path, "update-ref", "refs/heads/main", "HEAD");
 
     await expect(assertNoProtectedChanges(path, branchName, baseSha)).rejects.toThrow(
-      "claude-config"
+      // main's worktree guard (#14100-era) refuses a changed .claude/settings.json first.
+      /claude-config|hook files or hook configuration changed/
     );
   });
 

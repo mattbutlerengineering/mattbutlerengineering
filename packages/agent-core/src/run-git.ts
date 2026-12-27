@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { assertWorktreeUntouched, buildGitEnv } from "./worktree-guard.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -16,6 +17,8 @@ export interface RunGitOptions {
   readonly timeoutMs?: number;
   /** Max stdout bytes. Omit to keep Node's 1 MiB default (unchanged for existing callers). */
   readonly maxBuffer?: number;
+  /** Env var names of the only credentials this call may see. Default: none. */
+  readonly credentials?: readonly string[];
 }
 
 interface ExecFileFailure {
@@ -54,9 +57,11 @@ export async function runGit(
   args: readonly string[],
   options: RunGitOptions = {}
 ): Promise<string> {
+  if (options.cwd) await assertWorktreeUntouched(options.cwd);
   try {
     const { stdout } = await execFileAsync("git", [...args], {
       cwd: options.cwd,
+      env: buildGitEnv(options.credentials),
       timeout: options.timeoutMs ?? DEFAULT_GIT_TIMEOUT_MS,
       ...(options.maxBuffer === undefined ? {} : { maxBuffer: options.maxBuffer }),
     });

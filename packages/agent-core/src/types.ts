@@ -139,6 +139,8 @@ export interface SessionResult {
   readonly durationMs: number;
   readonly numTurns: number;
   readonly resultText: string;
+  /** Tool calls the backend denied; set only by backends that report them. */
+  readonly permissionDenials?: readonly string[];
   readonly errors: readonly string[];
   /** Non-fatal errors from post-session cleanup (e.g. worktree removal failures). */
   readonly cleanupErrors?: readonly string[];

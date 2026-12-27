@@ -56,6 +56,8 @@ The filename can be anything — the task is identified by its `id` field.
 | `rubric.judgeCriteria`     | `[]`    | Free-text acceptance criteria evaluated by an LLM judge (see below). |
 | `budget.maxTurns`          | `50`    | Maximum agent turns before the task is aborted.                      |
 | `budget.maxCostUsd`        | `1.00`  | Maximum spend in USD before the task is aborted.                     |
+| `precondition`             | none    | `{ file, absent }`: text not yet in `file`; else the task is stale.  |
+| `requiredCommands`         | none    | Commands the task needs; a denial of one is not the agent's failure. |
 
 ## Categories
 

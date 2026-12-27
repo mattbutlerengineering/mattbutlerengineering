@@ -6,6 +6,7 @@ import { resolveModelId } from "./model-registry.js";
 import { buildEvaluationPrompt } from "./evaluation-prompt-builder.js";
 import { evaluationSkipDecision } from "./evaluation-skip-policy.js";
 import type { SkipPolicyInput, SkipReason } from "./evaluation-skip-policy.js";
+import { assertWorktreeUntouched, buildGitEnv } from "./worktree-guard.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -115,8 +116,10 @@ const EVALUATION_SCHEMA = {
 };
 
 export async function getGitDiff(worktreePath: string): Promise<string> {
+  await assertWorktreeUntouched(worktreePath);
   try {
     const { stdout } = await execFileAsync("git", ["diff", "HEAD~1..HEAD"], {
+      env: buildGitEnv(),
       cwd: worktreePath,
       maxBuffer: 10 * 1024 * 1024,
       timeout: GIT_TIMEOUT_MS,

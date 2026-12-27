@@ -184,3 +184,35 @@ describe("fixTelemetryFile", () => {
     });
   });
 });
+
+describe("--fix on a union-merged placeholder and session row (#14145)", () => {
+  const placeholder = {
+    issue_number: 1,
+    labels: [],
+    model_tier: null,
+    subagent_tokens: null,
+    tool_uses: null,
+    duration_ms: null,
+    pr_number: 2,
+    merged: true,
+    merged_at: "2026-10-01T02:00:00Z",
+    claimed_at: "2026-10-01T01:00:00Z",
+  };
+  const session = {
+    ...placeholder,
+    labels: ["feature"],
+    model_tier: "sonnet",
+    subagent_tokens: 1000,
+    tool_uses: 12,
+    duration_ms: 5000,
+    merged: null,
+    merged_at: null,
+    claimed_at: "2026-10-01T00:00:00Z",
+  };
+
+  it("keeps the tokens, labels and claim time, and the placeholder's outcome", () => {
+    const result = collapseTelemetryDuplicates(text(placeholder, session));
+    expect(result.changed).toBe(true);
+    expect(result.text).toBe(text({ ...session, merged: true, merged_at: "2026-10-01T02:00:00Z" }));
+  });
+});

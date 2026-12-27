@@ -616,6 +616,8 @@ const SENSOR_GAP_EXPLANATIONS: Readonly<Record<string, string>> = {
   no_activity_in_window: "No data this window: no agent runs were recorded in the last 7 days.",
   usage_not_recorded:
     "Usage not recorded: queue telemetry has rows from the last 7 days, but none carries tokens or cost.",
+  usage_mostly_missing:
+    "Usage mostly missing: more than half of the queue runs recorded in the last 7 days carry no tokens or cost.",
   queue_telemetry_unreadable:
     "Broken instrumentation: queue telemetry could not be read, so queue usage is unknown.",
 };
@@ -643,7 +645,7 @@ function describeAgentCostGaps(sensor: Record<string, unknown>): string | null {
     readNumber(queue.sessions_without_usage_7d) ??
     readNumber(sensor.queue_rows_without_usage_7d) ??
     0;
-  const total = (readNumber(queue.sessions_7d) ?? 0) + missing;
+  const total = readNumber(sensor.queue_rows_7d) ?? (readNumber(queue.sessions_7d) ?? 0) + missing;
   const gaps = [
     ...(noDollarCost ? [NO_DOLLAR_COST_NOTE] : []),
     ...(missing > 0

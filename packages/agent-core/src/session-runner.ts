@@ -3,6 +3,7 @@ import type { SessionConfig, SessionResult, SessionEventCallback, WorktreeInfo }
 import { shouldHaltForBudget } from "./budget-gate.js";
 import { ProtectedFilesError } from "./protected-files.js";
 import { scheduleWorktreeReap } from "./worktree-reaper.js";
+import { worktreeRefusal } from "./worktree-guard.js";
 import { withRetry } from "./retry.js";
 import { emitEvent, sanitizeForCommitMessage } from "./utils.js";
 import { loadQaTuning, applyTuningDefaults } from "./qa-tuning-loader.js";
@@ -167,8 +168,9 @@ export async function runSession(
             rootSpan.end();
           }
 
-          const finalResultWithCleanup =
+          const cleanedResult =
             cleanupErrors.length > 0 ? { ...pendingResult, cleanupErrors } : pendingResult;
+          const finalResultWithCleanup = reportRefusal(cleanedResult, pipelineWorktree(run));
 
           // Record spend through the single seam so the token-cost sensors,
           // progress-tracker, and learning-loop have accurate, single-sourced
@@ -520,6 +522,18 @@ function applyEffectiveConfig(config: SessionConfig): SessionConfig {
         },
       }
     : config;
+}
+
+/**
+ * A refused worktree survives `removeWorktree`, so the result names it. The
+ * refusal is added here because the partial-work push swallows errors.
+ */
+function reportRefusal(result: SessionResult, worktree: WorktreeInfo | undefined): SessionResult {
+  const refusal = worktree && worktreeRefusal(worktree.path);
+  if (!worktree || !refusal) return result;
+
+  const errors = result.errors.includes(refusal) ? result.errors : [...result.errors, refusal];
+  return { ...result, errors, worktreePath: worktree.path };
 }
 
 // ── Error recovery ──────────────────────────────────────────────────

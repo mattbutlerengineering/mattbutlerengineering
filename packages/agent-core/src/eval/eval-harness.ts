@@ -9,7 +9,7 @@ import type {
   TaskScore,
 } from "./types.js";
 import { scoreTask } from "./task-scorer.js";
-import { taskDidNotRun } from "./run-detection.js";
+import { EvalInfrastructureError, taskDidNotRun } from "./run-detection.js";
 
 export interface RunEvalSuiteOptions {
   /** Agent-invocation seam. Real impl runs `runSession`; tests stub it. */
@@ -75,6 +75,7 @@ function failedScore(task: Task, err: unknown): TaskScore {
     costUsd: 0,
     turns: 0,
     error: err instanceof Error ? err.message : String(err),
+    ...(err instanceof EvalInfrastructureError ? { infrastructureFailure: err.message } : {}),
   };
 }
 
@@ -101,13 +102,16 @@ function aggregateByCategory(
  * `total`/`passRate`/`meanScore`/`meanCostUsd`/`meanTurns` — a task that never
  * ran must not dilute these. `allScores` (the unfiltered set) still drives
  * `stuckCount`, since a crashed task is a genuine signal worth keeping even
- * though it's excluded from the score/cost averages.
+ * though it's excluded from the score/cost averages. An infrastructure failure
+ * is not a crashed task and is left out of it too.
  */
 function aggregate(
   ranScores: readonly TaskScore[],
   allScores: readonly TaskScore[]
 ): EvalAggregate {
-  const stuckCount = allScores.filter((s) => s.error !== undefined).length;
+  const stuckCount = allScores.filter(
+    (s) => s.error !== undefined && s.infrastructureFailure === undefined
+  ).length;
   const total = ranScores.length;
   if (total === 0) {
     return { total: 0, passRate: 0, meanScore: 0, meanCostUsd: 0, meanTurns: 0, stuckCount };

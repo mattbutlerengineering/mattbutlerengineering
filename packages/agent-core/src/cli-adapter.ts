@@ -49,6 +49,8 @@ export interface AdapterResult {
   readonly numTurns?: number;
   /** The agent's final summary, when the backend reports one. Undefined otherwise (#10137). */
   readonly resultText?: string;
+  /** Tool calls the CLI denied, when it reports them. */
+  readonly permissionDenials?: readonly string[];
 }
 
 // ── Adapter state (for multi-adapter rotation / cooldown) ───────────

@@ -53,6 +53,7 @@ export function calibrate(report: EvalReport): CalibrationSummary {
   let withoutSelfEval = 0;
 
   for (const task of report.tasks) {
+    if (task.infrastructureFailure !== undefined) continue;
     if (task.selfEvaluation === undefined) {
       withoutSelfEval += 1;
       continue;

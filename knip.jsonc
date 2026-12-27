@@ -188,6 +188,7 @@
         "reap-worktrees.mjs",
         "reconcile-issue-states.mjs",
         "record-audit-check.mjs",
+        "record-queue-telemetry.mjs",
         "revert-rca.mjs",
         "routine-manifest.mjs",
         "routines/run.mjs",

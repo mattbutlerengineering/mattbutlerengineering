@@ -206,6 +206,80 @@ describe("collectAgentCost with queue telemetry", () => {
     rmSync(dir, { recursive: true });
   });
 
+  const written = (over) => ({
+    issue_number: 1,
+    labels: ["ready"],
+    model_tier: "sonnet",
+    subagent_tokens: 100,
+    tool_uses: 5,
+    claimed_at: new Date().toISOString(),
+    ...over,
+  });
+  const backfill = {
+    issue_number: 9,
+    labels: [],
+    model_tier: null,
+    subagent_tokens: null,
+    tool_uses: null,
+    claimed_at: new Date().toISOString(),
+  };
+  const collect = (rows) => collectAgentCost(join(dir, "missing.jsonl"), new Date(), rows);
+
+  it("does not count a zero-token row with no batch sibling as usage (#14136)", () => {
+    const result = collect([written(), written({ pr_number: 2, subagent_tokens: 0 })]);
+    expect(result.queue.sessions_7d).toBe(1);
+    expect(result.queue.sessions_without_usage_7d).toBe(1);
+  });
+
+  it("counts a batch follower as neither a session nor a gap (#14136)", () => {
+    const result = collect([
+      written({ pr_number: 2 }),
+      written({ issue_number: 2, pr_number: 2, subagent_tokens: 0, tool_uses: 0 }),
+    ]);
+    expect(result.queue.sessions_7d).toBe(1);
+    expect(result.queue.sessions_without_usage_7d).toBe(0);
+  });
+
+  it("treats a null batch follower on a measured PR like a 0 one (#14136)", () => {
+    const follower = written({ pr_number: 2, subagent_tokens: null, tool_uses: null });
+    const result = collect([written({ pr_number: 2 }), follower, follower]);
+    expect(result.queue.sessions_7d).toBe(1);
+    expect(result.queue.sessions_without_usage_7d).toBe(0);
+  });
+
+  it("counts followers of a batch with no PR as lost, having no batch identity (#14136)", () => {
+    const follower = written({ pr_number: null, subagent_tokens: 0 });
+    const result = collect([written({ pr_number: null }), follower, follower]);
+    expect(result).toEqual({ available: false, reason: "usage_mostly_missing" });
+  });
+
+  it("is Unavailable when most session-written rows lack usage (#14136)", () => {
+    const zero = written({ subagent_tokens: 0 });
+    expect(collect([written(), zero, zero])).toEqual({
+      available: false,
+      reason: "usage_mostly_missing",
+    });
+  });
+
+  it("stays Available when exactly half of session-written rows lack usage (#14136)", () => {
+    expect(collect([written(), written({ subagent_tokens: 0 })]).available).toBe(true);
+  });
+
+  it("does not count backfill rows toward the Unavailable rule (#14136)", () => {
+    const result = collect([written(), backfill, backfill, backfill]);
+    expect(result.available).toBe(true);
+    expect(result.queue.sessions_without_usage_7d).toBe(3);
+  });
+
+  it("flags mostly-missing usage when local spend keeps the sensor Available (#14136)", () => {
+    const zero = written({ subagent_tokens: 0 });
+    const result = collectAgentCost(writeSpend(), new Date(), [written(), zero, zero]);
+    expect(result.available).toBe(true);
+    expect(result.queue).toBeUndefined();
+    expect(result.queue_rows_without_usage_7d).toBe(2);
+    expect(result.queue_rows_7d).toBe(3);
+  });
+
   it("is available from queue rows alone, with zero agent-core sessions", () => {
     const now = new Date();
     const queueRows = [{ issue_number: 1, claimed_at: now.toISOString(), subagent_tokens: 10 }];

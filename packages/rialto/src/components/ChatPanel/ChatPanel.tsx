@@ -172,6 +172,22 @@ export interface ChatDraftSeed {
 /** How close to the end of the log still counts as reading along. */
 const FOLLOW_SLACK_PX = 24;
 
+/** Where the log was last left: how far down, and how tall its box was. */
+interface LogPosition {
+  readonly top: number;
+  readonly height: number;
+}
+
+const positionOf = (log: HTMLElement): LogPosition => ({
+  top: log.scrollTop,
+  height: log.clientHeight,
+});
+
+// A box that grows (resize, rotation, a closing keyboard) makes the browser move the log up by
+// itself, never by more than it grew. A move larger than that is the reader's.
+const readerMovedUp = (log: HTMLElement, left: LogPosition): boolean =>
+  left.top - log.scrollTop > Math.max(0, log.clientHeight - left.height);
+
 function sentenceCase(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
@@ -537,15 +553,31 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
 
   // The log follows the reply only while staff are at its end: scrolling up to read stops that.
   const followingRef = useRef(true);
-  const lastScrollTopRef = useRef(0);
+  const lastPositionRef = useRef<LogPosition>({ top: 0, height: 0 });
+  const seenLogRef = useRef<HTMLDivElement | null>(null);
   // Shrinking content also moves the log up, and leaves it at the very end. The browser reports
   // that a frame later, when a reply may have grown the log again: note the move at the commit.
   useLayoutEffect(() => {
     const log = messagesRef.current;
-    if (log && log.scrollHeight - log.scrollTop - log.clientHeight < 1) {
-      lastScrollTopRef.current = log.scrollTop;
+    if (!log) return;
+    // A log that comes back (after the history view, or a reopened drawer) starts at the top.
+    if (log !== seenLogRef.current) {
+      seenLogRef.current = log;
+      lastPositionRef.current = { top: 0, height: log.clientHeight };
+    }
+    if (log.scrollHeight - log.scrollTop - log.clientHeight < 1) {
+      lastPositionRef.current = positionOf(log);
     }
   });
+  // A reader's move can render before its scroll event does (#14141): a log that is higher
+  // than it was left stays put, and that event then stops the follow.
+  const followToEnd = useCallback((behavior: ScrollBehavior) => {
+    const log = messagesRef.current;
+    if (!log || !followingRef.current || readerMovedUp(log, lastPositionRef.current)) return;
+    log.scrollTo?.({ top: log.scrollHeight, behavior });
+    // Noted now: the next chunk can render before this scroll is reported.
+    lastPositionRef.current = positionOf(log);
+  }, []);
   const [unseenAnchorSig, setUnseenAnchorSig] = useState<string | null>(null);
   const [prevOpen, setPrevOpen] = useState(open);
   if (prevOpen !== open) {
@@ -558,7 +590,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     const toEnd = log.scrollHeight - log.scrollTop - log.clientHeight;
     // Only an upward move stops following (a smooth scroll to the end passes through the middle),
     // even one that ends close to the end.
-    if (log.scrollTop < lastScrollTopRef.current) {
+    if (readerMovedUp(log, lastPositionRef.current)) {
       const nextFollow = toEnd < 1;
       followingRef.current = nextFollow;
       setUnseenAnchorSig((prev) => (nextFollow ? null : (prev ?? streamSigRef.current)));
@@ -566,7 +598,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
       followingRef.current = true;
       setUnseenAnchorSig(null);
     }
-    lastScrollTopRef.current = log.scrollTop;
+    lastPositionRef.current = positionOf(log);
     // At the top: the older part of a long conversation is the next page.
     if (log.scrollTop <= 0 && hasEarlier && !isLoadingEarlier) void loadEarlier();
   }, [hasEarlier, isLoadingEarlier, loadEarlier]);
@@ -596,12 +628,10 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
 
   // Keep the newest message in view as replies stream in.
   useEffect(() => {
-    if (!followingRef.current) return;
-    const log = messagesRef.current;
     // A smooth scroll per chunk would keep overriding the reader's own scrolling.
-    const behavior = reduced || isStreaming ? "auto" : "smooth";
-    log?.scrollTo?.({ top: log.scrollHeight, behavior });
+    followToEnd(reduced || isStreaming ? "auto" : "smooth");
   }, [
+    followToEnd,
     messages,
     activeTool,
     activity,
@@ -618,9 +648,8 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
 
   // A growing composer shortens the log. Instant, because this runs on every keystroke.
   useEffect(() => {
-    const log = messagesRef.current;
-    if (followingRef.current) log?.scrollTo?.({ top: log.scrollHeight, behavior: "auto" });
-  }, [inputValue]);
+    followToEnd("auto");
+  }, [inputValue, followToEnd]);
 
   // The drawer has its own h2 title; a standalone panel sits straight under the page's h1.
   const cardHeadingLevel = standalone ? 2 : 3;
