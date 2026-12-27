@@ -1,9 +1,5 @@
 {
   "name": "mbe-issue-triage",
   "periodDays": 1,
-  "paused": {
-    "since": "2026-12-26",
-    "reason": "Trigger not created yet (#14122)."
-  },
   "signature": { "type": "heartbeat" }
 }
