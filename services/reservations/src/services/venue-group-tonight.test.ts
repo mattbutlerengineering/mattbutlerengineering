@@ -33,6 +33,10 @@ vi.mock("./database.js", () => ({
   },
 }));
 
+const mockCurrentServiceDay = vi.hoisted(() => vi.fn());
+vi.mock("./current-service-day.js", () => ({ currentServiceDay: mockCurrentServiceDay }));
+
+import { venueLocalDateString } from "./slot-rules.js";
 import { venueGroupTonightService } from "./venue-group-tonight.js";
 
 interface MockVenueRow {
@@ -122,6 +126,37 @@ describe("venueGroupTonightService", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     zeroAggregates();
+    const zones = new Map(
+      [VENUE_ALPHA, VENUE_BETA, VENUE_OTHER_GROUP, VENUE_UNAUTHORIZED].map((v) => [
+        v.id,
+        v.ianaTimezone,
+      ])
+    );
+    mockCurrentServiceDay.mockImplementation(async (venueId: string, now: Date) =>
+      venueLocalDateString(now, zones.get(venueId)!)
+    );
+  });
+
+  it("keeps counting the service still open after midnight", async () => {
+    mockVenueMembershipFindMany.mockResolvedValueOnce([{ venueId: VENUE_ALPHA.id }]);
+    setupVenueLookup([VENUE_ALPHA]);
+    let contextVenueId: string | undefined;
+    mockCurrentServiceDay.mockImplementationOnce(async () => {
+      contextVenueId = getCurrentVenueId() ?? undefined;
+      return "2026-07-10";
+    });
+
+    const result = await venueGroupTonightService.getGroupTonight({
+      groupId: "group-1",
+      userSub: "auth0|owner",
+      now: new Date("2026-07-11T04:30:00.000Z"), // 12:30 AM EDT on the 11th
+    });
+
+    expect(result.kind === "ok" && result.data.venues[0]?.serviceDate).toBe("2026-07-10");
+    expect(contextVenueId).toBe(VENUE_ALPHA.id);
+    expect(mockReservationGroupBy.mock.calls[0]![0].where.date).toEqual(
+      new Date("2026-07-10T00:00:00.000Z")
+    );
   });
 
   it("returns forbidden without touching RLS tables when caller has zero venue memberships", async () => {

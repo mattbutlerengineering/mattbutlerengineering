@@ -3,9 +3,9 @@ import type {
   VenueGroupTonightTotals,
   VenueGroupTonightVenue,
 } from "@mbe/types";
+import { currentServiceDay } from "./current-service-day.js";
 import { prisma } from "./database.js";
 import { getMemberVenueIds } from "./member-venues.js";
-import { venueLocalDateString } from "./slot-rules.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 
 /**
@@ -43,8 +43,8 @@ async function aggregateVenueTonight(
   venue: AuthorizedGroupVenue,
   now: Date
 ): Promise<VenueGroupTonightVenue> {
-  // "Today" must be the venue's own civil service date (ADR-029), never UTC.
-  const serviceDate = venueLocalDateString(now, venue.ianaTimezone);
+  // The venue's own service day (ADR-029), which after midnight is still the one that opened.
+  const serviceDate = await currentServiceDay(venue.id, now);
   const serviceDateUtc = new Date(`${serviceDate}T00:00:00.000Z`);
 
   const [reservationGroups, seatedAgg, waitlistAgg, openDepositAgg, lostDemandAgg] =

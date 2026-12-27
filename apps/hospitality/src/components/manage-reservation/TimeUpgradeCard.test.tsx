@@ -364,6 +364,19 @@ describe("TimeUpgradeCard (#13120)", () => {
       expect(screen.queryByTestId("time-upgrade-status-badge")).toBeNull();
     });
 
+    it("does not credit the time upgrade for a change the guest made after it", () => {
+      renderWithLocale({
+        token: "tok-1",
+        reservation: moved,
+        ianaTimezone: "America/New_York",
+        summary: { ...ACTIVE_SUMMARY, status: "moved" },
+        eligibility: null,
+        now: BASE_NOW,
+      });
+
+      expect(screen.queryByTestId("manage-time-upgrade-notice")).toBeNull();
+    });
+
     it("drops an opt-in made earlier in the same visit", async () => {
       mockApi.createManagedTimeUpgrade.mockResolvedValueOnce(ACTIVE_AUTH);
       const props = {

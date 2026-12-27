@@ -417,14 +417,18 @@ export function ActivityPage() {
         {!activity.isLoading && !loadFailure && items.length === 0 && (
           <EmptyState
             heading={
-              preset === "tonight"
-                ? t("activity.empty.tonightHeading")
-                : t("activity.empty.filteredHeading")
+              activity.hasNextPage
+                ? t("activity.empty.moreHeading")
+                : preset === "tonight"
+                  ? t("activity.empty.tonightHeading")
+                  : t("activity.empty.filteredHeading")
             }
             description={
-              preset === "tonight"
-                ? t("activity.empty.tonightDescription")
-                : t("activity.empty.filteredDescription")
+              activity.hasNextPage
+                ? t("activity.empty.moreDescription")
+                : preset === "tonight"
+                  ? t("activity.empty.tonightDescription")
+                  : t("activity.empty.filteredDescription")
             }
             action={
               preset === "tonight" ? (

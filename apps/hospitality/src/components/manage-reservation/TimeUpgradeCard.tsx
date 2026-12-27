@@ -303,12 +303,13 @@ export function TimeUpgradeCard({
     eligibility?.eligible === true &&
     (displayStatus === null || displayStatus === "withdrawn");
 
-  // Preserve existing moved-notice guards (#13124): hide if cancelled, closure-handled, or reverted.
+  // Preserve existing moved-notice guards (#13124): hide if cancelled, closure-handled, or no longer
+  // at the time the upgrade moved it to.
   if (displayStatus === "moved") {
     if (
       reservation.status === "CANCELLED" ||
       hasVenueCancellation ||
-      summary?.originalStartTime === reservation.startTime
+      !isForThisTime(summary?.targetStartTime)
     ) {
       return null;
     }
