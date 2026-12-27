@@ -67,6 +67,8 @@ Content already on the remote base branch is not the session's, so a session may
 | `claude-config`             | Anything under `.claude/`                                            |
 | `lockfile-without-manifest` | `pnpm-lock.yaml` changed with no `package.json` change               |
 
+The worktree guard runs first and is stricter about hook files: a session that merges a `main` which changed `.claude/settings*.json` or `.claude/hooks/**` is still refused.
+
 Not covered: a push or PR the agent makes itself from inside its session. Anything the agent can push to the remote base branch is exempt, so that branch needs protection. An unsandboxed agent can still redirect the lookup through `~/.ssh/config`, a credential or SSH program on disk, or git settings left by an earlier session in the same checkout.
 
 ## SessionConfig

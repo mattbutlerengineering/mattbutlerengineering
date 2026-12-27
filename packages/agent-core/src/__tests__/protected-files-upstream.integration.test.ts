@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { assertNoProtectedChanges } from "../protected-files.js";
 import { createWorktree } from "../worktree-manager.js";
+import { forgetWorktree } from "../worktree-guard.js";
 
 const MIGRATION = "prisma/migrations/1_init/migration.sql";
 
@@ -74,6 +75,13 @@ describe("protected files against a trusted main", { timeout: 180_000 }, () => {
       worktree.upstream
     );
 
+  /** For a change main's worktree guard refuses first: tests this check alone. */
+  const unguarded = async (options?: Parameters<typeof createWorktree>[3]) => {
+    const worktree = await createWorktree(repo, "main", "task", options);
+    forgetWorktree(worktree.path);
+    return worktree;
+  };
+
   const landOnMain = (files: Readonly<Record<string, string>>): void => {
     Object.entries(files).forEach(([file, content]) => write(other, file, content));
     commit(other, "upstream");
@@ -99,7 +107,7 @@ describe("protected files against a trusted main", { timeout: 180_000 }, () => {
 
     it("does not charge the session for what it merged from main", async () => {
       const worktree = await divergedSession();
-      landOnMain({ ".claude/settings.json": "{}", "pnpm-lock.yaml": "lock" });
+      landOnMain({ ".claude/notes.md": "{}", "pnpm-lock.yaml": "lock" });
       mergeMain(worktree);
 
       await expect(check(worktree)).resolves.toBeUndefined();
@@ -157,9 +165,9 @@ describe("protected files against a trusted main", { timeout: 180_000 }, () => {
     });
 
     it("still judges a protected file that conflicted", async () => {
-      const worktree = await conflictedSession(".claude/settings.json");
+      const worktree = await conflictedSession(".claude/notes.md");
 
-      await expect(check(worktree)).rejects.toThrow(".claude/settings.json (rule: claude-config)");
+      await expect(check(worktree)).rejects.toThrow(".claude/notes.md (rule: claude-config)");
     });
   });
 
@@ -214,12 +222,12 @@ describe("protected files against a trusted main", { timeout: 180_000 }, () => {
       const path = kind === "relative" ? "included" : included;
       writeFileSync(globalConfig, `[include]\n\tpath = ${path}\n`);
       git(repo, "remote", "set-url", "origin", "alias:remote.git");
-      return { included, worktree: await createWorktree(repo, "main", "task") };
+      return { included, worktree: await unguarded() };
     };
 
     it("can still ask for main", async () => {
       const { worktree } = await aliasedSession();
-      landOnMain({ ".claude/settings.json": "{}" });
+      landOnMain({ ".claude/notes.md": "{}" });
       fetchMain(worktree);
       git(worktree.path, "merge", "--ff-only", "FETCH_HEAD");
 
@@ -251,7 +259,7 @@ describe("protected files against a trusted main", { timeout: 180_000 }, () => {
       write(repo, "src/more.ts", "more");
       commit(repo, "more");
       git(repo, "-c", "gc.auto=0", "repack", "-q");
-      const worktree = await createWorktree(repo, "main", "task");
+      const worktree = await unguarded();
       // Only the recorded settings keep them, so the test's own commands do not gc.
       writeFileSync(globalConfig, "");
       landOnMain({ "src/new.ts": "new" });
@@ -273,7 +281,7 @@ describe("protected files against a trusted main", { timeout: 180_000 }, () => {
       const shallow = join(root, "shallow");
       git(root, "clone", "--depth", "1", "-b", "main", `file://${remote}`, shallow);
       const worktree = await createWorktree(shallow, "main", "task");
-      landOnMain({ ".claude/settings.json": "{}" });
+      landOnMain({ ".claude/notes.md": "{}" });
       git(worktree.path, "fetch", "origin", "main");
       git(worktree.path, "merge", "--ff-only", "FETCH_HEAD");
 
@@ -293,7 +301,7 @@ describe("protected files against a trusted main", { timeout: 180_000 }, () => {
     };
 
     it("is not fooled by a rewritten global git config", async () => {
-      const worktree = await createWorktree(repo, "main", "task");
+      const worktree = await unguarded();
       const fake = fakeMain(worktree);
       writeFileSync(
         globalConfig,
@@ -306,9 +314,9 @@ describe("protected files against a trusted main", { timeout: 180_000 }, () => {
     it("keeps using the global settings that were there before the session", async () => {
       writeFileSync(globalConfig, `[url "${root}/"]\n\tinsteadOf = alias:\n`);
       git(repo, "remote", "set-url", "origin", "alias:remote.git");
-      const worktree = await createWorktree(repo, "main", "task");
+      const worktree = await unguarded();
       writeFileSync(globalConfig, "");
-      landOnMain({ ".claude/settings.json": "{}" });
+      landOnMain({ ".claude/notes.md": "{}" });
       fetchMain(worktree);
       git(worktree.path, "merge", "--ff-only", "FETCH_HEAD");
 
@@ -316,7 +324,7 @@ describe("protected files against a trusted main", { timeout: 180_000 }, () => {
     });
 
     it("runs no command named by the repository config while fetching main", async () => {
-      const worktree = await createWorktree(repo, "main", "task");
+      const worktree = await unguarded();
       write(worktree.path, "src/own.ts");
       commit(worktree.path, "own");
       landOnMain({ "src/new.ts": "new" });
@@ -331,7 +339,7 @@ describe("protected files against a trusted main", { timeout: 180_000 }, () => {
     });
 
     it("runs no alternate-refs command while fetching main", async () => {
-      const worktree = await createWorktree(repo, "main", "task");
+      const worktree = await unguarded();
       write(worktree.path, "src/own.ts");
       commit(worktree.path, "own");
       landOnMain({ "src/new.ts": "new" });

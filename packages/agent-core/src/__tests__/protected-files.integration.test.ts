@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { assertNoProtectedChanges } from "../protected-files.js";
+import { forgetWorktree } from "../worktree-guard.js";
 import { createWorktree, pushBranch } from "../worktree-manager.js";
 
 const MIGRATION = "prisma/migrations/1_init/migration.sql";
@@ -57,6 +58,13 @@ describe("protected files with real git", { timeout: 180_000 }, () => {
   });
 
   const session = () => createWorktree(repo, "main", "task");
+
+  /** For a change main's worktree guard refuses first: tests this check alone. */
+  const unguarded = async (options?: Parameters<typeof createWorktree>[3]) => {
+    const worktree = await createWorktree(repo, "main", "task", options);
+    forgetWorktree(worktree.path);
+    return worktree;
+  };
 
   it("records the base commit on the worktree", async () => {
     const worktree = await session();
@@ -170,7 +178,7 @@ describe("protected files with real git", { timeout: 180_000 }, () => {
   });
 
   it("refuses an orphan branch's .env when log.showRoot is off", async () => {
-    const { path, branchName, baseSha } = await session();
+    const { path, branchName, baseSha } = await unguarded();
     git(path, "config", "log.showRoot", "false");
     git(path, "checkout", "--orphan", `${branchName}-orphan`);
     git(path, "rm", "-rf", "--quiet", ".");
@@ -188,7 +196,7 @@ describe("protected files with real git", { timeout: 180_000 }, () => {
   });
 
   it("lists every path when the agent narrows diffs to a subdirectory", async () => {
-    const worktree = await createWorktree(repo, "main", "task", { mode: "lightweight" });
+    const worktree = await unguarded({ mode: "lightweight" });
     const { path, branchName, baseSha } = worktree;
     write(path, ".env", "TOKEN=x");
     write(path, MIGRATION, "drop table a;");
@@ -214,7 +222,7 @@ describe("protected files with real git", { timeout: 180_000 }, () => {
 
     /** Someone else lands protected changes on the remote main. */
     const advanceMain = (): void => {
-      write(other, ".claude/settings.json", "{}");
+      write(other, ".claude/notes.md", "{}");
       write(other, "pnpm-lock.yaml", "lock");
       write(other, UPSTREAM_MIGRATION, "create table b();");
       commit(other, "upstream");
@@ -336,7 +344,7 @@ describe("protected files with real git", { timeout: 180_000 }, () => {
     });
 
     it("is not fooled by the agent re-pointing origin at its own repository", async () => {
-      const worktree = await session();
+      const worktree = await unguarded();
       addClaudeConfig(worktree.path);
       const fake = join(root, "fake.git");
       git(root, "init", "--bare", fake);
@@ -347,7 +355,7 @@ describe("protected files with real git", { timeout: 180_000 }, () => {
     });
 
     it("is not fooled by a url rewrite in the repository config", async () => {
-      const worktree = await session();
+      const worktree = await unguarded();
       addClaudeConfig(worktree.path);
       const fake = join(root, "fake.git");
       git(root, "init", "--bare", fake);

@@ -3,6 +3,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { runGit, type RunGitOptions } from "../run-git.js";
 import { fetchTrustedTip } from "../trusted-upstream.js";
+import { PUSH_AUTH_NAMES } from "../worktree-guard.js";
 
 vi.mock("../run-git.js", () => ({ runGit: vi.fn() }));
 
@@ -77,5 +78,32 @@ describe("fetchTrustedTip", () => {
     expect(fetch?.[0]).toEqual(expect.arrayContaining(["--git-dir", "--no-auto-maintenance"]));
     expect(fetch?.[1]?.cwd).toBeUndefined();
     expect(fetch?.[1]?.env?.["GIT_OBJECT_DIRECTORY"]).toBe("/common/objects");
+  });
+
+  it("gives the two remote calls the push credentials", async () => {
+    fakeGit(0);
+
+    await fetchTrustedTip("/worktree", UPSTREAM, BASE);
+
+    for (const options of [...callsTo("ls-remote"), ...callsTo("fetch")]) {
+      expect(options?.credentials).toEqual(PUSH_AUTH_NAMES);
+    }
+    expect(callsTo("update-ref")[0]?.credentials).toBeUndefined();
+  });
+
+  it("keeps hooks and fsmonitor off, since these settings replace runGit's", async () => {
+    fakeGit(0);
+
+    await fetchTrustedTip("/worktree", UPSTREAM, BASE);
+
+    const env = callsTo("fetch")[0]?.env ?? {};
+    const settings = Array.from({ length: Number(env["GIT_CONFIG_COUNT"]) }, (_, index) => [
+      env[`GIT_CONFIG_KEY_${index}`],
+      env[`GIT_CONFIG_VALUE_${index}`],
+    ]);
+    expect(settings.slice(-2)).toEqual([
+      ["core.hooksPath", "/dev/null"],
+      ["core.fsmonitor", "false"],
+    ]);
   });
 });

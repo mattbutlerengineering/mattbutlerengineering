@@ -10,18 +10,25 @@ import { runGit } from "./run-git.js";
 
 export type GitSettings = readonly (readonly [key: string, value: string])[];
 
+/** `runGit` sets these the same way, so replacing its entries must restate them. */
+const HOOKS_OFF: GitSettings = [
+  ["core.hooksPath", "/dev/null"],
+  ["core.fsmonitor", "false"],
+];
+
 /**
  * Environment under which git reads no global or system config file, only
  * `settings`, and never prompts. These outrank repository config.
  */
 export function neutralEnv(settings: GitSettings): Readonly<Record<string, string>> {
-  const pairs = settings.flatMap(([key, value], index) => [
+  const all: GitSettings = [...settings, ...HOOKS_OFF];
+  const pairs = all.flatMap(([key, value], index) => [
     [`GIT_CONFIG_KEY_${index}`, key],
     [`GIT_CONFIG_VALUE_${index}`, value],
   ]);
   return {
     ...Object.fromEntries(pairs),
-    GIT_CONFIG_COUNT: String(settings.length),
+    GIT_CONFIG_COUNT: String(all.length),
     GIT_CONFIG_PARAMETERS: "",
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_CONFIG_NOSYSTEM: "1",

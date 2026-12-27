@@ -8,6 +8,7 @@
 
 import { commonObjectsDir, neutralEnv, withNeutralRepo, type GitSettings } from "./neutral-git.js";
 import { runGit } from "./run-git.js";
+import { PUSH_AUTH_NAMES } from "./worktree-guard.js";
 
 export interface TrustedUpstream {
   /** `origin` of the source repository, read before the agent ran. */
@@ -76,16 +77,17 @@ async function lookUpAndFetch(
     GIT_OBJECT_DIRECTORY: await commonObjectsDir(worktreePath),
   };
   return withNeutralRepo(env, async (gitDir) => {
-    const run = (args: readonly string[]) => runGit(["--git-dir", gitDir, ...args], { env });
+    const run = (args: readonly string[], credentials?: readonly string[]) =>
+      runGit(["--git-dir", gitDir, ...args], { env, credentials });
     const ref = `refs/heads/${upstream.branch}`;
-    const listed = await run(["ls-remote", "--", upstream.url, ref]);
+    const listed = await run(["ls-remote", "--", upstream.url, ref], PUSH_AUTH_NAMES);
     const tip = listed
       .split("\n")
       .find((entry) => entry.endsWith(`\t${ref}`))
       ?.split("\t")[0];
     if (tip === undefined) return undefined;
     await run(["update-ref", "refs/have/base", haveSha]);
-    await run([
+    const fetch = [
       "fetch",
       "--quiet",
       "--no-tags",
@@ -95,7 +97,8 @@ async function lookUpAndFetch(
       "--",
       upstream.url,
       ref,
-    ]);
+    ];
+    await run(fetch, PUSH_AUTH_NAMES);
     await run(["cat-file", "-e", `${tip}^{commit}`]);
     return tip;
   });
