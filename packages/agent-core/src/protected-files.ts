@@ -35,9 +35,13 @@ interface PathRule {
 // Case-insensitive: on a case-insensitive filesystem `.ENV` is `.env`.
 const MIGRATION_PATH = /(^|\/)(prisma\/migrations\/|migrations\/.*\.sql$)/i;
 
-/** `.env`, `.env.<anything>` or `<anything>.env`, by file name. */
+/** The templates the `.claude/settings.json` edit hook also lets through. */
+const ENV_TEMPLATES = [".env.example", ".env.sample", ".env.template"];
+
+/** `.env`, `.env.<anything>` or `<anything>.env`, by file name, bar templates. */
 function isEnvFile(path: string): boolean {
   const name = path.slice(path.lastIndexOf("/") + 1).toLowerCase();
+  if (ENV_TEMPLATES.some((template) => name.endsWith(template))) return false;
   return name.startsWith(".env.") || name.endsWith(".env");
 }
 
@@ -102,7 +106,16 @@ async function readChanges(
   // `--no-renames` so a renamed migration still shows its old path.
   const flags = ["--name-only", "--no-renames", "-z"];
   const net = await listPaths(worktreePath, ["diff", ...flags, range, "--"]);
-  const history = await listPaths(worktreePath, ["log", "--format=", ...flags, range, "--"]);
+  // A plain `log` lists nothing for a merge commit; `c` lists what the merge
+  // itself changed, i.e. paths differing from every parent.
+  const history = await listPaths(worktreePath, [
+    "log",
+    "--format=",
+    "--diff-merges=c",
+    ...flags,
+    range,
+    "--",
+  ]);
   return { net, touched: [...history, ...net] };
 }
 

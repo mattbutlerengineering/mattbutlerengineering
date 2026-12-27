@@ -47,14 +47,26 @@ describe("findProtectedViolations", () => {
   });
 
   describe("env-file", () => {
-    it.each([".env", "services/agent/.env.local", "apps/gen/.env.example", "prod.env", ".ENV"])(
-      "blocks %s",
-      (file) => {
-        expect(check([file])).toEqual([{ file, rule: "env-file" }]);
-      }
-    );
+    it.each([
+      ".env",
+      "services/agent/.env.local",
+      "prod.env",
+      ".ENV",
+      ".env.example.local",
+      ".env.examples",
+    ])("blocks %s", (file) => {
+      expect(check([file])).toEqual([{ file, rule: "env-file" }]);
+    });
 
-    it.each(["src/env.ts", ".envrc", "docs/environment.md"])("allows %s", (file) => {
+    it.each([
+      "apps/gen/.env.example",
+      ".env.sample",
+      "services/agent/.env.template",
+      "prod.env.example",
+      "src/env.ts",
+      ".envrc",
+      "docs/environment.md",
+    ])("allows %s", (file) => {
       expect(check([file])).toEqual([]);
     });
   });

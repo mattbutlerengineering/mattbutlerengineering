@@ -57,13 +57,13 @@ Entry point: `runSession(config, onEvent?)` in `session-runner.ts`.
 
 Checked in the parent on the commits since the worktree's `baseSha`, after every session and again inside `pushBranch`. A violation fails the session, pushes nothing, and names each file and rule.
 
-| Rule                        | Blocks                                                 |
-| --------------------------- | ------------------------------------------------------ |
-| `existing-migration`        | Editing, renaming or deleting a migration that existed |
-| `pulumi-prod-config`        | `Pulumi.prod.yaml`                                     |
-| `env-file`                  | `.env`, `.env.*` (templates included), `*.env`         |
-| `claude-config`             | Anything under `.claude/`                              |
-| `lockfile-without-manifest` | `pnpm-lock.yaml` changed with no `package.json` change |
+| Rule                        | Blocks                                                               |
+| --------------------------- | -------------------------------------------------------------------- |
+| `existing-migration`        | Editing, renaming or deleting a migration that existed               |
+| `pulumi-prod-config`        | `Pulumi.prod.yaml`                                                   |
+| `env-file`                  | `.env`, `.env.*`, `*.env`; not `*.env.example`/`.sample`/`.template` |
+| `claude-config`             | Anything under `.claude/`                                            |
+| `lockfile-without-manifest` | `pnpm-lock.yaml` changed with no `package.json` change               |
 
 Not covered: a push or PR the agent makes itself from inside its session.
 

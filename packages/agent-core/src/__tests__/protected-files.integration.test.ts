@@ -107,6 +107,37 @@ describe("protected files with real git", { timeout: 60_000 }, () => {
     );
   });
 
+  /** Merges a new side branch and lets `change` edit the merge commit itself. */
+  const mergeWith = (path: string, side: string, change: () => void): void => {
+    const current = git(path, "rev-parse", "--abbrev-ref", "HEAD");
+    git(path, "checkout", "-b", side);
+    write(path, `src/${side}.ts`);
+    commit(path, side);
+    git(path, "checkout", current);
+    git(path, "merge", "--no-ff", "--no-commit", side);
+    change();
+    commit(path, `merge ${side}`);
+  };
+
+  it("refuses a file added in one merge commit and removed in another", async () => {
+    const { path, branchName, baseSha } = await session();
+    mergeWith(path, `${branchName}-one`, () => write(path, ".env", "TOKEN=x"));
+    mergeWith(path, `${branchName}-two`, () => git(path, "rm", "-f", ".env"));
+    expect(git(path, "diff", "--name-only", baseSha, "HEAD")).not.toContain(".env");
+
+    await expect(pushBranch(path, branchName, baseSha)).rejects.toThrow(".env (rule: env-file)");
+    expect(git(remote, "for-each-ref")).toBe("");
+  });
+
+  it("pushes merge commits that change nothing protected", async () => {
+    const { path, branchName, baseSha } = await session();
+    mergeWith(path, `${branchName}-one`, () => write(path, "src/in-merge.ts"));
+
+    await pushBranch(path, branchName, baseSha);
+
+    expect(git(remote, "rev-parse", branchName)).toBe(git(path, "rev-parse", "HEAD"));
+  });
+
   it("checks the branch to be pushed even when another is checked out", async () => {
     const { path, branchName, baseSha } = await session();
     write(path, ".claude/settings.json", "{}");
