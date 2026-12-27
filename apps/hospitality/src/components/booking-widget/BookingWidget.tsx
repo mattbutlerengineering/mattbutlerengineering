@@ -490,7 +490,7 @@ export function BookingWidget({
         />
       )}
 
-      {state === "date-party" && member.kind === "member" && (
+      {state === "date-party" && member.kind === "member" && member.leadDays > 0 && (
         <Alert variant="info" title={t("alertTitle.memberBooking")}>
           {t("bookingWidget.member_banner", { count: member.leadDays })}
         </Alert>

@@ -126,7 +126,8 @@
   font-family: var(--rialto-font-mono, monospace);
   font-size: var(--rialto-text-xs);
   letter-spacing: var(--rialto-tracking-wide);
-  color: var(--rialto-accent);
+  /* Small text: plain --rialto-accent is under 4.5:1 in light mode (#14211). */
+  color: color-mix(in srgb, var(--rialto-accent) 70%, var(--rialto-text-primary));
 }
 
 .stageName {
