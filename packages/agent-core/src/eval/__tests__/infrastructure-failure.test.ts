@@ -18,6 +18,7 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     category: "dep-bump",
     prompt: "do it",
     fixtureRef: "fixtures/t",
+    requiredCommands: ["pnpm view", "npm view"],
     rubric: {
       testsMustPass: true,
       typecheckMustPass: true,
@@ -66,6 +67,24 @@ const DENIED = session({
 });
 
 describe("a task blocked by a denied tool call", () => {
+  it("stays a scored failure when the denied command is not one it needs", async () => {
+    const unrelated = session({ permissionDenials: ["Bash: pnpm bootstrap:worktree"] });
+
+    const report = await scoreRun({ session: unrelated, diff: "" });
+
+    expect(report.tasks[0]?.infrastructureFailure).toBeUndefined();
+    expect(report.aggregate).toMatchObject({ total: 1, passRate: 0 });
+  });
+
+  it("stays a scored failure when the task declares no required command", async () => {
+    const report = await runEvalSuite([makeTask({ requiredCommands: undefined })], {
+      runId: "r",
+      runTask: async (task) => ({ task, session: DENIED, checks: CHECKS, diff: "" }),
+    });
+
+    expect(report.tasks[0]?.infrastructureFailure).toBeUndefined();
+  });
+
   it("is an infrastructure failure when it changed nothing and failed", async () => {
     const report = await scoreRun({ session: DENIED, diff: "" });
 
@@ -106,6 +125,8 @@ describe("a task whose runner reports an infrastructure error", () => {
     expect(report.tasks[0]?.infrastructureFailure).toBe("stale task");
     expect(report.nonRunCount).toBe(1);
     expect(report.aggregate.total).toBe(0);
+    expect(report.aggregate.stuckCount).toBe(0);
+    expect(report.byCategory["dep-bump"]?.stuckCount).toBe(0);
   });
 });
 
@@ -145,6 +166,15 @@ describe("assertTaskPrecondition", () => {
       assertTaskPrecondition(withPrecondition("a.test.ts", "5e2"), repo, "main")
     ).resolves.toBeUndefined();
     await expect(assertTaskPrecondition(makeTask(), repo, "main")).resolves.toBeUndefined();
+  });
+});
+
+describe("eval-dep-bump-js-yaml", () => {
+  it("declares the registry lookups it cannot do without", async () => {
+    const suite = resolve(dirname(fileURLToPath(import.meta.url)), "../../../eval-suite");
+    const task = (await loadSuite(suite)).find((t) => t.id === "eval-dep-bump-js-yaml");
+
+    expect(task?.requiredCommands).toEqual(["pnpm view", "npm view"]);
   });
 });
 

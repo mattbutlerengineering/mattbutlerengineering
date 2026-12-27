@@ -252,8 +252,25 @@ describe("agent eval command", () => {
       expect(logSpy.mock.calls.flat().join("\n")).toContain("infrastructure failure: stale task");
     });
 
+    it("lists infrastructure reasons apart from tasks that reported no usage", async () => {
+      mockLoadSuite.mockResolvedValue([task, { ...task, id: "t2" }]);
+      mockRunAgentSession.mockResolvedValue(
+        fakeSession({ numTurns: 0, costUsd: 0, errors: ["spawn claude ENOENT"] })
+      );
+      const { EvalInfrastructureError } = await import("@mbe/agent-core");
+      mockAssertTaskPrecondition.mockRejectedValueOnce(new EvalInfrastructureError("stale task"));
+
+      await agentEvalCommand.parseAsync(["--adapter", "claude-cli"], { from: "user" });
+
+      expect(process.exitCode).toBe(2);
+      const err = errSpy.mock.calls.flat().join("\n");
+      expect(err).toContain("Infrastructure failures — t1: stale task.");
+      expect(err).toContain("Reported 0 turns and $0.00 — t2: spawn claude ENOENT.");
+      expect(err).not.toContain("No task produced any usage");
+    });
+
     it("names the denied call when a task changed nothing because of it", async () => {
-      mockLoadSuite.mockResolvedValue([task]);
+      mockLoadSuite.mockResolvedValue([{ ...task, requiredCommands: ["pnpm view"] }]);
       mockRunAgentSession.mockResolvedValue(
         fakeSession({ permissionDenials: ["Bash: pnpm view"] })
       );

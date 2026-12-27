@@ -61,6 +61,11 @@ export const taskSchema = z.object({
    * requested change already landed and the task cannot be run (#14137).
    */
   precondition: z.object({ file: z.string().min(1), absent: z.string().min(1) }).optional(),
+  /**
+   * Commands (first two words) the task cannot be done without. Only a denial
+   * of one of these can mark a run as blocked rather than failed (#14137).
+   */
+  requiredCommands: z.array(z.string().min(1)).optional(),
 });
 
 export type Task = z.infer<typeof taskSchema>;

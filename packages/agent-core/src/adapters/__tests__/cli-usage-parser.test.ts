@@ -274,6 +274,25 @@ describe("extractClaudeCliDenials", () => {
     expect(extractClaudeCliDenials(stdout)).toEqual(["Bash: pnpm view", "WebFetch"]);
   });
 
+  it.each([
+    ["GH_TOKEN=ghp_secret gh pr list", "Bash: gh pr"],
+    ["A=1 B=2 pnpm view js-yaml", "Bash: pnpm view"],
+    ["A=1 B='two words' pnpm view js-yaml", "Bash"],
+    ['TOKEN="se cret" npm view x', "Bash"],
+    ["TOKEN=se\\ cret npm view x", "Bash"],
+    ["TOKEN=$(cat secret file) npm view x", "Bash"],
+    ["export API_KEY=abc", "Bash: export"],
+    ["export API_KEY abc", "Bash: export"],
+    ["echo ghp_A1b2C3", "Bash: echo"],
+    ["KEY=abc", "Bash"],
+  ])("never keeps a value from %s", (command, expected) => {
+    const stdout = JSON.stringify({
+      permission_denials: [{ tool_name: "Bash", tool_input: { command } }],
+    });
+
+    expect(extractClaudeCliDenials(stdout)).toEqual([expected]);
+  });
+
   it("reports none for output without denials", () => {
     expect(extractClaudeCliDenials("plain text")).toEqual([]);
     expect(extractClaudeCliDenials(JSON.stringify({ permission_denials: [] }))).toEqual([]);

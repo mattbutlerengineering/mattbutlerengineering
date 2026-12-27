@@ -216,9 +216,8 @@ function noRunMessage(adapterType: AdapterType, report: EvalReport): string {
   if ((adapterType === "claude" || adapterType === "auto") && !process.env["ANTHROPIC_API_KEY"]) {
     return `No task executed: ANTHROPIC_API_KEY is not set, so the agent adapter has no credentials to run. ${NEVER_RAN}`;
   }
-  if (report.tasks.every((t) => t.infrastructureFailure !== undefined)) {
-    const reasons = report.tasks.map((t) => `${t.taskId}: ${t.infrastructureFailure}`);
-    return `No task could run — ${reasons.join("; ")}. ${NEVER_RAN}`;
+  if (report.tasks.some((t) => t.infrastructureFailure !== undefined)) {
+    return infrastructureMessage(adapterType, report.tasks);
   }
   const reported = report.tasks
     .filter((t) => t.sessionErrors !== undefined && t.sessionErrors.length > 0)
@@ -237,6 +236,28 @@ function noRunMessage(adapterType: AdapterType, report: EvalReport): string {
   }
   const base = `No task executed: every task reported 0 turns and $0.00 cost via the "${adapterType}" adapter. ${NEVER_RAN}`;
   return reported.length > 0 ? `${base} The sessions reported — ${reported.join("; ")}` : base;
+}
+
+/**
+ * The no-run message when some task has an infrastructure reason. Those tasks
+ * may have used turns, so they are listed apart from the ones with no usage and
+ * no claim is made about the suite as a whole.
+ */
+function infrastructureMessage(adapterType: AdapterType, tasks: EvalReport["tasks"]): string {
+  const blocked = tasks
+    .filter((t) => t.infrastructureFailure !== undefined)
+    .map((t) => `${t.taskId}: ${t.infrastructureFailure}`);
+  const silent = tasks
+    .filter((t) => t.infrastructureFailure === undefined)
+    .map((t) => [t.taskId, t.sessionErrors?.join("; ")].filter(Boolean).join(": "));
+  const needsKey =
+    (adapterType === "claude" || adapterType === "auto") && !process.env["ANTHROPIC_API_KEY"];
+  return [
+    `Infrastructure failures — ${blocked.join("; ")}.`,
+    ...(silent.length > 0 ? [`Reported 0 turns and $0.00 — ${silent.join("; ")}.`] : []),
+    ...(silent.length > 0 && needsKey ? ["ANTHROPIC_API_KEY is not set."] : []),
+    "This is not a scored regression — no task could be scored.",
+  ].join(" ");
 }
 
 // Printed under a non-billed basis only, so a $1.37 task beside a $0.50

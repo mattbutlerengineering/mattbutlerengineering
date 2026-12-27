@@ -187,15 +187,33 @@ const ClaudeCliDenialsSchema = z.object({
   ),
 });
 
+const SHELL_ASSIGNMENT = /^[A-Za-z_]\w*\+?=/;
+/** A value that may run past its word: quoted, escaped or substituted. */
+const OPEN_ENDED_VALUE = /["'\\$`(]/;
+/** A program or subcommand name. Values with capitals or `_` never match. */
+const COMMAND_WORD = /^[a-z][a-z0-9:-]{0,23}$/;
+
 /**
- * The tool calls Claude CLI denied, one entry per distinct call. A Bash command
- * is cut to its first two words: enough to name it, without storing arguments.
+ * Names a Bash command by up to two leading words, for a report that is
+ * published. Leading assignments are skipped, `export` keeps no argument, and
+ * a value that may span words means no name at all.
  */
+function commandName(command: string): string {
+  const all = command.trim().split(/\s+/);
+  const start = all.findIndex((word) => !SHELL_ASSIGNMENT.test(word));
+  if (start === -1 || all.slice(0, start).some((word) => OPEN_ENDED_VALUE.test(word))) return "";
+  const words = all.slice(start);
+  if (words[0] === "export") return "export";
+  const end = words.findIndex((word) => !COMMAND_WORD.test(word));
+  return words.slice(0, end === -1 ? 2 : Math.min(end, 2)).join(" ");
+}
+
+/** The tool calls Claude CLI denied, one entry per distinct call. */
 export function extractClaudeCliDenials(stdout: string): readonly string[] {
   const parsed = ClaudeCliDenialsSchema.safeParse(safeJsonParse(stdout.trim()));
   if (!parsed.success) return [];
   const names = parsed.data.permission_denials.map(({ tool_name, tool_input }) => {
-    const command = tool_input?.command?.trim().split(/\s+/).slice(0, 2).join(" ");
+    const command = commandName(tool_input?.command ?? "");
     return command ? `${tool_name}: ${command}` : tool_name;
   });
   return [...new Set(names)];
