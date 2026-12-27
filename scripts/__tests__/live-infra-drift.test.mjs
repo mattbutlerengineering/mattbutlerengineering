@@ -192,11 +192,15 @@ function makeMatchingDoSpec() {
 
 function makeMatchingBranchProtection(contract) {
   return {
-    required_pull_request_reviews: {
-      required_approving_review_count:
-        contract.requiredPullRequestReviews.requiredApprovingReviewCount,
-      dismiss_stale_reviews: contract.requiredPullRequestReviews.dismissStaleReviews,
-    },
+    ...(contract.requiredPullRequestReviews
+      ? {
+          required_pull_request_reviews: {
+            required_approving_review_count:
+              contract.requiredPullRequestReviews.requiredApprovingReviewCount,
+            dismiss_stale_reviews: contract.requiredPullRequestReviews.dismissStaleReviews,
+          },
+        }
+      : {}),
     required_status_checks: {
       strict: contract.requiredStatusChecks.strict,
       contexts: [...contract.requiredStatusChecks.contexts],
@@ -354,9 +358,16 @@ describe("loadInfraDriftContract", () => {
     ]);
 
     expect(contract.branchProtection.pattern).toBe("main");
-    expect(contract.branchProtection.enforceAdmins).toBe(true);
-    expect(contract.branchProtection.requiredStatusChecks.strict).toBe(true);
-    expect(contract.branchProtection.requiredStatusChecks.contexts).toContain("Build");
+    // Owner decision 2026-12-27 (#14192): the contract describes what main enforces today.
+    expect(contract.branchProtection.enforceAdmins).toBe(false);
+    expect(contract.branchProtection.requiredLinearHistory).toBe(false);
+    expect(contract.branchProtection.requiredPullRequestReviews).toBeNull();
+    expect(contract.branchProtection.requiredStatusChecks.strict).toBe(false);
+    expect(contract.branchProtection.requiredStatusChecks.contexts).toEqual([
+      "CI Gate",
+      "Hospitality E2E",
+      "actionlint",
+    ]);
 
     expect(contract.cloudflare.domain).toBe("mattbutlerengineering.com");
     expect(contract.cloudflare.workerScriptName).toBe("mattbutlerengineering-edge-router");
@@ -498,7 +509,7 @@ describe("diffBranchProtection", () => {
 
     const checksShape = makeMatchingBranchProtection(contract);
     checksShape.required_status_checks = {
-      strict: true,
+      strict: contract.requiredStatusChecks.strict,
       checks: contract.requiredStatusChecks.contexts.map((context) => ({ context })),
     };
     expect(diffBranchProtection(checksShape, contract).status).toBe("match");
@@ -506,15 +517,17 @@ describe("diffBranchProtection", () => {
 
   it("detects drift across reviews, status checks, admins, linear history, force pushes, deletions", () => {
     const live = makeMatchingBranchProtection(contract);
-    live.required_pull_request_reviews.required_approving_review_count = 0;
-    live.required_pull_request_reviews.dismiss_stale_reviews = false;
-    live.required_status_checks.strict = false;
+    live.required_pull_request_reviews = {
+      required_approving_review_count: 0,
+      dismiss_stale_reviews: false,
+    };
+    live.required_status_checks.strict = true;
     live.required_status_checks.contexts = live.required_status_checks.contexts.filter(
-      (c) => c !== "Build"
+      (c) => c !== "actionlint"
     );
     live.required_status_checks.contexts.push("Legacy Check");
-    live.enforce_admins.enabled = false;
-    live.required_linear_history.enabled = false;
+    live.enforce_admins.enabled = true;
+    live.required_linear_history.enabled = true;
     live.allow_force_pushes.enabled = true;
     live.allow_deletions.enabled = true;
 
@@ -522,8 +535,7 @@ describe("diffBranchProtection", () => {
     expect(result.status).toBe("drift");
     expect(result.findings.map((f) => f.kind)).toEqual(
       expect.arrayContaining([
-        "review-count-mismatch",
-        "dismiss-stale-mismatch",
+        "reviews-unexpected",
         "status-checks-strict-mismatch",
         "status-check-missing",
         "status-check-extra",
@@ -533,6 +545,26 @@ describe("diffBranchProtection", () => {
         "deletions-mismatch",
       ])
     );
+  });
+
+  it("still diffs review settings when the contract requires reviews", () => {
+    const withReviews = {
+      ...contract,
+      requiredPullRequestReviews: { requiredApprovingReviewCount: 1, dismissStaleReviews: true },
+    };
+    const missing = makeMatchingBranchProtection(contract);
+    expect(diffBranchProtection(missing, withReviews).findings.map((f) => f.kind)).toEqual([
+      "reviews-missing",
+    ]);
+    const wrong = makeMatchingBranchProtection(contract);
+    wrong.required_pull_request_reviews = {
+      required_approving_review_count: 0,
+      dismiss_stale_reviews: false,
+    };
+    expect(diffBranchProtection(wrong, withReviews).findings.map((f) => f.kind)).toEqual([
+      "review-count-mismatch",
+      "dismiss-stale-mismatch",
+    ]);
   });
 
   it("returns error when protection payload is missing", () => {

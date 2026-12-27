@@ -349,7 +349,16 @@ export function diffBranchProtection(live, contract) {
 
   const reviews = live.required_pull_request_reviews;
   const expReviews = contract.requiredPullRequestReviews;
-  if (expReviews) {
+  if (expReviews === null) {
+    // `null` declares that main requires no pull request reviews (#14192).
+    if (reviews && typeof reviews === "object") {
+      findings.push({
+        kind: "reviews-unexpected",
+        target: branch,
+        message: `required_pull_request_reviews is enabled on "${branch}", contract declares none`,
+      });
+    }
+  } else if (expReviews) {
     if (!reviews || typeof reviews !== "object") {
       findings.push({
         kind: "reviews-missing",
