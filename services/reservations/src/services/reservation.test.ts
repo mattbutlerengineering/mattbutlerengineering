@@ -1553,6 +1553,23 @@ describe("reservationService", () => {
       expect(assertBookable).not.toHaveBeenCalled();
     });
 
+    it.each([
+      ["end", { endTime: "2026-05-05T17:30:00Z" }],
+      ["start", { startTime: "2026-05-05T22:30:00Z" }],
+    ])("refuses a lone %s time that would end the stay before it starts", async (_, patch) => {
+      vi.mocked(prisma.reservation.findUnique).mockResolvedValueOnce(
+        makePrismaReservation({
+          startTime: new Date("2026-05-05T18:00:00Z"),
+          endTime: new Date("2026-05-05T20:00:00Z"),
+        }) as never
+      );
+
+      const result = await reservationService.updateWithConflictCheck("res-1", patch);
+
+      expect(result).toMatchObject({ success: false, refusal: { kind: "invalid_request" } });
+      expect(availabilityService.fetchConflictData).not.toHaveBeenCalled();
+    });
+
     it("keeps a joined booking joined when its party shrinks or only its notes change", async () => {
       const joined = makePrismaReservation({ partySize: 8, combinationId: "combo-1" });
       vi.mocked(prisma.reservation.findUnique).mockResolvedValue(joined as never);
@@ -1750,7 +1767,11 @@ describe("reservationService", () => {
 
       const result = await reservationService.updateWithConflictCheck(
         "res-1",
-        { startTime: "2026-05-05T22:00:00Z", override: { reason: "VIP" } },
+        {
+          startTime: "2026-05-05T22:00:00Z",
+          endTime: "2026-05-05T23:30:00Z",
+          override: { reason: "VIP" },
+        },
         { type: "staff", id: "u1" }
       );
 

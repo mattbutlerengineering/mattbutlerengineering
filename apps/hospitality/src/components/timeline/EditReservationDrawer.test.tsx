@@ -259,6 +259,21 @@ describe("EditReservationDrawer", () => {
     expect(sent).toEqual(["notes"]);
   });
 
+  it("does not send back a value someone else changed while the drawer was open", async () => {
+    const { rerender } = render(<EditReservationDrawer {...defaultProps} />);
+    fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "Booth preferred" } });
+    rerender(
+      <EditReservationDrawer
+        {...defaultProps}
+        reservation={{ ...defaultProps.reservation, partySize: 7, occasion: "birthday" }}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() => expect(defaultProps.onSave).toHaveBeenCalledOnce());
+    expect(defaultProps.onSave.mock.calls[0]![1]).toEqual({ notes: "Booth preferred" });
+  });
+
   it("ignores duplicate submissions while saving changes is in flight and allows retry after failure", async () => {
     let rejectFirst!: (reason?: unknown) => void;
     const firstAttempt = new Promise<void>((_, reject) => {

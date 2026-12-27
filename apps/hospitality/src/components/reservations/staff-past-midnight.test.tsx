@@ -216,6 +216,21 @@ describe("EditReservationDrawer past-midnight seatings", () => {
     return onSave;
   }
 
+  it.each([
+    ["start", /start time/i, "23:30", "2026-05-11T06:30:00.000Z", "2026-05-11T07:30:00.000Z"],
+    ["end", /end time/i, "01:00", "2026-05-11T06:00:00.000Z", "2026-05-11T08:00:00.000Z"],
+  ])("sends both times when only the %s changes", async (_, label, value, startTime, endTime) => {
+    const onSave = renderDrawer({
+      ...reservation(),
+      startTime: "2026-05-11T06:00:00.000Z", // 23:00 PDT May 10
+      endTime: "2026-05-11T07:30:00.000Z", // 00:30 PDT May 11
+    });
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(onSave.mock.calls[0]![1]).toMatchObject({ startTime, endTime });
+  });
+
   it("saves a 00:30 to 02:00 seating on calendar day 2026-05-11", async () => {
     const onSave = renderRetimed("00:30", "02:00");
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));

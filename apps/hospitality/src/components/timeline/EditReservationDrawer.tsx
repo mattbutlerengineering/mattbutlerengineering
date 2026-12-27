@@ -71,7 +71,7 @@ interface EditReservationFormData {
  * Save Changes — pressing again is the retry. Form validation keeps its own line.
  */
 export function EditReservationDrawer({
-  reservation,
+  reservation: latestReservation,
   tables,
   config,
   onSave,
@@ -79,6 +79,9 @@ export function EditReservationDrawer({
 }: EditReservationDrawerProps) {
   const { timeZone, formatLocalTime, formatLongDate } = useVenueFormat();
   const { t } = useTranslation();
+  // The booking as it was when the drawer opened. A refresh meanwhile must not make a field nobody
+  // touched here look edited, and send the old value back.
+  const [reservation] = useState(latestReservation);
   const originalDate = reservation.date.split("T")[0]!;
   const originalStart = wallTimeInputValue(reservation.startTime, timeZone);
   const originalEnd = wallTimeInputValue(reservation.endTime, timeZone);
@@ -243,15 +246,23 @@ export function EditReservationDrawer({
     // Only what changed is sent. The server reads a date, time or table as a move, which runs the
     // booking checks again, ends the guest's earlier-time request and, for a table, undoes a join.
     const notes = data.notes.trim();
+    const dateChanged = serviceDate !== originalDate;
+    const startChanged = selectedStartTime !== originalStart;
+    const endChanged = data.endTime !== originalEnd;
     const payload: UpdateReservationRequest = {
-      ...(serviceDate !== originalDate ? { date: serviceDate } : {}),
-      ...(serviceDate !== originalDate || selectedStartTime !== originalStart
+      ...(dateChanged ? { date: serviceDate } : {}),
+      // Both ends together, so the saved stay is always the one shown here.
+      ...(dateChanged || startChanged || endChanged
         ? {
-            startTime: venueWallTimeToInstant(startDate, selectedStartTime, timeZone).toISOString(),
+            startTime:
+              dateChanged || startChanged
+                ? venueWallTimeToInstant(startDate, selectedStartTime, timeZone).toISOString()
+                : reservation.startTime,
+            endTime:
+              dateChanged || endChanged
+                ? venueWallTimeToInstant(endDate, data.endTime, timeZone).toISOString()
+                : reservation.endTime,
           }
-        : {}),
-      ...(serviceDate !== originalDate || data.endTime !== originalEnd
-        ? { endTime: venueWallTimeToInstant(endDate, data.endTime, timeZone).toISOString() }
         : {}),
       ...(parsedPartySize !== reservation.partySize ? { partySize: parsedPartySize } : {}),
       ...(selectedTableId !== reservation.tableId ? { tableId: selectedTableId } : {}),

@@ -800,6 +800,10 @@ export const reservationService = {
     const date = data.date ?? toDateString(existing.date);
     const startTime = data.startTime ? new Date(data.startTime) : existing.startTime;
     const endTime = data.endTime ? new Date(data.endTime) : existing.endTime;
+    // One time sent alone meets the stored other one, which may have moved since it was read.
+    if ((data.startTime || data.endTime) && endTime <= startTime) {
+      return refused({ kind: "invalid_request", detail: "End time must be after start time" });
+    }
     const tableId = resolvedComboTableId ?? data.tableId ?? existing.tableId;
 
     // Resolve venueId — prefer the reservation's own venueId, fall back to
