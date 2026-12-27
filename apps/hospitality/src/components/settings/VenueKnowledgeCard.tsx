@@ -63,7 +63,9 @@ function audienceOptions(t: TFunction) {
 export function VenueKnowledgeCard() {
   const { t } = useTranslation();
   const { selectedVenueId } = useVenue();
-  const { data: entries = [] } = useVenueKnowledgeEntries({ venueId: selectedVenueId });
+  const { data: entries = [], isLoading } = useVenueKnowledgeEntries({
+    venueId: selectedVenueId,
+  });
   const createEntry = useCreateVenueKnowledgeEntry();
   const updateEntry = useUpdateVenueKnowledgeEntry();
   const deleteEntry = useDeleteVenueKnowledgeEntry();
@@ -168,7 +170,7 @@ export function VenueKnowledgeCard() {
             {t("settings.knowledge.description")}
           </Text>
 
-          {entries.length === 0 ? (
+          {isLoading ? null : entries.length === 0 ? (
             <Text variant="caption" color="secondary">
               {t("settings.knowledge.empty")}
             </Text>

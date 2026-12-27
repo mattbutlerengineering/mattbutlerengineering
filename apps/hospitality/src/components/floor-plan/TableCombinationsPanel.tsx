@@ -18,7 +18,7 @@ export interface TableCombinationsPanelProps {
 
 export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPanelProps) {
   const { t } = useTranslation();
-  const { data: combinations = [] } = useTableCombinations({ venueId });
+  const { data: combinations = [], isLoading } = useTableCombinations({ venueId });
   const createMutation = useCreateTableCombination();
   const updateMutation = useUpdateTableCombination();
   const deleteMutation = useDeleteTableCombination();
@@ -104,7 +104,7 @@ export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPan
         {t("floorPlan.combinations.title")}
       </Heading>
 
-      {combinations.length === 0 ? (
+      {isLoading ? null : combinations.length === 0 ? (
         <Text variant="caption" color="secondary">
           {t("floorPlan.combinations.empty")}
         </Text>

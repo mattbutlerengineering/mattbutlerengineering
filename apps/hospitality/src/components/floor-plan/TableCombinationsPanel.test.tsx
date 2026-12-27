@@ -87,6 +87,14 @@ describe("TableCombinationsPanel", () => {
     vi.clearAllMocks();
   });
 
+  it("does not show the empty-combinations message while combinations are still loading", () => {
+    mockList.mockReturnValue(new Promise<TableCombination[]>(() => undefined));
+
+    renderPanel();
+
+    expect(screen.queryByText("No joinable table combinations yet.")).toBeNull();
+  });
+
   it("renders existing combinations and toggles/deletes them", async () => {
     mockList.mockResolvedValue([COMBO]);
     mockUpdate.mockResolvedValue({ ...COMBO, isActive: false });

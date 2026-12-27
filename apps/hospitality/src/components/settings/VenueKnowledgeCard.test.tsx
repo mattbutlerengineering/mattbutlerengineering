@@ -161,6 +161,14 @@ describe("VenueKnowledgeCard (#12946)", () => {
     ).toBeTruthy();
   });
 
+  it("does not show the empty-entries message while entries are still loading", async () => {
+    mockList.mockReturnValue(new Promise<VenueKnowledgeEntry[]>(() => undefined));
+
+    renderCard();
+
+    expect(screen.queryByText("No venue knowledge entries yet.")).toBeNull();
+  });
+
   it.each([
     {
       tag: "es-MX" as const,
