@@ -45,6 +45,24 @@ export function buildReplaceExceptionAlongside(existing: DateException): Closure
 }
 
 /**
+ * What an edit of `original` sends beside its new row: `original` goes, with whatever the Manager
+ * chose for another exception in the way. `original` comes first, because the server carries
+ * outcomes from the first row removed.
+ */
+export function buildEditExceptionAlongside(
+  original: DateException,
+  other?: ClosureAlongsideV2
+): ClosureAlongsideV2 {
+  const replacing = buildReplaceExceptionAlongside(original);
+  if (!other) return replacing;
+  return {
+    ...other,
+    removeExceptions: [...replacing.removeExceptions, ...other.removeExceptions],
+    replaces: replacing.replaces,
+  };
+}
+
+/**
  * Builds an atomic `alongside` payload that trims the conflicting bounded/open-ended
  * exception around `incoming` (keeps the non-overlapping prefix or suffix).
  */

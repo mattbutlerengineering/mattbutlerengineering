@@ -18,6 +18,7 @@ import {
 import type {
   AvailabilityBlock,
   AvailabilityBlockTarget,
+  ClosureAlongsideV2,
   ClosureDecision,
   ClosureImpact,
 } from "@mbe/types";
@@ -40,10 +41,14 @@ import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { CallListDialog } from "../components/availability/CallListDialog.js";
 import { CloseStepTwo } from "../components/availability/CloseStepTwo.js";
+import { GivenBackChoice } from "../components/availability/GivenBackChoice.js";
+import { ResumePauseDialog } from "../components/availability/hub/ResumePauseDialog.js";
 import {
   decisionsReady,
+  editAlongside,
   isUrgent,
   toDecisions,
+  willHaveStepTwo,
   type ChoiceMap,
 } from "../components/availability/close-draft.js";
 import {
@@ -78,6 +83,7 @@ interface BlockDraft {
   guestMessage: string;
   staffNote: string;
   source: "manual" | "holiday" | "tonight" | "pause";
+  original?: AvailabilityBlock;
 }
 
 function parseTimeMinutes(value: string): number | null {
@@ -143,6 +149,8 @@ function toBlock(draft: BlockDraft): AvailabilityBlock {
   }
 }
 
+const replacingOriginal = (draft: BlockDraft) => draft.original && editAlongside(draft.original);
+
 /**
  * ADR-041 Concept 3 (Blocks): venue, service, channel (Pause Online),
  * section (with live table count), and table blocks. Inline `excludedDates` skip/restore
@@ -172,6 +180,8 @@ export function AvailabilityBlocksPage() {
   const [conflictBlock, setConflictBlock] = useState<AvailabilityBlock | null>(null);
   const [impact, setImpact] = useState<ClosureImpact | null>(null);
   const [choices, setChoices] = useState<ChoiceMap>({});
+  const [tellGivenBack, setTellGivenBack] = useState(false);
+  const [reopening, setReopening] = useState<AvailabilityBlock | null>(null);
   const [skipDateInputs, setSkipDateInputs] = useState<Record<string, string>>({});
   const [callListRuleId, setCallListRuleId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -205,6 +215,7 @@ export function AvailabilityBlocksPage() {
     setConflictBlock(null);
     setImpact(null);
     setChoices({});
+    setTellGivenBack(false);
     setDraft({
       id: crypto.randomUUID(),
       targetKind: "venue",
@@ -233,8 +244,10 @@ export function AvailabilityBlocksPage() {
     setConflictBlock(null);
     setImpact(null);
     setChoices({});
+    setTellGivenBack(false);
     setDraft({
-      id: block.id,
+      // An edit saves a new block and removes this one: the server never takes an id twice.
+      id: crypto.randomUUID(),
       targetKind: block.targetKind,
       venueServiceId:
         block.targetKind === "service" ? block.venueServiceId : (services[0]?.id ?? ""),
@@ -256,16 +269,23 @@ export function AvailabilityBlocksPage() {
       guestMessage: block.guestMessage ?? "",
       staffNote: block.staffNote ?? "",
       source: block.source,
+      original: block,
     });
   };
 
-  const commitBlock = async (block: AvailabilityBlock, decisions: ClosureDecision[]) => {
+  const commitBlock = async (
+    block: AvailabilityBlock,
+    alongside: ClosureAlongsideV2 | undefined,
+    decisions: ClosureDecision[]
+  ) => {
     if (!scope.venueId || !v2) return;
     clearError();
     const body = {
       expectedVersion: v2.version,
       target: { kind: "block" as const, block },
+      ...(alongside ? { alongside } : {}),
       decisions,
+      ...(tellGivenBack ? { tellGivenBackGuests: true } : {}),
     };
     const payload = JSON.stringify(body);
     if (submitKeyRef.current?.payload !== payload) {
@@ -305,7 +325,11 @@ export function AvailabilityBlocksPage() {
   const handleReviewOrSave = async () => {
     if (!scope.venueId || !draft) return;
     const candidate = toBlock(draft);
-    const localConflict = findConflictingBlock(liveBlocks, candidate);
+    const alongside = replacingOriginal(draft);
+    const localConflict = findConflictingBlock(
+      liveBlocks.filter((b) => b.id !== draft.original?.id),
+      candidate
+    );
     if (localConflict) {
       setConflictBlock(localConflict);
       const span =
@@ -319,20 +343,22 @@ export function AvailabilityBlocksPage() {
     setConflictBlock(null);
     clearError();
     if (!blocksAffectingReservations(candidate)) {
-      await commitBlock(candidate, []);
+      await commitBlock(candidate, alongside, []);
       return;
     }
     try {
       const preview = await previewImpact.mutateAsync({
         venueId: scope.venueId,
         target: { kind: "block", block: candidate },
+        ...(alongside ? { alongside } : {}),
       });
-      if (preview.groups.length > 0) {
+      if (willHaveStepTwo(preview.groups, preview.givenBack)) {
         setImpact(preview);
         setChoices({});
+        setTellGivenBack(false);
         return;
       }
-      await commitBlock(candidate, []);
+      await commitBlock(candidate, alongside, []);
     } catch (err) {
       const conflict = parseV2Conflict(err);
       if (conflict?.kind === "block_conflict") {
@@ -355,7 +381,7 @@ export function AvailabilityBlocksPage() {
   const handleConfirmStepTwo = async () => {
     if (!draft || !impact) return;
     const candidate = toBlock(draft);
-    await commitBlock(candidate, toDecisions(impact.groups, choices));
+    await commitBlock(candidate, replacingOriginal(draft), toDecisions(impact.groups, choices));
   };
 
   const handleToggleExcludedDate = async (block: AvailabilityBlock, date: string) => {
@@ -614,11 +640,7 @@ export function AvailabilityBlocksPage() {
                       <Button variant="secondary" size="sm" onClick={() => openEdit(block)}>
                         {t("availabilityV2.blocks.edit")}
                       </Button>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => void handleLiftBlock(block)}
-                      >
+                      <Button variant="secondary" size="sm" onClick={() => setReopening(block)}>
                         {t("availabilityV2.blocks.reopen")}
                       </Button>
                     </>
@@ -645,8 +667,10 @@ export function AvailabilityBlocksPage() {
               <Button
                 variant="secondary"
                 onClick={() => {
-                  if (impact) setImpact(null);
-                  else {
+                  if (impact) {
+                    setImpact(null);
+                    setTellGivenBack(false);
+                  } else {
                     setDraft(null);
                     clearError();
                   }
@@ -730,23 +754,32 @@ export function AvailabilityBlocksPage() {
             )}
 
             {impact ? (
-              <CloseStepTwo
-                venueId={scope.venueId}
-                impact={impact}
-                choices={choices}
-                onChoose={(key, choice) => setChoices((prev) => ({ ...prev, [key]: choice }))}
-                urgent={isUrgent(
-                  {
-                    startsOn: draft.startsOn,
-                    endsOn: draft.untilReopen ? null : draft.endsOn || draft.startsOn,
-                    repeatWeekdays: draft.repeatWeekdays,
-                    fromMinute: draft.allDay ? null : (parseTimeMinutes(draft.fromTime) ?? 1020),
-                  },
-                  scope.today,
-                  minutesOfDayIn(now, scope.timezone)
+              <Stack gap="md">
+                {impact.givenBack && (
+                  <GivenBackChoice
+                    guests={impact.givenBack.guests}
+                    tell={tellGivenBack}
+                    onChange={setTellGivenBack}
+                  />
                 )}
-                guestMessage={draft.guestMessage}
-              />
+                <CloseStepTwo
+                  venueId={scope.venueId}
+                  impact={impact}
+                  choices={choices}
+                  onChoose={(key, choice) => setChoices((prev) => ({ ...prev, [key]: choice }))}
+                  urgent={isUrgent(
+                    {
+                      startsOn: draft.startsOn,
+                      endsOn: draft.untilReopen ? null : draft.endsOn || draft.startsOn,
+                      repeatWeekdays: draft.repeatWeekdays,
+                      fromMinute: draft.allDay ? null : (parseTimeMinutes(draft.fromTime) ?? 1020),
+                    },
+                    scope.today,
+                    minutesOfDayIn(now, scope.timezone)
+                  )}
+                  guestMessage={draft.guestMessage}
+                />
+              </Stack>
             ) : (
               <>
                 <Select
@@ -913,6 +946,16 @@ export function AvailabilityBlocksPage() {
             )}
           </Stack>
         </Drawer>
+      )}
+
+      {reopening && (
+        <ResumePauseDialog
+          venueId={scope.venueId}
+          state={v2}
+          rule={reopening}
+          today={scope.today}
+          onClose={() => setReopening(null)}
+        />
       )}
 
       {callListRuleId && (

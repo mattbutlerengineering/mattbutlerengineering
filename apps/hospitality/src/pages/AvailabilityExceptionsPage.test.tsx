@@ -245,6 +245,40 @@ describe("AvailabilityExceptionsPage", () => {
     expect(await screen.findByRole("checkbox", { name: /3/ })).toBeInTheDocument();
   });
 
+  it("saves an edit as a new exception that replaces the one it was opened from (#14259)", async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Ends on"), { target: { value: "2027-07-05" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save exception" }));
+
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
+    const replacing = {
+      upsertExceptions: [],
+      removeExceptions: ["ex-jul4"],
+      upsertBlocks: [],
+      removeBlocks: [],
+      replaces: { kind: "exception", exception: BASE_V2.config.dateExceptions[0] },
+    };
+    expect(previewImpact.mock.calls[0]?.[0]?.alongside).toEqual(replacing);
+    const { body } = createClosure.mock.calls[0]![0];
+    expect(body.alongside).toEqual(replacing);
+    expect(body.target.exception).toMatchObject({ endsOn: "2027-07-05" });
+    // The server refuses an id it already holds.
+    expect(body.target.exception.id).not.toBe("ex-jul4");
+  });
+
+  it("offers to tell cancelled guests on Reopen, on by default (#14260)", async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Reopen" }));
+    expect(screen.getByRole("checkbox")).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() =>
+      expect(reopenClosure).toHaveBeenCalledWith(
+        expect.objectContaining({ tellCancelledGuests: true })
+      )
+    );
+  });
+
   it("renders ErrorRetryBanner on load error and calls refetch when retrying", () => {
     const refetch = vi.fn();
     useConfigV2.mockReturnValue({

@@ -63,6 +63,7 @@ import {
   type ChoiceMap,
 } from "../components/availability/close-draft.js";
 import {
+  buildEditExceptionAlongside,
   buildReplaceExceptionAlongside,
   buildTrimExceptionAlongside,
   findConflictingException,
@@ -172,6 +173,13 @@ function toException(draft: ExceptionDraft): DateException {
     ...(draft.staffNote.trim() ? { staffNote: draft.staffNote.trim() } : {}),
   };
 }
+
+/** The rows a save changes beside its own: `chosen` for a conflict, plus the one an edit replaces. */
+const alongsideOf = (
+  draft: ExceptionDraft,
+  chosen: ClosureAlongsideV2 | undefined
+): ClosureAlongsideV2 | undefined =>
+  draft.original ? buildEditExceptionAlongside(draft.original, chosen) : chosen;
 
 /**
  * ADR-041 Concept 2 (Date exceptions): DateException CRUD (`closed`,
@@ -297,7 +305,8 @@ export function AvailabilityExceptionsPage() {
     setTellGivenBack(false);
     setHolidayRequest(null);
     setDraft({
-      id: ex.id,
+      // An edit saves a new exception and removes this one: the server never takes an id twice.
+      id: crypto.randomUUID(),
       kind: ex.kind,
       startsOn: ex.startsOn,
       endsOn: ex.endsOn ?? ex.startsOn,
@@ -402,8 +411,12 @@ export function AvailabilityExceptionsPage() {
     if (!scope.venueId || !draft) return;
     const candidate = toException(draft);
     const activeAlongside = overrideAlongside ?? alongside;
+    const sent = alongsideOf(draft, activeAlongside);
     if (!activeAlongside) {
-      const localConflict = findConflictingException(liveExceptions, candidate);
+      const localConflict = findConflictingException(
+        liveExceptions.filter((e) => e.id !== draft.original?.id),
+        candidate
+      );
       if (localConflict) {
         setConflictWith(localConflict);
         const span =
@@ -421,7 +434,7 @@ export function AvailabilityExceptionsPage() {
       const preview = await previewImpact.mutateAsync({
         venueId: scope.venueId,
         target: { kind: "exception", exception: candidate },
-        ...(activeAlongside ? { alongside: activeAlongside } : {}),
+        ...(sent ? { alongside: sent } : {}),
       });
       if (willHaveStepTwo(preview.groups, preview.givenBack)) {
         setAlongside(activeAlongside);
@@ -430,7 +443,7 @@ export function AvailabilityExceptionsPage() {
         setTellGivenBack(false);
         return;
       }
-      await commitException(candidate, activeAlongside, []);
+      await commitException(candidate, sent, []);
     } catch (err) {
       const conflict = parseV2Conflict(err);
       if (conflict?.kind === "exception_conflict") {
@@ -454,7 +467,11 @@ export function AvailabilityExceptionsPage() {
   const handleConfirmStepTwo = async () => {
     if (!draft || !impact) return;
     const candidate = toException(draft);
-    await commitException(candidate, alongside, toDecisions(impact.groups, choices));
+    await commitException(
+      candidate,
+      alongsideOf(draft, alongside),
+      toDecisions(impact.groups, choices)
+    );
   };
 
   const handleRetryRefunds = async (ruleId: string) => {
@@ -615,7 +632,7 @@ export function AvailabilityExceptionsPage() {
                               exception: ex,
                               mode: "single",
                               singleDate: ex.startsOn,
-                              tellCancelled: false,
+                              tellCancelled: true,
                             });
                           }}
                         >
@@ -631,7 +648,7 @@ export function AvailabilityExceptionsPage() {
                             exception: ex,
                             mode: "all",
                             singleDate: "",
-                            tellCancelled: false,
+                            tellCancelled: true,
                           });
                         }}
                       >
@@ -666,7 +683,7 @@ export function AvailabilityExceptionsPage() {
                 exception: match,
                 mode: "all",
                 singleDate: "",
-                tellCancelled: false,
+                tellCancelled: true,
                 onDone: then,
               });
             } else {
