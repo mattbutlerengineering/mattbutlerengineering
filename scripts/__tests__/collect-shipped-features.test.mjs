@@ -249,6 +249,31 @@ describe("deriveShippedFeatures", () => {
     expect(skipped).toEqual({ noTaskList: 0, noMergedPrs: 0 });
   });
 
+  it("strips a [tracking] prefix from the title but keeps the published slug (#14220)", () => {
+    const { snapshot } = deriveShippedFeatures(
+      input({ trackingIssues: [tracking({ title: "[Tracking] neon sign: tracking issue" })] })
+    );
+    expect(snapshot.features[0].title).toBe("neon sign");
+    expect(snapshot.features[0].slug).toBe("tracking-neon-sign-100");
+  });
+
+  it("leaves out green-main incident trackers, which name no feature (#14220)", () => {
+    const { snapshot } = deriveShippedFeatures(
+      input({ trackingIssues: [tracking({ title: "[Green Main] green-main" })] })
+    );
+    expect(snapshot.features).toEqual([]);
+  });
+
+  it("has no bracketed prefix in any committed title (#14220)", () => {
+    const { features } = JSON.parse(
+      readFileSync(
+        new URL("../../apps/marketing/src/data/shipped-features.json", import.meta.url),
+        "utf8"
+      )
+    );
+    expect(features.map((f) => f.title).filter((title) => title.startsWith("["))).toEqual([]);
+  });
+
   it("skips a tracking issue with no task list", () => {
     const { snapshot, skipped } = deriveShippedFeatures(
       input({ trackingIssues: [tracking({ body: "no list" })] })

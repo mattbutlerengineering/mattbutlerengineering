@@ -38,7 +38,6 @@ export const SHIPPED_SLUGS = [
   "gen-template-gallery-batch-4-5260",
   "gen-template-gallery-widening-4427",
   "gen-third-template-gallery-batch-4636",
-  "green-main-green-main-1594",
   "guest-change-booking-6928",
   "high-margin-revenue-suite-paid-table-upgrades-cancellation-backfill-big-table-v2-experiences-tracking-12875",
   "hospitality-deposit-exposure-dashboard-5837",

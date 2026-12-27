@@ -465,7 +465,7 @@
     },
     {
       "slug": "tracking-restore-pr-ci-under-15m-p90-and-eliminate-cross-pr-merge-breakage-13171",
-      "title": "[Tracking] Restore PR CI under 15m p90 and eliminate cross-PR merge breakage",
+      "title": "Restore PR CI under 15m p90 and eliminate cross-PR merge breakage",
       "trackingIssue": 13171,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -7279,7 +7279,7 @@
     },
     {
       "slug": "tracking-venue-onboarding-floor-plan-a-floor-plan-the-manager-lays-out-inside-the-new-venue-wizard-4751",
-      "title": "[tracking] venue-onboarding-floor-plan: a floor plan the manager lays out inside the new-venue wizard",
+      "title": "venue-onboarding-floor-plan: a floor plan the manager lays out inside the new-venue wizard",
       "trackingIssue": 4751,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -7517,7 +7517,7 @@
     },
     {
       "slug": "tracking-hospitality-animations-neon-open-sign-in-the-hospitality-dashboard-header-4746",
-      "title": "[tracking] hospitality-animations: Neon OPEN sign in the hospitality dashboard header",
+      "title": "hospitality-animations: Neon OPEN sign in the hospitality dashboard header",
       "trackingIssue": 4746,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -7545,7 +7545,7 @@
     },
     {
       "slug": "tracking-auth-handshake-flows-handshake-on-every-remaining-auth-transition-4731",
-      "title": "[tracking] auth-handshake-flows: Handshake on every remaining auth transition",
+      "title": "auth-handshake-flows: Handshake on every remaining auth transition",
       "trackingIssue": 4731,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -8992,34 +8992,6 @@
               "title": "test(hospitality): add E2E spec for calendar download on booking confirmation",
               "mergedAt": "2026-08-03T05:33:17.000Z",
               "mergeCommit": "cfcc21167e3d4ea290c18555400c32b411c6cc91",
-              "reviewVerdict": null,
-              "ciGate": "success"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "slug": "green-main-green-main-1594",
-      "title": "[Green Main] green-main",
-      "trackingIssue": 1594,
-      "proposalIssue": null,
-      "proposalEvidence": null,
-      "proposedAt": null,
-      "firstMergedAt": "2026-05-20T03:42:06.000Z",
-      "lastMergedAt": "2026-05-20T03:42:06.000Z",
-      "wallClockHours": 0.7,
-      "liveUrl": null,
-      "children": [
-        {
-          "issue": 1590,
-          "title": "[Green Main] green-main [2/5]: Add baseline filter to revert-watchdog",
-          "prs": [
-            {
-              "number": 1596,
-              "title": "fix(ci): add CI badge and revert-watchdog baseline filter",
-              "mergedAt": "2026-05-20T03:42:06.000Z",
-              "mergeCommit": "c1defd18c35b9cb94f79ed5dcc8b54cadaa9784e",
               "reviewVerdict": null,
               "ciGate": "success"
             }
