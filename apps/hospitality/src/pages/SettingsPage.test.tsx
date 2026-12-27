@@ -95,6 +95,9 @@ vi.mock("../components/settings/GuestBotSettingsCard.js", () => ({
 vi.mock("../components/settings/GuestEmailsSettingsCard.js", () => ({
   GuestEmailsSettingsCard: () => <div data-testid="guest-emails-settings-card" />,
 }));
+vi.mock("../components/settings/OwnerNotificationCard.js", () => ({
+  OwnerNotificationCard: () => <div data-testid="owner-notification-card" />,
+}));
 vi.mock("../components/settings/TimeUpgradeModeCard.js", () => ({
   TimeUpgradeModeCard: () => <div data-testid="time-upgrade-settings-card" />,
 }));

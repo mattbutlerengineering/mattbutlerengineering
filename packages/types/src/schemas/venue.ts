@@ -209,6 +209,9 @@ export function effectiveMemberLeadDays(
   return settings?.maxAdvanceBooking === undefined ? 0 : (settings.memberLeadDays ?? 0);
 }
 
+/** Where Big Table requests and answers are emailed (`Venue.settings.ownerNotificationEmail`). */
+export const OwnerNotificationEmailSchema = z.email().max(254);
+
 /** Longest a remedy policy's free-text field may be, in characters. */
 export const REMEDY_TEXT_MAX_LENGTH = 500;
 export const TONE_GUIDELINES_MAX_LENGTH = 500;

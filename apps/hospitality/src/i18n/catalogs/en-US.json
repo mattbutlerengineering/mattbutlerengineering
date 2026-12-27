@@ -5534,6 +5534,14 @@
       "hint": "Read-only slots, menu, and public FAQs.",
       "saved": "Saved."
     },
+    "ownerNotification": {
+      "title": "Event emails to your team",
+      "description": "We email this address when a guest requests an event or answers a proposal. Leave it empty to get no email.",
+      "label": "Notification email",
+      "save": "Save email",
+      "error": "Enter one email address.",
+      "saved": "Notification email saved."
+    },
     "guestEmails": {
       "title": "Guest emails",
       "description": "Choose which automatic emails guests receive for their reservations. Confirmations and reminders are on by default; post-visit feedback is off until you turn it on. Cancellations, modifications, closures, and SMS reminders are not affected.",

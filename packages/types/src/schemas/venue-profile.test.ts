@@ -263,6 +263,7 @@ describe("UpdateVenueBodySchema.settings.profile — the PATCH boundary", () => 
       "postVisitDelayHours",
       "memberLeadDays",
       "memberWeeklyBookingCap",
+      "ownerNotificationEmail",
       "experiences",
       "tonightNote",
     ]);

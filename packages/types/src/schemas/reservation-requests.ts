@@ -34,6 +34,7 @@ import {
   MemberLeadDaysSchema,
   MemberWeeklyBookingCapSchema,
   PostVisitDelayHoursSchema,
+  OwnerNotificationEmailSchema,
   RemedyPolicySchema,
   VenueGroupSettingsWriteSchema,
   VenueProfileSchema,
@@ -71,6 +72,7 @@ const VenueSettingsBodySchema = z.looseObject({
   postVisitDelayHours: PostVisitDelayHoursSchema.optional(),
   memberLeadDays: MemberLeadDaysSchema.optional(),
   memberWeeklyBookingCap: MemberWeeklyBookingCapSchema.optional(),
+  ownerNotificationEmail: OwnerNotificationEmailSchema.optional(),
   experiences: BookingExperiencesSchema.optional(),
   tonightNote: z
     .string()
@@ -94,6 +96,7 @@ const VenueSettingsPatchBodySchema = z.looseObject({
   postVisitDelayHours: PostVisitDelayHoursSchema.nullable().optional(),
   memberLeadDays: MemberLeadDaysSchema.nullable().optional(),
   memberWeeklyBookingCap: MemberWeeklyBookingCapSchema.nullable().optional(),
+  ownerNotificationEmail: OwnerNotificationEmailSchema.nullable().optional(),
   experiences: BookingExperiencesSchema.nullable().optional(),
   tonightNote: z
     .string()
