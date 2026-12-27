@@ -14,7 +14,7 @@ import {
 } from "../utils/formatters.js";
 import {
   normalizeSensorReport,
-  describeSensorGap,
+  describeSensorNote,
   type SensorReport,
   type QueueEfficiencyMetrics,
   type ReviewBurdenMetrics,
@@ -662,8 +662,8 @@ export function AiHealthPage() {
                 {describeSensor(key) != null && (
                   <Text className={styles.statNote}>{describeSensor(key)}</Text>
                 )}
-                {describeSensorGap(sensor) != null && (
-                  <Text className={styles.statNote}>{describeSensorGap(sensor)}</Text>
+                {describeSensorNote(key, sensor) != null && (
+                  <Text className={styles.statNote}>{describeSensorNote(key, sensor)}</Text>
                 )}
               </div>
               <div className={styles.sensorBadge}>

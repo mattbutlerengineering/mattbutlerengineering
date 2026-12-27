@@ -218,6 +218,18 @@ describe("collectAgentCost with queue telemetry", () => {
 
   it("omits the queue block when there are no queue rows", () => {
     const result = collectAgentCost(join(dir, "missing.jsonl"), new Date(), []);
-    expect(result).toEqual({ available: false });
+    expect(result).toEqual({ available: false, reason: "no_activity_in_window" });
+  });
+
+  it("reports queue rows without usage as broken instrumentation (#14123)", () => {
+    const now = new Date();
+    const rows = [{ issue_number: 1, claimed_at: now.toISOString() }];
+    const result = collectAgentCost(join(dir, "missing.jsonl"), now, rows);
+    expect(result).toEqual({ available: false, reason: "usage_not_recorded" });
+  });
+
+  it("reports unreadable queue telemetry rather than an empty window (#14123)", () => {
+    const result = collectAgentCost(join(dir, "missing.jsonl"), new Date(), null);
+    expect(result).toEqual({ available: false, reason: "queue_telemetry_unreadable" });
   });
 });

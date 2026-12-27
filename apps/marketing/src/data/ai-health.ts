@@ -597,8 +597,6 @@ function normalizeAcmm(sensors: Record<string, unknown>): AcmmMetrics {
 
 /** Owner-readable causes for the stable reason/state codes collectors write (#7581). */
 const SENSOR_GAP_EXPLANATIONS: Readonly<Record<string, string>> = {
-  no_spend_matched:
-    "No PR cost rows matched this window (queue workers record tokens without dollar cost; local agent runs write spend separately).",
   ccusage_unavailable:
     "Needs local Claude Code session logs via ccusage; scheduled CI runs do not have them.",
   no_ccusage_data:
@@ -615,6 +613,11 @@ const SENSOR_GAP_EXPLANATIONS: Readonly<Record<string, string>> = {
   no_suite_runs: "Recent E2E runs all skipped every suite job, so there is nothing to measure.",
   no_classifiable_runs:
     "E2E runs were found, but their job results could not be fetched, so they could not be classified.",
+  no_activity_in_window: "No data this window: no agent runs were recorded in the last 7 days.",
+  usage_not_recorded:
+    "Broken instrumentation: queue runs were recorded in the last 7 days, but none carries tokens or cost.",
+  queue_telemetry_unreadable:
+    "Broken instrumentation: queue telemetry could not be read, so agent activity is unknown.",
 };
 
 /** Why a sensor is unavailable, or null when it is available or gave no reason. */
@@ -625,21 +628,25 @@ export function describeSensorGap(sensor: Record<string, unknown>): string | nul
   return readString(sensor.error);
 }
 
+const NO_DOLLAR_COST_NOTE =
+  "No dollar cost recorded this window (queue workers record tokens without dollar cost; local agent runs write spend separately).";
+
 /**
- * The agent cost sensor reports Available once it ran, but the Cost / Issue card
- * reports no PR cost rows when none matched (cost_coverage_n === 0). Surface the
- * same gap on the sensor row so the two never contradict (#12037). Also backfill
- * a reason when an unavailable ccusageCost entry predates reason codes (#13094).
+ * The line under a sensor row: why it is unavailable, or what an available one
+ * lacks. Agent cost stays Available on token-only activity and says so, which
+ * keeps it consistent with the Cost / Issue card (#12037, #14123).
  */
-function reconcileSensor(
-  key: string,
-  sensor: Record<string, unknown>,
-  sensors: Record<string, unknown>
-): Record<string, unknown> {
-  if (key === "agentCost" && sensor.available === true) {
-    const coverage = normalizeQueueEfficiency(sensors).costCoverage;
-    return coverage === 0 ? { ...sensor, available: false, reason: "no_spend_matched" } : sensor;
-  }
+export function describeSensorNote(key: string, sensor: Record<string, unknown>): string | null {
+  const noDollarCost =
+    key === "agentCost" &&
+    sensor.available === true &&
+    readNumber(sensor.spend_7d_usd) === 0 &&
+    readNumber(asRecord(sensor.queue).cost_7d_usd) == null;
+  return noDollarCost ? NO_DOLLAR_COST_NOTE : describeSensorGap(sensor);
+}
+
+/** Backfills a reason when an unavailable ccusageCost entry predates reason codes (#13094). */
+function reconcileSensor(key: string, sensor: Record<string, unknown>): Record<string, unknown> {
   if (key === "ccusageCost" && sensor.available === false && describeSensorGap(sensor) == null) {
     return { ...sensor, reason: "ccusage_unavailable" };
   }
@@ -658,15 +665,8 @@ export function normalizeSensorReport(report: unknown): HealthMetrics {
   const regressions = Array.isArray(raw.regressions) ? raw.regressions : [];
 
   const sensorEntries = Object.entries(sensors).map(
-    ([key, value]) => [key, reconcileSensor(key, asRecord(value), sensors)] as const
+    ([key, value]) => [key, reconcileSensor(key, asRecord(value))] as const
   );
-  // The producer's summary counts a sensor Available when it ran; rows reconciled
-  // down on this page must come off the header count too (#12677).
-  const reconciledDown = sensorEntries.filter(
-    ([key, sensor]) => sensor.available === false && asRecord(sensors[key]).available === true
-  ).length;
-  const producerAvailable = readNumber(summary.sensors_available);
-
   return {
     timestamp: readString(raw.timestamp) ?? readString(raw.generated_at),
     ciPassRate: readNumber(ciHealth.pass_rate_pct),
@@ -675,7 +675,7 @@ export function normalizeSensorReport(report: unknown): HealthMetrics {
     prMetricsAsOf: readString(prMetricsLatest.date),
     issuesReady: readNumber(issues.queue_depth),
     issuesOpen: readNumber(issues.open),
-    sensorsAvailable: producerAvailable == null ? null : producerAvailable - reconciledDown,
+    sensorsAvailable: readNumber(summary.sensors_available),
     sensorsTotal: readNumber(summary.sensors_total),
     sensorEntries,
     regressions: regressions.map((regression) => ({

@@ -47,6 +47,23 @@ function readJsonl(filePath) {
 
 const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
 
+/** Queue-telemetry rows claimed (or merged) in the last 7 days. */
+function queueRowsInWindow(rows, now) {
+  const since = now.getTime() - MS_PER_WEEK;
+  return (rows ?? []).filter((r) => Date.parse(r?.claimed_at ?? r?.merged_at ?? "") >= since);
+}
+
+/**
+ * Why there is nothing to report: an empty window, or broken instrumentation
+ * (#14123). `queueRows` is null when the telemetry store could not be read.
+ */
+function unavailableReason(queueRows, now) {
+  if (queueRows === null) return "queue_telemetry_unreadable";
+  return queueRowsInWindow(queueRows, now).length > 0
+    ? "usage_not_recorded"
+    : "no_activity_in_window";
+}
+
 /**
  * Aggregate `/implement-queue` worker usage from queue-telemetry rows (#5885).
  *
@@ -65,10 +82,7 @@ const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
  * @returns {object|null} null when no in-window row carries usage.
  */
 export function summarizeQueueSpend(rows, now = new Date()) {
-  const since = now.getTime() - MS_PER_WEEK;
-  const inWindow = (rows ?? []).filter(
-    (r) => Date.parse(r?.claimed_at ?? r?.merged_at ?? "") >= since
-  );
+  const inWindow = queueRowsInWindow(rows, now);
   const withUsage = inWindow.filter(
     (r) => typeof r.subagent_tokens === "number" || typeof r.cost_usd === "number"
   );
@@ -108,7 +122,9 @@ export function collectAgentCost(spendPath, now = new Date(), queueRows = []) {
     return entryDate >= sevenDaysAgo;
   });
 
-  if (sevenDayEntries.length === 0 && queue === null) return { available: false };
+  if (sevenDayEntries.length === 0 && queue === null) {
+    return { available: false, reason: unavailableReason(queueRows, now) };
+  }
 
   const todayStr = now.toISOString().slice(0, 10);
   const todayEntries = entries.filter((e) => (e.date || e.timestamp || "").startsWith(todayStr));
