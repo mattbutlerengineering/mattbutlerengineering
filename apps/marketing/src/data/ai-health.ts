@@ -615,9 +615,9 @@ const SENSOR_GAP_EXPLANATIONS: Readonly<Record<string, string>> = {
     "E2E runs were found, but their job results could not be fetched, so they could not be classified.",
   no_activity_in_window: "No data this window: no agent runs were recorded in the last 7 days.",
   usage_not_recorded:
-    "Broken instrumentation: queue runs were recorded in the last 7 days, but none carries tokens or cost.",
+    "Usage not recorded: queue telemetry has rows from the last 7 days, but none carries tokens or cost.",
   queue_telemetry_unreadable:
-    "Broken instrumentation: queue telemetry could not be read, so agent activity is unknown.",
+    "Broken instrumentation: queue telemetry could not be read, so queue usage is unknown.",
 };
 
 /** Why a sensor is unavailable, or null when it is available or gave no reason. */
@@ -631,18 +631,39 @@ export function describeSensorGap(sensor: Record<string, unknown>): string | nul
 const NO_DOLLAR_COST_NOTE =
   "No dollar cost recorded this window (queue workers record tokens without dollar cost; local agent runs write spend separately).";
 
+/** What an Available agent cost row lacks, or null when nothing is missing. */
+function describeAgentCostGaps(sensor: Record<string, unknown>): string | null {
+  if (sensor.queue_telemetry_unreadable === true) {
+    return SENSOR_GAP_EXPLANATIONS.queue_telemetry_unreadable!;
+  }
+  const queue = asRecord(sensor.queue);
+  const noDollarCost =
+    readNumber(sensor.spend_7d_usd) === 0 && readNumber(queue.cost_7d_usd) == null;
+  const missing =
+    readNumber(queue.sessions_without_usage_7d) ??
+    readNumber(sensor.queue_rows_without_usage_7d) ??
+    0;
+  const total = (readNumber(queue.sessions_7d) ?? 0) + missing;
+  const gaps = [
+    ...(noDollarCost ? [NO_DOLLAR_COST_NOTE] : []),
+    ...(missing > 0
+      ? [
+          `${missing} of ${total} queue telemetry rows from the last 7 days carry no tokens or cost.`,
+        ]
+      : []),
+  ];
+  return gaps.length > 0 ? gaps.join(" ") : null;
+}
+
 /**
  * The line under a sensor row: why it is unavailable, or what an available one
  * lacks. Agent cost stays Available on token-only activity and says so, which
  * keeps it consistent with the Cost / Issue card (#12037, #14123).
  */
 export function describeSensorNote(key: string, sensor: Record<string, unknown>): string | null {
-  const noDollarCost =
-    key === "agentCost" &&
-    sensor.available === true &&
-    readNumber(sensor.spend_7d_usd) === 0 &&
-    readNumber(asRecord(sensor.queue).cost_7d_usd) == null;
-  return noDollarCost ? NO_DOLLAR_COST_NOTE : describeSensorGap(sensor);
+  return key === "agentCost" && sensor.available === true
+    ? describeAgentCostGaps(sensor)
+    : describeSensorGap(sensor);
 }
 
 /** Backfills a reason when an unavailable ccusageCost entry predates reason codes (#13094). */

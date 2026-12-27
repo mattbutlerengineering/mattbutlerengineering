@@ -756,6 +756,36 @@ describe("agentCost sensor tells a missing dollar cost from an empty window (#14
     }
   );
 
+  const UNREADABLE =
+    "Broken instrumentation: queue telemetry could not be read, so queue usage is unknown.";
+  const MISSING = "319 of 347 queue telemetry rows from the last 7 days carry no tokens or cost.";
+  const partial = { sessions_7d: 28, sessions_without_usage_7d: 319 };
+
+  it.each([
+    [
+      "rows lack usage and there is no cost",
+      { ...activity, queue: { ...partial, cost_7d_usd: null } },
+      `${NOTE} ${MISSING}`,
+    ],
+    [
+      "rows lack usage beside a cost",
+      { ...activity, queue: { ...partial, cost_7d_usd: 1.5 } },
+      MISSING,
+    ],
+    [
+      "no queue row has usage",
+      { available: true, spend_7d_usd: 2, queue_rows_without_usage_7d: 3 },
+      "3 of 3 queue telemetry rows from the last 7 days carry no tokens or cost.",
+    ],
+    [
+      "the queue store is unreadable",
+      { available: true, spend_7d_usd: 0, queue_telemetry_unreadable: true },
+      UNREADABLE,
+    ],
+  ])("stays Available and says so when %s", (_label, sensor, note) => {
+    expect(describeSensorNote("agentCost", sensor)).toBe(note);
+  });
+
   it.each([
     ["queue rows carry a cost", { ...activity, queue: { cost_7d_usd: 1.5 } }],
     ["agent-core runs carry a cost", { ...activity, spend_7d_usd: 2 }],
@@ -770,12 +800,9 @@ describe("agentCost sensor tells a missing dollar cost from an empty window (#14
     ],
     [
       "usage_not_recorded",
-      "Broken instrumentation: queue runs were recorded in the last 7 days, but none carries tokens or cost.",
+      "Usage not recorded: queue telemetry has rows from the last 7 days, but none carries tokens or cost.",
     ],
-    [
-      "queue_telemetry_unreadable",
-      "Broken instrumentation: queue telemetry could not be read, so agent activity is unknown.",
-    ],
+    ["queue_telemetry_unreadable", UNREADABLE],
   ])("explains %s", (reason, text) => {
     expect(describeSensorNote("agentCost", { available: false, reason })).toBe(text);
   });
