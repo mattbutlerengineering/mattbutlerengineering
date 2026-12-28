@@ -247,7 +247,10 @@ export const NumberInput = forwardRef<HTMLDivElement, NumberInputProps>(
     const handleKeyDown = useCallback(
       (e: React.KeyboardEvent) => {
         if (rest.readOnly) return;
-        if (e.key === "ArrowUp") {
+        if (e.key === "Enter") {
+          // Commit before the form submits; the default action stays.
+          handleBlur();
+        } else if (e.key === "ArrowUp") {
           e.preventDefault();
           increment();
         } else if (e.key === "ArrowDown") {
@@ -255,7 +258,7 @@ export const NumberInput = forwardRef<HTMLDivElement, NumberInputProps>(
           decrement();
         }
       },
-      [increment, decrement, rest.readOnly]
+      [increment, decrement, handleBlur, rest.readOnly]
     );
 
     const parsedDraft = draft === null ? null : parseTypedNumber(draft);
