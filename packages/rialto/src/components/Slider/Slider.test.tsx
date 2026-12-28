@@ -271,6 +271,27 @@ describe("Slider", () => {
       expect(onChange).toHaveBeenLastCalledWith(20);
     });
 
+    it.each([1, 2])("ignores a pointer down from button %i (#14557)", (button) => {
+      const onChange = vi.fn();
+      render(<Slider label="Volume" min={0} max={100} value={50} onChange={onChange} />);
+      const trackArea = screen.getByRole("slider").parentElement as HTMLElement;
+      vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
+        width: 200,
+        left: 0,
+        right: 200,
+        top: 0,
+        bottom: 32,
+        height: 32,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      });
+
+      fireEvent.pointerDown(trackArea, { clientX: 40, pointerId: 1, button });
+      expect(onChange).not.toHaveBeenCalled();
+      vi.restoreAllMocks();
+    });
+
     it("ignores pointer drag when track width is zero instead of emitting NaN", () => {
       const onChange = vi.fn();
       render(<Slider label="Volume" min={0} max={100} value={50} onChange={onChange} />);

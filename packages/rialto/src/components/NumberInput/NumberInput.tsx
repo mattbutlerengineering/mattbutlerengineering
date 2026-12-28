@@ -210,7 +210,9 @@ export const NumberInput = forwardRef<HTMLDivElement, NumberInputProps>(
       intervalRef.current = null;
     }, []);
 
-    const startRepeat = useCallback((action: () => void) => {
+    const startRepeat = useCallback((event: React.PointerEvent, action: () => void) => {
+      // A right or middle click is not a press, and its context menu can swallow the release.
+      if (event.button !== 0) return;
       action();
       timerRef.current = setTimeout(() => {
         intervalRef.current = setInterval(action, REPEAT_INTERVAL);
@@ -295,7 +297,7 @@ export const NumberInput = forwardRef<HTMLDivElement, NumberInputProps>(
               disabled={disabled || rest.readOnly || atMin}
               tabIndex={-1}
               aria-label={messages.decrease}
-              onPointerDown={() => startRepeat(decrement)}
+              onPointerDown={(event) => startRepeat(event, decrement)}
               onPointerUp={stopRepeat}
               onPointerLeave={stopRepeat}
             >
@@ -329,7 +331,7 @@ export const NumberInput = forwardRef<HTMLDivElement, NumberInputProps>(
               disabled={disabled || rest.readOnly || atMax}
               tabIndex={-1}
               aria-label={messages.increase}
-              onPointerDown={() => startRepeat(increment)}
+              onPointerDown={(event) => startRepeat(event, increment)}
               onPointerUp={stopRepeat}
               onPointerLeave={stopRepeat}
             >
