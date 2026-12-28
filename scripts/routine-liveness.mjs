@@ -745,7 +745,15 @@ function runLivenessPass({
       entry,
       observedArtifacts,
       observeError,
-      hasSignature: observeThisEntry,
+      // Deliberately NOT `observeThisEntry`: a paused entry's own (possibly
+      // zero) observation never counts as independent corroborating
+      // evidence for `isObservationBlackout` (#14296 review). The scenario
+      // this fix exists for is N routines all paused and all genuinely
+      // dark — which would otherwise itself read as "N>=2 signature-bearing
+      // entries all observed zero" and get swept into `unobserved` by the
+      // blackout branch below, silently reproducing the exact outage this
+      // fix exists to surface.
+      hasSignature: Boolean(entry.signature) && !entry.paused,
       observedCount: observedArtifacts.length,
     };
   });

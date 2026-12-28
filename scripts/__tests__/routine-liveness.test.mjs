@@ -687,6 +687,66 @@ describe("paused routines (#6440, #6443)", () => {
     ]);
     expect(calls).toEqual(["observe", "search", "create"]);
   });
+
+  // #14296 review: the scenario this fix exists for is MULTIPLE routines
+  // paused and genuinely dark at once (16 of them, 2026-12-20..25). Two or
+  // more re-observed paused entries all reporting zero candidate artifacts
+  // must not themselves read as `isObservationBlackout` (">=2 signature-
+  // bearing entries all observed zero" — an artifact-query-failure signal,
+  // #5606) and get swept into `unobserved`: that would silently reproduce
+  // the exact fleet-wide outage #14296 was filed over.
+  it("still reports dark for each of several simultaneously-expired-paused routines, not a blanket unobserved", () => {
+    const calls = [];
+    const paused = { since: "2026-09-25", reason: "test pause" };
+    const manifest = ["mbe-y1", "mbe-y2"].map((name) => ({
+      name,
+      triggerId: `trig_${name}`,
+      periodDays: 1,
+      signature: PR_TITLE_SIGNATURE,
+      paused,
+    }));
+    const results = runRoutineLivenessCheck({
+      manifest,
+      fetchObservedArtifacts: () => calls.push("observe") && [],
+      now: "2026-10-12T00:00:00Z", // 17 days after `since`
+      searchCiFixIssues: () => calls.push("search") && [],
+      getIssueState: () => "missing",
+      createIssue: () => calls.push("create"),
+      closeIssue: () => calls.push("close"),
+    });
+    expect(results.map((r) => r.status)).toEqual(["dark", "dark"]);
+    expect(calls.filter((c) => c === "observe")).toHaveLength(2);
+  });
+
+  // Same interaction, but one entry is an ordinary (never-paused) routine
+  // that happens to observe zero in the same pass as one expired-paused
+  // entry — the mix must not trip the blackout heuristic either.
+  it("still reports dark for an expired-paused routine alongside an ordinary zero-observation routine", () => {
+    const results = runRoutineLivenessCheck({
+      manifest: [
+        {
+          name: "mbe-y",
+          triggerId: "trig_y",
+          periodDays: 1,
+          signature: PR_TITLE_SIGNATURE,
+          paused: { since: "2026-09-25", reason: "test pause" },
+        },
+        {
+          name: "mbe-ordinary",
+          triggerId: "trig_ordinary",
+          periodDays: 7,
+          signature: PR_TITLE_SIGNATURE,
+        },
+      ],
+      fetchObservedArtifacts: () => [],
+      now: "2026-10-12T00:00:00Z",
+      searchCiFixIssues: () => [],
+      getIssueState: () => "missing",
+      createIssue: () => 1,
+      closeIssue: () => {},
+    });
+    expect(results.map((r) => r.status)).toEqual(["dark", "dark"]);
+  });
 });
 
 describe("known-good fixture: 2026-09-13 -> 2026-09-20 window", () => {
