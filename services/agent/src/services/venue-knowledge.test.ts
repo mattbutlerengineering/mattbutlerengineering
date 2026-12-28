@@ -245,7 +245,7 @@ describe("venue-knowledge repository (cross-venue and audience isolation, #12946
       expect(await repo.search("venue-a", "policies", { limit: 10 })).toHaveLength(ENTRIES.length);
     });
 
-    it.each(["wifi password", "do you have wifi", "how much is it"])(
+    it.each(["wifi password", "do you have wifi", "how much is it", "can I bring my own wine"])(
       "finds nothing when no entry is about it: %s",
       async (query) => {
         expect(await repo.search("venue-a", query)).toEqual([]);

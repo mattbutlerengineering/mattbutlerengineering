@@ -191,8 +191,8 @@ function lexicalScore(query: string, text: string): number {
 /** Words that ask a question without saying what it is about, in the booking page's languages. */
 const FILLER_WORDS: ReadonlySet<string> = new Set(
   [
-    "a about allow allowed am an and any are as at be by can come could do does for from get got had",
-    "has have how i if in into is it its many may me much my need of on or our please should so",
+    "a about allow allowed am an and any are as at be bring by can come could do does for from get got had",
+    "has have how i if in into is it its many may me much my need of on or our own please should so",
     "tell that the their there they this to us want was we what when where which who will with would",
     "you your",
     "al algun alguna como con cual cuando de del donde el en es esta hay la las lo los me mi para por",

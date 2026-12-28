@@ -7,6 +7,7 @@ import type {
   EventProposalSummary,
   EventRequestSummary,
 } from "@mbe/types/schemas";
+import { eventEndMinute } from "@mbe/types/schemas";
 import { useSaveEventProposal, useSendEventProposal } from "../../hooks/useEventRequests.js";
 import { useFloorPlans } from "../../hooks/useFloorPlans.js";
 import { useTables } from "../../hooks/useTables.js";
@@ -92,10 +93,12 @@ export function ProposalBuilder({
 
   const trimmedStart = startTime.trim();
   const trimmedEnd = endTime.trim();
+  const endIsBeforeStart =
+    trimmedStart !== "" && trimmedEnd !== "" && eventEndMinute(trimmedStart, trimmedEnd) === null;
   const timeError =
     trimmedEnd !== "" && trimmedStart === ""
       ? t("events.proposal.startTimeRequired")
-      : trimmedStart !== "" && trimmedEnd !== "" && trimmedStart >= trimmedEnd
+      : endIsBeforeStart
         ? t("events.proposal.endTimeAfterStart")
         : null;
 
@@ -228,12 +231,8 @@ export function ProposalBuilder({
             type="time"
             value={endTime}
             onChange={(e) => setEndTime(e.target.value)}
-            error={Boolean(trimmedStart !== "" && trimmedEnd !== "" && trimmedStart >= trimmedEnd)}
-            hint={
-              trimmedStart !== "" && trimmedEnd !== "" && trimmedStart >= trimmedEnd
-                ? t("events.proposal.endTimeAfterStart")
-                : undefined
-            }
+            error={endIsBeforeStart}
+            hint={endIsBeforeStart ? t("events.proposal.endTimeAfterStart") : undefined}
           />
         </div>
 

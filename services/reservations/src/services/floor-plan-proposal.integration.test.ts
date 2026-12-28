@@ -320,6 +320,46 @@ describe.skipIf(!DATABASE_URL)("floor plan proposal (real Postgres)", () => {
       expect(await snapshot(id)).toEqual(before);
     });
 
+    it("switches off the joined sets of a removed table, and no others (#14426)", async () => {
+      const { id, suffix, tables } = await plan("J1", "J2", "J3", "J4");
+      const [j1, j2, j3, j4] = tables.map((t) => t.id) as [string, string, string, string];
+      const join = (name: string, tableIds: string[]) =>
+        inVenue((tx) =>
+          tx.tableCombination.create({
+            data: {
+              venueId,
+              name: `${name}-${suffix}`,
+              minSeats: 8,
+              maxSeats: 10,
+              members: { create: tableIds.map((tableId) => ({ venueId, tableId })) },
+            },
+          })
+        );
+      const never = await join("never booked", [j1, j2, j3]);
+      const past = await join("booked before", [j1, j2, j4]);
+      const kept = await join("kept", [j1, j2]);
+      await book(j4, {
+        date: new Date("2020-01-01T00:00:00Z"),
+        startTime: new Date("2020-01-01T19:00:00Z"),
+        endTime: new Date("2020-01-01T20:30:00Z"),
+        status: "COMPLETED",
+      });
+
+      const outcome = await propose(id, [
+        { op: "remove", ...base(tables[2]!) },
+        { op: "remove", ...base(tables[3]!) },
+      ]);
+
+      expect(outcome.kind).toBe("ok");
+      const sets = await inVenue((tx) =>
+        tx.tableCombination.findMany({ where: { name: { endsWith: suffix } } })
+      );
+      const isActive = new Map(sets.map((s) => [s.id, s.isActive]));
+      expect(isActive.get(never.id)).toBe(false);
+      expect(isActive.get(past.id)).toBe(false);
+      expect(isActive.get(kept.id)).toBe(true);
+    });
+
     it("rolls back every row when one fails part way", async () => {
       const { id, tables } = await plan("H1", "H2");
       const before = await snapshot(id);

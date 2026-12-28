@@ -864,6 +864,12 @@ exports[`Reservation service schemas > ReservationSchema matches snapshot 1`] = 
         "null",
       ],
     },
+    "seatedTableIds": {
+      "items": {
+        "type": "string",
+      },
+      "type": "array",
+    },
     "seatingPreference": {
       "anyOf": [
         {
