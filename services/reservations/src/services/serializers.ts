@@ -183,9 +183,10 @@ export function toReservation(row: PrismaReservationRow): Reservation {
   };
 }
 
-/** IN count of the reservation's first live invite against the party size; null with no live invite. */
+/** IN count across the booking's live invites against the party size; null with no live invite. */
 function toInviteRsvp(row: PrismaReservationRow): Reservation["inviteRsvp"] {
-  const live = row.invites?.find((invite) => invite.revokedAt === null);
-  if (!live) return null;
-  return { in: live.rsvps.filter((r) => r.status === "IN").length, partySize: row.partySize };
+  const live = row.invites?.filter((invite) => invite.revokedAt === null) ?? [];
+  if (live.length === 0) return null;
+  const coming = live.flatMap((invite) => invite.rsvps).filter((r) => r.status === "IN");
+  return { in: coming.length, partySize: row.partySize };
 }
