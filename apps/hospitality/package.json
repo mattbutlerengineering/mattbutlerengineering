@@ -360,6 +360,11 @@
       "name": "PreServiceNudges shared chunk (crossed the 5 kB raw floor with the dismiss and re-enable error alerts, #13767; 1.89 kB gzip, 5.3 kB raw)",
       "path": "dist/assets/PreServiceNudges-*.js",
       "limit": "3 kB"
+    },
+    {
+      "name": "Guest card and table/deposit status wording shared by Timeline, Host stand and the recovery drawer (was GuestCard-*; #14471)",
+      "path": "dist/assets/table-status-menu-*.js",
+      "limit": "3 kB"
     }
   ],
   "dependencies": {
