@@ -924,6 +924,25 @@ describe("WalkInDialog", () => {
       expect(seat).not.toHaveAccessibleDescription(/blocked/i);
     });
 
+    it("selects the best suggestion, not the smallest table, once a block ends (#14413)", () => {
+      const now = Date.now();
+      const soon = {
+        id: "r-soon",
+        date: "2026-12-15",
+        startTime: new Date(now + 20 * 60_000).toISOString(),
+        endTime: new Date(now + 110 * 60_000).toISOString(),
+        partySize: 2,
+        status: "CONFIRMED",
+        tableId: "table-1",
+      } as never;
+      const props = { ...defaultProps, reservations: [soon] };
+      const ids = new Set(defaultProps.tables.map((table) => table.id));
+      const { rerender } = render(<WalkInDialog {...props} pausedTableIds={ids} />);
+      rerender(<WalkInDialog {...props} pausedTableIds={new Set()} />);
+
+      expect(screen.getByRole("combobox", { name: /table/i })).toHaveTextContent("Table 2");
+    });
+
     it("avoids tables with conflicting upcoming bookings when reservations are passed", () => {
       const now = Date.now();
       render(

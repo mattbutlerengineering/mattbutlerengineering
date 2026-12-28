@@ -146,11 +146,6 @@ export function WalkInDialog({
 
   const availableTables = tablesThatFit(tables, partySize);
   const noTableFits = availableTables.length === 0;
-  // Nothing chosen yet: take the best table as soon as one is free to suggest.
-  const tableId = chosenTableId || findBestTable(tables, partySize, pausedTableIds);
-  // `tableId` is also empty when every table that fits is paused, until the host picks one.
-  const allPaused = !noTableFits && availableTables.every(({ id }) => pausedTableIds.has(id));
-  const seatHint = !tableId && (noTableFits || allPaused) ? noTableCaptionId : undefined;
   const otherSizeInvalid = isOtherPartySizeInvalid(otherPartySize);
 
   const suggestBookings = useMemo(() => toSuggestBookings(reservations), [reservations]);
@@ -170,6 +165,13 @@ export function WalkInDialog({
       }),
     [tables, partySize, openedAt, suggestBookings, pausedTableIds, seatingPreference, usualTableId]
   );
+
+  // Nothing chosen yet: take the best table as soon as one is free to suggest.
+  const tableId =
+    chosenTableId || (suggestions[0]?.tableId ?? findBestTable(tables, partySize, pausedTableIds));
+  // `tableId` is also empty when every table that fits is paused, until the host picks one.
+  const allPaused = !noTableFits && availableTables.every(({ id }) => pausedTableIds.has(id));
+  const seatHint = !tableId && (noTableFits || allPaused) ? noTableCaptionId : undefined;
 
   const tableOptions = availableTables.map((table) => ({
     value: table.id,
