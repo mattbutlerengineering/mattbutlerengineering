@@ -180,6 +180,36 @@ describe("buildTimeUpgradeNoticeContent (DST-safe formatting)", () => {
     );
   });
 
+  it("names the day the guest arrives for a time after midnight (#14456)", () => {
+    const move = (previousStartTime: string, newStartTime: string) =>
+      buildTimeUpgradeNoticeContent({
+        reservationId: RES_ID,
+        venueName: "Bistro Noir",
+        venueTimezone: "America/New_York",
+        serviceDate: "2026-06-05",
+        previousStartTime,
+        newStartTime,
+        newEndTime: "2026-06-06T06:30:00.000Z",
+        partySize: 2,
+        guestName: "Grace",
+        guestEmail: "grace@example.com",
+        updatedAt: UPDATED_AT.toISOString(),
+        manageUrl: "https://example.com/hospitality/reservations/manage?token=tok-1",
+      });
+    // 1:00 AM to 12:30 AM, both on Saturday.
+    const late = move("2026-06-06T05:00:00.000Z", "2026-06-06T04:30:00.000Z");
+    for (const text of [late.subject, late.html, late.smsBody]) {
+      expect(text).toContain("June 6, 2026");
+      expect(text).not.toContain("June 5, 2026");
+    }
+    // 12:30 AM on Saturday to 11:30 PM on Friday: each time carries its own day.
+    const earlier = move("2026-06-06T04:30:00.000Z", "2026-06-06T03:30:00.000Z");
+    expect(earlier.subject).toContain("June 5, 2026");
+    for (const text of [earlier.html, earlier.smsBody]) {
+      expect(text).toContain("12:30 AM EDT (June 6, 2026)");
+    }
+  });
+
   it("formats EDT times correctly during summer service and escapes HTML", () => {
     const content = buildTimeUpgradeNoticeContent({
       reservationId: RES_ID,
