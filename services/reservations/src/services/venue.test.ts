@@ -21,6 +21,7 @@ vi.mock("./database.js", async () => {
         delete: vi.fn(),
         count: vi.fn(),
       },
+      dateException: { findFirst: vi.fn() },
       venueMembership: {
         create: vi.fn(),
         count: vi.fn(),
