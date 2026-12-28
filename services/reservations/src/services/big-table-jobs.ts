@@ -5,11 +5,13 @@ import {
   jobOptionsFor,
   type BigTableEmailKind,
   type BigTableEmailPayload,
+  type EventHoldExpiryPayload,
   type PostVisitFeedbackPayload,
   type ReminderPayload,
 } from "../jobs/job-types.js";
 import { buildReminderOps } from "../transitions/plan.js";
 import type { ReminderJobType } from "../transitions/ports.js";
+import { EVENT_HOLD_MINUTES } from "./event-window.js";
 import type { NotifierScheduler } from "./notifier-runtime.js";
 
 /**
@@ -38,8 +40,8 @@ interface Logger {
 export type AfterCommit = () => Promise<void>;
 
 interface JobSpec {
-  jobType: typeof JOB_TYPES.BIG_TABLE_EMAIL | ReminderJobType;
-  payload: BigTableEmailPayload | ReminderPayload;
+  jobType: typeof JOB_TYPES.BIG_TABLE_EMAIL | typeof JOB_TYPES.EVENT_HOLD_EXPIRY | ReminderJobType;
+  payload: BigTableEmailPayload | EventHoldExpiryPayload | ReminderPayload;
   delayMs: number;
   jobId: string;
 }
@@ -75,7 +77,7 @@ async function scheduleOne(jobs: Queue, spec: JobSpec): Promise<void> {
   } catch (error) {
     logger.error(
       { jobId: spec.jobId, errorName: error instanceof Error ? error.name : typeof error },
-      "Big Table email could not be queued"
+      "Big Table job could not be queued"
     );
   }
 }
@@ -135,6 +137,25 @@ export function stageBigTableEmail(
   id: string
 ): Promise<AfterCommit> {
   return stage(tx, venueId, [emailJob(emailKind, venueId, id)]);
+}
+
+/** Extra time for a guest already typing their card when the hold runs out. */
+const EVENT_PAYMENT_GRACE_MINUTES = 15;
+
+/** Looks at an unpaid event once its time to pay is over, so its tables go back on sale (#14341). */
+export function stageEventHoldExpiry(
+  tx: Prisma.TransactionClient,
+  venueId: string,
+  eventId: string
+): Promise<AfterCommit> {
+  return stage(tx, venueId, [
+    {
+      jobType: JOB_TYPES.EVENT_HOLD_EXPIRY,
+      payload: { eventId, venueId },
+      delayMs: (EVENT_HOLD_MINUTES + EVENT_PAYMENT_GRACE_MINUTES) * 60_000,
+      jobId: `${JOB_TYPES.EVENT_HOLD_EXPIRY}_${eventId}`,
+    },
+  ]);
 }
 
 /**

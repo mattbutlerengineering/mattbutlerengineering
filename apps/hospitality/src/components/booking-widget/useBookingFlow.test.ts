@@ -2437,6 +2437,64 @@ describe("useBookingFlow", () => {
       }
     );
 
+    describe("after Back from a claimed table (#14335)", () => {
+      const heldSlot: TimeSlot = { time: mockHold.startTime, available: true };
+
+      async function backFromClaim(listed: TimeSlot[]) {
+        const fakeApi = makeFakeApi();
+        fakeApi.availability.getPublicAvailability.mockResolvedValue({ data: listed });
+        const api = {
+          ...fakeApi,
+          holds: { ...fakeApi.holds, setSessionId: vi.fn() },
+          publicVenue: {
+            claimSlotAlert: vi.fn().mockResolvedValue({
+              hold: mockHold,
+              sessionId: "s1",
+              expiresAt: mockHold.expiresAt,
+            }),
+          },
+        };
+        const { result } = renderHook(() =>
+          useBookingFlow({
+            api: api as unknown as BookingWidgetApiClient,
+            venueSlug: DEFAULT_SLUG,
+            slotAlertClaimToken: "tok-claim",
+          })
+        );
+        await waitFor(() => expect(result.current.state).toBe("guest-details"));
+        await act(async () => result.current.actions.goToTimeSlotKeepingClaimHold());
+        return { fakeApi, result };
+      }
+
+      it("keeps the held time listed when a section is chosen and then cleared", async () => {
+        const { result } = await backFromClaim([]);
+        expect(result.current.data.slots).toEqual([heldSlot]);
+
+        await act(async () => result.current.actions.setSelectedSectionId("patio"));
+        // The held table was not chosen for the patio.
+        expect(result.current.data.slots).toEqual([]);
+        await act(async () => result.current.actions.setSelectedSectionId(null));
+        expect(result.current.data.slots).toEqual([heldSlot]);
+
+        await act(async () => {
+          await result.current.actions.selectSlotAndHold(heldSlot);
+        });
+        expect(result.current.state).toBe("guest-details");
+        expect(result.current.data.selectedSlot).toEqual(heldSlot);
+      });
+
+      it("holds a new table when the same time is picked in another section", async () => {
+        const { fakeApi, result } = await backFromClaim([heldSlot]);
+        await act(async () => result.current.actions.setSelectedSectionId("patio"));
+        await act(async () => {
+          await result.current.actions.selectSlotAndHold(heldSlot);
+        });
+        expect(fakeApi.holds.createForVenue).toHaveBeenCalledOnce();
+        expect(result.current.state).toBe("guest-details");
+        expect(result.current.data.selectedSlot).toEqual(heldSlot);
+      });
+    });
+
     it("does not overwrite a claimed backfill hold", async () => {
       const fakeApi = makeFakeApi();
       const claimHold: ReservationHold = {

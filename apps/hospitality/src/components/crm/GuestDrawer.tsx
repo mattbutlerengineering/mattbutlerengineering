@@ -34,6 +34,8 @@ type DrawerExtras = {
 };
 
 type DrawerState = {
+  /** The guest the form was filled from: edits are told against this, not the live row. */
+  seed: Guest | null;
   isEditing: boolean;
   extras: DrawerExtras;
 };
@@ -48,7 +50,11 @@ type DrawerAction =
   | { type: "update_tag_input"; value: string };
 
 const INITIAL_EXTRAS: DrawerExtras = { tags: [], dietaryRestrictions: [], tagInput: "" };
-const INITIAL_DRAWER_STATE: DrawerState = { isEditing: false, extras: INITIAL_EXTRAS };
+const INITIAL_DRAWER_STATE: DrawerState = {
+  seed: null,
+  isEditing: false,
+  extras: INITIAL_EXTRAS,
+};
 
 /** The tags plus the one still being typed, if it is new. */
 function tagsWithTyped({ tags, tagInput }: DrawerExtras): string[] {
@@ -60,6 +66,7 @@ function drawerReducer(state: DrawerState, action: DrawerAction): DrawerState {
   switch (action.type) {
     case "reset":
       return {
+        seed: action.guest,
         isEditing: false,
         extras: {
           tags: action.guest.tags ? [...action.guest.tags] : [],
@@ -105,6 +112,13 @@ function patchValue(input: string, original: string | null | undefined): string 
   return next || null;
 }
 
+/** The edited list, or `undefined` when it holds what it was filled with. */
+function patchList(next: string[], original: string[] | null | undefined): string[] | undefined {
+  const before = original ?? [];
+  const same = next.length === before.length && next.every((item) => before.includes(item));
+  return same ? undefined : next;
+}
+
 /* ── Props ──────────────────────────────────── */
 
 export interface GuestDrawerProps {
@@ -129,7 +143,7 @@ export function GuestDrawer({
   const { t } = useTranslation();
   const guestFormSchema = useMemo(() => createGuestFormSchema(t), [t]);
   const [state, dispatch] = useReducer(drawerReducer, INITIAL_DRAWER_STATE);
-  const { isEditing, extras } = state;
+  const { seed, isEditing, extras } = state;
   const { toast } = useToast();
 
   const {
@@ -148,13 +162,15 @@ export function GuestDrawer({
     },
     async (data) => {
       if (!guest) return;
+      const original = seed ?? guest;
       await onSave(guest.id, {
-        name: data.name.trim(),
-        email: patchValue(data.email, guest.email),
-        phone: patchValue(data.phone, guest.phone),
-        notes: patchValue(data.notes, guest.notes),
-        tags: tagsWithTyped(extras),
-        dietaryRestrictions: extras.dietaryRestrictions,
+        // Only what was edited here is sent, so a colleague's change made meanwhile stays.
+        name: patchValue(data.name, original.name) ?? undefined,
+        email: patchValue(data.email, original.email),
+        phone: patchValue(data.phone, original.phone),
+        notes: patchValue(data.notes, original.notes),
+        tags: patchList(tagsWithTyped(extras), original.tags),
+        dietaryRestrictions: patchList(extras.dietaryRestrictions, original.dietaryRestrictions),
       });
       dispatch({ type: "add_tag" });
       dispatch({ type: "set_editing", isEditing: false });
@@ -225,14 +241,7 @@ export function GuestDrawer({
 
   const handleCancelEdit = useCallback(() => {
     if (guest) {
-      dispatch({
-        type: "set_extras",
-        extras: {
-          tags: guest.tags ? [...guest.tags] : [],
-          dietaryRestrictions: guest.dietaryRestrictions ? [...guest.dietaryRestrictions] : [],
-          tagInput: "",
-        },
-      });
+      dispatch({ type: "reset", guest });
       resetForm();
     }
     // With the chat open the drawer stays in edit mode: the chat has no fields to fill in the

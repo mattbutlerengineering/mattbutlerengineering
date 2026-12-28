@@ -8,6 +8,7 @@ import type {
   PostVisitFeedbackPayload,
   ReminderPayload,
   SlotAlertExpiryPayload,
+  EventHoldExpiryPayload,
   HoldExpiryPayload,
   TimeUpgradeNoticePayload,
   TimeWaitlistExpiryPayload,
@@ -78,6 +79,8 @@ export interface ReservationJobHandlerDeps {
   handleSlotAlertExpiry?(input: SlotAlertExpiryPayload): Promise<void>;
   /** Looks at a claimed offer's hold when it runs out (#14291). */
   handleHoldExpiry?(input: HoldExpiryPayload): Promise<void>;
+  /** Frees the tables of a Big Table event whose deposit was never paid (#14341). */
+  handleEventHoldExpiry?(input: EventHoldExpiryPayload): Promise<void>;
   /** Committed time-upgrade notice delivery + reminder/calendar reconciliation (#13123). */
   handleTimeUpgradeNotice?(
     input: TimeUpgradeNoticePayload,
@@ -247,6 +250,7 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
     handleTimeWaitlistExpiry,
     handleSlotAlertExpiry,
     handleHoldExpiry,
+    handleEventHoldExpiry,
     handleTimeUpgradeNotice,
     postVisitNotifier,
   } = deps;
@@ -332,6 +336,12 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
       ? { [JOB_TYPES.TIME_WAITLIST_EXPIRY]: handleTimeWaitlistExpiryJob }
       : {}),
     ...(handleSlotAlertExpiry ? { [JOB_TYPES.SLOT_ALERT_EXPIRY]: handleSlotAlertExpiryJob } : {}),
+    ...(handleEventHoldExpiry
+      ? {
+          [JOB_TYPES.EVENT_HOLD_EXPIRY]: (payload: EventHoldExpiryPayload) =>
+            runWithVenueContext(payload.venueId, () => handleEventHoldExpiry(payload)),
+        }
+      : {}),
     ...(handleHoldExpiry
       ? {
           [JOB_TYPES.HOLD_EXPIRY]: (payload: HoldExpiryPayload) =>

@@ -51,6 +51,15 @@ describe("TimeWaitlistStatusView", () => {
     expect(screen.getByText(/can.t text you right now/i)).toBeInTheDocument();
   });
 
+  it("names the day the guest should arrive for a time after midnight (#14334)", () => {
+    renderStatus({
+      joined: { ...JOINED, serviceDate: "2026-05-22", requestedTime: "00:30" },
+      startTime: "2026-05-23T00:30:00-04:00",
+      venueTimezone: "America/New_York",
+    });
+    expect(screen.getByText(/Saturday, May 23/)).toBeInTheDocument();
+  });
+
   it("promises a text message when the venue can send one", () => {
     renderStatus({ smsEnabled: true });
     expect(screen.getByText(/we.ll text you/i)).toBeInTheDocument();

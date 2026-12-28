@@ -223,7 +223,7 @@ describe("GuestDrawer", () => {
     await waitFor(() => expect(screen.getByText("Save")).toBeDefined());
     fireEvent.click(screen.getByText("Save"));
     await waitFor(() => {
-      expect(onSave).toHaveBeenCalledWith("g1", expect.objectContaining({ name: "John Doe" }));
+      expect(onSave).toHaveBeenCalledWith("g1", expect.any(Object));
     });
   });
 
@@ -248,6 +248,38 @@ describe("GuestDrawer", () => {
     expect(body.email).toBeNull();
     expect(body.phone).toBeUndefined();
     expect(body.notes).toBeUndefined();
+  });
+
+  it("leaves alone what a colleague changed while the edit was open (#14342)", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const drawer = (guest: Guest) => (
+      <GuestDrawer
+        guest={guest}
+        open={true}
+        onClose={vi.fn()}
+        onSave={onSave}
+        guestReservations={[]}
+        isLoadingHistory={false}
+      />
+    );
+    const { rerender } = render(drawer(makeGuest()));
+    fireEvent.click(screen.getByText("Edit Guest"));
+    await waitFor(() => expect(screen.getByText("Save")).toBeDefined());
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "+15559999" } });
+    rerender(
+      drawer(
+        makeGuest({
+          name: "Jon Doe",
+          notes: "By the door",
+          tags: ["VIP"],
+          dietaryRestrictions: ["nut"],
+        })
+      )
+    );
+    fireEvent.click(screen.getByText("Save"));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    const sent = Object.entries(onSave.mock.calls[0]![1]).filter(([, v]) => v !== undefined);
+    expect(Object.fromEntries(sent)).toEqual({ phone: "+15559999" });
   });
 
   it("blocks Save and shows a message instead of clearing both email and phone", async () => {

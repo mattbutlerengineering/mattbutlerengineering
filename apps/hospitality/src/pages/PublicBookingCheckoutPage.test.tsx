@@ -233,6 +233,19 @@ describe("PublicBookingCheckoutPage (#13694)", () => {
     expect(window.sessionStorage.getItem("mbe:checkout-session:hold_1")).toBeNull();
   });
 
+  it("names the day the guest should arrive for a table after midnight (#14334)", async () => {
+    // Tuesday's service; 12:30 AM on Wednesday in New York.
+    mockGetForVenue.mockResolvedValue({
+      ...holdFixture,
+      date: "2026-12-29",
+      startTime: "2026-12-30T05:30:00.000Z",
+      endTime: "2026-12-30T07:30:00.000Z",
+    });
+    window.sessionStorage.setItem("mbe:checkout-session:hold_1", "sess_from_storage");
+    renderPage("/book/the-oak-table/checkout?holdId=hold_1");
+    expect(await screen.findByText(/Wednesday, December 30/)).toBeInTheDocument();
+  });
+
   it("shows a recovery state when holdId or session is missing", () => {
     renderPage("/book/the-oak-table/checkout?holdId=hold_1");
 

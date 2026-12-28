@@ -113,6 +113,7 @@ vi.mock("./public-proposal.js", () => ({
 import {
   acceptProposal,
   declineProposal,
+  expireEventHold,
   finalizeEventAccept,
   onEventDepositHeld,
   releaseEventHold,
@@ -271,6 +272,42 @@ describe("acceptProposal", () => {
     expect((await acceptProposal(TOKEN_B, m.deps, later)).kind).toBe("payment_required");
     expect(state.reservations.filter((r) => r.status === "CANCELLED")).toHaveLength(2);
     expect(state.proposals[0]!.eventId).toBeNull();
+  });
+
+  it("frees an abandoned hold's tables once the time to pay is over, unasked (#14341)", async () => {
+    const schedule = vi.fn(async () => undefined);
+    setBigTableJobs({ schedule } as never, { error: vi.fn() });
+    try {
+      const m = makeDeps();
+      await acceptProposal(TOKEN_A, m.deps, NOW);
+      await acceptProposal(TOKEN_A, m.deps, NOW);
+      const eventId = state.proposals[0]!.eventId as string;
+      expect(schedule.mock.calls).toEqual([
+        [
+          "event-hold-expiry",
+          { eventId, venueId: "venue-1" },
+          (EVENT_HOLD_MINUTES + 15) * 60_000,
+          `event-hold-expiry_${eventId}`,
+        ],
+      ]);
+
+      await expireEventHold("venue-1", eventId);
+      expect(state.reservations.every((r) => r.status === "CANCELLED")).toBe(true);
+      expect(state.proposals[0]).toMatchObject({ status: "SENT", eventId: null });
+      // Money that arrives after that is given back.
+      expect(await finalizeEventAccept("venue-1", eventId)).toBe("lost");
+    } finally {
+      setBigTableJobs(null, { error: vi.fn() });
+    }
+  });
+
+  it("does not touch an event whose deposit was paid in time", async () => {
+    const m = makeDeps();
+    await acceptProposal(TOKEN_A, m.deps, NOW);
+    const eventId = state.proposals[0]!.eventId as string;
+    await finalizeEventAccept("venue-1", eventId);
+    await expireEventHold("venue-1", eventId);
+    expect(state.reservations.every((r) => r.status === "CONFIRMED")).toBe(true);
   });
 
   it("edge: expired proposal -> expired, no hold", async () => {
@@ -785,6 +822,7 @@ describe("Big Table emails and reminders on an answer (#14200, #14201, #14202)",
     [
       "big-table_accepted_p1",
       "big-table_confirmation_p1",
+      `event-hold-expiry_${state.proposals[0]!.eventId}`,
       ...state.reservations.flatMap((r) => [`booking-reminder_${r.id}`, `day-of-reminder_${r.id}`]),
     ].sort();
 
@@ -867,7 +905,7 @@ describe("Big Table emails and reminders on an answer (#14200, #14201, #14202)",
     await releaseEventHold("venue-1", eventId);
 
     expect(await finalizeEventAccept("venue-1", eventId)).toBe("lost");
-    expect(schedule).not.toHaveBeenCalled();
+    expect([...jobs.keys()]).toEqual([`event-hold-expiry_${eventId}`]);
   });
 
   it("tells the venue about a guest decline once", async () => {

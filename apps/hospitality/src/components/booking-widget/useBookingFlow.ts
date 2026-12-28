@@ -89,6 +89,8 @@ export interface BookingFlowData {
   slotAlertClaimError: string | null;
   /** True while the active hold came from a claimed cancellation backfill alert (#12877). */
   isClaimedBackfillHold: boolean;
+  /** The section filter when that hold was claimed: its table is listed under no other. */
+  claimedSectionId: string | null;
   selectedSlot: TimeSlot | null;
   slotsLoading: boolean;
   slotsError: string | null;
@@ -292,6 +294,7 @@ const INITIAL_DATA: BookingFlowData = {
   slotAlertClaimBanner: null,
   slotAlertClaimError: null,
   isClaimedBackfillHold: false,
+  claimedSectionId: null,
   selectedSlot: null,
   slotsLoading: false,
   slotsError: null,
@@ -527,7 +530,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
       };
 
     case "SET_SLOTS": {
-      const { listing } = action;
+      const listing = withHeldSlot(action.listing, claimedSlot(state.data));
       const date = state.data.selectedDate;
       const { [date ?? ""]: _previous, ...otherClosures } = state.data.closures;
       const closures =
@@ -887,6 +890,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           waitlistClaimError: null,
           slotAlertClaimBanner: null,
           isClaimedBackfillHold: true,
+          claimedSectionId: state.data.selectedSectionId,
         },
       };
 
@@ -927,6 +931,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           },
           slotAlertClaimError: null,
           isClaimedBackfillHold: true,
+          claimedSectionId: state.data.selectedSectionId,
         },
       };
 
@@ -1067,8 +1072,15 @@ export interface UseBookingFlowDeps {
 
 const isSameInstant = (a: string, b: string): boolean => Date.parse(a) === Date.parse(b);
 
+/** The time of the table a guest claimed from a link, while the section filter it was claimed under is on. */
+function claimedSlot(data: BookingFlowData): TimeSlot | null {
+  const { hold, isClaimedBackfillHold, claimedSectionId, selectedSectionId } = data;
+  if (!hold || !isClaimedBackfillHold || claimedSectionId !== selectedSectionId) return null;
+  return { time: hold.startTime, available: true };
+}
+
 /** The day's times with the guest's held one among them: their own hold keeps it off the server's list. */
-function withHeldSlot(listing: SlotListing, held?: TimeSlot | null): SlotListing {
+function withHeldSlot(listing: SlotListing, held: TimeSlot | null): SlotListing {
   if (!held || listing.slots.some((slot) => isSameInstant(slot.time, held.time))) return listing;
   const slots = [...listing.slots, held].sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
   return { ...listing, slots };
@@ -1197,6 +1209,7 @@ export function useBookingFlow({
       const shouldFetch =
         Boolean(venueSlug) &&
         listing.slots.length === 0 &&
+        !claimedSlot(flowRef.current.data) &&
         !listing.closure &&
         !listing.bookingPaused &&
         params.sectionId === null &&
@@ -1373,33 +1386,35 @@ export function useBookingFlow({
     };
   }, [api, venueSlug, venueTimezone]);
 
-  /** Loads the day's times; `heldSlot` is a time already held for the guest, listed with them. */
-  const loadDaySlots = useCallback(
-    (heldSlot?: TimeSlot | null) => {
-      const generation = ++slotsGenerationRef.current;
-      overflowGenerationRef.current += 1;
-      const date = flowState.data.selectedDate;
-      const partySize = flowState.data.partySize;
-      fetchSlots()
-        .then((listing) => {
-          if (slotsGenerationRef.current !== generation) return;
-          dispatch({ type: "SET_SLOTS", listing: withHeldSlot(listing, heldSlot) });
-          if (date && !heldSlot) {
-            loadOverflowIfSoldOut(listing, {
-              date,
-              partySize,
-              sectionId: flowRef.current.data.selectedSectionId,
-              preferredTime: flowRef.current.data.preferredTime,
-            });
-          }
-        })
-        .catch((err: unknown) => {
-          if (slotsGenerationRef.current !== generation) return;
-          dispatch({ type: "SET_SLOTS_ERROR", error: describeApiError(err, i18n.t).detail });
-        });
-    },
-    [flowState.data.selectedDate, flowState.data.partySize, fetchSlots, loadOverflowIfSoldOut, i18n]
-  );
+  const loadDaySlots = useCallback(() => {
+    const generation = ++slotsGenerationRef.current;
+    overflowGenerationRef.current += 1;
+    const date = flowState.data.selectedDate;
+    const partySize = flowState.data.partySize;
+    fetchSlots()
+      .then((listing) => {
+        if (slotsGenerationRef.current !== generation) return;
+        dispatch({ type: "SET_SLOTS", listing });
+        if (date) {
+          loadOverflowIfSoldOut(listing, {
+            date,
+            partySize,
+            sectionId: flowRef.current.data.selectedSectionId,
+            preferredTime: flowRef.current.data.preferredTime,
+          });
+        }
+      })
+      .catch((err: unknown) => {
+        if (slotsGenerationRef.current !== generation) return;
+        dispatch({ type: "SET_SLOTS_ERROR", error: describeApiError(err, i18n.t).detail });
+      });
+  }, [
+    flowState.data.selectedDate,
+    flowState.data.partySize,
+    fetchSlots,
+    loadOverflowIfSoldOut,
+    i18n,
+  ]);
 
   const goToTimeSlot = useCallback(() => {
     confirmInFlightRef.current = null;
@@ -1565,14 +1580,8 @@ export function useBookingFlow({
         stripePublishableKey
       ),
     });
-    loadDaySlots(flowState.data.selectedSlot);
-  }, [
-    flowState.data.depositConfig,
-    flowState.data.selectedSlot,
-    loadDaySlots,
-    venueSlug,
-    stripePublishableKey,
-  ]);
+    loadDaySlots();
+  }, [flowState.data.depositConfig, loadDaySlots, venueSlug, stripePublishableKey]);
 
   const reopenTableChoice = useCallback(
     (slot: TimeSlot, tables: PublicTableMapTable[]) => {
@@ -1714,8 +1723,9 @@ export function useBookingFlow({
   const selectSlotAndHold = useCallback(
     async (slot: TimeSlot): Promise<boolean> => {
       if (!flowState.data.selectedDate) return false;
-      const { hold, isClaimedBackfillHold } = flowState.data;
-      if (hold && isClaimedBackfillHold && isSameInstant(slot.time, hold.startTime)) {
+      const held = claimedSlot(flowState.data);
+      if (held && !slot.experience && isSameInstant(slot.time, held.time)) {
+        dispatch({ type: "SELECT_SLOT", slot: held });
         goToGuestDetails();
         return true;
       }
