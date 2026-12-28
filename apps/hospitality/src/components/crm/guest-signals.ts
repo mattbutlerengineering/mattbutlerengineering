@@ -17,9 +17,9 @@ import { DIETARY_RESTRICTION_OPTIONS } from "./guest-form-schema.js";
  */
 const ALLERGY_PATTERNS: readonly RegExp[] = [
   /all?erg|anaph|anafil|epi-?pen|(?<!do|dough|butter)nut(?!rit|meg)|fish|dairy|lactos/,
-  /(?<!\p{L})(?:co?eliac|egg(?!plant)|milk|soy|sesame|crustacean|mollus[ck]|shrimp|prawn|crab|lobster|oyster|clams?(?!\p{L})|mussel|scallop|almond|cashew|pistachio|pecan|wheat|mustard|sul(?:f|ph)it|celery|lupin)/u,
-  /(?<!\p{L})(?:celiac|huevo|leche|lacteo|marisco|pescado|camaron|gamba|langost|cangrejo|crustaceo|molusco|almeja|mejillon|nuez|nueces|frutos secos|cacahu|mani(?![\p{L}-])|almendra|anacardo|pistacho|avellana|soja|sesamo|ajonjoli|trigo|mostaza|apio(?!\p{L})|altramuz)/u,
-  /(?<!\p{L})(?:coeliaq|oeufs?|lait(?!u)|fruits de mer|poisson|crevette|homard|crabe|crustace|mollusque|huitre|noix|noisette|amande|pistache|arachide|cacahu|ble(?!\p{L})|moutarde|celeri)/u,
+  /(?<!\p{L})(?:co?eliac|egg(?!plant)|milk|soy|sesame|crustacean|mollus[ck]|shrimp|prawn|crab|lobster|oyster|clams?(?!\p{L})|mussel|scallop|squid|calamari|almond|cashew|pistachio|pecan|wheat|mustard|sul(?:f|ph)it|celery|lupin)/u,
+  /(?<!\p{L})(?:celiac|huevo|leche|lacteo|marisco|pescado|camaron|gamba|langost|calamar|cangrejo|crustaceo|molusco|almeja|mejillon|nuez|nueces|frutos secos|cacahu|mani(?![\p{L}-])|almendra|anacardo|pistacho|avellana|soja|sesamo|ajonjoli|trigo|mostaza|apio(?!\p{L})|altramuz)/u,
+  /(?<!\p{L})(?:coeliaq|oeufs?|lait(?!u)|fruits de mer|poisson|crevette|ecrevisse|langoust|homard|crabe|crustace|mollusque|huitre|noix|noisette|amande|pistache|arachide|cacaho?u|fruits? a coque|ble(?!\p{L})|moutarde|celeri)/u,
 ];
 
 export type GuestSegmentVariant = "accent" | "success" | "neutral";
