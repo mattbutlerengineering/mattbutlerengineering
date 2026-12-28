@@ -398,6 +398,28 @@ describe("ProfilePage", () => {
       });
     });
 
+    it("saving a blanked picture URL asks for the picture to be removed", async () => {
+      mockApiClient.users.update.mockResolvedValue({ ...mockUser, picture: null });
+
+      const user = userEvent.setup();
+      renderPage();
+
+      await waitFor(() => {
+        expect(screen.getByText("Edit Profile")).toBeDefined();
+      });
+
+      await user.click(screen.getByText("Edit Profile"));
+      await user.clear(screen.getByPlaceholderText("https://example.com/photo.jpg"));
+      await user.click(screen.getByText("Save Changes"));
+
+      await waitFor(() => {
+        expect(mockApiClient.users.update).toHaveBeenCalledWith("user-123", {
+          name: "Test User",
+          picture: null,
+        });
+      });
+    });
+
     it("save success confirms with a success toast", async () => {
       mockApiClient.users.update.mockResolvedValue({
         ...mockUser,
