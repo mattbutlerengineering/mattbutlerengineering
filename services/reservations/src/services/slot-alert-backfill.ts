@@ -81,7 +81,7 @@ export interface SlotAlertRecord {
 
 export interface FreedSlotMatchInput {
   date: string;
-  /** Venue-local minute since midnight (0..1439). */
+  /** Venue-local minute since the service date's midnight; 1440+ for after-midnight times. */
   slotMin: number;
   /** Largest party the freed table takes (or cancelled reservation party size fallback). */
   capacity: number;
@@ -99,6 +99,9 @@ export function matchesSlotAlert(
   if (alert.status !== "WAITING") return false;
   if (alert.date !== slot.date) return false;
   if (alert.partySize > slot.capacity) return false;
+  // After-midnight times of the service (`slotMin` past 1440) fall in no clock window
+  // except one that runs to the end of the day (#14638).
+  if (slot.slotMin >= 1440) return alert.windowEndMin >= 1440;
   return alert.windowStartMin <= slot.slotMin && slot.slotMin <= alert.windowEndMin;
 }
 
@@ -114,6 +117,14 @@ export function findMatchingSlotAlerts<
   return alerts
     .filter((alert) => matchesSlotAlert(alert, slot))
     .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+}
+
+/**
+ * Earliest service date still live on `venueToday`: yesterday's service runs past
+ * midnight, so its alerts stay open until the next local day (#14638).
+ */
+function serviceCutoff(venueToday: string): string {
+  return addDays(venueToday, -1);
 }
 
 /** Formats minutes since midnight (e.g. `1140`) as a 12-hour clock label (`"7:00 PM"`). */
@@ -769,22 +780,25 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
 
     const venueToday = localDateTimeOf(currentNow, venue.ianaTimezone).date;
     if (store.expirePastDates) {
-      await store.expirePastDates(input.venueId, venueToday);
+      await store.expirePastDates(input.venueId, serviceCutoff(venueToday));
     }
-    if (input.date < venueToday) {
+    if (input.date < serviceCutoff(venueToday)) {
       return { matched: false };
     }
 
     const local = localDateTimeOf(startInstant, venue.ianaTimezone);
     // ADR-029: past-midnight seatings belong to input.date while carrying the next local
-    // calendar date; skip matching against same-day morning [0..60] alert windows.
-    if (local.date > input.date) return { matched: false };
+    // calendar date. They count as minutes past 1440, so they never match a same-day
+    // morning window (#14638).
+    const afterMidnight = local.date > input.date;
+    if (afterMidnight && local.date !== addDays(input.date, 1)) return { matched: false };
+    const slotMin = afterMidnight ? local.minute + 1440 : local.minute;
     const waiting = await store.findWaitingForDate(input.venueId, input.date);
     if (waiting.length === 0) return { matched: false };
 
     const candidates = findMatchingSlotAlerts(waiting, {
       date: input.date,
-      slotMin: local.minute,
+      slotMin,
       capacity: input.capacity,
     }).filter(hasDeliverableChannel);
     if (candidates.length === 0) return { matched: false };
@@ -830,7 +844,7 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
       const delivered = await dispatchNotification({
         alert: notified,
         venue,
-        slotDate: input.date,
+        slotDate: local.date,
         slotTimeLabel,
         claimUrl,
         expiresAt,
@@ -1110,7 +1124,7 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
       return { ok: false, reason: "not_found" };
     }
     const venueToday = localDateTimeOf(currentNow, venue.ianaTimezone).date;
-    if (alert.date < venueToday) {
+    if (alert.date < serviceCutoff(venueToday)) {
       await handleAlertExpiry(venueId, alert.id, currentNow).catch(() => undefined);
       return { ok: false, reason: "expired" };
     }
@@ -1153,7 +1167,7 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
       const venue = await getVenue(venueId);
       if (venue) {
         const venueToday = localDateTimeOf(currentNow, venue.ianaTimezone).date;
-        await store.expirePastDates(venueId, venueToday);
+        await store.expirePastDates(venueId, serviceCutoff(venueToday));
       }
     }
 
