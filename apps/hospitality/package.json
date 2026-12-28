@@ -92,11 +92,6 @@
       "limit": "3.5 kB"
     },
     {
-      "name": "Availability saver + closures hook (one hoisted chunk, rollup names it for useClosures once useScheduleSave runs on the saver and every schedule surface shares it, #10402; 2.02 kB (2,021 B) measured)",
-      "path": "dist/assets/useClosures-*.js",
-      "limit": "3 kB"
-    },
-    {
       "name": "Form chat (shared by the new-reservation, walk-in, edit-reservation and guest forms; rollup names the chunk for useFormChat once more than one form imports it; 2.17 kB brotlied measured at chat-fills-forms M2, when the walk-in, edit and guest forms joined)",
       "path": "dist/assets/useFormChat-*.js",
       "limit": "3.5 kB"
@@ -272,7 +267,7 @@
       "limit": "28.5 kB"
     },
     {
-      "name": "Availability refresh + problem parser (shared by the availability page and its closure dialogs, hoisted since #8508)",
+      "name": "Availability refresh + problem parser (shared by the availability page and its closure dialogs, hoisted since #8508); since #14259 also holds the closures hook, 2.25 kB brotlied measured",
       "path": "dist/assets/useRefreshAvailability-*.js",
       "limit": "4 kB"
     },
@@ -312,13 +307,13 @@
       "limit": "7.5 kB"
     },
     {
-      "name": "Blocks page (ADR-041 Concept 3, #12840; 4.10 kB brotlied measured)",
+      "name": "Blocks page (ADR-041 Concept 3, #12840; 4.10 kB brotlied measured; 4.86 kB at #14259 and #14260 for edits that replace their row, the given-back question and the Reopen dialog)",
       "path": "dist/assets/AvailabilityBlocksPage-*.js",
-      "limit": "4.8 kB"
+      "limit": "5 kB"
     },
     {
-      "name": "CloseStepTwo shared closure outcomes chunk (#12840; 1.88 kB brotlied measured)",
-      "path": "dist/assets/CloseStepTwo-*.js",
+      "name": "Shared closure outcomes chunk (CloseStepTwo and the given-back choice; rollup names it for GivenBackChoice since the Blocks page imports that too, #14259)",
+      "path": "dist/assets/GivenBackChoice-*.js",
       "limit": "2.4 kB"
     },
     {

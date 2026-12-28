@@ -1,5 +1,5 @@
 import { addDays, stillClosedAfterReopenV2 } from "@mbe/availability";
-import type { AvailabilityConfigV2, ClosureTargetV2 } from "@mbe/types";
+import type { AvailabilityBlock, AvailabilityConfigV2, ClosureTargetV2 } from "@mbe/types";
 import type { PrismaClient } from "../generated/prisma/index.js";
 import { toDbDate } from "./availability-config-shared.js";
 import { outcomeOwnerWhere } from "./closure-outcome-link.js";
@@ -47,6 +47,33 @@ export function givenBackPieces<T extends { startsOn: string; endsOn?: string | 
   return pieces;
 }
 
+/** Whether `next` closes everything `old` did, on the dates they share. */
+function closesAsMuch(old: AvailabilityBlock, next: AvailabilityBlock): boolean {
+  if (next.targetKind === "venue") return true;
+  const hasAll = <T>(all: readonly T[], some: readonly T[]) => some.every((x) => all.includes(x));
+  if (old.targetKind === "service" && next.targetKind === "service")
+    return old.venueServiceId === next.venueServiceId;
+  if (old.targetKind === "section" && next.targetKind === "section")
+    return old.sectionId === next.sectionId;
+  if (old.targetKind === "channel" && next.targetKind === "channel")
+    return hasAll(next.channels, old.channels);
+  if (old.targetKind === "table" && next.targetKind === "table")
+    return hasAll(next.tableIds, old.tableIds);
+  return false;
+}
+
+/**
+ * Whether guests can come again on every date of `replaced`: a closed day edited into special hours
+ * or another schedule, or a block edited to close less than it did.
+ */
+function opensAgain(replaced: ClosureTargetV2, next: ClosureTargetV2): boolean {
+  if (replaced.kind === "exception" && next.kind === "exception")
+    return replaced.exception.kind === "closed" && next.exception.kind !== "closed";
+  if (replaced.kind === "block" && next.kind === "block")
+    return !closesAsMuch(replaced.block, next.block);
+  return false;
+}
+
 /**
  * The cancelled guests on the dates `next` gives back whose booking has not started: exactly whom a
  * reopen notice reaches. A stretch another closure still closes in full is left out (#8006).
@@ -66,7 +93,8 @@ export async function givenBackGuestsV2(
   const repRow = replaced.kind === "exception" ? replaced.exception : replaced.block;
   const nextRow = next.kind === "exception" ? next.exception : next.block;
   const found: { id: string; date: Date }[] = [];
-  for (const piece of givenBackPieces(repRow, nextRow)) {
+  const pieces = opensAgain(replaced, next) ? [repRow] : givenBackPieces(repRow, nextRow);
+  for (const piece of pieces) {
     const pieceTarget: ClosureTargetV2 =
       replaced.kind === "exception"
         ? { kind: "exception", exception: piece as typeof replaced.exception }

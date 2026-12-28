@@ -88,6 +88,8 @@ export interface TimeWaitlistStore {
     claimToken: string,
     offerExpiresAt: Date
   ): Promise<TimeWaitlistEntryRecord | null>;
+  /** Back to WAITING, only while this very offer stands; false when it no longer does. */
+  revertOffered(id: string, claimToken: string): Promise<boolean>;
   markClaimed(id: string): Promise<TimeWaitlistEntryRecord | null>;
   markExpired(id: string): Promise<TimeWaitlistEntryRecord | null>;
   markCancelled(
@@ -232,6 +234,13 @@ function createPrismaTimeWaitlistStore(): TimeWaitlistStore {
         throw err;
       }
     },
+    async revertOffered(id, claimToken) {
+      const result = await prisma.timeWaitlistEntry.updateMany({
+        where: { id, status: "OFFERED", claimToken },
+        data: { status: "WAITING", claimToken: null, offerExpiresAt: null },
+      });
+      return result.count > 0;
+    },
     async markClaimed(id) {
       try {
         return await prisma.timeWaitlistEntry.update({
@@ -362,6 +371,23 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
     return { ok: true, entry };
   }
 
+  /** False when the offer stands after all (claimed meanwhile, or the undo failed). */
+  async function undoUndeliveredOffer(
+    venueId: string,
+    entryId: string,
+    claimToken: string
+  ): Promise<boolean> {
+    try {
+      return await store.revertOffered(entryId, claimToken);
+    } catch (err) {
+      serviceLog().warn(
+        { err, venueId, timeWaitlistEntryId: entryId },
+        "could not undo undelivered time-waitlist offer"
+      );
+      return false;
+    }
+  }
+
   /**
    * Re-runs the full availability pipeline for FIFO waiting entries at the
    * exact `(serviceDate, requestedTime)`. Offers ONLY the first eligible entry
@@ -456,6 +482,8 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
           { err, venueId, timeWaitlistEntryId: offered.id },
           "time-waitlist offer SMS failed"
         );
+        // The guest never heard: they keep their place and the next one is offered now.
+        if (await undoUndeliveredOffer(venueId, offered.id, claimToken)) continue;
       }
 
       try {

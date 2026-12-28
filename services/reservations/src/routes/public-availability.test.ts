@@ -544,6 +544,39 @@ describe("GET /public/v1/venues/:slug/availability", () => {
       );
     });
 
+    // 2026-06-16 00:30 PDT, still the service of 2026-06-15.
+    const HALF_PAST_MIDNIGHT = "2026-06-16T07:30:00.000Z";
+
+    it("records no miss when the after-midnight time asked for is open (#14265)", async () => {
+      vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+      vi.mocked(availabilityService.getDayAvailability).mockResolvedValueOnce({
+        slots: [slot(HALF_PAST_MIDNIGHT, true)],
+      });
+      vi.mocked(lostDemandService.recordNoSlotSearch).mockClear();
+
+      const response = await search("date=2026-06-15&partySize=2&time=00:30");
+
+      expect(response.statusCode).toBe(200);
+      expect(lostDemandService.recordNoSlotSearch).not.toHaveBeenCalled();
+    });
+
+    it("records why an after-midnight time was refused (#14265)", async () => {
+      vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+      vi.mocked(availabilityService.getDayAvailability).mockResolvedValueOnce({
+        slots: [],
+        demand: { hasSeatings: true, refusals: [{ minute: 24 * 60 + 30, reason: "pacing" }] },
+      } as never);
+      vi.mocked(lostDemandService.recordNoSlotSearch).mockClear();
+
+      await search("date=2026-06-15&partySize=2&time=00:30");
+
+      expect(lostDemandService.recordNoSlotSearch).toHaveBeenCalledWith(
+        expect.objectContaining({ requestedMinute: 30, reason: "pacing" }),
+        expect.anything(),
+        expect.anything()
+      );
+    });
+
     it("rejects windowMinutes without time and invalid windowMinutes with 400 problem details (#13119)", async () => {
       vi.mocked(venueService.getBySlug)
         .mockResolvedValueOnce(mockVenue)

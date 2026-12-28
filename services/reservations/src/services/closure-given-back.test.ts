@@ -94,6 +94,74 @@ describe("givenBackGuestsV2", () => {
     });
   });
 
+  it("gives back every date when a closed day becomes special hours (#14263)", async () => {
+    const findMany = vi
+      .fn()
+      .mockResolvedValue([{ id: "o1", reservation: { date: new Date("2026-12-24T00:00:00Z") } }]);
+    const open: DateException = {
+      id: "new",
+      kind: "different_hours",
+      source: "manual",
+      startsOn: "2026-12-24",
+      endsOn: "2026-12-26",
+      services: null,
+    };
+    const found = await givenBackGuestsV2(
+      { closureOutcome: { findMany } } as never,
+      input(old, open)
+    );
+    expect(found).toEqual({ ruleId: "old", outcomeIds: ["o1"], from: "2026-12-24" });
+    expect(findMany).toHaveBeenCalledTimes(1);
+    expect(findMany.mock.calls[0]![0].where.reservation.date).toEqual({
+      gte: new Date("2026-12-24T00:00:00Z"),
+      lte: new Date("2026-12-26T00:00:00Z"),
+    });
+  });
+
+  describe("a block edited to close something else on the same dates (#14263)", () => {
+    const base = {
+      startsOn: "2026-12-24",
+      endsOn: "2026-12-24",
+      repeatWeekdays: [],
+      excludedDates: [],
+      window: null,
+      source: "manual" as const,
+    };
+    const guestsOf = async (replaced: AvailabilityBlock, next: AvailabilityBlock) => {
+      const findMany = vi
+        .fn()
+        .mockResolvedValue([{ id: "o1", reservation: { date: new Date("2026-12-24T00:00:00Z") } }]);
+      const found = await givenBackGuestsV2({ closureOutcome: { findMany } } as never, {
+        ...input(old, old),
+        stored: { dateExceptions: [], availabilityBlocks: [replaced] },
+        replaced: { kind: "block", block: replaced },
+        next: { kind: "block", block: next },
+      });
+      return found?.outcomeIds ?? null;
+    };
+    const venue: AvailabilityBlock = { ...base, id: "b1", targetKind: "venue" };
+    const channels = (id: string, list: ("online" | "phone")[]): AvailabilityBlock => ({
+      ...base,
+      id,
+      targetKind: "channel",
+      channels: list,
+    });
+
+    it("gives the dates back when the new block closes less", async () => {
+      expect(await guestsOf(venue, channels("b2", ["online"]))).toEqual(["o1"]);
+      expect(
+        await guestsOf(channels("b1", ["online", "phone"]), channels("b2", ["phone"]))
+      ).toEqual(["o1"]);
+    });
+
+    it("gives nothing back when it still closes everything the old one did", async () => {
+      expect(await guestsOf(channels("b1", ["online"]), { ...venue, id: "b2" })).toBeNull();
+      expect(
+        await guestsOf(channels("b1", ["online"]), channels("b2", ["online", "phone"]))
+      ).toBeNull();
+    });
+  });
+
   it("asks nothing when the edit gives back no date", async () => {
     const findMany = vi.fn();
     const found = await givenBackGuestsV2(

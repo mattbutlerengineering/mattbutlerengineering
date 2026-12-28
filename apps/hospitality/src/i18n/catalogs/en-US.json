@@ -6735,6 +6735,8 @@
       "bestFitBeforeNext_other": "Smallest fit (+{{count}} seats) · {{minutes}} min before next booking",
       "bestFit_one": "Smallest fit (+{{count}} seat)",
       "bestFit_other": "Smallest fit (+{{count}} seats)",
+      "overCapacity_one": "Over capacity by {{count}} guest",
+      "overCapacity_other": "Over capacity by {{count}} guests",
       "tightTurn": "Tight turn — next booking in {{minutes}} min"
     }
   },

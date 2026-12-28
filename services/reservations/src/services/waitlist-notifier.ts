@@ -356,6 +356,8 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
       }
     } catch (err) {
       logger.error({ err, timeWaitlistEntryId: input.id }, "waitlist SMS failed: time-offer");
+      // The caller gives the guest's place back and offers the next one.
+      throw err;
     }
   }
 

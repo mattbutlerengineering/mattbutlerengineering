@@ -49,7 +49,6 @@ import {
   moveTargetV2,
   targetDatesOf,
   targetIdOf,
-  withAlongsideV2,
   withClosureV2,
 } from "./closure-impact-v2.js";
 import { outcomeOwnerWhere, type ClosureOwnerKind } from "./closure-outcome-link.js";
@@ -476,6 +475,9 @@ async function refuseBadAlongsideV2(
   }
   const sections = await loadSectionIndex(tx, venueId);
   const today = civilDateIn(now, state.timezone);
+  // The closure itself may keep a booking the removed row served (its hours, edited). One it does
+  // not keep is asked about in Step 2 when its date is the closure's, and refused when it is not.
+  const asked = targetDatesOf(body.target);
   const stranded = findStrandedReservationsV2(
     {
       timezone: state.timezone,
@@ -484,17 +486,25 @@ async function refuseBadAlongsideV2(
     },
     {
       timezone: state.timezone,
-      config: normalizeConfigV2WithBlocks(withAlongsideV2(state.effective, alongside), sections),
+      config: normalizeConfigV2WithBlocks(
+        withClosureV2(state.effective, body.target, alongside),
+        sections
+      ),
       sectionMembership: sections.membership,
     },
-    await futureBookings(tx, venueId, today, now)
+    (await futureBookings(tx, venueId, today, now)).filter((booking) => {
+      const date = booking.date?.toISOString().slice(0, 10);
+      return (
+        date === undefined || date < asked.startsOn || (asked.endsOn != null && date > asked.endsOn)
+      );
+    })
   );
   if (stranded.length > 0) {
     throw new Refused({
       kind: "invalid",
       issues: strandedIssues(
         stranded,
-        "The rows replaced beside the closure would leave this booking without service."
+        "This change would leave a booking without service. Keep its date, or move or cancel the booking, then save again."
       ),
     });
   }
@@ -619,12 +629,21 @@ async function commitV2(tx: DbV2, input: CommitInputV2): Promise<SavedV2> {
                     replacedId,
                     [{ id: targetId, startsOn: dates.startsOn, endsOn: dates.endsOn }],
                     deciding,
-                    { fromKind, toKind }
+                    { fromKind, toKind },
+                    givenBack?.outcomeIds
                   )
-                : await carryOutcomes(tx, venueId, replacedId, targetId, deciding, {
-                    fromKind,
-                    toKind,
-                  })
+                : await carryOutcomes(
+                    tx,
+                    venueId,
+                    replacedId,
+                    targetId,
+                    deciding,
+                    {
+                      fromKind,
+                      toKind,
+                    },
+                    givenBack?.outcomeIds
+                  )
               : null;
 
           const meta: ClosureMetaV2 = {

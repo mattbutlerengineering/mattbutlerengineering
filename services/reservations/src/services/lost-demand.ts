@@ -14,6 +14,8 @@ import { prisma } from "./database.js";
 /** `requestedMinute` for a search that named no time: the whole day had no slot. */
 export const ANY_TIME_MINUTE = -1;
 
+const MINUTES_PER_DAY = 24 * 60;
+
 /** One guest repeating the same search inside this window counts once. */
 const DEDUPE_TTL_MS = 30 * 60 * 1000;
 /** A client may add at most this many distinct no-slot searches per window; more is bot-like. */
@@ -75,7 +77,10 @@ export function limitingReason(input: {
     if (refusals.some((r) => r.reason === "tables")) return "tables";
     return refusals.length > 0 ? "pacing" : "hours";
   }
-  const atMinute = refusals.filter((r) => r.minute === requestedMinute);
+  // The asked time is a clock time; a seating after midnight counts on from the service day's start.
+  const atMinute = refusals.filter(
+    (r) => r.minute === requestedMinute || r.minute === requestedMinute + MINUTES_PER_DAY
+  );
   if (atMinute.some((r) => r.reason === "tables")) return "tables";
   return atMinute[0]?.reason ?? "hours";
 }

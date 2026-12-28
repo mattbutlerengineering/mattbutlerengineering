@@ -63,12 +63,17 @@ function classifyMissedSearch(input: {
     if (dayOffset < -1 || dayOffset > 1) continue;
     relativeMinutes.push(dayOffset * MINUTES_PER_DAY + local.minute);
   }
-  if (relativeMinutes.some((minute) => minute === requestedMinute)) {
+  // "00:30" can also mean half past midnight at the end of this service day.
+  const distanceTo = (minute: number) =>
+    Math.min(
+      Math.abs(minute - requestedMinute),
+      Math.abs(minute - requestedMinute - MINUTES_PER_DAY)
+    );
+  if (relativeMinutes.some((minute) => distanceTo(minute) === 0)) {
     return null;
   }
   const hasAlternative =
-    windowMinutes > 0 &&
-    relativeMinutes.some((minute) => Math.abs(minute - requestedMinute) <= windowMinutes);
+    windowMinutes > 0 && relativeMinutes.some((minute) => distanceTo(minute) <= windowMinutes);
   return {
     requestedMinute,
     outcome: hasAlternative ? "alternative" : "complete_miss",

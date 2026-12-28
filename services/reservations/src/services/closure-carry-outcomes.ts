@@ -48,7 +48,7 @@ export async function rekey(
 /**
  * Moves the outcomes of `from` onto `to`, except those of a booking the edit is about to give its
  * own outcome (`deciding`): there is one outcome per booking and target. Returns what moved, or
- * `null` when nothing did.
+ * `null` when nothing did. `staying` outcomes keep their closure, as in `carryByDate`.
  */
 export async function carryOutcomes(
   tx: Db,
@@ -56,7 +56,8 @@ export async function carryOutcomes(
   from: string,
   to: string,
   deciding: readonly string[],
-  kinds: { fromKind: ClosureOwnerKind; toKind?: ClosureOwnerKind }
+  kinds: { fromKind: ClosureOwnerKind; toKind?: ClosureOwnerKind },
+  staying: readonly string[] = []
 ): Promise<CarriedOutcomes | null> {
   const fromKind = kinds.fromKind;
   const toKind = kinds.toKind ?? fromKind;
@@ -64,8 +65,8 @@ export async function carryOutcomes(
     where: { ...outcomeOwnerWhere(venueId, from), reservationId: { notIn: [...deciding] } },
     select: { id: true },
   });
-  if (moving.length === 0) return null;
-  const outcomeIds = moving.map((o) => o.id);
+  const outcomeIds = moving.map((o) => o.id).filter((id) => !staying.includes(id));
+  if (outcomeIds.length === 0) return null;
   await rekey(tx, outcomeIds, to, toKind);
   return { from, fromKind, outcomeIds };
 }
