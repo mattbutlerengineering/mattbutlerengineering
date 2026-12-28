@@ -91,6 +91,19 @@ describe("deriveTableStatusDelta", () => {
     expect(deltas).toEqual([{ tableId: "table-7", status: "available" }]);
   });
 
+  it("covers every table of a joined booking (#14362)", () => {
+    const reservation = makeReservation({
+      tableId: "table-7",
+      combinedTableIds: ["table-7", "table-8"],
+      status: "CANCELLED",
+    });
+
+    expect(deriveTableStatusDelta(makeEvent("reservation:cancelled", reservation))).toEqual([
+      { tableId: "table-7", status: "available" },
+      { tableId: "table-8", status: "available" },
+    ]);
+  });
+
   it("derives a seated delta for a 'hold:confirmed' event", () => {
     const reservation = makeReservation({ tableId: "table-9", status: "CONFIRMED" });
     const event = makeEvent("hold:confirmed", reservation);

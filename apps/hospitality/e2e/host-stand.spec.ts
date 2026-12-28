@@ -320,17 +320,18 @@ test.describe("Host Stand: two devices on one venue", () => {
     devices,
   }) => {
     const { server, a, b } = await devices();
-    const event = [{ tableId: TABLE_3, status: "seated" }];
-    await b.push("table-status:changed", event);
-    await b.push("table-status:changed", event);
+    server.setTableStatus(TABLE_3, "seated");
+    await b.push("table:updated", { id: TABLE_3 });
+    await b.push("table:updated", { id: TABLE_3 });
     // A later event on another table: the stream is ordered, so both replays are in by now.
-    await b.push("table-status:changed", [{ tableId: "tbl_e2e_004", status: "seated" }]);
+    server.setTableStatus("tbl_e2e_004", "seated");
+    await b.push("table:updated", { id: "tbl_e2e_004" });
     await expect(tableButton(b.page, "4")).toHaveAccessibleName("Table 4, Seated", {
       timeout: LIVE_MS,
     });
     await expect(tableButton(b.page, "3")).toHaveAccessibleName("Table 3, Seated");
     await expect(b.page.getByRole("button", { name: /^Table 3, Seated$/ })).toHaveCount(1);
-    // A status delta raises nothing to read or toast, however many times it arrives.
+    // A table update raises nothing to read or toast, however many times it arrives.
     await expect(b.page.getByRole("region", { name: /notifications/i })).toHaveText("");
     expect(await spoken(b.page)).toEqual([]);
 

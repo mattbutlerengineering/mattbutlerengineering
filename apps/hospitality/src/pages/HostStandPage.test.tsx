@@ -229,6 +229,58 @@ describe("HostStandPage", () => {
     expect(screen.getByTestId("canvas").dataset.t1Status).toBe(shown);
   });
 
+  describe("colours follow the table, its bookings and the clock (#14362)", () => {
+    const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+    const shown = (from: number, to: number, over: Record<string, unknown> = {}) => {
+      h.statuses.mockReturnValue({ statuses: new Map([["t1", "seated"]]), isStale: false });
+      h.reservations.mockReturnValue(
+        ok([
+          {
+            id: "r1",
+            tableId: "t1",
+            status: "CONFIRMED",
+            startTime: at(from),
+            endTime: at(to),
+            ...over,
+          },
+        ])
+      );
+      renderPage();
+      return screen.getByTestId("canvas").dataset.t1Status;
+    };
+
+    it("shows a cleared table free, whatever the feed last said", () => {
+      expect(shown(-60, 30, { leftTableIds: ["t1"] })).toBe("available");
+    });
+
+    it("keeps a joined party's other tables reserved when one is cleared", () => {
+      const joined = { tableId: "t0", combinedTableIds: ["t0", "t1"], leftTableIds: ["t0"] };
+      expect(shown(-60, 30, joined)).toBe("reserved-soon");
+    });
+
+    it("shows a late guest's empty table as reserved, not seated", () => {
+      expect(shown(-10, 80)).toBe("reserved-soon");
+    });
+
+    it("shows a table as reserved from half an hour before", () => {
+      expect(shown(29, 120)).toBe("reserved-soon");
+    });
+
+    it("shows it free before that", () => {
+      expect(shown(45, 120)).toBe("available");
+    });
+
+    it("counts a booking that joins it to another table", () => {
+      expect(shown(20, 120, { tableId: "t0", combinedTableIds: ["t0", "t1"] })).toBe(
+        "reserved-soon"
+      );
+    });
+
+    it("frees it when the booking is cancelled", () => {
+      expect(shown(20, 120, { status: "CANCELLED" })).toBe("available");
+    });
+  });
+
   it("keeps the last-known status while offline (#4216)", () => {
     h.statuses.mockReturnValue({ statuses: new Map([["t1", "reserved"]]), isStale: true });
     renderPage();
@@ -466,7 +518,7 @@ describe("HostStandPage", () => {
           expect.objectContaining({ title: "T12 was just taken." })
         )
       );
-      expect(screen.getByTestId("canvas").dataset.t1Status).toBe("none");
+      expect(screen.getByTestId("canvas").dataset.t1Status).toBe("available");
       expect(screen.getAllByText("T12 was just taken.").length).toBeGreaterThan(0);
     });
 
@@ -898,7 +950,7 @@ describe("HostStandPage", () => {
     it("syncs FloorPlanCanvas status color from table operational status after Seat walk-in and Mark dirty", async () => {
       h.tables.mockReturnValue(ok([{ ...table, status: "AVAILABLE" as const }]));
       const view = renderPage();
-      expect(screen.getByTestId("canvas").dataset.t1Status).toBe("none");
+      expect(screen.getByTestId("canvas").dataset.t1Status).toBe("available");
 
       await userEvent.click(screen.getByRole("button", { name: "select-t1" }));
       await userEvent.click(screen.getByRole("button", { name: /seat walk-in/i }));

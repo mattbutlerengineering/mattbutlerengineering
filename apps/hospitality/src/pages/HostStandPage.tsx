@@ -2,14 +2,7 @@ import { GoldenHour } from "../components/golden-hour/golden-hour.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
-import type {
-  PresenceMarker,
-  Reservation,
-  Table,
-  TableDisplayStatus,
-  TableStatus,
-  WaitlistEntry,
-} from "@mbe/types";
+import type { PresenceMarker, Reservation, Table, TableStatus, WaitlistEntry } from "@mbe/types";
 import { suggestTables } from "@mbe/availability";
 import { EmptyState, Skeleton, SkeletonGroup, Text, useToast } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../contexts/VenueContext.js";
@@ -17,6 +10,7 @@ import { useFloorPlanSections, useFloorPlans } from "../hooks/useFloorPlans.js";
 import { useTables, useUpdateTableStatus } from "../hooks/useTables.js";
 import { useWaitlist } from "../hooks/useWaitlist.js";
 import { useReservations } from "../hooks/useReservations.js";
+import { floorStatuses } from "../utils/floor-statuses.js";
 import { useSSEStatus, useTableStatuses } from "../hooks/useSSESync.js";
 import { usePresence } from "../hooks/usePresence.js";
 import { usePublishChatFocus } from "../hooks/useChatFocus.js";
@@ -458,14 +452,16 @@ export function HostStandPage() {
   };
 
   const displayStatuses = useMemo(() => {
-    const next = new Map<string, TableDisplayStatus>(statuses);
-    for (const candidate of planTables) {
-      if (candidate.status === "OCCUPIED") next.set(candidate.id, "seated");
-      else if (candidate.status === "DIRTY") next.set(candidate.id, "needs-bussing");
+    const next = floorStatuses(planTables, reservations.data ?? [], now);
+    // Offline, a table the lists call free keeps the last status the feed gave it (#4216).
+    if (isStale) {
+      for (const [id, shown] of next) {
+        if (shown === "available") next.set(id, statuses.get(id) ?? shown);
+      }
     }
     for (const id of optimistic) next.set(id, "seated");
     return next;
-  }, [statuses, planTables, optimistic]);
+  }, [isStale, statuses, planTables, reservations.data, now, optimistic]);
 
   const activeParty = useMemo(() => {
     if (seatDrag.drag) return { kind: "waitlist" as const, entry: seatDrag.drag.entry };
