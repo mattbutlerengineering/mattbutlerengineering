@@ -387,6 +387,7 @@ export default {
           input: "Input",
           textarea: "TextArea",
           table: "Table",
+          select: "Select",
           h1: "Heading",
           h2: "Heading",
           h3: "Heading",
