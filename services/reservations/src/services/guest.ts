@@ -287,7 +287,12 @@ export const guestService = {
    * Identity resolution: Find existing guest by email or phone, or create new one.
    * Merges dietary restrictions (union, no duplicates) when updating an existing guest.
    */
-  async findOrCreate(venueId: string, data: FindOrCreateGuestInput): Promise<Guest> {
+  async findOrCreate(venueId: string, input: FindOrCreateGuestInput): Promise<Guest> {
+    // Normalise once so lookup, merge and create all see the same phone (#14279).
+    const data: FindOrCreateGuestInput = {
+      ...input,
+      phone: normalizeGuestPhone(input.phone) ?? undefined,
+    };
     const existing = await findGuestByContact(venueId, data);
     if (existing) return mergeGuestRecord(existing, data);
 

@@ -91,4 +91,14 @@ describe("guest phone normalisation (#14279)", () => {
     const where = JSON.stringify(vi.mocked(prisma.guest.findMany).mock.calls[0]?.[0]);
     expect(where).not.toContain('"phone":{"contains":"4"}');
   });
+
+  it("findOrCreate merge path never writes a raw phone over a stored one", async () => {
+    const stored = { ...row, email: "a@b.c", phone: "5551234567" };
+    vi.mocked(prisma.guest.findFirst).mockResolvedValue(stored as never);
+    vi.mocked(prisma.guest.update).mockResolvedValue(stored as never);
+    await guestService.findOrCreate("v1", { name: "Ada", email: "a@b.c", phone: "(555) 123-4567" });
+    for (const call of vi.mocked(prisma.guest.update).mock.calls) {
+      expect(call[0].data.phone === undefined || call[0].data.phone === "5551234567").toBe(true);
+    }
+  });
 });
