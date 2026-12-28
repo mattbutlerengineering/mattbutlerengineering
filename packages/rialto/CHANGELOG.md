@@ -1,5 +1,17 @@
 # @mattbutlerengineering/rialto
 
+## 4.2.4
+
+### Patch Changes
+
+- [#14558](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14558) [`ef90671`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/ef90671ecdfa680c969c73afb40ced5cc774cd8e) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `NumberInput` steppers and the `Slider` track now act on the primary pointer button only, so a right or middle click no longer changes the value.
+
+- [#14520](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14520) [`c947aa5`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/c947aa5d54cd763989ad4d5276e95a32b4ee1bb5) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - A `required` `FileUpload` or `ImageUpload` no longer blocks native form submission once it holds a file.
+
+- [#14547](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14547) [`5f4788d`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/5f4788ddf4c0656f45c5200e552a16fc79535e18) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - TagsInput splices a pasted list into the draft at the caret or selection instead of appending it to the end.
+
+- [#14581](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/14581) [`32d6950`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/32d6950f163c901534ef752cd7ae259d5d75d0eb) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - A `required` `TagsInput` no longer blocks native form submission once it holds a tag.
+
 ## 4.2.3
 
 ### Patch Changes
