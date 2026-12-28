@@ -206,7 +206,8 @@ export const guestService = {
       prisma.guest.findMany({
         where: { venueId },
         ...paginate({ page, limit }),
-        orderBy: { name: "asc" },
+        // Names repeat: without the id, equal names can move between pages and drop a guest.
+        orderBy: [{ name: "asc" }, { id: "asc" }],
       }),
       prisma.guest.count({ where: { venueId } }),
     ]);
