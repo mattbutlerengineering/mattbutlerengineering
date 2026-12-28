@@ -70,6 +70,7 @@ describe("givenBackGuestsV2", () => {
     next: target(next),
     today: "2026-12-01",
     now: new Date("2026-12-01T12:00:00Z"),
+    timezone: "UTC",
   });
   const old = range("old", "2026-12-24", "2026-12-26");
 
@@ -128,9 +129,15 @@ describe("givenBackGuestsV2", () => {
       source: "manual" as const,
     };
     const guestsOf = async (replaced: AvailabilityBlock, next: AvailabilityBlock) => {
-      const findMany = vi
-        .fn()
-        .mockResolvedValue([{ id: "o1", reservation: { date: new Date("2026-12-24T00:00:00Z") } }]);
+      const findMany = vi.fn().mockResolvedValue([
+        {
+          id: "o1",
+          reservation: {
+            date: new Date("2026-12-24T00:00:00Z"),
+            startTime: new Date("2026-12-24T18:00:00Z"),
+          },
+        },
+      ]);
       const found = await givenBackGuestsV2({ closureOutcome: { findMany } } as never, {
         ...input(old, old),
         stored: { dateExceptions: [], availabilityBlocks: [replaced] },
@@ -159,6 +166,78 @@ describe("givenBackGuestsV2", () => {
       expect(
         await guestsOf(channels("b1", ["online"]), channels("b2", ["online", "phone"]))
       ).toBeNull();
+    });
+  });
+
+  describe("a block edited to close fewer hours or days of the same dates (#14280)", () => {
+    const base = {
+      id: "b1",
+      targetKind: "venue" as const,
+      startsOn: "2026-12-24",
+      endsOn: "2026-12-26",
+      repeatWeekdays: [],
+      excludedDates: [] as string[],
+      window: null,
+      source: "manual" as const,
+    };
+    const told = (day: string, time: string, id: string) => ({
+      id,
+      reservation: {
+        date: new Date(`${day}T00:00:00Z`),
+        startTime: new Date(`${day}T${time}:00Z`),
+        endTime: new Date(Date.parse(`${day}T${time}:00Z`) + 60 * 60_000),
+      },
+    });
+    const idsOf = async (next: Partial<AvailabilityBlock>) => {
+      const findMany = vi
+        .fn()
+        .mockResolvedValue([
+          told("2026-12-24", "18:00", "evening"),
+          told("2026-12-24", "22:30", "late"),
+          told("2026-12-25", "18:00", "next-day"),
+        ]);
+      const nextBlock = { ...base, ...next, id: "b2" } as AvailabilityBlock;
+      const found = await givenBackGuestsV2({ closureOutcome: { findMany } } as never, {
+        ...input(old, old),
+        stored: { dateExceptions: [], availabilityBlocks: [base] },
+        replaced: { kind: "block", block: base },
+        next: { kind: "block", block: nextBlock },
+      });
+      return found?.outcomeIds ?? null;
+    };
+
+    it("gives back a guest the new hours no longer close, and only that guest", async () => {
+      expect(await idsOf({ window: { version: 1, from: 22 * 60, to: 24 * 60 } })).toEqual([
+        "evening",
+        "next-day",
+      ]);
+    });
+
+    it("keeps a guest who starts before the hours and runs into them", async () => {
+      const findMany = vi.fn().mockResolvedValue([
+        {
+          id: "run-into",
+          reservation: {
+            date: new Date("2026-12-24T00:00:00Z"),
+            startTime: new Date("2026-12-24T21:00:00Z"),
+            endTime: new Date("2026-12-24T23:00:00Z"),
+          },
+        },
+      ]);
+      const window = { version: 1 as const, from: 22 * 60, to: 24 * 60 };
+      const before = { ...base, window } as AvailabilityBlock;
+      const found = await givenBackGuestsV2({ closureOutcome: { findMany } } as never, {
+        ...input(old, old),
+        stored: { dateExceptions: [], availabilityBlocks: [before] },
+        replaced: { kind: "block", block: before },
+        next: { kind: "block", block: { ...before, id: "b2", endsOn: "2026-12-27" } },
+      });
+      expect(found).toBeNull();
+    });
+
+    it("gives back a guest on a date the new block skips or does not repeat on", async () => {
+      expect(await idsOf({ excludedDates: ["2026-12-25"] })).toEqual(["next-day"]);
+      expect(await idsOf({ repeatWeekdays: [4] })).toEqual(["next-day"]);
     });
   });
 

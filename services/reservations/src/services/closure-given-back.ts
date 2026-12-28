@@ -1,4 +1,9 @@
-import { addDays, stillClosedAfterReopenV2 } from "@mbe/availability";
+import {
+  addDays,
+  blockCoversDate,
+  localDateTimeOf,
+  stillClosedAfterReopenV2,
+} from "@mbe/availability";
 import type { AvailabilityBlock, AvailabilityConfigV2, ClosureTargetV2 } from "@mbe/types";
 import type { PrismaClient } from "../generated/prisma/index.js";
 import { toDbDate } from "./availability-config-shared.js";
@@ -74,6 +79,27 @@ function opensAgain(replaced: ClosureTargetV2, next: ClosureTargetV2): boolean {
   return false;
 }
 
+/** Whether `block` still closes a booking that starts at `startTime` on service date `date`. */
+function blockClosesBooking(
+  block: AvailabilityBlock,
+  booking: { date: Date; startTime: Date; endTime: Date },
+  timezone: string
+): boolean {
+  const date = booking.date.toISOString().slice(0, 10);
+  if (!blockCoversDate(block, date)) return false;
+  if (block.window == null) return true;
+  const local = localDateTimeOf(booking.startTime, timezone);
+  const days = Math.round((Date.parse(local.date) - Date.parse(date)) / 86_400_000);
+  const minute = local.minute + days * 1440;
+  // A booking that starts before the hours and runs into them is still closed, as in the impact
+  // preview; a tonight stop-window only stops new seatings, so it judges the start alone.
+  const stopsSeatingsOnly = block.source === "tonight";
+  const length = stopsSeatingsOnly
+    ? 1
+    : Math.max(1, Math.round((booking.endTime.getTime() - booking.startTime.getTime()) / 60_000));
+  return block.window.from < minute + length && minute < block.window.to;
+}
+
 /**
  * The cancelled guests on the dates `next` gives back whose booking has not started: exactly whom a
  * reopen notice reaches. A stretch another closure still closes in full is left out (#8006).
@@ -87,13 +113,20 @@ export async function givenBackGuestsV2(
     next: ClosureTargetV2;
     today: string;
     now: Date;
+    /** The venue's IANA zone, to place each booking inside or outside a block's hours. */
+    timezone: string;
   }
 ): Promise<GivenBackGuests | null> {
-  const { venueId, stored, replaced, next, today, now } = input;
+  const { venueId, stored, replaced, next, today, now, timezone } = input;
   const repRow = replaced.kind === "exception" ? replaced.exception : replaced.block;
   const nextRow = next.kind === "exception" ? next.exception : next.block;
   const found: { id: string; date: Date }[] = [];
-  const pieces = opensAgain(replaced, next) ? [repRow] : givenBackPieces(repRow, nextRow);
+  // A block that still closes the same thing is compared guest by guest: its hours, weekdays and
+  // skipped dates can free one booking and not the next (#14280).
+  const sameTarget =
+    replaced.kind === "block" && next.kind === "block" && closesAsMuch(replaced.block, next.block);
+  const pieces =
+    opensAgain(replaced, next) || sameTarget ? [repRow] : givenBackPieces(repRow, nextRow);
   for (const piece of pieces) {
     const pieceTarget: ClosureTargetV2 =
       replaced.kind === "exception"
@@ -112,9 +145,13 @@ export async function givenBackGuestsV2(
           },
         },
       },
-      select: { id: true, reservation: { select: { date: true } } },
+      select: { id: true, reservation: { select: { date: true, startTime: true, endTime: true } } },
     });
-    found.push(...rows.map((r) => ({ id: r.id, date: r.reservation.date })));
+    const freed =
+      sameTarget && next.kind === "block"
+        ? rows.filter((r) => !blockClosesBooking(next.block, r.reservation, timezone))
+        : rows;
+    found.push(...freed.map((r) => ({ id: r.id, date: r.reservation.date })));
   }
   if (found.length === 0) return null;
   const from = found.reduce((a, b) => (b.date < a ? b.date : a), found[0]!.date);
