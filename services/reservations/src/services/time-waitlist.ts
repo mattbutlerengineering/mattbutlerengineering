@@ -142,6 +142,8 @@ export interface TimeWaitlistServiceDeps {
     sessionId: string
   ): Promise<CreateHoldResult>;
   releaseHold?: (holdId: string, sessionId: string) => Promise<boolean>;
+  /** Told of each claimed hold, so that its table moves on if the guest never books (#14291). */
+  watchHold?: (hold: ReservationHold) => Promise<void>;
 }
 
 export interface JoinTimeWaitlistInput {
@@ -317,7 +319,8 @@ function createPrismaTimeWaitlistStore(): TimeWaitlistStore {
 }
 
 export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
-  const { store, loadSnapshot, notifyOffer, scheduleExpiry, createHold, releaseHold } = deps;
+  const { store, loadSnapshot, notifyOffer, scheduleExpiry, createHold, releaseHold, watchHold } =
+    deps;
 
   async function checkEligibility(
     venueId: string,
@@ -703,6 +706,7 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
       return { ok: false, reason: "not_offered" };
     }
 
+    await watchHold?.(holdResult.hold);
     return { ok: true, hold: holdResult.hold, sessionId, entry: claimed };
   }
 
@@ -738,6 +742,7 @@ export interface DefaultTimeWaitlistServiceWiring {
     venueId: string;
     delayMs: number;
   }) => Promise<void>;
+  watchHold?: TimeWaitlistServiceDeps["watchHold"];
 }
 
 export function createDefaultTimeWaitlistService(
@@ -769,6 +774,7 @@ export function createDefaultTimeWaitlistService(
     },
     notifyOffer: wiring.notifyOffer,
     scheduleExpiry: wiring.scheduleExpiry,
+    watchHold: wiring.watchHold,
     createHold: (input, sessionId) => holdService.create(input, sessionId),
     releaseHold: (holdId, sessionId) => holdService.release(holdId, sessionId),
   });
