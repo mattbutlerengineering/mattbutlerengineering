@@ -1,3 +1,4 @@
+import { MINUTES_PER_DAY, type OpenWindow } from "@mbe/availability";
 import type { OperatingHours } from "@mbe/types";
 
 export type DayName =
@@ -14,10 +15,8 @@ const DAYS: readonly DayName[] = [
   "saturday",
 ];
 
-/** Per-date exceptions to the weekly hours: `null` closes the date, hours replace its shift. */
-export type DateOverrides = Readonly<
-  Record<string, { open: string; close: string } | null | undefined>
->;
+/** The hours a date really has, which win over the weekly ones; an empty list is a closed date. */
+export type DateOverrides = Readonly<Record<string, readonly OpenWindow[] | undefined>>;
 
 export type OpenStatus =
   | { state: "open"; closesAt: string }
@@ -34,20 +33,20 @@ function minutes(time: string): number | null {
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 }
 
-interface Shift {
-  open: number;
-  close: number;
-  openTime: string;
-  closeTime: string;
+/** "01:00" for minute 1500 of a service day. */
+export function wallTime(minute: number): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(Math.floor(minute / 60) % 24)}:${pad(minute % 60)}`;
 }
 
-function shiftFor(hours: OperatingHours, day: DayName): Shift | null {
+/** A shift whose close is not after its open runs past midnight. */
+function weeklyWindows(hours: OperatingHours, day: DayName): readonly OpenWindow[] {
   const d = hours[day];
-  if (!d || d.closed === true) return null;
-  const open = minutes(d.open);
-  const close = minutes(d.close);
-  if (open === null || close === null) return null;
-  return { open, close, openTime: d.open, closeTime: d.close };
+  if (!d || d.closed === true) return [];
+  const from = minutes(d.open);
+  const to = minutes(d.close);
+  if (from === null || to === null) return [];
+  return [{ from, to: to <= from ? to + MINUTES_PER_DAY : to }];
 }
 
 /** Venue-local weekday index and minute of day for `now`, or null for an unknown zone. */
@@ -99,13 +98,12 @@ export function addDays(date: string, days: number): string {
 
 /**
  * Whether a venue is open at `now`, read in the venue's own timezone (never
- * the viewer's). A shift whose close is not after its open runs past midnight,
- * so yesterday's shift can still be running. Anything unreadable is "closed".
+ * the viewer's). Yesterday's hours can still be running past midnight.
+ * Anything unreadable is "closed".
  *
- * `dateOverrides` carries the dates the booking widget treats differently from
- * the weekly hours (venue-local YYYY-MM-DD, from the same availability data):
- * `null` is a closure, hours replace that date's weekly hours. A shift belongs
- * to the service date it opens on, so an override also governs its overnight tail.
+ * `dateOverrides` carries the hours the venue really keeps on a date (venue-local
+ * YYYY-MM-DD), after special hours and closures. Hours belong to the service date
+ * they open on, so an override also governs its overnight tail.
  */
 export function getOpenStatus(
   operatingHours: OperatingHours | null | undefined,
@@ -117,32 +115,25 @@ export function getOpenStatus(
   const clock = localClock(now, ianaTimezone);
   if (!clock) return { state: "closed" };
 
-  const shiftOn = (ahead: number): Shift | null => {
-    const day = DAYS[(clock.dayIndex + ahead + 7) % 7]!;
-    const date = addDays(clock.date, ahead);
-    if (!Object.hasOwn(dateOverrides, date)) return shiftFor(operatingHours, day);
-    const override = dateOverrides[date];
-    return override ? shiftFor({ [day]: override }, day) : null;
+  const dayOf = (ahead: number): DayName => DAYS[(clock.dayIndex + ahead + 7) % 7]!;
+  /** A date's windows, in minutes from today's midnight. */
+  const windowsOn = (ahead: number): readonly OpenWindow[] =>
+    (dateOverrides[addDays(clock.date, ahead)] ?? weeklyWindows(operatingHours, dayOf(ahead))).map(
+      ({ from, to }) => ({
+        from: from + ahead * MINUTES_PER_DAY,
+        to: to + ahead * MINUTES_PER_DAY,
+      })
+    );
+
+  const coming = Array.from({ length: 9 }, (_, i) => windowsOn(i - 1)).flat();
+  const current = coming.find(({ from, to }) => from <= clock.minute && clock.minute < to);
+  if (current) return { state: "open", closesAt: wallTime(current.to) };
+
+  const next = coming.find(({ from }) => from > clock.minute);
+  if (!next) return { state: "closed" };
+  const daysAhead = Math.floor(next.from / MINUTES_PER_DAY);
+  return {
+    state: "closed",
+    nextOpen: { day: dayOf(daysAhead), time: wallTime(next.from), daysAhead },
   };
-
-  const yesterday = shiftOn(-1);
-  if (yesterday && yesterday.close <= yesterday.open && clock.minute < yesterday.close) {
-    return { state: "open", closesAt: yesterday.closeTime };
-  }
-
-  const today = shiftOn(0);
-  if (today && clock.minute >= today.open) {
-    if (today.close <= today.open || clock.minute < today.close) {
-      return { state: "open", closesAt: today.closeTime };
-    }
-  }
-
-  for (let ahead = 0; ahead <= 7; ahead++) {
-    const day = DAYS[(clock.dayIndex + ahead) % 7]!;
-    const shift = shiftOn(ahead);
-    if (!shift) continue;
-    if (ahead === 0 && shift.open <= clock.minute) continue;
-    return { state: "closed", nextOpen: { day, time: shift.openTime, daysAhead: ahead } };
-  }
-  return { state: "closed" };
 }

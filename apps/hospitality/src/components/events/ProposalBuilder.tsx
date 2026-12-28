@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Card, Heading, Input, Text } from "@mattbutlerengineering/rialto";
+import { tableMaxCovers } from "@mbe/types";
 import type {
   EventProposalBody,
   EventProposalSent,
@@ -79,7 +80,7 @@ export function ProposalBuilder({
   const activePlan = plans.find((plan) => plan.isActive) ?? plans[0];
   const seatCount = tables
     .filter((table) => picked.includes(table.id))
-    .reduce((sum, table) => sum + table.capacity, 0);
+    .reduce((sum, table) => sum + tableMaxCovers(table), 0);
 
   /** What was saved or sent no longer says what is on screen, so neither is offered any more. */
   const markChanged = () => {
@@ -206,7 +207,10 @@ export function ProposalBuilder({
                 disabled={busy}
                 onClick={() => toggle(table.id)}
               >
-                {t("events.proposal.tableOption", { name: table.name, seats: table.capacity })}
+                {t("events.proposal.tableOption", {
+                  name: table.name,
+                  seats: tableMaxCovers(table),
+                })}
               </Button>
             </li>
           ))}

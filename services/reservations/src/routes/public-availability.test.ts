@@ -11,6 +11,7 @@ const venueService = {
 const availabilityService = {
   getDayAvailability: vi.fn(),
   getClosedDates: vi.fn(),
+  getOpenHours: vi.fn(),
 } as unknown as DomainServices["availabilityService"];
 
 const reservationService = { getById: vi.fn() } as unknown as DomainServices["reservationService"];
@@ -681,6 +682,54 @@ describe("GET /public/v1/venues/:slug/availability", () => {
 
       vi.mocked(lostDemandService.recordNoSlotSearch).mockRejectedValueOnce(new Error("boom"));
       expect((await search("date=2026-06-15&partySize=2")).statusCode).toBe(200);
+    });
+  });
+
+  describe("GET /:slug/availability/hours (#14540)", () => {
+    const HOURS = "/availability/hours?from=2026-12-23&to=2026-12-24";
+
+    beforeEach(() => {
+      resetRateLimitState();
+      vi.mocked(availabilityService.getOpenHours).mockReset();
+    });
+
+    it("lists the hours the venue really keeps on each date", async () => {
+      vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+      const days = [
+        { date: "2026-12-23", windows: [{ from: 1020, to: 1200 }] },
+        { date: "2026-12-24", windows: [] },
+      ];
+      vi.mocked(availabilityService.getOpenHours).mockResolvedValueOnce(days);
+
+      const response = await app.inject({
+        method: "GET",
+        url: `/public/v1/venues/the-oak-table${HOURS}`,
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ data: days });
+      expect(availabilityService.getOpenHours).toHaveBeenCalledWith(
+        "venue_1",
+        "2026-12-23",
+        "2026-12-24",
+        expect.objectContaining({ logger: expect.anything() })
+      );
+    });
+
+    it("returns 404 for an unknown slug", async () => {
+      vi.mocked(venueService.getBySlug).mockResolvedValueOnce(null);
+      const response = await app.inject({ method: "GET", url: `/public/v1/venues/fake${HOURS}` });
+      expect(response.statusCode).toBe(404);
+    });
+
+    it("refuses a range that runs backwards", async () => {
+      vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+      const response = await app.inject({
+        method: "GET",
+        url: "/public/v1/venues/the-oak-table/availability/hours?from=2026-12-24&to=2026-12-23",
+      });
+      expect(response.statusCode).toBe(400);
+      expect(availabilityService.getOpenHours).not.toHaveBeenCalled();
     });
   });
 

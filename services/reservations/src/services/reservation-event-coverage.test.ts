@@ -36,11 +36,6 @@ const ALLOWLIST: AllowlistEntry[] = [
     site: "prisma.deposit.updateMany",
     reason: "`recordPostCaptureRefund` annotates `postCaptureRefundCents`, not a status transition",
   },
-  {
-    file: "scripts/merge-guest-phones.ts",
-    site: "tx.reservation.updateMany",
-    reason: "points a booking at its merged guest profile (#14314), not a reservation state change",
-  },
 ];
 
 /** Replaces comments with spaces (offsets and newlines preserved). */

@@ -310,6 +310,26 @@ const publicFunnelFixtures: Record<string, RouteFixture> = {
       );
     },
   },
+  "GET /public/v1/venues/:slug/availability/hours": {
+    kind: "ok",
+    run: async (ctx) => {
+      expectOk(
+        await asAdmin(ctx, {
+          method: "GET",
+          url: `/public/v1/venues/${ctx.venueA.slug}/availability/hours?from=2026-10-01&to=2026-10-07`,
+        }),
+        "list open hours under the slug-resolved venue"
+      );
+
+      expectDenied(
+        await asAdmin(ctx, {
+          method: "GET",
+          url: `/public/v1/venues/${UNKNOWN_SLUG}/availability/hours?from=2026-10-01&to=2026-10-07`,
+        }),
+        "unknown slug"
+      );
+    },
+  },
   "GET /public/v1/venues/:slug/member": {
     kind: "ok",
     run: async (ctx) => {

@@ -110,7 +110,9 @@ async function applyMerge(
 ): Promise<void> {
   if (absorbedIds.length > 0) {
     const from = { where: { guestId: { in: absorbedIds } }, data: { guestId: survivorId } };
-    await tx.reservation.updateMany(from);
+    // Raw, because Prisma would reset updated_at, which is read as when a booking was cancelled or
+    // its party left (#14560).
+    await tx.$executeRaw`UPDATE reservations SET guest_id = ${survivorId} WHERE guest_id IN (${Prisma.join(absorbedIds)})`;
     await tx.guestMembership.updateMany(from);
     await tx.guestAgentToken.updateMany(from);
     await keepLatestWinBack(tx, survivorId, absorbedIds);
