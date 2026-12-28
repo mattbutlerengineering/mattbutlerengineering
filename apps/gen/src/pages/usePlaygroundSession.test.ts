@@ -1091,6 +1091,55 @@ describe("usePlaygroundSession", () => {
       expect(mockSend).toHaveBeenNthCalledWith(2, "draw a form");
     });
 
+    it("keeps the spec and kind refine when retrying a refine after a transport error", async () => {
+      const currentSpec = { type: "Card", children: [] } as unknown as Spec;
+      genStreamState = { ...genStreamState, spec: currentSpec, error: null, isStreaming: false };
+      const { result, rerender } = renderHook(() => usePlaygroundSession());
+
+      act(() => result.current.refine());
+      act(() => result.current.submit("make it blue"));
+
+      genStreamState = { ...genStreamState, error: new Error("Request failed: Unauthorized") };
+      rerender();
+
+      act(() => result.current.retry());
+
+      expect(mockSend).toHaveBeenNthCalledWith(
+        2,
+        createRefinementPrompt(currentSpec, "make it blue")
+      );
+
+      const completedSpec = { type: "Box", children: [] } as unknown as Spec;
+      await act(async () => {
+        capturedOnComplete?.(completedSpec, ["{line}"]);
+        await Promise.resolve();
+      });
+
+      expect(mockSaveSpec).toHaveBeenCalledWith({
+        kind: "refine",
+        prompt: "make it blue",
+        spec: completedSpec,
+        rawLines: ["{line}"],
+      });
+    });
+
+    it("does not apply the live refine spec when retrying a selected history entry", () => {
+      const currentSpec = { type: "Card", children: [] } as unknown as Spec;
+      specsApiState = {
+        specs: [makeStoredSpec({ id: "s1", prompt: "draw a table" })],
+        isLoading: false,
+      };
+      genStreamState = { ...genStreamState, spec: currentSpec, error: null, isStreaming: false };
+      const { result } = renderHook(() => usePlaygroundSession());
+
+      act(() => result.current.refine());
+      act(() => result.current.submit("make it blue"));
+      act(() => result.current.selectHistory("s1"));
+      act(() => result.current.retry());
+
+      expect(mockSend).toHaveBeenNthCalledWith(2, "draw a table");
+    });
+
     it("saves kind generate (not recover) after a transport-error retry", async () => {
       const err = new Error("Request failed: Unauthorized");
       genStreamState = { ...genStreamState, error: err, isStreaming: false };

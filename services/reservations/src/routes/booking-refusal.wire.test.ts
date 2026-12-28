@@ -20,7 +20,7 @@ vi.mock("../services/database.js", async () => {
         findMany: vi.fn(),
         updateMany: vi.fn(),
       },
-      reservationHold: { findUnique: vi.fn(), delete: vi.fn() },
+      reservationHold: { findUnique: vi.fn(), findMany: vi.fn(async () => []), delete: vi.fn() },
       // A hold with no deposit: the confirm looks one up whether or not it is required (ADR-040).
       deposit: { findUnique: vi.fn().mockResolvedValue(null) },
     },
@@ -38,6 +38,9 @@ vi.mock("../services/table-venue.js", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   isTableInVenue: vi.fn(),
   loadTableFit: vi.fn(),
+}));
+vi.mock("../services/current-service-day.js", () => ({
+  currentServiceDay: vi.fn().mockResolvedValue("2026-05-05"),
 }));
 vi.mock("../services/availability.js", () => ({
   availabilityService: { fetchConflictData: vi.fn(), findBestTable: vi.fn() },
@@ -92,7 +95,7 @@ import { venueService } from "../services/venue.js";
 import { defaultRebookDeps } from "../services/manage-rebook-deps.js";
 import { reservationService } from "../services/reservation.js";
 import { verifiedMember } from "./public-member.js";
-import { generateManageToken } from "./public-reservations.js";
+import { generateManageToken } from "../services/manage-token.js";
 import { resetRateLimitState } from "../middleware/public-rate-limit.js";
 import type { DomainServices } from "../services/domain-services.js";
 

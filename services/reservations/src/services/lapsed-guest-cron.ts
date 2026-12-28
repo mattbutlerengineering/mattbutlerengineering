@@ -1,19 +1,23 @@
 import type { FastifyBaseLogger } from "fastify";
 import type { Guest, LapsingGuest, VenueSettings } from "@mbe/types";
-import type { PrismaClient } from "../generated/prisma/index.js";
+import type { Prisma, PrismaClient } from "../generated/prisma/index.js";
 import type { NotificationDispatcher } from "../notifications/index.js";
 import type { LapsedGuestScanDeps } from "./lapsed-guest-scan.js";
+import { findLapseCandidates, withoutRecentOrUpcomingBooking } from "./lapse-candidates.js";
 import { runLapsedGuestScan } from "./lapsed-guest-scan.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { assumeAppRole } from "./assume-app-role.js";
 import { sendWinBack, type WinBackDeps } from "./win-back.js";
-import { claimWinBack, markWinBackSent, releaseWinBackClaim } from "./win-back-store.js";
+import {
+  claimWinBack,
+  markWinBackSent,
+  releaseWinBackClaim,
+  winBackStatusFor,
+} from "./win-back-store.js";
 
 const DEFAULT_STARTUP_DELAY_MS = 60_000;
-const DEFAULT_INTERVAL_MS = 24 * 60 * 60 * 1000;
-
-/** Minimum visit count for a guest to qualify for lapse detection. */
-const LAPSE_MIN_VISIT_COUNT = 3;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_INTERVAL_MS = DAY_MS;
 
 /** Safety cap on automatic win-back dispatches per venue per scan cycle (#12879). */
 const DEFAULT_MAX_AUTO_WIN_BACK_PER_RUN = 25;
@@ -100,27 +104,32 @@ export function findGuestsForVenue(
   prisma: PrismaClient,
   venueId: string
 ): ReturnType<LapsedGuestScanDeps["findGuestsForScan"]> {
-  return inVenueTransaction(prisma, venueId, async (tx) => {
-    return tx.guest.findMany({
-      where: {
-        venueId,
-        visitCount: { gte: LAPSE_MIN_VISIT_COUNT },
-        lastVisit: { not: null },
-      },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        phone: true,
-        communicationPreference: true,
-        reservations: {
-          where: { status: "COMPLETED" },
-          select: { startTime: true },
-          orderBy: { startTime: "asc" },
-        },
-      },
-    });
-  });
+  return findLapseCandidates(prisma, venueId);
+}
+
+/**
+ * The guests, in the order given, with no win-back message since their last visit. A guest who
+ * stays away stays lapsed, so without this they would be messaged after every cooldown (#14372).
+ * An attempt that may have gone out counts as a message.
+ */
+async function notYetMessaged(
+  tx: Prisma.TransactionClient,
+  venueId: string,
+  lapsing: readonly LapsingGuest[],
+  now: Date
+): Promise<string[]> {
+  const messages = await winBackStatusFor(
+    venueId,
+    lapsing.map((g) => g.guestId),
+    tx
+  );
+  return lapsing
+    .filter((g) => {
+      const status = messages.get(g.guestId);
+      const last = status?.attemptedAt ?? status?.sentAt;
+      return !last || last.getTime() < now.getTime() - g.daysSinceLastVisit * DAY_MS;
+    })
+    .map((g) => g.guestId);
 }
 
 /**
@@ -130,7 +139,8 @@ export function findGuestsForVenue(
  * - Runs every DB read/write inside short venue-scoped transactions (`inVenueTransaction`)
  *   so RLS holds without ever holding a DB transaction open across outbound email/SMS calls.
  * - Enforces guest opt-outs (`unsubscribed`, `transactional_only`), the 7-day per-guest
- *   cooldown (`claimWinBack`), and a per-run rate cap (`maxPerRun`).
+ *   cooldown (`claimWinBack`), one message per lapse (`notYetMessaged`), and a per-run rate
+ *   cap (`maxPerRun`).
  */
 export async function dispatchAutoWinBacksForVenue(
   prisma: PrismaClient,
@@ -154,10 +164,8 @@ export async function dispatchAutoWinBacksForVenue(
   if (lapsing.length === 0) return summary;
 
   const maxPerRun = options.maxPerRun ?? DEFAULT_MAX_AUTO_WIN_BACK_PER_RUN;
-  // Bound the DB read separately from the send cap so skipped / cooldown guests ahead in the
-  // list do not starve eligible guests later in the same scan (#12879).
-  const candidateIds = lapsing.slice(0, maxPerRun * 4).map((g) => g.guestId);
 
+  const now = options.winBackDeps?.now ?? (() => new Date());
   const loaded = await inVenueTransaction(prisma, venueId, async (tx) => {
     const venue = await tx.venue.findUnique({
       where: { id: venueId },
@@ -167,6 +175,8 @@ export async function dispatchAutoWinBacksForVenue(
     if (!venue || settings?.autoWinBackEnabled !== true) {
       return null;
     }
+    const candidateIds = await notYetMessaged(tx, venueId, lapsing, now());
+    if (candidateIds.length === 0) return { venue, candidateIds, guests: [] };
     const guests = await tx.guest.findMany({
       where: { venueId, id: { in: candidateIds } },
       select: {
@@ -181,7 +191,17 @@ export async function dispatchAutoWinBacksForVenue(
         noShowCount: true,
       },
     });
-    return { venue, guests };
+    return {
+      venue,
+      candidateIds,
+      guests: await withoutRecentOrUpcomingBooking(
+        tx,
+        venueId,
+        guests,
+        new Map(lapsing.map((g) => [g.guestId, g.avgFrequencyDays])),
+        now()
+      ),
+    };
   });
 
   if (!loaded) return summary;
@@ -196,7 +216,7 @@ export async function dispatchAutoWinBacksForVenue(
       inVenueTransaction(prisma, vid, (tx) =>
         releaseWinBackClaim(vid, gid, claimedAt, previousClaimedAt, tx)
       ),
-    now: () => new Date(),
+    now,
     ...options.winBackDeps,
     venueSlug: loaded.venue.slug,
     log,
@@ -204,7 +224,7 @@ export async function dispatchAutoWinBacksForVenue(
 
   const byId = new Map(loaded.guests.map((g) => [g.id, g]));
   let attempted = 0;
-  for (const id of candidateIds) {
+  for (const id of loaded.candidateIds) {
     if (attempted >= maxPerRun) break;
     const row = byId.get(id);
     if (!row) continue;

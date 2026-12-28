@@ -34,7 +34,7 @@ import { availabilityPath } from "../components/availability/availability-addres
 
 /** Statuses where the server's own `detail` says exactly what happened: the cooldown (409) and a send it refused or could not make (424). */
 /** Presence snapshots arrive every few seconds; they are not activity and must not evict real rows. */
-const HOME_FEED_IGNORED_EVENTS = ["presence:changed"] as const;
+const HOME_FEED_IGNORED_EVENTS = ["presence:changed", "waitlist:changed"] as const;
 
 const WIN_BACK_REASON_STATUSES: ReadonlySet<number> = new Set([409, 424]);
 

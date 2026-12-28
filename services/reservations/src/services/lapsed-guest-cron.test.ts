@@ -83,6 +83,8 @@ function makePrisma(
       $executeRawUnsafe: executeRawUnsafe,
       $queryRaw: queryRaw,
       guest: { findMany: txGuestFindMany },
+      // No guest here is booked to come back.
+      reservation: { findMany: vi.fn().mockResolvedValue([]) },
     });
   });
 
@@ -549,7 +551,13 @@ describe("dispatchAutoWinBacksForVenue (#12879)", () => {
     ...over,
   });
 
-  function makeAutoPrisma(venue: unknown, guests: unknown[]) {
+  function makeAutoPrisma(
+    venue: unknown,
+    guests: unknown[],
+    upcoming: unknown[] = [],
+    winBacks: unknown[] = []
+  ) {
+    const reservationFindMany = vi.fn().mockResolvedValue(upcoming);
     const venueFindUnique = vi.fn().mockResolvedValue(venue);
     const guestFindMany = vi.fn().mockResolvedValue(guests);
     const $transaction = vi.fn(async (fn: (tx: unknown) => unknown) =>
@@ -558,9 +566,16 @@ describe("dispatchAutoWinBacksForVenue (#12879)", () => {
         $executeRawUnsafe: vi.fn().mockResolvedValue(0),
         venue: { findUnique: venueFindUnique },
         guest: { findMany: guestFindMany },
+        reservation: { findMany: reservationFindMany },
+        guestWinBack: { findMany: vi.fn().mockResolvedValue(winBacks) },
       })
     );
-    return { client: { $transaction } as never, venueFindUnique, guestFindMany };
+    return {
+      client: { $transaction } as never,
+      venueFindUnique,
+      guestFindMany,
+      reservationFindMany,
+    };
   }
 
   it("does nothing when venue.settings.autoWinBackEnabled is absent or false", async () => {
@@ -586,6 +601,182 @@ describe("dispatchAutoWinBacksForVenue (#12879)", () => {
     });
     expect(guestFindMany).not.toHaveBeenCalled();
     expect(port.sendWinBack).not.toHaveBeenCalled();
+  });
+
+  it("leaves out guests already booked to come back, by guest record, email or phone", async () => {
+    const now = new Date("2026-12-20T12:00:00Z");
+    const guest = (id: string, email: string | null, phone: string | null) => ({
+      id,
+      venueId: "v1",
+      name: id,
+      email,
+      phone,
+      communicationPreference: "both",
+      unsubscribed: false,
+      visitCount: 4,
+      noShowCount: 0,
+    });
+    const { client, reservationFindMany } = makeAutoPrisma(
+      { name: "Oak", slug: "oak", settings: { autoWinBackEnabled: true } },
+      [
+        guest("linked", "linked@example.com", null),
+        guest("widget", "widget@example.com", null),
+        guest("phone", "phone@example.com", "+15550001111"),
+        guest("away", "away@example.com", null),
+      ],
+      // The public widget stores contact details without linking the guest record.
+      [
+        { guestId: "linked", guestEmail: null, guestPhone: null },
+        { guestId: null, guestEmail: "Widget@Example.com", guestPhone: null },
+        { guestId: null, guestEmail: "other@example.com", guestPhone: "+15550001111" },
+      ].map((contact) => ({
+        ...contact,
+        status: "PENDING",
+        startTime: new Date("2026-12-27T19:00:00Z"),
+      }))
+    );
+    const sendWinBack = vi.fn().mockResolvedValue(undefined);
+    const port = { smsEnabled: true, sendWinBack } as unknown as NotificationDispatcher;
+
+    await dispatchAutoWinBacksForVenue(
+      client,
+      "v1",
+      ["linked", "widget", "phone", "away"].map((id) => makeLapsing(id)),
+      port,
+      makeLogger(),
+      {
+        winBackDeps: {
+          now: () => now,
+          claim: vi.fn().mockResolvedValue({ claimed: true, previousClaimedAt: null }),
+          markSent: vi.fn().mockResolvedValue(undefined),
+          release: vi.fn(),
+        },
+      }
+    );
+
+    expect(sendWinBack.mock.calls.map(([input]) => input.guestEmail)).toEqual(["away@example.com"]);
+    expect(reservationFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          venueId: "v1",
+          status: { in: ["PENDING", "CONFIRMED", "COMPLETED"] },
+          // Back to the longest usual gap doubled: 14 days.
+          startTime: { gt: new Date("2026-12-06T12:00:00Z") },
+        }),
+      })
+    );
+  });
+
+  it("matches a booking's phone however it was typed, and never on a blank contact (#14395)", async () => {
+    const now = new Date("2026-12-20T12:00:00Z");
+    const guest = (id: string, phone: string) => ({
+      id,
+      venueId: "v1",
+      name: id,
+      email: id === "blank" ? "blank@example.com" : null,
+      phone,
+      communicationPreference: "both",
+      unsubscribed: false,
+      visitCount: 4,
+      noShowCount: 0,
+    });
+    const booking = (guestPhone: string) => ({
+      guestId: null,
+      guestEmail: null,
+      guestPhone,
+      status: "CONFIRMED",
+      startTime: new Date("2026-12-13T19:00:00Z"),
+    });
+    const { client, reservationFindMany } = makeAutoPrisma(
+      { name: "Oak", slug: "oak", settings: { autoWinBackEnabled: true } },
+      [guest("typed", "5551234567"), guest("blank", ""), guest("away", "5559990000")],
+      [booking("(555) 123-4567"), booking("")]
+    );
+    const claim = vi.fn().mockResolvedValue({ claimed: true, previousClaimedAt: null });
+
+    await dispatchAutoWinBacksForVenue(
+      client,
+      "v1",
+      ["typed", "blank", "away"].map((id) => makeLapsing(id)),
+      {
+        smsEnabled: true,
+        sendWinBack: vi.fn().mockResolvedValue(undefined),
+        sendWinBackSms: vi.fn().mockResolvedValue(undefined),
+      } as unknown as NotificationDispatcher,
+      makeLogger(),
+      {
+        winBackDeps: {
+          now: () => now,
+          claim,
+          markSent: vi.fn().mockResolvedValue(undefined),
+          release: vi.fn(),
+        },
+      }
+    );
+
+    expect(claim.mock.calls.map(([, guestId]) => guestId)).toEqual(["blank", "away"]);
+    // Bookings keep the number as typed, so the query cannot narrow by it.
+    expect(reservationFindMany.mock.calls[0]![0].where.OR).toContainEqual({
+      guestPhone: { not: null },
+    });
+  });
+
+  it("leaves out guests who dined recently though no visit was counted for them (#14395)", async () => {
+    const now = new Date("2026-12-20T12:00:00Z");
+    const ids = ["unfinished", "widget", "longAgo", "unpaid"];
+    const booking = (id: string, status: string, startTime: string, linked = false) => ({
+      guestId: linked ? id : null,
+      guestEmail: `${id}@example.com`,
+      guestPhone: null,
+      status,
+      startTime: new Date(startTime),
+    });
+    const { client } = makeAutoPrisma(
+      { name: "Oak", slug: "oak", settings: { autoWinBackEnabled: true } },
+      ids.map((id) => ({
+        id,
+        venueId: "v1",
+        name: id,
+        email: `${id}@example.com`,
+        phone: null,
+        communicationPreference: "both",
+        unsubscribed: false,
+        visitCount: 4,
+        noShowCount: 0,
+      })),
+      [
+        // Seated last week; nobody marked the visit complete.
+        booking("unfinished", "CONFIRMED", "2026-12-13T19:00:00Z", true),
+        // Completed, but the widget did not link it to the guest record.
+        booking("widget", "COMPLETED", "2026-12-13T19:00:00Z"),
+        // Outside this guest's own window of 14 days; another guest's is longer.
+        booking("longAgo", "CONFIRMED", "2026-12-01T19:00:00Z"),
+        // Never confirmed, so nobody came.
+        booking("unpaid", "PENDING", "2026-12-13T19:00:00Z"),
+      ]
+    );
+    const sendWinBack = vi.fn().mockResolvedValue(undefined);
+
+    await dispatchAutoWinBacksForVenue(
+      client,
+      "v1",
+      ids.map((id) => makeLapsing(id, id === "widget" ? { avgFrequencyDays: 30 } : {})),
+      { smsEnabled: true, sendWinBack } as unknown as NotificationDispatcher,
+      makeLogger(),
+      {
+        winBackDeps: {
+          now: () => now,
+          claim: vi.fn().mockResolvedValue({ claimed: true, previousClaimedAt: null }),
+          markSent: vi.fn().mockResolvedValue(undefined),
+          release: vi.fn(),
+        },
+      }
+    );
+
+    expect(sendWinBack.mock.calls.map(([input]) => input.guestEmail)).toEqual([
+      "longAgo@example.com",
+      "unpaid@example.com",
+    ]);
   });
 
   it("dispatches email + SMS fallback when opted in, respecting unsubscribed, cooldown, and send-attempt cap", async () => {
@@ -701,6 +892,62 @@ describe("dispatchAutoWinBacksForVenue (#12879)", () => {
       "both"
     );
     expect(markSent).toHaveBeenCalledTimes(2);
+  });
+
+  it("messages a guest once each time they drift away, however long they stay away (#14372)", async () => {
+    const now = new Date("2026-12-20T12:00:00Z");
+    const row = (id: string) => ({
+      id,
+      venueId: "v1",
+      name: id,
+      email: `${id}@example.com`,
+      phone: null,
+      communicationPreference: "both",
+      unsubscribed: false,
+      visitCount: 4,
+      noShowCount: 0,
+    });
+    // Everyone last visited 40 days ago (10 November).
+    const messaged = Array.from({ length: 150 }, (_, i) => `messaged-${i}`);
+    const ids = [...messaged, "unconfirmed", "before-visit", "never"];
+    const winBack = (guestId: string, claimedAt: string, sentAt: string | null) => ({
+      guestId,
+      claimedAt: new Date(claimedAt),
+      sentAt: sentAt ? new Date(sentAt) : null,
+    });
+    const { client, guestFindMany } = makeAutoPrisma(
+      { name: "Oak", slug: "oak", settings: { autoWinBackEnabled: true } },
+      [],
+      [],
+      [
+        ...messaged.map((id) => winBack(id, "2026-12-01T12:00:00Z", "2026-12-01T12:00:01Z")),
+        winBack("unconfirmed", "2026-12-01T12:00:00Z", null),
+        winBack("before-visit", "2026-10-01T12:00:00Z", "2026-10-01T12:00:01Z"),
+      ]
+    );
+    guestFindMany.mockImplementation(async ({ where }) => where.id.in.map(row));
+    const sendWinBack = vi.fn().mockResolvedValue(undefined);
+
+    await dispatchAutoWinBacksForVenue(
+      client,
+      "v1",
+      ids.map((id) => makeLapsing(id, { daysSinceLastVisit: 40 })),
+      { smsEnabled: true, sendWinBack } as unknown as NotificationDispatcher,
+      makeLogger(),
+      {
+        winBackDeps: {
+          now: () => now,
+          claim: vi.fn().mockResolvedValue({ claimed: true, previousClaimedAt: null }),
+          markSent: vi.fn().mockResolvedValue(undefined),
+          release: vi.fn(),
+        },
+      }
+    );
+
+    expect(sendWinBack.mock.calls.map(([input]) => input.guestEmail)).toEqual([
+      "before-visit@example.com",
+      "never@example.com",
+    ]);
   });
 
   it("preserves lapsing priority order when guest.findMany returns rows out of order", async () => {

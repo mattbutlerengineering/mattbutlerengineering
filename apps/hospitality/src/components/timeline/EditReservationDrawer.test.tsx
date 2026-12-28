@@ -242,7 +242,36 @@ describe("EditReservationDrawer", () => {
     expect(id).toBe("res-1");
     expect(data.partySize).toBe(6);
     expect(data.notes).toBe("Booth preferred");
-    expect(data.tableId).toBe("table-1");
+    // The server reads a table as a move to that one table, which would undo a joined booking.
+    expect(data).not.toHaveProperty("tableId");
+  });
+
+  it("sends only what changed, so a notes edit is not read as a move", async () => {
+    render(<EditReservationDrawer {...defaultProps} />);
+    fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "Booth preferred" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() => expect(defaultProps.onSave).toHaveBeenCalledOnce());
+    const [, data] = defaultProps.onSave.mock.calls[0]!;
+    const sent = Object.entries(data)
+      .filter(([, value]) => value !== undefined)
+      .map(([key]) => key);
+    expect(sent).toEqual(["notes"]);
+  });
+
+  it("does not send back a value someone else changed while the drawer was open", async () => {
+    const { rerender } = render(<EditReservationDrawer {...defaultProps} />);
+    fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "Booth preferred" } });
+    rerender(
+      <EditReservationDrawer
+        {...defaultProps}
+        reservation={{ ...defaultProps.reservation, partySize: 7, occasion: "birthday" }}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() => expect(defaultProps.onSave).toHaveBeenCalledOnce());
+    expect(defaultProps.onSave.mock.calls[0]![1]).toEqual({ notes: "Booth preferred" });
   });
 
   it("ignores duplicate submissions while saving changes is in flight and allows retry after failure", async () => {
@@ -331,6 +360,69 @@ describe("EditReservationDrawer", () => {
       expect(screen.getByText("Party size must be a positive number.")).toBeDefined();
     });
     expect(defaultProps.onSave).not.toHaveBeenCalled();
+  });
+
+  it("moves the end with the start, keeping the length of the stay (#14344)", async () => {
+    render(
+      <EditReservationDrawer
+        {...defaultProps}
+        reservation={makeReservation({
+          startTime: "2026-05-20T18:00:00Z",
+          endTime: "2026-05-20T19:30:00Z",
+        })}
+      />
+    );
+    const start = screen.getByLabelText("Start Time");
+    const end = screen.getByLabelText("End Time");
+    fireEvent.change(start, { target: { value: "19:00" } });
+    expect(end).toHaveValue("20:30");
+    // Half-typed times on the way change nothing for good.
+    fireEvent.change(start, { target: { value: "" } });
+    fireEvent.change(start, { target: { value: "23:00" } });
+    expect(end).toHaveValue("00:30");
+    // An end staff set themselves stays put.
+    fireEvent.change(end, { target: { value: "22:00" } });
+    fireEvent.change(start, { target: { value: "20:00" } });
+    expect(end).toHaveValue("22:00");
+  });
+
+  describe("a private event that ends at midnight, after the venue has closed (#14423)", () => {
+    const event = makeReservation({
+      startTime: "2026-05-14T19:00:00.000Z",
+      endTime: "2026-05-15T00:00:00.000Z",
+    });
+    const save = () => fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    it("saves an edit that leaves its times alone", async () => {
+      render(<EditReservationDrawer {...defaultProps} reservation={event} />);
+      fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "Cake at nine" } });
+      save();
+      await waitFor(() =>
+        expect(defaultProps.onSave).toHaveBeenCalledWith("res-1", { notes: "Cake at nine" })
+      );
+    });
+
+    it("keeps the end on the morning after when its day or start moves", async () => {
+      render(<EditReservationDrawer {...defaultProps} reservation={event} />);
+      fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-05-16" } });
+      fireEvent.change(screen.getByLabelText("Start Time"), { target: { value: "20:00" } });
+      save();
+      await waitFor(() =>
+        expect(defaultProps.onSave).toHaveBeenCalledWith("res-1", {
+          date: "2026-05-16",
+          startTime: "2026-05-16T20:00:00.000Z",
+          endTime: "2026-05-17T01:00:00.000Z",
+        })
+      );
+    });
+
+    it("still refuses an end that is a slip", async () => {
+      render(<EditReservationDrawer {...defaultProps} reservation={event} />);
+      fireEvent.change(screen.getByLabelText("End Time"), { target: { value: "18:00" } });
+      save();
+      await screen.findByText("End time must be after start time.");
+      expect(defaultProps.onSave).not.toHaveBeenCalled();
+    });
   });
 
   it("should show error when end time is before start time", async () => {
@@ -514,7 +606,7 @@ describe("EditReservationDrawer", () => {
     });
   });
 
-  it("should strip whitespace-only notes to undefined", async () => {
+  it("clears a saved note when the field is emptied", async () => {
     render(<EditReservationDrawer {...defaultProps} />);
     const textarea = screen.getByLabelText("Notes") as HTMLTextAreaElement;
     fireEvent.change(textarea, { target: { value: "   " } });
@@ -526,7 +618,15 @@ describe("EditReservationDrawer", () => {
     });
 
     const [, data] = defaultProps.onSave.mock.calls[0]!;
-    expect(data.notes).toBeUndefined();
+    expect(data.notes).toBe("");
+  });
+
+  it("leaves notes out of the update when there was none to clear", async () => {
+    const reservation = { ...defaultProps.reservation, notes: null };
+    render(<EditReservationDrawer {...defaultProps} reservation={reservation} />);
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(defaultProps.onSave).toHaveBeenCalledOnce());
+    expect(defaultProps.onSave.mock.calls[0]![1].notes).toBeUndefined();
   });
 
   it("should call onClose when drawer close button is clicked", () => {

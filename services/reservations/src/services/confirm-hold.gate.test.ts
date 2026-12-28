@@ -13,7 +13,7 @@ vi.mock("./database.js", async () => {
     prisma: {
       venue: { findUnique: vi.fn() },
       table: { findUnique: vi.fn() },
-      reservationHold: { findUnique: vi.fn() },
+      reservationHold: { findUnique: vi.fn(), findMany: vi.fn(async () => []) },
       // A hold with no deposit: the confirm looks one up whether or not it is required (ADR-040).
       deposit: { findUnique: vi.fn().mockResolvedValue(null) },
       $transaction: vi.fn(),

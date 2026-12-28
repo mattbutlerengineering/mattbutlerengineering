@@ -20,6 +20,7 @@ import {
 } from "@mbe/types";
 import { ApiClientError, type ManagedReservation, type PublicTableMapTable } from "@mbe/api-client";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
+import { clearClaimedHold, loadClaimedHold, saveClaimedHold } from "./claimed-hold-storage.js";
 import type { GuestDetails } from "./GuestDetailsForm.js";
 import { effectiveDepositPolicy, provisionalDepositRequired } from "./effectiveDepositPolicy.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
@@ -88,6 +89,8 @@ export interface BookingFlowData {
   slotAlertClaimError: string | null;
   /** True while the active hold came from a claimed cancellation backfill alert (#12877). */
   isClaimedBackfillHold: boolean;
+  /** The section filter when that hold was claimed: its table is listed under no other. */
+  claimedSectionId: string | null;
   selectedSlot: TimeSlot | null;
   slotsLoading: boolean;
   slotsError: string | null;
@@ -291,6 +294,7 @@ const INITIAL_DATA: BookingFlowData = {
   slotAlertClaimBanner: null,
   slotAlertClaimError: null,
   isClaimedBackfillHold: false,
+  claimedSectionId: null,
   selectedSlot: null,
   slotsLoading: false,
   slotsError: null,
@@ -442,6 +446,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         step: "time-slot",
         data: {
           ...state.data,
+          confirmLoading: false,
+          confirmError: null,
           selectedSlot: null,
           overflowSiblings: [],
           hold: null,
@@ -467,6 +473,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         step: "time-slot",
         data: {
           ...state.data,
+          confirmLoading: false,
+          confirmError: null,
           paymentIntentSecret: null,
           depositRequired: action.depositRequired,
           slotsLoading: true,
@@ -482,6 +490,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         step: "time-slot",
         data: {
           ...state.data,
+          confirmLoading: false,
+          confirmError: null,
           selectedSlot: action.slot,
           hold: null,
           paymentIntentSecret: null,
@@ -498,6 +508,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         step: "date-party",
         data: {
           ...state.data,
+          confirmLoading: false,
+          confirmError: null,
           selectedSlot: null,
           slots: [],
           overflowSiblings: [],
@@ -518,7 +530,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
       };
 
     case "SET_SLOTS": {
-      const { listing } = action;
+      const listing = withHeldSlot(action.listing, claimedSlot(state.data));
       const date = state.data.selectedDate;
       const { [date ?? ""]: _previous, ...otherClosures } = state.data.closures;
       const closures =
@@ -604,6 +616,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         step: "guest-details",
         data: {
           ...state.data,
+          confirmLoading: false,
+          confirmError: null,
           hold: action.hold,
           paymentIntentSecret: null,
           selectedSlot: action.slot,
@@ -769,6 +783,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         step: "time-slot",
         data: {
           ...state.data,
+          confirmLoading: false,
+          confirmError: null,
           hold: null,
           paymentIntentSecret: null,
           holdError: action.error,
@@ -874,6 +890,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           waitlistClaimError: null,
           slotAlertClaimBanner: null,
           isClaimedBackfillHold: true,
+          claimedSectionId: state.data.selectedSectionId,
         },
       };
 
@@ -914,6 +931,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           },
           slotAlertClaimError: null,
           isClaimedBackfillHold: true,
+          claimedSectionId: state.data.selectedSectionId,
         },
       };
 
@@ -1052,6 +1070,22 @@ export interface UseBookingFlowDeps {
   initialVenueConfig?: PublicVenueConfig;
 }
 
+const isSameInstant = (a: string, b: string): boolean => Date.parse(a) === Date.parse(b);
+
+/** The time of the table a guest claimed from a link, while the section filter it was claimed under is on. */
+function claimedSlot(data: BookingFlowData): TimeSlot | null {
+  const { hold, isClaimedBackfillHold, claimedSectionId, selectedSectionId } = data;
+  if (!hold || !isClaimedBackfillHold || claimedSectionId !== selectedSectionId) return null;
+  return { time: hold.startTime, available: true };
+}
+
+/** The day's times with the guest's held one among them: their own hold keeps it off the server's list. */
+function withHeldSlot(listing: SlotListing, held: TimeSlot | null): SlotListing {
+  if (!held || listing.slots.some((slot) => isSameInstant(slot.time, held.time))) return listing;
+  const slots = [...listing.slots, held].sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+  return { ...listing, slots };
+}
+
 export function useBookingFlow({
   api,
   venueSlug,
@@ -1175,6 +1209,7 @@ export function useBookingFlow({
       const shouldFetch =
         Boolean(venueSlug) &&
         listing.slots.length === 0 &&
+        !claimedSlot(flowRef.current.data) &&
         !listing.closure &&
         !listing.bookingPaused &&
         params.sectionId === null &&
@@ -1351,27 +1386,7 @@ export function useBookingFlow({
     };
   }, [api, venueSlug, venueTimezone]);
 
-  const goToTimeSlot = useCallback(() => {
-    confirmInFlightRef.current = null;
-    tableChoiceGenerationRef.current += 1;
-    const holdId = flowState.data.hold?.id;
-    // Do not release a pre-held claimed backfill hold if the guest steps back;
-    // it remains bound to their 15-minute claim window until confirmed or expired (#12877).
-    if (holdId && !flowState.data.isClaimedBackfillHold) {
-      void releaseHold(holdId);
-    }
-    dispatch({
-      type: "GO_TO_TIME_SLOT",
-      depositRequired: provisionalDepositRequired(
-        flowState.data.depositConfig,
-        venueSlug,
-        stripePublishableKey
-      ),
-    });
-    if (!venueSlug) {
-      dispatch({ type: "SET_SLOTS_ERROR", error: i18n.t("bookingWidget.errors.missingVenueSlug") });
-      return;
-    }
+  const loadDaySlots = useCallback(() => {
     const generation = ++slotsGenerationRef.current;
     overflowGenerationRef.current += 1;
     const date = flowState.data.selectedDate;
@@ -1394,14 +1409,41 @@ export function useBookingFlow({
         dispatch({ type: "SET_SLOTS_ERROR", error: describeApiError(err, i18n.t).detail });
       });
   }, [
+    flowState.data.selectedDate,
+    flowState.data.partySize,
+    fetchSlots,
+    loadOverflowIfSoldOut,
+    i18n,
+  ]);
+
+  const goToTimeSlot = useCallback(() => {
+    confirmInFlightRef.current = null;
+    tableChoiceGenerationRef.current += 1;
+    const holdId = flowState.data.hold?.id;
+    // Do not release a pre-held claimed backfill hold if the guest steps back;
+    // it remains bound to their 15-minute claim window until confirmed or expired (#12877).
+    if (holdId && !flowState.data.isClaimedBackfillHold) {
+      void releaseHold(holdId);
+    }
+    dispatch({
+      type: "GO_TO_TIME_SLOT",
+      depositRequired: provisionalDepositRequired(
+        flowState.data.depositConfig,
+        venueSlug,
+        stripePublishableKey
+      ),
+    });
+    if (!venueSlug) {
+      dispatch({ type: "SET_SLOTS_ERROR", error: i18n.t("bookingWidget.errors.missingVenueSlug") });
+      return;
+    }
+    loadDaySlots();
+  }, [
     flowState.data.hold,
     flowState.data.isClaimedBackfillHold,
     flowState.data.depositConfig,
-    flowState.data.selectedDate,
-    flowState.data.partySize,
     releaseHold,
-    fetchSlots,
-    loadOverflowIfSoldOut,
+    loadDaySlots,
     venueSlug,
     stripePublishableKey,
     i18n,
@@ -1538,7 +1580,8 @@ export function useBookingFlow({
         stripePublishableKey
       ),
     });
-  }, [flowState.data.depositConfig, venueSlug, stripePublishableKey]);
+    loadDaySlots();
+  }, [flowState.data.depositConfig, loadDaySlots, venueSlug, stripePublishableKey]);
 
   const reopenTableChoice = useCallback(
     (slot: TimeSlot, tables: PublicTableMapTable[]) => {
@@ -1680,6 +1723,12 @@ export function useBookingFlow({
   const selectSlotAndHold = useCallback(
     async (slot: TimeSlot): Promise<boolean> => {
       if (!flowState.data.selectedDate) return false;
+      const held = claimedSlot(flowState.data);
+      if (held && !slot.experience && isSameInstant(slot.time, held.time)) {
+        dispatch({ type: "SELECT_SLOT", slot: held });
+        goToGuestDetails();
+        return true;
+      }
       const generation = ++tableChoiceGenerationRef.current;
       dispatch({ type: "HOLD_START", slot });
       if (slot.experience) return holdSlot(slot);
@@ -1692,7 +1741,7 @@ export function useBookingFlow({
       }
       return holdSlot(slot);
     },
-    [flowState.data.selectedDate, flowState.data.partySize, fetchTableChoices, holdSlot]
+    [flowState.data, goToGuestDetails, fetchTableChoices, holdSlot]
   );
 
   const chooseTable = useCallback(
@@ -1947,6 +1996,8 @@ export function useBookingFlow({
     dispatch({ type: "TIME_WAITLIST_JOINED", result });
   }, []);
 
+  /** The waitlist offer this page claimed: from its own link, or from the status step. */
+  const claimedWaitlistTokenRef = useRef<string | null>(null);
   const claimTimeWaitlist = useCallback(
     async (claimToken: string): Promise<void> => {
       if (!venueSlug) {
@@ -1957,6 +2008,10 @@ export function useBookingFlow({
       try {
         const { hold, sessionId } = await api.publicVenue.claimTimeWaitlist(venueSlug, claimToken);
         api.holds.setSessionId?.(sessionId);
+        // Saved here, not only for the page's own link: an offer claimed from the status step has a
+        // texted link too, and that link has to find the hold (#14290).
+        saveClaimedHold(claimToken, hold);
+        claimedWaitlistTokenRef.current = claimToken;
         dispatch({
           type: "TIME_WAITLIST_CLAIM_SUCCESS",
           hold,
@@ -1978,8 +2033,18 @@ export function useBookingFlow({
     if (!waitlistClaimToken || !venueSlug) return;
     if (claimedTokenRef.current === waitlistClaimToken) return;
     claimedTokenRef.current = waitlistClaimToken;
+    const held = loadClaimedHold(waitlistClaimToken);
+    if (held) {
+      api.holds.setSessionId?.(held.sessionId);
+      dispatch({
+        type: "TIME_WAITLIST_CLAIM_SUCCESS",
+        hold: held,
+        slot: { time: held.startTime, available: true },
+      });
+      return;
+    }
     void claimTimeWaitlist(waitlistClaimToken);
-  }, [waitlistClaimToken, venueSlug, claimTimeWaitlist]);
+  }, [waitlistClaimToken, venueSlug, claimTimeWaitlist, api]);
 
   const goToSlotAlertJoin = useCallback(() => {
     dispatch({ type: "GO_TO_SLOT_ALERT_JOIN" });
@@ -2011,6 +2076,17 @@ export function useBookingFlow({
     if (claimedSlotAlert || !slotAlertClaimToken || !venueSlug) return;
     if (hydratedClaimTokenRef.current === slotAlertClaimToken) return;
     hydratedClaimTokenRef.current = slotAlertClaimToken;
+    const held = loadClaimedHold(slotAlertClaimToken);
+    if (held) {
+      api.holds.setSessionId?.(held.sessionId);
+      dispatch({
+        type: "SLOT_ALERT_CLAIM_SUCCESS",
+        hold: held,
+        slot: { time: held.startTime, available: true },
+        expiresAt: held.expiresAt,
+      });
+      return;
+    }
     void api.publicVenue
       .claimSlotAlert(venueSlug, slotAlertClaimToken)
       .then((claim) => {
@@ -2034,6 +2110,23 @@ export function useBookingFlow({
         });
       });
   }, [claimedSlotAlert, slotAlertClaimToken, venueSlug, api, i18n]);
+
+  // Keep the claimed hold for a refresh of the link. Stepping back keeps it too: the server still
+  // holds the table. It goes once booked, refused or swapped for another time; one past its expiry
+  // is never read back.
+  const pageLinkToken = slotAlertClaimToken ?? waitlistClaimToken;
+  const claimedHold = flowState.data.isClaimedBackfillHold ? flowState.data.hold : null;
+  const claimEnded = Boolean(
+    flowState.data.reservation ??
+    flowState.data.closedMidBooking ??
+    (flowState.data.isClaimedBackfillHold ? null : flowState.data.hold)
+  );
+  useEffect(() => {
+    const claimLinkToken = claimedWaitlistTokenRef.current ?? pageLinkToken;
+    if (!claimLinkToken) return;
+    if (claimedHold) saveClaimedHold(claimLinkToken, claimedHold);
+    else if (claimEnded) clearClaimedHold(claimLinkToken);
+  }, [pageLinkToken, claimedHold, claimEnded]);
 
   const setGuestDetails = useCallback((details: GuestDetails) => {
     dispatch({ type: "SET_GUEST_DETAILS", details });

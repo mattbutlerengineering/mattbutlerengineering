@@ -22,7 +22,7 @@ import { availabilityService } from "./availability.js";
 import { prisma } from "./database.js";
 import type { PrismaClient } from "../generated/prisma/index.js";
 import { DEMO_VENUE_ID, ensureDemoVenue } from "./demo-venue.js";
-import { eventWindow } from "./eventAccept.js";
+import { eventWindow } from "./event-window.js";
 
 const EVENT_DATE = "2026-05-05";
 

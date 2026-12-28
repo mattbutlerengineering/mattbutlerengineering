@@ -7,6 +7,9 @@ export interface LapseResult {
   isLapsing: boolean;
 }
 
+/** A guest is lapsing once this many of their usual gaps have passed without a visit. */
+export const LAPSE_GAPS = 2;
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -43,7 +46,7 @@ export function detectLapse(visitDates: string[]): LapseResult {
   }
   const daysSinceLastVisit = Math.max(0, (Date.now() - lastVisit) / DAY_MS);
 
-  const isLapsing = avgFrequencyDays > 0 && daysSinceLastVisit > avgFrequencyDays * 2;
+  const isLapsing = avgFrequencyDays > 0 && daysSinceLastVisit > avgFrequencyDays * LAPSE_GAPS;
 
   return { avgFrequencyDays, daysSinceLastVisit, isLapsing };
 }

@@ -88,7 +88,8 @@ export interface DateRangePart {
 
 /**
  * Moves the outcomes of `from` onto the part that covers each booking's service date. Returns what
- * moved (for Undo to return), or `null` when nothing did.
+ * moved (for Undo to return), or `null` when nothing did. `staying` outcomes keep their closure: a
+ * reopen notice about to go out reads them there.
  */
 export async function carryByDate(
   tx: Db,
@@ -96,7 +97,8 @@ export async function carryByDate(
   from: string,
   parts: readonly DateRangePart[],
   deciding: readonly string[] = [],
-  kinds: { fromKind: ClosureOwnerKind; toKind?: ClosureOwnerKind }
+  kinds: { fromKind: ClosureOwnerKind; toKind?: ClosureOwnerKind },
+  staying: readonly string[] = []
 ): Promise<CarriedOutcomes | null> {
   const fromKind = kinds.fromKind;
   const toKind = kinds.toKind ?? fromKind;
@@ -115,7 +117,7 @@ export async function carryByDate(
       },
       select: { id: true },
     });
-    const ids = rows.map((r) => r.id);
+    const ids = rows.map((r) => r.id).filter((id) => !staying.includes(id));
     if (ids.length > 0) await rekey(tx, ids, part.id, toKind);
     moved.push(...ids);
   }

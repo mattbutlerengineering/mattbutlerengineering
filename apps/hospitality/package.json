@@ -32,9 +32,9 @@
       "limit": "500 kB"
     },
     {
-      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB; raised to 54 kB with deposit policy copy, #12877 slot-alert notify & claim i18n keys, and #12879 NightSummary attribution and LapsingGuests auto win-back i18n keys; raised to 54.5 kB with #12870 SetupIntent card-on-file & PaymentElement i18n keys; raised to 55.5 kB after merging Big Table v2 event/proposal lifecycle copy at #12878; raised to 56 kB with #10483 floorPlan.combinations.* i18n keys; raised to 56.5 kB after #12940 and #12946 i18n keys pushed CI to 56.02 kB, +21 B over 56 kB, #12960; raised to 57.2 kB for #12944 page-specific chat suggestions, ContextChip labels, and PreServiceNudges actions/indicator i18n keys, 56.77 kB brotlied measured locally; raised to 57.7 kB after merging #12944 and #12949 guest concierge i18n keys; raised to 58.2 kB after merging #12840 ADR-041 availabilityV2.* and preFoldReadOnly i18n keys, 57.74 kB measured; raised to 67 kB after merging #13686, #13767, and #13694 i18n keys; raised to 67.3 kB for the #14092 post-visit email switch and delay copy, 67.06 kB brotlied measured locally)",
+      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB; raised to 54 kB with deposit policy copy, #12877 slot-alert notify & claim i18n keys, and #12879 NightSummary attribution and LapsingGuests auto win-back i18n keys; raised to 54.5 kB with #12870 SetupIntent card-on-file & PaymentElement i18n keys; raised to 55.5 kB after merging Big Table v2 event/proposal lifecycle copy at #12878; raised to 56 kB with #10483 floorPlan.combinations.* i18n keys; raised to 56.5 kB after #12940 and #12946 i18n keys pushed CI to 56.02 kB, +21 B over 56 kB, #12960; raised to 57.2 kB for #12944 page-specific chat suggestions, ContextChip labels, and PreServiceNudges actions/indicator i18n keys, 56.77 kB brotlied measured locally; raised to 57.7 kB after merging #12944 and #12949 guest concierge i18n keys; raised to 58.2 kB after merging #12840 ADR-041 availabilityV2.* and preFoldReadOnly i18n keys, 57.74 kB measured; raised to 67 kB after merging #13686, #13767, and #13694 i18n keys; raised to 67.3 kB for the #14092 post-visit email switch and delay copy, 67.06 kB brotlied measured locally; raised to 67.6 kB for the #14195 and #14197 Regulars Club booking window copy, 67.36 kB brotlied measured locally; raised to 67.8 kB for #14332 floorPlan.combinations.otherPlanTable, 67.61 kB measured in CI, over 67.6 by 8 B)",
       "path": "dist/assets/runtime-*.js",
-      "limit": "67.3 kB"
+      "limit": "67.8 kB"
     },
     {
       "name": "Hospitality App (CSS)",
@@ -77,9 +77,14 @@
       "limit": "13.5 kB"
     },
     {
-      "name": "Dress Rehearsal (shared by the timeline and floor plan pages; rollup names it for utils/seated, which the floor plan's On My Way badges now share with the timeline, instead of use-rehearsal-playback)",
-      "path": "dist/assets/seated-*.js",
+      "name": "Dress Rehearsal (shared by the timeline and floor plan pages; rollup names it for useGuestSignalBadges since #14287 moved utils/seated to a chunk of its own)",
+      "path": "dist/assets/useGuestSignalBadges-*.js",
       "limit": "5 kB"
+    },
+    {
+      "name": "Seated check (utils/seated, shared by the timeline, floor plan and host stand)",
+      "path": "dist/assets/seated-*.js",
+      "limit": "1 kB"
     },
     {
       "name": "Quick Setup Form (shared by the availability page and onboarding; limit 8.5 kB at #9620 for the per-service pacing field, 8.17 kB measured)",
@@ -90,11 +95,6 @@
       "name": "Weekday summary + schedule changes (one hoisted chunk, shared by the schedule editor, Change regular week, the Schedules tab, History and quick setup; rollup names it for change-summary-text since #8528)",
       "path": "dist/assets/change-summary-text-*.js",
       "limit": "3.5 kB"
-    },
-    {
-      "name": "Availability saver + closures hook (one hoisted chunk, rollup names it for useClosures once useScheduleSave runs on the saver and every schedule surface shares it, #10402; 2.02 kB (2,021 B) measured)",
-      "path": "dist/assets/useClosures-*.js",
-      "limit": "3 kB"
     },
     {
       "name": "Form chat (shared by the new-reservation, walk-in, edit-reservation and guest forms; rollup names the chunk for useFormChat once more than one form imports it; 2.17 kB brotlied measured at chat-fills-forms M2, when the walk-in, edit and guest forms joined)",
@@ -272,7 +272,12 @@
       "limit": "28.5 kB"
     },
     {
-      "name": "Availability refresh + problem parser (shared by the availability page and its closure dialogs, hoisted since #8508)",
+      "name": "Service time fields row (shared by the Exceptions and Schedules pages, #14262)",
+      "path": "dist/assets/EditedTimesRow-*.js",
+      "limit": "3 kB"
+    },
+    {
+      "name": "Availability refresh + problem parser (shared by the availability page and its closure dialogs, hoisted since #8508); since #14259 also holds the closures hook, 2.25 kB brotlied measured",
       "path": "dist/assets/useRefreshAvailability-*.js",
       "limit": "4 kB"
     },
@@ -307,18 +312,18 @@
       "limit": "4.2 kB"
     },
     {
-      "name": "Date exceptions page (ADR-041 Concept 2, #12840; 7.06 kB brotlied measured)",
+      "name": "Date exceptions page (ADR-041 Concept 2, #12840; 7.06 kB brotlied measured; 7.69 kB at #14262 with hours shown and edited per service)",
       "path": "dist/assets/AvailabilityExceptionsPage-*.js",
-      "limit": "7.5 kB"
+      "limit": "8 kB"
     },
     {
-      "name": "Blocks page (ADR-041 Concept 3, #12840; 4.10 kB brotlied measured)",
+      "name": "Blocks page (ADR-041 Concept 3, #12840; 4.10 kB brotlied measured; 4.86 kB at #14259 and #14260 for edits that replace their row, the given-back question and the Reopen dialog)",
       "path": "dist/assets/AvailabilityBlocksPage-*.js",
-      "limit": "4.8 kB"
+      "limit": "5 kB"
     },
     {
-      "name": "CloseStepTwo shared closure outcomes chunk (#12840; 1.88 kB brotlied measured)",
-      "path": "dist/assets/CloseStepTwo-*.js",
+      "name": "Shared closure outcomes chunk (CloseStepTwo and the given-back choice; rollup names it for GivenBackChoice since the Blocks page imports that too, #14259)",
+      "path": "dist/assets/GivenBackChoice-*.js",
       "limit": "2.4 kB"
     },
     {

@@ -5,6 +5,9 @@ const mockVenueMembershipFindMany = vi.hoisted(() => vi.fn());
 const mockVenueFindUnique = vi.hoisted(() => vi.fn());
 const mockReservationGroupBy = vi.hoisted(() => vi.fn());
 const mockReservationAggregate = vi.hoisted(() => vi.fn());
+const mockReservationFindMany = vi.hoisted(() => vi.fn());
+const mockTableFindMany = vi.hoisted(() => vi.fn());
+const mockTableEventFindMany = vi.hoisted(() => vi.fn());
 const mockWaitlistAggregate = vi.hoisted(() => vi.fn());
 const mockDepositAggregate = vi.hoisted(() => vi.fn());
 const mockNoSlotSearchAggregate = vi.hoisted(() => vi.fn());
@@ -20,7 +23,10 @@ vi.mock("./database.js", () => ({
     reservation: {
       groupBy: mockReservationGroupBy,
       aggregate: mockReservationAggregate,
+      findMany: mockReservationFindMany,
     },
+    table: { findMany: mockTableFindMany },
+    tableEvent: { findMany: mockTableEventFindMany },
     waitlistEntry: {
       aggregate: mockWaitlistAggregate,
     },
@@ -33,6 +39,14 @@ vi.mock("./database.js", () => ({
   },
 }));
 
+const mockCurrentServiceDay = vi.hoisted(() => vi.fn());
+const LIST_BEGAN = new Date("2026-06-01T04:00:00Z");
+vi.mock("./current-service-day.js", () => ({
+  currentServiceDay: mockCurrentServiceDay,
+  serviceDayStart: vi.fn(async () => LIST_BEGAN),
+}));
+
+import { venueLocalDateString } from "./slot-rules.js";
 import { venueGroupTonightService } from "./venue-group-tonight.js";
 
 interface MockVenueRow {
@@ -100,6 +114,7 @@ const PII_KEYS = [
 function zeroAggregates() {
   mockReservationGroupBy.mockResolvedValue([]);
   mockReservationAggregate.mockResolvedValue({ _sum: { partySize: null } });
+  mockReservationFindMany.mockResolvedValue([]);
   mockWaitlistAggregate.mockResolvedValue({
     _count: 0,
     _max: { estimatedWaitMinutes: null },
@@ -122,6 +137,72 @@ describe("venueGroupTonightService", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     zeroAggregates();
+    const zones = new Map(
+      [VENUE_ALPHA, VENUE_BETA, VENUE_OTHER_GROUP, VENUE_UNAUTHORIZED].map((v) => [
+        v.id,
+        v.ianaTimezone,
+      ])
+    );
+    mockCurrentServiceDay.mockImplementation(async (venueId: string, now: Date) =>
+      venueLocalDateString(now, zones.get(venueId)!)
+    );
+  });
+
+  it("keeps counting the service still open after midnight", async () => {
+    mockVenueMembershipFindMany.mockResolvedValueOnce([{ venueId: VENUE_ALPHA.id }]);
+    setupVenueLookup([VENUE_ALPHA]);
+    let contextVenueId: string | undefined;
+    mockCurrentServiceDay.mockImplementationOnce(async () => {
+      contextVenueId = getCurrentVenueId() ?? undefined;
+      return "2026-07-10";
+    });
+
+    const result = await venueGroupTonightService.getGroupTonight({
+      groupId: "group-1",
+      userSub: "auth0|owner",
+      now: new Date("2026-07-11T04:30:00.000Z"), // 12:30 AM EDT on the 11th
+    });
+
+    expect(result.kind === "ok" && result.data.venues[0]?.serviceDate).toBe("2026-07-10");
+    expect(contextVenueId).toBe(VENUE_ALPHA.id);
+    expect(mockReservationGroupBy.mock.calls[0]![0].where.date).toEqual(
+      new Date("2026-07-10T00:00:00.000Z")
+    );
+  });
+
+  it("counts a party seated well before its time, not one whose table others have (#14427)", async () => {
+    const now = new Date("2026-06-15T22:20:00.000Z");
+    const inMinutes = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
+    mockVenueMembershipFindMany.mockResolvedValueOnce([{ venueId: VENUE_ALPHA.id }]);
+    setupVenueLookup([VENUE_ALPHA]);
+    mockReservationAggregate.mockResolvedValue({ _sum: { partySize: 2 } });
+    const early = { startTime: inMinutes(40), endTime: inMinutes(130), combination: null };
+    mockReservationFindMany.mockResolvedValue([
+      { ...early, id: "sat", tableId: "t1", partySize: 6 },
+      { ...early, id: "due", tableId: "t2", partySize: 3 },
+    ]);
+    mockTableFindMany.mockResolvedValue([
+      { id: "t1", status: "OCCUPIED" },
+      { id: "t2", status: "OCCUPIED" },
+    ]);
+    mockTableEventFindMany.mockResolvedValue([
+      { tableId: "t1", reservationId: "sat", toStatus: "OCCUPIED", createdAt: inMinutes(-1) },
+      { tableId: "t2", reservationId: null, toStatus: "OCCUPIED", createdAt: inMinutes(-5) },
+    ]);
+
+    const result = await venueGroupTonightService.getGroupTonight({
+      groupId: "group-1",
+      userSub: "auth0|owner",
+      now,
+    });
+
+    expect(result.kind === "ok" && result.data.venues[0]?.seatedCovers).toBe(8);
+    expect(mockReservationFindMany.mock.calls[0]![0].where).toMatchObject({
+      venueId: VENUE_ALPHA.id,
+      status: "CONFIRMED",
+      table: { status: "OCCUPIED" },
+      startTime: { gt: inMinutes(15) },
+    });
   });
 
   it("returns forbidden without touching RLS tables when caller has zero venue memberships", async () => {
@@ -208,11 +289,21 @@ describe("venueGroupTonightService", () => {
           venueId: getCurrentVenueId(),
           queryVenueId: where.venueId,
         });
+        // Seated as the Timeline means it (#14345): at an occupied table, up to 15 minutes early.
+        expect(where).toMatchObject({
+          status: "CONFIRMED",
+          table: { status: "OCCUPIED" },
+          startTime: { lte: expect.any(Date) },
+          endTime: { gte: expect.any(Date) },
+        });
+        const { startTime, endTime } = where as never as Record<string, { lte: Date; gte: Date }>;
+        expect(startTime!.lte.getTime() - endTime!.gte.getTime()).toBe(15 * 60_000);
         return { _sum: { partySize: where.venueId === VENUE_ALPHA.id ? 8 : 4 } };
       }
     );
 
     mockWaitlistAggregate.mockImplementation(async ({ where }: { where: { venueId: string } }) => {
+      expect(where).toMatchObject({ createdAt: { gte: LIST_BEGAN } });
       observedContexts.push({
         op: "waitlistEntry.aggregate",
         venueId: getCurrentVenueId(),
@@ -229,6 +320,13 @@ describe("venueGroupTonightService", () => {
           op: "deposit.aggregate",
           venueId: getCurrentVenueId(),
           queryVenueId: where.reservation.venueId,
+        });
+        // An unpaid deposit is open only while its booking is on; held money is until settled (#14378).
+        expect(where).toMatchObject({
+          OR: [
+            { status: "held" },
+            { status: "pending", reservation: { status: { in: ["PENDING", "CONFIRMED"] } } },
+          ],
         });
         return where.reservation.venueId === VENUE_ALPHA.id
           ? { _count: 2, _sum: { amountCents: 10000 } }
@@ -378,12 +476,14 @@ describe("venueGroupTonightService", () => {
         venueId: string;
         date: Date;
         startTime?: { lte: Date };
-        endTime?: { gt: Date };
+        endTime?: { gte: Date };
       };
       const expected = where.venueId === VENUE_ALPHA.id ? "2026-06-14" : "2026-06-15";
       expect(where.date.toISOString().slice(0, 10)).toBe(expected);
-      expect(where.startTime).toEqual({ lte: nearMidnightUtc });
-      expect(where.endTime).toEqual({ gt: nearMidnightUtc });
+      expect(where.startTime).toEqual({
+        lte: new Date(nearMidnightUtc.getTime() + 15 * 60_000),
+      });
+      expect(where.endTime).toEqual({ gte: nearMidnightUtc });
     }
     for (const call of mockDepositAggregate.mock.calls) {
       const where = call[0].where as { reservation: { venueId: string; date: Date } };

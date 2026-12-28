@@ -5,6 +5,7 @@ import type {
   Reservation,
   ReservationSource,
 } from "@mbe/types";
+import { DEFAULT_MEMBER_WEEKLY_CAP } from "@mbe/types";
 import { isPrismaNotFound } from "@mbe/database";
 import type { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
@@ -86,7 +87,6 @@ function isMemberBooking(memberEmail?: string | null, guestEmail?: string | null
 }
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
-const DEFAULT_MEMBER_WEEKLY_CAP = 2;
 
 /**
  * Refuses a member-window booking past the venue's weekly cap, or from a member suspended by

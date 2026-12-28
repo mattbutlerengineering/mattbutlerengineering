@@ -173,7 +173,7 @@ afterAll(async () => {
   await app.close();
 });
 
-describe("the guest profile's saved customer is used only for its own email", () => {
+describe("a booking's deposit", () => {
   const profile = { id: "guest-1", venueId: "venue-1", email: "jane@example.com" };
   const linked = () => ({
     ...mockReservation,
@@ -207,28 +207,13 @@ describe("the guest profile's saved customer is used only for its own email", ()
   const setupCustomer = () =>
     (opCalls("createSetupIntent")[0]?.args[0] as { customerId?: string } | undefined)?.customerId;
 
-  it("reuses it when the booking email matches, whatever the case", async () => {
-    guestService.getById.mockResolvedValue({ ...profile, email: "Jane@Example.com" });
-
-    const response = await pay();
-
-    expect(response.statusCode).toBe(201);
-    expect(setupCustomer()).toBe("cus_saved");
-  });
-
-  it.each([
-    ["another email", { ...profile, email: "other@example.com" }],
-    ["no email", { ...profile, email: null }],
-    ["another venue", { ...profile, venueId: "venue-2" }],
-    ["no record", null],
-  ])("neither reuses nor links it when the profile has %s", async (_label, record) => {
-    guestService.getById.mockResolvedValue(record);
-
+  it("makes its own customer, never the guest profile's, even for the same email (#14318)", async () => {
     const response = await pay();
 
     expect(response.statusCode).toBe(201);
     expect(depositService.findGuestStripeCustomer).not.toHaveBeenCalled();
     expect(depositService.linkGuestStripeCustomer).not.toHaveBeenCalled();
+    expect(setupCustomer()).toBeDefined();
     expect(setupCustomer()).not.toBe("cus_saved");
   });
 });

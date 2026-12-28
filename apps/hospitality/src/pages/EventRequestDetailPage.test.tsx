@@ -29,7 +29,28 @@ vi.mock("../contexts/venue-context-object.js", () => ({
 }));
 
 vi.mock("../components/events/ProposalBuilder.js", () => ({
-  ProposalBuilder: () => <p>proposal-builder</p>,
+  ProposalBuilder: ({
+    onProposalSaved,
+    onProposalSent,
+  }: {
+    onProposalSaved?: (id: string) => void;
+    onProposalSent?: (sent: { proposal: { id: string }; link: string }) => void;
+  }) => (
+    <>
+      <p>proposal-builder</p>
+      <button type="button" onClick={() => onProposalSaved?.("evp-1")}>
+        stub-save
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          onProposalSent?.({ proposal: { id: "evp-1" }, link: "https://x.test/p/new" })
+        }
+      >
+        stub-send
+      </button>
+    </>
+  ),
 }));
 
 import { EventRequestDetailPage } from "./EventRequestDetailPage.js";
@@ -156,6 +177,26 @@ describe("EventRequestDetailPage", () => {
     expect(
       screen.queryByText("Generating a new link replaces the previous one.")
     ).not.toBeInTheDocument();
+  });
+
+  it("forgets a cached link once a revision has revoked it", async () => {
+    useEventRequest.mockReturnValue(loaded({ ...request, status: "PROPOSED" }));
+    useEventProposals.mockReturnValue({ data: [sentProposal], isLoading: false, error: null });
+    reissueLink.mockResolvedValueOnce({ proposal: sentProposal, link: "https://x.test/p/old" });
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "Generate new link" }));
+    await screen.findByRole("button", { name: "Copied" });
+
+    await userEvent.click(screen.getByRole("button", { name: /(build|revise|edit).*proposal/i }));
+    await userEvent.click(screen.getByRole("button", { name: "stub-save" }));
+
+    expect(
+      screen.getByText("Generating a new link replaces the previous one.")
+    ).toBeInTheDocument();
+
+    // The clipboard still holds the old link, so the new one must not read as copied.
+    await userEvent.click(screen.getByRole("button", { name: "stub-send" }));
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeInTheDocument();
   });
 
   it("lets staff decline an open request via confirmation dialog", async () => {

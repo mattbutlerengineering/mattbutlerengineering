@@ -505,7 +505,7 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
   // (refineSpecRef, captured at submit-time) is re-embedded so the retry
   // doesn't lose it. A transport failure (auth/network — see
   // isTransportError) isn't recoverable by feeding it back to the model, so
-  // that case is just a bare resubmit, same as having no error at all.
+  // that case resubmits without error context, same as having no error at all.
   const retry = useCallback(() => {
     // A failed node refine is retried as a node refine on the same spec; a
     // whole-spec resubmit would replace the user's UI with a subtree.
@@ -530,16 +530,19 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
     const recoverableError = validationError ?? (error && !isTransportError(error) ? error : null);
     setRawPrompt(retryPrompt);
     promptRef.current = retryPrompt;
-    kindRef.current = recoverableError ? "recover" : "generate";
+    // A history entry is not the last live submit, so that submit's spec is not its context.
+    if (activeEntry) refineSpecRef.current = null;
+    const refineSpec = refineSpecRef.current;
+    const promptWithContext = refineSpec
+      ? createRefinementPrompt(refineSpec, retryPrompt)
+      : retryPrompt;
+    kindRef.current = recoverableError ? "recover" : refineSpec ? "refine" : "generate";
     resetTo(null);
-    if (recoverableError) {
-      const promptWithContext = refineSpecRef.current
-        ? createRefinementPrompt(refineSpecRef.current, retryPrompt)
-        : retryPrompt;
-      void send(createErrorRecoveryPrompt(promptWithContext, recoverableError.message));
-    } else {
-      void send(retryPrompt);
-    }
+    void send(
+      recoverableError
+        ? createErrorRecoveryPrompt(promptWithContext, recoverableError.message)
+        : promptWithContext
+    );
   }, [
     activeEntry,
     error,

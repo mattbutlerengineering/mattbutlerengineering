@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 import type { DomainServices } from "../services/domain-services.js";
 import { buildApp } from "../app.js";
 import { DuplicateGuestFeedbackError, generateFeedbackToken } from "../services/guest-feedback.js";
-import { generateManageToken } from "./public-reservations.js";
+import { generateManageToken } from "../services/manage-token.js";
 import { generateUnsubscribeToken } from "../services/post-visit-notifier.js";
 
 const guestFeedbackService = {

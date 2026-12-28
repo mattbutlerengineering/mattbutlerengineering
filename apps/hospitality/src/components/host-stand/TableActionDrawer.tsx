@@ -13,6 +13,8 @@ export interface TableActionDrawerProps {
   readonly error?: string | null;
   readonly formatTime: (iso: string) => string;
   readonly onStatusChange: (table: Table, targetStatus: TableStatus) => Promise<void>;
+  /** Seats the guest shown; absent when they are not due, or cannot be seated here. */
+  readonly onSeatGuest?: () => void;
   readonly onClose: () => void;
 }
 
@@ -33,6 +35,7 @@ export function TableActionDrawer({
   error,
   formatTime,
   onStatusChange,
+  onSeatGuest,
   onClose,
 }: TableActionDrawerProps) {
   const { t } = useTranslation();
@@ -131,9 +134,18 @@ export function TableActionDrawer({
             {t("hostStand.tableDrawer.actionsHeading")}
           </Text>
           <div className={styles.actions}>
+            {reservation && onSeatGuest ? (
+              <Button variant="primary" disabled={isUpdating} onClick={onSeatGuest}>
+                {t("hostStand.arrival.seatLabel", {
+                  name: reservation.guestName ?? t("hostStand.panel.unnamed"),
+                  size: reservation.partySize,
+                })}
+              </Button>
+            ) : null}
+
             {table.status === "AVAILABLE" ? (
               <Button
-                variant="primary"
+                variant={onSeatGuest ? "secondary" : "primary"}
                 disabled={isUpdating}
                 isLoading={isUpdating}
                 onClick={() => void onStatusChange(table, "OCCUPIED")}

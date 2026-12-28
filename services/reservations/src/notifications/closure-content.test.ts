@@ -152,6 +152,12 @@ describe("buildClosureEmail", () => {
     expect(html).toContain("Other dates and times");
   });
 
+  it("reads a currency with no minor unit as whole units in the email and the text", () => {
+    const content = { ...base, refund: { amountCents: 5000, currency: "jpy" } };
+    expect(buildClosureEmail(content).html).toContain("¥5,000");
+    expect(buildClosureSms(content)).toContain("¥5,000");
+  });
+
   it("escapes guest-controlled and venue-controlled text", () => {
     const { html } = buildClosureEmail({
       ...base,

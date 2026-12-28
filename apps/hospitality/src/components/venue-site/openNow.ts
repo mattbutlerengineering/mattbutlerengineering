@@ -85,8 +85,13 @@ export function getLocalWeekday(now: Date, timeZone: string): DayName | null {
   return clock ? (DAYS[clock.dayIndex] ?? null) : null;
 }
 
+/** Venue-local YYYY-MM-DD for `now`, or null if `timeZone` is unreadable. */
+export function getLocalDate(now: Date, timeZone: string): string | null {
+  return localClock(now, timeZone)?.date ?? null;
+}
+
 /** `date` (YYYY-MM-DD) moved by `days`; calendar arithmetic only, so no zone is involved. */
-function addDays(date: string, days: number): string {
+export function addDays(date: string, days: number): string {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);

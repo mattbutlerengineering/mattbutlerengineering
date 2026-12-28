@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { canSignal, MAX_ARRIVED_SIGNALS, MAX_LATE_SIGNALS } from "./can-signal.js";
 
-const TZ = "America/New_York";
 // 2026-07-10 18:00 EDT == 22:00Z
 const START = "2026-07-10T22:00:00.000Z";
 const base = {
   status: "CONFIRMED",
   startTime: START,
-  timezone: TZ,
   priorSignals: { late: 0, arrived: 0 },
 } as const;
 
@@ -35,16 +33,24 @@ describe("canSignal", () => {
     }
   });
 
-  it("requires the venue-local date to match the reservation date", () => {
-    // 00:30 local on the 11th is within T+45m of a 23:50-local booking on the 10th
-    // but is a different venue-local day, so the signal is refused.
-    const lateNight = canSignal({
+  it("stays open past midnight for a late booking (#14410)", () => {
+    const lateNight = {
       ...base,
       startTime: "2026-07-11T03:50:00.000Z", // 23:50 EDT on the 10th
       kind: "running-late",
-      now: at("2026-07-11T04:30:00Z"), // 00:30 EDT on the 11th
-    });
-    expect(lateNight).toEqual({ ok: false, reason: "outside-window" });
+    } as const;
+    expect(canSignal({ ...lateNight, now: at("2026-07-11T04:30:00Z") })).toEqual({ ok: true }); // 00:30 on the 11th
+    expect(canSignal({ ...lateNight, now: at("2026-07-11T04:35:01Z") }).ok).toBe(false); // past T+45m
+  });
+
+  it("opens 3 hours before a booking that starts after midnight (#14410)", () => {
+    const afterMidnight = {
+      ...base,
+      startTime: "2026-07-11T04:30:00.000Z", // 00:30 EDT on the 11th
+      kind: "running-late",
+    } as const;
+    expect(canSignal({ ...afterMidnight, now: at("2026-07-11T01:30:00Z") })).toEqual({ ok: true }); // 21:30 on the 10th
+    expect(canSignal({ ...afterMidnight, now: at("2026-07-11T01:29:59Z") }).ok).toBe(false);
   });
 
   it("caps late signals and arrived signals", () => {

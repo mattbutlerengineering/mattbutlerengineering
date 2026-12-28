@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import type { FloorPlan, FloorPlanSection, Table } from "@mbe/types";
 import { localeRuntime } from "./runtime.js";
@@ -165,9 +166,11 @@ describe("floor plans in es-MX", () => {
 
   it("translates the floor plans list page", () => {
     render(
-      <MemoryRouter>
-        <FloorPlansPage />
-      </MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <FloorPlansPage />
+        </MemoryRouter>
+      </QueryClientProvider>
     );
     expect(screen.getByRole("button", { name: "Nuevo plano" })).toBeInTheDocument();
     expect(screen.getByText("0 mesas")).toBeInTheDocument();

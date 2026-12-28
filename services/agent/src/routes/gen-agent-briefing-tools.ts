@@ -3,23 +3,16 @@ import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
 import {
-  addDays,
-  currentServiceDateV2,
-  expandSectionBlocks,
-  localDateTimeOf,
-  resolveDaySummaryV2,
-} from "@mbe/availability";
-import {
   NO_VENUE,
   failureLog,
   localTimeIn,
   readFailure,
-  todayIn,
   type ApiClient,
 } from "./gen-tool-support.js";
 import { activeTonightRules, describeTonightRule } from "./gen-agent-availability-tools.js";
 import { runWrite } from "./gen-write-outcome.js";
 import { mcpResult } from "../lib/mcp-result.js";
+import { currentServiceDayOf, lastNightOf, listDayReservations } from "../lib/tonight.js";
 
 /**
  * Chat tool for the Briefing page (#7973): the day's pending and confirmed
@@ -169,41 +162,6 @@ function seatingOf(entry: BriefingEntry, timeZone: string | undefined) {
         }
       : {}),
   };
-}
-
-const LAST_SERVICE_LOOKBACK_DAYS = 7;
-
-/**
- * The service day "tonight" or "last night" means: the one that last opened, from the venue's own
- * ADR-041 V2 hours. After midnight that is still yesterday's. Throws when the hours or the time zone
- * are unavailable: the caller must report that, never fall back to the calendar day.
- */
-async function lastNightOf(
-  api: ApiClient,
-  venueId: string,
-  timeZone: string | undefined
-): Promise<string> {
-  if (!timeZone) throw new Error("The venue's time zone is unknown");
-  const { config } = await api.availability.getConfigV2(venueId);
-  const snapshot = {
-    timezone: timeZone,
-    config: {
-      ...config,
-      availabilityBlocks: expandSectionBlocks(config.availabilityBlocks, new Map()),
-    },
-    sectionMembership: new Map(),
-  };
-  const now = new Date();
-  const local = localDateTimeOf(now, timeZone);
-  const opensAts = resolveDaySummaryV2(snapshot, local.date).services.map((s) => s.opensAt);
-  if (opensAts.length > 0 && local.minute >= Math.min(...opensAts)) {
-    return currentServiceDateV2(snapshot, now);
-  }
-  for (let back = 1; back <= LAST_SERVICE_LOOKBACK_DAYS; back += 1) {
-    const date = addDays(local.date, -back);
-    if (resolveDaySummaryV2(snapshot, date).services.length > 0) return date;
-  }
-  return addDays(local.date, -1);
 }
 
 export function createBriefingTools(
@@ -448,13 +406,13 @@ export function createBriefingTools(
       }),
       execute: async ({ date }) => {
         if (!venueId) return NO_VENUE;
-        const day = date ?? todayIn(timeZone);
+        const day = date ?? (await currentServiceDayOf(api, venueId, timeZone));
         if (!isRealDate(day)) return { rejected: true, error: UNREADABLE_DATE };
         log.info({ venueId, date: day }, "get_tonight_overview tool called");
         const [briefingRes, bookingsRes, tablesRes, waitlistRes, configRes] =
           await Promise.allSettled([
             api.briefing.list({ venueId, date: day }),
-            api.reservations.list({ venueId, date: day, limit: OVERVIEW_LIST_LIMIT }),
+            listDayReservations(api, { venueId, date: day }),
             api.tables.list({ venueId, limit: OVERVIEW_LIST_LIMIT, activeOnly: true }),
             api.waitlist.list(venueId),
             api.availability.getConfigV2(venueId),
@@ -488,7 +446,7 @@ export function createBriefingTools(
             ? { briefing: summarizeBriefing(briefingRes.value, timeZone) }
             : {}),
           ...(bookingsRes.status === "fulfilled"
-            ? { bookings: summarizeBookings(bookingsRes.value.data) }
+            ? { bookings: summarizeBookings(bookingsRes.value) }
             : {}),
           ...(tablesRes.status === "fulfilled" ? { tables: summarizeTables(tablesData) } : {}),
           ...(waitlistRes.status === "fulfilled"
@@ -532,7 +490,7 @@ export function createBriefingTools(
       }),
       execute: async ({ date }) => {
         if (!venueId) return NO_VENUE;
-        const day = date ?? todayIn(timeZone);
+        const day = date ?? (await currentServiceDayOf(api, venueId, timeZone));
         if (!isRealDate(day)) return { rejected: true, error: UNREADABLE_DATE };
         log.info({ venueId, date: day }, "get_briefing tool called");
         try {

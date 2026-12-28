@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- loose in-memory fake rows
 
@@ -49,6 +49,7 @@ const tx = vi.hoisted(() => ({
   reservation: {} as Row,
   reservationHold: { findFirst: vi.fn().mockResolvedValue(null) },
   reservationEvent: { create: vi.fn() },
+  scheduledJob: { createMany: vi.fn() },
   table: {} as Row,
 }));
 
@@ -83,6 +84,7 @@ Object.assign(tx.eventRequest, {
 Object.assign(tx.reservation, {
   findMany: async ({ where }: Row) => state.reservations.filter((r) => matches(r, where)),
   findFirst: async ({ where }: Row) => state.reservations.find((r) => matches(r, where)) ?? null,
+  findUnique: async ({ where }: Row) => state.reservations.find((r) => matches(r, where)) ?? null,
   create: async ({ data }: Row) => {
     const row = { id: `r${++state.seq}`, createdAt: new Date("2027-01-01T12:00:00Z"), ...data };
     state.reservations.push(row);
@@ -93,12 +95,17 @@ Object.assign(tx.reservation, {
       state.reservations.find((r) => r.id === where.id)!,
       data
     ),
+  updateMany: vi.fn(async ({ where, data }: Row) => {
+    const rows = state.reservations.filter((r) => matches(r, where));
+    rows.forEach((r) => Object.assign(r, data));
+    return { count: rows.length };
+  }),
 });
 Object.assign(tx.table, {
   findMany: async ({ where }: Row) => state.tables.filter((t) => matches(t, where)),
 });
 
-vi.mock("./database.js", () => ({ prisma: {} }));
+vi.mock("./database.js", () => ({ prisma: { reservation: tx.reservation } }));
 vi.mock("./in-venue-transaction.js", () => ({
   inVenueTransaction: (_c: unknown, _v: unknown, work: (t: unknown) => unknown) => work(tx),
 }));
@@ -110,17 +117,18 @@ vi.mock("./public-proposal.js", () => ({
 }));
 
 import {
-  EVENT_HOLD_MINUTES,
   acceptProposal,
   declineProposal,
-  eventWindow,
   finalizeEventAccept,
   onEventDepositHeld,
   releaseEventHold,
   setEventAcceptLogger,
   type AcceptDeps,
 } from "./eventAccept.js";
+import { EVENT_HOLD_MINUTES, eventWindow } from "./event-window.js";
 import { StripeOperationError } from "./stripe.js";
+import { setBigTableJobs } from "./big-table-jobs.js";
+import { expireEventHold, type EventHoldExpiryDeps } from "./event-hold-expiry.js";
 
 const TOKEN_A = "A".repeat(43);
 const TOKEN_B = "B".repeat(43);
@@ -187,6 +195,21 @@ function makeDeps(): AcceptDeps & {
     retryDelayMs: 0,
   } as unknown as AcceptDeps;
   return { ...deps, createPaymentIntent, deps, depositRows };
+}
+
+function expiryDeps(m: { deps: AcceptDeps; depositRows: Row[] }, ...statuses: string[]) {
+  m.depositRows.forEach((d) => (d.stripePaymentIntentId ??= "pi_1"));
+  const cancelPaymentIntent = vi.fn().mockResolvedValue({ id: "pi_1", status: "canceled" });
+  const markCaptured = vi.fn().mockResolvedValue(true);
+  const retrievePaymentIntent = vi.fn(async () => ({
+    id: "pi_1",
+    status: statuses.length > 1 ? statuses.shift()! : statuses[0]!,
+  }));
+  const deps = {
+    payments: { cancelPaymentIntent, retrievePaymentIntent },
+    deposits: { ...m.deps.deposits, markCaptured },
+  } as unknown as EventHoldExpiryDeps;
+  return { deps, cancelPaymentIntent, markCaptured };
 }
 
 beforeEach(() => {
@@ -272,11 +295,159 @@ describe("acceptProposal", () => {
     expect(state.proposals[0]!.eventId).toBeNull();
   });
 
+  it("frees an abandoned hold's tables once the time to pay is over, unasked (#14341)", async () => {
+    const schedule = vi.fn(async () => undefined);
+    setBigTableJobs({ schedule } as never, { error: vi.fn() });
+    try {
+      const m = makeDeps();
+      await acceptProposal(TOKEN_A, m.deps, NOW);
+      await acceptProposal(TOKEN_A, m.deps, NOW);
+      const eventId = state.proposals[0]!.eventId as string;
+      expect(schedule.mock.calls).toEqual([
+        [
+          "event-hold-expiry",
+          { eventId, venueId: "venue-1" },
+          EVENT_HOLD_MINUTES * 60_000,
+          `event-hold-expiry_${eventId}`,
+        ],
+      ]);
+
+      const stripe = expiryDeps(m, "requires_payment_method");
+      await expireEventHold({ venueId: "venue-1", eventId }, stripe.deps);
+      // The card form the guest may still have open can no longer charge them.
+      expect(stripe.cancelPaymentIntent).toHaveBeenCalledOnce();
+      expect(state.reservations.every((r) => r.status === "CANCELLED")).toBe(true);
+      expect(state.proposals[0]).toMatchObject({ status: "SENT", eventId: null });
+      // Money that arrives after that is given back.
+      expect(await finalizeEventAccept("venue-1", eventId)).toBe("lost");
+    } finally {
+      setBigTableJobs(null, { error: vi.fn() });
+    }
+  });
+
+  it("does not touch an event whose deposit was paid in time", async () => {
+    const m = makeDeps();
+    await acceptProposal(TOKEN_A, m.deps, NOW);
+    const eventId = state.proposals[0]!.eventId as string;
+    await finalizeEventAccept("venue-1", eventId);
+    m.depositRows[0]!.status = "applied";
+    const stripe = expiryDeps(m, "succeeded");
+    await expireEventHold({ venueId: "venue-1", eventId }, stripe.deps);
+    expect(state.reservations.every((r) => r.status === "CONFIRMED")).toBe(true);
+    expect(stripe.cancelPaymentIntent).not.toHaveBeenCalled();
+  });
+
+  it("keeps an event paid in time whose payment notice is late", async () => {
+    const m = makeDeps();
+    await acceptProposal(TOKEN_A, m.deps, NOW);
+    const eventId = state.proposals[0]!.eventId as string;
+    const stripe = expiryDeps(m, "succeeded");
+    await expireEventHold({ venueId: "venue-1", eventId }, stripe.deps);
+    expect(stripe.markCaptured).toHaveBeenCalledOnce();
+    expect(state.reservations.every((r) => r.status === "CONFIRMED")).toBe(true);
+    expect(state.proposals[0]!.status).toBe("ACCEPTED");
+  });
+
+  it.each(["held", "applied"])(
+    "finishes accepting a paid event when an earlier run stopped at a %s deposit",
+    async (status) => {
+      const m = makeDeps();
+      await acceptProposal(TOKEN_A, m.deps, NOW);
+      const eventId = state.proposals[0]!.eventId as string;
+      const stripe = expiryDeps(m, "succeeded");
+      // The first run records the payment, then dies before the event is accepted.
+      stripe.markCaptured.mockImplementationOnce(async () => {
+        m.depositRows[0]!.status = status;
+        throw new Error("connection lost");
+      });
+      const run = () => expireEventHold({ venueId: "venue-1", eventId }, stripe.deps);
+      await expect(run()).rejects.toThrow("connection lost");
+      await run();
+      expect(state.reservations.every((r) => r.status === "CONFIRMED")).toBe(true);
+      expect(state.proposals[0]!.status).toBe("ACCEPTED");
+    }
+  );
+
+  it("keeps an event paid in the moment before its payment is stopped", async () => {
+    const m = makeDeps();
+    await acceptProposal(TOKEN_A, m.deps, NOW);
+    const eventId = state.proposals[0]!.eventId as string;
+    const stripe = expiryDeps(m, "requires_payment_method", "succeeded");
+    stripe.cancelPaymentIntent.mockRejectedValueOnce(
+      new StripeOperationError(
+        { code: "payment_intent_unexpected_state" },
+        "StripeInvalidRequestError",
+        false
+      )
+    );
+    await expireEventHold({ venueId: "venue-1", eventId }, stripe.deps);
+    expect(state.proposals[0]!.status).toBe("ACCEPTED");
+  });
+
+  it("leaves the tables held, to be looked at again, while a payment is going through", async () => {
+    const m = makeDeps();
+    await acceptProposal(TOKEN_A, m.deps, NOW);
+    const eventId = state.proposals[0]!.eventId as string;
+    const stripe = expiryDeps(m, "processing");
+    await expect(expireEventHold({ venueId: "venue-1", eventId }, stripe.deps)).rejects.toThrow(
+      /still processing/
+    );
+    expect(state.reservations.every((r) => r.status === "PENDING")).toBe(true);
+    expect(stripe.cancelPaymentIntent).not.toHaveBeenCalled();
+  });
+
+  it("stops the payment of an event whose tables another guest already took", async () => {
+    const m = makeDeps();
+    await acceptProposal(TOKEN_A, m.deps, NOW);
+    const eventId = state.proposals[0]!.eventId as string;
+    await releaseEventHold("venue-1", eventId);
+    const stripe = expiryDeps(m, "requires_payment_method");
+    await expireEventHold({ venueId: "venue-1", eventId }, stripe.deps);
+    expect(stripe.cancelPaymentIntent).toHaveBeenCalledOnce();
+  });
+
+  it("never cancels a table that was confirmed while an accept was clearing stale holds", async () => {
+    seed([proposal("p1", TOKEN_A, ["t1", "t2"]), proposal("p2", TOKEN_B, ["t2", "t3"])]);
+    const m = makeDeps();
+    await acceptProposal(TOKEN_A, m.deps, NOW);
+    const eventId = state.proposals[0]!.eventId as string;
+    const later = new Date(NOW.getTime() + (EVENT_HOLD_MINUTES + 1) * 60_000);
+    // The payment commits between the sweep's read and its write.
+    const readRows = tx.reservation.findMany;
+    let raced = false;
+    tx.reservation.findMany = async (args: Row) => {
+      const rows = (await readRows(args)).map((r: Row) => ({ ...r }));
+      if (!raced && args.where.eventId?.in) {
+        raced = true;
+        await finalizeEventAccept("venue-1", eventId);
+      }
+      return rows;
+    };
+    try {
+      expect((await acceptProposal(TOKEN_B, m.deps, later)).kind).toBe("conflict");
+    } finally {
+      tx.reservation.findMany = readRows;
+    }
+    expect(raced).toBe(true);
+    expect(state.reservations.map((r) => r.status)).toEqual(["CONFIRMED", "CONFIRMED"]);
+  });
+
   it("edge: expired proposal -> expired, no hold", async () => {
     seed([proposal("p1", TOKEN_A, ["t1"], { expiresAt: new Date("2026-12-31T00:00:00Z") })]);
     const m = makeDeps();
 
     expect((await acceptProposal(TOKEN_A, m.deps, NOW)).kind).toBe("expired");
+    expect(state.reservations).toHaveLength(0);
+    expect(m.createPaymentIntent).not.toHaveBeenCalled();
+  });
+
+  it("a link still inside its 14 days is expired once the event has started", async () => {
+    seed([proposal("p1", TOKEN_A, ["t1"], { startTime: "18:00", endTime: "22:00" })]);
+    state.requests[0]!.requestedDate = new Date("2026-12-31");
+    const m = makeDeps();
+
+    expect((await acceptProposal(TOKEN_A, m.deps, NOW)).kind).toBe("expired");
+    expect((await declineProposal(TOKEN_A, undefined, NOW)).kind).toBe("expired");
     expect(state.reservations).toHaveLength(0);
     expect(m.createPaymentIntent).not.toHaveBeenCalled();
   });
@@ -296,6 +467,33 @@ describe("acceptProposal", () => {
     expect(state.proposals[0]).toMatchObject({ status: "SENT", eventId: null });
     // And the guest can try again.
     expect((await acceptProposal(TOKEN_A, m.deps, NOW)).kind).toBe("payment_required");
+  });
+
+  it("lets a guest finish an acceptance begun just before the event started", async () => {
+    // 18:00 in New York on the requested date is 23:00Z.
+    seed([proposal("p1", TOKEN_A, ["t1"], { startTime: "18:00", endTime: "22:00" })]);
+    state.proposals[0]!.expiresAt = new Date("2027-01-20T00:00:00Z");
+    const m = makeDeps();
+    const at = (time: string) => new Date(`2027-01-15T${time}Z`);
+    expect((await acceptProposal(TOKEN_A, m.deps, at("22:59:00"))).kind).toBe("payment_required");
+    state.reservations.forEach((r) => (r.createdAt = at("22:59:00")));
+
+    expect((await acceptProposal(TOKEN_A, m.deps, at("23:01:00"))).kind).toBe("payment_required");
+    // Once the hold runs out, the start time closes the link for good.
+    expect((await acceptProposal(TOKEN_A, m.deps, at("23:15:00"))).kind).toBe("expired");
+  });
+
+  it("never makes a new hold after the start, though part of the earlier one is live", async () => {
+    seed([proposal("p1", TOKEN_A, ["t1", "t2"], { startTime: "18:00", endTime: "22:00" })]);
+    state.proposals[0]!.expiresAt = new Date("2027-01-20T00:00:00Z");
+    const m = makeDeps();
+    const at = (time: string) => new Date(`2027-01-15T${time}Z`);
+    await acceptProposal(TOKEN_A, m.deps, at("22:59:00"));
+    state.reservations.forEach((r) => (r.createdAt = at("22:59:00")));
+    state.reservations[0]!.status = "CANCELLED";
+
+    expect((await acceptProposal(TOKEN_A, m.deps, at("23:01:00"))).kind).toBe("expired");
+    expect(state.reservations).toHaveLength(2);
   });
 
   it("a zero deposit accepts straight away", async () => {
@@ -711,5 +909,138 @@ describe("declineProposal (#12878)", () => {
 
     expect(await declineProposal(TOKEN_A, undefined, NOW)).toEqual({ kind: "expired" });
     expect(await declineProposal("short", undefined, NOW)).toEqual({ kind: "missing" });
+  });
+});
+
+describe("Big Table emails and reminders on an answer (#14200, #14201, #14202)", () => {
+  /** Mirrors the real queue: one job per id, a repeat is a no-op. */
+  const jobs = new Map<string, Row>();
+  const schedule = vi.fn(async (jobType: string, payload: Row, delayMs: number, jobId: string) => {
+    if (!jobs.has(jobId)) jobs.set(jobId, { jobType, payload, delayMs });
+    return jobId;
+  });
+  const logError = vi.fn();
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    jobs.clear();
+    schedule.mockClear();
+    logError.mockClear();
+    setBigTableJobs({ schedule } as never, { error: logError });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    setBigTableJobs(null, { error: logError });
+  });
+
+  const held = async (): Promise<string> => {
+    await acceptProposal(TOKEN_A, makeDeps().deps, NOW);
+    return state.proposals[0]!.eventId as string;
+  };
+
+  const expectedIds = () =>
+    [
+      "big-table_accepted_p1",
+      "big-table_confirmation_p1",
+      `event-hold-expiry_${state.proposals[0]!.eventId}`,
+      ...state.reservations.flatMap((r) => [`booking-reminder_${r.id}`, `day-of-reminder_${r.id}`]),
+    ].sort();
+
+  it("queues one confirmation, one venue notice and reminders for every table across replays", async () => {
+    const eventId = await held();
+
+    await finalizeEventAccept("venue-1", eventId);
+    await finalizeEventAccept("venue-1", eventId);
+    const first = state.reservations[0]!.id;
+
+    expect(state.reservations).toHaveLength(2);
+    expect([...jobs.keys()].sort()).toEqual(expectedIds());
+    expect(jobs.get(`booking-reminder_${first}`)!.payload).toEqual({
+      reservationId: first,
+      venueId: "venue-1",
+    });
+    expect(jobs.get("big-table_confirmation_p1")!.payload).toEqual({
+      emailKind: "confirmation",
+      venueId: "venue-1",
+      id: "p1",
+    });
+  });
+
+  it("still queues the rest when the first schedule fails", async () => {
+    const eventId = await held();
+    schedule.mockRejectedValueOnce(new Error("queue down"));
+
+    expect(await finalizeEventAccept("venue-1", eventId)).toBe("accepted");
+    expect(jobs.size).toBe(expectedIds().length - 1);
+    expect(logError).toHaveBeenCalledOnce();
+  });
+
+  describe("on the Postgres queue, jobs commit with the answer", () => {
+    const rows = () => tx.scheduledJob.createMany.mock.calls.flatMap((c) => c[0].data);
+
+    beforeEach(() => {
+      tx.scheduledJob.createMany.mockReset().mockResolvedValue({ count: 1 });
+      setBigTableJobs({ schedule } as never, { error: logError }, { outbox: true });
+    });
+
+    it("writes every job inside the accept transaction and schedules nothing afterwards", async () => {
+      const eventId = await held();
+      await finalizeEventAccept("venue-1", eventId);
+
+      expect(
+        rows()
+          .map((r) => r.jobKey)
+          .sort()
+      ).toEqual(expectedIds());
+      expect(rows()[0]).toMatchObject({ venueId: "venue-1", status: "PENDING", attempts: 0 });
+      expect(tx.scheduledJob.createMany.mock.calls[0]![0].skipDuplicates).toBe(true);
+      expect(schedule).not.toHaveBeenCalled();
+    });
+
+    it("fails the accept when the jobs cannot be written, so the webhook is redelivered", async () => {
+      const eventId = await held();
+      tx.scheduledJob.createMany.mockRejectedValueOnce(new Error("insert failed"));
+
+      await expect(finalizeEventAccept("venue-1", eventId)).rejects.toThrow("insert failed");
+    });
+
+    it("writes a guest decline's notice inside its transaction, and fails with it", async () => {
+      await declineProposal(TOKEN_A, undefined, NOW);
+      expect(rows().map((r) => r.jobKey)).toEqual(["big-table_declined_p1"]);
+
+      seed([proposal("p2", TOKEN_B, ["t1"])]);
+      tx.scheduledJob.createMany.mockRejectedValueOnce(new Error("insert failed"));
+      await expect(declineProposal(TOKEN_B, undefined, NOW)).rejects.toThrow("insert failed");
+    });
+  });
+
+  it("queues for a free proposal, which settles without a webhook", async () => {
+    seed([proposal("p1", TOKEN_A, ["t1", "t2"], { depositCents: 0 })]);
+    await acceptProposal(TOKEN_A, makeDeps().deps, NOW);
+    expect(jobs.has("big-table_confirmation_p1")).toBe(true);
+  });
+
+  it("queues nothing when the hold was lost", async () => {
+    const eventId = await held();
+    await releaseEventHold("venue-1", eventId);
+
+    expect(await finalizeEventAccept("venue-1", eventId)).toBe("lost");
+    expect([...jobs.keys()]).toEqual([`event-hold-expiry_${eventId}`]);
+  });
+
+  it("tells the venue about a guest decline once", async () => {
+    await declineProposal(TOKEN_A, "too pricey", NOW);
+    await declineProposal(TOKEN_A, undefined, NOW);
+
+    expect(schedule).toHaveBeenCalledTimes(1);
+    expect(jobs.has("big-table_declined_p1")).toBe(true);
+  });
+
+  it("does not report a guest decline for a proposal staff already declined", async () => {
+    seed([proposal("p1", TOKEN_A, ["t1"], { status: "DECLINED" })]);
+    await declineProposal(TOKEN_A, undefined, NOW);
+    expect(schedule).not.toHaveBeenCalled();
   });
 });

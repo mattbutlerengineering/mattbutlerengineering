@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
 import { GUEST_NAME_MAX_LENGTH, GUEST_PHONE_MAX_LENGTH } from "@mbe/types";
 import { WaitlistJoinView } from "./WaitlistJoinView.js";
@@ -234,6 +234,28 @@ describe("WaitlistJoinView", () => {
     expect((screen.getByTestId("input-phone") as HTMLInputElement).maxLength).toBe(
       GUEST_PHONE_MAX_LENGTH
     );
+  });
+
+  it("swaps the phone hint to the no-SMS copy when the venue has SMS disabled", () => {
+    render(<WaitlistJoinView {...DEFAULT_PROPS} smsEnabled={false} />);
+    const hint = within(screen.getByTestId("input-phone").parentElement!).getByTestId("input-hint");
+    expect(hint.textContent).toBe(enUS.bookingWidget.waitlist.phoneHintNoSms);
+  });
+
+  it("swaps the phone-required error to the no-SMS copy when the venue has SMS disabled", () => {
+    render(<WaitlistJoinView {...DEFAULT_PROPS} smsEnabled={false} />);
+    fireEvent.change(screen.getByTestId("input-name"), { target: { value: "Jane Doe" } });
+    fireEvent.click(screen.getByText(/Join Waitlist/i));
+    const error = within(screen.getByTestId("input-phone").parentElement!).getByTestId(
+      "input-error"
+    );
+    expect(error.textContent).toBe(enUS.bookingWidget.waitlist.phoneRequiredNoSms);
+  });
+
+  it("still shows the SMS phone hint when the venue has SMS enabled", () => {
+    render(<WaitlistJoinView {...DEFAULT_PROPS} smsEnabled />);
+    const hint = within(screen.getByTestId("input-phone").parentElement!).getByTestId("input-hint");
+    expect(hint.textContent).toBe(enUS.bookingWidget.waitlist.phoneHint);
   });
 
   it("calls onBack when back button is clicked", () => {

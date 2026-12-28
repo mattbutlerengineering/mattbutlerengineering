@@ -95,6 +95,97 @@ describe("ProposalBuilder", () => {
     );
   });
 
+  it("sends a deposit typed with a thousands separator at its full value", async () => {
+    const user = userEvent.setup();
+    renderBuilder();
+    await user.click(screen.getByRole("button", { name: /Table 1/ }));
+    await user.type(screen.getByLabelText("Minimum spend"), "5,000");
+    await user.clear(screen.getByLabelText("Deposit"));
+    await user.type(screen.getByLabelText("Deposit"), "1,500");
+    await user.click(screen.getByRole("button", { name: "Send proposal" }));
+    await waitFor(() =>
+      expect(saveProposal).toHaveBeenCalledWith(
+        expect.objectContaining({
+          body: expect.objectContaining({ minimumSpendCents: 500_000, depositCents: 150_000 }),
+        })
+      )
+    );
+  });
+
+  it("marks an amount it cannot read and saves nothing", async () => {
+    const user = userEvent.setup();
+    renderBuilder();
+    await user.click(screen.getByRole("button", { name: /Table 1/ }));
+    await user.clear(screen.getByLabelText("Deposit"));
+    await user.type(screen.getByLabelText("Deposit"), "$500");
+    await user.click(screen.getByRole("button", { name: "Send proposal" }));
+
+    expect(screen.getByLabelText("Deposit")).toBeInvalid();
+    expect(screen.getByLabelText("Price per guest")).toBeValid();
+    expect(
+      screen.getAllByRole("alert").some((a) => a.textContent.includes("Enter a valid amount."))
+    ).toBe(true);
+    expect(saveProposal).not.toHaveBeenCalled();
+    expect(sendProposal).not.toHaveBeenCalled();
+  });
+
+  it("drops the sent link once a revision has revoked it", async () => {
+    const user = userEvent.setup();
+    renderBuilder();
+    await user.click(screen.getByRole("button", { name: /Table 1/ }));
+    await user.click(screen.getByRole("button", { name: "Send proposal" }));
+    expect(await screen.findByDisplayValue("https://x.test/p/secret-token")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Price per guest"), "90");
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+
+    expect(await screen.findByText("Draft saved.")).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("https://x.test/p/secret-token")).not.toBeInTheDocument();
+  });
+
+  it("reports the save, which revokes any earlier link, even when sending then fails", async () => {
+    const user = userEvent.setup();
+    const onProposalSaved = vi.fn();
+    sendProposal.mockRejectedValueOnce(new Error("offline"));
+    render(<ProposalBuilder request={request} venueId="v1" onProposalSaved={onProposalSaved} />);
+    await user.click(screen.getByRole("button", { name: /Table 1/ }));
+    await user.click(screen.getByRole("button", { name: "Send proposal" }));
+
+    expect((await screen.findAllByRole("alert")).length).toBeGreaterThan(0);
+    expect(onProposalSaved).toHaveBeenCalledWith("evp-1");
+  });
+
+  it("drops prefilled tables that are no longer active and does not submit them", async () => {
+    const user = userEvent.setup();
+    render(
+      <ProposalBuilder
+        request={request}
+        venueId="v1"
+        initialProposal={{ ...proposal, tableIds: ["t1", "gone"] } as never}
+      />
+    );
+    expect(screen.getByText("8 seats for a party of 20")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(saveProposal).toHaveBeenCalled());
+    expect(saveProposal.mock.calls[0]![0].body.tableIds).toEqual(["t1"]);
+  });
+
+  it("keeps the prefill while tables are still loading", async () => {
+    useTables.mockReturnValue({ data: undefined, isLoading: true });
+    const user = userEvent.setup();
+    render(
+      <ProposalBuilder
+        request={request}
+        venueId="v1"
+        initialProposal={{ ...proposal, tableIds: ["t1"] } as never}
+      />
+    );
+    expect(screen.getByRole("button", { name: "Save draft" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(saveProposal).toHaveBeenCalled());
+    expect(saveProposal.mock.calls[0]![0].body.tableIds).toEqual(["t1"]);
+  });
+
   it("will not save an empty arrangement", () => {
     renderBuilder();
     expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();
@@ -134,6 +225,24 @@ describe("ProposalBuilder", () => {
       })
     );
     expect(await screen.findByDisplayValue("https://x.test/p/secret-token")).toBeInTheDocument();
+  });
+
+  it.each([
+    [true, /emailed the guest this link/i],
+    [false, /the email did not go out/i],
+  ])("says what happened to the guest email when emailSent is %s", async (emailSent, message) => {
+    sendProposal.mockResolvedValueOnce({
+      proposal: { ...proposal, status: "SENT" },
+      link: "https://x.test/p/secret-token",
+      emailSent,
+    });
+    const user = userEvent.setup();
+    renderBuilder();
+    await user.click(screen.getByRole("button", { name: /Table 1/ }));
+    await user.click(screen.getByRole("button", { name: "Send proposal" }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.getByDisplayValue("https://x.test/p/secret-token")).toBeInTheDocument();
   });
 
   it("shows an error and sends nothing when the save fails", async () => {
@@ -193,6 +302,27 @@ describe("ProposalBuilder", () => {
         .getAllByRole("alert")
         .some((el) => /End time must be after start time/i.test(el.textContent ?? ""))
     ).toBe(true);
+  });
+
+  it("saves an event that ends after midnight (#14423)", async () => {
+    const user = userEvent.setup();
+    render(
+      <ProposalBuilder
+        request={{ ...request, startTime: "19:00", endTime: "01:00" }}
+        venueId="v1"
+      />
+    );
+
+    await user.click(screen.getByRole("button", { name: /Table 1/ }));
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+
+    await waitFor(() =>
+      expect(saveProposal).toHaveBeenCalledWith(
+        expect.objectContaining({
+          body: expect.objectContaining({ startTime: "19:00", endTime: "01:00" }),
+        })
+      )
+    );
   });
 
   it("ignores synchronous double-taps across Save draft and Send proposal and allows retry after failure", async () => {

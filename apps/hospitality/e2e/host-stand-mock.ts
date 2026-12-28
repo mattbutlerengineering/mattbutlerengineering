@@ -166,6 +166,11 @@ const INITIAL_TABLE_STATUSES: Readonly<Record<string, TableStatus>> = {
   tbl_e2e_002: "seated",
   tbl_e2e_005: "needs-bussing",
 };
+const TABLE_ROW_STATUS: Readonly<Record<TableStatus, string>> = {
+  available: "AVAILABLE",
+  seated: "OCCUPIED",
+  "needs-bussing": "DIRTY",
+};
 /** The claim window the server gives a texted party. */
 const CLAIM_MS = 5 * 60_000;
 
@@ -226,6 +231,7 @@ export function createHostStandServer(options: HostStandServerOptions): HostStan
     reservations.push(reservation);
     void broadcast("table-status:changed", [{ tableId, status: "seated" }]);
     void broadcast("reservation:created", reservation);
+    if (entryId) void broadcast("waitlist:changed", { venueId: VENUE_ID });
     return reservation;
   };
 
@@ -377,6 +383,21 @@ async function routeHostStand(page: Page, state: RouteState): Promise<void> {
       json([...state.tableStatuses()].map(([tableId, status]) => ({ tableId, status })))
     )
   );
+  // The floor reads the tables themselves, as the real list has them.
+  await page.route("**/api/v1/tables?*", (route) => {
+    const list = JSON.parse(loadFixture("tables-list")) as {
+      data: Array<Record<string, unknown> & { id: string }>;
+    };
+    const data = list.data.map((table) => {
+      const shown = state.tableStatuses().get(table.id);
+      return shown ? { ...table, status: TABLE_ROW_STATUS[shown] } : table;
+    });
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ...list, data }),
+    });
+  });
   // The arrivals list reads reservations; only walk-ins made in this spec exist.
   await page.route("**/api/v1/reservations?*", (route) =>
     route.fulfill({

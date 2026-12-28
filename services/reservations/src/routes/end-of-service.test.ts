@@ -6,10 +6,11 @@ import { createMockJWTPayload } from "../test/mocks.js";
 import { delegatingLookup } from "../test/delegating-lookup.js";
 import { perTestClientIp } from "../test/per-test-client-ip.js";
 
+vi.mock("../services/current-service-day.js", () => ({ currentServiceDay: vi.fn() }));
+
 vi.mock("../services/end-of-service-summary.js", () => ({
   endOfServiceSummaryService: {
     getSummary: vi.fn(),
-    defaultServiceDate: vi.fn(),
   },
 }));
 
@@ -24,6 +25,7 @@ vi.mock("jose", () => ({
 }));
 
 import { endOfServiceSummaryService } from "../services/end-of-service-summary.js";
+import { currentServiceDay } from "../services/current-service-day.js";
 import { jwtVerify } from "jose";
 
 const URL_BASE = "/api/v1/reservations/metrics/end-of-service";
@@ -84,7 +86,7 @@ describe("GET /api/v1/reservations/metrics/end-of-service", () => {
     nextTest();
     currentLookup = unexpectedLookup;
     vi.mocked(endOfServiceSummaryService.getSummary).mockResolvedValue(summary);
-    vi.mocked(endOfServiceSummaryService.defaultServiceDate).mockResolvedValue("2026-06-19");
+    vi.mocked(currentServiceDay).mockResolvedValue("2026-06-19");
   });
 
   afterEach(() => {
@@ -114,10 +116,10 @@ describe("GET /api/v1/reservations/metrics/end-of-service", () => {
       venueId: "venue-abc",
       date: "2026-06-19",
     });
-    expect(endOfServiceSummaryService.defaultServiceDate).not.toHaveBeenCalled();
+    expect(currentServiceDay).not.toHaveBeenCalled();
   });
 
-  it("defaults the date to today in the venue's time zone", async () => {
+  it("defaults the date to the service day that is running (#14387)", async () => {
     signInAs(["staff"], vi.fn<VenueMembershipLookup>().mockResolvedValue(true));
 
     await app.inject({
@@ -126,7 +128,7 @@ describe("GET /api/v1/reservations/metrics/end-of-service", () => {
       headers: { authorization: "Bearer t" },
     });
 
-    expect(endOfServiceSummaryService.defaultServiceDate).toHaveBeenCalledWith("venue-abc");
+    expect(currentServiceDay).toHaveBeenCalledWith("venue-abc", expect.any(Date));
     expect(endOfServiceSummaryService.getSummary).toHaveBeenCalledWith({
       venueId: "venue-abc",
       date: "2026-06-19",

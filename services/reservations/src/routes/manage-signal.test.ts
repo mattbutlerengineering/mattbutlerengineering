@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterAll, afterEach } from "vitest";
 import { buildApp } from "../app.js";
 import type { FastifyInstance } from "fastify";
-import { generateManageToken } from "./public-reservations.js";
+import { generateManageToken } from "../services/manage-token.js";
 import type { NotificationDispatcher } from "../notifications/index.js";
 import type { JobsPort } from "../transitions/ports.js";
 
@@ -164,7 +164,6 @@ describe("POST /public/v1/reservations/manage/signal", () => {
       const verdict = canSignal({
         status: current.status,
         startTime: current.startTime,
-        timezone: input.timezone,
         now: input.now,
         kind: input.kind,
         priorSignals: { ...priorSignals },

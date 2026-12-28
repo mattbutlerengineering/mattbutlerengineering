@@ -47,6 +47,8 @@ export interface ListReservationsParams {
   tableId?: string;
   venueId?: string;
   guestId?: string;
+  /** Part of the name on the booking, in any case. */
+  guestName?: string;
 }
 
 const reservationListSchema: z.ZodSchema<PaginatedResponse<Reservation>> =
@@ -313,7 +315,7 @@ export class ReservationsClient {
 
   /**
    * End-of-service summary for a venue's service date (counts only). Omit
-   * `date` for today in the venue's own time zone.
+   * `date` for the service day that is running (after midnight, the day that opened).
    */
   async getEndOfServiceSummary(params: {
     venueId: string;

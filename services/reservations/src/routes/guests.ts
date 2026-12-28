@@ -468,7 +468,7 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
       }
       const { email, name } = request.body;
       const result = await inviteRegular(
-        { venue: { id: venue.id, name: venue.name, slug: venue.slug }, email, name },
+        { venue, email, name },
         {
           guestService,
           dispatcher: fastify.notificationPort,

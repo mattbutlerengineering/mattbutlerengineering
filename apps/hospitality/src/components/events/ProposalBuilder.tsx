@@ -7,11 +7,14 @@ import type {
   EventProposalSummary,
   EventRequestSummary,
 } from "@mbe/types/schemas";
+import { eventEndMinute } from "@mbe/types/schemas";
 import { useSaveEventProposal, useSendEventProposal } from "../../hooks/useEventRequests.js";
 import { useFloorPlans } from "../../hooks/useFloorPlans.js";
 import { useTables } from "../../hooks/useTables.js";
+import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { FloorPlanCanvas } from "../floor-plan/index.js";
+import { centsToAmount, parseAmountToCents } from "./parse-amount.js";
 import styles from "./ProposalBuilder.module.css";
 
 export interface ProposalBuilderProps {
@@ -19,19 +22,10 @@ export interface ProposalBuilderProps {
   venueId: string;
   /** Latest existing proposal to prefill the builder when revising. */
   initialProposal?: EventProposalSummary | null;
+  /** Fired after each save, which revokes any link sent earlier for that proposal. */
+  onProposalSaved?: (proposalId: string) => void;
   /** Fired with the one-time link when a proposal is sent. */
   onProposalSent?: (sent: EventProposalSent) => void;
-}
-
-/** Dollars typed by the owner to integer cents; undefined when blank or not a number. */
-function toCents(input: string): number | undefined {
-  const value = Number.parseFloat(input.replace(",", "."));
-  return Number.isFinite(value) && value >= 0 ? Math.round(value * 100) : undefined;
-}
-
-function fromCents(cents: number | null | undefined): string {
-  if (cents === null || cents === undefined) return "";
-  return (cents / 100).toFixed(cents % 100 === 0 ? 0 : 2);
 }
 
 /**
@@ -43,33 +37,44 @@ export function ProposalBuilder({
   request,
   venueId,
   initialProposal,
+  onProposalSaved,
   onProposalSent,
 }: ProposalBuilderProps) {
   const { t } = useTranslation();
-  const { data: tables = [] } = useTables({ venueId, activeOnly: true });
+  const { currency } = useVenueFormat();
+  const { data: tables = [], isLoading: tablesLoading } = useTables({ venueId, activeOnly: true });
   const { data: plans = [] } = useFloorPlans({ venueId });
   const save = useSaveEventProposal();
   const send = useSendEventProposal();
 
-  const [picked, setPicked] = useState<readonly string[]>(() => initialProposal?.tableIds ?? []);
+  const [pickedRaw, setPicked] = useState<readonly string[]>(() => initialProposal?.tableIds ?? []);
   const [lastToggled, setLastToggled] = useState<string | null>(null);
   const [startTime, setStartTime] = useState(
     () => initialProposal?.startTime ?? request.startTime ?? ""
   );
   const [endTime, setEndTime] = useState(() => initialProposal?.endTime ?? request.endTime ?? "");
-  const [price, setPrice] = useState(() => fromCents(initialProposal?.pricePerHeadCents));
+  const [price, setPrice] = useState(() =>
+    centsToAmount(initialProposal?.pricePerHeadCents, currency)
+  );
   const [minimumSpend, setMinimumSpend] = useState(() =>
-    fromCents(initialProposal?.minimumSpendCents)
+    centsToAmount(initialProposal?.minimumSpendCents, currency)
   );
   const [deposit, setDeposit] = useState(() =>
-    initialProposal ? fromCents(initialProposal.depositCents) : "0"
+    initialProposal ? centsToAmount(initialProposal.depositCents, currency) : "0"
   );
   const [link, setLink] = useState<string | null>(null);
+  const [emailSent, setEmailSent] = useState<boolean | undefined>(undefined);
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const submittingRef = useRef(false);
+
+  // Ids that are no longer an active table (deactivated, deleted) cannot be seen or unselected,
+  // and the server rejects them, so they are dropped once the tables have loaded (#14409).
+  const picked = tablesLoading
+    ? pickedRaw
+    : pickedRaw.filter((id) => tables.some((table) => table.id === id));
 
   const activePlan = plans.find((plan) => plan.isActive) ?? plans[0];
   const seatCount = tables
@@ -88,26 +93,39 @@ export function ProposalBuilder({
 
   const trimmedStart = startTime.trim();
   const trimmedEnd = endTime.trim();
+  const endIsBeforeStart =
+    trimmedStart !== "" && trimmedEnd !== "" && eventEndMinute(trimmedStart, trimmedEnd) === null;
   const timeError =
     trimmedEnd !== "" && trimmedStart === ""
       ? t("events.proposal.startTimeRequired")
-      : trimmedStart !== "" && trimmedEnd !== "" && trimmedStart >= trimmedEnd
+      : endIsBeforeStart
         ? t("events.proposal.endTimeAfterStart")
         : null;
 
-  const body = (): EventProposalBody => ({
-    tableIds: [...picked],
-    ...(trimmedStart ? { startTime: trimmedStart } : {}),
-    ...(trimmedEnd ? { endTime: trimmedEnd } : {}),
-    ...(toCents(price) !== undefined ? { pricePerHeadCents: toCents(price) } : {}),
-    ...(toCents(minimumSpend) !== undefined ? { minimumSpendCents: toCents(minimumSpend) } : {}),
-    depositCents: toCents(deposit) ?? 0,
-  });
+  const isUnreadable = (amount: string) =>
+    amount.trim() !== "" && parseAmountToCents(amount, currency) === null;
+  const amountError = [price, minimumSpend, deposit].some(isUnreadable)
+    ? t("timeline.deposit.invalidAmount")
+    : null;
+
+  const body = (): EventProposalBody => {
+    const pricePerHeadCents = parseAmountToCents(price, currency);
+    const minimumSpendCents = parseAmountToCents(minimumSpend, currency);
+    return {
+      tableIds: [...picked],
+      ...(trimmedStart ? { startTime: trimmedStart } : {}),
+      ...(trimmedEnd ? { endTime: trimmedEnd } : {}),
+      ...(pricePerHeadCents !== null ? { pricePerHeadCents } : {}),
+      ...(minimumSpendCents !== null ? { minimumSpendCents } : {}),
+      depositCents: parseAmountToCents(deposit, currency) ?? 0,
+    };
+  };
 
   const run = async (andSend: boolean) => {
     if (submittingRef.current) return;
-    if (timeError) {
-      setError(timeError);
+    const invalid = timeError ?? amountError;
+    if (invalid) {
+      setError(invalid);
       return;
     }
     submittingRef.current = true;
@@ -117,6 +135,10 @@ export function ProposalBuilder({
     try {
       const proposal = await save.mutateAsync({ venueId, requestId: request.id, body: body() });
       setSaved(true);
+      // The save revoked any link sent earlier, so it must not be offered again.
+      setLink(null);
+      setEmailSent(undefined);
+      onProposalSaved?.(proposal.id);
       if (andSend) {
         const sent = await send.mutateAsync({
           venueId,
@@ -124,6 +146,7 @@ export function ProposalBuilder({
           proposalId: proposal.id,
         });
         setLink(sent.link);
+        setEmailSent(sent.emailSent);
         onProposalSent?.(sent);
       }
     } catch (failure) {
@@ -208,12 +231,8 @@ export function ProposalBuilder({
             type="time"
             value={endTime}
             onChange={(e) => setEndTime(e.target.value)}
-            error={Boolean(trimmedStart !== "" && trimmedEnd !== "" && trimmedStart >= trimmedEnd)}
-            hint={
-              trimmedStart !== "" && trimmedEnd !== "" && trimmedStart >= trimmedEnd
-                ? t("events.proposal.endTimeAfterStart")
-                : undefined
-            }
+            error={endIsBeforeStart}
+            hint={endIsBeforeStart ? t("events.proposal.endTimeAfterStart") : undefined}
           />
         </div>
 
@@ -223,18 +242,24 @@ export function ProposalBuilder({
             inputMode="decimal"
             value={price}
             onChange={(e) => setPrice(e.target.value)}
+            error={isUnreadable(price)}
+            hint={isUnreadable(price) ? t("timeline.deposit.invalidAmount") : undefined}
           />
           <Input
             label={t("events.proposal.minimum")}
             inputMode="decimal"
             value={minimumSpend}
             onChange={(e) => setMinimumSpend(e.target.value)}
+            error={isUnreadable(minimumSpend)}
+            hint={isUnreadable(minimumSpend) ? t("timeline.deposit.invalidAmount") : undefined}
           />
           <Input
             label={t("events.proposal.deposit")}
             inputMode="decimal"
             value={deposit}
             onChange={(e) => setDeposit(e.target.value)}
+            error={isUnreadable(deposit)}
+            hint={isUnreadable(deposit) ? t("timeline.deposit.invalidAmount") : undefined}
           />
         </div>
 
@@ -245,6 +270,16 @@ export function ProposalBuilder({
         ) : null}
         {link ? (
           <div className={styles.link}>
+            {emailSent === true ? (
+              <Text variant="caption" role="status">
+                {t("events.proposal.emailed")}
+              </Text>
+            ) : null}
+            {emailSent === false ? (
+              <Alert variant="warning" title={t("alertTitle.proposalNotEmailed")}>
+                {t("events.proposal.emailFailed")}
+              </Alert>
+            ) : null}
             <Text variant="caption" color="secondary">
               {t("events.proposal.linkNote")}
             </Text>

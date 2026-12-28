@@ -55,6 +55,7 @@ vi.mock("./assert-bookable.js", () => ({
 }));
 
 import { holdService } from "./hold.js";
+import { setHoldReleasedHandler } from "./hold-expiry.js";
 import { prisma } from "./database.js";
 import { availabilityService } from "./availability.js";
 import { checkTableConflict, checkPacingForSlot, estimateDuration } from "./slot-rules.js";
@@ -352,6 +353,96 @@ describe("holdService", () => {
         }),
       });
     });
+    it("passes on the time a guest let go of by picking another (#14291)", async () => {
+      vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce({
+        id: "venue-1",
+        settings: null,
+      } as never);
+      vi.mocked(estimateDuration).mockReturnValueOnce(90);
+      const start = new Date("2026-05-05T22:00:00Z");
+      vi.mocked(prisma.reservationHold.findMany).mockResolvedValueOnce([
+        makePrismaHold({ id: "same-slot", startTime: start }),
+        makePrismaHold({ id: "let-go", startTime: new Date("2026-05-05T20:00:00Z") }),
+      ] as never);
+      const create = vi.fn().mockResolvedValue(makePrismaHold({ id: "new", startTime: start }));
+      vi.mocked(prisma.$transaction).mockImplementationOnce(async (fn) =>
+        fn({
+          $executeRawUnsafe: vi.fn(),
+          $executeRaw: vi.fn(),
+          $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
+          reservation: { findFirst: vi.fn().mockResolvedValue(null) },
+          reservationHold: {
+            findFirst: vi.fn().mockResolvedValue(null),
+            deleteMany: vi.fn().mockResolvedValue({ count: 2 }),
+            create,
+          },
+        } as never)
+      );
+      const released = vi.fn().mockResolvedValue(undefined);
+      setHoldReleasedHandler(released);
+
+      const result = await holdService.create(
+        {
+          venueId: "venue-1",
+          date: "2026-05-05",
+          time: start.toISOString(),
+          partySize: 2,
+          tableId: "table-1",
+        },
+        "session-abc"
+      );
+      setHoldReleasedHandler(async () => {});
+
+      expect(result.success).toBe(true);
+      expect(prisma.reservationHold.findMany).toHaveBeenLastCalledWith({
+        where: { sessionId: "session-abc", venueId: "venue-1" },
+      });
+      expect(released).toHaveBeenCalledExactlyOnceWith([
+        expect.objectContaining({ id: "let-go", source: "hold_expiry", tableId: "table-1" }),
+      ]);
+    });
+
+    it("holds a table only the booking being changed is using (#14304)", async () => {
+      vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce({
+        id: "venue-1",
+        settings: null,
+      } as never);
+      vi.mocked(estimateDuration).mockReturnValueOnce(90);
+      vi.mocked(availabilityService.findBestTable).mockResolvedValueOnce(
+        makePrismaTable() as never
+      );
+      const findReservation = vi.fn().mockResolvedValue(null);
+      vi.mocked(prisma.$transaction).mockImplementationOnce(async (fn) =>
+        fn({
+          $executeRawUnsafe: vi.fn(),
+          $executeRaw: vi.fn(),
+          $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
+          reservation: { findFirst: findReservation },
+          reservationHold: {
+            findFirst: vi.fn().mockResolvedValue(null),
+            deleteMany: vi.fn(),
+            create: vi.fn().mockResolvedValue(makePrismaHold()),
+          },
+        } as never)
+      );
+
+      const result = await holdService.create(
+        { venueId: "venue-1", date: "2026-05-05", time: "2026-05-05T22:00:00Z", partySize: 2 },
+        "session-abc",
+        { excludeReservationId: "res-own" }
+      );
+
+      expect(result.success).toBe(true);
+      expect(vi.mocked(availabilityService.findBestTable).mock.lastCall![7]).toBe("res-own");
+      expect(findReservation).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ id: { not: "res-own" } }) })
+      );
+      expect(judgeBooking).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.objectContaining({ excludeReservationId: "res-own" })
+      );
+    });
+
     it("auto-assigns table when tableId not provided", async () => {
       vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce({
         id: "venue-1",
@@ -632,7 +723,8 @@ describe("holdService", () => {
         new Date("2026-05-05T23:30:00Z"),
         6,
         undefined,
-        "session-abc"
+        "session-abc",
+        undefined
       );
     });
 

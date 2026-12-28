@@ -126,7 +126,7 @@ function ProposalsSection({
   const { t } = useTranslation();
   const { formatMoney, formatLocalTime, formatInstant } = useVenueFormat();
   const reissue = useReissueProposalLink();
-  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copiedLink, setCopiedLink] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
   const copyingRef = useRef(false);
 
@@ -136,7 +136,7 @@ function ProposalsSection({
     if (copyingRef.current) return;
     copyingRef.current = true;
     setCopyError(null);
-    setCopiedId(null);
+    setCopiedLink(null);
     try {
       let link = sentLinks[proposal.id];
       if (!link) {
@@ -150,7 +150,7 @@ function ProposalsSection({
       }
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(link);
-        setCopiedId(proposal.id);
+        setCopiedLink(link);
       }
     } catch (err) {
       setCopyError(describeApiError(err, t).detail);
@@ -197,7 +197,7 @@ function ProposalsSection({
                           disabled={reissue.isPending}
                           onClick={() => void handleCopyLink(proposal)}
                         >
-                          {copiedId === proposal.id
+                          {cachedLink && copiedLink === cachedLink
                             ? t("events.proposal.copied")
                             : cachedLink
                               ? t("events.proposal.copyLink")
@@ -364,6 +364,13 @@ function EventRequestDetailContent({
     setSentLinks((prev) => ({ ...prev, [sent.proposal.id]: sent.link }));
   };
 
+  /** Saving a revision revokes the link sent earlier. */
+  const handleProposalSaved = (proposalId: string) => {
+    setSentLinks((prev) =>
+      Object.fromEntries(Object.entries(prev).filter(([id]) => id !== proposalId))
+    );
+  };
+
   return (
     <div className={styles.page}>
       <PageHeader
@@ -403,6 +410,7 @@ function EventRequestDetailContent({
           request={data}
           venueId={selectedVenueId}
           initialProposal={latestProposal}
+          onProposalSaved={handleProposalSaved}
           onProposalSent={handleProposalSent}
         />
       ) : null}

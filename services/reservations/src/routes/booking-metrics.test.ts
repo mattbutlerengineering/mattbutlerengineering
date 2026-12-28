@@ -5,11 +5,12 @@ import type { FastifyInstance } from "fastify";
 import type { VenueMembershipLookup } from "@mbe/auth/fastify";
 import { createMockJWTPayload } from "../test/mocks.js";
 
+vi.mock("../services/current-service-day.js", () => ({ currentServiceDay: vi.fn() }));
+
 vi.mock("../services/booking-metrics.js", () => ({
   bookingMetricsService: {
     getDailyBookingMetrics: vi.fn(),
     getJobQueueHealth: vi.fn(),
-    defaultServiceDate: vi.fn(),
   },
 }));
 
@@ -98,6 +99,7 @@ vi.mock("jose", () => ({
 }));
 
 import { bookingMetricsService } from "../services/booking-metrics.js";
+import { currentServiceDay } from "../services/current-service-day.js";
 import { jwtVerify } from "jose";
 
 const METRICS_URL = "/api/v1/reservations/metrics/daily";
@@ -246,11 +248,11 @@ describe("GET /api/v1/reservations/metrics/daily", () => {
     expect(response.statusCode).toBe(400);
   });
 
-  it("defaults to the venue's own service date, not the UTC date", async () => {
+  it("defaults to the service day that is running, not the calendar or UTC date (#14387)", async () => {
     vi.mocked(bookingMetricsService.getDailyBookingMetrics).mockResolvedValueOnce(mockMetrics);
     // Stands in for a venue-local "today" that disagrees with the UTC date -
     // the route must pass this through verbatim, never compute its own UTC date.
-    vi.mocked(bookingMetricsService.defaultServiceDate).mockResolvedValueOnce("2026-06-19");
+    vi.mocked(currentServiceDay).mockResolvedValueOnce("2026-06-19");
 
     await app.inject({
       method: "GET",
@@ -258,7 +260,7 @@ describe("GET /api/v1/reservations/metrics/daily", () => {
       headers: { authorization: "Bearer valid-token" },
     });
 
-    expect(bookingMetricsService.defaultServiceDate).toHaveBeenCalledWith("venue-abc");
+    expect(currentServiceDay).toHaveBeenCalledWith("venue-abc", expect.any(Date));
     expect(bookingMetricsService.getDailyBookingMetrics).toHaveBeenCalledWith({
       date: "2026-06-19",
       venueId: "venue-abc",

@@ -77,7 +77,7 @@ describe("useTableGuestSignalBadges", () => {
     setTable("AVAILABLE");
     renderHook(() => useTableGuestSignalBadges("v1"));
     expect(useTables).toHaveBeenCalledWith(
-      expect.objectContaining({ venueId: "v1", limit: 100, enabled: true })
+      expect.objectContaining({ venueId: "v1", enabled: true })
     );
   });
 

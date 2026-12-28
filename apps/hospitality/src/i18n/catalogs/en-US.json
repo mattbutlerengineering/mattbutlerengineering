@@ -988,6 +988,7 @@
     },
     "combinations": {
       "title": "Table combinations",
+      "otherPlanTable": "table not on this plan",
       "empty": "No joinable table combinations yet.",
       "active": "Active",
       "inactive": "Inactive",
@@ -1347,6 +1348,7 @@
       "title": "Seat walk-in",
       "partySize": "Party size",
       "partySizeOther": "Other party size",
+      "allPaused": "Every table that fits is blocked. You can still pick one.",
       "nothingFree": "Nothing free for a party of {{size}} right now. Try a smaller party, or mark a table Available.",
       "table": "Table",
       "tableOption": "{{name}} (seats {{capacity}})",
@@ -1539,7 +1541,7 @@
     "noTables": "No tables available for a party of {{size}}.",
     "table": "Table",
     "tableOption": "{{name}} (seats {{capacity}})",
-    "tableOptionBlocked": "{{name}} (seats {{capacity}}) – Blocked tonight",
+    "tableOptionBlocked": "{{name}} (seats {{capacity}}) – Blocked at this time",
     "selectTable": "Please select a table.",
     "needContact": "Please provide a guest email or phone number.",
     "cancel": "Cancel",
@@ -1685,7 +1687,18 @@
       "statusRevoked": "Revoked",
       "invitedOn": "Invited {{date}}",
       "revoke": "Revoke",
-      "revokeAria": "Revoke {{name}}"
+      "revokeAria": "Revoke {{name}}",
+      "daysEarly": "Days early",
+      "daysEarlyHint": "Days before everyone else.",
+      "daysEarlyError": "Enter a whole number from 0 to {{max}}",
+      "weeklyCap": "Early bookings per member per week",
+      "weeklyCapHint": "Counts early-window bookings only.",
+      "weeklyCapError": "Enter a whole number from 1 to {{max}}",
+      "saveWindow": "Save early booking",
+      "windowSaved": "Early booking saved",
+      "noEarlyTitle": "No early booking yet",
+      "noEarlyLead": "Members see the same dates as everyone else. Set days early above 0 before you invite.",
+      "noEarlyLimit": "This venue has no limit on how far ahead guests can book, so members get no head start. Set “How far ahead guests can book (days)” in Availability, under Booking rules."
     },
     "search": {
       "label": "Search guests",
@@ -1783,6 +1796,7 @@
       "emailed": "Emailed",
       "table": "Table",
       "tableOption": "{{name}} (seats {{capacity}})",
+      "allPaused": "Every table that fits is blocked. You can still pick one.",
       "noTables": "No tables available",
       "seat": "Seat",
       "seating": "Seating…",
@@ -2123,6 +2137,7 @@
       "phone": "Phone",
       "phonePlaceholder": "+1 (555) 123-4567",
       "phoneHint": "Required for SMS notifications when your table is ready.",
+      "phoneHintNoSms": "We can't text you, but the venue may still need this number to reach you.",
       "emailOptional": "Email (optional)",
       "emailPlaceholder": "you@example.com",
       "emailHint": "Only used to let you know when your table is ready.",
@@ -2130,6 +2145,7 @@
       "invalidPhone": "Please enter a valid phone number.",
       "nameRequired": "Enter your name so the venue knows who to expect.",
       "phoneRequired": "Enter a phone number so we can text you when your table is ready.",
+      "phoneRequiredNoSms": "Enter a phone number so the venue can reach you if needed.",
       "joining": "Joining...",
       "join": "Join Waitlist",
       "added": "Added to Waitlist",
@@ -2138,6 +2154,7 @@
       "estimateUnavailable": "Estimate unavailable",
       "waitMinutes": "{{minutes}} min",
       "smsNote": "Keep this page open for live updates. We'll also notify you by text or email when provided.",
+      "smsNoteEmailOnly": "Keep this page open for live updates. We'll also notify you by email when provided.",
       "reserveInstead": "Make a Reservation Instead",
       "outcomes": {
         "notifiedHeading": "Your table is ready",
@@ -2320,7 +2337,6 @@
       "sentLate": "Thanks — {{venue}} knows you're running about {{minutes}} minutes late. Your table is still booked.",
       "sentArrived": "Thanks — {{venue}} knows you've arrived.",
       "outsideWindow": "Updates open 3 hours before your reservation and close 45 minutes after it starts.",
-      "outsideWindowAfterMidnight": "Updates open at midnight, but no earlier than 3 hours before your reservation, and close 45 minutes after it starts.",
       "lateCapped": "You've sent the most late updates allowed ({{max}}). Call {{venue}} if you need more time.",
       "arrivedDone": "You've already let {{venue}} know you're here.",
       "errorTitle": "Couldn't send your update",
@@ -2348,10 +2364,10 @@
       "rebooking": "Rebooking…",
       "rebooked": "You're rebooked for {{when}}.",
       "viewRebooked": "View your new reservation",
-      "noOffers": "There are no open times in the next 14 days for your party. Pick another date.",
+      "noOffers": "To book again, choose a new date and time.",
       "otherDates": "Other dates and times",
       "notice": {
-        "taken": "That time was just taken. Here are the times still open.",
+        "taken": "That time is no longer available.",
         "failed": "We couldn't rebook that time. Please try again."
       }
     },
@@ -5520,6 +5536,14 @@
       "hint": "Read-only slots, menu, and public FAQs.",
       "saved": "Saved."
     },
+    "ownerNotification": {
+      "title": "Event emails to your team",
+      "description": "We email this address when a guest requests an event or answers a proposal. Leave it empty to get no email.",
+      "label": "Notification email",
+      "save": "Save email",
+      "error": "Enter one email address.",
+      "saved": "Notification email saved."
+    },
     "guestEmails": {
       "title": "Guest emails",
       "description": "Choose which automatic emails guests receive for their reservations. Confirmations and reminders are on by default; post-visit feedback is off until you turn it on. Cancellations, modifications, closures, and SMS reminders are not affected.",
@@ -6505,6 +6529,8 @@
       "saved": "Draft saved.",
       "link": "Proposal link",
       "linkNote": "Copy this link now. It is shown once and cannot be retrieved later.",
+      "emailed": "We emailed the guest this link.",
+      "emailFailed": "The email did not go out. Copy the link and send it to the guest yourself.",
       "startTime": "Start time",
       "endTime": "End time",
       "startTimeRequired": "Enter a start time when setting an end time.",
@@ -6568,6 +6594,7 @@
     "regularsUpdateFailed": "Regulars club not updated",
     "regularsLoadFailed": "Couldn't load the regulars club",
     "proposalShort": "Fewer seats than guests",
+    "proposalNotEmailed": "Guest not emailed",
     "proposalLinkFailed": "Couldn't create the proposal",
     "tablesChanged": "Tables changed",
     "rebookFailed": "Not rebooked yet",
@@ -6710,6 +6737,8 @@
       "bestFitBeforeNext_other": "Smallest fit (+{{count}} seats) · {{minutes}} min before next booking",
       "bestFit_one": "Smallest fit (+{{count}} seat)",
       "bestFit_other": "Smallest fit (+{{count}} seats)",
+      "overCapacity_one": "Over capacity by {{count}} guest",
+      "overCapacity_other": "Over capacity by {{count}} guests",
       "tightTurn": "Tight turn — next booking in {{minutes}} min"
     }
   },
@@ -6771,9 +6800,6 @@
       "open": "Open",
       "addServiceDay": "Add",
       "removeServiceDay": "Remove",
-      "opensAt": "Opens",
-      "lastSeating": "Last seating",
-      "closesAt": "Closes",
       "service": "Service",
       "schedule": "Schedule",
       "interval": "Interval (min)",
@@ -6784,6 +6810,8 @@
       "emptyVenue": "No weekly schedule configured yet."
     },
     "exceptions": {
+      "staysClosed": "No service runs on this date. To open it, remove this exception and add special hours.",
+      "noServices": "No services to give hours to. Pick a start date or add services to the schedule.",
       "add": "Add date exception",
       "empty": "No date exceptions yet.",
       "kindLabel": "Exception type",
@@ -6831,6 +6859,7 @@
       "windowAllDay": "All day",
       "windowFrom": "From",
       "windowTo": "To",
+      "windowUntilClose": "Until close",
       "skipDate": "Skip date",
       "restoreDate": "Restore",
       "skippedDates": "Skipped dates",
@@ -7119,7 +7148,9 @@
       "tonightHeading": "No activity tonight yet",
       "tonightDescription": "New reservations, table updates, and availability changes will appear here as they happen.",
       "filteredHeading": "No matching activity",
-      "filteredDescription": "Try expanding the date range or clearing your filters."
+      "filteredDescription": "Try expanding the date range or clearing your filters.",
+      "moreHeading": "Nothing found yet",
+      "moreDescription": "Older activity has not been searched. Load older activity to keep looking."
     }
   }
 }

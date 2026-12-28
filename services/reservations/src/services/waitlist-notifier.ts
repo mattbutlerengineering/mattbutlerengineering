@@ -30,6 +30,7 @@ export interface WaitlistNotifierDeps {
   setNotifiedChannel?: (id: string, channel: WaitlistNotificationChannel) => Promise<unknown>;
   scheduler: Pick<NotifierScheduler, "schedule">;
   expireEntry(id: string): Promise<{ id: string; venueId: string; status: string } | null>;
+  /** Parties to call next, in line order; the default wiring lists those a free table fits. */
   listWaiting(venueId: string): Promise<WaitlistEntryRef[]>;
   // Same shape as the public notifyTableReady method below — the default
   // wiring (createDefaultWaitlistNotifier) forwards this dep straight into
@@ -314,20 +315,31 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
     if (!expired) return;
 
     const waiting = await listWaiting(expired.venueId);
-    const next = waiting[0];
-    if (!next) return;
-
-    // expired.venueId (not next.venueId — WaitlistEntryRef declares it
-    // optional for looser test doubles) is the venue this whole call is
-    // already scoped to; listWaiting(expired.venueId) guarantees `next`
-    // belongs to it.
-    await notifyNextTableReady({
-      id: next.id,
-      guestPhone: next.guestPhone,
-      guestName: next.guestName,
-      ...(next.guestEmail !== undefined ? { guestEmail: next.guestEmail } : {}),
-      venueId: expired.venueId,
-    });
+    // A party that cannot be reached, or left meanwhile, must not hold up the ones behind it.
+    let undelivered: Error | null = null;
+    for (const next of waiting) {
+      try {
+        // expired.venueId (not next.venueId — WaitlistEntryRef declares it
+        // optional for looser test doubles) is the venue this whole call is
+        // already scoped to; listWaiting(expired.venueId) guarantees `next`
+        // belongs to it.
+        const notified = await notifyNextTableReady({
+          id: next.id,
+          guestPhone: next.guestPhone,
+          guestName: next.guestName,
+          ...(next.guestEmail !== undefined ? { guestEmail: next.guestEmail } : {}),
+          venueId: expired.venueId,
+        });
+        if (notified) return;
+      } catch (err) {
+        // "Not configured" is about this party too: with email only, the next one may have an email.
+        if (!(err instanceof SmsDeliveryFailedError || err instanceof SmsNotConfiguredError)) {
+          throw err;
+        }
+        undelivered = err;
+      }
+    }
+    if (undelivered) throw undelivered;
   }
 
   async function notifyTimeWaitlistOffer(input: NotifyTimeWaitlistOfferInput): Promise<void> {
@@ -356,6 +368,8 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
       }
     } catch (err) {
       logger.error({ err, timeWaitlistEntryId: input.id }, "waitlist SMS failed: time-offer");
+      // The caller gives the guest's place back and offers the next one.
+      throw err;
     }
   }
 
@@ -377,6 +391,8 @@ const consoleLogger: WaitlistNotifierLogger = {
 export interface DefaultWaitlistNotifierDeps {
   emailAdapter?: Pick<NotificationPort, "emailEnabled" | "sendWaitlistTableReady"> | null;
   getVenueName?: (venueId: string) => Promise<string | null>;
+  /** Called when a party was called, put back or expired, so open screens can refetch (#14358). */
+  onQueueChanged?: (venueId: string) => void;
 }
 
 /**
@@ -399,8 +415,12 @@ export function createDefaultWaitlistNotifier(
     getVenueName: extra.getVenueName,
     setNotifiedChannel: (id, channel) => waitlistService.setNotifiedChannel(id, channel),
     scheduler: runtime.scheduler,
-    expireEntry: (id) => waitlistService.expire(id),
-    listWaiting: (venueId) => waitlistService.listWaiting(venueId),
+    expireEntry: async (id) => {
+      const expired = await waitlistService.expire(id);
+      if (expired) extra.onQueueChanged?.(expired.venueId);
+      return expired;
+    },
+    listWaiting: (venueId) => waitlistService.listSeatableNow(venueId),
     notifyTableReady: (entry) => ref.value!.notifyTableReady(entry),
     markNotified: async (id) => {
       const positionChanges: NotifyPositionUpdateInput[] = [];
@@ -413,6 +433,17 @@ export function createDefaultWaitlistNotifier(
     logger: consoleLogger,
   });
 
-  ref.value = notifier;
-  return notifier;
+  const announced: WaitlistNotifier = {
+    ...notifier,
+    // After the channel is stored, or after a failed text put the party back in line.
+    notifyTableReady: async (entry) => {
+      try {
+        return await notifier.notifyTableReady(entry);
+      } finally {
+        extra.onQueueChanged?.(entry.venueId);
+      }
+    },
+  };
+  ref.value = announced;
+  return announced;
 }

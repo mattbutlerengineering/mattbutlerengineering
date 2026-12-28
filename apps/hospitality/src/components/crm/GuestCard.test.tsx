@@ -332,6 +332,19 @@ describe("GuestCard", () => {
       expect(screen.getByText(/anniversary/i)).toBeDefined();
     });
 
+    it.each(["CANCELLED", "NO_SHOW"] as const)(
+      "leaves a %s booking's occasion out of the history",
+      (status) => {
+        mockUseReservations.mockReturnValue({
+          data: [makeReservation({ occasion: "birthday", status })],
+          isLoading: false,
+          error: null,
+        });
+        render(<GuestCard guestId="guest-1" />);
+        expect(screen.queryByTestId("occasion-history")).toBeNull();
+      }
+    );
+
     it("shows a date-only reservation date as that calendar day in a western device zone", () => {
       const previousTz = process.env.TZ;
       process.env.TZ = "America/Los_Angeles";

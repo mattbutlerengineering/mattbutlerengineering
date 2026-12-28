@@ -5,8 +5,9 @@ import {
   overlapWindow,
   serviceDayConflictWindow,
   activeHoldWindow,
-  NOT_BOOKED_STATUSES,
+  TABLE_FREE_STATUSES,
 } from "./slot-rules.js";
+import { departuresOf } from "./departed-parties.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import type { BookingChannel, SoftLimit } from "@mbe/availability";
 import { judgeBooking, type GateRejection } from "./assert-bookable.js";
@@ -163,6 +164,27 @@ export interface BookSlotIntent<T> {
   write: (tx: Prisma.TransactionClient, gated: { overrideLimits?: SoftLimit[] }) => Promise<T>;
 }
 
+/** Whether a booking's party has left every one of `tableIds` it was given. */
+async function hasLeft(
+  tx: Prisma.TransactionClient,
+  booking: {
+    id: string;
+    venueId: string | null;
+    tableId: string;
+    startTime: Date;
+    endTime: Date;
+    combination: { members: { tableId: string }[] } | null;
+  },
+  tableIds: readonly string[]
+): Promise<boolean> {
+  if (!booking.venueId) return false;
+  const occupiedTableIds = booking.combination?.members.map((m) => m.tableId) ?? [];
+  const sitting = { ...booking, occupiedTableIds };
+  const departures = await departuresOf(tx, booking.venueId, new Date(), [sitting]);
+  const departure = departures.get(sitting);
+  return departure !== undefined && !departure.kept.some((id) => tableIds.includes(id));
+}
+
 /**
  * The one canonical "write a Reservation (or Hold) into a Table slot" seam.
  *
@@ -241,18 +263,34 @@ export async function bookSlot<T>(intent: BookSlotIntent<T>): Promise<SlotWriteR
             ],
           };
 
-    const conflictingReservation = await tx.reservation.findFirst({
-      where: {
-        ...tableConflictWhere,
-        date: serviceDays,
-        status: { notIn: [...NOT_BOOKED_STATUSES] },
-        ...overlapWindow(startTime, endTime),
-        ...(excludeReservationId ? { id: { not: excludeReservationId } } : {}),
-      },
-      select: { id: true },
-    });
-    if (conflictingReservation) {
-      return fail({ code: "CONFLICT", message: "Table is not available for this time slot" });
+    // A booking whose party has left these tables does not hold them (#14357): look past it.
+    const passedOver: string[] = [];
+    for (;;) {
+      const conflicting = await tx.reservation.findFirst({
+        where: {
+          ...tableConflictWhere,
+          date: serviceDays,
+          status: { notIn: [...TABLE_FREE_STATUSES] },
+          ...overlapWindow(startTime, endTime),
+          id: {
+            ...(excludeReservationId ? { not: excludeReservationId } : {}),
+            ...(passedOver.length > 0 ? { notIn: passedOver } : {}),
+          },
+        },
+        select: {
+          id: true,
+          venueId: true,
+          tableId: true,
+          startTime: true,
+          endTime: true,
+          combination: { select: { members: { select: { tableId: true } } } },
+        },
+      });
+      if (!conflicting) break;
+      if (!(await hasLeft(tx, conflicting, lockTableIds))) {
+        return fail({ code: "CONFLICT", message: "Table is not available for this time slot" });
+      }
+      passedOver.push(conflicting.id);
     }
 
     if (checkHoldConflict) {

@@ -9,7 +9,7 @@ import {
   Text,
   TextArea,
 } from "@mattbutlerengineering/rialto";
-import { EVENT_REQUEST_BUDGET_BANDS } from "@mbe/types/schemas";
+import { EVENT_REQUEST_BUDGET_BANDS, eventEndMinute } from "@mbe/types/schemas";
 import type { EventRequestBody } from "@mbe/types/schemas";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
@@ -111,7 +111,9 @@ export function EventRequestForm({
       ...(trimmedEnd !== "" && trimmedStart === ""
         ? { startTime: t("bookingWidget.eventRequest.startTimeRequired") }
         : {}),
-      ...(trimmedStart !== "" && trimmedEnd !== "" && trimmedStart >= trimmedEnd
+      ...(trimmedStart !== "" &&
+      trimmedEnd !== "" &&
+      eventEndMinute(trimmedStart, trimmedEnd) === null
         ? { endTime: t("bookingWidget.eventRequest.endTimeAfterStart") }
         : {}),
     };

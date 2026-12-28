@@ -498,6 +498,81 @@ describe("availability chat tools (ADR-041 V2)", () => {
     });
   });
 
+  describe("after midnight, while last night's service still runs", () => {
+    /** Saturday dinner 17:00 to 02:00; closed on Sunday. */
+    const saturdayOnly = {
+      weeklyScheduleServices: [
+        {
+          id: "wss-sat",
+          weeklyScheduleId: "ws1",
+          venueServiceId: "svc-dinner",
+          weekday: 6,
+          opensAt: 1020,
+          lastSeatingAt: 1500,
+          closesAt: 1560,
+          seating: SEATING,
+          bookingTypes: ["online"],
+        },
+      ],
+    };
+
+    beforeEach(() => {
+      vi.setSystemTime(new Date("2026-11-08T08:30:00Z")); // Sunday, 00:30 in Los Angeles
+    });
+
+    function venueTools(toolName: string, toolInput: Record<string, unknown>) {
+      return createAgentTools(log, api as never, {
+        venueId: "v1",
+        timeZone: "America/Los_Angeles",
+        confirmedAction: { actionId: "call-1", toolName, toolInput },
+      });
+    }
+
+    it("closes only the end of the night, not all of it (#14388)", async () => {
+      api.availability.getConfigV2.mockResolvedValue(configState(saturdayOnly));
+      const input = { change: "close_early", closeAt: "01:00" };
+
+      await venueTools("change_tonight_availability", input).change_tonight_availability!.execute!(
+        input as never,
+        toolCtx
+      );
+
+      expect(api.availability.setTonight).toHaveBeenCalledWith(
+        "v1",
+        expect.objectContaining({ change: { type: "close_early", closeAt: 1500 } })
+      );
+    });
+
+    it("still finds and ends the pacing cap set earlier that night (#14388)", async () => {
+      api.availability.getConfigV2.mockResolvedValue(
+        configState({
+          ...saturdayOnly,
+          dateExceptions: [
+            {
+              id: "e1",
+              kind: "different_hours",
+              startsOn: "2026-11-07",
+              endsOn: "2026-11-07",
+              services: null,
+              pacingCap: 20,
+              source: "tonight",
+              expiresAt: "2026-11-08T10:00:00Z",
+            },
+          ],
+        })
+      );
+      api.availability.endTonight.mockResolvedValue({ version: 8, changeId: "ch9" });
+      const input = { change: "pacing" };
+
+      await venueTools("end_tonight_change", input).end_tonight_change!.execute!(
+        input as never,
+        toolCtx
+      );
+
+      expect(api.availability.endTonight).toHaveBeenCalledWith("v1", "e1", expect.anything());
+    });
+  });
+
   describe("change_tonight_availability", () => {
     beforeEach(() => {
       api.availability.setTonight.mockResolvedValue({

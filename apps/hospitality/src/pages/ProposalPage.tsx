@@ -116,6 +116,10 @@ export function ProposalPage() {
   );
 }
 
+/** Paid, but the webhook that accepts the proposal has not landed yet. */
+const isUnsettled = (status: ProposalData["status"] | undefined): boolean =>
+  status === "SENT" || status === "EXPIRED";
+
 function ProposalPageContent() {
   const { t, i18n } = useTranslation();
   const { token = "" } = useParams();
@@ -139,8 +143,9 @@ function ProposalPageContent() {
     enabled: token !== "",
     retry: false,
     // After paying, the deposit capture arrives by webhook: poll until the proposal turns ACCEPTED.
-    refetchInterval: (query) => (awaiting && query.state.data?.status === "SENT" ? 2000 : false),
+    refetchInterval: (query) => (awaiting && isUnsettled(query.state.data?.status) ? 2000 : false),
   });
+  const confirming = awaiting && isUnsettled(data?.status);
   const settle = () => {
     setAwaiting(true);
     void refetch();
@@ -275,17 +280,20 @@ function ProposalPageContent() {
             </Stack>
           </Card>
 
-          <ProposalOutcome
-            data={data}
-            timeRange={timeRange}
-            money={money}
-            dateLabel={formatLongDateWithYear(data.date, i18n.language)}
-            onAccept={() => api.reservations.acceptProposal(token)}
-            onDecline={(note) => api.reservations.declineProposal(token, note)}
-            onSettled={settle}
-            onDeclined={reloadWithoutPolling}
-          />
-          {awaiting && data.status === "SENT" ? (
+          {/* A paid guest whose event has just begun reads "confirming", never "expired". */}
+          {confirming && data.status === "EXPIRED" ? null : (
+            <ProposalOutcome
+              data={data}
+              timeRange={timeRange}
+              money={money}
+              dateLabel={formatLongDateWithYear(data.date, i18n.language)}
+              onAccept={() => api.reservations.acceptProposal(token)}
+              onDecline={(note) => api.reservations.declineProposal(token, note)}
+              onSettled={settle}
+              onDeclined={reloadWithoutPolling}
+            />
+          )}
+          {confirming ? (
             <Alert variant="info" title={t("alertTitle.depositConfirming")}>
               {t("proposalPage.confirmingDeposit")}
             </Alert>

@@ -301,7 +301,7 @@ export function GuestAssistantCard({
 
   const [connections, setConnections] = useState<GuestAgentTokenListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<"profileRequired" | "failed" | null>(null);
+  const [loadError, setLoadError] = useState<"unavailable" | "failed" | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -356,7 +356,9 @@ export function GuestAssistantCard({
 
   const applyLoadFailure = useCallback((targetToken: string, err: unknown) => {
     if (!mountedRef.current || activeTokenRef.current !== targetToken) return;
-    setLoadError(readProblemCode(err) === "GUEST_PROFILE_REQUIRED" ? "profileRequired" : "failed");
+    // A link past its 7 days still opens the booking, but no retry will let it manage connections.
+    const unavailable = readProblemCode(err) === "GUEST_PROFILE_REQUIRED" || statusOf(err) === 410;
+    setLoadError(unavailable ? "unavailable" : "failed");
     setIsLoading(false);
   }, []);
 
@@ -497,7 +499,7 @@ export function GuestAssistantCard({
     } catch (err) {
       if (!mountedRef.current || activeTokenRef.current !== requestToken) return;
       if (readProblemCode(err) === "GUEST_PROFILE_REQUIRED") {
-        setLoadError("profileRequired");
+        setLoadError("unavailable");
       } else if (statusOf(err) === 409) {
         setActionError(t("manageReservation.assistant.errors.limitReached"));
       } else {
@@ -536,7 +538,7 @@ export function GuestAssistantCard({
   };
 
   // No linked guest profile: connections can never work, so show nothing (#14002).
-  if (loadError === "profileRequired") return null;
+  if (loadError === "unavailable") return null;
 
   let listContent;
   if (isLoading) {

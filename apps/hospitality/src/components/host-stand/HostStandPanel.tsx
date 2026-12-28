@@ -4,17 +4,23 @@ import { Button, Text } from "@mattbutlerengineering/rialto";
 import type { Reservation, Table, WaitlistEntry } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { canSeat } from "../../utils/seating.js";
+import { isSeated } from "../../utils/seated.js";
 import { NotifiedBadge } from "./NotifiedBadge.js";
 import { SeatAtControl } from "./SeatAtControl.js";
 import styles from "./HostStandPanel.module.css";
 
 /** How far ahead the arrivals list looks. */
-const ARRIVAL_WINDOW_MS = 90 * 60_000;
+export const ARRIVAL_WINDOW_MS = 90 * 60_000;
+/** How long a party that has not been seated stays listed after its start, as guests may run late. */
+const LATE_WINDOW_MS = 45 * 60_000;
+
+/** One array for every render, so the arrivals list is not rebuilt each time. */
+const NO_TABLES: readonly Table[] = [];
 
 export interface HostStandPanelProps {
   waitlist: readonly WaitlistEntry[];
   reservations: readonly Reservation[];
-  /** The page's minute clock; arrivals are the 90 minutes after it. */
+  /** The page's minute clock; arrivals are the 90 minutes after it, and late parties. */
   now: Date;
   /** Primary press on a waiting party arms a seat drag (it starts once the pointer moves). Omitted = rows are read-only. */
   onSeatDragStart?: (
@@ -43,7 +49,7 @@ export function HostStandPanel({
   reservations,
   now,
   onSeatDragStart,
-  tables = [],
+  tables = NO_TABLES,
   onSeatAt,
   onPickUp,
   pickedEntryId,
@@ -70,10 +76,25 @@ export function HostStandPanel({
         .filter((r) => r.status === "CONFIRMED" || r.status === "PENDING")
         .filter((r) => {
           const at = Date.parse(r.startTime);
-          return at >= from && at <= to;
+          if (at > to || at < from - LATE_WINDOW_MS) return false;
+          // They came and have left (#14361).
+          if (r.leftTableIds?.length) return false;
+          const table = tables.find((candidate) => candidate.id === r.tableId);
+          if (!isSeated(r, table?.status, new Date(from))) return true;
+          // The table history names them (#14427).
+          if (r.seatedTableIds?.length) return false;
+          // An occupied table belongs to the booking that starts nearest to when it was taken.
+          const takenAt = Date.parse(table?.updatedAt ?? r.startTime);
+          return reservations.some(
+            (before) =>
+              (before.status === "CONFIRMED" || before.status === "COMPLETED") &&
+              (before.tableId === r.tableId || before.combinedTableIds?.includes(r.tableId)) &&
+              Date.parse(before.startTime) < at &&
+              Math.abs(takenAt - Date.parse(before.startTime)) < Math.abs(takenAt - at)
+          );
         })
         .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime)),
-    [reservations, from, to]
+    [reservations, tables, from, to]
   );
 
   const handleRowKey = (event: KeyboardEvent<HTMLElement>, entry: WaitlistEntry) => {

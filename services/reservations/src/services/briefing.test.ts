@@ -164,9 +164,35 @@ describe("briefingService", () => {
         include: {
           table: true,
           guest: true,
+          combination: {
+            select: { members: { select: { table: { select: { name: true } } } } },
+          },
         },
         orderBy: { startTime: "asc" },
       });
+    });
+
+    it("names every table of a party on joined tables (#14380)", async () => {
+      vi.mocked(prisma.reservation.findMany).mockResolvedValue([
+        makePrismaReservation({
+          combination: {
+            members: [
+              { table: { name: "Table 10" } },
+              { table: { name: "Table 2" } },
+              { table: { name: "Table 1" } },
+            ],
+          },
+        }),
+        makePrismaReservation({ id: "res-2", combination: null }),
+      ] as never);
+
+      const [joined, single] = await briefingService.getBriefing({
+        date: TARGET_DATE,
+        venueId: "venue-1",
+      });
+
+      expect(joined?.joinedTableNames).toEqual(["Table 1", "Table 2", "Table 10"]);
+      expect(single).not.toHaveProperty("joinedTableNames");
     });
 
     it("detects VIP guests via tags", async () => {
@@ -303,7 +329,7 @@ describe("briefingService", () => {
       expect(entry.guest!.staffNotes).toEqual([]);
     });
 
-    it("includes staffNotes in guest briefing", async () => {
+    it("gives a guest's staff notes newest first, as the card shows the first (#14429)", async () => {
       const staffNotes = [
         { text: "Allergic to shellfish", createdBy: "user-1", createdAt: "2026-05-01T10:00:00Z" },
         { text: "Prefers quiet table", createdBy: "user-2", createdAt: "2026-05-02T11:00:00Z" },
@@ -326,7 +352,7 @@ describe("briefingService", () => {
 
       const [entry] = result;
       if (!entry) throw new Error("expected a briefing entry");
-      expect(entry.guest!.staffNotes).toEqual(staffNotes);
+      expect(entry.guest!.staffNotes).toEqual([staffNotes[1], staffNotes[0]]);
     });
 
     it("excludes guestEmail and guestPhone from briefing entry", async () => {

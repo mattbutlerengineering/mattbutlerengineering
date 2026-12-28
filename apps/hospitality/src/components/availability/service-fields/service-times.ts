@@ -58,3 +58,33 @@ export function setServiceTime<T extends LinkedTimes>(
     lastSeating: next.closes === null ? null : autoLastSeating(next.closes, next.opens),
   };
 }
+
+export interface ServiceMinutes {
+  readonly opensAt: number;
+  readonly lastSeatingAt: number;
+  readonly closesAt: number;
+}
+
+/** Minutes past the service day's midnight; a time earlier than the opening is after midnight. */
+export function minutesOf(
+  service: Pick<LinkedTimes, "opens" | "lastSeating" | "closes">
+): ServiceMinutes | null {
+  if (service.opens === null || service.lastSeating === null || service.closes === null)
+    return null;
+  const opensAt = toMinutes(service.opens);
+  const afterOpen = (hhmm: string, strict: boolean) => {
+    const m = toMinutes(hhmm);
+    return strict
+      ? m <= opensAt
+        ? m + MINUTES_PER_DAY
+        : m
+      : m < opensAt
+        ? m + MINUTES_PER_DAY
+        : m;
+  };
+  return {
+    opensAt,
+    closesAt: afterOpen(service.closes, true),
+    lastSeatingAt: afterOpen(service.lastSeating, false),
+  };
+}

@@ -490,7 +490,7 @@ export function BookingWidget({
         />
       )}
 
-      {state === "date-party" && member.kind === "member" && (
+      {state === "date-party" && member.kind === "member" && member.leadDays > 0 && (
         <Alert variant="info" title={t("alertTitle.memberBooking")}>
           {t("bookingWidget.member_banner", { count: member.leadDays })}
         </Alert>
@@ -754,6 +754,7 @@ export function BookingWidget({
           api={api}
           venueSlug={venueSlug}
           joined={data.waitlistResult}
+          smsEnabled={data.venueConfig?.smsEnabled === true}
           onNewBooking={actions.resetFlow}
         />
       )}
@@ -780,6 +781,7 @@ export function BookingWidget({
           api={api}
           venueSlug={venueSlug}
           joined={data.timeWaitlistResult}
+          startTime={data.selectedWaitlistSlot?.start}
           venueTimezone={venueTimezone}
           smsEnabled={data.venueConfig?.smsEnabled === true}
           onClaim={actions.claimTimeWaitlist}

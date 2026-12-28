@@ -18,8 +18,11 @@ import {
 import { PaymentStep } from "../components/booking-widget/PaymentStep.js";
 import { confirmBody } from "../components/booking-widget/useBookingFlow.js";
 import { effectiveDepositPolicy } from "../components/booking-widget/effectiveDepositPolicy.js";
+import { arrivalDate } from "../utils/service-day.js";
 import { useDepositCancellationTerms } from "../components/booking-widget/formatDepositCancellationTerms.js";
 import { PageHeader } from "../components/PageHeader.js";
+import { mayLoadLater } from "../components/error-page/load-failure.js";
+import { TryAgainPage } from "../components/error-page/TryAgainPage.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
@@ -129,8 +132,9 @@ function PublicBookingCheckoutContent({
 
   const {
     data: venue,
-    isLoading: isVenueLoading,
+    isPending: isVenuePending,
     error: venueError,
+    refetch: refetchVenue,
   } = useQuery({
     queryKey: ["publicVenueBySlug", venueSlug],
     queryFn: () => api.venues.getBySlug(venueSlug as string),
@@ -140,9 +144,9 @@ function PublicBookingCheckoutContent({
 
   const {
     data: venueConfig,
-    isLoading: isConfigLoading,
-    isFetched: isConfigFetched,
+    isPending: isConfigPending,
     error: configError,
+    refetch: refetchConfig,
   } = useQuery({
     queryKey: ["publicVenueConfig", venueSlug],
     queryFn: () => api.venues.getPublicConfig(venueSlug as string),
@@ -152,8 +156,9 @@ function PublicBookingCheckoutContent({
 
   const {
     data: hold,
-    isLoading: isHoldLoading,
+    isPending: isHoldPending,
     error: holdError,
+    refetch: refetchHold,
   } = useQuery({
     queryKey: ["publicCheckoutHold", venueSlug, holdId, sessionId],
     queryFn: () => api.holds.getForVenue(venueSlug as string, holdId as string),
@@ -325,7 +330,8 @@ function PublicBookingCheckoutContent({
     );
   }
 
-  if (!confirmed && (isVenueLoading || (isConfigLoading && !isConfigFetched) || isHoldLoading)) {
+  // Pending: no answer yet, also while a failed load is retried or waits for the connection.
+  if (isVenuePending || isConfigPending || (!confirmed && isHoldPending)) {
     return (
       <main className={styles.page}>
         <header className={styles.header}>
@@ -335,7 +341,24 @@ function PublicBookingCheckoutContent({
     );
   }
 
-  if (venueError || configError || !venue) {
+  // Only what is still missing counts: a failed refresh leaves the payment form alone.
+  const failed = [
+    ...(venue ? [] : [{ error: venueError, retry: refetchVenue }]),
+    ...(venueConfig ? [] : [{ error: configError, retry: refetchConfig }]),
+    ...(hold || confirmed ? [] : [{ error: holdError, retry: refetchHold }]),
+  ].filter(({ error }) => mayLoadLater(error));
+  if (failed[0]) {
+    return (
+      <main className={styles.page}>
+        <TryAgainPage
+          error={failed[0].error}
+          onRetry={() => failed.forEach(({ retry }) => void retry())}
+        />
+      </main>
+    );
+  }
+
+  if (!venue || !venueConfig) {
     return renderRecovery(
       t("publicBooking.notFoundHeading"),
       t("publicBooking.notFoundDescription")
@@ -353,7 +376,7 @@ function PublicBookingCheckoutContent({
     );
   }
 
-  if (!confirmed && (holdError || !hold || isHoldExpired)) {
+  if (!confirmed && (!hold || isHoldExpired || (holdError && !mayLoadLater(holdError)))) {
     return renderRecovery(
       t("publicBooking.checkout.expiredHeading"),
       t("publicBooking.checkout.expiredDescription")
@@ -361,7 +384,7 @@ function PublicBookingCheckoutContent({
   }
 
   return (
-    <VenueThemeScope theme={venueConfig?.theme}>
+    <VenueThemeScope theme={venueConfig.theme}>
       <main className={styles.page}>
         <header className={styles.header}>
           <PageHeader
@@ -423,8 +446,10 @@ function PublicBookingCheckoutContent({
                       {t("publicBooking.checkout.summaryTitle")}
                     </Text>
                     <Text variant="body">
-                      {format.formatLongDateWithYear(hold.date)} ·{" "}
-                      {format.formatTime(hold.startTime)}
+                      {format.formatLongDateWithYear(
+                        arrivalDate(hold.date, hold.startTime, venue.ianaTimezone)
+                      )}{" "}
+                      · {format.formatTime(hold.startTime)}
                     </Text>
                     <Text variant="caption" color="secondary">
                       {t("bookingWidget.guests", { count: hold.partySize })}

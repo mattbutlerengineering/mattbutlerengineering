@@ -92,6 +92,40 @@ describe("useReservations", () => {
     mockSetCachedReservations.mockResolvedValue(undefined);
   });
 
+  it("loads every page when the caller sets no limit", async () => {
+    const paged = (id: string, hasNext: boolean) => {
+      const page = makePaginatedResponse([makeReservation({ id })]);
+      return { ...page, pagination: { ...page.pagination, hasNext } };
+    };
+    mockList.mockImplementation(async ({ page = 1 }: { page?: number }) =>
+      page === 1 ? paged("first", true) : paged("second", false)
+    );
+
+    const { result } = renderHook(
+      () => useReservations({ venueId: "venue-1", date: "2026-01-15" }),
+      {
+        wrapper: createWrapper(),
+      }
+    );
+
+    await waitFor(() => expect(result.current.data).toHaveLength(2));
+    expect(result.current.data?.map((row) => row.id)).toEqual(["first", "second"]);
+    expect(mockList).toHaveBeenCalledTimes(2);
+    expect(mockList).toHaveBeenCalledWith(expect.objectContaining({ limit: 100 }));
+  });
+
+  it("loads only the asked page when the caller sets a limit", async () => {
+    const page = makePaginatedResponse([makeReservation()]);
+    mockList.mockResolvedValue({ ...page, pagination: { ...page.pagination, hasNext: true } });
+
+    const { result } = renderHook(() => useReservations({ venueId: "venue-1", limit: 5 }), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.data).toHaveLength(1));
+    expect(mockList).toHaveBeenCalledTimes(1);
+  });
+
   it("returns loading state initially", () => {
     mockList.mockReturnValue(new Promise(() => {})); // never resolves
     const { result } = renderHook(() => useReservations({ date: "2026-01-15", venueId: "v1" }), {

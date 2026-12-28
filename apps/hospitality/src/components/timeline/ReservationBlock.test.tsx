@@ -148,6 +148,16 @@ describe("ReservationBlock", () => {
     expect(button.className).toContain("statusNoShow");
   });
 
+  it("is passed by Tab when another block already stands for the booking (#14299)", () => {
+    const block = (isRepeat: boolean) => (
+      <ReservationBlock reservation={makeReservation()} style={defaultStyle} isRepeat={isRepeat} />
+    );
+    const { rerender } = render(block(false));
+    expect(screen.getByRole("button").tabIndex).toBe(0);
+    rerender(block(true));
+    expect(screen.getByRole("button").tabIndex).toBe(-1);
+  });
+
   it("fires click handler when clicked", () => {
     const handleClick = vi.fn();
     render(

@@ -1,11 +1,10 @@
 import type { AutopilotMove, AutopilotProposals } from "@mbe/types";
-import { currentServiceDateV2, expandSectionBlocks } from "@mbe/availability";
 import { buildLiveSnapshot } from "../autopilot/live-snapshot.js";
 import { proposeMoves, type Proposal } from "../autopilot/proposal-engine.js";
-import { loadConfigStateV2 } from "./availability-config-v2.js";
 import { bookableTableWhere } from "./bookable-tables.js";
+import { currentServiceDay, serviceDayStart } from "./current-service-day.js";
 import { prisma } from "./database.js";
-import { venueLocalDateString } from "./slot-rules.js";
+import { pausedTableIds } from "./paused-tables.js";
 
 /**
  * Read-only: the moves the rule-based engine (#9491) would suggest for a service date, shaped
@@ -37,39 +36,11 @@ async function arrivedReservationIds(venueId: string, ids: readonly string[]): P
     .map((e) => e.reservationId);
 }
 
-/**
- * The service day "tonight" means: after midnight it is still the day that opened, which the
- * calendar date is not. A venue whose hours cannot be read falls back to its calendar date.
- */
-async function currentServiceDay(venueId: string, now: Date): Promise<string> {
-  const stateV2 = await loadConfigStateV2(prisma, venueId, now);
-  if (stateV2) {
-    return currentServiceDateV2(
-      {
-        timezone: stateV2.timezone,
-        config: {
-          ...stateV2.effective,
-          availabilityBlocks: expandSectionBlocks(
-            stateV2.effective.availabilityBlocks,
-            stateV2.sectionMembership
-          ),
-        },
-        sectionMembership: stateV2.sectionMembership,
-      },
-      now
-    );
-  }
-  const venue = await prisma.venue.findUnique({
-    where: { id: venueId },
-    select: { ianaTimezone: true },
-  });
-  return venueLocalDateString(now, venue?.ianaTimezone ?? "UTC");
-}
-
 async function getProposals(params: GetProposalsParams): Promise<AutopilotProposals> {
   const { venueId, now = new Date() } = params;
   const date = params.date ?? (await currentServiceDay(venueId, now));
-  const [tables, reservations, waitlist] = await Promise.all([
+  const listBegan = await serviceDayStart(venueId, now);
+  const [tables, reservations, waitlist, paused] = await Promise.all([
     prisma.table.findMany({
       where: bookableTableWhere(venueId),
       select: {
@@ -96,9 +67,14 @@ async function getProposals(params: GetProposalsParams): Promise<AutopilotPropos
       },
     }),
     prisma.waitlistEntry.findMany({
-      where: { venueId, status: { in: ["waiting", "notified"] } },
+      where: {
+        venueId,
+        status: { in: ["waiting", "notified"] },
+        createdAt: { gte: listBegan },
+      },
       select: { id: true, status: true, partySize: true, guestName: true, createdAt: true },
     }),
+    pausedTableIds(venueId, now),
   ]);
 
   const arrived = await arrivedReservationIds(
@@ -107,7 +83,8 @@ async function getProposals(params: GetProposalsParams): Promise<AutopilotPropos
   );
   const snapshot = buildLiveSnapshot({
     now,
-    tables,
+    // The engine never proposes an inactive table; one staff paused is the same to it (#14412).
+    tables: tables.map((t) => (paused.has(t.id) ? { ...t, isActive: false } : t)),
     reservations: reservations.map((r) => ({
       ...r,
       ...(r.combination?.members.length

@@ -15,17 +15,19 @@ import {
 } from "@mbe/types";
 import { randomUUID } from "crypto";
 import { validateDateString } from "@mbe/database";
-import { generateManageToken } from "./public-reservations.js";
+import { generateManageToken } from "../services/manage-token.js";
 import { withoutGuestLink } from "../services/serializers.js";
 import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
 import { verifiedMember } from "./public-member.js";
+import { bookingBeingChanged } from "./manage-token-scope.js";
 import {
   getActiveHoldCount,
   incrementHoldCount,
   decrementHoldCount,
   MAX_ACTIVE_HOLDS,
 } from "../middleware/public-rate-limit.js";
+import { resolveGuestLink } from "../services/guest-link.js";
 import { guestActor } from "../services/reservation-events.js";
 import { sendBookingRefusal, PUBLIC_CONFIRM_VIEW, PUBLIC_HOLD_VIEW } from "./booking-refusal.js";
 import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
@@ -186,6 +188,7 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
         } catch (error) {
           request.log.warn({ err: error }, "could not release expired holds before a new hold");
         }
+        const excludeReservationId = await bookingBeingChanged(request, venueId);
         const result = await holdService.create(
           {
             venueId,
@@ -198,7 +201,10 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
             ...(sectionId ? { sectionId } : {}),
           },
           sessionId,
-          { member: (await verifiedMember(request, venueId)) !== null }
+          {
+            member: (await verifiedMember(request, venueId)) !== null,
+            ...(excludeReservationId ? { excludeReservationId } : {}),
+          }
         );
 
         if (!result.success) {
@@ -496,13 +502,17 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
           record
         );
         const member = await verifiedMember(request, venueId);
+        // Without a checkout link the booking joins the profile its typed contact matches, as staff
+        // bookings do. Typed contact proves nothing, so the reply never tells (SC11).
+        const link = record ? null : await resolveGuestLink({ venueId, guestEmail, guestPhone });
+        const guestId = record?.id ?? (link?.ok ? link.guestId : null);
         const result = await fastify.transitions.confirmHold(
           {
             holdId,
             sessionId,
             venueId,
             guestDetails: {
-              ...(record ? { guestId: record.id } : {}),
+              ...(guestId ? { guestId } : {}),
               guestName,
               guestEmail,
               guestPhone,
@@ -512,7 +522,7 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
             },
             depositRequired,
             voidDeposit: holdDepositVoider.voidDeposit,
-            // Without a checkout token no guest record is known, so the actor carries no id.
+            // Only a checkout token proves who is booking, so the actor carries no id without one.
             actor: guestActor(record?.id ?? null),
             // A member-window hold books only for the verified member it was made for (#9625).
             memberEmail: member?.email,

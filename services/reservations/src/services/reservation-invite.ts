@@ -184,11 +184,14 @@ export async function getInvitePublicView(
 /** Guests may RSVP up to this many beyond the booked party size (plus-ones). */
 const RSVP_EXTRA_SLOTS = 2;
 
+/** Declines take no place; this only bounds how many one link can store. */
+const MAX_DECLINES = 50;
+
 export type RsvpResult = { kind: "ok" } | { kind: "full" } | { kind: "gone" } | { kind: "missing" };
 
 /**
  * Records one RSVP (first name and IN/OUT only, no contact data) on a live invite (#8663).
- * Capped at partySize + {@link RSVP_EXTRA_SLOTS}. The cap check is count-then-insert, so two
+ * Guests who are coming are capped at partySize + {@link RSVP_EXTRA_SLOTS}. The cap check is count-then-insert, so two
  * simultaneous writes at the boundary can overshoot by one; the per-IP rate limit bounds it.
  */
 export async function addInviteRsvp(
@@ -202,8 +205,12 @@ export async function addInviteRsvp(
   return runWithVenueContext(venueId, async (): Promise<RsvpResult> => {
     const live = await resolveLiveInvite(token, venueId, now);
     if (live.kind !== "ok") return live;
-    const taken = await prisma.reservationRsvp.count({ where: { inviteId: live.inviteId } });
-    if (taken >= live.reservation.partySize + RSVP_EXTRA_SLOTS) return { kind: "full" };
+    const taken = await prisma.reservationRsvp.count({
+      where: { inviteId: live.inviteId, status: input.status },
+    });
+    const cap =
+      input.status === "IN" ? live.reservation.partySize + RSVP_EXTRA_SLOTS : MAX_DECLINES;
+    if (taken >= cap) return { kind: "full" };
     await prisma.reservationRsvp.create({
       data: {
         venueId,

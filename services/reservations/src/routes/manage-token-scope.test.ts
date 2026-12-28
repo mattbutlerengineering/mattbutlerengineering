@@ -11,7 +11,7 @@ const reservationService = {
 } as unknown as DomainServices["reservationService"];
 
 const { resolveVenueId } = await import("../services/resolve-venue.js");
-const { generateManageToken } = await import("./public-reservations.js");
+const { generateManageToken } = await import("../services/manage-token.js");
 const { manageTokenScoped } = await import("./manage-token-scope.js");
 const { venueScopeOf } = await import("./venue-scope.js");
 

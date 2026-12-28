@@ -1,4 +1,9 @@
-import type { Guest, GuestMember } from "@mbe/types";
+import {
+  effectiveMemberLeadDays,
+  type Guest,
+  type GuestMember,
+  type VenueSettings,
+} from "@mbe/types";
 import { buildMemberUrl } from "../notifications/manage-url.js";
 import type { NotificationDispatcher } from "../notifications/index.js";
 import { escapeHtml } from "../notifications/sanitize.js";
@@ -47,15 +52,22 @@ export function buildMemberInviteEmail(input: {
   guestName: string;
   venueName: string;
   url: string;
+  /** Days before the public that this member can book; 0 promises nothing. */
+  leadDays: number;
 }): { subject: string; html: string } {
   const name = escapeHtml(input.guestName);
   const venue = escapeHtml(input.venueName);
   const url = escapeHtml(input.url);
+  const days = input.leadDays === 1 ? "1 day" : `${input.leadDays} days`;
+  const pitch =
+    input.leadDays > 0
+      ? `Use your personal link to book ${days} before everyone else.`
+      : "Use your personal link to book your table.";
   return {
     subject: `You're invited to the Regulars Club at ${input.venueName}`,
     html:
       `<p>Hi ${name},</p>` +
-      `<p>${venue} has invited you to its Regulars Club. Use your personal link to book with member access.</p>` +
+      `<p>${venue} has invited you to its Regulars Club. ${pitch}</p>` +
       `<p><a href="${url}">Book as a member</a></p>` +
       `<p>This link is just for you. Please don&apos;t share it.</p>`,
   };
@@ -68,7 +80,11 @@ export function buildMemberInviteEmail(input: {
  * reports success for a link that did not go out. Must run inside the venue's context.
  */
 export async function inviteRegular(
-  input: { venue: { id: string; name: string; slug: string }; email: string; name: string },
+  input: {
+    venue: { id: string; name: string; slug: string; settings?: VenueSettings | null };
+    email: string;
+    name: string;
+  },
   deps: InviteRegularDeps
 ): Promise<InviteRegularResult> {
   const email = input.email.trim().toLowerCase();
@@ -82,6 +98,7 @@ export async function inviteRegular(
     guestName: guest.name,
     venueName: input.venue.name,
     url,
+    leadDays: effectiveMemberLeadDays(input.venue.settings),
   });
   try {
     await deps.dispatcher.sendClosureEmail({ to: email, subject, html });

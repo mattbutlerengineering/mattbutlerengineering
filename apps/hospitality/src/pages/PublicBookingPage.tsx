@@ -23,7 +23,10 @@ import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import styles from "./PublicBookingPage.module.css";
 import { homeUrl } from "../lib/host-brand.js";
 import { PageHeader } from "../components/PageHeader.js";
+import { mayLoadLater } from "../components/error-page/load-failure.js";
+import { TryAgainPage } from "../components/error-page/TryAgainPage.js";
 import { VenueHero } from "../components/venue-site/VenueHero.js";
+import { addDays, getLocalDate } from "../components/venue-site/openNow.js";
 import { FloorPlanPeek } from "../components/floor-plan/FloorPlanPeek.js";
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? "";
@@ -92,8 +95,9 @@ function PublicBookingPageContent() {
 
   const {
     data: venue,
-    isLoading,
+    isPending,
     error,
+    refetch,
   } = useQuery({
     queryKey: ["publicVenueBySlug", venueSlug],
     queryFn: async () => {
@@ -132,6 +136,26 @@ function PublicBookingPageContent() {
     queryKey: ["publicFloorPlanPeek", venueSlug],
     queryFn: () => publicApiClient.availability.getPublicFloorPlanPeek(venueSlug as string),
     enabled: !!venueSlug && venueConfig?.profile?.showFloorPlan === true,
+    retry: false,
+  });
+
+  // Holidays and one-off closures, so the open-now chip does not contradict the calendar. From
+  // yesterday (its shift may run past midnight) through the week the chip looks ahead. Only
+  // all-day closures count: the feed also lists dates where just online booking is off.
+  const { data: closedDays } = useQuery({
+    queryKey: ["publicVenueClosedDays", venueSlug],
+    queryFn: async () => {
+      const today = getLocalDate(new Date(), venue!.ianaTimezone);
+      if (!today) return {};
+      const dates = await publicApiClient.availability.getClosedDates(venueSlug as string, {
+        from: addDays(today, -1),
+        to: addDays(today, 7),
+      });
+      return Object.fromEntries(
+        dates.filter((d) => d.closure.allDay).map((d) => [d.date, null] as const)
+      );
+    },
+    enabled: !!venueSlug && !!venue,
     retry: false,
   });
 
@@ -248,7 +272,7 @@ function PublicBookingPageContent() {
 
   // Only the first config request holds the page: a failed one goes back to loading when it
   // refetches on reconnect, and that must not unmount a half-filled booking widget.
-  if (isLoading || (isConfigLoading && !isConfigFetched)) {
+  if (isPending || (isConfigLoading && !isConfigFetched)) {
     return (
       <main
         className={`${styles.page} ${venueConfig?.settings?.guestBotEnabled === true ? styles.withConciergeClearance : ""}`}
@@ -260,7 +284,15 @@ function PublicBookingPageContent() {
     );
   }
 
-  if (error || !venue) return renderNotFound();
+  // A failed refresh leaves the loaded page, and the booking typed into it, alone.
+  if (!venue) {
+    if (!mayLoadLater(error)) return renderNotFound();
+    return (
+      <main className={styles.page}>
+        <TryAgainPage error={error} onRetry={() => void refetch()} />
+      </main>
+    );
+  }
 
   return (
     <VenueThemeScope theme={venueConfig?.theme}>
@@ -315,6 +347,7 @@ function PublicBookingPageContent() {
 
           <div className={styles.details} data-region="details">
             <VenueHero
+              dateOverrides={closedDays}
               name={venue.name}
               profile={venueConfig?.profile}
               operatingHours={venue.operatingHours}

@@ -169,6 +169,7 @@ export default {
 
     // ── CSP policy from KV (security/csp) — null = use hardcoded fallback ─
     // Rollback: `wrangler kv key delete --binding HEALTH_STATE "security/csp"`
+    // (cached in memory; see CSP_CACHE_TTL_MS in response-formatter.js)
     const kvPolicy = await readCspPolicy(env.HEALTH_STATE);
 
     // A host-routed site (e.g. eat-sheet.com, #7709) serves an app whose
@@ -237,6 +238,20 @@ export default {
       const rest = url.pathname.slice("/dashboard".length);
       return addHeaders(
         Response.redirect(`https://${url.hostname}/hospitality${rest}${url.search}`, 301),
+        url.pathname,
+        nonce,
+        kvPolicy,
+        extraConnectSrc
+      );
+    }
+
+    // Redirect legacy /menu/:venueSlug/:menuSlug (QR codes printed before
+    // #14294) → /hospitality/menu/... (path-routed hosts only; eat-sheet.com
+    // already serves hospitality at the root, so /menu resolves there as-is).
+    if (matchesPrefix(url.pathname, "/menu") && !isHostRouted(url)) {
+      const rest = url.pathname.slice("/menu".length);
+      return addHeaders(
+        Response.redirect(`https://${url.hostname}/hospitality/menu${rest}${url.search}`, 301),
         url.pathname,
         nonce,
         kvPolicy,

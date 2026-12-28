@@ -60,6 +60,8 @@ export const EventProposalListSchema = z.array(EventProposalSummarySchema);
 export const EventProposalSentSchema = z.object({
   proposal: EventProposalSummarySchema,
   link: z.string(),
+  /** Set by `send` only: whether the guest was emailed the link. */
+  emailSent: z.boolean().optional(),
 });
 
 /** Optional guest message when declining or requesting changes on a public proposal. */

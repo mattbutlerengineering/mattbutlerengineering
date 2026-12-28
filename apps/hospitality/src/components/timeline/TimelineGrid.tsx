@@ -95,6 +95,11 @@ function useIsMobile(): boolean {
   return isMobile;
 }
 
+/** Every table a booking takes: its own, and the ones joined to it. */
+function tableIdsOf(reservation: Reservation): ReadonlySet<string> {
+  return new Set([reservation.tableId, ...(reservation.combinedTableIds ?? [])]);
+}
+
 export function TimelineGrid({
   tables,
   reservations,
@@ -127,17 +132,29 @@ export function TimelineGrid({
     [tables, reservations]
   );
 
+  // A party on joined tables shows on each of them, but counts once: on its own table, or on the
+  // first of its tables that is shown.
+  const homeTableIds = useMemo(() => {
+    const home = new Map<string, string>();
+    for (const reservation of reservations) {
+      const shown = sortedTables.filter((table) => tableIdsOf(reservation).has(table.id));
+      const table = shown.find(({ id }) => id === reservation.tableId) ?? shown[0];
+      if (table) home.set(reservation.id, table.id);
+    }
+    return home;
+  }, [sortedTables, reservations]);
+
   const keyboardEntries = useMemo(() => {
     const arr: { reservationId: string; tableIndex: number }[] = [];
     sortedTables.forEach((table, tableIndex) => {
       reservations
-        .filter((r) => r.tableId === table.id)
+        .filter((r) => homeTableIds.get(r.id) === table.id)
         .forEach((reservation) => {
           arr.push({ reservationId: reservation.id, tableIndex });
         });
     });
     return arr;
-  }, [sortedTables, reservations]);
+  }, [sortedTables, reservations, homeTableIds]);
 
   const { focusedId: focusedReservationId, handleKeyDown } = useTimelineKeyboard({
     entries: keyboardEntries,
@@ -184,11 +201,13 @@ export function TimelineGrid({
   const reservationsByTable = useMemo(() => {
     const map = new Map<string, Reservation[]>();
     for (const reservation of reservations) {
-      const existing = map.get(reservation.tableId);
-      if (existing) {
-        existing.push(reservation);
-      } else {
-        map.set(reservation.tableId, [reservation]);
+      for (const tableId of tableIdsOf(reservation)) {
+        const existing = map.get(tableId);
+        if (existing) {
+          existing.push(reservation);
+        } else {
+          map.set(tableId, [reservation]);
+        }
       }
     }
     return map;
@@ -344,6 +363,7 @@ export function TimelineGrid({
                   // array reservationsByTable groups from, so every reservation reachable
                   // here always has an entry.
                   const blockStyle = reservationStyleById.get(reservation.id)!;
+                  const isRepeat = homeTableIds.get(reservation.id) !== table.id;
                   const isFocused = focusedReservationId === reservation.id;
                   return (
                     <ReservationBlock
@@ -352,8 +372,11 @@ export function TimelineGrid({
                       style={blockStyle}
                       isSelected={reservation.id === selectedReservationId}
                       isFocused={isFocused}
+                      isRepeat={isRepeat}
                       isSeated={seatedIds?.has(reservation.id) ?? false}
-                      guestSignalBadge={guestSignalBadges?.get(reservation.id)}
+                      guestSignalBadge={
+                        isRepeat ? undefined : guestSignalBadges?.get(reservation.id)
+                      }
                       onClick={onReservationClick}
                     />
                   );

@@ -124,8 +124,8 @@ export async function listNotifiable(
  * Two reads can still change between the closure and the send. The refund job rewrites `pending`
  * to `none` when it finds nothing was charged (an intent that was never authorized), so a notice
  * sent before the job has run may promise money that the job later finds was never taken. And a
- * `pending` deposit with no payment intent never reached Stripe, so it is not promised even on a
- * row stored as `pending` (a retry cannot make it owed).
+ * deposit with no payment intent was never charged (it did not reach Stripe, or only a card was
+ * saved), so it is not promised even on a row stored as `pending`.
  */
 function promisedRefund(
   refund: string,
@@ -140,7 +140,7 @@ function promisedRefund(
   } | null
 ): NoticeOutcome["refund"] {
   if (!deposit || refund === "none") return null;
-  if (deposit.status === "pending" && !deposit.stripePaymentIntentId) return null;
+  if (!deposit.stripePaymentIntentId) return null;
   // A row from before `refundCents` existed: once the job is done the closure's own refund is
   // already off the row (it would compute 0), so promise the deposit; before that, estimate.
   const amountCents =
@@ -187,6 +187,7 @@ export async function loadNoticeOutcome(
           },
           originHost: true,
           locale: true,
+          experience: true,
         },
       },
     },
@@ -213,6 +214,7 @@ export async function loadNoticeOutcome(
     timezone: row.venue.ianaTimezone,
     originHost: r.originHost,
     locale: resolveGuestNoticeLocale(r.locale),
+    experience: Boolean(r.experience),
   };
 }
 
@@ -232,9 +234,11 @@ export async function recordDeliveries(
  * when the notice is sent so they are still open as the message goes out.
  * The original start is excluded by `rebookOffers`. None where the rebook
  * would need a deposit: `/manage/rebook` refuses those (422), so the notice
- * links the full picker instead.
+ * links the full picker instead. None for an experience either: these times
+ * book an ordinary table (#14401).
  */
 export async function loadRebookSlots(o: NoticeOutcome, now: Date): Promise<Date[]> {
+  if (o.experience) return [];
   const contact = { guestEmail: o.guestEmail, guestPhone: o.guestPhone };
   if (await rebookRequiresDeposit(o.venueId, contact)) return [];
   const today = civilDateIn(now, o.timezone);
@@ -326,6 +330,7 @@ interface SummaryRow {
       amountCents: number;
       currency: string;
       status: string;
+      stripePaymentIntentId?: string | null;
       refundAmountCents: number | null;
       postCaptureRefundCents: number | null;
     } | null;
@@ -351,13 +356,18 @@ const EMPTY_SUMMARY = {
   refundPending: 0,
 };
 
+/** A card that was only saved: its job releases it, and no money is owed (#14351). */
+const isSavedCard = (row: SummaryRow): boolean =>
+  row.reservation.deposit?.stripePaymentIntentId === null;
+
 function refundFailureOf(row: SummaryRow): RefundFailure {
   const { guestName, deposit } = row.reservation;
   return {
     outcomeId: row.id,
     guestName,
     // What the guest was promised, from the outcome; the live deposit only for older rows.
-    amountCents: deposit ? (row.refundCents ?? refundOwedCents(deposit)) : null,
+    amountCents:
+      deposit && !isSavedCard(row) ? (row.refundCents ?? refundOwedCents(deposit)) : null,
     currency: deposit?.currency ?? null,
   };
 }
@@ -384,7 +394,7 @@ export function summarizeOutcomes(rows: readonly SummaryRow[]): ClosureSummary[]
         row.refund === "failed"
           ? [...prev.refundFailures, refundFailureOf(row)]
           : prev.refundFailures,
-      refundPending: prev.refundPending + (row.refund === "pending" ? 1 : 0),
+      refundPending: prev.refundPending + (row.refund === "pending" && !isSavedCard(row) ? 1 : 0),
     });
   }
   return [...byRule.values()];
@@ -421,6 +431,7 @@ export async function listSummaries(
               amountCents: true,
               currency: true,
               status: true,
+              stripePaymentIntentId: true,
               refundAmountCents: true,
               postCaptureRefundCents: true,
             },

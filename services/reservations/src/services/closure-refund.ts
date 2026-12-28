@@ -275,14 +275,17 @@ async function refundHeld(deps: ClosureRefundDeps, deposit: Deposit): Promise<vo
 async function settleOnce(deps: ClosureRefundDeps, row: ClosureRefundRow): Promise<Settled | null> {
   const deposit = await deps.deposits.getByReservationId(row.reservationId);
   if (!deposit) return "none";
+  // A saved card was never charged: releasing it is not a refund to tell the guest about (#14351).
+  const released: Settled =
+    deposit.stripeSetupIntentId && !deposit.stripePaymentIntentId ? "none" : "done";
   if (deposit.status === "refunded") {
     await confirmRefundedIntentVoid(deps, deposit);
-    return "done";
+    return released;
   }
   if (deposit.status === "uncollectable") return "none";
   if (deposit.status === "held") {
     await refundHeld(deps, deposit);
-    return "done";
+    return released;
   }
   if (CAPTURED.has(deposit.status)) return refundCaptured(deps, deposit, row);
   if (deposit.status === "pending") return resolvePending(deps, deposit, row);

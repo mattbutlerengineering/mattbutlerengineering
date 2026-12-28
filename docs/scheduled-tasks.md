@@ -505,6 +505,14 @@ queue-efficiency optimization in one persist PR. Keep the local
      died on 2026-07-10 and went unnoticed for 19 days — the tell (a daily
      `chore(acmm)` PR that simply stopped appearing) was visible the entire time and
      unread. A routine that ran but produced nothing for 7 days is flagged too.
+     A manifest `paused: {since, reason}` entry with a declared signature expires
+     (#14296): under 3 days old it stays `paused` untouched; 3+ days old with a
+     fresh matching artifact reads `alive` (the pause is stale); 7+ days old with
+     no matching artifact since `since` reads `dark` and is filed like any other
+     dark routine — a pause with no expiry read `paused=16` through the whole
+     2026-12-20..25 outage while routines were in fact down. A paused entry with
+     no signature (coexisting with `unverifiable`) has no artifact to check and
+     stays `paused` indefinitely.
   2. **Human-blocked backlog aging.** Human decisions are the factory's real
      throughput ceiling. Issues in `ready-for-human` / `needs-review` / `blocked` /
      `agent-failed` / `stealable`, oldest first; anything untouched >7 days is a
@@ -659,6 +667,17 @@ new weekday schedule slot** (see Plan budget below).
 - **Merges:** every PR goes through `merge-queue.yml` (`reviewed-merge` job). Findings whose fix
   needs a guardrail path, a security fix or a product decision become issues.
 - **Guardrails:** at most one of its PRs open at once; never weakens a gate.
+
+## `mbe-bug-hunt`
+
+> **Prompt:** [`routines/mbe-bug-hunt.md`](./routines/mbe-bug-hunt.md).
+> This section describes intent; the file is the prompt. Manifest:
+> `scripts/routines/mbe-bug-hunt.json` (pr-title signature, `periodDays: 3`).
+
+- **When:** every 15 minutes, as four hourly triggers. Model: sonnet.
+- **What it does:** finds one bug, root causes it and fixes it with TDD.
+- **Merges:** through `merge-queue.yml` (`reviewed-merge` job).
+- **Guardrails:** one open PR (two only if fires open them within seconds); security and guardrail changes wait for the Owner.
 
 ## `mbe-big-ideas`
 

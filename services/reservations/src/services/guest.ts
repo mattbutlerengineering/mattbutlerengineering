@@ -14,13 +14,22 @@ import { paginate, toPaginationMeta, isPrismaNotFound } from "@mbe/database";
 import { Prisma } from "../generated/prisma/index.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { prisma } from "./database.js";
+import { findLapseCandidates } from "./lapse-candidates.js";
 import { runLapsedGuestScan, type LapsedGuestScanDeps } from "./lapsed-guest-scan.js";
 import { buildGuestUpdateData } from "./guest-identity.js";
 import { assessGuestReliability } from "./guest-reliability.js";
+import { normalizeGuestPhone } from "./guest-phone.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
 import type { GuestExportRecord } from "./guest-export.js";
 
 const EXPORT_BATCH_SIZE = 500;
+
+/** Staff notes are stored oldest first; staff read the newest first. */
+export function newestFirst(notes: readonly StaffNote[] | null): StaffNote[] {
+  return [...(notes ?? [])].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
+}
 
 function mapPrismaGuest(guest: {
   id: string;
@@ -42,14 +51,6 @@ function mapPrismaGuest(guest: {
   createdAt: Date;
   updatedAt: Date;
 }): Guest {
-  const rawNotes = guest.staffNotes as StaffNote[] | null;
-  // Return notes in reverse chronological order (newest first)
-  const staffNotes = rawNotes
-    ? [...rawNotes].sort(
-        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      )
-    : [];
-
   // No VenueSettings is fetched on this read path, so the shared default
   // threshold applies (unchanged from pre-#3230 behavior).
   const riskScore = assessGuestReliability(
@@ -78,7 +79,7 @@ function mapPrismaGuest(guest: {
     communicationPreference: guest.communicationPreference as CommunicationPreference,
     unsubscribed: guest.unsubscribed,
     dietaryRestrictions: guest.dietaryRestrictions as string[] | null,
-    staffNotes,
+    staffNotes: newestFirst(guest.staffNotes as StaffNote[] | null),
     createdAt: guest.createdAt.toISOString(),
     updatedAt: guest.updatedAt.toISOString(),
   };
@@ -121,7 +122,7 @@ async function countVipAndNew(venueId: string): Promise<{ vip: number; fresh: nu
 function patchUpdateData(data: UpdateGuestRequest): Prisma.GuestUpdateInput {
   const updateData: Prisma.GuestUpdateInput = {};
   if (data.email !== undefined) updateData.email = data.email;
-  if (data.phone !== undefined) updateData.phone = data.phone;
+  if (data.phone !== undefined) updateData.phone = normalizeGuestPhone(data.phone);
   if (data.name !== undefined) updateData.name = data.name;
   if (data.notes !== undefined) updateData.notes = data.notes;
   if (data.tags !== undefined) updateData.tags = data.tags as Prisma.InputJsonValue;
@@ -153,6 +154,7 @@ async function findGuestByContact(
   venueId: string,
   data: Pick<FindOrCreateGuestInput, "email" | "phone">
 ) {
+  const phone = normalizeGuestPhone(data.phone);
   // Resolve identity: email takes precedence over phone. Email matches
   // case-insensitively, same as findByEmail.
   return (
@@ -161,9 +163,9 @@ async function findGuestByContact(
           where: { venueId, email: { equals: data.email, mode: "insensitive" } },
         })
       : null) ??
-    (data.phone
+    (phone
       ? await prisma.guest.findUnique({
-          where: { venueId_phone: { venueId, phone: data.phone } },
+          where: { venueId_phone: { venueId, phone } },
         })
       : null)
   );
@@ -272,7 +274,9 @@ export const guestService = {
     return guest ? mapPrismaGuest(guest) : null;
   },
 
-  async findByPhone(venueId: string, phone: string): Promise<Guest | null> {
+  async findByPhone(venueId: string, rawPhone: string): Promise<Guest | null> {
+    const phone = normalizeGuestPhone(rawPhone);
+    if (!phone) return null;
     const guest = await prisma.guest.findUnique({
       where: { venueId_phone: { venueId, phone } },
     });
@@ -283,7 +287,12 @@ export const guestService = {
    * Identity resolution: Find existing guest by email or phone, or create new one.
    * Merges dietary restrictions (union, no duplicates) when updating an existing guest.
    */
-  async findOrCreate(venueId: string, data: FindOrCreateGuestInput): Promise<Guest> {
+  async findOrCreate(venueId: string, input: FindOrCreateGuestInput): Promise<Guest> {
+    // Normalise once so lookup, merge and create all see the same phone (#14279).
+    const data: FindOrCreateGuestInput = {
+      ...input,
+      phone: normalizeGuestPhone(input.phone) ?? undefined,
+    };
     const existing = await findGuestByContact(venueId, data);
     if (existing) return mergeGuestRecord(existing, data);
 
@@ -294,7 +303,7 @@ export const guestService = {
         data: {
           venueId,
           email: data.email,
-          phone: data.phone,
+          phone: normalizeGuestPhone(data.phone) ?? undefined,
           name: data.name,
           ...(data.notes ? { notes: data.notes } : {}),
           ...(data.dietaryRestrictions && data.dietaryRestrictions.length > 0
@@ -317,7 +326,7 @@ export const guestService = {
       data: {
         venueId: data.venueId,
         email: data.email,
-        phone: data.phone,
+        phone: normalizeGuestPhone(data.phone) ?? undefined,
         name: data.name,
         notes: data.notes,
         tags: data.tags,
@@ -361,7 +370,7 @@ export const guestService = {
       if (!current) return { kind: "ok", guest: null };
 
       const nextEmail = data.email !== undefined ? data.email : current.email;
-      const nextPhone = data.phone !== undefined ? data.phone : current.phone;
+      const nextPhone = data.phone !== undefined ? normalizeGuestPhone(data.phone) : current.phone;
       if (!hasGuestContact({ email: nextEmail, phone: nextPhone })) {
         return { kind: "no_contact" };
       }
@@ -427,13 +436,16 @@ export const guestService = {
         where: { id: guestId },
         data: {
           visitCount: { increment: 1 },
-          lastVisit: visitDate,
           ...(spendAmount !== undefined && {
             lifetimeSpend: { increment: spendAmount },
           }),
         },
       });
-      return mapPrismaGuest(guest);
+      // An old booking can be closed after a newer one, so the date only moves forward.
+      if (guest.lastVisit && guest.lastVisit >= visitDate) return mapPrismaGuest(guest);
+      return mapPrismaGuest(
+        await client.guest.update({ where: { id: guestId }, data: { lastVisit: visitDate } })
+      );
     } catch (err: unknown) {
       if (isPrismaNotFound(err)) return null;
       throw err;
@@ -458,10 +470,13 @@ export const guestService = {
         where: { id: guestId },
         data: {
           noShowCount: { increment: 1 },
-          lastNoShowAt: noShowDate,
         },
       });
-      return mapPrismaGuest(guest);
+      // An old booking can be recorded after a newer one, so the date only moves forward.
+      if (guest.lastNoShowAt && guest.lastNoShowAt >= noShowDate) return mapPrismaGuest(guest);
+      return mapPrismaGuest(
+        await client.guest.update({ where: { id: guestId }, data: { lastNoShowAt: noShowDate } })
+      );
     } catch (err: unknown) {
       if (isPrismaNotFound(err)) return null;
       throw err;
@@ -480,11 +495,16 @@ export const guestService = {
     const conditions: Record<string, unknown>[] = [];
 
     if (query) {
+      // Stored phones are digits-only (+ kept), so match the typed digits too.
+      const phoneDigits = query.replace(/\D/g, "");
       conditions.push({
         OR: [
           { name: { contains: query, mode: "insensitive" } },
           { email: { contains: query, mode: "insensitive" } },
           { phone: { contains: query } },
+          ...(phoneDigits.length >= 3 && phoneDigits !== query
+            ? [{ phone: { contains: phoneDigits } }]
+            : []),
         ],
       });
     }
@@ -520,7 +540,8 @@ export const guestService = {
       prisma.guest.findMany({
         where,
         ...paginate({ page: 1, limit: SEARCH_LIMIT }),
-        orderBy: { lastVisit: "desc" },
+        // Postgres puts nulls first on DESC, which would fill the page with never-visited guests.
+        orderBy: [{ lastVisit: { sort: "desc", nulls: "last" } }, { name: "asc" }],
       }),
       prisma.guest.count({ where }),
     ]);
@@ -583,22 +604,7 @@ export const guestService = {
     emitLapsingGuests: LapsedGuestScanDeps["emitLapsingGuests"]
   ): Promise<LapsingGuest[]> {
     return runLapsedGuestScan(venueId, {
-      findGuestsForScan: (vid) =>
-        prisma.guest.findMany({
-          where: { venueId: vid, visitCount: { gte: 3 }, lastVisit: { not: null } },
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            phone: true,
-            communicationPreference: true,
-            reservations: {
-              where: { status: "COMPLETED" },
-              select: { startTime: true },
-              orderBy: { startTime: "asc" },
-            },
-          },
-        }),
+      findGuestsForScan: (vid) => findLapseCandidates(prisma, vid),
       emitLapsingGuests,
     });
   },

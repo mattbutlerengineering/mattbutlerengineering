@@ -111,6 +111,8 @@ export async function loadVenueCancellation(
   if (await deps.requiresDeposit(venueId, reservation)) {
     return { ...closure, offers: [], rebooked: null };
   }
+  // Nor does an experience: these times would book an ordinary table (#14401).
+  if (outcome.experience) return { ...closure, offers: [], rebooked: null };
   const offers = await currentOffers(reservation, venueId, now, deps);
   return { ...closure, offers, rebooked: null };
 }
@@ -141,7 +143,7 @@ function rebookRefusal(refusal: BookingRefusal): RebookResult {
  * Rebooks a venue-cancelled booking into one of its current offers: re-checks
  * the slot through the booking gate (hold create, then the confirm's gate under
  * the table lock), creates the reservation with the original guest's name,
- * email and phone, and sets `ClosureOutcome.rebookedReservationId` in the same
+ * email, phone, language and booking site, and sets `ClosureOutcome.rebookedReservationId` in the same
  * transaction as the reservation insert. A venue that would need a deposit is
  * refused, because the server never collects one on this path.
  */
@@ -160,15 +162,22 @@ export async function rebookVenueCancelled(
     return { ok: false, reason: "deposit-required" };
   }
 
+  if (outcome.experience) return { ok: false, reason: "offer-unavailable" };
   const offers = await currentOffers(reservation, venueId, now, deps);
   const offer = offers.find((o) => o.id === offerId);
   if (!offer) return { ok: false, reason: "offer-unavailable" };
 
   const sessionId = randomUUID();
-  const held = await deps.createHold(
-    { venueId, date: offer.date, time: offer.startTime, partySize: reservation.partySize },
-    sessionId
-  );
+  const slot = {
+    venueId,
+    date: offer.date,
+    time: offer.startTime,
+    partySize: reservation.partySize,
+  };
+  // The offers do not look at sections, so a full one falls back to any table (#14402).
+  const sectionId = reservation.preferredSectionId;
+  const inSection = sectionId ? await deps.createHold({ ...slot, sectionId }, sessionId) : null;
+  const held = inSection?.success ? inSection : await deps.createHold(slot, sessionId);
   if (!held.success) return rebookRefusal(held.refusal);
 
   try {
@@ -181,7 +190,13 @@ export async function rebookVenueCancelled(
         guestEmail: reservation.guestEmail ?? undefined,
         guestPhone: reservation.guestPhone ?? undefined,
         guestId: reservation.guestId ?? undefined,
+        notes: reservation.notes ?? undefined,
+        occasion: reservation.occasion ?? undefined,
+        seatingPreference: reservation.seatingPreference ?? undefined,
       },
+      // Later messages about the new booking keep the guest's language and brand.
+      locale: outcome.locale,
+      originHost: reservation.originHost ?? null,
       inTransaction: async (tx, newReservationId) => {
         if (!(await deps.linkOutcome(tx, outcome.id, newReservationId))) {
           throw new AlreadyRebookedError();

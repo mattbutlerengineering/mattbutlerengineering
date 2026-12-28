@@ -651,6 +651,7 @@ describe("get_tonight_overview chat tool (#12945)", () => {
     expect(api.reservations.list).toHaveBeenCalledWith({
       venueId: "v1",
       date: "2026-11-01",
+      page: 1,
       limit: 100,
     });
     expect(api.tables.list).toHaveBeenCalledWith({ venueId: "v1", limit: 100, activeOnly: true });
@@ -791,5 +792,74 @@ describe("get_group_tonight_overview chat tool (#13705)", () => {
     const result = (await run({})) as Record<string, unknown>;
     expect(api.venues.get).not.toHaveBeenCalled();
     expect(result).toHaveProperty("error");
+  });
+});
+
+describe("tonight after midnight (#14248)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    // Sat 01:00 PST: Friday's 22:00-02:00 service is still on.
+    vi.setSystemTime(new Date("2026-11-07T09:00:00.000Z"));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  function lateNightApi() {
+    return {
+      availability: { getConfigV2: vi.fn().mockResolvedValue({ config: lateConfig, version: 1 }) },
+      briefing: { list: vi.fn().mockResolvedValue([]) },
+      reservations: { list: vi.fn().mockResolvedValue({ data: [] }) },
+      tables: { list: vi.fn().mockResolvedValue({ data: [] }) },
+      waitlist: { list: vi.fn().mockResolvedValue([]) },
+    };
+  }
+  const run = (name: string, api: ReturnType<typeof lateNightApi>) =>
+    createAgentTools(createMockLogger(), api as never, {
+      venueId: "v1",
+      timeZone: "America/Los_Angeles",
+    })[name]!.execute!({} as never, toolCtx);
+
+  it.each(["get_tonight_overview", "get_briefing"])(
+    "%s reads the service still open, not the calendar day",
+    async (name) => {
+      const api = lateNightApi();
+      const result = await run(name, api);
+      expect(result).toMatchObject({ date: "2026-11-06" });
+      expect(api.briefing.list).toHaveBeenCalledWith({ venueId: "v1", date: "2026-11-06" });
+    }
+  );
+
+  it("list_today_reservations reads the service still open", async () => {
+    const api = lateNightApi();
+    await run("list_today_reservations", api);
+    expect(api.reservations.list).toHaveBeenCalledWith(
+      expect.objectContaining({ date: "2026-11-06" })
+    );
+  });
+
+  it("falls back to the calendar day when the hours can't be read", async () => {
+    const api = lateNightApi();
+    api.availability.getConfigV2.mockRejectedValue(new Error("boom"));
+    expect(await run("get_briefing", api)).toMatchObject({ date: "2026-11-07" });
+  });
+
+  it("counts every booking of a busy night", async () => {
+    const api = lateNightApi();
+    const booking = (id: string) => ({
+      id,
+      venueId: "v1",
+      startTime: "2026-11-07T06:30:00.000Z",
+      partySize: 2,
+      status: "CONFIRMED",
+    });
+    api.reservations.list.mockImplementation(async ({ page = 1 }: { page?: number }) => ({
+      data: [booking(`r${page}`)],
+      pagination: { hasNext: page < 3 },
+    }));
+
+    const list = await run("list_today_reservations", api);
+    expect((list as { reservations: unknown[] }).reservations).toHaveLength(3);
+    api.reservations.list.mockClear();
+    await run("get_tonight_overview", api);
+    expect(api.reservations.list).toHaveBeenCalledTimes(3);
   });
 });

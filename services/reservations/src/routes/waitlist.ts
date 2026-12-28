@@ -78,6 +78,7 @@ export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       const entry = await waitlistService.create(request.body);
+      fastify.reservationEvents.emitWaitlistChanged(entry.venueId);
 
       // Fire-and-forget: SMS delivery failures must not block the response
       fastify.waitlistNotifier
@@ -198,6 +199,7 @@ export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
       if (!entry) {
         return reply.code(404).send(createProblemDetails(404, "Not Found", ENTRY_NOT_FOUND));
       }
+      fastify.reservationEvents.emitWaitlistChanged(entry.venueId);
       return { data: toWire(entry) };
     }),
   });
@@ -215,6 +217,7 @@ export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
       if (!entry) {
         return reply.code(404).send(createProblemDetails(404, "Not Found", ENTRY_NOT_FOUND));
       }
+      fastify.reservationEvents.emitWaitlistChanged(entry.venueId);
       return { data: toWire(entry) };
     }),
   });
@@ -232,6 +235,7 @@ export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
       if (!entry) {
         return reply.code(404).send(createProblemDetails(404, "Not Found", ENTRY_NOT_FOUND));
       }
+      fastify.reservationEvents.emitWaitlistChanged(entry.venueId);
       return { data: toWire(entry) };
     }),
   });

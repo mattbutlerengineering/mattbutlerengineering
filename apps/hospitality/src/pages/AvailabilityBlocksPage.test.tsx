@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { RialtoProvider, ToastProvider } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigV2State, ClosureImpact } from "@mbe/types";
@@ -22,6 +22,7 @@ vi.mock("../hooks/useAvailabilityV2.js", () => ({
 
 vi.mock("../hooks/useClosures.js", () => ({
   useClosureSummaries: () => useClosureSummariesMock(),
+  useReopenClosure: () => ({ mutateAsync: reopenClosure, isPending: false }),
   useRetryClosureRefunds: () => ({ mutateAsync: retryRefunds, isPending: false }),
   useClosureCallList: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
   useClosureNoticePreview: () => ({ data: null, isLoading: false, error: null }),
@@ -31,6 +32,15 @@ vi.mock("../hooks/useFloorPlans.js", () => ({
   useVenueFloorPlanSections: () => ({
     data: [{ id: "sec-patio", name: "Patio" }],
   }),
+}));
+
+vi.mock("../hooks/useIsManager.js", () => ({ useIsManager: () => true }));
+vi.mock("../hooks/useSectionNames.js", () => ({
+  useSectionNames: () => new Map([["sec-patio", "Patio"]]),
+}));
+vi.mock("../hooks/useAvailabilityUndo.js", () => ({ useAvailabilityUndo: () => vi.fn() }));
+vi.mock("../contexts/VenueContext.js", () => ({
+  useVenue: () => ({ selectedVenue: { ianaTimezone: "America/New_York" } }),
 }));
 
 vi.mock("../hooks/useTables.js", () => ({
@@ -244,6 +254,145 @@ describe("AvailabilityBlocksPage", () => {
         reservationIds: ["res-2"],
       },
     ]);
+  });
+
+  it("saves an edit as a new block that replaces the one it was opened from (#14259)", async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Ends on"), { target: { value: "2027-06-20" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save block" }));
+
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
+    const replacing = {
+      upsertExceptions: [],
+      removeExceptions: [],
+      upsertBlocks: [],
+      removeBlocks: ["blk-patio"],
+      replaces: { kind: "block", block: BASE_V2.config.availabilityBlocks[0] },
+    };
+    expect(previewImpact.mock.calls[0]?.[0]?.alongside).toEqual(replacing);
+    const { body } = createClosure.mock.calls[0]![0];
+    expect(body.alongside).toEqual(replacing);
+    expect(body.target.block).toMatchObject({ endsOn: "2027-06-20" });
+    // The server refuses an id it already holds.
+    expect(body.target.block.id).not.toBe("blk-patio");
+  });
+
+  it("edits a closure that runs until close without changing its hours (#14354)", async () => {
+    const window = { version: 1 as const, from: 1020, to: 2880 };
+    const block = { ...BASE_V2.config.availabilityBlocks[0]!, window };
+    useConfigV2.mockReturnValue({
+      data: { ...BASE_V2, config: { ...BASE_V2.config, availabilityBlocks: [block] } },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderPage();
+    expect(screen.getByText("17:00–close")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByRole("checkbox", { name: "Until close" })).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Save block" }));
+
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
+    expect(createClosure.mock.calls[0]![0].body.target.block.window).toEqual(window);
+  });
+
+  it("keeps hours that end after midnight, and lets an until-close block end earlier", async () => {
+    const block = {
+      ...BASE_V2.config.availabilityBlocks[0]!,
+      window: { version: 1 as const, from: 1020, to: 1500 },
+    };
+    useConfigV2.mockReturnValue({
+      data: { ...BASE_V2, config: { ...BASE_V2.config, availabilityBlocks: [block] } },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const until = screen.getByRole("checkbox", { name: "Until close" });
+    fireEvent.click(until);
+    expect(screen.queryByLabelText("To")).not.toBeInTheDocument();
+    fireEvent.click(until);
+    expect(screen.getByLabelText("To")).toHaveValue("25:00");
+    fireEvent.click(screen.getByRole("button", { name: "Save block" }));
+
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
+    expect(createClosure.mock.calls[0]![0].body.target.block.window.to).toBe(1500);
+  });
+
+  it("asks whether to tell the guests of the dates a shorter block gives back (#14259)", async () => {
+    previewImpact.mockResolvedValue({
+      reservations: 0,
+      covers: 0,
+      depositsHeld: 0,
+      groups: [],
+      givenBack: { guests: 3 },
+    } satisfies ClosureImpact);
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Ends on"), { target: { value: "2027-06-20" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save block" }));
+
+    await screen.findByRole("checkbox", { name: /3/ });
+    // Step 2 mounts twice as it opens; a click on the first copy goes nowhere.
+    await waitFor(() => {
+      const box = screen.getByRole("checkbox");
+      if (!(box as HTMLInputElement).checked) fireEvent.click(box);
+      expect(screen.getByRole("checkbox")).toBeChecked();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
+    expect(createClosure.mock.calls[0]![0].body.tellGivenBackGuests).toBe(true);
+  });
+
+  it("previews an edit that turns a block into a channel pause (#14263)", async () => {
+    const block = {
+      ...BASE_V2.config.availabilityBlocks[0]!,
+      targetKind: "channel",
+      channels: ["online"],
+    };
+    useConfigV2.mockReturnValue({
+      data: { ...BASE_V2, config: { ...BASE_V2.config, availabilityBlocks: [block] } },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save block" }));
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
+    expect(previewImpact).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks before reopening a block, and tells its cancelled guests by default (#14260)", async () => {
+    useClosureSummariesMock.mockReturnValue({
+      data: [
+        {
+          ruleId: "blk-patio",
+          cancelled: 2,
+          upcomingCancelled: 2,
+          unreachable: 0,
+          refundPending: 0,
+          refundFailed: 0,
+        },
+      ],
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Lift block" }));
+    expect(reopenClosure).not.toHaveBeenCalled();
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("checkbox", { name: /2/ })).toBeChecked();
+    fireEvent.click(within(dialog).getByRole("button", { name: /reopen/i }));
+    await waitFor(() =>
+      expect(reopenClosure).toHaveBeenCalledWith(
+        expect.objectContaining({ ruleId: "blk-patio", tellCancelledGuests: true })
+      )
+    );
   });
 
   it("reuses the same idempotencyKey when retrying the same failed block create and rotates on edit", async () => {

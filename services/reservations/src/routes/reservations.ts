@@ -11,7 +11,7 @@ import type { DomainServices } from "../services/domain-services.js";
 import { isPartySizeDepositBlocked } from "../services/reservation-modification.js";
 import { sendBookingRefusal } from "./booking-refusal.js";
 import { resolveGuestLink, linkOrCreateGuest } from "../services/guest-link.js";
-import { generateManageToken } from "./public-reservations.js";
+import { generateManageToken } from "../services/manage-token.js";
 import { bodyVenueId, inNamedVenueContext } from "./named-venue.js";
 import { venueScoped } from "./venue-scope.js";
 import { resolveVenueId } from "../services/resolve-venue.js";
@@ -126,14 +126,14 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
       summary: "List reservations",
       operationId: "listReservations",
       description:
-        "Retrieve a paginated list of reservations. Can filter by date, status, table, or venue.",
+        "Retrieve a paginated list of reservations. Can filter by date, status, table, venue, or guest name.",
       tags: ["Reservations"],
     },
     preValidation: requireAuth,
     preHandler: requireVenueAccess(fastify.venueMembershipLookup, reservationsListVenueId),
     handler: async (request, _reply) => {
       const { page, limit } = parsePaginationQuery(request.query);
-      const { guestId } = request.query;
+      const { guestId, guestName } = request.query;
       // A guest-filtered list always runs in a venue's context (the named one,
       // else the guest's). Only an admin's unfiltered list may name none.
       const venueId =
@@ -152,6 +152,7 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
           tableId: request.query.tableId,
           venueId,
           guestId,
+          guestName,
         })
       );
     },
@@ -217,10 +218,11 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
       );
       if (!result.success) return sendBookingRefusal(reply, result.refusal);
       if (request.body.waitlistEntryId) {
+        const { venueId } = request.body;
         // The entry was seated inside the walk-in's transaction; the queue behind it moves up.
         // Best effort: the seating is committed, and a numbering hiccup must not fail it.
         try {
-          await fastify.services.waitlistService.recalculate(request.body.venueId, (changes) => {
+          await fastify.services.waitlistService.recalculate(venueId, (changes) => {
             for (const change of changes) {
               fastify.waitlistNotifier.notifyPositionUpdate(change).catch(() => {
                 // Already logged inside the notifier
@@ -230,6 +232,7 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
         } catch (err) {
           request.log.error({ err }, "waitlist recalculation after walk-in seating failed");
         }
+        fastify.reservationEvents.emitWaitlistChanged(venueId);
       }
       return reply.code(201).send({ data: result.reservation });
     }),

@@ -20,12 +20,7 @@ vi.mock("./assert-bookable.js", () => ({
 import { bookSlot, tableAdvisoryLockSql } from "./book-slot.js";
 import { prisma } from "./database.js";
 import { judgeBooking } from "./assert-bookable.js";
-import {
-  overlapWindow,
-  activeHoldWindow,
-  serviceDayConflictWindow,
-  NOT_BOOKED_STATUSES,
-} from "./slot-rules.js";
+import { overlapWindow, activeHoldWindow, serviceDayConflictWindow } from "./slot-rules.js";
 
 const DATE = new Date("2026-05-05");
 const START = new Date("2026-05-05T18:00:00Z");
@@ -223,7 +218,47 @@ describe("bookSlot", () => {
     expect(intent.write).not.toHaveBeenCalled();
   });
 
-  it("drift test: reservation conflict re-check derives its where-clause from the shared overlapWindow + NOT_BOOKED_STATUSES declaration", async () => {
+  describe("a booking whose party has left (#14357)", () => {
+    const now = Date.now();
+    const booked = {
+      id: "res-left",
+      venueId: "venue-1",
+      tableId: "table-1",
+      startTime: new Date(now - 30 * 60_000),
+      endTime: new Date(now + 60 * 60_000),
+      combination: null,
+    };
+    const attempt = async (status: string) => {
+      const findFirst = vi.fn(async ({ where }: { where: { id?: { notIn?: string[] } } }) =>
+        where.id?.notIn?.includes("res-left") ? null : booked
+      );
+      const event = (toStatus: string, minutesAgo: number) => ({
+        tableId: "table-1",
+        reservationId: toStatus === "OCCUPIED" ? "res-left" : null,
+        toStatus,
+        createdAt: new Date(now - minutesAgo * 60_000),
+      });
+      const tx = makeTx({
+        reservation: { findFirst },
+        table: { findMany: vi.fn().mockResolvedValue([{ id: "table-1", status }]) },
+        tableEvent: {
+          findMany: vi.fn().mockResolvedValue([event("OCCUPIED", 28), event("DIRTY", 5)]),
+        },
+      });
+      useTxOnce(tx);
+      return (await bookSlot(baseIntent())).ok;
+    };
+
+    it("does not refuse the next party at the cleared table", async () => {
+      expect(await attempt("AVAILABLE")).toBe(true);
+    });
+
+    it("still refuses it while the table is in use", async () => {
+      expect(await attempt("OCCUPIED")).toBe(false);
+    });
+  });
+
+  it("drift test: reservation conflict re-check derives its where-clause from the shared overlapWindow + TABLE_FREE_STATUSES declaration", async () => {
     const tx = makeTx();
     useTxOnce(tx);
 
@@ -239,7 +274,7 @@ describe("bookSlot", () => {
     const expectedWindow = overlapWindow(START, END);
     expect(where.startTime).toEqual(expectedWindow.startTime);
     expect(where.endTime).toEqual(expectedWindow.endTime);
-    expect(where.status).toEqual({ notIn: [...NOT_BOOKED_STATUSES] });
+    expect(where.status).toEqual({ notIn: ["CANCELLED", "NO_SHOW", "COMPLETED"] });
   });
 
   it("drift test: hold conflict re-check derives its where-clause from the shared overlapWindow + activeHoldWindow declaration", async () => {

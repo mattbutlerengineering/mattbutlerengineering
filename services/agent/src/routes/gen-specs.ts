@@ -3,6 +3,7 @@ import { requireAuth } from "@mbe/auth/fastify";
 import { createProblemDetails } from "@mbe/types";
 import { z } from "zod";
 import { storedSpecService, mapStoredSpec, mapStoredSpecPublic } from "../services/stored-spec.js";
+import { GEN_PROMPT_MAX_CHARS } from "./gen-prompt-limit.js";
 
 const GEN_SPEC_KINDS = ["generate", "refine", "recover", "failed"] as const;
 
@@ -35,7 +36,7 @@ const RefinementSchema = z.object({
 });
 
 const CreateSpecBodySchema = z.object({
-  prompt: z.string().min(1).max(2000),
+  prompt: z.string().min(1).max(GEN_PROMPT_MAX_CHARS),
   kind: z.enum(GEN_SPEC_KINDS).optional(),
   spec: z.unknown(),
   rawLines: z.array(z.string()),

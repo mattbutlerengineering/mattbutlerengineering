@@ -39,7 +39,12 @@ export function useScrollToNow(
     } = latestRef.current;
     if (!element || offset === null) return;
 
-    const left = Math.max(0, column + offset - element.clientWidth * NOW_LINE_VIEWPORT_FRACTION);
+    // Rounded to a whole pixel (#14284): a fractional scrollLeft lets the sticky
+    // column's composited layer round independently of the scrolled content.
+    const left = Math.max(
+      0,
+      Math.round(column + offset - element.clientWidth * NOW_LINE_VIEWPORT_FRACTION)
+    );
     if (typeof element.scrollTo === "function") {
       element.scrollTo({ left, behavior: how });
     } else {

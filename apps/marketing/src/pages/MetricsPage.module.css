@@ -173,8 +173,10 @@
   padding: 0.875rem 1rem;
 }
 
+/* --rialto-accent alone is 3.3:1 on a light card; mixed with the text colour
+   it clears WCAG AA 4.5:1 in light mode and stays readable in dark (#14211). */
 .changeLink {
-  color: var(--rialto-accent);
+  color: color-mix(in srgb, var(--rialto-accent) 70%, var(--rialto-text-primary));
   font-weight: 500;
   text-decoration: none;
 }

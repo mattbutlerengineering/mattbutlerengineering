@@ -46,6 +46,7 @@ export type TableCombinationWriteError =
   | "too_few_tables"
   | "invalid_seats"
   | "tables_not_found"
+  | "tables_unavailable"
   | "duplicate_name"
   | "not_found"
   | "has_upcoming_bookings";
@@ -208,6 +209,17 @@ export const tableCombinationService = {
           await tx.tableCombinationMember.createMany({
             data: distinctTableIds.map((tableId) => ({ venueId, combinationId, tableId })),
           });
+        }
+
+        // Deleting a table switches its sets off; one that could no longer be offered stays off.
+        if (data.isActive === true && !existing.isActive && distinctTableIds === undefined) {
+          const memberIds = existing.members.map((m) => m.tableId);
+          const bookable = await tx.table.count({
+            where: { ...bookableTableWhere(venueId), id: { in: memberIds } },
+          });
+          if (memberIds.length < 2 || bookable !== memberIds.length) {
+            return { ok: false as const, error: "tables_unavailable" as const };
+          }
         }
 
         const seatsNarrowed = nextMin > existing.minSeats || nextMax < existing.maxSeats;

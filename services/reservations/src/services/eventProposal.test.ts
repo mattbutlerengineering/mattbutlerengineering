@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const tx = {
   $executeRaw: vi.fn(),
@@ -13,7 +13,11 @@ const tx = {
     update: vi.fn(),
     updateMany: vi.fn(),
   },
-  reservation: { findFirst: vi.fn(), findMany: vi.fn().mockResolvedValue([]), update: vi.fn() },
+  reservation: {
+    findFirst: vi.fn(),
+    findMany: vi.fn().mockResolvedValue([]),
+    updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+  },
   reservationEvent: { create: vi.fn() },
   table: { findMany: vi.fn() },
 };
@@ -25,7 +29,20 @@ vi.mock("../middleware/venue-context.js", () => ({ setVenueContext: vi.fn() }));
 
 import { eventProposalService } from "./eventProposal.js";
 
-const request = { id: "evr-1", venueId: "v1", partySize: 24, status: "NEW" };
+const request = {
+  id: "evr-1",
+  venueId: "v1",
+  partySize: 24,
+  status: "NEW",
+  guestName: "Ada",
+  guestEmail: "ada@example.com",
+  requestedDate: new Date("2027-03-14T00:00:00Z"),
+  startTime: null,
+  endTime: null,
+  venue: { name: "Demo Bistro", ianaTimezone: "America/New_York" },
+};
+/** 6 PM in New York on the requested date: the assumed evening window is still open. */
+const EVENING_OF = new Date("2027-03-14T22:00:00Z");
 const body = { tableIds: ["t1", "t2", "t3"], pricePerHeadCents: 9000, depositCents: 50_000 };
 const tables = [
   { id: "t1", capacity: 8 },
@@ -53,6 +70,11 @@ function row(over: Record<string, unknown> = {}) {
     ...over,
   };
 }
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-12T12:00:00Z") });
+});
+afterEach(() => vi.useRealTimers());
 
 describe("eventProposalService.save", () => {
   beforeEach(() => {
@@ -176,8 +198,8 @@ describe("eventProposalService.save", () => {
     const result = await eventProposalService.save("v1", "evr-1", body);
 
     expect(result.ok).toBe(true);
-    expect(tx.reservation.update).toHaveBeenCalledWith({
-      where: { id: "r1" },
+    expect(tx.reservation.updateMany).toHaveBeenCalledWith({
+      where: { id: "r1", status: "PENDING" },
       data: { status: "CANCELLED", cancellationReason: "event_proposal_revised" },
     });
     expect(tx.reservationEvent.create).toHaveBeenCalledTimes(1);
@@ -238,6 +260,30 @@ describe("eventProposalService.send", () => {
     });
   });
 
+  it("refuses a link for an event that has already started, on the venue's clock", async () => {
+    vi.setSystemTime(EVENING_OF);
+    tx.eventRequest.findFirst.mockResolvedValue({
+      ...request,
+      startTime: "17:30",
+      endTime: "22:00",
+    });
+    expect(await eventProposalService.send("v1", "evr-1", "evp-1")).toEqual({
+      ok: false,
+      reason: "event_passed",
+    });
+    expect(tx.eventProposal.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("still links an event later the same day", async () => {
+    vi.setSystemTime(EVENING_OF);
+    tx.eventRequest.findFirst.mockResolvedValue({
+      ...request,
+      startTime: "19:00",
+      endTime: "22:00",
+    });
+    expect((await eventProposalService.send("v1", "evr-1", "evp-1")).ok).toBe(true);
+  });
+
   it("returns the link once and persists only its hash", async () => {
     const result = await eventProposalService.send("v1", "evr-1", "evp-1");
 
@@ -250,6 +296,20 @@ describe("eventProposalService.send", () => {
     expect(JSON.stringify(data)).not.toContain(token);
     expect(data.status).toBe("SENT");
     expect(data.expiresAt).toBeInstanceOf(Date);
+  });
+
+  it("returns what the guest email needs to the caller that claimed the draft", async () => {
+    const result = await eventProposalService.send("v1", "evr-1", "evp-1");
+
+    expect(result).toMatchObject({
+      notice: {
+        guestEmail: "ada@example.com",
+        guestName: "Ada",
+        venueName: "Demo Bistro",
+        requestedDate: "2027-03-14",
+        partySize: 24,
+      },
+    });
   });
 
   it("only claims a draft, so a replay cannot mint a second link", async () => {
@@ -366,6 +426,30 @@ describe("eventProposalService.reissueLink", () => {
       reason: "acceptance_in_progress",
     });
     expect(tx.eventProposal.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("refuses a link for an event that has already started, on the venue's clock", async () => {
+    vi.setSystemTime(EVENING_OF);
+    tx.eventRequest.findFirst.mockResolvedValue({
+      ...request,
+      startTime: "17:30",
+      endTime: "22:00",
+    });
+    expect(await eventProposalService.reissueLink("v1", "evr-1", "evp-1")).toEqual({
+      ok: false,
+      reason: "event_passed",
+    });
+    expect(tx.eventProposal.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("still links an event later the same day", async () => {
+    vi.setSystemTime(EVENING_OF);
+    tx.eventRequest.findFirst.mockResolvedValue({
+      ...request,
+      startTime: "19:00",
+      endTime: "22:00",
+    });
+    expect((await eventProposalService.reissueLink("v1", "evr-1", "evp-1")).ok).toBe(true);
   });
 
   it("refuses non-SENT proposals", async () => {

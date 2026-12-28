@@ -77,6 +77,7 @@ import {
   createDefaultWaitlistNotifier,
   type WaitlistNotifier,
 } from "./services/waitlist-notifier.js";
+import { createClaimedHoldWatch } from "./services/claimed-hold-watch.js";
 import { createDefaultTimeWaitlistService } from "./services/time-waitlist.js";
 import {
   createDefaultSlotAlertService,
@@ -107,7 +108,7 @@ import {
 } from "./services/closure-refund.js";
 import { createPrismaClosureRefundStore } from "./services/closure-refund-store.js";
 import { defaultDomainServices, type DomainServices } from "./services/domain-services.js";
-import { generateManageToken } from "./routes/public-reservations.js";
+import { generateManageToken } from "./services/manage-token.js";
 import type { PrismaClient } from "./generated/prisma/index.js";
 import { runSeedDemoVenue } from "./scripts/seed-demo-venue.js";
 import { db, prisma } from "./services/database.js";
@@ -129,7 +130,10 @@ import { getManageTokenConfig } from "./config/manage-token.js";
 import { ReservationEventEmitter } from "./services/events.js";
 import { setRlsTripwireLogger } from "./services/rls-context-mode.js";
 import { setDepositServiceLogger } from "./services/deposit.js";
+import { expireEventHold } from "./services/event-hold-expiry.js";
 import { setEventAcceptLogger } from "./services/eventAccept.js";
+import { setBigTableJobs } from "./services/big-table-jobs.js";
+import { createBigTableEmailJobs } from "./services/big-table-email-job.js";
 import { setServiceLogger } from "./services/service-log.js";
 import {
   createPrismaShadowRollupPersister,
@@ -333,6 +337,10 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   // lazily-connected scheduler. Construction opens no Redis connection, so
   // buildApp() stays side-effect-free.
   const notifierRuntime = createNotifierRuntime();
+  setBigTableJobs(options.jobs ?? notifierRuntime.scheduler, fastify.log, {
+    // Without Redis the queue is a Postgres table, so jobs can commit with the answer.
+    outbox: !options.jobs && !notifierRuntime.redisUrl,
+  });
 
   // Wire waitlist notifier — injectable for testing, default env-backed for production
   const waitlistNotifier =
@@ -343,6 +351,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
         const venue = await fastify.services.venueService.getById(venueId);
         return venue?.name ?? null;
       },
+      onQueueChanged: (venueId) => fastify.reservationEvents.emitWaitlistChanged(venueId),
     });
   fastify.decorate("waitlistNotifier", waitlistNotifier);
 
@@ -391,6 +400,11 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   const payments: PaymentsPort =
     options.payments ?? new StripeService(process.env.STRIPE_SECRET_KEY ?? "sk_test_placeholder");
   fastify.decorate("payments", payments);
+  const claimedHolds = createClaimedHoldWatch({
+    schedule: (...job) => (options.jobs ?? notifierRuntime.scheduler).schedule(...job),
+    getHold: (id) => baseServices.holdService.getById(id),
+    log: fastify.log,
+  });
   const timeWaitlistService =
     options.services?.timeWaitlistService ??
     createDefaultTimeWaitlistService({
@@ -410,6 +424,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
           claimBaseUrl: resolveManageBaseUrl(process.env),
         });
       },
+      watchHold: claimedHolds.start,
       scheduleExpiry: async ({ timeWaitlistEntryId, venueId, delayMs }) => {
         const scheduler = options.jobs ?? notifierRuntime.scheduler;
         try {
@@ -438,6 +453,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
       dispatcher: notificationPort,
       smsAdapter: notifierRuntime.smsAdapter,
       claimBaseUrl: resolveManageBaseUrl(process.env),
+      watchHold: claimedHolds.start,
       scheduleExpiry: async ({ alertId, venueId, claimToken, delayMs, rescheduledAt }) => {
         const scheduler = options.jobs ?? notifierRuntime.scheduler;
         try {
@@ -794,7 +810,11 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     // is deferred to onReady so buildApp() stays side-effect-free.
     const { createReservationJobHandlers, createReservationJobWorker } =
       await import("./services/job-worker.js");
+    const bigTableEmails = createBigTableEmailJobs(notificationPort);
     const jobHandlers = createReservationJobHandlers({
+      handleBigTableEmail: bigTableEmails.handle,
+      sendEventReminder: bigTableEmails.sendEventReminder,
+      deferEventThankYou: bigTableEmails.deferEventThankYou,
       getReservation: (id) => services.reservationService.getById(id),
       getVenue: (id) => services.venueService.getById(id),
       dispatcher: notificationPort,
@@ -818,6 +838,9 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
       handleSlotAlertExpiry: async (input) => {
         await services.slotAlertService.handleAlertExpiry(input.venueId, input.alertId);
       },
+      handleHoldExpiry: claimedHolds.check,
+      handleEventHoldExpiry: (input) =>
+        expireEventHold(input, { payments, deposits: services.depositService }),
       handleTimeUpgradeNotice: async (input, opts) => {
         await deliverTimeUpgradeNotice(input, timeUpgradeNoticeDeps, opts);
       },

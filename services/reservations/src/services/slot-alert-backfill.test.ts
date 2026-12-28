@@ -358,6 +358,8 @@ describe("createSlotAlertService", () => {
     }
   );
 
+  const watchHold = vi.fn().mockResolvedValue(undefined);
+
   function buildService(
     store: SlotAlertStore,
     options: {
@@ -413,6 +415,7 @@ describe("createSlotAlertService", () => {
       scheduleExpiry,
       sendEmail,
       ...(options.smsConfigured === false ? {} : { sendSms }),
+      watchHold,
       claimBaseUrl: "https://eat-sheet.com",
       now: () => nowRef.value,
     });
@@ -766,6 +769,9 @@ describe("createSlotAlertService", () => {
       expect(valid.hold.id).toBe(backfill.hold.id);
       expect(valid.alert.id).toBe(backfill.alert.id);
     }
+    expect(watchHold).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: backfill.hold.id })
+    );
 
     await service.markClaimedByHoldId("venue-1", backfill.hold.id);
     expect(await service.claimByToken("venue-1", token)).toEqual({

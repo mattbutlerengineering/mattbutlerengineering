@@ -42,6 +42,7 @@ function fakeScheduler() {
 
 /** A whole-day closure two days after NOW: never urgent. */
 const laterClosure = {
+  serviceDay: async (_: string, now: Date) => now.toISOString().slice(0, 10),
   loadClosureWindow: async () => ({ startsOn: "2026-12-26", from: null, timezone: "UTC" }),
 };
 
@@ -99,6 +100,7 @@ describe("closure notice service: enqueue", () => {
     const service = createClosureNoticeService({
       scheduler: scheduler as never,
       store: {
+        serviceDay: async (_: string, now: Date) => now.toISOString().slice(0, 10),
         loadClosureWindow: async () => ({
           startsOn: "2026-12-24",
           from: 15 * 60,
@@ -114,6 +116,31 @@ describe("closure notice service: enqueue", () => {
     expect(scheduler.jobs.map((j) => j.payload.urgent)).toEqual([true, true]);
   });
 
+  it.each([
+    ["is the one that was closed", (ruleId?: string) => ruleId === "r1"],
+    ["runs on the hours just shortened", (ruleId?: string) => ruleId !== "r1"],
+  ])("a closure after midnight is urgent when the night %s (#14355)", async (_, running) => {
+    const scheduler = fakeScheduler();
+    const service = createClosureNoticeService({
+      scheduler: scheduler as never,
+      store: {
+        serviceDay: async (_v: string, _now: Date, withoutId?: string) =>
+          running(withoutId) ? "2026-12-23" : "2026-12-24",
+        loadClosureWindow: async () => ({
+          startsOn: "2026-12-23",
+          endsOn: "2026-12-23",
+          weekdays: null,
+          from: null,
+          timezone: "UTC",
+        }),
+        listNotifiable: async () => notifiable(1, 1),
+      } as never,
+    });
+    const now = new Date("2026-12-24T00:15:00.000Z");
+    await service.enqueueForClosure({ venueId: "v1", ruleId: "r1", now });
+    expect(scheduler.jobs[0]!.payload.urgent).toBe(true);
+  });
+
   describe("a reopen of one date of a range (#7984)", () => {
     // The removed range runs from today to two weeks out; today is NOW's date in UTC.
     const range = { startsOn: "2026-12-24", endsOn: "2027-01-07", weekdays: null, from: null };
@@ -122,6 +149,7 @@ describe("closure notice service: enqueue", () => {
       const service = createClosureNoticeService({
         scheduler: scheduler as never,
         store: {
+          serviceDay: async (_: string, now: Date) => now.toISOString().slice(0, 10),
           loadClosureWindow: async () => ({ ...range, timezone: "UTC" }),
           listNotifiable: async () => [{ outcomeId: "o0" }],
         } as never,
@@ -155,6 +183,7 @@ describe("closure notice service: enqueue", () => {
       const service = createClosureNoticeService({
         scheduler: scheduler as never,
         store: {
+          serviceDay: async (_: string, now: Date) => now.toISOString().slice(0, 10),
           loadClosureWindow: async () => ({
             startsOn: "2026-10-01",
             endsOn: null,
@@ -183,6 +212,7 @@ describe("closure notice service: enqueue", () => {
     const service = createClosureNoticeService({
       scheduler: scheduler as never,
       store: {
+        serviceDay: async (_: string, now: Date) => now.toISOString().slice(0, 10),
         loadClosureWindow: async () => ({
           startsOn: "2026-10-01",
           endsOn: "2026-12-01",
@@ -352,6 +382,7 @@ describe("closure notices settle within 2 minutes (time-advanced)", () => {
     reservationId: `res-${id}`,
     originHost: null,
     locale: "en-US",
+    experience: false,
   });
 
   /** A worker honouring the queue's attempts + exponential backoff against the fake clock. */
@@ -386,6 +417,7 @@ describe("closure notices settle within 2 minutes (time-advanced)", () => {
     const service = createClosureNoticeService({
       scheduler: scheduler as never,
       store: {
+        serviceDay: async (_: string, now: Date) => now.toISOString().slice(0, 10),
         loadClosureWindow: async () => ({ startsOn: "2026-12-24", from: 15 * 60, timezone: "UTC" }),
         listNotifiable: async () =>
           [...store.values()].map((o) => ({ outcomeId: o.outcomeId, startTime: o.startTime })),

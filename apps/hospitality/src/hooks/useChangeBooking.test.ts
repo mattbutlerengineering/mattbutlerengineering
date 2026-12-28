@@ -9,10 +9,11 @@ const mockCreateForVenue = vi.fn();
 const mockReleaseForVenue = vi.fn();
 const mockGetSessionId = vi.fn();
 const mockModifyManaged = vi.fn();
+const mockUseClient = vi.fn();
 
 vi.mock("@mbe/sentry/react", () => ({ reportApiError: vi.fn() }));
 vi.mock("./usePublicApiClient.js", () => ({
-  usePublicApiClient: () => api,
+  usePublicApiClient: (options: unknown) => mockUseClient(options),
 }));
 
 const api = {
@@ -51,6 +52,12 @@ describe("useChangeBooking", () => {
     mockGetSessionId.mockReturnValue("sess_1");
     mockReleaseForVenue.mockResolvedValue(undefined);
     mockModifyManaged.mockResolvedValue({ id: "res_1" });
+    mockUseClient.mockReturnValue(api);
+  });
+
+  it("holds with the booking's own manage link, so that booking is not in the way (#14304)", () => {
+    setup();
+    expect(mockUseClient).toHaveBeenCalledWith({ manageToken: "tok" });
   });
 
   it("selectSlot creates a hold for the venue with date, start time and party size", async () => {

@@ -31,6 +31,7 @@ import { planVenueMigration } from "./availability-migration.js";
 import type { ConfigRowV2Db } from "./availability-config-rows-v2.js";
 import { bookableTableWhere, ENGINE_TABLE_SELECT } from "./bookable-tables.js";
 import { prisma } from "./database.js";
+import { loadTaken } from "./departed-parties.js";
 import { NOT_BOOKED_STATUSES } from "./slot-rules.js";
 import {
   SNAPSHOT_QUERY_CONCURRENCY,
@@ -62,7 +63,7 @@ const SECTION_BLOCK_INCLUDE = {
 export type { ConfigRowV2Db };
 
 export type SnapshotDbV2 = ConfigRowV2Db &
-  Pick<PrismaClient, "venue" | "table" | "reservation" | "reservationHold"> & {
+  Pick<PrismaClient, "venue" | "table" | "tableEvent" | "reservation" | "reservationHold"> & {
     tableCombination?: PrismaClient["tableCombination"];
   };
 
@@ -492,6 +493,8 @@ export async function loadAvailabilitySnapshotV2(
           tableId: true,
           startTime: true,
           endTime: true,
+          status: true,
+          updatedAt: true,
           partySize: true,
           combination: { select: { members: { select: { tableId: true } } } },
         },
@@ -532,17 +535,7 @@ export async function loadAvailabilitySnapshotV2(
     isActive: c.isActive,
   }));
 
-  const normalizedReservations = reservations.map((r) => {
-    const memberIds = r.combination?.members.map((m) => m.tableId);
-    return {
-      id: r.id,
-      tableId: r.tableId,
-      startTime: r.startTime,
-      endTime: r.endTime,
-      partySize: r.partySize,
-      ...(memberIds && memberIds.length > 0 ? { occupiedTableIds: memberIds } : {}),
-    };
-  });
+  const normalizedReservations = await loadTaken(db, venueId, now, reservations);
 
   const normalizedHolds = holds.map((h) => {
     const memberIds = h.combination?.members.map((m) => m.tableId);

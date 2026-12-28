@@ -108,8 +108,10 @@ const BOOTSTRAP_CONFIG: ReadonlySet<string> = new Set([
 
 /** Git dir plus config, less `branch.*` (which `push -u` writes) and bootstrap's. */
 async function describeRepository(worktreePath: string): Promise<string> {
-  const gitDir = await read(worktreePath, ["rev-parse", "--absolute-git-dir"]);
-  const config = await list(worktreePath, ["config", "--list", "-z"]);
+  const [gitDir, config] = await Promise.all([
+    read(worktreePath, ["rev-parse", "--absolute-git-dir"]),
+    list(worktreePath, ["config", "--list", "-z"]),
+  ]);
   const relevant = config.filter(
     (entry) => !entry.startsWith("branch.") && !BOOTSTRAP_CONFIG.has(entry)
   );
@@ -138,17 +140,18 @@ async function changedPaths(
   untrackedArgs: readonly string[]
 ): Promise<string[]> {
   const diff = ["diff", "--name-only", "--no-renames", "--no-ext-diff", "-z", commit];
-  const committed = await list(cwd, [...diff, "HEAD", "--", ...pathspecs]);
-  const onDisk = await list(cwd, [...diff, "--", ...pathspecs]);
-  const untracked = await list(cwd, [
-    ...["ls-files", "--others", "-z", ...untrackedArgs, "--"],
-    ...pathspecs,
-    NOT_DEPENDENCIES,
+  const [committed, onDisk, untracked, tagged] = await Promise.all([
+    list(cwd, [...diff, "HEAD", "--", ...pathspecs]),
+    list(cwd, [...diff, "--", ...pathspecs]),
+    list(cwd, [
+      ...["ls-files", "--others", "-z", ...untrackedArgs, "--"],
+      ...pathspecs,
+      NOT_DEPENDENCIES,
+    ]),
+    list(cwd, ["ls-files", "-v", "-z", "--", ...pathspecs]),
   ]);
   // assume-unchanged (lowercase tag) and skip-worktree (`S`) hide edits from diff.
-  const hidden = (await list(cwd, ["ls-files", "-v", "-z", "--", ...pathspecs]))
-    .filter((entry) => /^[a-zS]/.test(entry))
-    .map((entry) => entry.slice(2));
+  const hidden = tagged.filter((entry) => /^[a-zS]/.test(entry)).map((entry) => entry.slice(2));
   const added = await Promise.all(
     untracked.map(async (path) => ((await isInert(join(cwd, path), path)) ? null : path))
   );
@@ -242,12 +245,13 @@ async function findNewGitlink(cwd: string, commit: string): Promise<string | nul
     (await list(cwd, args))
       .filter((entry) => entry.startsWith("160000 "))
       .map((entry) => entry.slice(entry.indexOf("\t") + 1));
-  const before = new Set(await gitlinks(["ls-tree", "-r", "-z", commit]));
-  const after = [
-    ...(await gitlinks(["ls-tree", "-r", "-z", "HEAD"])),
-    ...(await gitlinks(["ls-files", "--stage", "-z"])),
-  ];
-  return after.find((path) => !before.has(path)) ?? null;
+  const [baseline, head, index] = await Promise.all([
+    gitlinks(["ls-tree", "-r", "-z", commit]),
+    gitlinks(["ls-tree", "-r", "-z", "HEAD"]),
+    gitlinks(["ls-files", "--stage", "-z"]),
+  ]);
+  const before = new Set(baseline);
+  return [...head, ...index].find((path) => !before.has(path)) ?? null;
 }
 
 /** Why the repository or hook files may no longer be trusted, or `null`. */
@@ -264,13 +268,10 @@ async function findTampering(worktreePath: string, baseline: Baseline): Promise<
   const gitlink = await findNewGitlink(worktreePath, commit);
   if (gitlink !== null) return `the session added a gitlink: ${gitlink}`;
 
-  const hookFiles = await changedPaths(worktreePath, commit, HOOK_PATHSPECS, []);
-  const packages = await changedPaths(
-    worktreePath,
-    commit,
-    [PACKAGE_JSON_PATHSPEC],
-    ["--exclude-standard"]
-  );
+  const [hookFiles, packages] = await Promise.all([
+    changedPaths(worktreePath, commit, HOOK_PATHSPECS, []),
+    changedPaths(worktreePath, commit, [PACKAGE_JSON_PATHSPEC], ["--exclude-standard"]),
+  ]);
   const flags = await Promise.all(
     packages.map((path) => hasChangedHookFields(worktreePath, commit, path))
   );

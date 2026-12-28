@@ -1,70 +1,112 @@
 {
-  "generatedAt": "2026-12-26T02:15:15.000Z",
+  "generatedAt": "2026-12-27T00:44:16.000Z",
   "features": [
     {
-      "slug": "ideation-batch-2026-12-25-13795",
-      "title": "[Ideation] Batch 2026-12-25",
-      "trackingIssue": 13795,
+      "slug": "post-visit-feedback-link-14094",
+      "title": "post-visit feedback link",
+      "trackingIssue": 14094,
       "proposalIssue": null,
       "proposalEvidence": null,
       "proposedAt": null,
-      "firstMergedAt": "2026-12-25T20:52:05.000Z",
-      "lastMergedAt": "2026-12-26T02:15:15.000Z",
-      "wallClockHours": 21,
-      "liveUrl": "/hospitality/booking-widget",
+      "firstMergedAt": "2026-12-26T22:51:36.000Z",
+      "lastMergedAt": "2026-12-27T00:44:16.000Z",
+      "wallClockHours": 3.1,
+      "liveUrl": null,
       "children": [
         {
-          "issue": 13791,
-          "title": "[Proposal] hospitality: the confirmation and reminder email switches do nothing",
+          "issue": 14091,
+          "title": "[Feature] post-visit feedback link [1/3]: put a private feedback link in the post-visit email",
           "prs": [
             {
-              "number": 13921,
-              "title": "feat: honor the venue's confirmation and reminder email switches",
-              "mergedAt": "2026-12-25T21:38:12.000Z",
-              "mergeCommit": "7064c03836d34de01cce3c6a3ccdec86ef012815",
+              "number": 14102,
+              "title": "feat(reservations): put a private feedback link in the post-visit email",
+              "mergedAt": "2026-12-26T22:51:36.000Z",
+              "mergeCommit": "808fb405863762e506979c22e62c854561028417",
               "reviewVerdict": "pass",
               "ciGate": "success"
             }
           ]
         },
         {
-          "issue": 13792,
-          "title": "[Proposal] hospitality: enforce the venue's required contact details at booking",
+          "issue": 14092,
+          "title": "[Feature] post-visit feedback link [2/3]: add the Settings switch",
           "prs": [
             {
-              "number": 13918,
-              "title": "feat(hospitality,reservations): enforce venue required contact details at booking",
-              "mergedAt": "2026-12-25T21:11:28.000Z",
-              "mergeCommit": "8674001694af99b99a113d3e0a667eb0c4596892",
-              "reviewVerdict": "flag",
+              "number": 14110,
+              "title": "feat(hospitality): add the post-visit feedback email switch and delay to Settings",
+              "mergedAt": "2026-12-27T00:31:10.000Z",
+              "mergeCommit": "66b4fc6da96ecd3223ea3ac460dd553a6165a0aa",
+              "reviewVerdict": "pass",
               "ciGate": "success"
             }
           ]
         },
         {
-          "issue": 13793,
-          "title": "[Proposal] hospitality: tell waitlisted guests their table is ready without SMS",
+          "issue": 14093,
+          "title": "[Feature] post-visit feedback link [3/3]: test completed visit to recovery case",
           "prs": [
             {
-              "number": 13950,
-              "title": "feat(reservations,hospitality): email fallback and live ready status for waitlist (#13793)",
-              "mergedAt": "2026-12-26T02:15:15.000Z",
-              "mergeCommit": "c14a7094bde4d3f79437fe41c11544b5f06e8cb9",
+              "number": 14114,
+              "title": "test(reservations): cover completed visit to recovery case end to end",
+              "mergedAt": "2026-12-27T00:44:16.000Z",
+              "mergeCommit": "10cd2278608a419b1dc903ad37899be445b3d377",
               "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "reachable-slot-alerts-14090",
+      "title": "reachable slot alerts",
+      "trackingIssue": 14090,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-26T22:31:51.000Z",
+      "lastMergedAt": "2026-12-27T00:16:55.000Z",
+      "wallClockHours": 2.6,
+      "liveUrl": "/hospitality/booking-widget",
+      "children": [
+        {
+          "issue": 14087,
+          "title": "[Feature] reachable slot alerts [1/3]: skip unreachable guests before taking a hold",
+          "prs": [
+            {
+              "number": 14100,
+              "title": "fix(reservations): skip unreachable guests before holding a slot-alert table",
+              "mergedAt": "2026-12-26T23:07:35.000Z",
+              "mergeCommit": "3b0213a909141526073f2718756e5e0acee56ae0",
+              "reviewVerdict": "pass",
               "ciGate": "success"
             }
           ]
         },
         {
-          "issue": 13794,
-          "title": "[Proposal] gen: show the loyalty and payment cards in the Template Gallery",
+          "issue": 14088,
+          "title": "[Feature] reachable slot alerts [2/3]: undo the offer when every send fails",
           "prs": [
             {
-              "number": 13917,
-              "title": "feat(gen): show the loyalty and payment cards in the Template Gallery",
-              "mergedAt": "2026-12-25T20:52:05.000Z",
-              "mergeCommit": "1fc51f0884ba2d8005399545be86336c8c98401b",
-              "reviewVerdict": null,
+              "number": 14107,
+              "title": "fix(reservations): undo a slot-alert offer when every send fails",
+              "mergedAt": "2026-12-27T00:16:55.000Z",
+              "mergeCommit": "a6f6ebbf540d7cd87fb1216ba632244515a023f6",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 14089,
+          "title": "[Feature] reachable slot alerts [3/3]: ask for an email when SMS is off",
+          "prs": [
+            {
+              "number": 14098,
+              "title": "feat(reservations): require an email for slot alerts when SMS is off (mbe-feature-drain #14089)",
+              "mergedAt": "2026-12-26T22:31:51.000Z",
+              "mergeCommit": "da4a3337e0e1c0a6a708cc75b9798cfeaee26462",
+              "reviewVerdict": "pass",
               "ciGate": "success"
             }
           ]
@@ -423,7 +465,7 @@
     },
     {
       "slug": "tracking-restore-pr-ci-under-15m-p90-and-eliminate-cross-pr-merge-breakage-13171",
-      "title": "[Tracking] Restore PR CI under 15m p90 and eliminate cross-PR merge breakage",
+      "title": "Restore PR CI under 15m p90 and eliminate cross-PR merge breakage",
       "trackingIssue": 13171,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -675,7 +717,7 @@
     },
     {
       "slug": "tracking-hospitality-bot-agent-to-bot-architecture-retrieval-and-ux-improvement-plan-12950",
-      "title": "tracking: Hospitality Bot — agent-to-bot architecture, retrieval, and UX improvement plan",
+      "title": "Hospitality Bot — agent-to-bot architecture, retrieval, and UX improvement plan",
       "trackingIssue": 12950,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -815,7 +857,7 @@
     },
     {
       "slug": "tracking-availability-pipeline-adrs-and-the-passage-walkthrough-10486",
-      "title": "tracking: availability pipeline, ADRs and the Passage walkthrough",
+      "title": "availability pipeline, ADRs and the Passage walkthrough",
       "trackingIssue": 10486,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -983,7 +1025,7 @@
     },
     {
       "slug": "high-margin-revenue-suite-paid-table-upgrades-cancellation-backfill-big-table-v2-experiences-tracking-12875",
-      "title": "High-Margin Revenue Suite: Paid Table Upgrades, Cancellation Backfill, Big Table v2 & Experiences (Tracking)",
+      "title": "High-Margin Revenue Suite: Paid Table Upgrades, Cancellation Backfill, Big Table v2 & Experiences",
       "trackingIssue": 12875,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -1053,7 +1095,7 @@
     },
     {
       "slug": "self-serve-deposits-no-show-protection-frictionless-checkout-tracking-12866",
-      "title": "Self-Serve Deposits, No-Show Protection & Frictionless Checkout (Tracking)",
+      "title": "Self-Serve Deposits, No-Show Protection & Frictionless Checkout",
       "trackingIssue": 12866,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -1095,7 +1137,7 @@
     },
     {
       "slug": "direct-booking-growth-kit-public-venue-polish-host-stand-usability-tracking-12871",
-      "title": "Direct-Booking Growth Kit, Public Venue Polish & Host Stand Usability (Tracking)",
+      "title": "Direct-Booking Growth Kit, Public Venue Polish & Host Stand Usability",
       "trackingIssue": 12871,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -1123,7 +1165,7 @@
     },
     {
       "slug": "factory-flow-human-unblock-bottlenecks-tracking-12861",
-      "title": "Factory Flow & Human-Unblock Bottlenecks (Tracking)",
+      "title": "Factory Flow & Human-Unblock Bottlenecks",
       "trackingIssue": 12861,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -1157,62 +1199,6 @@
               "mergedAt": "2026-12-19T21:47:03.000Z",
               "mergeCommit": "bba572fc23e274c3e0e597d562fc8efef13a80bf",
               "reviewVerdict": "pass",
-              "ciGate": "success"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "slug": "ideation-batch-2026-12-17-12672",
-      "title": "[Ideation] Batch 2026-12-17",
-      "trackingIssue": 12672,
-      "proposalIssue": null,
-      "proposalEvidence": null,
-      "proposedAt": null,
-      "firstMergedAt": "2026-12-19T01:16:31.000Z",
-      "lastMergedAt": "2026-12-19T18:56:59.000Z",
-      "wallClockHours": 49.7,
-      "liveUrl": null,
-      "children": [
-        {
-          "issue": 12668,
-          "title": "[Proposal] services: close services/agent's zero mutation-testing coverage",
-          "prs": [
-            {
-              "number": 12807,
-              "title": "feat(agent): add Stryker mutation-testing scope and CI wiring (#12668)",
-              "mergedAt": "2026-12-19T06:54:46.000Z",
-              "mergeCommit": "65e3d23e30377f334de1704dbb6bab3022b6f6ed",
-              "reviewVerdict": "pass",
-              "ciGate": "success"
-            }
-          ]
-        },
-        {
-          "issue": 12670,
-          "title": "[Proposal] gen: close the Template Gallery's last unreached component, SourceChip",
-          "prs": [
-            {
-              "number": 12782,
-              "title": "feat(gen): add cited-answer template so SourceChip is reached (mbe-feature-drain #12670)",
-              "mergedAt": "2026-12-19T01:16:31.000Z",
-              "mergeCommit": "18a06d5ba6c0f43b34f1d28bf1475aafd622860e",
-              "reviewVerdict": "pass",
-              "ciGate": "success"
-            }
-          ]
-        },
-        {
-          "issue": 12671,
-          "title": "[Proposal] rialto-web: close the last SEO-0.63 straggler at /rialto/visual-test.html",
-          "prs": [
-            {
-              "number": 12843,
-              "title": "fix(ci): exclude noindex visual-test fixtures from Lighthouse CI (#12671)",
-              "mergedAt": "2026-12-19T18:56:59.000Z",
-              "mergeCommit": "b03a4b1fe8525a51ec830cf1623eb6a149dcf834",
-              "reviewVerdict": null,
               "ciGate": "success"
             }
           ]
@@ -2005,7 +1991,7 @@
     },
     {
       "slug": "tracking-hospitality-roadmap-every-hospitality-concept-live-chat-first-9497",
-      "title": "Tracking: hospitality roadmap, every /hospitality concept live, chat first",
+      "title": "hospitality roadmap, every /hospitality concept live, chat first",
       "trackingIssue": 9497,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -2649,7 +2635,7 @@
     },
     {
       "slug": "availability-root-cause-for-any-day-guide-slot-trace-explain-this-day-tracking-10045",
-      "title": "Availability root cause for any day: guide, slot trace, Explain this day (tracking)",
+      "title": "Availability root cause for any day: guide, slot trace, Explain this day",
       "trackingIssue": 10045,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -2705,7 +2691,7 @@
     },
     {
       "slug": "tracking-cut-ci-wall-time-from-45-min-to-under-15-min-10009",
-      "title": "Tracking: cut CI wall time from ~45 min to under 15 min",
+      "title": "cut CI wall time from ~45 min to under 15 min",
       "trackingIssue": 10009,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -3082,36 +3068,8 @@
       ]
     },
     {
-      "slug": "ideation-batch-2026-11-18-9102",
-      "title": "[Ideation] Batch 2026-11-18",
-      "trackingIssue": 9102,
-      "proposalIssue": null,
-      "proposalEvidence": null,
-      "proposedAt": null,
-      "firstMergedAt": "2026-11-20T15:27:41.000Z",
-      "lastMergedAt": "2026-11-20T15:27:41.000Z",
-      "wallClockHours": 46.3,
-      "liveUrl": null,
-      "children": [
-        {
-          "issue": 9098,
-          "title": "[Proposal] platform: cost_per_issue_usd has been null for 17 consecutive days — wire a live cost ledger",
-          "prs": [
-            {
-              "number": 9199,
-              "title": "feat(metrics): report queue cost as unmeasured below a coverage floor",
-              "mergedAt": "2026-11-20T15:27:41.000Z",
-              "mergeCommit": "8790ef2960c6a8d18df0333e12370d230575c40b",
-              "reviewVerdict": null,
-              "ciGate": "success"
-            }
-          ]
-        }
-      ]
-    },
-    {
       "slug": "availability-configuration-ux-audit-2026-11-11-tracking-8696",
-      "title": "availability: configuration UX audit 2026-11-11 (tracking)",
+      "title": "availability: configuration UX audit 2026-11-11",
       "trackingIssue": 8696,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -3454,48 +3412,6 @@
       ]
     },
     {
-      "slug": "ideation-batch-2026-11-07-8457",
-      "title": "[Ideation] Batch 2026-11-07",
-      "trackingIssue": 8457,
-      "proposalIssue": null,
-      "proposalEvidence": null,
-      "proposedAt": null,
-      "firstMergedAt": "2026-11-07T18:08:59.000Z",
-      "lastMergedAt": "2026-11-07T18:27:55.000Z",
-      "wallClockHours": 1.2,
-      "liveUrl": "/rialto/components/drawer",
-      "children": [
-        {
-          "issue": 8455,
-          "title": "[Proposal] gen: widen the AI-generation catalog — 47 of 92 rialto components are invisible to the generator",
-          "prs": [
-            {
-              "number": 8459,
-              "title": "feat(gen): widen the AI catalog with Skeleton, Drawer, Tooltip, Popover, PinInput, DropdownMenu, ScrollArea, Handshake",
-              "mergedAt": "2026-11-07T18:27:55.000Z",
-              "mergeCommit": "5e562c6daae8768bdf0b5f542cf9c54f226b7174",
-              "reviewVerdict": null,
-              "ciGate": "success"
-            }
-          ]
-        },
-        {
-          "issue": 8456,
-          "title": "[Proposal] marketing: Shipped-feature pages' \"See it live\" link only ever reaches the app root, never the feature",
-          "prs": [
-            {
-              "number": 8458,
-              "title": "fix(marketing): deep-link shipped-feature \"See it live\" to the feature route (#8456)",
-              "mergedAt": "2026-11-07T18:08:59.000Z",
-              "mergeCommit": "23443dda9c56a5ef12a1f65ee84d3636490c5f02",
-              "reviewVerdict": null,
-              "ciGate": "success"
-            }
-          ]
-        }
-      ]
-    },
-    {
       "slug": "gen-interaction-race-regression-coverage-8200",
       "title": "gen interaction-race regression coverage",
       "trackingIssue": 8200,
@@ -3553,7 +3469,7 @@
     },
     {
       "slug": "tracking-failing-fetches-in-production-maintenance-run-failing-fetches-8262",
-      "title": "tracking: failing fetches in production (maintenance run failing-fetches)",
+      "title": "failing fetches in production (maintenance run failing-fetches)",
       "trackingIssue": 8262,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -3833,7 +3749,7 @@
     },
     {
       "slug": "venue-availability-phase-1-time-structure-closures-enforcement-tracking-7493",
-      "title": "venue-availability Phase 1: time structure, closures, enforcement (tracking)",
+      "title": "venue-availability Phase 1: time structure, closures, enforcement",
       "trackingIssue": 7493,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -5842,76 +5758,6 @@
       ]
     },
     {
-      "slug": "ideation-batch-2026-10-15-6717",
-      "title": "[Ideation] Batch 2026-10-15",
-      "trackingIssue": 6717,
-      "proposalIssue": null,
-      "proposalEvidence": null,
-      "proposedAt": null,
-      "firstMergedAt": "2026-10-16T22:25:59.000Z",
-      "lastMergedAt": "2026-10-16T22:38:05.000Z",
-      "wallClockHours": 30.4,
-      "liveUrl": "/rialto/",
-      "children": [
-        {
-          "issue": 6713,
-          "title": "[Proposal] hospitality: wire the booking widget's confirmation path to actually send a confirmation email",
-          "prs": [
-            {
-              "number": 6880,
-              "title": "feat(reservations): send booking confirmation from the widget's hold-confirm route",
-              "mergedAt": "2026-10-16T22:38:05.000Z",
-              "mergeCommit": "b59c10d3520c1c97dd1d039f74be7b168fb79da0",
-              "reviewVerdict": null,
-              "ciGate": "success"
-            }
-          ]
-        },
-        {
-          "issue": 6714,
-          "title": "[Proposal] hospitality: give guestService.recordVisit a real production caller so visit counts and history are real",
-          "prs": [
-            {
-              "number": 6878,
-              "title": "feat(reservations): record guest visit when a reservation is completed",
-              "mergedAt": "2026-10-16T22:25:59.000Z",
-              "mergeCommit": "385dfc9a6281680200c740228f85d604d86644f7",
-              "reviewVerdict": null,
-              "ciGate": "success"
-            }
-          ]
-        },
-        {
-          "issue": 6715,
-          "title": "[Proposal] rialto: A11y Iteration 6 — close the stuck P2 axe findings on component showcase pages",
-          "prs": [
-            {
-              "number": 6883,
-              "title": "fix(rialto): close axe contrast and landmark findings on component showcase pages",
-              "mergedAt": "2026-10-16T22:35:51.000Z",
-              "mergeCommit": "bc9d76d1a7f22c51a068b22bc2faf2e9b25cc5ac",
-              "reviewVerdict": null,
-              "ciGate": "success"
-            }
-          ]
-        },
-        {
-          "issue": 6716,
-          "title": "[Proposal] services: close the gaps the typed endpoint-definition pilot's own reviewer flagged and left out of scope",
-          "prs": [
-            {
-              "number": 6879,
-              "title": "feat(types,api-client): close endpoint-definition gaps (per-call headers, 207, 2xx problem() type error)",
-              "mergedAt": "2026-10-16T22:37:40.000Z",
-              "mergeCommit": "20ba35573b84e4f03793e8d0276366fdba243cca",
-              "reviewVerdict": null,
-              "ciGate": "success"
-            }
-          ]
-        }
-      ]
-    },
-    {
       "slug": "deepen-2026-10-16-6774",
       "title": "deepen-2026-10-16",
       "trackingIssue": 6774,
@@ -6472,76 +6318,6 @@
       ]
     },
     {
-      "slug": "ideation-batch-2026-10-14-6600",
-      "title": "[Ideation] Batch 2026-10-14",
-      "trackingIssue": 6600,
-      "proposalIssue": null,
-      "proposalEvidence": null,
-      "proposedAt": null,
-      "firstMergedAt": "2026-10-15T13:58:49.000Z",
-      "lastMergedAt": "2026-10-15T14:41:37.000Z",
-      "wallClockHours": 22.5,
-      "liveUrl": "/hospitality/",
-      "children": [
-        {
-          "issue": 6596,
-          "title": "[Proposal] rialto: A11y Iteration 5 — Navigation (Navbar, Sidebar, Breadcrumb, Pagination)",
-          "prs": [
-            {
-              "number": 6693,
-              "title": "fix(rialto): a11y iteration 5 - Breadcrumb collapse placeholder, Breadcrumb/Pagination audit",
-              "mergedAt": "2026-10-15T14:41:37.000Z",
-              "mergeCommit": "a262b52f3ca0ca1e6c38d17df2df7db332e8e6fb",
-              "reviewVerdict": null,
-              "ciGate": "success"
-            }
-          ]
-        },
-        {
-          "issue": 6597,
-          "title": "[Proposal] hospitality: persist occasion & seating preference on every reservation write path — the Briefing badge and \"Prefers:\" line have never shown real data",
-          "prs": [
-            {
-              "number": 6686,
-              "title": "feat(reservations): persist occasion and seatingPreference on every write path",
-              "mergedAt": "2026-10-15T14:33:08.000Z",
-              "mergeCommit": "19b39178d7f04bfb702895a86a0bf2866f70c559",
-              "reviewVerdict": null,
-              "ciGate": "success"
-            }
-          ]
-        },
-        {
-          "issue": 6598,
-          "title": "[Proposal] services: make the SSE event catalog type-safe — SseEvent is an uncorrelated union, and docs still hand-keep a stale subset",
-          "prs": [
-            {
-              "number": 6690,
-              "title": "fix(types): make SseEvent a discriminated union over the SSE catalog",
-              "mergedAt": "2026-10-15T13:58:49.000Z",
-              "mergeCommit": "22a6f407f416dc2d36b59ff33e34d593ba57c98b",
-              "reviewVerdict": null,
-              "ciGate": "success"
-            }
-          ]
-        },
-        {
-          "issue": 6599,
-          "title": "[Proposal] marketing: close out accessibility + reliability findings stuck as \"seed\" on AI-health/metrics/acmm/status pages for 2+ weeks",
-          "prs": [
-            {
-              "number": 6704,
-              "title": "fix(marketing): clear axe-serious contrast and vague View live links",
-              "mergedAt": "2026-10-15T14:40:36.000Z",
-              "mergeCommit": "bc951853a5dbd8f1ecd60aaeed254fc782735eee",
-              "reviewVerdict": null,
-              "ciGate": "success"
-            }
-          ]
-        }
-      ]
-    },
-    {
       "slug": "sdlc-speed-6637",
       "title": "sdlc-speed",
       "trackingIssue": 6637,
@@ -6688,90 +6464,6 @@
               "title": "fix(ci): count only review-surface lines and incident signals toward tier escalation",
               "mergedAt": "2026-10-15T14:03:57.000Z",
               "mergeCommit": "b8af19905719c93c0879680d42ea5435d3e0411d",
-              "reviewVerdict": null,
-              "ciGate": "success"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "slug": "ideation-batch-2026-10-12-6439",
-      "title": "[Ideation] Batch 2026-10-12",
-      "trackingIssue": 6439,
-      "proposalIssue": null,
-      "proposalEvidence": null,
-      "proposedAt": null,
-      "firstMergedAt": "2026-10-13T19:34:39.000Z",
-      "lastMergedAt": "2026-10-13T21:12:28.000Z",
-      "wallClockHours": 29,
-      "liveUrl": "/rialto/",
-      "children": [
-        {
-          "issue": 6436,
-          "title": "[Proposal] rialto: A11y Iteration 4 — Slider, Tabs, Accordion, SegmentedControl",
-          "prs": [
-            {
-              "number": 6555,
-              "title": "fix(rialto): a11y iteration 4 — Tabs, Collapsible/Accordion, SegmentedControl",
-              "mergedAt": "2026-10-13T21:12:28.000Z",
-              "mergeCommit": "b36701ee4fbe5aac48d6f84f8599bd720d0f372d",
-              "reviewVerdict": null,
-              "ciGate": "success"
-            }
-          ]
-        },
-        {
-          "issue": 6438,
-          "title": "[Proposal] platform: automated instruction-rot detection for CLAUDE.md / AGENTS.md / .claude/rules",
-          "prs": [
-            {
-              "number": 6552,
-              "title": "feat(scripts): instruction-rot covers all rules files and stale skill/script references",
-              "mergedAt": "2026-10-13T19:34:39.000Z",
-              "mergeCommit": "fea4c4cd222f26e33bfb3a6dd2f1654868baf390",
-              "reviewVerdict": null,
-              "ciGate": "success"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "slug": "ideation-batch-2026-10-11-6316",
-      "title": "[Ideation] Batch 2026-10-11",
-      "trackingIssue": 6316,
-      "proposalIssue": null,
-      "proposalEvidence": null,
-      "proposedAt": null,
-      "firstMergedAt": "2026-10-12T02:10:41.000Z",
-      "lastMergedAt": "2026-10-12T02:15:53.000Z",
-      "wallClockHours": 10.1,
-      "liveUrl": "/rialto/",
-      "children": [
-        {
-          "issue": 6312,
-          "title": "[Proposal] platform: observability collectors going dark — queueEfficiency (2+ weeks) and ai-issue-feedback (GraphQL block)",
-          "prs": [
-            {
-              "number": 6359,
-              "title": "fix(metrics): revive queueEfficiency/ai-issue-feedback collectors and freshness-guard them",
-              "mergedAt": "2026-10-12T02:10:41.000Z",
-              "mergeCommit": "47879a242e5bb8cd355302871e150452a24ed9c0",
-              "reviewVerdict": null,
-              "ciGate": "success"
-            }
-          ]
-        },
-        {
-          "issue": 6314,
-          "title": "[Proposal] rialto: A11y Iteration 3 — invasive wrapper refactors (Popover, DropdownMenu, Tooltip)",
-          "prs": [
-            {
-              "number": 6358,
-              "title": "fix(rialto): a11y audit iteration 3 — Popover, DropdownMenu, Tooltip trigger wrapping",
-              "mergedAt": "2026-10-12T02:15:53.000Z",
-              "mergeCommit": "31559e9a47c8a0d210dbbd0cd4ab86d5e448824a",
               "reviewVerdict": null,
               "ciGate": "success"
             }
@@ -7214,104 +6906,6 @@
       ]
     },
     {
-      "slug": "ideation-batch-2026-09-21-5620",
-      "title": "[Ideation] Batch 2026-09-21",
-      "trackingIssue": 5620,
-      "proposalIssue": null,
-      "proposalEvidence": null,
-      "proposedAt": null,
-      "firstMergedAt": "2026-09-21T22:24:17.000Z",
-      "lastMergedAt": "2026-09-23T20:33:32.000Z",
-      "wallClockHours": 52.3,
-      "liveUrl": "/hospitality/",
-      "children": [
-        {
-          "issue": 5616,
-          "title": "[Proposal] hospitality: Stripe no-show fee charging",
-          "prs": [
-            {
-              "number": 5715,
-              "title": "feat(hospitality): wire operator action to mark a reservation no-show (Stripe test mode)",
-              "mergedAt": "2026-09-23T20:33:18.000Z",
-              "mergeCommit": "eefb1690d2f151f9beea4b3f6920719a592db936",
-              "reviewVerdict": null,
-              "ciGate": "success"
-            }
-          ]
-        },
-        {
-          "issue": 5617,
-          "title": "[Proposal] gen: recover from a failed generation instead of dead-ending on a toast",
-          "prs": [
-            {
-              "number": 5709,
-              "title": "fix(gen): recover from a failed generation instead of dead-ending on a toast",
-              "mergedAt": "2026-09-23T20:33:29.000Z",
-              "mergeCommit": "82393f6247d226c19f07091e544bc02592427041",
-              "reviewVerdict": null,
-              "ciGate": "success"
-            }
-          ]
-        },
-        {
-          "issue": 5618,
-          "title": "[Proposal] rialto: focus-return test coverage only covers 3 of the overlay components",
-          "prs": [
-            {
-              "number": 5708,
-              "title": "test(rialto): extend focus-return coverage to remaining overlay components",
-              "mergedAt": "2026-09-23T20:33:32.000Z",
-              "mergeCommit": "c13da225d5c8275adf43f3131880401e78417703",
-              "reviewVerdict": null,
-              "ciGate": "success"
-            }
-          ]
-        },
-        {
-          "issue": 5619,
-          "title": "[Proposal] platform: review-burden collector now runs, but reports zero reviewers across 100 sampled PRs — confirm honest or fix",
-          "prs": [
-            {
-              "number": 5649,
-              "title": "fix(metrics): distinguish a structural review zero from a collector miss",
-              "mergedAt": "2026-09-21T22:24:17.000Z",
-              "mergeCommit": "f1b973a36421f6c74d43f753853f0bfb882b05b2",
-              "reviewVerdict": null,
-              "ciGate": "success"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "slug": "ideation-batch-2026-09-17-5444",
-      "title": "[Ideation] Batch 2026-09-17",
-      "trackingIssue": 5444,
-      "proposalIssue": null,
-      "proposalEvidence": null,
-      "proposedAt": null,
-      "firstMergedAt": "2026-09-21T07:04:10.000Z",
-      "lastMergedAt": "2026-09-21T07:04:10.000Z",
-      "wallClockHours": 86.7,
-      "liveUrl": "/",
-      "children": [
-        {
-          "issue": 5443,
-          "title": "[Proposal] marketing: AI-health page has never shown a Lighthouse/uptime trend — only point-in-time sensor status",
-          "prs": [
-            {
-              "number": 5582,
-              "title": "feat(marketing): chart ACMM level and queue-efficiency trends on the AI-health page",
-              "mergedAt": "2026-09-21T07:04:10.000Z",
-              "mergeCommit": "74e600455104a110f0b6181b639764ad6f525cb6",
-              "reviewVerdict": null,
-              "ciGate": "success"
-            }
-          ]
-        }
-      ]
-    },
-    {
       "slug": "gen-fifth-template-gallery-batch-5526",
       "title": "gen: fifth Template Gallery batch",
       "trackingIssue": 5526,
@@ -7685,7 +7279,7 @@
     },
     {
       "slug": "tracking-venue-onboarding-floor-plan-a-floor-plan-the-manager-lays-out-inside-the-new-venue-wizard-4751",
-      "title": "[tracking] venue-onboarding-floor-plan: a floor plan the manager lays out inside the new-venue wizard",
+      "title": "venue-onboarding-floor-plan: a floor plan the manager lays out inside the new-venue wizard",
       "trackingIssue": 4751,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -7923,7 +7517,7 @@
     },
     {
       "slug": "tracking-hospitality-animations-neon-open-sign-in-the-hospitality-dashboard-header-4746",
-      "title": "[tracking] hospitality-animations: Neon OPEN sign in the hospitality dashboard header",
+      "title": "hospitality-animations: Neon OPEN sign in the hospitality dashboard header",
       "trackingIssue": 4746,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -7951,7 +7545,7 @@
     },
     {
       "slug": "tracking-auth-handshake-flows-handshake-on-every-remaining-auth-transition-4731",
-      "title": "[tracking] auth-handshake-flows: Handshake on every remaining auth transition",
+      "title": "auth-handshake-flows: Handshake on every remaining auth transition",
       "trackingIssue": 4731,
       "proposalIssue": null,
       "proposalEvidence": null,
@@ -9406,36 +9000,8 @@
       ]
     },
     {
-      "slug": "green-main-green-main-1594",
-      "title": "[Green Main] green-main",
-      "trackingIssue": 1594,
-      "proposalIssue": null,
-      "proposalEvidence": null,
-      "proposedAt": null,
-      "firstMergedAt": "2026-05-20T03:42:06.000Z",
-      "lastMergedAt": "2026-05-20T03:42:06.000Z",
-      "wallClockHours": 0.7,
-      "liveUrl": null,
-      "children": [
-        {
-          "issue": 1590,
-          "title": "[Green Main] green-main [2/5]: Add baseline filter to revert-watchdog",
-          "prs": [
-            {
-              "number": 1596,
-              "title": "fix(ci): add CI badge and revert-watchdog baseline filter",
-              "mergedAt": "2026-05-20T03:42:06.000Z",
-              "mergeCommit": "c1defd18c35b9cb94f79ed5dcc8b54cadaa9784e",
-              "reviewVerdict": null,
-              "ciGate": "success"
-            }
-          ]
-        }
-      ]
-    },
-    {
       "slug": "tracking-test-coverage-gaps-target-80-across-all-packages-1123",
-      "title": "tracking: test coverage gaps — target 80% across all packages",
+      "title": "test coverage gaps — target 80% across all packages",
       "trackingIssue": 1123,
       "proposalIssue": null,
       "proposalEvidence": null,

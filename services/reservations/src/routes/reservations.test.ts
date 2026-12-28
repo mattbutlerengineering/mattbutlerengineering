@@ -1420,8 +1420,10 @@ describe("Reservation Routes", () => {
         success: false,
         refusal: { kind: "unavailable", detail: "Table is not available" },
       });
+      const live = vi.spyOn(app.reservationEvents, "emitWaitlistChanged");
       expect((await send()).statusCode).toBe(409);
       expect(recalculate).not.toHaveBeenCalled();
+      expect(live).not.toHaveBeenCalled();
 
       vi.mocked(reservationService.createWalkIn).mockResolvedValueOnce({
         success: true,
@@ -1434,6 +1436,11 @@ describe("Reservation Routes", () => {
         expect.anything()
       );
       expect(recalculate).toHaveBeenCalledWith("venue-123", expect.any(Function));
+      // Once the queue behind them is renumbered, so other screens read the new positions.
+      expect(live).toHaveBeenCalledWith("venue-123");
+      expect(live.mock.invocationCallOrder[0]).toBeGreaterThan(
+        recalculate.mock.invocationCallOrder[0]!
+      );
     });
 
     it("409s with a distinct problem type when the waitlist party is already seated (#9606)", async () => {

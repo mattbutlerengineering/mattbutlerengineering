@@ -80,7 +80,6 @@ export function useTimelineData({ venueId, date }: UseTimelineDataParams): UseTi
   } = useReservations({
     venueId,
     date,
-    limit: 200,
     enabled,
   });
 
@@ -91,7 +90,6 @@ export function useTimelineData({ venueId, date }: UseTimelineDataParams): UseTi
     refetch: refetchTables,
   } = useTables({
     venueId,
-    limit: 100,
     enabled,
   });
 

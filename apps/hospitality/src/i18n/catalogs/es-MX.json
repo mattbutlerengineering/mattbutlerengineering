@@ -1008,6 +1008,7 @@
     },
     "combinations": {
       "title": "Combinaciones de mesas",
+      "otherPlanTable": "mesa que no está en este plano",
       "empty": "Aún no hay combinaciones de mesas.",
       "active": "Activa",
       "inactive": "Inactiva",
@@ -1379,6 +1380,7 @@
       "title": "Sentar cliente sin reservación",
       "partySize": "Tamaño del grupo",
       "partySizeOther": "Otro tamaño del grupo",
+      "allPaused": "Todas las mesas adecuadas están bloqueadas. Aún puedes elegir una.",
       "nothingFree": "No hay nada libre para un grupo de {{size}} por ahora. Prueba con un grupo más pequeño o marca una mesa como disponible.",
       "table": "Mesa",
       "tableOption": "{{name}} ({{capacity}} lugares)",
@@ -1573,7 +1575,7 @@
     "noTables": "No hay mesas disponibles para {{size}} comensales.",
     "table": "Mesa",
     "tableOption": "{{name}} (capacidad: {{capacity}})",
-    "tableOptionBlocked": "{{name}} (capacidad: {{capacity}}) – Bloqueada esta noche",
+    "tableOptionBlocked": "{{name}} (capacidad: {{capacity}}) – Bloqueada a esta hora",
     "selectTable": "Selecciona una mesa.",
     "needContact": "Proporciona un correo o un número de teléfono del cliente.",
     "cancel": "Cancelar",
@@ -1726,7 +1728,18 @@
       "statusRevoked": "Revocado",
       "invitedOn": "Invitado el {{date}}",
       "revoke": "Revocar",
-      "revokeAria": "Revocar a {{name}}"
+      "revokeAria": "Revocar a {{name}}",
+      "daysEarly": "Días de anticipación",
+      "daysEarlyHint": "Días antes que los demás.",
+      "daysEarlyError": "Escribe un número entero de 0 a {{max}}",
+      "weeklyCap": "Reservas anticipadas por miembro a la semana",
+      "weeklyCapHint": "Solo cuentan las reservas anticipadas.",
+      "weeklyCapError": "Escribe un número entero de 1 a {{max}}",
+      "saveWindow": "Guardar reserva anticipada",
+      "windowSaved": "Reserva anticipada guardada",
+      "noEarlyTitle": "Aún no hay reserva anticipada",
+      "noEarlyLead": "Los miembros ven las mismas fechas que los demás. Indica más de 0 días de anticipación antes de invitar.",
+      "noEarlyLimit": "Este restaurante no limita con cuánta anticipación se puede reservar, así que los miembros no tienen ventaja. Configura “Con cuánta anticipación pueden reservar (días)” en Disponibilidad, en las reglas de reserva."
     },
     "search": {
       "label": "Buscar clientes",
@@ -1824,6 +1837,7 @@
       "emailed": "Correo enviado",
       "table": "Mesa",
       "tableOption": "{{name}} (capacidad: {{capacity}})",
+      "allPaused": "Todas las mesas adecuadas están bloqueadas. Aún puedes elegir una.",
       "noTables": "No hay mesas disponibles",
       "seat": "Sentar",
       "seating": "Sentando…",
@@ -2170,6 +2184,7 @@
       "phone": "Teléfono",
       "phonePlaceholder": "55 1234 5678",
       "phoneHint": "Necesario para avisarte por SMS cuando tu mesa esté lista.",
+      "phoneHintNoSms": "No podemos enviarte SMS, pero es posible que el restaurante necesite este número para contactarte.",
       "emailOptional": "Correo electrónico (opcional)",
       "emailPlaceholder": "tu@ejemplo.com",
       "emailHint": "Solo se usa para avisarte cuando tu mesa esté lista.",
@@ -2177,6 +2192,7 @@
       "invalidPhone": "Ingresa un número de teléfono válido.",
       "nameRequired": "Escribe tu nombre para que el restaurante sepa a quién esperar.",
       "phoneRequired": "Escribe un número de teléfono para avisarte por mensaje cuando tu mesa esté lista.",
+      "phoneRequiredNoSms": "Escribe un número de teléfono para que el restaurante pueda contactarte si es necesario.",
       "joining": "Uniéndote...",
       "join": "Unirse a la lista de espera",
       "added": "Agregado a la lista de espera",
@@ -2185,6 +2201,7 @@
       "estimateUnavailable": "Estimación no disponible",
       "waitMinutes": "{{minutes}} min",
       "smsNote": "Mantén esta página abierta para ver actualizaciones en vivo. También te avisaremos por mensaje o correo si nos lo proporcionas.",
+      "smsNoteEmailOnly": "Mantén esta página abierta para ver actualizaciones en vivo. También te avisaremos por correo si nos lo proporcionas.",
       "reserveInstead": "Mejor hacer una reserva",
       "outcomes": {
         "notifiedHeading": "Tu mesa está lista",
@@ -2368,7 +2385,6 @@
       "sentLate": "Gracias — {{venue}} sabe que llegarás unos {{minutes}} minutos tarde. Tu mesa sigue reservada.",
       "sentArrived": "Gracias — {{venue}} sabe que ya llegaste.",
       "outsideWindow": "Los avisos se habilitan 3 horas antes de tu reservación y se cierran 45 minutos después de su hora.",
-      "outsideWindowAfterMidnight": "Los avisos se habilitan a la medianoche, pero no antes de 3 horas antes de tu reservación, y se cierran 45 minutos después de su hora.",
       "lateCapped": "Ya enviaste el máximo de avisos de retraso ({{max}}). Llama a {{venue}} si necesitas más tiempo.",
       "arrivedDone": "Ya avisaste a {{venue}} que llegaste.",
       "errorTitle": "No pudimos enviar tu aviso",
@@ -2397,10 +2413,10 @@
       "rebooking": "Reservando…",
       "rebooked": "Tu reservación quedó para {{when}}.",
       "viewRebooked": "Ver tu nueva reservación",
-      "noOffers": "No hay horarios disponibles en los próximos 14 días para tu grupo. Elige otra fecha.",
+      "noOffers": "Para volver a reservar, elige otra fecha y otro horario.",
       "otherDates": "Otras fechas y horarios",
       "notice": {
-        "taken": "Ese horario acaba de ocuparse. Estos son los horarios que siguen disponibles.",
+        "taken": "Ese horario ya no está disponible.",
         "failed": "No pudimos reservar ese horario. Inténtalo de nuevo."
       }
     },
@@ -5652,6 +5668,14 @@
       "hint": "Horarios, menú e info pública de solo lectura.",
       "saved": "Guardado."
     },
+    "ownerNotification": {
+      "title": "Correos de eventos para tu equipo",
+      "description": "Escribimos a esta dirección cuando un comensal pide un evento o responde una propuesta. Déjala vacía para no recibir correos.",
+      "label": "Correo de avisos",
+      "save": "Guardar correo",
+      "error": "Escribe una sola dirección de correo.",
+      "saved": "Correo de avisos guardado."
+    },
     "guestEmails": {
       "title": "Correos a invitados",
       "description": "Elige qué correos automáticos reciben los invitados por sus reservas. Las confirmaciones y los recordatorios están activados por defecto; la opinión después de la visita está desactivada hasta que la actives. Las cancelaciones, modificaciones, cierres y recordatorios por SMS no se ven afectados.",
@@ -6641,6 +6665,8 @@
       "saved": "Borrador guardado.",
       "link": "Enlace de la propuesta",
       "linkNote": "Copia este enlace ahora. Se muestra una sola vez y no se puede recuperar después.",
+      "emailed": "Enviamos este enlace al comensal por correo.",
+      "emailFailed": "El correo no se envió. Copia el enlace y envíaselo tú al comensal.",
       "startTime": "Hora de inicio",
       "endTime": "Hora de fin",
       "startTimeRequired": "Ingresa una hora de inicio si indicas una hora de fin.",
@@ -6704,6 +6730,7 @@
     "regularsUpdateFailed": "El club de clientes frecuentes no se actualizó",
     "regularsLoadFailed": "No se pudo cargar el club de clientes frecuentes",
     "proposalShort": "Menos asientos que invitados",
+    "proposalNotEmailed": "Comensal sin correo",
     "proposalLinkFailed": "No se pudo crear la propuesta",
     "tablesChanged": "Las mesas cambiaron",
     "rebookFailed": "Aún sin reprogramar",
@@ -6853,6 +6880,9 @@
       "bestFit_one": "Menor exceso (+{{count}} lugar)",
       "bestFit_many": "Menor exceso (+{{count}} de lugares)",
       "bestFit_other": "Menor exceso (+{{count}} lugares)",
+      "overCapacity_one": "Excede la capacidad por {{count}} persona",
+      "overCapacity_many": "Excede la capacidad por {{count}} de personas",
+      "overCapacity_other": "Excede la capacidad por {{count}} personas",
       "tightTurn": "Rotación justa — siguiente reserva en {{minutes}} min"
     }
   },
@@ -6914,9 +6944,6 @@
       "open": "Abierto",
       "addServiceDay": "Agregar",
       "removeServiceDay": "Quitar",
-      "opensAt": "Abre",
-      "lastSeating": "Última reserva",
-      "closesAt": "Cierra",
       "service": "Servicio",
       "schedule": "Horario",
       "interval": "Intervalo (min)",
@@ -6927,6 +6954,8 @@
       "emptyVenue": "Aún no hay un horario semanal configurado."
     },
     "exceptions": {
+      "staysClosed": "Ningún servicio opera en esta fecha y guardar no lo cambia. Para abrirla, quita esta excepción y agrega una con horario.",
+      "noServices": "No hay servicios a los que ponerles horario. Elige una fecha de inicio o agrega primero servicios al horario semanal.",
       "add": "Agregar excepción",
       "empty": "Aún no hay excepciones de fecha.",
       "kindLabel": "Tipo de excepción",
@@ -6974,6 +7003,7 @@
       "windowAllDay": "Todo el día",
       "windowFrom": "Desde",
       "windowTo": "Hasta",
+      "windowUntilClose": "Hasta el cierre",
       "skipDate": "Omitir fecha",
       "restoreDate": "Restaurar",
       "skippedDates": "Fechas omitidas",
@@ -7263,7 +7293,9 @@
       "tonightHeading": "Aún no hay actividad esta noche",
       "tonightDescription": "Las nuevas reservaciones, cambios de mesa y ajustes de disponibilidad aparecerán aquí.",
       "filteredHeading": "No hay actividad que coincida",
-      "filteredDescription": "Intenta ampliar el rango de fechas o limpiar los filtros."
+      "filteredDescription": "Intenta ampliar el rango de fechas o limpiar los filtros.",
+      "moreHeading": "Aún no se encontró nada",
+      "moreDescription": "Falta buscar en la actividad anterior. Carga actividad anterior para seguir buscando."
     }
   }
 }

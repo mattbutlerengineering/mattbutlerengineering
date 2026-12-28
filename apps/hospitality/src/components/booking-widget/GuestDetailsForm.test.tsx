@@ -345,6 +345,26 @@ describe("GuestDetailsForm", () => {
     vi.useRealTimers();
   });
 
+  it("names the day the guest should arrive for a table after midnight (#14334)", () => {
+    // Friday's service; 12:30 AM on Saturday in New York.
+    render(
+      <GuestDetailsForm
+        {...defaultProps}
+        date="2026-05-22"
+        slot={{ ...mockSlot, time: "2026-05-23T04:30:00Z" }}
+        venueTimezone="America/New_York"
+      />
+    );
+    expect(screen.getByText(/Saturday, May 23/)).toBeDefined();
+  });
+
+  it("cannot be left while the booking is being made (#14337)", () => {
+    const { rerender } = render(<GuestDetailsForm {...defaultProps} isLoading />);
+    expect(screen.getByRole("button", { name: /Back/ })).toBeDisabled();
+    rerender(<GuestDetailsForm {...defaultProps} />);
+    expect(screen.getByRole("button", { name: /Back/ })).toBeEnabled();
+  });
+
   it("should render the form with all fields", () => {
     render(<GuestDetailsForm {...defaultProps} />);
     expect(screen.getByTestId("name")).toBeDefined();

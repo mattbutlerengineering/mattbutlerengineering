@@ -540,6 +540,23 @@ describe("Edge Router", () => {
       );
     });
 
+    it("redirects legacy /menu/:venueSlug/:menuSlug (pre-#14294 QR codes) to /hospitality/menu/...", async () => {
+      const response = await edgeRouter.fetch(makeRequest("/menu/the-oak-room/dinner"), env);
+      expect(response.status).toBe(301);
+      const location = response.headers.get("Location");
+      expect(location).toBe(
+        "https://mattbutlerengineering.com/hospitality/menu/the-oak-room/dinner"
+      );
+    });
+
+    it("does not redirect /menu on eat-sheet.com, which already serves hospitality at the root", async () => {
+      const response = await edgeRouter.fetch(
+        makeRequest("/menu/the-oak-room/dinner", { hostname: "eat-sheet.com" }),
+        env
+      );
+      expect(response.status).not.toBe(301);
+    });
+
     it("does not redirect /dashboards as legacy /dashboard — routes to MARKETING", async () => {
       const response = await edgeRouter.fetch(makeRequest("/dashboards"), env);
       expect(response.status).toBe(404);

@@ -232,6 +232,8 @@ export interface SlotAlertServiceDeps {
     now: Date;
   }) => Promise<boolean>;
   scheduleExpiry?: (input: SlotAlertExpiryRequest) => Promise<void>;
+  /** Told of each claimed hold, so that its table moves on if the guest never books (#14291). */
+  watchHold?: (hold: ReservationHold) => Promise<void>;
   sendEmail?: (input: { to: string; subject: string; html: string }) => Promise<void>;
   sendSms?: (input: { to: string; body: string }) => Promise<void>;
   claimBaseUrl?: string;
@@ -535,6 +537,7 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     voidHoldDeposit = async () => true,
     revalidateAvailability,
     scheduleExpiry,
+    watchHold,
     sendEmail,
     sendSms,
     claimBaseUrl = "",
@@ -1130,6 +1133,7 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     }
 
     await suppressWaitingForFulfillment(claimed);
+    await watchHold?.(hold);
     return { ok: true, alert: claimed, hold };
   }
 
@@ -1185,6 +1189,8 @@ export interface DefaultSlotAlertServiceOptions {
   >;
   smsAdapter?: Pick<SmsPort, "sendClosureNotice"> | null;
   scheduleExpiry?: (input: SlotAlertExpiryRequest) => Promise<void>;
+  /** Told of each claimed hold, so that its table moves on if the guest never books (#14291). */
+  watchHold?: (hold: ReservationHold) => Promise<void>;
   claimBaseUrl?: string;
 }
 
@@ -1195,7 +1201,7 @@ export interface DefaultSlotAlertServiceOptions {
 export function createDefaultSlotAlertService(
   options: DefaultSlotAlertServiceOptions = {}
 ): SlotAlertService {
-  const { dispatcher, smsAdapter, scheduleExpiry, claimBaseUrl } = options;
+  const { dispatcher, smsAdapter, scheduleExpiry, watchHold, claimBaseUrl } = options;
 
   return createSlotAlertService({
     store: createPrismaSlotAlertStore(),
@@ -1284,6 +1290,7 @@ export function createDefaultSlotAlertService(
       );
     },
     scheduleExpiry,
+    watchHold,
     // With no provider configured the adapter's send is a silent no-op, not a delivery.
     sendEmail: dispatcher?.emailEnabled ? (input) => dispatcher.sendClosureEmail(input) : undefined,
     sendSms: smsAdapter

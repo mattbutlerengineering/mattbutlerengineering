@@ -14,6 +14,7 @@ vi.mock("./database.js", async () => {
         deleteMany: vi.fn(),
       },
       floorPlanSection: { findMany: vi.fn() },
+      tableCombination: { updateMany: vi.fn() },
       reservation: { findMany: vi.fn(), count: vi.fn(), groupBy: vi.fn() },
       reservationHold: { findMany: vi.fn(), count: vi.fn(), groupBy: vi.fn() },
       $queryRaw: vi.fn(),

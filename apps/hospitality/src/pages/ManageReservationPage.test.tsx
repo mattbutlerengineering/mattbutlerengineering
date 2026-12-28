@@ -406,9 +406,18 @@ describe("ManageReservationPage", () => {
       mockUseVenuePolicy.mockReturnValue({ policy, currencyCode: "USD", isLoading: false });
       mockSearchParams.set("token", "valid-token-abc");
       mockFetch.mockResolvedValueOnce(
-        makeOkResponse(
-          makeManagedPayload({ reservation: { startTime: reservationStart.toISOString() } })
-        )
+        makeOkResponse({
+          data: {
+            ...makeManagedPayload({ reservation: { startTime: reservationStart.toISOString() } })
+              .data,
+            deposit: {
+              id: "dep-1",
+              amountCents: policy.depositAmountCents,
+              currency: "usd",
+              status: "held",
+            },
+          },
+        })
       );
 
       renderPage();
@@ -474,28 +483,24 @@ describe("ManageReservationPage", () => {
       );
     });
 
-    it("multiplies per_person deposit amounts by partySize when no deposit row is present", async () => {
-      const perPersonPolicy = { ...policy, depositAmountCents: 2500 };
-      mockUseVenuePolicy.mockReturnValue({
-        policy: perPersonPolicy,
-        depositType: "per_person",
-        currencyCode: "USD",
-        isLoading: false,
-      });
-      mockSearchParams.set("token", "valid-token-pp");
+    it("quotes no fee to a guest who paid no deposit (#14305)", async () => {
+      mockUseVenuePolicy.mockReturnValue({ policy, currencyCode: "USD", isLoading: false });
+      mockSearchParams.set("token", "valid-token-no-deposit");
       mockFetch.mockResolvedValueOnce(
-        makeOkResponse(
-          makeManagedPayload({
-            reservation: { startTime: reservationStart.toISOString(), partySize: 4 },
-          })
-        )
+        makeOkResponse({
+          data: {
+            ...makeManagedPayload({ reservation: { startTime: reservationStart.toISOString() } })
+              .data,
+            deposit: null,
+          },
+        })
       );
 
       renderPage();
       await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
       fireEvent.click(screen.getByRole("button", { name: /cancel reservation/i }));
       const dialog = await screen.findByRole("dialog");
-      expect(within(dialog).getByTestId("cancellation-fee-banner").textContent).toContain("$50.00");
+      expect(within(dialog).queryByTestId("cancellation-fee-banner")).toBeNull();
     });
 
     it("prefers stored data.deposit.amountCents over venue config (including 0)", async () => {
@@ -1139,6 +1144,16 @@ describe("ManageReservationPage night-of layout", () => {
     expect(screen.getByRole("button", { name: "We're here" })).toBeDefined();
   });
 
+  it("names the day the guest should arrive for a table after midnight (#14334)", async () => {
+    setNow("2026-06-15T01:00:00.000Z");
+    // Friday's service; 12:30 AM on Saturday in Los Angeles.
+    await renderLoaded(
+      nightPayload({ date: "2026-06-19", startTime: "2026-06-20T07:30:00.000Z", timezone: LA })
+    );
+    expect(screen.getByText(/Saturday, June 20/)).toBeDefined();
+    expect(screen.queryByText(/Friday, June 19/)).toBeNull();
+  });
+
   it("returns focus to Change booking when the change moves the booking onto tonight", async () => {
     setNow("2026-06-15T01:00:00.000Z"); // 18:00 PDT on 06-14
     await renderLoaded(
@@ -1249,36 +1264,29 @@ describe("ManageReservationPage night-of layout", () => {
     };
     const lateButton = () => screen.getByRole("button", { name: "Running 15 min late" });
     const hereButton = () => screen.getByRole("button", { name: "We're here" });
-    const MIDNIGHT_HINT =
-      "Updates open at midnight, but no earlier than 3 hours before your reservation, and close 45 minutes after it starts.";
 
-    it.each([
-      ["23:00 on the service day (T-90m)", "2026-06-15T06:00:00.000Z"],
-      ["23:59:59 on the service day", "2026-06-15T06:59:59.000Z"],
-    ])("%s: layout shows, buttons wait for midnight and the hint says so", async (_l, now) => {
-      setNow(now);
+    it("18:00 on the service day (T-6.5h): layout shows, buttons wait for the 3-hour window", async () => {
+      setNow("2026-06-15T01:00:00.000Z");
       await renderLoaded(nightPayload(AFTER_MIDNIGHT));
       expect(screen.getByRole("heading", { name: "Tonight at The Oak Table" })).toBeDefined();
-      expect(screen.queryByRole("heading", { name: "Reservation Details" })).toBeNull();
       expect(lateButton()).toBeDisabled();
-      expect(hereButton()).toBeDisabled();
-      expect(screen.getByText(MIDNIGHT_HINT)).toBeDefined();
-      expect(screen.queryByText(/^Updates open 3 hours before/)).toBeNull();
+      expect(screen.getByText(/^Updates open 3 hours before/)).toBeDefined();
     });
 
     it.each([
+      ["21:30 on the service day (T-3h)", "2026-06-15T04:30:00.000Z"],
+      ["23:59:59 on the service day", "2026-06-15T06:59:59.000Z"],
       ["00:00 exactly (T-30m)", "2026-06-15T07:00:00.000Z"],
       ["00:15 (T-15m)", "2026-06-15T07:15:00.000Z"],
       ["00:30 (start)", "2026-06-15T07:30:00.000Z"],
       ["01:15 (T+45m)", "2026-06-15T08:15:00.000Z"],
-    ])("%s: layout stays on the start's calendar day and buttons are enabled", async (_l, now) => {
+    ])("%s: layout shows and buttons are enabled", async (_l, now) => {
       setNow(now);
       await renderLoaded(nightPayload(AFTER_MIDNIGHT));
       expect(screen.getByRole("heading", { name: "Tonight at The Oak Table" })).toBeDefined();
       expect(screen.queryByRole("heading", { name: "Reservation Details" })).toBeNull();
       expect(lateButton()).toBeEnabled();
       expect(hereButton()).toBeEnabled();
-      expect(screen.queryByText(MIDNIGHT_HINT)).toBeNull();
     });
 
     it("after T+45m the buttons close with the standard hint, still on the layout", async () => {
@@ -1295,6 +1303,23 @@ describe("ManageReservationPage night-of layout", () => {
     it("reverts to the standard layout once the calendar day has passed", async () => {
       setNow("2026-06-16T07:00:00.000Z"); // 00:00 PDT on 06-16
       await renderLoaded(nightPayload(AFTER_MIDNIGHT));
+      expect(screen.getByRole("heading", { name: "Reservation Details" })).toBeDefined();
+    });
+  });
+
+  describe("late booking (service day 06-14, starts 23:45 PDT, #14410)", () => {
+    const LATE_NIGHT = { date: "2026-06-14", startTime: "2026-06-15T06:45:00.000Z", timezone: LA };
+
+    it("keeps the night-of layout and its buttons past midnight, until T+45m", async () => {
+      setNow("2026-06-15T07:05:00.000Z"); // 00:05 PDT on 06-15
+      await renderLoaded(nightPayload(LATE_NIGHT));
+      expect(screen.getByRole("heading", { name: "Tonight at The Oak Table" })).toBeDefined();
+      expect(screen.getByRole("button", { name: "Running 15 min late" })).toBeEnabled();
+    });
+
+    it("reverts to the standard layout once signals close", async () => {
+      setNow("2026-06-15T07:31:00.000Z"); // T+46m
+      await renderLoaded(nightPayload(LATE_NIGHT));
       expect(screen.getByRole("heading", { name: "Reservation Details" })).toBeDefined();
     });
   });
