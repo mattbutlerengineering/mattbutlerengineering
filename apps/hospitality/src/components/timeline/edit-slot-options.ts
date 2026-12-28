@@ -31,7 +31,7 @@ export function startTimeOptions(
 
 /**
  * Ids of the tables free at `start`, plus `keepTableId` (the reservation's own table while its
- * start is unchanged, or when the engine cannot list it for this party); null when `start` is not a listed slot.
+ * start is unchanged); null when `start` is not a listed slot.
  */
 export function offeredTableIds(
   slots: readonly TimeSlot[],

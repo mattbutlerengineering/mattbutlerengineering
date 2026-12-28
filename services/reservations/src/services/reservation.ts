@@ -23,6 +23,7 @@ import { availabilityService } from "./availability.js";
 import { assertBookable } from "./assert-bookable.js";
 import { currentServiceDay } from "./current-service-day.js";
 import { NOT_BOOKED_STATUSES } from "./slot-rules.js";
+import { heldTableTakes } from "./own-table.js";
 import { bookSlot, type SlotConflict } from "./book-slot.js";
 import { toReservation, toTable } from "./serializers.js";
 import { transitionReservation, ReservationTransitionError } from "./reservation-state-machine.js";
@@ -823,7 +824,7 @@ export const reservationService = {
       const table = await loadTableFit(data.tableId ?? existing.tableId);
       if (table && !partyFitsTable(table, partySize)) {
         const ceiling = tableMaxCovers(table);
-        alreadyThere = keepsTable && partySize < existing.partySize && partySize > ceiling;
+        alreadyThere = keepsTable && heldTableTakes(table, existing.partySize, partySize);
         if (!alreadyThere) {
           return refused({
             kind: "party_does_not_fit",
@@ -961,7 +962,13 @@ export const reservationService = {
             // Status + start CAS: a closure that cancelled or moved this booking
             // since `existing` was read makes this miss (P2025 -> null below)
             // instead of overwriting the closure's outcome.
-            where: { id, status: existing.status, startTime: existing.startTime },
+            where: {
+              id,
+              status: existing.status,
+              startTime: existing.startTime,
+              // Its size was judged against the party and table read then (#14523).
+              ...(alreadyThere && { partySize: existing.partySize, tableId: existing.tableId }),
+            },
             // A re-judged slot replaces any earlier override: it stays only if
             // this move needed one.
             data: {

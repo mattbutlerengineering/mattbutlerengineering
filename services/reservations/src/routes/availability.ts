@@ -106,7 +106,10 @@ export const availabilityRoutes: FastifyPluginAsync = async (fastify) => {
         date,
         partySizeResult.value,
         durationNum,
-        { partySizeBounds: true, ...(excludeReservationId ? { excludeReservationId } : {}) }
+        {
+          partySizeBounds: true,
+          ...(excludeReservationId ? { excludeReservationId, staffMove: true } : {}),
+        }
       );
 
       return {
@@ -153,7 +156,7 @@ export const availabilityRoutes: FastifyPluginAsync = async (fastify) => {
         startDate,
         endDate,
         partySizeResult.value,
-        ...(excludeReservationId ? [{ excludeReservationId }] : [])
+        ...(excludeReservationId ? [{ excludeReservationId, staffMove: true }] : [])
       );
 
       return { data: dates };

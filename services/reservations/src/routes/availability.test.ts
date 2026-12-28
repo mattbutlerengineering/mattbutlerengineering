@@ -163,14 +163,14 @@ describe("Availability Routes", () => {
         "2024-02-15",
         4,
         undefined,
-        { partySizeBounds: true, excludeReservationId: "res-1" }
+        { partySizeBounds: true, excludeReservationId: "res-1", staffMove: true }
       );
       expect(availabilityService.getAvailableDates).toHaveBeenCalledWith(
         "venue-123",
         "2024-02-15",
         "2024-02-17",
         4,
-        { excludeReservationId: "res-1" }
+        { excludeReservationId: "res-1", staffMove: true }
       );
     });
 

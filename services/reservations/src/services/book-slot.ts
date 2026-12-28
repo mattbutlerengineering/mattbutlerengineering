@@ -349,6 +349,7 @@ async function availabilityVerdict(
     priorOverride: gate.priorOverride,
     ignoreBuffer: gate.ignoreBuffer,
     excludeReservationId: intent.excludeReservationId,
+    alreadyThere: intent.alreadyThere,
     excludeHoldId: intent.excludeHoldId,
     excludeSessionId: intent.excludeSessionId,
   });

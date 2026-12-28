@@ -44,7 +44,7 @@ const reservation = {
 } as unknown as Reservation;
 
 const makeTable = (id: string, name: string): Table =>
-  ({ id, name, capacity: 4, minCovers: 1, isActive: true, venueId: "venue-1" }) as unknown as Table;
+  ({ id, name, capacity: 4, isActive: true, venueId: "venue-1" }) as unknown as Table;
 const tables = [makeTable("table-1", "Table 1"), makeTable("table-2", "Table 2")];
 
 const free = (id: string, name: string) => ({
@@ -100,16 +100,6 @@ describe("EditReservationDrawer valid-only inputs", () => {
         expect.objectContaining({ excludeReservationId: "res-1" })
       )
     );
-  });
-
-  it("keeps a table that is too small for this party at a new start (#14525)", async () => {
-    // The engine never lists table 1 for six, so its silence does not mean the table is taken.
-    renderDrawer({ partySize: 6 });
-    await openStartTime();
-    fireEvent.click(screen.getByRole("option", { name: "18:30" }));
-    expect(screen.queryByText(/no longer available at this time/i)).toBeNull();
-    fireEvent.click(screen.getByRole("combobox", { name: /assign table/i }));
-    expect(screen.getByRole("option", { name: /Table 1/ })).toBeDefined();
   });
 
   it("offers only slots the engine lists, not an unavailable one", async () => {

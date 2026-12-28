@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import type { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
+import { availabilityService } from "./availability.js";
 import { reservationService } from "./reservation.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 
@@ -17,6 +18,16 @@ const RLS_SUITE_LOCK_KEY = 5369;
 
 // The booking gate reads the real clock, so the date follows it.
 const DAY = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
+const OPEN = { open: "12:00", close: "23:00" };
+const EVERY_DAY = {
+  monday: OPEN,
+  tuesday: OPEN,
+  wednesday: OPEN,
+  thursday: OPEN,
+  friday: OPEN,
+  saturday: OPEN,
+  sunday: OPEN,
+};
 const at = (clock: string) => `${DAY}T${clock}:00.000Z`;
 
 describe.skipIf(!DATABASE_URL)(
@@ -46,7 +57,14 @@ describe.skipIf(!DATABASE_URL)(
       await lockClient.query("SELECT pg_advisory_lock($1)", [RLS_SUITE_LOCK_KEY]);
       await seed(async (tx) => {
         await tx.venue.create({
-          data: { id: venueId, name: "Kept table IT", slug: venueId, ianaTimezone: "UTC" },
+          // With opening hours, the availability gate judges the move too.
+          data: {
+            id: venueId,
+            name: "Kept table IT",
+            slug: venueId,
+            ianaTimezone: "UTC",
+            operatingHours: EVERY_DAY,
+          },
         });
         await tx.table.createMany({
           data: [
@@ -122,6 +140,49 @@ describe.skipIf(!DATABASE_URL)(
       expect(await update(patch)).toMatchObject({
         success: false,
         refusal: { kind: "party_does_not_fit" },
+      });
+    });
+
+    describe("the times staff are offered for it (#14525)", () => {
+      const NEXT_DAY = new Date(Date.parse(DAY) + 86_400_000).toISOString().slice(0, 10);
+      const tablesAt = (partySize: number, day: string, staffMove = true) =>
+        runWithVenueContext(venueId, async () => {
+          const { slots } = await availabilityService.getDayAvailability(
+            venueId,
+            day,
+            partySize,
+            undefined,
+            { excludeReservationId: bookingId, staffMove }
+          );
+          return slots
+            .filter((slot) => slot.available && slot.time === `${day}T18:30:00.000Z`)
+            .flatMap((slot) => slot.tables?.map((table) => table.id) ?? []);
+        });
+
+      it.each([
+        ["its own day", 6, DAY],
+        ["another day", 6, NEXT_DAY],
+        ["a smaller party that is still too large", 5, DAY],
+      ])("has its own table on %s", async (_, partySize, day) => {
+        expect(await tablesAt(partySize, day)).toEqual([ownTable]);
+      });
+
+      it("has no table for a larger party", async () => {
+        expect(await tablesAt(7, DAY)).toEqual([]);
+      });
+
+      it("has no table for a guest changing it online", async () => {
+        expect(await tablesAt(6, DAY, false)).toEqual([]);
+      });
+
+      it("counts the days its own table is free", async () => {
+        const days = await runWithVenueContext(venueId, () =>
+          availabilityService.getAvailableDates(venueId, DAY, NEXT_DAY, 6, {
+            excludeReservationId: bookingId,
+            staffMove: true,
+          })
+        );
+        expect(days.map((day) => day.hasAvailability)).toEqual([true, true]);
       });
     });
 
