@@ -19,6 +19,8 @@ export interface ReservationBlockProps {
   isFocused?: boolean;
   /** The party is on its table now (derived by the page, ux.md Decision (a)). */
   isSeated?: boolean;
+  /** Another block already stands for this booking (joined tables), so Tab passes this one by. */
+  isRepeat?: boolean;
   /** The party said it is running late (On My Way); null/absent = no badge. */
   guestSignalBadge?: GuestSignalBadge | null;
   onClick?: (reservation: Reservation) => void;
@@ -51,6 +53,7 @@ function ReservationBlockComponent({
   isSelected = false,
   isFocused = false,
   isSeated = false,
+  isRepeat = false,
   guestSignalBadge = null,
   onClick,
 }: ReservationBlockProps) {
@@ -119,6 +122,7 @@ function ReservationBlockComponent({
       {/* eslint-disable-next-line mbe-local/prefer-rialto-components -- timeline block uses custom CSS module classes that require a native button element */}
       <button
         type="button"
+        tabIndex={isRepeat ? -1 : undefined}
         data-testid={`reservation-block-${reservation.id}`}
         data-chat-highlighted={isHighlighted ? "true" : undefined}
         onClick={handleClick}
@@ -186,6 +190,7 @@ function arePropsEqual(prev: ReservationBlockProps, next: ReservationBlockProps)
     prev.isSelected === next.isSelected &&
     prev.isFocused === next.isFocused &&
     prev.isSeated === next.isSeated &&
+    prev.isRepeat === next.isRepeat &&
     prev.guestSignalBadge?.minutes === next.guestSignalBadge?.minutes &&
     prev.guestSignalBadge?.eta === next.guestSignalBadge?.eta &&
     prev.guestSignalBadge?.held === next.guestSignalBadge?.held &&
