@@ -8,13 +8,17 @@ import {
   useDeleteAgentMemoryNote,
   useUpdateAgentMemoryNote,
 } from "../../hooks/useAgentMemory.js";
+import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import styles from "./AgentMemoryCard.module.css";
 
 export function AgentMemoryCard() {
   const { t } = useTranslation();
   const { selectedVenueId } = useVenue();
-  const { data: notes = [], isLoading } = useAgentMemoryNotes({ venueId: selectedVenueId });
+  const notesQuery = useAgentMemoryNotes({ venueId: selectedVenueId });
+  const notes = notesQuery.data ?? [];
+  const loadFailure =
+    notesQuery.error && !notesQuery.data ? describeApiError(notesQuery.error, t) : null;
   const createNote = useCreateAgentMemoryNote();
   const updateNote = useUpdateAgentMemoryNote();
   const deleteNote = useDeleteAgentMemoryNote();
@@ -96,7 +100,14 @@ export function AgentMemoryCard() {
             {t("settings.memory.description")}
           </Text>
 
-          {isLoading ? null : notes.length === 0 ? (
+          {loadFailure ? (
+            <ErrorRetryBanner
+              title={t("settings.memory.loadError")}
+              error={loadFailure.detail}
+              details={loadFailure.raw}
+              onRetry={() => void notesQuery.refetch()}
+            />
+          ) : notesQuery.isLoading ? null : notes.length === 0 ? (
             <Text variant="caption" color="secondary">
               {t("settings.memory.empty")}
             </Text>

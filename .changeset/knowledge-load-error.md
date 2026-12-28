@@ -2,4 +2,4 @@
 "@mbe/hospitality": patch
 ---
 
-Settings says when the venue's knowledge entries could not be loaded, with a retry, instead of saying there are none.
+Venue knowledge, joined tables and the assistant's memory notes say when they could not be loaded, with a retry, instead of saying there are none.
