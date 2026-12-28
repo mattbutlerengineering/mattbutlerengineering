@@ -24,6 +24,13 @@ import type { GuestExportRecord } from "./guest-export.js";
 
 const EXPORT_BATCH_SIZE = 500;
 
+/** Staff notes are stored oldest first; staff read the newest first. */
+export function newestFirst(notes: readonly StaffNote[] | null): StaffNote[] {
+  return [...(notes ?? [])].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
+}
+
 function mapPrismaGuest(guest: {
   id: string;
   venueId: string;
@@ -44,14 +51,6 @@ function mapPrismaGuest(guest: {
   createdAt: Date;
   updatedAt: Date;
 }): Guest {
-  const rawNotes = guest.staffNotes as StaffNote[] | null;
-  // Return notes in reverse chronological order (newest first)
-  const staffNotes = rawNotes
-    ? [...rawNotes].sort(
-        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      )
-    : [];
-
   // No VenueSettings is fetched on this read path, so the shared default
   // threshold applies (unchanged from pre-#3230 behavior).
   const riskScore = assessGuestReliability(
@@ -80,7 +79,7 @@ function mapPrismaGuest(guest: {
     communicationPreference: guest.communicationPreference as CommunicationPreference,
     unsubscribed: guest.unsubscribed,
     dietaryRestrictions: guest.dietaryRestrictions as string[] | null,
-    staffNotes,
+    staffNotes: newestFirst(guest.staffNotes as StaffNote[] | null),
     createdAt: guest.createdAt.toISOString(),
     updatedAt: guest.updatedAt.toISOString(),
   };
