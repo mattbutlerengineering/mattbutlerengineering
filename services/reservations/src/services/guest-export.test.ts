@@ -44,6 +44,27 @@ async function collect(
 }
 
 describe("neutralizeFormula", () => {
+  it.each(["+1234567", "+15550100123", "+123456789012345"])(
+    "leaves the international phone number %j unchanged (#14379)",
+    (value) => {
+      expect(neutralizeFormula(value)).toBe(value);
+    }
+  );
+
+  it.each([
+    "+123456",
+    "+1234567890123456",
+    "+1+1",
+    "+1-555-0100",
+    "+1 555 010 0123",
+    "+15550100123\n=1",
+    "+15550100123\n",
+    "-15550100123",
+    "=15550100123",
+  ])("still neutralizes %j", (value) => {
+    expect(neutralizeFormula(value)).toBe(`'${value}`);
+  });
+
   it.each(["=CMD|' /C calc'!A0", "+1+1", "-2+3", "@SUM(A1)", "\tcmd", "\rcmd"])(
     "prefixes %j with a single quote",
     (value) => {
