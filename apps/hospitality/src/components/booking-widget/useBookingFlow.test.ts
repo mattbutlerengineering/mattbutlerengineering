@@ -2416,6 +2416,15 @@ describe("useBookingFlow", () => {
       expect(result.current.data.partySize).toBe(4);
       expect(result.current.data.selectedSectionId).toBe("sec-patio");
       expect(result.current.data.selectedSlot).toEqual(targetSlot);
+
+      // A time with no section lists the whole room, so the earlier filter goes (#14626).
+      rerender({ prefill: { key: "any-section", date: "2026-12-25", partySize: 4 } });
+      await waitFor(() => expect(result.current.data.slotsLoading).toBe(false));
+      expect(fakeApi.availability.getPublicAvailability).toHaveBeenLastCalledWith(DEFAULT_SLUG, {
+        date: "2026-12-25",
+        partySize: 4,
+      });
+      expect(result.current.data.selectedSectionId).toBeNull();
     });
 
     it.each([

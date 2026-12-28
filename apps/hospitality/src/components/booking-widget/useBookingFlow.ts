@@ -1470,9 +1470,8 @@ export function useBookingFlow({
     }
     dispatch({ type: "SET_DATE", date: prefill.date });
     dispatch({ type: "SET_PARTY_SIZE", size: prefill.partySize });
-    if (prefill.sectionId !== undefined) {
-      dispatch({ type: "SET_SECTION", sectionId: prefill.sectionId, reloadSlots: false });
-    }
+    const sectionId = prefill.sectionId ?? null;
+    dispatch({ type: "SET_SECTION", sectionId, reloadSlots: false });
     dispatch({
       type: "GO_TO_TIME_SLOT",
       depositRequired: provisionalDepositRequired(
@@ -1488,7 +1487,7 @@ export function useBookingFlow({
       .getPublicAvailability(venueSlug, {
         date: prefill.date,
         partySize: prefill.partySize,
-        ...(prefill.sectionId ? { sectionId: prefill.sectionId } : {}),
+        ...(sectionId ? { sectionId } : {}),
       })
       .then((response) => {
         if (slotsGenerationRef.current !== generation) return;
@@ -1509,7 +1508,7 @@ export function useBookingFlow({
         loadOverflowIfSoldOut(listing, {
           date: prefill.date,
           partySize: prefill.partySize,
-          sectionId: prefill.sectionId ?? flowRef.current.data.selectedSectionId,
+          sectionId,
           preferredTime: flowRef.current.data.preferredTime,
         });
         if (prefill.timeSlot) {
