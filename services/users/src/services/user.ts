@@ -1,6 +1,7 @@
 import type {
   User,
   UserPreferences,
+  UserStats,
   CreateUserRequest,
   UpdateUserRequest,
   UpdatePreferencesRequest,
@@ -43,18 +44,30 @@ interface RawUserRow {
 }
 
 export const userService = {
-  async list(page: number, limit: number): Promise<PaginatedResponse<User>> {
-    const [users, total] = await Promise.all([
+  /**
+   * `stats` is an aggregate across every user, not the one page `data`
+   * holds — a page-local `.filter()` over `data` undercounts "Verified" and
+   * "New this month" once there is more than one page (mbe-hourly-fix).
+   */
+  async list(page: number, limit: number): Promise<PaginatedResponse<User> & { stats: UserStats }> {
+    const startOfMonth = new Date();
+    startOfMonth.setDate(1);
+    startOfMonth.setHours(0, 0, 0, 0);
+
+    const [users, total, verified, newThisMonth] = await Promise.all([
       prisma.user.findMany({
         ...paginate({ page, limit }),
         orderBy: { createdAt: "desc" },
       }),
       prisma.user.count(),
+      prisma.user.count({ where: { emailVerified: true } }),
+      prisma.user.count({ where: { createdAt: { gte: startOfMonth } } }),
     ]);
 
     return {
       data: users.map(mapPrismaUser),
       pagination: toPaginationMeta(page, limit, total),
+      stats: { total, verified, newThisMonth },
     };
   },
 

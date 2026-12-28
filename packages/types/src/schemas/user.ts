@@ -17,6 +17,12 @@ export const UserSchema = z.object({
   updatedAt: z.string(),
 });
 
+export const UserStatsSchema = z.object({
+  total: z.number(),
+  verified: z.number(),
+  newThisMonth: z.number(),
+});
+
 export const UserProfileSchema = z.object({
   id: z.string(),
   name: z.string().nullable(),

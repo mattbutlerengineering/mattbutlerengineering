@@ -15,6 +15,7 @@ export { createProblemDetails, titleForStatus } from "./api.js";
 // User types
 export type {
   User,
+  UserStats,
   UserProfile,
   UserPreferences,
   CreateUserRequest,

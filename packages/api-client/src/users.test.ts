@@ -27,6 +27,8 @@ const fakePagination = {
   hasPrev: false,
 };
 
+const fakeStats = { total: 1, verified: 1, newThisMonth: 1 };
+
 const fakeUser = {
   id: "u1",
   email: "alice@example.com",
@@ -46,7 +48,7 @@ describe("UsersClient", () => {
   describe("list", () => {
     it("requests the correct URL with default pagination", async () => {
       mockFetch.mockResolvedValueOnce(
-        jsonResponse({ data: [fakeUser], pagination: fakePagination })
+        jsonResponse({ data: [fakeUser], pagination: fakePagination, stats: fakeStats })
       );
 
       const client = makeClient();
@@ -61,6 +63,7 @@ describe("UsersClient", () => {
         jsonResponse({
           data: [],
           pagination: { ...fakePagination, page: 2, limit: 5, total: 0, totalPages: 0 },
+          stats: { total: 0, verified: 0, newThisMonth: 0 },
         })
       );
 
@@ -71,11 +74,25 @@ describe("UsersClient", () => {
     });
 
     it("returns the paginated response", async () => {
-      const body = { data: [fakeUser], pagination: fakePagination };
+      const body = { data: [fakeUser], pagination: fakePagination, stats: fakeStats };
       mockFetch.mockResolvedValueOnce(jsonResponse(body));
 
       const result = await makeClient().list();
       expect(result).toEqual(body);
+    });
+
+    it("returns aggregate stats across every user, not just the returned page", async () => {
+      // The whole point of carrying `stats` through: it must not be
+      // dropped or mismatched with the paginated page's own counts.
+      const body = {
+        data: [fakeUser],
+        pagination: { ...fakePagination, total: 237, totalPages: 24, hasNext: true },
+        stats: { total: 237, verified: 7, newThisMonth: 3 },
+      };
+      mockFetch.mockResolvedValueOnce(jsonResponse(body));
+
+      const result = await makeClient().list();
+      expect(result.stats).toEqual({ total: 237, verified: 7, newThisMonth: 3 });
     });
   });
 

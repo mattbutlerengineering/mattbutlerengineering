@@ -29,6 +29,7 @@ interface MockPaginatedResponse<T> {
     hasNext: boolean;
     hasPrev: boolean;
   };
+  stats: { total: number; verified: number; newThisMonth: number };
 }
 
 function createMockJWTPayload(overrides?: Partial<MockJWTPayload>): MockJWTPayload {
@@ -94,6 +95,7 @@ export function makePaginatedResponse<T>(
       hasNext: page < totalPages,
       hasPrev: page > 1,
     },
+    stats: { total, verified: 0, newThisMonth: 0 },
   };
 }
 

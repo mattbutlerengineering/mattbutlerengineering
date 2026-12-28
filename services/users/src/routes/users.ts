@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import {
   type User,
+  type UserStats,
   type CreateUserRequest,
   type UpdateUserRequest,
   type UpdatePreferencesRequest,
@@ -79,7 +80,7 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
   // List users
   fastify.get<{
     Querystring: { page?: string; limit?: string };
-    Reply: PaginatedResponse<User>;
+    Reply: PaginatedResponse<User> & { stats: UserStats };
   }>(
     "/",
     {
@@ -89,7 +90,7 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
         summary: "List all users",
         operationId: "listUsers",
         description:
-          "Retrieve a paginated list of all users in the system. Results are ordered by creation date (newest first).",
+          "Retrieve a paginated list of all users in the system, plus aggregate stats (total, verified, created this month) across every user -- not just this page. Results are ordered by creation date (newest first).",
         tags: ["Users"],
         querystring: {
           type: "object",
@@ -108,8 +109,19 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
         },
         response: {
           200: {
-            description: "Successful response with paginated user list",
-            ...createListResponseSchema("User#"),
+            description: "Successful response with paginated user list and aggregate stats",
+            type: "object",
+            properties: {
+              ...createListResponseSchema("User#").properties,
+              stats: {
+                type: "object",
+                properties: {
+                  total: { type: "number" },
+                  verified: { type: "number" },
+                  newThisMonth: { type: "number" },
+                },
+              },
+            },
           },
           500: {
             description: "Internal server error",

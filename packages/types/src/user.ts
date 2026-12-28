@@ -22,6 +22,15 @@ export interface User {
 }
 
 /**
+ * Aggregate counts across all users, not just one paginated page.
+ */
+export interface UserStats {
+  total: number;
+  verified: number;
+  newThisMonth: number;
+}
+
+/**
  * User profile (public-facing subset)
  */
 export interface UserProfile {
