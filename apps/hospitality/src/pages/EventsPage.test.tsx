@@ -10,6 +10,7 @@ import type {
 const useEventRequests = vi.hoisted(() => vi.fn());
 const useEventPipeline = vi.hoisted(() => vi.fn());
 const createRequest = vi.hoisted(() => vi.fn());
+const currentVenue = vi.hoisted(() => ({ id: "venue-1" }));
 
 vi.mock("../hooks/useEventRequests.js", () => ({
   useEventRequests,
@@ -18,7 +19,7 @@ vi.mock("../hooks/useEventRequests.js", () => ({
 }));
 vi.mock("../contexts/VenueContext.js", () => ({
   useVenue: () => ({
-    selectedVenueId: "venue-1",
+    selectedVenueId: currentVenue.id,
     selectedVenue: { id: "venue-1", ianaTimezone: "America/New_York", currencyCode: "USD" },
   }),
 }));
@@ -84,6 +85,7 @@ describe("EventsPage", () => {
     useEventRequests.mockReset();
     useEventPipeline.mockReset();
     createRequest.mockReset();
+    currentVenue.id = "venue-1";
     useEventPipeline.mockReturnValue({ data: defaultPipeline, isLoading: false, error: null });
   });
 
@@ -194,6 +196,20 @@ describe("EventsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
 
     expect(useEventRequests).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
+  });
+
+  it("starts at page 1 again when the venue changes", () => {
+    useEventRequests.mockReturnValue(result(page([request()], 120)));
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+
+    currentVenue.id = "venue-2";
+    // The venue mock is not React state: opening the dialog re-renders the page.
+    fireEvent.click(screen.getByRole("button", { name: "+ New Event Inquiry" }));
+
+    expect(useEventRequests).toHaveBeenLastCalledWith(
+      expect.objectContaining({ venueId: "venue-2", page: 1 })
+    );
   });
 
   it("filters by status", () => {
