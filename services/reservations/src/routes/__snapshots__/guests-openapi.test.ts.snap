@@ -947,33 +947,7 @@ exports[`guests OpenAPI baseline > matches the recorded swagger paths for the gu
           "content": {
             "application/json": {
               "schema": {
-                "description": "Nothing was sent: the guest has an upcoming booking (\`code\` is \`guest-booked\`), or a win-back was already sent or attempted within the cooldown, and \`detail\` says which and when another is allowed.",
-                "properties": {
-                  "code": {
-                    "enum": [
-                      "guest-booked",
-                    ],
-                    "type": "string",
-                  },
-                  "detail": {
-                    "type": "string",
-                  },
-                  "instance": {
-                    "type": "string",
-                  },
-                  "status": {
-                    "maximum": 9007199254740991,
-                    "minimum": -9007199254740991,
-                    "type": "integer",
-                  },
-                  "title": {
-                    "type": "string",
-                  },
-                  "type": {
-                    "type": "string",
-                  },
-                },
-                "type": "object",
+                "$ref": "#/components/schemas/def-4",
               },
             },
           },

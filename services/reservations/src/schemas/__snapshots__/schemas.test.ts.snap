@@ -4,6 +4,9 @@ exports[`Reservation service schemas > ErrorSchema matches snapshot 1`] = `
 {
   "$id": "Error",
   "properties": {
+    "code": {
+      "type": "string",
+    },
     "detail": {
       "type": "string",
     },
