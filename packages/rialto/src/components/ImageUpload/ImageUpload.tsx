@@ -306,7 +306,9 @@ export const ImageUpload = forwardRef<HTMLDivElement, ImageUploadProps>(
             type="file"
             accept={accept}
             disabled={disabled}
-            required={required}
+            // Cleared after every pick and never filled by a drop, so native
+            // `required` follows the image shown instead.
+            required={required && !hasPreview}
             onChange={handleInputChange}
             className={styles.hiddenInput}
             tabIndex={-1}
