@@ -116,14 +116,16 @@ describe("closure notice service: enqueue", () => {
     expect(scheduler.jobs.map((j) => j.payload.urgent)).toEqual([true, true]);
   });
 
-  it("a closure of the night still running after midnight is urgent (#14355)", async () => {
+  it.each([
+    ["is the one that was closed", (ruleId?: string) => ruleId === "r1"],
+    ["runs on the hours just shortened", (ruleId?: string) => ruleId !== "r1"],
+  ])("a closure after midnight is urgent when the night %s (#14355)", async (_, running) => {
     const scheduler = fakeScheduler();
     const service = createClosureNoticeService({
       scheduler: scheduler as never,
       store: {
-        // Read as if the closure being announced were not there.
-        serviceDay: async (_v: string, _now: Date, ruleId: string) =>
-          ruleId === "r1" ? "2026-12-23" : "2026-12-24",
+        serviceDay: async (_v: string, _now: Date, withoutId?: string) =>
+          running(withoutId) ? "2026-12-23" : "2026-12-24",
         loadClosureWindow: async () => ({
           startsOn: "2026-12-23",
           endsOn: "2026-12-23",

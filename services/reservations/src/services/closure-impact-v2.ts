@@ -215,8 +215,9 @@ function stopWindowIdsOf(snapshot: AvailabilitySnapshotV2): ReadonlySet<string> 
 }
 
 /**
- * Whether the services a booking is in are gone that day or closed from its start until they end.
- * A booking in no service counts as closed once every service of the day is.
+ * Whether the services a booking is in are closed from its start until they end, or gone with no
+ * other service at its time. A booking in no service counts as closed once every service of the
+ * day is.
  */
 function closedForTheNight(
   snapshot: AvailabilitySnapshotV2,
@@ -225,18 +226,20 @@ function closedForTheNight(
   servedIds: ReadonlySet<string>
 ): boolean {
   const stops = stopWindowIdsOf(snapshot);
-  return day.services
-    .filter((s) => servedIds.size === 0 || servedIds.has(s.venueServiceId))
-    .every((s) =>
-      day.closures.some(
-        (c) =>
-          !stops.has(c.ruleId) &&
-          (c.targetKind === "venue" ||
-            (c.targetKind === "service" && c.venueServiceId === s.venueServiceId)) &&
-          c.from <= startMin &&
-          c.to >= s.closesAt
-      )
-    );
+  const own = day.services.filter((s) => servedIds.has(s.venueServiceId));
+  const atTheirTime = () =>
+    day.services.filter((s) => s.opensAt <= startMin && startMin < s.closesAt);
+  const theirs = servedIds.size === 0 ? day.services : own.length > 0 ? own : atTheirTime();
+  return theirs.every((s) =>
+    day.closures.some(
+      (c) =>
+        !stops.has(c.ruleId) &&
+        (c.targetKind === "venue" ||
+          (c.targetKind === "service" && c.venueServiceId === s.venueServiceId)) &&
+        c.from <= startMin &&
+        c.to >= s.closesAt
+    )
+  );
 }
 
 /** V2 counterpart of `moveTarget` in `closure-command-plan.ts`. */

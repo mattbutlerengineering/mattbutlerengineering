@@ -85,7 +85,13 @@ async function isUrgent(store: Store, input: EnqueueInput): Promise<boolean> {
   const w = input.date
     ? { ...stored, startsOn: input.date, endsOn: input.date, weekdays: null }
     : stored;
-  const today = await store.serviceDay(input.venueId, input.now, input.ruleId);
+  // The closure itself can end the night on paper, or be the hours the night runs on: it is still
+  // running if either reading says so.
+  const readings = await Promise.all([
+    store.serviceDay(input.venueId, input.now, input.ruleId),
+    store.serviceDay(input.venueId, input.now),
+  ]);
+  const today = readings[0] < readings[1] ? readings[0] : readings[1];
   if (nextClosureDate(w, today) === null) return false;
   const startsAt = closureStartsAt(w, input.now, today);
   return startsAt === null || startsAt.getTime() - input.now.getTime() <= URGENT_WINDOW_MS;

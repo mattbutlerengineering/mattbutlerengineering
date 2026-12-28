@@ -326,6 +326,7 @@ interface SummaryRow {
       amountCents: number;
       currency: string;
       status: string;
+      stripePaymentIntentId?: string | null;
       refundAmountCents: number | null;
       postCaptureRefundCents: number | null;
     } | null;
@@ -351,13 +352,18 @@ const EMPTY_SUMMARY = {
   refundPending: 0,
 };
 
+/** A card that was only saved: its job releases it, and no money is owed (#14351). */
+const isSavedCard = (row: SummaryRow): boolean =>
+  row.reservation.deposit?.stripePaymentIntentId === null;
+
 function refundFailureOf(row: SummaryRow): RefundFailure {
   const { guestName, deposit } = row.reservation;
   return {
     outcomeId: row.id,
     guestName,
     // What the guest was promised, from the outcome; the live deposit only for older rows.
-    amountCents: deposit ? (row.refundCents ?? refundOwedCents(deposit)) : null,
+    amountCents:
+      deposit && !isSavedCard(row) ? (row.refundCents ?? refundOwedCents(deposit)) : null,
     currency: deposit?.currency ?? null,
   };
 }
@@ -384,7 +390,7 @@ export function summarizeOutcomes(rows: readonly SummaryRow[]): ClosureSummary[]
         row.refund === "failed"
           ? [...prev.refundFailures, refundFailureOf(row)]
           : prev.refundFailures,
-      refundPending: prev.refundPending + (row.refund === "pending" ? 1 : 0),
+      refundPending: prev.refundPending + (row.refund === "pending" && !isSavedCard(row) ? 1 : 0),
     });
   }
   return [...byRule.values()];
@@ -421,6 +427,7 @@ export async function listSummaries(
               amountCents: true,
               currency: true,
               status: true,
+              stripePaymentIntentId: true,
               refundAmountCents: true,
               postCaptureRefundCents: true,
             },

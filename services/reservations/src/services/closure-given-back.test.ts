@@ -170,7 +170,7 @@ describe("givenBackGuestsV2", () => {
   });
 
   describe("special hours edited to stay open longer (#14353)", () => {
-    const hours = (id: string, closesAt: number, extra: Partial<DateException> = {}) =>
+    const hours = (id: string, closesAt: number, lastSeatingAt = closesAt - 60) =>
       ({
         id,
         kind: "different_hours",
@@ -183,14 +183,13 @@ describe("givenBackGuestsV2", () => {
             {
               venueServiceId: "dinner",
               opensAt: 1020,
-              lastSeatingAt: closesAt - 60,
+              lastSeatingAt,
               closesAt,
               seating: { version: 1, interval: 15 },
               bookingTypes: ["online", "phone"],
             },
           ],
         },
-        ...extra,
       }) as DateException;
     const told = (time: string, id: string, minutes = 60) => ({
       id,
@@ -235,6 +234,12 @@ describe("givenBackGuestsV2", () => {
       const long = [told("17:00", "long", 180)];
       expect(await idsOf(hours("a", 18 * 60), hours("b", 19 * 60), long)).toBeNull();
       expect(await idsOf(hours("a", 18 * 60), hours("b", 20 * 60), long)).toEqual(["long"]);
+    });
+
+    it("offers nobody whose time is still past the last seating", async () => {
+      const [old, sameHours] = [hours("a", 23 * 60, 18 * 60), hours("b", 23 * 60, 18 * 60)];
+      expect(await idsOf(old, sameHours)).toBeNull();
+      expect(await idsOf(old, hours("b", 23 * 60, 20 * 60))).toEqual(["seven"]);
     });
 
     it("offers nobody when the hours do not reach them", async () => {

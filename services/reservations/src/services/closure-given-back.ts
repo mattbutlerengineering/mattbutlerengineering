@@ -177,10 +177,6 @@ function servesAgain(
       availabilityBlocks: expandSectionBlocks(config.availabilityBlocks, place.sectionMembership),
     },
   });
-  const turnedAway = (config: AvailabilityConfigV2): boolean =>
-    strandReasonV2(snapshotOf(config), { id, startTime, partySize, tableId }) !== null;
-  if (turnedAway(after)) return false;
-  if (turnedAway(before)) return true;
   const date = booking.date.toISOString().slice(0, 10);
   const minuteOf = (instant: Date): number => {
     const local = localDateTimeOf(instant, place.timezone);
@@ -189,9 +185,17 @@ function servesAgain(
     );
   };
   const [from, to] = [minuteOf(startTime), minuteOf(booking.endTime)];
-  return resolveDayV2(snapshotOf(after), date).services.some(
-    (s) => s.opensAt <= from && to <= s.closesAt
-  );
+  // The services that seat them at their time. The engine lets staff book past the last seating.
+  const seating = (config: AvailabilityConfigV2) => {
+    const snapshot = snapshotOf(config);
+    if (strandReasonV2(snapshot, { id, startTime, partySize, tableId }) !== null) return [];
+    return resolveDayV2(snapshot, date).services.filter(
+      (s) => s.opensAt <= from && from <= s.lastSeatingAt
+    );
+  };
+  const now = seating(after);
+  if (now.length === 0) return false;
+  return seating(before).length === 0 || now.some((s) => to <= s.closesAt);
 }
 
 /**

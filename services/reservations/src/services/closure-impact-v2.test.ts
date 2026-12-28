@@ -415,6 +415,25 @@ describe("bookings an earlier, milder stop already covered (#14350)", () => {
     expect(await asked(patio, target)).toBe(1);
   });
 
+  it("does not ask when another service takes over their time", async () => {
+    const supper = {
+      venueServiceId: "vs-lunch",
+      opensAt: 1020,
+      lastSeatingAt: 1260,
+      closesAt: 1380,
+      seating: { version: 1, interval: 15 },
+      bookingTypes: ["online", "phone"],
+    };
+    const target = {
+      kind: "exception",
+      exception: {
+        ...(SHORTENED_TARGET.kind === "exception" ? SHORTENED_TARGET.exception : {}),
+        services: { version: 1, services: [supper] },
+      },
+    } as ClosureTargetV2;
+    expect(await asked(patio, target)).toBe(0);
+  });
+
   it.each([
     ["all day", {}],
     ["from before they arrive", { window: early }],
