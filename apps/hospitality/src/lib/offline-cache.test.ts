@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
+import { openDB } from "idb";
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 import type { Reservation } from "@mbe/types";
 import type { FloorPlanSnapshot } from "./offline-cache.js";
@@ -106,22 +107,40 @@ describe("offline-cache: floor plan snapshot", () => {
 
   it("ignores a snapshot left over from an earlier service", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-08-14T21:00:00.000Z"));
+    vi.setSystemTime(new Date(2026, 7, 14, 23, 0));
     await setCachedFloorPlanSnapshot("venue-1", makeFloorPlanSnapshot());
 
-    vi.setSystemTime(new Date("2026-08-15T17:00:00.000Z"));
+    vi.setSystemTime(new Date(2026, 7, 15, 10, 30));
 
     expect(await getCachedFloorPlanSnapshot("venue-1")).toBeNull();
   });
 
   it("keeps a snapshot from before midnight while the same service runs on", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-08-14T23:50:00.000Z"));
+    vi.setSystemTime(new Date(2026, 7, 14, 23, 50));
     await setCachedFloorPlanSnapshot("venue-1", makeFloorPlanSnapshot());
 
-    vi.setSystemTime(new Date("2026-08-15T00:10:00.000Z"));
+    vi.setSystemTime(new Date(2026, 7, 15, 0, 10));
 
     expect(await getCachedFloorPlanSnapshot("venue-1")).toEqual(makeFloorPlanSnapshot());
+  });
+});
+
+describe("offline-cache: floor plan snapshot of unknown age", () => {
+  it("ignores an entry written without a cachedAt stamp", async () => {
+    // A fresh module opens this test's IndexedDB rather than reusing an earlier test's handle.
+    vi.resetModules();
+    const cache = await import("./offline-cache.js");
+    await cache.getCachedFloorPlanSnapshot("venue-1"); // creates the stores
+    const db = await openDB(cache.DB_NAME);
+    await db.put(
+      "floorPlanSnapshots",
+      { venueId: "venue-1", date: "2026-08-15", snapshot: makeFloorPlanSnapshot() },
+      "venue-1"
+    );
+    db.close();
+
+    expect(await cache.getCachedFloorPlanSnapshot("venue-1")).toBeNull();
   });
 });
 
@@ -142,10 +161,10 @@ describe("offline-cache: evictStaleEntries", () => {
     // Only the `Date` global is faked — fake-indexeddb schedules its own
     // internal work via real timers, so faking those too hangs every request.
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-08-14T23:00:00.000Z"));
+    vi.setSystemTime(new Date(2026, 7, 14, 23, 0));
     await setCachedFloorPlanSnapshot("venue-1", makeFloorPlanSnapshot());
 
-    vi.setSystemTime(new Date("2026-08-15T01:00:00.000Z"));
+    vi.setSystemTime(new Date(2026, 7, 15, 1, 0));
     await setCachedFloorPlanSnapshot("venue-2", makeFloorPlanSnapshot());
 
     await evictStaleEntries("2026-08-15");

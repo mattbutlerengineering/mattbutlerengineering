@@ -55,9 +55,9 @@ interface OfflineCacheSchema extends DBSchema {
 /** Exported so E2E specs can reset the cache by name (reservations.spec.ts). */
 export const DB_NAME = "mbe-hospitality-offline";
 const DB_VERSION = 1;
-/** Table statuses older than one long service say nothing about the floor now. An age, not a
- * date, so a service running past midnight keeps its snapshot. */
-const MAX_SNAPSHOT_AGE_MS = 12 * 60 * 60 * 1000;
+/** Short enough that a late close is gone by the next morning. An age, not a date, so a service
+ * running past midnight keeps its snapshot. */
+const MAX_SNAPSHOT_AGE_MS = 6 * 60 * 60 * 1000;
 const RESERVATIONS_STORE = "reservations";
 const FLOOR_PLAN_SNAPSHOTS_STORE = "floorPlanSnapshots";
 
