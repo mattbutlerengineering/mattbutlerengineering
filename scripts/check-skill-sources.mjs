@@ -80,7 +80,8 @@ function unquote(arg) {
 
 function isTrustedSource(source) {
   const bare = unquote(source);
-  if (bare.toLowerCase().startsWith(`git@github.com:${TRUSTED_OWNER}/`)) return true;
+  if (bare.toLowerCase().startsWith(`git@github.com:${TRUSTED_OWNER}/`))
+    return !bare.includes("..");
   if (SHORTHAND.test(bare)) return isTrustedOwner(bare.split("/")[0]);
   if (!URL.canParse(bare)) return false;
   // URL() resolves `..`, so a traversal out of the org is judged by where it lands.
