@@ -629,7 +629,11 @@ describe("dispatchAutoWinBacksForVenue (#12879)", () => {
         { guestId: "linked", guestEmail: null, guestPhone: null },
         { guestId: null, guestEmail: "Widget@Example.com", guestPhone: null },
         { guestId: null, guestEmail: "other@example.com", guestPhone: "+15550001111" },
-      ]
+      ].map((contact) => ({
+        ...contact,
+        status: "PENDING",
+        startTime: new Date("2026-12-27T19:00:00Z"),
+      }))
     );
     const sendWinBack = vi.fn().mockResolvedValue(undefined);
     const port = { smsEnabled: true, sendWinBack } as unknown as NotificationDispatcher;
@@ -655,11 +659,124 @@ describe("dispatchAutoWinBacksForVenue (#12879)", () => {
       expect.objectContaining({
         where: expect.objectContaining({
           venueId: "v1",
-          status: { in: ["PENDING", "CONFIRMED"] },
-          startTime: { gt: now },
+          status: { in: ["PENDING", "CONFIRMED", "COMPLETED"] },
+          // Back to the longest usual gap doubled: 14 days.
+          startTime: { gt: new Date("2026-12-06T12:00:00Z") },
         }),
       })
     );
+  });
+
+  it("matches a booking's phone however it was typed, and never on a blank contact (#14395)", async () => {
+    const now = new Date("2026-12-20T12:00:00Z");
+    const guest = (id: string, phone: string) => ({
+      id,
+      venueId: "v1",
+      name: id,
+      email: id === "blank" ? "blank@example.com" : null,
+      phone,
+      communicationPreference: "both",
+      unsubscribed: false,
+      visitCount: 4,
+      noShowCount: 0,
+    });
+    const booking = (guestPhone: string) => ({
+      guestId: null,
+      guestEmail: null,
+      guestPhone,
+      status: "CONFIRMED",
+      startTime: new Date("2026-12-13T19:00:00Z"),
+    });
+    const { client, reservationFindMany } = makeAutoPrisma(
+      { name: "Oak", slug: "oak", settings: { autoWinBackEnabled: true } },
+      [guest("typed", "5551234567"), guest("blank", ""), guest("away", "5559990000")],
+      [booking("(555) 123-4567"), booking("")]
+    );
+    const claim = vi.fn().mockResolvedValue({ claimed: true, previousClaimedAt: null });
+
+    await dispatchAutoWinBacksForVenue(
+      client,
+      "v1",
+      ["typed", "blank", "away"].map((id) => makeLapsing(id)),
+      {
+        smsEnabled: true,
+        sendWinBack: vi.fn().mockResolvedValue(undefined),
+        sendWinBackSms: vi.fn().mockResolvedValue(undefined),
+      } as unknown as NotificationDispatcher,
+      makeLogger(),
+      {
+        winBackDeps: {
+          now: () => now,
+          claim,
+          markSent: vi.fn().mockResolvedValue(undefined),
+          release: vi.fn(),
+        },
+      }
+    );
+
+    expect(claim.mock.calls.map(([, guestId]) => guestId)).toEqual(["blank", "away"]);
+    // Bookings keep the number as typed, so the query cannot narrow by it.
+    expect(reservationFindMany.mock.calls[0]![0].where.OR).toContainEqual({
+      guestPhone: { not: null },
+    });
+  });
+
+  it("leaves out guests who dined recently though no visit was counted for them (#14395)", async () => {
+    const now = new Date("2026-12-20T12:00:00Z");
+    const ids = ["unfinished", "widget", "longAgo", "unpaid"];
+    const booking = (id: string, status: string, startTime: string, linked = false) => ({
+      guestId: linked ? id : null,
+      guestEmail: `${id}@example.com`,
+      guestPhone: null,
+      status,
+      startTime: new Date(startTime),
+    });
+    const { client } = makeAutoPrisma(
+      { name: "Oak", slug: "oak", settings: { autoWinBackEnabled: true } },
+      ids.map((id) => ({
+        id,
+        venueId: "v1",
+        name: id,
+        email: `${id}@example.com`,
+        phone: null,
+        communicationPreference: "both",
+        unsubscribed: false,
+        visitCount: 4,
+        noShowCount: 0,
+      })),
+      [
+        // Seated last week; nobody marked the visit complete.
+        booking("unfinished", "CONFIRMED", "2026-12-13T19:00:00Z", true),
+        // Completed, but the widget did not link it to the guest record.
+        booking("widget", "COMPLETED", "2026-12-13T19:00:00Z"),
+        // Outside this guest's own window of 14 days; another guest's is longer.
+        booking("longAgo", "CONFIRMED", "2026-12-01T19:00:00Z"),
+        // Never confirmed, so nobody came.
+        booking("unpaid", "PENDING", "2026-12-13T19:00:00Z"),
+      ]
+    );
+    const sendWinBack = vi.fn().mockResolvedValue(undefined);
+
+    await dispatchAutoWinBacksForVenue(
+      client,
+      "v1",
+      ids.map((id) => makeLapsing(id, id === "widget" ? { avgFrequencyDays: 30 } : {})),
+      { smsEnabled: true, sendWinBack } as unknown as NotificationDispatcher,
+      makeLogger(),
+      {
+        winBackDeps: {
+          now: () => now,
+          claim: vi.fn().mockResolvedValue({ claimed: true, previousClaimedAt: null }),
+          markSent: vi.fn().mockResolvedValue(undefined),
+          release: vi.fn(),
+        },
+      }
+    );
+
+    expect(sendWinBack.mock.calls.map(([input]) => input.guestEmail)).toEqual([
+      "longAgo@example.com",
+      "unpaid@example.com",
+    ]);
   });
 
   it("dispatches email + SMS fallback when opted in, respecting unsubscribed, cooldown, and send-attempt cap", async () => {

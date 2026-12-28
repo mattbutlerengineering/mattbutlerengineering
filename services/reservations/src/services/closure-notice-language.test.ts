@@ -32,6 +32,7 @@ const outcome = (locale: GuestNoticeLocale, over: Partial<NoticeOutcome> = {}): 
   timezone: "America/New_York",
   originHost: null,
   locale,
+  experience: false,
   ...over,
 });
 
