@@ -4,22 +4,24 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Venue } from "@mbe/types";
 import { GoldenHour } from "./golden-hour.js";
 
+let live: unknown;
 const update = vi.fn().mockResolvedValue({ id: "booked", status: "COMPLETED" });
 vi.mock("../../hooks/useApiClient.js", () => ({
   useApiClient: () => ({
     reservations: { update },
     availability: {
-      goldenHour: async () => ({
-        commitments: [
-          {
-            id: "booked",
-            name: "Show",
-            table: "Window",
-            end: "2026-12-19T19:15:00Z",
-            seated: true,
-          },
-        ],
-      }),
+      goldenHour: async () =>
+        live ?? {
+          commitments: [
+            {
+              id: "booked",
+              name: "Show",
+              table: "Window",
+              end: "2026-12-19T19:15:00Z",
+              seated: true,
+            },
+          ],
+        },
     },
   }),
 }));
@@ -43,4 +45,30 @@ it("reminds staff and waits for explicit departure before completing", async () 
   expect(update).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: /Confirm departure/ }));
   await waitFor(() => expect(update).toHaveBeenCalledWith("booked", { status: "COMPLETED" }));
+});
+
+it("shows a yen venue's spend as entered, not 100 times too high", async () => {
+  live = {
+    commitments: [],
+    openings: [
+      {
+        tableId: "t1",
+        table: "Window",
+        time: "2026-12-19T18:00:00Z",
+        end: "2026-12-19T19:30:00Z",
+        experience: { name: "Omakase", spend: 5000 },
+      },
+    ],
+    history: [{ name: "Omakase", revenue: 5000, completed: 0, onTime: 0, delayed: 0 }],
+  };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <GoldenHour
+        venue={{ id: "jp", ianaTimezone: "UTC", currencyCode: "JPY" } as Venue}
+        date="2026-12-19"
+      />
+    </QueryClientProvider>
+  );
+  expect(await screen.findByText(/Omakase · ¥10,000/)).toBeInTheDocument();
+  expect(screen.queryByText(/500,000/)).toBeNull();
 });
