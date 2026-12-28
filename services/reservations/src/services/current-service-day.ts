@@ -12,7 +12,7 @@ import { venueLocalDateString } from "./slot-rules.js";
 const MINUTES_PER_DAY = 24 * 60;
 
 /** The venue's hours, or null when they cannot be read; `withoutId` leaves one date rule out. */
-async function loadHours(venueId: string, now: Date, withoutId?: string) {
+export async function loadHours(venueId: string, now: Date, withoutId?: string) {
   const stateV2 = await loadConfigStateV2(prisma, venueId, now);
   if (!stateV2) return null;
   const { effective } = stateV2;

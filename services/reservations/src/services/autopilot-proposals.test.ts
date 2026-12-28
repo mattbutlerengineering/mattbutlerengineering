@@ -17,6 +17,7 @@ vi.mock("./current-service-day.js", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   serviceDayStart: vi.fn(async () => new Date("2026-06-18T07:00:00Z")),
 }));
+vi.mock("./paused-tables.js", () => ({ pausedTableIds: vi.fn(async () => new Set()) }));
 vi.mock("@mbe/availability", () => ({
   currentServiceDateV2: vi.fn(),
   expandSectionBlocks: vi.fn((blocks: unknown[]) => blocks),
@@ -26,6 +27,7 @@ import { currentServiceDateV2 } from "@mbe/availability";
 import { loadConfigStateV2 } from "./availability-config-v2.js";
 import { autopilotProposalsService } from "./autopilot-proposals.js";
 import { prisma } from "./database.js";
+import { pausedTableIds } from "./paused-tables.js";
 
 const NOW = new Date("2026-06-19T01:00:00Z");
 
@@ -101,6 +103,20 @@ describe("autopilotProposalsService.getProposals", () => {
         where: expect.objectContaining({ venueId: "v1", kind: "guest_signal" }),
       })
     );
+  });
+
+  it("offers no waiting party a table staff paused, nor moves a booking onto one (#14412)", async () => {
+    const proposals = () =>
+      autopilotProposalsService.getProposals({ venueId: "v1", date: "2026-06-19", now: NOW });
+
+    vi.mocked(pausedTableIds).mockResolvedValueOnce(new Set(["t2"]));
+    expect((await proposals()).moves).toEqual([]);
+
+    vi.mocked(prisma.reservation.findMany).mockResolvedValue([] as never);
+    expect((await proposals()).moves).toHaveLength(1);
+    vi.mocked(pausedTableIds).mockResolvedValueOnce(new Set(["t6"]));
+    expect((await proposals()).moves).toEqual([]);
+    expect(pausedTableIds).toHaveBeenLastCalledWith("v1", NOW);
   });
 
   it("returns no moves when nobody is waiting", async () => {
